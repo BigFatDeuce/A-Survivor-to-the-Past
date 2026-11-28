@@ -156,7 +156,7 @@ enum State {
     Lobby { sel: usize },
     /// Classements : onglet, ligne, stage choisi, version choisie (vide : la plus recente).
     /// `players` : 1 (solo) ou 2 a 4 (classement de la coop).
-    Scores { tab: usize, sel: usize, stage: usize, version: String, players: usize },
+    Scores { tab: usize, sel: usize, stage: usize, players: usize },
 }
 
 /// Ce que valide la saisie d'un nom.
@@ -256,6 +256,8 @@ pub struct Game {
     bench_angle: f32,
     /// Direction lissee du pilote automatique (`opts.cinematic`).
     demo_mv: Vec2,
+    /// coop : dash / bascule appuyes pendant une attente du reseau, joues au prochain pas (une seule fois)
+    coop_press: (bool, bool),
     report_t: f32,
     events: Vec<Event>,
     /// Coups des armes de zone pendant le pas (pour les « gros impacts »).
@@ -474,6 +476,7 @@ impl Game {
             sort: Vec::with_capacity(8192),
             bench_angle: 0.0,
             demo_mv: Vec2::ZERO,
+            coop_press: (false, false),
             report_t: 0.0,
             events: Vec::with_capacity(1024),
             tick_area_hits: 0,
@@ -757,8 +760,8 @@ impl Game {
                 State::Records { tab: 0, sel: 0, armed: false }
             }
             Some("players") => State::Players { sel: 0, armed: false },
-            Some("scores") => State::Scores { tab: 0, sel: 0, stage: 0, version: String::new(), players: 1 },
-            Some("scores_world") => State::Scores { tab: scores::WORLD, sel: 0, stage: 0, version: String::new(), players: 1 },
+            Some("scores") => State::Scores { tab: 0, sel: 0, stage: 0, players: 1 },
+            Some("scores_world") => State::Scores { tab: scores::WORLD, sel: 0, stage: 0, players: 1 },
             Some("controls") => State::Controls { tab: 0, sel: 0, wait: None, from_title: true },
             // annonce d'arme debloquee et case d'arme evoluee qui brille, en jeu (captures)
             Some("toast") => {
@@ -922,11 +925,18 @@ impl Game {
     }
 
     /// Remplace le joueur actif (import, sauvegarde en ligne) : meme emplacement, enregistre aussitot.
-    fn adopt_profile(&mut self, ctx: &Ctx, mut p: Profile) {
+    fn adopt_profile(&mut self, ctx: &mut Ctx, mut p: Profile) -> bool {
         p.slot = self.profile.slot;
+        // enregistre d'abord : si l'ecriture echoue, le joueur actuel reste (rien de faux a l'ecran)
+        if let Err(e) = p.try_save(&ctx.root) {
+            log::warn!("enregistrement du profil impossible : {e}");
+            self.sfx(ctx, "error");
+            self.toast("ui.save_failed");
+            return false;
+        }
         self.profile = p;
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
-        self.profile.save(&ctx.root);
+        true
     }
 
     /// Lance une requete de sauvegarde en ligne ; false si une autre est en cours.
@@ -976,10 +986,11 @@ impl Game {
                     // l'ancien joueur reste a cote, au cas ou
                     let _ = storage::write(&ctx.root, &format!("profile_{}.before_link.ron", self.profile.slot + 1), &self.profile.to_text());
                     p.cloud = Some(profiles::CloudLink { id: rep.id, key: rep.key, rev: rep.rev, dirty: false });
-                    self.adopt_profile(ctx, p);
-                    self.cloud_checked = Some(self.profile.slot);
-                    self.sfx(ctx, "relic");
-                    self.toast("ui.cloud.linked");
+                    if self.adopt_profile(ctx, p) {
+                        self.cloud_checked = Some(self.profile.slot);
+                        self.sfx(ctx, "relic");
+                        self.toast("ui.cloud.linked");
+                    }
                 }
                 None => {
                     self.sfx(ctx, "error");
@@ -999,8 +1010,9 @@ impl Game {
                 if rep.rev > c.rev && !c.dirty {
                     if let Some(mut p) = Profile::import_code(&rep.data) {
                         p.cloud = Some(profiles::CloudLink { rev: rep.rev, ..c });
-                        self.adopt_profile(ctx, p);
-                        self.toast("ui.cloud.synced");
+                        if self.adopt_profile(ctx, p) {
+                            self.toast("ui.cloud.synced");
+                        }
                     }
                 }
             }
@@ -2644,17 +2656,21 @@ impl Game {
                     self.toast("ui.import_warn");
                 } else {
                     armed = false;
-                    let text = clipboard::get()
-                        .filter(|t| t.trim().starts_with("ASTP"))
-                        .or_else(|| storage::read(&ctx.root, CODE_FILE));
+                    let pasted = clipboard::get();
+                    // navigateur : boite de saisie ; Annuler n'importe rien (pas de repli sur un ancien code)
+                    let web = cfg!(target_arch = "wasm32");
+                    let cancelled = web && pasted.is_none();
+                    let text = if web { pasted } else { pasted.filter(|t| t.trim().starts_with("ASTP")).or_else(|| storage::read(&ctx.root, CODE_FILE)) };
                     match text.and_then(|t| Profile::import_code(&t)) {
+                        _ if cancelled => {}
                         Some(mut p) => {
                             // le code importe remplace le joueur actif (meme emplacement, meme lien en ligne :
                             // envoye au retour aux menus)
                             p.cloud = self.profile.cloud.clone().map(|c| profiles::CloudLink { dirty: true, ..c });
-                            self.adopt_profile(ctx, p);
-                            self.sfx(ctx, "relic");
-                            self.toast("ui.imported");
+                            if self.adopt_profile(ctx, p) {
+                                self.sfx(ctx, "relic");
+                                self.toast("ui.imported");
+                            }
                         }
                         None => {
                             self.sfx(ctx, "error");
@@ -2872,7 +2888,7 @@ impl Game {
                 return match purpose {
                     NamePurpose::Create(k) => State::Players { sel: k, armed: false },
                     NamePurpose::Rename => State::Players { sel: self.profile.slot, armed: false },
-                    NamePurpose::Pseudo { stage, sel, .. } => State::Scores { tab: scores::MINE, sel, stage, version: String::new(), players: 1 },
+                    NamePurpose::Pseudo { stage, sel, .. } => State::Scores { tab: scores::MINE, sel, stage, players: 1 },
                     NamePurpose::Room => State::Coop { sel: 1 },
                     NamePurpose::Link => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false },
                     // creation du profil : obligatoire
@@ -3022,7 +3038,7 @@ impl Game {
                 self.profile.save(&root);
                 let map = self.stage_ids.get(stage).cloned().unwrap_or_default();
                 self.publish(ctx, map, rec, name);
-                State::Scores { tab: scores::MINE, sel, stage, version: String::new(), players: 1 }
+                State::Scores { tab: scores::MINE, sel, stage, players: 1 }
             }
         }
     }
@@ -3095,7 +3111,7 @@ impl Game {
     }
 
     /// Lignes de l'ecran Classements.
-    fn score_rows(&self, ctx: &Ctx, tab: usize, stage: usize, version: &str, players: usize) -> (Vec<hub::Row>, Vec<String>) {
+    fn score_rows(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize) -> (Vec<hub::Row>, Vec<String>) {
         let lang = &self.lang;
         let stage_id = self.stage_ids.get(stage).map(|s| s.as_str()).unwrap_or("");
         let board = self.online.board();
@@ -3111,39 +3127,21 @@ impl Game {
             difficulties: &diffs,
             titles: &titles,
             board: &board,
-            version,
             players: if scores::has_mode(tab) { players } else { 1 },
         };
         scores::rows(&v, tab)
     }
 
-    /// Version voisine dans le classement mondial (vide : la plus recente).
-    fn step_version(&self, stage_id: &str, version: &str, d: i32) -> String {
-        let ((map, _, _), st) = self.online.board();
-        let NetStatus::Done(b) = st else { return version.to_string() };
-        if map != stage_id || b.versions.is_empty() {
-            return version.to_string();
-        }
-        let cur = if version.is_empty() { b.version.clone() } else { version.to_string() };
-        let n = b.versions.len() as i32;
-        let k = b.versions.iter().position(|v| *v == cur).unwrap_or(0) as i32;
-        let next = (k + d).rem_euclid(n) as usize;
-        if next == 0 {
-            String::new()
-        } else {
-            b.versions[next].clone()
-        }
-    }
 
     #[allow(clippy::too_many_arguments)]
-    fn update_scores(&mut self, ctx: &mut Ctx, nav: &NavIn, (mut tab, mut sel, mut stage): (usize, usize, usize), mut version: String, mut players: usize) -> State {
+    fn update_scores(&mut self, ctx: &mut Ctx, nav: &NavIn, (mut tab, mut sel, mut stage): (usize, usize, usize), mut players: usize) -> State {
         let ns = self.stage_ids.len().max(1);
         stage = stage.min(ns - 1);
         let stage_id = self.stage_ids.get(stage).cloned().unwrap_or_default();
         if tab == scores::WORLD {
-            self.online.fetch(&stage_id, &version, players);
+            self.online.fetch(&stage_id, players);
         }
-        let n = self.score_rows(ctx, tab, stage, &version, players).0.len();
+        let n = self.score_rows(ctx, tab, stage, players).0.len();
         // solo, puis coop a 2, 3 ou 4
         let step_players = |p: usize, d: i32| (p as i32 - 1 + d).rem_euclid(scores::MAX_PLAYERS as i32) as usize + 1;
         let input = hub::input(nav, ctx.view, scores::TABS.len(), tab, n, &mut sel, false);
@@ -3169,8 +3167,6 @@ impl Game {
                     stage = (stage as i32 + d).rem_euclid(ns as i32) as usize;
                 } else if scores::has_mode(tab) && k == scores::MODE_ROW {
                     players = step_players(players, d);
-                } else if tab == scores::WORLD && k == scores::VERSION_ROW {
-                    version = self.step_version(&stage_id, &version, d);
                 } else {
                     tab = (tab as i32 + d).rem_euclid(scores::TABS.len() as i32) as usize;
                     sel = 0;
@@ -3183,10 +3179,6 @@ impl Game {
             }
             hub::Input::Pick(k) if scores::has_mode(tab) && k == scores::MODE_ROW => {
                 players = step_players(players, 1);
-                self.sfx(ctx, "cursor");
-            }
-            hub::Input::Pick(k) if tab == scores::WORLD && k == scores::VERSION_ROW => {
-                version = self.step_version(&stage_id, &version, 1);
                 self.sfx(ctx, "cursor");
             }
             hub::Input::Pick(k) if tab == scores::MINE => {
@@ -3216,7 +3208,7 @@ impl Game {
             }
             hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
         }
-        State::Scores { tab, sel, stage, version, players }
+        State::Scores { tab, sel, stage, players }
     }
 
     fn draw_hub(&self, ctx: &Ctx, list: &mut DrawList) {
@@ -3246,8 +3238,8 @@ impl Game {
                 let (range, title) = records::book(tab);
                 (lang.get(title), &records::TABS[range.clone()], tab - range.start, sel, r, d, None)
             }
-            State::Scores { tab, sel, stage, ref version, players } => {
-                let (r, d) = self.score_rows(ctx, tab, stage, version, players);
+            State::Scores { tab, sel, stage, players } => {
+                let (r, d) = self.score_rows(ctx, tab, stage, players);
                 (lang.get("ui.scores"), &scores::TABS[..], tab, sel, r, d, None)
             }
             State::Controls { tab, sel, wait, .. } => {
@@ -3526,7 +3518,7 @@ impl Game {
                         self.hub_toast.1 = 0.0;
                         self.slots = profiles::all_slots(&ctx.root);
                         let stage = self.stage_ids.iter().position(|s| *s == self.world.map_id).unwrap_or(0);
-                        State::Scores { tab: scores::MINE, sel: hub::TABS_ROW, stage, version: String::new(), players: 1 }
+                        State::Scores { tab: scores::MINE, sel: hub::TABS_ROW, stage, players: 1 }
                     }
                     Some(TitleItem::Collection) => {
                         self.sfx(ctx, "confirm");
@@ -3843,7 +3835,7 @@ impl Game {
             State::Gallery { wing, from_title } => self.update_gallery(ctx, nav, wing, from_title, dt),
             State::Coop { sel } => self.update_coop_menu(ctx, nav, sel),
             State::Lobby { sel } => self.update_lobby(ctx, nav, sel),
-            State::Scores { tab, sel, stage, version, players } => self.update_scores(ctx, nav, (tab, sel, stage), version, players),
+            State::Scores { tab, sel, stage, players } => self.update_scores(ctx, nav, (tab, sel, stage), players),
             State::Controls { tab, sel, wait, from_title } => self.update_controls(ctx, nav, tab, sel, wait, from_title, dt),
             State::About { mut sel, toast } => {
                 let toast = (toast - dt).max(0.0);

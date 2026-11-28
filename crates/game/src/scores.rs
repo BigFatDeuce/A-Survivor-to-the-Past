@@ -20,7 +20,6 @@ pub const WORLD: usize = 2;
 /// classement par nombre de joueurs) ; onglet Monde, troisieme ligne : choix de la version.
 pub const STAGE_ROW: usize = 0;
 pub const MODE_ROW: usize = 1;
-pub const VERSION_ROW: usize = 2;
 /// Joueurs par partie : 1 (solo) a 4 (coop).
 pub const MAX_PLAYERS: usize = 4;
 
@@ -30,8 +29,7 @@ const BRONZE: Color = rgb(222, 150, 96);
 /// Lignes de reglage en tete de liste.
 pub fn head(tab: usize) -> usize {
     match tab {
-        WORLD => 3,
-        MINE => 2,
+        WORLD | MINE => 2,
         _ => 1,
     }
 }
@@ -88,8 +86,6 @@ pub struct View<'a> {
     /// Titres offerts a la Grande Fee (dans l'ordre de `meta.ron`).
     pub titles: &'a [String],
     pub board: &'a (crate::online::BoardKey, Status<Board>),
-    /// Version demandee (vide : la plus recente du serveur).
-    pub version: &'a str,
     /// Joueurs : 1 (solo) ou 2 a 4 (coop).
     pub players: usize,
 }
@@ -124,7 +120,7 @@ impl View<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn detail(&self, character: &str, time: f32, kills: u32, level: Option<u32>, difficulty: usize, won: bool, version: &str) -> String {
+    fn detail(&self, character: &str, time: f32, kills: u32, level: Option<u32>, difficulty: usize, won: bool) -> String {
         let mut s = self
             .lang
             .get("ui.score_detail")
@@ -138,19 +134,16 @@ impl View<'_> {
         if won {
             s.push_str(&format!(" - {}", self.lang.get("ui.score_won")));
         }
-        if !version.is_empty() {
-            s.push_str(&format!(" - v{version}"));
-        }
         s
     }
 
     fn record_detail(&self, r: &ScoreRecord) -> String {
-        let d = self.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won, &r.version);
+        let d = self.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won);
         self.with_team(&r.team.join(TEAM_SEP), d)
     }
 
-    fn entry_detail(&self, e: &Entry, version: &str) -> String {
-        let d = self.with_team(&e.name, self.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, version));
+    fn entry_detail(&self, e: &Entry) -> String {
+        let d = self.with_team(&e.name, self.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won));
         match self.titles.get((e.title as usize).wrapping_sub(1)) {
             Some(t) => format!("{} - {d}", crate::shop::titled_name(e.title, t)),
             None => d,
@@ -160,18 +153,7 @@ impl View<'_> {
     /// Classement en ligne du stage choisi, s'il correspond a la demande.
     pub fn board(&self) -> Option<&Status<Board>> {
         let (key, status) = self.board;
-        (key.0 == self.stage && key.1 == self.version && key.2 == self.players).then_some(status)
-    }
-
-    /// Version affichee dans l'onglet Monde.
-    pub fn shown_version(&self) -> String {
-        if !self.version.is_empty() {
-            return self.version.to_string();
-        }
-        match self.board() {
-            Some(Status::Done(b)) => b.version.clone(),
-            _ => "...".into(),
-        }
+        (key.0 == self.stage && key.1 == self.players).then_some(status)
     }
 }
 
@@ -241,13 +223,6 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
             }
         }
         _ => {
-            rows.push(Row {
-                label: l.get("ui.version").to_string(),
-                value: format!("◀ {} ▶", v.shown_version()),
-                value_color: Some(GOLD),
-                ..Default::default()
-            });
-            details.push(l.get("ui.version_hint").to_string());
             match v.board() {
                 Some(Status::Done(b)) if b.scores.is_empty() => empty(&mut rows, &mut details, "ui.no_scores_world"),
                 Some(Status::Done(b)) => {
@@ -260,7 +235,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                             label_color: Some(if e.won { WON } else { LOST }),
                             ..Default::default()
                         });
-                        details.push(v.entry_detail(e, &b.version));
+                        details.push(v.entry_detail(e));
                     }
                 }
                 Some(Status::Failed(_)) => empty(&mut rows, &mut details, "ui.online_failed"),

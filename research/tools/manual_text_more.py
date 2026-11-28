@@ -5,8 +5,7 @@ T_MORE = {
     "de": dict(
         file="Handbuch",
         booklet="SPIELANLEITUNG",
-        cover_note="Inoffizielles, kostenloses und nicht kommerzielles Fan-Spiel",
-        version="Version {v}",
+        cover_note="Inoffizielles, kostenloses und nicht kommerzielles Fan-Spiel",
         notice_h="Vor dem Spielen",
         notice=[
             "Danke, dass du dich für **A Survivor to the Past** entschieden hast. Dieses Heft erklärt alles, was du "
@@ -15,8 +14,7 @@ T_MORE = {
             "**A Survivor to the Past** ist ein **inoffizielles**, kostenloses und nicht kommerzielles Fan-Spiel, von "
             "Fans zum Spaß gemacht. Es wird von Nintendo weder produziert noch genehmigt oder unterstützt. *The Legend "
             "of Zelda* und *A Link to the Past* sind Marken von Nintendo; die originalen Sprites, Musik und Klänge "
-            "gehören Nintendo. Die Autoren der Sprite-Sheets werden in der Datei CREDITS.md genannt.",
-            "Dieses Heft entspricht Version **{v}** des Spiels. Es wird mit jeder neuen Version aktualisiert.",
+            "gehören Nintendo. Die Autoren der Sprite-Sheets werden in der Datei CREDITS.md genannt.",
         ],
         needs_h="Was du brauchst",
         needs=[
@@ -256,8 +254,7 @@ T_MORE = {
             ("ui.scores_mine", "Deine fünf besten Läufe auf der gewählten Stage. Bestätige einen Lauf, um ihn zu veröffentlichen."),
             ("ui.scores_players", "Die beste Punktzahl jedes Spielers an diesem Computer: wer ist der Beste im Haus?"),
             ("ui.score_mode", "Solo oder Koop mit 2, 3 oder 4 Spielern: jede Spielerzahl hat ihre eigenen Bestenlisten."),
-            ("ui.scores_world", "Die weltweiten Top 100 der Stage, für die neueste Version des Spiels (Links/Rechts auf "
-                                "„Version“, um ältere zu sehen)."),
+            ("ui.scores_world", "Die weltweiten Top 100 der Stage, solo oder im Koop."),
         ],
         publish_h="Eine Punktzahl veröffentlichen",
         publish=[
@@ -267,8 +264,7 @@ T_MORE = {
             "Schwierigkeit). Es werden keine persönlichen Daten verlangt. Die Bestenliste wird nur kontaktiert, wenn du "
             "den Reiter Welt öffnest oder eine Punktzahl veröffentlichst.",
             "Ein Koop-Lauf wird unter den Namen des ganzen Teams veröffentlicht; jeder Spieler des Teams kann ihn einmal "
-            "senden.",
-            "Die Bestenlisten der Versionen 0.x werden mit Erscheinen von Version 1.0 zurückgesetzt.",
+            "senden.",
         ],
         ch_bestiary="10. Bestiarium von Hyrule",
         bestiary_intro="Die Kreaturen, denen du begegnen wirst. Trau den Zahlen nicht zu sehr: Schwierigkeit und Siegel "
@@ -301,8 +297,7 @@ T_MORE = {
     "es": dict(
         file="Manual",
         booklet="MANUAL DE INSTRUCCIONES",
-        cover_note="Fan game no oficial, gratuito y sin fines comerciales",
-        version="Versión {v}",
+        cover_note="Fan game no oficial, gratuito y sin fines comerciales",
         notice_h="Antes de jugar",
         notice=[
             "Gracias por elegir **A Survivor to the Past**. Este manual explica todo lo que necesitas saber para "
@@ -310,8 +305,7 @@ T_MORE = {
             "**A Survivor to the Past** es un fan game **no oficial**, gratuito y sin fines comerciales, hecho por fans "
             "por diversión. No está producido, aprobado ni respaldado por Nintendo. *The Legend of Zelda* y *A Link to "
             "the Past* son marcas de Nintendo; los sprites, la música y los sonidos originales le pertenecen. Los "
-            "autores de las hojas de sprites aparecen en el archivo CREDITS.md.",
-            "Este manual corresponde a la versión **{v}** del juego. Se actualiza con cada nueva versión.",
+            "autores de las hojas de sprites aparecen en el archivo CREDITS.md.",
         ],
         needs_h="Lo que necesitas",
         needs=[
@@ -547,8 +541,7 @@ T_MORE = {
             ("ui.scores_mine", "Tus cinco mejores partidas en el nivel elegido. Confirma una partida para publicarla."),
             ("ui.scores_players", "La mejor puntuación de cada jugador de este ordenador: ¿quién es el mejor de la casa?"),
             ("ui.score_mode", "Solo, o cooperativo con 2, 3 o 4 jugadores: cada número de jugadores tiene sus propias clasificaciones."),
-            ("ui.scores_world", "El top 100 mundial del nivel, para la última versión del juego (Izquierda/Derecha sobre "
-                                "«Versión» para ver las anteriores)."),
+            ("ui.scores_world", "El top 100 mundial del nivel, en solitario o en cooperativo."),
         ],
         publish_h="Publicar una puntuación",
         publish=[
@@ -558,8 +551,7 @@ T_MORE = {
             "personaje, dificultad). No se piden datos personales. La clasificación solo se contacta cuando abres la "
             "pestaña Mundo o publicas una puntuación.",
             "Una partida cooperativa se publica con los nombres de todo el equipo; cualquier jugador del equipo puede "
-            "enviarla, una vez.",
-            "Las clasificaciones de las versiones 0.x se reiniciarán con la llegada de la versión 1.0.",
+            "enviarla, una vez.",
         ],
         ch_bestiary="10. Bestiario de Hyrule",
         bestiary_intro="Las criaturas que encontrarás. No te fíes demasiado de los números: la dificultad y los Sellos las "
@@ -592,8 +584,7 @@ T_MORE = {
     "it": dict(
         file="Manuale",
         booklet="LIBRETTO DI ISTRUZIONI",
-        cover_note="Fan game non ufficiale, gratuito e non commerciale",
-        version="Versione {v}",
+        cover_note="Fan game non ufficiale, gratuito e non commerciale",
         notice_h="Prima di giocare",
         notice=[
             "Grazie per aver scelto **A Survivor to the Past**. Questo libretto spiega tutto ciò che serve per "
@@ -602,8 +593,7 @@ T_MORE = {
             "**A Survivor to the Past** è un fan game **non ufficiale**, gratuito e non commerciale, fatto da fan per "
             "divertimento. Non è prodotto, approvato né sostenuto da Nintendo. *The Legend of Zelda* e *A Link to the "
             "Past* sono marchi di Nintendo; gli sprite, le musiche e i suoni originali le appartengono. Gli autori dei "
-            "fogli di sprite sono citati nel file CREDITS.md.",
-            "Questo libretto segue la versione **{v}** del gioco. Viene aggiornato a ogni nuova versione.",
+            "fogli di sprite sono citati nel file CREDITS.md.",
         ],
         needs_h="Cosa ti serve",
         needs=[
@@ -840,8 +830,7 @@ T_MORE = {
             ("ui.scores_mine", "Le tue cinque migliori partite nello stage scelto. Conferma una partita per pubblicarla."),
             ("ui.scores_players", "Il miglior punteggio di ogni giocatore di questo computer: chi è il migliore di casa?"),
             ("ui.score_mode", "Solo, o cooperativa a 2, 3 o 4 giocatori: ogni numero di giocatori ha le sue classifiche."),
-            ("ui.scores_world", "La top 100 mondiale dello stage, per l'ultima versione del gioco (Sinistra/Destra su "
-                                "«Versione» per vedere le precedenti)."),
+            ("ui.scores_world", "La top 100 mondiale dello stage, in singolo o in cooperativa."),
         ],
         publish_h="Pubblicare un punteggio",
         publish=[
@@ -851,8 +840,7 @@ T_MORE = {
             "personaggio, difficoltà). Non vengono chiesti dati personali. La classifica viene contattata solo quando "
             "apri la scheda Mondo o pubblichi un punteggio.",
             "Una partita in cooperativa viene pubblicata con i nomi di tutta la squadra; qualsiasi giocatore della "
-            "squadra può inviarla, una volta.",
-            "Le classifiche delle versioni 0.x verranno azzerate all'uscita della versione 1.0.",
+            "squadra può inviarla, una volta.",
         ],
         ch_bestiary="10. Bestiario di Hyrule",
         bestiary_intro="Le creature che incontrerai. Non fidarti troppo dei numeri: difficoltà e Sigilli le rendono più "
@@ -885,8 +873,7 @@ T_MORE = {
     "pt": dict(
         file="Manual",
         booklet="MANUAL DE INSTRUÇÕES",
-        cover_note="Fan game não oficial, gratuito e sem fins comerciais",
-        version="Versão {v}",
+        cover_note="Fan game não oficial, gratuito e sem fins comerciais",
         notice_h="Antes de jogar",
         notice=[
             "Obrigado por escolher **A Survivor to the Past**. Este manual explica tudo o que você precisa saber para "
@@ -894,8 +881,7 @@ T_MORE = {
             "**A Survivor to the Past** é um fan game **não oficial**, gratuito e sem fins comerciais, feito por fãs por "
             "diversão. Ele não é produzido, aprovado nem apoiado pela Nintendo. *The Legend of Zelda* e *A Link to the "
             "Past* são marcas da Nintendo; os sprites, músicas e sons originais pertencem a ela. Os autores das folhas "
-            "de sprites estão creditados no arquivo CREDITS.md.",
-            "Este manual acompanha a versão **{v}** do jogo. Ele é atualizado a cada nova versão.",
+            "de sprites estão creditados no arquivo CREDITS.md.",
         ],
         needs_h="O que você precisa",
         needs=[
@@ -1130,8 +1116,7 @@ T_MORE = {
             ("ui.scores_mine", "Suas cinco melhores partidas na fase escolhida. Confirme uma partida para publicá-la."),
             ("ui.scores_players", "A melhor pontuação de cada jogador deste computador: quem é o melhor da casa?"),
             ("ui.score_mode", "Solo, ou cooperativo com 2, 3 ou 4 jogadores: cada número de jogadores tem suas classificações."),
-            ("ui.scores_world", "O top 100 mundial da fase, para a última versão do jogo (Esquerda/Direita em "
-                                "“Versão” para ver as anteriores)."),
+            ("ui.scores_world", "O top 100 mundial da fase, solo ou em cooperativo."),
         ],
         publish_h="Publicar uma pontuação",
         publish=[
@@ -1141,8 +1126,7 @@ T_MORE = {
             "dificuldade). Nenhum dado pessoal é pedido. A classificação só é contatada quando você abre a aba Mundo "
             "ou publica uma pontuação.",
             "Uma partida cooperativa é publicada com os nomes de toda a equipe; qualquer jogador da equipe pode enviá-la, "
-            "uma vez.",
-            "As classificações das versões 0.x serão zeradas com a chegada da versão 1.0.",
+            "uma vez.",
         ],
         ch_bestiary="10. Bestiário de Hyrule",
         bestiary_intro="As criaturas que você vai encontrar. Não confie demais nos números: a dificuldade e os Selos as "
@@ -1175,8 +1159,7 @@ T_MORE = {
     "ja": dict(
         file="Manual",
         booklet="とりあつかい せつめいしょ",
-        cover_note="非公式・無料・非営利のファンゲーム",
-        version="バージョン {v}",
+        cover_note="非公式・無料・非営利のファンゲーム",
         notice_h="あそぶ まえに",
         notice=[
             "**A Survivor to the Past** をえらんでくれて、ありがとう。この説明書には、ハイラルの大群を生きのびるために"
@@ -1185,8 +1168,7 @@ T_MORE = {
             "**A Survivor to the Past** は、ファンが楽しみのために作った**非公式**・無料・非営利のファンゲームです。"
             "任天堂が制作・承認・支援したものではありません。*ゼルダの伝説* と *神々のトライフォース* は任天堂の"
             "商標であり、元のスプライト・音楽・効果音は任天堂のものです。スプライトシートの作者は CREDITS.md に"
-            "記載されています。",
-            "この説明書はゲームのバージョン **{v}** に対応しています。新しいバージョンのたびに更新されます。",
+            "記載されています。",
         ],
         needs_h="ひつような もの",
         needs=[
@@ -1410,8 +1392,7 @@ T_MORE = {
             ("ui.scores_mine", "選んだステージでの自分のベスト5。プレイを決定すると公開できます。"),
             ("ui.scores_players", "このコンピューターの各プレイヤーのベストスコア:家でいちばんはだれ?"),
             ("ui.score_mode", "ソロ、または2・3・4人のきょうりょく:人数ごとにランキングがあります。"),
-            ("ui.scores_world", "ステージの世界トップ100(最新バージョン)。「バージョン」で左右を押すと、前のバージョン"
-                                "も見られます。"),
+            ("ui.scores_world", "ステージの世界トップ100(ソロときょうりょくプレイ)。"),
         ],
         publish_h="スコアの こうかい",
         publish=[
@@ -1420,8 +1401,7 @@ T_MORE = {
             "送られるのは名前とプレイの内容だけです(ステージ、バージョン、スコア、タイム、敵の数、レベル、キャラクター、"
             "むずかしさ)。個人情報はたずねません。ランキングに接続するのは、せかいタブを開いたときとスコアを公開した"
             "ときだけです。",
-            "きょうりょくプレイは、チーム全員の名前で公開されます。チームのだれでも1回だけ送れます。",
-            "バージョン0.xのランキングは、バージョン1.0の公開時にリセットされます。",
+            "きょうりょくプレイは、チーム全員の名前で公開されます。チームのだれでも1回だけ送れます。",
         ],
         ch_bestiary="10. ハイラル モンスターずかん",
         bestiary_intro="出会うことになるモンスターたち。数字を信じすぎないように:むずかしさと封印で、もっとタフで危険に"

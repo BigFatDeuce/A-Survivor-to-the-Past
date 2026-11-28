@@ -1,4 +1,4 @@
-"""Paquets publies : dist/A-Survivor-to-the-Past-v<version>-<plateforme>.zip
+"""Paquets publies : dist/A-Survivor-to-the-Past-<plateforme>.zip
 
 Contenu (dossier « A Survivor to the Past/ ») : l'executable, data/, assets/gen/, assets/audio/,
 LICENSE, LISEZ-MOI / README et le livret d'instructions (PDF, regenere avant par make_manual.py).
@@ -31,8 +31,8 @@ REPO = "https://github.com/BigFatDeuce/A-Survivor-to-the-Past"
 DISCORD = "https://discord.gg/N8f62M2eaK"
 SITE = "https://a-survivor-to-the-past.holy-c.men/"
 
-README = """A Survivor to the Past - v{VERSION} (alpha)
-==========================================
+README = """A Survivor to the Past
+====================
 
 [English]  Unofficial, free and non-commercial fan game: a survivors-like in the world of
 A Link to the Past.
@@ -330,7 +330,8 @@ def main():
         executables.add(sh)
     if a.marker:
         (root / "data" / a.marker).write_text(VERSION, encoding="utf-8")
-    name = f"A-Survivor-to-the-Past-v{VERSION}-{plat}.zip"
+    # pas de numero de version dans le nom (1.0) : la mise a jour cherche la fin du nom (ASSET_SUFFIX)
+    name = f"A-Survivor-to-the-Past-{plat}.zip"
     zpath = out / name
     if zpath.exists():
         zpath.unlink()

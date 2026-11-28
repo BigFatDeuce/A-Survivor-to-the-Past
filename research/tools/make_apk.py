@@ -1,4 +1,4 @@
-"""Version Android : construit dist/A-Survivor-to-the-Past-v<version>-android.apk.
+"""Version Android : construit dist/A-Survivor-to-the-Past-android.apk.
 
 Le jeu (crates/game/src/main.rs) est compile en bibliotheque pour NativeActivity (crates/android, sans code
 Java) pour les telephones (arm64-v8a) et les emulateurs / Chromebook (x86_64). Les fichiers du jeu sont
@@ -161,7 +161,7 @@ def main():
     aligned = work / "aligned.apk"
     subprocess.run([str(tools / f"zipalign{EXE}"), "-f", "-p", "4", str(unsigned), str(aligned)], check=True)
     pw = key()
-    out = ROOT / "dist" / f"A-Survivor-to-the-Past-v{VERSION}-android.apk"
+    out = ROOT / "dist" / "A-Survivor-to-the-Past-android.apk"
     subprocess.run([str(tools / f"apksigner{BAT}"), "sign", "--ks", str(KEYSTORE), "--ks-key-alias", "astp",
                     "--ks-pass", f"file:{pw}", "--out", str(out), str(aligned)], check=True)
     subprocess.run([str(tools / f"apksigner{BAT}"), "verify", str(out)], check=True)

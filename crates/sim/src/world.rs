@@ -811,11 +811,16 @@ impl World {
         self.front(slot);
         if self.player.slot == slot {
             let p = &mut self.player;
+            let (was_alive, pos) = (p.alive, p.pos);
             p.gone = true;
             p.alive = false;
             p.swing = None;
             self.pending_levels = 0;
             self.pending_chests.clear();
+            // le dernier debout s'en va : c'est la defaite pour tous (sinon aucun bilan ne s'affiche)
+            if was_alive && !self.any_alive() {
+                self.events.push(Event::PlayerDied { pos, slot });
+            }
         }
         self.front(back);
     }

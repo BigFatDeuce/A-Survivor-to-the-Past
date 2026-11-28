@@ -55,9 +55,12 @@ pub const TABS_ROW: usize = usize::MAX;
 pub const GO_ROW: usize = usize::MAX - 1;
 
 /// Lignes visibles a la fois.
+/// panneau de detail : trois lignes de texte avec une marge egale en haut et en bas
+const DETAIL_H: f32 = 50.0;
+
 fn fit(view: Vec2) -> usize {
     let list_top = 40.0 + 28.0;
-    let list_bottom = view.y - 20.0 - 46.0 - 18.0;
+    let list_bottom = view.y - 20.0 - DETAIL_H - 18.0;
     (((list_bottom - list_top) / ROW_H).floor() as usize).max(3)
 }
 
@@ -72,7 +75,7 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool) -> L
     let tw = (w / ntabs.max(1) as f32).floor();
     let tabs = (0..ntabs).map(|k| (Vec2::new(x0 + k as f32 * tw, tab_y), Vec2::new(tw - 4.0, 20.0))).collect();
     let back_h = 20.0;
-    let detail_h = 46.0;
+    let detail_h = DETAIL_H;
     let list_top = tab_y + 28.0;
     let list_bottom = view.y - back_h - detail_h - 18.0;
     let fit = fit(view);
@@ -364,8 +367,11 @@ pub fn draw(
     list.rect(white, dp, ds, PANEL);
     frame_rect(list, white, dp + Vec2::splat(1.0), ds - Vec2::splat(2.0), with_alpha(GOLD, 0.5));
     list.probe_panel(dp, ds, "detail");
-    let mut y = dp.y + 5.0;
-    for line in wrap(main, detail, ds.x - 16.0, 1.0).iter().take(3) {
+    // bloc de 1 a 3 lignes centre verticalement dans le panneau
+    let lines = wrap(main, detail, ds.x - 16.0, 1.0);
+    let n = lines.len().min(3);
+    let mut y = mid_y(main, dp.y, ds.y, 1.0) - ((n.max(1) - 1) as f32 * 13.0 * 0.5).floor();
+    for line in lines.iter().take(3) {
         text(list, main, line, Vec2::new(dp.x + 8.0, y), 1.0, SOFT, Align::Left);
         y += 13.0;
     }

@@ -37,10 +37,6 @@ pub struct Entry {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Board {
-    pub version: String,
-    /// Versions qui ont des scores (de la plus recente a la plus ancienne).
-    #[serde(default)]
-    pub versions: Vec<String>,
     #[serde(default)]
     pub scores: Vec<Entry>,
 }
@@ -125,8 +121,8 @@ pub enum Status<T> {
     Failed(String),
 }
 
-/// Classement demande : stage, version (vide : la plus recente), joueurs (1 : solo, 2 a 4 : coop).
-pub type BoardKey = (String, String, usize);
+/// Classement demande : stage, joueurs (1 : solo, 2 a 4 : coop). Toutes versions confondues depuis la 1.0.
+pub type BoardKey = (String, usize);
 /// Dernier classement demande et son etat.
 type BoardSlot = Mutex<(BoardKey, Status<Board>)>;
 
@@ -139,7 +135,7 @@ pub struct Online {
 
 impl Default for Online {
     fn default() -> Self {
-        Online { board: Arc::new(Mutex::new(((String::new(), String::new(), 1), Status::Idle))), submit: Arc::new(Mutex::new(Status::Idle)), cloud: Arc::new(Mutex::new((CloudOp::Fetch, Status::Idle))) }
+        Online { board: Arc::new(Mutex::new(((String::new(), 1), Status::Idle))), submit: Arc::new(Mutex::new(Status::Idle)), cloud: Arc::new(Mutex::new((CloudOp::Fetch, Status::Idle))) }
     }
 }
 
@@ -152,20 +148,19 @@ fn enc(s: &str) -> String {
 impl Online {
     /// Classement demande et son etat.
     pub fn board(&self) -> (BoardKey, Status<Board>) {
-        self.board.lock().map(|g| g.clone()).unwrap_or(((String::new(), String::new(), 1), Status::Idle))
+        self.board.lock().map(|g| g.clone()).unwrap_or(((String::new(), 1), Status::Idle))
     }
 
-    /// Demande le classement d'un stage (version vide : la plus recente du serveur ; `players` : 1 solo,
-    /// 2 a 4 coop).
-    pub fn fetch(&self, map: &str, version: &str, players: usize) {
-        let key = (map.to_string(), version.to_string(), players);
+    /// Demande le classement d'un stage (`players` : 1 solo, 2 a 4 coop).
+    pub fn fetch(&self, map: &str, players: usize) {
+        let key = (map.to_string(), players);
         if let Ok(mut g) = self.board.lock() {
             if g.0 == key && matches!(g.1, Status::Busy | Status::Done(_)) {
                 return;
             }
             *g = (key.clone(), Status::Busy);
         }
-        let url = format!("{}/api/scores?map={}&version={}&players={players}", base(), enc(map), enc(version));
+        let url = format!("{}/api/scores?map={}&players={players}", base(), enc(map));
         let slot = self.board.clone();
         get_json::<Board>(url, move |r| {
             if let Ok(mut g) = slot.lock() {
@@ -180,9 +175,9 @@ impl Online {
     }
 
     /// Essais de l'interface : classement fictif.
-    pub fn force(&self, map: &str, version: &str, players: usize, status: Status<Board>) {
+    pub fn force(&self, map: &str, players: usize, status: Status<Board>) {
         if let Ok(mut g) = self.board.lock() {
-            *g = ((map.to_string(), version.to_string(), players), status);
+            *g = ((map.to_string(), players), status);
         }
     }
 
@@ -472,7 +467,7 @@ mod tests {
         wait(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
         let st = o.submit_status();
         assert!(matches!(&st, Status::Done(r) if r.rank.is_some()), "{st:?}");
-        o.fetch("lost_woods", "", 1);
+        o.fetch("lost_woods", 1);
         wait(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let (_, b) = o.board();
         let Status::Done(b) = b else { panic!("{b:?}") };

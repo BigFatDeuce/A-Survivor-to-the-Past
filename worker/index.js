@@ -1,8 +1,7 @@
 // Classement en ligne d'A Survivor to the Past (Cloudflare Worker + base D1).
 //
-//   GET  /api/scores?map=<stage>&version=<x.y.z|vide>&players=<1-4>
-//                                                       -> top 100 du stage pour cette version
-//                                                         (vide : la derniere version du jeu) ;
+//   GET  /api/scores?map=<stage>&players=<1-4>         -> top 100 du stage, toutes versions confondues
+//                                                         depuis la 1.0 (`version` ignore) ;
 //                                                         players : solo (1, par defaut) ou coop (2 a 4)
 //   POST /api/scores  (JSON)                            -> publie un score, renvoie son rang ; coop :
 //                                                         players, team (pseudos), character (liste)
@@ -90,6 +89,11 @@ function versionAllowed(v, latest) {
   return !(parseVersion(latest)[0] >= 1 && parseVersion(v)[0] === 0);
 }
 
+/// Cle du cache d'un classement (`v1` : un seul classement pour toutes les versions depuis la 1.0).
+function boardKey(map, players) {
+  return new Request(`https://cache.local/scores/v1?map=${map}&players=${players}`);
+}
+
 function stages(env) {
   return (env.STAGES || "").split(",").map((s) => s.trim()).filter(Boolean);
 }
@@ -115,18 +119,15 @@ async function ipHash(request, env) {
 function multAllowed(mult, difficulty, env) {
   const list = (v) => (v || "").split(",").filter((x) => x.trim() !== "").map(Number);
   if (!list(env.DIFF_MULTS).length) return true;
-  // LEGACY_* : bareme d'avant la 1.0 (le jeu 0.9 envoie encore ses parties) ; a retirer a la sortie de la 1.0
-  return [[env.DIFF_MULTS, env.SEAL_BONUSES], [env.LEGACY_DIFF_MULTS, env.LEGACY_SEAL_BONUSES]].some(([dv, sv]) => {
-    const d = list(dv)[difficulty];
-    if (d === undefined) return false;
-    const seals = list(sv);
-    for (let set = 0; set < 1 << seals.length; set++) {
-      let sum = 0;
-      seals.forEach((b, i) => { if (set & (1 << i)) sum += b; });
-      if (Math.abs(mult - d * (1 + sum)) <= 1e-4) return true;
-    }
-    return false;
-  });
+  const d = list(env.DIFF_MULTS)[difficulty];
+  if (d === undefined) return false;
+  const seals = list(env.SEAL_BONUSES);
+  for (let set = 0; set < 1 << seals.length; set++) {
+    let sum = 0;
+    seals.forEach((b, i) => { if (set & (1 << i)) sum += b; });
+    if (Math.abs(mult - d * (1 + sum)) <= 1e-4) return true;
+  }
+  return false;
 }
 
 /// Score de la partie, calcule comme dans le jeu (profile::score) : chaque ennemi vaut 10 x son poids de vie
@@ -214,31 +215,23 @@ function check(s, env) {
 
 async function board(request, env, url) {
   const map = url.searchParams.get("map") || "";
-  let version = url.searchParams.get("version") || "";
   const players = Number(url.searchParams.get("players") || "1");
   if (!ID_RE.test(map)) return refuse("bad_request");
   if (!Number.isInteger(players) || players < 1 || players > MAX_PLAYERS) return refuse("bad_request");
   // stages du jeu seulement : sinon chaque nom invente contourne le cache et interroge la base
   const known = stages(env);
   if (known.length && !known.includes(map)) return refuse("bad_request");
-  const latest = env.LATEST;
-  if (!version) version = latest;
-  if (!versionAllowed(version, latest)) return refuse("bad_request");
   // lecture mise en cache une minute (dans chaque centre de donnees)
   const cache = caches.default;
-  const key = new Request(`https://cache.local/scores?map=${map}&version=${version}&players=${players}&latest=${latest}`);
+  const key = boardKey(map, players);
   const hit = await cache.match(key);
   if (hit) return hit;
   const rows = await env.DB.prepare(
     `SELECT name, score, character, time, kills, won, difficulty, title FROM (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
-       FROM scores WHERE map = ?1 AND version = ?2 AND players = ?3
+       FROM scores WHERE map = ?1 AND players = ?2
      ) WHERE rn = 1 ORDER BY score DESC, created ASC LIMIT 100`
-  ).bind(map, version, players).all();
-  const vers = await env.DB.prepare(`SELECT DISTINCT version FROM scores WHERE map = ?1`).bind(map).all();
-  const versions = [...new Set([latest, ...vers.results.map((r) => r.version)])]
-    .filter((v) => versionAllowed(v, latest))
-    .sort((a, b) => cmpVersion(b, a));
+  ).bind(map, players).all();
   const scores = rows.results.map((r, i) => ({
     rank: i + 1,
     name: r.name,
@@ -250,7 +243,8 @@ async function board(request, env, url) {
     difficulty: r.difficulty,
     title: r.title || 0,
   }));
-  const res = json({ map, version, players, versions, scores }, 200, { "Cache-Control": "public, max-age=60" });
+  // `version` et `versions` vides : les jeux 0.9 attendent encore ces champs
+  const res = json({ map, version: "", players, versions: [], scores }, 200, { "Cache-Control": "public, max-age=60" });
   await cache.put(key, res.clone());
   return res;
 }
@@ -284,16 +278,16 @@ async function submit(request, env) {
     db.prepare(`DELETE FROM submits WHERE created < ?1`).bind(now - 86400),
   ]);
   const dup = await db
-    .prepare(`SELECT id FROM scores WHERE map = ?1 AND version = ?2 AND lower(name) = lower(?3) AND score = ?4 AND kills = ?5 AND abs(time - ?6) < 0.01 AND players = ?7`)
-    .bind(s.map, s.version, name, s.score, s.kills, s.time, players)
+    .prepare(`SELECT id FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score = ?3 AND kills = ?4 AND abs(time - ?5) < 0.01 AND players = ?6`)
+    .bind(s.map, name, s.score, s.kills, s.time, players)
     .first();
   if (dup) return refuse("duplicate", 409);
   // Partie qui ne resterait pas (le pseudo a deja KEEP_PER_NAME parties au moins aussi bonnes) :
   // rien n'est ecrit. Avant, elle etait inseree puis effacee aussitot, donc jamais comptee par la
   // limite d'envois : des envois sans fin de parties faibles faisaient autant d'ecritures en base.
   const kept = await db
-    .prepare(`SELECT COUNT(*) AS n FROM scores WHERE map = ?1 AND version = ?2 AND lower(name) = lower(?3) AND score >= ?4 AND players = ?5`)
-    .bind(s.map, s.version, name, s.score, players)
+    .prepare(`SELECT COUNT(*) AS n FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score >= ?3 AND players = ?4`)
+    .bind(s.map, name, s.score, players)
     .first();
   if ((kept?.n || 0) < KEEP_PER_NAME) await db.batch([
     db
@@ -308,10 +302,10 @@ async function submit(request, env) {
         `DELETE FROM scores WHERE id IN (
            SELECT id FROM (
              SELECT id, ROW_NUMBER() OVER (ORDER BY score DESC, created ASC) AS rn
-             FROM scores WHERE map = ?1 AND version = ?2 AND lower(name) = lower(?3) AND players = ?5
-           ) WHERE rn > ?4)`
+             FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND players = ?4
+           ) WHERE rn > ?3)`
       )
-      .bind(s.map, s.version, name, KEEP_PER_NAME, players),
+      .bind(s.map, name, KEEP_PER_NAME, players),
     // empreintes d'adresse effacees au bout de 30 jours
     db.prepare(`UPDATE scores SET ip = '' WHERE ip != '' AND created < ?1`).bind(now - 30 * 86400),
   ]);
@@ -322,15 +316,15 @@ async function submit(request, env) {
          SELECT k, score, created FROM (
            SELECT lower(name) AS k, score, created,
                   ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
-           FROM scores WHERE map = ?1 AND version = ?2 AND players = ?4
+           FROM scores WHERE map = ?1 AND players = ?3
          ) WHERE rn = 1
        )
-       SELECT COUNT(*) AS n FROM best, (SELECT score AS s, created AS c FROM best WHERE k = lower(?3)) AS me
+       SELECT COUNT(*) AS n FROM best, (SELECT score AS s, created AS c FROM best WHERE k = lower(?2)) AS me
        WHERE best.score > me.s OR (best.score = me.s AND best.created < me.c)`
     )
-    .bind(s.map, s.version, name, players)
+    .bind(s.map, name, players)
     .first();
-  await caches.default.delete(new Request(`https://cache.local/scores?map=${s.map}&version=${s.version}&players=${players}&latest=${env.LATEST}`));
+  await caches.default.delete(boardKey(s.map, players));
   return json({ ok: true, rank: (better?.n || 0) + 1 });
 }
 

@@ -106,7 +106,7 @@ PAGE = """<!doctype html>
   <p id="tip"></p>
   <button id="start" hidden>Play</button>
   <p id="note"></p>
-  <p class="small"><a href="../">a-survivor-to-the-past</a> · v{v}</p>
+  <p class="small"><a href="../">a-survivor-to-the-past</a></p>
 </div>
 <script type="module" src="play.js?v={v}"></script>
 </body>

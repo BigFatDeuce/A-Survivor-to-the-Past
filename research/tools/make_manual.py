@@ -540,7 +540,7 @@ def build(lang, atlas):
     row = "".join(b.sprite(s, max_mm=14, k=0.8) for s in ("soldier_green", "moblin", "link", "lynel", "stalfos"))
     b.add(f'<div class="cover"><div class="frame"></div><div class="frame2"></div><div class="logo">{logo}</div>'
           f'<div class="name">{name1}{name2}</div><div class="band">{t["booklet"]}</div>'
-          f'<div class="ver">{t["version"].format(v=v)}</div><div class="row">{row}</div>'
+          f'<div class="row">{row}</div>'
           f'<div class="note">{t["cover_note"]}</div></div>', "fullpage")
 
     # avant de jouer

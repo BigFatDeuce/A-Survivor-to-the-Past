@@ -41,6 +41,8 @@ const REPLACED_DIRS: [&str; 2] = ["data", "assets"];
 /// Taille maximale acceptee pour l'archive et pour chaque fichier extrait.
 const MAX_SIZE: u64 = 1 << 30;
 const UPDATE_DIR: &str = ".update";
+/// Marqueur pose pendant le remplacement des fichiers (voir `apply`).
+const APPLYING: &str = "applying";
 
 /// Reglage du joueur.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -392,14 +394,19 @@ fn extract(zip_path: &Path, dest: &Path) -> Result<(), String> {
 pub fn launch_pending(root: &Path) -> bool {
     let up = root.join(UPDATE_DIR);
     let exe = up.join("new").join(PACKAGE_EXE);
-    if !up.join("ready").is_file() || !exe.is_file() {
+    // `applying` : installation coupee en route (jeu tue, panne) : on la reprend
+    let resume = up.join(APPLYING).is_file();
+    if !(up.join("ready").is_file() || resume) || !exe.is_file() {
         return false;
     }
     match std::process::Command::new(&exe).arg("--apply-update").arg(root).current_dir(up.join("new")).spawn() {
         Ok(_) => true,
         Err(e) => {
             log::warn!("installateur de mise a jour : {e}");
-            let _ = fs::remove_dir_all(&up);
+            // une reprise garde son dossier : il contient la sauvegarde de l'ancienne version
+            if !resume {
+                let _ = fs::remove_dir_all(&up);
+            }
             false
         }
     }
@@ -409,7 +416,7 @@ pub fn launch_pending(root: &Path) -> bool {
 /// est peut-etre encore en train de se fermer).
 pub fn cleanup(root: &Path) {
     let up = root.join(UPDATE_DIR);
-    if !up.exists() || up.join("ready").exists() {
+    if !up.exists() || up.join("ready").exists() || up.join(APPLYING).exists() {
         return;
     }
     std::thread::spawn(move || {
@@ -455,19 +462,30 @@ pub fn apply(root: &Path) {
     let target = root.join(PACKAGE_EXE);
     // le marqueur part d'abord : pas de boucle si quelque chose echoue
     let _ = fs::remove_file(up.join("ready"));
+    // reprise d'une installation coupee : `old/` garde les originaux deja mis de cote
+    let resume = up.join(APPLYING).is_file();
     // (element de la racine, sauvegarde eventuelle) dans l'ordre des changements
     let mut done: Vec<(PathBuf, Option<PathBuf>)> = Vec::new();
     let result = (|| -> Result<(), String> {
         wait_unlocked(&target, Duration::from_secs(30))?;
-        let _ = fs::remove_dir_all(&old);
+        if !resume {
+            let _ = fs::remove_dir_all(&old);
+        }
         fs::create_dir_all(&old).map_err(|e| e.to_string())?;
+        fs::write(up.join(APPLYING), "").map_err(|e| e.to_string())?;
         let swap = |name: &str, src: &Path, copy: bool, done: &mut Vec<(PathBuf, Option<PathBuf>)>| -> Result<(), String> {
             let dst = root.join(name);
             let bak = old.join(name);
-            let had = dst.exists();
-            if had {
+            let had = if bak.exists() {
+                // deja mis de cote avant la coupure : ce qui est en place est une copie neuve, peut-etre partielle
+                remove_any(&dst).map_err(|e| format!("{name} : {e}"))?;
+                true
+            } else if dst.exists() {
                 fs::rename(&dst, &bak).map_err(|e| format!("{name} : {e}"))?;
-            }
+                true
+            } else {
+                false
+            };
             done.push((dst.clone(), had.then_some(bak)));
             if copy {
                 fs::copy(src, &dst).map(|_| ()).map_err(|e| format!("{name} : {e}"))
@@ -479,6 +497,7 @@ pub fn apply(root: &Path) {
         swap(PACKAGE_EXE, &new.join(PACKAGE_EXE), true, &mut done)?;
         for d in REPLACED_DIRS {
             let src = new.join(d);
+            // absent de `new/` a la reprise : deja deplace a sa place
             if src.is_dir() {
                 swap(d, &src, false, &mut done)?;
             }
@@ -508,6 +527,7 @@ pub fn apply(root: &Path) {
             }
         }
     }
+    let _ = fs::remove_file(up.join(APPLYING));
     let _ = fs::write(root.join("update.log"), log);
     let _ = std::process::Command::new(&target).current_dir(root).spawn();
 }
@@ -537,6 +557,37 @@ mod tests {
         }
         z.finish().unwrap();
         path
+    }
+
+    /// Installation coupee apres l'executable et avant les donnees : la reprise finit le travail sans
+    /// perdre la sauvegarde de l'ancienne version.
+    #[test]
+    fn apply_resumes_after_interruption() {
+        let root = std::env::temp_dir().join(format!("astp_resume_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (up, new, old) = (root.join(UPDATE_DIR), root.join(UPDATE_DIR).join("new"), root.join(UPDATE_DIR).join("old"));
+        for d in [&new.join("data"), &old.join("data"), &old] {
+            fs::create_dir_all(d).unwrap();
+        }
+        fs::write(new.join(PACKAGE_EXE), "exe2").unwrap();
+        fs::write(new.join("data").join("v"), "2").unwrap();
+        fs::write(new.join("LISEZMOI.txt"), "2").unwrap();
+        // etat a la coupure : ancien exe et anciennes donnees mis de cote, nouvel exe copie a moitie
+        fs::write(old.join(PACKAGE_EXE), "exe1").unwrap();
+        fs::write(old.join("data").join("v"), "1").unwrap();
+        fs::write(root.join(PACKAGE_EXE), "ex").unwrap();
+        fs::write(root.join("LISEZMOI.txt"), "1").unwrap();
+        fs::write(up.join(APPLYING), "").unwrap();
+        apply(&root);
+        let read = |p: PathBuf| fs::read_to_string(p).unwrap();
+        assert_eq!(read(root.join(PACKAGE_EXE)), "exe2");
+        assert_eq!(read(root.join("data").join("v")), "2");
+        assert_eq!(read(root.join("LISEZMOI.txt")), "2");
+        assert_eq!(read(old.join(PACKAGE_EXE)), "exe1", "sauvegarde gardee");
+        assert_eq!(read(old.join("data").join("v")), "1");
+        assert!(!up.join(APPLYING).exists());
+        assert!(read(root.join("update.log")).contains("ok"));
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// Une archive qui tente d'ecrire hors du dossier de mise a jour est refusee en entier ;

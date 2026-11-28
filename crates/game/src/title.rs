@@ -383,7 +383,6 @@ pub fn draw_title(
     // pied de page
     let fy = view.y - 16.0;
     text(list, main, lang.get("ui.fangame"), Vec2::new(l.left - 6.0, fy), 1.0, [1.0, 1.0, 1.0, 0.85], Align::Left);
-    text(list, main, &format!("v{VERSION}"), Vec2::new(view.x - 10.0, fy), 1.0, [1.0, 1.0, 1.0, 0.85], Align::Right);
     // ouverture en fondu
     if t < 0.6 {
         list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.0, 1.0 - t / 0.6]);

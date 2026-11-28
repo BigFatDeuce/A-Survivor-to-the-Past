@@ -9,7 +9,6 @@ T = {
         file="Manuel",
         booklet="LIVRET D'INSTRUCTIONS",
         cover_note="Fan game non officiel, gratuit et non commercial",
-        version="Version {v}",
         notice_h="Avant de jouer",
         notice=[
             "Merci d'avoir choisi **A Survivor to the Past**. Ce livret vous explique tout ce qu'il faut savoir pour "
@@ -19,7 +18,6 @@ T = {
             "pour le plaisir. Il n'est ni produit, ni approuvé, ni soutenu par Nintendo. *The Legend of Zelda* et "
             "*A Link to the Past* sont des marques de Nintendo ; les sprites, musiques et sons d'origine leur "
             "appartiennent. Les auteurs des planches de sprites sont crédités dans le fichier CREDITS.md.",
-            "Ce livret suit la version **{v}** du jeu. Il est mis à jour à chaque nouvelle version.",
         ],
         needs_h="Ce qu'il vous faut",
         needs=[
@@ -269,8 +267,7 @@ T = {
             ("ui.scores_mine", "Vos cinq meilleures parties sur le stage choisi. Validez une partie pour la publier."),
             ("ui.scores_players", "Le meilleur score de chaque joueur de cet ordinateur : qui est le meilleur de la maison ?"),
             ("ui.score_mode", "Solo, ou coop à 2, 3 ou 4 joueurs : chaque nombre de joueurs a ses propres classements."),
-            ("ui.scores_world", "Le top 100 mondial du stage, pour la dernière version du jeu (Gauche/Droite sur « Version » "
-                                "pour voir les anciennes)."),
+            ("ui.scores_world", "Le top 100 mondial du stage, en solo ou en coop."),
         ],
         publish_h="Publier un score",
         publish=[
@@ -281,7 +278,6 @@ T = {
             "ouvrez l'onglet Monde ou publiez un score.",
             "Une partie en coop se publie sous les pseudos de toute l'équipe ; n'importe quel joueur de l'équipe peut "
             "l'envoyer, une seule fois.",
-            "Les classements des versions 0.x seront remis à zéro à la sortie de la version 1.0.",
         ],
         # 10. Bestiaire
         ch_bestiary="10. Bestiaire d'Hyrule",
@@ -317,7 +313,6 @@ T = {
         file="Manual",
         booklet="INSTRUCTION BOOKLET",
         cover_note="Unofficial, free and non-commercial fan game",
-        version="Version {v}",
         notice_h="Before you play",
         notice=[
             "Thank you for choosing **A Survivor to the Past**. This booklet explains everything you need to know to "
@@ -326,7 +321,6 @@ T = {
             "It is not produced, approved or endorsed by Nintendo. *The Legend of Zelda* and *A Link to the Past* "
             "are trademarks of Nintendo; the original sprites, music and sounds belong to them. The authors of the "
             "sprite sheets are credited in the CREDITS.md file.",
-            "This booklet matches version **{v}** of the game. It is updated with every new version.",
         ],
         needs_h="What you need",
         needs=[
@@ -558,8 +552,7 @@ T = {
             ("ui.scores_mine", "Your five best runs on the chosen stage. Confirm a run to publish it."),
             ("ui.scores_players", "The best score of each player on this computer: who's the best in the house?"),
             ("ui.score_mode", "Solo, or co-op with 2, 3 or 4 players: each number of players has its own leaderboards."),
-            ("ui.scores_world", "The world top 100 of the stage, for the latest version of the game (Left/Right on "
-                                "“Version” to see older ones)."),
+            ("ui.scores_world", "The world top 100 of the stage, solo or co-op."),
         ],
         publish_h="Publishing a score",
         publish=[
@@ -569,7 +562,6 @@ T = {
             "No personal data is asked for. The leaderboard is only contacted when you open the World tab or publish "
             "a score.",
             "A co-op run is published under the names of the whole team; any player of the team can send it, once.",
-            "The leaderboards of versions 0.x will be reset when version 1.0 comes out.",
         ],
         ch_bestiary="10. Bestiary of Hyrule",
         bestiary_intro="The creatures you will meet. Don't trust the numbers too much: difficulty and Seals make them tougher "

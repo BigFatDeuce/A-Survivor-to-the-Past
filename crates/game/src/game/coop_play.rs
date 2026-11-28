@@ -235,6 +235,7 @@ impl Game {
     /// Lancement (par l'hote, ou recu) : la meme partie dans tous les jeux.
     pub(super) fn start_coop(&mut self, ctx: &mut Ctx, start: coop::Start) {
         let Some(slot) = self.coop.as_ref().map(|s| s.slot) else { return };
+        self.coop_press = (false, false);
         let Some(me) = start.heroes.iter().position(|h| h.slot == slot) else {
             // arrive pendant le lancement : la partie part sans ce joueur
             log::warn!("coop : partie lancee sans ce joueur");
@@ -344,6 +345,11 @@ impl Game {
             self.on_events(ctx);
         } else {
             let mut stalled = true;
+            // lu a chaque pas du moteur : un appui bref n'est pas perdu si le reseau fait attendre, et le
+            // rattrapage (deux pas d'un coup) ne le compte qu'une fois
+            let now = if matches!(self.state, State::Playing) { self.read_input(ctx) } else { PlayerInput::default() };
+            self.coop_press.0 |= now.dash;
+            self.coop_press.1 |= now.toggle_auto;
             for k in 0..2 {
                 for h in run.step.retire_due(self.world.ticks) {
                     self.world.retire(h);
@@ -356,7 +362,7 @@ impl Game {
                     break;
                 }
                 stalled = false;
-                let input = if matches!(self.state, State::Playing) { self.read_input(ctx) } else { PlayerInput::default() };
+                let input = PlayerInput { dash: std::mem::take(&mut self.coop_press.0), toggle_auto: std::mem::take(&mut self.coop_press.1), ..now };
                 self.suppress = false;
                 run.local_input(&input);
                 let inputs = run.step.pop();

@@ -17,31 +17,31 @@ ROOT = rd.ROOT
 OUT = ROOT / "site"
 
 UI = {
-    "en": dict(download="Download", web="Play in your browser", soon=f"Alpha {rd.VERSION} for Windows, Linux, macOS, handhelds (PortMaster, experimental), Android and the browser",
+    "en": dict(download="Download", web="Play in your browser", soon=f"Free, for Windows, Linux, macOS, handhelds (PortMaster, experimental), Android and the browser",
                discord="Join the Discord", github="Source code", lang="Language", nav_what="The game",
                nav_shots="Screenshots", nav_evo="Evolutions", nav_play="Play", horde="A horde at 3:30", manual="Instruction booklet (PDF)",
                nav_scores="Leaderboard", scores_h="World leaderboard"),
-    "fr": dict(download="Télécharger", web="Jouer dans le navigateur", soon=f"Alpha {rd.VERSION} pour Windows, Linux, macOS, consoles portables (PortMaster, expérimental), Android et le navigateur",
+    "fr": dict(download="Télécharger", web="Jouer dans le navigateur", soon=f"Gratuit, pour Windows, Linux, macOS, consoles portables (PortMaster, expérimental), Android et le navigateur",
                discord="Rejoindre le Discord", github="Code source", lang="Langue", nav_what="Le jeu",
                nav_shots="Captures", nav_evo="Évolutions", nav_play="Jouer", horde="Une horde à 3:30", manual="Livret d'instructions (PDF)",
                nav_scores="Classement", scores_h="Classement mondial"),
-    "de": dict(download="Herunterladen", web="Im Browser spielen", soon=f"Alpha {rd.VERSION} für Windows, Linux, macOS, Handhelds (PortMaster, experimentell), Android und den Browser",
+    "de": dict(download="Herunterladen", web="Im Browser spielen", soon=f"Kostenlos, für Windows, Linux, macOS, Handhelds (PortMaster, experimentell), Android und den Browser",
                discord="Zum Discord", github="Quellcode", lang="Sprache", nav_what="Das Spiel",
                nav_shots="Bilder", nav_evo="Entwicklungen", nav_play="Spielen", horde="Eine Horde bei 3:30", manual="Spielanleitung (PDF)",
                nav_scores="Rangliste", scores_h="Weltrangliste"),
-    "es": dict(download="Descargar", web="Jugar en el navegador", soon=f"Alfa {rd.VERSION} para Windows, Linux, macOS, portátiles (PortMaster, experimental), Android y el navegador",
+    "es": dict(download="Descargar", web="Jugar en el navegador", soon=f"Gratis, para Windows, Linux, macOS, portátiles (PortMaster, experimental), Android y el navegador",
                discord="Únete al Discord", github="Código fuente", lang="Idioma", nav_what="El juego",
                nav_shots="Capturas", nav_evo="Evoluciones", nav_play="Jugar", horde="Una horda a los 3:30", manual="Manual de instrucciones (PDF)",
                nav_scores="Clasificación", scores_h="Clasificación mundial"),
-    "it": dict(download="Scarica", web="Gioca nel browser", soon=f"Alfa {rd.VERSION} per Windows, Linux, macOS, console portatili (PortMaster, sperimentale), Android e il browser",
+    "it": dict(download="Scarica", web="Gioca nel browser", soon=f"Gratis, per Windows, Linux, macOS, console portatili (PortMaster, sperimentale), Android e il browser",
                discord="Entra nel Discord", github="Codice sorgente", lang="Lingua", nav_what="Il gioco",
                nav_shots="Immagini", nav_evo="Evoluzioni", nav_play="Gioca", horde="Un'orda a 3:30", manual="Libretto di istruzioni (PDF)",
                nav_scores="Classifica", scores_h="Classifica mondiale"),
-    "pt": dict(download="Baixar", web="Jogar no navegador", soon=f"Alfa {rd.VERSION} para Windows, Linux, macOS, portáteis (PortMaster, experimental), Android e o navegador",
+    "pt": dict(download="Baixar", web="Jogar no navegador", soon=f"Grátis, para Windows, Linux, macOS, portáteis (PortMaster, experimental), Android e o navegador",
                discord="Entrar no Discord", github="Código-fonte", lang="Idioma", nav_what="O jogo",
                nav_shots="Imagens", nav_evo="Evoluções", nav_play="Jogar", horde="Uma horda aos 3:30", manual="Manual de instruções (PDF)",
                nav_scores="Classificação", scores_h="Classificação mundial"),
-    "ja": dict(download="ダウンロード", web="ブラウザでプレイ", soon=f"アルファ {rd.VERSION}：Windows・Linux・macOS・携帯機（PortMaster、試験版）・Android・ブラウザ",
+    "ja": dict(download="ダウンロード", web="ブラウザでプレイ", soon=f"無料：Windows・Linux・macOS・携帯機（PortMaster、試験版）・Android・ブラウザ",
                discord="Discord に参加", github="ソースコード", lang="言語", nav_what="ゲーム",
                nav_shots="スクリーンショット", nav_evo="進化", nav_play="プレイ", horde="3:30 の大群", manual="取扱説明書（PDF）",
                nav_scores="ランキング", scores_h="せかいランキング"),
@@ -73,7 +73,7 @@ def paras(s):
 
 
 # Classement : textes repris du jeu (data/lang), sans les marques de couleur du texte riche.
-BOARD_KEYS = dict(stage="ui.stage", version="ui.version", mode="ui.score_mode", solo="ui.score_solo",
+BOARD_KEYS = dict(stage="ui.stage", mode="ui.score_mode", solo="ui.score_solo",
                   coop="ui.score_coop", score="ui.score", player="ui.scores_players", char="ui.unlock_kind_char",
                   time="ui.time_win", kills="ui.enemies_defeated", diff="ui.difficulty", loading="ui.loading",
                   failed="ui.online_failed", empty="ui.no_scores_world", legend="ui.scores_legend")
@@ -206,7 +206,6 @@ PAGE = """<!doctype html>
   <div class="lb-bar">
     <label><span id="lb-l-stage"></span><select id="lb-map"></select></label>
     <label><span id="lb-l-mode"></span><select id="lb-mode"></select></label>
-    <label><span id="lb-l-ver"></span><select id="lb-ver"></select></label>
   </div>
   <p id="lb-msg" class="soon"></p>
   <div class="scroll"><table id="lb"><thead><tr><th>#</th><th id="lb-h-player"></th><th id="lb-h-char"></th>
@@ -227,7 +226,7 @@ PAGE = """<!doctype html>
 <footer class="legal">
   <h2 data-i="legal_h">{legal_h}</h2>
   <div data-i="legal">{legal}</div>
-  <p class="small">A Survivor to the Past {version} · <a href="{repo}" rel="noopener">GitHub</a> · <a href="{discord}" rel="noopener">Discord</a></p>
+  <p class="small">A Survivor to the Past · <a href="{repo}" rel="noopener">GitHub</a> · <a href="{discord}" rel="noopener">Discord</a></p>
 </footer>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
@@ -360,7 +359,7 @@ APP = """(function () {
     var lb = document.getElementById('lb');
     if (!lb) return { lang: function () {} };
     function $(id) { return document.getElementById(id); }
-    var map = $('lb-map'), mode = $('lb-mode'), ver = $('lb-ver'), msg = $('lb-msg'), body = lb.tBodies[0];
+    var map = $('lb-map'), mode = $('lb-mode'), msg = $('lb-msg'), body = lb.tBodies[0];
     var data = null, status = 'idle';
     function T() { return (L[sel.value] || L.en).board; }
     function chars(id) {
@@ -376,7 +375,7 @@ APP = """(function () {
     }
     function render() {
       var t = T();
-      $('lb-l-stage').textContent = t.stage; $('lb-l-mode').textContent = t.mode; $('lb-l-ver').textContent = t.version;
+      $('lb-l-stage').textContent = t.stage; $('lb-l-mode').textContent = t.mode;
       ['player', 'char', 'score', 'time', 'kills', 'diff'].forEach(function (k) { $('lb-h-' + k).textContent = t[k]; });
       $('lb-legend').textContent = t.legend;
       options(map, Object.keys(t.maps).map(function (k) { return [k, t.maps[k]]; }), true);
@@ -386,8 +385,6 @@ APP = """(function () {
       body.textContent = '';
       msg.textContent = status === 'loading' ? t.loading : status === 'failed' ? t.failed : '';
       if (!data) return;
-      options(ver, data.versions.map(function (v) { return [v, v]; }), false);
-      ver.value = data.version;
       if (!data.scores.length) msg.textContent = t.empty;
       data.scores.forEach(function (e) {
         var tr = body.insertRow();
@@ -401,19 +398,18 @@ APP = """(function () {
         cell(tr, t.diffs[e.difficulty] || '');
       });
     }
-    function load(version) {
+    function load() {
       status = 'loading'; data = null; render();
-      var q = 'map=' + encodeURIComponent(map.value) + '&players=' + mode.value + '&version=' + encodeURIComponent(version || '');
+      var q = 'map=' + encodeURIComponent(map.value) + '&players=' + mode.value;
       fetch('/api/scores?' + q).then(function (r) { if (!r.ok) throw r; return r.json(); })
         .then(function (d) { data = d; status = 'done'; render(); })
         .catch(function () { status = 'failed'; render(); });
     }
-    map.addEventListener('change', function () { load(''); });
-    mode.addEventListener('change', function () { load(ver.value); });
-    ver.addEventListener('change', function () { load(ver.value); });
+    map.addEventListener('change', load);
+    mode.addEventListener('change', load);
     render();
     var started = false;
-    function start() { if (!started) { started = true; load(''); } }
+    function start() { if (!started) { started = true; load(); } }
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); start(); } }).observe(lb);
     } else start();

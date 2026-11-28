@@ -948,6 +948,19 @@ mod tests {
 
     /// Un coffre tire sans l'ouvrir (`roll_chest`) puis ouvert (`apply_chest`) donne le meme etat qu'un
     /// coffre ouvert d'un coup, et ne change rien avant son ouverture.
+    /// Un joueur a terre, l'autre (seul debout) se deconnecte : la defaite part quand meme.
+    #[test]
+    fn last_standing_leaving_ends_the_run() {
+        let c = content();
+        let start = two_start(&c);
+        let mut w = build_world(&c, &start, 0);
+        w.player.alive = false;
+        w.events.clear();
+        w.retire(1);
+        assert!(!w.any_alive());
+        assert!(w.events.iter().any(|e| matches!(e, sim::world::Event::PlayerDied { slot: 1, .. })), "defaite annoncee");
+    }
+
     #[test]
     fn rolled_chest_matches_opened_chest() {
         let c = content();

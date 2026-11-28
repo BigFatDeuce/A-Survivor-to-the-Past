@@ -128,7 +128,7 @@ impl Game {
                 title: r % 4,
             })
             .collect();
-        let board = online::Board { version: "10.20.30".into(), versions: vec!["10.20.30".into(), "10.20.29".into()], scores: entries };
+        let board = online::Board { scores: entries };
         // coop a 4 : pseudos les plus larges, tous les personnages
         let team = vec!["WWWWWWWWWWWW".to_string(); 4];
         let team_chars = [self.opts.character.as_str(); 4].join(",");
@@ -255,11 +255,11 @@ impl Game {
                     screens.push((format!("portraits_{sel}"), State::Avatars { sel, setup: true }));
                 }
                 for tab in 0..scores::TABS.len() {
-                    screens.push((format!("classement_{tab}"), State::Scores { tab, sel: 1, stage: 0, version: String::new(), players: 1 }));
+                    screens.push((format!("classement_{tab}"), State::Scores { tab, sel: 1, stage: 0, players: 1 }));
                 }
                 // coop a 4 : equipe dans le detail (Mes parties) et classement mondial a part
                 for tab in [scores::MINE, scores::WORLD] {
-                    screens.push((format!("classement_coop_{tab}"), State::Scores { tab, sel: scores::head(tab), stage: 0, version: String::new(), players: 4 }));
+                    screens.push((format!("classement_coop_{tab}"), State::Scores { tab, sel: scores::head(tab), stage: 0, players: 4 }));
                 }
                 for tab in 0..controls::TABS.len() {
                     let wait = Some((1, 1.0));
@@ -369,7 +369,7 @@ impl Game {
                         ctx.input.last_device = engine::input::Device::Mouse;
                     }
                     let players = if name.starts_with("classement_coop") { 4 } else { 1 };
-                    self.online.force(&first, "", players, NetStatus::Done(if players > 1 { coop_board.clone() } else { board.clone() }));
+                    self.online.force(&first, players, NetStatus::Done(if players > 1 { coop_board.clone() } else { board.clone() }));
                     let mut list = DrawList::default();
                     list.probe = Some(Vec::new());
                     self.draw(ctx, 1.0, &mut list);

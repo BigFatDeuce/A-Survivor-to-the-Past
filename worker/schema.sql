@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS scores (
 );
 CREATE INDEX IF NOT EXISTS scores_board ON scores (map, version, score DESC);
 CREATE INDEX IF NOT EXISTS scores_players ON scores (map, version, players, score DESC);
+CREATE INDEX IF NOT EXISTS scores_map_players ON scores (map, players, score DESC);
 CREATE INDEX IF NOT EXISTS scores_name ON scores (map, version, name);
 CREATE INDEX IF NOT EXISTS scores_ip ON scores (ip, created);
 -- 0.8.1 : journal des envois (limite par heure et par jour), purge au bout d'un jour ;
