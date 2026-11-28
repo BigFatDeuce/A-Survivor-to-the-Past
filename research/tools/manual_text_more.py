@@ -1,0 +1,1455 @@
+"""Textes du manuel en allemand, espagnol, italien, portugais et japonais (meme structure que manual_text.T,
+traduits depuis l'anglais). A relire a chaque version, comme manual_text.py."""
+
+T_MORE = {
+    "de": dict(
+        file="Handbuch",
+        booklet="SPIELANLEITUNG",
+        cover_note="Inoffizielles, kostenloses und nicht kommerzielles Fan-Spiel",
+        version="Version {v}",
+        notice_h="Vor dem Spielen",
+        notice=[
+            "Danke, dass du dich für **A Survivor to the Past** entschieden hast. Dieses Heft erklärt alles, was du "
+            "wissen musst, um die Horden Hyrules zu überleben. Lies es vor dem Spielen und halte es griffbereit: die "
+            "Monster warten nicht.",
+            "**A Survivor to the Past** ist ein **inoffizielles**, kostenloses und nicht kommerzielles Fan-Spiel, von "
+            "Fans zum Spaß gemacht. Es wird von Nintendo weder produziert noch genehmigt oder unterstützt. *The Legend "
+            "of Zelda* und *A Link to the Past* sind Marken von Nintendo; die originalen Sprites, Musik und Klänge "
+            "gehören Nintendo. Die Autoren der Sprite-Sheets werden in der Datei CREDITS.md genannt.",
+            "Dieses Heft entspricht Version **{v}** des Spiels. Es wird mit jeder neuen Version aktualisiert.",
+        ],
+        needs_h="Was du brauchst",
+        needs=[
+            "**Windows 10 oder 11** (64 Bit), **Linux**, **macOS**, einen Linux-Handheld (PortMaster), ein Smartphone "
+            "oder Tablet mit **Android 8** oder neuer, oder einen aktuellen **Webbrowser** für die Browser-Version.",
+            "Eine Tastatur (und Maus), einen **Controller** (Xbox, PlayStation, Switch Pro und die meisten USB-Controller) "
+            "oder einen **Touchscreen**.",
+        ],
+        toc_h="Inhalt",
+        legend_h="Die Legende von Hyrule",
+        legend=[
+            "Vor langer Zeit wurde das Königreich Hyrule von einem jungen Helden in Grün gerettet. Der Zauberer Agahnim "
+            "wurde besiegt, Ganon in der Schattenwelt versiegelt, und über dem Triforce kehrte Frieden ein.",
+            "Doch kein Siegel hält ewig. In einer stürmischen Nacht öffneten sich die Tore der Schattenwelt einen "
+            "Spalt, und eine Flut von Monstern ergoss sich über Hyrule: verfluchte Soldaten, Moblins, Leunen und "
+            "Kreaturen, die seit Jahrhunderten niemand mehr gesehen hatte.",
+            "Es gibt keine Dungeons mehr zu erkunden, keine Rätsel mehr zu lösen: nur Wellen, immer größer. Um jedes "
+            "Tor zu schließen, musst du durchhalten, bis sein Herr erscheint, ihn besiegen und dann durch den Ausgang "
+            "gehen, den er bewachte.",
+            "Du bist dieser Überlebende. Jede Rubine, die du aufsammelst, macht dich stärker, jede Truhe kann eine Waffe "
+            "zur Legende machen. Und wenn du fällst, hilft das Verdiente dem, der als Nächstes das Schwert ergreift.",
+        ],
+        legend_quote="Überleben, wieder und wieder... bis die Morgendämmerung nach Hyrule zurückkehrt.",
+        ch_start="1. Bevor du beginnst",
+        install_h="Installieren und starten",
+        install=[
+            "**Windows**: entpacke das **ganze** Archiv in einen Ordner (Dokumente, Desktop...) und starte "
+            "„A Survivor to the Past.exe“. Das Spiel ist nicht signiert, daher kann Windows „Der Computer wurde durch "
+            "Windows geschützt“ anzeigen: klicke auf „Weitere Informationen“, dann auf „Trotzdem ausführen“.",
+            "**Linux, macOS, Handhelds (PortMaster) und Android**: lade auf derselben Download-Seite das Archiv für dein "
+            "System (oder die .apk-Datei für Android) und folge seiner README.txt. Auf einem Handheld kopierst du den "
+            "Spielordner in den ports-Ordner von PortMaster: dann erscheint es in der Spieleliste.",
+            "**Browser**: öffne die Website des Spiels und wähle „Im Browser spielen“. Deine Einstellungen und Spieler "
+            "bleiben in diesem Browser gespeichert.",
+            "**Updates**: beim Start prüft das Spiel, ob es eine neue Version gibt. Im Modus „Automatisch“ lädt es sie "
+            "herunter und installiert sie beim nächsten Start. Deine Spieler und Einstellungen bleiben immer erhalten.",
+        ],
+        title_h="Der Titelbildschirm",
+        title_txt="Im Gewitter, am Ufer des Hylia-Sees, bietet der Titelbildschirm:",
+        menu=[
+            ("ui.play", "Wähle eine Figur, dann eine Stage, und zieh los."),
+            ("ui.coop", "Online zusammen spielen (2 bis 4): erstelle einen Raum oder tritt einem mit seinem Code bei."),
+            ("ui.player_item", "Der aktive Spieler (Name und Avatar). Öffnet den Spielerbildschirm."),
+            ("ui.shop", "Gib deine roten Rubine aus: Verbesserungen in Kakariko, Segen der Großen Fee, Figuren, Outfits, Musik."),
+            ("ui.collection", "Bestiarium, Waffen, Gegenstände und Fusionen, die der aktive Spieler gefunden hat."),
+            ("ui.gallery", "Der Sammlungssaal: Link geht zwischen Trophäen, Waffen, Gegenständen, Figuren und Statuen umher."),
+            ("ui.exploits", "Trophäen (Bronze, Silber, Gold) und Statistiken des aktiven Spielers."),
+            ("ui.scores", "Die besten Punktzahlen jeder Stage: deine, die der anderen Spieler, die der Welt."),
+            ("ui.options", "Ton, Bild, Retro-Filter, Leistungsmodus, Sprache, Steuerung, Updates und Speicherstand."),
+            ("ui.about", "Credits und Links (Website, Discord, Quellcode) und der Abspann zum erneuten Ansehen."),
+        ],
+        players_h="Der Spielerbildschirm",
+        players=[
+            "Bis zu **fünf Spieler** können sich das Spiel auf demselben Computer teilen. Jeder hat einen Namen, einen "
+            "Avatar (dreißig Figuren und Monster aus A Link to the Past) und seinen eigenen Fortschritt: gewonnene "
+            "Stages, gesparte Rubine, Käufe, Relikte, Bestiarium und Bestwerte.",
+            "Beim allerersten Start fragt das Spiel nach einem **Namen**, dann nach einem **Porträt**: der Spieler wird "
+            "erst gespeichert, wenn beides gewählt ist.",
+            "Wähle einen leeren Platz, um einen Spieler zu **erstellen**, oder einen anderen Spieler, um **mit ihm zu "
+            "spielen**. Beim aktiven Spieler bestätigst du, um ihn **umzubenennen**, und wechselst mit Links/Rechts den "
+            "**Avatar**.",
+            "**Löschen** entfernt den aktiven Spieler und seinen ganzen Fortschritt, nach einer zweiten Bestätigung. "
+            "Vorsicht: das lässt sich nicht rückgängig machen.",
+        ],
+        name_h="Einen Namen eingeben",
+        name=[
+            "Mit einer Tastatur tippst du den Namen einfach ein (höchstens 12 Zeichen), Rücktaste zum Löschen, Enter zum "
+            "Bestätigen, Esc zum Abbrechen. Mit Controller oder Maus wählst du die Buchstaben im Raster, dann "
+            "„Bestätigen“.",
+        ],
+        ch_controls="2. Steuerung",
+        controls_intro="Spiele mit Tastatur, Tastatur und Maus oder Controller. Jede Spieltaste lässt sich unter "
+                       "Optionen > Steuerung ändern.",
+        controls_cols=("Aktion", "Tastatur", "Maus", "Controller"),
+        controls=[
+            ("Bewegen", "W A S D / Pfeiltasten", "", "Linker Stick / Steuerkreuz"),
+            ("Zielen und angreifen", "J", "Linksklick (zielt auf den Zeiger)", "X / rechter Trigger"),
+            ("Dash (schnelles Ausweichen)", "Leertaste / K", "Rechtsklick", "A / linker Trigger"),
+            ("Automatische oder manuelle Angriffe", "Tab / R", "", "Y"),
+            ("Pause", "Esc / P", "", "Start"),
+            ("Heran- / herauszoomen (4 Stufen)", "E / Q", "Mausrad", "RB / LB"),
+            ("Menüs: bestätigen", "Enter / Leertaste / J", "Linksklick", "A"),
+            ("Menüs: zurück", "Esc / Rücktaste", "Rechtsklick", "B"),
+            ("Menüs: vorheriger / nächster Reiter", "Q / E", "Klick auf den Reiter", "Trigger"),
+            ("Figuren: Farbe", "R", "Klick auf die Pfeile", "Y"),
+            ("Menüs: Liste scrollen", "Pfeiltasten", "Mausrad", "Linker Stick / Steuerkreuz"),
+            ("Vollbild", "F11 / Alt + Enter", "", "Select"),
+        ],
+        controls_note="Die Buchstaben sind die einer QWERTY-Tastatur. Standardmäßig greifen deine Waffen von selbst den "
+                      "nächsten Gegner an; im manuellen Modus zielen sie dorthin, wohin du zielst.",
+        touch_note="**Touchscreen**: lege den Daumen auf die linke Bildschirmhälfte, und darunter erscheint ein Joystick "
+                   "zum Bewegen. Auf der rechten Hälfte zielt ein zweiter Joystick (im manuellen Modus schlagen deine "
+                   "Waffen in seine Richtung). Die Knöpfe unten rechts lösen den Dash aus und wechseln den Angriffsmodus "
+                   "(A / M); oben rechts Pause und die Zoom-Lupe. In Menüs tippst du zum Auswählen und ziehst zum Scrollen.",
+        ch_screen="3. Der Spielbildschirm",
+        screen_intro="Alles, was du während eines Laufs im Auge behalten solltest:",
+        hud=[
+            ("Herzen", "Deine Lebensenergie. Bei null ist der Lauf verloren (außer eine Fee belebt dich wieder)."),
+            ("Erfahrungsleiste", "Füllt sich mit den gesammelten Rubinen. Wenn sie voll ist: Stufenaufstieg und eine Verbesserung zur Wahl."),
+            ("Zeit", "Die Uhr des Laufs. Der Zwischenboss erscheint gegen 4:30, der Endboss um 9:00."),
+            ("Rubine", "Grün: die im Lauf gesammelten Rubine. Rot: rote Rubine, die Währung des Ladens, die du am "
+                       "Ende des Laufs behältst."),
+            ("Waffen und Gegenstände", "Deine 6 Waffenplätze und 6 Gegenstandsplätze, mit ihren Stufen."),
+            ("Relikte", "Direkt darunter, in goldenen Feldern: die für diesen Lauf ausgerüsteten Relikte."),
+            ("Lebensleisten", "Oben am Bildschirm für Bosse; unter Minibossen, Champions und dem diebischen Boo."),
+            ("Randpfeile", "Sie zeigen zu Truhen (gold), wandernden Champions (lila), dem Boo (grün) und der Bob-omb."),
+        ],
+        ch_run="4. Ablauf eines Laufs",
+        run=[
+            "Ein Lauf dauert etwa zehn Minuten. Die Monsterwellen werden immer größer; deine Waffen schlagen von selbst "
+            "zu, an dir ist es, dich zu bewegen, auszuweichen und deine Verbesserungen gut zu wählen.",
+            "Gegen **4:30** taucht ein Zwischenboss auf. Um **9:00** erwacht der **Endboss**: besiege ihn, und die "
+            "**Ausgangstür** öffnet sich. Geh hindurch, um die Stage zu gewinnen.",
+        ],
+        levelup_h="Stufenaufstieg",
+        levelup=[
+            "Jede Stufe bietet **drei Möglichkeiten**: eine neue Waffe, einen neuen Gegenstand oder eine Verbesserung "
+            "von dem, was du schon hast (bis Stufe 5 für Waffen, 4 für Gegenstände).",
+            "**Rosa** angezeigte Möglichkeiten können mit einer Waffe oder einem Gegenstand, die du schon besitzt, "
+            "**fusionieren**: das ist der Weg zu einer Evolution. Der Partner, den du schon hast, hüpft auf der Karte.",
+            "Unter den Karten bietet **Neu würfeln** drei neue Möglichkeiten, und **Überspringen** beendet die Stufe, "
+            "ohne etwas zu nehmen. Du hast **je 2 pro Lauf**; der Laden und zwei Relikte wandernder Champions geben mehr.",
+            "Sechs Waffen müssen **verdient** werden: Schleuder, Rocs Feder, Leuchtfeuer, Wirbelkrug, Feen-Okarina und Dins Feuerinferno "
+            "erscheinen erst, wenn du einmal den **Miniboss** einer Stage besiegt hast (Armos-Ritter, Blind, Lanmola, "
+            "Arrghus, Moldorm, Agahnim). Die Waffe kann schon im selben Lauf angeboten werden, danach in jedem Lauf; die "
+            "Rekorde verraten, welchen Miniboss du besiegen musst.",
+        ],
+        chest_h="Truhen und Evolutionen",
+        chest=[
+            "**Elite**-Gegner (goldener Umriss) lassen eine Truhe fallen. Sie enthält Verbesserungen oder eine "
+            "**Evolution**: eine Waffe auf Höchststufe wird zusammen mit ihrem ebenfalls voll verbesserten "
+            "Partner-Gegenstand zu ihrer legendären Form. Bosse lassen eine große Truhe fallen.",
+            "Manche Gegenstände passen zu **zwei Waffen**, aber ein Gegenstand dient **nur einer Fusion pro Lauf**: die "
+            "erste bereite Waffe gewinnt ihn; sind beide gleichzeitig bereit, lässt dich die Truhe wählen.",
+        ],
+        drops_h="Was auf dem Boden liegt",
+        drops=[
+            ("rupee", "**Rubin** (grün, blau oder rot): Erfahrung und Rubine für die Bank."),
+            ("heart", "**Herz**: stellt etwas Leben wieder her."),
+            ("fairy", "**Fee**: stellt dein ganzes Leben wieder her."),
+            ("magnet", "**Käfernetz**: zieht alle Rubine auf dem Bildschirm an."),
+            ("medallion", "**Ether-Medaillon**: friert die Gegner auf dem Bildschirm ein."),
+            ("bomb", "**Bob-omb** (selten): sprengt alle Gegner auf dem Bildschirm weg."),
+        ],
+        drops_note="Büsche, Krüge und andere Dekoration gehen kaputt und verbergen manchmal Rubine, Herzen, Feen oder Medaillons.",
+        shots_h="Gegnerische Schüsse",
+        shots="Bogenschützen, Leunen, Zauberer und Bosse schießen. Ihre Geschosse leuchten mit einem roten Schein, und ihre "
+              "Trefferzone ist etwas kleiner als ihre Zeichnung: ein Streifschuss zählt nicht. Wie in den alten Spielen "
+              "blinkt ein Geschoss, kurz bevor es verschwindet.",
+        encounters_h="Begegnungen",
+        champion="**Wandernde Champions**: irgendwo wartet ein stärkerer Gegner; ein Pfeil zeigt den Weg. Besiege ihn für "
+                 "eine Belohnung deiner Wahl: einen Segen, eine besondere Waffenverbesserung oder ein Relikt, das du "
+                 "behältst, wenn du die Stage gewinnst.",
+        thief="**Diebischer Boo**: zwei- oder dreimal pro Lauf erscheint ein Boo und stiehlt nach und nach deine Rubine "
+              "(bis zu 30 %). Er flitzt davon, wenn du näherkommst, und verschwindet nach 45 Sekunden mit seiner Beute. "
+              "Fang ihn und besiege ihn: er **gibt zurück, was er gestohlen hat**, und zieht alle Rubine am Boden an!",
+        coop_h="Zusammen spielen: Online-Koop",
+        coop=[
+            "Von **2 bis 4 Spielern**, jeder an seinem eigenen Computer, Smartphone oder Browser, mit derselben "
+            "Spielversion. Im **Online-Koop** erstellt ein Spieler einen Raum und teilt seinen **4-Buchstaben-Code**; die "
+            "anderen geben ihn ein, um beizutreten. Jeder wählt Figur, Farbe und Relikte; nur der Gastgeber wählt Stage, "
+            "Schwierigkeit und Siegel und startet dann den Lauf.",
+            "Mit jedem Spieler haben die Gegner mehr Leben und kommen in größerer Zahl. Ein gefallener Spieler kann "
+            "**wiederbelebt** werden: bleib drei Sekunden neben ihm.",
+            "Wenn du eine Stufe aufsteigst oder eine Truhe öffnest, **läuft das Spiel** für die anderen **weiter**. "
+            "Während du wählst, greift deine Figur nicht an, aber die Gegner ignorieren dich **10 Sekunden** lang "
+            "(Countdown oben am Bildschirm); danach: schnell wählen!",
+            "Im Koop gibt es keinen diebischen Boo, keinen wandernden Champion und keine Begegnungen; die Bob-omb ist "
+            "noch da. Die Team-Punktzahl zählt die von allen besiegten Gegner.",
+        ],
+        ch_gear="5. Waffen und Gegenstände",
+        gear_intro="Du beginnst mit der Waffe deiner Figur. Die anderen kommen mit den Stufenaufstiegen. Höchstens sechs "
+                   "Waffen und sechs Gegenstände: jede Wahl zählt.",
+        weapons_h="Waffen",
+        passives_h="Gegenstände",
+        evos_h="Evolutionen",
+        evos_intro="Eine Waffe auf **Stufe 5** plus ihr Partner-Gegenstand auf **Höchststufe**: die nächste Truhe lässt sie "
+                   "sich entwickeln. Auf den Karten zeigt ein Partner, den du besitzt, seine Stufe (zum Beispiel "
+                   "„Krafthandschuh 3/4“).",
+        evos_cols=("Waffe", "Gegenstand", "Evolution"),
+        ch_chars="6. Figuren",
+        chars_intro="Jede Figur hat Stärken, Schwächen und eine Startwaffe. Die anderen schaltest du beim Spielen frei. "
+                    "Hier ist die handgemachte Besetzung; mehr als 300 weitere aus den Sprites des A Link to the Past "
+                    "Randomizer sind nach Universum sortiert (Links / Rechts auf dem Namen des Universums, über dem "
+                    "Raster): einige werden durch Leistungen freigeschaltet, die übrigen im Laden gekauft (Reiter "
+                    "Figuren), wie die Gruppe aus *Clair Obscur: Expedition 33*.",
+        unlocked="Von Anfang an verfügbar.",
+        ch_stages="7. Stages",
+        stages_intro="Die Stages öffnen sich nacheinander: gewinne eine, um die nächste zu öffnen. Jede hat ihr eigenes "
+                     "Wetter, ihre Musik, ihren Zwischenboss und ihren Endboss.",
+        mid_boss="Zwischenboss",
+        final_boss="Endboss",
+        relic="Relikt",
+        ch_meta="8. Zwischen den Läufen",
+        meta_intro="Am Ende eines Laufs wird ein Teil der gesammelten grünen Rubine zu **roten Rubinen**, dauerhaft "
+                   "gespart (mehr bei einem Sieg). Gib sie vom Titelbildschirm aus im Laden aus.",
+        shop_h="Laden von Kakariko",
+        shop_intro="Dauerhafte Verbesserungen, Stufe für Stufe gekauft.",
+        fairy_h="Die Große Fee",
+        fairy_intro="Segen, ein für alle Mal gekauft.",
+        relics_h="Relikte",
+        relics_intro="Der erste Sieg auf jeder Stage gibt ihr Relikt; Champions bieten weitere an. Drei Relikte können "
+                     "gleichzeitig ausgerüstet werden, im Bildschirm **Vorbereitung** (gleich nach der Wahl der Stage), "
+                     "sortiert vom stärksten zum schwächsten: legendär (gold), selten (lila), gewöhnlich (blau).",
+        seals_h="Herausforderungen: Ganons Siegel",
+        seals_intro="Optionale Herausforderungen, eingestellt im Bildschirm **Vorbereitung**: jedes Siegel macht die "
+                    "Läufe schwerer, bringt aber mehr Rubine und Punkte.",
+        diff_h="Schwierigkeitsgrade",
+        diff_intro="Vier Schwierigkeitsgrade, gewählt in der Vorbereitung. Je schwerer, desto höher Bank und Punktzahl.",
+        profile_h="Sammlung, Erfolge und Speicherstand",
+        profile="Die Sammlung zeigt Bestiarium, Waffen, Gegenstände und Fusionen des aktiven Spielers. Im Bestiarium "
+                "bestätigst (oder klickst) du einen besiegten Gegner, um seine Karte zu öffnen: sein animiertes Sprite in "
+                "echter Größe und seine Werte; Links/Rechts geht zum nächsten. Waffen, Fusionen und Gegenstände haben "
+                "auch ihre Karte (Stufe 1 und Höchststufe, Effekte, Fusionen). In der **Galerie** geht Link zwischen "
+                "Trophäen, Waffen, Gegenständen, Figuren (mit roten Rubinen gekauft) und den Statuen freigeschalteter "
+                "Figuren umher: bestätige vor einem Sockel, um seine Karte zu öffnen (mit dem Dash durchquerst du den "
+                "Saal schneller); die Große Fee hinten zeigt deinen Fortschritt. Die Erfolge sammeln die Trophäen "
+                "(Bronze, Silber, Gold: Siege, Bosse, Sammlungen...) und die Statistiken. In den Optionen exportiert "
+                "Speichern den ganzen Fortschritt als Textcode, zum Einfügen auf einem anderen Computer oder im "
+                "Browser, oder **verknüpft deine Geräte** online: ein Code aus 6 Buchstaben teilt denselben Fortschritt "
+                "zwischen Computer, Smartphone und Browser.",
+        ch_scores="9. Punktzahl und Bestenlisten",
+        score_h="Die Punktzahl",
+        score=[
+            "Jeder Lauf, gewonnen oder verloren, erhält eine Punktzahl:",
+            "**10 Punkte** pro besiegtem Gegner, **10 Punkte** pro überlebter Sekunde, **1.000 Punkte** pro Boss und "
+            "**5.000 Punkte** für einen Sieg, alles multipliziert mit dem **Schwierigkeitsgrad** und den aktiven "
+            "**Siegeln Ganons**.",
+            "Multiplikator: x0,6 auf Leicht, x1 auf Normal, x1,6 auf Schwer, x2,5 auf Held; jedes Siegel fügt +0,4 bis "
+            "+0,6 hinzu (bis x8,75 auf Held mit allen fünf Siegeln). Gesparte Rubine folgen derselben Idee: Leicht "
+            "bringt nie mehr als Normal, und jedes Siegel bringt mehr.",
+            "Jeder Spieler behält seine fünf besten Läufe auf jeder Stage. Abgebrochene Läufe und Läufe unter 30 "
+            "Sekunden zählen nicht.",
+        ],
+        boards_h="Der Bildschirm Bestenlisten",
+        boards=[
+            ("ui.scores_mine", "Deine fünf besten Läufe auf der gewählten Stage. Bestätige einen Lauf, um ihn zu veröffentlichen."),
+            ("ui.scores_players", "Die beste Punktzahl jedes Spielers an diesem Computer: wer ist der Beste im Haus?"),
+            ("ui.score_mode", "Solo oder Koop mit 2, 3 oder 4 Spielern: jede Spielerzahl hat ihre eigenen Bestenlisten."),
+            ("ui.scores_world", "Die weltweiten Top 100 der Stage, für die neueste Version des Spiels (Links/Rechts auf "
+                                "„Version“, um ältere zu sehen)."),
+        ],
+        publish_h="Eine Punktzahl veröffentlichen",
+        publish=[
+            "Wähle einen **Namen** (höchstens 12 Zeichen) und bestätige: die Punktzahl geht in die Weltrangliste. Der "
+            "Server prüft, ob der Lauf plausibel ist; beleidigende Namen werden abgelehnt.",
+            "Nur der Name und der Lauf werden gesendet (Stage, Version, Punktzahl, Zeit, Gegner, Stufe, Figur, "
+            "Schwierigkeit). Es werden keine persönlichen Daten verlangt. Die Bestenliste wird nur kontaktiert, wenn du "
+            "den Reiter Welt öffnest oder eine Punktzahl veröffentlichst.",
+            "Ein Koop-Lauf wird unter den Namen des ganzen Teams veröffentlicht; jeder Spieler des Teams kann ihn einmal "
+            "senden.",
+            "Die Bestenlisten der Versionen 0.x werden mit Erscheinen von Version 1.0 zurückgesetzt.",
+        ],
+        ch_bestiary="10. Bestiarium von Hyrule",
+        bestiary_intro="Die Kreaturen, denen du begegnen wirst. Trau den Zahlen nicht zu sehr: Schwierigkeit und Siegel "
+                       "machen sie zäher und gefährlicher.",
+        stat_hp="LP",
+        stat_dmg="Schaden",
+        stat_speed="Tempo",
+        boss_tag="Boss",
+        ch_tips="11. Tipps für Überlebende",
+        tips=[
+            "Bleib nie stehen: kreise um die Horde, statt mitten hindurchzugehen.",
+            "Der Dash macht dich kurz unverwundbar: heb ihn auf, um aus einer Umzingelung zu entkommen.",
+            "Achte auf rosa Fusionen: eine entwickelte Waffe verändert einen Lauf.",
+            "Eliten lassen Truhen fallen: lass sie nicht entwischen.",
+            "Wenn der diebische Boo erscheint, folge dem Pfeil: jede Sekunde stiehlt er mehr Rubine.",
+            "Schlechter Start? Gesparte Rubine gehen nie verloren: jeder Lauf macht dich stärker.",
+            "Ganons Siegel vervielfachen die Punktzahl: ideal, um in der Weltrangliste aufzusteigen.",
+        ],
+        back_h="A Survivor to the Past",
+        back=[
+            "Inoffizielles, kostenloses und nicht kommerzielles Fan-Spiel.",
+            "Website: {site}",
+            "Discord: {discord}",
+            "Quellcode: {repo}",
+        ],
+        back_credits="Sprites, Musik und Klänge: *The Legend of Zelda: A Link to the Past* (Nintendo, 1991). "
+                     "Sprite-Sheets: siehe CREDITS.md. Engine und Spiel: das quelloffene Projekt A Survivor to the Past.",
+        page="Seite",
+    ),
+    "es": dict(
+        file="Manual",
+        booklet="MANUAL DE INSTRUCCIONES",
+        cover_note="Fan game no oficial, gratuito y sin fines comerciales",
+        version="Versión {v}",
+        notice_h="Antes de jugar",
+        notice=[
+            "Gracias por elegir **A Survivor to the Past**. Este manual explica todo lo que necesitas saber para "
+            "sobrevivir a las hordas de Hyrule. Léelo antes de jugar y tenlo a mano: los monstruos no esperarán.",
+            "**A Survivor to the Past** es un fan game **no oficial**, gratuito y sin fines comerciales, hecho por fans "
+            "por diversión. No está producido, aprobado ni respaldado por Nintendo. *The Legend of Zelda* y *A Link to "
+            "the Past* son marcas de Nintendo; los sprites, la música y los sonidos originales le pertenecen. Los "
+            "autores de las hojas de sprites aparecen en el archivo CREDITS.md.",
+            "Este manual corresponde a la versión **{v}** del juego. Se actualiza con cada nueva versión.",
+        ],
+        needs_h="Lo que necesitas",
+        needs=[
+            "**Windows 10 u 11** (64 bits), **Linux**, **macOS**, una consola portátil con Linux (PortMaster), un "
+            "teléfono o tableta con **Android 8** o posterior, o un **navegador** reciente para la versión web.",
+            "Un teclado (y un ratón), un **mando** (Xbox, PlayStation, Switch Pro y la mayoría de mandos USB) o una "
+            "**pantalla táctil**.",
+        ],
+        toc_h="Índice",
+        legend_h="La leyenda de Hyrule",
+        legend=[
+            "Hace mucho tiempo, el reino de Hyrule fue salvado por un joven héroe vestido de verde. El hechicero Agahnim "
+            "fue derrotado, Ganon quedó sellado en el Mundo Oscuro y la paz volvió a la Trifuerza.",
+            "Pero ningún sello dura para siempre. Una noche de tormenta, las puertas del Mundo Oscuro se entreabrieron "
+            "y una marea de monstruos se derramó sobre Hyrule: soldados malditos, Moblins, Lynels y criaturas que nadie "
+            "había visto en siglos.",
+            "Ya no quedan mazmorras que explorar ni acertijos que resolver: solo oleadas, cada vez más grandes. Para "
+            "cerrar cada puerta hay que resistir hasta que aparezca su amo, derrotarlo y cruzar la salida que "
+            "custodiaba.",
+            "Tú eres ese superviviente. Cada rupia que recoges te hace más fuerte, cada cofre puede convertir un arma en "
+            "leyenda. Y si caes, lo que hayas ganado ayudará a quien empuñe la espada después.",
+        ],
+        legend_quote="Sobrevivir, una y otra vez... hasta que el alba vuelva a Hyrule.",
+        ch_start="1. Antes de empezar",
+        install_h="Instalar y ejecutar",
+        install=[
+            "**Windows**: extrae **todo** el archivo en una carpeta (Documentos, Escritorio...) y ejecuta "
+            "«A Survivor to the Past.exe». El juego no está firmado, así que Windows puede mostrar «Windows protegió "
+            "su PC»: haz clic en «Más información» y luego en «Ejecutar de todas formas».",
+            "**Linux, macOS, consolas portátiles (PortMaster) y Android**: en la misma página de descarga, toma el archivo "
+            "de tu sistema (o el archivo .apk para Android) y sigue su README.txt. En una consola, copia la carpeta del "
+            "juego en la carpeta ports de PortMaster: aparecerá en la lista de juegos.",
+            "**Navegador**: abre la web del juego y elige «Jugar en el navegador». Tus ajustes y jugadores se guardan "
+            "en ese navegador.",
+            "**Actualizaciones**: al iniciarse, el juego comprueba si hay una versión nueva. En modo «Automáticas» la "
+            "descarga y la instala en el siguiente inicio. Tus jugadores y ajustes se conservan siempre.",
+        ],
+        title_h="La pantalla de título",
+        title_txt="Bajo la tormenta, a orillas del lago de Hyrule, la pantalla de título ofrece:",
+        menu=[
+            ("ui.play", "Elige un personaje, luego un nivel, y en marcha."),
+            ("ui.coop", "Jugar juntos en línea (de 2 a 4): crea una sala o únete a una con su código."),
+            ("ui.player_item", "El jugador activo (nombre y avatar). Abre la pantalla de jugadores."),
+            ("ui.shop", "Gasta tus rupias rojas: mejoras de Kakariko, bendiciones de la Gran Hada, personajes, trajes, música."),
+            ("ui.collection", "Bestiario, armas, objetos y fusiones encontrados por el jugador activo."),
+            ("ui.gallery", "La sala de colección: Link pasea entre trofeos, armas, objetos, figuras y estatuas."),
+            ("ui.exploits", "Trofeos (bronce, plata, oro) y estadísticas del jugador activo."),
+            ("ui.scores", "Las mejores puntuaciones de cada nivel: las tuyas, las de los otros jugadores, las del mundo."),
+            ("ui.options", "Sonido, imagen, filtros retro, modo rendimiento, idioma, controles, actualizaciones y guardado."),
+            ("ui.about", "Créditos y enlaces (web, Discord, código fuente), y los créditos finales para volver a verlos."),
+        ],
+        players_h="La pantalla de jugadores",
+        players=[
+            "Hasta **cinco jugadores** pueden compartir el juego en el mismo ordenador. Cada uno tiene un nombre, un "
+            "avatar (treinta personajes y monstruos de A Link to the Past) y su propio progreso: niveles ganados, "
+            "rupias ahorradas, compras, reliquias, bestiario y mejores puntuaciones.",
+            "En el primer inicio, el juego pide un **nombre** y luego un **retrato**: el jugador solo se guarda cuando "
+            "ambos están elegidos.",
+            "Elige una casilla vacía para **crear** un jugador, u otro jugador para **jugar con él**. Sobre el jugador "
+            "activo, confirma para **renombrarlo** y usa Izquierda/Derecha para cambiar el **avatar**.",
+            "**Borrar** elimina al jugador activo y todo su progreso, tras una segunda confirmación. Cuidado: no hay "
+            "vuelta atrás.",
+        ],
+        name_h="Escribir un nombre",
+        name=[
+            "Con teclado, escribe el nombre (12 caracteres como máximo), Retroceso para borrar, Intro para confirmar, "
+            "Esc para cancelar. Con mando o ratón, elige las letras en la cuadrícula y luego «Confirmar».",
+        ],
+        ch_controls="2. Controles",
+        controls_intro="Juega con teclado, teclado y ratón, o mando. Cada tecla de juego se puede cambiar en "
+                       "Opciones > Controles.",
+        controls_cols=("Acción", "Teclado", "Ratón", "Mando"),
+        controls=[
+            ("Moverse", "W A S D / flechas", "", "Stick izquierdo / cruceta"),
+            ("Apuntar y atacar", "J", "Clic izquierdo (apunta al cursor)", "X / gatillo derecho"),
+            ("Dash (esquiva rápida)", "Espacio / K", "Clic derecho", "A / gatillo izquierdo"),
+            ("Ataques automáticos o manuales", "Tab / R", "", "Y"),
+            ("Pausa", "Esc / P", "", "Start"),
+            ("Acercar / alejar (4 niveles)", "E / Q", "Rueda", "RB / LB"),
+            ("Menús: confirmar", "Intro / Espacio / J", "Clic izquierdo", "A"),
+            ("Menús: volver", "Esc / Retroceso", "Clic derecho", "B"),
+            ("Menús: pestaña anterior / siguiente", "Q / E", "Clic en la pestaña", "Gatillos"),
+            ("Personajes: color", "R", "Clic en las flechas", "Y"),
+            ("Menús: desplazar una lista", "Flechas", "Rueda del ratón", "Stick izquierdo / cruceta"),
+            ("Pantalla completa", "F11 / Alt + Intro", "", "Select"),
+        ],
+        controls_note="Las letras son las de un teclado QWERTY. Por defecto tus armas atacan solas al enemigo más cercano; "
+                      "en modo manual apuntan hacia donde apuntas tú.",
+        touch_note="**Pantalla táctil**: pon el pulgar en la mitad izquierda de la pantalla y aparece un joystick debajo "
+                   "para moverte. En la mitad derecha, un segundo joystick apunta (en modo manual tus armas golpean en su "
+                   "dirección). Los botones de abajo a la derecha hacen el dash y cambian el modo de ataque (A / M); "
+                   "arriba a la derecha, Pausa y la lupa del zoom. En los menús, toca para elegir y arrastra para desplazar.",
+        ch_screen="3. La pantalla de juego",
+        screen_intro="Todo lo que hay que vigilar durante una partida:",
+        hud=[
+            ("Corazones", "Tu vida. A cero, la partida está perdida (salvo que un hada te reviva)."),
+            ("Barra de experiencia", "Se llena con las rupias recogidas. Llena: subes de nivel y eliges una mejora."),
+            ("Tiempo", "El reloj de la partida. El jefe intermedio llega hacia las 4:30, el jefe final a las 9:00."),
+            ("Rupias", "Verdes: las rupias recogidas en la partida. Rojas: las rupias rojas, la moneda de la tienda, "
+                       "que conservas al final de la partida."),
+            ("Armas y objetos", "Tus 6 huecos de armas y 6 de objetos, con sus niveles."),
+            ("Reliquias", "Justo debajo, en casillas doradas: las reliquias equipadas para esta partida."),
+            ("Barras de vida", "Arriba de la pantalla para los jefes; bajo los minijefes, los campeones y el Boo ladrón."),
+            ("Flechas en el borde", "Señalan los cofres (dorado), los campeones errantes (morado), el Boo (verde) y el Bob-omb."),
+        ],
+        ch_run="4. Cómo es una partida",
+        run=[
+            "Una partida dura unos diez minutos. Las oleadas de monstruos no paran de crecer; tus armas golpean solas, "
+            "a ti te toca moverte, esquivar y elegir bien tus mejoras.",
+            "Hacia las **4:30** aparece un jefe intermedio. A las **9:00** despierta el **jefe final**: derrótalo y se "
+            "abre la **puerta de salida**. Crúzala para ganar el nivel.",
+        ],
+        levelup_h="Subir de nivel",
+        levelup=[
+            "Cada nivel ofrece **tres opciones**: un arma nueva, un objeto nuevo o una mejora de lo que ya tienes "
+            "(hasta el nivel 5 para las armas, 4 para los objetos).",
+            "Las opciones mostradas **en rosa** pueden **fusionarse** con un arma u objeto que ya tienes: es el camino "
+            "hacia una evolución. El compañero que ya tienes salta sobre la carta.",
+            "Bajo las cartas, **Cambiar** ofrece tres opciones nuevas y **Saltar** termina el nivel sin coger nada. "
+            "Tienes **2 de cada por partida**; la tienda y dos reliquias de campeones errantes dan más.",
+            "Seis armas hay que **ganárselas**: el tirachinas, la pluma de Roc, el farol, el ánfora de viento, la "
+            "ocarina de las Hadas y el fuego de Din solo aparecen tras derrotar una vez al **minijefe** de un nivel (Caballero Armos, "
+            "Blind, Lanmola, Arrghus, Moldorm, Agahnim). El arma puede ofrecerse en esa misma partida y luego en todas; "
+            "los récords dicen qué minijefe derrotar.",
+        ],
+        chest_h="Cofres y evoluciones",
+        chest=[
+            "Los enemigos **élite** (contorno dorado) sueltan un cofre. Contiene mejoras o una **evolución**: un arma a su "
+            "nivel máximo, junto con su objeto compañero también al máximo, se convierte en su forma legendaria. Los "
+            "jefes sueltan un cofre grande.",
+            "Algunos objetos acompañan a **dos armas**, pero un objeto sirve **solo para una fusión por partida**: se lo "
+            "lleva la primera arma lista; si ambas lo están a la vez, el cofre te deja elegir cuál evoluciona.",
+        ],
+        drops_h="Lo que hay en el suelo",
+        drops=[
+            ("rupee", "**Rupia** (verde, azul o roja): experiencia y rupias para el banco."),
+            ("heart", "**Corazón**: recupera un poco de vida."),
+            ("fairy", "**Hada**: recupera toda tu vida."),
+            ("magnet", "**Red cazabichos**: atrae todas las rupias de la pantalla."),
+            ("medallion", "**Medallón Éter**: congela a los enemigos de la pantalla."),
+            ("bomb", "**Bob-omb** (rara): hace volar a todos los enemigos de la pantalla."),
+        ],
+        drops_note="Arbustos, jarrones y otros decorados se rompen y a veces esconden rupias, corazones, hadas o medallones.",
+        shots_h="Disparos enemigos",
+        shots="Arqueros, Lynels, magos y jefes disparan. Sus proyectiles brillan con un halo rojo y su zona de impacto es "
+              "algo más pequeña que su dibujo: un roce no cuenta. Como en los juegos de antes, un proyectil a punto de "
+              "desaparecer parpadea.",
+        encounters_h="Encuentros",
+        champion="**Campeones errantes**: un enemigo más fuerte espera en algún lugar; una flecha indica el camino. "
+                 "Derrótalo para obtener la recompensa que elijas: una bendición, una mejora especial de arma o una "
+                 "reliquia que conservas si ganas el nivel.",
+        thief="**Boo ladrón**: dos o tres veces por partida aparece un Boo que roba tus rupias poco a poco (hasta un 30 %). "
+              "Huye cuando te acercas y se marcha con su botín a los 45 segundos. Atrápalo y derrótalo: **devuelve lo "
+              "robado** y atrae todas las rupias que quedan en el suelo.",
+        coop_h="Jugar juntos: cooperativo en línea",
+        coop=[
+            "De **2 a 4 jugadores**, cada uno en su ordenador, teléfono o navegador, con la misma versión del juego. En "
+            "**Cooperativo en línea**, un jugador crea una sala y comparte su **código de 4 letras**; los demás lo "
+            "escriben para unirse. Cada uno elige personaje, color y reliquias; solo el anfitrión elige el nivel, la "
+            "dificultad y los Sellos, y luego inicia la partida.",
+            "Con cada jugador, los enemigos tienen más vida y llegan en mayor número. Un jugador caído puede ser "
+            "**reanimado**: quédate a su lado tres segundos.",
+            "Cuando subes de nivel o abres un cofre, **la partida sigue** para los demás. Mientras eliges, tu personaje "
+            "no ataca, pero los enemigos te ignoran durante **10 segundos** (cuenta atrás arriba de la pantalla); "
+            "después, ¡elige rápido!",
+            "En cooperativo no hay Boo ladrón, ni campeón errante, ni encuentros; el Bob-omb sigue ahí. La puntuación del "
+            "equipo cuenta los enemigos derrotados por todos.",
+        ],
+        ch_gear="5. Armas y objetos",
+        gear_intro="Empiezas con el arma de tu personaje. Las demás llegan al subir de nivel. Seis armas y seis objetos como "
+                   "máximo: cada elección cuenta.",
+        weapons_h="Armas",
+        passives_h="Objetos",
+        evos_h="Evoluciones",
+        evos_intro="Un arma a **nivel 5** más su objeto compañero al **nivel máximo**: el siguiente cofre la hace evolucionar. "
+                   "En las cartas de nivel, un compañero que ya tienes muestra su nivel (por ejemplo «Guante de poder 3/4»).",
+        evos_cols=("Arma", "Objeto", "Evolución"),
+        ch_chars="6. Personajes",
+        chars_intro="Cada personaje tiene puntos fuertes, puntos débiles y un arma inicial. Los demás se desbloquean "
+                    "jugando. Aquí está el elenco hecho a mano; más de 300 más, de los sprites del A Link to the Past "
+                    "Randomizer, están ordenados por universo (Izquierda / Derecha sobre el nombre del universo, encima de "
+                    "la cuadrícula): algunos se desbloquean con hazañas, el resto se compra en la tienda (pestaña "
+                    "Personajes), como el grupo de *Clair Obscur: Expedition 33*.",
+        unlocked="Disponible desde el principio.",
+        ch_stages="7. Niveles",
+        stages_intro="Los niveles se abren uno tras otro: gana uno para abrir el siguiente. Cada uno tiene su clima, su "
+                     "música, su jefe intermedio y su jefe final.",
+        mid_boss="Jefe intermedio",
+        final_boss="Jefe final",
+        relic="Reliquia",
+        ch_meta="8. Entre partidas",
+        meta_intro="Al final de una partida, parte de las rupias verdes recogidas se convierte en **rupias rojas**, "
+                   "ahorradas para siempre (más si ganas). Gástalas desde la pantalla de título, en la Tienda.",
+        shop_h="Tienda de Kakariko",
+        shop_intro="Mejoras permanentes, compradas nivel a nivel.",
+        fairy_h="La Gran Hada",
+        fairy_intro="Bendiciones compradas de una vez para siempre.",
+        relics_h="Reliquias",
+        relics_intro="La primera victoria en cada nivel da su reliquia; los campeones ofrecen otras. Se pueden equipar tres "
+                     "reliquias a la vez, en la pantalla de **Preparativos** (justo después de elegir el nivel), ordenadas "
+                     "de la más fuerte a la más débil: legendaria (oro), rara (morado), común (azul).",
+        seals_h="Desafíos: los Sellos de Ganon",
+        seals_intro="Desafíos opcionales, ajustados en la pantalla de **Preparativos**: cada sello hace las partidas más "
+                    "difíciles, pero da más rupias y puntos.",
+        diff_h="Dificultades",
+        diff_intro="Cuatro dificultades, elegidas en los Preparativos. Cuanto más difícil, más suben el banco y la puntuación.",
+        profile_h="Colección, hazañas y guardado",
+        profile="La Colección muestra el bestiario, las armas, los objetos y las fusiones del jugador activo. En el "
+                "bestiario, confirma (o haz clic en) un enemigo ya derrotado para abrir su ficha: su sprite animado a "
+                "tamaño real y sus estadísticas; Izquierda/Derecha pasa al siguiente. Las armas, fusiones y objetos "
+                "también tienen su ficha (nivel 1 y nivel máximo, efectos, fusiones). En la **Galería**, Link pasea entre "
+                "los trofeos, las armas, los objetos, las figuras (compradas con rupias rojas) y las estatuas de los "
+                "personajes desbloqueados: confirma ante un pedestal para abrir su ficha (con el dash cruzas la sala más "
+                "rápido); la Gran Hada, al fondo, muestra tu progreso. Las Hazañas reúnen los trofeos (bronce, plata, "
+                "oro: victorias, jefes, colecciones...) y las estadísticas. En las Opciones, Guardado exporta todo el "
+                "progreso como un código de texto, para pegarlo en otro ordenador o en el navegador, o **vincula tus "
+                "dispositivos** en línea: un código de 6 letras comparte el mismo progreso entre ordenador, teléfono y "
+                "navegador.",
+        ch_scores="9. Puntuación y clasificaciones",
+        score_h="La puntuación",
+        score=[
+            "Cada partida, ganada o perdida, recibe una puntuación:",
+            "**10 puntos** por enemigo derrotado, **10 puntos** por segundo sobrevivido, **1.000 puntos** por jefe y "
+            "**5.000 puntos** por una victoria, todo multiplicado por la **dificultad** y los **Sellos de Ganon** activos.",
+            "Multiplicador: x0,6 en Fácil, x1 en Normal, x1,6 en Difícil, x2,5 en Héroe; cada Sello añade de +0,4 a "
+            "+0,6 (hasta x8,75 en Héroe con los cinco Sellos). Las rupias ahorradas siguen la misma idea: Fácil nunca da "
+            "más que Normal, y cada Sello da más.",
+            "Cada jugador conserva sus cinco mejores partidas en cada nivel. Las partidas abandonadas y las de menos de "
+            "30 segundos no cuentan.",
+        ],
+        boards_h="La pantalla de clasificaciones",
+        boards=[
+            ("ui.scores_mine", "Tus cinco mejores partidas en el nivel elegido. Confirma una partida para publicarla."),
+            ("ui.scores_players", "La mejor puntuación de cada jugador de este ordenador: ¿quién es el mejor de la casa?"),
+            ("ui.score_mode", "Solo, o cooperativo con 2, 3 o 4 jugadores: cada número de jugadores tiene sus propias clasificaciones."),
+            ("ui.scores_world", "El top 100 mundial del nivel, para la última versión del juego (Izquierda/Derecha sobre "
+                                "«Versión» para ver las anteriores)."),
+        ],
+        publish_h="Publicar una puntuación",
+        publish=[
+            "Elige un **nombre** (12 caracteres como máximo) y confirma: la puntuación va a la clasificación mundial. El "
+            "servidor comprueba que la partida sea verosímil; los nombres ofensivos se rechazan.",
+            "Solo se envían el nombre y la partida (nivel, versión, puntuación, tiempo, enemigos, nivel de personaje, "
+            "personaje, dificultad). No se piden datos personales. La clasificación solo se contacta cuando abres la "
+            "pestaña Mundo o publicas una puntuación.",
+            "Una partida cooperativa se publica con los nombres de todo el equipo; cualquier jugador del equipo puede "
+            "enviarla, una vez.",
+            "Las clasificaciones de las versiones 0.x se reiniciarán con la llegada de la versión 1.0.",
+        ],
+        ch_bestiary="10. Bestiario de Hyrule",
+        bestiary_intro="Las criaturas que encontrarás. No te fíes demasiado de los números: la dificultad y los Sellos las "
+                       "hacen más resistentes y peligrosas.",
+        stat_hp="PV",
+        stat_dmg="Daño",
+        stat_speed="Velocidad",
+        boss_tag="Jefe",
+        ch_tips="11. Consejos de superviviente",
+        tips=[
+            "No te quedes quieto nunca: rodea a la horda en lugar de atravesarla.",
+            "El dash te hace invulnerable un instante: guárdalo para escapar cuando te rodeen.",
+            "Busca las fusiones en rosa: un arma evolucionada cambia una partida.",
+            "Los élites sueltan cofres: no los dejes escapar.",
+            "Cuando aparezca el Boo ladrón, sigue la flecha: cada segundo roba más rupias.",
+            "¿Mal comienzo? Las rupias ahorradas nunca se pierden: cada partida te hace más fuerte.",
+            "Los Sellos de Ganon multiplican la puntuación: ideales para subir en la clasificación mundial.",
+        ],
+        back_h="A Survivor to the Past",
+        back=[
+            "Fan game no oficial, gratuito y sin fines comerciales.",
+            "Web: {site}",
+            "Discord: {discord}",
+            "Código fuente: {repo}",
+        ],
+        back_credits="Sprites, música y sonidos: *The Legend of Zelda: A Link to the Past* (Nintendo, 1991). "
+                     "Hojas de sprites: ver CREDITS.md. Motor y juego: el proyecto de código abierto A Survivor to the Past.",
+        page="Página",
+    ),
+    "it": dict(
+        file="Manuale",
+        booklet="LIBRETTO DI ISTRUZIONI",
+        cover_note="Fan game non ufficiale, gratuito e non commerciale",
+        version="Versione {v}",
+        notice_h="Prima di giocare",
+        notice=[
+            "Grazie per aver scelto **A Survivor to the Past**. Questo libretto spiega tutto ciò che serve per "
+            "sopravvivere alle orde di Hyrule. Leggilo prima di giocare e tienilo a portata di mano: i mostri non "
+            "aspetteranno.",
+            "**A Survivor to the Past** è un fan game **non ufficiale**, gratuito e non commerciale, fatto da fan per "
+            "divertimento. Non è prodotto, approvato né sostenuto da Nintendo. *The Legend of Zelda* e *A Link to the "
+            "Past* sono marchi di Nintendo; gli sprite, le musiche e i suoni originali le appartengono. Gli autori dei "
+            "fogli di sprite sono citati nel file CREDITS.md.",
+            "Questo libretto segue la versione **{v}** del gioco. Viene aggiornato a ogni nuova versione.",
+        ],
+        needs_h="Cosa ti serve",
+        needs=[
+            "**Windows 10 o 11** (64 bit), **Linux**, **macOS**, una console portatile Linux (PortMaster), uno "
+            "smartphone o un tablet **Android 8** o più recente, oppure un **browser** recente per la versione web.",
+            "Una tastiera (e un mouse), un **controller** (Xbox, PlayStation, Switch Pro e la maggior parte dei "
+            "controller USB) o uno **schermo touch**.",
+        ],
+        toc_h="Indice",
+        legend_h="La leggenda di Hyrule",
+        legend=[
+            "Tanto tempo fa, il regno di Hyrule fu salvato da un giovane eroe vestito di verde. Lo stregone Agahnim fu "
+            "sconfitto, Ganon fu sigillato nel Mondo Oscuro e la pace tornò sulla Triforza.",
+            "Ma nessun sigillo dura per sempre. Una notte di tempesta, le porte del Mondo Oscuro si socchiusero e una "
+            "marea di mostri si riversò su Hyrule: soldati maledetti, Moblin, Lynel e creature che nessuno vedeva da "
+            "secoli.",
+            "Non ci sono più dungeon da esplorare né enigmi da risolvere: solo ondate, sempre più grandi. Per chiudere "
+            "ogni porta bisogna resistere finché il suo padrone non si mostra, sconfiggerlo e poi varcare l'uscita che "
+            "sorvegliava.",
+            "Tu sei quel sopravvissuto. Ogni rupia raccolta ti rende più forte, ogni scrigno può trasformare un'arma in "
+            "leggenda. E se cadi, ciò che hai guadagnato aiuterà chi impugnerà la spada dopo di te.",
+        ],
+        legend_quote="Sopravvivere, ancora e ancora... finché l'alba non tornerà su Hyrule.",
+        ch_start="1. Prima di iniziare",
+        install_h="Installare e avviare",
+        install=[
+            "**Windows**: estrai **tutto** l'archivio in una cartella (Documenti, Desktop...), poi avvia "
+            "«A Survivor to the Past.exe». Il gioco non è firmato, quindi Windows può mostrare «PC protetto da "
+            "Windows»: clicca su «Ulteriori informazioni», poi su «Esegui comunque».",
+            "**Linux, macOS, console portatili (PortMaster) e Android**: dalla stessa pagina di download, prendi "
+            "l'archivio del tuo sistema (o il file .apk per Android) e segui il suo README.txt. Su console, copia la "
+            "cartella del gioco nella cartella ports di PortMaster: comparirà nella lista dei giochi.",
+            "**Browser**: apri il sito del gioco e scegli «Gioca nel browser». Impostazioni e giocatori restano "
+            "salvati in quel browser.",
+            "**Aggiornamenti**: all'avvio il gioco controlla se esiste una nuova versione. In modalità «Automatici» la "
+            "scarica e la installa all'avvio successivo. Giocatori e impostazioni vengono sempre conservati.",
+        ],
+        title_h="La schermata del titolo",
+        title_txt="Sotto la tempesta, sulla riva del lago di Hyrule, la schermata del titolo propone:",
+        menu=[
+            ("ui.play", "Scegli un personaggio, poi uno stage, e parti."),
+            ("ui.coop", "Gioca online insieme (da 2 a 4): crea una stanza o entra in una con il suo codice."),
+            ("ui.player_item", "Il giocatore attivo (nome e avatar). Apre la schermata dei giocatori."),
+            ("ui.shop", "Spendi le rupie rosse: potenziamenti di Calbarico, benedizioni della Grande Fata, personaggi, costumi, musica."),
+            ("ui.collection", "Bestiario, armi, oggetti e fusioni trovati dal giocatore attivo."),
+            ("ui.gallery", "La sala della collezione: Link passeggia tra trofei, armi, oggetti, statuine e statue."),
+            ("ui.exploits", "Trofei (bronzo, argento, oro) e statistiche del giocatore attivo."),
+            ("ui.scores", "I migliori punteggi di ogni stage: i tuoi, quelli degli altri giocatori, quelli del mondo."),
+            ("ui.options", "Audio, video, filtri retrò, modalità prestazioni, lingua, comandi, aggiornamenti e salvataggio."),
+            ("ui.about", "Riconoscimenti e link (sito, Discord, codice sorgente), e i titoli di coda da rivedere."),
+        ],
+        players_h="La schermata dei giocatori",
+        players=[
+            "Fino a **cinque giocatori** possono condividere il gioco sullo stesso computer. Ognuno ha un nome, un "
+            "avatar (trenta personaggi e mostri di A Link to the Past) e i propri progressi: stage vinti, rupie "
+            "risparmiate, acquisti, reliquie, bestiario e migliori punteggi.",
+            "Al primo avvio il gioco chiede un **nome**, poi un **ritratto**: il giocatore viene salvato solo quando "
+            "entrambi sono scelti.",
+            "Scegli uno spazio vuoto per **creare** un giocatore, o un altro giocatore per **giocare con lui**. Sul "
+            "giocatore attivo, conferma per **rinominarlo** e usa Sinistra/Destra per cambiare l'**avatar**.",
+            "**Elimina** cancella il giocatore attivo e tutti i suoi progressi, dopo una seconda conferma. Attenzione: "
+            "non si torna indietro.",
+        ],
+        name_h="Inserire un nome",
+        name=[
+            "Con la tastiera, scrivi il nome (al massimo 12 caratteri), Backspace per cancellare, Invio per confermare, "
+            "Esc per annullare. Con controller o mouse, scegli le lettere nella griglia, poi «Conferma».",
+        ],
+        ch_controls="2. Comandi",
+        controls_intro="Gioca con tastiera, tastiera e mouse o controller. Ogni tasto di gioco si può cambiare in "
+                       "Opzioni > Comandi.",
+        controls_cols=("Azione", "Tastiera", "Mouse", "Controller"),
+        controls=[
+            ("Muoversi", "W A S D / frecce", "", "Levetta sinistra / croce"),
+            ("Mirare e attaccare", "J", "Clic sinistro (mira al cursore)", "X / grilletto destro"),
+            ("Scatto (schivata rapida)", "Spazio / K", "Clic destro", "A / grilletto sinistro"),
+            ("Attacchi automatici o manuali", "Tab / R", "", "Y"),
+            ("Pausa", "Esc / P", "", "Start"),
+            ("Avvicinare / allontanare (4 livelli)", "E / Q", "Rotellina", "RB / LB"),
+            ("Menu: conferma", "Invio / Spazio / J", "Clic sinistro", "A"),
+            ("Menu: indietro", "Esc / Backspace", "Clic destro", "B"),
+            ("Menu: scheda precedente / successiva", "Q / E", "Clic sulla scheda", "Grilletti"),
+            ("Personaggi: colore", "R", "Clic sulle frecce", "Y"),
+            ("Menu: scorrere una lista", "Frecce", "Rotellina", "Levetta sinistra / croce"),
+            ("Schermo intero", "F11 / Alt + Invio", "", "Select"),
+        ],
+        controls_note="Le lettere sono quelle di una tastiera QWERTY. Di base le tue armi attaccano da sole il nemico più "
+                      "vicino; in modalità manuale mirano dove miri tu.",
+        touch_note="**Schermo touch**: appoggia il pollice sulla metà sinistra dello schermo e sotto compare un joystick per "
+                   "muoverti. Sulla metà destra, un secondo joystick mira (in modalità manuale le armi colpiscono nella "
+                   "sua direzione). I pulsanti in basso a destra fanno lo scatto e cambiano la modalità d'attacco (A / M); "
+                   "in alto a destra, Pausa e la lente dello zoom. Nei menu, tocca per scegliere e trascina per scorrere.",
+        ch_screen="3. La schermata di gioco",
+        screen_intro="Tutto ciò da tenere d'occhio durante una partita:",
+        hud=[
+            ("Cuori", "La tua vita. A zero la partita è persa (a meno che una fata non ti rianimi)."),
+            ("Barra dell'esperienza", "Si riempie con le rupie raccolte. Piena: sali di livello e scegli un potenziamento."),
+            ("Tempo", "L'orologio della partita. Il boss intermedio arriva verso le 4:30, il boss finale alle 9:00."),
+            ("Rupie", "Verdi: le rupie raccolte nella partita. Rosse: le rupie rosse, la moneta del negozio, che "
+                      "conservi alla fine della partita."),
+            ("Armi e oggetti", "I tuoi 6 spazi per le armi e 6 per gli oggetti, con i loro livelli."),
+            ("Reliquie", "Subito sotto, in caselle dorate: le reliquie equipaggiate per questa partita."),
+            ("Barre della vita", "In cima allo schermo per i boss; sotto i miniboss, i campioni e il Boo ladro."),
+            ("Frecce sul bordo", "Indicano gli scrigni (oro), i campioni erranti (viola), il Boo (verde) e la Bob-omba."),
+        ],
+        ch_run="4. Come si svolge una partita",
+        run=[
+            "Una partita dura una decina di minuti. Le ondate di mostri continuano a crescere; le tue armi colpiscono "
+            "da sole, a te tocca muoverti, schivare e scegliere bene i potenziamenti.",
+            "Verso le **4:30** compare un boss intermedio. Alle **9:00** si sveglia il **boss finale**: sconfiggilo e si "
+            "apre la **porta d'uscita**. Attraversala per vincere lo stage.",
+        ],
+        levelup_h="Salire di livello",
+        levelup=[
+            "Ogni livello offre **tre scelte**: una nuova arma, un nuovo oggetto o un potenziamento di ciò che hai già "
+            "(fino al livello 5 per le armi, 4 per gli oggetti).",
+            "Le scelte mostrate **in rosa** possono **fondersi** con un'arma o un oggetto che possiedi già: è la strada "
+            "verso un'evoluzione. Il compagno che hai già saltella sulla carta.",
+            "Sotto le carte, **Rilancia** offre tre nuove scelte e **Salta** chiude il livello senza prendere nulla. Ne "
+            "hai **2 di ciascuno per partita**; il negozio e due reliquie dei campioni erranti ne danno di più.",
+            "Sei armi vanno **guadagnate**: la fionda, la piuma di Roc, il lume, la giara del vento, l'ocarina delle "
+            "fate e il fuoco di Din compaiono solo dopo aver sconfitto una volta il **miniboss** di uno stage "
+            "(Cavaliere Armos, Blind, Lanmola, Arrghus, Moldorm, Agahnim). L'arma può essere offerta già in quella "
+            "partita, poi in tutte le successive; i record dicono quale miniboss sconfiggere.",
+        ],
+        chest_h="Scrigni ed evoluzioni",
+        chest=[
+            "I nemici **élite** (contorno dorato) lasciano uno scrigno. Contiene potenziamenti o un'**evoluzione**: "
+            "un'arma al livello massimo, insieme al suo oggetto compagno anch'esso al massimo, diventa la sua forma "
+            "leggendaria. I boss lasciano un grande scrigno.",
+            "Alcuni oggetti accompagnano **due armi**, ma un oggetto serve **una sola fusione per partita**: lo prende "
+            "la prima arma pronta; se lo sono entrambe insieme, lo scrigno ti lascia scegliere quale evolve.",
+        ],
+        drops_h="Cosa c'è per terra",
+        drops=[
+            ("rupee", "**Rupia** (verde, blu o rossa): esperienza e rupie per la banca."),
+            ("heart", "**Cuore**: ridà un po' di vita."),
+            ("fairy", "**Fata**: ridà tutta la vita."),
+            ("magnet", "**Retino**: attira tutte le rupie sullo schermo."),
+            ("medallion", "**Medaglione Etere**: congela i nemici sullo schermo."),
+            ("bomb", "**Bob-omba** (rara): spazza via tutti i nemici sullo schermo."),
+        ],
+        drops_note="Cespugli, vasi e altre decorazioni si rompono e a volte nascondono rupie, cuori, fate o medaglioni.",
+        shots_h="Colpi nemici",
+        shots="Arcieri, Lynel, maghi e boss sparano. I loro proiettili brillano con un alone rosso e la loro zona di "
+              "impatto è un po' più piccola del disegno: un colpo di striscio non conta. Come nei giochi di una volta, "
+              "un proiettile che sta per sparire lampeggia.",
+        encounters_h="Incontri",
+        champion="**Campioni erranti**: un nemico più forte aspetta da qualche parte; una freccia indica la strada. "
+                 "Sconfiggilo per una ricompensa a scelta: una benedizione, un potenziamento speciale dell'arma o una "
+                 "reliquia che tieni se vinci lo stage.",
+        thief="**Boo ladro**: due o tre volte per partita compare un Boo che ruba le tue rupie poco a poco (fino al 30%). "
+              "Scappa quando ti avvicini e se ne va col bottino dopo 45 secondi. Prendilo e sconfiggilo: **restituisce "
+              "quanto rubato** e attira tutte le rupie rimaste a terra!",
+        coop_h="Giocare insieme: cooperativa online",
+        coop=[
+            "Da **2 a 4 giocatori**, ognuno sul proprio computer, telefono o browser, con la stessa versione del gioco. "
+            "In **Cooperativa online**, un giocatore crea una stanza e condivide il suo **codice di 4 lettere**; gli "
+            "altri lo scrivono per entrare. Ognuno sceglie personaggio, colore e reliquie; solo l'host sceglie stage, "
+            "difficoltà e Sigilli, poi avvia la partita.",
+            "Con ogni giocatore i nemici hanno più vita e arrivano più numerosi. Un giocatore caduto può essere "
+            "**rianimato**: resta accanto a lui per tre secondi.",
+            "Quando sali di livello o apri uno scrigno, **la partita continua** per gli altri. Mentre scegli, il tuo "
+            "personaggio non attacca, ma i nemici ti ignorano per **10 secondi** (conto alla rovescia in cima allo "
+            "schermo); dopo, scegli in fretta!",
+            "In cooperativa non ci sono il Boo ladro, i campioni erranti né gli incontri; la Bob-omba c'è ancora. Il "
+            "punteggio della squadra conta i nemici sconfitti da tutti.",
+        ],
+        ch_gear="5. Armi e oggetti",
+        gear_intro="Parti con l'arma del tuo personaggio. Le altre arrivano salendo di livello. Al massimo sei armi e sei "
+                   "oggetti: ogni scelta conta.",
+        weapons_h="Armi",
+        passives_h="Oggetti",
+        evos_h="Evoluzioni",
+        evos_intro="Un'arma al **livello 5** più il suo oggetto compagno al **livello massimo**: il prossimo scrigno la fa "
+                   "evolvere. Sulle carte di livello, un compagno che possiedi mostra il suo livello (per esempio "
+                   "«Guanto del potere 3/4»).",
+        evos_cols=("Arma", "Oggetto", "Evoluzione"),
+        ch_chars="6. Personaggi",
+        chars_intro="Ogni personaggio ha punti di forza, punti deboli e un'arma iniziale. Gli altri si sbloccano giocando. "
+                    "Ecco il cast fatto a mano; più di 300 altri, dagli sprite dell'A Link to the Past Randomizer, sono "
+                    "ordinati per universo (Sinistra / Destra sul nome dell'universo, sopra la griglia): alcuni si "
+                    "sbloccano con delle imprese, gli altri si comprano nel negozio (scheda Personaggi), come il gruppo "
+                    "di *Clair Obscur: Expedition 33*.",
+        unlocked="Disponibile fin dall'inizio.",
+        ch_stages="7. Stage",
+        stages_intro="Gli stage si aprono uno dopo l'altro: vincine uno per aprire il successivo. Ognuno ha il suo meteo, la "
+                     "sua musica, il suo boss intermedio e il suo boss finale.",
+        mid_boss="Boss intermedio",
+        final_boss="Boss finale",
+        relic="Reliquia",
+        ch_meta="8. Tra una partita e l'altra",
+        meta_intro="Alla fine di una partita, una parte delle rupie verdi raccolte diventa **rupie rosse**, messe da parte "
+                   "per sempre (di più se vinci). Spendile dalla schermata del titolo, nel Negozio.",
+        shop_h="Negozio di Calbarico",
+        shop_intro="Potenziamenti permanenti, comprati livello dopo livello.",
+        fairy_h="La Grande Fata",
+        fairy_intro="Benedizioni comprate una volta per tutte.",
+        relics_h="Reliquie",
+        relics_intro="La prima vittoria in ogni stage dà la sua reliquia; i campioni ne offrono altre. Si possono equipaggiare "
+                     "tre reliquie alla volta, nella schermata **Preparativi** (subito dopo la scelta dello stage), "
+                     "ordinate dalla più forte alla più debole: leggendaria (oro), rara (viola), comune (blu).",
+        seals_h="Sfide: i Sigilli di Ganon",
+        seals_intro="Sfide facoltative, impostate nella schermata **Preparativi**: ogni sigillo rende le partite più dure, "
+                    "ma fa guadagnare più rupie e punti.",
+        diff_h="Difficoltà",
+        diff_intro="Quattro difficoltà, scelte nei Preparativi. Più è difficile, più salgono la banca e il punteggio.",
+        profile_h="Raccolta, imprese e salvataggio",
+        profile="La Raccolta mostra il bestiario, le armi, gli oggetti e le fusioni del giocatore attivo. Nel bestiario, "
+                "conferma (o clicca) un nemico già sconfitto per aprire la sua scheda: il suo sprite animato a grandezza "
+                "reale e le sue statistiche; Sinistra/Destra passa al successivo. Anche armi, fusioni e oggetti hanno la "
+                "loro scheda (livello 1 e livello massimo, effetti, fusioni). Nella **Galleria**, Link passeggia tra "
+                "trofei, armi, oggetti, statuine (comprate con le rupie rosse) e le statue dei personaggi sbloccati: "
+                "conferma davanti a un piedistallo per aprire la sua scheda (con lo scatto attraversi la sala più in "
+                "fretta); la Grande Fata, in fondo, mostra i tuoi progressi. Le Imprese riuniscono i trofei (bronzo, "
+                "argento, oro: vittorie, boss, collezioni...) e le statistiche. Nelle Opzioni, Salvataggio esporta "
+                "tutti i progressi come codice di testo, da incollare su un altro computer o nel browser, oppure "
+                "**collega i tuoi dispositivi** online: un codice di 6 lettere condivide gli stessi progressi tra "
+                "computer, telefono e browser.",
+        ch_scores="9. Punteggio e classifiche",
+        score_h="Il punteggio",
+        score=[
+            "Ogni partita, vinta o persa, riceve un punteggio:",
+            "**10 punti** per nemico sconfitto, **10 punti** per secondo di sopravvivenza, **1.000 punti** per boss e "
+            "**5.000 punti** per una vittoria, il tutto moltiplicato per la **difficoltà** e i **Sigilli di Ganon** attivi.",
+            "Moltiplicatore: x0,6 in Facile, x1 in Normale, x1,6 in Difficile, x2,5 in Eroe; ogni Sigillo aggiunge da "
+            "+0,4 a +0,6 (fino a x8,75 in Eroe con tutti e cinque i Sigilli). Le rupie messe da parte seguono la "
+            "stessa idea: Facile non dà mai più di Normale, e ogni Sigillo dà di più.",
+            "Ogni giocatore conserva le sue cinque migliori partite in ogni stage. Le partite abbandonate e quelle "
+            "sotto i 30 secondi non contano.",
+        ],
+        boards_h="La schermata delle classifiche",
+        boards=[
+            ("ui.scores_mine", "Le tue cinque migliori partite nello stage scelto. Conferma una partita per pubblicarla."),
+            ("ui.scores_players", "Il miglior punteggio di ogni giocatore di questo computer: chi è il migliore di casa?"),
+            ("ui.score_mode", "Solo, o cooperativa a 2, 3 o 4 giocatori: ogni numero di giocatori ha le sue classifiche."),
+            ("ui.scores_world", "La top 100 mondiale dello stage, per l'ultima versione del gioco (Sinistra/Destra su "
+                                "«Versione» per vedere le precedenti)."),
+        ],
+        publish_h="Pubblicare un punteggio",
+        publish=[
+            "Scegli un **nome** (al massimo 12 caratteri), poi conferma: il punteggio va nella classifica mondiale. Il "
+            "server controlla che la partita sia plausibile; i nomi offensivi vengono rifiutati.",
+            "Vengono inviati solo il nome e la partita (stage, versione, punteggio, tempo, nemici, livello, "
+            "personaggio, difficoltà). Non vengono chiesti dati personali. La classifica viene contattata solo quando "
+            "apri la scheda Mondo o pubblichi un punteggio.",
+            "Una partita in cooperativa viene pubblicata con i nomi di tutta la squadra; qualsiasi giocatore della "
+            "squadra può inviarla, una volta.",
+            "Le classifiche delle versioni 0.x verranno azzerate all'uscita della versione 1.0.",
+        ],
+        ch_bestiary="10. Bestiario di Hyrule",
+        bestiary_intro="Le creature che incontrerai. Non fidarti troppo dei numeri: difficoltà e Sigilli le rendono più "
+                       "resistenti e pericolose.",
+        stat_hp="PV",
+        stat_dmg="Danni",
+        stat_speed="Velocità",
+        boss_tag="Boss",
+        ch_tips="11. Consigli da sopravvissuto",
+        tips=[
+            "Non restare mai fermo: gira intorno all'orda invece di attraversarla.",
+            "Lo scatto ti rende invulnerabile per un attimo: tienilo per fuggire quando sei circondato.",
+            "Cerca le fusioni in rosa: un'arma evoluta cambia una partita.",
+            "Le élite lasciano scrigni: non lasciartele sfuggire.",
+            "Quando compare il Boo ladro, segui la freccia: ogni secondo ruba più rupie.",
+            "Brutto inizio? Le rupie messe da parte non si perdono mai: ogni partita ti rende più forte.",
+            "I Sigilli di Ganon moltiplicano il punteggio: ideali per scalare la classifica mondiale.",
+        ],
+        back_h="A Survivor to the Past",
+        back=[
+            "Fan game non ufficiale, gratuito e non commerciale.",
+            "Sito: {site}",
+            "Discord: {discord}",
+            "Codice sorgente: {repo}",
+        ],
+        back_credits="Sprite, musiche e suoni: *The Legend of Zelda: A Link to the Past* (Nintendo, 1991). "
+                     "Fogli di sprite: vedi CREDITS.md. Motore e gioco: il progetto open source A Survivor to the Past.",
+        page="Pagina",
+    ),
+    "pt": dict(
+        file="Manual",
+        booklet="MANUAL DE INSTRUÇÕES",
+        cover_note="Fan game não oficial, gratuito e sem fins comerciais",
+        version="Versão {v}",
+        notice_h="Antes de jogar",
+        notice=[
+            "Obrigado por escolher **A Survivor to the Past**. Este manual explica tudo o que você precisa saber para "
+            "sobreviver às hordas de Hyrule. Leia antes de jogar e deixe-o por perto: os monstros não vão esperar.",
+            "**A Survivor to the Past** é um fan game **não oficial**, gratuito e sem fins comerciais, feito por fãs por "
+            "diversão. Ele não é produzido, aprovado nem apoiado pela Nintendo. *The Legend of Zelda* e *A Link to the "
+            "Past* são marcas da Nintendo; os sprites, músicas e sons originais pertencem a ela. Os autores das folhas "
+            "de sprites estão creditados no arquivo CREDITS.md.",
+            "Este manual acompanha a versão **{v}** do jogo. Ele é atualizado a cada nova versão.",
+        ],
+        needs_h="O que você precisa",
+        needs=[
+            "**Windows 10 ou 11** (64 bits), **Linux**, **macOS**, um portátil Linux (PortMaster), um celular ou tablet "
+            "com **Android 8** ou mais recente, ou um **navegador** recente para a versão web.",
+            "Um teclado (e um mouse), um **controle** (Xbox, PlayStation, Switch Pro e a maioria dos controles USB) ou "
+            "uma **tela sensível ao toque**.",
+        ],
+        toc_h="Sumário",
+        legend_h="A lenda de Hyrule",
+        legend=[
+            "Há muito tempo, o reino de Hyrule foi salvo por um jovem herói vestido de verde. O feiticeiro Agahnim foi "
+            "derrotado, Ganon foi selado no Mundo Sombrio e a paz voltou à Triforça.",
+            "Mas nenhum selo dura para sempre. Numa noite de tempestade, os portões do Mundo Sombrio se entreabriram e "
+            "uma maré de monstros invadiu Hyrule: soldados amaldiçoados, Moblins, Lynels e criaturas que ninguém via "
+            "havia séculos.",
+            "Não há mais masmorras para explorar nem enigmas para resolver: só ondas, cada vez maiores. Para fechar "
+            "cada portão, é preciso resistir até que seu mestre apareça, derrotá-lo e então atravessar a saída que ele "
+            "guardava.",
+            "Você é esse sobrevivente. Cada rupia que você pega o deixa mais forte, cada baú pode transformar uma arma "
+            "em lenda. E se você cair, o que ganhou ajudará quem empunhar a espada em seguida.",
+        ],
+        legend_quote="Sobreviver, de novo e de novo... até que o amanhecer volte a Hyrule.",
+        ch_start="1. Antes de começar",
+        install_h="Instalar e iniciar",
+        install=[
+            "**Windows**: extraia **todo** o arquivo numa pasta (Documentos, Área de Trabalho...) e abra "
+            "“A Survivor to the Past.exe”. O jogo não é assinado, então o Windows pode mostrar “O Windows protegeu o "
+            "computador”: clique em “Mais informações” e depois em “Executar assim mesmo”.",
+            "**Linux, macOS, portáteis (PortMaster) e Android**: na mesma página de download, baixe o arquivo do seu "
+            "sistema (ou o arquivo .apk para Android) e siga o README.txt dele. Num portátil, copie a pasta do jogo "
+            "para a pasta ports do PortMaster: ele aparecerá na lista de jogos.",
+            "**Navegador**: abra o site do jogo e escolha “Jogar no navegador”. Suas configurações e jogadores ficam "
+            "guardados nesse navegador.",
+            "**Atualizações**: ao iniciar, o jogo verifica se há uma versão nova. No modo “Automáticas”, ele a baixa e "
+            "instala na próxima inicialização. Seus jogadores e configurações são sempre mantidos.",
+        ],
+        title_h="A tela de título",
+        title_txt="Sob a tempestade, à beira do lago de Hyrule, a tela de título oferece:",
+        menu=[
+            ("ui.play", "Escolha um personagem, depois uma fase, e parta."),
+            ("ui.coop", "Jogar juntos online (de 2 a 4): crie uma sala ou entre numa com o código dela."),
+            ("ui.player_item", "O jogador ativo (nome e avatar). Abre a tela de jogadores."),
+            ("ui.shop", "Gaste suas rupias vermelhas: melhorias de Kakariko, bênçãos da Grande Fada, personagens, roupas, músicas."),
+            ("ui.collection", "Bestiário, armas, itens e fusões encontrados pelo jogador ativo."),
+            ("ui.gallery", "O salão da coleção: Link passeia entre troféus, armas, itens, miniaturas e estátuas."),
+            ("ui.exploits", "Troféus (bronze, prata, ouro) e estatísticas do jogador ativo."),
+            ("ui.scores", "As melhores pontuações de cada fase: as suas, as dos outros jogadores, as do mundo."),
+            ("ui.options", "Som, imagem, filtros retrô, modo desempenho, idioma, controles, atualizações e salvamento."),
+            ("ui.about", "Créditos e links (site, Discord, código-fonte), e os créditos finais para rever."),
+        ],
+        players_h="A tela de jogadores",
+        players=[
+            "Até **cinco jogadores** podem dividir o jogo no mesmo computador. Cada um tem um nome, um avatar (trinta "
+            "personagens e monstros de A Link to the Past) e o próprio progresso: fases vencidas, rupias guardadas, "
+            "compras, relíquias, bestiário e melhores pontuações.",
+            "Na primeira vez, o jogo pede um **nome** e depois um **retrato**: o jogador só é salvo quando os dois "
+            "foram escolhidos.",
+            "Escolha um espaço vazio para **criar** um jogador, ou outro jogador para **jogar com ele**. No jogador "
+            "ativo, confirme para **renomear** e use Esquerda/Direita para trocar o **avatar**.",
+            "**Apagar** exclui o jogador ativo e todo o progresso dele, depois de uma segunda confirmação. Cuidado: não "
+            "tem volta.",
+        ],
+        name_h="Digitar um nome",
+        name=[
+            "Com teclado, digite o nome (no máximo 12 caracteres), Backspace para apagar, Enter para confirmar, Esc "
+            "para cancelar. Com controle ou mouse, escolha as letras na grade e depois “Confirmar”.",
+        ],
+        ch_controls="2. Controles",
+        controls_intro="Jogue com teclado, teclado e mouse, ou controle. Cada tecla de jogo pode ser trocada em "
+                       "Opções > Controles.",
+        controls_cols=("Ação", "Teclado", "Mouse", "Controle"),
+        controls=[
+            ("Mover-se", "W A S D / setas", "", "Analógico esquerdo / direcional"),
+            ("Mirar e atacar", "J", "Clique esquerdo (mira no cursor)", "X / gatilho direito"),
+            ("Dash (esquiva rápida)", "Espaço / K", "Clique direito", "A / gatilho esquerdo"),
+            ("Ataques automáticos ou manuais", "Tab / R", "", "Y"),
+            ("Pausa", "Esc / P", "", "Start"),
+            ("Aproximar / afastar (4 níveis)", "E / Q", "Roda", "RB / LB"),
+            ("Menus: confirmar", "Enter / Espaço / J", "Clique esquerdo", "A"),
+            ("Menus: voltar", "Esc / Backspace", "Clique direito", "B"),
+            ("Menus: aba anterior / seguinte", "Q / E", "Clique na aba", "Gatilhos"),
+            ("Personagens: cor", "R", "Clique nas setas", "Y"),
+            ("Menus: rolar uma lista", "Setas", "Roda do mouse", "Analógico esquerdo / direcional"),
+            ("Tela cheia", "F11 / Alt + Enter", "", "Select"),
+        ],
+        controls_note="As letras são as de um teclado QWERTY. Por padrão, suas armas atacam sozinhas o inimigo mais "
+                      "próximo; no modo manual, elas miram para onde você mira.",
+        touch_note="**Tela sensível ao toque**: coloque o polegar na metade esquerda da tela e um joystick aparece embaixo "
+                   "dele para mover. Na metade direita, um segundo joystick mira (no modo manual suas armas atacam na "
+                   "direção dele). Os botões no canto inferior direito fazem o dash e trocam o modo de ataque (A / M); no "
+                   "canto superior direito, Pausa e a lupa do zoom. Nos menus, toque para escolher e arraste para rolar.",
+        ch_screen="3. A tela de jogo",
+        screen_intro="Tudo o que vale vigiar durante uma partida:",
+        hud=[
+            ("Corações", "Sua vida. Em zero, a partida está perdida (a menos que uma fada o reviva)."),
+            ("Barra de experiência", "Enche com as rupias coletadas. Cheia: você sobe de nível e escolhe uma melhoria."),
+            ("Tempo", "O relógio da partida. O chefe intermediário chega por volta de 4:30, o chefe final às 9:00."),
+            ("Rupias", "Verdes: as rupias coletadas na partida. Vermelhas: as rupias vermelhas, a moeda da loja, que "
+                       "você guarda ao fim da partida."),
+            ("Armas e itens", "Seus 6 espaços de armas e 6 de itens, com os níveis."),
+            ("Relíquias", "Logo abaixo, em casas douradas: as relíquias equipadas para esta partida."),
+            ("Barras de vida", "No topo da tela para os chefes; embaixo dos minichefes, dos campeões e do Boo ladrão."),
+            ("Setas na borda", "Apontam para os baús (dourado), os campeões errantes (roxo), o Boo (verde) e o Bob-omb."),
+        ],
+        ch_run="4. Como é uma partida",
+        run=[
+            "Uma partida dura cerca de dez minutos. As ondas de monstros não param de crescer; suas armas atacam "
+            "sozinhas, cabe a você se mover, desviar e escolher bem as melhorias.",
+            "Por volta de **4:30** aparece um chefe intermediário. Às **9:00** desperta o **chefe final**: derrote-o e a "
+            "**porta de saída** se abre. Atravesse-a para vencer a fase.",
+        ],
+        levelup_h="Subir de nível",
+        levelup=[
+            "Cada nível oferece **três escolhas**: uma arma nova, um item novo ou uma melhoria do que você já tem (até "
+            "o nível 5 para armas, 4 para itens).",
+            "As escolhas mostradas **em rosa** podem se **fundir** com uma arma ou item que você já tem: é o caminho para "
+            "uma evolução. O parceiro que você já tem pula na carta.",
+            "Abaixo das cartas, **Trocar** oferece três novas escolhas e **Pular** encerra o nível sem pegar nada. Você "
+            "tem **2 de cada por partida**; a loja e duas relíquias de campeões errantes dão mais.",
+            "Seis armas precisam ser **conquistadas**: o estilingue, a pena de Roc, a lanterna, o jarro de vento, a "
+            "ocarina das Fadas e o fogo de Din só aparecem depois de derrotar uma vez o **minichefe** de uma fase "
+            "(Cavaleiro Armos, Blind, Lanmola, Arrghus, Moldorm, Agahnim). A arma pode ser oferecida já nessa partida e "
+            "depois em todas; os recordes dizem qual minichefe derrotar.",
+        ],
+        chest_h="Baús e evoluções",
+        chest=[
+            "Inimigos **de elite** (contorno dourado) deixam um baú. Ele traz melhorias ou uma **evolução**: uma arma no "
+            "nível máximo, junto com seu item parceiro também no máximo, vira sua forma lendária. Os chefes deixam um "
+            "baú grande.",
+            "Alguns itens combinam com **duas armas**, mas um item serve **só para uma fusão por partida**: fica com a "
+            "primeira arma pronta; se as duas ficarem prontas ao mesmo tempo, o baú deixa você escolher qual evolui.",
+        ],
+        drops_h="O que fica no chão",
+        drops=[
+            ("rupee", "**Rupia** (verde, azul ou vermelha): experiência e rupias para o banco."),
+            ("heart", "**Coração**: recupera um pouco de vida."),
+            ("fairy", "**Fada**: recupera toda a sua vida."),
+            ("magnet", "**Rede de insetos**: puxa todas as rupias da tela."),
+            ("medallion", "**Medalhão Éter**: congela os inimigos da tela."),
+            ("bomb", "**Bob-omb** (raro): explode todos os inimigos da tela."),
+        ],
+        drops_note="Arbustos, vasos e outros cenários quebram e às vezes escondem rupias, corações, fadas ou medalhões.",
+        shots_h="Tiros inimigos",
+        shots="Arqueiros, Lynels, magos e chefes atiram. Os projéteis brilham com um halo vermelho e sua área de acerto é "
+              "um pouco menor que o desenho: um raspão não conta. Como nos jogos antigos, um projétil prestes a sumir "
+              "pisca.",
+        encounters_h="Encontros",
+        champion="**Campeões errantes**: um inimigo mais forte espera em algum lugar; uma seta mostra o caminho. Derrote-o "
+                 "para ganhar a recompensa que quiser: uma bênção, uma melhoria especial de arma ou uma relíquia que "
+                 "você guarda se vencer a fase.",
+        thief="**Boo ladrão**: duas ou três vezes por partida aparece um Boo que rouba suas rupias aos poucos (até 30%). "
+              "Ele foge quando você se aproxima e vai embora com o saque depois de 45 segundos. Pegue-o e derrote-o: "
+              "ele **devolve o que roubou** e puxa todas as rupias que ainda estão no chão!",
+        coop_h="Jogar juntos: cooperativo online",
+        coop=[
+            "De **2 a 4 jogadores**, cada um no seu computador, celular ou navegador, com a mesma versão do jogo. No "
+            "**Cooperativo online**, um jogador cria uma sala e compartilha o **código de 4 letras**; os outros o "
+            "digitam para entrar. Cada um escolhe personagem, cor e relíquias; só o anfitrião escolhe fase, "
+            "dificuldade e Selos, e então inicia a partida.",
+            "A cada jogador, os inimigos ganham mais vida e vêm em maior número. Um jogador caído pode ser "
+            "**reanimado**: fique ao lado dele por três segundos.",
+            "Quando você sobe de nível ou abre um baú, **a partida continua** para os outros. Enquanto você escolhe, seu "
+            "personagem não ataca, mas os inimigos o ignoram por **10 segundos** (contagem no topo da tela); depois "
+            "disso, escolha rápido!",
+            "No cooperativo não há Boo ladrão, campeão errante nem encontros; o Bob-omb continua lá. A pontuação da "
+            "equipe conta os inimigos derrotados por todos.",
+        ],
+        ch_gear="5. Armas e itens",
+        gear_intro="Você começa com a arma do seu personagem. As outras vêm ao subir de nível. No máximo seis armas e seis "
+                   "itens: cada escolha importa.",
+        weapons_h="Armas",
+        passives_h="Itens",
+        evos_h="Evoluções",
+        evos_intro="Uma arma no **nível 5** mais seu item parceiro no **nível máximo**: o próximo baú a faz evoluir. Nas "
+                   "cartas de nível, um parceiro que você tem mostra o nível dele (por exemplo “Luva de poder 3/4”).",
+        evos_cols=("Arma", "Item", "Evolução"),
+        ch_chars="6. Personagens",
+        chars_intro="Cada personagem tem pontos fortes, pontos fracos e uma arma inicial. Os outros são desbloqueados "
+                    "jogando. Aqui está o elenco feito à mão; mais de 300 outros, dos sprites do A Link to the Past "
+                    "Randomizer, estão organizados por universo (Esquerda / Direita no nome do universo, acima da grade): "
+                    "alguns são desbloqueados por façanhas, o resto é comprado na loja (aba Personagens), como o grupo de "
+                    "*Clair Obscur: Expedition 33*.",
+        unlocked="Disponível desde o início.",
+        ch_stages="7. Fases",
+        stages_intro="As fases se abrem uma após a outra: vença uma para abrir a seguinte. Cada uma tem seu clima, sua "
+                     "música, seu chefe intermediário e seu chefe final.",
+        mid_boss="Chefe intermediário",
+        final_boss="Chefe final",
+        relic="Relíquia",
+        ch_meta="8. Entre partidas",
+        meta_intro="No fim de uma partida, parte das rupias verdes coletadas vira **rupias vermelhas**, guardadas para "
+                   "sempre (mais se você vencer). Gaste-as na tela de título, na Loja.",
+        shop_h="Loja de Kakariko",
+        shop_intro="Melhorias permanentes, compradas nível por nível.",
+        fairy_h="A Grande Fada",
+        fairy_intro="Bênçãos compradas de uma vez por todas.",
+        relics_h="Relíquias",
+        relics_intro="A primeira vitória em cada fase dá a relíquia dela; os campeões oferecem outras. Dá para equipar três "
+                     "relíquias ao mesmo tempo, na tela de **Preparativos** (logo depois de escolher a fase), ordenadas da "
+                     "mais forte para a mais fraca: lendária (ouro), rara (roxo), comum (azul).",
+        seals_h="Desafios: os Selos de Ganon",
+        seals_intro="Desafios opcionais, ajustados na tela de **Preparativos**: cada selo deixa as partidas mais difíceis, "
+                    "mas rende mais rupias e pontos.",
+        diff_h="Dificuldades",
+        diff_intro="Quatro dificuldades, escolhidas nos Preparativos. Quanto mais difícil, mais sobem o banco e a pontuação.",
+        profile_h="Coleção, façanhas e salvamento",
+        profile="A Coleção mostra o bestiário, as armas, os itens e as fusões do jogador ativo. No bestiário, confirme (ou "
+                "clique em) um inimigo já derrotado para abrir a ficha dele: o sprite animado em tamanho real e as "
+                "estatísticas; Esquerda/Direita passa ao seguinte. Armas, fusões e itens também têm ficha (nível 1 e "
+                "nível máximo, efeitos, fusões). Na **Galeria**, Link passeia entre troféus, armas, itens, miniaturas "
+                "(compradas com rupias vermelhas) e as estátuas dos personagens desbloqueados: confirme diante de um "
+                "pedestal para abrir a ficha (com o dash você atravessa o salão mais rápido); a Grande Fada, ao fundo, "
+                "mostra seu progresso. As Façanhas reúnem os troféus (bronze, prata, ouro: vitórias, chefes, "
+                "coleções...) e as estatísticas. Nas Opções, Salvar exporta todo o progresso como um código de texto, "
+                "para colar em outro computador ou no navegador, ou **conecta seus aparelhos** online: um código de 6 "
+                "letras compartilha o mesmo progresso entre computador, celular e navegador.",
+        ch_scores="9. Pontuação e classificações",
+        score_h="A pontuação",
+        score=[
+            "Cada partida, vencida ou perdida, recebe uma pontuação:",
+            "**10 pontos** por inimigo derrotado, **10 pontos** por segundo sobrevivido, **1.000 pontos** por chefe e "
+            "**5.000 pontos** por vitória, tudo multiplicado pela **dificuldade** e pelos **Selos de Ganon** ativos.",
+            "Multiplicador: x0,6 no Fácil, x1 no Normal, x1,6 no Difícil, x2,5 no Herói; cada Selo soma de +0,4 a +0,6 "
+            "(até x8,75 no Herói com os cinco Selos). As rupias guardadas seguem a mesma ideia: o Fácil nunca rende "
+            "mais que o Normal, e cada Selo rende mais.",
+            "Cada jogador guarda suas cinco melhores partidas em cada fase. Partidas abandonadas e as de menos de 30 "
+            "segundos não contam.",
+        ],
+        boards_h="A tela de classificações",
+        boards=[
+            ("ui.scores_mine", "Suas cinco melhores partidas na fase escolhida. Confirme uma partida para publicá-la."),
+            ("ui.scores_players", "A melhor pontuação de cada jogador deste computador: quem é o melhor da casa?"),
+            ("ui.score_mode", "Solo, ou cooperativo com 2, 3 ou 4 jogadores: cada número de jogadores tem suas classificações."),
+            ("ui.scores_world", "O top 100 mundial da fase, para a última versão do jogo (Esquerda/Direita em "
+                                "“Versão” para ver as anteriores)."),
+        ],
+        publish_h="Publicar uma pontuação",
+        publish=[
+            "Escolha um **nome** (no máximo 12 caracteres) e confirme: a pontuação vai para a classificação mundial. O "
+            "servidor verifica se a partida é plausível; nomes ofensivos são recusados.",
+            "Só o nome e a partida são enviados (fase, versão, pontuação, tempo, inimigos, nível, personagem, "
+            "dificuldade). Nenhum dado pessoal é pedido. A classificação só é contatada quando você abre a aba Mundo "
+            "ou publica uma pontuação.",
+            "Uma partida cooperativa é publicada com os nomes de toda a equipe; qualquer jogador da equipe pode enviá-la, "
+            "uma vez.",
+            "As classificações das versões 0.x serão zeradas com a chegada da versão 1.0.",
+        ],
+        ch_bestiary="10. Bestiário de Hyrule",
+        bestiary_intro="As criaturas que você vai encontrar. Não confie demais nos números: a dificuldade e os Selos as "
+                       "deixam mais resistentes e perigosas.",
+        stat_hp="PV",
+        stat_dmg="Dano",
+        stat_speed="Velocidade",
+        boss_tag="Chefe",
+        ch_tips="11. Dicas de sobrevivente",
+        tips=[
+            "Nunca fique parado: contorne a horda em vez de atravessá-la.",
+            "O dash deixa você invulnerável por um instante: guarde-o para escapar quando estiver cercado.",
+            "Procure as fusões em rosa: uma arma evoluída muda uma partida.",
+            "Os de elite deixam baús: não os deixe escapar.",
+            "Quando o Boo ladrão aparecer, siga a seta: a cada segundo ele rouba mais rupias.",
+            "Começo ruim? Rupias guardadas nunca se perdem: cada partida deixa você mais forte.",
+            "Os Selos de Ganon multiplicam a pontuação: ideais para subir na classificação mundial.",
+        ],
+        back_h="A Survivor to the Past",
+        back=[
+            "Fan game não oficial, gratuito e sem fins comerciais.",
+            "Site: {site}",
+            "Discord: {discord}",
+            "Código-fonte: {repo}",
+        ],
+        back_credits="Sprites, músicas e sons: *The Legend of Zelda: A Link to the Past* (Nintendo, 1991). "
+                     "Folhas de sprites: veja CREDITS.md. Motor e jogo: o projeto de código aberto A Survivor to the Past.",
+        page="Página",
+    ),
+    "ja": dict(
+        file="Manual",
+        booklet="とりあつかい せつめいしょ",
+        cover_note="非公式・無料・非営利のファンゲーム",
+        version="バージョン {v}",
+        notice_h="あそぶ まえに",
+        notice=[
+            "**A Survivor to the Past** をえらんでくれて、ありがとう。この説明書には、ハイラルの大群を生きのびるために"
+            "知っておきたいことが、すべて書いてあります。あそぶ前に読んで、手もとに置いておこう。モンスターは待って"
+            "くれません。",
+            "**A Survivor to the Past** は、ファンが楽しみのために作った**非公式**・無料・非営利のファンゲームです。"
+            "任天堂が制作・承認・支援したものではありません。*ゼルダの伝説* と *神々のトライフォース* は任天堂の"
+            "商標であり、元のスプライト・音楽・効果音は任天堂のものです。スプライトシートの作者は CREDITS.md に"
+            "記載されています。",
+            "この説明書はゲームのバージョン **{v}** に対応しています。新しいバージョンのたびに更新されます。",
+        ],
+        needs_h="ひつような もの",
+        needs=[
+            "**Windows 10 / 11**(64ビット)、**Linux**、**macOS**、Linux の携帯ゲーム機(PortMaster)、"
+            "**Android 8** 以降のスマートフォン・タブレット、またはブラウザ版のための新しい**ウェブブラウザ**。",
+            "キーボード(とマウス)、**コントローラー**(Xbox、PlayStation、Switch Pro、多くの USB コントローラー)、"
+            "または**タッチスクリーン**。",
+        ],
+        toc_h="もくじ",
+        legend_h="ハイラルの でんせつ",
+        legend=[
+            "むかしむかし、ハイラル王国は緑の服を着た若き勇者に救われました。魔道士アグニムはたおされ、ガノンは"
+            "闇の世界に封じられ、トライフォースのもとに平和がもどりました。",
+            "けれど、永遠につづく封印はありません。ある嵐の夜、闇の世界の扉がわずかに開き、モンスターの波がハイラルへ"
+            "あふれ出しました。呪われた兵士、モリブリン、ライネル、そして何百年も姿を見せなかった魔物たち。",
+            "もう探検するダンジョンも、解く謎もありません。あるのは、どんどん大きくなる波だけ。扉をひとつずつ閉じるには、"
+            "その主が姿を見せるまで耐えぬき、たおして、守られていた出口をくぐるしかありません。",
+            "きみこそが、その生き残り。ルピーをひろうたびに強くなり、宝箱ひとつで武器が伝説に変わることも。たとえ"
+            "たおれても、手に入れたものは、次に剣をとる者の力になります。",
+        ],
+        legend_quote="生きのびろ、何度でも…… ハイラルに夜明けがもどるまで。",
+        ch_start="1. はじめる まえに",
+        install_h="インストールと きどう",
+        install=[
+            "**Windows**:アーカイブを**まるごと**フォルダー(ドキュメント、デスクトップなど)に展開し、"
+            "「A Survivor to the Past.exe」を起動します。ゲームに署名がないため、Windows が「Windows によって PC が"
+            "保護されました」と表示することがあります。「詳細情報」→「実行」をクリックしてください。",
+            "**Linux、macOS、携帯ゲーム機(PortMaster)、Android**:同じダウンロードページで、自分のシステム用の"
+            "アーカイブ(Android は .apk ファイル)を選び、中の README.txt にしたがってください。携帯ゲーム機では、"
+            "ゲームのフォルダーを PortMaster の ports フォルダーにコピーすると、ゲーム一覧に表示されます。",
+            "**ブラウザ**:ゲームのサイトを開き、「ブラウザで遊ぶ」を選びます。設定とプレイヤーはそのブラウザに"
+            "保存されます。",
+            "**アップデート**:起動時に新しいバージョンがあるか確認します。「じどう」モードでは、ダウンロードして"
+            "次の起動時にインストールします。プレイヤーと設定はいつもそのまま残ります。",
+        ],
+        title_h="タイトル がめん",
+        title_txt="嵐の中、ハイラルの湖のほとりで、タイトル画面には次のメニューがあります:",
+        menu=[
+            ("ui.play", "キャラクターを選び、ステージを選んで出発。"),
+            ("ui.coop", "オンラインでいっしょに遊ぶ(2〜4人):ルームを作るか、コードで参加します。"),
+            ("ui.player_item", "いまのプレイヤー(名前とアバター)。プレイヤー画面を開きます。"),
+            ("ui.shop", "赤いルピーを使う:カカリコの強化、大妖精の祝福、キャラクター、衣装、音楽。"),
+            ("ui.collection", "いまのプレイヤーが見つけたモンスター、武器、アイテム、合成。"),
+            ("ui.gallery", "コレクションの間:トロフィー、武器、アイテム、フィギュア、像のあいだをリンクが歩きます。"),
+            ("ui.exploits", "いまのプレイヤーのトロフィー(銅・銀・金)と記録。"),
+            ("ui.scores", "各ステージのベストスコア:自分、ほかのプレイヤー、世界。"),
+            ("ui.options", "音、映像、レトロフィルター、けいりょうモード、言語、操作、アップデート、セーブ。"),
+            ("ui.about", "クレジットとリンク(サイト、Discord、ソースコード)、エンディングのスタッフロールも見られます。"),
+        ],
+        players_h="プレイヤー がめん",
+        players=[
+            "同じコンピューターで、最大**5人のプレイヤー**がゲームを共有できます。それぞれ名前、アバター"
+            "(神々のトライフォースのキャラクターとモンスター30種)、自分の進行状況を持ちます:クリアしたステージ、"
+            "ためたルピー、購入品、レリック、ずかん、ベストスコア。",
+            "最初の起動では、まず**名前**、つぎに**顔**を選びます。両方を選んだときにプレイヤーが保存されます。",
+            "空いている枠を選ぶとプレイヤーを**作成**、ほかのプレイヤーを選ぶと**そのプレイヤーで遊び**ます。"
+            "いまのプレイヤーの上で決定すると**名前を変更**、左右で**アバター**を変えられます。",
+            "**さくじょ**は、2回目の確認のあと、いまのプレイヤーとその進行状況をすべて消します。元にはもどせません。",
+        ],
+        name_h="なまえの にゅうりょく",
+        name=[
+            "キーボードなら名前をそのまま入力(12文字まで)、Backspace で消去、Enter で決定、Esc で取り消し。"
+            "コントローラーやマウスなら、表から文字を選んで「けってい」。",
+        ],
+        ch_controls="2. そうさ ほうほう",
+        controls_intro="キーボード、キーボードとマウス、コントローラーで遊べます。ゲーム中のキーは、すべて"
+                       "オプション > そうさ せってい で変更できます。",
+        controls_cols=("アクション", "キーボード", "マウス", "コントローラー"),
+        controls=[
+            ("移動", "W A S D / 矢印キー", "", "左スティック / 十字キー"),
+            ("ねらって攻撃", "J", "左クリック(カーソルをねらう)", "X / 右トリガー"),
+            ("ダッシュ(すばやい回避)", "Space / K", "右クリック", "A / 左トリガー"),
+            ("自動攻撃 / 手動攻撃", "Tab / R", "", "Y"),
+            ("ポーズ", "Esc / P", "", "Start"),
+            ("ズームイン / アウト(4段階)", "E / Q", "ホイール", "RB / LB"),
+            ("メニュー:決定", "Enter / Space / J", "左クリック", "A"),
+            ("メニュー:もどる", "Esc / Backspace", "右クリック", "B"),
+            ("メニュー:前 / 次のタブ", "Q / E", "タブをクリック", "トリガー"),
+            ("キャラクター:色", "R", "矢印をクリック", "Y"),
+            ("メニュー:リストをスクロール", "矢印キー", "マウスホイール", "左スティック / 十字キー"),
+            ("フルスクリーン", "F11 / Alt + Enter", "", "Select"),
+        ],
+        controls_note="文字は QWERTY キーボードの配置です。ふだんは武器がいちばん近い敵を自動で攻撃します。"
+                      "手動モードでは、きみがねらった方向に攻撃します。",
+        touch_note="**タッチスクリーン**:画面の左半分に親指を置くと、その下に移動用のスティックが出ます。右半分では"
+                   "2つ目のスティックでねらいます(手動モードでは、その方向に武器が攻撃します)。右下のボタンでダッシュと"
+                   "攻撃モードの切りかえ(A / M)、右上にポーズとズームのルーペ。メニューではタップで選び、"
+                   "ドラッグでスクロールします。",
+        ch_screen="3. ゲーム がめん",
+        screen_intro="プレイ中に気をつけておきたいもの:",
+        hud=[
+            ("ハート", "きみの体力。ゼロになるとゲームオーバー(妖精が生き返らせてくれないかぎり)。"),
+            ("経験値バー", "集めたルピーでたまります。いっぱいになるとレベルアップして、強化を1つ選べます。"),
+            ("タイム", "プレイの時計。中ボスは4:30ごろ、ラスボスは9:00に現れます。"),
+            ("ルピー", "緑:プレイ中に集めたルピー。赤:赤いルピー。ショップのお金で、プレイが終わっても残ります。"),
+            ("武器とアイテム", "武器6枠とアイテム6枠、それぞれのレベル。"),
+            ("レリック", "そのすぐ下の金色の枠:このプレイで装備しているレリック。"),
+            ("体力バー", "ボスは画面の上に、ミニボス・チャンピオン・どろぼうテレサは本体の下に表示されます。"),
+            ("画面はしの矢印", "宝箱(金)、さまようチャンピオン(紫)、テレサ(緑)、ボムへいの方向を示します。"),
+        ],
+        ch_run="4. ゲームの ながれ",
+        run=[
+            "1回のプレイは約10分。モンスターの波はどんどん大きくなります。武器は自動で攻撃するので、きみは動いて、"
+            "よけて、強化をうまく選びましょう。",
+            "**4:30**ごろに中ボスが現れます。**9:00**には**ラスボス**が目を覚まします。たおすと**出口の扉**が開きます。"
+            "くぐればステージクリアです。",
+        ],
+        levelup_h="レベルアップ",
+        levelup=[
+            "レベルアップのたびに**3つの選択肢**:新しい武器、新しいアイテム、または持っているものの強化"
+            "(武器はレベル5まで、アイテムは4まで)。",
+            "**ピンク**で表示された選択肢は、持っている武器やアイテムと**合成**できます。進化への道です。すでに"
+            "持っているパートナーがカードの上でぴょんぴょんはねます。",
+            "カードの下の**ひきなおす**で新しい3つの選択肢、**スキップ**で何も取らずにレベルを終えます。"
+            "**1回のプレイでそれぞれ2回**。ショップと、さまようチャンピオンの2つのレリックで増やせます。",
+            "6つの武器は**手に入れる**必要があります。パチンコ、ロックの はね、ランタン、かぜの ツボ、ようせいの オカリナ、"
+            "ディンの ほのおは、ステージの**ミニボス**(アモスナイト、ブラインド、ランモーラ、アーガス、モルドーム、"
+            "アグニム)を一度たおすと出るようになります。そのプレイの中でもすぐに出ることがあり、以後は毎回出ます。"
+            "どのミニボスをたおせばいいかは記録画面でわかります。",
+        ],
+        chest_h="たからばこと しんか",
+        chest=[
+            "**エリート**の敵(金色のふち)は宝箱を落とします。中身は強化か**進化**:最大レベルの武器と、同じく最大"
+            "レベルのパートナーアイテムがそろうと、伝説の姿に変わります。ボスは大きな宝箱を落とします。",
+            "**2つの武器**と組めるアイテムもありますが、1つのアイテムが使えるのは**1回のプレイで1つの合成だけ**です。"
+            "先に準備ができた武器が使います。両方同時なら、宝箱でどちらを進化させるか選べます。",
+        ],
+        drops_h="じめんに おちている もの",
+        drops=[
+            ("rupee", "**ルピー**(緑・青・赤):経験値と、バンクにためるルピー。"),
+            ("heart", "**ハート**:体力を少し回復。"),
+            ("fairy", "**妖精**:体力を全回復。"),
+            ("magnet", "**むしとりあみ**:画面中のルピーをすべて引きよせる。"),
+            ("medallion", "**エーテルのメダル**:画面中の敵をこおらせる。"),
+            ("bomb", "**ボムへい**(レア):画面中の敵をすべてふきとばす。"),
+        ],
+        drops_note="草むら、つぼ、そのほかの飾りはこわれて、ルピー、ハート、妖精、メダルがかくれていることがあります。",
+        shots_h="てきの こうげき",
+        shots="弓兵、ライネル、魔法使い、ボスは弾をうちます。弾は赤く光り、当たり判定は見た目より少し小さいので、"
+              "かすっただけならセーフ。むかしのゲームと同じく、消える直前の弾は点滅します。",
+        encounters_h="であい",
+        champion="**さまようチャンピオン**:どこかに強い敵が待っていて、矢印が道を示します。たおすと好きなごほうびを"
+                 "選べます:祝福、武器の特別な強化、またはステージをクリアすれば持ち帰れるレリック。",
+        thief="**どろぼうテレサ**:1回のプレイで2〜3回、テレサが現れてルピーを少しずつぬすみます(最大30%)。近づくと"
+              "にげて、45秒たつと獲物を持って去ります。つかまえてたおせば、**ぬすんだ分を返し**、地面に残ったルピーも"
+              "ぜんぶ引きよせます!",
+        coop_h="いっしょに あそぶ:オンライン きょうりょく",
+        coop=[
+            "**2〜4人**で、それぞれ自分のコンピューター、スマホ、ブラウザから、同じバージョンのゲームで遊びます。"
+            "**オンライン きょうりょく**では、1人がルームを作って**4文字のコード**を伝え、ほかの人はそのコードを入力"
+            "して参加します。各自がキャラクター、色、レリックを選び、ホストだけがステージ、むずかしさ、封印を選んで"
+            "スタートします。",
+            "人数が多いほど、敵の体力と数が増えます。たおれた仲間は**復活**させられます:3秒間そばにいてあげましょう。",
+            "だれかがレベルアップや宝箱を開けているあいだも、**ゲームはほかの人には進みつづけます**。選んでいるあいだ、"
+            "きみのキャラクターは攻撃しませんが、敵は**10秒間**きみを無視します(画面上にカウントダウン)。そのあとは"
+            "急いで選ぼう!",
+            "きょうりょくプレイには、どろぼうテレサ、さまようチャンピオン、出会いはありません。ボムへいは出ます。"
+            "チームのスコアは、全員がたおした敵を数えます。",
+        ],
+        ch_gear="5. ぶきと アイテム",
+        gear_intro="キャラクターの武器を持ってスタートします。ほかの武器はレベルアップで手に入ります。武器もアイテムも"
+                   "最大6つ:ひとつひとつの選択が大切です。",
+        weapons_h="ぶき",
+        passives_h="アイテム",
+        evos_h="しんか",
+        evos_intro="**レベル5**の武器と、**最大レベル**のパートナーアイテム:次の宝箱で進化します。レベルアップのカードでは、"
+                   "持っているパートナーのレベルが表示されます(たとえば「パワーグローブ 3/4」)。",
+        evos_cols=("ぶき", "アイテム", "しんか"),
+        ch_chars="6. キャラクター",
+        chars_intro="キャラクターには、それぞれ長所、短所、最初の武器があります。ほかのキャラクターは遊ぶうちに解放され"
+                    "ます。ここでは手作りのキャラクターを紹介します。ほかにも、神々のトライフォース ランダマイザーの"
+                    "スプライトから300以上のキャラクターが世界ごとに並んでいます(表の上の世界名で左右)。実績で解放される"
+                    "ものもあれば、ショップ(キャラ タブ)で買うものもあります。*Clair Obscur: Expedition 33* の一行も"
+                    "そのひとつです。",
+        unlocked="さいしょから つかえる。",
+        ch_stages="7. ステージ",
+        stages_intro="ステージは1つずつ開きます:クリアすると次が開きます。どのステージにも、それぞれの天気、音楽、中ボス、"
+                     "ラスボスがあります。",
+        mid_boss="中ボス",
+        final_boss="ラスボス",
+        relic="レリック",
+        ch_meta="8. プレイの あいだに",
+        meta_intro="プレイが終わると、集めた緑のルピーの一部が**赤いルピー**になり、ずっとたまります(クリアすると多め)。"
+                   "タイトル画面のショップで使いましょう。",
+        shop_h="カカリコの ショップ",
+        shop_intro="レベルごとに買う、永続的な強化。",
+        fairy_h="だいようせい",
+        fairy_intro="一度買えばずっと続く祝福。",
+        relics_h="レリック",
+        relics_intro="各ステージの初クリアでそのレリックがもらえます。チャンピオンもほかのレリックをくれます。**じゅんび**画面"
+                     "(ステージを選んだすぐあと)で同時に3つまで装備でき、強い順に並びます:レジェンド(金)、"
+                     "レア(紫)、ノーマル(青)。",
+        seals_h="チャレンジ:ガノンの ふういん",
+        seals_intro="**じゅんび**画面で設定する、自由参加のチャレンジ。封印ごとにプレイはむずかしくなりますが、ルピーと"
+                    "ポイントが増えます。",
+        diff_h="むずかしさ",
+        diff_intro="むずかしさは4段階で、じゅんび画面で選びます。むずかしいほど、バンクとスコアが上がります。",
+        profile_h="ずかん、じっせき、セーブ",
+        profile="ずかんでは、いまのプレイヤーのモンスター、武器、アイテム、合成を見られます。モンスターずかんで、たおした"
+                "ことのある敵を決定(またはクリック)すると、そのカードが開きます:実物大で動くスプライトと能力値。左右で"
+                "次へ。武器、合成、アイテムにもカードがあります(レベル1と最大レベル、効果、合成)。**ギャラリー**では、"
+                "トロフィー、武器、アイテム、フィギュア(赤いルピーで購入)、解放したキャラクターの像のあいだをリンクが"
+                "歩きます。台座の前で決定するとカードが開きます(ダッシュで部屋をすばやく移動できます)。奥にいる大妖精が"
+                "進み具合を教えてくれます。じっせきには、トロフィー(銅・銀・金:クリア、ボス、コレクションなど)と記録が"
+                "まとまっています。オプションのセーブでは、すべての進行状況をテキストのコードとして書き出し、別の"
+                "コンピューターやブラウザに貼りつけられます。また、**デバイスをオンラインでリンク**すれば、6文字のコードで"
+                "コンピューター、スマホ、ブラウザのあいだで同じ進行状況を共有できます。",
+        ch_scores="9. スコアと ランキング",
+        score_h="スコア",
+        score=[
+            "クリアしても負けても、プレイごとにスコアがつきます:",
+            "たおした敵1体につき**10点**、生きのびた1秒につき**10点**、ボス1体につき**1,000点**、クリアで**5,000点**。"
+            "すべてに**むずかしさ**と、使っている**ガノンの封印**の倍率がかかります。",
+            "倍率:やさしい x0.6、ふつう x1、むずかしい x1.6、ゆうしゃ x2.5。封印1つごとに +0.4〜+0.6 (ゆうしゃで"
+            "封印5つすべてなら最大 x8.75)。ためるルピーも同じ考え方です:やさしいが ふつうより多くもらえることは"
+            "なく、封印はどれも多くもらえます。",
+            "プレイヤーごとに、各ステージのベスト5プレイが残ります。やめたプレイと30秒未満のプレイは数えません。",
+        ],
+        boards_h="ランキング がめん",
+        boards=[
+            ("ui.scores_mine", "選んだステージでの自分のベスト5。プレイを決定すると公開できます。"),
+            ("ui.scores_players", "このコンピューターの各プレイヤーのベストスコア:家でいちばんはだれ?"),
+            ("ui.score_mode", "ソロ、または2・3・4人のきょうりょく:人数ごとにランキングがあります。"),
+            ("ui.scores_world", "ステージの世界トップ100(最新バージョン)。「バージョン」で左右を押すと、前のバージョン"
+                                "も見られます。"),
+        ],
+        publish_h="スコアの こうかい",
+        publish=[
+            "**名前**(12文字まで)を選んで決定すると、スコアが世界ランキングに送られます。サーバーはプレイがありえるもの"
+            "かを確認し、不適切な名前はことわられます。",
+            "送られるのは名前とプレイの内容だけです(ステージ、バージョン、スコア、タイム、敵の数、レベル、キャラクター、"
+            "むずかしさ)。個人情報はたずねません。ランキングに接続するのは、せかいタブを開いたときとスコアを公開した"
+            "ときだけです。",
+            "きょうりょくプレイは、チーム全員の名前で公開されます。チームのだれでも1回だけ送れます。",
+            "バージョン0.xのランキングは、バージョン1.0の公開時にリセットされます。",
+        ],
+        ch_bestiary="10. ハイラル モンスターずかん",
+        bestiary_intro="出会うことになるモンスターたち。数字を信じすぎないように:むずかしさと封印で、もっとタフで危険に"
+                       "なります。",
+        stat_hp="HP",
+        stat_dmg="ダメージ",
+        stat_speed="スピード",
+        boss_tag="ボス",
+        ch_tips="11. いきのこる ための ヒント",
+        tips=[
+            "立ち止まらないこと:大群の中を通らず、まわりをぐるりと回ろう。",
+            "ダッシュ中は一瞬だけ無敵:囲まれたときのために取っておこう。",
+            "ピンクの合成をさがそう:進化した武器はプレイを変える。",
+            "エリートは宝箱を落とす:にがさないように。",
+            "どろぼうテレサが出たら矢印を追おう:1秒ごとにぬすまれるルピーが増える。",
+            "出だしが悪くても大丈夫:ためたルピーはなくならない。プレイのたびに強くなる。",
+            "ガノンの封印はスコアを何倍にもする:世界ランキングを上がるならこれ。",
+        ],
+        back_h="A Survivor to the Past",
+        back=[
+            "非公式・無料・非営利のファンゲーム。",
+            "サイト:{site}",
+            "Discord:{discord}",
+            "ソースコード:{repo}",
+        ],
+        back_credits="スプライト・音楽・効果音:*ゼルダの伝説 神々のトライフォース*(任天堂、1991年)。"
+                     "スプライトシート:CREDITS.md を参照。エンジンとゲーム:オープンソースの A Survivor to the Past "
+                     "プロジェクト。",
+        page="ページ",
+    ),
+}

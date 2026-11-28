@@ -51,6 +51,8 @@ pub struct Options {
     pub god: bool,
     /// Deplacement et choix automatiques (captures, essais).
     pub demo: bool,
+    /// Bande-annonce : le pilote automatique lisse sa direction (pas d'allers-retours a chaque image).
+    pub cinematic: bool,
     pub seed: u64,
     pub map: String,
     pub character: String,
@@ -252,6 +254,8 @@ pub struct Game {
     rng: Rng,
     sort: Vec<(u32, u32)>,
     bench_angle: f32,
+    /// Direction lissee du pilote automatique (`opts.cinematic`).
+    demo_mv: Vec2,
     report_t: f32,
     events: Vec<Event>,
     /// Coups des armes de zone pendant le pas (pour les « gros impacts »).
@@ -469,6 +473,7 @@ impl Game {
             rng: Rng::new(99),
             sort: Vec::with_capacity(8192),
             bench_angle: 0.0,
+            demo_mv: Vec2::ZERO,
             report_t: 0.0,
             events: Vec::with_capacity(1024),
             tick_area_hits: 0,
@@ -1468,7 +1473,13 @@ impl Game {
         self.bench_angle += DT * 0.35;
         let wander = Vec2::from_angle(self.bench_angle) * 0.35;
         let seek = target.map(|t| t.1.normalize_or_zero() * 0.8).unwrap_or(wander);
-        let mv = (flee * 1.6 + seek).clamp_length_max(1.0);
+        let mut mv = (flee * 1.6 + seek).clamp_length_max(1.0);
+        if self.opts.cinematic {
+            // filme : direction lissee (~0,4 s) et toujours en marche, pour un mouvement naturel a l'image
+            let want = (mv + wander * 2.0).normalize_or(self.demo_mv);
+            self.demo_mv = self.demo_mv.lerp(want, 1.0 - (-DT / 0.4).exp());
+            mv = self.demo_mv.normalize_or_zero() * self.demo_mv.length().max(0.75).min(1.0);
+        }
         PlayerInput { move_dir: mv, aim: None, attack: false, dash: close >= 3 && w.player.dash_cd <= 0.0, toggle_auto: false }
     }
 

@@ -6,7 +6,7 @@ lues dans les donnees du jeu et ses traductions : le manuel suit chaque version 
 publication). Les textes sont dans manual_text.py. Les captures sont prises par le jeu lui-meme, dans un
 dossier temporaire (jamais avec les joueurs ni les reglages de ce dossier), son coupe.
 
-Usage : python research/tools/make_manual.py [--lang fr,en] [--no-shots]
+Usage : python research/tools/make_manual.py [--lang fr,en,de,es,it,pt,ja] [--no-shots]
 Sortie : dist/manual/A-Survivor-to-the-Past-<Manuel|Manual>-<lang>.pdf (pages HTML de travail a cote).
 Demande : le jeu compile en release (cargo build --release -p game) et Microsoft Edge ou Google Chrome.
 """
@@ -297,7 +297,7 @@ CSS = """
 @page { size: 118mm 171.5mm; margin: 0; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 html, body { margin: 0; padding: 0; background: #fff; }
-body { font: 7.4pt/1.36 "Segoe UI", Arial, sans-serif; color: #1f1b12; }
+body { font: 7.4pt/1.36 "Segoe UI", "Yu Gothic UI", "Meiryo", Arial, sans-serif; color: #1f1b12; }
 img.px { image-rendering: pixelated; }
 #flow { position: absolute; left: -200mm; top: 0; width: 102mm; }
 .page { width: 118mm; height: 171.5mm; position: relative; overflow: hidden; break-after: page;
@@ -798,7 +798,7 @@ def check_overflow(src):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lang", default="fr,en")
+    ap.add_argument("--lang", default="fr,en,de,es,it,pt,ja")
     ap.add_argument("--no-shots", action="store_true", help="garder les captures deja prises")
     a = ap.parse_args()
     atlas = Atlas()

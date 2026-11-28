@@ -72,6 +72,7 @@ fn default_options() -> game::Options {
         bench: None,
         god: false,
         demo: false,
+        cinematic: false,
         seed: 0x5eed,
         map: "hyrule_field".into(),
         character: "link".into(),
@@ -237,6 +238,7 @@ fn main() {
                 i += 1;
             }
             "--play" => opts.play = true,
+            "--cinematic" => opts.cinematic = true,
             // bande-annonce : video sans perte + journal des effets sonores (voir trailer/)
             "--record" => {
                 cfg.record = args.get(i + 1).map(PathBuf::from);

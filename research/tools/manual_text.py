@@ -50,6 +50,9 @@ T = {
             "**Windows** : extrayez **toute** l'archive dans un dossier (Documents, Bureau...), puis lancez "
             "« A Survivor to the Past.exe ». Le jeu n'étant pas signé, Windows peut afficher « Windows a protégé "
             "votre ordinateur » : cliquez sur « Informations complémentaires », puis « Exécuter quand même ».",
+            "**Linux, macOS, consoles portables (PortMaster) et Android** : sur la même page de téléchargement, prenez "
+            "l'archive de votre système (ou le fichier .apk pour Android) et suivez son README.txt. Sur console, "
+            "copiez le dossier du jeu dans le dossier ports de PortMaster : il se lance depuis la liste des jeux.",
             "**Navigateur** : ouvrez le site du jeu et choisissez « Jouer dans le navigateur ». Vos réglages et vos "
             "joueurs sont gardés dans ce navigateur.",
             "**Mises à jour** : au lancement, le jeu regarde s'il existe une nouvelle version. En mode "
@@ -67,8 +70,8 @@ T = {
             ("ui.gallery", "La salle de la collection : Link s'y promène parmi trophées, armes, objets, figurines et statues."),
             ("ui.exploits", "Trophées (bronze, argent, or) et statistiques du joueur actif."),
             ("ui.scores", "Les meilleurs scores de chaque stage : les vôtres, ceux des autres joueurs, le monde."),
-            ("ui.options", "Son, image, filtres rétro, langue, commandes, mises à jour et sauvegarde."),
-            ("ui.about", "Crédits et liens (site, Discord, code source)."),
+            ("ui.options", "Son, image, filtres rétro, mode performances, langue, commandes, mises à jour et sauvegarde."),
+            ("ui.about", "Crédits et liens (site, Discord, code source), et le générique de fin à revoir."),
         ],
         players_h="L'écran des joueurs",
         players=[
@@ -99,7 +102,7 @@ T = {
             ("Dash (esquive rapide)", "Espace / K", "Clic droit", "A / gâchette gauche"),
             ("Attaque automatique ou manuelle", "Tab / R", "", "Y"),
             ("Pause", "Échap / P", "", "Start"),
-            ("Rapprocher / éloigner (3 niveaux)", "E / A", "Molette", "RB / LB"),
+            ("Rapprocher / éloigner (4 niveaux)", "E / A", "Molette", "RB / LB"),
             ("Menus : valider", "Entrée / Espace / J", "Clic gauche", "A"),
             ("Menus : retour", "Échap / Retour arrière", "Clic droit", "B"),
             ("Menus : onglet précédent / suivant", "A / E", "Clic sur l'onglet", "Gâchettes"),
@@ -243,10 +246,11 @@ T = {
                 "et ses statistiques ; Gauche/Droite passe au suivant. Les armes, fusions et objets ont aussi leur fiche "
                 "(niveau 1 et niveau maximal, effets, fusions). Dans la **Galerie**, Link se promène parmi les trophées, "
                 "les armes, les objets, les figurines (à acheter en rubis rouges) et les statues des personnages "
-                "débloqués : validez devant un socle pour ouvrir sa fiche ; la Grande Fée, au fond, donne l'avancement. Les Exploits rassemblent les trophées (bronze, "
+                "débloqués (le dash permet d'y courir plus vite) : validez devant un socle pour ouvrir sa fiche ; la Grande Fée, au fond, donne l'avancement. Les Exploits rassemblent les trophées (bronze, "
                 "argent, or : victoires, boss, collections...) et les statistiques. Dans les Options, la Sauvegarde "
                 "exporte toute la progression sous forme de code texte, à recoller sur un autre ordinateur ou dans "
-                "le navigateur.",
+                "le navigateur, ou **lie vos appareils** en ligne : un code de 6 lettres partage la même progression "
+                "entre ordinateur, téléphone et navigateur.",
         # 9. Score et classements
         ch_scores="9. Score et classements",
         score_h="Le score",
@@ -254,9 +258,9 @@ T = {
             "Chaque partie, gagnée ou perdue, reçoit un score :",
             "**10 points** par ennemi vaincu, **10 points** par seconde de survie, **1 000 points** par boss et "
             "**5 000 points** pour une victoire, le tout multiplié par la **difficulté** et les **Sceaux de Ganon** actifs.",
-            "Un ennemi vaut autant de fois plus qu'il a de vie : x0,7 en Facile, x1,4 en Difficile, x2 en Héros, x1,5 avec "
-            "le Sceau de puissance. Les rubis gagnés suivent la même règle : jouer en Facile ne rapporte jamais plus "
-            "qu'en Normal, et chaque Sceau rapporte plus.",
+            "Multiplicateur : x0,6 en Facile, x1 en Normal, x1,6 en Difficile, x2,5 en Héros ; chaque Sceau ajoute "
+            "de +0,4 à +0,6 (jusqu'à x8,75 en Héros avec les cinq Sceaux). Les rubis gagnés suivent la même idée : "
+            "jouer en Facile ne rapporte jamais plus qu'en Normal, et chaque Sceau rapporte plus.",
             "Les cinq meilleures parties de chaque stage sont gardées pour chaque joueur. Les parties quittées et "
             "celles de moins de 30 secondes ne comptent pas.",
         ],
@@ -351,6 +355,9 @@ T = {
             "**Windows**: extract the **whole** archive into a folder (Documents, Desktop...), then launch "
             "“A Survivor to the Past.exe”. The game is not signed, so Windows may say “Windows protected "
             "your PC”: click “More info”, then “Run anyway”.",
+            "**Linux, macOS, handhelds (PortMaster) and Android**: on the same download page, take the archive for "
+            "your system (or the .apk file for Android) and follow its README.txt. On a handheld, copy the game "
+            "folder into PortMaster's ports folder: it then shows up in the games list.",
             "**Browser**: open the game's website and choose “Play in your browser”. Your settings and players "
             "are kept in that browser.",
             "**Updates**: at launch the game checks for a new version. In “Automatic” mode it downloads it and "
@@ -367,8 +374,8 @@ T = {
             ("ui.gallery", "The collection room: Link walks among trophies, weapons, items, figurines and statues."),
             ("ui.exploits", "Trophies (bronze, silver, gold) and statistics of the active player."),
             ("ui.scores", "The best scores of every stage: yours, the other players', the world's."),
-            ("ui.options", "Sound, video, retro filters, language, controls, updates and save."),
-            ("ui.about", "Credits and links (website, Discord, source code)."),
+            ("ui.options", "Sound, video, retro filters, performance mode, language, controls, updates and save."),
+            ("ui.about", "Credits and links (website, Discord, source code), and the end credits to watch again."),
         ],
         players_h="The players screen",
         players=[
@@ -397,7 +404,7 @@ T = {
             ("Dash (quick dodge)", "Space / K", "Right click", "A / left trigger"),
             ("Automatic or manual attacks", "Tab / R", "", "Y"),
             ("Pause", "Esc / P", "", "Start"),
-            ("Zoom in / out (3 levels)", "E / Q", "Wheel", "RB / LB"),
+            ("Zoom in / out (4 levels)", "E / Q", "Wheel", "RB / LB"),
             ("Menus: confirm", "Enter / Space / J", "Left click", "A"),
             ("Menus: back", "Esc / Backspace", "Right click", "B"),
             ("Menus: previous / next tab", "Q / E", "Click the tab", "Triggers"),
@@ -530,18 +537,19 @@ T = {
                 "statistics; Left/Right moves to the next one. Weapons, fusions and items have their card too (level 1 "
                 "and max level, effects, fusions). In the **Gallery**, Link walks among the trophies, weapons, items, "
                 "figurines (bought with red rupees) and the statues of unlocked characters: confirm in front of a "
-                "plinth to open its card; the Great Fairy, at the back, shows your progress. Achievements gather the trophies (bronze, silver, gold: "
+                "plinth to open its card (dash to cross the room faster); the Great Fairy, at the back, shows your progress. Achievements gather the trophies (bronze, silver, gold: "
                 "wins, bosses, collections...) and the statistics. In the Options, Save exports all progress "
-                "as a text code, to paste on another computer or in the browser.",
+                "as a text code, to paste on another computer or in the browser, or **links your devices** online: a "
+                "6-letter code shares the same progress between computer, phone and browser.",
         ch_scores="9. Score and Leaderboards",
         score_h="The score",
         score=[
             "Every run, won or lost, gets a score:",
             "**10 points** per enemy defeated, **10 points** per second survived, **1,000 points** per boss and "
             "**5,000 points** for a victory, all multiplied by the **difficulty** and the active **Ganon's Seals**.",
-            "An enemy is worth as many times more as it has health: x0.7 on Easy, x1.4 on Hard, x2 on Hero, x1.5 with "
-            "the Seal of Might. Banked rupees follow the same rule: Easy never pays more than Normal, and every Seal "
-            "pays more.",
+            "Multiplier: x0.6 on Easy, x1 on Normal, x1.6 on Hard, x2.5 on Hero; each Seal adds +0.4 to +0.6 (up to "
+            "x8.75 on Hero with all five Seals). Banked rupees follow the same idea: Easy never pays more than "
+            "Normal, and every Seal pays more.",
             "Each player keeps their five best runs on every stage. Runs you quit and runs shorter than 30 seconds "
             "don't count.",
         ],
@@ -592,3 +600,8 @@ T = {
         page="Page",
     ),
 }
+
+# allemand, espagnol, italien, portugais, japonais : manual_text_more.py
+from manual_text_more import T_MORE  # noqa: E402
+
+T.update(T_MORE)
