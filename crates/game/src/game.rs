@@ -77,7 +77,7 @@ pub struct Options {
 }
 
 /// Niveaux de zoom en partie : la vue la plus large (celle d'avant la 0.8) puis deux plus proches.
-pub const ZOOMS: [f32; 5] = [0.85, 1.0, 1.25, 1.5, 1.75];
+pub const ZOOMS: [f32; 4] = [1.0, 1.25, 1.5, 1.75];
 
 /// Demi-vue de la simulation (apparitions juste hors ecran) : celle du zoom le plus large, pour que les
 /// monstres n'apparaissent jamais a l'ecran, quel que soit le zoom (et la meme pour tous en coop).

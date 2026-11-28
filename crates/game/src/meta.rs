@@ -49,6 +49,8 @@ pub enum BlessingEffect {
     Heal(f32),
     /// La sorciere passe une fois par chaque partie et vend ses potions.
     Witch,
+    /// Bonus de statistique pour toutes les parties.
+    Stat(Stat, f32),
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -250,6 +252,7 @@ impl Meta {
                 BlessingEffect::Xp(x) => m.xp += x,
                 BlessingEffect::Heal(h) => m.heal += h,
                 BlessingEffect::Witch => m.witch = true,
+                BlessingEffect::Stat(s, v) => m.stats.push((s, v)),
             }
         }
         for r in &self.relics {
@@ -418,6 +421,13 @@ mod tests {
         p.difficulty = 3;
         let m = meta.run_mods(&p);
         assert_eq!(m.revives, 1);
+        // benedictions de bonus : degats, recharge, +1 projectile
+        p.blessings.extend(["power".into(), "haste".into(), "plenty".into()]);
+        let b = meta.run_mods(&p);
+        for st in [(Stat::Might, 0.1), (Stat::Cooldown, -0.1), (Stat::Amount, 1.0)] {
+            assert!(b.stats.contains(&st));
+        }
+        p.blessings.retain(|b| b == "fairy");
         assert!(m.stats.iter().any(|&(s, v)| s == Stat::MaxHp && v == 20.0));
         assert!((m.enemy_hp - 3.0).abs() < 1e-4);
         assert!(meta.bank_mult(&p) > 2.0);
