@@ -40,6 +40,13 @@ const ENTRANCE: f32 = 56.0;
 const FOUNTAIN: f32 = 96.0;
 const POOL: Vec2 = Vec2::new(84.0, 26.0);
 const SPEED: f32 = 90.0;
+/// Allee centrale : rien n'y empiete (socles de part et d'autre, statues comprises).
+const AISLE: f32 = 44.0;
+const CARPET_HALF: f32 = 22.0;
+/// Dash dans la galerie : duree, attente, vitesse (x la marche).
+const DASH: f32 = 0.18;
+const DASH_CD: f32 = 0.45;
+const DASH_SPEED: f32 = 3.2;
 /// Plus grand cote d'un objet expose (les grands boss sont reduits a cette taille).
 const SHOW: f32 = 30.0;
 
@@ -83,6 +90,10 @@ pub struct Room {
     pub moving: bool,
     /// Socle devant Link a l'image precedente (cri d'une figurine quand Link arrive).
     pub last_near: Option<Exhibit>,
+    /// Dash : temps restant, attente avant le suivant, direction.
+    pub dash: f32,
+    pub dash_cd: f32,
+    dash_dir: Vec2,
 }
 
 /// Ailes de l'entree vers le fond : la Collection, puis un univers de personnages par aile (ceux qui en ont).
@@ -127,8 +138,20 @@ impl Room {
             wings.push(Wing { kind, top: y, items, total });
             y += HEADER + h + 8.0;
         }
-        let size = Vec2::new(MARGIN * 2.0 + STEP.x * COLS as f32, y + ENTRANCE);
-        let mut room = Room { wings, chars: shown, size, link: Vec2::new(size.x * 0.5, size.y - 16.0), face: 1, walk: 0.0, moving: false, last_near: None };
+        let size = Vec2::new(MARGIN * 2.0 + STEP.x * COLS as f32 + AISLE, y + ENTRANCE);
+        let mut room = Room {
+            wings,
+            chars: shown,
+            size,
+            link: Vec2::new(size.x * 0.5, size.y - 16.0),
+            face: 1,
+            walk: 0.0,
+            moving: false,
+            last_near: None,
+            dash: 0.0,
+            dash_cd: 0.0,
+            dash_dir: Vec2::ZERO,
+        };
         if wing > 0 {
             let kind = kinds(content).get(wing).copied();
             if let Some(w) = room.wings.iter().find(|w| Some(w.kind) == kind) {
@@ -148,7 +171,8 @@ impl Room {
         std::iter::once((Exhibit::Fairy, self.pool())).chain(self.wings.iter().flat_map(|w| {
             w.items.iter().enumerate().map(move |(k, &e)| {
                 let (c, r) = (k % COLS, k / COLS);
-                (e, Vec2::new(MARGIN + STEP.x * (c as f32 + 0.5), w.top + HEADER + STEP.y * (r as f32 + 1.0) - 10.0))
+                let aisle = if c >= COLS / 2 { AISLE } else { 0.0 };
+                (e, Vec2::new(MARGIN + STEP.x * (c as f32 + 0.5) + aisle, w.top + HEADER + STEP.y * (r as f32 + 1.0) - 10.0))
             })
         }))
     }
@@ -164,15 +188,26 @@ impl Room {
         self.plinths().skip(1).any(|(_, p)| (at.x - p.x).abs() < 13.0 && at.y > p.y - 10.0 && at.y < p.y + 4.0)
     }
 
-    /// Deplacement (axe par axe : Link glisse le long des socles).
-    pub fn step(&mut self, mv: Vec2, dt: f32) {
+    /// Deplacement (axe par axe : Link glisse le long des socles). `dash` : dash demande ; renvoie true
+    /// s'il part (dans la direction suivie, sinon celle du regard).
+    pub fn step(&mut self, mv: Vec2, dt: f32, dash: bool) -> bool {
+        self.dash_cd = (self.dash_cd - dt).max(0.0);
+        self.dash = (self.dash - dt).max(0.0);
+        let dashed = dash && self.dash_cd <= 0.0;
+        if dashed {
+            let facing = [Vec2::new(0.0, 1.0), Vec2::new(0.0, -1.0), Vec2::new(-1.0, 0.0), Vec2::new(1.0, 0.0)][self.face.min(3) as usize];
+            self.dash_dir = if mv.length_squared() > 0.01 { mv.normalize() } else { facing };
+            self.dash = DASH;
+            self.dash_cd = DASH_CD;
+        }
+        let mv = if self.dash > 0.0 { self.dash_dir * DASH_SPEED } else { mv.clamp_length_max(1.0) };
         self.moving = mv.length_squared() > 0.01;
         if !self.moving {
-            return;
+            return dashed;
         }
         self.walk += dt;
         self.face = if mv.y.abs() >= mv.x.abs() { if mv.y > 0.0 { 0 } else { 1 } } else if mv.x < 0.0 { 2 } else { 3 };
-        let d = mv.clamp_length_max(1.0) * SPEED * dt;
+        let d = mv * SPEED * dt;
         let x = self.link + Vec2::new(d.x, 0.0);
         if !self.blocked(x) {
             self.link = x;
@@ -181,6 +216,7 @@ impl Room {
         if !self.blocked(y) {
             self.link = y;
         }
+        dashed
     }
 
     /// Socle devant lequel Link se tient (il le regarde de pres, par en dessous).
@@ -461,9 +497,10 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
     let cx = room.size.x * 0.5;
     let pool = room.pool();
     let carpet_top = pool.y + 6.0;
-    list.rect(white, o + Vec2::new(cx - 13.0, carpet_top), Vec2::new(26.0, room.size.y - carpet_top), CARPET);
-    list.rect(white, o + Vec2::new(cx - 13.0, carpet_top), Vec2::new(2.0, room.size.y - carpet_top), with_alpha(GOLD, 0.6));
-    list.rect(white, o + Vec2::new(cx + 11.0, carpet_top), Vec2::new(2.0, room.size.y - carpet_top), with_alpha(GOLD, 0.6));
+    let (cl, cw) = (cx - CARPET_HALF, CARPET_HALF * 2.0);
+    list.rect(white, o + Vec2::new(cl, carpet_top), Vec2::new(cw, room.size.y - carpet_top), CARPET);
+    list.rect(white, o + Vec2::new(cl, carpet_top), Vec2::new(2.0, room.size.y - carpet_top), with_alpha(GOLD, 0.6));
+    list.rect(white, o + Vec2::new(cl + cw - 2.0, carpet_top), Vec2::new(2.0, room.size.y - carpet_top), with_alpha(GOLD, 0.6));
     list.rect(white, o, Vec2::new(room.size.x, 24.0), WALL);
     list.rect(white, o + Vec2::new(0.0, 22.0), Vec2::new(room.size.x, 2.0), with_alpha(GOLD, 0.5));
     for x in [0.0, room.size.x - 6.0] {
@@ -491,7 +528,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
     }
     let near = room.near();
     let mut drawn_link = false;
-    for (k, (e, pos)) in room.plinths().enumerate() {
+    for (e, pos) in room.plinths() {
         if !drawn_link && pos.y > room.link.y {
             draw_link(list, atlas, room, o, link_side_left);
             drawn_link = true;
@@ -533,13 +570,8 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
             list.rect(white, at + Vec2::new(-1.0, -16.0), Vec2::new(2.0, 2.0), with_alpha(GOLD, 0.5));
             continue;
         };
-        // tout en couleurs : les figurines achetees bougent sur place, chacune a son rythme ; le reste
-        // (statues, objets, figurines a acheter) s'anime quand Link est devant
-        let ft = match e {
-            Exhibit::Figurine(_) if shown == Shown::Full => t + k as f32 * 0.37,
-            _ if near == Some(e) => t,
-            _ => 0.0,
-        };
+        // seul le socle devant Link s'anime (statues, objets, figurines)
+        let ft = if near == Some(e) { t } else { 0.0 };
         on_base(list, atlas, a, at + Vec2::new(0.0, -8.0), ft, Params::default(), SHOW);
     }
     if !drawn_link {
@@ -603,10 +635,19 @@ mod tests {
         // Link remonte le tapis jusqu'a la fontaine sans traverser socles ni bassin
         room.link = room.size * Vec2::new(0.5, 1.0) - Vec2::new(0.0, 16.0);
         for _ in 0..20_000 {
-            room.step(Vec2::new(0.0, -1.0), 1.0 / 60.0);
+            room.step(Vec2::new(0.0, -1.0), 1.0 / 60.0, false);
         }
         assert_eq!(room.near(), Some(Exhibit::Fairy));
         assert!(percent(&content, &meta, &p, &room) < 100);
+        // rien n'empiete sur le tapis : socles et statues (SHOW de large) de part et d'autre
+        let cx = room.size.x * 0.5;
+        assert!(room.plinths().skip(1).all(|(_, p)| (p.x - cx).abs() >= CARPET_HALF + SHOW * 0.5));
+        // dash : part, va plus loin qu'un pas, puis attend
+        room.link = room.size * Vec2::new(0.5, 1.0) - Vec2::new(0.0, 16.0);
+        let y0 = room.link.y;
+        assert!(room.step(Vec2::new(0.0, -1.0), 0.1, true));
+        assert!(y0 - room.link.y > SPEED * 0.1 * 2.0);
+        assert!(!room.step(Vec2::new(0.0, -1.0), 0.1, true));
         // chaque aile de la liste de l'onglet a sa ligne d'entree
         for (k, kind) in kinds(&content).into_iter().enumerate() {
             let r = Room::new(&content, &meta, &p, k);

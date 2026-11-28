@@ -67,6 +67,12 @@
         // 0.6.2 : une relance / une passe de plus pour toute la partie (choix de la montee de niveau)
         (id: "lens_of_truth", icon: "icon_lens_of_truth", encounter: true, stats: [], rerolls: 1),
         (id: "kinstone",      icon: "icon_kinstone",      encounter: true, stats: [], skips: 1),
+        // 1.0 : les quatre Elements, chacun un style de jeu (rangs calcules par meta::relic_tier) :
+        // Terre et Eau rares (encaisser, durer), Feu et Vent legendaires (frapper fort mais fragile, vitesse)
+        (id: "element_earth", icon: "icon_element_earth", encounter: true, stats: [(Armor, 1.0), (MaxHp, 15.0), (MoveSpeed, -0.05)]),
+        (id: "element_water", icon: "icon_element_water", encounter: true, stats: [(Regen, 0.2), (Duration, 0.1)]),
+        (id: "element_fire",  icon: "icon_element_fire",  encounter: true, stats: [(Might, 0.18), (Area, 0.1), (MaxHp, -20.0)]),
+        (id: "element_wind",  icon: "icon_element_wind",  encounter: true, stats: [(MoveSpeed, 0.1), (DashCooldown, -0.25), (Cooldown, -0.05)]),
     ],
     // 0.6.3 : de quoi depenser les rubis une fois tout debloque, sans rendre les personnages plus forts.
     // Garde-robe : tenues achetees une fois (couleurs du personnage, voir `skins`).

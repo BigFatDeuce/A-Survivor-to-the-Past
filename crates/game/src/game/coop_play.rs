@@ -60,7 +60,7 @@ impl Game {
             // couleur du profil (deja appliquee au contenu, voir `chars::apply_skins`)
             skin: self.content.characters.get(&self.opts.character).map(|d| d.sprite.clone()).unwrap_or_default(),
             mods: self.coop_ready.then(|| self.meta.run_mods(&self.profile)),
-            view: [view.x * 0.5, view.y * 0.5],
+            view: super::spawn_half(view).into(),
             version: title::VERSION.to_string(),
         }
     }

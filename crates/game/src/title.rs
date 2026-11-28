@@ -398,7 +398,9 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Optio
 // ---------------------------------------------------------------------------------------------
 // A propos
 
-pub const ABOUT_ITEMS: [&str; 4] = ["ui.link.discord", "ui.link.github", "ui.link.website", "ui.back"];
+pub const ABOUT_ITEMS: [&str; 5] = ["ui.link.discord", "ui.link.github", "ui.link.website", "ui.credits_play", "ui.back"];
+/// Ligne « Voir le generique » de l'ecran A propos.
+pub const ABOUT_CREDITS: usize = 3;
 
 pub struct AboutLayout {
     pub panel: (Vec2, Vec2),

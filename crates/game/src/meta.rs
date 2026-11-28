@@ -396,6 +396,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn element_relics_tiers() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = Meta::load(&root);
+        let tier = |id: &str| relic_tier(meta.relics.iter().find(|r| r.id == id).unwrap());
+        // deux rares, deux legendaires
+        assert_eq!([tier("element_earth"), tier("element_water"), tier("element_fire"), tier("element_wind")], [1, 1, 0, 0]);
+    }
+
+    #[test]
     fn meta_loads_and_applies() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let meta = Meta::load(&root);

@@ -404,6 +404,10 @@ impl Input {
     pub fn pad(&self, b: Button) -> bool {
         self.pad_buttons.contains(&b)
     }
+    /// Mode console : Select et Start tenus ensemble (sortie du jeu).
+    pub fn console_exit(&self) -> bool {
+        self.console && self.pad(Button::Select) && self.pad(Button::Start)
+    }
     pub fn pad_pressed(&self, b: Button) -> bool {
         self.pad_pressed[self.phase].contains(&b)
     }
@@ -516,6 +520,11 @@ mod tests {
         assert!(!i.pad(Button::South));
         i.key_event(KeyCode::KeyA, true, false);
         assert!(i.key(KeyCode::KeyA));
+        // Select + Start : sortie du jeu
+        i.key_event(KeyCode::F10, true, false);
+        assert!(!i.console_exit());
+        i.key_event(KeyCode::F9, true, false);
+        assert!(i.console_exit());
     }
 
     #[test]

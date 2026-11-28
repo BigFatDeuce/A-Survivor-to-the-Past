@@ -78,8 +78,11 @@ pub fn draw(
     cam: Vec2,
     player: Vec2,
     t: f32,
+    lite: bool,
 ) {
     let view = ctx.view;
+    // mode performances : un tiers des gouttes, flocons et grains de sable, tenebres moins fines
+    let dens = if lite { 3.0 } else { 1.0 };
     list.set(Space::Ui, Blend::Alpha);
     if let Some((r, g, b, a)) = tint {
         list.rect(white, Vec2::ZERO, view, [r, g, b, a]);
@@ -88,7 +91,7 @@ pub fn draw(
         Weather::Clear => {}
         Weather::Rain => {
             list.rect(white, Vec2::ZERO, view, [0.03, 0.05, 0.14, 0.22]);
-            rain(list, ctx, v, view, t);
+            rain(list, ctx, v, view, t, dens);
             let f = flash(t);
             if f > 0.0 {
                 list.set(Space::Ui, Blend::Add);
@@ -103,13 +106,13 @@ pub fn draw(
         }
         Weather::Snow => {
             list.rect(white, Vec2::ZERO, view, [0.75, 0.85, 1.0, 0.08]);
-            snow(list, white, view, cam, t);
+            snow(list, white, view, cam, t, dens);
         }
         Weather::Sand => {
             layer(list, ctx, v.fog, view, cam, Vec2::new(-t * 70.0, t * 6.0), 2.0, [0.85, 0.7, 0.45, 0.15]);
-            sand(list, white, view, t);
+            sand(list, white, view, t, dens);
         }
-        Weather::Dark => darkness(list, white, view, player, t),
+        Weather::Dark => darkness(list, white, view, player, t, if lite { 6.0 } else { 2.0 }),
     }
     list.set(Space::Ui, Blend::Alpha);
 }
@@ -134,11 +137,11 @@ fn layer(list: &mut DrawList, ctx: &Ctx, anim: AnimId, view: Vec2, cam: Vec2, dr
     }
 }
 
-fn rain(list: &mut DrawList, ctx: &Ctx, v: &WeatherVis, view: Vec2, t: f32) {
+fn rain(list: &mut DrawList, ctx: &Ctx, v: &WeatherVis, view: Vec2, t: f32, dens: f32) {
     const SPEED: f32 = 300.0;
     const SLOPE: f32 = 0.5;
     const SPLASH: f32 = 0.25;
-    let n = (view.x * view.y / 260.0) as u32;
+    let n = (view.x * view.y / 260.0 / dens) as u32;
     let drop = ctx.atlas.frame(v.drop, 0.0);
     list.set(Space::Ui, Blend::Add);
     for i in 0..n {
@@ -162,9 +165,9 @@ fn rain(list: &mut DrawList, ctx: &Ctx, v: &WeatherVis, view: Vec2, t: f32) {
     list.set(Space::Ui, Blend::Alpha);
 }
 
-fn snow(list: &mut DrawList, white: &Frame, view: Vec2, cam: Vec2, t: f32) {
+fn snow(list: &mut DrawList, white: &Frame, view: Vec2, cam: Vec2, t: f32, dens: f32) {
     // flocons sur trois plans (les plus proches, plus gros et plus rapides)
-    let n = (view.x * view.y / 900.0) as u32;
+    let n = (view.x * view.y / 900.0 / dens) as u32;
     for i in 0..n {
         let h = hash(i, 19);
         let depth = 1 + h % 3;
@@ -183,9 +186,9 @@ fn snow(list: &mut DrawList, white: &Frame, view: Vec2, cam: Vec2, t: f32) {
     }
 }
 
-fn sand(list: &mut DrawList, white: &Frame, view: Vec2, t: f32) {
+fn sand(list: &mut DrawList, white: &Frame, view: Vec2, t: f32, dens: f32) {
     // trainees de sable poussees par le vent (de droite a gauche)
-    let n = (view.x * view.y / 1400.0) as u32;
+    let n = (view.x * view.y / 1400.0 / dens) as u32;
     for i in 0..n {
         let h = hash(i, 41);
         let sp = 160.0 + (h % 120) as f32;
@@ -198,10 +201,9 @@ fn sand(list: &mut DrawList, white: &Frame, view: Vec2, t: f32) {
 }
 
 /// Tenebres : seul un halo autour de Link reste visible (bords adoucis par couches).
-fn darkness(list: &mut DrawList, white: &Frame, view: Vec2, player: Vec2, t: f32) {
+fn darkness(list: &mut DrawList, white: &Frame, view: Vec2, player: Vec2, t: f32, step: f32) {
     let base = 92.0 + (t * 3.1).sin() * 2.0;
     let layers = [(1.0, 0.30), (1.18, 0.25), (1.38, 0.22), (1.6, 0.18)];
-    let step = 2.0;
     for (k, a) in layers {
         let r = base * k;
         let col = [0.02, 0.0, 0.06, a];

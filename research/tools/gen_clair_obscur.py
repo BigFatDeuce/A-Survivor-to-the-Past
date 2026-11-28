@@ -7,7 +7,8 @@ Ecrit :
                                         (et les memes poses levees d'un pixel : rebond de la marche)
   data/sprites/clair_obscur.ron         animations idle_* / walk_* (comme les autres personnages)
 
-Marche : 8 images a 16 i/s comme les sprites Randomizer (pas 1, pas 1 leve, repos leve, repos, pas 2...) ;
+Marche : 8 images a 16 i/s comme les sprites Randomizer (pas 1, intermediaire leve, repos leve, repos,
+pas 2...) ; poses intermediaires faites ici (haut du corps au repos, jambes du pas), images calees sur la tete ;
 chaque direction est centree sur le corps (pas sur le cadre, que le baton ou la lanterne elargit) :
 le personnage ne se decale pas quand il se retourne.
 Puis : cargo run -p forge -- sprites
@@ -109,6 +110,11 @@ def reduce(block_img, f):
             # couleurs proches regroupees (bruit de compression), puis la plus frequente
             q = Counter(tuple((p[:3] // 8).tolist()) for p in solid).most_common(1)[0][0]
             pick = solid[np.all(solid[:, :3] // 8 == q, axis=1)]
+            # reflet clair (blanc des yeux) present sur un quart du bloc : garde, sinon le contour sombre
+            # l'emportait et les yeux devenaient des points noirs
+            bright = solid[solid[:, :3].min(axis=1) > 190]
+            if len(bright) * 4 >= len(solid) and pick[:, :3].max() < 120:
+                pick = bright
             out[y, x, :3] = np.median(pick[:, :3], axis=0).astype(np.uint8)
             out[y, x, 3] = 255
     return out
@@ -140,6 +146,29 @@ def lifted(img):
     return np.pad(img, ((0, 1), (0, 0), (0, 0)))
 
 
+def head_x(img):
+    """Abscisse de la tete (moyenne des 6 premieres lignes opaques)."""
+    ys, xs = np.where(img[:, :, 3] > 0)
+    return xs[ys < ys.min() + 6].mean()
+
+
+def registered(imgs):
+    """Images calees sur la tete de l'image de repos : sur les planches, le personnage n'est pas dessine
+    au meme endroit d'une case a l'autre (jusqu'a 3 pixels), il sautait de gauche a droite en marchant."""
+    m = 4
+    imgs = [np.pad(i, ((0, 0), (m, m), (0, 0))) for i in imgs]
+    ref = head_x(imgs[0])
+    return [np.roll(i, round(ref - head_x(i)), axis=1) for i in imgs]
+
+
+def mixed(idle, step, cut=0.55):
+    """Pose intermediaire : haut du corps au repos, jambes du pas (bras revenus, pas encore fini)."""
+    out = idle.copy()
+    y = int(idle.shape[0] * cut)
+    out[y:] = step[y:]
+    return out
+
+
 def frames_of(sheet, target_h):
     a, c = cells(Image.open(sheet))
     # echelle commune a tout le personnage : hauteur de l'image de repos de face
@@ -152,7 +181,9 @@ def frames_of(sheet, target_h):
         for col in range(COLS):
             cell = a[int(row * c):int((row + 1) * c), int(col * c):int((col + 1) * c)]
             imgs.append(reduce(cell[y0:y1, x0:x1], f))
-        out[name] = centered(imgs)
+        imgs = registered(imgs)
+        # repos, pas 1, pas 2, puis les deux poses intermediaires
+        out[name] = centered(imgs + [mixed(imgs[0], imgs[1]), mixed(imgs[0], imgs[2])])
     return out
 
 
@@ -178,8 +209,9 @@ def main(src):
     lines = ["// Personnages de Clair Obscur : genere par research/tools/gen_clair_obscur.py (ne pas modifier a la main).", "(", "    sheets: ["]
     for sheet, cid, h in CHARS:
         fr = frames_of(Path(src) / f"{sheet}.png", h)
-        # une rangee : repos, pas 1, pas 2 de chaque direction, puis les memes leves (3, 4, 5), 1 pixel d'ecart
-        flat = [(d, k, img) for d in ROWS for k, img in enumerate(fr[d] + [lifted(i) for i in fr[d]])]
+        # une rangee : repos, pas 1, pas 2, intermediaires 1 et 2 de chaque direction, puis repos et
+        # intermediaires leves (5, 6, 7), 1 pixel d'ecart
+        flat = [(d, k, img) for d in ROWS for k, img in enumerate(fr[d] + [lifted(fr[d][i]) for i in (0, 3, 4)])]
         width = sum(img.shape[1] + 1 for _, _, img in flat)
         height = max(img.shape[0] for _, _, img in flat)
         canvas = np.zeros((height, width, 4), np.uint8)
@@ -195,8 +227,8 @@ def main(src):
         lines += [f"        // {sheet}", "        (", f'            source: "clair_obscur/{cid}.png",', "            sprites: {", f'                "{cid}": {{']
         for d in ROWS:
             lines.append(f'                    "idle_{d}": (frames: [{r(d, 0)}], pivot: (0, -1), align: Bottom),')
-            # pas 1, pas 1 leve, repos leve, repos, pas 2, pas 2 leve, repos leve, repos
-            walk = ", ".join(r(d, k) for k in (1, 4, 3, 0, 2, 5, 3, 0))
+            # pas 1, intermediaire 1 leve, repos leve, repos, pas 2, intermediaire 2 leve, repos leve, repos
+            walk = ", ".join(r(d, k) for k in (1, 6, 5, 0, 2, 7, 5, 0))
             lines.append(f'                    "walk_{d}": (frames: [{walk}], fps: 16, pivot: (0, -1), align: Bottom),')
         lines += ["                },", "            },", "        ),"]
         print(cid, "hauteur", height, "largeur de face", fr["down"][0].shape[1])

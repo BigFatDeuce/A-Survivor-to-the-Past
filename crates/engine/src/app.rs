@@ -729,7 +729,9 @@ impl<G: Game> Running<G> {
         }
 
         let timeout = cfg.exit_after.is_some_and(|t| ctx.real_time as f32 >= t);
-        let quit = ctx.req_quit || timeout;
+        // console (PortMaster) : Select + Start ferme le jeu proprement (raccourci de sortie des firmwares ;
+        // gptokeyb ne trouve pas toujours le processus a tuer, et le firmware restait fige)
+        let quit = ctx.req_quit || timeout || ctx.input.console_exit();
         if quit {
             if let Some(rec) = self.rec.take() {
                 rec.finish(&mut self.ctx.audio);

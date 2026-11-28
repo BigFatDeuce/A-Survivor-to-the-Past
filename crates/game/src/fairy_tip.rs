@@ -23,7 +23,8 @@ impl Talk {
     /// Pages : textes « fairy.<prefixe>.1 » a « .N » (`*mot*` : mis en valeur ; `{x}` : `Fill`).
     pub fn pages(self) -> usize {
         match self {
-            Talk::Shop | Talk::Intro => 5,
+            Talk::Shop => 5,
+            Talk::Intro => 6,
             Talk::Victory => 4,
         }
     }

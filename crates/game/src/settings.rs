@@ -21,7 +21,7 @@ fn d_sfx() -> f32 {
 }
 
 /// Version du format des reglages (migrations a la lecture).
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Settings {
@@ -53,7 +53,7 @@ pub struct Settings {
     /// Mises a jour : automatiques (defaut), sur demande, ou desactivees.
     #[serde(default)]
     pub updates: UpdateMode,
-    /// Zoom en partie : 0 = vue la plus large, 1 et 2 = plus pres (`game::ZOOMS`).
+    /// Zoom en partie : 0 = vue la plus large, 1 = normale, 2 a 4 = plus pres (`game::ZOOMS`).
     #[serde(default)]
     pub zoom: u8,
     /// Mode performances : 0 = non, 1 = rendu a la resolution du jeu (60 images/s), 2 = idem a 30 images/s.
@@ -75,7 +75,7 @@ impl Default for Settings {
             aspect: Aspect::default(),
             bindings: BTreeMap::new(),
             updates: UpdateMode::default(),
-            zoom: 0,
+            zoom: 1,
             perf: 0,
         }
     }
@@ -97,8 +97,12 @@ impl Settings {
             if s.video == VideoFilter::Snes {
                 s.video = VideoFilter::None;
             }
-            s.version = VERSION;
         }
+        if s.version < 2 {
+            // 1.0 : 5 niveaux de zoom au lieu de 3, un de plus vers le large : meme vue qu'avant
+            s.zoom = (s.zoom + 1).min(4);
+        }
+        s.version = VERSION;
         s
     }
 

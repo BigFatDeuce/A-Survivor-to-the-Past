@@ -29,6 +29,11 @@ CELLS = [
     ('icon_din_wrath', (15, 28), None),
     ('icon_lens_of_truth', (11, 31), None),
     ('icon_kinstone', (26, 81), None),
+    # 1.0 : reliques des Elements (Terre : tourbillon dore de la rangee Four Swords Adventures)
+    ('icon_element_earth', (3, 76), None),
+    ('icon_element_water', (31, 86), None),
+    ('icon_element_fire', (32, 86), None),
+    ('icon_element_wind', (26, 87), None),
 ]
 SEED = (8, 47)
 

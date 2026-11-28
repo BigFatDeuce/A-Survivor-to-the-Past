@@ -96,6 +96,9 @@ def sha256(p):
 
 PORT_DIR = "asurvivortothepast"
 UNIX_EXE = "a-survivor-to-the-past"
+# PortMaster : nom de processus de 15 caracteres au plus (Linux tronque au-dela), sinon gptokeyb ne
+# trouve pas le jeu a fermer avec Select + Start
+PORT_EXE = "astp"
 APP = "A Survivor to the Past.app"
 
 HOW = {
@@ -315,12 +318,12 @@ def main():
     else:
         # pas de dossier commun : le contenu va tel quel dans le dossier ports de la carte SD
         root = stage / PORT_DIR
-        game_files(root, exe_src, UNIX_EXE)
+        game_files(root, exe_src, PORT_EXE)
         docs(root, plat)
-        executables.add(root / UNIX_EXE)
+        executables.add(root / PORT_EXE)
         (root / f"{PORT_DIR}.gptk").write_text(GPTK, encoding="utf-8", newline="\n")
         sh = stage / "A Survivor to the Past.sh"
-        sh.write_text(PORT_SH.replace("@PORT_DIR@", PORT_DIR).replace("@EXE@", UNIX_EXE), encoding="utf-8", newline="\n")
+        sh.write_text(PORT_SH.replace("@PORT_DIR@", PORT_DIR).replace("@EXE@", PORT_EXE), encoding="utf-8", newline="\n")
         executables.add(sh)
     if a.marker:
         (root / "data" / a.marker).write_text(VERSION, encoding="utf-8")

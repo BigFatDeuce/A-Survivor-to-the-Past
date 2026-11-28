@@ -77,7 +77,13 @@ pub struct Options {
 }
 
 /// Niveaux de zoom en partie : la vue la plus large (celle d'avant la 0.8) puis deux plus proches.
-pub const ZOOMS: [f32; 3] = [1.0, 1.25, 1.5];
+pub const ZOOMS: [f32; 5] = [0.85, 1.0, 1.25, 1.5, 1.75];
+
+/// Demi-vue de la simulation (apparitions juste hors ecran) : celle du zoom le plus large, pour que les
+/// monstres n'apparaissent jamais a l'ecran, quel que soit le zoom (et la meme pour tous en coop).
+pub fn spawn_half(view: Vec2) -> Vec2 {
+    view * 0.5 / ZOOMS[0]
+}
 /// Duree de l'ecran de resurrection (la partie est en pause pendant ce temps, hors coop).
 const REVIVE_FX: f32 = 2.0;
 
@@ -273,6 +279,8 @@ pub struct Game {
     congrats: bool,
     /// Generique mis en page, et l'ordre des personnages du defile.
     credits: Option<(ending::Credits, Vec<String>)>,
+    /// Generique relance depuis l'ecran A propos (retour a cet ecran a la fin).
+    credits_replay: bool,
     title_vis: TitleVis,
     links: Links,
     /// Temps des animations de l'ecran titre (s).
@@ -476,6 +484,7 @@ impl Game {
             ending_run: false,
             congrats: false,
             credits: None,
+            credits_replay: false,
             title_vis: TitleVis::new(ctx),
             weather_vis: WeatherVis::new(&ctx.atlas),
             prop_buf: Vec::new(),
@@ -1198,7 +1207,7 @@ impl Game {
 
     fn make_world(content: &Content, opts: &Options, view: Vec2) -> World {
         let mut w = World::new(content.clone(), &opts.character, &opts.map, opts.seed);
-        w.view_half = view * 0.5;
+        w.view_half = spawn_half(view);
         if opts.start_time > 0.0 {
             w.skip_to(opts.start_time);
         }
@@ -2117,7 +2126,15 @@ impl Game {
         } else {
             moves.join("/")
         };
-        let keys = vec![("move", mv), ("attack", first("attack")), ("dash", first("dash")), ("auto", first("toggle_auto")), ("pause", first("pause"))];
+        let keys = vec![
+            ("move", mv),
+            ("attack", first("attack")),
+            ("dash", first("dash")),
+            ("auto", first("toggle_auto")),
+            ("pause", first("pause")),
+            ("zoom", first("zoom")),
+            ("zoom_out", first("zoom_out")),
+        ];
         fairy_tip::Fill { touch: dev == Device::Touch, keys }
     }
 
@@ -2884,9 +2901,12 @@ impl Game {
             }
             return State::Records { tab: records::TAB_GALLERY, sel: wing, armed: false };
         }
-        let mv = self.read_input(ctx).move_dir;
+        let input = self.read_input(ctx);
         let Some(room) = self.gallery.as_mut() else { return State::Gallery { wing, from_title } };
-        room.step(mv, dt);
+        if room.step(input.move_dir, dt, input.dash) {
+            self.sfx(ctx, "dash");
+        }
+        let Some(room) = self.gallery.as_mut() else { return State::Gallery { wing, from_title } };
         let cry = gallery::cry(&self.content, &self.profile, room);
         let near = room.near();
         let card = if nav.confirm { near.and_then(|e| gallery::card_of(&self.content, &self.profile, room, e)) } else { None };
@@ -3826,6 +3846,14 @@ impl Game {
                     State::Title { sel: TITLE_ABOUT }
                 } else {
                     match pick.map(|k| (k, title::about_url(&self.links, k))) {
+                        Some((title::ABOUT_CREDITS, _)) => {
+                            self.sfx(ctx, "confirm");
+                            self.credits = None;
+                            self.credits_replay = true;
+                            ctx.audio.stop_music(0.3);
+                            self.play_music(ctx, "staff_roll", 0.0);
+                            State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 }
+                        }
                         Some((_, None)) => {
                             self.sfx(ctx, "confirm");
                             State::Title { sel: TITLE_ABOUT }
@@ -4206,7 +4234,15 @@ impl Game {
                     scroll = stop;
                 }
                 let wait = if scroll >= stop { wait + dt } else { 0.0 };
-                if wait > 1.5 && (nav.confirm || nav.click || nav.back) {
+                if wait > 1.5 && (nav.confirm || nav.click || nav.back) && self.credits_replay {
+                    self.sfx(ctx, "confirm");
+                    self.credits_replay = false;
+                    self.credits = None;
+                    ctx.audio.stop_music(0.5);
+                    let m = self.menu_music();
+                    self.play_music(ctx, &m, 0.0);
+                    State::About { sel: title::ABOUT_CREDITS, toast: 0.0 }
+                } else if wait > 1.5 && (nav.confirm || nav.click || nav.back) {
                     self.sfx(ctx, "confirm");
                     self.congrats = true;
                     self.credits = None;
@@ -4265,7 +4301,7 @@ impl Game {
         }
         let pp = w.player.prev.lerp(w.player.pos, alpha) - Vec2::new(0.0, 8.0);
         let ui = self.to_ui(pp, cam, ctx.view);
-        weather::draw(list, ctx, &self.weather_vis, &white, w.map.weather, w.map.tint, cam, ui, w.time);
+        weather::draw(list, ctx, &self.weather_vis, &white, w.map.weather, w.map.tint, cam, ui, w.time, ctx.perf > 0);
         self.draw_drink(ctx, list, ui);
         // fleche vers la porte quand elle est hors champ
         if let Some(at) = w.portal {
@@ -4354,8 +4390,9 @@ impl Game {
         let Some(anim) = self.vis.weapons[ws.id as usize].sprite else { return };
         let r = ws.stats.area;
         let n = ((r * 0.7) as usize).clamp(12, 48);
-        // fanal, jarre : moitie moins de grains (gros sprites de flamme)
+        // fanal, jarre : moitie moins de grains (gros sprites de flamme) ; mode performances : encore moitie moins
         let n = if def.tint.is_some() { n / 2 } else { n };
+        let n = if self.settings.perf > 0 { n / 2 } else { n };
         let tint = match def.tint {
             Some(t) => [t.0, t.1, t.2],
             None if def.evolved => [1.0, 0.7, 1.0],
@@ -5510,6 +5547,7 @@ impl GameTrait for Game {
         let nav = self.nav.read(ctx, &self.bindings, dt);
         self.menu_t += dt;
         self.poll_updates();
+        self.juice.lite = ctx.perf > 0;
         self.cloud_frame(ctx);
         self.coop_frame(ctx, dt);
         self.update_menus(ctx, &nav, dt);
@@ -5547,7 +5585,7 @@ impl GameTrait for Game {
         }
         // coop : la taille d'ecran de la partie est commune (lancement)
         if !self.coop_run() {
-            self.world.view_half = ctx.view * 0.5;
+            self.world.view_half = spawn_half(ctx.view);
         }
 
         // bip de vie basse facon ALttP

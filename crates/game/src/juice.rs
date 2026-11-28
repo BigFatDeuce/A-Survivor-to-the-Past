@@ -85,6 +85,9 @@ pub struct Juice {
     time: f32,
     /// Animations en cours (nuages de mort, etincelles) : plafonnees a part.
     n_anims: usize,
+    /// Mode performances : pas de chiffres de degats ni d'images remanentes, bien moins de debris,
+    /// de corps projetes et d'animations.
+    pub lite: bool,
 }
 
 const NUM_LIFE: f32 = 0.55;
@@ -109,6 +112,7 @@ impl Juice {
             rng: Rng::new(7),
             time: 0.0,
             n_anims: 0,
+            lite: false,
         }
     }
 
@@ -121,6 +125,15 @@ impl Juice {
         self.trauma = 0.0;
         self.hitstop = 0.0;
         self.flash.1 = 0.0;
+    }
+
+    /// Plafond d'effets (mode performances : le tiers).
+    fn cap(&self, n: usize) -> usize {
+        if self.lite {
+            n / 3
+        } else {
+            n
+        }
     }
 
     pub fn add_trauma(&mut self, t: f32, max: f32) {
@@ -148,7 +161,7 @@ impl Juice {
     /// Animation ponctuelle avec rotation, echelle, teinte et mode additif.
     #[allow(clippy::too_many_arguments)]
     pub fn anim_ex(&mut self, a: AnimId, pos: Vec2, life: f32, rot: f32, scale: f32, color: Color, additive: bool) {
-        if self.particles.len() >= MAX_PARTICLES || self.n_anims >= MAX_ANIMS {
+        if self.particles.len() >= self.cap(MAX_PARTICLES) || self.n_anims >= self.cap(MAX_ANIMS) {
             return;
         }
         self.n_anims += 1;
@@ -172,9 +185,10 @@ impl Juice {
 
     /// Gerbe de debris colores (mort, impact).
     pub fn debris(&mut self, pos: Vec2, dir: Vec2, n: u32, color: Color, speed: f32, additive: bool) {
-        if self.particles.len() >= MAX_PARTICLES * 3 / 4 {
+        if self.particles.len() >= self.cap(MAX_PARTICLES * 3 / 4) {
             return;
         }
+        let n = if self.lite { n.div_ceil(3) } else { n };
         for _ in 0..n {
             let d = (dir * 0.8 + self.rng.dir()).normalize_or_zero();
             let sp = speed * self.rng.range(0.4, 1.0);
@@ -200,7 +214,7 @@ impl Juice {
     /// Ennemi vaincu projete en tournoyant (le corps s'envole puis s'efface).
     pub fn corpse(&mut self, frame: Frame, pos: Vec2, dir: Vec2, flip: bool, scale: f32, power: f32) {
         let n = self.particles.iter().filter(|p| matches!(p.kind, PKind::Frame(..))).count();
-        if n >= MAX_CORPSES || self.particles.len() >= MAX_PARTICLES {
+        if n >= self.cap(MAX_CORPSES) || self.particles.len() >= self.cap(MAX_PARTICLES) {
             return;
         }
         // pivot au centre : le corps tourne sur lui-meme
@@ -229,6 +243,9 @@ impl Juice {
     }
 
     pub fn number(&mut self, pos: Vec2, value: f32, kind: NumKind) {
+        if self.lite {
+            return;
+        }
         if self.numbers.len() >= MAX_NUMBERS {
             // les petits chiffres de brulure cedent leur place en premier
             if kind == NumKind::Dot {
@@ -247,6 +264,9 @@ impl Juice {
     }
 
     pub fn ghost(&mut self, frame: Frame, pos: Vec2, flip: bool, life: f32, color: Color) {
+        if self.lite {
+            return;
+        }
         self.ghosts.push(Ghost { frame, pos, flip, t: 0.0, life, color });
     }
 
