@@ -11,7 +11,7 @@ use crate::juice::{Juice, NumKind};
 use crate::lang::{Lang, LANGS};
 use crate::menus::{self, Nav, NavIn, Opt, OptAction, OptValues};
 use crate::meta::Meta;
-use crate::online::{self, Online, Status as NetStatus, Submission};
+use crate::online::{self, CloudOp, CloudReply, Online, Status as NetStatus, Submission};
 use crate::players;
 use crate::profile::{self as profiles, Profile, ScoreRecord};
 use crate::scores;
@@ -162,6 +162,17 @@ enum NamePurpose {
     Pseudo { rec: ScoreRecord, stage: usize, sel: usize },
     /// Code d'une salle de coop a rejoindre.
     Room,
+    /// Code de liaison d'une sauvegarde en ligne (remplace le joueur actif).
+    Link,
+}
+
+/// Longueur imposee d'un code a saisir (salle de coop, liaison), None pour un nom.
+fn code_len(p: &NamePurpose) -> Option<usize> {
+    match p {
+        NamePurpose::Room => Some(crate::coop::CODE_LEN),
+        NamePurpose::Link => Some(6),
+        _ => None,
+    }
 }
 
 impl State {
@@ -324,6 +335,12 @@ pub struct Game {
     shot_hit: Vec<f32>,
     /// Classement en ligne (requetes en arriere-plan).
     online: Online,
+    /// Sauvegarde en ligne : code de liaison affiche (et sa fin de validite), emplacement deja relu
+    /// depuis le serveur, sauvegarde visee par la derniere requete, prochain essai apres un echec.
+    cloud_code: Option<(String, f64)>,
+    cloud_checked: Option<usize>,
+    cloud_id: String,
+    cloud_retry: f64,
     /// Score de la derniere partie et record du stage battu.
     last_score: Option<(u64, bool)>,
     /// Les 5 emplacements de joueurs (relus a l'ouverture des ecrans Joueurs et Classements).
@@ -496,6 +513,10 @@ impl Game {
             revive_fx: None,
             shot_hit: Vec::new(),
             online: Online::default(),
+            cloud_code: None,
+            cloud_checked: None,
+            cloud_id: String::new(),
+            cloud_retry: 0.0,
             last_score: None,
             slots: Vec::new(),
             publishing: None,
@@ -715,6 +736,7 @@ impl Game {
             }
             Some("profile") => State::Records { tab: 0, sel: 0, armed: false },
             Some("trophies") => State::Records { tab: records::TAB_TROPHIES, sel: 0, armed: false },
+            Some("save") => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_CLOUD, armed: false },
             // fiche du bestiaire ouverte (captures) : le plus grand boss, pour tester le cadre
             Some("beast") => {
                 g.beast = g.content.enemy_ids.iter().position(|e| e == "trinexx").map(|k| (k, 0.0));
@@ -885,6 +907,124 @@ impl Game {
         }
     }
 
+    /// Remplace le joueur actif (import, sauvegarde en ligne) : meme emplacement, enregistre aussitot.
+    fn adopt_profile(&mut self, ctx: &Ctx, mut p: Profile) {
+        p.slot = self.profile.slot;
+        self.profile = p;
+        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+        self.profile.save(&ctx.root);
+    }
+
+    /// Lance une requete de sauvegarde en ligne ; false si une autre est en cours.
+    fn cloud_send(&mut self, op: CloudOp, id: &str, key: &str, data: Option<String>) -> bool {
+        let sent = self.online.cloud(op, id, key, data).is_some();
+        if sent {
+            self.cloud_id = id.to_string();
+        }
+        sent
+    }
+
+    /// Sauvegarde en ligne : reponses du serveur (lues hors partie), envoi apres chaque partie,
+    /// relecture au lancement (et au changement de joueur). Deux appareils joues en meme temps :
+    /// le dernier envoi gagne.
+    fn cloud_frame(&mut self, ctx: &mut Ctx) {
+        if self.opts.demo || self.opts.scripted || self.opts.bench.is_some() || self.run_open {
+            return;
+        }
+        if let Some((op, r)) = self.online.take_cloud() {
+            self.cloud_reply(ctx, op, r);
+        }
+        let Some(c) = self.profile.cloud.clone() else { return };
+        if self.online.cloud_busy() || ctx.real_time < self.cloud_retry {
+            return;
+        }
+        if c.dirty {
+            self.cloud_send(CloudOp::Push, &c.id, &c.key, Some(self.profile.export_code()));
+        } else if self.cloud_checked != Some(self.profile.slot) {
+            self.cloud_checked = Some(self.profile.slot);
+            self.cloud_send(CloudOp::Fetch, &c.id, &c.key, None);
+        }
+    }
+
+    fn cloud_reply(&mut self, ctx: &mut Ctx, op: CloudOp, r: Result<CloudReply, String>) {
+        // reponse pour le joueur actif (pas un autre emplacement choisi entre-temps)
+        let mine = self.profile.cloud.as_ref().is_some_and(|c| c.id == self.cloud_id);
+        match (op, r) {
+            (CloudOp::Create, Ok(rep)) => {
+                self.profile.cloud = Some(profiles::CloudLink { id: rep.id, key: rep.key, rev: rep.rev, dirty: false });
+                self.cloud_checked = Some(self.profile.slot);
+                self.profile.save(&ctx.root);
+                self.sfx(ctx, "relic");
+                self.toast("ui.cloud.enabled");
+            }
+            (CloudOp::Join, Ok(rep)) => match Profile::import_code(&rep.data) {
+                Some(mut p) => {
+                    // l'ancien joueur reste a cote, au cas ou
+                    let _ = storage::write(&ctx.root, &format!("profile_{}.before_link.ron", self.profile.slot + 1), &self.profile.to_text());
+                    p.cloud = Some(profiles::CloudLink { id: rep.id, key: rep.key, rev: rep.rev, dirty: false });
+                    self.adopt_profile(ctx, p);
+                    self.cloud_checked = Some(self.profile.slot);
+                    self.sfx(ctx, "relic");
+                    self.toast("ui.cloud.linked");
+                }
+                None => {
+                    self.sfx(ctx, "error");
+                    self.toast("ui.cloud.bad_code");
+                }
+            },
+            (CloudOp::Push, Ok(rep)) if mine => {
+                if let Some(c) = &mut self.profile.cloud {
+                    c.rev = rep.rev;
+                    c.dirty = false;
+                }
+                self.profile.save(&ctx.root);
+            }
+            (CloudOp::Fetch, Ok(rep)) if mine => {
+                // plus recente sur le serveur (jouee sur un autre appareil) et rien a envoyer ici
+                let c = self.profile.cloud.clone().unwrap_or_default();
+                if rep.rev > c.rev && !c.dirty {
+                    if let Some(mut p) = Profile::import_code(&rep.data) {
+                        p.cloud = Some(profiles::CloudLink { rev: rep.rev, ..c });
+                        self.adopt_profile(ctx, p);
+                        self.toast("ui.cloud.synced");
+                    }
+                }
+            }
+            (CloudOp::Code, Ok(rep)) if mine => {
+                self.cloud_code = Some((rep.code, ctx.real_time + 600.0));
+                self.sfx(ctx, "save_code");
+            }
+            (CloudOp::Delete, Ok(_)) if mine => {
+                self.profile.cloud = None;
+                self.cloud_code = None;
+                self.profile.save(&ctx.root);
+                self.sfx(ctx, "confirm");
+                self.toast("ui.cloud.disabled");
+            }
+            (_, Ok(_)) => {}
+            // sauvegarde effacee depuis un autre appareil : le lien est retire, le joueur reste
+            (_, Err(e)) if mine && op != CloudOp::Join && (e == "not_found" || e == "HTTP 404") => {
+                self.profile.cloud = None;
+                self.cloud_code = None;
+                self.profile.save(&ctx.root);
+                self.toast("ui.cloud.gone");
+            }
+            (CloudOp::Join, Err(_)) => {
+                self.sfx(ctx, "error");
+                self.toast("ui.cloud.bad_code");
+            }
+            (op, Err(e)) => {
+                log::warn!("sauvegarde en ligne ({op:?}) : {e}");
+                self.cloud_retry = ctx.real_time + 60.0;
+                // demande du joueur : il voit l'echec ; envoi ou relecture automatique : nouvel essai sans bruit
+                if matches!(op, CloudOp::Create | CloudOp::Code | CloudOp::Delete) {
+                    self.sfx(ctx, "error");
+                    self.toast("ui.cloud.failed");
+                }
+            }
+        }
+    }
+
     /// Ajoute la partie terminee (ou abandonnee) au profil. Renvoie les rubis mis en banque.
     fn commit_run(&mut self, root: &std::path::Path, won: bool) -> u64 {
         if !self.run_open {
@@ -896,6 +1036,10 @@ impl Game {
             return 0;
         }
         let before = self.profile.clone();
+        // sauvegarde en ligne : envoyee des le retour aux menus (cloud_frame), meme apres un echec
+        if let Some(c) = &mut self.profile.cloud {
+            c.dirty = true;
+        }
         let w = &self.world;
         let p = &mut self.profile;
         let rec = p.stages.entry(w.map_id.clone()).or_default();
@@ -2393,7 +2537,8 @@ impl Game {
         // Recueil, Exploits ou Sauvegarde : seulement les onglets de cet ecran
         let (range, _) = records::book(tab);
         let ntabs = range.len();
-        let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed);
+        let code = self.cloud_code.as_ref().filter(|c| ctx.real_time < c.1).map(|c| c.0.clone());
+        let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), code.as_deref());
         let n = rows.len();
         let input = hub::input(nav, ctx.view, ntabs, tab - range.start, n, &mut sel, false);
         if !matches!(input, hub::Input::None | hub::Input::Pick(_)) {
@@ -2475,13 +2620,11 @@ impl Game {
                         .filter(|t| t.trim().starts_with("ASTP"))
                         .or_else(|| storage::read(&ctx.root, CODE_FILE));
                     match text.and_then(|t| Profile::import_code(&t)) {
-                        Some(p) => {
-                            // le code importe remplace le joueur actif (meme emplacement)
-                            let slot = self.profile.slot;
-                            self.profile = p;
-                            self.profile.slot = slot;
-                            chars::apply_skins(&mut self.content, &self.profile, &self.meta);
-                            self.profile.save(&ctx.root);
+                        Some(mut p) => {
+                            // le code importe remplace le joueur actif (meme emplacement, meme lien en ligne :
+                            // envoye au retour aux menus)
+                            p.cloud = self.profile.cloud.clone().map(|c| profiles::CloudLink { dirty: true, ..c });
+                            self.adopt_profile(ctx, p);
                             self.sfx(ctx, "relic");
                             self.toast("ui.imported");
                         }
@@ -2491,6 +2634,44 @@ impl Game {
                         }
                     }
                 }
+            }
+            hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_CLOUD => match self.profile.cloud.clone() {
+                None => {
+                    if self.cloud_send(CloudOp::Create, "", "", Some(self.profile.export_code())) {
+                        self.sfx(ctx, "confirm");
+                        self.toast("ui.cloud.busy");
+                    } else {
+                        self.sfx(ctx, "error");
+                    }
+                }
+                Some(_) if !armed => {
+                    armed = true;
+                    self.sfx(ctx, "cursor");
+                    self.toast("ui.cloud.off_warn");
+                }
+                Some(c) => {
+                    armed = false;
+                    if self.cloud_send(CloudOp::Delete, &c.id, &c.key, None) {
+                        self.toast("ui.cloud.busy");
+                    } else {
+                        self.sfx(ctx, "error");
+                    }
+                }
+            },
+            hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_LINK => match self.profile.cloud.clone() {
+                Some(c) if self.cloud_send(CloudOp::Code, &c.id, &c.key, None) => {
+                    self.sfx(ctx, "confirm");
+                    self.toast("ui.cloud.busy");
+                }
+                Some(_) => self.sfx(ctx, "error"),
+                None => {
+                    self.sfx(ctx, "error");
+                    self.toast("ui.cloud.need_on");
+                }
+            },
+            hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_JOIN => {
+                self.sfx(ctx, "confirm");
+                return State::NameEntry { purpose: NamePurpose::Link, text: String::new(), sel: 0 };
             }
             hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
         }
@@ -2652,9 +2833,9 @@ impl Game {
 
     fn update_name(&mut self, ctx: &mut Ctx, nav: &NavIn, purpose: NamePurpose, mut text: String, mut sel: usize) -> State {
         let act = players::name_input(ctx, nav, &mut text, &mut sel);
-        if matches!(purpose, NamePurpose::Room) {
-            // code de salle : 4 lettres sans ambiguite, en majuscules
-            text = text.to_uppercase().chars().filter(|c| crate::coop::CODE_CHARS.contains(*c)).take(crate::coop::CODE_LEN).collect();
+        if let Some(len) = code_len(&purpose) {
+            // code de salle (4 lettres) ou de liaison (6) : lettres sans ambiguite, en majuscules
+            text = text.to_uppercase().chars().filter(|c| crate::coop::CODE_CHARS.contains(*c)).take(len).collect();
         }
         match act {
             players::NameAction::Moved | players::NameAction::Typed => self.sfx(ctx, "cursor"),
@@ -2665,6 +2846,7 @@ impl Game {
                     NamePurpose::Rename => State::Players { sel: self.profile.slot, armed: false },
                     NamePurpose::Pseudo { stage, sel, .. } => State::Scores { tab: scores::MINE, sel, stage, version: String::new(), players: 1 },
                     NamePurpose::Room => State::Coop { sel: 1 },
+                    NamePurpose::Link => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false },
                     // creation du profil : obligatoire
                     NamePurpose::Setup => {
                         self.sfx(ctx, "error");
@@ -2674,7 +2856,7 @@ impl Game {
             }
             players::NameAction::Done => {
                 let name = text.trim().to_string();
-                if name.is_empty() || (matches!(purpose, NamePurpose::Room) && name.chars().count() != crate::coop::CODE_LEN) {
+                if name.is_empty() || code_len(&purpose).is_some_and(|n| name.chars().count() != n) {
                     self.sfx(ctx, "error");
                 } else {
                     return self.name_done(ctx, purpose, name);
@@ -2794,6 +2976,15 @@ impl Game {
                 self.sfx(ctx, "confirm");
                 self.coop_open(&name);
                 State::Lobby { sel: 0 }
+            }
+            NamePurpose::Link => {
+                if self.cloud_send(CloudOp::Join, &name, "", None) {
+                    self.sfx(ctx, "confirm");
+                    self.toast("ui.cloud.busy");
+                } else {
+                    self.sfx(ctx, "error");
+                }
+                State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false }
             }
             NamePurpose::Pseudo { rec, stage, sel } => {
                 self.profile.pseudo = name.clone();
@@ -3019,7 +3210,8 @@ impl Game {
                 (lang.get("ui.prep"), &shop::TABS[book.clone()], tab - book.start, sel, r, d, corner)
             }
             State::Records { tab, sel, armed } => {
-                let (r, d) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, lang, tab, armed);
+                let code = self.cloud_code.as_ref().filter(|c| ctx.real_time < c.1).map(|c| c.0.as_str());
+                let (r, d) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, lang, tab, armed.then_some(sel), code);
                 let (range, title) = records::book(tab);
                 (lang.get(title), &records::TABS[range.clone()], tab - range.start, sel, r, d, None)
             }
@@ -4148,6 +4340,64 @@ impl Game {
         list.frame(blade, hand + Vec2::from_angle(a) * 4.0, &prm);
     }
 
+    /// Nuage autour d'un joueur (arme Aura) : poudre magique, fanal, jarre.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_aura(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, white: &assetkit::meta::Frame, rt: f32, ws: &sim::upgrades::WeaponSlot, pp: Vec2, under: bool) {
+        let def = &self.content.weapons[ws.id as usize];
+        // fanal, jarre (teinte propre) : moitie arriere du halo (haut de l'ellipse) sous les personnages,
+        // moitie avant par-dessus ; poudre magique : tout par-dessus
+        let split = def.tint.is_some();
+        if def.kind != WeaponKind::Aura || (under && !split) {
+            return;
+        }
+        let shown = |a: f32| !split || (a.sin() < 0.0) == under;
+        let Some(anim) = self.vis.weapons[ws.id as usize].sprite else { return };
+        let r = ws.stats.area;
+        let n = ((r * 0.7) as usize).clamp(12, 48);
+        // fanal, jarre : moitie moins de grains (gros sprites de flamme)
+        let n = if def.tint.is_some() { n / 2 } else { n };
+        let tint = match def.tint {
+            Some(t) => [t.0, t.1, t.2],
+            None if def.evolved => [1.0, 0.7, 1.0],
+            None => [1.0, 1.0, 1.0],
+        };
+        list.set(Space::World, Blend::Add);
+        // bord du nuage : anneau pointille qui tourne lentement (portee lisible)
+        let ring = ((r * 0.45) as usize).clamp(20, 72);
+        let edge = match def.tint {
+            Some(t) => [t.0, t.1, t.2],
+            None if def.evolved => [1.0, 0.45, 0.25],
+            None => [0.75, 0.6, 1.0],
+        };
+        for s in 0..ring {
+            let a = s as f32 / ring as f32 * TAU + rt * 0.4;
+            if !shown(a) {
+                continue;
+            }
+            let q = pp - Vec2::new(0.0, 2.0) + Vec2::new(a.cos() * r, a.sin() * r * 0.6);
+            let al = 0.45 + 0.25 * (rt * 2.0 + s as f32 * 0.7).sin();
+            list.rect(&white, q.round(), Vec2::splat(2.0), [edge[0], edge[1], edge[2], al]);
+        }
+        for k in 0..n {
+            let kf = k as f32;
+            // fanal, jarre (teinte propre) : grains sur le pourtour, pour ne pas cacher le joueur
+            let ring_only = def.tint.is_some();
+            let rr = if ring_only { r * (0.7 + 0.3 * (kf * 0.618).fract()) } else { r * (0.3 + 0.7 * (kf * 0.618).fract()) };
+            let dir = if k % 2 == 0 { 1.0 } else { -1.0 };
+            let a = kf * 2.399 + rt * (0.7 + 0.5 * (kf * 0.37).fract()) * dir;
+            if !shown(a) {
+                continue;
+            }
+            let q = pp - Vec2::new(0.0, 6.0) + Vec2::new(a.cos(), a.sin() * 0.6) * rr;
+            let f = atlas.frame(anim, rt + kf * 0.17);
+            let al = 0.7 + 0.3 * (rt * 3.0 + kf).sin().abs();
+            // un grain sur trois en x2 : le nuage se lit mieux dans la foule
+            let sc = if k % 3 == 0 && !ring_only { 2.0 } else { 1.0 };
+            list.frame(f, q.round(), &Params { scale: Vec2::splat(sc), ..Params::default() }.color([tint[0], tint[1], tint[2], al]));
+        }
+        list.set(Space::World, Blend::Alpha);
+    }
+
     fn draw_world(&mut self, ctx: &Ctx, alpha: f32, list: &mut DrawList, cam: Vec2) {
         let atlas = &ctx.atlas;
         let w = &self.world;
@@ -4314,6 +4564,12 @@ impl Game {
 
         // images remanentes du dash (sous les personnages)
         self.juice.draw_under(list);
+        // fanal, jarre : moitie arriere du halo sous les personnages, autour de chaque joueur (allies compris)
+        for (weapons, pp) in std::iter::once((&w.weapons[..], w.player.prev.lerp(w.player.pos, alpha))).chain(w.others.iter().map(|h| (&h.weapons[..], h.player.prev.lerp(h.player.pos, alpha)))) {
+            for ws in weapons {
+                self.draw_aura(list, atlas, &white, rt, ws, pp, true);
+            }
+        }
         list.set(Space::World, Blend::Alpha);
         let player = &w.player;
         let (panim, pflip) = self.vis.player.pick(player.face, player.moving);
@@ -4611,51 +4867,9 @@ impl Game {
                 }
             }
 
-            // poudre magique : nuage scintillant autour de Link
+            // poudre magique : nuage scintillant autour de Link (fanal et jarre : moitie avant)
             for ws in weapons {
-                let def = &self.content.weapons[ws.id as usize];
-                if def.kind != WeaponKind::Aura {
-                    continue;
-                }
-                let Some(anim) = self.vis.weapons[ws.id as usize].sprite else { continue };
-                let r = ws.stats.area;
-                let n = ((r * 0.7) as usize).clamp(12, 48);
-                // fanal, jarre : moitie moins de grains (gros sprites de flamme)
-                let n = if def.tint.is_some() { n / 2 } else { n };
-                let tint = match def.tint {
-                    Some(t) => [t.0, t.1, t.2],
-                    None if def.evolved => [1.0, 0.7, 1.0],
-                    None => [1.0, 1.0, 1.0],
-                };
-                list.set(Space::World, Blend::Add);
-                // bord du nuage : anneau pointille qui tourne lentement (portee lisible)
-                let ring = ((r * 0.45) as usize).clamp(20, 72);
-                let edge = match def.tint {
-                    Some(t) => [t.0, t.1, t.2],
-                    None if def.evolved => [1.0, 0.45, 0.25],
-                    None => [0.75, 0.6, 1.0],
-                };
-                for s in 0..ring {
-                    let a = s as f32 / ring as f32 * TAU + rt * 0.4;
-                    let q = pp - Vec2::new(0.0, 2.0) + Vec2::new(a.cos() * r, a.sin() * r * 0.6);
-                    let al = 0.45 + 0.25 * (rt * 2.0 + s as f32 * 0.7).sin();
-                    list.rect(&white, q.round(), Vec2::splat(2.0), [edge[0], edge[1], edge[2], al]);
-                }
-                for k in 0..n {
-                    let kf = k as f32;
-                    // fanal, jarre (teinte propre) : grains sur le pourtour, pour ne pas cacher le joueur
-                    let ring_only = def.tint.is_some();
-                    let rr = if ring_only { r * (0.7 + 0.3 * (kf * 0.618).fract()) } else { r * (0.3 + 0.7 * (kf * 0.618).fract()) };
-                    let dir = if k % 2 == 0 { 1.0 } else { -1.0 };
-                    let a = kf * 2.399 + rt * (0.7 + 0.5 * (kf * 0.37).fract()) * dir;
-                    let q = pp - Vec2::new(0.0, 6.0) + Vec2::new(a.cos(), a.sin() * 0.6) * rr;
-                    let f = atlas.frame(anim, rt + kf * 0.17);
-                    let al = 0.7 + 0.3 * (rt * 3.0 + kf).sin().abs();
-                    // un grain sur trois en x2 : le nuage se lit mieux dans la foule
-                    let sc = if k % 3 == 0 && !ring_only { 2.0 } else { 1.0 };
-                    list.frame(f, q.round(), &Params { scale: Vec2::splat(sc), ..Params::default() }.color([tint[0], tint[1], tint[2], al]));
-                }
-                list.set(Space::World, Blend::Alpha);
+                self.draw_aura(list, atlas, &white, rt, ws, pp, false);
             }
         }
 
@@ -5169,6 +5383,7 @@ impl Game {
                         NamePurpose::Setup => ("ui.name_setup", self.profile.avatar),
                         NamePurpose::Pseudo { .. } => ("ui.name_pseudo", self.profile.avatar),
                         NamePurpose::Room => ("ui.coop.code", self.profile.avatar),
+                        NamePurpose::Link => ("ui.cloud.code", self.profile.avatar),
                     };
                     let pad = ctx.input.last_device == Device::Gamepad;
                     let hint = match (purpose, pad) {
@@ -5176,6 +5391,8 @@ impl Game {
                         (NamePurpose::Setup, true) => "ui.name_hint_setup_pad",
                         (NamePurpose::Room, false) => "ui.coop.code_hint",
                         (NamePurpose::Room, true) => "ui.coop.code_hint_pad",
+                        (NamePurpose::Link, false) => "ui.cloud.code_hint",
+                        (NamePurpose::Link, true) => "ui.coop.code_hint_pad",
                         (_, false) => "ui.name_hint",
                         (_, true) => "ui.name_hint_pad",
                     };
@@ -5293,6 +5510,7 @@ impl GameTrait for Game {
         let nav = self.nav.read(ctx, &self.bindings, dt);
         self.menu_t += dt;
         self.poll_updates();
+        self.cloud_frame(ctx);
         self.coop_frame(ctx, dt);
         self.update_menus(ctx, &nav, dt);
         self.title_ambience(ctx);

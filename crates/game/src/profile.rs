@@ -205,9 +205,23 @@ pub struct Profile {
     /// Fin du jeu vue (Ganon vaincu une premiere fois : mort epique, generique, felicitations).
     #[serde(default)]
     pub ending: bool,
+    /// 1.0 : sauvegarde en ligne liee (worker/save.js) ; absente du code d'export.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud: Option<CloudLink>,
     /// Emplacement du profil (non enregistre : c'est le nom du fichier).
     #[serde(skip)]
     pub slot: usize,
+}
+
+/// Sauvegarde en ligne d'un joueur : identifiant et cle secrete (donnes par le serveur), version
+/// connue, et `dirty` tant qu'une partie terminee n'a pas encore ete envoyee.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CloudLink {
+    pub id: String,
+    pub key: String,
+    pub rev: u64,
+    #[serde(default)]
+    pub dirty: bool,
 }
 
 fn d_difficulty() -> usize {
@@ -370,7 +384,10 @@ impl Profile {
 
     /// Code d'export : le profil entier, en texte copiable (base64).
     pub fn export_code(&self) -> String {
-        format!("ASTP1:{}", b64::encode(self.to_text().as_bytes()))
+        // sans le lien en ligne : un code partage ne donne pas la cle de la sauvegarde
+        let mut p = self.clone();
+        p.cloud = None;
+        format!("ASTP1:{}", b64::encode(p.to_text().as_bytes()))
     }
 
     /// Lit un code d'export ; None s'il est invalide.

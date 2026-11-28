@@ -345,15 +345,19 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 value_color: Some(PRICE),
                 ..Default::default()
             });
-            let mult = format!("{:.2}", meta.bank_mult(p));
-            let bank = lang.get("ui.bank_mult").replace("{m}", &mult);
+            // rubis en banque et score : les deux multiplicateurs actuels
+            let bank = format!(
+                "{} {}",
+                lang.get("ui.bank_mult").replace("{m}", &format!("{:.2}", meta.bank_mult(p))),
+                lang.get("ui.score_mult").replace("{m}", &format!("{:.2}", meta.score_mult(p)))
+            );
             details.push(format!("{} {bank}", d.map(|d| lang.get(&format!("difficulty.{}.desc", d.id))).unwrap_or("")));
             for s in &meta.seals {
                 let on = p.seals.contains(&s.id);
                 rows.push(Row {
                     icon: icon(atlas, &s.icon),
                     label: lang.get(&format!("seal.{}.name", s.id)).to_string(),
-                    value: format!("+{} %", (s.bonus * 100.0).round()),
+                    value: lang.get("ui.score_bonus").replace("{n}", &(s.score * 100.0).round().to_string()),
                     value_color: Some(if on { GREEN } else { DIMMED }),
                     mark: on,
                     ..Default::default()

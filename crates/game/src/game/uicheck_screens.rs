@@ -305,6 +305,7 @@ impl Game {
                 // coop en ligne : menu, code, salon (en connexion, plein), partie (allie qui choisit, a terre)
                 screens.push(("coop_menu".into(), State::Coop { sel: 0 }));
                 screens.push(("coop_code".into(), State::NameEntry { purpose: NamePurpose::Room, text: "KXQZ".into(), sel: 0 }));
+                screens.push(("cloud_code".into(), State::NameEntry { purpose: NamePurpose::Link, text: "KXQZAB".into(), sel: 0 }));
                 screens.push(("coop_salon".into(), State::Lobby { sel: 1 }));
                 screens.push(("coop_salon_connexion".into(), State::Lobby { sel: 0 }));
                 screens.push(("coop_salon_invite".into(), State::Lobby { sel: 0 }));

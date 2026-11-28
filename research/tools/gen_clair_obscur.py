@@ -4,7 +4,12 @@ Usage : python research/tools/gen_clair_obscur.py <dossier des planches>
   planche <Nom>.png : rangees bas, haut, gauche, droite ; colonnes repos, pas 1, pas 2, attaque.
 Ecrit :
   assets/source/clair_obscur/<id>.png   repos et pas de chaque direction, a la taille du jeu
+                                        (et les memes poses levees d'un pixel : rebond de la marche)
   data/sprites/clair_obscur.ron         animations idle_* / walk_* (comme les autres personnages)
+
+Marche : 8 images a 16 i/s comme les sprites Randomizer (pas 1, pas 1 leve, repos leve, repos, pas 2...) ;
+chaque direction est centree sur le corps (pas sur le cadre, que le baton ou la lanterne elargit) :
+le personnage ne se decale pas quand il se retourne.
 Puis : cargo run -p forge -- sprites
 
 Noirs remontes au niveau du contour d'ALttP (40,40,40) : `soften_darks`.
@@ -109,6 +114,32 @@ def reduce(block_img, f):
     return out
 
 
+def body_center(img):
+    """Abscisse du corps : mediane des colonnes des pixels opaques (un baton ou une lanterne tenus a
+    cote ne la deplacent presque pas)."""
+    xs = np.where(img[:, :, 3] > 0)[1]
+    return float(np.median(xs)) + 0.5
+
+
+def centered(imgs):
+    """Images d'une direction rognees a leurs pixels (le cadre de la planche compte des poussieres que la
+    reduction efface : sans cela le personnage flottait au-dessus du sol), puis memes colonnes vides
+    ajoutees a gauche ou a droite pour que le corps (de l'image de repos) tombe au milieu du cadre."""
+    solid = np.any([i[:, :, 3] > 0 for i in imgs], axis=0)
+    ys, xs = np.where(solid)
+    imgs = [i[ys.min():ys.max() + 1, xs.min():xs.max() + 1] for i in imgs]
+    w = imgs[0].shape[1]
+    shift = round(2 * body_center(imgs[0]) - w)
+    # corps a droite du milieu (shift > 0) : colonnes ajoutees a droite, et inversement
+    left, right = (0, shift) if shift > 0 else (-shift, 0)
+    return [np.pad(i, ((0, 0), (left, right), (0, 0))) for i in imgs]
+
+
+def lifted(img):
+    """La meme pose levee d'un pixel (ligne vide en bas : les sprites sont alignes par le bas)."""
+    return np.pad(img, ((0, 1), (0, 0), (0, 0)))
+
+
 def frames_of(sheet, target_h):
     a, c = cells(Image.open(sheet))
     # echelle commune a tout le personnage : hauteur de l'image de repos de face
@@ -121,7 +152,7 @@ def frames_of(sheet, target_h):
         for col in range(COLS):
             cell = a[int(row * c):int((row + 1) * c), int(col * c):int((col + 1) * c)]
             imgs.append(reduce(cell[y0:y1, x0:x1], f))
-        out[name] = imgs
+        out[name] = centered(imgs)
     return out
 
 
@@ -147,8 +178,8 @@ def main(src):
     lines = ["// Personnages de Clair Obscur : genere par research/tools/gen_clair_obscur.py (ne pas modifier a la main).", "(", "    sheets: ["]
     for sheet, cid, h in CHARS:
         fr = frames_of(Path(src) / f"{sheet}.png", h)
-        # une rangee : repos, pas 1, pas 2 de chaque direction, 1 pixel d'ecart
-        flat = [(d, k, img) for d in ROWS for k, img in enumerate(fr[d])]
+        # une rangee : repos, pas 1, pas 2 de chaque direction, puis les memes leves (3, 4, 5), 1 pixel d'ecart
+        flat = [(d, k, img) for d in ROWS for k, img in enumerate(fr[d] + [lifted(i) for i in fr[d]])]
         width = sum(img.shape[1] + 1 for _, _, img in flat)
         height = max(img.shape[0] for _, _, img in flat)
         canvas = np.zeros((height, width, 4), np.uint8)
@@ -164,7 +195,9 @@ def main(src):
         lines += [f"        // {sheet}", "        (", f'            source: "clair_obscur/{cid}.png",', "            sprites: {", f'                "{cid}": {{']
         for d in ROWS:
             lines.append(f'                    "idle_{d}": (frames: [{r(d, 0)}], pivot: (0, -1), align: Bottom),')
-            lines.append(f'                    "walk_{d}": (frames: [{r(d, 1)}, {r(d, 0)}, {r(d, 2)}, {r(d, 0)}], fps: 8, pivot: (0, -1), align: Bottom),')
+            # pas 1, pas 1 leve, repos leve, repos, pas 2, pas 2 leve, repos leve, repos
+            walk = ", ".join(r(d, k) for k in (1, 4, 3, 0, 2, 5, 3, 0))
+            lines.append(f'                    "walk_{d}": (frames: [{walk}], fps: 16, pivot: (0, -1), align: Bottom),')
         lines += ["                },", "            },", "        ),"]
         print(cid, "hauteur", height, "largeur de face", fr["down"][0].shape[1])
     lines += ["    ],", ")", ""]

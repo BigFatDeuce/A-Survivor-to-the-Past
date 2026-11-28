@@ -7,6 +7,7 @@
 //   POST /api/scores  (JSON)                            -> publie un score, renvoie son rang ; coop :
 //                                                         players, team (pseudos), character (liste)
 //   GET  /api/coop/new | /api/coop/<code>  (WebSocket)  -> salle de coop en ligne (worker/room.js)
+//   /api/save[/...]                                     -> sauvegarde en ligne, appareils lies (worker/save.js)
 //
 // Le reste du site est servi tel quel (fichiers statiques de site/). Aucune donnee personnelle :
 // le pseudo choisi par le joueur, sa partie, et une empreinte salee de l'adresse IP (limite
@@ -17,6 +18,7 @@
 // Suppression manuelle d'un score :
 //   npx wrangler d1 execute astp-scores --remote --command "DELETE FROM scores WHERE id = 123"
 import { coop } from "./room.js";
+import { save } from "./save.js";
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -112,17 +114,19 @@ async function ipHash(request, env) {
 /// sans eux, seul le maximum global est controle.
 function multAllowed(mult, difficulty, env) {
   const list = (v) => (v || "").split(",").filter((x) => x.trim() !== "").map(Number);
-  const diffs = list(env.DIFF_MULTS);
-  if (!diffs.length) return true;
-  const d = diffs[difficulty];
-  if (d === undefined) return false;
-  const seals = list(env.SEAL_BONUSES);
-  for (let set = 0; set < 1 << seals.length; set++) {
-    let sum = 0;
-    seals.forEach((b, i) => { if (set & (1 << i)) sum += b; });
-    if (Math.abs(mult - d * (1 + sum)) <= 1e-4) return true;
-  }
-  return false;
+  if (!list(env.DIFF_MULTS).length) return true;
+  // LEGACY_* : bareme d'avant la 1.0 (le jeu 0.9 envoie encore ses parties) ; a retirer a la sortie de la 1.0
+  return [[env.DIFF_MULTS, env.SEAL_BONUSES], [env.LEGACY_DIFF_MULTS, env.LEGACY_SEAL_BONUSES]].some(([dv, sv]) => {
+    const d = list(dv)[difficulty];
+    if (d === undefined) return false;
+    const seals = list(sv);
+    for (let set = 0; set < 1 << seals.length; set++) {
+      let sum = 0;
+      seals.forEach((b, i) => { if (set & (1 << i)) sum += b; });
+      if (Math.abs(mult - d * (1 + sum)) <= 1e-4) return true;
+    }
+    return false;
+  });
 }
 
 /// Score de la partie, calcule comme dans le jeu (profile::score) : chaque ennemi vaut 10 x son poids de vie
@@ -335,6 +339,14 @@ export default {
     const url = new URL(request.url);
     // coop en ligne : salles (worker/room.js)
     if (url.pathname.startsWith("/api/coop/")) return coop(request, env, url);
+    if (url.pathname === "/api/save" || url.pathname.startsWith("/api/save/")) {
+      try {
+        return await save(request, env, url, { json, refuse, ipHash });
+      } catch (e) {
+        console.error(e);
+        return refuse("server", 500);
+      }
+    }
     if (url.pathname !== "/api/scores") {
       if (url.pathname.startsWith("/api/")) return refuse("not_found", 404);
       return env.ASSETS.fetch(request);

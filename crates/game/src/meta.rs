@@ -13,6 +13,8 @@ pub struct Difficulty {
     pub enemy_damage: f32,
     pub spawn_rate: f32,
     pub rupees: f32,
+    /// Multiplicateur du score (classement).
+    pub score: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -100,6 +102,8 @@ pub struct Seal {
     pub heal: f32,
     /// Rubis en banque en plus (+0.25 = +25 %).
     pub bonus: f32,
+    /// Score en plus (+0.5 = +50 %).
+    pub score: f32,
 }
 
 /// Garde-robe (0.6.3) : tenue achetee une fois, choisie ensuite comme une couleur du personnage.
@@ -291,10 +295,11 @@ impl Meta {
         d * self.seals.iter().filter(|s| profile.seals.contains(&s.id)).map(|s| s.enemy_hp).product::<f32>()
     }
 
-    /// Multiplicateur de score : difficulte et Sceaux de Ganon (sans l'Avarice, achetee en boutique).
+    /// Multiplicateur de score : difficulte et Sceaux de Ganon (1.0 : leur propre bareme, plus fort que
+    /// celui des rubis ; sans l'Avarice, achetee en boutique). Le serveur refait le meme (multAllowed).
     pub fn score_mult(&self, profile: &Profile) -> f32 {
-        let d = self.difficulty(profile).map(|d| d.rupees).unwrap_or(1.0);
-        let seals: f32 = self.seals.iter().filter(|s| profile.seals.contains(&s.id)).map(|s| s.bonus).sum();
+        let d = self.difficulty(profile).map(|d| d.score).unwrap_or(1.0);
+        let seals: f32 = self.seals.iter().filter(|s| profile.seals.contains(&s.id)).map(|s| s.score).sum();
         d * (1.0 + seals)
     }
 

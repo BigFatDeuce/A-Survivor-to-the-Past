@@ -3,12 +3,13 @@
 // x difficulte, x (1 + bonus des Sceaux), x (1 + Avarice).
 // Couts de la boutique : cost x growth^niveau (arrondi a 10).
 (
-    // difficultes : du plus facile au plus dur (la 2e est le reglage par defaut)
+    // difficultes : du plus facile au plus dur (la 2e est le reglage par defaut) ;
+    // score : multiplicateur du score (1.0 : plus fort que celui des rubis, pour que le defi paie au classement)
     difficulties: [
-        (id: "easy",   enemy_hp: 0.7, enemy_damage: 0.6, spawn_rate: 0.8,  rupees: 0.75),
-        (id: "normal", enemy_hp: 1.0, enemy_damage: 1.0, spawn_rate: 1.0,  rupees: 1.0),
-        (id: "hard",   enemy_hp: 1.4, enemy_damage: 1.4, spawn_rate: 1.2,  rupees: 1.35),
-        (id: "hero",   enemy_hp: 2.0, enemy_damage: 2.0, spawn_rate: 1.4,  rupees: 1.8),
+        (id: "easy",   enemy_hp: 0.7, enemy_damage: 0.6, spawn_rate: 0.8,  rupees: 0.75, score: 0.6),
+        (id: "normal", enemy_hp: 1.0, enemy_damage: 1.0, spawn_rate: 1.0,  rupees: 1.0,  score: 1.0),
+        (id: "hard",   enemy_hp: 1.4, enemy_damage: 1.4, spawn_rate: 1.2,  rupees: 1.35, score: 1.6),
+        (id: "hero",   enemy_hp: 2.0, enemy_damage: 2.0, spawn_rate: 1.4,  rupees: 1.8,  score: 2.5),
     ],
     // Boutique de Kakariko : bonus permanents par niveau
     shop: [
@@ -120,12 +121,12 @@
     figurines: (150, 1000, 5000),
     // 0.7.1 : prix de chaque autre couleur d'un personnage (garde-robe) ; la premiere est offerte
     skin_cost: 500,
-    // Sceaux de Ganon : defis optionnels, chacun augmente les rubis mis en banque
+    // Sceaux de Ganon : defis optionnels, chacun augmente les rubis mis en banque (bonus) et le score (score)
     seals: [
-        (id: "seal_might",  icon: "icon_sage_spirit",     enemy_hp: 1.5,     bonus: 0.25),
-        (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  bonus: 0.25),
-        (id: "seal_fury",   icon: "icon_sage_fire",       enemy_damage: 1.5, bonus: 0.25),
-        (id: "seal_haste",  icon: "icon_sage_water",      enemy_speed: 1.2,  bonus: 0.2),
-        (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.0,         bonus: 0.3),
+        (id: "seal_might",  icon: "icon_sage_spirit",     enemy_hp: 1.5,     bonus: 0.25, score: 0.5),
+        (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  bonus: 0.25, score: 0.5),
+        (id: "seal_fury",   icon: "icon_sage_fire",       enemy_damage: 1.5, bonus: 0.25, score: 0.5),
+        (id: "seal_haste",  icon: "icon_sage_water",      enemy_speed: 1.2,  bonus: 0.2,  score: 0.4),
+        (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.0,         bonus: 0.3,  score: 0.6),
     ],
 )

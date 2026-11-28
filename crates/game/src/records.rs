@@ -111,6 +111,9 @@ pub fn fusion_recipe(content: &Content, lang: &Lang, evolved: usize) -> Option<S
 /// Lignes de l'onglet Sauvegarde.
 pub const SAVE_EXPORT: usize = 0;
 pub const SAVE_IMPORT: usize = 1;
+pub const SAVE_CLOUD: usize = 2;
+pub const SAVE_LINK: usize = 3;
+pub const SAVE_JOIN: usize = 4;
 
 fn fmt_hours(s: f64) -> String {
     let m = (s / 60.0) as u64;
@@ -142,7 +145,7 @@ pub fn bestiary_known(content: &Content, p: &Profile) -> Vec<usize> {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets::Atlas, vis: &Vis, p: &Profile, lang: &Lang, tab: usize, armed: bool) -> (Vec<Row>, Vec<String>) {
+pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets::Atlas, vis: &Vis, p: &Profile, lang: &Lang, tab: usize, armed: Option<usize>, cloud_code: Option<&str>) -> (Vec<Row>, Vec<String>) {
     let mut rows = Vec::new();
     let mut details = Vec::new();
     match tab {
@@ -269,11 +272,29 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
             details.push(lang.get("ui.export_desc").to_string());
             rows.push(Row {
                 label: lang.get("ui.import").to_string(),
-                value: if armed { lang.get("ui.confirm_again").to_string() } else { String::new() },
+                value: if armed == Some(SAVE_IMPORT) { lang.get("ui.confirm_again").to_string() } else { String::new() },
                 value_color: Some(crate::hub::RED),
                 ..Default::default()
             });
             details.push(lang.get("ui.import_desc").to_string());
+            // sauvegarde en ligne : activer (ou couper), code pour lier un autre appareil, saisie d'un code
+            let (value, color) = match (armed == Some(SAVE_CLOUD), p.cloud.is_some()) {
+                (true, _) => (lang.get("ui.confirm_again"), Some(crate::hub::RED)),
+                (false, true) => (lang.get("ui.cloud.on"), Some(crate::hub::GREEN)),
+                (false, false) => (lang.get("ui.cloud.off"), Some(crate::hub::DIMMED)),
+            };
+            rows.push(Row { label: lang.get("ui.cloud").to_string(), value: value.to_string(), value_color: color, ..Default::default() });
+            details.push(lang.get("ui.cloud_desc").to_string());
+            rows.push(Row {
+                label: lang.get("ui.cloud_link").to_string(),
+                value: cloud_code.unwrap_or_default().to_string(),
+                value_color: Some(crate::hud::GOLD),
+                dim: p.cloud.is_none(),
+                ..Default::default()
+            });
+            details.push(lang.get("ui.cloud_link_desc").to_string());
+            rows.push(Row { label: lang.get("ui.cloud_join").to_string(), ..Default::default() });
+            details.push(lang.get("ui.cloud_join_desc").to_string());
         }
     }
     (rows, details)

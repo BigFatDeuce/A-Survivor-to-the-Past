@@ -467,12 +467,13 @@ def sync_worker():
     t = re.sub(r'"LATEST":\s*"[^"]*"', f'"LATEST": "{rd.VERSION}"', t)
     t = re.sub(r'"STAGES":\s*"[^"]*"', f'"STAGES": "{stages}"', t)
     meta = (ROOT / "data/meta.ron").read_text(encoding="utf-8")
-    diff = max(float(v) for v in re.findall(r"\(id:\s*\"\w+\",[^)]*\brupees:\s*([\d.]+)", meta))
-    seals = sum(float(v) for v in re.findall(r"\(id:\s*\"seal_\w+\"[^)]*\bbonus:\s*([\d.]+)", meta))
+    # 1.0 : multiplicateurs de score (champ `score`), distincts de ceux des rubis
+    diff = max(float(v) for v in re.findall(r"\(id:\s*\"\w+\",\s*enemy_hp:[^)]*\bscore:\s*([\d.]+)", meta))
+    seals = sum(float(v) for v in re.findall(r"\(id:\s*\"seal_\w+\"[^)]*\bscore:\s*([\d.]+)", meta))
     t = re.sub(r'"MAX_MULT":\s*"[^"]*"', f'"MAX_MULT": "{round(diff * (1 + seals), 4)}"', t)
     # multiplicateurs par difficulte (ordre de meta.ron = index envoye par le jeu) et bonus des Sceaux
-    diffs = ",".join(re.findall(r"\(id:\s*\"\w+\",[^)]*\brupees:\s*([\d.]+)", meta))
-    bonuses = ",".join(re.findall(r"\(id:\s*\"seal_\w+\"[^)]*\bbonus:\s*([\d.]+)", meta))
+    diffs = ",".join(re.findall(r"\(id:\s*\"\w+\",\s*enemy_hp:[^)]*\bscore:\s*([\d.]+)", meta))
+    bonuses = ",".join(re.findall(r"\(id:\s*\"seal_\w+\"[^)]*\bscore:\s*([\d.]+)", meta))
     # 0.9 : vie des ennemis par difficulte et par Sceau (1 si absente), pour le poids de vie (kill_weight)
     diff_hp = ",".join(re.findall(r"\(id:\s*\"\w+\",\s*enemy_hp:\s*([\d.]+)[^)]*\brupees:", meta))
     hp = lambda s: (lambda m: m.group(1) if m else "1")(re.search(r"\benemy_hp:\s*([\d.]+)", s))

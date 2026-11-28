@@ -153,6 +153,12 @@ impl Credits {
                     y += 15.0;
                 }
             }
+            // liste incomplete (ayants droit) : « et bien d'autres »
+            let more = format!("{key}.more");
+            if lang.has(&more) {
+                push(y, cx, lang.get(&more), 1.0, SOFT);
+                y += 15.0;
+            }
             y += 40.0;
         }
         // mot de l'auteur, centre a l'arret du rouleau

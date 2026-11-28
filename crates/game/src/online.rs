@@ -87,6 +87,36 @@ pub struct SubmitReply {
     pub error: Option<String>,
 }
 
+/// Sauvegarde en ligne (worker/save.js) : operation demandee.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CloudOp {
+    Create,
+    Fetch,
+    Push,
+    Delete,
+    Code,
+    Join,
+}
+
+/// Reponse du serveur de sauvegarde (champs presents selon l'operation).
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct CloudReply {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default)]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub rev: u64,
+    #[serde(default)]
+    pub data: String,
+    #[serde(default)]
+    pub code: String,
+}
+
 #[derive(Clone, Debug)]
 pub enum Status<T> {
     Idle,
@@ -104,11 +134,12 @@ type BoardSlot = Mutex<(BoardKey, Status<Board>)>;
 pub struct Online {
     board: Arc<BoardSlot>,
     submit: Arc<Mutex<Status<SubmitReply>>>,
+    cloud: Arc<Mutex<(CloudOp, Status<CloudReply>)>>,
 }
 
 impl Default for Online {
     fn default() -> Self {
-        Online { board: Arc::new(Mutex::new(((String::new(), String::new(), 1), Status::Idle))), submit: Arc::new(Mutex::new(Status::Idle)) }
+        Online { board: Arc::new(Mutex::new(((String::new(), String::new(), 1), Status::Idle))), submit: Arc::new(Mutex::new(Status::Idle)), cloud: Arc::new(Mutex::new((CloudOp::Fetch, Status::Idle))) }
     }
 }
 
@@ -170,6 +201,57 @@ impl Online {
         if let Ok(mut g) = self.submit.lock() {
             *g = Status::Idle;
         }
+    }
+
+    /// Sauvegarde en ligne : une operation a la fois (None si une autre est en cours).
+    /// `id`/`key` : la sauvegarde liee (Join : le code saisi) ; `data` : le code d'export du profil.
+    pub fn cloud(&self, op: CloudOp, id: &str, key: &str, data: Option<String>) -> Option<()> {
+        let mut g = self.cloud.lock().ok()?;
+        // reponse precedente pas encore lue (en partie) : elle n'est pas ecrasee
+        if !matches!(g.1, Status::Idle) {
+            return None;
+        }
+        *g = (op, Status::Busy);
+        drop(g);
+        let (method, path) = match op {
+            CloudOp::Create => ("POST", String::new()),
+            CloudOp::Fetch => ("GET", format!("/{}", enc(id))),
+            CloudOp::Push => ("PUT", format!("/{}", enc(id))),
+            CloudOp::Delete => ("DELETE", format!("/{}", enc(id))),
+            CloudOp::Code => ("POST", format!("/{}/link", enc(id))),
+            CloudOp::Join => ("POST", format!("/link/{}", enc(id))),
+        };
+        let body = data.map(|d| serde_json::json!({ "data": d }).to_string());
+        let slot = self.cloud.clone();
+        request_json::<CloudReply>(method, format!("{}/api/save{path}", base()), key.to_string(), body, move |r| {
+            if let Ok(mut g) = slot.lock() {
+                g.1 = match r {
+                    Ok(rep) if rep.ok => Status::Done(rep),
+                    Ok(rep) => Status::Failed(rep.error.unwrap_or_else(|| "refused".into())),
+                    Err(e) => Status::Failed(e),
+                };
+            }
+        });
+        Some(())
+    }
+
+    /// Operation en cours, ou reponse pas encore lue.
+    pub fn cloud_busy(&self) -> bool {
+        self.cloud.lock().is_ok_and(|g| !matches!(g.1, Status::Idle))
+    }
+
+    /// Reponse arrivee (rendue une seule fois) : l'operation et son resultat.
+    pub fn take_cloud(&self) -> Option<(CloudOp, Result<CloudReply, String>)> {
+        let mut g = self.cloud.lock().ok()?;
+        let r = match std::mem::replace(&mut g.1, Status::Idle) {
+            Status::Done(rep) => Ok(rep),
+            Status::Failed(e) => Err(e),
+            other => {
+                g.1 = other;
+                return None;
+            }
+        };
+        Some((g.0, r))
     }
 
     pub fn submit(&self, s: Submission) {
@@ -234,26 +316,56 @@ fn post_json<T: for<'de> Deserialize<'de> + Send + 'static>(url: String, body: S
     });
 }
 
+/// Requete de la sauvegarde en ligne : la reponse JSON est lue meme en cas d'erreur HTTP ({ok: false, error}).
+#[cfg(not(target_arch = "wasm32"))]
+fn request_json<T: for<'de> Deserialize<'de> + Send + 'static>(
+    method: &'static str,
+    url: String,
+    key: String,
+    body: Option<String>,
+    done: impl FnOnce(Result<T, String>) + Send + 'static,
+) {
+    std::thread::spawn(move || {
+        let a = agent();
+        let b = body.unwrap_or_default();
+        let res = match method {
+            "GET" => a.get(&url).header("X-Save-Key", &key).call(),
+            "DELETE" => a.delete(&url).header("X-Save-Key", &key).call(),
+            "PUT" => a.put(&url).header("X-Save-Key", &key).header("Content-Type", "application/json").send(b.as_str()),
+            _ => a.post(&url).header("X-Save-Key", &key).header("Content-Type", "application/json").send(b.as_str()),
+        };
+        let r = res.map_err(|e| e.to_string()).and_then(|mut res| {
+            let text = res.body_mut().read_to_string().map_err(|e| e.to_string())?;
+            serde_json::from_str::<T>(&text).map_err(|e| e.to_string())
+        });
+        done(r);
+    });
+}
+
 #[cfg(target_arch = "wasm32")]
-async fn fetch_text(url: String, body: Option<String>) -> Result<String, String> {
+async fn fetch_text(url: String, method: &str, key: Option<String>, body: Option<String>) -> Result<String, String> {
     use wasm_bindgen::JsCast;
     use wasm_bindgen_futures::JsFuture;
     let window = web_sys::window().ok_or("window")?;
     let init = web_sys::RequestInit::new();
+    init.set_method(method);
+    let h = web_sys::Headers::new().map_err(|_| "headers")?;
     if let Some(b) = &body {
-        init.set_method("POST");
         init.set_body(&wasm_bindgen::JsValue::from_str(b));
-        let h = web_sys::Headers::new().map_err(|_| "headers")?;
         h.set("Content-Type", "application/json").map_err(|_| "headers")?;
-        init.set_headers(&h);
     }
+    if let Some(k) = &key {
+        h.set("X-Save-Key", k).map_err(|_| "headers")?;
+    }
+    init.set_headers(&h);
     let req = web_sys::Request::new_with_str_and_init(&url, &init).map_err(|_| "request")?;
     let resp = JsFuture::from(window.fetch_with_request(&req)).await.map_err(|_| "offline".to_string())?;
     let resp: web_sys::Response = resp.dyn_into().map_err(|_| "response")?;
     let status = resp.status();
     let text = JsFuture::from(resp.text().map_err(|_| "text")?).await.map_err(|_| "text")?;
     let text = text.as_string().unwrap_or_default();
-    if status >= 400 && body.is_none() {
+    // classement : erreur HTTP ; publication et sauvegarde : la reponse JSON dit l'erreur
+    if status >= 400 && body.is_none() && key.is_none() {
         return Err(format!("HTTP {status}"));
     }
     Ok(text)
@@ -262,7 +374,7 @@ async fn fetch_text(url: String, body: Option<String>) -> Result<String, String>
 #[cfg(target_arch = "wasm32")]
 fn get_json<T: for<'de> Deserialize<'de> + 'static>(url: String, done: impl FnOnce(Result<T, String>) + 'static) {
     wasm_bindgen_futures::spawn_local(async move {
-        let r = fetch_text(url, None).await.and_then(|t| serde_json::from_str::<T>(&t).map_err(|e| e.to_string()));
+        let r = fetch_text(url, "GET", None, None).await.and_then(|t| serde_json::from_str::<T>(&t).map_err(|e| e.to_string()));
         done(r);
     });
 }
@@ -270,7 +382,15 @@ fn get_json<T: for<'de> Deserialize<'de> + 'static>(url: String, done: impl FnOn
 #[cfg(target_arch = "wasm32")]
 fn post_json<T: for<'de> Deserialize<'de> + 'static>(url: String, body: String, done: impl FnOnce(Result<T, String>) + 'static) {
     wasm_bindgen_futures::spawn_local(async move {
-        let r = fetch_text(url, Some(body)).await.and_then(|t| serde_json::from_str::<T>(&t).map_err(|e| e.to_string()));
+        let r = fetch_text(url, "POST", None, Some(body)).await.and_then(|t| serde_json::from_str::<T>(&t).map_err(|e| e.to_string()));
+        done(r);
+    });
+}
+
+#[cfg(target_arch = "wasm32")]
+fn request_json<T: for<'de> Deserialize<'de> + 'static>(method: &'static str, url: String, key: String, body: Option<String>, done: impl FnOnce(Result<T, String>) + 'static) {
+    wasm_bindgen_futures::spawn_local(async move {
+        let r = fetch_text(url, method, Some(key), body).await.and_then(|t| serde_json::from_str::<T>(&t).map_err(|e| e.to_string()));
         done(r);
     });
 }
@@ -278,6 +398,43 @@ fn post_json<T: for<'de> Deserialize<'de> + 'static>(url: String, body: String, 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+
+    /// Sauvegarde en ligne contre un serveur local (meme commande que submit_then_read) : creation, code de
+    /// liaison, liaison d'un « autre appareil », envoi, relecture, effacement.
+    #[test]
+    #[ignore]
+    fn cloud_link_roundtrip() {
+        let o = Online::default();
+        let run = |op: CloudOp, id: &str, key: &str, data: Option<String>| -> Result<CloudReply, String> {
+            o.cloud(op, id, key, data).expect("libre");
+            for _ in 0..100 {
+                if let Some((got, r)) = o.take_cloud() {
+                    assert_eq!(got, op);
+                    return r;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            panic!("pas de reponse");
+        };
+        let mut p = crate::profile::Profile::fresh(0, "Essai", 0);
+        p.rupees = 123;
+        let made = run(CloudOp::Create, "", "", Some(p.export_code())).unwrap();
+        assert_eq!(made.rev, 1);
+        let code = run(CloudOp::Code, &made.id, &made.key, None).unwrap().code;
+        assert_eq!(code.len(), 6);
+        let joined = run(CloudOp::Join, &code, "", None).unwrap();
+        assert_eq!((joined.id.as_str(), joined.key.as_str()), (made.id.as_str(), made.key.as_str()));
+        assert_eq!(crate::profile::Profile::import_code(&joined.data).unwrap().rupees, 123);
+        // un code ne sert qu'une fois
+        assert!(run(CloudOp::Join, &code, "", None).is_err());
+        p.rupees = 456;
+        assert_eq!(run(CloudOp::Push, &made.id, &made.key, Some(p.export_code())).unwrap().rev, 2);
+        let got = run(CloudOp::Fetch, &made.id, &made.key, None).unwrap();
+        assert_eq!((got.rev, crate::profile::Profile::import_code(&got.data).unwrap().rupees), (2, 456));
+        assert_eq!(run(CloudOp::Fetch, &made.id, &"0".repeat(32), None).unwrap_err(), "not_found");
+        run(CloudOp::Delete, &made.id, &made.key, None).unwrap();
+        assert_eq!(run(CloudOp::Fetch, &made.id, &made.key, None).unwrap_err(), "not_found");
+    }
 
     /// Essai contre un serveur local : ASTP_SERVER=http://127.0.0.1:8787 cargo test -p game online -- --ignored
     #[test]

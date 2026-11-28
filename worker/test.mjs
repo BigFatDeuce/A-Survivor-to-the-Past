@@ -215,3 +215,29 @@ test("coop : equipe mal formee refusee", () => {
   // solo : un seul personnage
   assert.equal(check(run({ character: "link,zelda" }), env), "bad_request");
 });
+
+// Sauvegarde en ligne (worker/save.js)
+import { linkCode, validData, LINK_CHARS, LINK_LEN } from "./save.js";
+test("code de liaison : 6 lettres sans ambiguite", () => {
+  for (let i = 0; i < 200; i++) {
+    const c = linkCode();
+    assert.equal(c.length, LINK_LEN);
+    assert.ok([...c].every((ch) => LINK_CHARS.includes(ch)), c);
+  }
+});
+test("sauvegarde : seul un code d'export raisonnable est garde", () => {
+  assert.ok(validData("ASTP1:" + "QUJD".repeat(1000)));
+  assert.ok(!validData("hello"));
+  assert.ok(!validData("ASTP1:a b"));
+  assert.ok(!validData({ data: "ASTP1:x" }));
+  assert.ok(!validData("ASTP1:" + "a".repeat(300 * 1024)));
+});
+
+test("1.0 : bareme de score des defis, l'ancien reste accepte", () => {
+  const e = { DIFF_MULTS: "0.6,1,1.6,2.5", SEAL_BONUSES: "0.5,0.5,0.5,0.4,0.6", LEGACY_DIFF_MULTS: "0.75,1,1.35,1.8", LEGACY_SEAL_BONUSES: "0.25,0.25,0.25,0.2,0.3" };
+  assert.equal(multAllowed(2.5 * 3.5, 3, e), true);
+  assert.equal(multAllowed(1.6 * 1.5, 2, e), true);
+  assert.equal(multAllowed(1.35 * 1.25, 2, e), true);
+  assert.equal(multAllowed(1.6 * 1.25, 2, e), false);
+  assert.equal(multAllowed(1.35 * 1.25, 2, { DIFF_MULTS: e.DIFF_MULTS, SEAL_BONUSES: e.SEAL_BONUSES }), false);
+});

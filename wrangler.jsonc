@@ -21,11 +21,14 @@
   "vars": {
     "LATEST": "0.9.1",
     "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid",
-    "MAX_MULT": "4.05",
-    "SEAL_BONUSES": "0.25,0.25,0.25,0.2,0.3",
-    "DIFF_MULTS": "0.75,1.0,1.35,1.8",
+    "MAX_MULT": "8.75",
+    "SEAL_BONUSES": "0.5,0.5,0.5,0.4,0.6",
+    "DIFF_MULTS": "0.6,1.0,1.6,2.5",
     "DIFF_HP": "0.7,1.0,1.4,2.0",
-    "SEAL_HP": "1.5,1,1,1,1"
+    "SEAL_HP": "1.5,1,1,1,1",
+    // bareme de score d'avant la 1.0 (jeu 0.9), encore accepte : a retirer a la sortie de la 1.0
+    "LEGACY_DIFF_MULTS": "0.75,1.0,1.35,1.8",
+    "LEGACY_SEAL_BONUSES": "0.25,0.25,0.25,0.2,0.3"
   },
   "routes": [
     { "pattern": "a-survivor-to-the-past.holy-c.men", "custom_domain": true }
