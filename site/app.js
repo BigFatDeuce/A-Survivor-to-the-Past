@@ -36,7 +36,7 @@
     var lb = document.getElementById('lb');
     if (!lb) return { lang: function () {} };
     function $(id) { return document.getElementById(id); }
-    var map = $('lb-map'), mode = $('lb-mode'), ver = $('lb-ver'), msg = $('lb-msg'), body = lb.tBodies[0];
+    var map = $('lb-map'), mode = $('lb-mode'), msg = $('lb-msg'), body = lb.tBodies[0];
     var data = null, status = 'idle';
     function T() { return (L[sel.value] || L.en).board; }
     function chars(id) {
@@ -52,7 +52,7 @@
     }
     function render() {
       var t = T();
-      $('lb-l-stage').textContent = t.stage; $('lb-l-mode').textContent = t.mode; $('lb-l-ver').textContent = t.version;
+      $('lb-l-stage').textContent = t.stage; $('lb-l-mode').textContent = t.mode;
       ['player', 'char', 'score', 'time', 'kills', 'diff'].forEach(function (k) { $('lb-h-' + k).textContent = t[k]; });
       $('lb-legend').textContent = t.legend;
       options(map, Object.keys(t.maps).map(function (k) { return [k, t.maps[k]]; }), true);
@@ -62,8 +62,6 @@
       body.textContent = '';
       msg.textContent = status === 'loading' ? t.loading : status === 'failed' ? t.failed : '';
       if (!data) return;
-      options(ver, data.versions.map(function (v) { return [v, v]; }), false);
-      ver.value = data.version;
       if (!data.scores.length) msg.textContent = t.empty;
       data.scores.forEach(function (e) {
         var tr = body.insertRow();
@@ -77,19 +75,18 @@
         cell(tr, t.diffs[e.difficulty] || '');
       });
     }
-    function load(version) {
+    function load() {
       status = 'loading'; data = null; render();
-      var q = 'map=' + encodeURIComponent(map.value) + '&players=' + mode.value + '&version=' + encodeURIComponent(version || '');
+      var q = 'map=' + encodeURIComponent(map.value) + '&players=' + mode.value;
       fetch('/api/scores?' + q).then(function (r) { if (!r.ok) throw r; return r.json(); })
         .then(function (d) { data = d; status = 'done'; render(); })
         .catch(function () { status = 'failed'; render(); });
     }
-    map.addEventListener('change', function () { load(''); });
-    mode.addEventListener('change', function () { load(ver.value); });
-    ver.addEventListener('change', function () { load(ver.value); });
+    map.addEventListener('change', load);
+    mode.addEventListener('change', load);
     render();
     var started = false;
-    function start() { if (!started) { started = true; load(''); } }
+    function start() { if (!started) { started = true; load(); } }
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); start(); } }).observe(lb);
     } else start();
