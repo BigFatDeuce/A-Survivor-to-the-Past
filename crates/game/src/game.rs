@@ -2038,8 +2038,8 @@ impl Game {
 
     /// Niveaux et coffres en attente : ouvre l'ecran correspondant.
     fn check_pending(&mut self, ctx: &mut Ctx) -> bool {
-        // test de charge : choix automatiques, sans ecran
-        if self.opts.bench.is_some() {
+        // test de charge et bande-annonce : choix automatiques, sans ecran (aucun menu au milieu d'un plan filme)
+        if self.opts.bench.is_some() || self.opts.cinematic {
             while self.world.pending_levels > 0 {
                 self.world.pending_levels -= 1;
                 let o = self.world.roll_offers();

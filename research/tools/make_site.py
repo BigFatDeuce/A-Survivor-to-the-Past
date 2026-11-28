@@ -47,7 +47,11 @@ UI = {
                nav_scores="ランキング", scores_h="せかいランキング"),
 }
 
-MANUALS = ("A-Survivor-to-the-Past-Manual-en.pdf", "A-Survivor-to-the-Past-Manuel-fr.pdf")
+# livrets dans les 7 langues du jeu (make_manual.py) : (fichier, nom de la langue)
+MANUALS = (("A-Survivor-to-the-Past-Manual-en.pdf", "English"), ("A-Survivor-to-the-Past-Manuel-fr.pdf", "Français"),
+           ("A-Survivor-to-the-Past-Handbuch-de.pdf", "Deutsch"), ("A-Survivor-to-the-Past-Manual-es.pdf", "Español"),
+           ("A-Survivor-to-the-Past-Manuale-it.pdf", "Italiano"), ("A-Survivor-to-the-Past-Manual-pt.pdf", "Português"),
+           ("A-Survivor-to-the-Past-Manual-ja.pdf", "日本語"))
 SHOTS = ["title", "stages", "chars", "mountain", "levelup", "evolution", "boss", "shop", "options", "about"]
 
 
@@ -171,7 +175,7 @@ PAGE = """<!doctype html>
     <a class="btn" href="{repo}" rel="noopener" data-i="ui_github">{ui_github}</a>
   </div>
   <p class="soon" data-i="ui_soon">{ui_soon}</p>
-  <p class="soon"><span data-i="ui_manual">{ui_manual}</span> : <a href="manual/{manual_en}">English</a> · <a href="manual/{manual_fr}">Français</a></p>
+  <p class="soon"><span data-i="ui_manual">{ui_manual}</span> : {manual_links}</p>
 </section>
 
 <section id="game" class="panel">
@@ -510,7 +514,7 @@ def main():
     desc = re.sub(r"<[^>]+>", "", rd.T["en"]["tagline"])
     page = PAGE.format(desc=html.escape(desc), site=rd.SITE, releases=f"{rd.REPO}/releases", discord=rd.DISCORD,
                        repo=rd.REPO, version=rd.VERSION, lang_options=opts, gallery=gallery,
-                       manual_en=MANUALS[0], manual_fr=MANUALS[1], **en)
+                       manual_links=" · ".join(f'<a href="manual/{f}">{n}</a>' for f, n in MANUALS), **en)
     (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")
     (OUT / "style.css").write_text(CSS, encoding="utf-8", newline="\n")
     (OUT / "app.js").write_text(APP, encoding="utf-8", newline="\n")
@@ -522,7 +526,7 @@ def main():
         sys.exit("version web absente : lancer d'abord python research/tools/make_web.py")
     shutil.copytree(web, OUT / "play")
     (OUT / "manual").mkdir()
-    for m in MANUALS:
+    for m, _ in MANUALS:
         src = ROOT / "dist" / "manual" / m
         if not src.is_file():
             sys.exit(f"livret absent : {src} (lancer research/tools/make_manual.py)")

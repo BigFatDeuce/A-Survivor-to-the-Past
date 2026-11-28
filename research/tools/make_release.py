@@ -22,7 +22,10 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = re.search(r'version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(encoding="utf-8")).group(1)
 TOP = "A Survivor to the Past"
 # a la racine du paquet : la mise a jour automatique remplace les fichiers de la racine
-MANUALS = ("A-Survivor-to-the-Past-Manual-en.pdf", "A-Survivor-to-the-Past-Manuel-fr.pdf")
+# livrets dans les 7 langues du jeu (make_manual.py), a la racine du zip
+MANUALS = ("A-Survivor-to-the-Past-Manual-en.pdf", "A-Survivor-to-the-Past-Manuel-fr.pdf", "A-Survivor-to-the-Past-Handbuch-de.pdf",
+           "A-Survivor-to-the-Past-Manual-es.pdf", "A-Survivor-to-the-Past-Manuale-it.pdf", "A-Survivor-to-the-Past-Manual-pt.pdf",
+           "A-Survivor-to-the-Past-Manual-ja.pdf")
 EXE = "A Survivor to the Past.exe"
 REPO = "https://github.com/BigFatDeuce/A-Survivor-to-the-Past"
 DISCORD = "https://discord.gg/N8f62M2eaK"
