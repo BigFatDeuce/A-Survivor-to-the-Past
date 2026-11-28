@@ -116,6 +116,7 @@ impl Game {
     /// Coffre ouvert (`pick` : arme a faire fusionner) : tout de suite en solo ; en coop, contenu tire
     /// maintenant et coffre ouvert a son pas dans tous les jeux.
     pub(super) fn take_chest(&mut self, big: bool, pick: Option<usize>) -> sim::upgrades::ChestReward {
+        self.run_chests += 1;
         if !self.coop_run() {
             return self.world.open_chest_choice(big, pick);
         }
