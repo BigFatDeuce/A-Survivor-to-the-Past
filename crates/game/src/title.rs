@@ -19,6 +19,9 @@ const LOGO_AT: Vec2 = Vec2::new(166.0, 70.0);
 const LOGO_HALF_W: f32 = 41.0;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
+/// monstre de A Link to the Past pour une petite (x.y.z).
+pub const CODENAME: &str = "Sahasrahla";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -383,6 +386,7 @@ pub fn draw_title(
     // pied de page
     let fy = view.y - 16.0;
     text(list, main, lang.get("ui.fangame"), Vec2::new(l.left - 6.0, fy), 1.0, [1.0, 1.0, 1.0, 0.85], Align::Left);
+    text(list, main, &format!("{VERSION} {CODENAME}"), Vec2::new(view.x - 10.0, fy), 1.0, [1.0, 1.0, 1.0, 0.85], Align::Right);
     // ouverture en fondu
     if t < 0.6 {
         list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.0, 1.0 - t / 0.6]);
