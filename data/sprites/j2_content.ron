@@ -62,11 +62,17 @@
                     "shoot_side": (frames: [(330, 114, 17, 17)], pivot: (0, -1), align: Bottom),
                     "shoot_up":   (frames: [(308, 114, 17, 17)], pivot: (0, -1), align: Bottom),
                 },
-                "vulture": {
-                    "fly": (frames: [(128, 545, 16, 14), (148, 545, 16, 14), (167, 545, 16, 14), (184, 544, 16, 15)], fps: 8, mode: PingPong, pivot: (0, 0), align: Center),
-                },
                 "proj_fireball": { "0": (frames: [(498, 291, 12, 12), (514, 291, 12, 12), (530, 291, 12, 12), (547, 291, 12, 12)], fps: 14, pivot: (0, 0), align: Center) },
                 "shot_rock": { "0": (frames: [(371, 118, 8, 8)], pivot: (0, 0), align: Center) },
+            },
+        ),
+        (
+            // vautour entier (moitie de la planche + son reflet) : research/tools/gen_vulture.py
+            source: "Derived - vulture.png",
+            sprites: {
+                "vulture": {
+                    "fly": (frames: [(0, 0, 32, 16), (32, 0, 32, 16), (64, 0, 32, 16), (96, 0, 32, 16)], fps: 8, mode: PingPong, pivot: (0, 0), align: Center),
+                },
             },
         ),
         (

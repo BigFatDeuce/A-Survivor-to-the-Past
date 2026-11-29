@@ -1,6 +1,6 @@
 // Version 0.6.3 : sols des quatre nouveaux stages (tuiles 16x16 des rendus d'overworld).
 // 0 tuile de base, 1-3 variantes discretes, 4-5 details, 6 detail rare (voir stages::ground_index).
-// Seules les tuiles dont le bord a la couleur de la tuile de base sont gardees (pas de carres visibles) :
+// Seules les tuiles dont le contour est identique a celui de la tuile de base sont gardees (pas de coupure) :
 // verifie par research/tools/check_tiles.py.
 (
     sheets: [],
@@ -15,23 +15,23 @@
         (
             // Palais des Tenebres : herbe pale et ronces du labyrinthe
             name: "dark_palace",
-            source: "Overworld - Dark World.png",
+            source: "Derived - ground_tiles.png",
             size: 16,
-            tiles: [(3280, 1712), (3280, 1728), (3600, 1744), (3280, 1712), (3280, 1728), (3600, 1744), (3280, 1728)],
+            tiles: [(0, 48), (16, 48), (32, 48), (48, 48), (64, 48), (80, 48), (96, 48)],
         ),
         (
             // Grand Marais : vase verte, fleurs et pierres
             name: "swamp",
-            source: "Overworld - Dark World.png",
+            source: "Derived - ground_tiles.png",
             size: 16,
-            tiles: [(192, 3280), (656, 3328), (624, 3296), (592, 3328), (224, 3296), (624, 3312), (224, 3296)],
+            tiles: [(0, 16), (16, 16), (32, 16), (48, 16), (64, 16), (80, 16), (96, 16)],
         ),
         (
             // Village des Voleurs : terre olive, paves et fleurs fanees
             name: "village",
             source: "Overworld - Dark World.png",
             size: 16,
-            tiles: [(304, 1760), (304, 1760), (304, 1760), (304, 1760), (656, 1824), (656, 1792), (656, 1824)],
+            tiles: [(304, 1760), (304, 1760), (304, 1760), (304, 1760), (656, 1824), (1312, 368), (656, 1824)],
         ),
     ],
 )

@@ -31,6 +31,8 @@ pub struct Particle {
     pub kind: PKind,
     pub color: Color,
     pub additive: bool,
+    /// Au second plan d'un sort de zone (derriere le lanceur) : dessinee sous les personnages.
+    pub back: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -158,11 +160,21 @@ impl Juice {
         self.anim_ex(a, pos, life, rot, 1.0, WHITE, false);
     }
 
+    /// Flamme ou poussiere d'un sort de zone autour de `center` : celles du haut (au second plan) passent
+    /// derriere les personnages.
+    pub fn anim_zone(&mut self, a: AnimId, pos: Vec2, center: Vec2, life: f32, additive: bool) {
+        if self.anim_ex(a, pos, life, 0.0, 1.0, WHITE, additive) {
+            if let Some(p) = self.particles.last_mut() {
+                p.back = pos.y < center.y;
+            }
+        }
+    }
+
     /// Animation ponctuelle avec rotation, echelle, teinte et mode additif.
     #[allow(clippy::too_many_arguments)]
-    pub fn anim_ex(&mut self, a: AnimId, pos: Vec2, life: f32, rot: f32, scale: f32, color: Color, additive: bool) {
+    pub fn anim_ex(&mut self, a: AnimId, pos: Vec2, life: f32, rot: f32, scale: f32, color: Color, additive: bool) -> bool {
         if self.particles.len() >= self.cap(MAX_PARTICLES) || self.n_anims >= self.cap(MAX_ANIMS) {
-            return;
+            return false;
         }
         self.n_anims += 1;
         self.particles.push(Particle {
@@ -180,7 +192,9 @@ impl Juice {
             kind: PKind::Anim(a),
             color,
             additive,
+            back: false,
         });
+        true
     }
 
     /// Gerbe de debris colores (mort, impact).
@@ -207,6 +221,7 @@ impl Juice {
                 kind: PKind::Pixel(if self.rng.chance(0.3) { 2.0 } else { 1.0 }),
                 color,
                 additive,
+                back: false,
             });
         }
     }
@@ -239,6 +254,7 @@ impl Juice {
             kind: PKind::Frame(frame, flip),
             color: WHITE,
             additive: false,
+            back: false,
         });
     }
 
@@ -320,27 +336,38 @@ impl Juice {
     }
 
     /// Effets dessines sous les personnages (images remanentes).
-    pub fn draw_under(&self, list: &mut DrawList) {
+    pub fn draw_under(&self, list: &mut DrawList, atlas: &Atlas, white: &Frame) {
         list.set(Space::World, Blend::Add);
         for g in &self.ghosts {
             let a = 1.0 - g.t / g.life;
             let p = Params::default().flip(g.flip).color(with_alpha(g.color, a * 0.7));
             list.frame(&g.frame, g.pos, &p);
         }
+        // sorts de zone : flammes et moitie arriere des anneaux au second plan, sous les personnages
+        for p in self.particles.iter().filter(|p| p.back) {
+            list.set(Space::World, if p.additive { Blend::Add } else { Blend::Alpha });
+            self.draw_particle(list, atlas, white, p);
+        }
+        list.set(Space::World, Blend::Add);
+        self.draw_rings(list, white, true);
     }
 
     /// Effets dessines au-dessus du monde.
     pub fn draw_over(&self, list: &mut DrawList, atlas: &Atlas, white: &Frame) {
         // particules normales
         list.set(Space::World, Blend::Alpha);
-        for p in self.particles.iter().filter(|p| !p.additive) {
+        for p in self.particles.iter().filter(|p| !p.additive && !p.back) {
             self.draw_particle(list, atlas, white, p);
         }
         list.set(Space::World, Blend::Add);
-        for p in self.particles.iter().filter(|p| p.additive) {
+        for p in self.particles.iter().filter(|p| p.additive && !p.back) {
             self.draw_particle(list, atlas, white, p);
         }
-        // anneaux (ondes de choc)
+        self.draw_rings(list, white, false);
+    }
+
+    /// Anneaux (ondes de choc) : la moitie du haut est au second plan (`back`), celle du bas devant.
+    fn draw_rings(&self, list: &mut DrawList, white: &Frame, back: bool) {
         for r in &self.rings {
             let u = r.t / r.life;
             let e = 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u);
@@ -351,6 +378,9 @@ impl Juice {
             for k in 0..segs {
                 let ang = k as f32 / segs as f32 * std::f32::consts::TAU;
                 let d = Vec2::from_angle(ang);
+                if (d.y < 0.0) != back {
+                    continue;
+                }
                 let pos = r.pos + d * rad - Vec2::splat(thick * 0.5);
                 list.rect(white, pos, Vec2::splat(thick), with_alpha(r.color, a));
             }

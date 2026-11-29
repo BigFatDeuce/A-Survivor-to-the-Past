@@ -1699,7 +1699,7 @@ impl Game {
                         for k in 0..n {
                             let a = k as f32 / n as f32 * TAU;
                             let p = pos + Vec2::from_angle(a) * radius * 0.75;
-                            self.juice.anim_ex(self.vis.flame, p, 0.4, 0.0, 1.0, WHITE, true);
+                            self.juice.anim_zone(self.vis.flame, p, pos, 0.4, true);
                         }
                         self.juice.debris(pos, Vec2::ZERO, 12, FIRE, 160.0, true);
                         self.sfx(ctx, "explosion");
@@ -1708,7 +1708,7 @@ impl Game {
                         for k in 0..n {
                             let a = k as f32 / n as f32 * TAU;
                             let p = pos + Vec2::from_angle(a) * radius * 0.7;
-                            self.juice.anim(self.vis.dust, p, 0.25);
+                            self.juice.anim_zone(self.vis.dust, p, pos, 0.25, false);
                         }
                         self.juice.debris(pos, Vec2::ZERO, 10, DUST, 140.0, false);
                     }
@@ -4306,24 +4306,6 @@ impl Game {
         let ui = self.to_ui(pp, cam, ctx.view);
         weather::draw(list, ctx, &self.weather_vis, &white, w.map.weather, w.map.tint, cam, ui, w.time, ctx.perf > 0);
         self.draw_drink(ctx, list, ui);
-        // fleche vers la porte quand elle est hors champ
-        if let Some(at) = w.portal {
-            let view = ctx.view;
-            let p = self.to_ui(at, cam, view);
-            let m = 20.0;
-            if p.x < 0.0 || p.y < 0.0 || p.x > view.x || p.y > view.y {
-                list.set(Space::Ui, Blend::Alpha);
-                let c = Vec2::new(p.x.clamp(m, view.x - m), p.y.clamp(m + 60.0, view.y - m));
-                let d = (p - c).normalize_or_zero();
-                let pulse = 0.7 + 0.3 * (ctx.real_time as f32 * 5.0).sin();
-                list.rect(&white, (c - Vec2::splat(4.0)).round(), Vec2::splat(8.0), [0.55, 1.0, 0.6, 0.8 * pulse]);
-                for s in 0..5 {
-                    let q = c + d * (8.0 + s as f32);
-                    let ww = (5 - s) as f32;
-                    list.rect(&white, (q - Vec2::splat(ww * 0.5)).round(), Vec2::splat(ww), [0.75, 1.0, 0.75, 0.95]);
-                }
-            }
-        }
     }
 
     /// Stage suivant (deja ouvert), s'il existe.
@@ -4379,17 +4361,37 @@ impl Game {
         list.frame(blade, hand + Vec2::from_angle(a) * 4.0, &prm);
     }
 
+    /// Objets en orbite autour d'un joueur (Canne de Byrna, fees) : ceux du haut de l'orbite sont au
+    /// second plan (`under` : dessines sous les personnages), les autres par-dessus.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_orbit(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, wt: f32, alpha: f32, ws: &sim::upgrades::WeaponSlot, pp: Vec2, under: bool) {
+        let def = &self.content.weapons[ws.id as usize];
+        if def.kind != WeaponKind::Orbit || ws.active <= 0.0 {
+            return;
+        }
+        let Some(anim) = self.vis.weapons[ws.id as usize].sprite else { return };
+        let phase = ws.phase - ws.stats.speed * DT * (1.0 - alpha);
+        let a = (ws.active / 0.3).min(1.0);
+        let center = pp - Vec2::new(0.0, 6.0);
+        list.set(Space::World, Blend::Alpha);
+        for (k, q) in ws.orbit_points(center, phase).into_iter().enumerate() {
+            if (q.y < center.y) != under {
+                continue;
+            }
+            let f = atlas.frame(anim, wt + k as f32 * 0.13);
+            list.frame(f, q, &Params::default().color([1.0, 1.0, 1.0, a]));
+        }
+    }
+
     /// Nuage autour d'un joueur (arme Aura) : poudre magique, fanal, jarre.
     #[allow(clippy::too_many_arguments)]
     fn draw_aura(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, white: &assetkit::meta::Frame, rt: f32, ws: &sim::upgrades::WeaponSlot, pp: Vec2, under: bool) {
         let def = &self.content.weapons[ws.id as usize];
-        // fanal, jarre (teinte propre) : moitie arriere du halo (haut de l'ellipse) sous les personnages,
-        // moitie avant par-dessus ; poudre magique : tout par-dessus
-        let split = def.tint.is_some();
-        if def.kind != WeaponKind::Aura || (under && !split) {
+        // moitie arriere du nuage (haut de l'ellipse) sous les personnages, moitie avant par-dessus
+        if def.kind != WeaponKind::Aura {
             return;
         }
-        let shown = |a: f32| !split || (a.sin() < 0.0) == under;
+        let shown = |a: f32| (a.sin() < 0.0) == under;
         let Some(anim) = self.vis.weapons[ws.id as usize].sprite else { return };
         let r = ws.stats.area;
         let n = ((r * 0.7) as usize).clamp(12, 48);
@@ -4603,11 +4605,12 @@ impl Game {
         self.sort.sort_unstable_by_key(|e| e.0);
 
         // images remanentes du dash (sous les personnages)
-        self.juice.draw_under(list);
-        // fanal, jarre : moitie arriere du halo sous les personnages, autour de chaque joueur (allies compris)
+        self.juice.draw_under(list, atlas, &white);
+        // sorts de zone : moitie arriere sous les personnages, autour de chaque joueur (allies compris)
         for (weapons, pp) in std::iter::once((&w.weapons[..], w.player.prev.lerp(w.player.pos, alpha))).chain(w.others.iter().map(|h| (&h.weapons[..], h.player.prev.lerp(h.player.pos, alpha)))) {
             for ws in weapons {
                 self.draw_aura(list, atlas, &white, rt, ws, pp, true);
+                self.draw_orbit(list, atlas, wt, alpha, ws, pp, true);
             }
         }
         list.set(Space::World, Blend::Alpha);
@@ -4894,17 +4897,7 @@ impl Game {
             std::iter::once((&w.weapons[..], pp)).chain(w.others.iter().map(|h| (&h.weapons[..], h.player.prev.lerp(h.player.pos, alpha)))).collect();
         for &(weapons, pp) in &carriers {
             for ws in weapons {
-                let def = &self.content.weapons[ws.id as usize];
-                if def.kind != WeaponKind::Orbit || ws.active <= 0.0 {
-                    continue;
-                }
-                let Some(anim) = self.vis.weapons[ws.id as usize].sprite else { continue };
-                let phase = ws.phase - ws.stats.speed * DT * (1.0 - alpha);
-                let a = (ws.active / 0.3).min(1.0);
-                for (k, q) in ws.orbit_points(pp - Vec2::new(0.0, 6.0), phase).into_iter().enumerate() {
-                    let f = atlas.frame(anim, wt + k as f32 * 0.13);
-                    list.frame(f, q, &Params::default().color([1.0, 1.0, 1.0, a]));
-                }
+                self.draw_orbit(list, atlas, wt, alpha, ws, pp, false);
             }
 
             // poudre magique : nuage scintillant autour de Link (fanal et jarre : moitie avant)
@@ -5014,12 +5007,14 @@ impl Game {
 
     /// Fleche d'indication (sprite de la police d'A Link to the Past) au bord de l'ecran, tournee d'un
     /// quart de tour vers la direction dominante (pixels nets), teintee, qui avance et recule un peu.
-    fn edge_arrow(&self, ctx: &Ctx, list: &mut DrawList, c: Vec2, d: Vec2, color: Color, blink: bool) {
+    #[allow(clippy::too_many_arguments)]
+    fn edge_arrow(&self, ctx: &Ctx, list: &mut DrawList, over: &[(Vec2, Vec2)], c: Vec2, d: Vec2, color: Color, blink: bool) {
         let card = if d.x.abs() >= d.y.abs() { Vec2::new(d.x.signum(), 0.0) } else { Vec2::new(0.0, d.y.signum()) };
         let rot = card.y.atan2(card.x);
         let push = (3.0 * (ctx.real_time as f32 * 5.0).sin().abs()).round();
         let at = (c + card * push).round();
         let a = if blink && (ctx.real_time * 3.0).fract() >= 0.65 { 0.65 } else { 1.0 };
+        let a = a * Self::ui_veil(over, at);
         let pr = Params { rot, ..Default::default() };
         // contour sombre puis fleche agrandie et teintee : visible sur tous les decors
         for o in [Vec2::new(1.0, 0.0), Vec2::new(-1.0, 0.0), Vec2::new(0.0, 1.0), Vec2::new(0.0, -1.0)] {
@@ -5071,18 +5066,59 @@ impl Game {
         self.view_zoom = (self.zoom * tile).round() / tile;
     }
 
-    /// Point du bord de l'ecran vers une cible hors champ (None si elle est visible), a l'ecart du HUD.
+    /// Point du bord de l'ecran vers une cible hors champ (None si elle est visible). Les fleches passent
+    /// par-dessus l'interface, en transparence (`ui_veil`).
     fn edge_point(view: Vec2, ui: Vec2) -> Option<(Vec2, Vec2)> {
         if ui.x >= 0.0 && ui.y >= 0.0 && ui.x <= view.x && ui.y <= view.y {
             return None;
         }
         let m = 22.0;
-        let c = Vec2::new(ui.x.clamp(m, view.x - m), ui.y.clamp(m + 74.0, view.y - 40.0));
+        let c = Vec2::new(ui.x.clamp(m, view.x - m), ui.y.clamp(m, view.y - m));
         Some((c, (ui - c).normalize_or_zero()))
     }
 
+    /// Rectangles (min, max) des elements d'interface dessines depuis l'instance `from` (HUD).
+    fn ui_rects(list: &DrawList, from: usize) -> Vec<(Vec2, Vec2)> {
+        list.instances[from..]
+            .iter()
+            .filter(|i| i.color[3] >= 0.25)
+            .map(|i| {
+                let size = Vec2::new(i.uv[2] * i.scale[0], i.uv[3] * i.scale[1]).abs();
+                let min = Vec2::from(i.pos) - Vec2::from(i.pivot) * Vec2::from(i.scale).abs();
+                (min, min + size)
+            })
+            .filter(|(a, b)| b.x > a.x && b.y > a.y)
+            .collect()
+    }
+
+    /// Opacite d'une fleche centree en `c` : transparente quand elle passe sur un element d'interface.
+    fn ui_veil(over: &[(Vec2, Vec2)], c: Vec2) -> f32 {
+        let (lo, hi) = (c - Vec2::splat(9.0), c + Vec2::splat(9.0));
+        if over.iter().any(|(a, b)| lo.x < b.x && hi.x > a.x && lo.y < b.y && hi.y > a.y) {
+            0.35
+        } else {
+            1.0
+        }
+    }
+
+    /// Fleche vers la porte de sortie quand elle est hors champ.
+    fn draw_portal_arrow(&self, ctx: &Ctx, list: &mut DrawList, cam: Vec2, over: &[(Vec2, Vec2)]) {
+        let Some(at) = self.world.portal else { return };
+        let Some((c, d)) = Self::edge_point(ctx.view, self.to_ui(at, cam, ctx.view)) else { return };
+        let white = self.vis.white;
+        let v = Self::ui_veil(over, c);
+        list.set(Space::Ui, Blend::Alpha);
+        let pulse = 0.7 + 0.3 * (ctx.real_time as f32 * 5.0).sin();
+        list.rect(&white, (c - Vec2::splat(4.0)).round(), Vec2::splat(8.0), [0.55, 1.0, 0.6, 0.8 * pulse * v]);
+        for s in 0..5 {
+            let q = c + d * (8.0 + s as f32);
+            let ww = (5 - s) as f32;
+            list.rect(&white, (q - Vec2::splat(ww * 0.5)).round(), Vec2::splat(ww), [0.75, 1.0, 0.75, 0.95 * v]);
+        }
+    }
+
     /// Fleches au bord de l'ecran vers ce qui est hors champ : champion, Pikit voleur, Bob-omb, coffres.
-    fn draw_chest_markers(&self, ctx: &Ctx, list: &mut DrawList, cam: Vec2) {
+    fn draw_chest_markers(&self, ctx: &Ctx, list: &mut DrawList, cam: Vec2, over: &[(Vec2, Vec2)]) {
         let view = ctx.view;
         let pk = &self.world.pickups;
         list.set(Space::Ui, Blend::Alpha);
@@ -5092,7 +5128,7 @@ impl Game {
         if let (Some(e), Some(cp)) = (self.world.encounter.as_ref(), self.world.champion_pos()) {
             let ui = self.to_ui(cp, cam, view);
             match Self::edge_point(view, ui) {
-                Some((c, d)) => self.edge_arrow(ctx, list, c, d, CHAMPION, true),
+                Some((c, d)) => self.edge_arrow(ctx, list, over, c, d, CHAMPION, true),
                 None if !e.engaged => {
                     let s = format!("{}s", e.t.ceil() as i32);
                     crate::hud::text(list, font, &s, ui + Vec2::new(0.0, 6.0), 1.0, with_alpha(CHAMPION, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
@@ -5103,7 +5139,7 @@ impl Game {
         if let (Some(th), Some(tp)) = (self.world.thief.as_ref(), self.world.thief_pos()) {
             let ui = self.to_ui(tp, cam, view);
             match Self::edge_point(view, ui) {
-                Some((c, d)) => self.edge_arrow(ctx, list, c, d, THIEF, true),
+                Some((c, d)) => self.edge_arrow(ctx, list, over, c, d, THIEF, true),
                 None => {
                     let s = match th.stolen {
                         0 => format!("{}s", th.t.ceil() as i32),
@@ -5117,7 +5153,7 @@ impl Game {
             for i in 0..h.len() {
                 if h.kind[i] == bk {
                     if let Some((c, d)) = Self::edge_point(view, self.to_ui(h.pos[i], cam, view)) {
-                        self.edge_arrow(ctx, list, c, d, rgb(255, 140, 90), true);
+                        self.edge_arrow(ctx, list, over, c, d, rgb(255, 140, 90), true);
                     }
                 }
             }
@@ -5125,7 +5161,7 @@ impl Game {
         for i in 0..pk.len() {
             if pk.kind[i].is_chest() {
                 if let Some((c, d)) = Self::edge_point(view, self.to_ui(pk.pos[i], cam, view)) {
-                    self.edge_arrow(ctx, list, c, d, GOLD, false);
+                    self.edge_arrow(ctx, list, over, c, d, GOLD, false);
                 }
             }
         }
@@ -5493,14 +5529,18 @@ impl Game {
         self.juice.draw_over(list, &ctx.atlas, &self.vis.white);
         self.draw_stage_fx(ctx, alpha, list, cam_shaken);
         self.juice.draw_numbers(list, &ctx.atlas);
-        self.draw_chest_markers(ctx, list, cam_shaken);
-        self.draw_npc_markers(ctx, list, cam_shaken);
         self.draw_ally_tags(ctx, list, cam_shaken, alpha);
         let mult = self.coop_rules.map_or_else(|| self.meta.bank_mult(&self.profile), |r| r.bank);
         self.hud.banked = (bank_amount(self.world.player.rupees, false, mult) as f32 * self.run_bank_mult).round() as u64;
         self.hud.busy = !matches!(self.state, State::Playing | State::Dying(_));
         self.hud.paused = matches!(self.state, State::Paused { .. });
+        let hud_from = list.instances.len();
         self.hud.draw(list, ctx, &self.world, &self.vis, &self.lang, &self.bindings);
+        // fleches vers ce qui est hors champ : par-dessus l'interface, transparentes sur ses elements
+        let over = Self::ui_rects(list, hud_from);
+        self.draw_chest_markers(ctx, list, cam_shaken, &over);
+        self.draw_portal_arrow(ctx, list, cam_shaken, &over);
+        self.draw_npc_markers(ctx, list, cam_shaken, &over);
         self.draw_coop_overlay(ctx, list);
         self.draw_overlays(ctx, list);
         self.draw_choice_timer(ctx, list);
@@ -5713,4 +5753,29 @@ pub fn bank_amount(rupees: u32, won: bool, mult: f32) -> u64 {
 /// par seconde) pendant les `window` dernieres secondes de sa vie (`left` : temps restant).
 fn expiring(left: f32, window: f32) -> bool {
     left < window && left > 0.0 && ((left * 16.0) as i32) % 2 == 1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edge_arrow_fades_over_hud_only() {
+        let white = assetkit::meta::Frame { x: 0, y: 0, w: 1, h: 1, px: 0, py: 0 };
+        let mut list = DrawList::default();
+        list.set(Space::Ui, Blend::Alpha);
+        list.rect(&white, Vec2::new(-50.0, -50.0), Vec2::splat(10.0), [1.0; 4]);
+        let from = list.instances.len();
+        // case d'arme du HUD en haut a gauche, et un voile presque invisible (ignore)
+        list.rect(&white, Vec2::new(8.0, 40.0), Vec2::splat(16.0), [0.0, 0.0, 0.0, 0.45]);
+        list.rect(&white, Vec2::new(200.0, 200.0), Vec2::splat(40.0), [0.0, 0.0, 0.0, 0.1]);
+        let over = Game::ui_rects(&list, from);
+        assert_eq!(over.len(), 1);
+        assert!(Game::ui_veil(&over, Vec2::new(22.0, 48.0)) < 1.0);
+        assert_eq!(Game::ui_veil(&over, Vec2::new(22.0, 120.0)), 1.0);
+        assert_eq!(Game::ui_veil(&over, Vec2::new(220.0, 220.0)), 1.0);
+        // la fleche va au vrai bord de l'ecran, meme sous le HUD
+        let (c, _) = Game::edge_point(Vec2::new(640.0, 360.0), Vec2::new(-30.0, 10.0)).unwrap();
+        assert_eq!(c, Vec2::new(22.0, 22.0));
+    }
 }

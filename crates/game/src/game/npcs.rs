@@ -280,7 +280,7 @@ impl Game {
     }
 
     /// Fleches vers les PNJ hors champ ; temps restant de la sorciere quand elle est visible.
-    pub(super) fn draw_npc_markers(&self, ctx: &Ctx, list: &mut DrawList, cam: Vec2) {
+    pub(super) fn draw_npc_markers(&self, ctx: &Ctx, list: &mut DrawList, cam: Vec2, over: &[(Vec2, Vec2)]) {
         let view = ctx.view;
         let font = ctx.atlas.font("main");
         let blink = (ctx.real_time * 3.0).fract() < 0.65;
@@ -288,7 +288,7 @@ impl Game {
             let ui = self.to_ui(n.pos, cam, view);
             let col = if n.kind == NpcKind::Witch { WITCH } else { fortune::PURPLE };
             match Self::edge_point(view, ui) {
-                Some((c, d)) => self.edge_arrow(ctx, list, c, d, col, true),
+                Some((c, d)) => self.edge_arrow(ctx, list, over, c, d, col, true),
                 None if n.kind == NpcKind::Witch => {
                     let s = format!("{}s", (n.life - n.t).ceil() as i32);
                     crate::hud::text(list, font, &s, ui + Vec2::new(0.0, 6.0), 1.0, with_alpha(col, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
