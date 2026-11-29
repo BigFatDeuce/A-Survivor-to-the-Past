@@ -353,6 +353,10 @@ def main():
     print(f"paquet : {zpath}")
     print(f"taille : {size / 1e6:.1f} Mo")
     print(f"sha256 : {sha256(zpath)}")
+    # les 7 livrets en un seul fichier pour la release GitHub (une ligne dans Assets au lieu de 7)
+    with zipfile.ZipFile(out / "A-Survivor-to-the-Past-manuals.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        for m in MANUALS:
+            z.write(ROOT / "dist" / "manual" / m, m)
     return 0
 
 
