@@ -69,7 +69,15 @@ def md(s):
 
 
 def paras(s):
-    return "".join(f"<p>{md(p)}</p>" for p in s.split("\n\n"))
+    """Paragraphes separes par une ligne vide ; un bloc de lignes « - » devient une liste."""
+    out = []
+    for p in s.split("\n\n"):
+        lines = p.split("\n")
+        if all(l.startswith("- ") for l in lines):
+            out.append("<ul>" + "".join(f"<li>{md(l[2:])}</li>" for l in lines) + "</ul>")
+        else:
+            out.append(f"<p>{md(p)}</p>")
+    return "".join(out)
 
 
 # Classement : textes repris du jeu (data/lang), sans les marques de couleur du texte riche.
