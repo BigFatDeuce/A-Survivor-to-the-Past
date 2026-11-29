@@ -27,6 +27,24 @@ def read_evos():
 
 EVOS = read_evos()
 
+# proprietaires des personnages hors Zelda (origines : etiquettes de la liste officielle des sprites du Randomizer)
+OWNERS = """- **Nintendo**: *Super Mario* (Mario, Luigi, Princess Peach, Toad, Toadette, Captain Toadette, Yoshi, Birdo, Wario, Bowser, Bowsette, Roy Koopa, Boo, Cat Boo, Goomba, Lakitu, Bullet Bill, Cheep Cheep, Piranha Plant, Bandit, Shy Guy, Shy Gal, Vivian, Geno, Mario and Cappy, Tanooki Mario, the mushroom), *Metroid* (Samus, Zero Suit Samus, Baby Metroid), *Kirby* (Kirby, Gooey, with HAL Laboratory), *EarthBound* (Ness, Paula), *Animal Crossing* (Beau, Rover), *Splatoon* (Inkling)
+- **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, MissingNo.)
+- **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Kingdom Hearts* (Sora, with Disney)
+- **SEGA**: *Sonic the Hedgehog* (Sonic); **Atlus**: *Shin Megami Tensei* (Jack Frost), *Odin Sphere* (Cornelius, with Vanillaware)
+- **Konami**: *Castlevania* (Simon Belmont)
+- **Capcom**: *Mega Man X* (X), *Street Fighter* (Ryu), *Ace Attorney* (Phoenix Wright, Ema Skye), *Monster Hunter Stories* (Navirou)
+- **Bandai Namco**: *Pac-Man* (Clyde); **FromSoftware**: *Dark Souls* (Solaire of Astora)
+- **Microsoft**: *Conker* (Rare), *Ori* (Moon Studios), *King's Quest* (King Graham, Corona), *Warcraft* (Valeera, Blizzard)
+- **Nihon Falcom**: *Ys* (Adol, Yunica Tovah); **Taito**: *Lufia* (Selan, Dekar); **Marvelous**: *Harvest Moon* (Pete), *Contact* (Terry); **Sony Interactive Entertainment**: *Okage: Shadow King* (Stan); **Imagineer**: *Quest 64* (Brian); **Sunsoft**: *Blaster Master* (Jason Frudnick); **Valve**: *Team Fortress 2* (Pyro); **Kadokawa**: *Sword Art Online* (Asuna)
+- **Innersloth**: *Among Us* (Crewmate); **Sandfall Interactive**: *Clair Obscur: Expedition 33* (Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie)
+- Independent games: *Celeste* (Madeline, Badeline: Maddy Makes Games), *Undertale* and *Deltarune* (Frisk, Susie: Toby Fox), *Hollow Knight* (Team Cherry), *Shovel Knight* (Plague Knight: Yacht Club Games), *Shantae* (Shantae, Rottytops: WayForward), *Super Meat Boy* (Team Meat), *Crypt of the NecroDancer* (Cadence: Brace Yourself Games), *A Hat in Time* (Hat Kid: Gears for Breakfast), *OneShot* (Niko: Future Cat), *Ty the Tasmanian Tiger* (Krome Studios), *Touhou Project* (Cirno, Marisa Kirisame, Momiji Inubashiri, Rumia: Team Shanghai Alice), *Homestar Runner* (Trogdor: The Brothers Chaps)
+- **Disney**: *Star Wars* (Porg Knight), *Marvel* (Deadpool), *The Simpsons* (Homer Simpson, Ned Flanders, Steamed Hams), *Gravity Falls* (Dipper, Gruncle Stan)
+- **Warner Bros. Discovery**: *DC* (Batman), Cartoon Network (*The Powerpuff Girls*: Blossom, Bubbles, Buttercup; *Adventure Time*: Finn, Princess Bubblegum; *Steven Universe*: Garnet), Adult Swim (*Rick and Morty*: Rick; *Aqua Teen Hunger Force*: Ignignokt, Meatwad)
+- **Paramount**: Nickelodeon (*SpongeBob SquarePants*, *Rocko's Modern Life*, *Teenage Mutant Ninja Turtles*), *South Park* (Kenny McCormick), *Garfield*
+- **DreamWorks**: *Trolls* (Branch, Poppy); **Hasbro**: *Power Rangers*, *My Little Pony* (Pony); **Sanrio**: *Hello Kitty*, *Aggretsuko*; **Scholastic**: *Clifford*; **ABC**: *Bananas in Pyjamas*; **Bob Ross Inc.**: Bob Ross; **Cinemassacre**: *Angry Video Game Nerd*
+- Manga and anime, owned by their authors and publishers: *Dragon Ball* (Vegeta, Future Trunks: Bird Studio, Shueisha), *One Piece* (Luffy: Eiichiro Oda, Shueisha), *One-Punch Man* (Saitama: ONE, Shueisha), *Gintama* (Katsura: Hideaki Sorachi, Shueisha), *Sailor Moon* (Naoko Takeuchi, Kodansha)"""
+
 LANGS = [("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("es", "Español"),
          ("it", "Italiano"), ("pt", "Português"), ("ja", "日本語")]
 
@@ -102,7 +120,11 @@ Website: [{SITE.rstrip('/').split('//')[1]}]({SITE})""",
 
 The [GPL-3.0 license](LICENSE) only covers the source code written for this project; it grants no rights over Nintendo's assets. Sprite sheets come from the rips shared by the community of *The Spriters Resource* — thanks to their authors.
 
-The name of every sprite ripper and artist (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny and many more) is listed in **[CREDITS.md](CREDITS.md)**. Mario and Shy Guy also belong to Nintendo; *Sonic the Hedgehog* is a trademark of **SEGA**, *Among Us* of **Innersloth**, Simon Belmont (*Castlevania*) of **Konami**, Vivi (*Final Fantasy IX*) of **Square Enix**, and the *Clair Obscur: Expedition 33* characters of **Sandfall Interactive**.
+The name of every sprite ripper and artist (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny and many more) is listed in **[CREDITS.md](CREDITS.md)**. The other characters belong to their owners:
+
+{OWNERS}
+
+The other characters of the Randomizer community (streamers' avatars, pets, original creations) belong to their creators, listed in **[CREDITS.md](CREDITS.md)**.
 
 Rights holders: to have content removed, open an issue or contact us on [Discord]({DISCORD}).""",
     ),
@@ -177,7 +199,11 @@ Site : [{SITE.rstrip('/').split('//')[1]}]({SITE})""",
 
 La [licence GPL-3.0](LICENSE) ne couvre que le code source écrit pour ce projet ; elle ne donne aucun droit sur les assets de Nintendo. Les planches de sprites proviennent des extractions partagées par la communauté de *The Spriters Resource* — merci à leurs auteurs.
 
-Le nom de chaque auteur d'extraction ou de sprite (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny et bien d'autres) figure dans **[CREDITS.md](CREDITS.md)**. Mario et Maskass appartiennent eux aussi à Nintendo ; *Sonic the Hedgehog* est une marque de **SEGA**, *Among Us* d'**Innersloth**, Simon Belmont (*Castlevania*) de **Konami**, Vivi (*Final Fantasy IX*) de **Square Enix**, et les personnages de *Clair Obscur: Expedition 33* de **Sandfall Interactive**.
+Le nom de chaque auteur d'extraction ou de sprite (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny et bien d'autres) figure dans **[CREDITS.md](CREDITS.md)**. Les autres personnages appartiennent à leurs propriétaires :
+
+{OWNERS}
+
+Les autres personnages de la communauté du Randomizer (avatars de streamers, animaux, créations originales) appartiennent à leurs créateurs, cités dans **[CREDITS.md](CREDITS.md)**.
 
 Ayants droit : pour faire retirer un contenu, ouvrez une issue ou contactez-nous sur le [Discord]({DISCORD}).""",
     ),
@@ -252,7 +278,11 @@ Webseite: [{SITE.rstrip('/').split('//')[1]}]({SITE})""",
 
 Die [GPL-3.0-Lizenz](LICENSE) gilt nur für den für dieses Projekt geschriebenen Quellcode; sie gewährt keinerlei Rechte an Nintendos Assets. Die Sprite-Sheets stammen aus den Rips der Community von *The Spriters Resource* — danke an ihre Autoren.
 
-Die Namen aller Sprite-Ripper und Künstler (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny und viele mehr) stehen in **[CREDITS.md](CREDITS.md)**. Mario und Shy Guy gehören ebenfalls Nintendo; *Sonic the Hedgehog* ist eine Marke von **SEGA**, *Among Us* von **Innersloth**, Simon Belmont (*Castlevania*) von **Konami**, Vivi (*Final Fantasy IX*) von **Square Enix** und die Figuren aus *Clair Obscur: Expedition 33* von **Sandfall Interactive**.
+Die Namen aller Sprite-Ripper und Künstler (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny und viele mehr) stehen in **[CREDITS.md](CREDITS.md)**. Die übrigen Figuren gehören ihren Inhabern:
+
+{OWNERS}
+
+Die übrigen Figuren der Randomizer-Community (Avatare von Streamern, Haustiere, eigene Kreationen) gehören ihren Erschaffern, aufgeführt in **[CREDITS.md](CREDITS.md)**.
 
 Rechteinhaber: Um Inhalte entfernen zu lassen, eröffne ein Issue oder kontaktiere uns auf [Discord]({DISCORD}).""",
     ),
@@ -327,7 +357,11 @@ Web: [{SITE.rstrip('/').split('//')[1]}]({SITE})""",
 
 La [licencia GPL-3.0](LICENSE) solo cubre el código fuente escrito para este proyecto; no otorga ningún derecho sobre los recursos de Nintendo. Las hojas de sprites proceden de las extracciones compartidas por la comunidad de *The Spriters Resource* — gracias a sus autores.
 
-El nombre de cada autor de extracciones o sprites (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny y muchos más) aparece en **[CREDITS.md](CREDITS.md)**. Mario y Shy Guy también pertenecen a Nintendo; *Sonic the Hedgehog* es una marca de **SEGA**, *Among Us* de **Innersloth**, Simon Belmont (*Castlevania*) de **Konami**, Vivi (*Final Fantasy IX*) de **Square Enix**, y los personajes de *Clair Obscur: Expedition 33* de **Sandfall Interactive**.
+El nombre de cada autor de extracciones o sprites (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny y muchos más) aparece en **[CREDITS.md](CREDITS.md)**. Los demás personajes pertenecen a sus propietarios:
+
+{OWNERS}
+
+Los demás personajes de la comunidad del Randomizer (avatares de streamers, mascotas, creaciones originales) pertenecen a sus creadores, citados en **[CREDITS.md](CREDITS.md)**.
 
 Titulares de derechos: para retirar un contenido, abrid una issue o contactad con nosotros en [Discord]({DISCORD}).""",
     ),
@@ -402,7 +436,11 @@ Sito: [{SITE.rstrip('/').split('//')[1]}]({SITE})""",
 
 La [licenza GPL-3.0](LICENSE) copre solo il codice sorgente scritto per questo progetto; non concede alcun diritto sulle risorse di Nintendo. Gli sprite sheet provengono dai rip condivisi dalla comunità di *The Spriters Resource* — grazie ai loro autori.
 
-Il nome di ogni autore di rip o di sprite (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny e molti altri) è elencato in **[CREDITS.md](CREDITS.md)**. Anche Mario e Tipo Timido appartengono a Nintendo; *Sonic the Hedgehog* è un marchio di **SEGA**, *Among Us* di **Innersloth**, Simon Belmont (*Castlevania*) di **Konami**, Vivi (*Final Fantasy IX*) di **Square Enix**, e i personaggi di *Clair Obscur: Expedition 33* di **Sandfall Interactive**.
+Il nome di ogni autore di rip o di sprite (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny e molti altri) è elencato in **[CREDITS.md](CREDITS.md)**. Gli altri personaggi appartengono ai rispettivi proprietari:
+
+{OWNERS}
+
+Gli altri personaggi della comunità del Randomizer (avatar di streamer, animali, creazioni originali) appartengono ai loro creatori, citati in **[CREDITS.md](CREDITS.md)**.
 
 Titolari dei diritti: per far rimuovere un contenuto, aprite una issue o contattateci su [Discord]({DISCORD}).""",
     ),
@@ -477,7 +515,11 @@ Site: [{SITE.rstrip('/').split('//')[1]}]({SITE})""",
 
 A [licença GPL-3.0](LICENSE) cobre apenas o código-fonte escrito para este projeto; ela não concede nenhum direito sobre os recursos da Nintendo. As folhas de sprites vêm das extrações compartilhadas pela comunidade do *The Spriters Resource* — obrigado aos seus autores.
 
-O nome de cada autor de extrações ou sprites (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny e muitos outros) está em **[CREDITS.md](CREDITS.md)**. Mario e Shy Guy também pertencem à Nintendo; *Sonic the Hedgehog* é uma marca da **SEGA**, *Among Us* da **Innersloth**, Simon Belmont (*Castlevania*) da **Konami**, Vivi (*Final Fantasy IX*) da **Square Enix**, e os personagens de *Clair Obscur: Expedition 33* da **Sandfall Interactive**.
+O nome de cada autor de extrações ou sprites (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny e muitos outros) está em **[CREDITS.md](CREDITS.md)**. Os demais personagens pertencem aos seus proprietários:
+
+{OWNERS}
+
+Os demais personagens da comunidade do Randomizer (avatares de streamers, animais, criações originais) pertencem aos seus criadores, citados em **[CREDITS.md](CREDITS.md)**.
 
 Detentores de direitos: para remover um conteúdo, abram uma issue ou falem conosco no [Discord]({DISCORD}).""",
     ),
@@ -552,7 +594,11 @@ Detentores de direitos: para remover um conteúdo, abram uma issue ou falem cono
 
 [GPL-3.0 ライセンス](LICENSE)は本プロジェクトのために書かれたソースコードのみに適用され、任天堂の素材に関する権利を与えるものではありません。スプライトシートは *The Spriters Resource* のコミュニティが共有したものです。作者の皆さんに感謝します。
 
-スプライトを抽出・制作した方々（Barack Obama、Mister Man、Nemau、Aztec Warrior、Deathbringer、Barubary、Vaati、Mister Mike、Ragnarockerbunny ほか）の名前は **[CREDITS.md](CREDITS.md)** に掲載しています。マリオとヘイホーも任天堂のキャラクターです。*Sonic the Hedgehog* は **SEGA**、*Among Us* は **Innersloth**、シモン・ベルモンド（『悪魔城ドラキュラ』）は **Konami**、ビビ（『ファイナルファンタジーIX』）は **Square Enix**、『Clair Obscur: Expedition 33』のキャラクターは **Sandfall Interactive** の商標です。
+スプライトを抽出・制作した方々（Barack Obama、Mister Man、Nemau、Aztec Warrior、Deathbringer、Barubary、Vaati、Mister Mike、Ragnarockerbunny ほか）の名前は **[CREDITS.md](CREDITS.md)** に掲載しています。そのほかのキャラクターは、それぞれの権利者に帰属します。
+
+{OWNERS}
+
+Randomizer コミュニティのそのほかのキャラクター（配信者のアバター、ペット、オリジナル作品）は、**[CREDITS.md](CREDITS.md)** に記載の作者に帰属します。
 
 権利者の方へ：コンテンツの削除をご希望の場合は、Issue を作成するか [Discord]({DISCORD}) でご連絡ください。""",
     ),
