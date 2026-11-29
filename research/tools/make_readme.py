@@ -568,6 +568,8 @@ WEB = {
     "ja": "ブラウザでプレイ",
 }
 
+TRAILER = "https://www.youtube.com/watch?v=BZv89aNEAwU"
+TRAILER_L = dict(en="Trailer", fr="Bande-annonce", de="Trailer", es="Tráiler", it="Trailer", pt="Trailer", ja="トレーラー")
 DL = {
     "en": "Download",
     "fr": "Télécharger",
@@ -603,7 +605,8 @@ def readme(code):
         f'<p align="center"><i>{t["tagline"]}</i></p>',
         f'<p align="center">{badges}</p>',
         f'<p align="center"><a href="{REPO}/releases/latest"><b>⬇ {DL[code]}</b></a> · '
-        f'<a href="{SITE}play/"><b>▶ {WEB[code]}</b></a></p>',
+        f'<a href="{SITE}play/"><b>▶ {WEB[code]}</b></a> · '
+        f'<a href="{TRAILER}"><b>🎬 {TRAILER_L[code]}</b></a></p>',
         f'<p align="center">{langs}</p>',
         "",
         '<p align="center"><img src="media/gameplay.gif" alt="" width="100%"></p>',
