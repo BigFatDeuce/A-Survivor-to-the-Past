@@ -104,7 +104,8 @@ pub struct Ctx {
     pub gpu: String,
     pub video: VideoFilter,
     pub aspect: Aspect,
-    /// Mode performances (reglage du jeu) : 0 = non, 1 = rendu a la resolution du jeu, 2 = idem a 30 images/s.
+    /// Mode performances (reglage du jeu) : 0 = non, 1 = effets reduits + rendu a la resolution du jeu,
+    /// 2 = idem a 30 images/s, 3 = effets reduits seulement (le jeu allege ses effets des que `perf > 0`).
     pub perf: u8,
     req_quit: bool,
     req_video: Option<(VideoFilter, Aspect)>,
@@ -671,7 +672,7 @@ impl<G: Game> Running<G> {
         if self.rec.as_ref().is_some_and(Recorder::keeps) {
             self.gfx.request_raw();
         }
-        self.gfx.lowres = ctx.perf > 0;
+        self.gfx.lowres = matches!(ctx.perf, 1 | 2);
         self.gfx.render(&self.list, fr.camera, fr.zoom, fr.clear);
         if let Some(rec) = self.rec.as_mut() {
             let img = self.gfx.raw_frame.take().unwrap_or_default();

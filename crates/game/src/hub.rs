@@ -302,18 +302,25 @@ pub fn draw(
         list.frame(atlas.frame(icon, 0.0), Vec2::new(x - w - 10.0, l.title_y + 13.0), &Params::default());
     }
     let on_tabs = sel == TABS_ROW;
+    // onglet sous la souris : surligne (fond plus clair, cadre doux, nom en blanc)
+    let mouse = (ctx.input.last_device == engine::input::Device::Mouse && ctx.input.mouse_inside).then(|| ctx.mouse_ui());
     for (k, (&(p, s), name)) in l.tabs.iter().zip(tabs).enumerate() {
         let on = k == tab;
-        list.rect(white, p, s, with_alpha(BACK, if on { 0.95 } else { 0.7 }));
+        let hot = !on && mouse.is_some_and(|m| inside(m, p, s));
+        list.rect(white, p, s, with_alpha(BACK, if on || hot { 0.95 } else { 0.7 }));
         if on && on_tabs {
             focus_frame(list, ctx, p, s);
         } else if on {
             frame_rect(list, white, p, s, with_alpha(GOLD, 0.9));
+        } else if hot {
+            list.rect(white, p, s, [1.0, 1.0, 1.0, 0.08]);
+            frame_rect(list, white, p, s, with_alpha(SOFT, 0.7));
         }
         list.probe_panel(p, s, "onglet");
         let lines = wrap(main, name, s.x - 8.0, 1.0);
         let shown = if lines.len() > 1 { format!("{}…", lines[0]) } else { name.clone() };
-        text(list, main, &shown, Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+        let ink = if on { GOLD } else if hot { WHITE } else { SOFT };
+        text(list, main, &shown, Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, ink, Align::Center);
     }
     for &(k, p, s) in &l.rows {
         let r = &rows[k];

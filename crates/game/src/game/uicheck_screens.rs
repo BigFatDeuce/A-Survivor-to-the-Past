@@ -9,6 +9,8 @@ impl Game {
         use crate::uicheck::{Report, VIEWS};
         let real_view = ctx.view;
         let c = self.content.clone();
+        // Options : libelle le plus long du mode performances (« ... 30 FPS »)
+        self.settings.perf = 2;
         // monde rempli au maximum : 6 armes, 6 objets, gros compteurs, boss
         let mut picks = 0;
         for k in 0..c.weapons.len() as u16 {

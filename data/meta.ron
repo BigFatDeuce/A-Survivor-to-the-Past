@@ -36,7 +36,7 @@
         (id: "fairy2",  icon: "icon_fairy_bottle", cost: 2500, effect: Revive, requires: Some("fairy")),
         (id: "wisdom",  icon: "icon_blue_potion",  cost: 1200, effect: Xp(0.15)),
         (id: "healing", icon: "icon_heart",        cost: 900,  effect: Heal(0.5)),
-        // 1.0 : bonus permanents de la Grande Fee (degats, recharge, +1 projectile)
+        // 1.0 : bonus permanents de la Grande Fee (puissance, recharge, +1 projectile)
         (id: "power",   icon: "icon_red_potion",   cost: 3000,  effect: Stat(Might, 0.1)),
         (id: "haste",   icon: "icon_half_magic",   cost: 4000,  effect: Stat(Cooldown, -0.1)),
         (id: "plenty",  icon: "icon_green_potion", cost: 15000, effect: Stat(Amount, 1.0)),

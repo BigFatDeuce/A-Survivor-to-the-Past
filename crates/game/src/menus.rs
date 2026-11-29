@@ -1753,7 +1753,7 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
                 }
             }
             Opt::Perf => {
-                let s = lang.get(["ui.off", "ui.perf.60", "ui.perf.30"][v.perf.min(2) as usize]);
+                let s = lang.get(["ui.off", "ui.perf.60", "ui.perf.30", "ui.perf.fx"][v.perf.min(3) as usize]);
                 text(list, main, s, Vec2::new(right, y), 1.0, WHITE, Align::Right);
             }
             Opt::Fullscreen => {

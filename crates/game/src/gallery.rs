@@ -517,7 +517,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
         list.rect(white, pp + Vec2::new(4.0 + x, 5.0 + k as f32 * 5.0), Vec2::new(8.0, 1.0), [0.6, 0.8, 1.0, 0.35]);
     }
     let fams = trophies::families(content, meta, p);
-    for w in room.wings.iter().filter(|w| (o.y + w.top).clamp(-4.0, view.y - 44.0) == o.y + w.top) {
+    for w in room.wings.iter().filter(|w| (o.y + w.top).clamp(-4.0, view.y - 52.0) == o.y + w.top) {
         let got = w.items.iter().filter(|&&e| owned(content, p, &fams, e)).count();
         let title = format!("{}  {got}/{}", wing_title(lang, w.kind), w.total);
         text(list, main, &title, o + Vec2::new(cx, w.top + 8.0), 1.0, GOLD, Align::Center);
@@ -544,7 +544,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
             }
             continue;
         }
-        if at.y < -4.0 || at.y - 40.0 > view.y - 30.0 {
+        if at.y < -4.0 || at.y - 40.0 > view.y - 38.0 {
             continue;
         }
         let shown = seen(content, p, e);
@@ -562,6 +562,13 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
         list.rect(white, at + Vec2::new(-10.0, 2.0), Vec2::new(20.0, 1.0), [0.0, 0.0, 0.0, 0.4]);
         if near == Some(e) {
             frame_rect(list, white, at + Vec2::new(-12.0, -9.0), Vec2::new(24.0, 13.0), with_alpha(GOLD, 0.9));
+        }
+        // figurine achetee : petit badge dore sur la face du socle
+        if matches!(e, Exhibit::Figurine(k) if p.figurines.contains(&content.enemy_ids[k])) {
+            let b = at + Vec2::new(4.0, -5.0);
+            list.rect(white, b, Vec2::new(5.0, 5.0), [0.2, 0.12, 0.02, 1.0]);
+            list.rect(white, b + Vec2::ONE, Vec2::new(3.0, 3.0), GOLD);
+            list.rect(white, b + Vec2::ONE, Vec2::ONE, [1.0, 0.97, 0.75, 1.0]);
         }
         let Some(a) = (shown != Shown::Hidden).then(|| anim(content, room, vis, atlas, &fams, e)).flatten() else {
             // pas encore decouvert : un drap sombre sur le socle
@@ -582,13 +589,13 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
         Some(e) => label(content, meta, p, lang, room, e),
         None => (lang.get("ui.gallery").to_string(), lang.get("ui.gallery_hint").to_string()),
     };
-    let h = 30.0;
+    let h = 38.0;
     // le bandeau couvre la salle (verification des ecrans : ce qui passe dessous est cache)
     list.probe_layer();
     list.rect(white, Vec2::new(0.0, view.y - h), Vec2::new(view.x, h), [0.02, 0.01, 0.05, 0.85]);
     list.rect(white, Vec2::new(0.0, view.y - h), Vec2::new(view.x, 1.0), with_alpha(GOLD, 0.6));
-    text(list, main, &a, Vec2::new(view.x * 0.5, view.y - h + 4.0), 1.0, if near.is_some() { GOLD } else { WHITE }, Align::Center);
-    text(list, main, &b, Vec2::new(view.x * 0.5, view.y - h + 16.0), 1.0, SOFT, Align::Center);
+    text(list, main, &a, Vec2::new(view.x * 0.5, view.y - h + 5.0), 1.0, if near.is_some() { GOLD } else { WHITE }, Align::Center);
+    text(list, main, &b, Vec2::new(view.x * 0.5, view.y - h + 18.0), 1.0, SOFT, Align::Center);
 }
 
 fn draw_link(list: &mut DrawList, atlas: &Atlas, room: &Room, o: Vec2, side_left: bool) {

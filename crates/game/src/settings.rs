@@ -56,10 +56,15 @@ pub struct Settings {
     /// Zoom en partie : 0 = vue normale (la plus large), 1 a 3 = plus pres (`game::ZOOMS`).
     #[serde(default)]
     pub zoom: u8,
-    /// Mode performances : 0 = non, 1 = rendu a la resolution du jeu (60 images/s), 2 = idem a 30 images/s.
+    /// Mode performances : 0 = non, 1 = effets reduits + rendu a la resolution du jeu (60 images/s),
+    /// 2 = idem a 30 images/s, 3 = effets reduits seulement (valeur ajoutee en 1.0.1 : les reglages gardent leur sens).
+    /// Ordre dans les Options : `PERF_ORDER`.
     #[serde(default)]
     pub perf: u8,
 }
+
+/// Valeurs du mode performances dans l'ordre des Options : non, effets reduits, puis 60 et 30 images/s.
+pub const PERF_ORDER: [u8; 4] = [0, 3, 1, 2];
 
 impl Default for Settings {
     fn default() -> Self {

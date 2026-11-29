@@ -2317,7 +2317,9 @@ impl Game {
                 ctx.set_fullscreen(s.fullscreen);
             }
             Opt::Perf => {
-                s.perf = (s.perf as i32 + step).rem_euclid(3) as u8;
+                let order = crate::settings::PERF_ORDER;
+                let k = order.iter().position(|&v| v == s.perf).unwrap_or(0) as i32;
+                s.perf = order[(k + step).rem_euclid(order.len() as i32) as usize];
                 ctx.perf = s.perf;
             }
             Opt::Updates => {
