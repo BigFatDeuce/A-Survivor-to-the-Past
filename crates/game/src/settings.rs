@@ -41,7 +41,7 @@ pub struct Settings {
     pub sfx: f32,
     #[serde(default)]
     pub fullscreen: bool,
-    /// Filtre video (aucun par defaut ; l'ecran titre n'en a jamais).
+    /// Filtre video (aucun par defaut), applique a tous les ecrans, titre compris.
     #[serde(default)]
     pub video: VideoFilter,
     /// Format d'image : large ou 4:3.

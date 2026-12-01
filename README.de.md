@@ -17,7 +17,7 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 
 - **10 Stages** von der Hyrule-Ebene bis zur Pyramide der Macht, jede mit eigenem Wetter, eigener Musik, Zwischenboss und Boss — bis zu Agahnim und Ganon
 - **358 spielbare Figuren** aus sechs Universen, freigeschaltet durch Erfolge oder mit roten Rubinen gekauft
-- **18 Waffen**, das **Master-Schwert** und **12 passive Gegenstände**, mit ihren **Fusionen**
+- **19 Waffen**, das **Master-Schwert** und **13 passive Gegenstände**, mit ihren **Fusionen**
 - **Fortschritt zwischen den Läufen**: Laden in Kakariko, Segen der Großen Fee, Relikte, 4 Schwierigkeitsgrade und Ganons Siegel
 - **Online-Koop für 2 bis 4 Spieler** und eine **Weltrangliste**, solo und im Koop
 - Sammlung, Galerie und 59 Trophäen, 5 lokale Profile, Online-Spielstand für mehrere Geräte

@@ -104,7 +104,7 @@ pub struct WeaponSlot {
     pub cd: f32,
     /// Caracteristiques effectives (niveau + statistiques du joueur).
     pub stats: WeaponStats,
-    /// Orbite : temps actif restant et angle.
+    /// Orbite : temps actif restant et angle. Flute : `phase` = secondes avant la prochaine petite fee.
     pub active: f32,
     pub phase: f32,
 }

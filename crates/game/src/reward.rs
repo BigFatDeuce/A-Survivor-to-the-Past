@@ -40,7 +40,7 @@ pub const BLESSINGS: [(Stat, f32); 11] = [
 /// Ameliorations speciales : degats, zone, recharge ; un projectile de plus pour les armes qui tirent.
 fn roll_boost(world: &World, slot: usize, rng: &mut Rng) -> WeaponBoost {
     let kind = world.content.weapons[world.weapons[slot].id as usize].kind;
-    let shoots = matches!(kind, WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Lob | WeaponKind::Orbit | WeaponKind::Pillars | WeaponKind::Bees | WeaponKind::Tornado);
+    let shoots = matches!(kind, WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Lob | WeaponKind::Orbit | WeaponKind::Pillars | WeaponKind::Bees | WeaponKind::Tornado | WeaponKind::Flyby);
     let n = if shoots { 4 } else { 3 };
     match rng.below(n) {
         0 => WeaponBoost { damage: 0.3, ..Default::default() },

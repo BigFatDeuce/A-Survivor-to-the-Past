@@ -576,6 +576,68 @@ def centered(img, axis, half):
 AXES = {"down": 17, "side": 16, "up": 10}  # colonne du milieu du corps (entre les jambes)
 
 
+def body_shift(img, ref, hip=30):
+    """Decalage entier (dy, dx) du haut du corps (lignes < hip de ref) entre ref et img."""
+    best, arg = None, (0, 0)
+    ra = ref[:hip, ..., 3] > 0
+    for dy in range(-3, 4):
+        for dx in range(-5, 6):
+            sh = np.zeros_like(img[..., 3] > 0)
+            y0, y1 = max(0, -dy), min(hip, img.shape[0] - dy)
+            x0, x1 = max(0, -dx), min(img.shape[1], img.shape[1] - dx)
+            sh = (img[y0 + dy:y1 + dy, x0 + dx:x1 + dx, 3] > 0) != ra[y0:y1, x0:x1]
+            cost = sh.sum() + abs(dy) + abs(dx)
+            if best is None or cost < best:
+                best, arg = cost, (dy, dx)
+    return arg
+
+
+def shrink(img, ax, ref=None, num=2, den=3, hip=37):
+    """Reduit une pose a num/den (le sprite de face d'origine fait 44 pixels de haut, les autres
+    personnages 24 a 28). Chaque pixel source vote pour une case de sortie (ancree en bas et sur l'axe ax
+    du corps) ; la case prend la couleur majoritaire des pixels opaques s'ils couvrent au moins 40 %
+    de la case. Pour que l'animation ne scintille pas, le haut du corps d'une pose est echantillonne comme
+    celui de la pose de reference ref (son decalage entier est retire avant le vote et remis, arrondi,
+    apres) ; les jambes (lignes >= hip) restent sur la grille du sol. Puis le bord de la silhouette
+    repasse au contour (noir, eclairci par outline()). Rend (image, nouvel axe)."""
+    H, W = img.shape[:2]
+    dy, dx = body_shift(img, ref) if ref is not None else (0, 0)
+    oy_off, ox_off = round(dy * num / den), round(dx * num / den)
+    ax2 = W
+    oh = (H * num + den - 1) // den
+    ow = 2 * W
+
+    def bin_of(y, x):
+        oy = oh - 1 - ((H - 1 - y) * num) // den
+        ox = ax2 + ((x - ax) * num) // den if x >= ax else ax2 - ((ax - x) * num + den - 1) // den
+        return oy, ox
+
+    votes = {}
+    for y in range(H):
+        for x in range(W):
+            if y - dy < hip:
+                oy, ox = bin_of(y - dy, x - dx)
+                oy, ox = oy + oy_off, ox + ox_off
+            else:
+                oy, ox = bin_of(y, x)
+            if 0 <= oy < oh:
+                votes.setdefault((oy, ox), []).append(tuple(img[y, x]) if img[y, x, 3] else None)
+    o = np.zeros((oh, ow, 4), np.uint8)
+    for (oy, ox), v in votes.items():
+        solid = [c for c in v if c is not None]
+        eye = [c for c in solid if c[:3] == PAL["f"]]
+        if eye:
+            o[oy, ox] = eye[0]  # l'oeil (1 pixel cyan) passe avant tout, sinon le visage s'efface
+        elif solid and len(solid) * 5 >= len(v) * 2:
+            # majorite ; a egalite, la plus claire
+            o[oy, ox] = max(set(solid), key=lambda c: (solid.count(c), sum(int(t) for t in c[:3])))
+    a = o[..., 3] > 0
+    pa = np.pad(a, 1)
+    edge = a & ~(pa[2:, 1:-1] & pa[:-2, 1:-1] & pa[1:-1, 2:] & pa[1:-1, :-2])
+    o[edge, :3] = 0
+    return o, ax2
+
+
 def sheet(name, rows):
     """Planche Derived - <name>.png : les 12 poses cote a cote, + le bloc RON."""
     cells, spec = [], {}
@@ -628,7 +690,12 @@ def gif(path, sets):
 
 if __name__ == "__main__":
     red = fronts()
-    rows = walks(red)
+    rows = {}
+    for d, (idle, run) in walks(red).items():
+        si, axis = shrink(idle, AXES[d])
+        ref = run[0] if d == "side" else idle  # de profil, toute la course est penchee : reference = 1re pose
+        rows[d] = (si, [shrink(f, AXES[d], ref)[0] for f in run])
+        AXES[d] = axis
     blocks, sets = [], []
     for name, cols in SKINS.items():
         f, blk, cells = sheet(name, {d: (recolor(i, cols), [recolor(x, cols) for x in v]) for d, (i, v) in rows.items()})

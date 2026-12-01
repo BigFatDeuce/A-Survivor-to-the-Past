@@ -75,4 +75,14 @@
             [(Speed, 0.2), (MoveSpeed, 0.06)],
         ],
     ),
+    // 1.0.3 : la cocotte suit le joueur (dessinee par le jeu) ; partenaire de la Flute
+    "cucco": (
+        icon: "icon_cucco",
+        levels: [
+            [(Luck, 0.07), (Magnet, 0.2)],
+            [(Luck, 0.07), (Magnet, 0.2)],
+            [(Luck, 0.07), (Magnet, 0.2)],
+            [(Luck, 0.14), (Magnet, 0.4)],
+        ],
+    ),
 }

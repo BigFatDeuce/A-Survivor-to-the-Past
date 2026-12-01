@@ -140,6 +140,9 @@
         "zol":               (max_voices: 2, min_interval: 0.2, volume: 0.28, pitch_jitter: 0.08),
         // 0.6.1 : arpege montant joyeux pour les choix importants
         "heart_container_1": (max_voices: 1, min_interval: 0.3, volume: 0.5, pitch_jitter: 0.0),
+        // 1.0.3 : oiseau de la Flute, copie du battement d'ailes de la Plume de Roc, a mi-volume (entre
+        // l'arc et l'epee) et une seule voix, meme avec trois oiseaux
+        "bird_flap":         (max_voices: 1, min_interval: 0.5, volume: 0.45, pitch_jitter: 0.05),
     },
     // Evenement du jeu -> effets (un tirage au hasard si plusieurs).
     events: {
@@ -241,6 +244,8 @@
         // 0.9.1 : flute adoucie (aigus coupes, fondus : research/tools/soft_flute.sh), a mi-volume
         "ocarina":       ["flute_soft"],
         "din_fire":      ["fire"],
+        // 1.0.3 : Flute, un battement d'ailes discret plutot qu'un air de plus (l'Ocarina joue deja la flute)
+        "flute":         ["bird_flap"],
         // 0.5
         "encounter":     ["secret"],
         // une fusion est proposee au choix de niveau (jingle des secrets d'A Link to the Past)

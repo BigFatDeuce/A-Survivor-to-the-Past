@@ -225,6 +225,16 @@ pub(super) struct CoopRules {
     pub kw: f32,
 }
 
+/// Cocotte qui suit un joueur (affichage seulement).
+#[derive(Clone, Copy)]
+struct Cucco {
+    pos: Vec2,
+    flip: bool,
+    moving: bool,
+    flying: bool,
+    t: f32,
+}
+
 pub struct Game {
     opts: Options,
     content: Content,
@@ -247,6 +257,8 @@ pub struct Game {
     debug: bool,
     rupee_chain: u32,
     rupee_chain_t: f32,
+    /// Cocotte (objet passif) qui suit chaque joueur qui la possede (0 = joueur local, puis les allies).
+    cucco: Vec<Option<Cucco>>,
     low_hp_t: f32,
     ghost_t: f32,
     /// Petits nuages de poussiere sous les pas.
@@ -469,6 +481,7 @@ impl Game {
             frame_dt: 0.0,
             rupee_chain: 0,
             rupee_chain_t: 0.0,
+            cucco: Vec::new(),
             low_hp_t: 0.0,
             ghost_t: 0.0,
             dust_t: 0.0,
@@ -1637,6 +1650,11 @@ impl Game {
                         self.hud.banner(&s, rgb(150, 230, 150), 2.0);
                         self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 120.0, 0.5, rgb(150, 230, 150));
                     }
+                    // petite fee du Grand Envol : un coeur, sans bandeau ni eclair
+                    PickupKind::Fairy if value > 0 => {
+                        self.sfx(ctx, "heart");
+                        self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 22.0, 0.35, rgb(255, 170, 230));
+                    }
                     PickupKind::Fairy => {
                         self.sfx(ctx, "fairy_pickup");
                         self.sfx(ctx, "fairy");
@@ -2256,8 +2274,8 @@ impl Game {
                 }
             }
         }
-        let bare = matches!(self.state, State::Title { .. } | State::About { .. });
-        let want = if bare { VideoFilter::None } else { self.settings.video };
+        // le filtre choisi s'applique partout, ecran titre compris
+        let want = self.settings.video;
         if ctx.video != want {
             ctx.set_video(want, ctx.aspect);
         }
@@ -4442,6 +4460,39 @@ impl Game {
         list.set(Space::World, Blend::Alpha);
     }
 
+    /// Cocotte : suit chaque joueur qui la possede, a quelques pas derriere lui (decor seulement, aucun effet
+    /// sur la partie ; ses bonus sont ceux de l'objet).
+    fn update_cucco(&mut self, dt: f32) {
+        let w = &self.world;
+        let id = w.content.passive_ids.iter().position(|p| p == "cucco");
+        let heroes = std::iter::once((&w.player, &w.passives[..])).chain(w.others.iter().map(|h| (&h.player, &h.passives[..])));
+        let want: Vec<Option<Vec2>> =
+            heroes.map(|(p, ps)| (p.alive && id.is_some_and(|id| ps.iter().any(|s| s.id as usize == id))).then_some(p.pos)).collect();
+        self.cucco.resize(want.len(), None);
+        for (c, target) in self.cucco.iter_mut().zip(want) {
+            let Some(pp) = target else {
+                *c = None;
+                continue;
+            };
+            let k = c.get_or_insert(Cucco { pos: pp + Vec2::new(-14.0, 2.0), flip: false, moving: false, flying: false, t: 0.0 });
+            let d = pp + Vec2::new(0.0, 2.0) - k.pos;
+            let len = d.length();
+            if len > 220.0 {
+                // teleportation, nouvelle carte : elle reapparait a cote
+                k.pos = pp + Vec2::new(-14.0, 2.0);
+                continue;
+            }
+            k.moving = len > 18.0;
+            k.flying = len > 56.0 || (k.flying && len > 24.0);
+            if k.moving {
+                let sp = 50.0 + (len - 18.0) * 3.0;
+                k.pos += d / len * (sp * dt).min(len - 18.0);
+                k.flip = d.x < 0.0;
+                k.t += dt;
+            }
+        }
+    }
+
     fn draw_world(&mut self, ctx: &Ctx, alpha: f32, list: &mut DrawList, cam: Vec2) {
         let atlas = &ctx.atlas;
         let w = &self.world;
@@ -4518,6 +4569,9 @@ impl Game {
                 let gp = p.prev.lerp(p.pos, alpha) + Vec2::new(0.0, 4.0);
                 list.frame(shadow, gp, &sh.scale(Vec2::new(0.75, 1.0)));
             }
+            if p.kind == ProjKind::Bird {
+                list.frame(shadow, p.prev.lerp(p.pos, alpha) + Vec2::new(0.0, 6.0), &sh.scale(Vec2::new(0.75, 1.0)));
+            }
         }
         for s in &w.shots {
             if s.lob {
@@ -4551,9 +4605,11 @@ impl Game {
                 // objet rare : flotte et brille
                 pos.y -= (3.0 + 2.0 * (rt * 4.0 + i as f32).sin()).round();
                 let glow = 0.35 + 0.3 * (rt * 6.0).sin();
-                list.frame(f, pos, &Params::default());
+                // petite fee du Grand Envol (un coeur) : plus petite que la fee du decor
+                let base = Params::default().scale(Vec2::splat(if pk.value[i] > 0 { 0.75 } else { 1.0 }));
+                list.frame(f, pos, &base);
                 list.set(Space::World, Blend::Add);
-                list.frame(f, pos, &Params::default().color([1.0, 1.0, 0.8, glow]));
+                list.frame(f, pos, &base.color([1.0, 1.0, 0.8, glow]));
                 for s in 0..3 {
                     let a = rt * 3.0 + s as f32 * TAU / 3.0;
                     let q = pos - Vec2::new(0.0, f.h as f32 * 0.5) + Vec2::new(a.cos() * 11.0, a.sin() * 5.0);
@@ -4608,6 +4664,14 @@ impl Game {
 
         // images remanentes du dash (sous les personnages)
         self.juice.draw_under(list, atlas, &white);
+        // cocotte : trottine derriere le joueur, vole quand elle est distancee
+        for c in self.cucco.iter().flatten() {
+            list.frame(shadow, c.pos, &sh.scale(Vec2::new(0.6, 1.0)));
+            let anim = self.vis.cucco[c.flying as usize];
+            let lift = if c.flying { 6.0 } else { 0.0 };
+            let f = atlas.frame(anim, if c.moving { c.t } else { 0.0 });
+            list.frame(f, c.pos - Vec2::new(0.0, lift), &Params::default().flip(c.flip));
+        }
         // sorts de zone : moitie arriere sous les personnages, autour de chaque joueur (allies compris)
         for (weapons, pp) in std::iter::once((&w.weapons[..], w.player.prev.lerp(w.player.pos, alpha))).chain(w.others.iter().map(|h| (&h.weapons[..], h.player.prev.lerp(h.player.pos, alpha)))) {
             for ws in weapons {
@@ -4856,6 +4920,14 @@ impl Game {
                 }
                 ProjKind::Homing => {
                     list.frame(f, pos, &prm.flip(p.vel.x < 0.0));
+                }
+                ProjKind::Bird => {
+                    // l'oiseau vole au-dessus de la ligne qu'il frappe (son ombre la suit au sol), sans pivoter
+                    let mut prm = Params::default().flip(p.vel.x < 0.0);
+                    if let Some(tint) = wv.tint {
+                        prm = prm.flash(tint, 0.45);
+                    }
+                    list.frame(f, pos - Vec2::new(0.0, 10.0), &prm);
                 }
                 ProjKind::Tornado => {
                     // tornade : grains en spirale, plus larges en haut (cone), qui tournent
@@ -5624,6 +5696,7 @@ impl GameTrait for Game {
         }
         self.juice.update(dt * ctx.time_scale, dt);
         self.hud.update(dt, &self.world);
+        self.update_cucco(dt * ctx.time_scale);
         self.rupee_chain_t -= dt * ctx.time_scale;
         if self.rupee_chain_t <= 0.0 {
             self.rupee_chain = 0;

@@ -2,6 +2,7 @@
 //! orbites, explosions. Toutes les touches passent par `World::strike`.
 use crate::defs::{StatusDef, WeaponKind};
 use crate::horde::{SLOT_MISC, SLOT_ZONE};
+use crate::pickups::PickupKind;
 use crate::world::{Event, PlayerInput, Swing, World, DT};
 use glam::Vec2;
 use std::f32::consts::{PI, TAU};
@@ -21,7 +22,15 @@ pub enum ProjKind {
     Homing,
     /// Tornade : erre lentement en ondulant, traverse tout (Ocarina) ; `flight` = phase de l'ondulation.
     Tornado,
+    /// Oiseau de la Flute : ligne droite d'un bord de l'ecran a l'autre, traverse tout ; `blast` = soin de
+    /// la petite fee qu'il lache en passant a hauteur du joueur (0 = aucune).
+    Bird,
 }
+
+/// Grand Envol : une petite fee au plus toutes les `FAIRY_EVERY` s, qui rend `FAIRY_HEAL` pv (un coeur),
+/// lachee seulement si le joueur est blesse.
+pub const FAIRY_EVERY: f32 = 25.0;
+pub const FAIRY_HEAL: f32 = 10.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Projectile {
@@ -179,6 +188,10 @@ impl World {
                 ws.phase = (ws.phase + w.stats.speed * DT) % TAU;
                 ws.active = (ws.active - DT).max(0.0);
             }
+            if kind == WeaponKind::Flyby {
+                // phase = secondes avant la prochaine petite fee
+                self.weapons[slot].phase = (self.weapons[slot].phase - DT).max(0.0);
+            }
             self.weapons[slot].cd -= DT;
             if self.weapons[slot].cd > 0.0 {
                 continue;
@@ -200,6 +213,7 @@ impl World {
                 WeaponKind::Bees => self.fire_bees(slot),
                 WeaponKind::Jump => self.fire_jump(slot),
                 WeaponKind::Tornado => self.fire_tornadoes(slot),
+                WeaponKind::Flyby => self.fire_flyby(slot),
             };
             if fired {
                 self.weapons[slot].cd = w.stats.cooldown;
@@ -564,6 +578,40 @@ impl World {
         true
     }
 
+    /// Flute : l'oiseau entre par un bord de l'ecran sur la ligne d'un ennemi et le traverse en entier.
+    /// Plusieurs oiseaux : un ennemi chacun ; fusion (`fan`) : tous ensemble en eventail (`arc` degres
+    /// d'ecart) autour du meme ennemi, celui du milieu lache une petite fee si le joueur est blesse.
+    fn fire_flyby(&mut self, slot: usize) -> bool {
+        let w = self.weapons[slot];
+        let def = &self.content.weapons[w.id as usize];
+        let (range, fan, spread) = (def.range, def.fan, def.arc.to_radians());
+        let n = w.stats.amount.max(1) as usize;
+        let targets = self.random_enemies(range, if fan { 1 } else { n });
+        if targets.is_empty() {
+            return false;
+        }
+        let side = if self.rng.f() < 0.5 { -1.0 } else { 1.0 };
+        let half = self.view_half.x + 24.0;
+        let (px, hurt) = (self.player.pos.x, self.player.hp < self.player.max_hp);
+        let birds = if fan { n } else { targets.len() };
+        for k in 0..birds {
+            // centre de touche (pos + 6) sur les pieds de l'ennemi vise
+            let t = self.horde.pos[targets[if fan { 0 } else { k }]] - Vec2::new(0.0, 6.0);
+            let a = if fan { (k as f32 - (n - 1) as f32 * 0.5) * spread } else { 0.0 };
+            let dir = Vec2::from_angle(a).rotate(Vec2::new(side, 0.0));
+            let start = t - dir * ((t.x - (px - side * half)) / dir.x);
+            let mut p = self.base_projectile(slot, start, dir * w.stats.speed, ProjKind::Bird);
+            p.pierce = u32::MAX;
+            p.life = 2.0 * half / dir.x.abs() / w.stats.speed.max(1.0);
+            if fan && k == n / 2 && hurt && self.weapons[slot].phase <= 0.0 {
+                p.blast = FAIRY_HEAL;
+                self.weapons[slot].phase = FAIRY_EVERY;
+            }
+            self.projectiles.push(p);
+        }
+        true
+    }
+
     /// Bombos : colonnes de feu sur des ennemis a l'ecran, en cascade.
     fn fire_pillars(&mut self, slot: usize) -> bool {
         let w = self.weapons[slot];
@@ -789,6 +837,18 @@ impl World {
                     p.vel = Vec2::from_angle(ang(p.vel) + a) * p.vel.length();
                     p.pos += p.vel * DT;
                     p.rot += 9.0 * DT;
+                    if p.age >= p.life {
+                        p.dead = true;
+                    }
+                }
+                ProjKind::Bird => {
+                    p.pos += p.vel * DT;
+                    let px = self.player.pos.x;
+                    if p.blast > 0.0 && (p.prev.x - px) * (p.pos.x - px) <= 0.0 {
+                        let pos = p.pos + Vec2::new(0.0, 6.0);
+                        self.pickups.spawn(PickupKind::Fairy, p.blast as u32, pos, Vec2::ZERO, 50.0);
+                        p.blast = 0.0;
+                    }
                     if p.age >= p.life {
                         p.dead = true;
                     }

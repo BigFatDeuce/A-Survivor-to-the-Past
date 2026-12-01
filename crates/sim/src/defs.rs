@@ -168,6 +168,8 @@ pub enum WeaponKind {
     Jump,
     /// Tornades qui errent lentement et traversent les ennemis (Ocarina).
     Tornado,
+    /// Oiseau qui traverse l'ecran en ligne droite sur la ligne d'un ennemi (Flute).
+    Flyby,
 }
 
 /// Effet d'etat inflige au contact.

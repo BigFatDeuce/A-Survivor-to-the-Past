@@ -6,7 +6,7 @@
 //            Orbit, Pillars (colonnes sur l'ecran), Storm (tout l'ecran),
 //            Aura (nuage autour du joueur), Somaria (bloc qui eclate en rayons : beam + rays),
 //            Bees (projectiles qui poursuivent les ennemis), Jump (saut invincible + onde de choc),
-//            Tornado (tornades qui errent). fan: true = projectiles en eventail ; tint = teinte de l'effet.
+//            Tornado (tornades qui errent), Flyby (oiseau qui traverse l'ecran). fan: true = projectiles en eventail ; tint = teinte de l'effet.
 // chain: true dessine une chaine entre le joueur et le projectile (grappin).
 // Evolution : arme au niveau max + objet passif possede -> l'arme evoluee, dans un coffre.
 //
@@ -392,5 +392,29 @@
         base: (damage: 40.0, cooldown: 2.6, area: 120.0, knockback: 200.0, crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Burn(dps: 12.0, time: 3.0)),
         zone: Some((radius: 14.0, time: 1.5, dps: 10.0)),
+    ),
+    // 1.0.3 : Flute (disponible des le debut) et sa fusion avec la Cocotte. L'oiseau traverse l'ecran
+    // sur la ligne d'un ennemi (range = distance de cet ennemi) ; area = rayon de touche, speed = vitesse
+    // de vol (la duree du vol en decoule). Grand Envol : trois oiseaux en eventail (arc = degres d'ecart)
+    // et une petite fee d'un coeur au plus toutes les 25 s, si le joueur est blesse (sim/arsenal.rs).
+    "flute": (
+        kind: Flyby, icon: "icon_flute", sprite: "fx_flute_bird", sfx: "flute",
+        base: (damage: 10.0, cooldown: 3.0, amount: 1, area: 10.0, speed: 260.0,
+               pierce: 0, knockback: 70.0, hit_interval: 0.5),
+        range: 200.0,
+        levels: [
+            [Amount(1)],
+            [Damage(4.0)],
+            [Cooldown(-0.12)],
+            [Amount(1), Damage(6.0), Area(0.2)],
+        ],
+        evolution: Some((passive: "cucco", into: "great_flight")),
+    ),
+    "great_flight": (
+        kind: Flyby, icon: "icon_great_flight", sprite: "fx_flute_bird", sfx: "flute", evolved: true, fan: true,
+        tint: Some((1.0, 0.92, 0.7)),
+        base: (damage: 26.0, cooldown: 2.6, amount: 3, area: 12.0, speed: 300.0,
+               pierce: 0, knockback: 90.0, hit_interval: 0.5, crit_chance: 0.1, crit_mult: 2.0),
+        arc: 14.0, range: 220.0,
     ),
 }

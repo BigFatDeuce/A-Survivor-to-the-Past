@@ -68,7 +68,7 @@ T = {
             ("ui.gallery", "La salle de la collection : Link s'y promène parmi trophées, armes, objets, figurines et statues."),
             ("ui.exploits", "Trophées (bronze, argent, or) et statistiques du joueur actif."),
             ("ui.scores", "Les meilleurs scores de chaque stage : les vôtres, ceux des autres joueurs, le monde."),
-            ("ui.options", "Son, image, filtres rétro, mode performances, langue, commandes, mises à jour et sauvegarde."),
+            ("ui.options", "Son, image, filtres rétro (écran titre compris), mode performances (quatre réglages), langue, commandes, mises à jour et sauvegarde."),
             ("ui.about", "Crédits et liens (site, Discord, code source), et le générique de fin à revoir."),
         ],
         players_h="L'écran des joueurs",
@@ -209,7 +209,7 @@ T = {
         # 6. Personnages
         ch_chars="6. Les personnages",
         chars_intro="Chaque personnage a ses forces, ses faiblesses et son arme de départ. Les autres se débloquent en jouant. "
-                    "Voici la troupe faite main ; plus de 300 autres, venus des sprites du A Link to the Past Randomizer, "
+                    "Voici 20 des 358 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
                     "se rangent par univers (gauche / droite sur le nom de l'univers, en haut de la grille) : certains se "
                     "débloquent par des exploits, les autres s'achètent à la boutique (onglet Personnages), comme "
                     "l'équipe de *Clair Obscur: Expedition 33*.",
@@ -248,7 +248,7 @@ T = {
                 "argent, or : victoires, boss, collections...) et les statistiques. Dans les Options, la Sauvegarde "
                 "exporte toute la progression sous forme de code texte, à recoller sur un autre ordinateur ou dans "
                 "le navigateur, ou **lie vos appareils** en ligne : un code de 6 lettres partage la même progression "
-                "entre ordinateur, téléphone et navigateur.",
+                "entre ordinateur, téléphone et navigateur. Avant de désactiver la sauvegarde en ligne, l'onglet Sauvegarde explique ce qui se passe : la copie en ligne est effacée, les appareils liés ne se synchronisent plus, et chacun garde sa progression.",
         # 9. Score et classements
         ch_scores="9. Score et classements",
         score_h="Le score",
@@ -290,6 +290,7 @@ T = {
         # 11. Conseils
         ch_tips="11. Conseils de survivant",
         tips=[
+            "La **Flûte** peut être proposée dès la première partie : son oiseau balaie toute une ligne d'ennemis. Fusionnée avec la **Cocotte**, elle devient le **Grand Envol** : trois oiseaux, et de temps en temps une petite fée qui rend un cœur si vous êtes blessé.",
             "Ne restez jamais immobile : tournez autour de la horde plutôt que de la traverser.",
             "Le dash rend invulnérable un court instant : gardez-le pour sortir d'un encerclement.",
             "Cherchez les fusions en rose : une arme évoluée change une partie.",
@@ -368,7 +369,7 @@ T = {
             ("ui.gallery", "The collection room: Link walks among trophies, weapons, items, figurines and statues."),
             ("ui.exploits", "Trophies (bronze, silver, gold) and statistics of the active player."),
             ("ui.scores", "The best scores of every stage: yours, the other players', the world's."),
-            ("ui.options", "Sound, video, retro filters, performance mode, language, controls, updates and save."),
+            ("ui.options", "Sound, video, retro filters (title screen included), performance mode (four settings), language, controls, updates and save."),
             ("ui.about", "Credits and links (website, Discord, source code), and the end credits to watch again."),
         ],
         players_h="The players screen",
@@ -498,7 +499,7 @@ T = {
         evos_cols=("Weapon", "Item", "Evolution"),
         ch_chars="6. Characters",
         chars_intro="Each character has strengths, weaknesses and a starting weapon. The others unlock as you play. "
-                    "Here is the hand-made cast; more than 300 others, from the A Link to the Past Randomizer sprites, "
+                    "Here are 20 of the 358 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
                     "are sorted by universe (left / right on the universe name, above the grid): some unlock through "
                     "feats, the rest are bought in the shop (Characters tab), like the *Clair Obscur: Expedition 33* "
                     "party.",
@@ -534,7 +535,7 @@ T = {
                 "plinth to open its card (dash to cross the room faster); the Great Fairy, at the back, shows your progress. Achievements gather the trophies (bronze, silver, gold: "
                 "wins, bosses, collections...) and the statistics. In the Options, Save exports all progress "
                 "as a text code, to paste on another computer or in the browser, or **links your devices** online: a "
-                "6-letter code shares the same progress between computer, phone and browser.",
+                "6-letter code shares the same progress between computer, phone and browser. Before you turn online save off, the Save tab explains what happens: the online copy is deleted, linked devices stop syncing, and each one keeps its progress.",
         ch_scores="9. Score and Leaderboards",
         score_h="The score",
         score=[
@@ -572,6 +573,7 @@ T = {
         boss_tag="Boss",
         ch_tips="11. Survivor's Tips",
         tips=[
+            "The **Flute** can be offered from your very first run: its bird sweeps a whole line of enemies. Fused with the **Cucco**, it becomes **Great Flight**: three birds, and now and then a small fairy that restores a heart if you are hurt.",
             "Never stand still: circle around the horde rather than cutting through it.",
             "The dash makes you invulnerable for a moment: keep it to escape when surrounded.",
             "Look for pink fusions: an evolved weapon changes a run.",

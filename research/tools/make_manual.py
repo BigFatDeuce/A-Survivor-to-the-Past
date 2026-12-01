@@ -75,13 +75,22 @@ def passives():
     return [dict(id=pid, icon=field(b, "icon")) for pid, b in blocks(read("data/passives.ron"))]
 
 
+# 20 personnages presentes par le manuel (sur 358) : tailles, armes de depart, forces et univers differents
+MANUAL_CHARS = ["link", "link_minish", "link_nes", "toon_link", "deku_link", "zelda", "sheik", "ganondorf",
+                "skull_kid", "sea_zora", "mario", "shy_guy", "sonic", "crewmate", "simon", "shaco", "vivi",
+                "co_esquie", "co_monoco", "co_maelle"]
+
+
 def characters():
     out = []
     for f in sorted((ROOT / "data/characters").glob("*.ron")):
+        if f.stem not in MANUAL_CHARS:
+            continue
         t = f.read_text(encoding="utf-8")
         u = re.search(r"unlock:\s*Some\((\w+)\(\"?([\w]+)\"?\)\)", t)
         out.append(dict(id=f.stem, sprite=field(t, "sprite"), weapon=field(t, "weapon"),
                         order=int(field(t, "order", "99")), unlock=u.groups() if u else None))
+    assert len(out) == len(MANUAL_CHARS), "personnage du manuel introuvable"
     return sorted(out, key=lambda c: c["order"])
 
 

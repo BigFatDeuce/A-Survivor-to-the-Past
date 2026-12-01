@@ -63,7 +63,7 @@ T_MORE = {
             ("ui.gallery", "Der Sammlungssaal: Link geht zwischen Trophäen, Waffen, Gegenständen, Figuren und Statuen umher."),
             ("ui.exploits", "Trophäen (Bronze, Silber, Gold) und Statistiken des aktiven Spielers."),
             ("ui.scores", "Die besten Punktzahlen jeder Stage: deine, die der anderen Spieler, die der Welt."),
-            ("ui.options", "Ton, Bild, Retro-Filter, Leistungsmodus, Sprache, Steuerung, Updates und Speicherstand."),
+            ("ui.options", "Ton, Bild, Retro-Filter (auch auf dem Titelbild), Leistungsmodus (vier Stufen), Sprache, Steuerung, Updates und Speicherstand."),
             ("ui.about", "Credits und Links (Website, Discord, Quellcode) und der Abspann zum erneuten Ansehen."),
         ],
         players_h="Der Spielerbildschirm",
@@ -197,7 +197,7 @@ T_MORE = {
         evos_cols=("Waffe", "Gegenstand", "Evolution"),
         ch_chars="6. Figuren",
         chars_intro="Jede Figur hat Stärken, Schwächen und eine Startwaffe. Die anderen schaltest du beim Spielen frei. "
-                    "Hier ist die handgemachte Besetzung; mehr als 300 weitere aus den Sprites des A Link to the Past "
+                    "Hier sind 20 der 358 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
                     "Randomizer sind nach Universum sortiert (Links / Rechts auf dem Namen des Universums, über dem "
                     "Raster): einige werden durch Leistungen freigeschaltet, die übrigen im Laden gekauft (Reiter "
                     "Figuren), wie die Gruppe aus *Clair Obscur: Expedition 33*.",
@@ -235,7 +235,7 @@ T_MORE = {
                 "(Bronze, Silber, Gold: Siege, Bosse, Sammlungen...) und die Statistiken. In den Optionen exportiert "
                 "Speichern den ganzen Fortschritt als Textcode, zum Einfügen auf einem anderen Computer oder im "
                 "Browser, oder **verknüpft deine Geräte** online: ein Code aus 6 Buchstaben teilt denselben Fortschritt "
-                "zwischen Computer, Smartphone und Browser.",
+                "zwischen Computer, Smartphone und Browser. Bevor du das Online-Speichern abschaltest, erklärt der Reiter Speicherstand, was passiert: Die Online-Kopie wird gelöscht, verknüpfte Geräte synchronisieren nicht mehr, und jedes behält seinen Fortschritt.",
         ch_scores="9. Punktzahl und Bestenlisten",
         score_h="Die Punktzahl",
         score=[
@@ -275,6 +275,7 @@ T_MORE = {
         boss_tag="Boss",
         ch_tips="11. Tipps für Überlebende",
         tips=[
+            "Die **Flöte** kann schon in deinem ersten Lauf angeboten werden: Ihr Vogel fegt eine ganze Reihe Gegner weg. Mit dem **Cucco** fusioniert wird sie zum **Großen Flug**: drei Vögel und ab und zu eine kleine Fee, die ein Herz heilt, wenn du verletzt bist.",
             "Bleib nie stehen: kreise um die Horde, statt mitten hindurchzugehen.",
             "Der Dash macht dich kurz unverwundbar: heb ihn auf, um aus einer Umzingelung zu entkommen.",
             "Achte auf rosa Fusionen: eine entwickelte Waffe verändert einen Lauf.",
@@ -354,7 +355,7 @@ T_MORE = {
             ("ui.gallery", "La sala de colección: Link pasea entre trofeos, armas, objetos, figuras y estatuas."),
             ("ui.exploits", "Trofeos (bronce, plata, oro) y estadísticas del jugador activo."),
             ("ui.scores", "Las mejores puntuaciones de cada nivel: las tuyas, las de los otros jugadores, las del mundo."),
-            ("ui.options", "Sonido, imagen, filtros retro, modo rendimiento, idioma, controles, actualizaciones y guardado."),
+            ("ui.options", "Sonido, imagen, filtros retro (también en la pantalla de título), modo rendimiento (cuatro ajustes), idioma, controles, actualizaciones y guardado."),
             ("ui.about", "Créditos y enlaces (web, Discord, código fuente), y los créditos finales para volver a verlos."),
         ],
         players_h="La pantalla de jugadores",
@@ -485,7 +486,7 @@ T_MORE = {
         evos_cols=("Arma", "Objeto", "Evolución"),
         ch_chars="6. Personajes",
         chars_intro="Cada personaje tiene puntos fuertes, puntos débiles y un arma inicial. Los demás se desbloquean "
-                    "jugando. Aquí está el elenco hecho a mano; más de 300 más, de los sprites del A Link to the Past "
+                    "jugando. Aquí tienes 20 de los 358 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
                     "Randomizer, están ordenados por universo (Izquierda / Derecha sobre el nombre del universo, encima de "
                     "la cuadrícula): algunos se desbloquean con hazañas, el resto se compra en la tienda (pestaña "
                     "Personajes), como el grupo de *Clair Obscur: Expedition 33*.",
@@ -523,7 +524,7 @@ T_MORE = {
                 "oro: victorias, jefes, colecciones...) y las estadísticas. En las Opciones, Guardado exporta todo el "
                 "progreso como un código de texto, para pegarlo en otro ordenador o en el navegador, o **vincula tus "
                 "dispositivos** en línea: un código de 6 letras comparte el mismo progreso entre ordenador, teléfono y "
-                "navegador.",
+                "navegador. Antes de desactivar el guardado en línea, la pestaña Guardado explica lo que ocurre: la copia en línea se borra, los dispositivos vinculados dejan de sincronizarse y cada uno conserva su progreso.",
         ch_scores="9. Puntuación y clasificaciones",
         score_h="La puntuación",
         score=[
@@ -562,6 +563,7 @@ T_MORE = {
         boss_tag="Jefe",
         ch_tips="11. Consejos de superviviente",
         tips=[
+            "La **Flauta** puede aparecer desde tu primera partida: su pájaro barre toda una línea de enemigos. Fusionada con el **Cuco**, se convierte en **Gran Vuelo**: tres pájaros y, de vez en cuando, una pequeña hada que cura un corazón si estás herido.",
             "No te quedes quieto nunca: rodea a la horda en lugar de atravesarla.",
             "El dash te hace invulnerable un instante: guárdalo para escapar cuando te rodeen.",
             "Busca las fusiones en rosa: un arma evolucionada cambia una partida.",
@@ -642,7 +644,7 @@ T_MORE = {
             ("ui.gallery", "La sala della collezione: Link passeggia tra trofei, armi, oggetti, statuine e statue."),
             ("ui.exploits", "Trofei (bronzo, argento, oro) e statistiche del giocatore attivo."),
             ("ui.scores", "I migliori punteggi di ogni stage: i tuoi, quelli degli altri giocatori, quelli del mondo."),
-            ("ui.options", "Audio, video, filtri retrò, modalità prestazioni, lingua, comandi, aggiornamenti e salvataggio."),
+            ("ui.options", "Audio, video, filtri retrò (anche sulla schermata del titolo), modalità prestazioni (quattro livelli), lingua, comandi, aggiornamenti e salvataggio."),
             ("ui.about", "Riconoscimenti e link (sito, Discord, codice sorgente), e i titoli di coda da rivedere."),
         ],
         players_h="La schermata dei giocatori",
@@ -774,7 +776,7 @@ T_MORE = {
         evos_cols=("Arma", "Oggetto", "Evoluzione"),
         ch_chars="6. Personaggi",
         chars_intro="Ogni personaggio ha punti di forza, punti deboli e un'arma iniziale. Gli altri si sbloccano giocando. "
-                    "Ecco il cast fatto a mano; più di 300 altri, dagli sprite dell'A Link to the Past Randomizer, sono "
+                    "Ecco 20 dei 358 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
                     "ordinati per universo (Sinistra / Destra sul nome dell'universo, sopra la griglia): alcuni si "
                     "sbloccano con delle imprese, gli altri si comprano nel negozio (scheda Personaggi), come il gruppo "
                     "di *Clair Obscur: Expedition 33*.",
@@ -812,7 +814,7 @@ T_MORE = {
                 "argento, oro: vittorie, boss, collezioni...) e le statistiche. Nelle Opzioni, Salvataggio esporta "
                 "tutti i progressi come codice di testo, da incollare su un altro computer o nel browser, oppure "
                 "**collega i tuoi dispositivi** online: un codice di 6 lettere condivide gli stessi progressi tra "
-                "computer, telefono e browser.",
+                "computer, telefono e browser. Prima di disattivare il salvataggio online, la scheda Salvataggio spiega cosa succede: la copia online viene cancellata, i dispositivi collegati smettono di sincronizzarsi e ognuno conserva i suoi progressi.",
         ch_scores="9. Punteggio e classifiche",
         score_h="Il punteggio",
         score=[
@@ -851,6 +853,7 @@ T_MORE = {
         boss_tag="Boss",
         ch_tips="11. Consigli da sopravvissuto",
         tips=[
+            "Il **Flauto** può comparire fin dalla prima partita: il suo uccello spazza un'intera fila di nemici. Fuso con il **Cucco**, diventa il **Grande Volo**: tre uccelli e, ogni tanto, una piccola fata che cura un cuore se sei ferito.",
             "Non restare mai fermo: gira intorno all'orda invece di attraversarla.",
             "Lo scatto ti rende invulnerabile per un attimo: tienilo per fuggire quando sei circondato.",
             "Cerca le fusioni in rosa: un'arma evoluta cambia una partita.",
@@ -930,7 +933,7 @@ T_MORE = {
             ("ui.gallery", "O salão da coleção: Link passeia entre troféus, armas, itens, miniaturas e estátuas."),
             ("ui.exploits", "Troféus (bronze, prata, ouro) e estatísticas do jogador ativo."),
             ("ui.scores", "As melhores pontuações de cada fase: as suas, as dos outros jogadores, as do mundo."),
-            ("ui.options", "Som, imagem, filtros retrô, modo desempenho, idioma, controles, atualizações e salvamento."),
+            ("ui.options", "Som, imagem, filtros retrô (inclusive na tela de título), modo desempenho (quatro ajustes), idioma, controles, atualizações e salvamento."),
             ("ui.about", "Créditos e links (site, Discord, código-fonte), e os créditos finais para rever."),
         ],
         players_h="A tela de jogadores",
@@ -1061,7 +1064,7 @@ T_MORE = {
         evos_cols=("Arma", "Item", "Evolução"),
         ch_chars="6. Personagens",
         chars_intro="Cada personagem tem pontos fortes, pontos fracos e uma arma inicial. Os outros são desbloqueados "
-                    "jogando. Aqui está o elenco feito à mão; mais de 300 outros, dos sprites do A Link to the Past "
+                    "jogando. Aqui estão 20 dos 358 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
                     "Randomizer, estão organizados por universo (Esquerda / Direita no nome do universo, acima da grade): "
                     "alguns são desbloqueados por façanhas, o resto é comprado na loja (aba Personagens), como o grupo de "
                     "*Clair Obscur: Expedition 33*.",
@@ -1098,7 +1101,7 @@ T_MORE = {
                 "mostra seu progresso. As Façanhas reúnem os troféus (bronze, prata, ouro: vitórias, chefes, "
                 "coleções...) e as estatísticas. Nas Opções, Salvar exporta todo o progresso como um código de texto, "
                 "para colar em outro computador ou no navegador, ou **conecta seus aparelhos** online: um código de 6 "
-                "letras compartilha o mesmo progresso entre computador, celular e navegador.",
+                "letras compartilha o mesmo progresso entre computador, celular e navegador. Antes de desativar o salvamento online, a aba Salvamento explica o que acontece: a cópia online é apagada, os dispositivos vinculados deixam de sincronizar e cada um mantém seu progresso.",
         ch_scores="9. Pontuação e classificações",
         score_h="A pontuação",
         score=[
@@ -1137,6 +1140,7 @@ T_MORE = {
         boss_tag="Chefe",
         ch_tips="11. Dicas de sobrevivente",
         tips=[
+            "A **Flauta** pode aparecer desde a sua primeira partida: o pássaro varre uma linha inteira de inimigos. Fundida com o **Cuco**, vira o **Grande Voo**: três pássaros e, de vez em quando, uma pequena fada que cura um coração se você estiver ferido.",
             "Nunca fique parado: contorne a horda em vez de atravessá-la.",
             "O dash deixa você invulnerável por um instante: guarde-o para escapar quando estiver cercado.",
             "Procure as fusões em rosa: uma arma evoluída muda uma partida.",
@@ -1215,7 +1219,7 @@ T_MORE = {
             ("ui.gallery", "コレクションの間:トロフィー、武器、アイテム、フィギュア、像のあいだをリンクが歩きます。"),
             ("ui.exploits", "いまのプレイヤーのトロフィー(銅・銀・金)と記録。"),
             ("ui.scores", "各ステージのベストスコア:自分、ほかのプレイヤー、世界。"),
-            ("ui.options", "音、映像、レトロフィルター、けいりょうモード、言語、操作、アップデート、セーブ。"),
+            ("ui.options", "音、映像、レトロフィルター(タイトル画面にも)、けいりょうモード(4段階)、言語、操作、アップデート、セーブ。"),
             ("ui.about", "クレジットとリンク(サイト、Discord、ソースコード)、エンディングのスタッフロールも見られます。"),
         ],
         players_h="プレイヤー がめん",
@@ -1339,7 +1343,7 @@ T_MORE = {
         evos_cols=("ぶき", "アイテム", "しんか"),
         ch_chars="6. キャラクター",
         chars_intro="キャラクターには、それぞれ長所、短所、最初の武器があります。ほかのキャラクターは遊ぶうちに解放され"
-                    "ます。ここでは手作りのキャラクターを紹介します。ほかにも、神々のトライフォース ランダマイザーの"
+                    "ます。ここでは358人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
                     "スプライトから300以上のキャラクターが世界ごとに並んでいます(表の上の世界名で左右)。実績で解放される"
                     "ものもあれば、ショップ(キャラ タブ)で買うものもあります。*Clair Obscur: Expedition 33* の一行も"
                     "そのひとつです。",
@@ -1375,7 +1379,7 @@ T_MORE = {
                 "進み具合を教えてくれます。じっせきには、トロフィー(銅・銀・金:クリア、ボス、コレクションなど)と記録が"
                 "まとまっています。オプションのセーブでは、すべての進行状況をテキストのコードとして書き出し、別の"
                 "コンピューターやブラウザに貼りつけられます。また、**デバイスをオンラインでリンク**すれば、6文字のコードで"
-                "コンピューター、スマホ、ブラウザのあいだで同じ進行状況を共有できます。",
+                "コンピューター、スマホ、ブラウザのあいだで同じ進行状況を共有できます。オンラインセーブを切る前に、セーブ タブが何が起きるかを説明します:オンラインのコピーは消え、リンクしたデバイスは同期しなくなり、それぞれの進行状況はそのまま残ります。",
         ch_scores="9. スコアと ランキング",
         score_h="スコア",
         score=[
@@ -1412,6 +1416,7 @@ T_MORE = {
         boss_tag="ボス",
         ch_tips="11. いきのこる ための ヒント",
         tips=[
+            "**ふえ**は最初のプレイから出てきます。とりが てきの列を まるごと なぎはらいます。**コッコ**と合体すると**おおはばたき**になり、3わの とりが とび、けがをしていると ときどき ハート1こぶんの ちいさな ようせいを おとします。",
             "立ち止まらないこと:大群の中を通らず、まわりをぐるりと回ろう。",
             "ダッシュ中は一瞬だけ無敵:囲まれたときのために取っておこう。",
             "ピンクの合成をさがそう:進化した武器はプレイを変える。",

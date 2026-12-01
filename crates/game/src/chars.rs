@@ -1059,4 +1059,64 @@ mod tests {
         }
         assert!(found, "le lance-pierre debloque n'est jamais propose");
     }
+
+    /// 1.0.3 : l'oiseau de la Flute part hors de l'ecran sur la ligne d'un ennemi ; le Grand Envol lache
+    /// au plus une petite fee toutes les 25 s, seulement si le joueur est blesse, et elle rend un coeur.
+    #[test]
+    fn flute_bird_and_capped_fairy() {
+        use sim::arsenal::{ProjKind, FAIRY_EVERY, FAIRY_HEAL};
+        use sim::upgrades::Offer;
+        let c = content();
+        let input = sim::PlayerInput::default();
+        let mut w = World::new(c.clone(), "link", "hyrule_field", 9);
+        w.spawning = false;
+        w.player.god = true;
+        let soldier = c.enemy_index("soldier_green").unwrap();
+        let target = w.player.pos + Vec2::new(120.0, -50.0);
+        w.spawn_enemy(soldier, target);
+        w.apply_offer(Offer::NewWeapon(c.weapon_index("flute").unwrap()));
+        let mut bird = None;
+        for _ in 0..120 {
+            w.tick(&input);
+            bird = bird.or(w.projectiles.iter().find(|p| p.kind == ProjKind::Bird).copied());
+        }
+        let b = bird.expect("l'oiseau part");
+        assert!((b.start.x - w.player.pos.x).abs() > w.view_half.x, "hors de l'ecran : {}", b.start.x);
+        assert!((b.start.y + 6.0 - target.y).abs() < 30.0, "sur la ligne de l'ennemi : {}", b.start.y);
+        assert_eq!(b.blast, 0.0, "la Flute seule ne lache pas de fee");
+
+        // Grand Envol, joueur blesse : 60 s -> au plus 3 fees ; en pleine forme : aucune
+        let fairies = |hurt: bool| {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 9);
+            w.player.god = true;
+            w.apply_offer(Offer::NewWeapon(c.weapon_index("great_flight").unwrap()));
+            let mut n = 0;
+            for _ in 0..60 * 60 {
+                if hurt {
+                    w.player.hp = w.player.max_hp * 0.5;
+                }
+                let before = w.pickups.kind.iter().zip(&w.pickups.value).filter(|(k, v)| **k == PickupKind::Fairy && **v > 0).count();
+                w.tick(&input);
+                let after = w.pickups.kind.iter().zip(&w.pickups.value).filter(|(k, v)| **k == PickupKind::Fairy && **v > 0).count();
+                let taken = w.events.iter().filter(|e| matches!(e, Event::Pickup { kind: PickupKind::Fairy, value, .. } if *value > 0)).count();
+                n += (after + taken).saturating_sub(before);
+                w.events.clear();
+            }
+            n
+        };
+        let hurt = fairies(true);
+        assert!((1..=(60.0 / FAIRY_EVERY) as usize + 1).contains(&hurt), "fees en 60 s : {hurt}");
+        assert_eq!(fairies(false), 0);
+
+        // une petite fee rend un coeur, pas toute la vie
+        let mut w = World::new(c.clone(), "link", "hyrule_field", 9);
+        w.spawning = false;
+        w.player.hp = 10.0;
+        let at = w.player.pos;
+        w.pickups.spawn(PickupKind::Fairy, FAIRY_HEAL as u32, at, Vec2::ZERO, 0.0);
+        for _ in 0..30 {
+            w.tick(&input);
+        }
+        assert!((w.player.hp - 10.0 - FAIRY_HEAL).abs() < 1.0, "pv : {}", w.player.hp);
+    }
 }

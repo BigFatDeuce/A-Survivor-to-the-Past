@@ -14,7 +14,7 @@ pub enum PickupKind {
     BigChest = 5,
     /// Filet a papillons : attire tous les rubis.
     Magnet = 6,
-    /// Fee : soigne entierement.
+    /// Fee : soigne entierement (petite fee du Grand Envol : `value` pv).
     Fairy = 7,
     /// Medaillon d'Ether : gele les ennemis a l'ecran.
     Medallion = 8,

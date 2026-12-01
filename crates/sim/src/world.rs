@@ -1398,9 +1398,11 @@ impl World {
             PickupKind::Chest => self.pending_chests.push(false),
             PickupKind::BigChest => self.pending_chests.push(true),
             PickupKind::Magnet => self.vacuum(),
+            // fee du decor : soin complet ; petite fee du Grand Envol (`value` > 0) : `value` pv
             PickupKind::Fairy => {
+                let heal = value as f32 * self.mods.heal;
                 let p = &mut self.player;
-                p.hp = p.max_hp;
+                p.hp = if value > 0 { (p.hp + heal).min(p.max_hp) } else { p.max_hp };
             }
             PickupKind::Medallion => self.medallion(pos),
             // coop : tous les joueurs en profitent, a la fin du pas (`share_xp`)

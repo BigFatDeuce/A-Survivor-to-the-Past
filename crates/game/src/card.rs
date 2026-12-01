@@ -56,6 +56,7 @@ fn kind_key(k: WeaponKind) -> &'static str {
         WeaponKind::Bees => "card.kind.bees",
         WeaponKind::Jump => "card.kind.jump",
         WeaponKind::Tornado => "card.kind.tornado",
+        WeaponKind::Flyby => "card.kind.flyby",
     }
 }
 
