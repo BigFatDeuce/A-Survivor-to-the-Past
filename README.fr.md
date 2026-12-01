@@ -16,7 +16,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 ## Points forts
 
 - **10 stages** de la Plaine d'Hyrule à la Pyramide du Pouvoir, chacun avec sa météo, sa musique, son mini-boss et son boss — jusqu'à Agahnim et Ganon
-- **357 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges
+- **358 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges
 - **18 armes**, l'**Épée de légende** et **12 objets passifs**, avec leurs **fusions**
 - **Progression entre les parties** : boutique de Cocorico, bénédictions de la Grande Fée, reliques, 4 difficultés et sceaux de Ganon
 - **Coop en ligne de 2 à 4 joueurs** et **classement mondial**, en solo et en coop
@@ -88,7 +88,7 @@ Le nom de chaque auteur d'extraction ou de sprite (Barack Obama, Mister Man, Nem
 - **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, MissingNo.)
 - **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Kingdom Hearts* (Sora, with Disney)
 - **SEGA**: *Sonic the Hedgehog* (Sonic); **Atlus**: *Shin Megami Tensei* (Jack Frost), *Odin Sphere* (Cornelius, with Vanillaware)
-- **Konami**: *Castlevania* (Simon Belmont)
+- **Konami**: *Castlevania* (Simon Belmont); **Riot Games**: *League of Legends* (Shaco)
 - **Capcom**: *Mega Man X* (X), *Street Fighter* (Ryu), *Ace Attorney* (Phoenix Wright, Ema Skye), *Monster Hunter Stories* (Navirou)
 - **Bandai Namco**: *Pac-Man* (Clyde); **FromSoftware**: *Dark Souls* (Solaire of Astora)
 - **Microsoft**: *Conker* (Rare), *Ori* (Moon Studios), *King's Quest* (King Graham, Corona), *Warcraft* (Valeera, Blizzard)

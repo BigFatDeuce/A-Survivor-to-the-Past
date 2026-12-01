@@ -16,7 +16,7 @@ Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível
 ## Destaques
 
 - **10 fases**, da Planície de Hyrule à Pirâmide do Poder, cada uma com seu clima, sua música, seu mini-chefe e seu chefe — até Agahnim e Ganon
-- **357 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas
+- **358 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas
 - **18 armas**, a **Espada Mestra** e **12 itens passivos**, com suas **fusões**
 - **Progressão entre partidas**: loja de Kakariko, bênçãos da Grande Fada, relíquias, 4 dificuldades e os selos de Ganon
 - **Cooperativo online de 2 a 4 jogadores** e **classificação mundial**, solo e em cooperativo
@@ -88,7 +88,7 @@ O nome de cada autor de extrações ou sprites (Barack Obama, Mister Man, Nemau,
 - **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, MissingNo.)
 - **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Kingdom Hearts* (Sora, with Disney)
 - **SEGA**: *Sonic the Hedgehog* (Sonic); **Atlus**: *Shin Megami Tensei* (Jack Frost), *Odin Sphere* (Cornelius, with Vanillaware)
-- **Konami**: *Castlevania* (Simon Belmont)
+- **Konami**: *Castlevania* (Simon Belmont); **Riot Games**: *League of Legends* (Shaco)
 - **Capcom**: *Mega Man X* (X), *Street Fighter* (Ryu), *Ace Attorney* (Phoenix Wright, Ema Skye), *Monster Hunter Stories* (Navirou)
 - **Bandai Namco**: *Pac-Man* (Clyde); **FromSoftware**: *Dark Souls* (Solaire of Astora)
 - **Microsoft**: *Conker* (Rare), *Ori* (Moon Studios), *King's Quest* (King Graham, Corona), *Warcraft* (Valeera, Blizzard)

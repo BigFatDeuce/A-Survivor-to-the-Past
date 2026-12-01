@@ -284,7 +284,9 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                 (false, false) => (lang.get("ui.cloud.off"), Some(crate::hub::DIMMED)),
             };
             rows.push(Row { label: lang.get("ui.cloud").to_string(), value: value.to_string(), value_color: color, ..Default::default() });
-            details.push(lang.get("ui.cloud_desc").to_string());
+            // coupure a confirmer : ce qui se passe vraiment (serveur, appareils lies, progression locale)
+            let desc = if armed == Some(SAVE_CLOUD) { "ui.cloud.off_detail" } else { "ui.cloud_desc" };
+            details.push(lang.get(desc).to_string());
             rows.push(Row {
                 label: lang.get("ui.cloud_link").to_string(),
                 value: cloud_code.unwrap_or_default().to_string(),

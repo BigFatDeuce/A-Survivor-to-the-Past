@@ -16,7 +16,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 ## Highlights
 
 - **10 stages** from Hyrule Field to the Pyramid of Power, each with its own weather, music, mid-boss and boss — up to Agahnim and Ganon
-- **357 playable characters** across six universes, unlocked through feats or bought with red rupees
+- **358 playable characters** across six universes, unlocked through feats or bought with red rupees
 - **18 weapons**, the **Master Sword** and **12 passive items**, with their **fusions**
 - **Progression between runs**: Kakariko shop, Great Fairy blessings, relics, 4 difficulties and Ganon's seals
 - **Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op
@@ -88,7 +88,7 @@ The name of every sprite ripper and artist (Barack Obama, Mister Man, Nemau, Azt
 - **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, MissingNo.)
 - **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Kingdom Hearts* (Sora, with Disney)
 - **SEGA**: *Sonic the Hedgehog* (Sonic); **Atlus**: *Shin Megami Tensei* (Jack Frost), *Odin Sphere* (Cornelius, with Vanillaware)
-- **Konami**: *Castlevania* (Simon Belmont)
+- **Konami**: *Castlevania* (Simon Belmont); **Riot Games**: *League of Legends* (Shaco)
 - **Capcom**: *Mega Man X* (X), *Street Fighter* (Ryu), *Ace Attorney* (Phoenix Wright, Ema Skye), *Monster Hunter Stories* (Navirou)
 - **Bandai Namco**: *Pac-Man* (Clyde); **FromSoftware**: *Dark Souls* (Solaire of Astora)
 - **Microsoft**: *Conker* (Rare), *Ori* (Moon Studios), *King's Quest* (King Graham, Corona), *Warcraft* (Valeera, Blizzard)

@@ -16,7 +16,7 @@
 ## みどころ
 
 - ハイラル平原から力のピラミッドまで **10 ステージ**。それぞれに天候、音楽、中ボス、ボス — アグニム、そしてガノンまで
-- 6 つの世界から **357 人のプレイアブルキャラクター**。実績で解放、または赤ルピーで購入
+- 6 つの世界から **358 人のプレイアブルキャラクター**。実績で解放、または赤ルピーで購入
 - **18 種類の武器**、**マスターソード**、**12 種類のパッシブアイテム**、そして**合体**
 - **プレイをまたぐ成長**：カカリコのショップ、大妖精の祝福、レリック、4 段階の難易度、ガノンの封印
 - **2〜4 人のオンライン協力プレイ**と**世界ランキング**（ソロと協力）
@@ -88,7 +88,7 @@ Linux では ALSA と udev の開発パッケージ（`libasound2-dev`、`libude
 - **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, MissingNo.)
 - **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Kingdom Hearts* (Sora, with Disney)
 - **SEGA**: *Sonic the Hedgehog* (Sonic); **Atlus**: *Shin Megami Tensei* (Jack Frost), *Odin Sphere* (Cornelius, with Vanillaware)
-- **Konami**: *Castlevania* (Simon Belmont)
+- **Konami**: *Castlevania* (Simon Belmont); **Riot Games**: *League of Legends* (Shaco)
 - **Capcom**: *Mega Man X* (X), *Street Fighter* (Ryu), *Ace Attorney* (Phoenix Wright, Ema Skye), *Monster Hunter Stories* (Navirou)
 - **Bandai Namco**: *Pac-Man* (Clyde); **FromSoftware**: *Dark Souls* (Solaire of Astora)
 - **Microsoft**: *Conker* (Rare), *Ori* (Moon Studios), *King's Quest* (King Graham, Corona), *Warcraft* (Valeera, Blizzard)

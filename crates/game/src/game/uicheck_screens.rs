@@ -232,6 +232,8 @@ impl Game {
                 for tab in 0..records::TABS.len() {
                     screens.push((format!("profil_{tab}"), State::Records { tab, sel: 1, armed: tab == records::TAB_SAVE }));
                 }
+                // coupure de la sauvegarde en ligne a confirmer : avertissement detaille dans le panneau
+                screens.push(("profil_coupure_en_ligne".into(), State::Records { tab: records::TAB_SAVE, sel: records::SAVE_CLOUD, armed: true }));
                 // fiches de la Collection : chaque arme, fusion, objet, trophee et ennemi
                 for tab in [records::TAB_WEAPONS, records::TAB_FUSIONS, records::TAB_ITEMS, records::TAB_TROPHIES] {
                     for k in records::card_items(&c, &self.meta, &self.profile, tab).0 {

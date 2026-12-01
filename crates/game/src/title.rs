@@ -21,7 +21,7 @@ const LOGO_HALF_W: f32 = 41.0;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
 /// monstre de A Link to the Past pour une petite (x.y.z).
-pub const CODENAME: &str = "Armos";
+pub const CODENAME: &str = "Bee";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -171,7 +171,7 @@ pub fn layout(view: Vec2, n: usize) -> Layout {
     let logo = (bg_pos + Vec2::new(lx, LOGO_AT.y) * k).round();
     let mut big = view.x >= 560.0;
     let left = (view.x * 0.07).round().max(14.0);
-    let title_y = (view.y * 0.09).round();
+    let title_y = (view.y * 0.06).round();
     let item_w = (logo.x - LOGO_HALF_W * k - left - 4.0).clamp(140.0, 260.0);
     // menu long (mise a jour, petite fenetre) : on remonte jusque sous le nom du jeu, on resserre,
     // et si les grands caracteres n'y tiennent plus, nom du jeu et menu passent en petits caracteres
@@ -183,7 +183,9 @@ pub fn layout(view: Vec2, n: usize) -> Layout {
         if y0 + nf * item_h <= foot {
             return (y0, item_h);
         }
-        let top = title_y + 2.0 * 14.0 * if big { 3.0 } else { 2.0 } + 8.0;
+        // bas de l'encre du nom du jeu (2 lignes de 14, ombre comprise) + 6 d'ecart + 12 de cadre au-dessus
+        // du premier choix : le cadre du menu ne recouvre plus le nom
+        let top = title_y + 2.0 * 14.0 * if big { 3.0 } else { 2.0 } + 18.0;
         let y0 = (foot - nf * item_h).max(top);
         (y0, item_h.min(((foot - y0) / nf).floor()).max(18.0))
     };
@@ -497,5 +499,24 @@ pub fn about_url(links: &Links, k: usize) -> Option<&str> {
         1 => Some(&links.github),
         2 => Some(&links.website),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // le cadre du menu (8 + 4 au-dessus du premier choix) ne recouvre jamais l'encre du nom du jeu
+    #[test]
+    fn menu_frame_clears_title() {
+        for &(w, h) in &[(426.0, 240.0), (640.0, 360.0), (480.0, 360.0), (320.0, 240.0), (854.0, 480.0), (1280.0, 720.0)] {
+            for n in 4..=14 {
+                let l = layout(Vec2::new(w, h), n);
+                let ts = if l.big { 3.0 } else { 2.0 };
+                let ink_bottom = l.title_y + 2.0 * 14.0 * ts;
+                let box_top = l.items[0].0.y - 8.0;
+                assert!(box_top >= ink_bottom, "vue {w}x{h}, {n} choix : cadre {box_top} < nom {ink_bottom}");
+            }
+        }
     }
 }
