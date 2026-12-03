@@ -98,6 +98,8 @@ pub struct WeaponVis {
     pub chain: bool,
     /// Lueur des faisceaux (bleutee pour l'epee, orangee pour la Somaria).
     pub beam_glow: [f32; 3],
+    /// Agrandissement du projectile (`WeaponDef::scale`).
+    pub scale: f32,
 }
 
 pub struct Vis {
@@ -193,6 +195,7 @@ impl Vis {
                     tint: (id == "silver_bow").then_some([0.8, 0.9, 1.0]),
                     chain: w.chain,
                     beam_glow: if w.kind == sim::defs::WeaponKind::Somaria { [1.0, 0.55, 0.25] } else { [0.6, 0.85, 1.0] },
+                    scale: w.scale,
                 }
             })
             .collect();

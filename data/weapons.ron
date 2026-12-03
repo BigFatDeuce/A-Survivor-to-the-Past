@@ -19,24 +19,24 @@
     "sword": (
         kind: Swing, icon: "icon_sword", sfx: "swing",
         // l'epee seule ne doit pas suffire. Portee courte, 3 cibles par coup.
-        base: (damage: 9.0, cooldown: 0.7, area: 24.0, duration: 0.16, pierce: 3,
+        base: (damage: 13.0, cooldown: 0.65, area: 24.0, duration: 0.16, pierce: 3,
                knockback: 100.0, crit_chance: 0.08, crit_mult: 1.75),
         // range = distance de declenchement auto : a peine plus que la lame (area + corps ennemi)
         arc: 120.0, range: 32.0,
         levels: [
             [Damage(3.0)],
             [Pierce(1), Area(0.15)],
-            [Damage(3.0), Cooldown(-0.1)],
+            [Damage(4.0), Cooldown(-0.1)],
             [Amount(1), Damage(4.0), Area(0.15), Pierce(2)],
         ],
         evolution: Some((passive: "heart_container", into: "combat_sword")),
         // 0.6.3 : fusion ultime, une fois Ganon vaincu (unlock de master_sword)
         ultimate: Some((passive: "mirror_shield", into: "master_sword")),
     ),
-    // Epee de combat (epee + receptacle) : l'ancienne Master Sword, 15 % moins forte.
+    // Epee de combat (epee + receptacle) : l'ancienne Master Sword ; 26 par coup, au-dessus de l'epee au maximum (24).
     "combat_sword": (
         kind: Swing, icon: "icon_combat_sword", sfx: "swing_master", evolved: true,
-        base: (damage: 20.0, cooldown: 0.5, amount: 2, area: 28.0, duration: 0.15, pierce: 0,
+        base: (damage: 26.0, cooldown: 0.5, amount: 2, area: 28.0, duration: 0.15, pierce: 0,
                knockback: 140.0, crit_chance: 0.13, crit_mult: 2.0),
         arc: 140.0, range: 38.0,
         beam: Some((sprite: "beam_master", damage: 0.7, speed: 250.0, life: 0.6)),
@@ -52,7 +52,8 @@
         beam: Some((sprite: "beam_master", damage: 1.0, speed: 300.0, life: 0.75)),
     ),
     "bow": (
-        kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow",
+        // parry : les fleches et les graines detruisent les tirs ennemis qu'elles croisent
+        kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow", parry: true,
         base: (damage: 10.0, cooldown: 1.25, amount: 1, area: 4.0, speed: 260.0, duration: 1.2,
                pierce: 1, knockback: 40.0, hit_interval: 0.5),
         arc: 10.0, range: 190.0,
@@ -65,13 +66,14 @@
         evolution: Some((passive: "quiver", into: "silver_bow")),
     ),
     "silver_bow": (
-        kind: Projectile, icon: "icon_silver_bow", sprite: "proj_arrow", sfx: "bow", evolved: true,
+        kind: Projectile, icon: "icon_silver_bow", sprite: "proj_arrow", sfx: "bow", evolved: true, parry: true,
         base: (damage: 26.0, cooldown: 0.9, amount: 4, area: 5.0, speed: 340.0, duration: 1.4,
                pierce: 0, knockback: 80.0, crit_chance: 0.2, crit_mult: 2.0, hit_interval: 0.4),
         arc: 8.0, range: 220.0,
     ),
     "boomerang": (
-        kind: Boomerang, icon: "icon_boomerang", sprite: "proj_boomerang", sfx: "boomerang",
+        // forward : lance dans la direction de marche (les bonus de quantite du joueur gardent leur cible)
+        kind: Boomerang, icon: "icon_boomerang", sprite: "proj_boomerang", sfx: "boomerang", forward: true, scale: 2.0,
         base: (damage: 8.0, cooldown: 1.6, amount: 1, area: 6.0, speed: 200.0, duration: 0.45,
                pierce: 0, knockback: 70.0, hit_interval: 0.35),
         spin: 22.0, range: 150.0,
@@ -86,6 +88,7 @@
     ),
     "magic_boomerang": (
         kind: Boomerang, icon: "icon_magic_boomerang", sprite: "proj_magic_boomerang", sfx: "boomerang", evolved: true,
+        forward: true, scale: 2.0,
         base: (damage: 20.0, cooldown: 1.1, amount: 3, area: 8.0, speed: 260.0, duration: 0.6,
                pierce: 0, knockback: 100.0, hit_interval: 0.3),
         spin: 28.0, range: 180.0,
@@ -271,7 +274,7 @@
     // (4:30) a vaincre une premiere fois pour que l'arme puisse etre proposee, dans toutes les parties.
     "slingshot": (
         unlock: Some("hinox"),
-        kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true,
+        kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, parry: true,
         // fan : toutes les graines en eventail vers l'ennemi le plus proche ; arc = ecart entre deux graines
         base: (damage: 8.0, cooldown: 1.4, amount: 3, area: 4.0, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
@@ -285,7 +288,7 @@
         evolution: Some((passive: "quiver", into: "hyper_slingshot")),
     ),
     "hyper_slingshot": (
-        kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, evolved: true,
+        kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, evolved: true, parry: true,
         base: (damage: 20.0, cooldown: 1.0, amount: 7, area: 5.0, speed: 280.0, duration: 0.8,
                pierce: 0, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
         arc: 13.0, range: 170.0, spin: 14.0,

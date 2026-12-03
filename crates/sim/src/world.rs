@@ -68,6 +68,8 @@ pub enum Event {
     Victory { pos: Vec2 },
     ChestDropped { pos: Vec2, big: bool },
     Frozen { pos: Vec2 },
+    /// Une fleche ou une graine a detruit un tir ennemi.
+    ShotParried { pos: Vec2 },
     /// Une Bob-omb arrive (annonce).
     BombSpawned { pos: Vec2 },
     /// Rencontre : un champion errant attend quelque part (annonce et fleche).

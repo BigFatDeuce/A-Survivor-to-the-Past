@@ -118,9 +118,20 @@ fn ang(v: Vec2) -> f32 {
 impl World {
     /// Les `n` ennemis les plus proches de `from` a moins de `range` (du plus proche au plus loin).
     pub(crate) fn nearest_enemies(&self, from: Vec2, range: f32, n: usize) -> Vec<usize> {
+        self.nearest(from, range, n, false)
+    }
+
+    /// Comme `nearest_enemies`, mais un boss a portee passe en tete (armes a cible unique : sans cela,
+    /// la horde autour du boss prenait presque tous leurs coups).
+    fn nearest_boss_first(&self, from: Vec2, range: f32, n: usize) -> Vec<usize> {
+        self.nearest(from, range, n, true)
+    }
+
+    fn nearest(&self, from: Vec2, range: f32, n: usize, boss_first: bool) -> Vec<usize> {
         let mut best: Vec<(f32, usize)> = Vec::with_capacity(n + 1);
         let r2 = range * range;
         let horde = &self.horde;
+        let enemies = &self.content.enemies;
         self.grid.query(from, range, |i| {
             if horde.hp[i] <= 0.0 {
                 return;
@@ -129,6 +140,7 @@ impl World {
             if d > r2 {
                 return;
             }
+            let d = if boss_first && enemies[horde.kind[i] as usize].boss { -1.0 } else { d };
             if best.len() < n || d < best[best.len() - 1].0 {
                 let at = best.partition_point(|b| b.0 < d);
                 best.insert(at, (d, i));
@@ -235,7 +247,7 @@ impl World {
         let p = &self.player;
         let dir = if p.auto_attack {
             let range = def.range.max(w.stats.area);
-            let near = self.nearest_enemies(p.pos, range, 1);
+            let near = self.nearest_boss_first(p.pos, range, 1);
             near.first().map(|&i| self.horde.pos[i] - p.pos)
         } else if input.attack {
             Some(input.aim.filter(|a| a.length_squared() > 0.01).unwrap_or(p.facing))
@@ -344,8 +356,10 @@ impl World {
                 }
             });
         }
-        // les plus proches d'abord : la limite de cibles protege le devant de Link
-        cands.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // le boss puis les plus proches : la limite de cibles protege le devant de Link
+        let enemies = &self.content.enemies;
+        let horde = &self.horde;
+        cands.sort_by_key(|&(d, i)| (!enemies[horde.kind[i] as usize].boss, (d * 16.0) as u32));
         let max_hits = if w.stats.pierce == 0 { u32::MAX } else { w.stats.pierce };
         let interval = sw.dur + 0.02;
         for (_, i) in cands {
@@ -407,7 +421,7 @@ impl World {
         let (range, spread) = (def.range, def.arc.to_radians());
         let origin = self.player.pos - Vec2::new(0.0, 8.0);
         let n = w.stats.amount.max(1) as usize;
-        let targets = self.nearest_enemies(self.player.pos, range, n);
+        let targets = self.nearest_boss_first(self.player.pos, range, n);
         let Some(&first) = targets.first() else { return false };
         let base_dir = (self.horde.pos[first] - origin).normalize_or(self.player.facing);
         let fan = def.fan;
@@ -429,20 +443,30 @@ impl World {
         true
     }
 
-    /// Boomerangs : vers les ennemis proches (ou devant), retour au joueur.
+    /// Boomerangs : vers les ennemis proches (ou devant), retour au joueur. Boomerang (`forward`) : les
+    /// siens partent dans la direction de marche, en eventail ; les bonus de quantite du joueur gardent
+    /// leur cible.
     fn fire_boomerangs(&mut self, slot: usize) -> bool {
         let w = self.weapons[slot];
-        let range = self.content.weapons[w.id as usize].range;
+        let def = &self.content.weapons[w.id as usize];
+        let (range, forward) = (def.range, def.forward);
         let n = w.stats.amount.max(1) as usize;
-        let targets = self.nearest_enemies(self.player.pos, range, n);
+        let own = if forward { n.saturating_sub(self.player.stats.amount as usize).max(1) } else { 0 };
+        let targets = self.nearest_enemies(self.player.pos, range, (n - own).max(1));
         if targets.is_empty() {
             return false;
         }
         let origin = self.player.pos - Vec2::new(0.0, 8.0);
+        let p = &self.player;
+        let ahead = if p.vel.length_squared() > 1.0 { p.vel.normalize() } else { p.facing };
         for k in 0..n {
-            let dir = match targets.get(k) {
-                Some(&i) => (self.horde.pos[i] - origin).normalize_or(self.player.facing),
-                None => Vec2::from_angle(ang(self.player.facing) + k as f32 * TAU / n as f32),
+            let dir = if k < own {
+                Vec2::from_angle(ang(ahead) + (k as f32 - (own as f32 - 1.0) * 0.5) * 0.35)
+            } else {
+                match targets.get(k - own) {
+                    Some(&i) => (self.horde.pos[i] - origin).normalize_or(self.player.facing),
+                    None => Vec2::from_angle(ang(self.player.facing) + k as f32 * TAU / n as f32),
+                }
             };
             let p = self.base_projectile(slot, origin, dir * w.stats.speed, ProjKind::Boomerang);
             self.projectiles.push(p);
@@ -857,7 +881,7 @@ impl World {
                     }
                 }
                 ProjKind::Homing => {
-                    let near = self.nearest_enemies(p.pos, 150.0, 1);
+                    let near = self.nearest_boss_first(p.pos, 150.0, 1);
                     let fwd = p.vel.normalize_or(Vec2::X);
                     let want = match near.first() {
                         Some(&i) => (self.horde.pos[i] - Vec2::new(0.0, 6.0) - p.pos).normalize_or(fwd),
@@ -874,6 +898,14 @@ impl World {
             }
             if p.dead || p.radius <= 0.0 {
                 continue;
+            }
+            if p.kind == ProjKind::Straight && !p.beam && self.content.weapons[p.weapon as usize].parry {
+                for s in self.shots.iter_mut().filter(|s| !s.lob && !s.dead) {
+                    if (s.pos - p.pos).length() < s.radius + p.radius + 3.0 {
+                        s.dead = true;
+                        self.events.push(Event::ShotParried { pos: s.pos });
+                    }
+                }
             }
             // touches
             let mut hits: Vec<usize> = Vec::new();
@@ -907,6 +939,7 @@ impl World {
             }
         }
         list.retain(|p| !p.dead);
+        self.shots.retain(|s| !s.dead);
         // projectiles tires pendant la mise a jour (rayons de Somaria) + liste traitee
         list.append(&mut self.projectiles);
         self.projectiles = list;

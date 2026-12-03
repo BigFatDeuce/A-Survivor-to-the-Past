@@ -1879,6 +1879,13 @@ impl Game {
                     self.juice.anim_ex(self.vis.ice_shatter, pos - Vec2::new(0.0, 8.0), 0.18, 0.0, 1.0, ICE, true);
                     self.sfx(ctx, "frozen");
                 }
+                Event::ShotParried { pos } => {
+                    // tir ennemi detruit en vol : etincelle, petit eclat et "tink"
+                    self.juice.anim_ex(self.vis.spark, pos, 0.22, 0.0, 1.0, WHITE, true);
+                    self.juice.ring(pos, 2.0, 12.0, 0.22, rgb(255, 240, 180));
+                    self.juice.debris(pos, Vec2::ZERO, 5, rgb(255, 230, 160), 80.0, true);
+                    self.sfx(ctx, "shot_parry");
+                }
                 Event::EncounterSpawned { .. } => {
                     self.sfx(ctx, "encounter");
                     let s = self.lang.get("ui.encounter_spawned").to_string();
@@ -4895,6 +4902,9 @@ impl Game {
             }
             if let Some(tint) = wv.tint {
                 prm = prm.flash(tint, 0.45);
+            }
+            if wv.scale != 1.0 && !p.beam {
+                prm = prm.scale(Vec2::splat(wv.scale));
             }
             let f = atlas.frame(anim, wt + p.age);
             match p.kind {

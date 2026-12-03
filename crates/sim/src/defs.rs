@@ -325,6 +325,16 @@ pub struct WeaponDef {
     /// Teinte de l'effet (nuage des armes Aura : grains et bord), RVB 0..1.
     #[serde(default)]
     pub tint: Option<(f32, f32, f32)>,
+    /// Boomerang : les siens partent dans la direction de marche, en eventail ; ceux des bonus de
+    /// quantite du joueur (carquois, personnage) gardent leur cible.
+    #[serde(default)]
+    pub forward: bool,
+    /// Projectile qui detruit les tirs ennemis qu'il croise (fleches, graines).
+    #[serde(default)]
+    pub parry: bool,
+    /// Agrandissement du projectile a l'ecran (boomerang).
+    #[serde(default = "one")]
+    pub scale: f32,
 }
 
 fn rays_default() -> u32 {

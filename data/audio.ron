@@ -178,6 +178,8 @@
         "fortune_win":   ["item_get_3"],
         "explosion":     ["bomb_explode"],
         "frozen":        ["tink"],
+        // fleche ou graine qui detruit un tir ennemi
+        "shot_parry":    ["tink"],
         "windup":        ["soldier"],
         "enemy_shot":    ["throw"],
         "shot_blast":    ["bomb_explode"],

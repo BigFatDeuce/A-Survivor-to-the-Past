@@ -1136,4 +1136,80 @@ mod tests {
         }
         assert!((w.player.hp - 10.0 - FAIRY_HEAL).abs() < 1.0, "pv : {}", w.player.hp);
     }
+
+    /// Boomerang lance dans la direction de marche (le bonus de quantite du carquois garde sa cible, le
+    /// grappin aussi) ; arc et epee visent le boss avant la horde ; une fleche detruit un tir ennemi croise.
+    #[test]
+    fn boomerang_forward_boss_first_and_parry() {
+        use sim::arsenal::{EnemyShot, ProjKind};
+        use sim::upgrades::Offer;
+        let c = content();
+        let right = sim::PlayerInput { move_dir: Vec2::X, ..Default::default() };
+        let soldier = c.enemy_index("soldier_green").unwrap();
+        let world = |weapon: &str, passive: Option<&str>| {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+            w.spawning = false;
+            w.player.god = true;
+            w.weapons.clear();
+            w.apply_offer(Offer::NewWeapon(c.weapon_index(weapon).unwrap()));
+            if let Some(p) = passive {
+                w.apply_offer(Offer::NewPassive(c.passive_index(p).unwrap()));
+            }
+            w
+        };
+        // premiers projectiles d'une arme (vitesses), ennemi a gauche, joueur qui marche a droite
+        let thrown = |weapon: &str, passive: Option<&str>| -> Vec<Vec2> {
+            let mut w = world(weapon, passive);
+            w.spawn_enemy(soldier, w.player.pos - Vec2::new(60.0, 0.0));
+            for _ in 0..120 {
+                w.tick(&right);
+                if !w.projectiles.is_empty() {
+                    return w.projectiles.iter().filter(|p| p.kind == ProjKind::Boomerang).map(|p| p.vel).collect();
+                }
+            }
+            panic!("{weapon} : aucun tir");
+        };
+        let v = thrown("boomerang", None);
+        assert!(v.len() == 1 && v[0].x > 0.0, "boomerang devant le joueur : {v:?}");
+        let v = thrown("boomerang", Some("quiver"));
+        assert!(v.len() == 2 && v.iter().any(|v| v.x > 0.0) && v.iter().any(|v| v.x < 0.0), "plus le carquois : {v:?}");
+        let v = thrown("hookshot", None);
+        assert!(v.len() == 1 && v[0].x < 0.0, "le grappin vise toujours l'ennemi : {v:?}");
+
+        // boss a gauche, soldat plus pres a droite : la fleche et le coup d'epee vont au boss
+        let boss = c.enemy_index("hinox").unwrap();
+        for weapon in ["bow", "sword"] {
+            let mut w = world(weapon, None);
+            let pp = w.player.pos;
+            let (near, far) = if weapon == "bow" { (40.0, 120.0) } else { (12.0, 22.0) };
+            w.spawn_enemy(soldier, pp + Vec2::new(near, 0.0));
+            w.spawn_enemy(boss, pp - Vec2::new(far, 0.0));
+            let input = sim::PlayerInput::default();
+            let mut dir = None;
+            for _ in 0..120 {
+                w.tick(&input);
+                dir = dir.or(w.projectiles.first().map(|p| p.vel.x)).or(w.player.swing.map(|s| s.dir.cos()));
+                if dir.is_some() {
+                    break;
+                }
+            }
+            assert!(dir.expect("aucune attaque") < 0.0, "{weapon} : vers le boss");
+        }
+
+        // tir ennemi entre le joueur et sa cible : la fleche le detruit
+        let mut w = world("bow", None);
+        let pp = w.player.pos;
+        w.spawn_enemy(soldier, pp + Vec2::new(150.0, 0.0));
+        let at = pp + Vec2::new(70.0, -6.0);
+        w.shots.push(EnemyShot {
+            pos: at, prev: at, vel: Vec2::new(-20.0, 0.0), damage: 10.0, radius: 4.0, life: 4.0, age: 0.0, sprite: 0,
+            lob: false, z: 0.0, flight: 0.0, start: at, target: at, dead: false,
+        });
+        let mut parried = false;
+        for _ in 0..90 {
+            w.tick(&sim::PlayerInput::default());
+            parried |= w.events.drain(..).any(|e| matches!(e, Event::ShotParried { .. }));
+        }
+        assert!(parried && w.shots.is_empty(), "tir detruit par la fleche");
+    }
 }
