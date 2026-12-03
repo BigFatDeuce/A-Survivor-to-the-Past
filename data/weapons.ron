@@ -60,7 +60,7 @@
             [Amount(1)],
             [Damage(5.0)],
             [Pierce(1), Cooldown(-0.1)],
-            [Amount(1), Damage(6.0), Pierce(1)],
+            [Amount(1), Damage(6.0), Pierce(2)],
         ],
         evolution: Some((passive: "quiver", into: "silver_bow")),
     ),
@@ -152,19 +152,19 @@
     ),
     "bombs": (
         kind: Lob, icon: "icon_bomb", sprite: "proj_bomb", sfx: "bomb",
-        base: (damage: 30.0, cooldown: 2.6, amount: 1, area: 30.0, duration: 0.5, knockback: 220.0),
+        base: (damage: 24.0, cooldown: 2.6, amount: 1, area: 30.0, duration: 0.5, knockback: 220.0),
         range: 150.0,
         levels: [
             [Amount(1)],
-            [Damage(10.0)],
+            [Damage(8.0)],
             [Area(0.2)],
-            [Amount(1), Cooldown(-0.1), Damage(15.0), Area(0.2)],
+            [Amount(1), Cooldown(-0.1), Damage(12.0), Area(0.2)],
         ],
         evolution: Some((passive: "mirror_shield", into: "super_bomb")),
     ),
     "super_bomb": (
         kind: Lob, icon: "icon_super_bomb", sprite: "proj_bomb_red", sfx: "bomb", evolved: true,
-        base: (damage: 70.0, cooldown: 2.4, amount: 3, area: 56.0, duration: 0.45, knockback: 340.0,
+        base: (damage: 52.0, cooldown: 2.4, amount: 3, area: 56.0, duration: 0.45, knockback: 340.0,
                crit_chance: 0.1, crit_mult: 2.0),
         range: 170.0,
     ),
@@ -222,7 +222,7 @@
     ),
     "witch_powder": (
         kind: Aura, icon: "icon_magic_powder", sprite: "fx_powder", evolved: true,
-        base: (damage: 13.0, cooldown: 0.35, area: 50.0, knockback: 30.0, hit_interval: 0.3,
+        base: (damage: 16.0, cooldown: 0.35, area: 50.0, knockback: 30.0, hit_interval: 0.3,
                crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Burn(dps: 6.0, time: 1.5)),
     ),
@@ -273,21 +273,21 @@
         unlock: Some("hinox"),
         kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true,
         // fan : toutes les graines en eventail vers l'ennemi le plus proche ; arc = ecart entre deux graines
-        base: (damage: 6.0, cooldown: 1.4, amount: 3, area: 4.0, speed: 230.0, duration: 0.7,
+        base: (damage: 8.0, cooldown: 1.4, amount: 3, area: 4.0, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
         arc: 16.0, range: 150.0, spin: 12.0,
         levels: [
             [Amount(1)],
-            [Damage(3.0)],
+            [Damage(4.0)],
             [Cooldown(-0.12)],
-            [Amount(1), Damage(4.0), Pierce(1)],
+            [Amount(1), Damage(4.0), Pierce(2)],
         ],
         evolution: Some((passive: "quiver", into: "hyper_slingshot")),
     ),
     "hyper_slingshot": (
         kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, evolved: true,
-        base: (damage: 16.0, cooldown: 1.0, amount: 7, area: 5.0, speed: 280.0, duration: 0.8,
-               pierce: 2, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
+        base: (damage: 20.0, cooldown: 1.0, amount: 7, area: 5.0, speed: 280.0, duration: 0.8,
+               pierce: 0, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
         arc: 13.0, range: 170.0, spin: 14.0,
     ),
     "roc_feather": (
@@ -317,7 +317,7 @@
         unlock: Some("helmasaur_king"),
         kind: Aura, icon: "icon_lantern", sprite: "fx_flame", tint: Some((1.0, 0.65, 0.3)),
         // halo de feu autour du joueur ; cooldown = rythme des touches
-        base: (damage: 3.0, cooldown: 0.6, area: 26.0, knockback: 0.0, hit_interval: 0.6),
+        base: (damage: 4.0, cooldown: 0.6, area: 26.0, knockback: 0.0, hit_interval: 0.6),
         status: Some(Burn(dps: 4.0, time: 1.5)),
         levels: [
             [Area(0.15)],
@@ -329,9 +329,9 @@
     ),
     "blue_lantern": (
         kind: Aura, icon: "icon_blue_lantern", sprite: "fx_flame", tint: Some((0.45, 0.7, 1.0)), evolved: true,
-        base: (damage: 10.0, cooldown: 0.4, area: 46.0, knockback: 0.0, hit_interval: 0.4,
+        base: (damage: 14.0, cooldown: 0.4, area: 46.0, knockback: 0.0, hit_interval: 0.4,
                crit_chance: 0.1, crit_mult: 2.0),
-        status: Some(Burn(dps: 10.0, time: 2.0)),
+        status: Some(Burn(dps: 14.0, time: 2.0)),
     ),
     "gust_jar": (
         unlock: Some("arrghus"),
@@ -348,7 +348,7 @@
     ),
     "vaati_jar": (
         kind: Aura, icon: "icon_vaati_jar", sprite: "fx_dust", tint: Some((0.8, 0.6, 1.0)), evolved: true,
-        base: (damage: 9.0, cooldown: 0.3, area: 56.0, knockback: 200.0, hit_interval: 0.3),
+        base: (damage: 14.0, cooldown: 0.3, area: 56.0, knockback: 200.0, hit_interval: 0.3),
         status: Some(Stun(time: 0.3)),
     ),
     "ocarina": (

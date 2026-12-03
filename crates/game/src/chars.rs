@@ -751,7 +751,7 @@ mod tests {
         p.bestiary.insert("ganon".into(), 1);
         assert!(super::unlocked(&c, &c.characters["shadow_link"], &p));
         // Ganondorf : toujours le dernier, debloque seulement quand tous les autres le sont
-        assert_eq!(super::roster(&c).into_iter().filter(|id| c.characters[id].order < 1000).last().as_deref(), Some("ganondorf"));
+        assert_eq!(super::roster(&c).into_iter().rfind(|id| c.characters[id].order < 1000).as_deref(), Some("ganondorf"));
         let mut all = Profile::new();
         assert!(!super::unlocked(&c, &c.characters["ganondorf"], &all));
         all.totals.kills = 1_000_000;
@@ -1107,6 +1107,23 @@ mod tests {
         let hurt = fairies(true);
         assert!((1..=(60.0 / FAIRY_EVERY) as usize + 1).contains(&hurt), "fees en 60 s : {hurt}");
         assert_eq!(fairies(false), 0);
+
+        // eventail tres large (bonus +1 en pagaille) : les oiseaux partent tous pres de l'ecran
+        let mut w = World::new(c.clone(), "link", "hyrule_field", 9);
+        w.spawning = false;
+        w.player.god = true;
+        w.spawn_enemy(soldier, w.player.pos + Vec2::new(60.0, 30.0));
+        w.weapons.clear();
+        w.apply_offer(Offer::NewWeapon(c.weapon_index("great_flight").unwrap()));
+        w.boost_weapon(0, sim::upgrades::WeaponBoost { amount: 9, ..Default::default() });
+        for _ in 0..60 {
+            w.tick(&input);
+        }
+        let birds: Vec<_> = w.projectiles.iter().filter(|p| p.kind == ProjKind::Bird).collect();
+        assert_eq!(birds.len(), 12);
+        for b in birds {
+            assert!((b.start - w.player.pos).length() < w.view_half.x * 2.0, "oiseau trop loin : {}", b.start);
+        }
 
         // une petite fee rend un coeur, pas toute la vie
         let mut w = World::new(c.clone(), "link", "hyrule_field", 9);

@@ -5,7 +5,7 @@ use crate::horde::{SLOT_MISC, SLOT_ZONE};
 use crate::pickups::PickupKind;
 use crate::world::{Event, PlayerInput, Swing, World, DT};
 use glam::Vec2;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{FRAC_PI_4, PI, TAU};
 
 /// Trajectoire d'un projectile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -584,8 +584,11 @@ impl World {
     fn fire_flyby(&mut self, slot: usize) -> bool {
         let w = self.weapons[slot];
         let def = &self.content.weapons[w.id as usize];
-        let (range, fan, spread) = (def.range, def.fan, def.arc.to_radians());
+        let (range, fan, arc) = (def.range, def.fan, def.arc.to_radians());
         let n = w.stats.amount.max(1) as usize;
+        // beaucoup d'oiseaux (bonus +1) : l'eventail se resserre, les plus ecartes restent a 45 degres
+        // (un oiseau presque vertical partirait de tres loin et volerait des secondes hors de l'ecran)
+        let spread = arc.min(FRAC_PI_4 / ((n - 1) as f32 * 0.5).max(1.0));
         let targets = self.random_enemies(range, if fan { 1 } else { n });
         if targets.is_empty() {
             return false;
