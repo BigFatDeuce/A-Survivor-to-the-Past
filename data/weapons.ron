@@ -73,25 +73,27 @@
     ),
     "boomerang": (
         // forward : lance dans la direction de marche (les bonus de quantite du joueur gardent leur cible)
-        kind: Boomerang, icon: "icon_boomerang", sprite: "proj_boomerang", sfx: "boomerang", forward: true, scale: 2.0,
-        base: (damage: 8.0, cooldown: 1.6, amount: 1, area: 6.0, speed: 200.0, duration: 0.45,
+        kind: Boomerang, icon: "icon_boomerang", sprite: "proj_boomerang", sfx: "boomerang", forward: true, scale: 1.5,
+        // lance devant : touche plus large (suit le dessin a 1,5x), aller plus long, eventail de 50 degres
+        // et degats +25 % pour compenser les lancers perdus quand le joueur fuit (mesure : balance_boomerang)
+        base: (damage: 10.0, cooldown: 1.6, amount: 1, area: 9.0, speed: 200.0, duration: 0.6,
                pierce: 0, knockback: 70.0, hit_interval: 0.35),
-        spin: 22.0, range: 150.0,
+        spin: 22.0, range: 150.0, arc: 50.0,
         status: Some(Stun(time: 0.4)),
         levels: [
-            [Damage(3.0)],
+            [Damage(4.0)],
             [Amount(1)],
             [Speed(0.2), Area(0.2)],
-            [Amount(1), Damage(5.0), Duration(0.25)],
+            [Amount(1), Damage(6.0), Duration(0.25)],
         ],
         evolution: Some((passive: "flippers", into: "magic_boomerang")),
     ),
     "magic_boomerang": (
         kind: Boomerang, icon: "icon_magic_boomerang", sprite: "proj_magic_boomerang", sfx: "boomerang", evolved: true,
-        forward: true, scale: 2.0,
-        base: (damage: 20.0, cooldown: 1.1, amount: 3, area: 8.0, speed: 260.0, duration: 0.6,
+        forward: true, scale: 1.5,
+        base: (damage: 22.0, cooldown: 1.1, amount: 3, area: 12.0, speed: 260.0, duration: 0.8,
                pierce: 0, knockback: 100.0, hit_interval: 0.3),
-        spin: 28.0, range: 180.0,
+        spin: 28.0, range: 180.0, arc: 50.0,
         status: Some(Stun(time: 1.0)),
     ),
     "fire_rod": (

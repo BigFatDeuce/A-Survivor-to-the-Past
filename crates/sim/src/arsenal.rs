@@ -449,7 +449,7 @@ impl World {
     fn fire_boomerangs(&mut self, slot: usize) -> bool {
         let w = self.weapons[slot];
         let def = &self.content.weapons[w.id as usize];
-        let (range, forward) = (def.range, def.forward);
+        let (range, forward, spread) = (def.range, def.forward, def.arc.to_radians());
         let n = w.stats.amount.max(1) as usize;
         let own = if forward { n.saturating_sub(self.player.stats.amount as usize).max(1) } else { 0 };
         let targets = self.nearest_enemies(self.player.pos, range, (n - own).max(1));
@@ -461,7 +461,7 @@ impl World {
         let ahead = if p.vel.length_squared() > 1.0 { p.vel.normalize() } else { p.facing };
         for k in 0..n {
             let dir = if k < own {
-                Vec2::from_angle(ang(ahead) + (k as f32 - (own as f32 - 1.0) * 0.5) * 0.35)
+                Vec2::from_angle(ang(ahead) + (k as f32 - (own as f32 - 1.0) * 0.5) * spread)
             } else {
                 match targets.get(k - own) {
                     Some(&i) => (self.horde.pos[i] - origin).normalize_or(self.player.facing),

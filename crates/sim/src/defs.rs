@@ -299,7 +299,7 @@ pub struct WeaponDef {
     pub zone: Option<ZoneDef>,
     #[serde(default)]
     pub beam: Option<BeamDef>,
-    /// Epee : ouverture de l'arc (degres). Projectiles : ecart entre projectiles (degres).
+    /// Epee : ouverture de l'arc (degres). Projectiles, boomerangs lances devant : ecart entre deux (degres).
     #[serde(default)]
     pub arc: f32,
     /// Portee de visee automatique.

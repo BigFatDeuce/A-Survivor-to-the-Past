@@ -1,6 +1,7 @@
 //! Outils d'equilibrage precis : tests ignores, a lancer a la main, par exemple
 //! `cargo test --release -p game balance_boss -- --ignored --nocapture`.
-//! Chaque case est la moyenne de 3 graines ; les parties tournent en parallele sur tous les coeurs.
+//! Chaque case est la moyenne de 3 graines (`BALANCE_SEEDS=10` pour plus de precision : les mesures en
+//! fuite varient de 15 a 20 % d'une graine a l'autre) ; les parties tournent en parallele sur tous les coeurs.
 //!
 //! - `balance_horde` : chaque arme seule au niveau maximal, sans objet passif, sur trois stages (debut,
 //!   milieu et fin de l'aventure) : degats/s infliges, robot qui fuit et joueur immobile.
@@ -48,7 +49,10 @@ struct Out {
 
 /// Le boss apparait apres ce temps : la horde a eu le temps de se former autour du joueur.
 const WARMUP: f32 = 20.0;
-const SEEDS: u64 = 3;
+
+fn seeds() -> u64 {
+    std::env::var("BALANCE_SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(3)
+}
 
 fn content() -> Content {
     crate::content::load_content(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
@@ -193,13 +197,13 @@ const DT_MIN: f32 = 1.0 / 60.0;
 
 fn average(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16, u32)]) -> Out {
     let mut sum = Out::default();
-    for seed in 1..=SEEDS {
+    for seed in 1..=seeds() {
         let o = measure(c, s, weapons, level, passives, seed);
         sum.dps += o.dps;
         sum.boss_dps += o.boss_dps;
         sum.kills += o.kills;
     }
-    let n = SEEDS as f64;
+    let n = seeds() as f64;
     Out { dps: sum.dps / n, boss_dps: sum.boss_dps / n, kills: sum.kills / n }
 }
 
@@ -410,5 +414,62 @@ fusions : fin (fuite|immobile), au boss colle (hinox, lanmola, vitreous)");
     }
     for (r, (name, _)) in other_rows.iter().enumerate() {
         line2(name, &other[r]);
+    }
+}
+
+/// Boomerangs lances dans la direction de marche : variantes (degats, zone de touche, duree de l'aller,
+/// ecart de l'eventail) pour compenser les lancers perdus quand le joueur fuit.
+#[test]
+#[ignore]
+fn balance_boomerang() {
+    let c = content();
+    let ids = [id(&c, "boomerang"), id(&c, "magic_boomerang")];
+    let variant = |dmg: f32, area: f32, dur: f32, arc: f32| {
+        let mut v = c.clone();
+        for &k in &ids {
+            let d = &mut v.weapons[k as usize];
+            d.base.damage *= dmg;
+            d.base.area *= area;
+            d.base.duration *= dur;
+            d.arc = arc;
+            for m in d.levels.iter_mut().flatten() {
+                if let Mod::Damage(x) = m {
+                    *x *= dmg;
+                }
+            }
+        }
+        v
+    };
+    // reference : le boomerang d'avant 1.0.4, qui visait les ennemis proches
+    let mut before = c.clone();
+    for (k, dmg, area, dur, lv) in [(ids[0], 8.0, 6.0, 0.45, [3.0, 5.0]), (ids[1], 20.0, 8.0, 0.6, [0.0, 0.0])] {
+        let d = &mut before.weapons[k as usize];
+        (d.forward, d.base.damage, d.base.area, d.base.duration) = (false, dmg, area, dur);
+        for (m, x) in d.levels.iter_mut().flatten().filter(|m| matches!(m, Mod::Damage(_))).zip(lv) {
+            *m = Mod::Damage(x);
+        }
+    }
+    let mut variants: Vec<(String, Content)> = vec![("avant : vise les ennemis".into(), before)];
+    variants.extend(
+        [("actuel", 1.0, 1.0, 1.0, 50.0), ("actuel + degats x1,15", 1.15, 1.0, 1.0, 50.0), ("actuel, eventail 35", 1.0, 1.0, 1.0, 35.0)]
+            .into_iter()
+            .map(|(n, d, a, t, arc)| (n.to_string(), variant(d, a, t, arc))),
+    );
+    let cols = [
+        Setup { map: "swamp", start: 330.0, secs: 90.0, stance: Stance::Flee, boss: None, horde: true },
+        Setup { map: "swamp", start: 330.0, secs: 90.0, stance: Stance::Still, boss: None, horde: true },
+        Setup { map: "pyramid", start: 360.0, secs: 90.0, stance: Stance::Flee, boss: None, horde: true },
+        Setup { map: "pyramid", start: 360.0, secs: 90.0, stance: Stance::Still, boss: None, horde: true },
+        Setup { map: "swamp", start: 0.0, secs: 60.0, stance: Stance::Hug(30.0), boss: Some(false), horde: true },
+    ];
+    let jobs: Vec<(usize, usize)> = (0..variants.len()).flat_map(|v| (0..2).map(move |w| (v, w))).collect();
+    let res = par_map(&jobs, |&(v, w)| cols.iter().map(|s| average(&variants[v].1, *s, &[ids[w]], 0, &[])).collect::<Vec<_>>());
+    println!("degats/s : milieu (fuite|immobile), fin (fuite|immobile), boss lanmola colle");
+    for (w, name) in ["boomerang", "boomerang magique"].iter().enumerate() {
+        println!("\n{name}");
+        for (v, (vn, _)) in variants.iter().enumerate() {
+            let o = &res[v * 2 + w];
+            println!("{vn:26} {:6.0}|{:<6.0} {:6.0}|{:<6.0} {:6.0}", o[0].dps, o[1].dps, o[2].dps, o[3].dps, o[4].boss_dps);
+        }
     }
 }
