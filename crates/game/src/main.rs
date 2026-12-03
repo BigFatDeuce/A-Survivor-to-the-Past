@@ -49,6 +49,8 @@ mod reward;
 mod settings;
 mod shop;
 #[cfg(test)]
+mod balance;
+#[cfg(test)]
 mod soak;
 mod stages;
 mod storage;

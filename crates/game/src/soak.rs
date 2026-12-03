@@ -87,7 +87,7 @@ pub fn play(content: &sim::defs::Content, character: &str, map: &str, seed: u64,
 
 /// Fuit les ennemis proches en tournant autour d'eux, ramasse rubis et coffres, tourne autour du boss a
 /// portee de ses armes, dashe quand il est serre.
-fn bot_input(w: &World, t: u32) -> PlayerInput {
+pub(crate) fn bot_input(w: &World, t: u32) -> PlayerInput {
     let pp = w.player.pos;
     let mut away = Vec2::ZERO;
     let mut close = false;
