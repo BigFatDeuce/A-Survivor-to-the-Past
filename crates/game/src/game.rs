@@ -4411,7 +4411,7 @@ impl Game {
     }
 
     /// Boomerang lance devant : arc de points autour du corps, vers la direction du prochain lancer (largeur
-    /// de l'eventail), qui s'allume pendant la recharge ; plein et plus net quand il est pret. Discret.
+    /// de l'eventail), qui s'allume en jaune pendant la recharge ; tout jaune quand il est pret. Discret.
     fn draw_throw_hint(&self, list: &mut DrawList, white: &assetkit::meta::Frame, w: &World, pp: Vec2) {
         let p = &w.player;
         let Some(ws) = w.weapons.iter().find(|ws| self.content.weapons[ws.id as usize].forward) else { return };
@@ -4430,16 +4430,19 @@ impl Game {
         // centre au milieu du corps : vers le bas, les points tombent entre les pieds et la barre de vie
         let center = pp - Vec2::new(0.0, 11.0);
         let at = |a: f32, r: f32| center + Vec2::new(a.cos() * r, a.sin() * r * 13.0 / 14.0);
-        let dot = |list: &mut DrawList, q: Vec2, al: f32| list.rect(white, q.round(), Vec2::ONE, [0.8, 0.92, 1.0, al]);
+        // recharge en jaune (or du jeu), reste en bleu pale
+        let (gold, pale) = ([0.98, 0.84, 0.25], [0.8, 0.92, 1.0]);
+        let dot = |list: &mut DrawList, q: Vec2, [r, g, b]: [f32; 3], al: f32| list.rect(white, q.round(), Vec2::ONE, [r, g, b, al]);
         for k in 0..n {
             let a = a0 + (k as f32 / (n - 1) as f32 - 0.5) * span;
-            dot(list, at(a, 14.0), if full { 0.85 } else if k < lit { 0.6 } else { 0.28 });
+            let (c, al) = if full { (gold, 1.0) } else if k < lit { (gold, 0.85) } else { (pale, 0.28) };
+            dot(list, at(a, 14.0), c, al);
         }
         // petite pointe au centre, tournee vers l'exterieur : la direction se lit d'un coup d'oeil
-        let al = if full { 0.95 } else { 0.5 };
-        dot(list, at(a0, 18.0), al);
-        dot(list, at(a0 - 0.2, 16.5), al);
-        dot(list, at(a0 + 0.2, 16.5), al);
+        let (c, al) = if full { (gold, 1.0) } else { (pale, 0.5) };
+        dot(list, at(a0, 18.0), c, al);
+        dot(list, at(a0 - 0.2, 16.5), c, al);
+        dot(list, at(a0 + 0.2, 16.5), c, al);
     }
 
     /// Nuage autour d'un joueur (arme Aura) : poudre magique, fanal, jarre.
