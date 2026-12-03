@@ -104,7 +104,10 @@ T_MORE = {
             ("Vollbild", "F11 / Alt + Enter", "", "Select"),
         ],
         controls_note="Die Buchstaben sind die einer QWERTY-Tastatur. Standardmäßig greifen deine Waffen von selbst den "
-                      "nächsten Gegner an; im manuellen Modus zielen sie dorthin, wohin du zielst.",
+                      "nächsten Gegner an; im manuellen Modus zielen sie dorthin, wohin du zielst. "
+                      "Waffen mit einem einzigen Ziel greifen zuerst einen Boss in Reichweite an. Der Bumerang fliegt immer "
+                      "in deine Laufrichtung: ein kleiner Punktbogen um deine Figur zeigt die Richtung und füllt sich, "
+                      "während er nachlädt.",
         touch_note="**Touchscreen**: lege den Daumen auf die linke Bildschirmhälfte, und darunter erscheint ein Joystick "
                    "zum Bewegen. Auf der rechten Hälfte zielt ein zweiter Joystick (im manuellen Modus schlagen deine "
                    "Waffen in seine Richtung). Die Knöpfe unten rechts lösen den Dash aus und wechseln den Angriffsmodus "
@@ -163,7 +166,9 @@ T_MORE = {
         shots_h="Gegnerische Schüsse",
         shots="Bogenschützen, Leunen, Zauberer und Bosse schießen. Ihre Geschosse leuchten mit einem roten Schein, und ihre "
               "Trefferzone ist etwas kleiner als ihre Zeichnung: ein Streifschuss zählt nicht. Wie in den alten Spielen "
-              "blinkt ein Geschoss, kurz bevor es verschwindet.",
+              "blinkt ein Geschoss, kurz bevor es verschwindet. "
+              "Pfeile und die Samen der Schleuder zerstören gegnerische Geschosse, die sie kreuzen, außer im Bogen "
+              "geworfene.",
         encounters_h="Begegnungen",
         champion="**Wandernde Champions**: irgendwo wartet ein stärkerer Gegner; ein Pfeil zeigt den Weg. Besiege ihn für "
                  "eine Belohnung deiner Wahl: einen Segen, eine besondere Waffenverbesserung oder ein Relikt, das du "
@@ -394,7 +399,10 @@ T_MORE = {
             ("Pantalla completa", "F11 / Alt + Intro", "", "Select"),
         ],
         controls_note="Las letras son las de un teclado QWERTY. Por defecto tus armas atacan solas al enemigo más cercano; "
-                      "en modo manual apuntan hacia donde apuntas tú.",
+                      "en modo manual apuntan hacia donde apuntas tú. "
+                      "Las armas de un solo objetivo van primero a por un jefe a su alcance. El bumerán siempre sale hacia "
+                      "donde caminas: un pequeño arco de puntos alrededor del personaje muestra su dirección y se ilumina "
+                      "mientras se recarga.",
         touch_note="**Pantalla táctil**: pon el pulgar en la mitad izquierda de la pantalla y aparece un joystick debajo "
                    "para moverte. En la mitad derecha, un segundo joystick apunta (en modo manual tus armas golpean en su "
                    "dirección). Los botones de abajo a la derecha hacen el dash y cambian el modo de ataque (A / M); "
@@ -453,7 +461,9 @@ T_MORE = {
         shots_h="Disparos enemigos",
         shots="Arqueros, Lynels, magos y jefes disparan. Sus proyectiles brillan con un halo rojo y su zona de impacto es "
               "algo más pequeña que su dibujo: un roce no cuenta. Como en los juegos de antes, un proyectil a punto de "
-              "desaparecer parpadea.",
+              "desaparecer parpadea. "
+              "Las flechas y las semillas del tirachinas destruyen los disparos enemigos que cruzan, salvo los "
+              "lanzados en parábola.",
         encounters_h="Encuentros",
         champion="**Campeones errantes**: un enemigo más fuerte espera en algún lugar; una flecha indica el camino. "
                  "Derrótalo para obtener la recompensa que elijas: una bendición, una mejora especial de arma o una "
@@ -683,7 +693,10 @@ T_MORE = {
             ("Schermo intero", "F11 / Alt + Invio", "", "Select"),
         ],
         controls_note="Le lettere sono quelle di una tastiera QWERTY. Di base le tue armi attaccano da sole il nemico più "
-                      "vicino; in modalità manuale mirano dove miri tu.",
+                      "vicino; in modalità manuale mirano dove miri tu. "
+                      "Le armi a bersaglio singolo puntano prima a un boss a portata. Il boomerang parte sempre dove "
+                      "cammini: un piccolo arco di punti attorno al personaggio ne mostra la direzione e si accende mentre "
+                      "si ricarica.",
         touch_note="**Schermo touch**: appoggia il pollice sulla metà sinistra dello schermo e sotto compare un joystick per "
                    "muoverti. Sulla metà destra, un secondo joystick mira (in modalità manuale le armi colpiscono nella "
                    "sua direzione). I pulsanti in basso a destra fanno lo scatto e cambiano la modalità d'attacco (A / M); "
@@ -742,7 +755,9 @@ T_MORE = {
         shots_h="Colpi nemici",
         shots="Arcieri, Lynel, maghi e boss sparano. I loro proiettili brillano con un alone rosso e la loro zona di "
               "impatto è un po' più piccola del disegno: un colpo di striscio non conta. Come nei giochi di una volta, "
-              "un proiettile che sta per sparire lampeggia.",
+              "un proiettile che sta per sparire lampeggia. "
+              "Le frecce e i semi della fionda distruggono i colpi nemici che incrociano, tranne quelli lanciati a "
+              "parabola.",
         encounters_h="Incontri",
         champion="**Campioni erranti**: un nemico più forte aspetta da qualche parte; una freccia indica la strada. "
                  "Sconfiggilo per una ricompensa a scelta: una benedizione, un potenziamento speciale dell'arma o una "
@@ -972,7 +987,10 @@ T_MORE = {
             ("Tela cheia", "F11 / Alt + Enter", "", "Select"),
         ],
         controls_note="As letras são as de um teclado QWERTY. Por padrão, suas armas atacam sozinhas o inimigo mais "
-                      "próximo; no modo manual, elas miram para onde você mira.",
+                      "próximo; no modo manual, elas miram para onde você mira. "
+                      "As armas de alvo único miram primeiro um chefe ao alcance. O bumerangue sempre vai na direção em que "
+                      "você anda: um pequeno arco de pontos ao redor do personagem mostra a direção e se acende enquanto "
+                      "ele recarrega.",
         touch_note="**Tela sensível ao toque**: coloque o polegar na metade esquerda da tela e um joystick aparece embaixo "
                    "dele para mover. Na metade direita, um segundo joystick mira (no modo manual suas armas atacam na "
                    "direção dele). Os botões no canto inferior direito fazem o dash e trocam o modo de ataque (A / M); no "
@@ -1031,7 +1049,9 @@ T_MORE = {
         shots_h="Tiros inimigos",
         shots="Arqueiros, Lynels, magos e chefes atiram. Os projéteis brilham com um halo vermelho e sua área de acerto é "
               "um pouco menor que o desenho: um raspão não conta. Como nos jogos antigos, um projétil prestes a sumir "
-              "pisca.",
+              "pisca. "
+              "As flechas e as sementes do estilingue destroem os tiros inimigos que cruzam, exceto os lançados em "
+              "arco.",
         encounters_h="Encontros",
         champion="**Campeões errantes**: um inimigo mais forte espera em algum lugar; uma seta mostra o caminho. Derrote-o "
                  "para ganhar a recompensa que quiser: uma bênção, uma melhoria especial de arma ou uma relíquia que "
@@ -1256,7 +1276,9 @@ T_MORE = {
             ("フルスクリーン", "F11 / Alt + Enter", "", "Select"),
         ],
         controls_note="文字は QWERTY キーボードの配置です。ふだんは武器がいちばん近い敵を自動で攻撃します。"
-                      "手動モードでは、きみがねらった方向に攻撃します。",
+                      "手動モードでは、きみがねらった方向に攻撃します。"
+                      "ねらう相手が1体だけの武器は、近くにボスがいればボスを先にねらいます。ブーメランはいつも歩いている方向へ"
+                      "飛びます。キャラクターのまわりの小さな点の弧が向きを示し、再使用までの間に少しずつ光ります。",
         touch_note="**タッチスクリーン**:画面の左半分に親指を置くと、その下に移動用のスティックが出ます。右半分では"
                    "2つ目のスティックでねらいます(手動モードでは、その方向に武器が攻撃します)。右下のボタンでダッシュと"
                    "攻撃モードの切りかえ(A / M)、右上にポーズとズームのルーペ。メニューではタップで選び、"
@@ -1312,7 +1334,8 @@ T_MORE = {
         drops_note="草むら、つぼ、そのほかの飾りはこわれて、ルピー、ハート、妖精、メダルがかくれていることがあります。",
         shots_h="てきの こうげき",
         shots="弓兵、ライネル、魔法使い、ボスは弾をうちます。弾は赤く光り、当たり判定は見た目より少し小さいので、"
-              "かすっただけならセーフ。むかしのゲームと同じく、消える直前の弾は点滅します。",
+              "かすっただけならセーフ。むかしのゲームと同じく、消える直前の弾は点滅します。"
+              "矢とパチンコのタネは、ぶつかった敵の弾を消します(山なりに飛ぶ弾は消せません)。",
         encounters_h="であい",
         champion="**さまようチャンピオン**:どこかに強い敵が待っていて、矢印が道を示します。たおすと好きなごほうびを"
                  "選べます:祝福、武器の特別な強化、またはステージをクリアすれば持ち帰れるレリック。",

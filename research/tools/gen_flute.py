@@ -1,8 +1,10 @@
 """Flute (arme), Grand Envol (sa fusion) et Cocotte (objet) : sprites tires des planches de A Link to the Past.
 Usage : python -I research/tools/gen_flute.py <racine du projet>
 
-- oiseau : le canard qui porte Link (planche des animaux du monde de la lumiere), Link retire, 2 images ;
-- cocotte : la poule de Cocorico qui marche (2 images) et qui vole a l'attaque (2 images) ;
+- oiseau : le canard de Cocorico (planche des animaux du monde de la lumiere), 2 images ; celui qui porte
+  Link a les pattes cachees par sa main ;
+- cocotte : la poule de Cocorico qui marche (2 images) ; en vol, les memes images (la planche n'a pas
+  d'images de vol sans ombre) ;
 - icone de la flute : l'ecran de statut (fond de case noir retire, contour gris fonce ajoute) ;
 - icone du Grand Envol : la premiere image de l'oiseau.
 Ecrit assets/source/Derived - flute.png et data/sprites/v103_flute.ron."""
@@ -36,9 +38,9 @@ def trim(c):
 
 
 def bird_frames(an):
-    """Le canard au-dessus de Link : lignes du haut, colonnes a droite de la tete de Link."""
+    """Le canard seul (Cocorico), pattes comprises."""
     bg = (255, 0, 255)
-    return [trim(cut(an, 590, 34, 16, 11, bg)), trim(cut(an, 623, 36, 16, 10, bg))]
+    return [trim(cut(an, 12, 111, 16, 13, bg)), trim(cut(an, 34, 112, 16, 12, bg))]
 
 
 def flute_icon(st):
@@ -59,7 +61,7 @@ def main():
     groups = {
         "fx_flute_bird": bird_frames(an),
         "fx_cucco": [trim(cut(an, 13, 22, 15, 16, mg)), trim(cut(an, 36, 22, 16, 16, mg))],
-        "fx_cucco_fly": [trim(cut(an, 12, 111, 16, 13, mg)), trim(cut(an, 34, 112, 16, 12, mg))],
+        "fx_cucco_fly": [trim(cut(an, 13, 22, 15, 16, mg)), trim(cut(an, 36, 22, 16, 16, mg))],
         "icon_flute": [flute_icon(st)],
         "icon_cucco": [trim(cut(an, 13, 22, 15, 16, mg))],
         "icon_great_flight": bird_frames(an)[:1],

@@ -109,7 +109,10 @@ T = {
             ("Plein écran", "F11 / Alt + Entrée", "", "Select"),
         ],
         controls_note="Les lettres sont celles d'un clavier AZERTY (WASD sur un clavier QWERTY). Par défaut, vos armes "
-                      "attaquent seules la cible la plus proche ; en mode manuel, elles visent là où vous visez.",
+                      "attaquent seules la cible la plus proche ; en mode manuel, elles visent là où vous visez. "
+                      "Les armes à cible unique visent d'abord un boss à portée. Le boomerang, lui, part toujours là où "
+                      "vous marchez : un petit arc de points autour du personnage montre sa direction et s'allume pendant "
+                      "sa recharge.",
         touch_note="**Écran tactile** : posez le pouce sur la moitié gauche de l'écran, un joystick apparaît dessous "
                    "pour vous déplacer. Sur la moitié droite, un second joystick vise (en mode manuel, vos armes "
                    "frappent dans sa direction). Les boutons en bas à droite déclenchent le dash et changent le mode "
@@ -173,7 +176,9 @@ T = {
         shots_h="Les tirs ennemis",
         shots="Les archers, Lynels, sorciers et boss tirent. Leurs projectiles sont entourés d'un halo rouge, et leur "
               "zone de contact est un peu plus petite que leur dessin : un frôlement ne compte pas. Comme dans les jeux "
-              "d'autrefois, un projectile qui va disparaître clignote.",
+              "d'autrefois, un projectile qui va disparaître clignote. "
+              "Les flèches et les graines du lance-pierre détruisent les tirs ennemis qu'elles croisent, sauf ceux "
+              "lancés en cloche.",
         encounters_h="Rencontres",
         champion="**Champions errants** : un ennemi plus fort que les autres attend quelque part ; une flèche montre "
                  "le chemin. Vaincu, il vous offre une récompense au choix : bénédiction, amélioration spéciale "
@@ -408,7 +413,9 @@ T = {
             ("Fullscreen", "F11 / Alt + Enter", "", "Select"),
         ],
         controls_note="Letters are those of a QWERTY keyboard (ZQSD on an AZERTY keyboard). By default your weapons attack "
-                      "the nearest enemy on their own; in manual mode they aim where you aim.",
+                      "the nearest enemy on their own; in manual mode they aim where you aim. "
+                      "Single-target weapons go for a boss in range first. The boomerang always flies where you walk: a "
+                      "small arc of dots around your character shows its direction and lights up as it recharges.",
         touch_note="**Touch screen**: put your thumb on the left half of the screen and a joystick appears under it "
                    "to move. On the right half, a second joystick aims (in manual mode your weapons strike in its "
                    "direction). The buttons at the bottom right dash and switch the attack mode (A / M); at the top "
@@ -467,7 +474,8 @@ T = {
         shots_h="Enemy shots",
         shots="Archers, Lynels, wizards and bosses shoot. Their projectiles glow with a red halo, and their hitbox is a "
               "little smaller than their drawing: a graze doesn't count. As in the games of old, a projectile about to "
-              "vanish blinks.",
+              "vanish blinks. "
+              "Arrows and slingshot seeds destroy the enemy shots they cross, except lobbed ones.",
         encounters_h="Encounters",
         champion="**Wandering champions**: a stronger enemy waits somewhere; an arrow shows the way. Beat it for a reward "
                  "of your choice: a blessing, a special weapon upgrade, or a relic you keep if you win the stage.",

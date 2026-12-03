@@ -4,12 +4,12 @@
         (
             source: "Derived - flute.png",
             sprites: {
-                "fx_flute_bird": { "0": (frames: [(1, 3, 16, 11), (19, 4, 16, 10)], fps: 8, pivot: (0, 0), align: Center) },
+                "fx_flute_bird": { "0": (frames: [(1, 2, 16, 13), (19, 3, 16, 12)], fps: 8, pivot: (0, 0), align: Center) },
                 "fx_cucco": { "0": (frames: [(1, 19, 15, 16), (19, 19, 16, 16)], fps: 8, pivot: (0, 0), align: Bottom) },
-                "fx_cucco_fly": { "0": (frames: [(1, 38, 16, 13), (19, 39, 16, 12)], fps: 8, pivot: (0, 0), align: Bottom) },
+                "fx_cucco_fly": { "0": (frames: [(1, 37, 15, 16), (19, 37, 16, 16)], fps: 8, pivot: (0, 0), align: Bottom) },
                 "icon_flute": { "0": (frames: [(2, 56, 14, 14)], pivot: (0, 0), align: Center) },
                 "icon_cucco": { "0": (frames: [(1, 73, 15, 16)], pivot: (0, 0), align: Center) },
-                "icon_great_flight": { "0": (frames: [(1, 93, 16, 11)], pivot: (0, 0), align: Center) },
+                "icon_great_flight": { "0": (frames: [(1, 92, 16, 13)], pivot: (0, 0), align: Center) },
             },
         ),
     ],

@@ -4410,6 +4410,38 @@ impl Game {
         }
     }
 
+    /// Boomerang lance devant : arc de points autour du corps, vers la direction du prochain lancer (largeur
+    /// de l'eventail), qui s'allume pendant la recharge ; plein et plus net quand il est pret. Discret.
+    fn draw_throw_hint(&self, list: &mut DrawList, white: &assetkit::meta::Frame, w: &World, pp: Vec2) {
+        let p = &w.player;
+        let Some(ws) = w.weapons.iter().find(|ws| self.content.weapons[ws.id as usize].forward) else { return };
+        if !p.alive {
+            return;
+        }
+        let def = &self.content.weapons[ws.id as usize];
+        // meme direction que la simulation (`fire_boomerangs`)
+        let ahead = if p.vel.length_squared() > 1.0 { p.vel.normalize() } else { p.facing };
+        let own = ws.stats.amount.saturating_sub(p.stats.amount).max(1);
+        let span = (def.arc * (own - 1) as f32).max(36.0).to_radians();
+        let ready = 1.0 - (ws.cd / ws.stats.cooldown.max(0.01)).clamp(0.0, 1.0);
+        let (a0, n) = (ahead.y.atan2(ahead.x), 7);
+        let lit = (ready * n as f32).floor() as usize;
+        let full = ready >= 1.0;
+        // centre au milieu du corps : vers le bas, les points tombent entre les pieds et la barre de vie
+        let center = pp - Vec2::new(0.0, 11.0);
+        let at = |a: f32, r: f32| center + Vec2::new(a.cos() * r, a.sin() * r * 13.0 / 14.0);
+        let dot = |list: &mut DrawList, q: Vec2, al: f32| list.rect(white, q.round(), Vec2::ONE, [0.8, 0.92, 1.0, al]);
+        for k in 0..n {
+            let a = a0 + (k as f32 / (n - 1) as f32 - 0.5) * span;
+            dot(list, at(a, 14.0), if full { 0.85 } else if k < lit { 0.6 } else { 0.28 });
+        }
+        // petite pointe au centre, tournee vers l'exterieur : la direction se lit d'un coup d'oeil
+        let al = if full { 0.95 } else { 0.5 };
+        dot(list, at(a0, 18.0), al);
+        dot(list, at(a0 - 0.2, 16.5), al);
+        dot(list, at(a0 + 0.2, 16.5), al);
+    }
+
     /// Nuage autour d'un joueur (arme Aura) : poudre magique, fanal, jarre.
     #[allow(clippy::too_many_arguments)]
     fn draw_aura(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, white: &assetkit::meta::Frame, rt: f32, ws: &sim::upgrades::WeaponSlot, pp: Vec2, under: bool) {
@@ -4687,6 +4719,7 @@ impl Game {
             }
         }
         list.set(Space::World, Blend::Alpha);
+        self.draw_throw_hint(list, &white, w, pp);
         let player = &w.player;
         let (panim, pflip) = self.vis.player.pick(player.face, player.moving);
         let pframe = *atlas.frame(panim, if player.moving { player.walk_t } else { 0.0 });
