@@ -152,19 +152,19 @@
     ),
     "bombs": (
         kind: Lob, icon: "icon_bomb", sprite: "proj_bomb", sfx: "bomb",
-        base: (damage: 24.0, cooldown: 2.6, amount: 1, area: 30.0, duration: 0.5, knockback: 220.0),
+        base: (damage: 21.0, cooldown: 2.6, amount: 1, area: 30.0, duration: 0.5, knockback: 220.0),
         range: 150.0,
         levels: [
             [Amount(1)],
-            [Damage(8.0)],
+            [Damage(7.0)],
             [Area(0.2)],
-            [Amount(1), Cooldown(-0.1), Damage(12.0), Area(0.2)],
+            [Amount(1), Cooldown(-0.1), Damage(10.0), Area(0.2)],
         ],
         evolution: Some((passive: "mirror_shield", into: "super_bomb")),
     ),
     "super_bomb": (
         kind: Lob, icon: "icon_super_bomb", sprite: "proj_bomb_red", sfx: "bomb", evolved: true,
-        base: (damage: 52.0, cooldown: 2.4, amount: 3, area: 56.0, duration: 0.45, knockback: 340.0,
+        base: (damage: 46.0, cooldown: 2.4, amount: 3, area: 56.0, duration: 0.45, knockback: 340.0,
                crit_chance: 0.1, crit_mult: 2.0),
         range: 170.0,
     ),
