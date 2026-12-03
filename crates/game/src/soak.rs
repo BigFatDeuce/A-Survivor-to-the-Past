@@ -162,19 +162,46 @@ mod tests {
     }
 
     /// Trois stages jusqu'au boss final (invincible) : aucune incoherence, la partie avance jusqu'aux deux
-    /// boss, et au moins une partie va jusqu'a la victoire (boss final vaincu, porte de sortie franchie).
-    /// Battre un boss depend de l'adresse du robot : pas exige partout (un reglage d'arme le changerait).
+    /// boss. Battre un boss depend des armes tirees au hasard : pas exige ici (voir `soak_stage_end`).
     #[test]
     fn soak_runs_stay_consistent() {
         let c = content();
-        let mut won = false;
         for (ch, map, seed) in [("link", "hyrule_field", 1), ("sonic", "ice_lake", 2), ("ganondorf", "pyramid", 3)] {
             let r = play(&c, ch, map, seed, 10.5, true);
             println!("{ch} / {map} : {r:?}");
             assert!(r.level > 10 && r.kills > 300 && r.spawned >= 2, "{ch} / {map} : {r:?}");
-            won |= r.won;
         }
-        assert!(won, "aucune partie gagnee : boss final ou porte de sortie");
+    }
+
+    /// Fin de stage avec une arme forte (l'issue ne depend pas du tirage) : boss final vaincu, porte de
+    /// sortie ouverte et franchie, victoire.
+    #[test]
+    fn soak_stage_end() {
+        let c = content();
+        let mut w = World::new(c.clone(), "link", "hyrule_field", 1);
+        w.player.god = true;
+        w.weapons.clear();
+        w.apply_offer(Offer::NewWeapon(c.weapon_index("master_sword").unwrap()));
+        w.skip_to(c.maps["hyrule_field"].final_boss.as_ref().unwrap().at - 5.0);
+        let (mut died, mut won) = (false, false);
+        for t in 0..150 * 60 {
+            w.tick(&bot_input(&w, t));
+            for e in w.events.drain(..) {
+                died |= matches!(e, Event::BossDied { last: true, .. });
+                won |= matches!(e, Event::Victory { .. });
+            }
+            w.pending_levels = 0;
+            w.pending_chests.clear();
+            w.pending_rewards = 0;
+            if let Some(p) = w.portal {
+                w.player.pos = p;
+            }
+            if won {
+                break;
+            }
+        }
+        assert!(died, "boss final pas vaincu en 150 s");
+        assert!(won, "porte de sortie : pas de victoire");
     }
 
     /// Outil d'equilibrage : chaque arme seule, au niveau maximal (fusions comprises), sur le meme stage et
