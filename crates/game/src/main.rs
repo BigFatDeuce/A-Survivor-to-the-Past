@@ -48,6 +48,8 @@ mod scores;
 mod reward;
 mod settings;
 mod shop;
+#[cfg(test)]
+mod soak;
 mod stages;
 mod storage;
 mod touch;

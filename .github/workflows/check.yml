@@ -1,0 +1,23 @@
+# A chaque envoi sur main et a chaque demande de fusion : tests (dont la partie longue simulee
+# et la verification des donnees : sprites, sons, textes des 7 langues) et clippy sans avertissement.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libudev-dev
+      - run: cargo test --release --workspace
+      - run: cargo clippy --release --workspace --all-targets -- -D warnings

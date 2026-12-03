@@ -1503,7 +1503,7 @@ impl Game {
             // filme : direction lissee (~0,4 s) et toujours en marche, pour un mouvement naturel a l'image
             let want = (mv + wander * 2.0).normalize_or(self.demo_mv);
             self.demo_mv = self.demo_mv.lerp(want, 1.0 - (-DT / 0.4).exp());
-            mv = self.demo_mv.normalize_or_zero() * self.demo_mv.length().max(0.75).min(1.0);
+            mv = self.demo_mv.normalize_or_zero() * self.demo_mv.length().clamp(0.75, 1.0);
         }
         PlayerInput { move_dir: mv, aim: None, attack: false, dash: close >= 3 && w.player.dash_cd <= 0.0, toggle_auto: false }
     }
@@ -4438,7 +4438,7 @@ impl Game {
             }
             let q = pp - Vec2::new(0.0, 2.0) + Vec2::new(a.cos() * r, a.sin() * r * 0.6);
             let al = 0.45 + 0.25 * (rt * 2.0 + s as f32 * 0.7).sin();
-            list.rect(&white, q.round(), Vec2::splat(2.0), [edge[0], edge[1], edge[2], al]);
+            list.rect(white, q.round(), Vec2::splat(2.0), [edge[0], edge[1], edge[2], al]);
         }
         for k in 0..n {
             let kf = k as f32;

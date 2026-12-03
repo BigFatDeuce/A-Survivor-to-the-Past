@@ -1,0 +1,254 @@
+//! Parties completes jouees par un robot, sans fenetre : recherche de plantages, de valeurs
+//! invalides (NaN, vie hors bornes) et de listes qui grossissent sans fin, et rapport d'equilibrage.
+//!
+//! `cargo test --release -p game soak` : quelques parties courtes (rapide, dans la suite normale).
+//! `cargo test --release -p game soak_report -- --ignored --nocapture` : tous les stages, plusieurs
+//! personnages, mortels : survie, niveau et degats par arme (outil d'equilibrage).
+use sim::upgrades::Offer;
+use engine::Vec2;
+use sim::{Event, PlayerInput, World};
+
+/// Bilan d'une partie.
+#[derive(Debug, Default)]
+pub struct Run {
+    pub survived: f32,
+    pub won: bool,
+    pub level: u32,
+    pub kills: u32,
+    /// Boss apparus, boss vaincus.
+    pub spawned: u32,
+    pub bosses: u32,
+    /// Degats infliges par arme (identifiant, total).
+    pub damage: Vec<(String, f64)>,
+    /// Pics observes : ennemis, projectiles, zones, objets au sol.
+    pub peaks: [usize; 4],
+}
+
+/// Joue `minutes` de partie avec un robot qui fuit la horde, ramasse les coffres et choisit ses
+/// ameliorations au hasard (fusions d'abord). Panique a la premiere incoherence.
+pub fn play(content: &sim::defs::Content, character: &str, map: &str, seed: u64, minutes: f32, god: bool) -> Run {
+    let mut w = World::new(content.clone(), character, map, seed);
+    w.player.god = god;
+    let mut run = Run::default();
+    let mut dmg = vec![0.0f64; content.weapons.len()];
+    let mut rng = sim::rng::Rng::new(seed ^ 0x5eed);
+    let ticks = (minutes * 60.0 * 60.0) as u32;
+    for t in 0..ticks {
+        let input = bot_input(&w, t);
+        w.tick(&input);
+        for e in w.events.drain(..) {
+            match e {
+                Event::EnemyHit { damage, weapon, .. } => {
+                    assert!(damage.is_finite() && damage >= 0.0, "degats invalides {damage} (arme {weapon})");
+                    if let Some(d) = dmg.get_mut(weapon as usize) {
+                        *d += damage as f64;
+                    }
+                }
+                Event::BossSpawned { .. } => run.spawned += 1,
+                Event::BossDied { .. } => run.bosses += 1,
+                Event::Victory { .. } => run.won = true,
+                _ => {}
+            }
+        }
+        // choix de niveau, coffres et recompenses : resolus tout de suite (le jeu ouvre un menu)
+        while w.pending_levels > 0 {
+            w.pending_levels -= 1;
+            let offers = w.roll_offers();
+            assert!(!offers.is_empty(), "aucun choix de niveau");
+            let pick = offers.iter().copied().find(|o| matches!(o, Offer::Evolve(_))).unwrap_or(offers[rng.below(offers.len() as u32) as usize]);
+            w.apply_offer(pick);
+        }
+        while let Some(big) = w.pending_chests.pop() {
+            w.open_chest(big);
+        }
+        w.pending_rewards = 0;
+        if t % 30 == 0 {
+            check(&w, &mut run.peaks);
+        }
+        if run.won || !w.any_alive() {
+            break;
+        }
+        // le portail de fin s'ouvre apres le boss final : le robot y entre
+        if let Some(p) = w.portal {
+            w.player.pos = p;
+        }
+    }
+    run.survived = w.time;
+    run.level = w.player.level;
+    run.kills = w.player.kills;
+    run.damage = dmg
+        .into_iter()
+        .enumerate()
+        .filter(|(_, d)| *d > 0.0)
+        .map(|(k, d)| (content.weapon_ids[k].clone(), d))
+        .collect();
+    run
+}
+
+/// Fuit les ennemis proches en tournant autour d'eux, ramasse rubis et coffres, tourne autour du boss a
+/// portee de ses armes, dashe quand il est serre.
+fn bot_input(w: &World, t: u32) -> PlayerInput {
+    let pp = w.player.pos;
+    let mut away = Vec2::ZERO;
+    let mut close = false;
+    for i in 0..w.horde.len() {
+        let d = pp - w.horde.pos[i];
+        let l2 = d.length_squared();
+        if w.horde.hp[i] > 0.0 && l2 < 70.0 * 70.0 {
+            away += d / l2.max(1.0);
+            close |= l2 < 22.0 * 22.0;
+        }
+    }
+    // objet le plus proche (les coffres et objets rares comptent pour plus pres qu'ils ne sont)
+    let loot = (0..w.pickups.len())
+        .map(|i| {
+            let rare = w.pickups.kind[i].is_chest() || w.pickups.kind[i].is_special();
+            (w.pickups.pos[i], (w.pickups.pos[i] - pp).length() * if rare { 0.3 } else { 1.0 })
+        })
+        .filter(|(_, d)| *d < 220.0)
+        .min_by(|a, b| a.1.total_cmp(&b.1));
+    let tangent = Vec2::new(-away.y, away.x);
+    let mut dir = away.normalize_or_zero() + tangent.normalize_or_zero() * 0.6;
+    if let Some((at, _)) = loot {
+        dir += (at - pp).normalize_or_zero() * 0.7;
+    }
+    if let Some(b) = w.boss_index() {
+        // a 60 px du boss : ni trop pres (coups), ni hors de portee des armes
+        let to = w.horde.pos[b] - pp;
+        dir += to.normalize_or_zero() * (to.length() - 60.0).clamp(-1.0, 1.0);
+    }
+    // sans menace : promenade lente (le decor et les objets defilent)
+    if dir.length_squared() < 0.01 {
+        dir = Vec2::from_angle(t as f32 * 0.002);
+    }
+    PlayerInput { move_dir: dir.normalize_or_zero(), dash: close && t.is_multiple_of(20), ..Default::default() }
+}
+
+/// Incoherences : positions et vies invalides, listes sans fin, statistiques d'armes cassees.
+fn check(w: &World, peaks: &mut [usize; 4]) {
+    let p = &w.player;
+    assert!(p.pos.is_finite(), "position du joueur invalide a {:.1} s", w.time);
+    assert!(p.hp.is_finite() && p.hp <= p.max_hp + 0.01, "vie du joueur {} / {} a {:.1} s", p.hp, p.max_hp, w.time);
+    assert!(p.max_hp > 0.0);
+    for i in 0..w.horde.len() {
+        assert!(w.horde.pos[i].is_finite() && !w.horde.hp[i].is_nan(), "ennemi {} invalide a {:.1} s", w.horde.kind[i], w.time);
+    }
+    for pr in &w.projectiles {
+        assert!(pr.pos.is_finite() && pr.vel.is_finite(), "projectile invalide (arme {}) a {:.1} s", pr.weapon, w.time);
+    }
+    for k in 0..w.pickups.len() {
+        assert!(w.pickups.pos[k].is_finite(), "objet au sol invalide a {:.1} s", w.time);
+    }
+    for ws in &w.weapons {
+        let s = &ws.stats;
+        assert!(s.cooldown > 0.0 && s.cooldown.is_finite() && s.damage.is_finite() && s.area.is_finite(), "arme {} : {s:?}", ws.id);
+    }
+    assert!(w.weapons.len() <= w.content.rules.max_weapons && w.passives.len() <= w.content.rules.max_passives);
+    let now = [w.horde.len(), w.projectiles.len(), w.zones.len(), w.pickups.len()];
+    for (pk, n) in peaks.iter_mut().zip(now) {
+        *pk = (*pk).max(n);
+    }
+    // bornes larges : au-dela, une liste grossit sans jamais se vider
+    assert!(now[0] < 4000 && now[1] < 6000 && now[2] <= 160 && now[3] < 5000, "listes trop longues a {:.1} s : {now:?}", w.time);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn content() -> sim::defs::Content {
+        crate::content::load_content(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+    }
+
+    /// Trois stages jusqu'au boss final (invincible) : aucune incoherence, la partie avance jusqu'aux deux
+    /// boss, et au moins une partie va jusqu'a la victoire (boss final vaincu, porte de sortie franchie).
+    /// Battre un boss depend de l'adresse du robot : pas exige partout (un reglage d'arme le changerait).
+    #[test]
+    fn soak_runs_stay_consistent() {
+        let c = content();
+        let mut won = false;
+        for (ch, map, seed) in [("link", "hyrule_field", 1), ("sonic", "ice_lake", 2), ("ganondorf", "pyramid", 3)] {
+            let r = play(&c, ch, map, seed, 10.5, true);
+            println!("{ch} / {map} : {r:?}");
+            assert!(r.level > 10 && r.kills > 300 && r.spawned >= 2, "{ch} / {map} : {r:?}");
+            won |= r.won;
+        }
+        assert!(won, "aucune partie gagnee : boss final ou porte de sortie");
+    }
+
+    /// Outil d'equilibrage : chaque arme seule, au niveau maximal (fusions comprises), sur le meme stage et
+    /// pendant les memes 2 minutes : degats et ennemis vaincus. Stage dur (Pyramide, 6:00 a 8:00) : la
+    /// horde est trop forte pour que les armes tuent tout ce qui arrive, les ecarts se voient.
+    #[test]
+    #[ignore]
+    fn soak_weapon_report() {
+        let c = content();
+        let mut rows = Vec::new();
+        for (k, def) in c.weapons.iter().enumerate() {
+            let mut cols = [(0.0f64, 0u32); 2];
+            // 0 : le robot fuit en tournant ; 1 : il reste sur place (juste pour les armes de contact)
+            for (mode, col) in cols.iter_mut().enumerate() {
+                let (mut dmg, mut kills) = (0.0f64, 0);
+                for seed in 1..=3 {
+                    let mut w = World::new(c.clone(), "link", "pyramid", seed);
+                    w.player.god = true;
+                    w.weapons.clear();
+                    w.add_weapon(k as u16);
+                    while w.weapon_level(k as u16).is_some_and(|l| l < def.max_level()) {
+                        w.apply_offer(Offer::UpgradeWeapon(k as u16));
+                    }
+                    w.recompute_stats();
+                    w.skip_to(360.0);
+                    let k0 = w.player.kills;
+                    for t in 0..120 * 60 {
+                        let input = if mode == 0 { bot_input(&w, t) } else { PlayerInput::default() };
+                        w.tick(&input);
+                        for e in w.events.drain(..) {
+                            if let Event::EnemyHit { damage, .. } = e {
+                                dmg += damage as f64;
+                            }
+                        }
+                        w.pending_levels = 0;
+                        w.pending_chests.clear();
+                        w.pending_rewards = 0;
+                    }
+                    kills += w.player.kills - k0;
+                }
+                *col = (dmg / 3.0 / 120.0, kills / 3);
+            }
+            rows.push((c.weapon_ids[k].clone(), def.evolved, cols));
+        }
+        rows.sort_by(|a, b| (a.1, b.2[0].0.max(b.2[1].0)).partial_cmp(&(b.1, a.2[0].0.max(a.2[1].0))).unwrap());
+        println!("{:22} {:>14} {:>14}", "arme (niveau max)", "fuite deg/s|tues", "sur place");
+        for (id, evo, [m, s]) in rows {
+            println!("{:22} {:8.0} {:5} {:8.0} {:5}{}", id, m.0, m.1, s.0, s.1, if evo { "  (fusion)" } else { "" });
+        }
+    }
+
+    /// Outil d'equilibrage : tous les stages, joueur mortel, quatre personnages differents.
+    #[test]
+    #[ignore]
+    fn soak_report() {
+        let c = content();
+        let mut total: std::collections::BTreeMap<String, f64> = Default::default();
+        for map in crate::stages::stage_ids(&c) {
+            for (k, ch) in ["link", "sonic", "ganondorf", "zelda"].into_iter().enumerate() {
+                let r = play(&c, ch, &map, 100 + k as u64, 11.0, false);
+                let top: Vec<String> = r.damage.iter().map(|(w, d)| format!("{w} {:.0}k", d / 1000.0)).collect();
+                println!("{map:15} {ch:10} {:6.1} s  niv {:3}  tues {:5}  boss {}  {}  pics {:?}  {}",
+                    r.survived, r.level, r.kills, r.bosses, if r.won { "GAGNE" } else { "     " }, r.peaks, top.join(", "));
+                for (w, d) in r.damage {
+                    *total.entry(w).or_default() += d;
+                }
+            }
+        }
+        println!("\ndegats cumules par arme :");
+        let mut v: Vec<_> = total.into_iter().collect();
+        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for (w, d) in v {
+            println!("  {w:20} {:.0}k", d / 1000.0);
+        }
+    }
+}
+

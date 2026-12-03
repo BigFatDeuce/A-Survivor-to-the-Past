@@ -527,8 +527,8 @@ impl<G: Game> ApplicationHandler for Runner<G> {
             // Android en arriere-plan : plus de surface, rien a dessiner
             WindowEvent::RedrawRequested if s.suspended => {}
             // une image entiere est calculee ici : pas dans une garde de `match` (lisibilite)
-            #[allow(clippy::collapsible_match)]
             WindowEvent::RedrawRequested if self.cfg.record.is_some() => {}
+            #[allow(clippy::collapsible_match)]
             WindowEvent::RedrawRequested => {
                 if s.frame(&self.cfg) {
                     s.game.exit(&mut s.ctx);

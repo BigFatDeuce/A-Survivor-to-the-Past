@@ -907,7 +907,7 @@ mod tests {
                 }
                 if r[g].step.ready() && w[g].ticks < 3600 {
                     let t = r[g].step.tail(g) as f32;
-                    let input = PlayerInput { move_dir: Vec2::from_angle(t * 0.01 + g as f32), attack: true, dash: t as u32 % 200 == 0, ..Default::default() };
+                    let input = PlayerInput { move_dir: Vec2::from_angle(t * 0.01 + g as f32), attack: true, dash: (t as u32).is_multiple_of(200), ..Default::default() };
                     r[g].local_input(&input);
                     let inputs = r[g].step.pop();
                     let (hp, shielded) = (w[g].player.hp, w[g].player.shielded());
