@@ -26,10 +26,10 @@
             "float": (frames: [(x: 1381, y: 1, w: 32, h: 43, px: 16, py: 104), (x: 1414, y: 1, w: 32, h: 43, px: 16, py: 104), (x: 1775, y: 1, w: 32, h: 42, px: 16, py: 41), (x: 1808, y: 1, w: 32, h: 42, px: 16, py: 41)], fps: 5.0, mode: Loop),
         },
         "bari": {
-            "fly": (frames: [(x: 3073, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 3073, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 2574, y: 2922, w: 14, h: 13, px: 7, py: 6), (x: 3073, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 6.0, mode: Loop),
+            "fly": (frames: [(x: 3066, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 3066, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 2567, y: 2922, w: 14, h: 13, px: 7, py: 6), (x: 3066, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 6.0, mode: Loop),
         },
         "beam_master": {
-            "0": (frames: [(x: 1031, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1016, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
         },
         "blind": {
             "walk": (frames: [(x: 2087, y: 1, w: 48, h: 39, px: 24, py: 38), (x: 2136, y: 1, w: 46, h: 39, px: 23, py: 38), (x: 2032, y: 1, w: 54, h: 39, px: 27, py: 38), (x: 2136, y: 1, w: 46, h: 39, px: 23, py: 38)], fps: 5.0, mode: Loop),
@@ -142,7 +142,7 @@
             "walk_up": (frames: [(x: 324, y: 2079, w: 16, h: 24, px: 8, py: 23), (x: 2823, y: 903, w: 16, h: 25, px: 8, py: 24), (x: 2840, y: 903, w: 16, h: 25, px: 8, py: 24), (x: 341, y: 2079, w: 16, h: 24, px: 8, py: 23), (x: 358, y: 2079, w: 16, h: 24, px: 8, py: 23), (x: 2857, y: 903, w: 16, h: 25, px: 8, py: 24), (x: 2874, y: 903, w: 16, h: 25, px: 8, py: 24), (x: 256, y: 2079, w: 16, h: 24, px: 8, py: 23)], fps: 16.0, mode: Loop),
         },
         "crow": {
-            "fly": (frames: [(x: 1071, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 3151, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
+            "fly": (frames: [(x: 1064, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 3151, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
             "idle": (frames: [(x: 2514, y: 2898, w: 16, h: 17, px: 8, py: 16)], fps: 8.0, mode: Loop),
         },
         "cursor_sword": {
@@ -186,22 +186,22 @@
             "0": (frames: [(x: 543, y: 2922, w: 15, h: 16, px: 7, py: 16), (x: 494, y: 2922, w: 16, h: 16, px: 8, py: 16)], fps: 8.0, mode: Loop),
         },
         "fx_cucco_fly": {
-            "0": (frames: [(x: 2527, y: 2922, w: 16, h: 13, px: 8, py: 13), (x: 2978, y: 2922, w: 16, h: 12, px: 8, py: 12)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2520, y: 2922, w: 16, h: 13, px: 8, py: 13), (x: 2971, y: 2922, w: 16, h: 12, px: 8, py: 12)], fps: 8.0, mode: Loop),
         },
         "fx_dust": {
-            "0": (frames: [(x: 827, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 836, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 845, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 14.0, mode: Once),
+            "0": (frames: [(x: 820, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 829, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 838, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 14.0, mode: Once),
         },
         "fx_explosion": {
-            "0": (frames: [(x: 1611, y: 2922, w: 14, h: 14, px: 7, py: 7), (x: 2324, y: 258, w: 30, h: 30, px: 15, py: 15), (x: 2183, y: 1, w: 39, h: 39, px: 19, py: 19), (x: 2500, y: 258, w: 28, h: 30, px: 14, py: 15), (x: 1626, y: 2922, w: 14, h: 14, px: 7, py: 7)], fps: 14.0, mode: Once),
+            "0": (frames: [(x: 1604, y: 2922, w: 14, h: 14, px: 7, py: 7), (x: 2324, y: 258, w: 30, h: 30, px: 15, py: 15), (x: 2183, y: 1, w: 39, h: 39, px: 19, py: 19), (x: 2500, y: 258, w: 28, h: 30, px: 14, py: 15), (x: 1619, y: 2922, w: 14, h: 14, px: 7, py: 7)], fps: 14.0, mode: Once),
         },
         "fx_flame": {
             "0": (frames: [(x: 3525, y: 2898, w: 16, h: 16, px: 8, py: 15), (x: 3542, y: 2898, w: 16, h: 16, px: 8, py: 15)], fps: 10.0, mode: Loop),
         },
         "fx_flame_fade": {
-            "0": (frames: [(x: 791, y: 2939, w: 14, h: 8, px: 7, py: 15), (x: 1023, y: 2939, w: 13, h: 7, px: 6, py: 6)], fps: 8.0, mode: Once),
+            "0": (frames: [(x: 784, y: 2939, w: 14, h: 8, px: 7, py: 15), (x: 1016, y: 2939, w: 13, h: 7, px: 6, py: 6)], fps: 8.0, mode: Once),
         },
         "fx_flute_bird": {
-            "0": (frames: [(x: 165, y: 2939, w: 16, h: 11, px: 8, py: 5), (x: 393, y: 2939, w: 16, h: 10, px: 8, py: 5)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 158, y: 2939, w: 16, h: 11, px: 8, py: 5), (x: 386, y: 2939, w: 16, h: 10, px: 8, py: 5)], fps: 8.0, mode: Loop),
         },
         "fx_fog": {
             "0": (frames: [(x: 258, y: 1, w: 256, h: 256, px: 0, py: 0)], fps: 8.0, mode: Loop),
@@ -210,25 +210,25 @@
             "0": (frames: [(x: 3406, y: 2898, w: 16, h: 16, px: 8, py: 8), (x: 3423, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 12.0, mode: Once),
         },
         "fx_poof": {
-            "0": (frames: [(x: 854, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 1088, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 1596, y: 2922, w: 14, h: 14, px: 7, py: 7), (x: 863, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 872, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 16.0, mode: Once),
+            "0": (frames: [(x: 847, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 1081, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 1589, y: 2922, w: 14, h: 14, px: 7, py: 7), (x: 856, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 865, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 16.0, mode: Once),
         },
         "fx_pot_break": {
             "0": (frames: [(x: 1529, y: 292, w: 27, h: 28, px: 13, py: 14), (x: 1557, y: 292, w: 27, h: 28, px: 13, py: 14), (x: 1585, y: 292, w: 27, h: 28, px: 13, py: 14), (x: 1613, y: 292, w: 27, h: 28, px: 13, py: 14), (x: 1641, y: 292, w: 27, h: 28, px: 13, py: 14), (x: 1669, y: 292, w: 27, h: 28, px: 13, py: 14), (x: 1697, y: 292, w: 27, h: 28, px: 13, py: 14), (x: 1725, y: 292, w: 27, h: 28, px: 13, py: 14)], fps: 18.0, mode: Once),
         },
         "fx_powder": {
-            "0": (frames: [(x: 935, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 944, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 953, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 962, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 971, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 980, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 12.0, mode: Loop),
+            "0": (frames: [(x: 928, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 937, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 946, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 955, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 964, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 973, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 12.0, mode: Loop),
         },
         "fx_rain_drop": {
-            "0": (frames: [(x: 1004, y: 2922, w: 8, h: 16, px: 0, py: 16)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 989, y: 2922, w: 8, h: 16, px: 0, py: 16)], fps: 8.0, mode: Loop),
         },
         "fx_rain_splash": {
-            "0": (frames: [(x: 899, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 908, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 917, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 12.0, mode: Once),
+            "0": (frames: [(x: 892, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 901, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 910, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 12.0, mode: Once),
         },
         "fx_somaria_ray": {
-            "0": (frames: [(x: 1173, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 1190, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 1207, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 1224, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 16.0, mode: Loop),
+            "0": (frames: [(x: 1166, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 1183, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 1200, y: 2922, w: 16, h: 15, px: 8, py: 7), (x: 1217, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 16.0, mode: Loop),
         },
         "fx_spark": {
-            "0": (frames: [(x: 3304, y: 2898, w: 16, h: 16, px: 8, py: 8), (x: 881, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 20.0, mode: Once),
+            "0": (frames: [(x: 3304, y: 2898, w: 16, h: 16, px: 8, py: 8), (x: 874, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 20.0, mode: Once),
         },
         "ganon": {
             "walk_down": (frames: [(x: 1841, y: 1, w: 48, h: 41, px: 24, py: 40), (x: 1983, y: 1, w: 48, h: 40, px: 24, py: 39), (x: 1890, y: 1, w: 48, h: 41, px: 24, py: 40), (x: 1983, y: 1, w: 48, h: 40, px: 24, py: 39)], fps: 5.0, mode: Loop),
@@ -276,13 +276,13 @@
             "walk": (frames: [(x: 1496, y: 2898, w: 16, h: 22, px: 8, py: 21), (x: 1771, y: 2898, w: 16, h: 21, px: 8, py: 20)], fps: 5.0, mode: Loop),
         },
         "heart_big": {
-            "0": (frames: [(x: 2544, y: 2922, w: 14, h: 13, px: 7, py: 12)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2537, y: 2922, w: 14, h: 13, px: 7, py: 12)], fps: 8.0, mode: Loop),
         },
         "heart_container": {
-            "0": (frames: [(x: 2559, y: 2922, w: 14, h: 13, px: 7, py: 12)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2552, y: 2922, w: 14, h: 13, px: 7, py: 12)], fps: 8.0, mode: Loop),
         },
         "heart_small": {
-            "0": (frames: [(x: 1037, y: 2939, w: 8, h: 7, px: 4, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1030, y: 2939, w: 8, h: 7, px: 4, py: 6)], fps: 8.0, mode: Loop),
         },
         "helmasaur_king": {
             "walk": (frames: [(x: 1029, y: 1, w: 91, h: 100, px: 45, py: 99), (x: 938, y: 1, w: 90, h: 101, px: 45, py: 100)], fps: 3.0, mode: Loop),
@@ -296,60 +296,60 @@
             "walk_up": (frames: [(x: 2442, y: 258, w: 28, h: 30, px: 14, py: 29), (x: 2471, y: 258, w: 28, h: 30, px: 14, py: 29)], fps: 4.0, mode: Loop),
         },
         "hud_heart": {
-            "empty": (frames: [(x: 1082, y: 2939, w: 7, h: 7, px: 0, py: 0)], fps: 8.0, mode: Loop),
-            "full": (frames: [(x: 1090, y: 2939, w: 7, h: 7, px: 0, py: 0)], fps: 8.0, mode: Loop),
-            "half": (frames: [(x: 1098, y: 2939, w: 7, h: 7, px: 0, py: 0)], fps: 8.0, mode: Loop),
+            "empty": (frames: [(x: 1075, y: 2939, w: 7, h: 7, px: 0, py: 0)], fps: 8.0, mode: Loop),
+            "full": (frames: [(x: 1083, y: 2939, w: 7, h: 7, px: 0, py: 0)], fps: 8.0, mode: Loop),
+            "half": (frames: [(x: 1091, y: 2939, w: 7, h: 7, px: 0, py: 0)], fps: 8.0, mode: Loop),
         },
         "icon_apple": {
-            "0": (frames: [(x: 2818, y: 2922, w: 11, h: 13, px: 5, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2811, y: 2922, w: 11, h: 13, px: 5, py: 6)], fps: 8.0, mode: Loop),
         },
         "icon_bee_bottle": {
-            "0": (frames: [(x: 709, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 694, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_big_key": {
-            "0": (frames: [(x: 634, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 619, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_blue_lantern": {
             "0": (frames: [(x: 4052, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_blue_mail": {
-            "0": (frames: [(x: 1530, y: 2922, w: 16, h: 14, px: 8, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1523, y: 2922, w: 16, h: 14, px: 8, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_blue_potion": {
             "0": (frames: [(x: 3576, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_bomb": {
-            "0": (frames: [(x: 1656, y: 2922, w: 13, h: 14, px: 6, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1649, y: 2922, w: 13, h: 14, px: 6, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_book": {
-            "0": (frames: [(x: 1400, y: 2922, w: 13, h: 15, px: 6, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1393, y: 2922, w: 13, h: 15, px: 6, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_boomerang": {
-            "0": (frames: [(x: 3815, y: 2922, w: 8, h: 12, px: 4, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 3808, y: 2922, w: 8, h: 12, px: 4, py: 6)], fps: 8.0, mode: Loop),
         },
         "icon_boots": {
-            "0": (frames: [(x: 1370, y: 2922, w: 14, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1363, y: 2922, w: 14, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_bottle": {
-            "0": (frames: [(x: 649, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 634, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_bow": {
-            "0": (frames: [(x: 1039, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1024, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_bug_net": {
-            "0": (frames: [(x: 872, y: 2922, w: 13, h: 16, px: 6, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 857, y: 2922, w: 13, h: 16, px: 6, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_byrna": {
-            "0": (frames: [(x: 977, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 962, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_cape": {
             "0": (frames: [(x: 3950, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_combat_sword": {
-            "0": (frames: [(x: 1047, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1032, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_crystal": {
-            "0": (frames: [(x: 2348, y: 2922, w: 10, h: 14, px: 5, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2341, y: 2922, w: 10, h: 14, px: 5, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_cucco": {
             "0": (frames: [(x: 543, y: 2922, w: 15, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
@@ -376,70 +376,70 @@
             "0": (frames: [(x: 3219, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_fairy_bottle": {
-            "0": (frames: [(x: 664, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 649, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_fighter_shield": {
-            "0": (frames: [(x: 542, y: 2939, w: 8, h: 10, px: 4, py: 5)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 535, y: 2939, w: 8, h: 10, px: 4, py: 5)], fps: 8.0, mode: Loop),
         },
         "icon_fire_rod": {
-            "0": (frames: [(x: 986, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 971, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_fire_shield": {
-            "0": (frames: [(x: 3794, y: 2922, w: 11, h: 12, px: 5, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 3787, y: 2922, w: 11, h: 12, px: 5, py: 6)], fps: 8.0, mode: Loop),
         },
         "icon_flippers": {
             "0": (frames: [(x: 527, y: 2922, w: 15, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_flute": {
-            "0": (frames: [(x: 1641, y: 2922, w: 14, h: 14, px: 7, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1634, y: 2922, w: 14, h: 14, px: 7, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_glove": {
             "0": (frames: [(x: 574, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_golden_bee": {
-            "0": (frames: [(x: 724, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 709, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_golden_sword": {
-            "0": (frames: [(x: 1055, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1048, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_great_flight": {
-            "0": (frames: [(x: 165, y: 2939, w: 16, h: 11, px: 8, py: 5)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 158, y: 2939, w: 16, h: 11, px: 8, py: 5)], fps: 8.0, mode: Loop),
         },
         "icon_green_mail": {
-            "0": (frames: [(x: 1547, y: 2922, w: 16, h: 14, px: 8, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1540, y: 2922, w: 16, h: 14, px: 8, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_green_potion": {
-            "0": (frames: [(x: 679, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 664, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_gust_jar": {
             "0": (frames: [(x: 86, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_half_magic": {
-            "0": (frames: [(x: 1414, y: 2922, w: 8, h: 15, px: 4, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1407, y: 2922, w: 8, h: 15, px: 4, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_hammer": {
-            "0": (frames: [(x: 1423, y: 2922, w: 8, h: 15, px: 4, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1416, y: 2922, w: 8, h: 15, px: 4, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_heart": {
-            "0": (frames: [(x: 2544, y: 2922, w: 14, h: 13, px: 7, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2537, y: 2922, w: 14, h: 13, px: 7, py: 6)], fps: 8.0, mode: Loop),
         },
         "icon_heart_container": {
-            "0": (frames: [(x: 2559, y: 2922, w: 14, h: 13, px: 7, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2552, y: 2922, w: 14, h: 13, px: 7, py: 6)], fps: 8.0, mode: Loop),
         },
         "icon_hookshot": {
-            "0": (frames: [(x: 1063, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1056, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_hyper_slingshot": {
             "0": (frames: [(x: 103, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_ice_rod": {
-            "0": (frames: [(x: 995, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 980, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_kinstone": {
             "0": (frames: [(x: 120, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_lamp": {
-            "0": (frames: [(x: 964, y: 2922, w: 12, h: 16, px: 6, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 949, y: 2922, w: 12, h: 16, px: 6, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_lantern": {
             "0": (frames: [(x: 137, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
@@ -448,19 +448,19 @@
             "0": (frames: [(x: 154, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_magic_boomerang": {
-            "0": (frames: [(x: 3824, y: 2922, w: 8, h: 12, px: 4, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 3817, y: 2922, w: 8, h: 12, px: 4, py: 6)], fps: 8.0, mode: Loop),
         },
         "icon_magic_jar": {
-            "0": (frames: [(x: 926, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 919, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 8.0, mode: Loop),
         },
         "icon_magic_mirror": {
-            "0": (frames: [(x: 1385, y: 2922, w: 14, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1378, y: 2922, w: 14, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_magic_powder": {
-            "0": (frames: [(x: 1156, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1149, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_master_sword": {
-            "0": (frames: [(x: 1031, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1016, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_medallion_bombos": {
             "0": (frames: [(x: 3253, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
@@ -475,7 +475,7 @@
             "0": (frames: [(x: 589, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_moon_pearl": {
-            "0": (frames: [(x: 3008, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 3001, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 8.0, mode: Loop),
         },
         "icon_mushroom": {
             "0": (frames: [(x: 3967, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
@@ -487,25 +487,25 @@
             "0": (frames: [(x: 188, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_pearl": {
-            "0": (frames: [(x: 3008, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 3001, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 8.0, mode: Loop),
         },
         "icon_pendant_courage": {
-            "0": (frames: [(x: 1105, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1098, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_pendant_power": {
-            "0": (frames: [(x: 1122, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1115, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_pendant_wisdom": {
-            "0": (frames: [(x: 1139, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1132, y: 2922, w: 16, h: 15, px: 8, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_quiver": {
-            "0": (frames: [(x: 604, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1040, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_red_mail": {
-            "0": (frames: [(x: 1564, y: 2922, w: 16, h: 14, px: 8, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1557, y: 2922, w: 16, h: 14, px: 8, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_red_potion": {
-            "0": (frames: [(x: 694, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 679, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_roc_cape": {
             "0": (frames: [(x: 205, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
@@ -514,52 +514,52 @@
             "0": (frames: [(x: 222, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_rupees": {
-            "0": (frames: [(x: 2413, y: 2922, w: 8, h: 14, px: 4, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2406, y: 2922, w: 8, h: 14, px: 4, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_sage_fire": {
-            "0": (frames: [(x: 1290, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1283, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_sage_forest": {
-            "0": (frames: [(x: 1306, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1299, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_sage_shadow": {
-            "0": (frames: [(x: 1322, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1315, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_sage_spirit": {
-            "0": (frames: [(x: 1338, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1331, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_sage_water": {
-            "0": (frames: [(x: 1354, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1347, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_shovel": {
-            "0": (frames: [(x: 1013, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 998, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_silver_bow": {
-            "0": (frames: [(x: 1274, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1267, y: 2922, w: 15, h: 15, px: 7, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_slingshot": {
             "0": (frames: [(x: 239, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_small_key": {
-            "0": (frames: [(x: 1432, y: 2922, w: 8, h: 15, px: 4, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1425, y: 2922, w: 8, h: 15, px: 4, py: 7)], fps: 8.0, mode: Loop),
         },
         "icon_somaria": {
-            "0": (frames: [(x: 1022, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1007, y: 2922, w: 8, h: 16, px: 4, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_super_bomb": {
-            "0": (frames: [(x: 619, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 604, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_sword": {
-            "0": (frames: [(x: 2942, y: 2922, w: 6, h: 13, px: 3, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2935, y: 2922, w: 6, h: 13, px: 3, py: 6)], fps: 8.0, mode: Loop),
         },
         "icon_titan_mitt": {
-            "0": (frames: [(x: 739, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 724, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
         },
         "icon_vaati_jar": {
             "0": (frames: [(x: 256, y: 2922, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "keese": {
-            "fly": (frames: [(x: 1698, y: 2922, w: 12, h: 14, px: 6, py: 7), (x: 2589, y: 2922, w: 12, h: 13, px: 6, py: 6), (x: 2510, y: 2922, w: 16, h: 13, px: 8, py: 6)], fps: 12.0, mode: PingPong),
+            "fly": (frames: [(x: 1691, y: 2922, w: 12, h: 14, px: 6, py: 7), (x: 2582, y: 2922, w: 12, h: 13, px: 6, py: 6), (x: 2503, y: 2922, w: 16, h: 13, px: 8, py: 6)], fps: 12.0, mode: PingPong),
         },
         "kholdstare": {
             "idle": (frames: [(x: 1251, y: 1, w: 80, h: 64, px: 40, py: 63)], fps: 8.0, mode: Loop),
@@ -573,7 +573,7 @@
             "head": (frames: [(x: 2964, y: 2898, w: 16, h: 16, px: 8, py: 15), (x: 2981, y: 2898, w: 16, h: 16, px: 8, py: 15), (x: 2998, y: 2898, w: 16, h: 16, px: 8, py: 15), (x: 3015, y: 2898, w: 16, h: 16, px: 8, py: 15), (x: 3032, y: 2898, w: 16, h: 16, px: 8, py: 15)], fps: 8.0, mode: Loop),
         },
         "lanmola_body": {
-            "0": (frames: [(x: 1258, y: 2922, w: 15, h: 15, px: 7, py: 14)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1251, y: 2922, w: 15, h: 15, px: 7, py: 14)], fps: 8.0, mode: Loop),
         },
         "link": {
             "idle_down": (frames: [(x: 2953, y: 1904, w: 16, h: 24, px: 8, py: 23)], fps: 8.0, mode: Loop),
@@ -760,12 +760,12 @@
             "walk_up": (frames: [(x: 3350, y: 2404, w: 16, h: 24, px: 8, py: 23), (x: 2959, y: 1241, w: 16, h: 25, px: 8, py: 24), (x: 2976, y: 1241, w: 16, h: 25, px: 8, py: 24), (x: 3367, y: 2404, w: 16, h: 24, px: 8, py: 23), (x: 3350, y: 2404, w: 16, h: 24, px: 8, py: 23), (x: 2959, y: 1241, w: 16, h: 25, px: 8, py: 24), (x: 2976, y: 1241, w: 16, h: 25, px: 8, py: 24), (x: 3282, y: 2404, w: 16, h: 24, px: 8, py: 23)], fps: 16.0, mode: Loop),
         },
         "link_ooa": {
-            "idle_down": (frames: [(x: 754, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 8.0, mode: Loop),
-            "idle_side": (frames: [(x: 769, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 8.0, mode: Loop),
-            "idle_up": (frames: [(x: 784, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 8.0, mode: Loop),
-            "walk_down": (frames: [(x: 754, y: 2922, w: 14, h: 16, px: 7, py: 15), (x: 799, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 6.0, mode: Loop),
-            "walk_side": (frames: [(x: 769, y: 2922, w: 14, h: 16, px: 7, py: 15), (x: 814, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 6.0, mode: Loop),
-            "walk_up": (frames: [(x: 784, y: 2922, w: 14, h: 16, px: 7, py: 15), (x: 829, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 6.0, mode: Loop),
+            "idle_down": (frames: [(x: 739, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 8.0, mode: Loop),
+            "idle_side": (frames: [(x: 754, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 8.0, mode: Loop),
+            "idle_up": (frames: [(x: 769, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 8.0, mode: Loop),
+            "walk_down": (frames: [(x: 739, y: 2922, w: 14, h: 16, px: 7, py: 15), (x: 784, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 6.0, mode: Loop),
+            "walk_side": (frames: [(x: 754, y: 2922, w: 14, h: 16, px: 7, py: 15), (x: 799, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 6.0, mode: Loop),
+            "walk_up": (frames: [(x: 769, y: 2922, w: 14, h: 16, px: 7, py: 15), (x: 814, y: 2922, w: 14, h: 16, px: 7, py: 15)], fps: 6.0, mode: Loop),
         },
         "link_red": {
             "idle_down": (frames: [(x: 3276, y: 1904, w: 16, h: 24, px: 8, py: 23)], fps: 8.0, mode: Loop),
@@ -848,47 +848,47 @@
             "0": (frames: [(x: 3270, y: 2898, w: 16, h: 16, px: 8, py: 15)], fps: 8.0, mode: Loop),
         },
         "pickup_net": {
-            "0": (frames: [(x: 872, y: 2922, w: 13, h: 16, px: 6, py: 15)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 857, y: 2922, w: 13, h: 16, px: 6, py: 15)], fps: 8.0, mode: Loop),
         },
         "pikit": {
             "idle": (frames: [(x: 460, y: 2922, w: 16, h: 16, px: 8, py: 15), (x: 2684, y: 2898, w: 16, h: 17, px: 8, py: 16)], fps: 4.0, mode: Loop),
-            "jump": (frames: [(x: 1241, y: 2922, w: 16, h: 15, px: 8, py: 14), (x: 477, y: 2922, w: 16, h: 16, px: 8, py: 15)], fps: 8.0, mode: Loop),
+            "jump": (frames: [(x: 1234, y: 2922, w: 16, h: 15, px: 8, py: 14), (x: 477, y: 2922, w: 16, h: 16, px: 8, py: 15)], fps: 8.0, mode: Loop),
         },
         "popo": {
             "walk": (frames: [(x: 2599, y: 2898, w: 16, h: 17, px: 8, py: 16), (x: 2616, y: 2898, w: 16, h: 17, px: 8, py: 16), (x: 2633, y: 2898, w: 16, h: 17, px: 8, py: 16), (x: 2650, y: 2898, w: 16, h: 17, px: 8, py: 16)], fps: 6.0, mode: Loop),
         },
         "proj_arrow": {
-            "0": (frames: [(x: 1222, y: 2939, w: 15, h: 5, px: 7, py: 2)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1215, y: 2939, w: 15, h: 5, px: 7, py: 2)], fps: 8.0, mode: Loop),
         },
         "proj_bee": {
-            "0": (frames: [(x: 1046, y: 2939, w: 8, h: 7, px: 4, py: 3), (x: 1055, y: 2939, w: 8, h: 7, px: 4, py: 3)], fps: 14.0, mode: Loop),
+            "0": (frames: [(x: 1039, y: 2939, w: 8, h: 7, px: 4, py: 3), (x: 1048, y: 2939, w: 8, h: 7, px: 4, py: 3)], fps: 14.0, mode: Loop),
         },
         "proj_bomb": {
-            "0": (frames: [(x: 1656, y: 2922, w: 13, h: 14, px: 6, py: 13)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1649, y: 2922, w: 13, h: 14, px: 6, py: 13)], fps: 8.0, mode: Loop),
         },
         "proj_bomb_red": {
-            "0": (frames: [(x: 1670, y: 2922, w: 13, h: 14, px: 6, py: 13)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1663, y: 2922, w: 13, h: 14, px: 6, py: 13)], fps: 8.0, mode: Loop),
         },
         "proj_boomerang": {
-            "0": (frames: [(x: 3815, y: 2922, w: 8, h: 12, px: 4, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 3808, y: 2922, w: 8, h: 12, px: 4, py: 6)], fps: 8.0, mode: Loop),
         },
         "proj_fireball": {
-            "0": (frames: [(x: 3021, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 3034, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 3047, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 3060, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 14.0, mode: Loop),
+            "0": (frames: [(x: 3014, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 3027, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 3040, y: 2922, w: 12, h: 12, px: 6, py: 6), (x: 3053, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 14.0, mode: Loop),
         },
         "proj_golden_bee": {
-            "0": (frames: [(x: 1064, y: 2939, w: 8, h: 7, px: 4, py: 3), (x: 1073, y: 2939, w: 8, h: 7, px: 4, py: 3)], fps: 14.0, mode: Loop),
+            "0": (frames: [(x: 1057, y: 2939, w: 8, h: 7, px: 4, py: 3), (x: 1066, y: 2939, w: 8, h: 7, px: 4, py: 3)], fps: 14.0, mode: Loop),
         },
         "proj_hookshot": {
-            "0": (frames: [(x: 1063, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1056, y: 2922, w: 7, h: 16, px: 3, py: 8)], fps: 8.0, mode: Loop),
         },
         "proj_ice": {
             "0": (frames: [(x: 3440, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
         },
         "proj_magic_boomerang": {
-            "0": (frames: [(x: 3824, y: 2922, w: 8, h: 12, px: 4, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 3817, y: 2922, w: 8, h: 12, px: 4, py: 6)], fps: 8.0, mode: Loop),
         },
         "proj_seed": {
-            "0": (frames: [(x: 530, y: 2939, w: 11, h: 10, px: 5, py: 5)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 523, y: 2939, w: 11, h: 10, px: 5, py: 5)], fps: 8.0, mode: Loop),
         },
         "proj_somaria_block": {
             "0": (frames: [(x: 3984, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
@@ -942,26 +942,26 @@
             "0": (frames: [(x: 1186, y: 1, w: 64, h: 80, px: 32, py: 77)], fps: 8.0, mode: Loop),
         },
         "rat": {
-            "walk_down": (frames: [(x: 886, y: 2922, w: 12, h: 16, px: 6, py: 15), (x: 899, y: 2922, w: 12, h: 16, px: 6, py: 15)], fps: 8.0, mode: Loop),
-            "walk_side": (frames: [(x: 148, y: 2939, w: 16, h: 11, px: 8, py: 10), (x: 2961, y: 2922, w: 16, h: 12, px: 8, py: 11)], fps: 8.0, mode: Loop),
-            "walk_up": (frames: [(x: 912, y: 2922, w: 12, h: 16, px: 6, py: 15), (x: 925, y: 2922, w: 12, h: 16, px: 6, py: 15)], fps: 8.0, mode: Loop),
+            "walk_down": (frames: [(x: 871, y: 2922, w: 12, h: 16, px: 6, py: 15), (x: 884, y: 2922, w: 12, h: 16, px: 6, py: 15)], fps: 8.0, mode: Loop),
+            "walk_side": (frames: [(x: 141, y: 2939, w: 16, h: 11, px: 8, py: 10), (x: 2954, y: 2922, w: 16, h: 12, px: 8, py: 11)], fps: 8.0, mode: Loop),
+            "walk_up": (frames: [(x: 897, y: 2922, w: 12, h: 16, px: 6, py: 15), (x: 910, y: 2922, w: 12, h: 16, px: 6, py: 15)], fps: 8.0, mode: Loop),
         },
         "ropa": {
             "walk": (frames: [(x: 1918, y: 2898, w: 22, h: 19, px: 11, py: 18), (x: 2311, y: 2898, w: 20, h: 18, px: 10, py: 17), (x: 2289, y: 2898, w: 21, h: 18, px: 10, py: 17), (x: 1846, y: 2898, w: 23, h: 19, px: 11, py: 18)], fps: 7.0, mode: Loop),
         },
         "rope": {
-            "walk_down": (frames: [(x: 844, y: 2922, w: 13, h: 16, px: 6, py: 15), (x: 858, y: 2922, w: 13, h: 16, px: 6, py: 15)], fps: 6.0, mode: Loop),
+            "walk_down": (frames: [(x: 829, y: 2922, w: 13, h: 16, px: 6, py: 15), (x: 843, y: 2922, w: 13, h: 16, px: 6, py: 15)], fps: 6.0, mode: Loop),
             "walk_side": (frames: [(x: 511, y: 2922, w: 15, h: 16, px: 7, py: 15), (x: 3168, y: 2898, w: 16, h: 16, px: 8, py: 15)], fps: 6.0, mode: Loop),
-            "walk_up": (frames: [(x: 938, y: 2922, w: 12, h: 16, px: 6, py: 15), (x: 951, y: 2922, w: 12, h: 16, px: 6, py: 15)], fps: 6.0, mode: Loop),
+            "walk_up": (frames: [(x: 923, y: 2922, w: 12, h: 16, px: 6, py: 15), (x: 936, y: 2922, w: 12, h: 16, px: 6, py: 15)], fps: 6.0, mode: Loop),
         },
         "rupee_blue": {
-            "0": (frames: [(x: 2359, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2368, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2377, y: 2922, w: 8, h: 14, px: 4, py: 13)], fps: 6.0, mode: PingPong),
+            "0": (frames: [(x: 2352, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2361, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2370, y: 2922, w: 8, h: 14, px: 4, py: 13)], fps: 6.0, mode: PingPong),
         },
         "rupee_green": {
-            "0": (frames: [(x: 2386, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2395, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2404, y: 2922, w: 8, h: 14, px: 4, py: 13)], fps: 6.0, mode: PingPong),
+            "0": (frames: [(x: 2379, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2388, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2397, y: 2922, w: 8, h: 14, px: 4, py: 13)], fps: 6.0, mode: PingPong),
         },
         "rupee_red": {
-            "0": (frames: [(x: 2413, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2422, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2431, y: 2922, w: 8, h: 14, px: 4, py: 13)], fps: 6.0, mode: PingPong),
+            "0": (frames: [(x: 2406, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2415, y: 2922, w: 8, h: 14, px: 4, py: 13), (x: 2424, y: 2922, w: 8, h: 14, px: 4, py: 13)], fps: 6.0, mode: PingPong),
         },
         "sea_zora": {
             "idle_down": (frames: [(x: 2976, y: 2729, w: 16, h: 24, px: 8, py: 23)], fps: 8.0, mode: Loop),
@@ -1028,7 +1028,7 @@
             "walk_up": (frames: [(x: 3783, y: 258, w: 18, h: 30, px: 9, py: 29), (x: 3802, y: 258, w: 18, h: 30, px: 9, py: 29), (x: 3821, y: 258, w: 18, h: 30, px: 9, py: 29), (x: 3840, y: 258, w: 18, h: 30, px: 9, py: 29)], fps: 12.0, mode: Loop),
         },
         "shadow": {
-            "0": (frames: [(x: 1192, y: 2939, w: 12, h: 6, px: 6, py: 3)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1185, y: 2939, w: 12, h: 6, px: 6, py: 3)], fps: 8.0, mode: Loop),
         },
         "shadow_link": {
             "idle_down": (frames: [(x: 2381, y: 2079, w: 16, h: 24, px: 8, py: 23)], fps: 8.0, mode: Loop),
@@ -1071,10 +1071,10 @@
             "walk_up": (frames: [(x: 1630, y: 2898, w: 14, h: 22, px: 7, py: 21), (x: 1675, y: 2898, w: 14, h: 22, px: 7, py: 21), (x: 1690, y: 2898, w: 14, h: 22, px: 7, py: 21), (x: 1675, y: 2898, w: 14, h: 22, px: 7, py: 21)], fps: 8.0, mode: Loop),
         },
         "shot_arrgi": {
-            "0": (frames: [(x: 3100, y: 2898, w: 16, h: 16, px: 8, py: 8), (x: 1581, y: 2922, w: 14, h: 14, px: 7, py: 7)], fps: 6.0, mode: Loop),
+            "0": (frames: [(x: 3100, y: 2898, w: 16, h: 16, px: 8, py: 8), (x: 1574, y: 2922, w: 14, h: 14, px: 7, py: 7)], fps: 6.0, mode: Loop),
         },
         "shot_bomb": {
-            "0": (frames: [(x: 1656, y: 2922, w: 13, h: 14, px: 6, py: 13)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1649, y: 2922, w: 13, h: 14, px: 6, py: 13)], fps: 8.0, mode: Loop),
         },
         "shot_energy_ball": {
             "0": (frames: [(x: 3049, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 8.0, mode: Loop),
@@ -1083,7 +1083,7 @@
             "0": (frames: [(x: 3117, y: 2898, w: 16, h: 16, px: 8, py: 8), (x: 3134, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 6.0, mode: Loop),
         },
         "shot_fire_bat": {
-            "0": (frames: [(x: 2481, y: 2922, w: 28, h: 13, px: 14, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2474, y: 2922, w: 28, h: 13, px: 14, py: 6)], fps: 8.0, mode: Loop),
         },
         "shot_flame": {
             "0": (frames: [(x: 559, y: 2922, w: 14, h: 16, px: 7, py: 8)], fps: 8.0, mode: Loop),
@@ -1092,16 +1092,16 @@
             "0": (frames: [(x: 3066, y: 2898, w: 16, h: 16, px: 8, py: 8), (x: 3083, y: 2898, w: 16, h: 16, px: 8, py: 8)], fps: 10.0, mode: Loop),
         },
         "shot_lynel_fire": {
-            "0": (frames: [(x: 989, y: 2939, w: 16, h: 7, px: 8, py: 3), (x: 1006, y: 2939, w: 16, h: 7, px: 8, py: 3)], fps: 12.0, mode: Loop),
+            "0": (frames: [(x: 982, y: 2939, w: 16, h: 7, px: 8, py: 3), (x: 999, y: 2939, w: 16, h: 7, px: 8, py: 3)], fps: 12.0, mode: Loop),
         },
         "shot_moth_ring": {
-            "0": (frames: [(x: 2995, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 2988, y: 2922, w: 12, h: 12, px: 6, py: 6)], fps: 8.0, mode: Loop),
         },
         "shot_rock": {
-            "0": (frames: [(x: 818, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 890, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 811, y: 2939, w: 8, h: 8, px: 4, py: 4), (x: 883, y: 2939, w: 8, h: 8, px: 4, py: 4)], fps: 8.0, mode: Loop),
         },
         "shot_spear": {
-            "0": (frames: [(x: 1262, y: 2939, w: 13, h: 4, px: 6, py: 2)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1255, y: 2939, w: 13, h: 4, px: 6, py: 2)], fps: 8.0, mode: Loop),
         },
         "shy_guy": {
             "idle_down": (frames: [(x: 188, y: 2579, w: 16, h: 24, px: 8, py: 23)], fps: 8.0, mode: Loop),
@@ -1210,10 +1210,10 @@
             "walk": (frames: [(x: 26, y: 322, w: 24, h: 26, px: 12, py: 25), (x: 51, y: 322, w: 24, h: 26, px: 12, py: 25), (x: 76, y: 322, w: 24, h: 26, px: 12, py: 25), (x: 51, y: 322, w: 24, h: 26, px: 12, py: 25)], fps: 4.0, mode: Loop),
         },
         "sword1": {
-            "h": (frames: [(x: 757, y: 2939, w: 16, h: 8, px: 1, py: 4)], fps: 8.0, mode: Loop),
+            "h": (frames: [(x: 750, y: 2939, w: 16, h: 8, px: 1, py: 4)], fps: 8.0, mode: Loop),
         },
         "sword2": {
-            "h": (frames: [(x: 774, y: 2939, w: 16, h: 8, px: 1, py: 4)], fps: 8.0, mode: Loop),
+            "h": (frames: [(x: 767, y: 2939, w: 16, h: 8, px: 1, py: 4)], fps: 8.0, mode: Loop),
         },
         "tektite": {
             "idle": (frames: [(x: 2384, y: 2898, w: 28, h: 17, px: 14, py: 16), (x: 2413, y: 2898, w: 28, h: 17, px: 14, py: 16)], fps: 4.0, mode: Loop),
@@ -1253,7 +1253,7 @@
             "idle": (frames: [(x: 515, y: 1, w: 82, h: 209, px: 41, py: 208)], fps: 8.0, mode: Loop),
         },
         "ui_arrow": {
-            "0": (frames: [(x: 1684, y: 2922, w: 13, h: 14, px: 6, py: 7)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1677, y: 2922, w: 13, h: 14, px: 6, py: 7)], fps: 8.0, mode: Loop),
         },
         "vitreous": {
             "idle": (frames: [(x: 891, y: 258, w: 32, h: 32, px: 16, py: 31), (x: 924, y: 258, w: 32, h: 32, px: 16, py: 31), (x: 957, y: 258, w: 32, h: 32, px: 16, py: 31), (x: 924, y: 258, w: 32, h: 32, px: 16, py: 31)], fps: 4.0, mode: Loop),
@@ -1294,7 +1294,7 @@
             "fly": (frames: [(x: 2807, y: 2898, w: 32, h: 16, px: 16, py: 8), (x: 2840, y: 2898, w: 32, h: 16, px: 16, py: 8), (x: 2873, y: 2898, w: 32, h: 16, px: 16, py: 8), (x: 2906, y: 2898, w: 32, h: 16, px: 16, py: 8)], fps: 8.0, mode: PingPong),
         },
         "white": {
-            "0": (frames: [(x: 1283, y: 2939, w: 4, h: 4, px: 0, py: 0)], fps: 8.0, mode: Loop),
+            "0": (frames: [(x: 1276, y: 2939, w: 4, h: 4, px: 0, py: 0)], fps: 8.0, mode: Loop),
         },
         "zazak": {
             "walk_down": (frames: [(x: 1232, y: 538, w: 21, h: 25, px: 10, py: 24), (x: 1, y: 1579, w: 21, h: 24, px: 10, py: 23)], fps: 5.0, mode: Loop),
@@ -1334,7 +1334,7 @@
             "walk_up": (frames: [(x: 2347, y: 2729, w: 16, h: 24, px: 8, py: 23), (x: 2891, y: 1553, w: 16, h: 25, px: 8, py: 24), (x: 2908, y: 1553, w: 16, h: 25, px: 8, py: 24), (x: 2364, y: 2729, w: 16, h: 24, px: 8, py: 23), (x: 2381, y: 2729, w: 16, h: 24, px: 8, py: 23), (x: 2925, y: 1553, w: 16, h: 25, px: 8, py: 24), (x: 2942, y: 1553, w: 16, h: 25, px: 8, py: 24), (x: 2279, y: 2729, w: 16, h: 24, px: 8, py: 23)], fps: 16.0, mode: Loop),
         },
         "zol": {
-            "walk": (frames: [(x: 1711, y: 2922, w: 12, h: 14, px: 6, py: 13), (x: 182, y: 2939, w: 14, h: 11, px: 7, py: 10)], fps: 4.0, mode: Loop),
+            "walk": (frames: [(x: 1704, y: 2922, w: 12, h: 14, px: 6, py: 13), (x: 175, y: 2939, w: 14, h: 11, px: 7, py: 10)], fps: 4.0, mode: Loop),
         },
         "zora": {
             "walk": (frames: [(x: 3123, y: 1904, w: 16, h: 24, px: 8, py: 23), (x: 1369, y: 2778, w: 16, h: 23, px: 8, py: 22)], fps: 4.0, mode: Loop),
@@ -11726,14 +11726,14 @@
     },
     fonts: {
         "hud": (
-            glyphs: {'0': (x: 1114, y: 2939, w: 7, h: 7, oy: 0), '1': (x: 1178, y: 2939, w: 6, h: 7, oy: 0), '2': (x: 1122, y: 2939, w: 7, h: 7, oy: 0), '3': (x: 1185, y: 2939, w: 6, h: 7, oy: 0), '4': (x: 1130, y: 2939, w: 7, h: 7, oy: 0), '5': (x: 1138, y: 2939, w: 7, h: 7, oy: 0), '6': (x: 1146, y: 2939, w: 7, h: 7, oy: 0), '7': (x: 1154, y: 2939, w: 7, h: 7, oy: 0), '8': (x: 1162, y: 2939, w: 7, h: 7, oy: 0), '9': (x: 1170, y: 2939, w: 7, h: 7, oy: 0)},
+            glyphs: {'0': (x: 1107, y: 2939, w: 7, h: 7, oy: 0), '1': (x: 1171, y: 2939, w: 6, h: 7, oy: 0), '2': (x: 1115, y: 2939, w: 7, h: 7, oy: 0), '3': (x: 1178, y: 2939, w: 6, h: 7, oy: 0), '4': (x: 1123, y: 2939, w: 7, h: 7, oy: 0), '5': (x: 1131, y: 2939, w: 7, h: 7, oy: 0), '6': (x: 1139, y: 2939, w: 7, h: 7, oy: 0), '7': (x: 1147, y: 2939, w: 7, h: 7, oy: 0), '8': (x: 1155, y: 2939, w: 7, h: 7, oy: 0), '9': (x: 1163, y: 2939, w: 7, h: 7, oy: 0)},
             line_height: 7,
             space: 4,
             spacing: 0,
             nudge: 0,
         ),
         "main": (
-            glyphs: {'!': (x: 136, y: 2939, w: 3, h: 12, oy: 0), '%': (x: 3806, y: 2922, w: 8, h: 12, oy: 0), '\'': (x: 1217, y: 2939, w: 4, h: 6, oy: 0), '(': (x: 2440, y: 2922, w: 6, h: 14, oy: -1), ')': (x: 2447, y: 2922, w: 6, h: 14, oy: -1), '+': (x: 1106, y: 2939, w: 7, h: 7, oy: 1), ',': (x: 1217, y: 2939, w: 4, h: 6, oy: 8), '-': (x: 1305, y: 2939, w: 6, h: 3, oy: 5), '.': (x: 1288, y: 2939, w: 4, h: 4, oy: 8), '/': (x: 3913, y: 2922, w: 6, h: 12, oy: 0), '0': (x: 3920, y: 2922, w: 6, h: 12, oy: 0), '1': (x: 131, y: 2939, w: 4, h: 12, oy: 0), '2': (x: 3927, y: 2922, w: 6, h: 12, oy: 0), '3': (x: 3934, y: 2922, w: 6, h: 12, oy: 0), '4': (x: 3941, y: 2922, w: 6, h: 12, oy: 0), '5': (x: 3948, y: 2922, w: 6, h: 12, oy: 0), '6': (x: 3955, y: 2922, w: 6, h: 12, oy: 0), '7': (x: 3962, y: 2922, w: 6, h: 12, oy: 0), '8': (x: 3969, y: 2922, w: 6, h: 12, oy: 0), '9': (x: 3976, y: 2922, w: 6, h: 12, oy: 0), ':': (x: 645, y: 2939, w: 3, h: 10, oy: 2), '?': (x: 3833, y: 2922, w: 7, h: 12, oy: 0), 'A': (x: 3983, y: 2922, w: 6, h: 12, oy: 0), 'B': (x: 3990, y: 2922, w: 6, h: 12, oy: 0), 'C': (x: 3997, y: 2922, w: 6, h: 12, oy: 0), 'D': (x: 4004, y: 2922, w: 6, h: 12, oy: 0), 'E': (x: 4011, y: 2922, w: 6, h: 12, oy: 0), 'F': (x: 4018, y: 2922, w: 6, h: 12, oy: 0), 'G': (x: 4025, y: 2922, w: 6, h: 12, oy: 0), 'H': (x: 4032, y: 2922, w: 6, h: 12, oy: 0), 'I': (x: 113, y: 2939, w: 5, h: 12, oy: 0), 'J': (x: 4039, y: 2922, w: 6, h: 12, oy: 0), 'K': (x: 4046, y: 2922, w: 6, h: 12, oy: 0), 'L': (x: 4053, y: 2922, w: 6, h: 12, oy: 0), 'M': (x: 3841, y: 2922, w: 7, h: 12, oy: 0), 'N': (x: 4060, y: 2922, w: 6, h: 12, oy: 0), 'O': (x: 3920, y: 2922, w: 6, h: 12, oy: 0), 'P': (x: 4067, y: 2922, w: 6, h: 12, oy: 0), 'Q': (x: 4074, y: 2922, w: 6, h: 12, oy: 0), 'R': (x: 4081, y: 2922, w: 6, h: 12, oy: 0), 'S': (x: 4088, y: 2922, w: 6, h: 12, oy: 0), 'T': (x: 3849, y: 2922, w: 7, h: 12, oy: 0), 'U': (x: 1, y: 2939, w: 6, h: 12, oy: 0), 'V': (x: 3857, y: 2922, w: 7, h: 12, oy: 0), 'W': (x: 3865, y: 2922, w: 7, h: 12, oy: 0), 'X': (x: 3873, y: 2922, w: 7, h: 12, oy: 0), 'Y': (x: 3881, y: 2922, w: 7, h: 12, oy: 0), 'Z': (x: 8, y: 2939, w: 6, h: 12, oy: 0), 'a': (x: 583, y: 2939, w: 6, h: 10, oy: 2), 'b': (x: 15, y: 2939, w: 6, h: 12, oy: 0), 'c': (x: 590, y: 2939, w: 6, h: 10, oy: 2), 'd': (x: 22, y: 2939, w: 6, h: 12, oy: 0), 'e': (x: 597, y: 2939, w: 6, h: 10, oy: 2), 'f': (x: 29, y: 2939, w: 6, h: 12, oy: 0), 'g': (x: 36, y: 2939, w: 6, h: 12, oy: 2), 'h': (x: 43, y: 2939, w: 6, h: 12, oy: 0), 'i': (x: 119, y: 2939, w: 5, h: 12, oy: 0), 'j': (x: 2475, y: 2922, w: 5, h: 14, oy: 0), 'k': (x: 50, y: 2939, w: 6, h: 12, oy: 0), 'l': (x: 140, y: 2939, w: 3, h: 12, oy: 0), 'm': (x: 551, y: 2939, w: 7, h: 10, oy: 2), 'n': (x: 604, y: 2939, w: 6, h: 10, oy: 2), 'o': (x: 611, y: 2939, w: 6, h: 10, oy: 2), 'p': (x: 57, y: 2939, w: 6, h: 12, oy: 2), 'q': (x: 64, y: 2939, w: 6, h: 12, oy: 2), 'r': (x: 639, y: 2939, w: 5, h: 10, oy: 2), 's': (x: 618, y: 2939, w: 6, h: 10, oy: 2), 't': (x: 71, y: 2939, w: 6, h: 12, oy: 0), 'u': (x: 625, y: 2939, w: 6, h: 10, oy: 2), 'v': (x: 559, y: 2939, w: 7, h: 10, oy: 2), 'w': (x: 567, y: 2939, w: 7, h: 10, oy: 2), 'x': (x: 575, y: 2939, w: 7, h: 10, oy: 2), 'y': (x: 3889, y: 2922, w: 7, h: 12, oy: 2), 'z': (x: 632, y: 2939, w: 6, h: 10, oy: 2), '¡': (x: 144, y: 2939, w: 3, h: 12, oy: 0), '¿': (x: 3897, y: 2922, w: 7, h: 12, oy: 0), 'À': (x: 1441, y: 2922, w: 6, h: 15, oy: -3), 'Á': (x: 1448, y: 2922, w: 6, h: 15, oy: -3), 'Â': (x: 1455, y: 2922, w: 6, h: 15, oy: -3), 'Ä': (x: 2454, y: 2922, w: 6, h: 14, oy: -2), 'È': (x: 1462, y: 2922, w: 6, h: 15, oy: -3), 'É': (x: 1469, y: 2922, w: 6, h: 15, oy: -3), 'Ê': (x: 1476, y: 2922, w: 6, h: 15, oy: -3), 'Í': (x: 1518, y: 2922, w: 5, h: 15, oy: -3), 'Î': (x: 1524, y: 2922, w: 5, h: 15, oy: -3), 'Ó': (x: 1483, y: 2922, w: 6, h: 15, oy: -3), 'Ô': (x: 1490, y: 2922, w: 6, h: 15, oy: -3), 'Ö': (x: 2461, y: 2922, w: 6, h: 14, oy: -2), 'Ù': (x: 1497, y: 2922, w: 6, h: 15, oy: -3), 'Ú': (x: 1504, y: 2922, w: 6, h: 15, oy: -3), 'Û': (x: 1511, y: 2922, w: 6, h: 15, oy: -3), 'Ü': (x: 2468, y: 2922, w: 6, h: 14, oy: -2), 'ß': (x: 3905, y: 2922, w: 7, h: 12, oy: 0), 'à': (x: 2830, y: 2922, w: 6, h: 13, oy: -1), 'á': (x: 2837, y: 2922, w: 6, h: 13, oy: -1), 'â': (x: 2844, y: 2922, w: 6, h: 13, oy: -1), 'ã': (x: 2851, y: 2922, w: 6, h: 13, oy: -1), 'ä': (x: 78, y: 2939, w: 6, h: 12, oy: 0), 'ç': (x: 85, y: 2939, w: 6, h: 12, oy: 2), 'è': (x: 2858, y: 2922, w: 6, h: 13, oy: -1), 'é': (x: 2865, y: 2922, w: 6, h: 13, oy: -1), 'ê': (x: 2872, y: 2922, w: 6, h: 13, oy: -1), 'ë': (x: 92, y: 2939, w: 6, h: 12, oy: 0), 'ì': (x: 2949, y: 2922, w: 5, h: 13, oy: -1), 'í': (x: 2955, y: 2922, w: 5, h: 13, oy: -1), 'î': (x: 2879, y: 2922, w: 6, h: 13, oy: -1), 'ï': (x: 125, y: 2939, w: 5, h: 12, oy: 0), 'ñ': (x: 2886, y: 2922, w: 6, h: 13, oy: -1), 'ò': (x: 2893, y: 2922, w: 6, h: 13, oy: -1), 'ó': (x: 2900, y: 2922, w: 6, h: 13, oy: -1), 'ô': (x: 2907, y: 2922, w: 6, h: 13, oy: -1), 'õ': (x: 2914, y: 2922, w: 6, h: 13, oy: -1), 'ö': (x: 99, y: 2939, w: 6, h: 12, oy: 0), 'ù': (x: 2921, y: 2922, w: 6, h: 13, oy: -1), 'ú': (x: 2928, y: 2922, w: 6, h: 13, oy: -1), 'û': (x: 2935, y: 2922, w: 6, h: 13, oy: -1), 'ü': (x: 106, y: 2939, w: 6, h: 12, oy: 0), '…': (x: 1276, y: 2939, w: 6, h: 4, oy: 8), '▶': (x: 377, y: 2939, w: 7, h: 11, oy: 1), '◀': (x: 385, y: 2939, w: 7, h: 11, oy: 0), '、': (x: 1238, y: 2939, w: 11, h: 5, oy: 7), '。': (x: 1205, y: 2939, w: 11, h: 6, oy: 6), '「': (x: 410, y: 2939, w: 11, h: 10, oy: -2), '」': (x: 422, y: 2939, w: 11, h: 10, oy: 2), 'ぁ': (x: 434, y: 2939, w: 11, h: 10, oy: 2), 'あ': (x: 3086, y: 2922, w: 11, h: 12, oy: 0), 'ぃ': (x: 649, y: 2939, w: 11, h: 9, oy: 3), 'い': (x: 197, y: 2939, w: 11, h: 11, oy: 1), 'ぅ': (x: 446, y: 2939, w: 11, h: 10, oy: 2), 'う': (x: 3098, y: 2922, w: 11, h: 12, oy: 0), 'ぇ': (x: 209, y: 2939, w: 11, h: 11, oy: 1), 'え': (x: 3110, y: 2922, w: 11, h: 12, oy: 0), 'ぉ': (x: 458, y: 2939, w: 11, h: 10, oy: 2), 'お': (x: 3122, y: 2922, w: 11, h: 12, oy: 0), 'か': (x: 3134, y: 2922, w: 11, h: 12, oy: 0), 'が': (x: 1724, y: 2922, w: 11, h: 14, oy: -2), 'き': (x: 3146, y: 2922, w: 11, h: 12, oy: 0), 'ぎ': (x: 1736, y: 2922, w: 11, h: 14, oy: -2), 'く': (x: 3158, y: 2922, w: 11, h: 12, oy: 0), 'ぐ': (x: 1748, y: 2922, w: 11, h: 14, oy: -2), 'け': (x: 2602, y: 2922, w: 11, h: 13, oy: -1), 'げ': (x: 1760, y: 2922, w: 11, h: 14, oy: -2), 'こ': (x: 221, y: 2939, w: 11, h: 11, oy: 1), 'ご': (x: 1772, y: 2922, w: 11, h: 14, oy: -2), 'さ': (x: 3170, y: 2922, w: 11, h: 12, oy: 0), 'ざ': (x: 1784, y: 2922, w: 11, h: 14, oy: -2), 'し': (x: 3182, y: 2922, w: 11, h: 12, oy: 0), 'じ': (x: 1796, y: 2922, w: 11, h: 14, oy: -2), 'す': (x: 2614, y: 2922, w: 11, h: 13, oy: -1), 'ず': (x: 1808, y: 2922, w: 11, h: 14, oy: -2), 'せ': (x: 3194, y: 2922, w: 11, h: 12, oy: 0), 'ぜ': (x: 1820, y: 2922, w: 11, h: 14, oy: -2), 'そ': (x: 3206, y: 2922, w: 11, h: 12, oy: 0), 'ぞ': (x: 1832, y: 2922, w: 11, h: 14, oy: -2), 'た': (x: 3218, y: 2922, w: 11, h: 12, oy: 0), 'だ': (x: 1844, y: 2922, w: 11, h: 14, oy: -2), 'ち': (x: 3230, y: 2922, w: 11, h: 12, oy: 0), 'ぢ': (x: 1856, y: 2922, w: 11, h: 14, oy: -2), 'っ': (x: 806, y: 2939, w: 11, h: 8, oy: 3), 'つ': (x: 470, y: 2939, w: 11, h: 10, oy: 2), 'づ': (x: 1868, y: 2922, w: 11, h: 14, oy: -2), 'て': (x: 233, y: 2939, w: 11, h: 11, oy: 1), 'で': (x: 1880, y: 2922, w: 11, h: 14, oy: -2), 'と': (x: 3242, y: 2922, w: 11, h: 12, oy: 0), 'ど': (x: 1892, y: 2922, w: 11, h: 14, oy: -2), 'な': (x: 3254, y: 2922, w: 11, h: 12, oy: 0), 'に': (x: 245, y: 2939, w: 11, h: 11, oy: 0), 'ぬ': (x: 3266, y: 2922, w: 11, h: 12, oy: 0), 'ね': (x: 3278, y: 2922, w: 11, h: 12, oy: 0), 'の': (x: 257, y: 2939, w: 11, h: 11, oy: 1), 'は': (x: 3290, y: 2922, w: 11, h: 12, oy: 0), 'ば': (x: 1904, y: 2922, w: 11, h: 14, oy: -2), 'ぱ': (x: 1916, y: 2922, w: 11, h: 14, oy: -2), 'ひ': (x: 3302, y: 2922, w: 11, h: 12, oy: 0), 'び': (x: 1928, y: 2922, w: 11, h: 14, oy: -2), 'ぴ': (x: 1940, y: 2922, w: 11, h: 14, oy: -2), 'ふ': (x: 3314, y: 2922, w: 11, h: 12, oy: 0), 'ぶ': (x: 1952, y: 2922, w: 11, h: 14, oy: -2), 'ぷ': (x: 1964, y: 2922, w: 11, h: 14, oy: -2), 'へ': (x: 269, y: 2939, w: 11, h: 11, oy: 1), 'べ': (x: 1976, y: 2922, w: 11, h: 14, oy: -2), 'ぺ': (x: 1988, y: 2922, w: 11, h: 14, oy: -2), 'ほ': (x: 3326, y: 2922, w: 11, h: 12, oy: 0), 'ぼ': (x: 2000, y: 2922, w: 11, h: 14, oy: -2), 'ぽ': (x: 2012, y: 2922, w: 11, h: 14, oy: -2), 'ま': (x: 3338, y: 2922, w: 11, h: 12, oy: 0), 'み': (x: 3350, y: 2922, w: 11, h: 12, oy: 0), 'む': (x: 3362, y: 2922, w: 11, h: 12, oy: 0), 'め': (x: 3374, y: 2922, w: 11, h: 12, oy: 0), 'も': (x: 3386, y: 2922, w: 11, h: 12, oy: 0), 'ゃ': (x: 661, y: 2939, w: 11, h: 9, oy: 2), 'や': (x: 3398, y: 2922, w: 11, h: 12, oy: 0), 'ゅ': (x: 673, y: 2939, w: 11, h: 9, oy: 2), 'ゆ': (x: 3410, y: 2922, w: 11, h: 12, oy: 0), 'ょ': (x: 685, y: 2939, w: 11, h: 9, oy: 2), 'よ': (x: 3422, y: 2922, w: 11, h: 12, oy: 0), 'ら': (x: 3434, y: 2922, w: 11, h: 12, oy: 0), 'り': (x: 3446, y: 2922, w: 11, h: 12, oy: 0), 'る': (x: 3458, y: 2922, w: 11, h: 12, oy: 0), 'れ': (x: 3470, y: 2922, w: 11, h: 12, oy: 0), 'ろ': (x: 3482, y: 2922, w: 11, h: 12, oy: 0), 'わ': (x: 3494, y: 2922, w: 11, h: 12, oy: 0), 'を': (x: 2626, y: 2922, w: 11, h: 13, oy: -1), 'ん': (x: 3506, y: 2922, w: 11, h: 12, oy: 0), 'ァ': (x: 697, y: 2939, w: 11, h: 9, oy: 2), 'ア': (x: 3518, y: 2922, w: 11, h: 12, oy: 0), 'ィ': (x: 482, y: 2939, w: 11, h: 10, oy: 1), 'イ': (x: 2638, y: 2922, w: 11, h: 13, oy: -1), 'ゥ': (x: 494, y: 2939, w: 11, h: 10, oy: 1), 'ウ': (x: 2650, y: 2922, w: 11, h: 13, oy: -1), 'ェ': (x: 709, y: 2939, w: 11, h: 9, oy: 2), 'エ': (x: 3530, y: 2922, w: 11, h: 12, oy: 0), 'ォ': (x: 506, y: 2939, w: 11, h: 10, oy: 1), 'オ': (x: 2662, y: 2922, w: 11, h: 13, oy: -1), 'カ': (x: 2674, y: 2922, w: 11, h: 13, oy: -1), 'ガ': (x: 2024, y: 2922, w: 11, h: 14, oy: -2), 'キ': (x: 2686, y: 2922, w: 11, h: 13, oy: -1), 'ギ': (x: 2036, y: 2922, w: 11, h: 14, oy: -2), 'ク': (x: 2698, y: 2922, w: 11, h: 13, oy: -1), 'グ': (x: 2048, y: 2922, w: 11, h: 14, oy: -2), 'ケ': (x: 2710, y: 2922, w: 11, h: 13, oy: -1), 'ゲ': (x: 2060, y: 2922, w: 11, h: 14, oy: -2), 'コ': (x: 281, y: 2939, w: 11, h: 11, oy: 1), 'ゴ': (x: 2072, y: 2922, w: 11, h: 14, oy: -2), 'サ': (x: 2722, y: 2922, w: 11, h: 13, oy: -1), 'ザ': (x: 2084, y: 2922, w: 11, h: 14, oy: -2), 'シ': (x: 3542, y: 2922, w: 11, h: 12, oy: 0), 'ジ': (x: 2096, y: 2922, w: 11, h: 14, oy: -2), 'ス': (x: 3554, y: 2922, w: 11, h: 12, oy: 0), 'ズ': (x: 2108, y: 2922, w: 11, h: 14, oy: -2), 'セ': (x: 3566, y: 2922, w: 11, h: 12, oy: 0), 'ゼ': (x: 2120, y: 2922, w: 11, h: 14, oy: -2), 'ソ': (x: 293, y: 2939, w: 11, h: 11, oy: 1), 'ゾ': (x: 2132, y: 2922, w: 11, h: 14, oy: -2), 'タ': (x: 2734, y: 2922, w: 11, h: 13, oy: -1), 'ダ': (x: 2144, y: 2922, w: 11, h: 14, oy: -2), 'チ': (x: 3578, y: 2922, w: 11, h: 12, oy: 0), 'ヂ': (x: 2156, y: 2922, w: 11, h: 14, oy: -2), 'ッ': (x: 721, y: 2939, w: 11, h: 9, oy: 2), 'ツ': (x: 3590, y: 2922, w: 11, h: 12, oy: 0), 'ヅ': (x: 2168, y: 2922, w: 11, h: 14, oy: -2), 'テ': (x: 3602, y: 2922, w: 11, h: 12, oy: 0), 'デ': (x: 2180, y: 2922, w: 11, h: 14, oy: -2), 'ト': (x: 2746, y: 2922, w: 11, h: 13, oy: -1), 'ド': (x: 2192, y: 2922, w: 11, h: 14, oy: -2), 'ナ': (x: 2758, y: 2922, w: 11, h: 13, oy: -1), 'ニ': (x: 305, y: 2939, w: 11, h: 11, oy: 0), 'ヌ': (x: 3614, y: 2922, w: 11, h: 12, oy: 0), 'ネ': (x: 2770, y: 2922, w: 11, h: 13, oy: -1), 'ノ': (x: 3626, y: 2922, w: 11, h: 12, oy: 0), 'ハ': (x: 3638, y: 2922, w: 11, h: 12, oy: 0), 'バ': (x: 2204, y: 2922, w: 11, h: 14, oy: -2), 'パ': (x: 2216, y: 2922, w: 11, h: 14, oy: -2), 'ヒ': (x: 3650, y: 2922, w: 11, h: 12, oy: 0), 'ビ': (x: 2228, y: 2922, w: 11, h: 14, oy: -2), 'ピ': (x: 2240, y: 2922, w: 11, h: 14, oy: -2), 'フ': (x: 3662, y: 2922, w: 11, h: 12, oy: 0), 'ブ': (x: 2252, y: 2922, w: 11, h: 14, oy: -2), 'プ': (x: 2264, y: 2922, w: 11, h: 14, oy: -2), 'ヘ': (x: 317, y: 2939, w: 11, h: 11, oy: 1), 'ベ': (x: 2276, y: 2922, w: 11, h: 14, oy: -2), 'ペ': (x: 2288, y: 2922, w: 11, h: 14, oy: -2), 'ホ': (x: 2782, y: 2922, w: 11, h: 13, oy: -1), 'ボ': (x: 2300, y: 2922, w: 11, h: 14, oy: -2), 'ポ': (x: 2312, y: 2922, w: 11, h: 14, oy: -2), 'マ': (x: 329, y: 2939, w: 11, h: 11, oy: 1), 'ミ': (x: 3674, y: 2922, w: 11, h: 12, oy: 0), 'ム': (x: 3686, y: 2922, w: 11, h: 12, oy: 0), 'メ': (x: 3698, y: 2922, w: 11, h: 12, oy: 0), 'モ': (x: 3710, y: 2922, w: 11, h: 12, oy: 0), 'ャ': (x: 518, y: 2939, w: 11, h: 10, oy: 1), 'ヤ': (x: 2794, y: 2922, w: 11, h: 13, oy: -1), 'ュ': (x: 733, y: 2939, w: 11, h: 9, oy: 2), 'ユ': (x: 341, y: 2939, w: 11, h: 11, oy: 1), 'ョ': (x: 745, y: 2939, w: 11, h: 9, oy: 2), 'ヨ': (x: 353, y: 2939, w: 11, h: 11, oy: 1), 'ラ': (x: 3722, y: 2922, w: 11, h: 12, oy: -1), 'リ': (x: 2806, y: 2922, w: 11, h: 13, oy: -1), 'ル': (x: 3734, y: 2922, w: 11, h: 12, oy: 0), 'レ': (x: 3746, y: 2922, w: 11, h: 12, oy: 0), 'ロ': (x: 365, y: 2939, w: 11, h: 11, oy: 1), 'ワ': (x: 3758, y: 2922, w: 11, h: 12, oy: 0), 'ヲ': (x: 3770, y: 2922, w: 11, h: 12, oy: 0), 'ン': (x: 3782, y: 2922, w: 11, h: 12, oy: 0), 'ー': (x: 1293, y: 2939, w: 11, h: 3, oy: 5), '！': (x: 2324, y: 2922, w: 11, h: 14, oy: -2), '？': (x: 2336, y: 2922, w: 11, h: 14, oy: -2), '～': (x: 1250, y: 2939, w: 11, h: 5, oy: 3)},
+            glyphs: {'!': (x: 129, y: 2939, w: 3, h: 12, oy: 0), '%': (x: 3799, y: 2922, w: 8, h: 12, oy: 0), '\'': (x: 1210, y: 2939, w: 4, h: 6, oy: 0), '(': (x: 2433, y: 2922, w: 6, h: 14, oy: -1), ')': (x: 2440, y: 2922, w: 6, h: 14, oy: -1), '+': (x: 1099, y: 2939, w: 7, h: 7, oy: 1), ',': (x: 1210, y: 2939, w: 4, h: 6, oy: 8), '-': (x: 1298, y: 2939, w: 6, h: 3, oy: 5), '.': (x: 1281, y: 2939, w: 4, h: 4, oy: 8), '/': (x: 3906, y: 2922, w: 6, h: 12, oy: 0), '0': (x: 3913, y: 2922, w: 6, h: 12, oy: 0), '1': (x: 124, y: 2939, w: 4, h: 12, oy: 0), '2': (x: 3920, y: 2922, w: 6, h: 12, oy: 0), '3': (x: 3927, y: 2922, w: 6, h: 12, oy: 0), '4': (x: 3934, y: 2922, w: 6, h: 12, oy: 0), '5': (x: 3941, y: 2922, w: 6, h: 12, oy: 0), '6': (x: 3948, y: 2922, w: 6, h: 12, oy: 0), '7': (x: 3955, y: 2922, w: 6, h: 12, oy: 0), '8': (x: 3962, y: 2922, w: 6, h: 12, oy: 0), '9': (x: 3969, y: 2922, w: 6, h: 12, oy: 0), ':': (x: 638, y: 2939, w: 3, h: 10, oy: 2), '?': (x: 3826, y: 2922, w: 7, h: 12, oy: 0), 'A': (x: 3976, y: 2922, w: 6, h: 12, oy: 0), 'B': (x: 3983, y: 2922, w: 6, h: 12, oy: 0), 'C': (x: 3990, y: 2922, w: 6, h: 12, oy: 0), 'D': (x: 3997, y: 2922, w: 6, h: 12, oy: 0), 'E': (x: 4004, y: 2922, w: 6, h: 12, oy: 0), 'F': (x: 4011, y: 2922, w: 6, h: 12, oy: 0), 'G': (x: 4018, y: 2922, w: 6, h: 12, oy: 0), 'H': (x: 4025, y: 2922, w: 6, h: 12, oy: 0), 'I': (x: 106, y: 2939, w: 5, h: 12, oy: 0), 'J': (x: 4032, y: 2922, w: 6, h: 12, oy: 0), 'K': (x: 4039, y: 2922, w: 6, h: 12, oy: 0), 'L': (x: 4046, y: 2922, w: 6, h: 12, oy: 0), 'M': (x: 3834, y: 2922, w: 7, h: 12, oy: 0), 'N': (x: 4053, y: 2922, w: 6, h: 12, oy: 0), 'O': (x: 3913, y: 2922, w: 6, h: 12, oy: 0), 'P': (x: 4060, y: 2922, w: 6, h: 12, oy: 0), 'Q': (x: 4067, y: 2922, w: 6, h: 12, oy: 0), 'R': (x: 4074, y: 2922, w: 6, h: 12, oy: 0), 'S': (x: 4081, y: 2922, w: 6, h: 12, oy: 0), 'T': (x: 3842, y: 2922, w: 7, h: 12, oy: 0), 'U': (x: 4088, y: 2922, w: 6, h: 12, oy: 0), 'V': (x: 3850, y: 2922, w: 7, h: 12, oy: 0), 'W': (x: 3858, y: 2922, w: 7, h: 12, oy: 0), 'X': (x: 3866, y: 2922, w: 7, h: 12, oy: 0), 'Y': (x: 3874, y: 2922, w: 7, h: 12, oy: 0), 'Z': (x: 1, y: 2939, w: 6, h: 12, oy: 0), 'a': (x: 576, y: 2939, w: 6, h: 10, oy: 2), 'b': (x: 8, y: 2939, w: 6, h: 12, oy: 0), 'c': (x: 583, y: 2939, w: 6, h: 10, oy: 2), 'd': (x: 15, y: 2939, w: 6, h: 12, oy: 0), 'e': (x: 590, y: 2939, w: 6, h: 10, oy: 2), 'f': (x: 22, y: 2939, w: 6, h: 12, oy: 0), 'g': (x: 29, y: 2939, w: 6, h: 12, oy: 2), 'h': (x: 36, y: 2939, w: 6, h: 12, oy: 0), 'i': (x: 112, y: 2939, w: 5, h: 12, oy: 0), 'j': (x: 2468, y: 2922, w: 5, h: 14, oy: 0), 'k': (x: 43, y: 2939, w: 6, h: 12, oy: 0), 'l': (x: 133, y: 2939, w: 3, h: 12, oy: 0), 'm': (x: 544, y: 2939, w: 7, h: 10, oy: 2), 'n': (x: 597, y: 2939, w: 6, h: 10, oy: 2), 'o': (x: 604, y: 2939, w: 6, h: 10, oy: 2), 'p': (x: 50, y: 2939, w: 6, h: 12, oy: 2), 'q': (x: 57, y: 2939, w: 6, h: 12, oy: 2), 'r': (x: 632, y: 2939, w: 5, h: 10, oy: 2), 's': (x: 611, y: 2939, w: 6, h: 10, oy: 2), 't': (x: 64, y: 2939, w: 6, h: 12, oy: 0), 'u': (x: 618, y: 2939, w: 6, h: 10, oy: 2), 'v': (x: 552, y: 2939, w: 7, h: 10, oy: 2), 'w': (x: 560, y: 2939, w: 7, h: 10, oy: 2), 'x': (x: 568, y: 2939, w: 7, h: 10, oy: 2), 'y': (x: 3882, y: 2922, w: 7, h: 12, oy: 2), 'z': (x: 625, y: 2939, w: 6, h: 10, oy: 2), '¡': (x: 137, y: 2939, w: 3, h: 12, oy: 0), '¿': (x: 3890, y: 2922, w: 7, h: 12, oy: 0), 'À': (x: 1434, y: 2922, w: 6, h: 15, oy: -3), 'Á': (x: 1441, y: 2922, w: 6, h: 15, oy: -3), 'Â': (x: 1448, y: 2922, w: 6, h: 15, oy: -3), 'Ä': (x: 2447, y: 2922, w: 6, h: 14, oy: -2), 'È': (x: 1455, y: 2922, w: 6, h: 15, oy: -3), 'É': (x: 1462, y: 2922, w: 6, h: 15, oy: -3), 'Ê': (x: 1469, y: 2922, w: 6, h: 15, oy: -3), 'Í': (x: 1511, y: 2922, w: 5, h: 15, oy: -3), 'Î': (x: 1517, y: 2922, w: 5, h: 15, oy: -3), 'Ó': (x: 1476, y: 2922, w: 6, h: 15, oy: -3), 'Ô': (x: 1483, y: 2922, w: 6, h: 15, oy: -3), 'Ö': (x: 2454, y: 2922, w: 6, h: 14, oy: -2), 'Ù': (x: 1490, y: 2922, w: 6, h: 15, oy: -3), 'Ú': (x: 1497, y: 2922, w: 6, h: 15, oy: -3), 'Û': (x: 1504, y: 2922, w: 6, h: 15, oy: -3), 'Ü': (x: 2461, y: 2922, w: 6, h: 14, oy: -2), 'ß': (x: 3898, y: 2922, w: 7, h: 12, oy: 0), 'à': (x: 2823, y: 2922, w: 6, h: 13, oy: -1), 'á': (x: 2830, y: 2922, w: 6, h: 13, oy: -1), 'â': (x: 2837, y: 2922, w: 6, h: 13, oy: -1), 'ã': (x: 2844, y: 2922, w: 6, h: 13, oy: -1), 'ä': (x: 71, y: 2939, w: 6, h: 12, oy: 0), 'ç': (x: 78, y: 2939, w: 6, h: 12, oy: 2), 'è': (x: 2851, y: 2922, w: 6, h: 13, oy: -1), 'é': (x: 2858, y: 2922, w: 6, h: 13, oy: -1), 'ê': (x: 2865, y: 2922, w: 6, h: 13, oy: -1), 'ë': (x: 85, y: 2939, w: 6, h: 12, oy: 0), 'ì': (x: 2942, y: 2922, w: 5, h: 13, oy: -1), 'í': (x: 2948, y: 2922, w: 5, h: 13, oy: -1), 'î': (x: 2872, y: 2922, w: 6, h: 13, oy: -1), 'ï': (x: 118, y: 2939, w: 5, h: 12, oy: 0), 'ñ': (x: 2879, y: 2922, w: 6, h: 13, oy: -1), 'ò': (x: 2886, y: 2922, w: 6, h: 13, oy: -1), 'ó': (x: 2893, y: 2922, w: 6, h: 13, oy: -1), 'ô': (x: 2900, y: 2922, w: 6, h: 13, oy: -1), 'õ': (x: 2907, y: 2922, w: 6, h: 13, oy: -1), 'ö': (x: 92, y: 2939, w: 6, h: 12, oy: 0), 'ù': (x: 2914, y: 2922, w: 6, h: 13, oy: -1), 'ú': (x: 2921, y: 2922, w: 6, h: 13, oy: -1), 'û': (x: 2928, y: 2922, w: 6, h: 13, oy: -1), 'ü': (x: 99, y: 2939, w: 6, h: 12, oy: 0), '…': (x: 1269, y: 2939, w: 6, h: 4, oy: 8), '▶': (x: 370, y: 2939, w: 7, h: 11, oy: 1), '◀': (x: 378, y: 2939, w: 7, h: 11, oy: 0), '、': (x: 1231, y: 2939, w: 11, h: 5, oy: 7), '。': (x: 1198, y: 2939, w: 11, h: 6, oy: 6), '「': (x: 403, y: 2939, w: 11, h: 10, oy: -2), '」': (x: 415, y: 2939, w: 11, h: 10, oy: 2), 'ぁ': (x: 427, y: 2939, w: 11, h: 10, oy: 2), 'あ': (x: 3079, y: 2922, w: 11, h: 12, oy: 0), 'ぃ': (x: 642, y: 2939, w: 11, h: 9, oy: 3), 'い': (x: 190, y: 2939, w: 11, h: 11, oy: 1), 'ぅ': (x: 439, y: 2939, w: 11, h: 10, oy: 2), 'う': (x: 3091, y: 2922, w: 11, h: 12, oy: 0), 'ぇ': (x: 202, y: 2939, w: 11, h: 11, oy: 1), 'え': (x: 3103, y: 2922, w: 11, h: 12, oy: 0), 'ぉ': (x: 451, y: 2939, w: 11, h: 10, oy: 2), 'お': (x: 3115, y: 2922, w: 11, h: 12, oy: 0), 'か': (x: 3127, y: 2922, w: 11, h: 12, oy: 0), 'が': (x: 1717, y: 2922, w: 11, h: 14, oy: -2), 'き': (x: 3139, y: 2922, w: 11, h: 12, oy: 0), 'ぎ': (x: 1729, y: 2922, w: 11, h: 14, oy: -2), 'く': (x: 3151, y: 2922, w: 11, h: 12, oy: 0), 'ぐ': (x: 1741, y: 2922, w: 11, h: 14, oy: -2), 'け': (x: 2595, y: 2922, w: 11, h: 13, oy: -1), 'げ': (x: 1753, y: 2922, w: 11, h: 14, oy: -2), 'こ': (x: 214, y: 2939, w: 11, h: 11, oy: 1), 'ご': (x: 1765, y: 2922, w: 11, h: 14, oy: -2), 'さ': (x: 3163, y: 2922, w: 11, h: 12, oy: 0), 'ざ': (x: 1777, y: 2922, w: 11, h: 14, oy: -2), 'し': (x: 3175, y: 2922, w: 11, h: 12, oy: 0), 'じ': (x: 1789, y: 2922, w: 11, h: 14, oy: -2), 'す': (x: 2607, y: 2922, w: 11, h: 13, oy: -1), 'ず': (x: 1801, y: 2922, w: 11, h: 14, oy: -2), 'せ': (x: 3187, y: 2922, w: 11, h: 12, oy: 0), 'ぜ': (x: 1813, y: 2922, w: 11, h: 14, oy: -2), 'そ': (x: 3199, y: 2922, w: 11, h: 12, oy: 0), 'ぞ': (x: 1825, y: 2922, w: 11, h: 14, oy: -2), 'た': (x: 3211, y: 2922, w: 11, h: 12, oy: 0), 'だ': (x: 1837, y: 2922, w: 11, h: 14, oy: -2), 'ち': (x: 3223, y: 2922, w: 11, h: 12, oy: 0), 'ぢ': (x: 1849, y: 2922, w: 11, h: 14, oy: -2), 'っ': (x: 799, y: 2939, w: 11, h: 8, oy: 3), 'つ': (x: 463, y: 2939, w: 11, h: 10, oy: 2), 'づ': (x: 1861, y: 2922, w: 11, h: 14, oy: -2), 'て': (x: 226, y: 2939, w: 11, h: 11, oy: 1), 'で': (x: 1873, y: 2922, w: 11, h: 14, oy: -2), 'と': (x: 3235, y: 2922, w: 11, h: 12, oy: 0), 'ど': (x: 1885, y: 2922, w: 11, h: 14, oy: -2), 'な': (x: 3247, y: 2922, w: 11, h: 12, oy: 0), 'に': (x: 238, y: 2939, w: 11, h: 11, oy: 0), 'ぬ': (x: 3259, y: 2922, w: 11, h: 12, oy: 0), 'ね': (x: 3271, y: 2922, w: 11, h: 12, oy: 0), 'の': (x: 250, y: 2939, w: 11, h: 11, oy: 1), 'は': (x: 3283, y: 2922, w: 11, h: 12, oy: 0), 'ば': (x: 1897, y: 2922, w: 11, h: 14, oy: -2), 'ぱ': (x: 1909, y: 2922, w: 11, h: 14, oy: -2), 'ひ': (x: 3295, y: 2922, w: 11, h: 12, oy: 0), 'び': (x: 1921, y: 2922, w: 11, h: 14, oy: -2), 'ぴ': (x: 1933, y: 2922, w: 11, h: 14, oy: -2), 'ふ': (x: 3307, y: 2922, w: 11, h: 12, oy: 0), 'ぶ': (x: 1945, y: 2922, w: 11, h: 14, oy: -2), 'ぷ': (x: 1957, y: 2922, w: 11, h: 14, oy: -2), 'へ': (x: 262, y: 2939, w: 11, h: 11, oy: 1), 'べ': (x: 1969, y: 2922, w: 11, h: 14, oy: -2), 'ぺ': (x: 1981, y: 2922, w: 11, h: 14, oy: -2), 'ほ': (x: 3319, y: 2922, w: 11, h: 12, oy: 0), 'ぼ': (x: 1993, y: 2922, w: 11, h: 14, oy: -2), 'ぽ': (x: 2005, y: 2922, w: 11, h: 14, oy: -2), 'ま': (x: 3331, y: 2922, w: 11, h: 12, oy: 0), 'み': (x: 3343, y: 2922, w: 11, h: 12, oy: 0), 'む': (x: 3355, y: 2922, w: 11, h: 12, oy: 0), 'め': (x: 3367, y: 2922, w: 11, h: 12, oy: 0), 'も': (x: 3379, y: 2922, w: 11, h: 12, oy: 0), 'ゃ': (x: 654, y: 2939, w: 11, h: 9, oy: 2), 'や': (x: 3391, y: 2922, w: 11, h: 12, oy: 0), 'ゅ': (x: 666, y: 2939, w: 11, h: 9, oy: 2), 'ゆ': (x: 3403, y: 2922, w: 11, h: 12, oy: 0), 'ょ': (x: 678, y: 2939, w: 11, h: 9, oy: 2), 'よ': (x: 3415, y: 2922, w: 11, h: 12, oy: 0), 'ら': (x: 3427, y: 2922, w: 11, h: 12, oy: 0), 'り': (x: 3439, y: 2922, w: 11, h: 12, oy: 0), 'る': (x: 3451, y: 2922, w: 11, h: 12, oy: 0), 'れ': (x: 3463, y: 2922, w: 11, h: 12, oy: 0), 'ろ': (x: 3475, y: 2922, w: 11, h: 12, oy: 0), 'わ': (x: 3487, y: 2922, w: 11, h: 12, oy: 0), 'を': (x: 2619, y: 2922, w: 11, h: 13, oy: -1), 'ん': (x: 3499, y: 2922, w: 11, h: 12, oy: 0), 'ァ': (x: 690, y: 2939, w: 11, h: 9, oy: 2), 'ア': (x: 3511, y: 2922, w: 11, h: 12, oy: 0), 'ィ': (x: 475, y: 2939, w: 11, h: 10, oy: 1), 'イ': (x: 2631, y: 2922, w: 11, h: 13, oy: -1), 'ゥ': (x: 487, y: 2939, w: 11, h: 10, oy: 1), 'ウ': (x: 2643, y: 2922, w: 11, h: 13, oy: -1), 'ェ': (x: 702, y: 2939, w: 11, h: 9, oy: 2), 'エ': (x: 3523, y: 2922, w: 11, h: 12, oy: 0), 'ォ': (x: 499, y: 2939, w: 11, h: 10, oy: 1), 'オ': (x: 2655, y: 2922, w: 11, h: 13, oy: -1), 'カ': (x: 2667, y: 2922, w: 11, h: 13, oy: -1), 'ガ': (x: 2017, y: 2922, w: 11, h: 14, oy: -2), 'キ': (x: 2679, y: 2922, w: 11, h: 13, oy: -1), 'ギ': (x: 2029, y: 2922, w: 11, h: 14, oy: -2), 'ク': (x: 2691, y: 2922, w: 11, h: 13, oy: -1), 'グ': (x: 2041, y: 2922, w: 11, h: 14, oy: -2), 'ケ': (x: 2703, y: 2922, w: 11, h: 13, oy: -1), 'ゲ': (x: 2053, y: 2922, w: 11, h: 14, oy: -2), 'コ': (x: 274, y: 2939, w: 11, h: 11, oy: 1), 'ゴ': (x: 2065, y: 2922, w: 11, h: 14, oy: -2), 'サ': (x: 2715, y: 2922, w: 11, h: 13, oy: -1), 'ザ': (x: 2077, y: 2922, w: 11, h: 14, oy: -2), 'シ': (x: 3535, y: 2922, w: 11, h: 12, oy: 0), 'ジ': (x: 2089, y: 2922, w: 11, h: 14, oy: -2), 'ス': (x: 3547, y: 2922, w: 11, h: 12, oy: 0), 'ズ': (x: 2101, y: 2922, w: 11, h: 14, oy: -2), 'セ': (x: 3559, y: 2922, w: 11, h: 12, oy: 0), 'ゼ': (x: 2113, y: 2922, w: 11, h: 14, oy: -2), 'ソ': (x: 286, y: 2939, w: 11, h: 11, oy: 1), 'ゾ': (x: 2125, y: 2922, w: 11, h: 14, oy: -2), 'タ': (x: 2727, y: 2922, w: 11, h: 13, oy: -1), 'ダ': (x: 2137, y: 2922, w: 11, h: 14, oy: -2), 'チ': (x: 3571, y: 2922, w: 11, h: 12, oy: 0), 'ヂ': (x: 2149, y: 2922, w: 11, h: 14, oy: -2), 'ッ': (x: 714, y: 2939, w: 11, h: 9, oy: 2), 'ツ': (x: 3583, y: 2922, w: 11, h: 12, oy: 0), 'ヅ': (x: 2161, y: 2922, w: 11, h: 14, oy: -2), 'テ': (x: 3595, y: 2922, w: 11, h: 12, oy: 0), 'デ': (x: 2173, y: 2922, w: 11, h: 14, oy: -2), 'ト': (x: 2739, y: 2922, w: 11, h: 13, oy: -1), 'ド': (x: 2185, y: 2922, w: 11, h: 14, oy: -2), 'ナ': (x: 2751, y: 2922, w: 11, h: 13, oy: -1), 'ニ': (x: 298, y: 2939, w: 11, h: 11, oy: 0), 'ヌ': (x: 3607, y: 2922, w: 11, h: 12, oy: 0), 'ネ': (x: 2763, y: 2922, w: 11, h: 13, oy: -1), 'ノ': (x: 3619, y: 2922, w: 11, h: 12, oy: 0), 'ハ': (x: 3631, y: 2922, w: 11, h: 12, oy: 0), 'バ': (x: 2197, y: 2922, w: 11, h: 14, oy: -2), 'パ': (x: 2209, y: 2922, w: 11, h: 14, oy: -2), 'ヒ': (x: 3643, y: 2922, w: 11, h: 12, oy: 0), 'ビ': (x: 2221, y: 2922, w: 11, h: 14, oy: -2), 'ピ': (x: 2233, y: 2922, w: 11, h: 14, oy: -2), 'フ': (x: 3655, y: 2922, w: 11, h: 12, oy: 0), 'ブ': (x: 2245, y: 2922, w: 11, h: 14, oy: -2), 'プ': (x: 2257, y: 2922, w: 11, h: 14, oy: -2), 'ヘ': (x: 310, y: 2939, w: 11, h: 11, oy: 1), 'ベ': (x: 2269, y: 2922, w: 11, h: 14, oy: -2), 'ペ': (x: 2281, y: 2922, w: 11, h: 14, oy: -2), 'ホ': (x: 2775, y: 2922, w: 11, h: 13, oy: -1), 'ボ': (x: 2293, y: 2922, w: 11, h: 14, oy: -2), 'ポ': (x: 2305, y: 2922, w: 11, h: 14, oy: -2), 'マ': (x: 322, y: 2939, w: 11, h: 11, oy: 1), 'ミ': (x: 3667, y: 2922, w: 11, h: 12, oy: 0), 'ム': (x: 3679, y: 2922, w: 11, h: 12, oy: 0), 'メ': (x: 3691, y: 2922, w: 11, h: 12, oy: 0), 'モ': (x: 3703, y: 2922, w: 11, h: 12, oy: 0), 'ャ': (x: 511, y: 2939, w: 11, h: 10, oy: 1), 'ヤ': (x: 2787, y: 2922, w: 11, h: 13, oy: -1), 'ュ': (x: 726, y: 2939, w: 11, h: 9, oy: 2), 'ユ': (x: 334, y: 2939, w: 11, h: 11, oy: 1), 'ョ': (x: 738, y: 2939, w: 11, h: 9, oy: 2), 'ヨ': (x: 346, y: 2939, w: 11, h: 11, oy: 1), 'ラ': (x: 3715, y: 2922, w: 11, h: 12, oy: -1), 'リ': (x: 2799, y: 2922, w: 11, h: 13, oy: -1), 'ル': (x: 3727, y: 2922, w: 11, h: 12, oy: 0), 'レ': (x: 3739, y: 2922, w: 11, h: 12, oy: 0), 'ロ': (x: 358, y: 2939, w: 11, h: 11, oy: 1), 'ワ': (x: 3751, y: 2922, w: 11, h: 12, oy: 0), 'ヲ': (x: 3763, y: 2922, w: 11, h: 12, oy: 0), 'ン': (x: 3775, y: 2922, w: 11, h: 12, oy: 0), 'ー': (x: 1286, y: 2939, w: 11, h: 3, oy: 5), '！': (x: 2317, y: 2922, w: 11, h: 14, oy: -2), '？': (x: 2329, y: 2922, w: 11, h: 14, oy: -2), '～': (x: 1243, y: 2939, w: 11, h: 5, oy: 3)},
             line_height: 14,
             space: 5,
             spacing: -1,

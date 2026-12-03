@@ -24,7 +24,7 @@
                 "icon_bug_net":         { "0": (frames: [(102, 120, 13, 16)], pivot: (0, 0), align: Center) },
                 "icon_mirror_shield":   { "0": (frames: [(201, 8, 14, 16)], pivot: (0, 0), align: Center) },
                 "icon_glove":           { "0": (frames: [(137, 168, 14, 16)], pivot: (0, 0), align: Center) },
-                "icon_quiver":          { "0": (frames: [(125, 32, 14, 16)], pivot: (0, 0), align: Center) },
+                "icon_quiver":          { "0": (frames: [(125, 32, 7, 16)], pivot: (0, 0), align: Center) },
                 "icon_half_magic":      { "0": (frames: [(136, 273, 8, 15)], pivot: (0, 0), align: Center) },
                 "icon_heart_container": { "0": (frames: [(37, 194, 14, 13)], pivot: (0, 0), align: Center) },
                 "icon_fairy":           { "0": (frames: [(152, 272, 16, 16)], pivot: (0, 0), align: Center) },
