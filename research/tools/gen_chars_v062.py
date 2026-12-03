@@ -155,10 +155,10 @@ add('skull_kid', {
 }, 12)
 
 # --- Simon Belmont (Konami Wai Wai Sokoban) : ombre retiree (gris et noir ne servent qu'a l'ombre sur cette
-# planche), profil regarde a gauche ---
+# planche), profil regarde a gauche ; les images 3 et 4 du profil sont le miroir des 1 et 2 (vers la droite) ---
 im = load('Mobile - Konami Wai Wai Sokoban - Playable Characters - Simon Belmont.png', [(26, 26, 26), (0, 0, 0)])
 d1, d2, u1, u2 = cells(im, at([2, 17, 33, 50], 21, 13, 19))
-side = cells(im, at([2, 18, 34, 50], 41, 12, 19))
+side = cells(im, at([2, 18], 41, 12, 19))
 add('simon', {'down': [d1, d2], 'up': [u1, u2], 'side': side}, 8)
 
 # --- Ganondorf (facon Wind Waker / Minish Cap) : 8 images par direction, profil regarde a gauche ---
