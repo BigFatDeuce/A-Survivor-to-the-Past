@@ -56,7 +56,7 @@
                 "ganon": {
                     "walk_down": (frames: [(16, 520, 48, 41), (74, 521, 48, 40), (130, 520, 48, 41), (74, 521, 48, 40)], fps: 5, pivot: (0, -1), align: Bottom),
                     "walk_side": (frames: [(16, 520, 48, 41), (74, 521, 48, 40), (130, 520, 48, 41), (74, 521, 48, 40)], fps: 5, pivot: (0, -1), align: Bottom),
-                    "walk_up":   (frames: [(16, 630, 43, 42), (69, 631, 43, 41), (124, 630, 43, 42), (69, 631, 43, 41)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "walk_up":   (frames: [(16, 629, 43, 43), (69, 631, 43, 41), (124, 629, 43, 43), (69, 631, 43, 41)], fps: 5, pivot: (0, -1), align: Bottom),
                 },
                 "shot_fire_bat": { "0": (frames: [(297, 983, 28, 13)], pivot: (0, 0), align: Center) },
                 "shot_flame": { "0": (frames: [(482, 980, 14, 16)], pivot: (0, 0), align: Center) },

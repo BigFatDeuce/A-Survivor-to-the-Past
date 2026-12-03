@@ -11,7 +11,7 @@
                 "soldier_red": {
                     "walk_down": (frames: [(674, 483, 22, 28), (702, 483, 22, 28)], fps: 5, pivot: (0, -1), align: Bottom),
                     "walk_side": (frames: [(706, 516, 25, 28), (738, 516, 23, 28)], fps: 5, pivot: (0, -1), align: Bottom),
-                    "walk_up":   (frames: [(674, 550, 22, 23), (730, 550, 23, 23)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "walk_up":   (frames: [(674, 550, 22, 34), (730, 550, 23, 34)], fps: 5, pivot: (0, -1), align: Bottom),
                 },
                 // chevalier noir au fleau (mi-parcours du Chateau)
                 "flail_knight": {
@@ -26,7 +26,7 @@
             transparent: ["#ff00ff", "#f880f8", "#ffc0ff", "#ff80ff"],
             sprites: {
                 "stalfos_knight": {
-                    "walk": (frames: [(8, 392, 24, 26), (39, 392, 24, 26), (70, 392, 24, 26), (39, 392, 24, 26)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk": (frames: [(8, 392, 24, 36), (39, 392, 24, 36), (70, 392, 24, 36), (39, 392, 24, 36)], fps: 4, pivot: (0, -1), align: Bottom),
                 },
                 "zora": {
                     "walk": (frames: [(264, 56, 16, 24), (286, 57, 16, 23)], fps: 4, pivot: (0, -1), align: Bottom),

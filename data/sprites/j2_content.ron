@@ -56,7 +56,7 @@
                 "octorok": {
                     "walk_down":  (frames: [(288, 73, 16, 17), (310, 73, 16, 17)], fps: 6, pivot: (0, -1), align: Bottom),
                     "walk_side":  (frames: [(333, 73, 16, 17), (355, 73, 17, 17)], fps: 6, pivot: (0, -1), align: Bottom),
-                    "walk_up":    (frames: [(380, 73, 16, 17), (402, 73, 13, 17)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "walk_up":    (frames: [(380, 73, 16, 17), (402, 73, 16, 17)], fps: 6, pivot: (0, -1), align: Bottom),
                     "shoot_down": (frames: [(287, 114, 17, 17)], pivot: (0, -1), align: Bottom),
                     // planche : face, dos, profil (regarde a gauche)
                     "shoot_side": (frames: [(330, 114, 17, 17)], pivot: (0, -1), align: Bottom),
