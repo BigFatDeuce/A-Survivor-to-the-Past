@@ -21,6 +21,8 @@ const SOFT: Color = rgb(200, 200, 230);
 /// Cartes qui fusionnent avec un objet deja possede.
 const FUSION: Color = rgb(255, 120, 230);
 const FUSION_LIGHT: Color = rgb(255, 190, 245);
+/// Meme objet de fusion qu'une arme possedee (une seule des deux fusionnera).
+const CLASH: Color = rgb(255, 150, 60);
 const FUSION_BG: Color = [0.2, 0.06, 0.22, 0.95];
 /// Cartes d'objets gardes apres la partie (reliques) : or de la Triforce.
 const KEEP: Color = rgb(255, 215, 80);
@@ -224,6 +226,9 @@ pub struct OfferInfo {
     pub keep: bool,
     /// Fusion proposee (1) ou fusion ultime (2) : la carte la plus mise en valeur de l'ecran.
     pub fusion: u8,
+    /// Nouvelle arme dont l'objet de fusion est deja vise par une arme possedee (son nom) : un objet
+    /// ne sert qu'a une fusion par partie, la carte le signale (vide : rien a signaler).
+    pub clash: String,
 }
 
 fn signed(v: f32) -> String {
@@ -308,6 +313,18 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                     (vis.passives[pid as usize], name, lv.is_some(), false)
                 })
                 .collect();
+            // arme possedee qui vise deja le meme objet de fusion : une seule des deux fusionnera
+            let clash = if is_new {
+                let mine: Vec<u16> = world.recipes_of(id).iter().filter_map(|e| c.passive_index(&e.passive)).filter(|&p| world.partner_free(p)).collect();
+                world
+                    .weapons
+                    .iter()
+                    .find(|w| world.recipes_of(w.id).iter().any(|e| c.passive_index(&e.passive).is_some_and(|p| mine.contains(&p))))
+                    .map(|w| lang.get(&format!("weapon.{}.name", c.weapon_ids[w.id as usize])).to_string())
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
             OfferInfo {
                 icon: vis.weapons[id as usize].icon,
                 name: lang.get(&format!("weapon.{wid}.name")).to_string(),
@@ -320,6 +337,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 evo_label: String::new(),
                 keep: false,
                 fusion: 0,
+                clash,
             }
         }
         Offer::NewPassive(id) | Offer::UpgradePassive(id) => {
@@ -368,6 +386,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 evo_label: String::new(),
                 keep: false,
                 fusion: 0,
+                clash: String::new(),
             }
         }
         Offer::Heal => OfferInfo {
@@ -382,6 +401,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             evo_label: String::new(),
             keep: false,
             fusion: 0,
+            clash: String::new(),
         },
         Offer::Rupees => OfferInfo {
             icon: vis.icon_rupees,
@@ -395,6 +415,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             evo_label: String::new(),
             keep: false,
             fusion: 0,
+            clash: String::new(),
         },
         Offer::Evolve(into) => {
             let id = &c.weapon_ids[into as usize];
@@ -425,6 +446,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 evo_label: lang.get("ui.fusion_of").to_string(),
                 keep: false,
                 fusion: if ultimate { 2 } else { 1 },
+                clash: String::new(),
             }
         }
     }
@@ -540,6 +562,7 @@ pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis,
                 evo_label: lang.get("ui.evo_from").to_string(),
                 keep: false,
                 fusion: 1,
+                clash: String::new(),
             }
         })
         .collect();
@@ -583,7 +606,8 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
         let theme = themes.map(|(c, v)| v.get(k).copied().unwrap_or(c));
         // fusion possible avec un objet (ou une arme) deja possede : la carte brille en rose
         let star = info.fusion;
-        let fusion = info.evo.iter().any(|e| e.2) && !info.keep && star == 0;
+        // meme objet de fusion qu'une arme possedee : pas de rose « fusion possible », le bandeau orange previent
+        let fusion = info.evo.iter().any(|e| e.2) && !info.keep && star == 0 && info.clash.is_empty();
         let keep = info.keep;
         // fusion proposee : couleur de la carte (rose ; or pour la fusion ultime)
         let hc_star = if star == 2 { KEEP } else { FUSION };
@@ -685,6 +709,14 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
             list.rect(white, bp, Vec2::new(lw, 16.0), with_alpha(fill, a));
             frame_rect(list, white, bp, Vec2::new(lw, 16.0), with_alpha(edge, a));
             text(list, main, label, Vec2::new(bp.x + lw * 0.5, crate::hud::mid_y(main, bp.y, 16.0, 1.0)), 1.0, with_alpha(ink, a), Align::Center);
+        } else if !info.clash.is_empty() {
+            // meme objet de fusion qu'une arme possedee : bandeau orange (une seule des deux fusionnera)
+            let label = lang.get("ui.fusion_clash").replace("{a}", &info.clash);
+            let lw = main.measure(&label) as f32 + 12.0;
+            let bp = Vec2::new((pos.x + size.x * 0.5 - lw * 0.5).round(), pos.y - 8.0);
+            list.rect(white, bp, Vec2::new(lw, 16.0), with_alpha(CLASH, a));
+            frame_rect(list, white, bp, Vec2::new(lw, 16.0), with_alpha(rgb(120, 50, 0), a));
+            text(list, main, &label, Vec2::new(bp.x + lw * 0.5, crate::hud::mid_y(main, bp.y, 16.0, 1.0)), 1.0, with_alpha(rgb(60, 20, 0), a), Align::Center);
         }
         // icone x2 dans sa case
         let ib = Vec2::new(44.0, 44.0);
@@ -751,7 +783,7 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
             let lc = if star > 0 { hc_star } else if fusion { FUSION } else { rgb(190, 170, 110) };
             let mut x = tx + text(list, main, lbl, Vec2::new(tx, y), 1.0, with_alpha(lc, a), Align::Left) + 10.0;
             for (icon, name, owned, hidden) in &info.evo {
-                let c = if *owned { FUSION_LIGHT } else { [1.0, 1.0, 1.0, 0.55] };
+                let c = if !info.clash.is_empty() { CLASH } else if *owned { FUSION_LIGHT } else { [1.0, 1.0, 1.0, 0.55] };
                 // l'objet deja possede sautille ; inconnu : silhouette sombre
                 let hop = if *owned { (2.0 * (rt * 6.0).sin().abs()).round() } else { 0.0 };
                 let ic = if *hidden { [0.05, 0.05, 0.1, 0.9] } else if *owned { WHITE } else { c };

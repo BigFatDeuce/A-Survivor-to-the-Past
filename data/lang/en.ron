@@ -487,6 +487,7 @@
     "ui.fusion_with": "Fuses with",
     "ui.fusion_of": "Fusion of",
     "ui.fusion_banner": "Fusion!",
+    "ui.fusion_clash": "Same fusion as {a}",
     "ui.fusion_ultimate": "Ultimate fusion!",
     "ui.choose_fusion": "A fusion is ready!",
     "ui.scores_legend": "Green: run won. Red: run lost.",

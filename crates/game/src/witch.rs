@@ -112,6 +112,7 @@ pub fn info(vis: &Vis, lang: &Lang, p: &Potion, rupees: u32) -> OfferInfo {
         evo_label: String::new(),
         keep: false,
         fusion: 0,
+        clash: String::new(),
     }
 }
 

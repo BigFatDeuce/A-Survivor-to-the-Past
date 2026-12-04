@@ -487,6 +487,7 @@
     "ui.fusion_with": "Verschmilzt mit",
     "ui.fusion_of": "Fusion aus",
     "ui.fusion_banner": "Fusion!",
+    "ui.fusion_clash": "Gleiche Fusion wie {a}",
     "ui.fusion_ultimate": "Ultimative Fusion!",
     "ui.choose_fusion": "Eine Fusion ist bereit!",
     "ui.scores_legend": "Grün: Runde gewonnen. Rot: Runde verloren.",
