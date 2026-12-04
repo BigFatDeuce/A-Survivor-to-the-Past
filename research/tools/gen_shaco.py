@@ -8,6 +8,7 @@ Usage : python -I research/tools/gen_shaco.py <racine du projet> [apercu.png]
   noir seulement s'il domine la case ; pixels isoles lisses ; bord de la silhouette en trait ALttP ;
 - culotte : damier redessine pixel par pixel (les carreaux de la planche ne tombent pas sur la grille) ;
 - epaulettes un cran plus grises que la planche, pour les detacher du masque blanc ;
+- repos de profil : dessine a la main (SIDE_IDLE), coherent avec le reste ;
 - repos (face et dos) : la planche n'a que la course ; la jambe posee de la 3e image (pied a plat) est gardee et l'autre
   remplacee par son miroir, de part et d'autre du milieu des hanches, avant la repixelisation ;
 - couleurs : rouge (d'origine), vert, bleu, jaune (les rouges changent de teinte, le violet reste)."""
@@ -83,12 +84,74 @@ def stand(a, box, frac=0.24, gap=4):
     return crop
 
 
-def mirrored(a, box):
-    """Image entiere en miroir (avec une marge, comme les poses de repos)."""
+def padded(a, box):
+    """Image du cadre avec 60 px de marge de chaque cote."""
     x0, y0, x1, y1 = box
     crop = np.zeros((y1 - y0, x1 - x0 + 120, 4), a.dtype)
-    crop[:, 60:60 + x1 - x0] = a[y0:y1, x0:x1][:, ::-1]
+    crop[:, 60:60 + x1 - x0] = a[y0:y1, x0:x1]
     return crop
+
+
+def mirrored(a, box, frac=0.36):
+    """Image en miroir sauf la tete (le chapeau rouge et violet garde ses cotes), recentree sur le corps."""
+    o = padded(a, box)
+    m = o[:, ::-1].copy()
+    hy = int(o.shape[0] * frac)
+
+    def center(img):
+        xs = np.nonzero((img[:hy, :, 3] > 128).any(0))[0]
+        return (xs[0] + xs[-1] + 1) / 2
+    m[:hy] = np.roll(o[:hy], int(round(center(m) - center(o))), axis=1)
+    return m
+
+
+# repos de profil dessine a la main (la planche n'a que la course de profil) : tete de la planche, buste droit,
+# bras le long du corps (gant, dague pointee vers le bas), culotte en damier, pieds a plat ; regarde a gauche
+SIDE_IDLE = [
+    ".........gg.....",
+    ".....ggggbbg....",
+    "....gKKbbbbbgg..",
+    "...gKKebbppppg..",
+    "...gheibplegeg..",
+    "....gbbiiig.geg.",
+    "...gbbbleg..grg.",
+    "...gbooig....g..",
+    "...gmjmkg.......",
+    "...gKjocgg......",
+    "..gcooggcng.....",
+    "...ggghccng.....",
+    "....ghbpbcg.....",
+    "....gkpbbpg.....",
+    "...gkkagbpg.....",
+    "...ghaagplg.....",
+    "..gkokoaglg.....",
+    ".gokokoggocg....",
+    ".gkokokgcong....",
+    ".gokokokgvg.....",
+    "..gkokokgvg.....",
+    "...gggogmgg.....",
+    "....gogog.......",
+    "....gogog.......",
+    "...gpbgpbg......",
+    "..gppbgppbg.....",
+    "..ggggggggg.....",
+]
+SIDE_COLORS = {
+    "g": INK, "K": (105, 58, 105), "a": (246, 197, 88), "b": (246, 42, 34), "c": (199, 187, 199),
+    "e": (68, 16, 17), "h": (56, 25, 49), "i": (107, 17, 17), "j": (29, 156, 229), "k": (73, 35, 67),
+    "l": (147, 17, 17), "m": (64, 11, 121), "n": (153, 148, 164), "o": (246, 242, 245), "p": (194, 20, 14),
+    "q": (88, 54, 86), "r": (141, 69, 24), "v": (161, 52, 201), "d": (118, 107, 125),
+}
+
+
+def drawn(rows):
+    out = np.zeros((len(rows), max(map(len, rows)), 4), np.uint8)
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch != ".":
+                out[y, x] = (*SIDE_COLORS[ch], 255)
+    ys, xs = np.nonzero(out[..., 3])
+    return out[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
 def kmeans(px, k, it=25):
@@ -250,7 +313,7 @@ def main():
     # poses de repos ajoutees sous la planche, traitees comme les autres images
     rest = [stand(a, down[2]), stand(a, up[2])]  # 3e image : pied a plat (la 1re est sur la pointe)
     # course de dos : la jambe gauche est levee sur les 4 images de la planche ; les 2 premieres en miroir
-    # donnent les pas de la jambe gauche (la dague change de main sur ces deux images)
+    # donnent les pas de la jambe gauche (la dague change de main sur ces deux images, la tete non)
     rest += [mirrored(a, up[0]), mirrored(a, up[1])]
     big = np.zeros((a.shape[0] + max(r.shape[0] for r in rest) + 20, max(a.shape[1], sum(r.shape[1] for r in rest)), 4),
                    np.uint8)
@@ -296,7 +359,7 @@ def main():
     # course de face : la 4e image pose sur la jambe dans l'ombre (sombre, elle semble ne pas toucher le
     # sol une fois reduite) ; la 2e, meme phase de la course, la remplace
     rows = {"down": same_size(make([rest_boxes[0]] + down[:3] + [down[1]])), "up": same_size(make([rest_boxes[1], up[0], up[1]] + rest_boxes[2:])),
-            "side": same_size(make(side))}
+            "side": same_size([drawn(SIDE_IDLE)] + make(side))}
     blocks, strips = [], []
     for name, hue in HUES.items():
         order = [(d, rows[d]) for d in ("down", "up", "side")]
@@ -318,7 +381,7 @@ def main():
             return "[" + ", ".join(f"({a}, {b}, {c}, {d})" for a, b, c, d in cs) + "]"
         lines = [f'                "{name}": {{']
         for d in ("down", "side", "up"):
-            idle, walk = (pos[d][:1], pos[d][1:]) if d != "side" else (pos[d][:1], pos[d])
+            idle, walk = pos[d][:1], pos[d][1:]
             lines.append(f'                    "idle_{d}": (frames: {fr(idle)}, pivot: (0, -1), align: Bottom),')
             lines.append(f'                    "walk_{d}": (frames: {fr(walk)}, fps: 8, pivot: (0, -1), align: Bottom),')
         lines.append("                },")
