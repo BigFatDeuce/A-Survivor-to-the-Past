@@ -4,7 +4,7 @@ face, dos, profil regardant a gauche ; dessin agrandi et flou, sans grille de pi
 Usage : python -I research/tools/gen_shaco.py <racine du projet> [apercu.png]
 
 - repixelisation : filtre median (enleve le flou), palette commune de 22 couleurs (k-moyennes), puis une
-  case de 10 x 10 pixels de la planche = 1 pixel du jeu (36 pixels de haut) : couleur majoritaire, le trait
+  case de 13 x 13 pixels de la planche = 1 pixel du jeu (28 pixels de haut) : couleur majoritaire, le trait
   noir seulement s'il domine la case ; pixels isoles lisses ; bord de la silhouette en trait ALttP ;
 - culotte : damier redessine pixel par pixel (les carreaux de la planche ne tombent pas sur la grille) ;
 - epaulettes un cran plus grises que la planche, pour les detacher du masque blanc ;
@@ -23,7 +23,7 @@ ROOT = sys.argv[1]
 SRC = os.path.join(ROOT, "assets", "source")
 SHEET = "Custom - Shaco (League of Legends, jester run sheet).png"
 INK = (40, 40, 40)
-CELL = 10  # pixels de la planche par pixel du jeu
+CELL = 13  # pixels de la planche par pixel du jeu (28 px de haut avec le chapeau, Link en fait 24)
 HUES = {"shaco": None, "shaco_green": 120, "shaco_blue": 222, "shaco_yellow": 46}
 
 
@@ -83,6 +83,14 @@ def stand(a, box, frac=0.24, gap=4):
     return crop
 
 
+def mirrored(a, box):
+    """Image entiere en miroir (avec une marge, comme les poses de repos)."""
+    x0, y0, x1, y1 = box
+    crop = np.zeros((y1 - y0, x1 - x0 + 120, 4), a.dtype)
+    crop[:, 60:60 + x1 - x0] = a[y0:y1, x0:x1][:, ::-1]
+    return crop
+
+
 def kmeans(px, k, it=25):
     rng = np.random.default_rng(2)
     cen = px[rng.choice(len(px), k, replace=False)].astype(float)
@@ -94,7 +102,7 @@ def kmeans(px, k, it=25):
     return np.round(cen).astype(int)
 
 
-def pixelate(lab, op, box, ink, light, dark, inkmax=0.55):
+def pixelate(lab, op, box, ink, light, dark, eye, inkmax=0.55):
     """Une image en indices de palette (-1 = vide), ancree aux pieds et au centre du cadre, et le masque du
     damier de la culotte. Les carreaux de la planche (~12 px) ne tombent pas sur la grille de 10 px et
     donneraient des traits : sous la moitie de la hauteur, une case ou clair (light) et violet terne (dark)
@@ -117,7 +125,7 @@ def pixelate(lab, op, box, ink, light, dark, inkmax=0.55):
             if v[ink] < inkmax * m.sum():
                 v = v.copy()
                 v[ink] = 0
-            out[j, i] = v.argmax()
+            out[j, i] = eye if v[eye] >= 0.05 * m.sum() else v.argmax()  # l'oeil fait a peine une case
     cls = np.isin(out, light) | np.isin(out, dark)
     chk = np.zeros(out.shape, bool)
     for (j, i), v in votes.items():
@@ -241,6 +249,9 @@ def main():
     down, up, side = frames(a[..., 3] > 128)
     # poses de repos ajoutees sous la planche, traitees comme les autres images
     rest = [stand(a, down[2]), stand(a, up[2])]  # 3e image : pied a plat (la 1re est sur la pointe)
+    # course de dos : la jambe gauche est levee sur les 4 images de la planche ; les 2 premieres en miroir
+    # donnent les pas de la jambe gauche (la dague change de main sur ces deux images)
+    rest += [mirrored(a, up[0]), mirrored(a, up[1])]
     big = np.zeros((a.shape[0] + max(r.shape[0] for r in rest) + 20, max(a.shape[1], sum(r.shape[1] for r in rest)), 4),
                    np.uint8)
     big[:a.shape[0], :a.shape[1]] = a
@@ -253,17 +264,22 @@ def main():
     op = np.array(img.split()[3].filter(ImageFilter.MedianFilter(5))) > 128
     # cadres des poses de repos, mesures apres le filtre
     sub = op[a.shape[0]:]
-    for y0, y1, x0, x1 in [(0, sub.shape[0], 0, rest[0].shape[1]), (0, sub.shape[0], rest[0].shape[1], x)]:
-        ys, xs = np.nonzero(sub[y0:y1, x0:x1])
+    x0 = 0
+    for r in rest:
+        ys, xs = np.nonzero(sub[:, x0:x0 + r.shape[1]])
         rest_boxes.append((x0 + xs.min(), a.shape[0] + ys.min(), x0 + xs.max() + 1, a.shape[0] + ys.max() + 1))
+        x0 += r.shape[1]
     pal = kmeans(rgb[:a.shape[0]][op[:a.shape[0]]][::13], 22)  # palette de la planche seule
     pal[pal.sum(1) < 90] = INK
     pal = np.unique(pal, axis=0)
-    pal = np.vstack([pal[(pal != INK).any(1)], [INK]])
-    ink = len(pal) - 1
+    pal = pal[(pal != INK).any(1)]
+    eyes = op & (rgb[..., 2] > 170) & (rgb[..., 0] < 110) & (rgb[..., 1] > 90)  # yeux bleus
+    pal = np.vstack([pal, np.round(rgb[eyes].mean(0)).astype(int), [INK]])
+    eye, ink = len(pal) - 2, len(pal) - 1
     lab = np.zeros(op.shape, int)
     for y in range(0, op.shape[0], 64):
         lab[y:y + 64] = ((rgb[y:y + 64, :, None] - pal[None, None]) ** 2).sum(-1).argmin(-1)
+    lab[eyes] = eye
     tot, spread = pal.sum(1), pal.max(1) - pal.min(1)
     light = np.array(sorted(np.nonzero((tot > 420) & (spread < 50))[0], key=lambda i: -tot[i]))  # blanc -> gris
     dark = np.nonzero((tot > 120) & (tot <= 360) & (np.abs(pal[:, 0] - pal[:, 2]) < 30) & (pal[:, 1] < pal[:, 0]))[0]
@@ -275,9 +291,11 @@ def main():
         lab[m] = shade[lab[m]]
 
     def make(boxes):
-        return [render(despeckle(*pixelate(lab, op, b, ink, light, dark)), pal) for b in boxes]
+        return [render(despeckle(*pixelate(lab, op, b, ink, light, dark, eye)), pal) for b in boxes]
 
-    rows = {"down": same_size(make([rest_boxes[0]] + down)), "up": same_size(make([rest_boxes[1]] + up)),
+    # course de face : la 4e image pose sur la jambe dans l'ombre (sombre, elle semble ne pas toucher le
+    # sol une fois reduite) ; la 2e, meme phase de la course, la remplace
+    rows = {"down": same_size(make([rest_boxes[0]] + down[:3] + [down[1]])), "up": same_size(make([rest_boxes[1], up[0], up[1]] + rest_boxes[2:])),
             "side": same_size(make(side))}
     blocks, strips = [], []
     for name, hue in HUES.items():
