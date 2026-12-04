@@ -7,7 +7,7 @@ Usage : python -I research/tools/gen_shaco_dark.py <racine du projet>
 
 Le jeu dessine le profil de Shaco regardant a gauche et le retourne pour la droite (`side_faces_left`) ;
 les images `*_side_flip` servent quand il est retourne. Le chapeau est mi-rouge mi-noir : vu de l'autre
-cote, ses deux moities echangent leurs couleurs. La course a gauche est donc la course a droite en miroir,
+cote, ses deux moities echangent leurs couleurs. Face et dos sont reduits aux 7/8 (voir `reduce`). La course a gauche est donc la course a droite en miroir,
 chapeau echange ; le repos a gauche est celui de la planche."""
 import os
 import sys
@@ -60,6 +60,27 @@ def crop(frames):
     return [f[ys.min():ys.max() + 1, xs.min():xs.max() + 1] for f in frames]
 
 
+def reduce(frames, num=7, den=8):
+    """Face et dos plus petits (le chapeau large et les deux dagues les faisaient plus gros que le profil) :
+    on retire les lignes puis les colonnes les plus semblables a leur voisine, les memes pour toutes les
+    images de l'animation (pas de tremblement), jamais deux a moins de 3 d'ecart ; le reste est intact."""
+    for ax in (0, 1):
+        fs = [np.moveaxis(f, ax, 0) for f in frames]
+        n = fs[0].shape[0]
+        k = n - round(n * num / den)
+        diff = [sum(int(((f[i, :, 3] > 0) != (f[i - 1, :, 3] > 0)).sum()
+                        + (np.abs(f[i, :, :3].astype(int) - f[i - 1, :, :3]).sum(-1) > 40).sum()) for f in fs)
+                for i in range(1, n)]
+        drop = []
+        for i in sorted(range(1, n - 1), key=lambda i: (diff[i - 1], abs(i - n / 2))):
+            if len(drop) == k:
+                break
+            if all(abs(i - j) >= 3 for j in drop):
+                drop.append(i)
+        frames = [np.moveaxis(np.delete(f, drop, 0), 0, ax) for f in fs]
+    return frames
+
+
 def main():
     img = np.array(Image.open(os.path.join(SRC, SHEET)).convert("RGBA"))
     run_right = [cell(img, 3, k) for k in range(8)]
@@ -76,6 +97,8 @@ def main():
         "walk_side_flip": left,
     }
     anims = {k: crop(v) for k, v in anims.items()}
+    for k in ("idle_down", "walk_down", "idle_up", "walk_up"):
+        anims[k] = reduce(anims[k])
     H = max(f.shape[0] for v in anims.values() for f in v)
     W = sum(f.shape[1] + 1 for v in anims.values() for f in v)
     sheet = np.zeros((H, W, 4), np.uint8)
