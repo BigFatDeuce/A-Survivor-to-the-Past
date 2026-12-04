@@ -1,9 +1,11 @@
 // Shaco (League of Legends) : le bouffon demoniaque. Part avec l'epee (sa dague) ; sa Duperie est un dash
 // plus vif ; chanceux (critiques) et rapide, mais fragile.
-// Sprite de face du jeu, dos et profil dessines pour le jeu : research/tools/gen_shaco.py.
+// Planche de course du bouffon (face, dos, profil regardant a gauche ; repos de face et de dos refaits a
+// partir de la course), repixelisee et recoloree par research/tools/gen_shaco.py.
 (
     name: "Shaco",
     sprite: "shaco",
+    side_faces_left: true,
     max_hp: 40.0,
     speed: 90.0,
     radius: 5.0,
