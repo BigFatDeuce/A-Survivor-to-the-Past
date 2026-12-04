@@ -73,6 +73,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Ganondorf (Wind Waker costume, Minish Cap-style) | Ganondorf | bucketboy (edited from his *King of Hyrule* rip) |
 | Boo Buddy (A Link to the Past-style) | Boo, the rupee thief | JulioTanaka |
 | Shaco (League of Legends) | Shaco and its colors | jester run sheet supplied by the game's author, repixelated (standing poses made from the run) and recolored by `research/tools/gen_shaco.py` |
+| Shaco (League of Legends) | Shaco, Dark World outfit | pixel-art frames supplied by the game's author, arranged by `research/tools/gen_shaco_dark.py` (left run mirrored, hat halves swapped) |
 | Clair Obscur: Expedition 33 party (pixel art sheets) | Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie (reduced to the game's size) | the game's author |
 | Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Lens of Truth, Kinstone; slingshot seed | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
 

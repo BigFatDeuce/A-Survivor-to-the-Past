@@ -18,5 +18,5 @@
     order: 22,
     group: "games",
     unlock: Some(Shop(3500)),
-    skins: [("shaco", "red"), ("shaco_green", "green"), ("shaco_blue", "blue"), ("shaco_yellow", "yellow")],
+    skins: [("shaco", "red"), ("shaco_green", "green"), ("shaco_blue", "blue"), ("shaco_yellow", "yellow"), ("shaco_dark", "dark")],
 )
