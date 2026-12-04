@@ -4,7 +4,7 @@
 [package]
 name = "astp-android"
 # meme version que l'espace de travail (verifie par make_apk.py)
-version = "1.0.5"
+version = "1.0.6"
 edition = "2021"
 publish = false
 

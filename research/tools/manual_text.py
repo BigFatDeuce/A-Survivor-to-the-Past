@@ -161,7 +161,9 @@ T = {
             "maximum, se transforme en sa "
             "forme légendaire. Les boss laissent un grand coffre.",
             "Certains objets sont partenaires de **deux armes**, mais un objet ne sert qu'à **une seule fusion par "
-            "partie** : si deux armes sont prêtes en même temps, le coffre vous laisse choisir celle qui évolue.",
+            "partie** : si deux armes sont prêtes en même temps, le coffre vous laisse choisir celle qui évolue. "
+            "Aux choix de niveau, une nouvelle arme dont l'objet est déjà visé par une arme que vous avez porte un "
+            "bandeau orange « Même fusion que … ».",
         ],
         drops_h="Ce que l'on trouve au sol",
         drops=[
@@ -459,7 +461,9 @@ T = {
             "maximum level, together with its partner item also at maximum level, turns into its legendary form. "
             "Bosses drop a big chest.",
             "Some items partner with **two weapons**, but an item serves **only one fusion per run**: the first "
-            "weapon to be ready wins it; if both are ready at once, the chest lets you pick which one evolves.",
+            "weapon to be ready wins it; if both are ready at once, the chest lets you pick which one evolves. "
+            "At level-up, a new weapon whose item is already wanted by a weapon you hold shows an orange "
+            "\"Same fusion as …\" banner.",
         ],
         drops_h="What lies on the ground",
         drops=[

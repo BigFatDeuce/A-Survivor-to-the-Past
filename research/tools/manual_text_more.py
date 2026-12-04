@@ -151,7 +151,9 @@ T_MORE = {
             "**Evolution**: eine Waffe auf Höchststufe wird zusammen mit ihrem ebenfalls voll verbesserten "
             "Partner-Gegenstand zu ihrer legendären Form. Bosse lassen eine große Truhe fallen.",
             "Manche Gegenstände passen zu **zwei Waffen**, aber ein Gegenstand dient **nur einer Fusion pro Lauf**: die "
-            "erste bereite Waffe gewinnt ihn; sind beide gleichzeitig bereit, lässt dich die Truhe wählen.",
+            "erste bereite Waffe gewinnt ihn; sind beide gleichzeitig bereit, lässt dich die Truhe wählen. "
+            "Beim Stufenaufstieg zeigt eine neue Waffe, deren Gegenstand schon eine deiner Waffen braucht, ein "
+            "oranges Banner „Gleiche Fusion wie …“.",
         ],
         drops_h="Was auf dem Boden liegt",
         drops=[
@@ -446,7 +448,9 @@ T_MORE = {
             "nivel máximo, junto con su objeto compañero también al máximo, se convierte en su forma legendaria. Los "
             "jefes sueltan un cofre grande.",
             "Algunos objetos acompañan a **dos armas**, pero un objeto sirve **solo para una fusión por partida**: se lo "
-            "lleva la primera arma lista; si ambas lo están a la vez, el cofre te deja elegir cuál evoluciona.",
+            "lleva la primera arma lista; si ambas lo están a la vez, el cofre te deja elegir cuál evoluciona. "
+            "Al subir de nivel, un arma nueva cuyo objeto ya necesita un arma tuya muestra una banda naranja "
+            "«Misma fusión que…».",
         ],
         drops_h="Lo que hay en el suelo",
         drops=[
@@ -740,7 +744,9 @@ T_MORE = {
             "un'arma al livello massimo, insieme al suo oggetto compagno anch'esso al massimo, diventa la sua forma "
             "leggendaria. I boss lasciano un grande scrigno.",
             "Alcuni oggetti accompagnano **due armi**, ma un oggetto serve **una sola fusione per partita**: lo prende "
-            "la prima arma pronta; se lo sono entrambe insieme, lo scrigno ti lascia scegliere quale evolve.",
+            "la prima arma pronta; se lo sono entrambe insieme, lo scrigno ti lascia scegliere quale evolve. "
+            "Al passaggio di livello, un'arma nuova il cui oggetto serve già a una tua arma mostra una fascia "
+            "arancione «Stessa fusione di…».",
         ],
         drops_h="Cosa c'è per terra",
         drops=[
@@ -1034,7 +1040,9 @@ T_MORE = {
             "nível máximo, junto com seu item parceiro também no máximo, vira sua forma lendária. Os chefes deixam um "
             "baú grande.",
             "Alguns itens combinam com **duas armas**, mas um item serve **só para uma fusão por partida**: fica com a "
-            "primeira arma pronta; se as duas ficarem prontas ao mesmo tempo, o baú deixa você escolher qual evolui.",
+            "primeira arma pronta; se as duas ficarem prontas ao mesmo tempo, o baú deixa você escolher qual evolui. "
+            "Ao subir de nível, uma arma nova cujo item já é usado por uma arma sua mostra uma faixa laranja "
+            "«Mesma fusão que…».",
         ],
         drops_h="O que fica no chão",
         drops=[
@@ -1320,7 +1328,9 @@ T_MORE = {
             "**エリート**の敵(金色のふち)は宝箱を落とします。中身は強化か**進化**:最大レベルの武器と、同じく最大"
             "レベルのパートナーアイテムがそろうと、伝説の姿に変わります。ボスは大きな宝箱を落とします。",
             "**2つの武器**と組めるアイテムもありますが、1つのアイテムが使えるのは**1回のプレイで1つの合成だけ**です。"
-            "先に準備ができた武器が使います。両方同時なら、宝箱でどちらを進化させるか選べます。",
+            "先に準備ができた武器が使います。両方同時なら、宝箱でどちらを進化させるか選べます。"
+            "レベルアップのとき、持っている武器と同じアイテムを使う新しい武器には、オレンジの帯"
+            "「…と おなじ がったい」が出ます。",
         ],
         drops_h="じめんに おちている もの",
         drops=[
