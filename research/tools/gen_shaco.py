@@ -9,6 +9,8 @@ Usage : python -I research/tools/gen_shaco.py <racine du projet> [apercu.png]
 - culotte : damier redessine pixel par pixel (les carreaux de la planche ne tombent pas sur la grille) ;
 - epaulettes un cran plus grises que la planche, pour les detacher du masque blanc ;
 - repos de profil : dessine a la main (SIDE_IDLE), coherent avec le reste ;
+- profil retourne (Shaco va a droite) : idle_side_flip / walk_side_flip, chapeau aux couleurs echangees
+  (on voit son autre cote, le violet devant) ;
 - repos (face et dos) : la planche n'a que la course ; la jambe posee de la 3e image (pied a plat) est gardee et l'autre
   remplacee par son miroir, de part et d'autre du milieu des hanches, avant la repixelisation ;
 - couleurs : rouge (d'origine), vert, bleu, jaune (les rouges changent de teinte, le violet reste)."""
@@ -142,6 +144,23 @@ SIDE_COLORS = {
     "l": (147, 17, 17), "m": (64, 11, 121), "n": (153, 148, 164), "o": (246, 242, 245), "p": (194, 20, 14),
     "q": (88, 54, 86), "r": (141, 69, 24), "v": (161, 52, 201), "d": (118, 107, 125),
 }
+
+
+# chapeau vu de l'autre cote (profil retourne par le jeu, Shaco va a droite) : le violet passe devant
+HAT_SWAP = {SIDE_COLORS[a]: SIDE_COLORS[b] for a, b in
+            [("b", "K"), ("p", "K"), ("l", "q"), ("i", "k"), ("e", "h"), ("K", "b"), ("q", "p"), ("k", "l"), ("h", "i")]}
+
+
+def swap_hat(f):
+    """Rouge et violet du chapeau echanges (lignes au-dessus du masque blanc)."""
+    o = f.copy()
+    white = np.nonzero(((f[..., :3].astype(int).sum(-1) > 700) & (f[..., 3] > 0)).any(1))[0]
+    for y in range(white[0] if len(white) else f.shape[0] // 4):
+        for x in range(f.shape[1]):
+            c = tuple(int(v) for v in f[y, x, :3])
+            if f[y, x, 3] and c in HAT_SWAP:
+                o[y, x, :3] = HAT_SWAP[c]
+    return o
 
 
 def drawn(rows):
@@ -360,9 +379,10 @@ def main():
     # sol une fois reduite) ; la 2e, meme phase de la course, la remplace
     rows = {"down": same_size(make([rest_boxes[0]] + down[:3] + [down[1]])), "up": same_size(make([rest_boxes[1], up[0], up[1]] + rest_boxes[2:])),
             "side": same_size([drawn(SIDE_IDLE)] + make(side))}
+    rows["side_flip"] = [swap_hat(f) for f in rows["side"]]  # images du profil quand le jeu le retourne
     blocks, strips = [], []
     for name, hue in HUES.items():
-        order = [(d, rows[d]) for d in ("down", "up", "side")]
+        order = [(d, rows[d]) for d in ("down", "up", "side", "side_flip")]
         W = sum(f.shape[1] + 1 for _, fs in order for f in fs)
         H = max(f.shape[0] for _, fs in order for f in fs)
         sheet = np.zeros((H, W, 4), np.uint8)
@@ -380,7 +400,7 @@ def main():
         def fr(cs):
             return "[" + ", ".join(f"({a}, {b}, {c}, {d})" for a, b, c, d in cs) + "]"
         lines = [f'                "{name}": {{']
-        for d in ("down", "side", "up"):
+        for d in ("down", "side", "up", "side_flip"):
             idle, walk = pos[d][:1], pos[d][1:]
             lines.append(f'                    "idle_{d}": (frames: {fr(idle)}, pivot: (0, -1), align: Bottom),')
             lines.append(f'                    "walk_{d}": (frames: {fr(walk)}, fps: 8, pivot: (0, -1), align: Bottom),')

@@ -563,14 +563,16 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     let shown = shown_skin(def, profile, id, meta, browse);
     let sprite = def.skins.get(shown).map_or(def.sprite.as_str(), |s| s.0.as_str());
     let price = skin_price(meta, profile, sprite);
-    if let Some(a) = atlas.find(sprite, anim) {
+    // le profil d'origine regarde a gauche ou a droite selon la planche
+    let flip = match side {
+        1 => def.side_faces_left,
+        -1 => !def.side_faces_left,
+        _ => false,
+    };
+    // profil retourne : son dessin vu de l'autre cote s'il existe (chapeau de Shaco)
+    let found = if flip { atlas.find(sprite, "walk_side_flip").or_else(|| atlas.find(sprite, anim)) } else { atlas.find(sprite, anim) };
+    if let Some(a) = found {
         let f = atlas.frame(a, t);
-        // le profil d'origine regarde a gauche ou a droite selon la planche
-        let flip = match side {
-            1 => def.side_faces_left,
-            -1 => !def.side_faces_left,
-            _ => false,
-        };
         let mut prm = Params::default().scale(Vec2::splat(sc)).flip(flip);
         if !open {
             prm = prm.flash([0.08, 0.06, 0.14], 1.0);

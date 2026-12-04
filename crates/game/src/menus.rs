@@ -790,7 +790,7 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
                 list.frame(atlas.frame(*icon, 0.0), Vec2::new(x, y + 6.0 - hop), &Params::default().color(with_alpha(ic, a)));
                 x += 10.0;
                 // partenaire possede : nom mis en valeur (la fusion est a portee)
-                let shown = if *owned { crate::hud::hl_fusion(name) } else { name.clone() };
+                let shown = if *owned && info.clash.is_empty() { crate::hud::hl_fusion(name) } else { name.clone() };
                 x += text(list, main, &shown, Vec2::new(x, y), 1.0, with_alpha(c, a), Align::Left) + 12.0;
             }
         }

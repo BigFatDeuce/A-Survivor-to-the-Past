@@ -9,6 +9,7 @@ Contenu :
 Usage : python research/tools/make_web.py [--no-build]
 Necessite la cible wasm32-unknown-unknown et wasm-bindgen-cli de la meme version que la crate.
 """
+import hashlib
 import argparse
 import json
 import re
@@ -339,14 +340,17 @@ def main():
     mdir.mkdir(parents=True)
     for m in music:
         shutil.copy(ROOT / "assets/audio/music" / m, mdir / m)
-    v = VERSION
+    # version + empreinte du code et du paquet : chaque deploiement change les adresses, un onglet ou un
+    # cache ne garde pas l'ancien jeu entre deux essais de la meme version
+    digest = hashlib.sha256((OUT / "game_bg.wasm").read_bytes() + (OUT / "game.pak").read_bytes()).hexdigest()[:8]
+    v = f"{VERSION}-{digest}"
     (OUT / "index.html").write_text(PAGE.replace("{v}", v), encoding="utf-8", newline="\n")
     (OUT / "play.css").write_text(CSS, encoding="utf-8", newline="\n")
     loader = build_loader(OUT / "loader.png")
     js = JS.replace("{v}", v).replace("{pak}", str(size)).replace("{loader}", json.dumps(loader, separators=(",", ":")))
     (OUT / "play.js").write_text(js, encoding="utf-8", newline="\n")
     wasm = (OUT / "game_bg.wasm").stat().st_size
-    print(f"web v{v} : {len(files)} fichiers dans game.pak ({size / 1e6:.1f} Mo), {len(music)} musiques, "
+    print(f"web v{VERSION} ({digest}) : {len(files)} fichiers dans game.pak ({size / 1e6:.1f} Mo), {len(music)} musiques, "
           f"wasm {wasm / 1e6:.1f} Mo -> {OUT}")
 
 

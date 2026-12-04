@@ -40,6 +40,9 @@ pub struct CharVis {
     pub weapon_master: AnimId,
     /// Le profil de la planche regarde a gauche (Minish Cap).
     pub side_faces_left: bool,
+    /// Profil vu de l'autre cote, pour quand il est retourne (idle, marche) : un dessin asymetrique
+    /// (chapeau de Shaco mi-rouge mi-violet) ne doit pas juste passer en miroir.
+    pub side_flip: Option<(AnimId, AnimId)>,
 }
 
 impl CharVis {
@@ -51,6 +54,7 @@ impl CharVis {
             weapon: atlas.get(if ch.weapon_sprite.is_empty() { "sword1" } else { &ch.weapon_sprite }, "h"),
             weapon_master: atlas.find("sword2", "h").unwrap_or_else(|| atlas.get("sword1", "h")),
             side_faces_left: ch.side_faces_left,
+            side_flip: atlas.find(s, "idle_side_flip").zip(atlas.find(s, "walk_side_flip")),
         }
     }
 
@@ -60,7 +64,13 @@ impl CharVis {
         match face {
             FACE_DOWN => (set[0], false),
             FACE_UP => (set[2], false),
-            f => (set[1], if self.side_faces_left { f == FACE_RIGHT } else { f == FACE_LEFT }),
+            f => {
+                let flip = if self.side_faces_left { f == FACE_RIGHT } else { f == FACE_LEFT };
+                match self.side_flip {
+                    Some((idle, walk)) if flip => (if moving { walk } else { idle }, true),
+                    _ => (set[1], flip),
+                }
+            }
         }
     }
 }
