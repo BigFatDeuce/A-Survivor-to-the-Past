@@ -53,6 +53,49 @@ def cells(im, zones, bgs, align):
     return out
 
 
+ALTTP_INK = (40, 40, 40)  # contour des sprites d'A Link to the Past
+
+
+def shrink(c, num=3, den=4, drop=(), ink=()):
+    """Reduit une image a num/den, ancree en bas et au centre (meme grille pour toutes les poses, sans
+    scintillement) : chaque case prend la couleur majoritaire des pixels opaques s'ils en couvrent au moins
+    40 % (a egalite, la plus sombre : les traits et les yeux restent). Contour facon ALttP : les couleurs
+    drop (liseré exterieur) sont retirees avant, les couleurs ink (traits) passent au gris tres fonce
+    d'ALttP, et le bord de la silhouette devient un trait de cette couleur, d'un pixel."""
+    c = c.copy()
+    W, H = c.size
+    px = c.load()
+    for y in range(H):
+        for x in range(W):
+            if px[x, y][3] and px[x, y][:3] in drop:
+                px[x, y] = (0, 0, 0, 0)
+            elif px[x, y][3] and px[x, y][:3] in ink:
+                px[x, y] = (*ALTTP_INK, 255)
+    ow, oh = (W * num + den - 1) // den, (H * num + den - 1) // den
+    cx, ocx = W // 2, ow // 2
+
+    def edge_of(img, w, h):
+        q = img.load()
+        return [(x, y) for y in range(h) for x in range(w) if q[x, y][3] and any(
+            not (0 <= x + dx < w and 0 <= y + dy < h) or not q[x + dx, y + dy][3]
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    votes = {}
+    for y in range(H):
+        for x in range(W):
+            oy = oh - 1 - ((H - 1 - y) * num) // den
+            ox = ocx + ((x - cx) * num) // den if x >= cx else ocx - ((cx - x) * num + den - 1) // den
+            votes.setdefault((ox, oy), []).append(px[x, y][:3] if px[x, y][3] else None)
+    out = Image.new('RGBA', (ow, oh), (0, 0, 0, 0))
+    q = out.load()
+    for (ox, oy), v in votes.items():
+        solid = [k for k in v if k is not None]
+        if 0 <= ox < ow and 0 <= oy < oh and solid and len(solid) * 5 >= len(v) * 2:
+            q[ox, oy] = (*max(set(solid), key=lambda k: (solid.count(k), -sum(k))), 255)
+    for x, y in edge_of(out, ow, oh):
+        q[x, y] = (*ALTTP_INK, 255)
+    return out
+
+
 def mirror(c):
     return ImageOps.mirror(c)
 
@@ -106,7 +149,8 @@ def preview(rows, label):
 
 sheets = []
 
-# --- Toon Link (facon Mario & Luigi Superstar Saga) : 8 images par direction, profil regarde a gauche ---
+# --- Toon Link (facon Mario & Luigi Superstar Saga) : 8 images par direction, profil regarde a DROITE ;
+# reduit aux 3/4 (33 -> 25 pixels de haut, Link en fait 24), contour facon ALttP ---
 im = Image.open(os.path.join(SRC, 'Custom - Toon Link (Mario & Luigi Superstar Saga-Style).png')).convert('RGBA')
 bgs = [rgb('#b8b088')]
 TX = [5, 33, 61, 89, 117, 145, 173, 201]
@@ -116,6 +160,8 @@ rows = {
     'up': cells(im, [(x, 67, x + 24, 100) for x in TX], bgs, 'center'),
     'side': cells(im, [(a, 112, b + 1, 145) for a, b in SX], bgs, 'center'),
 }
+# contour facon ALttP : liseré gris (68, 68, 68) retire, traits bruns (46, 17, 0) en gris tres fonce
+rows = {k: [shrink(c, drop=[(68, 68, 68)], ink=[(46, 17, 0)]) for c in v] for k, v in rows.items()}
 preview(rows, 'toon_link')
 f, cs = pack('toon_link', rows)
 sheets.append((f, [sprite_block('toon_link', cs, 12)]))

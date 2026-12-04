@@ -3,7 +3,7 @@
 (
     name: "Toon Link",
     sprite: "toon_link",
-    side_faces_left: true,
+    side_faces_left: false,
     max_hp: 50.0,
     speed: 86.0,
     radius: 5.0,
