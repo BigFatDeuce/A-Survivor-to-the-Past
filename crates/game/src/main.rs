@@ -50,6 +50,7 @@ mod settings;
 mod shop;
 #[cfg(test)]
 mod balance;
+mod bossvis;
 #[cfg(test)]
 mod soak;
 mod stages;
@@ -57,6 +58,7 @@ mod storage;
 mod touch;
 mod weather;
 mod title;
+mod trinexx;
 mod trophies;
 mod uicheck;
 // version web : rien a mettre a jour (le site sert la derniere version) ; Android : l'APK se met a jour a la main

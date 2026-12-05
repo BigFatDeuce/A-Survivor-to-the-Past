@@ -1,0 +1,18 @@
+// Stormtrooper (Star Wars). Genere par research/tools/gen_stormtrooper.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - stormtrooper.png",
+            sprites: {
+                "stormtrooper": {
+                    "idle_down": (frames: [(0, 0, 16, 22)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(17, 0, 17, 21), (35, 0, 17, 21), (53, 0, 17, 21), (71, 0, 17, 21), (89, 0, 17, 21), (107, 0, 17, 21), (125, 0, 17, 21), (143, 0, 17, 21)], fps: 12, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(161, 0, 16, 22)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(178, 0, 16, 23), (195, 0, 16, 23), (212, 0, 16, 23), (229, 0, 16, 23), (246, 0, 16, 23), (263, 0, 16, 23), (280, 0, 16, 23), (297, 0, 16, 23)], fps: 12, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(314, 0, 8, 22)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(323, 0, 15, 21), (339, 0, 15, 21), (355, 0, 15, 21), (371, 0, 15, 21), (387, 0, 15, 21), (403, 0, 15, 21), (419, 0, 15, 21), (435, 0, 15, 21)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

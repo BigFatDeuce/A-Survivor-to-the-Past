@@ -442,7 +442,10 @@ impl World {
     fn enemy_fire(&mut self, r: ShotRequest) {
         let Some(shot) = self.shot_def(r.kind, r.boss_step) else { return };
         let sprite = self.shot_sprites.iter().position(|s| *s == shot.sprite).unwrap_or(0) as u16;
-        let from = r.from - Vec2::new(0.0, 8.0);
+        let from = match shot.muzzle {
+            Some((dx, dy, reach)) => r.from + Vec2::new(dx, dy) + (r.at - r.from).normalize_or(Vec2::Y) * reach,
+            None => r.from - Vec2::new(0.0, 8.0),
+        };
         let base = (r.at - Vec2::new(0.0, 6.0) - from).normalize_or(Vec2::Y);
         let n = shot.count.max(1);
         let spread = if shot.ring { std::f32::consts::TAU / n as f32 } else { shot.spread.to_radians() };

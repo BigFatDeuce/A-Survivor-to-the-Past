@@ -21,7 +21,7 @@ const LOGO_HALF_W: f32 = 41.0;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
 /// monstre de A Link to the Past pour une petite (x.y.z).
-pub const CODENAME: &str = "Hinox";
+pub const CODENAME: &str = "Lynel";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -1,0 +1,20 @@
+// Stormtrooper (Star Wars) : soldat de l'Empire en armure blanche. Part avec l'arc (son blaster) ; tire
+// une salve de plus mais vise mal (degats -15 %) ; son armure encaisse un peu.
+// Planche fournie (repos et course en 4 directions), nettoyee par research/tools/gen_stormtrooper.py.
+(
+    name: "Stormtrooper",
+    sprite: "stormtrooper",
+    side_faces_left: false,
+    max_hp: 60.0,
+    speed: 86.0,
+    radius: 5.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.7),
+    weapon: "bow",
+    weapon_sprite: "sword1",
+    // avantages : un projectile de plus, armure +2 ; defaut : degats -15 %
+    stats: [(Amount, 1.0), (Armor, 2.0), (Might, -0.15)],
+    order: 23,
+    group: "screen",
+    unlock: Some(Shop(2500)),
+)

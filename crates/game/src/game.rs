@@ -352,6 +352,9 @@ pub struct Game {
     /// Bestiaire : fiche ouverte (ennemi, instant d'ouverture en temps reel), et instant du dernier
     /// achat de figurine (eclat dore).
     beast: Option<(usize, f64)>,
+    trinexx: crate::trinexx::Pose,
+    /// shortcut: un seul etat pour tous les boss montes (un boss a la fois en jeu), a dedoubler si deux coexistent.
+    boss_parts: crate::bossvis::State,
     beast_bought: f64,
     /// Achat de la figurine de la fiche ouverte : question posee (reponse choisie, 0 = non).
     fig_ask: Option<usize>,
@@ -538,6 +541,8 @@ impl Game {
             meta: Meta::load(&ctx.root),
             hub_toast: (String::new(), 0.0),
             beast: None,
+            trinexx: Default::default(),
+            boss_parts: Default::default(),
             beast_bought: f64::MIN,
             fig_ask: None,
             revive_fx: None,
@@ -4868,6 +4873,17 @@ impl Game {
                 for d in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
                     list.frame(f, pos + d * es, &gold);
                 }
+            }
+            if let Some((tk, tx)) = &self.vis.trinexx {
+                if *tk == k {
+                    let prm = Params { scale: Vec2::splat(es), ..prm.flip(false) };
+                    crate::trinexx::draw(tx, &mut self.trinexx, list, atlas, &self.content.enemies[k], h.step[i], h.state[i], pos, pp, rt, &prm);
+                    continue;
+                }
+            }
+            if let Some(bv) = self.vis.bosses.iter().find(|b| b.kind == k) {
+                crate::bossvis::draw(bv, &mut self.boss_parts, list, atlas, f, i, p, h.z[i].round(), h.state[i], pp, rt, &prm);
+                continue;
             }
             list.frame(f, pos, &prm);
             if champion {

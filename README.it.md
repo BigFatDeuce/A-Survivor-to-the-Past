@@ -16,7 +16,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 ## In breve
 
 - **10 stage** dalla Piana di Hyrule alla Piramide del Potere, ognuno con il suo meteo, la sua musica, il suo miniboss e il suo boss — fino ad Agahnim e Ganon
-- **358 personaggi giocabili** da sei universi, sbloccati con le imprese o comprati con le rupie rosse
+- **360 personaggi giocabili** da sei universi, sbloccati con le imprese o comprati con le rupie rosse
 - **19 armi**, la **Spada Suprema** e **13 oggetti passivi**, con le loro **fusioni**
 - **Progressione tra le partite**: negozio di Calbarico, benedizioni della Grande Fata, reliquie, 4 difficoltà e i sigilli di Ganon
 - **Cooperativa online da 2 a 4 giocatori** e **classifica mondiale**, in singolo e in cooperativa
@@ -88,14 +88,14 @@ Il nome di ogni autore di rip o di sprite (Barack Obama, Mister Man, Nemau, Azte
 - **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, MissingNo.)
 - **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Kingdom Hearts* (Sora, with Disney)
 - **SEGA**: *Sonic the Hedgehog* (Sonic); **Atlus**: *Shin Megami Tensei* (Jack Frost), *Odin Sphere* (Cornelius, with Vanillaware)
-- **Konami**: *Castlevania* (Simon Belmont); **Riot Games**: *League of Legends* (Shaco)
+- **Konami**: *Castlevania* (Simon Belmont); **Riot Games**: *League of Legends* (Shaco, Ashe)
 - **Capcom**: *Mega Man X* (X), *Street Fighter* (Ryu), *Ace Attorney* (Phoenix Wright, Ema Skye), *Monster Hunter Stories* (Navirou)
 - **Bandai Namco**: *Pac-Man* (Clyde); **FromSoftware**: *Dark Souls* (Solaire of Astora)
 - **Microsoft**: *Conker* (Rare), *Ori* (Moon Studios), *King's Quest* (King Graham, Corona), *Warcraft* (Valeera, Blizzard)
 - **Nihon Falcom**: *Ys* (Adol, Yunica Tovah); **Taito**: *Lufia* (Selan, Dekar); **Marvelous**: *Harvest Moon* (Pete), *Contact* (Terry); **Sony Interactive Entertainment**: *Okage: Shadow King* (Stan); **Imagineer**: *Quest 64* (Brian); **Sunsoft**: *Blaster Master* (Jason Frudnick); **Valve**: *Team Fortress 2* (Pyro); **Kadokawa**: *Sword Art Online* (Asuna)
 - **Innersloth**: *Among Us* (Crewmate); **Sandfall Interactive**: *Clair Obscur: Expedition 33* (Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie)
 - Independent games: *Celeste* (Madeline, Badeline: Maddy Makes Games), *Undertale* and *Deltarune* (Frisk, Susie: Toby Fox), *Hollow Knight* (Team Cherry), *Shovel Knight* (Plague Knight: Yacht Club Games), *Shantae* (Shantae, Rottytops: WayForward), *Super Meat Boy* (Team Meat), *Crypt of the NecroDancer* (Cadence: Brace Yourself Games), *A Hat in Time* (Hat Kid: Gears for Breakfast), *OneShot* (Niko: Future Cat), *Ty the Tasmanian Tiger* (Krome Studios), *Touhou Project* (Cirno, Marisa Kirisame, Momiji Inubashiri, Rumia: Team Shanghai Alice), *Homestar Runner* (Trogdor: The Brothers Chaps)
-- **Disney**: *Star Wars* (Porg Knight), *Marvel* (Deadpool), *The Simpsons* (Homer Simpson, Ned Flanders, Steamed Hams), *Gravity Falls* (Dipper, Gruncle Stan)
+- **Disney**: *Star Wars* (Porg Knight, Stormtrooper), *Marvel* (Deadpool), *The Simpsons* (Homer Simpson, Ned Flanders, Steamed Hams), *Gravity Falls* (Dipper, Gruncle Stan)
 - **Warner Bros. Discovery**: *DC* (Batman), Cartoon Network (*The Powerpuff Girls*: Blossom, Bubbles, Buttercup; *Adventure Time*: Finn, Princess Bubblegum; *Steven Universe*: Garnet), Adult Swim (*Rick and Morty*: Rick; *Aqua Teen Hunger Force*: Ignignokt, Meatwad)
 - **Paramount**: Nickelodeon (*SpongeBob SquarePants*, *Rocko's Modern Life*, *Teenage Mutant Ninja Turtles*), *South Park* (Kenny McCormick), *Garfield*
 - **DreamWorks**: *Trolls* (Branch, Poppy); **Hasbro**: *Power Rangers*, *My Little Pony* (Pony); **Sanrio**: *Hello Kitty*, *Aggretsuko*; **Scholastic**: *Clifford*; **ABC**: *Bananas in Pyjamas*; **Bob Ross Inc.**: Bob Ross; **Cinemassacre**: *Angry Video Game Nerd*

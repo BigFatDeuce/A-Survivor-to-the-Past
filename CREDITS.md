@@ -1,6 +1,6 @@
 # Credits
 
-**A Survivor to the Past** is an unofficial fan game. All graphics, music and sound effects from *The Legend of Zelda* series (and Mario and Shy Guy, from the *Mario* series) belong to **Nintendo**. *Sonic the Hedgehog* belongs to **SEGA**, *Among Us* to **Innersloth**, Simon Belmont (*Castlevania*) to **Konami**, Shaco (*League of Legends*) to **Riot Games**, Vivi (*Final Fantasy IX*) to **Square Enix**, and the *Clair Obscur: Expedition 33* characters to **Sandfall Interactive**. This project is not affiliated with, sponsored or endorsed by any of these companies.
+**A Survivor to the Past** is an unofficial fan game. All graphics, music and sound effects from *The Legend of Zelda* series (and Mario and Shy Guy, from the *Mario* series) belong to **Nintendo**. *Sonic the Hedgehog* belongs to **SEGA**, *Among Us* to **Innersloth**, Simon Belmont (*Castlevania*) to **Konami**, Shaco and Ashe (*League of Legends*) to **Riot Games**, Vivi (*Final Fantasy IX*) to **Square Enix**, and the *Clair Obscur: Expedition 33* characters to **Sandfall Interactive**. This project is not affiliated with, sponsored or endorsed by any of these companies.
 
 The sprite sheets used by the game were found on [The Spriters Resource](https://www.spriters-resource.com/). Many thanks to the people who ripped, edited or drew them. The names below are the ones written on each sheet; a sheet with no name on it is marked "not stated".
 
@@ -74,6 +74,8 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Boo Buddy (A Link to the Past-style) | Boo, the rupee thief | JulioTanaka |
 | Shaco (League of Legends) | Shaco and its colors | jester run sheet supplied by the game's author, repixelated (standing poses made from the run) and recolored by `research/tools/gen_shaco.py` |
 | Shaco (League of Legends) | Shaco, Dark World outfit | pixel-art frames supplied by the game's author, arranged by `research/tools/gen_shaco_dark.py` (left run mirrored, hat halves swapped) |
+| Stormtrooper (Star Wars) | Stormtrooper | pixel-art frames supplied by the game's author, cleaned by `research/tools/gen_stormtrooper.py` (inner holes filled, missing outline added, all black turned dark grey) |
+| Ashe (League of Legends) | Ashe | pixel-art frames supplied by the game's author, recolored to the character's colors and scaled to 7/8 by `research/tools/gen_ashe.py` |
 | Clair Obscur: Expedition 33 party (pixel art sheets) | Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie (reduced to the game's size) | the game's author |
 | Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Lens of Truth, Kinstone; slingshot seed | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
 

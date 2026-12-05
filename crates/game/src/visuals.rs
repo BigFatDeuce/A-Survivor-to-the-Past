@@ -158,6 +158,10 @@ pub struct Vis {
     /// Decor de la carte (meme ordre que `MapDef::props`).
     pub props: Vec<AnimId>,
     pub white: Frame,
+    /// Trinexx monte piece par piece : (indice d'ennemi, pieces).
+    pub trinexx: Option<(usize, crate::trinexx::TrinexxVis)>,
+    /// Autres boss montes piece par piece (Moldorm, Lanmola, Arrghus, Kholdstare, Roi Helmasaur).
+    pub bosses: Vec<crate::bossvis::BossVis>,
 }
 
 impl Vis {
@@ -246,6 +250,8 @@ impl Vis {
             ground: atlas.tiles(&map.ground).to_vec(),
             props: map.props.iter().map(|p| atlas.get(&p.sprite, "0")).collect(),
             white: atlas.white,
+            bosses: crate::bossvis::build(atlas, &content.enemy_ids),
+            trinexx: content.enemy_ids.iter().position(|e| e == "trinexx").zip(crate::trinexx::TrinexxVis::new(atlas)),
         }
     }
 }

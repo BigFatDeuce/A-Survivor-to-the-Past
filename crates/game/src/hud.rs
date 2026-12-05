@@ -602,16 +602,20 @@ impl Hud {
         let sc = if self.mode_banner > 1.2 { 2.0 } else { 1.0 };
         let my = view.y - 8.0 - 14.0 * sc;
         let mw = text(list, main, mode, Vec2::new(8.0, my), sc, with_alpha(if p.auto_attack { GOLD } else { WHITE }, a), Align::Left);
+        // milieu de l'encre des majuscules (lettre A : decalage `nudge`, haut et hauteur du glyphe) : icones,
+        // cadres des touches et leur texte se centrent tous sur cette ligne
+        let ink_mid = main.glyph('A').map_or(4.0, |g| (main.nudge + g.oy) as f32 + g.h as f32 * 0.5);
+        let cy = (my + ink_mid * sc).round();
         // le mode ne concerne que l'epee : son icone a cote (grisee si le personnage n'en a pas)
         let sword = world.weapons.iter().find(|w| world.content.weapons[w.id as usize].kind == sim::defs::WeaponKind::Swing).map(|w| (w.id, true));
         let sword = sword.or_else(|| world.content.weapon_index("sword").map(|i| (i, false)));
         let mut hx = 8.0 + mw;
         if let Some((id, owned)) = sword {
             let c = if owned { [1.0, 1.0, 1.0, a] } else { [0.6, 0.6, 0.6, 0.45 * a] };
-            // centre de l'icone sur le centre visuel des lettres (hauteur des capitales ~9 px), 4 px d'ecart
+            // icone centree sur la ligne des lettres, 4 px d'ecart
             let f = atlas.frame(vis.weapons[id as usize].icon, 0.0);
             let half_w = (f.w as f32 * 0.5).ceil();
-            let at = Vec2::new((8.0 + mw + (4.0 + half_w) * sc).round(), (my + 4.0 * sc).round());
+            let at = Vec2::new((8.0 + mw + (4.0 + half_w) * sc).round(), cy);
             list.frame(f, at, &Params::default().scale(Vec2::splat(sc)).color(c));
             list.probe_block(at - Vec2::splat(8.0 * sc), Vec2::splat(16.0 * sc), "icone du mode d'attaque");
             hx = at.x + half_w * sc;
@@ -624,11 +628,10 @@ impl Hud {
                 let b = bindings.actions.get(act)?.iter().find(|b| matches!(b, Binding::Pad(_)) == pad)?;
                 Some(crate::controls::binding_name(&ctx.input, lang, b))
             };
-            let cy = (my + 4.0 * sc).round();
             let cap = |list: &mut DrawList, x: f32, s: &str| -> f32 {
                 let w = main.measure(s) as f32;
                 list.rect(white, Vec2::new(x, cy - 7.0), Vec2::new(w + 6.0, 14.0), [0.0, 0.0, 0.0, 0.7 * a]);
-                text(list, main, s, Vec2::new(x + 3.0, cy - 5.0), 1.0, with_alpha(WHITE, 0.8 * a), Align::Left);
+                text(list, main, s, Vec2::new(x + 3.0, (cy - ink_mid).round()), 1.0, with_alpha(WHITE, 0.8 * a), Align::Left);
                 w + 6.0
             };
             let mut x = hx + 6.0;

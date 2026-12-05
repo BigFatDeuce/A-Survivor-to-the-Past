@@ -375,6 +375,10 @@ pub struct ShotDef {
     /// Tir en couronne : `count` projectiles repartis tout autour (ignore `spread`).
     #[serde(default)]
     pub ring: bool,
+    /// Bouche d'une tete au bout d'un cou (Trinexx) : (dx, dy) depuis les pieds au repos, puis `reach`
+    /// pixels vers le joueur. Doit suivre la tete dessinee par game/src/trinexx.rs.
+    #[serde(default)]
+    pub muzzle: Option<(f32, f32, f32)>,
 }
 
 fn shot_radius_default() -> f32 {

@@ -1,0 +1,21 @@
+// Ashe (League of Legends) : l'archere de Freljord. Part avec l'arc ; ses fleches volent plus vite et
+// tapent plus fort, mais elle est un peu fragile.
+// Planche fournie (repos, course de face, de dos et de profil), recoloree aux couleurs du personnage et
+// reduite aux 7/8 par research/tools/gen_ashe.py.
+(
+    name: "Ashe",
+    sprite: "ashe",
+    side_faces_left: false,
+    max_hp: 50.0,
+    speed: 88.0,
+    radius: 5.0,
+    magnet: 36.0,
+    dash: (speed: 340.0, duration: 0.15, cooldown: 1.6),
+    weapon: "bow",
+    weapon_sprite: "sword1",
+    // avantages : vitesse des fleches +20 %, degats +10 % ; defaut : 5 coeurs
+    stats: [(Speed, 0.2), (Might, 0.1)],
+    order: 24,
+    group: "games",
+    unlock: Some(Shop(3000)),
+)
