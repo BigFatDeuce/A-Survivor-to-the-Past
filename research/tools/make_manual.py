@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from PIL import Image
@@ -784,6 +785,12 @@ def to_pdf(src, pdf):
         subprocess.run([str(exe), "--headless", "--disable-gpu", "--no-pdf-header-footer", f"--user-data-dir={profile}",
                         "--virtual-time-budget=10000", f"--print-to-pdf={pdf}", src.resolve().as_uri()],
                        capture_output=True, timeout=180)
+        # Edge peut rendre la main avant d'avoir fini d'ecrire le PDF
+        for _ in range(120):
+            if pdf.exists() and pdf.stat().st_size > 0:
+                time.sleep(2)
+                break
+            time.sleep(0.5)
     finally:
         shutil.rmtree(profile, ignore_errors=True)
     if not pdf.exists():
