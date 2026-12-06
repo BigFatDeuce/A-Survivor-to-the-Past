@@ -1,0 +1,19 @@
+// Zabuza Momochi (Naruto) : le demon de la brume et son grand sabre.
+// Sprites tires de la planche fournie et ramenes a sa taille dans l'anime par research/tools/gen_naruto.py.
+(
+    name: "Zabuza Momochi",
+    sprite: "zabuza",
+    side_faces_left: true,
+    max_hp: 70.0,
+    speed: 84.0,
+    radius: 5.0,
+    magnet: 32.0,
+    dash: (speed: 340.0, duration: 0.15, cooldown: 1.8),
+    weapon: "sword",
+    weapon_sprite: "sword1",
+    // avantages : degats +20 % ; defaut : recharge +10 %
+    stats: [(Might, 0.2), (Cooldown, 0.1)],
+    order: 33,
+    group: "screen",
+    unlock: Some(Shop(3500)),
+)

@@ -43,6 +43,9 @@ pub struct CharacterDef {
     /// Condition de deblocage (aucune : disponible des le depart).
     #[serde(default)]
     pub unlock: Option<UnlockDef>,
+    /// En boutique seulement une fois le jeu fini (Ganon vaincu, `Profile::ending`), sans annonce.
+    #[serde(default)]
+    pub after_ending: bool,
     /// Couleurs au choix (meme personnage, planches identiques) : (sprite, couleur) ; la cle de texte
     /// est `skin.<couleur>`. Le choix est garde dans le profil et remplace `sprite`.
     #[serde(default)]

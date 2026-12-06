@@ -1,0 +1,19 @@
+// Might Guy (Naruto) : la Fougueuse Bete Verte de Konoha.
+// Sprites tires de la planche fournie et ramenes a sa taille dans l'anime par research/tools/gen_naruto.py.
+(
+    name: "Might Guy",
+    sprite: "might_guy",
+    side_faces_left: true,
+    max_hp: 70.0,
+    speed: 92.0,
+    radius: 5.0,
+    magnet: 34.0,
+    dash: (speed: 340.0, duration: 0.15, cooldown: 1.4),
+    weapon: "din_fire",
+    weapon_sprite: "sword1",
+    // avantages : degats +10 %, 7 coeurs ; defaut : chance -10 %
+    stats: [(Might, 0.1), (Luck, -0.1)],
+    order: 32,
+    group: "screen",
+    unlock: Some(Shop(4000)),
+)

@@ -1,0 +1,19 @@
+// Jiraiya (Naruto) : l'ermite des crapauds.
+// Sprites tires de la planche fournie et ramenes a sa taille dans l'anime par research/tools/gen_naruto.py.
+(
+    name: "Jiraiya",
+    sprite: "jiraiya",
+    side_faces_left: true,
+    max_hp: 70.0,
+    speed: 84.0,
+    radius: 5.0,
+    magnet: 40.0,
+    dash: (speed: 340.0, duration: 0.15, cooldown: 1.8),
+    weapon: "ocarina",
+    weapon_sprite: "sword1",
+    // avantages : aimant +30 %, zone +10 % ; defaut : marche -5 %
+    stats: [(Magnet, 0.3), (Area, 0.1), (MoveSpeed, -0.05)],
+    order: 34,
+    group: "screen",
+    unlock: Some(Shop(4500)),
+)

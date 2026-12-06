@@ -1,0 +1,20 @@
+// Sasuke Uchiha (Naruto) : le dernier des Uchiha, technique de feu.
+// Sprites tires de la planche fournie et ramenes a sa taille dans l'anime par research/tools/gen_naruto.py.
+(
+    name: "Sasuke Uchiha",
+    sprite: "sasuke",
+    side_faces_left: true,
+    max_hp: 50.0,
+    speed: 90.0,
+    radius: 5.0,
+    magnet: 34.0,
+    dash: (speed: 340.0, duration: 0.15, cooldown: 1.5),
+    weapon: "fire_rod",
+    weapon_sprite: "sword1",
+    // avantages : degats +15 % ; defauts : 5 coeurs, chance -10 %
+    stats: [(Might, 0.15), (Luck, -0.1)],
+    order: 27,
+    group: "screen",
+    unlock: Some(Shop(3000)),
+    skins: [("sasuke", "blue"), ("sasuke_black", "black")],
+)

@@ -34,6 +34,15 @@ CELLS = [
     ('icon_element_water', (31, 86), None),
     ('icon_element_fire', (32, 86), None),
     ('icon_element_wind', (26, 87), None),
+    # 1.0.9 : Super grappin = celui d'Ocarina of Time (violet)
+    ('icon_longshot', (18, 30), None),
+]
+# 1.0.9 : evolutions tirees des icones d'A Link to the Past (fond #800080), seule une teinte change :
+# nom -> (boite x, y, l, h), teinte source (degres), teinte voulue
+ALTTP = 'SNES - The Legend of Zelda_ A Link to the Past - Miscellaneous - Items (Overworld).png'
+ALTTP_CELLS = [
+    ('icon_witch_powder', (96, 97, 16, 15), 25, 288),   # sac orange -> violet, ruban rose garde
+    ('icon_great_somaria', (149, 120, 8, 16), 0, 47),   # canne rouge -> doree
 ]
 SEED = (8, 47)
 
@@ -84,9 +93,35 @@ def hue(c, deg):
     return c
 
 
+def key(c, bg):
+    px = c.load()
+    for y in range(c.height):
+        for x in range(c.width):
+            if px[x, y][:3] == bg:
+                px[x, y] = (0, 0, 0, 0)
+    return c
+
+
+def hue_near(c, src, dst):
+    """Ne recolore que les pixels satures proches de la teinte `src` (a 40 degres pres)."""
+    px = c.load()
+    for y in range(c.height):
+        for x in range(c.width):
+            r, g, b, a = px[x, y]
+            if not a:
+                continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            d = (h * 360 - src + 180) % 360 - 180
+            if s < 0.35 or abs(d) > 40:
+                continue
+            r, g, b = colorsys.hsv_to_rgb(((h * 360 - src + dst) % 360) / 360, s, v)
+            px[x, y] = (round(r * 255), round(g * 255), round(b * 255), a)
+    return c
+
+
 def main():
     im = Image.open(os.path.join(SRC, SHEET)).convert('RGBA')
-    out = Image.new('RGBA', (17 * (len(CELLS) + 1), 16), (0, 0, 0, 0))
+    out = Image.new('RGBA', (17 * (len(CELLS) + 1 + len(ALTTP_CELLS)), 16), (0, 0, 0, 0))
     lines = []
     for n, (name, (k, j), shift) in enumerate(CELLS):
         c = cell(im, k, j)
@@ -101,6 +136,12 @@ def main():
     x0 = 17 * len(CELLS)
     out.paste(s, (x0, 0))
     lines.append(f'                "proj_seed": {{ "0": (frames: [({x0}, 0, {s.width}, {s.height})], pivot: (0, 0), align: Center) }},')
+    al = Image.open(os.path.join(SRC, ALTTP)).convert('RGBA')
+    for n, (name, (x, y, w, h), src, dst) in enumerate(ALTTP_CELLS):
+        c = hue_near(key(al.crop((x, y, x + w, y + h)), (128, 0, 128)), src, dst)
+        xo = 17 * (len(CELLS) + 1 + n)
+        out.paste(c, (xo, 0))
+        lines.append(f'                "{name}": {{ "0": (frames: [({xo}, 0, {w}, {h})], pivot: (0, 0), align: Center) }},')
     out.save(os.path.join(SRC, 'Derived - items_v062.png'))
     ron = ['// Version 0.6.2 : icones des nouvelles armes et reliques. Genere par research/tools/gen_items_v062.py.',
            '// Planche « Items (The Minish Cap-Style) », ChaosMiles07 et contributeurs. Voir CREDITS.md.',

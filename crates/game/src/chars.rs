@@ -37,10 +37,12 @@ pub fn locate(content: &Content, id: &str) -> Option<(usize, usize)> {
     Some((page, page_roster(content, page).iter().position(|i| i == id)?))
 }
 
-/// Personnages en vente (onglet de la boutique), du moins cher au plus cher.
-pub fn for_sale(content: &Content) -> Vec<(String, u64)> {
+/// Personnages en vente (onglet de la boutique), du moins cher au plus cher ; ceux marques
+/// `after_ending` seulement si le jeu est fini (`ended`).
+pub fn for_sale(content: &Content, ended: bool) -> Vec<(String, u64)> {
     let mut v: Vec<(String, u64)> = roster(content)
         .into_iter()
+        .filter(|id| ended || !content.characters[id].after_ending)
         .filter_map(|id| match content.characters[&id].unlock {
             Some(UnlockDef::Shop(n)) => Some((id, n)),
             _ => None,
@@ -118,6 +120,7 @@ pub fn hint(lang: &Lang, def: &CharacterDef) -> String {
         Some(UnlockDef::Level(n)) => lang.get("ui.unlock_level").replace("{n}", &n.to_string()),
         Some(UnlockDef::Slain(e)) => lang.get("ui.unlock_slain").replace("{s}", &crate::hud::hl(lang.get(&format!("enemy.{e}")))),
         Some(UnlockDef::AllOthers) => lang.get("ui.unlock_all_others").to_string(),
+        Some(UnlockDef::Shop(n)) if def.after_ending => lang.get("ui.unlock_shop_ending").replace("{n}", &crate::hud::hl(&n.to_string())),
         Some(UnlockDef::Shop(n)) => lang.get("ui.unlock_shop").replace("{n}", &crate::hud::hl(&n.to_string())),
     }
 }
@@ -781,7 +784,8 @@ mod tests {
         assert_eq!(c2.characters["link_fsa"].sprite, "link_fsa_blue");
         assert!(meta.wardrobe.iter().all(|w| w.cost > 0), "chaque couleur a un prix");
         // 0.6.5 : personnages du Randomizer, chacun dans une page, un tiers en boutique
-        let sale = super::for_sale(&c);
+        let sale = super::for_sale(&c, true);
+        assert!(super::for_sale(&c, false).len() < sale.len(), "personnages caches avant la fin du jeu");
         assert!(sale.len() > 50 && sale.windows(2).all(|w| w[0].1 <= w[1].1), "{}", sale.len());
         let paged: usize = (0..super::GROUPS.len()).map(|g| super::page_roster(&c, g).len()).sum();
         assert_eq!(paged, ids.len());

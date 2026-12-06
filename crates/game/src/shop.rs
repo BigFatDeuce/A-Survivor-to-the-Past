@@ -200,7 +200,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
             }
         }
         TAB_CHARS => {
-            for (id, cost) in crate::chars::for_sale(content) {
+            for (id, cost) in crate::chars::for_sale(content, p.ending) {
                 let owned = p.chars_bought.contains(&id);
                 let def = &content.characters[&id];
                 rows.push(Row {
@@ -453,7 +453,7 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
             Outcome::Selected
         }
         TAB_CHARS if dir == 0 => {
-            let Some((id, cost)) = crate::chars::for_sale(content).into_iter().nth(k) else { return Outcome::Nothing };
+            let Some((id, cost)) = crate::chars::for_sale(content, p.ending).into_iter().nth(k) else { return Outcome::Nothing };
             if p.chars_bought.contains(&id) {
                 return Outcome::Refused("ui.owned");
             }
@@ -557,7 +557,7 @@ mod tests {
         assert_eq!(track_title("princess_zelda_s_rescue"), "Princess Zelda's Rescue");
         assert_eq!(track_title("title_link_to_the_past"), "Title Link to the Past");
         // personnages : achetes une fois, alors debloques
-        let (id, cost) = crate::chars::for_sale(&content)[0].clone();
+        let (id, cost) = crate::chars::for_sale(&content, p.ending)[0].clone();
         assert!(!crate::chars::unlocked(&content, &content.characters[&id], &p));
         let left = p.rupees;
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_CHARS, 0, 0), Outcome::Done));

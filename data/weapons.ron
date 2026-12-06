@@ -206,7 +206,7 @@
         evolution: Some((passive: "pegasus_boots", into: "longshot")),
     ),
     "longshot": (
-        kind: Boomerang, icon: "icon_hookshot", sprite: "proj_hookshot", sfx: "hookshot", chain: true, evolved: true,
+        kind: Boomerang, icon: "icon_longshot", sprite: "proj_hookshot", sfx: "hookshot", chain: true, evolved: true,
         base: (damage: 30.0, cooldown: 1.0, amount: 3, area: 8.0, speed: 430.0, duration: 0.42,
                pierce: 0, knockback: 70.0, hit_interval: 0.25, crit_chance: 0.12, crit_mult: 2.0),
         range: 190.0,
@@ -226,7 +226,7 @@
         evolution: Some((passive: "mushroom", into: "witch_powder")),
     ),
     "witch_powder": (
-        kind: Aura, icon: "icon_magic_powder", sprite: "fx_powder", evolved: true,
+        kind: Aura, icon: "icon_witch_powder", sprite: "fx_powder", evolved: true,
         base: (damage: 16.0, cooldown: 0.35, area: 50.0, knockback: 30.0, hit_interval: 0.3,
                crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Burn(dps: 6.0, time: 1.5)),
@@ -247,7 +247,7 @@
         evolution: Some((passive: "book_of_mudora", into: "great_somaria")),
     ),
     "great_somaria": (
-        kind: Somaria, icon: "icon_somaria", sprite: "proj_somaria_block", sfx: "somaria", evolved: true,
+        kind: Somaria, icon: "icon_great_somaria", sprite: "proj_somaria_block", sfx: "somaria", evolved: true,
         base: (damage: 32.0, cooldown: 1.6, amount: 3, area: 10.0, duration: 0.8, knockback: 90.0,
                hit_interval: 0.4, crit_chance: 0.1, crit_mult: 2.0),
         range: 170.0, rays: 8,

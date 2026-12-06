@@ -16,7 +16,7 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
 ## Lo más destacado
 
 - **10 niveles**, de la Llanura de Hyrule a la Pirámide del Poder, cada uno con su clima, su música, su minijefe y su jefe — hasta Agahnim y Ganon
-- **360 personajes jugables** de seis universos, desbloqueados con hazañas o comprados con rupias rojas
+- **374 personajes jugables** de seis universos, desbloqueados con hazañas o comprados con rupias rojas
 - **19 armas**, la **Espada Maestra** y **13 objetos pasivos**, con sus **fusiones**
 - **Progresión entre partidas**: tienda de Kakariko, bendiciones de la Gran Hada, reliquias, 4 dificultades y los sellos de Ganon
 - **Cooperativo en línea de 2 a 4 jugadores** y **clasificación mundial**, en solitario y en cooperativo
@@ -96,10 +96,10 @@ El nombre de cada autor de extracciones o sprites (Barack Obama, Mister Man, Nem
 - **Innersloth**: *Among Us* (Crewmate); **Sandfall Interactive**: *Clair Obscur: Expedition 33* (Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie)
 - Independent games: *Celeste* (Madeline, Badeline: Maddy Makes Games), *Undertale* and *Deltarune* (Frisk, Susie: Toby Fox), *Hollow Knight* (Team Cherry), *Shovel Knight* (Plague Knight: Yacht Club Games), *Shantae* (Shantae, Rottytops: WayForward), *Super Meat Boy* (Team Meat), *Crypt of the NecroDancer* (Cadence: Brace Yourself Games), *A Hat in Time* (Hat Kid: Gears for Breakfast), *OneShot* (Niko: Future Cat), *Ty the Tasmanian Tiger* (Krome Studios), *Touhou Project* (Cirno, Marisa Kirisame, Momiji Inubashiri, Rumia: Team Shanghai Alice), *Homestar Runner* (Trogdor: The Brothers Chaps)
 - **Disney**: *Star Wars* (Porg Knight, Stormtrooper), *Marvel* (Deadpool), *The Simpsons* (Homer Simpson, Ned Flanders, Steamed Hams), *Gravity Falls* (Dipper, Gruncle Stan)
-- **Warner Bros. Discovery**: *DC* (Batman), Cartoon Network (*The Powerpuff Girls*: Blossom, Bubbles, Buttercup; *Adventure Time*: Finn, Princess Bubblegum; *Steven Universe*: Garnet), Adult Swim (*Rick and Morty*: Rick; *Aqua Teen Hunger Force*: Ignignokt, Meatwad)
+- **Warner Bros. Discovery**: *Mortal Kombat* (Noob Saibot), *DC* (Batman), Cartoon Network (*The Powerpuff Girls*: Blossom, Bubbles, Buttercup; *Adventure Time*: Finn, Princess Bubblegum; *Steven Universe*: Garnet), Adult Swim (*Rick and Morty*: Rick; *Aqua Teen Hunger Force*: Ignignokt, Meatwad)
 - **Paramount**: Nickelodeon (*SpongeBob SquarePants*, *Rocko's Modern Life*, *Teenage Mutant Ninja Turtles*), *South Park* (Kenny McCormick), *Garfield*
 - **DreamWorks**: *Trolls* (Branch, Poppy); **Hasbro**: *Power Rangers*, *My Little Pony* (Pony); **Sanrio**: *Hello Kitty*, *Aggretsuko*; **Scholastic**: *Clifford*; **ABC**: *Bananas in Pyjamas*; **Bob Ross Inc.**: Bob Ross; **Cinemassacre**: *Angry Video Game Nerd*
-- Manga and anime, owned by their authors and publishers: *Dragon Ball* (Vegeta, Future Trunks: Bird Studio, Shueisha), *One Piece* (Luffy: Eiichiro Oda, Shueisha), *One-Punch Man* (Saitama: ONE, Shueisha), *Gintama* (Katsura: Hideaki Sorachi, Shueisha), *Sailor Moon* (Naoko Takeuchi, Kodansha)
+- Manga and anime, owned by their authors and publishers: *Dragon Ball* (Vegeta, Future Trunks: Bird Studio, Shueisha), *One Piece* (Luffy: Eiichiro Oda, Shueisha), *One-Punch Man* (Saitama: ONE, Shueisha), *Gintama* (Katsura: Hideaki Sorachi, Shueisha), *Naruto* (Naruto, Sasuke, Sakura, Kakashi, Gaara, Rock Lee, Might Guy, Zabuza, Jiraiya, Konohamaru: Masashi Kishimoto, Shueisha), *Sailor Moon* (Naoko Takeuchi, Kodansha)
 
 Los demás personajes de la comunidad del Randomizer (avatares de streamers, mascotas, creaciones originales) pertenecen a sus creadores, citados en **[CREDITS.md](CREDITS.md)**.
 

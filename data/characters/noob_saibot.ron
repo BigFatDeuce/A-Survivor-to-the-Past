@@ -1,0 +1,21 @@
+// Noob Saibot (Mortal Kombat) : le ninja des ombres, masque integral et tenue noire. Part avec l'epee ;
+// rapide et frappe fort, mais fragile.
+// Planche fournie (repos 8 directions, course de face et de profil), passee au noir et au gris fonce
+// (masque, gants, yeux blancs) par research/tools/gen_noob.py.
+(
+    name: "Noob Saibot",
+    sprite: "noob_saibot",
+    side_faces_left: false,
+    max_hp: 45.0,
+    speed: 94.0,
+    radius: 5.0,
+    magnet: 34.0,
+    dash: (speed: 360.0, duration: 0.15, cooldown: 1.4),
+    weapon: "sword",
+    weapon_sprite: "sword1",
+    // avantages : degats +15 %, recharge -10 % ; defaut : 4 coeurs et demi
+    stats: [(Might, 0.15), (Cooldown, -0.1)],
+    order: 25,
+    group: "games",
+    unlock: Some(Shop(3000)),
+)
