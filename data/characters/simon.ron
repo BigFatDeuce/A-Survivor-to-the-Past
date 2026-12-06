@@ -11,8 +11,8 @@
     dash: (speed: 320.0, duration: 0.15, cooldown: 1.9),
     weapon: "boomerang",
     weapon_sprite: "sword1",
-    // avantages : 7 coeurs, degats +15 % ; defaut : vitesse -8 %
-    stats: [(Might, 0.15), (MoveSpeed, -0.08)],
+    // avantages : degats +10 % ; defauts : marche -8 % ; 7 coeurs (1.1.0)
+    stats: [(Might, 0.1), (MoveSpeed, -0.08)],
     order: 20,
     group: "games",
     unlock: Some(Slain("agahnim")),

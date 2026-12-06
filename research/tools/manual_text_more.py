@@ -223,9 +223,10 @@ T_MORE = {
         fairy_h="Die Große Fee",
         fairy_intro="Segen, ein für alle Mal gekauft.",
         relics_h="Relikte",
-        relics_intro="Der erste Sieg auf jeder Stage gibt ihr Relikt; Champions bieten weitere an. Drei Relikte können "
-                     "gleichzeitig ausgerüstet werden, im Bildschirm **Vorbereitung** (gleich nach der Wahl der Stage), "
-                     "sortiert vom stärksten zum schwächsten: legendär (gold), selten (lila), gewöhnlich (blau).",
+        relics_intro="Der erste Sieg auf jeder Stage gibt ihr Relikt; Champions bieten weitere an. Fünf Relikte können "
+                     "gleichzeitig ausgerüstet werden, davon **höchstens ein legendäres und zwei seltene**, im Bildschirm "
+                     "**Vorbereitung** (gleich nach der Wahl der Stage), nach Rang sortiert: legendär (gold), selten (lila), gewöhnlich (blau). "
+                     "Jedes legendäre Relikt gibt ein Projektil mehr.",
         seals_h="Herausforderungen: Ganons Siegel",
         seals_intro="Optionale Herausforderungen, eingestellt im Bildschirm **Vorbereitung**: jedes Siegel macht die "
                     "Läufe schwerer, bringt aber mehr Rubine und Punkte.",
@@ -519,9 +520,10 @@ T_MORE = {
         fairy_h="La Gran Hada",
         fairy_intro="Bendiciones compradas de una vez para siempre.",
         relics_h="Reliquias",
-        relics_intro="La primera victoria en cada nivel da su reliquia; los campeones ofrecen otras. Se pueden equipar tres "
-                     "reliquias a la vez, en la pantalla de **Preparativos** (justo después de elegir el nivel), ordenadas "
-                     "de la más fuerte a la más débil: legendaria (oro), rara (morado), común (azul).",
+        relics_intro="La primera victoria en cada nivel da su reliquia; los campeones ofrecen otras. Se pueden equipar cinco "
+                     "reliquias a la vez, con **una legendaria y dos raras como máximo**, en la pantalla de **Preparativos** "
+                     "(justo después de elegir el nivel), ordenadas por rango: legendaria (oro), rara (morado), común (azul). "
+                     "Todas las legendarias dan un proyectil más.",
         seals_h="Desafíos: los Sellos de Ganon",
         seals_intro="Desafíos opcionales, ajustados en la pantalla de **Preparativos**: cada sello hace las partidas más "
                     "difíciles, pero da más rupias y puntos.",
@@ -817,8 +819,9 @@ T_MORE = {
         fairy_intro="Benedizioni comprate una volta per tutte.",
         relics_h="Reliquie",
         relics_intro="La prima vittoria in ogni stage dà la sua reliquia; i campioni ne offrono altre. Si possono equipaggiare "
-                     "tre reliquie alla volta, nella schermata **Preparativi** (subito dopo la scelta dello stage), "
-                     "ordinate dalla più forte alla più debole: leggendaria (oro), rara (viola), comune (blu).",
+                     "cinque reliquie alla volta, con **al massimo una leggendaria e due rare**, nella schermata **Preparativi** "
+                     "(subito dopo la scelta dello stage), ordinate per rango: leggendaria (oro), rara (viola), comune (blu). "
+                     "Tutte le leggendarie danno un proiettile in più.",
         seals_h="Sfide: i Sigilli di Ganon",
         seals_intro="Sfide facoltative, impostate nella schermata **Preparativi**: ogni sigillo rende le partite più dure, "
                     "ma fa guadagnare più rupie e punti.",
@@ -1111,9 +1114,10 @@ T_MORE = {
         fairy_h="A Grande Fada",
         fairy_intro="Bênçãos compradas de uma vez por todas.",
         relics_h="Relíquias",
-        relics_intro="A primeira vitória em cada fase dá a relíquia dela; os campeões oferecem outras. Dá para equipar três "
-                     "relíquias ao mesmo tempo, na tela de **Preparativos** (logo depois de escolher a fase), ordenadas da "
-                     "mais forte para a mais fraca: lendária (ouro), rara (roxo), comum (azul).",
+        relics_intro="A primeira vitória em cada fase dá a relíquia dela; os campeões oferecem outras. Dá para equipar cinco "
+                     "relíquias ao mesmo tempo, com **no máximo uma lendária e duas raras**, na tela de **Preparativos** "
+                     "(logo depois de escolher a fase), ordenadas por categoria: lendária (ouro), rara (roxo), comum (azul). "
+                     "Todas as lendárias dão um projétil a mais.",
         seals_h="Desafios: os Selos de Ganon",
         seals_intro="Desafios opcionais, ajustados na tela de **Preparativos**: cada selo deixa as partidas mais difíceis, "
                     "mas rende mais rupias e pontos.",
@@ -1396,8 +1400,8 @@ T_MORE = {
         fairy_intro="一度買えばずっと続く祝福。",
         relics_h="レリック",
         relics_intro="各ステージの初クリアでそのレリックがもらえます。チャンピオンもほかのレリックをくれます。**じゅんび**画面"
-                     "(ステージを選んだすぐあと)で同時に3つまで装備でき、強い順に並びます:レジェンド(金)、"
-                     "レア(紫)、ノーマル(青)。",
+                     "(ステージを選んだすぐあと)で同時に5つまで装備できます(**レジェンドは1つ、レアは2つまで**)。"
+                     "ランク順に並びます:レジェンド(金)、レア(紫)、ノーマル(青)。レジェンドはどれも弾が1つふえます。",
         seals_h="チャレンジ:ガノンの ふういん",
         seals_intro="**じゅんび**画面で設定する、自由参加のチャレンジ。封印ごとにプレイはむずかしくなりますが、ルピーと"
                     "ポイントが増えます。",

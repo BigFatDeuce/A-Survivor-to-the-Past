@@ -4,15 +4,15 @@
     name: "Naruto Uzumaki",
     sprite: "naruto",
     side_faces_left: true,
-    max_hp: 60.0,
+    max_hp: 70.0,
     speed: 88.0,
     radius: 5.0,
     magnet: 36.0,
     dash: (speed: 340.0, duration: 0.15, cooldown: 1.6),
     weapon: "boomerang",
     weapon_sprite: "sword1",
-    // avantages : un projectile de plus (clones) ; defaut : degats -10 %
-    stats: [(Amount, 1.0), (Might, -0.1)],
+    // avantages : recharge -5 % ; defauts : degats -10 % ; 7 coeurs (1.1.0)
+    stats: [(Cooldown, -0.05), (Might, -0.1)],
     order: 26,
     group: "screen",
     unlock: Some(Shop(2500)),

@@ -238,8 +238,9 @@ T = {
         fairy_intro="Des bénédictions achetées une fois pour toutes.",
         relics_h="Reliques",
         relics_intro="La première victoire de chaque stage donne sa relique ; les champions en proposent d'autres. "
-                     "Trois reliques peuvent être équipées à la fois, dans les **Préparatifs** (juste après le choix du stage), "
-                     "rangées de la plus forte à la plus faible : légendaires (or), rares (violet), communes (bleu).",
+                     "Cinq reliques peuvent être équipées à la fois, dont **une légendaire et deux rares au plus**, dans les "
+                     "**Préparatifs** (juste après le choix du stage), rangées par rang : légendaires (or), rares (violet), communes (bleu). "
+                     "Toutes les légendaires donnent un projectile de plus.",
         seals_h="Défis : les Sceaux de Ganon",
         seals_intro="Des défis optionnels, réglés dans les **Préparatifs** : chaque sceau rend les parties plus dures, mais "
                     "rapporte plus de rubis et de points.",
@@ -530,9 +531,9 @@ T = {
         fairy_h="The Great Fairy",
         fairy_intro="Blessings bought once and for all.",
         relics_h="Relics",
-        relics_intro="The first win on each stage grants its relic; champions offer others. Three relics can be equipped at "
-                     "once, in the **Preparations** screen (right after choosing the stage), sorted from strongest to weakest: "
-                     "legendary (gold), rare (purple), common (blue).",
+        relics_intro="The first win on each stage grants its relic; champions offer others. Five relics can be equipped at "
+                     "once, with **at most one legendary and two rares**, in the **Preparations** screen (right after choosing "
+                     "the stage), sorted by rank: legendary (gold), rare (purple), common (blue). Every legendary gives one extra projectile.",
         seals_h="Challenges: Ganon's Seals",
         seals_intro="Optional challenges, set in the **Preparations** screen: each seal makes runs harder, but earns more "
                     "rupees and points.",

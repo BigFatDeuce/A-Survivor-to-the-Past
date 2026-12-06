@@ -9,6 +9,11 @@
 //!   (30 px) ou a distance (60 px) : ce que la horde detourne de chaque arme.
 //! - `balance_builds` : six armes au maximum et des objets passifs moyens contre plusieurs boss.
 //! - `balance_sword` : variantes chiffrees de l'epee, comparees aux autres armes de base.
+//! - `balance_arena` (1.1.0) : bilan complet de chaque arme (ennemis vaincus, degats encaisses, boss) et
+//!   calibrage de leur puissance ; `research/tools/apply_weapon_mult.py` reporte le resultat dans weapons.ron.
+//! - `balance_stats` : valeur de chaque caracteristique de personnage (parties completes, fees sans fin,
+//!   chutes comptees) ; `research/tools/char_power.py` en tire la note des personnages et
+//!   `apply_char_balance.py` les reequilibre. `balance_chars` verifie sur de vrais personnages.
 use crate::soak::bot_input;
 use engine::Vec2;
 use sim::defs::{Content, Mod};
@@ -45,6 +50,8 @@ struct Out {
     dps: f64,
     boss_dps: f64,
     kills: f64,
+    /// Degats subis par seconde (robot qui fuit seulement : il est mortel, avec des PV sans fin).
+    taken: f64,
 }
 
 /// Le boss apparait apres ce temps : la horde a eu le temps de se former autour du joueur.
@@ -110,7 +117,9 @@ fn orbit(w: &World, at: Vec2, d: f32) -> PlayerInput {
 /// Une partie mesuree : armes au niveau donne (max si `level` vaut 0), objets passifs, situation.
 fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16, u32)], seed: u64) -> Out {
     let mut w = World::new(c.clone(), "link", s.map, seed);
-    w.player.god = true;
+    // le robot subit les coups (recul, invulnerabilite) pour mesurer les degats encaisses ; sans mourir
+    w.player.god = s.stance != Stance::Flee;
+    (w.player.base_hp, w.player.hp) = (1e9, 1e9);
     equip(&mut w, weapons, passives);
     if level > 0 {
         // niveau impose (debut de partie) : on repart de zero
@@ -132,6 +141,7 @@ fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
     };
     w.skip_to(start);
     let (mut dmg, mut boss_dmg, mut spawn_t, mut died) = (0.0f64, 0.0f64, None::<f32>, None::<f32>);
+    let mut taken = 0.0f64;
     let mut kills = 0u32;
     let mut t = 0u32;
     loop {
@@ -154,6 +164,7 @@ fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
                         boss_dmg += damage as f64;
                     }
                 }
+                Event::PlayerHurt { damage, .. } if counting => taken += damage as f64,
                 Event::BossSpawned { .. } if s.boss.is_some() && spawn_t.is_none() => spawn_t = Some(w.time),
                 Event::BossDied { .. } if spawn_t.is_some() => died = Some(w.time),
                 _ => {}
@@ -188,7 +199,7 @@ fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
         };
         if died.is_some() || w.time >= t0 + s.secs {
             let span = (died.unwrap_or(w.time) - t0).max(DT_MIN) as f64;
-            return Out { dps: dmg / span, boss_dps: boss_dmg / span, kills: kills as f64 };
+            return Out { dps: dmg / span, boss_dps: boss_dmg / span, kills: kills as f64, taken: taken / span };
         }
     }
 }
@@ -202,9 +213,10 @@ fn average(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
         sum.dps += o.dps;
         sum.boss_dps += o.boss_dps;
         sum.kills += o.kills;
+        sum.taken += o.taken;
     }
     let n = seeds() as f64;
-    Out { dps: sum.dps / n, boss_dps: sum.boss_dps / n, kills: sum.kills / n }
+    Out { dps: sum.dps / n, boss_dps: sum.boss_dps / n, kills: sum.kills / n, taken: sum.taken / n }
 }
 
 /// `f` sur chaque element, en parallele (une file de travail partagee par tous les coeurs).
@@ -472,4 +484,275 @@ fn balance_boomerang() {
             println!("{vn:26} {:6.0}|{:<6.0} {:6.0}|{:<6.0} {:6.0}", o[0].dps, o[1].dps, o[2].dps, o[3].dps, o[4].boss_dps);
         }
     }
+}
+
+/// Multiplie tous les degats d'une arme : base, bonus des niveaux, flammes au sol, brulure.
+fn scale_damage(c: &mut Content, k: usize, m: f32) {
+    let d = &mut c.weapons[k];
+    d.base.damage *= m;
+    for x in d.levels.iter_mut().flatten() {
+        if let Mod::Damage(v) = x {
+            *v *= m;
+        }
+    }
+    if let Some(z) = d.zone.as_mut() {
+        z.dps *= m;
+    }
+    if let Some(sim::defs::StatusDef::Burn { dps, .. }) = d.status.as_mut() {
+        *dps *= m;
+    }
+}
+
+/// Puissance d'une arme : au-dessus de 1, degats seuls ; en dessous, degats x racine(m) et recharge
+/// / racine(m) (les armes de zone tuent la horde meme avec peu de degats : il faut aussi tirer moins).
+fn scale_power(c: &mut Content, k: usize, m: f32) {
+    if m >= 1.0 {
+        scale_damage(c, k, m);
+    } else {
+        scale_damage(c, k, m.sqrt());
+        c.weapons[k].base.cooldown /= m.sqrt();
+    }
+}
+
+/// Situations du bilan d'une arme, toutes jouees par le robot qui fuit (mortel, PV sans fin) :
+/// debut (niveau 1, sans objet), milieu et fin (niveau max, objets moyens), boss du marais et boss final.
+fn arena_cols() -> [(Setup, u32, bool); 5] {
+    let h = |map, start| Setup { map, start, secs: 90.0, stance: Stance::Flee, boss: None, horde: true };
+    let b = |map, last, secs| Setup { map, start: 0.0, secs, stance: Stance::Flee, boss: Some(last), horde: true };
+    [
+        (h("hyrule_field", 30.0), 1, false),
+        (h("swamp", 330.0), 0, true),
+        (h("pyramid", 360.0), 0, true),
+        (b("swamp", false, 60.0), 0, true),
+        (b("pyramid", true, 90.0), 0, true),
+    ]
+}
+
+/// Les 8 mesures d'un bilan : ennemis vaincus et securite (1 / (degats subis/s + 1)) au debut, au
+/// milieu et a la fin, puis vitesse d'abattage des deux boss.
+fn arena_metrics(o: &[Out]) -> [f64; 8] {
+    let safe = |o: &Out| 1.0 / (o.taken + 1.0);
+    [o[0].kills, safe(&o[0]), o[1].kills, safe(&o[1]), o[2].kills, safe(&o[2]), o[3].boss_dps, o[4].boss_dps]
+}
+
+/// Note globale : moyenne geometrique des mesures rapportees a la mediane des armes de base (1 = arme
+/// de base mediane). Les fusions arrivent tard : leur debut (niveau 1) ne compte pas.
+fn arena_score(m: &[f64; 8], med: &[f64; 8], fusion: bool) -> f64 {
+    let from = if fusion { 2 } else { 0 };
+    let logs: Vec<f64> = (from..8).map(|i| (m[i].max(1e-6) / med[i]).ln()).collect();
+    (logs.iter().sum::<f64>() / logs.len() as f64).exp()
+}
+
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(f64::total_cmp);
+    let n = v.len();
+    if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 }
+}
+
+/// Bilan complet de chaque arme, puis calibrage : un multiplicateur de degats par arme, cherche passe
+/// apres passe (secante en log), pour que chaque arme de base vaille la mediane des armes de base, chaque
+/// fusion la mediane des fusions, et l'Epee de legende le double. `BALANCE_PASSES` (4 par defaut).
+/// Affiche a la fin une ligne `MULT arme x` par arme.
+#[test]
+#[ignore]
+fn balance_arena() {
+    let c = content();
+    let n = c.weapons.len();
+    let cols = arena_cols();
+    let passives = mid_passives(&c);
+    let master = id(&c, "master_sword") as usize;
+    let passes: usize = std::env::var("BALANCE_PASSES").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
+    let mut mult = vec![1.0f64; n];
+    // reprise : lignes `MULT arme x` d'un calibrage precedent
+    if let Ok(f) = std::env::var("BALANCE_START") {
+        for l in std::fs::read_to_string(f).unwrap().lines() {
+            if let [_, w, x] = l.split_whitespace().collect::<Vec<_>>()[..] {
+                if l.starts_with("MULT ") {
+                    mult[id(&c, w) as usize] = x.parse().unwrap();
+                }
+            }
+        }
+    }
+    let mut last: Vec<Option<(f64, f64)>> = vec![None; n];
+    let mut elast = vec![0.6f64; n];
+    let (mut med, mut fusion_target) = ([1.0f64; 8], 1.0);
+    for pass in 0..passes {
+        let mut cc = c.clone();
+        for (k, &m) in mult.iter().enumerate() {
+            scale_power(&mut cc, k, m as f32);
+        }
+        let jobs: Vec<(usize, usize)> = (0..n).flat_map(|k| (0..cols.len()).map(move |j| (k, j))).collect();
+        let res = par_map(&jobs, |&(k, j)| {
+            let (s, level, items) = cols[j];
+            if j == 0 && cc.weapons[k].evolved {
+                return Out::default();
+            }
+            average(&cc, s, &[k as u16], level, if items { &passives } else { &[] })
+        });
+        let metrics: Vec<[f64; 8]> = (0..n).map(|k| arena_metrics(&res[k * cols.len()..(k + 1) * cols.len()])).collect();
+        if pass == 0 {
+            for (i, x) in med.iter_mut().enumerate() {
+                *x = median((0..n).filter(|&k| !c.weapons[k].evolved).map(|k| metrics[k][i]).collect());
+            }
+        }
+        let score: Vec<f64> = (0..n).map(|k| arena_score(&metrics[k], &med, c.weapons[k].evolved)).collect();
+        if pass == 0 {
+            fusion_target = median((0..n).filter(|&k| c.weapons[k].evolved && k != master).map(|k| score[k]).collect());
+        }
+        let target = |k: usize| if k == master { 2.0 * fusion_target } else if c.weapons[k].evolved { fusion_target } else { 1.0 };
+        println!("\npasse {} : vaincus et degats subis/s (debut, milieu, fin), secondes pour abattre les boss, note / cible", pass + 1);
+        println!("{:18} {:>5} {:>17} {:>17} {:>17} {:>11} {:>11}", "", "mult", "debut", "milieu", "fin", "boss marais", "boss final");
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by(|&a, &b| (c.weapons[a].evolved, -score[a]).partial_cmp(&(c.weapons[b].evolved, -score[b])).unwrap());
+        let hp = [boss_hp(&c, "swamp", false) as f64, boss_hp(&c, "pyramid", true) as f64];
+        for &k in &order {
+            let o = &res[k * cols.len()..(k + 1) * cols.len()];
+            let cell = |o: &Out| format!("{:5.0} {:5.1}/s", o.kills, o.taken);
+            println!(
+                "{:18} {:5.2} {:>17} {:>17} {:>17} {:>10.0}s {:>10.0}s  {:5.2} / {:.2}",
+                c.weapon_ids[k], mult[k], if c.weapons[k].evolved { "-".into() } else { cell(&o[0]) }, cell(&o[1]), cell(&o[2]),
+                hp[0] / o[3].boss_dps.max(1.0), hp[1] / o[4].boss_dps.max(1.0), score[k], target(k)
+            );
+        }
+        if pass + 1 == passes {
+            break;
+        }
+        for k in 0..n {
+            let (m, s) = (mult[k], score[k]);
+            if let Some((m0, s0)) = last[k] {
+                let dm = (m / m0).ln();
+                if dm.abs() > 0.02 {
+                    elast[k] = ((s / s0).ln() / dm).clamp(0.15, 1.5);
+                }
+            }
+            last[k] = Some((m, s));
+            let err = (target(k) / s).ln();
+            if err.abs() > 0.03 {
+                mult[k] = (m * (err / elast[k]).clamp(-0.5, 0.5).exp()).clamp(0.15, 4.0);
+            }
+        }
+    }
+    println!();
+    for k in 0..n {
+        println!("MULT {} {:.3}", c.weapon_ids[k], mult[k]);
+    }
+}
+
+/// Partie complete jouee par le robot (ameliorations au hasard), avec des fees sans fin : chutes sur tout
+/// le stage, +5 si le boss final n'est pas vaincu a temps. Defense, attaque et progression y comptent.
+fn run_falls(c: &Content, ch: &str, map: &str, seed: u64) -> f64 {
+    let r = crate::soak::play_with(c, ch, map, seed, 11.0, |w| w.mods.revives = u32::MAX);
+    r.falls as f64 + if r.won { 0.0 } else { 5.0 }
+}
+
+fn env_list(key: &str, default: &str) -> Vec<String> {
+    std::env::var(key).unwrap_or_else(|_| default.into()).split(',').map(str::to_string).collect()
+}
+
+/// Personnages mesures sur des parties completes, memes graines pour tous (ecarts apparies) : chutes
+/// moyennes par stage, puis ecart a la reference (premiere ligne) en log(1 + chutes), moyenne des stages,
+/// et son erreur type (-0,10 : environ 10 % de chutes en moins).
+fn char_table(rows: &[(String, Content, String)], maps: &[String], runs: u64) -> Vec<f64> {
+    let jobs: Vec<(usize, usize, u64)> =
+        (0..rows.len()).flat_map(|r| (0..maps.len()).flat_map(move |m| (1..=runs).map(move |s| (r, m, s)))).collect();
+    let res = par_map(&jobs, |&(r, m, s)| run_falls(&rows[r].1, &rows[r].2, &maps[m], s));
+    let per = (maps.len() as u64 * runs) as usize;
+    print!("{:28}", "");
+    for m in maps {
+        print!(" {m:>13}");
+    }
+    println!(" {:>9} {:>11}", "moyenne", "ecart");
+    let mut deltas = vec![];
+    for (r, (name, _, _)) in rows.iter().enumerate() {
+        let v = &res[r * per..(r + 1) * per];
+        print!("{name:28}");
+        for m in 0..maps.len() {
+            print!(" {:13.1}", v[m * runs as usize..(m + 1) * runs as usize].iter().sum::<f64>() / runs as f64);
+        }
+        let d: Vec<f64> = v.iter().zip(&res[..per]).map(|(a, b)| a.ln_1p() - b.ln_1p()).collect();
+        let mean = d.iter().sum::<f64>() / per as f64;
+        let se = (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (per as f64 * (per as f64 - 1.0).max(1.0))).sqrt();
+        println!(" {:9.1} {:+6.3} +-{:<5.3}", v.iter().sum::<f64>() / per as f64, mean, se);
+        deltas.push(mean);
+    }
+    deltas
+}
+
+/// Valeur de chaque caracteristique de personnage : Link sans bonus, puis un bonus (ou un defaut) a la
+/// fois, sur des parties completes. `BALANCE_MAPS` (stages), `BALANCE_RUNS` (graines par stage).
+#[test]
+#[ignore]
+fn balance_stats() {
+    use sim::defs::Stat;
+    let c = content();
+    let maps = env_list("BALANCE_MAPS", "desert,swamp,pyramid");
+    let runs: u64 = std::env::var("BALANCE_RUNS").ok().and_then(|s| s.parse().ok()).unwrap_or(16);
+    let mut base = c.clone();
+    base.characters.get_mut("link").unwrap().stats.clear();
+    let var = |name: &str, f: &dyn Fn(&mut sim::defs::CharacterDef)| {
+        let mut v = base.clone();
+        f(v.characters.get_mut("link").unwrap());
+        (name.to_string(), v, "link".to_string())
+    };
+    let stat = |s: Stat, x: f32| move |ch: &mut sim::defs::CharacterDef| ch.stats.push((s, x));
+    let mut rows = vec![var("Link neutre (60 PV, 86, 1,8 s)", &|_| {})];
+    rows.push(var("PV +10", &|ch| ch.max_hp += 10.0));
+    rows.push(var("PV -20", &|ch| ch.max_hp -= 20.0));
+    rows.push(var("vitesse +6", &|ch| ch.speed += 6.0));
+    rows.push(var("vitesse -6", &|ch| ch.speed -= 6.0));
+    rows.push(var("aimant +6", &|ch| ch.magnet += 6.0));
+    rows.push(var("PV +30", &|ch| ch.max_hp += 30.0));
+    rows.push(var("dash recharge -0,3 s", &|ch| ch.dash.cooldown -= 0.3));
+    rows.push(var("dash vitesse +40", &|ch| ch.dash.speed += 40.0));
+    rows.push(var("rayon -1", &|ch| ch.radius -= 1.0));
+    for (s, x) in [
+        (Stat::Might, 0.15), (Stat::Might, -0.1), (Stat::Area, 0.15), (Stat::Area, -0.1), (Stat::Cooldown, -0.1),
+        (Stat::Cooldown, 0.1), (Stat::Amount, 1.0), (Stat::Duration, 0.15), (Stat::Speed, 0.15), (Stat::MoveSpeed, 0.08),
+        (Stat::MoveSpeed, -0.08), (Stat::Armor, 1.0), (Stat::Armor, 2.0), (Stat::Magnet, 0.3), (Stat::DashCooldown, -0.15),
+        (Stat::DashCooldown, 0.2), (Stat::Regen, 0.15), (Stat::Luck, 0.2), (Stat::Luck, -0.1), (Stat::Growth, 0.1),
+        (Stat::Growth, -0.1),
+    ] {
+        rows.push(var(&format!("{s:?} {x:+}"), &stat(s, x)));
+    }
+    for w in ["bombs", "magic_powder", "fire_rod", "bow", "boomerang", "ice_rod", "hookshot", "hammer", "cane_of_somaria", "byrna", "bees", "flute", "ocarina", "slingshot", "lantern", "gust_jar", "din_fire", "roc_feather"] {
+        if c.weapon_index(w).is_some() {
+            rows.push(var(&format!("arme {w}"), &|ch| ch.weapon = w.to_string()));
+        }
+    }
+    println!("chutes par partie (fees sans fin ; +5 sans victoire), {runs} parties par stage");
+    char_table(&rows, &maps, runs);
+}
+
+/// Vrais personnages sur des parties completes (memes mesures que `balance_stats`) : `BALANCE_CHARS`
+/// (identifiants separes par des virgules), le premier sert de reference.
+#[test]
+#[ignore]
+fn balance_chars() {
+    let c = content();
+    let maps = env_list("BALANCE_MAPS", "desert,swamp,pyramid");
+    let runs: u64 = std::env::var("BALANCE_RUNS").ok().and_then(|s| s.parse().ok()).unwrap_or(10);
+    let rows: Vec<(String, Content, String)> =
+        env_list("BALANCE_CHARS", "link").into_iter().map(|ch| (ch.clone(), c.clone(), ch)).collect();
+    println!("chutes par partie (fees sans fin ; +5 sans victoire), {runs} parties par stage");
+    char_table(&rows, &maps, runs);
+}
+
+/// Reliques legendaires : Link neutre, puis Link neutre avec chacune (memes mesures que `balance_stats`).
+#[test]
+#[ignore]
+fn balance_relics() {
+    let c = content();
+    let meta = crate::meta::Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let maps = env_list("BALANCE_MAPS", "desert,swamp,pyramid");
+    let runs: u64 = std::env::var("BALANCE_RUNS").ok().and_then(|s| s.parse().ok()).unwrap_or(10);
+    let mut base = c.clone();
+    base.characters.get_mut("link").unwrap().stats.clear();
+    let mut rows = vec![("Link neutre".to_string(), base.clone(), "link".to_string())];
+    for r in meta.relics.iter().filter(|r| crate::meta::relic_tier(r) == 0) {
+        let mut v = base.clone();
+        v.characters.get_mut("link").unwrap().stats.extend(r.stats.iter().copied());
+        rows.push((r.id.clone(), v, "link".to_string()));
+    }
+    println!("chutes par partie (fees sans fin ; +5 sans victoire), {runs} parties par stage");
+    char_table(&rows, &maps, runs);
 }

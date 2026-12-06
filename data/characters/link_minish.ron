@@ -10,8 +10,8 @@
     dash: (speed: 340.0, duration: 0.15, cooldown: 1.5),
     weapon: "boomerang",
     weapon_sprite: "sword1",
-    // avantages : chance +20 %, vitesse +5 % ; defauts : degats -10 %, 5 coeurs
-    stats: [(Luck, 0.2), (MoveSpeed, 0.05), (Might, -0.1)],
+    // avantages : chance +30 %, marche +15 % ; defauts : degats -5 % ; 5 coeurs (1.1.0)
+    stats: [(Luck, 0.3), (MoveSpeed, 0.15), (Might, -0.05)],
     order: 1,
     unlock: Some(Win("hyrule_field")),
     // 0.6.5 : sprite du Randomizer (Minish Cap Link), couleurs de ses palettes : gen_zspr_chars.py

@@ -18,6 +18,9 @@ import hashlib
 import json
 import re
 import sys
+
+sys.path.insert(0, __import__('os').path.dirname(__file__))
+import char_power  # noqa: E402
 from pathlib import Path
 
 from PIL import Image
@@ -97,8 +100,9 @@ THEME = [
     (r"\bbee|bug|beetle", "bees"),
     (r"chest|key|tile|medallion|bottle|controller|soda|cursor", "cane_of_somaria"),
 ]
+# 1.1.0 : plus de projectile en plus (trop fort pour se doser) : regeneration a la place (meme rang du tirage)
 GOOD = [("Might", [0.1, 0.15, 0.2]), ("Luck", [0.15, 0.2, 0.25]), ("MoveSpeed", [0.05, 0.08, 0.1]),
-        ("Area", [0.1, 0.15]), ("Amount", [1.0]), ("Speed", [0.15]), ("Magnet", [0.2, 0.3]),
+        ("Area", [0.1, 0.15]), ("Regen", [0.15, 0.2]), ("Speed", [0.15]), ("Magnet", [0.2, 0.3]),
         ("Cooldown", [-0.08, -0.1]), ("Duration", [0.15]), ("Armor", [1.0, 2.0]), ("Growth", [0.1]),
         ("DashCooldown", [-0.15])]
 BAD = [("Might", [-0.05, -0.1]), ("Luck", [-0.1]), ("MoveSpeed", [-0.05, -0.08]), ("Area", [-0.1]),
@@ -261,6 +265,10 @@ def stats_for(cid, name):
     magnet = pick([30.0, 34.0, 34.0, 36.0, 38.0, 40.0], cid, "mg")
     dash = pick(["(speed: 330.0, duration: 0.15, cooldown: 1.8)", "(speed: 320.0, duration: 0.15, cooldown: 2.0)",
                  "(speed: 340.0, duration: 0.15, cooldown: 1.5)", "(speed: 320.0, duration: 0.15, cooldown: 1.9)"], cid, "d")
+    # 1.1.0 : PV et bonus reequilibres (char_power.py, mesures de balance_stats)
+    ds, _, dc = (float(x) for x in re.findall(r"[0-9.]+", dash))
+    ch = dict(max_hp=hp, speed=speed, magnet=magnet, dash_speed=ds, dash_cd=dc, radius=5.0, weapon=weapon, stats=stats)
+    hp, stats = char_power.rebalance(ch, char_power.TARGET, True)
     return weapon, stats, hp, speed, magnet, dash
 
 

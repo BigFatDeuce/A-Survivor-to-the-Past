@@ -3,14 +3,14 @@
 (
     name: "Zora des mers",
     sprite: "sea_zora",
-    max_hp: 70.0,
+    max_hp: 60.0,
     speed: 86.0,
     radius: 5.0,
     magnet: 34.0,
     dash: (speed: 320.0, duration: 0.15, cooldown: 2.0),
     weapon: "byrna",
     weapon_sprite: "sword1",
-    // avantages : armure +2, 7 coeurs ; defauts : vitesse -12 %
+    // avantages : armure +2 ; defauts : marche -12 % ; 6 coeurs (1.1.0)
     stats: [(Armor, 2.0), (MoveSpeed, -0.12)],
     order: 15,
     unlock: Some(Slain("arrghus")),

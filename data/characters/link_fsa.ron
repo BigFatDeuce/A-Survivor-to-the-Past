@@ -1,16 +1,17 @@
-// Link de Four Swords Adventures : un coup d'epee de plus, mais chaque coup frappe moins fort.
+// Link de Four Swords Adventures : frappe plus souvent, mais chaque coup frappe moins fort.
 // Quatre couleurs au choix (gauche / droite dans l'ecran des personnages). Debloque aux Bois Perdus.
 (
     name: "Link (Four Swords)",
     sprite: "link_fsa",
-    max_hp: 60.0,
+    max_hp: 70.0,
     speed: 86.0,
     radius: 5.0,
     magnet: 34.0,
     dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
     weapon: "sword",
     weapon_sprite: "sword1",
-    stats: [(Amount, 1.0), (Might, -0.15)],
+    // avantages : recharge -10 % ; defauts : degats -15 % ; 7 coeurs (1.1.0)
+    stats: [(Cooldown, -0.1), (Might, -0.15)],
     order: 6,
     unlock: Some(Win("lost_woods")),
     // 0.6.5 : sprite du Randomizer (Four Swords Link), couleurs de ses palettes : gen_zspr_chars.py

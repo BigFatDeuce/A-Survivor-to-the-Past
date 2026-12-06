@@ -43,40 +43,43 @@
     ],
     // Reliques : la premiere victoire d'un stage donne la sienne ; `max_relics` equipees a la fois.
     // `encounter: true` : relique proposee par les champions errants (rencontres), gardee si la partie est gagnee.
-    max_relics: 3,
+    // 1.1.0 : cinq emplacements, dont une legendaire et deux rares au plus (meta.rs, TIER_MAX)
+    max_relics: 5,
     relics: [
         // 0.7.1 : reliques a acheter dans la boutique (`cost`) : cinq bon marche en tete (par prix), puis le Flacon ;
         // environ 20 % des reliques, les autres se trouvent toujours dans les stages et les rencontres
-        (id: "apple",          icon: "icon_apple",          cost: 250, stats: [(MaxHp, 10.0)]),
-        (id: "fighter_shield", icon: "icon_fighter_shield", cost: 300, stats: [(Armor, 1.0)]),
-        (id: "magic_jar",      icon: "icon_magic_jar",      cost: 400, stats: [(Cooldown, -0.03)]),
+        (id: "apple",          icon: "icon_apple",          cost: 50, stats: [(MaxHp, 10.0)]),
+        (id: "fighter_shield", icon: "icon_fighter_shield", cost: 100, stats: [(Armor, 1.0)]),
+        (id: "magic_jar",      icon: "icon_magic_jar",      cost: 100, stats: [(Cooldown, -0.03)]),
         // icones deja vues ailleurs (boutique de Cocorico, garde-robe) : pas d'autre objet dans les planches
-        (id: "rupee_pouch",    icon: "icon_rupees",         cost: 500, stats: [(Magnet, 0.15)]),
-        (id: "green_tunic",    icon: "icon_green_mail",     cost: 600, stats: [(Growth, 0.05)]),
-        (id: "bottle",         icon: "icon_bottle",         cost: 1500, stats: [(Regen, 0.2)]),
-        (id: "pendant_courage", icon: "icon_pendant_courage", stage: "hyrule_field", stats: [(Might, 0.1)]),
+        (id: "rupee_pouch",    icon: "icon_rupees",         cost: 150, stats: [(Magnet, 0.15)]),
+        (id: "green_tunic",    icon: "icon_green_mail",     cost: 150, stats: [(Growth, 0.05)]),
+        (id: "bottle",         icon: "icon_bottle",         cost: 400, stats: [(Regen, 0.2)]),
+        (id: "pendant_courage", icon: "icon_pendant_courage", stage: "hyrule_field", stats: [(Amount, 1.0), (Might, 0.25)]),
         (id: "pendant_power",   icon: "icon_pendant_power",   stage: "lost_woods",   stats: [(MaxHp, 20.0)]),
         (id: "pendant_wisdom",  icon: "icon_pendant_wisdom",  stage: "desert",       stats: [(Cooldown, -0.08)]),
         (id: "moon_pearl",      icon: "icon_pearl",           stage: "ice_lake",     stats: [(MoveSpeed, 0.08), (Armor, 1.0)]),
-        (id: "crystal",         icon: "icon_crystal",         stage: "pyramid",      stats: [(Amount, 1.0)]),
+        (id: "crystal",         icon: "icon_crystal",         stage: "pyramid",      stats: [(Amount, 1.0), (Duration, 0.15), (Luck, 0.2)]),
         (id: "magic_mirror",    icon: "icon_magic_mirror",    stage: "death_mountain", stats: [(Area, 0.08), (Duration, 0.1)]),
         // reliques des rencontres
         (id: "big_key",      icon: "icon_big_key",      encounter: true, stats: [(Luck, 0.15)]),
-        (id: "titan_mitt",   icon: "icon_titan_mitt",   encounter: true, stats: [(Might, 0.06), (Armor, 1.0)]),
+        (id: "titan_mitt",   icon: "icon_titan_mitt",   encounter: true, stats: [(Amount, 1.0), (Might, 0.06), (Armor, 1.0)]),
         (id: "red_mail",     icon: "icon_red_mail",     encounter: true, stats: [(Armor, 2.0), (MoveSpeed, -0.04)]),
         (id: "shovel",       icon: "icon_shovel",       encounter: true, stats: [(Magnet, 0.3), (Growth, 0.06)]),
         (id: "small_key",    icon: "icon_small_key",    encounter: true, stats: [(DashCooldown, -0.15), (MoveSpeed, 0.04)]),
         (id: "golden_sword", icon: "icon_golden_sword", encounter: true, stats: [(Might, 0.12), (Cooldown, 0.05)]),
-        (id: "fire_shield",  icon: "icon_fire_shield",  encounter: true, stats: [(MaxHp, 20.0), (Speed, 0.1)]),
+        (id: "fire_shield",  icon: "icon_fire_shield",  encounter: true, stats: [(Amount, 1.0), (MaxHp, 10.0), (Speed, 0.05)]),
         // 0.6.2 : une relance / une passe de plus pour toute la partie (choix de la montee de niveau)
         (id: "lens_of_truth", icon: "icon_lens_of_truth", encounter: true, stats: [], rerolls: 1),
         (id: "kinstone",      icon: "icon_kinstone",      encounter: true, stats: [], skips: 1),
         // 1.0 : les quatre Elements, chacun un style de jeu (rangs calcules par meta::relic_tier) :
         // Terre et Eau rares (encaisser, durer), Feu et Vent legendaires (frapper fort mais fragile, vitesse)
+        // 1.1.0 : toutes les legendaires donnent +1 projectile, plus des bonus de meme valeur (valeurs mesurees
+        // par balance_stats, research/tools/char_power.py) : aucune nettement plus forte ou plus faible
         (id: "element_earth", icon: "icon_element_earth", encounter: true, stats: [(Armor, 1.0), (MaxHp, 15.0), (MoveSpeed, -0.05)]),
         (id: "element_water", icon: "icon_element_water", encounter: true, stats: [(Regen, 0.2), (Duration, 0.1)]),
-        (id: "element_fire",  icon: "icon_element_fire",  encounter: true, stats: [(Might, 0.18), (Area, 0.1), (MaxHp, -20.0)]),
-        (id: "element_wind",  icon: "icon_element_wind",  encounter: true, stats: [(MoveSpeed, 0.1), (DashCooldown, -0.25), (Cooldown, -0.05)]),
+        (id: "element_fire",  icon: "icon_element_fire",  encounter: true, stats: [(Amount, 1.0), (Might, 0.25), (Area, 0.2), (MaxHp, -10.0)]),
+        (id: "element_wind",  icon: "icon_element_wind",  encounter: true, stats: [(Amount, 1.0), (MoveSpeed, 0.15), (DashCooldown, -0.3), (Cooldown, -0.15)]),
     ],
     // 0.6.3 : de quoi depenser les rubis une fois tout debloque, sans rendre les personnages plus forts.
     // Garde-robe : tenues achetees une fois (couleurs du personnage, voir `skins`).

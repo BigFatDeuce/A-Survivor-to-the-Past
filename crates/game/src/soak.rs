@@ -18,6 +18,8 @@ pub struct Run {
     /// Boss apparus, boss vaincus.
     pub spawned: u32,
     pub bosses: u32,
+    /// Chutes rattrapees par une fee (parties d'equilibrage a fees illimitees).
+    pub falls: u32,
     /// Degats infliges par arme (identifiant, total).
     pub damage: Vec<(String, f64)>,
     /// Pics observes : ennemis, projectiles, zones, objets au sol.
@@ -27,8 +29,13 @@ pub struct Run {
 /// Joue `minutes` de partie avec un robot qui fuit la horde, ramasse les coffres et choisit ses
 /// ameliorations au hasard (fusions d'abord). Panique a la premiere incoherence.
 pub fn play(content: &sim::defs::Content, character: &str, map: &str, seed: u64, minutes: f32, god: bool) -> Run {
+    play_with(content, character, map, seed, minutes, |w| w.player.god = god)
+}
+
+/// `play`, avec une preparation du monde avant la partie.
+pub fn play_with(content: &sim::defs::Content, character: &str, map: &str, seed: u64, minutes: f32, prep: impl FnOnce(&mut World)) -> Run {
     let mut w = World::new(content.clone(), character, map, seed);
-    w.player.god = god;
+    prep(&mut w);
     let mut run = Run::default();
     let mut dmg = vec![0.0f64; content.weapons.len()];
     let mut rng = sim::rng::Rng::new(seed ^ 0x5eed);
@@ -47,6 +54,7 @@ pub fn play(content: &sim::defs::Content, character: &str, map: &str, seed: u64,
                 Event::BossSpawned { .. } => run.spawned += 1,
                 Event::BossDied { .. } => run.bosses += 1,
                 Event::Victory { .. } => run.won = true,
+                Event::Revived { fairy: true, .. } => run.falls += 1,
                 _ => {}
             }
         }

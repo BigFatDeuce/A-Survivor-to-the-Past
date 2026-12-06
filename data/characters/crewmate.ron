@@ -3,14 +3,14 @@
 (
     name: "Crewmate",
     sprite: "crewmate",
-    max_hp: 60.0,
+    max_hp: 50.0,
     speed: 86.0,
     radius: 5.0,
     magnet: 40.0,
     dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
     weapon: "bombs",
     weapon_sprite: "sword1",
-    // avantages : chance +25 %, attraction +20 % ; defauts : degats -5 %
+    // avantages : chance +25 %, attraction +20 % ; defauts : degats -5 % ; 5 coeurs (1.1.0)
     stats: [(Luck, 0.25), (Magnet, 0.2), (Might, -0.05)],
     order: 16,
 

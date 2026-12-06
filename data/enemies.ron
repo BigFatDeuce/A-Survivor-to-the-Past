@@ -76,7 +76,7 @@
     // Bob-omb (Minish Cap) : rare, inoffensive ; vaincue, elle souffle tous les ennemis a l'ecran
     // (hors boss). Apparition : rules.ron (bomb_enemy, bomb_every).
     "bobomb": (
-        sprite: "bobomb", anims: Single("walk"),
+        sprite: "bobomb", anims: Dir4(prefix: "walk", side_faces_left: true),
         // vie reelle : trois fois celle d'un ennemi ordinaire du stage (World::toughen_encounter) ; affichee en x2
         hp: 6.0, speed: 24.0, damage: 0.0, radius: 10.0, mass: 3.0, xp: 5,
         behavior: Wander(turn: 1.6), shadow: 2, scale: 2.0,

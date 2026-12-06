@@ -11,8 +11,8 @@
     dash: (speed: 340.0, duration: 0.15, cooldown: 1.6),
     weapon: "hammer",
     weapon_sprite: "sword1",
-    // avantages : zone +15 %, vie rendue 0,15 par seconde ; defaut : 5 coeurs et demi
-    stats: [(Area, 0.15), (Regen, 0.15)],
+    // avantages : zone +15 %, regeneration +0.1 ; defauts : aucun ; 5.5 coeurs (1.1.0)
+    stats: [(Area, 0.15), (Regen, 0.1)],
     order: 28,
     group: "screen",
     unlock: Some(Shop(2500)),

@@ -47,7 +47,23 @@ pub struct Layout {
     pub rows: Vec<(usize, Vec2, Vec2)>,
     pub back: (Vec2, Vec2),
     pub detail: (Vec2, Vec2),
+    /// Bandeau au-dessus de la grille (`Grid`).
+    pub head: Option<(Vec2, Vec2)>,
 }
+
+/// Onglet en grille (reliques, defis) : toutes les cases visibles d'un coup, sans defilement.
+pub struct Grid {
+    /// Cases par ligne (un rang de reliques par ligne ; les difficultes, puis les sceaux).
+    pub lines: Vec<usize>,
+    /// Taille d'une case ; plus etroite si la ligne ne tient pas dans la largeur.
+    pub cell: Vec2,
+    /// Bandeau du haut : cases d'emplacement (icone et couleur du bord, None : vide) et une ou deux lignes de texte.
+    pub slots: Vec<Option<(AnimId, Color)>>,
+    pub head: String,
+}
+
+const GAP: f32 = 6.0;
+const HEAD_H: f32 = 30.0;
 
 const ROW_H: f32 = 22.0;
 
@@ -66,7 +82,7 @@ fn fit(view: Vec2) -> usize {
     (((list_bottom - list_top) / ROW_H).floor() as usize).max(3)
 }
 
-pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool) -> Layout {
+pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid: Option<&Grid>) -> Layout {
     let w = (view.x - 32.0).min(560.0);
     let x0 = ((view.x - w) * 0.5).round();
     let title_y = 10.0;
@@ -87,10 +103,52 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool) -> L
         .enumerate()
         .map(|(j, k)| (k, Vec2::new(x0, list_top + j as f32 * ROW_H), Vec2::new(w, ROW_H - 3.0)))
         .collect();
+    let (rows, head) = match grid {
+        Some(g) => grid_cells(g, x0, w, list_top),
+        None => (rows, None),
+    };
     let detail = (Vec2::new(x0, list_bottom + 4.0), Vec2::new(w, detail_h));
     let bw = 140.0;
     let back = (Vec2::new(((view.x - bw) * 0.5).round(), view.y - back_h - 8.0), Vec2::new(bw, back_h));
-    Layout { title_y, go, tabs, rows, back, detail }
+    Layout { title_y, go, tabs, rows, back, detail, head }
+}
+
+/// Cases de la grille, chaque ligne centree. shortcut: une ligne trop longue retrecit ses cases au lieu
+/// de passer a la ligne ; a revoir si un rang depasse une douzaine de reliques.
+#[allow(clippy::type_complexity)]
+fn grid_cells(g: &Grid, x0: f32, w: f32, top: f32) -> (Vec<(usize, Vec2, Vec2)>, Option<(Vec2, Vec2)>) {
+    let head = (g.slots.len() + g.head.len() > 0).then(|| (Vec2::new(x0, top), Vec2::new(w, HEAD_H)));
+    let mut y = top + head.map_or(0.0, |_| HEAD_H + GAP);
+    let mut cells = Vec::new();
+    for &n in &g.lines {
+        let cw = g.cell.x.min(((w - GAP * (n as f32 - 1.0)) / n.max(1) as f32).floor());
+        let x = (x0 + (w - n as f32 * (cw + GAP) + GAP) * 0.5).round();
+        for j in 0..n {
+            cells.push((cells.len(), Vec2::new(x + j as f32 * (cw + GAP), y), Vec2::new(cw, g.cell.y)));
+        }
+        y += g.cell.y + GAP;
+    }
+    (cells, head)
+}
+
+/// Haut / bas dans la grille : la case la plus proche en x sur la ligne voisine ; gauche / droite :
+/// la case d'avant ou d'apres (d'une ligne a l'autre). `exit` : au-dessus de la premiere ligne.
+fn grid_step(l: &Layout, nav: &NavIn, sel: usize, nrows: usize, exit: usize) -> usize {
+    if nav.left || nav.right {
+        return if sel >= nrows { sel } else if nav.left { sel.saturating_sub(1) } else { (sel + 1).min(nrows - 1) };
+    }
+    if sel >= nrows && nav.down {
+        return exit;
+    }
+    let (from, fy) = match l.rows.iter().find(|c| c.0 == sel) {
+        Some(c) => (c.1.x + c.2.x * 0.5, c.1.y),
+        None => (l.back.0.x + l.back.1.x * 0.5, l.back.0.y),
+    };
+    let ys = l.rows.iter().map(|c| c.1.y);
+    let line = if nav.up { ys.filter(|&y| y < fy).reduce(f32::max) } else { ys.filter(|&y| y > fy).reduce(f32::min) };
+    let Some(line) = line else { return if nav.up { exit } else { nrows } };
+    let dist = |c: &&(usize, Vec2, Vec2)| (c.1.x + c.2.x * 0.5 - from).abs();
+    l.rows.iter().filter(|c| c.1.y == line).min_by(|a, b| dist(a).total_cmp(&dist(b))).map_or(sel, |c| c.0)
 }
 
 pub enum Input {
@@ -109,20 +167,25 @@ pub enum Input {
 /// `sel` va de 0 a `nrows` (la derniere valeur est le bouton Retour), ou vaut `TABS_ROW` (onglets :
 /// gauche / droite changent d'onglet) ou `GO_ROW` (grand bouton du haut, avec `go`). Les gachettes
 /// (Q / E) changent d'onglet de partout.
-pub fn input(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, sel: &mut usize, go: bool) -> Input {
+#[allow(clippy::too_many_arguments)]
+pub fn input(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, sel: &mut usize, go: bool, grid: Option<&Grid>) -> Input {
     use crate::menus::{keep_scroll, wheel_scroll, List};
+    if grid.is_some() {
+        return input_rows(nav, view, ntabs, tab, nrows, sel, go, grid);
+    }
     let fit = fit(view);
     let r = if wheel_scroll(List::Hub, nav.wheel, nrows, fit, sel) {
         Input::Moved
     } else {
-        input_rows(nav, view, ntabs, tab, nrows, sel, go)
+        input_rows(nav, view, ntabs, tab, nrows, sel, go, None)
     };
     keep_scroll(List::Hub, nrows, fit, *sel);
     r
 }
 
-fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, sel: &mut usize, go: bool) -> Input {
-    let l = layout(view, ntabs, nrows, *sel, go);
+#[allow(clippy::too_many_arguments)]
+fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, sel: &mut usize, go: bool, grid: Option<&Grid>) -> Input {
+    let l = layout(view, ntabs, nrows, *sel, go, grid);
     let n = nrows + 1;
     let ntabs = ntabs.max(1);
     // haut de la boucle de navigation : le grand bouton, sinon les onglets, sinon la premiere ligne
@@ -225,6 +288,10 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
             return Input::Back;
         }
     }
+    if grid.is_some() && nrows > 0 && (nav.up || nav.down || nav.left || nav.right) {
+        *sel = grid_step(&l, nav, *sel, nrows, if ntabs > 1 { TABS_ROW } else if go { GO_ROW } else { nrows });
+        return Input::Moved;
+    }
     // haut depuis la premiere ligne : les onglets (ou le grand bouton) ; bas depuis Retour : le haut
     if nav.up {
         *sel = if *sel == 0 && ntabs > 1 { TABS_ROW } else if *sel == 0 && go { GO_ROW } else { (*sel + n - 1) % n };
@@ -263,6 +330,7 @@ pub fn draw(
     detail: &str,
     back: &str,
     go: Option<(&str, &str)>,
+    grid: Option<&Grid>,
 ) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
@@ -271,7 +339,7 @@ pub fn draw(
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.85]);
-    let l = layout(view, tabs.len(), rows.len(), sel, go.is_some());
+    let l = layout(view, tabs.len(), rows.len(), sel, go.is_some(), grid);
     match (l.go, go) {
         // grand bouton vert a la place du titre : libelle en grand, puis la valeur (le stage)
         (Some((p, s)), Some((label, value))) => {
@@ -324,7 +392,13 @@ pub fn draw(
         let ink = if on { GOLD } else if hot { WHITE } else { SOFT };
         text(list, main, &shown, Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, ink, Align::Center);
     }
-    for &(k, p, s) in &l.rows {
+    if let (Some(g), Some((hp, hs))) = (grid, l.head) {
+        draw_head(list, ctx, g, hp, hs);
+    }
+    for &(k, p, s) in l.rows.iter().filter(|_| grid.is_some()) {
+        draw_cell(list, ctx, &rows[k], k == sel, p, s);
+    }
+    for &(k, p, s) in l.rows.iter().filter(|_| grid.is_none()) {
         let r = &rows[k];
         let on = k == sel;
         list.rect(white, p, s, with_alpha(PANEL, if on { 1.0 } else { 0.94 }));
@@ -334,21 +408,11 @@ pub fn draw(
         list.probe_panel(p, s, "ligne");
         let mut x = p.x + 6.0;
         if r.mark {
-            // coche
-            for (dx, dy) in [(0.0, 4.0), (1.0, 5.0), (2.0, 6.0), (3.0, 5.0), (4.0, 4.0), (5.0, 3.0), (6.0, 2.0), (7.0, 1.0)] {
-                list.rect(white, Vec2::new(x + dx, p.y + 5.0 + dy), Vec2::splat(2.0), GREEN);
-            }
+            check(list, white, Vec2::new(x, p.y + 5.0));
         }
         x += 12.0;
         if let Some(icon) = r.icon {
-            let f = atlas.frame(icon, 0.0);
-            // grands sprites (boss) reduits pour tenir dans la ligne
-            let k = (f.w.max(f.h) as f32 / 18.0).ceil().max(1.0);
-            let at = Vec2::new(x + 8.0, p.y + s.y * 0.5) + Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) / k;
-            // pas encore obtenue : silhouette sombre
-            let pr = Params::default().scale(Vec2::splat(1.0 / k));
-            let pr = if r.icon_dim { pr.flash([0.1, 0.1, 0.16], 1.0) } else { pr };
-            list.frame(f, at.round(), &pr);
+            draw_icon(list, ctx, icon, r.icon_dim, Vec2::new(x + 8.0, p.y + s.y * 0.5), 18.0);
             x += 22.0;
         }
         let vw = if r.value.is_empty() { 0.0 } else { main.measure(&r.value) as f32 + 12.0 };
@@ -392,6 +456,93 @@ pub fn draw(
     }
     list.probe_panel(bp, bs, "retour");
     text(list, main, back, Vec2::new(bp.x + bs.x * 0.5, mid_y(main, bp.y, bs.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+}
+
+fn check(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2) {
+    for (dx, dy) in [(0.0, 4.0), (1.0, 5.0), (2.0, 6.0), (3.0, 5.0), (4.0, 4.0), (5.0, 3.0), (6.0, 2.0), (7.0, 1.0)] {
+        list.rect(white, at + Vec2::new(dx, dy), Vec2::splat(2.0), GREEN);
+    }
+}
+
+/// Icone centree sur `c` dans un carre de `room` pixels : grands sprites (boss) reduits, petits agrandis
+/// d'un nombre entier de fois ; pas encore obtenue (`dim`) : silhouette sombre.
+fn draw_icon(list: &mut DrawList, ctx: &Ctx, icon: AnimId, dim: bool, c: Vec2, room: f32) {
+    let f = ctx.atlas.frame(icon, 0.0);
+    let m = f.w.max(f.h).max(1) as f32;
+    let k = if m <= room { (room / m).floor() } else { 1.0 / (m / room).ceil() };
+    let at = c + Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * k;
+    let pr = Params::default().scale(Vec2::splat(k));
+    let pr = if dim { pr.flash([0.1, 0.1, 0.16], 1.0) } else { pr };
+    list.frame(f, at.round(), &pr);
+}
+
+/// Case de la grille : bord a la couleur du libelle (rang), icone, libelle si la case est large, valeur
+/// (prix, bonus) en bas, coche si equipee ou choisie.
+fn draw_cell(list: &mut DrawList, ctx: &Ctx, r: &Row, on: bool, p: Vec2, s: Vec2) {
+    let white = &ctx.atlas.white;
+    let main = ctx.atlas.font("main");
+    list.rect(white, p, s, with_alpha(PANEL, if on { 1.0 } else { 0.94 }));
+    if r.mark {
+        list.rect(white, p, s, with_alpha(GREEN, 0.12));
+    }
+    let edge = r.label_color.unwrap_or(SOFT);
+    if on {
+        focus_frame(list, ctx, p, s);
+    } else {
+        frame_rect(list, white, p, s, with_alpha(edge, if r.mark { 1.0 } else if r.dim { 0.25 } else { 0.55 }));
+    }
+    list.probe_panel(p, s, "case");
+    // de haut en bas : icone, libelle (cases larges), valeur ; le tout centre verticalement
+    let label = s.x >= 60.0 && !r.label.is_empty();
+    let line = 12.0;
+    let texts = (label as u8 + !r.value.is_empty() as u8) as f32 * line;
+    let room = if r.icon.is_some() { (s.y - 6.0 - texts).min(s.x - 6.0).max(8.0) } else { 0.0 };
+    let mut y = (p.y + (s.y - room - texts) * 0.5).round();
+    let cx = p.x + s.x * 0.5;
+    if let Some(icon) = r.icon {
+        draw_icon(list, ctx, icon, r.icon_dim, Vec2::new(cx, y + room * 0.5), room);
+        y += room;
+    }
+    if label {
+        let lines = wrap(main, &r.label, s.x - 6.0, 1.0);
+        let shown = if lines.len() > 1 { format!("{}…", lines[0]) } else { r.label.clone() };
+        let c = if r.dim { DIMMED } else if on { GOLD } else { SOFT };
+        text(list, main, &shown, Vec2::new(cx, mid_y(main, y, line, 1.0)), 1.0, c, Align::Center);
+        y += line;
+    }
+    if !r.value.is_empty() {
+        let vc = r.value_color.unwrap_or(if r.dim { DIMMED } else { WHITE });
+        text(list, main, &r.value, Vec2::new(cx, mid_y(main, y, line, 1.0)), 1.0, vc, Align::Center);
+    }
+    if r.mark {
+        check(list, white, p + Vec2::new(3.0, 2.0));
+    }
+}
+
+/// Bandeau au-dessus de la grille : cases d'emplacement a gauche, texte a cote (ou centre sans cases).
+fn draw_head(list: &mut DrawList, ctx: &Ctx, g: &Grid, p: Vec2, s: Vec2) {
+    let white = &ctx.atlas.white;
+    let main = ctx.atlas.font("main");
+    list.rect(white, p, s, with_alpha(PANEL, 0.7));
+    list.probe_panel(p, s, "bandeau");
+    let box_s = s.y - 6.0;
+    let mut x = p.x + 3.0;
+    for slot in &g.slots {
+        let at = Vec2::new(x, p.y + 3.0);
+        list.rect(white, at, Vec2::splat(box_s), [0.0, 0.0, 0.0, 0.5]);
+        let edge = slot.map_or(with_alpha(SOFT, 0.3), |(_, c)| c);
+        frame_rect(list, white, at, Vec2::splat(box_s), edge);
+        if let Some((icon, _)) = slot {
+            draw_icon(list, ctx, *icon, false, at + Vec2::splat(box_s * 0.5), box_s - 4.0);
+        }
+        x += box_s + 4.0;
+    }
+    let lines: Vec<&str> = g.head.lines().take(2).collect();
+    let (tx, align) = if g.slots.is_empty() { (p.x + s.x * 0.5, Align::Center) } else { (x + 6.0, Align::Left) };
+    let band = s.y / lines.len().max(1) as f32;
+    for (j, l) in lines.iter().enumerate() {
+        text(list, main, l, Vec2::new(tx, mid_y(main, p.y + j as f32 * band, band, 1.0)), 1.0, if j == 0 { SOFT } else { GOLD }, align);
+    }
 }
 
 /// Bouton Rechercher, a droite de Retour (choix du personnage, Boutique).
@@ -448,7 +599,7 @@ mod tests {
     #[test]
     fn go_button_in_the_loop() {
         let view = Vec2::new(480.0, 270.0);
-        let step = |sel: &mut usize, nav: NavIn| input_rows(&nav, view, 2, 0, 3, sel, true);
+        let step = |sel: &mut usize, nav: NavIn| input_rows(&nav, view, 2, 0, 3, sel, true, None);
         let (up, down) = (NavIn { up: true, ..NavIn::default() }, NavIn { down: true, ..NavIn::default() });
         let mut sel = GO_ROW;
         assert!(matches!(step(&mut sel, NavIn { confirm: true, ..NavIn::default() }), Input::Go));
@@ -465,9 +616,42 @@ mod tests {
         assert_eq!(sel, GO_ROW);
         // sans grand bouton : rien ne change
         let mut sel = 0;
-        input_rows(&up, view, 2, 0, 3, &mut sel, false);
+        input_rows(&up, view, 2, 0, 3, &mut sel, false, None);
         assert_eq!(sel, TABS_ROW);
-        input_rows(&up, view, 2, 0, 3, &mut sel, false);
+        input_rows(&up, view, 2, 0, 3, &mut sel, false, None);
         assert_eq!(sel, 3);
+    }
+
+    /// Grille (reliques) : haut / bas vont a la case la plus proche de la ligne voisine, gauche / droite
+    /// suivent l'ordre ; au-dessus, les onglets ; en dessous, Retour.
+    #[test]
+    fn grid_moves() {
+        let view = Vec2::new(640.0, 360.0);
+        let g = Grid { lines: vec![2, 5], cell: Vec2::new(40.0, 44.0), slots: vec![None; 5], head: "x".into() };
+        let nav = |f: fn(&mut NavIn)| {
+            let mut n = NavIn::default();
+            f(&mut n);
+            n
+        };
+        let step = |sel: &mut usize, n: NavIn| input_rows(&n, view, 2, 0, 7, sel, false, Some(&g));
+        let mut sel = 0;
+        step(&mut sel, nav(|n| n.down = true));
+        assert_eq!(sel, 3, "sous la case de gauche de deux : la deuxieme de cinq");
+        step(&mut sel, nav(|n| n.right = true));
+        step(&mut sel, nav(|n| n.right = true));
+        assert_eq!(sel, 5);
+        step(&mut sel, nav(|n| n.up = true));
+        assert_eq!(sel, 1);
+        step(&mut sel, nav(|n| n.up = true));
+        assert_eq!(sel, TABS_ROW);
+        let mut sel = 6;
+        step(&mut sel, nav(|n| n.down = true));
+        assert_eq!(sel, 7, "Retour");
+        step(&mut sel, nav(|n| n.up = true));
+        assert_eq!(sel, 4, "au milieu de la derniere ligne");
+        step(&mut sel, nav(|n| n.left = true));
+        step(&mut sel, nav(|n| n.left = true));
+        step(&mut sel, nav(|n| n.left = true));
+        assert_eq!(sel, 1, "gauche passe a la ligne du dessus");
     }
 }

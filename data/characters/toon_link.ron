@@ -11,8 +11,8 @@
     dash: (speed: 340.0, duration: 0.15, cooldown: 1.6),
     weapon: "hookshot",
     weapon_sprite: "sword1",
-    // avantages : vitesse +12 %, recharge du dash -15 % ; defauts : 5 coeurs
-    stats: [(MoveSpeed, 0.12), (DashCooldown, -0.15)],
+    // avantages : marche +20 %, recharge du dash -30 % ; defauts : aucun ; 5 coeurs (1.1.0)
+    stats: [(MoveSpeed, 0.2), (DashCooldown, -0.3)],
     order: 13,
     unlock: Some(Slain("blind")),
     // 0.6.4 : tenues de la garde-robe (boutique), recolorations : research/tools/gen_wardrobe_v064.py

@@ -11,8 +11,8 @@
     dash: (speed: 340.0, duration: 0.15, cooldown: 1.8),
     weapon: "gust_jar",
     weapon_sprite: "sword1",
-    // avantages : armure +2 ; defaut : marche -10 %
-    stats: [(Armor, 2.0), (MoveSpeed, -0.1)],
+    // avantages : armure +2 ; defauts : marche -20 % ; 6 coeurs (1.1.0)
+    stats: [(Armor, 2.0), (MoveSpeed, -0.2)],
     order: 30,
     group: "screen",
     unlock: Some(Shop(3500)),

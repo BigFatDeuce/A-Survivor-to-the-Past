@@ -3,13 +3,14 @@
 (
     name: "Maskass",
     sprite: "shy_guy",
-    max_hp: 60.0,
+    max_hp: 70.0,
     speed: 84.0,
     radius: 5.0,
     magnet: 36.0,
     dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
     weapon: "ice_rod",
     weapon_sprite: "sword1",
+    // avantages : chance +25 % ; defauts : experience -10 %, degats -5 % ; 7 coeurs (1.1.0)
     stats: [(Luck, 0.25), (Growth, -0.1), (Might, -0.05)],
     order: 11,
 

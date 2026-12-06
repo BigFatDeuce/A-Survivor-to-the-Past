@@ -1,9 +1,9 @@
-// Lune (Clair Obscur) : mage des elements : baguette de feu, zone +15 %, recharge -10 %.
+// Lune (Clair Obscur) : mage des elements : baguette de feu, zone +20 %, recharge -10 %.
 // Sprite : research/tools/gen_clair_obscur.py. A acheter a la boutique.
 (
     name: "Lune",
     sprite: "co_lune",
-    max_hp: 40.0,
+    max_hp: 50.0,
     speed: 80.0,
     radius: 5.0,
     magnet: 36.0,
@@ -11,7 +11,8 @@
     weapon: "fire_rod",
     weapon_sprite: "sword1",
     side_faces_left: true,
-    stats: [(Area, 0.15), (Cooldown, -0.1), (MoveSpeed, -0.05)],
+    // avantages : zone +20 %, recharge -10 % ; defauts : marche -5 % ; 5 coeurs (1.1.0)
+    stats: [(Area, 0.2), (Cooldown, -0.1), (MoveSpeed, -0.05)],
     order: 1000,
     group: "rpg",
     unlock: Some(Shop(3000)),

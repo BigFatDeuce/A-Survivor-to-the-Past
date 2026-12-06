@@ -3,15 +3,15 @@
 (
     name: "Vivi",
     sprite: "vivi",
-    max_hp: 40.0,
+    max_hp: 50.0,
     speed: 84.0,
     radius: 5.0,
     magnet: 36.0,
     dash: (speed: 320.0, duration: 0.15, cooldown: 1.9),
     weapon: "fire_rod",
     weapon_sprite: "sword1",
-    // avantages : zone +15 %, recharge -10 % ; defaut : 4 coeurs
-    stats: [(Area, 0.15), (Cooldown, -0.1)],
+    // avantages : zone +20 %, recharge -10 % ; defauts : aucun ; 5 coeurs (1.1.0)
+    stats: [(Area, 0.2), (Cooldown, -0.1)],
     order: 21,
 
     group: "rpg",

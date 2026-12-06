@@ -28,7 +28,10 @@
                 // meche allumee qui crepite : reconnaissable de loin
                 "bobomb": {
                     // une seule rangee : l'alignement au sol se calcule sur la rangee
-                    "walk": (frames: [(29, 43, 16, 24), (48, 43, 15, 24), (64, 44, 15, 23)], fps: 9, mode: PingPong, pivot: (0, -1), align: Bottom),
+                    // la planche n'a que le profil gauche (3/4 face) : retourne pour aller a droite (Dir4)
+                    "walk_side": (frames: [(29, 43, 16, 24), (48, 43, 15, 24), (64, 44, 15, 23)], fps: 9, mode: PingPong, pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(29, 43, 16, 24), (48, 43, 15, 24), (64, 44, 15, 23)], fps: 9, mode: PingPong, pivot: (0, -1), align: Bottom),
+                    "walk_up":   (frames: [(29, 43, 16, 24), (48, 43, 15, 24), (64, 44, 15, 23)], fps: 9, mode: PingPong, pivot: (0, -1), align: Bottom),
                     "red":  (frames: [(45, 97, 16, 22)], pivot: (0, -1), align: Bottom),
                 },
             },

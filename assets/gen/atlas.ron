@@ -145,7 +145,9 @@
         },
         "bobomb": {
             "red": (frames: [(x: 2752, y: 2923, w: 16, h: 22, px: 8, py: 21)], fps: 8.0, mode: Loop),
-            "walk": (frames: [(x: 3427, y: 1929, w: 16, h: 24, px: 8, py: 23), (x: 3741, y: 2754, w: 15, h: 24, px: 7, py: 23), (x: 2143, y: 2923, w: 15, h: 23, px: 7, py: 22)], fps: 9.0, mode: PingPong),
+            "walk_down": (frames: [(x: 3427, y: 1929, w: 16, h: 24, px: 8, py: 23), (x: 3741, y: 2754, w: 15, h: 24, px: 7, py: 23), (x: 2143, y: 2923, w: 15, h: 23, px: 7, py: 22)], fps: 9.0, mode: PingPong),
+            "walk_side": (frames: [(x: 3427, y: 1929, w: 16, h: 24, px: 8, py: 23), (x: 3741, y: 2754, w: 15, h: 24, px: 7, py: 23), (x: 2143, y: 2923, w: 15, h: 23, px: 7, py: 22)], fps: 9.0, mode: PingPong),
+            "walk_up": (frames: [(x: 3427, y: 1929, w: 16, h: 24, px: 8, py: 23), (x: 3741, y: 2754, w: 15, h: 24, px: 7, py: 23), (x: 2143, y: 2923, w: 15, h: 23, px: 7, py: 22)], fps: 9.0, mode: PingPong),
         },
         "boo": {
             "idle": (frames: [(x: 3011, y: 2947, w: 20, h: 19, px: 10, py: 18), (x: 3032, y: 2947, w: 20, h: 19, px: 10, py: 18), (x: 3053, y: 2947, w: 20, h: 19, px: 10, py: 18), (x: 3032, y: 2947, w: 20, h: 19, px: 10, py: 18)], fps: 6.0, mode: Loop),

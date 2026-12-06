@@ -4,15 +4,15 @@
     name: "Adolf",
     sprite: "adolf",
     side_faces_left: false,
-    max_hp: 60.0,
+    max_hp: 80.0,
     speed: 86.0,
     radius: 5.0,
     magnet: 34.0,
     dash: (speed: 330.0, duration: 0.15, cooldown: 1.7),
     weapon: "bow",
     weapon_sprite: "sword1",
-    // avantages : un projectile de plus ; defaut : chance -15 %
-    stats: [(Amount, 1.0), (Luck, -0.15)],
+    // avantages : recharge -10 % ; defauts : chance -20 % ; 8 coeurs (1.1.0)
+    stats: [(Cooldown, -0.1), (Luck, -0.2)],
     order: 40,
     group: "screen",
     unlock: Some(Shop(100000)),

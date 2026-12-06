@@ -10,8 +10,8 @@
     dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
     weapon: "bombs",
     weapon_sprite: "sword1",
-    // avantages : armure +2 (bouclier), explosions +10 % ; defaut : chance -10 %
-    stats: [(Armor, 2.0), (Area, 0.1), (Luck, -0.1)],
+    // avantages : armure +1, zone +5 % ; defauts : chance -10 % ; 6 coeurs (1.1.0)
+    stats: [(Armor, 1.0), (Area, 0.05), (Luck, -0.1)],
     order: 18,
 
     group: "nintendo",

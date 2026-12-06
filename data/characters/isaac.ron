@@ -5,15 +5,15 @@
     name: "Isaac",
     sprite: "isaac",
     side_faces_left: false,
-    max_hp: 40.0,
+    max_hp: 50.0,
     speed: 90.0,
     radius: 5.0,
     magnet: 36.0,
     dash: (speed: 330.0, duration: 0.15, cooldown: 1.5),
     weapon: "slingshot",
     weapon_sprite: "sword1",
-    // avantages : recharge -10 %, vitesse des projectiles +15 % ; defaut : 4 coeurs
-    stats: [(Cooldown, -0.1), (Speed, 0.15)],
+    // avantages : recharge -15 %, vitesse des projectiles +25 % ; defauts : aucun ; 5 coeurs (1.1.0)
+    stats: [(Cooldown, -0.15), (Speed, 0.25)],
     order: 26,
     group: "games",
     unlock: Some(Shop(3000)),

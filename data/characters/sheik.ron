@@ -10,8 +10,8 @@
     dash: (speed: 350.0, duration: 0.15, cooldown: 1.4),
     weapon: "bow",
     weapon_sprite: "sword1",
-    // avantages : vitesse +15 %, recharge du dash -20 % ; defauts : 5 coeurs, degats -10 %
-    stats: [(MoveSpeed, 0.15), (DashCooldown, -0.2), (Might, -0.1)],
+    // avantages : marche +20 %, recharge du dash -30 % ; defauts : degats -5 % ; 5 coeurs (1.1.0)
+    stats: [(MoveSpeed, 0.2), (DashCooldown, -0.3), (Might, -0.05)],
     order: 17,
     unlock: Some(Slain("vitreous")),
 )

@@ -13,8 +13,8 @@
     dash: (speed: 340.0, duration: 0.15, cooldown: 1.6),
     weapon: "bow",
     weapon_sprite: "sword1",
-    // avantages : vitesse des fleches +20 %, degats +10 % ; defaut : 5 coeurs
-    stats: [(Speed, 0.2), (Might, 0.1)],
+    // avantages : vitesse des projectiles +25 %, degats +30 % ; defauts : aucun ; 5 coeurs (1.1.0)
+    stats: [(Speed, 0.25), (Might, 0.3)],
     order: 24,
     group: "games",
     unlock: Some(Shop(3000)),

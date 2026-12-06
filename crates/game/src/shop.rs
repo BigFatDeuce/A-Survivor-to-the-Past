@@ -8,6 +8,7 @@ use crate::meta::{perk_text, relic_fx, stat_text, Meta};
 use crate::profile::Profile;
 use engine::assets::Atlas;
 use engine::draw::rgb;
+use engine::Vec2;
 
 /// 0.8 : Cocorico ouvre la boutique, puis la Grande Fee ; reliques et defis passent aux Preparatifs.
 pub const TABS: [&str; 7] = ["ui.tab.kakariko", "ui.tab.fairy", "ui.tab.characters", "ui.tab.wardrobe", "ui.tab.jukebox", "ui.tab.relics", "ui.tab.challenges"];
@@ -285,76 +286,59 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
             }
         }
         TAB_RELICS => {
-            let n = p.equipped.len();
+            let active: Vec<&str> = meta.active_relics(p).into_iter().map(|k| meta.relics[k].id.as_str()).collect();
             // de la plus forte a la plus faible, le nom a la couleur de son rang
             for r in meta.relic_order().into_iter().map(|k| &meta.relics[k]) {
                 let found = p.relics.contains(&r.id);
-                let on = p.equipped.contains(&r.id);
+                let on = active.contains(&r.id.as_str());
                 let tier = crate::meta::relic_tier(r);
+                // grille (1.1.0) : le bord a la couleur du rang, le prix sous l'icone tant qu'elle est a vendre
+                let price = !found && r.cost > 0;
                 rows.push(Row {
-                    label_color: (found || r.cost > 0).then_some(TIER_COLORS[tier]),
+                    label_color: Some(TIER_COLORS[tier]),
                     icon: icon(atlas, &r.icon),
                     icon_dim: !found && r.cost == 0,
                     // a vendre : nom et prix visibles avant l'achat
                     label: if found || r.cost > 0 { lang.get(&format!("relic.{}.name", r.id)).to_string() } else { "???".into() },
                     key: String::new(),
-                    value: if on {
-                        lang.get("ui.equipped").to_string()
-                    } else if found {
-                        String::new()
-                    } else if r.cost > 0 {
-                        r.cost.to_string()
-                    } else {
-                        lang.get("ui.not_found").to_string()
-                    },
-                    value_color: Some(if on {
-                        GREEN
-                    } else if !found && r.cost > 0 {
-                        if r.cost <= p.rupees {
-                            PRICE
-                        } else {
-                            RED
-                        }
-                    } else {
-                        DIMMED
-                    }),
+                    value: if price { r.cost.to_string() } else { String::new() },
+                    value_color: Some(if r.cost <= p.rupees { PRICE } else { RED }),
                     dim: !found && r.cost == 0,
                     mark: on,
                 });
-                let mut fx = relic_fx(lang, r);
-                if let Some(first) = fx.first_mut() {
-                    *first = format!("{} : {first}", lang.get(&format!("ui.tier.{tier}")));
-                }
-                let slots = lang.get("ui.relic_slots").replace("{a}", &n.to_string()).replace("{b}", &meta.max_relics.to_string());
+                // les noms ne tiennent pas dans les cases : en tete du detail, avec le rang
+                let head = format!("{} ({})", rows.last().map_or("", |r| r.label.as_str()), lang.get(&format!("ui.tier.{tier}")));
+                let fx = relic_fx(lang, r).join(", ");
                 details.push(if found {
-                    // les emplacements sur leur propre ligne (retour 0.6.1)
-                    format!("{}\n{}", fx.join(", "), slots)
+                    let state = if on { format!(" {}.", lang.get("ui.equipped")) } else { String::new() };
+                    format!("{head} : {fx}{state}")
                 } else if r.cost > 0 {
-                    format!("{}\n{}", fx.join(", "), lang.get("ui.relic_buy").replace("{n}", &r.cost.to_string()))
+                    format!("{head} : {fx}\n{}", lang.get("ui.relic_buy").replace("{n}", &r.cost.to_string()))
                 } else {
-                    if r.encounter {
+                    let hint = if r.encounter {
                         lang.get("ui.relic_hint_encounter").to_string()
                     } else {
                         lang.get("ui.relic_hint").replace("{s}", &crate::stages::stage_name(lang, &r.stage))
-                    }
+                    };
+                    format!("{head} : {hint}")
                 });
             }
         }
         _ => {
-            let d = meta.difficulty(p);
-            rows.push(Row {
-                label: lang.get("ui.difficulty").to_string(),
-                value: d.map(|d| format!("◀ {} ▶", lang.get(&format!("difficulty.{}.name", d.id)))).unwrap_or_default(),
-                value_color: Some(PRICE),
-                ..Default::default()
-            });
-            // rubis en banque et score : les deux multiplicateurs actuels
-            let bank = format!(
-                "{} {}",
-                lang.get("ui.bank_mult").replace("{m}", &format!("{:.2}", meta.bank_mult(p))),
-                lang.get("ui.score_mult").replace("{m}", &format!("{:.2}", meta.score_mult(p)))
-            );
-            details.push(format!("{} {bank}", d.map(|d| lang.get(&format!("difficulty.{}.desc", d.id))).unwrap_or("")));
+            // cartes (1.1.0) : une par difficulte, la choisie cochee ; les totaux sont dans le bandeau (`grid`)
+            let cur = meta.difficulty(p).map(|d| d.id.as_str());
+            for d in &meta.difficulties {
+                let on = cur == Some(d.id.as_str());
+                rows.push(Row {
+                    label: lang.get(&format!("difficulty.{}.name", d.id)).to_string(),
+                    value: lang.get("ui.score_mult").replace("{m}", &format!("{:.1}", d.score)).trim_end_matches(['.', '。']).to_string(),
+                    value_color: Some(if on { GREEN } else { DIMMED }),
+                    label_color: Some(PRICE),
+                    mark: on,
+                    ..Default::default()
+                });
+                details.push(lang.get(&format!("difficulty.{}.desc", d.id)).to_string());
+            }
             for s in &meta.seals {
                 let on = p.seals.contains(&s.id);
                 rows.push(Row {
@@ -365,7 +349,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     mark: on,
                     ..Default::default()
                 });
-                details.push(format!("{} {bank}", lang.get(&format!("seal.{}.desc", s.id))));
+                details.push(lang.get(&format!("seal.{}.desc", s.id)).to_string());
             }
         }
     }
@@ -438,7 +422,7 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
                 }
                 p.rupees -= r.cost;
                 p.relics.insert(r.id.clone());
-                if p.equipped.len() < meta.max_relics {
+                if meta.equip_refusal(p, &r.id).is_none() {
                     p.equipped.push(r.id.clone());
                 }
                 return Outcome::Done;
@@ -448,10 +432,10 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
             }
             if let Some(i) = p.equipped.iter().position(|e| *e == r.id) {
                 p.equipped.remove(i);
-            } else if p.equipped.len() < meta.max_relics {
-                p.equipped.push(r.id.clone());
+            } else if let Some(why) = meta.equip_refusal(p, &r.id) {
+                return Outcome::Refused(why);
             } else {
-                return Outcome::Refused("ui.slots_full");
+                p.equipped.push(r.id.clone());
             }
             Outcome::Selected
         }
@@ -499,14 +483,12 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
                 Outcome::Selected
             }
         }
-        TAB_CHALLENGES if k == 0 => {
-            let n = meta.difficulties.len().max(1);
-            let step = if dir == 0 { 1 } else { dir };
-            p.difficulty = ((p.difficulty.min(n - 1) as i32 + step).rem_euclid(n as i32)) as usize;
+        TAB_CHALLENGES if dir == 0 && k < meta.difficulties.len() => {
+            p.difficulty = k;
             Outcome::Selected
         }
         TAB_CHALLENGES if dir == 0 => {
-            let Some(s) = meta.seals.get(k - 1) else { return Outcome::Nothing };
+            let Some(s) = meta.seals.get(k - meta.difficulties.len()) else { return Outcome::Nothing };
             if !p.seals.remove(&s.id) {
                 p.seals.insert(s.id.clone());
             }
@@ -516,9 +498,34 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
     }
 }
 
-/// Gauche / droite changent d'onglet, sauf sur la ligne de difficulte.
-pub fn row_uses_sides(tab: usize, k: usize) -> bool {
-    tab == TAB_CHALLENGES && k == 0
+/// Reliques et defis : en grille, tout visible sans defilement (1.1.0). Reliques : une ligne par rang,
+/// les emplacements en bandeau ; defis : les difficultes puis les sceaux, les multiplicateurs en bandeau.
+pub fn grid(meta: &Meta, p: &Profile, lang: &Lang, atlas: &Atlas, tab: usize) -> Option<crate::hub::Grid> {
+    use crate::meta::{relic_tier, TIER_MAX};
+    match tab {
+        TAB_RELICS => {
+            let mut lines = [0; 3];
+            for r in &meta.relics {
+                lines[relic_tier(r)] += 1;
+            }
+            let active = meta.active_relics(p);
+            let mut slots: Vec<_> = active.iter().map(|&k| icon(atlas, &meta.relics[k].icon).map(|i| (i, TIER_COLORS[relic_tier(&meta.relics[k])]))).collect();
+            slots.resize(meta.max_relics, None);
+            let used = |t| active.iter().filter(|&&k| relic_tier(&meta.relics[k]) == t).count();
+            let tiers: Vec<String> = (0..2).map(|t| format!("{} {}/{}", lang.get(&format!("ui.tier.{t}")), used(t), TIER_MAX[t])).collect();
+            let count = lang.get("ui.relic_slots").replace("{a}", &active.len().to_string()).replace("{b}", &meta.max_relics.to_string());
+            Some(crate::hub::Grid { lines: lines.into_iter().filter(|&n| n > 0).collect(), cell: Vec2::new(40.0, 44.0), slots, head: format!("{count}\n{}", tiers.join("   ")) })
+        }
+        TAB_CHALLENGES => {
+            let head = format!(
+                "{}\n{}",
+                lang.get("ui.bank_mult").replace("{m}", &format!("{:.2}", meta.bank_mult(p))),
+                lang.get("ui.score_mult").replace("{m}", &format!("{:.2}", meta.score_mult(p)))
+            );
+            Some(crate::hub::Grid { lines: vec![meta.difficulties.len(), meta.seals.len()], cell: Vec2::new(200.0, 52.0), slots: Vec::new(), head })
+        }
+        _ => None,
+    }
 }
 
 #[cfg(test)]

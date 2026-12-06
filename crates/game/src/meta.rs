@@ -255,12 +255,11 @@ impl Meta {
                 BlessingEffect::Stat(s, v) => m.stats.push((s, v)),
             }
         }
-        for r in &self.relics {
-            if profile.equipped.contains(&r.id) && profile.relics.contains(&r.id) {
-                m.stats.extend(r.stats.iter().copied());
-                m.rerolls += r.rerolls;
-                m.skips += r.skips;
-            }
+        for k in self.active_relics(profile) {
+            let r = &self.relics[k];
+            m.stats.extend(r.stats.iter().copied());
+            m.rerolls += r.rerolls;
+            m.skips += r.skips;
         }
         if let Some(d) = self.difficulty(profile) {
             m.enemy_hp *= d.enemy_hp;
@@ -306,6 +305,39 @@ impl Meta {
         d * (1.0 + seals)
     }
 
+    /// Reliques equipees qui comptent (indices de `relics`) : dans l'ordre d'equipement, tant que les
+    /// limites le permettent (`max_relics` emplacements, `TIER_MAX` legendaires et rares). Une ancienne
+    /// sauvegarde au-dela des limites garde ses choix, seules les premieres comptent.
+    pub fn active_relics(&self, p: &Profile) -> Vec<usize> {
+        let mut out = Vec::new();
+        let mut used = [0usize; 3];
+        for id in &p.equipped {
+            let Some(k) = self.relics.iter().position(|r| r.id == *id) else { continue };
+            let t = relic_tier(&self.relics[k]);
+            if p.relics.contains(id) && out.len() < self.max_relics && TIER_MAX.get(t).is_none_or(|&m| used[t] < m) {
+                used[t] += 1;
+                out.push(k);
+            }
+        }
+        out
+    }
+
+    /// Equiper la relique `id` : refus (cle du message) si les emplacements ou la limite de son rang sont
+    /// atteints, sinon None.
+    pub fn equip_refusal(&self, p: &Profile, id: &str) -> Option<&'static str> {
+        let r = self.relics.iter().find(|r| r.id == id)?;
+        let t = relic_tier(r);
+        let active = self.active_relics(p);
+        if active.len() >= self.max_relics {
+            return Some("ui.slots_full");
+        }
+        let same = active.iter().filter(|&&k| relic_tier(&self.relics[k]) == t).count();
+        match TIER_MAX.get(t) {
+            Some(&m) if same >= m => Some(if t == 0 { "ui.slots_legendary" } else { "ui.slots_rare" }),
+            _ => None,
+        }
+    }
+
     /// Relique gagnee par la premiere victoire de ce stage.
     pub fn relic_of(&self, stage: &str) -> Option<&Relic> {
         self.relics.iter().find(|r| !r.encounter && r.stage == stage)
@@ -339,6 +371,9 @@ pub fn relic_power(r: &Relic) -> f32 {
         .sum();
     stats + 3.0 * (r.rerolls + r.skips) as f32
 }
+
+/// Reliques equipees a la fois, au plus, par rang : une legendaire, deux rares (communes : sans limite).
+pub const TIER_MAX: [usize; 2] = [1, 2];
 
 /// Rang d'une relique : 0 legendaire, 1 rare, 2 commune.
 pub fn relic_tier(r: &Relic) -> usize {
@@ -405,6 +440,33 @@ mod tests {
         let tier = |id: &str| relic_tier(meta.relics.iter().find(|r| r.id == id).unwrap());
         // deux rares, deux legendaires
         assert_eq!([tier("element_earth"), tier("element_water"), tier("element_fire"), tier("element_wind")], [1, 1, 0, 0]);
+    }
+
+    #[test]
+    fn relic_slots_limit_tiers() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = Meta::load(&root);
+        let mut p = Profile::new();
+        let ids = ["element_fire", "element_wind", "element_earth", "element_water", "apple", "fighter_shield", "magic_jar", "rupee_pouch"];
+        p.relics.extend(ids.iter().map(|s| s.to_string()));
+        let equip = |p: &mut Profile, id: &str| {
+            let why = meta.equip_refusal(p, id);
+            if why.is_none() {
+                p.equipped.push(id.into());
+            }
+            why
+        };
+        assert_eq!(equip(&mut p, "element_fire"), None);
+        assert_eq!(equip(&mut p, "element_wind"), Some("ui.slots_legendary"));
+        assert_eq!(equip(&mut p, "element_earth"), None);
+        assert_eq!(equip(&mut p, "element_water"), None);
+        assert_eq!(equip(&mut p, "apple"), None);
+        assert_eq!(equip(&mut p, "fighter_shield"), None);
+        assert_eq!(equip(&mut p, "magic_jar"), Some("ui.slots_full"));
+        // ancienne sauvegarde au-dela des limites : seules les premieres permises comptent
+        p.equipped = vec!["element_fire".into(), "element_wind".into(), "apple".into()];
+        let active: Vec<&str> = meta.active_relics(&p).into_iter().map(|k| meta.relics[k].id.as_str()).collect();
+        assert_eq!(active, ["element_fire", "apple"]);
     }
 
     #[test]

@@ -927,7 +927,8 @@ impl Game {
     fn relic_icons(&self, atlas: &engine::assets::Atlas) -> Vec<engine::assets::AnimId> {
         let profile = !(self.opts.demo || self.opts.bench.is_some());
         let p = &self.profile;
-        let equipped = |id: &String| profile && p.equipped.contains(id) && p.relics.contains(id);
+        let active: Vec<&String> = if profile { self.meta.active_relics(p).into_iter().map(|k| &self.meta.relics[k].id).collect() } else { vec![] };
+        let equipped = |id: &String| active.contains(&id);
         let won = self.meta.relics.iter().filter(|r| !equipped(&r.id) && self.run_relics.contains(&r.id));
         self.meta
             .relics
@@ -1149,7 +1150,7 @@ impl Game {
             for id in ids {
                 if p.relics.insert(id.clone()) {
                     // emplacement libre : equipee d'office
-                    if p.equipped.len() < self.meta.max_relics {
+                    if self.meta.equip_refusal(p, &id).is_none() {
                         p.equipped.push(id.clone());
                     }
                     self.last_relics.push(id);
@@ -2415,25 +2416,18 @@ impl Game {
         // indice dans la liste complete de l'onglet
         let full = |k: usize| map.get(k).copied().unwrap_or(usize::MAX);
         let mut rel = tab - book.start;
-        if !prep && (nav.search || hub::search_clicked(nav, hub::layout(ctx.view, ntabs, n, sel, false).back)) {
+        if !prep && (nav.search || hub::search_clicked(nav, hub::layout(ctx.view, ntabs, n, sel, false, None).back)) {
             self.sfx(ctx, "confirm");
             return Some(State::NameEntry { purpose: NamePurpose::Search(SearchIn::Shop { tab, sel }), text: String::new(), sel: 0 });
         }
-        let input = hub::input(nav, ctx.view, ntabs, rel, n, &mut sel, prep);
-        let side = match input {
-            hub::Input::Left(k) => Some((k, -1)),
-            hub::Input::Right(k) => Some((k, 1)),
-            _ => None,
-        };
-        if let Some((k, dir)) = side {
-            if k < n && shop::row_uses_sides(tab, full(k)) {
-                self.shop_act(ctx, tab, full(k), dir);
-            } else {
-                rel = (rel as i32 + dir).rem_euclid(ntabs as i32) as usize;
-                tab = book.start + rel;
-                sel = 0;
-                self.sfx(ctx, "cursor");
-            }
+        let grid = shop::grid(&self.meta, &self.profile, &self.lang, &ctx.atlas, tab);
+        let input = hub::input(nav, ctx.view, ntabs, rel, n, &mut sel, prep, grid.as_ref());
+        if let hub::Input::Left(_) | hub::Input::Right(_) = input {
+            let dir = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
+            rel = (rel as i32 + dir).rem_euclid(ntabs as i32) as usize;
+            tab = book.start + rel;
+            sel = 0;
+            self.sfx(ctx, "cursor");
             return Some(make(tab, sel));
         }
         match input {
@@ -2638,7 +2632,7 @@ impl Game {
         let code = self.cloud_code.as_ref().filter(|c| ctx.real_time < c.1).map(|c| c.0.clone());
         let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), code.as_deref());
         let n = rows.len();
-        let input = hub::input(nav, ctx.view, ntabs, tab - range.start, n, &mut sel, false);
+        let input = hub::input(nav, ctx.view, ntabs, tab - range.start, n, &mut sel, false, None);
         if !matches!(input, hub::Input::None | hub::Input::Pick(_)) {
             armed = false;
         }
@@ -2814,7 +2808,7 @@ impl Game {
         }
         let n = controls::RESET + 1;
         let mut wait = None;
-        match hub::input(nav, ctx.view, controls::TABS.len(), tab, n, &mut sel, false) {
+        match hub::input(nav, ctx.view, controls::TABS.len(), tab, n, &mut sel, false, None) {
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
                 let sel = menus::OPTIONS.iter().position(|o| *o == Opt::Controls).unwrap_or(0);
@@ -3246,7 +3240,7 @@ impl Game {
         let n = self.score_rows(ctx, tab, stage, players).0.len();
         // solo, puis coop a 2, 3 ou 4
         let step_players = |p: usize, d: i32| (p as i32 - 1 + d).rem_euclid(scores::MAX_PLAYERS as i32) as usize + 1;
-        let input = hub::input(nav, ctx.view, scores::TABS.len(), tab, n, &mut sel, false);
+        let input = hub::input(nav, ctx.view, scores::TABS.len(), tab, n, &mut sel, false, None);
         let head = scores::head(tab);
         match input {
             hub::Input::Back => {
@@ -3366,9 +3360,13 @@ impl Game {
         } else {
             title.to_string()
         };
-        hub::draw(list, ctx, &title, corner, &tabs, tab, &rows, sel, detail, lang.get("ui.back"), go_btn);
+        let grid = match self.state {
+            State::Prep { tab, .. } => shop::grid(&self.meta, &self.profile, lang, &ctx.atlas, tab),
+            _ => None,
+        };
+        hub::draw(list, ctx, &title, corner, &tabs, tab, &rows, sel, detail, lang.get("ui.back"), go_btn, grid.as_ref());
         if matches!(self.state, State::Shop { .. }) {
-            hub::draw_search(list, ctx, lang.get("ui.search"), hub::layout(ctx.view, tabs.len(), rows.len(), sel, false).back);
+            hub::draw_search(list, ctx, lang.get("ui.search"), hub::layout(ctx.view, tabs.len(), rows.len(), sel, false, None).back);
         }
         if let (State::Records { tab: 0, .. }, Some((k, t0))) = (&self.state, self.beast) {
             self.draw_beast(ctx, list, k, (ctx.real_time - t0) as f32);
@@ -4744,18 +4742,55 @@ impl Game {
             let f = atlas.frame(anim, t);
             let mut pos = p - Vec2::new(0.0, pk.z[i].round());
             if k.is_special() {
-                // objet rare : flotte et brille
-                pos.y -= (3.0 + 2.0 * (rt * 4.0 + i as f32).sin()).round();
-                let glow = 0.35 + 0.3 * (rt * 6.0).sin();
+                // objet rare (1.1.0 : plus gros, a sa couleur) : halo au sol, onde, colonne de lumiere,
+                // etincelles qui montent ; il flotte et brille. Filet : vert, fee : rose, medaillon : glace.
+                let col = match k {
+                    PickupKind::Magnet => [0.55, 1.0, 0.45],
+                    PickupKind::Fairy => [1.0, 0.55, 0.9],
+                    _ => [0.5, 0.85, 1.0],
+                };
+                let ground = pos;
+                pos.y -= (4.0 + 2.0 * (rt * 4.0 + i as f32).sin()).round();
+                let pulse = 0.5 + 0.5 * (rt * 5.0 + i as f32).sin();
                 // petite fee du Grand Envol (un coeur) : plus petite que la fee du decor
-                let base = Params::default().scale(Vec2::splat(if pk.value[i] > 0 { 0.75 } else { 1.0 }));
+                let sc = if pk.value[i] > 0 { 1.0 } else { 1.5 };
+                list.set(Space::World, Blend::Add);
+                // halo ovale au sol, trois couches
+                for (r, a) in [(16.0, 0.22), (11.0, 0.3), (6.0, 0.4)] {
+                    let r = r * sc / 1.5 * (0.9 + 0.1 * pulse);
+                    let n = (r * 0.5).ceil() as i32;
+                    for dy in -n..=n {
+                        let hw = (r * (1.0 - (dy as f32 / (r * 0.5)).powi(2)).max(0.0).sqrt()).round();
+                        if hw > 0.0 {
+                            list.rect(&white, Vec2::new((ground.x - hw).round(), ground.y.round() + dy as f32), Vec2::new(hw * 2.0, 1.0), [col[0], col[1], col[2], a]);
+                        }
+                    }
+                }
+                // onde qui s'elargit toutes les 1,2 s
+                let wave = ((rt + i as f32 * 0.3) / 1.2).fract();
+                let wr = 6.0 + 16.0 * wave;
+                for j in 0..28 {
+                    let ang = j as f32 * TAU / 28.0;
+                    let q = ground + Vec2::new(ang.cos() * wr, ang.sin() * wr * 0.45);
+                    list.rect(&white, q.round(), Vec2::splat(2.0), [col[0], col[1], col[2], 0.9 * (1.0 - wave)]);
+                }
+                // colonne de lumiere au-dessus de l'objet
+                let top = pos.y - f.h as f32 * sc;
+                for s in 0..10 {
+                    let y = top - s as f32 * 4.0;
+                    list.rect(&white, Vec2::new((pos.x - 3.0).round(), y.round()), Vec2::new(6.0, 4.0), [col[0], col[1], col[2], (0.4 - s as f32 * 0.035) * (0.6 + 0.4 * pulse)]);
+                }
+                list.set(Space::World, Blend::Alpha);
+                let base = Params::default().scale(Vec2::splat(sc));
                 list.frame(f, pos, &base);
                 list.set(Space::World, Blend::Add);
-                list.frame(f, pos, &base.color([1.0, 1.0, 0.8, glow]));
-                for s in 0..3 {
-                    let a = rt * 3.0 + s as f32 * TAU / 3.0;
-                    let q = pos - Vec2::new(0.0, f.h as f32 * 0.5) + Vec2::new(a.cos() * 11.0, a.sin() * 5.0);
-                    list.rect(&white, q.round(), Vec2::ONE, [1.0, 1.0, 0.7, 0.9]);
+                list.frame(f, pos, &base.color([col[0], col[1], col[2], 0.25 + 0.35 * pulse]));
+                // etincelles : montent en tournant et s'eteignent
+                for s in 0..5 {
+                    let life = (rt * 0.8 + s as f32 / 5.0 + i as f32 * 0.13).fract();
+                    let a = s as f32 * TAU / 5.0 + rt * 2.0;
+                    let q = ground + Vec2::new(a.cos() * 12.0 * sc / 1.5, -life * 30.0 + a.sin() * 3.0);
+                    list.rect(&white, q.round(), Vec2::splat(if life < 0.5 { 2.0 } else { 1.0 }), [1.0, 1.0, 0.85, 0.9 * (1.0 - life)]);
                 }
                 list.set(Space::World, Blend::Alpha);
                 continue;

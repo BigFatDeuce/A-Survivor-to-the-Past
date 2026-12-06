@@ -10,8 +10,8 @@
     dash: (speed: 300.0, duration: 0.15, cooldown: 2.0),
     weapon: "cane_of_somaria",
     weapon_sprite: "sword1",
-    // avantages : duree +15 %, croissance +10 %, recharge -8 % ; defauts : degats -10 %, lente, 5 coeurs
-    stats: [(Duration, 0.15), (Growth, 0.1), (Cooldown, -0.08), (Might, -0.1)],
+    // avantages : duree +15 %, experience +10 %, recharge -8 % ; defauts : degats -5 % ; 5 coeurs (1.1.0)
+    stats: [(Duration, 0.15), (Growth, 0.1), (Cooldown, -0.08), (Might, -0.05)],
     order: 4,
     unlock: Some(Bosses(5)),
     // 0.6.5 : sprite du Randomizer (Zelda), couleurs de ses palettes : gen_zspr_chars.py

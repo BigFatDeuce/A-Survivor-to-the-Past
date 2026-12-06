@@ -11,7 +11,8 @@
     weapon: "sword",
     weapon_sprite: "sword1",
     side_faces_left: true,
-    stats: [(Might, 0.2), (Luck, 0.1), (DashCooldown, 0.15)],
+    // avantages : degats +15 %, chance +10 % ; defauts : recharge du dash +15 % ; 6 coeurs (1.1.0)
+    stats: [(Might, 0.15), (Luck, 0.1), (DashCooldown, 0.15)],
     order: 1000,
     group: "rpg",
     unlock: Some(Shop(6500)),

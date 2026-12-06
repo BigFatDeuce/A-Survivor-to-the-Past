@@ -54,7 +54,7 @@ def write_pak(files, dest):
 LOADER = [
     ("link", "walk_side"), ("link", "idle_side"), ("link", "idle_down"),
     ("soldier_green", "walk_side"), ("octorok", "walk_side"), ("moblin", "walk_side"),
-    ("bobomb", "walk"), ("bobomb", "red"), ("ganon", "walk_side"), ("rupee_green", "0"),
+    ("bobomb", "walk_side"), ("bobomb", "red"), ("ganon", "walk_side"), ("rupee_green", "0"),
 ]
 
 
@@ -191,7 +191,7 @@ const horde = [
   { s: 'soldier_green.walk_side', off: 30, flip: false },
   { s: 'octorok.walk_side', off: 52, flip: true },
   { s: 'moblin.walk_side', off: 72, flip: false },
-  { s: 'bobomb.walk', off: 94, flip: false },
+  { s: 'bobomb.walk_side', off: 94, flip: true },
   { s: 'ganon.walk_side', off: 134, flip: false },
 ];
 horde.forEach((h, i) => { h.x = -30 - h.off; h.seed = i * 1.7; });
@@ -243,7 +243,7 @@ function frame(now) {
         flip = !flip;
         t = clock * 2 + h.seed;
       }
-      const name = h.s === 'bobomb.walk' && Math.floor(clock * 4 + h.seed) % 6 === 0 ? 'bobomb.red' : h.s;
+      const name = h.s === 'bobomb.walk_side' && Math.floor(clock * 4 + h.seed) % 6 === 0 ? 'bobomb.red' : h.s;
       const hop = after < 0 ? Math.abs(Math.sin(clock * 9 + h.seed)) * 1.5 : 0;
       spr(name, t, h.x, GY - hop, flip);
       if (after >= 0.15 && after < 1.4 && !failed) bang(h.x, GY - 30 - (h.s.startsWith('ganon') ? 14 : 0));

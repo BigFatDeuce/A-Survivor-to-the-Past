@@ -11,8 +11,8 @@
     dash: (speed: 330.0, duration: 0.15, cooldown: 1.7),
     weapon: "sword",
     weapon_sprite: "sword1",
-    // avantages : degats +15 %, zone +10 % ; defaut : recharge +10 %
-    stats: [(Might, 0.15), (Area, 0.1), (Cooldown, 0.1)],
+    // avantages : degats +15 %, zone +10 % ; defauts : recharge +12 % ; 6 coeurs (1.1.0)
+    stats: [(Might, 0.15), (Area, 0.1), (Cooldown, 0.12)],
     order: 42,
     group: "screen",
     unlock: Some(Shop(100000)),

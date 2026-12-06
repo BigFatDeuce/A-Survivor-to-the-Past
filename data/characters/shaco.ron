@@ -6,15 +6,15 @@
     name: "Shaco",
     sprite: "shaco",
     side_faces_left: true,
-    max_hp: 40.0,
+    max_hp: 50.0,
     speed: 90.0,
     radius: 5.0,
     magnet: 36.0,
     dash: (speed: 360.0, duration: 0.15, cooldown: 1.5),
     weapon: "sword",
     weapon_sprite: "sword1",
-    // avantages : chance +20 %, vitesse +5 % ; defauts : 4 coeurs, degats -5 %
-    stats: [(Luck, 0.2), (MoveSpeed, 0.05), (Might, -0.05)],
+    // avantages : chance +30 %, marche +20 % ; defauts : degats -5 % ; 5 coeurs (1.1.0)
+    stats: [(Luck, 0.3), (MoveSpeed, 0.2), (Might, -0.05)],
     order: 22,
     group: "games",
     unlock: Some(Shop(3500)),

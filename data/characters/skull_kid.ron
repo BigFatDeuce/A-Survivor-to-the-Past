@@ -11,8 +11,8 @@
     dash: (speed: 330.0, duration: 0.15, cooldown: 1.7),
     weapon: "magic_powder",
     weapon_sprite: "sword1",
-    // avantages : chance +20 %, duree +15 % ; defauts : 5 coeurs, degats -5 %
-    stats: [(Luck, 0.2), (Duration, 0.15), (Might, -0.05)],
+    // avantages : chance +20 %, duree +20 % ; defauts : degats -5 % ; 5 coeurs (1.1.0)
+    stats: [(Luck, 0.2), (Duration, 0.2), (Might, -0.05)],
     order: 19,
     unlock: Some(Slain("mothula")),
 )
