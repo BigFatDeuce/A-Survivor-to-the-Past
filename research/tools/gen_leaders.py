@@ -5,7 +5,8 @@ rangees 1-3 : marche sud, est, nord, 8 images ; la marche ouest fournie etait le
 - Contours : le noir pur devient le gris tres fonce des sprites d'A Link to the Past (40, 40, 40).
 - Emperor : couleurs de l'empereur Hirohito en grand uniforme (photo fournie) : cheveux noirs, tunique bleu
   nuit, echarpe rose, lunettes cerclees d'or ; dorures, gants et sabre inchanges.
-- Taille : reduits sans flou (lignes / colonnes les plus redondantes retirees) a HEIGHT px de haut au repos.
+- Taille : reduits sans flou (lignes / colonnes les plus redondantes retirees, les details isoles comme les
+  yeux proteges) a HEIGHT px de haut au repos.
 Usage : python -I research/tools/gen_leaders.py .  ->  Derived - leaders.png + data/sprites/leaders.ron
 """
 import colorsys
@@ -80,10 +81,12 @@ def reduce(frames, num, den):
         fs = [np.moveaxis(f, ax, 0) for f in frames]
         n = fs[0].shape[0]
         k = n - round(n * num / den)
-        diff = [sum(int(((f[i, :, 3] > 0) != (f[i - 1, :, 3] > 0)).sum()
-                        + (np.abs(f[i, :, :3].astype(int) - f[i - 1, :, :3]).sum(-1) > 40).sum()) for f in fs)
-                for i in range(1, n)]
-        order = sorted(range(1, n - 1), key=lambda i: (diff[i - 1], abs(i - n / 2)))
+        def differ(f, i, j):
+            return ((f[i, :, 3] > 0) != (f[j, :, 3] > 0)) | (np.abs(f[i, :, :3].astype(int) - f[j, :, :3]).sum(-1) > 40)
+        # un detail present sur cette seule ligne (un oeil) ne doit pas disparaitre : il pese beaucoup plus
+        cost = {i: sum(int(differ(f, i, i - 1).sum() + 10 * (differ(f, i, i - 1) & differ(f, i, i + 1)).sum()) for f in fs)
+                for i in range(1, n - 1)}
+        order = sorted(range(1, n - 1), key=lambda i: (cost[i], abs(i - n / 2)))
         drop = []
         for gap in (3, 2, 1):
             for i in order:
@@ -95,12 +98,27 @@ def reduce(frames, num, den):
     return frames
 
 
+def adolf_eye(f):
+    """De face, l'oeil gauche touche la meche et se confond avec les cheveux : il passe un pixel vers le centre."""
+    f = f.copy()
+    dark = lambda x, y: f[y, x, 3] > 0 and int(f[y, x, :3].astype(int).sum()) < 130
+    skin = lambda x, y: f[y, x, 3] > 0 and f[y, x, 0] > 150
+    for y in range(6, 18):
+        if dark(18, y) and skin(19, y) and skin(20, y) and dark(21, y) and dark(18, y - 1):
+            f[y, 19] = f[y, 18]
+            f[y, 18] = f[y, 17]
+            break
+    return f
+
+
 def build(name):
     sheet, height = CHARS[name]
     img = np.array(Image.open(SRC / f"Custom - {sheet} (frames).png").convert("RGBA"))
     fix = (lambda f: soften(emperor(f))) if name == "emperor" else soften
     cell = lambda r, c: fix(img[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL])
     # repos + marche d'une direction ensemble : memes lignes retirees, meme echelle
+    if name == "adolf":
+        cell = (lambda c: lambda r, k: adolf_eye(c(r, k)) if r == 1 or (r, k) == (0, 0) else c(r, k))(cell)
     groups = {"down": [cell(0, 0)] + [cell(1, k) for k in range(8)],
               "side": [cell(0, 2)] + [cell(2, k) for k in range(8)],
               "up": [cell(0, 4)] + [cell(3, k) for k in range(8)]}

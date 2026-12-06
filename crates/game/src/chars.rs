@@ -31,6 +31,14 @@ pub fn page_roster(content: &Content, page: usize) -> Vec<String> {
     roster(content).into_iter().filter(|id| group_of(&content.characters[id]) == page).collect()
 }
 
+/// Personnages affiches : la page, ou (recherche en cours) tous ceux dont le nom contient la recherche.
+pub fn visible(content: &Content, lang: &Lang, page: usize, query: &str) -> Vec<String> {
+    if query.is_empty() {
+        return page_roster(content, page);
+    }
+    roster(content).into_iter().filter(|id| crate::menus::hit(&format!("{} {id}", name(lang, id)), query)).collect()
+}
+
 /// Page et rang d'un personnage.
 pub fn locate(content: &Content, id: &str) -> Option<(usize, usize)> {
     let page = group_of(content.characters.get(id)?);
@@ -281,8 +289,9 @@ pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
         })
         .collect();
     let by = GRID_TOP + fit as f32 * (cell.y + gap) + 6.0;
-    let bw = used.clamp(100.0, 160.0);
-    let back = (Vec2::new((m + (gw - bw) * 0.5).round(), by), Vec2::new(bw, 20.0));
+    let bw = used.clamp(100.0, 160.0).min(gw - crate::hub::SEARCH_W - 6.0);
+    // a droite : le bouton Rechercher (hub::search_button)
+    let back = (Vec2::new((m + (gw - bw - crate::hub::SEARCH_W - 6.0) * 0.5).round(), by), Vec2::new(bw, 20.0));
     let tw = used.clamp(160.0, gw);
     let tabs = (Vec2::new((m + (gw - tw) * 0.5).round(), GRID_TOP - 18.0), Vec2::new(tw, 15.0));
     let px = m + gw + 10.0;
@@ -457,8 +466,8 @@ fn arrow(list: &mut DrawList, white: &assetkit::meta::Frame, tip: Vec2, dir: f32
 #[allow(clippy::too_many_arguments)]
 /// `browse` : couleur regardee du personnage selectionne (pas encore achetee : grisee, avec son prix).
 /// `top` : premiere ligne visible de la grille ; `lock` : personnage valide, choix de sa couleur.
-pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta: &crate::meta::Meta, profile: &Profile, (page, sel, top, lock): (usize, usize, usize, bool), t: f32, browse: Option<usize>) {
-    let ids = &page_roster(content, page);
+pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta: &crate::meta::Meta, profile: &Profile, (page, sel, top, lock): (usize, usize, usize, bool), t: f32, browse: Option<usize>, query: &str) {
+    let ids = &visible(content, lang, page, query);
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -467,7 +476,7 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.55]);
     let l = grid_layout(view, ids.len(), follow(view, ids.len(), sel, top));
-    text(list, main, lang.get("ui.characters"), Vec2::new(view.x * 0.5, 8.0), 2.0, WHITE, Align::Center);
+    text(list, main, lang.get("ui.characters"), Vec2::new(view.x * 0.5, 3.0), 2.0, WHITE, Align::Center);
     let rt = ctx.real_time as f32;
     // univers : fleches aux deux bouts, nom et personnages debloques de la page
     let (tp, ts) = l.tabs;
@@ -482,7 +491,11 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     arrow(list, white, Vec2::new(tp.x + 5.0, mid), -1.0, if on { GOLD } else { SOFT });
     arrow(list, white, Vec2::new(tp.x + ts.x - 5.0, mid), 1.0, if on { GOLD } else { SOFT });
     let open_n = ids.iter().filter(|id| unlocked(content, &content.characters[*id], profile)).count();
-    let label = format!("{} ({open_n}/{})", lang.get(&format!("group.{}", GROUPS[page.min(GROUPS.len() - 1)])), ids.len());
+    let label = if query.is_empty() {
+        format!("{} ({open_n}/{})", lang.get(&format!("group.{}", GROUPS[page.min(GROUPS.len() - 1)])), ids.len())
+    } else {
+        format!("{} : {query} ({open_n}/{})", lang.get("ui.search"), ids.len())
+    };
     text(list, main, &label, Vec2::new(tp.x + ts.x * 0.5, crate::hud::mid_y(main, tp.y, ts.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
     // grille : chaque personnage de face ; celui sous le curseur marche
     for (j, &(p, s)) in l.cells.iter().enumerate() {
@@ -534,6 +547,7 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     list.probe_panel(bp, bs, "retour");
     let ty = crate::hud::mid_y(main, bp.y, bs.y, 1.0);
     text(list, main, lang.get("ui.back"), Vec2::new(bp.x + bs.x * 0.5, ty), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+    crate::hub::draw_search(list, ctx, lang.get("ui.search"), l.back);
 
     // fiche du personnage
     let (pp, ps) = l.panel;
@@ -550,7 +564,7 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     let big = main.measure(&title) as f32 * 2.0 <= w;
     let title = if open && profile.new_chars.contains(id) { crate::hud::hl_new(&title) } else { title };
     let tsc = if big { 2.0 } else { 1.0 };
-    text(list, main, &title, Vec2::new(pp.x + ps.x * 0.5, pp.y + 3.0 + if big { 0.0 } else { 6.0 }), tsc, if open { GOLD } else { DIMMED }, Align::Center);
+    text(list, main, &title, Vec2::new(pp.x + ps.x * 0.5, pp.y + 2.0 + if big { 0.0 } else { 6.0 }), tsc, if open { GOLD } else { DIMMED }, Align::Center);
     let (bp, bsize, sc) = portrait_box(&l);
     let (bw, bh) = (bsize.x, bsize.y);
     list.rect(white, bp, bsize, [0.0, 0.0, 0.0, 0.35]);

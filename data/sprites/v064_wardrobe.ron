@@ -16,34 +16,6 @@
                 },
             },
         ),
-        // link_adult_goron : link_adult recolorie (gen_wardrobe_v064.py)
-        (
-            source: "Derived - link_adult_goron.png",
-            sprites: {
-                "link_adult_goron": {
-                    "idle_down": (frames: [(0, 0, 18, 31)], pivot: (0, -1), align: Bottom),
-                    "walk_down": (frames: [(19, 0, 18, 31), (38, 0, 18, 31), (57, 0, 18, 31), (76, 0, 18, 31), (95, 0, 18, 31), (114, 0, 18, 31)], fps: 10, pivot: (0, -1), align: Bottom),
-                    "idle_side": (frames: [(133, 1, 28, 30)], pivot: (0, -1), align: Bottom),
-                    "walk_side": (frames: [(191, 1, 28, 30), (220, 1, 28, 30), (249, 1, 28, 30), (278, 1, 28, 30), (307, 1, 28, 30)], fps: 10, pivot: (0, -1), align: Bottom),
-                    "idle_up": (frames: [(336, 0, 18, 31)], pivot: (0, -1), align: Bottom),
-                    "walk_up": (frames: [(355, 0, 18, 31), (374, 0, 18, 31), (393, 0, 18, 31), (412, 0, 18, 31), (431, 0, 18, 31), (450, 0, 18, 31)], fps: 10, pivot: (0, -1), align: Bottom),
-                },
-            },
-        ),
-        // link_adult_zora : link_adult recolorie (gen_wardrobe_v064.py)
-        (
-            source: "Derived - link_adult_zora.png",
-            sprites: {
-                "link_adult_zora": {
-                    "idle_down": (frames: [(0, 0, 18, 31)], pivot: (0, -1), align: Bottom),
-                    "walk_down": (frames: [(19, 0, 18, 31), (38, 0, 18, 31), (57, 0, 18, 31), (76, 0, 18, 31), (95, 0, 18, 31), (114, 0, 18, 31)], fps: 10, pivot: (0, -1), align: Bottom),
-                    "idle_side": (frames: [(133, 1, 28, 30)], pivot: (0, -1), align: Bottom),
-                    "walk_side": (frames: [(191, 1, 28, 30), (220, 1, 28, 30), (249, 1, 28, 30), (278, 1, 28, 30), (307, 1, 28, 30)], fps: 10, pivot: (0, -1), align: Bottom),
-                    "idle_up": (frames: [(336, 0, 18, 31)], pivot: (0, -1), align: Bottom),
-                    "walk_up": (frames: [(355, 0, 18, 31), (374, 0, 18, 31), (393, 0, 18, 31), (412, 0, 18, 31), (431, 0, 18, 31), (450, 0, 18, 31)], fps: 10, pivot: (0, -1), align: Bottom),
-                },
-            },
-        ),
         // toon_link_red : toon_link recolorie (gen_wardrobe_v064.py)
         (
             source: "Derived - toon_link_red.png",

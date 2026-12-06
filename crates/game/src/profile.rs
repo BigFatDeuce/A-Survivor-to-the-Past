@@ -316,6 +316,17 @@ impl Profile {
         if self.wardrobe.remove("zspr_bowsette_red") {
             self.wardrobe.insert("zspr_bowsette_red_skin".to_string());
         }
+        // 1.0.10 : Link adulte retire du jeu ; ses deux tenues achetees sont remboursees (3000 chacune)
+        for outfit in ["link_adult_goron", "link_adult_zora"] {
+            if self.wardrobe.remove(outfit) {
+                self.rupees += 3000;
+            }
+        }
+        if self.character == "link_adult" {
+            self.character.clear();
+        }
+        self.skins.remove("link_adult");
+        self.new_chars.remove("link_adult");
         self.version = VERSION;
     }
 
@@ -564,6 +575,17 @@ mod tests {
         p.wardrobe.insert("zspr_bowsette_red".into());
         p.migrate();
         assert!(p.wardrobe.contains("zspr_bowsette_red_skin") && !p.wardrobe.contains("zspr_bowsette_red"));
+    }
+
+    #[test]
+    fn adult_link_removed_and_outfits_refunded() {
+        let mut p = Profile { version: VERSION, rupees: 100, character: "link_adult".into(), ..Default::default() };
+        p.wardrobe.extend(["link_adult_goron".to_string(), "link_adult_zora".to_string(), "toon_link_red".to_string()]);
+        p.migrate();
+        assert_eq!(p.rupees, 6100);
+        assert!(p.character.is_empty() && p.wardrobe.len() == 1);
+        p.migrate();
+        assert_eq!(p.rupees, 6100);
     }
 
     /// Ancien profil unique repris dans le premier emplacement, puis plusieurs joueurs.

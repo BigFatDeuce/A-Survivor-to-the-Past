@@ -15,40 +15,16 @@ const SOFT: Color = rgb(210, 210, 236);
 const DIMMED: Color = rgb(120, 116, 140);
 const RED: Color = rgb(255, 120, 110);
 
-/// Avatars : personnages et monstres d'A Link to the Past deja presents dans l'atlas (sprite, animation).
-/// Jamais de boss. L'indice est enregistre dans le profil : on ajoute a la fin, on ne retire rien
-/// (0.9 : les deux boss d'origine, Hinox et Agahnim, remplaces sur place).
+/// Avatars : 30 PNJ d'A Link to the Past jamais utilises ailleurs, de face et sur une seule image (jamais animes) ;
+/// planche faite par research/tools/gen_avatars.py. L'indice est enregistre dans le profil : on garde 30 cases
+/// (1.0.10 : les monstres animes d'avant remplaces sur place).
 pub const AVATARS: [(&str, &str); 30] = [
-    ("link", "idle_down"),
-    ("fairy", "0"),
-    ("soldier_green", "walk_down"),
-    ("soldier_blue", "walk_down"),
-    ("archer", "walk_down"),
-    ("octorok", "walk_down"),
-    ("moblin", "walk_down"),
-    ("rope", "walk_down"),
-    ("rat", "walk_down"),
-    ("keese", "fly"),
-    ("crow", "idle"),
-    ("tektite", "idle"),
-    ("buzz_blob", "walk"),
-    ("popo", "walk"),
-    ("hardhat", "walk"),
-    ("stalfos", "walk_down"),
-    ("lynel", "walk_down"),
-    ("pikit", "idle"),
-    ("soldier_red", "walk_down"),
-    ("zora", "walk"),
-    ("eyegore", "walk_down"),
-    ("gibdo", "walk_down"),
-    ("zazak", "walk_down"),
-    ("pengator", "walk_down"),
-    ("kodongo", "walk_down"),
-    ("bari", "fly"),
-    ("ropa", "walk"),
-    ("zol", "walk"),
-    ("snapdragon", "walk"),
-    ("vulture", "fly"),
+    ("avatar_00", "idle"), ("avatar_01", "idle"), ("avatar_02", "idle"), ("avatar_03", "idle"), ("avatar_04", "idle"),
+    ("avatar_05", "idle"), ("avatar_06", "idle"), ("avatar_07", "idle"), ("avatar_08", "idle"), ("avatar_09", "idle"),
+    ("avatar_10", "idle"), ("avatar_11", "idle"), ("avatar_12", "idle"), ("avatar_13", "idle"), ("avatar_14", "idle"),
+    ("avatar_15", "idle"), ("avatar_16", "idle"), ("avatar_17", "idle"), ("avatar_18", "idle"), ("avatar_19", "idle"),
+    ("avatar_20", "idle"), ("avatar_21", "idle"), ("avatar_22", "idle"), ("avatar_23", "idle"), ("avatar_24", "idle"),
+    ("avatar_25", "idle"), ("avatar_26", "idle"), ("avatar_27", "idle"), ("avatar_28", "idle"), ("avatar_29", "idle"),
 ];
 
 /// Taille d'un humain (Link) en pixels du jeu : reference des echelles d'avatars.
@@ -678,7 +654,6 @@ mod tests {
         assert!(avatar_scale(rat, 72.0) * 16.0 < avatar_scale(link, 72.0) * 24.0);
         // petite icone : reduction commune
         assert!(avatar_scale(rat, 16.0) * 16.0 < avatar_scale(link, 16.0) * 24.0 + 0.01);
-        assert_eq!(AVATARS.iter().filter(|a| a.0 == "agahnim" || a.0 == "hinox").count(), 0);
     }
 
     /// Grille : haut / bas bouclent dans la meme colonne, chaque case dans l'ecran.

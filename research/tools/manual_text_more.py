@@ -204,7 +204,7 @@ T_MORE = {
         evos_cols=("Waffe", "Gegenstand", "Evolution"),
         ch_chars="6. Figuren",
         chars_intro="Jede Figur hat Stärken, Schwächen und eine Startwaffe. Die anderen schaltest du beim Spielen frei. "
-                    "Hier sind 20 der 374 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
+                    "Hier sind 20 der 375 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
                     "Randomizer sind nach Universum sortiert (Links / Rechts auf dem Namen des Universums, über dem "
                     "Raster): einige werden durch Leistungen freigeschaltet, die übrigen im Laden gekauft (Reiter "
                     "Figuren), wie die Gruppe aus *Clair Obscur: Expedition 33*.",
@@ -500,7 +500,7 @@ T_MORE = {
         evos_cols=("Arma", "Objeto", "Evolución"),
         ch_chars="6. Personajes",
         chars_intro="Cada personaje tiene puntos fuertes, puntos débiles y un arma inicial. Los demás se desbloquean "
-                    "jugando. Aquí tienes 20 de los 374 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
+                    "jugando. Aquí tienes 20 de los 375 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
                     "Randomizer, están ordenados por universo (Izquierda / Derecha sobre el nombre del universo, encima de "
                     "la cuadrícula): algunos se desbloquean con hazañas, el resto se compra en la tienda (pestaña "
                     "Personajes), como el grupo de *Clair Obscur: Expedition 33*.",
@@ -797,7 +797,7 @@ T_MORE = {
         evos_cols=("Arma", "Oggetto", "Evoluzione"),
         ch_chars="6. Personaggi",
         chars_intro="Ogni personaggio ha punti di forza, punti deboli e un'arma iniziale. Gli altri si sbloccano giocando. "
-                    "Ecco 20 dei 374 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
+                    "Ecco 20 dei 375 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
                     "ordinati per universo (Sinistra / Destra sul nome dell'universo, sopra la griglia): alcuni si "
                     "sbloccano con delle imprese, gli altri si comprano nel negozio (scheda Personaggi), come il gruppo "
                     "di *Clair Obscur: Expedition 33*.",
@@ -1092,7 +1092,7 @@ T_MORE = {
         evos_cols=("Arma", "Item", "Evolução"),
         ch_chars="6. Personagens",
         chars_intro="Cada personagem tem pontos fortes, pontos fracos e uma arma inicial. Os outros são desbloqueados "
-                    "jogando. Aqui estão 20 dos 374 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
+                    "jogando. Aqui estão 20 dos 375 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
                     "Randomizer, estão organizados por universo (Esquerda / Direita no nome do universo, acima da grade): "
                     "alguns são desbloqueados por façanhas, o resto é comprado na loja (aba Personagens), como o grupo de "
                     "*Clair Obscur: Expedition 33*.",
@@ -1376,7 +1376,7 @@ T_MORE = {
         evos_cols=("ぶき", "アイテム", "しんか"),
         ch_chars="6. キャラクター",
         chars_intro="キャラクターには、それぞれ長所、短所、最初の武器があります。ほかのキャラクターは遊ぶうちに解放され"
-                    "ます。ここでは374人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
+                    "ます。ここでは375人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
                     "スプライトから300以上のキャラクターが世界ごとに並んでいます(表の上の世界名で左右)。実績で解放される"
                     "ものもあれば、ショップ(キャラ タブ)で買うものもあります。*Clair Obscur: Expedition 33* の一行も"
                     "そのひとつです。",

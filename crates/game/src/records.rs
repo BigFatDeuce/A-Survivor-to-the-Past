@@ -165,6 +165,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                     icon: Some(vis.enemies[k].pick(FACE_DOWN, 0.0, false).0),
                     icon_dim: n == 0,
                     label: if n > 0 { lang.get(&format!("enemy.{id}")).to_string() } else { "???".into() },
+                    key: String::new(),
                     value: n.to_string(),
                     value_color: Some(if n > 0 { GREEN } else { DIMMED }),
                     dim: n == 0,
@@ -190,6 +191,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                     icon: Some(vis.weapons[k].icon),
                     icon_dim: !known,
                     label: if known { lang.get(&format!("weapon.{id}.name")).to_string() } else { "???".into() },
+                    key: String::new(),
                     value: if w.evolved && known { lang.get("ui.evolution").to_string() } else { n.to_string() },
                     value_color: Some(if !known {
                         DIMMED
@@ -237,6 +239,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                     icon: Some(vis.passives[k]),
                     icon_dim: n == 0,
                     label: if n > 0 { lang.get(&format!("passive.{id}.name")).to_string() } else { "???".into() },
+                    key: String::new(),
                     value: n.to_string(),
                     value_color: Some(if n > 0 { crate::hud::GOLD } else { DIMMED }),
                     dim: n == 0,

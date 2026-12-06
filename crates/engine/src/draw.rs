@@ -142,6 +142,7 @@ impl DrawList {
             let p = Params { color: col, scale: Vec2::splat(scale), ..Default::default() };
             let mut x = x0 + off;
             let mut first = true;
+            let mut joined = false; // la lettre precedente est collee a celle-ci
             // balises de mise en valeur (caracteres de controle) : invisibles ici
             for c in s.chars().filter(|c| !c.is_control()) {
                 if !first {
@@ -150,11 +151,19 @@ impl DrawList {
                 first = false;
                 match font.glyph(c) {
                     Some(g) => {
-                        let f = Frame { x: g.x, y: g.y, w: g.w, h: g.h, px: 0, py: 0 };
-                        self.push(instance(&f, Vec2::new(x, pos.y + off + g.oy as f32 * scale), &p));
+                        // ombre : les colonnes que la lettre precedente recouvre deja (espacement negatif) sont
+                        // sautees, sinon les deux ombres translucides s'additionnent en un pixel plus fonce
+                        let trim = if off > 0.0 && joined { ((-font.spacing).max(0) as u16).min(g.w) } else { 0 };
+                        let f = Frame { x: g.x + trim, y: g.y, w: g.w - trim, h: g.h, px: 0, py: 0 };
+                        let at = Vec2::new(x + trim as f32 * scale, pos.y + off + g.oy as f32 * scale);
+                        self.push(instance(&f, at, &p));
                         x += g.w as f32 * scale;
+                        joined = true;
                     }
-                    None => x += font.space as f32 * scale,
+                    None => {
+                        x += font.space as f32 * scale;
+                        joined = false;
+                    }
                 }
             }
         }

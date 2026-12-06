@@ -61,7 +61,7 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
         Family::new("figurines", "icon_vaati_jar", [5, 25, bestiary], n(p.figurines.len())),
         Family::new("relics", "icon_pendant_power", [3, 8, n(meta.relics.len())], n(p.relics.len())),
         // tenues decrites dans meta.ron (pas les centaines de couleurs ajoutees en 0.7.1)
-        Family::new("wardrobe", "icon_green_mail", [1, 6, n(meta.wardrobe.iter().filter(|w| !w.auto).count())], n(p.wardrobe.len())),
+        Family::new("wardrobe", "icon_green_mail", [1, 4, n(meta.wardrobe.iter().filter(|w| !w.auto).count())], n(p.wardrobe.len())),
         Family::new("titles", "icon_fairy", [1, 2, n(meta.titles.len())], n(p.title as usize)),
         Family::new("banked", "icon_rupees", [5_000, 50_000, 500_000], t.banked),
         Family::new("chests", "icon_small_key", [25, 250, 1_000], n(t.chests as usize)),
@@ -115,6 +115,7 @@ pub fn rows(content: &Content, meta: &Meta, atlas: &Atlas, p: &Profile, lang: &L
                 icon: atlas.find(f.icon, "0").or_else(|| atlas.find("icon_crystal", "0")),
                 icon_dim: !ok,
                 label: format!("{} - {}", lang.get(&format!("trophy.{}", f.id)), lang.get(TIER_KEYS[r])),
+                key: String::new(),
                 label_color: ok.then_some(TIER_COLORS[r]),
                 value: if ok { String::new() } else { format!("{} / {}", amount(f, f.value.min(goal)), amount(f, goal)) },
                 value_color: Some(crate::hub::DIMMED),

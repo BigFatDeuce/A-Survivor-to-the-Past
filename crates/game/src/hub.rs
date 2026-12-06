@@ -26,6 +26,8 @@ pub struct Row {
     /// Icone assombrie (pas encore obtenue).
     pub icon_dim: bool,
     pub label: String,
+    /// Mots en plus pour la recherche (garde-robe : le personnage).
+    pub key: String,
     pub value: String,
     pub value_color: Option<Color>,
     /// Couleur du libelle (classements : partie gagnee ou non), prioritaire sur la selection.
@@ -390,6 +392,28 @@ pub fn draw(
     }
     list.probe_panel(bp, bs, "retour");
     text(list, main, back, Vec2::new(bp.x + bs.x * 0.5, mid_y(main, bp.y, bs.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+}
+
+/// Bouton Rechercher, a droite de Retour (choix du personnage, Boutique).
+pub fn search_button(back: (Vec2, Vec2)) -> (Vec2, Vec2) {
+    (Vec2::new(back.0.x + back.1.x + 6.0, back.0.y), Vec2::new(SEARCH_W, back.1.y))
+}
+pub const SEARCH_W: f32 = 96.0;
+
+pub fn search_clicked(nav: &NavIn, back: (Vec2, Vec2)) -> bool {
+    let (p, s) = search_button(back);
+    nav.click && inside(nav.mouse, p, s)
+}
+
+/// Libelle avec la touche du clavier ou de la manette.
+pub fn draw_search(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec2)) {
+    let (p, s) = search_button(back);
+    let main = ctx.atlas.font("main");
+    let key = if ctx.input.last_device == engine::input::Device::Gamepad { "X" } else { "F" };
+    list.rect(&ctx.atlas.white, p, s, with_alpha(BACK, 0.75));
+    frame_rect(list, &ctx.atlas.white, p, s, with_alpha(GOLD, 0.35));
+    list.probe_panel(p, s, "recherche");
+    text(list, main, &format!("{label} ({key})"), Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, SOFT, Align::Center);
 }
 
 /// Cadre de selection bien visible : double bordure doree qui pulse, halo et coins marques.

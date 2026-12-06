@@ -1,0 +1,42 @@
+// Three-of-a-kind (Link's Awakening). Genere par research/tools/gen_three_of_a_kind.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - three_of_a_kind.png",
+            sprites: {
+                "three_of_a_kind": {
+                    "idle_down": (frames: [(0, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(0, 0, 17, 21), (18, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(0, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(0, 0, 17, 21), (18, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(0, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(0, 0, 17, 21), (18, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+                "three_of_a_kind_spade": {
+                    "idle_down": (frames: [(36, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(36, 0, 17, 21), (54, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(36, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(36, 0, 17, 21), (54, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(36, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(36, 0, 17, 21), (54, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+                "three_of_a_kind_diamond": {
+                    "idle_down": (frames: [(72, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(72, 0, 17, 21), (90, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(72, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(72, 0, 17, 21), (90, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(72, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(72, 0, 17, 21), (90, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+                "three_of_a_kind_club": {
+                    "idle_down": (frames: [(108, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(108, 0, 17, 21), (126, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(108, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(108, 0, 17, 21), (126, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(108, 0, 17, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(108, 0, 17, 21), (126, 0, 17, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

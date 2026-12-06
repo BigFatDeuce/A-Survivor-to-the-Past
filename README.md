@@ -16,7 +16,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 ## Highlights
 
 - **10 stages** from Hyrule Field to the Pyramid of Power, each with its own weather, music, mid-boss and boss — up to Agahnim and Ganon
-- **374 playable characters** across six universes, unlocked through feats or bought with red rupees
+- **375 playable characters** across six universes, unlocked through feats or bought with red rupees
 - **19 weapons**, the **Master Sword** and **13 passive items**, with their **fusions**
 - **Progression between runs**: Kakariko shop, Great Fairy blessings, relics, 4 difficulties and Ganon's seals
 - **Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op
@@ -93,7 +93,7 @@ The name of every sprite ripper and artist (Barack Obama, Mister Man, Nemau, Azt
 - **Bandai Namco**: *Pac-Man* (Clyde); **FromSoftware**: *Dark Souls* (Solaire of Astora)
 - **Microsoft**: *Conker* (Rare), *Ori* (Moon Studios), *King's Quest* (King Graham, Corona), *Warcraft* (Valeera, Blizzard)
 - **Nihon Falcom**: *Ys* (Adol, Yunica Tovah); **Taito**: *Lufia* (Selan, Dekar); **Marvelous**: *Harvest Moon* (Pete), *Contact* (Terry); **Sony Interactive Entertainment**: *Okage: Shadow King* (Stan); **Imagineer**: *Quest 64* (Brian); **Sunsoft**: *Blaster Master* (Jason Frudnick); **Valve**: *Team Fortress 2* (Pyro); **Kadokawa**: *Sword Art Online* (Asuna)
-- **Innersloth**: *Among Us* (Crewmate); **Sandfall Interactive**: *Clair Obscur: Expedition 33* (Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie)
+- **Innersloth**: *Among Us* (Crewmate); **Edmund McMillen**: *The Binding of Isaac* (Isaac); **Sandfall Interactive**: *Clair Obscur: Expedition 33* (Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie)
 - Independent games: *Celeste* (Madeline, Badeline: Maddy Makes Games), *Undertale* and *Deltarune* (Frisk, Susie: Toby Fox), *Hollow Knight* (Team Cherry), *Shovel Knight* (Plague Knight: Yacht Club Games), *Shantae* (Shantae, Rottytops: WayForward), *Super Meat Boy* (Team Meat), *Crypt of the NecroDancer* (Cadence: Brace Yourself Games), *A Hat in Time* (Hat Kid: Gears for Breakfast), *OneShot* (Niko: Future Cat), *Ty the Tasmanian Tiger* (Krome Studios), *Touhou Project* (Cirno, Marisa Kirisame, Momiji Inubashiri, Rumia: Team Shanghai Alice), *Homestar Runner* (Trogdor: The Brothers Chaps)
 - **Disney**: *Star Wars* (Porg Knight, Stormtrooper), *Marvel* (Deadpool), *The Simpsons* (Homer Simpson, Ned Flanders, Steamed Hams), *Gravity Falls* (Dipper, Gruncle Stan)
 - **Warner Bros. Discovery**: *Mortal Kombat* (Noob Saibot), *DC* (Batman), Cartoon Network (*The Powerpuff Girls*: Blossom, Bubbles, Buttercup; *Adventure Time*: Finn, Princess Bubblegum; *Steven Universe*: Garnet), Adult Swim (*Rick and Morty*: Rick; *Aqua Teen Hunger Force*: Ignignokt, Meatwad)

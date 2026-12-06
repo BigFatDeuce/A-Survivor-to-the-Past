@@ -1,6 +1,6 @@
 # Credits
 
-**A Survivor to the Past** is an unofficial fan game. All graphics, music and sound effects from *The Legend of Zelda* series (and Mario and Shy Guy, from the *Mario* series) belong to **Nintendo**. *Sonic the Hedgehog* belongs to **SEGA**, *Among Us* to **Innersloth**, Simon Belmont (*Castlevania*) to **Konami**, Shaco and Ashe (*League of Legends*) to **Riot Games**, Noob Saibot (*Mortal Kombat*) to **Warner Bros. Discovery**, the *Naruto* characters to **Masashi Kishimoto** and **Shueisha**, Vivi (*Final Fantasy IX*) to **Square Enix**, and the *Clair Obscur: Expedition 33* characters to **Sandfall Interactive**. This project is not affiliated with, sponsored or endorsed by any of these companies.
+**A Survivor to the Past** is an unofficial fan game. All graphics, music and sound effects from *The Legend of Zelda* series (and Mario and Shy Guy, from the *Mario* series) belong to **Nintendo**. *Sonic the Hedgehog* belongs to **SEGA**, *Among Us* to **Innersloth**, Simon Belmont (*Castlevania*) to **Konami**, Shaco and Ashe (*League of Legends*) to **Riot Games**, Noob Saibot (*Mortal Kombat*) to **Warner Bros. Discovery**, Isaac (*The Binding of Isaac*) to **Edmund McMillen**, the *Naruto* characters to **Masashi Kishimoto** and **Shueisha**, Vivi (*Final Fantasy IX*) to **Square Enix**, and the *Clair Obscur: Expedition 33* characters to **Sandfall Interactive**. This project is not affiliated with, sponsored or endorsed by any of these companies.
 
 The sprite sheets used by the game were found on [The Spriters Resource](https://www.spriters-resource.com/). Many thanks to the people who ripped, edited or drew them. The names below are the ones written on each sheet; a sheet with no name on it is marked "not stated".
 
@@ -60,7 +60,6 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Sonic (Zelda Game Boy-style) | Sonic | Ragnarockerbunny (walk cycle by Blueblur64) |
 | Link (Zelda 1-style) | NES Link | Mister Mike |
 | Link's Awakening DX Link | Link's Awakening Link | Mister Mike |
-| Link (Chrono Trigger-style) | Adult Link | Oldskoolmario (shield and hair: Redfusion; edited from *Chrono Trigger* sprites) |
 | Deku Link (A Link to the Past-style) | Deku Link | amh1010 |
 | Shy Guy (A Link to the Past-style) | Shy Guy | yesilovenachos |
 | Toon Link (Mario & Luigi: Superstar Saga-style) | Toon Link | Oldskoolmario |
@@ -77,6 +76,8 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Stormtrooper (Star Wars) | Stormtrooper | pixel-art frames supplied by the game's author, cleaned by `research/tools/gen_stormtrooper.py` (inner holes filled, missing outline added, all black turned dark grey) |
 | Ashe (League of Legends) | Ashe | pixel-art frames supplied by the game's author, recolored to the character's colors and scaled to 7/8 by `research/tools/gen_ashe.py` |
 | Noob Saibot (Mortal Kombat) | Noob Saibot | pixel-art frames supplied by the game's author, turned black and dark grey (full mask, gloves, white eyes) by `research/tools/gen_noob.py` |
+| Isaac (The Binding of Isaac) | Isaac | SuperFlomm (sheet supplied by the game's author; head and body put together and shrunk to the game's size by `research/tools/gen_isaac.py`, six colours) |
+| Three-of-a-kind (Link's Awakening-style) | Three-of-a-kind | JulioTanaka (sheet supplied by the game's author, cut by `research/tools/gen_three_of_a_kind.py`, four suits) |
 | Sakura (Naruto, GBA sheet) | Sakura | amyrosesweetie (sheet supplied by the game's author, scaled to the anime heights by `research/tools/gen_naruto.py`) |
 | Naruto walk sheets | Naruto, Sasuke and his black outfit, Kakashi, Gaara, Rock Lee, Might Guy, Zabuza, Jiraiya, Konohamaru | not stated (sheets supplied by the game's author, scaled to the anime heights by `research/tools/gen_naruto.py`) |
 | Adolf, Joseph, Emperor (frames) | Adolf, Joseph, Emperor | pixel-art frames supplied by the game's author, outlines softened (Emperor recolored to Hirohito's dress uniform) and scaled down by `research/tools/gen_leaders.py` |
@@ -86,7 +87,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 ## Project files
 
 - `assets/source/Derived - *.png`: frames cut out of the sheets above and repacked by `research/tools/gen_chars.py`, `research/tools/gen_chars_v061.py` and `research/tools/gen_chars_v062.py`, so the walk cycles line up, item icons cut by `research/tools/gen_items_v062.py`, and the Frozen Lake props (ice floes and stakes cut out of the Dark World map, water removed) by `research/tools/gen_ice_props_v062.py`. The Flute bird, the Cucco and the Flute icon are cut by `research/tools/gen_flute.py` (Link removed from under the bird, the black box around the icon removed). The pixels are unchanged, with these exceptions: the Crewmate colors other than red are palette swaps using the colors of the original game; the shadows drawn under Sheik and Simon Belmont are removed (the game draws its own); the blue lantern and Vaati's Jar icons are hue shifts of the lantern and Gust Jar; Sheik's back and side poses are new drawings, added to a copy of the sheet (`assets/source/Custom - Sheik (Oldskoolmario, back and side added).png`).
-- Wardrobe outfits made by `research/tools/gen_wardrobe_v064.py` (`assets/source/Derived - <outfit>.png`): the drawings are the work of the authors credited above for each character (Adult Link: Oldskoolmario and Redfusion; NES Link: Mister Mike; Toon Link: Oldskoolmario; Mario: AquariusAlexx; Shy Guy: yesilovenachos; Sonic: Ragnarockerbunny and Blueblur64); only the colors were changed for this game (Goron and Zora tunics, green NES tunic, red and blue Toon Link, Mario in Luigi's colors, blue / green / yellow Shy Guy, Super Sonic). The NES Link red ring outfit and Bunny Link use the sheets' own colors.
+- Wardrobe outfits made by `research/tools/gen_wardrobe_v064.py` (`assets/source/Derived - <outfit>.png`): the drawings are the work of the authors credited above for each character (NES Link: Mister Mike; Toon Link: Oldskoolmario; Mario: AquariusAlexx; Shy Guy: yesilovenachos; Sonic: Ragnarockerbunny and Blueblur64); only the colors were changed for this game (green NES tunic, red and blue Toon Link, Mario in Luigi's colors, blue / green / yellow Shy Guy, Super Sonic). The NES Link red ring outfit and Bunny Link use the sheets' own colors.
 - The stage props, title screen background and logo were prepared for this project from Nintendo artwork.
 - The atlas in `assets/gen/` is built from all of the above by `tools/forge`.
 

@@ -51,8 +51,41 @@ pub struct NavIn {
     pub tab_next: bool,
     /// Couleur suivante du personnage (R, Y).
     pub skin: bool,
+    /// Recherche (F, X).
+    pub search: bool,
     /// Molette : lignes a faire defiler (positif = vers le bas de la liste).
     pub wheel: i32,
+}
+
+/// Recherche : minuscules sans accents ni balises.
+pub fn fold(s: &str) -> String {
+    s.chars()
+        .filter(|c| !c.is_control())
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'à' | 'â' | 'ä' | 'á' | 'ã' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' | 'í' | 'ì' => 'i',
+            'ô' | 'ö' | 'ó' | 'ò' | 'õ' => 'o',
+            'ù' | 'û' | 'ü' | 'ú' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            c => c,
+        })
+        .collect()
+}
+
+/// Le libelle contient la recherche (sans tenir compte des majuscules ni des accents).
+pub fn hit(label: &str, q: &str) -> bool {
+    fold(label).contains(&fold(q.trim()))
+}
+
+#[test]
+fn hit_ignores_case_and_accents() {
+    assert!(hit("Isaac isaac", "ISA"));
+    assert!(hit("Pokémon Pikachu", "pokemon"));
+    assert!(hit("\u{1}Zelda", "elda"));
+    assert!(!hit("Link", "xyz"));
 }
 
 /// Stick analogique transforme en appuis (avec repetition quand on le maintient).
@@ -128,6 +161,7 @@ impl Nav {
             tab_prev: i.action_pressed(b, "tab_prev"),
             tab_next: i.action_pressed(b, "tab_next"),
             skin: i.action_pressed(b, "skin"),
+            search: i.action_pressed(b, "search"),
             wheel: wheel as i32,
         }
     }

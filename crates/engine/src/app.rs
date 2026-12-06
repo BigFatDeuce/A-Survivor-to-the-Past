@@ -613,6 +613,10 @@ impl<G: Game> Running<G> {
                     break;
                 }
                 ctx.input.key_event(k, down, false);
+                // les lettres du script s'ecrivent aussi (saisie d'un nom, recherche)
+                if let Some(c) = format!("{k:?}").strip_prefix("Key").filter(|c| c.len() == 1 && down) {
+                    ctx.input.type_text(&c.to_lowercase());
+                }
                 rec.next_key += 1;
             }
             // le jeu peut remettre le volume (reglages) : on le recoupe

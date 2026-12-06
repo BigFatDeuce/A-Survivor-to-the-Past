@@ -458,6 +458,7 @@ impl Hud {
         let low = p.hp <= p.max_hp * 0.25 && p.alive;
         for i in 0..hearts {
             let hp_here = p.hp - i as f32 * 10.0;
+            // demi-coeur : le coeur encadre de la planche du HUD (l'ancien, etroit, paraissait ecrase)
             let id = if hp_here >= 10.0 {
                 vis.hud_heart[0]
             } else if hp_here >= 5.0 {

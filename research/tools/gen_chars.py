@@ -160,24 +160,6 @@ preview(rows, 'shy_guy')
 f, cs = pack('shy_guy', rows)
 sheets.append((f, [], [sprite_block('shy_guy', cs, 6)]))
 
-# --- Link adulte (style Chrono Trigger) : ombre au sol retiree (2 dernieres lignes) ---
-cht = 'Custom - Link (Chrono Trigger-Style).png'
-im = Image.open(os.path.join(SRC, cht)).convert('RGBA')
-bgs = [rgb('#395939'), rgb('#7B8A4A')]
-CX = [(2, 31), (31, 59), (59, 84), (84, 110), (110, 137), (137, 163), (163, 193)]
-SX = [(2, 31), (31, 58), (58, 90), (90, 127), (127, 156), (156, 191), (191, 228)]
-rows = {
-    'down': cells(im, [(a, 24, b, 61) for a, b in CX], bgs, 'center', cut=2),
-    'up': cells(im, [(a, 63, b, 99) for a, b in CX], bgs, 'center', cut=2),
-    'side': cells(im, [(a, 101, b, 138) for a, b in SX], bgs, 'right', cut=2),
-}
-for d in ('down', 'up'):
-    rows['walk_' + d] = rows[d][1:]
-rows['walk_side'] = rows['side'][2:]
-preview(rows, 'link_adult')
-f, cs = pack('link_adult', rows)
-sheets.append((f, [], [sprite_block('link_adult', cs, 10)]))
-
 # --- Link (Link's Awakening DX) : planche derivee (images retournees pour la marche) ---
 la = "Custom - Link's Awakening DX Link (walk).png"
 im = Image.open(os.path.join(SRC, la)).convert('RGBA')
@@ -193,7 +175,7 @@ sheets.append((f, [], [sprite_block('link_awakening', cs, 6)]))
 
 out = ['// Version 0.5 (suite) : personnages de AdditionalChars et Shadow Link (MoreSprites). Genere par',
        '// research/tools/gen_chars.py. Credits : Four Swords Adventures (rip de Vaati), Deku Link (amh1010),',
-       '// Shy Guy (yesilovenachos), Link adulte facon Chrono Trigger (Oldskoolmario, Redfusion) et',
+       '// Shy Guy (yesilovenachos) et',
        "// Link's Awakening (Mister Mike).",
        '(', '    sheets: [']
 for fname, tr, blocks in sheets:

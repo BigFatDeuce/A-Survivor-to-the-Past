@@ -18,8 +18,6 @@ OUT_RON = SPRITES / "v064_wardrobe.ron"
 # (tenue, sprite de base, [(teinte min, teinte max, nouvelle teinte, x saturation, x valeur)], decalage y des cadres)
 # teintes en degres ; plage qui passe par 0 si min > max
 RECOLORS = [
-    ("link_adult_goron", "link_adult", [(65, 170, 2, 1.0, 0.95)], 0),
-    ("link_adult_zora", "link_adult", [(65, 170, 215, 1.0, 1.0)], 0),
     ("toon_link_red", "toon_link", [(70, 165, 0, 1.0, 0.95)], 0),
     ("toon_link_blue", "toon_link", [(70, 165, 215, 1.0, 1.0)], 0),
 ]

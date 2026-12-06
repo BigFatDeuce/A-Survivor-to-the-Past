@@ -797,19 +797,13 @@ def to_pdf(src, pdf):
         sys.exit(f"PDF non cree : {pdf}")
 
 
-def check_overflow(src):
-    """La mise en page signale les pages qui debordent dans le titre du document (verifie a l'impression)."""
-    exe = next((p for p in BROWSERS if p.exists()), None)
-    profile = Path(tempfile.mkdtemp(prefix="astp_dom_"))
-    try:
-        r = subprocess.run([str(exe), "--headless", "--disable-gpu", f"--user-data-dir={profile}", "--virtual-time-budget=10000",
-                            "--dump-dom", src.resolve().as_uri()], capture_output=True, timeout=180)
-    finally:
-        shutil.rmtree(profile, ignore_errors=True)
-    dom = r.stdout.decode("utf-8", "replace")
-    m = re.search(r"<title>(.*?)</title>", dom)
-    pages = dom.count('class="page')
-    return (m.group(1) if m else ""), pages
+def check_overflow(pdf):
+    """La mise en page signale les pages qui debordent dans le titre du document, que le PDF garde ; renvoie
+    (titre, nombre de pages). (Le --dump-dom d'Edge ne renvoie rien : le lanceur rend la main aussitot.)"""
+    b = pdf.read_bytes()
+    m = re.search(rb"/Title *\((.*?)\)", b)
+    counts = [int(c) for c in re.findall(rb"/Count (\d+)", b)]
+    return (m.group(1).decode("latin-1") if m else ""), max(counts, default=0)
 
 
 def main():
@@ -830,11 +824,11 @@ def main():
         if img.exists():
             shutil.rmtree(img)
         src = build(lang, atlas)
-        title, pages = check_overflow(src)
-        if "DEBORDEMENT" in title:
-            print("ATTENTION :", title)
         pdf = OUT / f"A-Survivor-to-the-Past-{mt.T[lang]['file']}-{lang}.pdf"
         to_pdf(src, pdf)
+        title, pages = check_overflow(pdf)
+        if "DEBORDEMENT" in title:
+            print("ATTENTION :", title)
         print(f"ok : {pdf.relative_to(ROOT)} ({pages} pages)")
 
 

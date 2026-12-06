@@ -15,7 +15,7 @@
             sprites: {
                 // battements d'ailes : ouvertes, mi-closes, fermees, mi-closes
                 "mothula": { "fly": (frames: [(12, 26, 64, 32), (103, 30, 48, 32), (183, 28, 24, 32), (103, 30, 48, 32)], fps: 10, pivot: (0, -1), align: Bottom) },
-                "shot_moth_ring": { "0": (frames: [(234, 58, 12, 12)], pivot: (0, 0), align: Center) },
+                "shot_moth_ring": { "0": (frames: [(234, 58, 12, 12), (258, 58, 12, 12)], fps: 8, pivot: (0, 0), align: Center) },
             },
         ),
         (
@@ -61,7 +61,7 @@
                     "shadow": (frames: [(249, 190, 12, 6)], pivot: (0, 0), align: Center),
                 },
                 "lanmola_body": { "0": (frames: [(136, 232, 15, 15)], pivot: (0, -1), align: Bottom) },
-                "shot_rock": { "0": (frames: [(246, 142, 8, 8)], pivot: (0, 0), align: Center) },
+                "shot_rock": { "0": (frames: [(246, 142, 8, 8), (258, 142, 8, 8), (269, 142, 8, 8), (281, 143, 8, 8)], fps: 10, pivot: (0, 0), align: Center) },
             },
         ),
         (
@@ -89,7 +89,7 @@
                     "cast_side": (frames: [(672, 24, 30, 32)], pivot: (0, -1), align: Bottom),
                     "cast_up":   (frames: [(834, 24, 28, 31)], pivot: (0, -1), align: Bottom),
                 },
-                "shot_energy_ball": { "0": (frames: [(880, 544, 16, 16)], pivot: (0, 0), align: Center) },
+                "shot_energy_ball": { "0": (frames: [(880, 544, 16, 16), (904, 544, 16, 16)], fps: 10, pivot: (0, 0), align: Center) },
             },
         ),
         (
@@ -101,8 +101,8 @@
                     "walk_side": (frames: [(16, 520, 48, 41), (74, 521, 48, 40), (130, 520, 48, 41), (74, 521, 48, 40)], fps: 5, pivot: (0, -1), align: Bottom),
                     "walk_up":   (frames: [(16, 629, 43, 43), (69, 631, 43, 41), (124, 629, 43, 43), (69, 631, 43, 41)], fps: 5, pivot: (0, -1), align: Bottom),
                 },
-                "shot_fire_bat": { "0": (frames: [(297, 983, 28, 13)], pivot: (0, 0), align: Center) },
-                "shot_flame": { "0": (frames: [(482, 980, 14, 16)], pivot: (0, 0), align: Center) },
+                "shot_fire_bat": { "0": (frames: [(297, 983, 28, 13), (331, 984, 28, 10), (367, 984, 20, 12), (331, 984, 28, 10)], fps: 10, pivot: (0, 0), align: Center) },
+                "shot_flame": { "0": (frames: [(458, 983, 15, 13), (482, 980, 14, 16)], fps: 8, pivot: (0, 0), align: Center) },
             },
         ),
         (

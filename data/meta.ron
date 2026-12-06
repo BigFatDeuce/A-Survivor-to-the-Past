@@ -85,8 +85,6 @@
         (character: "link", sprite: "link_red",  icon: "icon_red_mail",  cost: 6000),
         // 0.6.4 : sans icone, la ligne montre la tenue elle-meme (recolorations : gen_wardrobe_v064.py)
         (character: "link",       sprite: "link_bunny",       cost: 4000),
-        (character: "link_adult", sprite: "link_adult_goron", cost: 3000),
-        (character: "link_adult", sprite: "link_adult_zora",  cost: 3000),
         (character: "toon_link",  sprite: "toon_link_red",    cost: 2500),
         (character: "toon_link",  sprite: "toon_link_blue",   cost: 2500),
     ],

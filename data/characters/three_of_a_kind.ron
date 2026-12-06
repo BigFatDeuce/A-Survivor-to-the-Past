@@ -1,0 +1,23 @@
+// Three-of-a-kind (Link's Awakening) : l'ennemi carte a jouer (coeur, pique, carreau, trefle). Part avec le
+// boomerang (des cartes lancees) ; chanceux et rapide, mais fragile.
+// Planche de JulioTanaka decoupee par research/tools/gen_three_of_a_kind.py (meme marche dans les 4 directions).
+(
+    name: "Three-of-a-kind",
+    sprite: "three_of_a_kind",
+    side_faces_left: false,
+    max_hp: 40.0,
+    speed: 92.0,
+    radius: 5.0,
+    magnet: 36.0,
+    dash: (speed: 340.0, duration: 0.15, cooldown: 1.5),
+    weapon: "boomerang",
+    weapon_sprite: "sword1",
+    // avantages : chance +25 %, vitesse de marche +5 % ; defaut : 4 coeurs
+    stats: [(Luck, 0.25), (MoveSpeed, 0.05)],
+    order: 27,
+    group: "games",
+    unlock: Some(Shop(2500)),
+    skins: [("three_of_a_kind", "heart"), ("three_of_a_kind_spade", "spade"), ("three_of_a_kind_diamond", "diamond"),
+            ("three_of_a_kind_club", "club")],
+    credit: "JulioTanaka",
+)

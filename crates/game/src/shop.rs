@@ -154,6 +154,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     icon: if witch { atlas.find("npc_witch", "0") } else { icon(atlas, &b.icon) },
                     icon_dim: !open && !owned,
                     label: if witch && !owned { crate::hud::hl_fusion(name) } else { name.to_string() },
+                    key: String::new(),
                     value: if owned { lang.get("ui.owned").to_string() } else { b.cost.to_string() },
                     value_color: Some(if owned {
                         GREEN
@@ -231,6 +232,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 rows.push(Row {
                     icon: icon(atlas, &w.icon).or_else(|| atlas.find(&w.sprite, "idle_down")),
                     label: wardrobe_label(lang, content, w),
+                    key: format!("{cname} {}", w.character),
                     value: if worn {
                         lang.get("ui.equipped").to_string()
                     } else if owned {
@@ -295,6 +297,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     icon_dim: !found && r.cost == 0,
                     // a vendre : nom et prix visibles avant l'achat
                     label: if found || r.cost > 0 { lang.get(&format!("relic.{}.name", r.id)).to_string() } else { "???".into() },
+                    key: String::new(),
                     value: if on {
                         lang.get("ui.equipped").to_string()
                     } else if found {

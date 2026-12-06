@@ -172,6 +172,14 @@ enum NamePurpose {
     Room,
     /// Code de liaison d'une sauvegarde en ligne (remplace le joueur actif).
     Link,
+    /// Recherche d'un personnage ou d'un article ; retour a l'ecran d'origine.
+    Search(SearchIn),
+}
+
+#[derive(Clone, Copy)]
+enum SearchIn {
+    Chars { page: usize, sel: usize },
+    Shop { tab: usize, sel: usize },
 }
 
 /// Longueur imposee d'un code a saisir (salle de coop, liaison), None pour un nom.
@@ -402,6 +410,9 @@ pub struct Game {
     proj_ends: Vec<usize>,
     /// Choix du personnage : premiere ligne visible de la grille ; personnage valide, choix de sa couleur.
     char_top: usize,
+    /// Recherche en cours dans le choix du personnage / la Boutique (vide : aucune).
+    char_query: String,
+    shop_query: String,
     char_lock: bool,
 }
 
@@ -568,6 +579,8 @@ impl Game {
             coop_chars: String::new(),
             proj_ends: Vec::new(),
             char_top: 0,
+            char_query: String::new(),
+            shop_query: String::new(),
             char_lock: false,
         };
         g.shot_hit = g
@@ -2396,9 +2409,16 @@ impl Game {
         let mut tab = if book.contains(&tab) { tab } else { book.start };
         let ntabs = book.len();
         let make = |tab, sel| if prep { State::Prep { tab, sel } } else { State::Shop { tab, sel } };
-        let (rows, _) = shop::rows(&self.meta, &self.content, &self.profile, &self.lang, &ctx.atlas, tab);
+        let q = if prep { String::new() } else { self.shop_query.clone() };
+        let (rows, _, map) = self.shop_rows(ctx, tab, &q);
         let n = rows.len();
+        // indice dans la liste complete de l'onglet
+        let full = |k: usize| map.get(k).copied().unwrap_or(usize::MAX);
         let mut rel = tab - book.start;
+        if !prep && (nav.search || hub::search_clicked(nav, hub::layout(ctx.view, ntabs, n, sel, false).back)) {
+            self.sfx(ctx, "confirm");
+            return Some(State::NameEntry { purpose: NamePurpose::Search(SearchIn::Shop { tab, sel }), text: String::new(), sel: 0 });
+        }
         let input = hub::input(nav, ctx.view, ntabs, rel, n, &mut sel, prep);
         let side = match input {
             hub::Input::Left(k) => Some((k, -1)),
@@ -2406,8 +2426,8 @@ impl Game {
             _ => None,
         };
         if let Some((k, dir)) = side {
-            if k < n && shop::row_uses_sides(tab, k) {
-                self.shop_act(ctx, tab, k, dir);
+            if k < n && shop::row_uses_sides(tab, full(k)) {
+                self.shop_act(ctx, tab, full(k), dir);
             } else {
                 rel = (rel as i32 + dir).rem_euclid(ntabs as i32) as usize;
                 tab = book.start + rel;
@@ -2417,6 +2437,12 @@ impl Game {
             return Some(make(tab, sel));
         }
         match input {
+            // recherche en cours : Retour la quitte
+            hub::Input::Back if !self.shop_query.is_empty() && !prep => {
+                self.sfx(ctx, "confirm");
+                self.shop_query.clear();
+                return Some(make(tab, 0));
+            }
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
                 return Some(if prep && self.coop.as_ref().is_some_and(|s| !s.is_host()) {
@@ -2451,12 +2477,12 @@ impl Game {
             // juke-box : une musique pas encore achetee s'ecoute d'abord en extrait ; un second appui l'achete
             hub::Input::Pick(k)
                 if tab == shop::TAB_JUKEBOX
-                    && self.meta.jukebox.get(k).is_some_and(|t| !shop::track_owned(t, &self.profile))
-                    && self.jukebox_try.map(|t| t.0) != Some(k) =>
+                    && self.meta.jukebox.get(full(k)).is_some_and(|t| !shop::track_owned(t, &self.profile))
+                    && self.jukebox_try.map(|t| t.0) != Some(full(k)) =>
             {
-                self.preview_track(ctx, k);
+                self.preview_track(ctx, full(k));
             }
-            hub::Input::Pick(k) => self.shop_act(ctx, tab, k, 0),
+            hub::Input::Pick(k) if k < n => self.shop_act(ctx, tab, full(k), 0),
             _ => {}
         }
         Some(make(tab, sel))
@@ -2923,6 +2949,8 @@ impl Game {
                     NamePurpose::Pseudo { stage, sel, .. } => State::Scores { tab: scores::MINE, sel, stage, players: 1 },
                     NamePurpose::Room => State::Coop { sel: 1 },
                     NamePurpose::Link => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false },
+                    NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharSelect { page, sel },
+                    NamePurpose::Search(SearchIn::Shop { tab, sel }) => State::Shop { tab, sel },
                     // creation du profil : obligatoire
                     NamePurpose::Setup => {
                         self.sfx(ctx, "error");
@@ -2934,6 +2962,13 @@ impl Game {
                 let name = text.trim().to_string();
                 if name.is_empty() || code_len(&purpose).is_some_and(|n| name.chars().count() != n) {
                     self.sfx(ctx, "error");
+                } else if let NamePurpose::Search(from) = purpose {
+                    if let Some(s) = self.search(ctx, from, &name) {
+                        self.sfx(ctx, "confirm");
+                        return s;
+                    }
+                    self.sfx(ctx, "error");
+                    self.toast("ui.search_none");
                 } else {
                     return self.name_done(ctx, purpose, name);
                 }
@@ -3023,9 +3058,44 @@ impl Game {
         State::Avatars { sel, setup }
     }
 
+    /// Affiche seulement les resultats : personnages de toutes les pages, articles de l'onglet (un onglet sans
+    /// resultat cede la place au premier qui en a). None : aucun resultat.
+    fn search(&mut self, ctx: &Ctx, from: SearchIn, q: &str) -> Option<State> {
+        match from {
+            SearchIn::Chars { page, .. } => {
+                if chars::visible(&self.content, &self.lang, page, q).is_empty() {
+                    return None;
+                }
+                self.char_query = q.to_string();
+                self.char_top = 0;
+                self.char_lock = false;
+                self.skin_browse = None;
+                Some(State::CharSelect { page, sel: 0 })
+            }
+            SearchIn::Shop { tab, .. } => {
+                let mut tabs = std::iter::once(tab).chain(shop::SHOP.filter(|&t| t != tab));
+                let t = tabs.find(|&t| !self.shop_rows(ctx, t, q).2.is_empty())?;
+                self.shop_query = q.to_string();
+                Some(State::Shop { tab: t, sel: 0 })
+            }
+        }
+    }
+
+    /// Lignes d'un onglet de la Boutique, filtrees par la recherche, et leur indice dans la liste complete.
+    fn shop_rows(&self, ctx: &Ctx, tab: usize, q: &str) -> (Vec<hub::Row>, Vec<String>, Vec<usize>) {
+        let (rows, details) = shop::rows(&self.meta, &self.content, &self.profile, &self.lang, &ctx.atlas, tab);
+        let map: Vec<usize> = (0..rows.len()).filter(|&k| q.is_empty() || crate::menus::hit(&format!("{} {}", rows[k].label, rows[k].key), q)).collect();
+        let rows = rows.into_iter().enumerate().filter(|(k, _)| map.contains(k)).map(|(_, r)| r).collect();
+        let details = details.into_iter().enumerate().filter(|(k, _)| map.contains(k)).map(|(_, d)| d).collect();
+        (rows, details, map)
+    }
+
     fn name_done(&mut self, ctx: &mut Ctx, purpose: NamePurpose, name: String) -> State {
         let root = ctx.root.clone();
         match purpose {
+            // traitee par update_name
+            NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharSelect { page, sel },
+            NamePurpose::Search(SearchIn::Shop { tab, sel }) => State::Shop { tab, sel },
             NamePurpose::Create(k) => {
                 self.profile.save(&root);
                 let p = Profile::fresh(k, &name, self.free_avatar(k));
@@ -3247,10 +3317,11 @@ impl Game {
         let lang = &self.lang;
         let (title, tabs, tab, sel, rows, details, corner) = match self.state {
             State::Shop { tab, sel } => {
-                let (r, mut d) = shop::rows(&self.meta, &self.content, &self.profile, lang, &ctx.atlas, tab);
+                let (r, mut d, map) = self.shop_rows(ctx, tab, &self.shop_query);
                 // juke-box : musique ecoutee en extrait, le second appui l'achete
                 if let (shop::TAB_JUKEBOX, Some((k, _))) = (tab, self.jukebox_try) {
-                    if let (Some(line), Some(t)) = (d.get_mut(k), self.meta.jukebox.get(k)) {
+                    let at = map.iter().position(|&i| i == k);
+                    if let (Some(line), Some(t)) = (at.and_then(|j| d.get_mut(j)), self.meta.jukebox.get(k)) {
                         *line = lang.get("ui.jukebox_confirm").replace("{n}", &t.cost.to_string());
                     }
                 }
@@ -3290,7 +3361,15 @@ impl Game {
             details.get(sel).map(|s| s.as_str()).unwrap_or("")
         };
         let go_btn = go.as_ref().map(|g| (g.0.as_str(), g.1.as_str()));
-        hub::draw(list, ctx, title, corner, &tabs, tab, &rows, sel, detail, lang.get("ui.back"), go_btn);
+        let title = if matches!(self.state, State::Shop { .. }) && !self.shop_query.is_empty() {
+            format!("{title} : {}", self.shop_query)
+        } else {
+            title.to_string()
+        };
+        hub::draw(list, ctx, &title, corner, &tabs, tab, &rows, sel, detail, lang.get("ui.back"), go_btn);
+        if matches!(self.state, State::Shop { .. }) {
+            hub::draw_search(list, ctx, lang.get("ui.search"), hub::layout(ctx.view, tabs.len(), rows.len(), sel, false).back);
+        }
         if let (State::Records { tab: 0, .. }, Some((k, t0))) = (&self.state, self.beast) {
             self.draw_beast(ctx, list, k, (ctx.real_time - t0) as f32);
         }
@@ -3607,8 +3686,12 @@ impl Game {
                     None => State::Title { sel },
                 }
             }
+            State::CharSelect { page, sel } if nav.search || hub::search_clicked(nav, chars::grid_layout(view, chars::visible(&self.content, &self.lang, page, &self.char_query).len(), self.char_top).back) => {
+                self.sfx(ctx, "confirm");
+                State::NameEntry { purpose: NamePurpose::Search(SearchIn::Chars { page, sel }), text: String::new(), sel: 0 }
+            }
             State::CharSelect { mut page, mut sel } => {
-                let n0 = chars::page_roster(&self.content, page).len();
+                let n0 = chars::visible(&self.content, &self.lang, page, &self.char_query).len();
                 let was_tabs = sel == n0 + 1;
                 let (pick, moved, turn) = if self.char_lock {
                     // choix de la couleur : la grille ne suit plus la souris ; clic sur le personnage ou le
@@ -3636,14 +3719,18 @@ impl Game {
                 let turn = if trigger != 0 { trigger } else { turn };
                 if turn != 0 {
                     // autre univers : le curseur reste sur le choix de l'univers, ou revient au premier personnage
-                    page = (page as i32 + turn).rem_euclid(chars::GROUPS.len() as i32) as usize;
+                    // une recherche en cours est quittee
+                    if self.char_query.is_empty() {
+                        page = (page as i32 + turn).rem_euclid(chars::GROUPS.len() as i32) as usize;
+                    }
+                    self.char_query.clear();
                     let n = chars::page_roster(&self.content, page).len();
                     sel = if trigger != 0 && !was_tabs && n > 0 { 0 } else { n + 1 };
                     self.char_top = 0;
                     self.char_lock = false;
                     self.sfx(ctx, "cursor");
                 }
-                let ids = chars::page_roster(&self.content, page);
+                let ids = chars::visible(&self.content, &self.lang, page, &self.char_query);
                 let n = ids.len();
                 // autre personnage : la couleur regardee (pas achetee) est oubliee
                 if moved || turn != 0 {
@@ -3690,6 +3777,13 @@ impl Game {
                     self.char_lock = false;
                     self.skin_browse = None;
                     State::CharSelect { page, sel }
+                } else if !self.char_query.is_empty() && (nav.back || matches!(pick, Some(k) if k == n)) {
+                    // Retour pendant une recherche : la page du personnage choisi
+                    self.sfx(ctx, "confirm");
+                    let (page, sel) = ids.get(sel).and_then(|id| chars::locate(&self.content, id)).unwrap_or((page, 0));
+                    self.char_query.clear();
+                    self.char_top = 0;
+                    State::CharSelect { page, sel }
                 } else if nav.back || matches!(pick, Some(k) if k >= n) {
                     self.sfx(ctx, "confirm");
                     self.char_lock = false;
@@ -3729,6 +3823,7 @@ impl Game {
                             self.sfx(ctx, "confirm");
                             self.char_lock = false;
                             self.skin_browse = None;
+                            self.char_query.clear();
                             self.opts.character = ids[k].clone();
                             if self.profile.character != ids[k] {
                                 self.profile.character = ids[k].clone();
@@ -3752,7 +3847,7 @@ impl Game {
                 }
             }
             State::SkinBuy { page, sel, skin, mut ans } => {
-                let ids = chars::page_roster(&self.content, page);
+                let ids = chars::visible(&self.content, &self.lang, page, &self.char_query);
                 let q = fairy_tip::question(ctx, &self.skin_question(&ids[sel], skin));
                 let (pick, moved) = q.input(nav, &mut ans);
                 if moved {
@@ -5064,22 +5159,15 @@ impl Game {
                 }
                 list.frame(f, pos - Vec2::new(0.0, s.z.round()), &prm);
             } else {
-                // lisibilite dans la foule : courte trainee, halo rouge qui pulse et contour sombre
-                let dir = s.vel.normalize_or_zero();
-                for k in 1..=2 {
-                    let q = pos - dir * (5.0 * k as f32);
-                    list.frame(f, q, &prm.color([1.0, 0.55, 0.45, 0.3 / k as f32]));
-                }
-                let beat = 0.5 + 0.5 * (rt * 10.0 + s.age * 3.0).sin();
-                list.set(Space::World, Blend::Add);
-                let halo = Params { scale: prm.scale * 1.7, ..prm }.flash([1.0, 0.25, 0.1], 1.0).color([1.0, 1.0, 1.0, 0.3 + 0.25 * beat]);
-                list.frame(f, pos, &halo);
-                list.set(Space::World, Blend::Alpha);
+                // lisibilite dans la foule : contour sombre et legere teinte qui fait le tour des couleurs en pulsant
+                let t = rt * 2.5 + s.age * 4.0;
+                let hue = [0.0, 2.1, 4.2].map(|o| 0.5 + 0.5 * (t + o).sin());
+                let beat = 0.5 + 0.5 * (t * 2.0).sin();
                 let edge = Params { flash: [0.25, 0.0, 0.05, 1.0], ..prm };
                 for d in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
                     list.frame(f, pos + d, &edge);
                 }
-                list.frame(f, pos, &prm);
+                list.frame(f, pos, &prm.flash(hue, 0.12 + 0.18 * beat));
             }
         }
 
@@ -5596,6 +5684,7 @@ impl Game {
                         NamePurpose::Pseudo { .. } => ("ui.name_pseudo", self.profile.avatar),
                         NamePurpose::Room => ("ui.coop.code", self.profile.avatar),
                         NamePurpose::Link => ("ui.cloud.code", self.profile.avatar),
+                        NamePurpose::Search(_) => ("ui.search", self.profile.avatar),
                     };
                     let pad = ctx.input.last_device == Device::Gamepad;
                     let hint = match (purpose, pad) {
@@ -5605,6 +5694,8 @@ impl Game {
                         (NamePurpose::Room, true) => "ui.coop.code_hint_pad",
                         (NamePurpose::Link, false) => "ui.cloud.code_hint",
                         (NamePurpose::Link, true) => "ui.coop.code_hint_pad",
+                        (NamePurpose::Search(_), _) if self.hub_toast.1 > 0.0 => "ui.search_none",
+                        (NamePurpose::Search(_), false) => "ui.search_hint",
                         (_, false) => "ui.name_hint",
                         (_, true) => "ui.name_hint_pad",
                     };
@@ -5612,14 +5703,14 @@ impl Game {
                 }
                 State::CharSelect { page, sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    let ids = chars::page_roster(&self.content, *page);
+                    let ids = chars::visible(&self.content, &self.lang, *page, &self.char_query);
                     let browse = self.skin_browse.as_ref().filter(|b| ids.get(*sel) == Some(&b.0)).map(|b| b.1);
-                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, self.char_lock), self.menu_t, browse);
+                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, self.char_lock), self.menu_t, browse, &self.char_query);
                 }
                 State::SkinBuy { page, sel, skin, ans } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, true), self.menu_t, Some(*skin));
-                    let ids = chars::page_roster(&self.content, *page);
+                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, true), self.menu_t, Some(*skin), &self.char_query);
+                    let ids = chars::visible(&self.content, &self.lang, *page, &self.char_query);
                     let q = fairy_tip::question(ctx, &self.skin_question(&ids[*sel], *skin));
                     q.draw(list, ctx, &white, [self.lang.get("ui.skin_no"), self.lang.get("ui.skin_yes")], *ans);
                 }

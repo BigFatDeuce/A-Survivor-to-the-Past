@@ -1,6 +1,6 @@
 // Version 0.5 (suite) : personnages de AdditionalChars et Shadow Link (MoreSprites). Genere par
 // research/tools/gen_chars.py. Credits : Four Swords Adventures (rip de Vaati), Deku Link (amh1010),
-// Shy Guy (yesilovenachos), Link adulte facon Chrono Trigger (Oldskoolmario, Redfusion) et
+// Shy Guy (yesilovenachos) et
 // Link's Awakening (Mister Mike).
 (
     sheets: [
@@ -14,19 +14,6 @@
                     "walk_side": (frames: [(86, 0, 20, 19), (107, 0, 20, 19), (128, 0, 20, 19), (149, 0, 20, 19)], fps: 8, pivot: (0, -1), align: Bottom),
                     "idle_up": (frames: [(170, 0, 12, 19)], pivot: (0, -1), align: Bottom),
                     "walk_up": (frames: [(183, 0, 12, 19), (196, 0, 12, 19), (209, 0, 12, 19), (222, 0, 12, 19)], fps: 8, pivot: (0, -1), align: Bottom),
-                },
-            },
-        ),
-        (
-            source: "Derived - link_adult.png",
-            sprites: {
-                "link_adult": {
-                    "idle_down": (frames: [(0, 0, 18, 31)], pivot: (0, -1), align: Bottom),
-                    "walk_down": (frames: [(19, 0, 18, 31), (38, 0, 18, 31), (57, 0, 18, 31), (76, 0, 18, 31), (95, 0, 18, 31), (114, 0, 18, 31)], fps: 10, pivot: (0, -1), align: Bottom),
-                    "idle_side": (frames: [(133, 1, 28, 30)], pivot: (0, -1), align: Bottom),
-                    "walk_side": (frames: [(191, 1, 28, 30), (220, 1, 28, 30), (249, 1, 28, 30), (278, 1, 28, 30), (307, 1, 28, 30)], fps: 10, pivot: (0, -1), align: Bottom),
-                    "idle_up": (frames: [(336, 0, 18, 31)], pivot: (0, -1), align: Bottom),
-                    "walk_up": (frames: [(355, 0, 18, 31), (374, 0, 18, 31), (393, 0, 18, 31), (412, 0, 18, 31), (431, 0, 18, 31), (450, 0, 18, 31)], fps: 10, pivot: (0, -1), align: Bottom),
                 },
             },
         ),

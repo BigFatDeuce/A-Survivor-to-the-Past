@@ -8,8 +8,8 @@ Trois dispositions :
   face, profil gauche, profil droit, dos ; 4 images de marche (la 1re sert de repos).
 
 Le fond de chaque planche (couleur unie de la case) devient transparent. Chaque animation est recadree sur
-sa boite commune (pieds poses), puis reduite sans flou (lignes / colonnes les plus redondantes retirees, les
-memes pour toutes les images d'une direction) a la taille du personnage dans l'anime : HEIGHT_CM x 0.152 px
+sa boite commune (pieds poses), puis reduite sans flou (lignes / colonnes les plus redondantes retirees, details isoles comme les yeux
+proteges, les memes pour toutes les images d'une direction) a la taille du personnage dans l'anime : HEIGHT_CM x 0.152 px
 (Naruto 145 cm -> 22 px, Kakashi 181 cm -> 28 px, Jiraiya 191 cm -> 29 px ; Link en fait 24).
 Tous les profils de base regardent a gauche (`side_faces_left`). Quand la planche donne aussi le profil droit
 (bandeau, sabre du bon cote), il sert de profil retourne (`*_side_flip`, range en miroir : le jeu le retourne).
@@ -106,10 +106,12 @@ def reduce(frames, num, den):
         fs = [np.moveaxis(f, ax, 0) for f in frames]
         n = fs[0].shape[0]
         k = n - round(n * num / den)
-        diff = [sum(int(((f[i, :, 3] > 0) != (f[i - 1, :, 3] > 0)).sum()
-                        + (np.abs(f[i, :, :3].astype(int) - f[i - 1, :, :3]).sum(-1) > 40).sum()) for f in fs)
-                for i in range(1, n)]
-        order = sorted(range(1, n - 1), key=lambda i: (diff[i - 1], abs(i - n / 2)))
+        def differ(f, i, j):
+            return ((f[i, :, 3] > 0) != (f[j, :, 3] > 0)) | (np.abs(f[i, :, :3].astype(int) - f[j, :, :3]).sum(-1) > 40)
+        # un detail present sur cette seule ligne (un oeil) ne doit pas disparaitre : il pese beaucoup plus
+        cost = {i: sum(int(differ(f, i, i - 1).sum() + 10 * (differ(f, i, i - 1) & differ(f, i, i + 1)).sum()) for f in fs)
+                for i in range(1, n - 1)}
+        order = sorted(range(1, n - 1), key=lambda i: (cost[i], abs(i - n / 2)))
         drop = []
         for gap in (3, 2, 1):
             for i in order:
