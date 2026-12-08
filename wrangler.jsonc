@@ -19,7 +19,7 @@
     { "binding": "DB", "database_name": "astp-scores", "database_id": "c0bf6b92-8290-451b-8abe-daa81d5be966" }
   ],
   "vars": {
-    "LATEST": "1.1.1",
+    "LATEST": "1.1.2",
     "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid",
     "MAX_MULT": "8.75",
     "SEAL_IDS": "seal_might,seal_swarm,seal_fury,seal_haste,seal_famine,seal_chance",
