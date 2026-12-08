@@ -106,6 +106,22 @@ pub struct Seal {
     pub bonus: f32,
     /// Score en plus (+0.5 = +50 %).
     pub score: f32,
+    /// Sceau du hasard (1.1.1) : avantages et defauts possibles, un de chaque tire par `chance_draw`.
+    #[serde(default)]
+    pub good: Vec<(Stat, f32)>,
+    #[serde(default)]
+    pub bad: Vec<(Stat, f32)>,
+}
+
+/// Duree de jeu avec le Sceau du hasard avant un nouveau tirage (secondes).
+pub const CHANCE_RUN_TIME: f32 = 180.0;
+
+/// Tirage du Sceau du hasard pour cette graine du profil : un avantage, puis un defaut sur une autre stat.
+pub fn chance_draw(s: &Seal, seed: u64) -> Option<[(Stat, f32); 2]> {
+    let mut r = sim::rng::Rng::new(seed);
+    let good = *s.good.get(r.below(s.good.len() as u32) as usize)?;
+    let bad: Vec<_> = s.bad.iter().filter(|b| b.0 != good.0).collect();
+    Some([good, **bad.get(r.below(bad.len() as u32) as usize)?])
 }
 
 /// Garde-robe (0.6.3) : tenue achetee une fois, choisie ensuite comme une couleur du personnage.
@@ -275,6 +291,7 @@ impl Meta {
             m.enemy_speed *= s.enemy_speed;
             m.spawn_rate *= s.spawn_rate;
             m.heal *= s.heal;
+            m.stats.extend(chance_draw(s, profile.chance_seed).into_iter().flatten());
         }
         m
     }
@@ -336,6 +353,26 @@ impl Meta {
             Some(&m) if same >= m => Some(if t == 0 { "ui.slots_legendary" } else { "ui.slots_rare" }),
             _ => None,
         }
+    }
+
+    /// Reliques du defi du jour, tirees de sa graine (les memes pour tous) : `max_relics`, dans les
+    /// limites de rang (`TIER_MAX`).
+    pub fn daily_relics(&self, seed: u64) -> Vec<String> {
+        let mut r = sim::rng::Rng::new(seed ^ 0x007e_11c5);
+        let mut order: Vec<usize> = (0..self.relics.len()).collect();
+        for i in (1..order.len()).rev() {
+            order.swap(i, r.below(i as u32 + 1) as usize);
+        }
+        let mut used = [0usize; 3];
+        let mut out = Vec::new();
+        for k in order {
+            let t = relic_tier(&self.relics[k]);
+            if out.len() < self.max_relics && TIER_MAX.get(t).is_none_or(|&m| used[t] < m) {
+                used[t] += 1;
+                out.push(self.relics[k].id.clone());
+            }
+        }
+        out
     }
 
     /// Relique gagnee par la premiere victoire de ce stage.
@@ -469,6 +506,25 @@ mod tests {
         assert_eq!(active, ["element_fire", "apple"]);
     }
 
+    /// Reliques du defi du jour : memes pour une graine, toutes actives (emplacements et rangs respectes).
+    #[test]
+    fn daily_relics_fill_the_slots() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = Meta::load(&root);
+        let mut seen = std::collections::BTreeSet::new();
+        for seed in 0..50u64 {
+            let ids = meta.daily_relics(seed);
+            assert_eq!(ids, meta.daily_relics(seed));
+            assert_eq!(ids.len(), meta.max_relics);
+            let mut p = Profile::new();
+            p.relics = ids.iter().cloned().collect();
+            p.equipped = ids.clone();
+            assert_eq!(meta.active_relics(&p).len(), meta.max_relics, "{ids:?}");
+            seen.extend(ids);
+        }
+        assert!(seen.len() > meta.relics.len() / 2);
+    }
+
     #[test]
     fn meta_loads_and_applies() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -490,6 +546,18 @@ mod tests {
             assert!(b.stats.contains(&st));
         }
         p.blessings.retain(|b| b == "fairy");
+        // Sceau du hasard : un avantage et un defaut sur deux stats differentes, sans score
+        let chance = meta.seals.iter().find(|s| s.id == "seal_chance").expect("seal_chance");
+        assert_eq!(chance.score, 0.0);
+        for seed in 0..200 {
+            let [g, b] = chance_draw(chance, seed).expect("tirage");
+            assert!(g.0 != b.0 && chance.good.contains(&g) && chance.bad.contains(&b));
+        }
+        let mut q = p.clone();
+        q.seals.insert("seal_chance".into());
+        q.chance_seed = 7;
+        assert_eq!(meta.run_mods(&q).stats.len(), m.stats.len() + 2);
+        assert_eq!(meta.score_mult(&q), meta.score_mult(&p));
         assert!(m.stats.iter().any(|&(s, v)| s == Stat::MaxHp && v == 20.0));
         assert!((m.enemy_hp - 3.0).abs() < 1e-4);
         assert!(meta.bank_mult(&p) > 2.0);

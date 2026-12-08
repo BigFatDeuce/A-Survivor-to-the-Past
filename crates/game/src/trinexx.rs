@@ -57,7 +57,7 @@ fn wanted(def: &EnemyDef, step: u8, state: u8) -> Option<usize> {
     match actions.get(step as usize % actions.len().max(1))? {
         BossAction::Charge { .. } if state == ST_WINDUP || state == ST_ACT => Some(STONE),
         BossAction::Throw { shot, .. } if state == ST_WINDUP && shot.muzzle.is_some() => {
-            Some(if shot.sprite == "proj_ice" { ICE } else { FIRE })
+            Some(if shot.sprite == "shot_kholdstare_ice" { ICE } else { FIRE })
         }
         _ => None,
     }

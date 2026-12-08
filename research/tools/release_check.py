@@ -55,7 +55,8 @@ if last:
 notes.append(f"version {v} \"{codename}\", derniere publiee avant : {last or 'aucune'}")
 
 # nombres reels
-chars = len(list((ROOT / "data/characters").glob("*.ron")))
+# personnage secret (AllTrophies) : jamais annonce, hors des comptes publics
+chars = len([f for f in (ROOT / "data/characters").glob("*.ron") if "AllTrophies" not in f.read_text(encoding="utf-8")])
 chars += len(re.findall(r'^    "\w+": \(', text("data/zspr_characters.ron") or "", re.M))
 blocks = re.split(r'^    "\w+": \(', text("data/weapons.ron"), flags=re.M)[1:]
 weapons = sum(1 for b in blocks if "evolved: true" not in b)

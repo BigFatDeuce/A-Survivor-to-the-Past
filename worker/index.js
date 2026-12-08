@@ -7,6 +7,12 @@
 //                                                         players, team (pseudos), character (liste)
 //   GET  /api/coop/new | /api/coop/<code>  (WebSocket)  -> salle de coop en ligne (worker/room.js)
 //   /api/save[/...]                                     -> sauvegarde en ligne, appareils lies (worker/save.js)
+//   /api/daily[/...]                                    -> defi du jour et palmares (worker/daily.js)
+//   POST /api/name  {key, name}                         -> 1.1.1 : profil renomme, ses parties aussi
+//
+// 1.1.1 : chaque joueur a une cle secrete tiree par le serveur (premier envoi solo ou du defi du jour),
+// gardee par le jeu ; la base ne garde que son empreinte SHA-256 (`key_hash`). Le nom affiche est
+// celui du profil : un profil renomme renomme toutes ses parties solo et du defi du jour.
 //
 // Le reste du site est servi tel quel (fichiers statiques de site/). Aucune donnee personnelle :
 // le pseudo choisi par le joueur, sa partie, et une empreinte salee de l'adresse IP (limite
@@ -18,6 +24,7 @@
 //   npx wrangler d1 execute astp-scores --remote --command "DELETE FROM scores WHERE id = 123"
 import { coop } from "./room.js";
 import { save } from "./save.js";
+import { daily, forgetDaily, hex, sha, KEY_RE } from "./daily.js";
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -194,6 +201,7 @@ function check(s, env) {
   if (!int(s.difficulty) || s.difficulty < 0 || s.difficulty > 3) return "bad_request";
   if (!num(s.time) || !int(s.kills) || !int(s.level) || !int(s.bosses) || !int(s.score) || !num(s.mult)) return "bad_request";
   if (typeof s.won !== "boolean") return "bad_request";
+  if (s.key !== undefined && (typeof s.key !== "string" || !KEY_RE.test(s.key))) return "bad_request";
   // 0.6.3 : titre offert a la Grande Fee (absent des versions precedentes)
   if (s.title !== undefined && (!int(s.title) || s.title < 0 || s.title > 3)) return "bad_request";
   if (s.kw !== undefined && !num(s.kw)) return "bad_request";
@@ -249,6 +257,22 @@ async function board(request, env, url) {
   return res;
 }
 
+/// Limite d'envois par adresse (classement et defi du jour) : chaque envoi valide compte, journal a part
+/// (les parties remplacees ou non gardees disparaissent de `scores`, elles n'y seraient pas comptees).
+async function limit(request, env, db, now) {
+  const ip = await ipHash(request, env);
+  const recent = await db
+    .prepare(`SELECT SUM(created > ?2) AS hour, COUNT(*) AS day FROM submits WHERE ip = ?1 AND created > ?3`)
+    .bind(ip, now - 3600, now - 86400)
+    .first();
+  if ((recent?.hour || 0) >= PER_HOUR || (recent?.day || 0) >= PER_DAY) return false;
+  await db.batch([
+    db.prepare(`INSERT INTO submits (ip, created) VALUES (?1, ?2)`).bind(ip, now),
+    db.prepare(`DELETE FROM submits WHERE created < ?1`).bind(now - 86400),
+  ]);
+  return true;
+}
+
 async function submit(request, env) {
   if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return refuse("bad_request", 415);
   const text = await request.text();
@@ -266,22 +290,15 @@ async function submit(request, env) {
   const ip = await ipHash(request, env);
   const now = Math.floor(Date.now() / 1000);
   const db = env.DB;
-  // limite d'envois : chaque envoi valide compte (journal a part : les parties remplacees ou non gardees
-  // disparaissent de `scores`, elles n'y seraient pas comptees)
-  const recent = await db
-    .prepare(`SELECT SUM(created > ?2) AS hour, COUNT(*) AS day FROM submits WHERE ip = ?1 AND created > ?3`)
-    .bind(ip, now - 3600, now - 86400)
-    .first();
-  if ((recent?.hour || 0) >= PER_HOUR || (recent?.day || 0) >= PER_DAY) return refuse("rate_limited", 429);
-  await db.batch([
-    db.prepare(`INSERT INTO submits (ip, created) VALUES (?1, ?2)`).bind(ip, now),
-    db.prepare(`DELETE FROM submits WHERE created < ?1`).bind(now - 86400),
-  ]);
+  if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
   const dup = await db
     .prepare(`SELECT id FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score = ?3 AND kills = ?4 AND abs(time - ?5) < 0.01 AND players = ?6`)
     .bind(s.map, name, s.score, s.kills, s.time, players)
     .first();
   if (dup) return refuse("duplicate", 409);
+  // solo : cle du joueur (creee au premier envoi), pour renommer ses parties avec son profil
+  const key = players === 1 ? s.key || hex(crypto.getRandomValues(new Uint8Array(16))) : "";
+  const kh = key ? await sha(key) : "";
   // Partie qui ne resterait pas (le pseudo a deja KEEP_PER_NAME parties au moins aussi bonnes) :
   // rien n'est ecrit. Avant, elle etait inseree puis effacee aussitot, donc jamais comptee par la
   // limite d'envois : des envois sans fin de parties faibles faisaient autant d'ecritures en base.
@@ -292,10 +309,10 @@ async function submit(request, env) {
   if ((kept?.n || 0) < KEEP_PER_NAME) await db.batch([
     db
       .prepare(
-        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`
+        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)`
       )
-      .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players),
+      .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh),
     // seules les meilleures parties de chaque pseudo restent
     db
       .prepare(
@@ -325,7 +342,37 @@ async function submit(request, env) {
     .bind(s.map, name, players)
     .first();
   await caches.default.delete(boardKey(s.map, players));
-  return json({ ok: true, rank: (better?.n || 0) + 1 });
+  return json({ ok: true, rank: (better?.n || 0) + 1, key: key && !s.key ? key : undefined });
+}
+
+/// Nom valable pour les classements ? (memes regles que les parties envoyees)
+function nameOk(n) {
+  return typeof n === "string" && NAME_RE.test(n.trim()) && !blockedName(n.trim());
+}
+
+/// Profil renomme : toutes ses parties solo et du defi du jour prennent le nouveau nom.
+async function rename(request, env) {
+  let b;
+  try {
+    b = JSON.parse(await request.text());
+  } catch {
+    return refuse("bad_request");
+  }
+  if (typeof b?.key !== "string" || !KEY_RE.test(b.key)) return refuse("bad_request");
+  if (!nameOk(b.name)) return refuse("bad_name");
+  const db = env.DB;
+  const now = Math.floor(Date.now() / 1000);
+  if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
+  const kh = await sha(b.key);
+  const name = b.name.trim();
+  const maps = await db.prepare(`SELECT DISTINCT map FROM scores WHERE key_hash = ?1 AND players = 1`).bind(kh).all();
+  await db.batch([
+    db.prepare(`UPDATE scores SET name = ?2 WHERE key_hash = ?1 AND players = 1`).bind(kh, name),
+    db.prepare(`UPDATE daily SET name = ?2 WHERE key_hash = ?1`).bind(kh, name),
+  ]);
+  await Promise.all(maps.results.map((r) => caches.default.delete(boardKey(r.map, 1))));
+  await forgetDaily(now);
+  return json({ ok: true });
 }
 
 export default {
@@ -336,6 +383,22 @@ export default {
     if (url.pathname === "/api/save" || url.pathname.startsWith("/api/save/")) {
       try {
         return await save(request, env, url, { json, refuse, ipHash });
+      } catch (e) {
+        console.error(e);
+        return refuse("server", 500);
+      }
+    }
+    if (url.pathname === "/api/daily" || url.pathname.startsWith("/api/daily/")) {
+      try {
+        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit });
+      } catch (e) {
+        console.error(e);
+        return refuse("server", 500);
+      }
+    }
+    if (url.pathname === "/api/name" && request.method === "POST") {
+      try {
+        return await rename(request, env);
       } catch (e) {
         console.error(e);
         return refuse("server", 500);
@@ -359,4 +422,4 @@ export default {
 export { Room } from "./room.js";
 
 // Pour les essais (node --test).
-export { check, multAllowed, runAllowed, expectedScore, versionAllowed, blockedName, cmpVersion };
+export { check, multAllowed, runAllowed, expectedScore, versionAllowed, blockedName, cmpVersion, nameOk };

@@ -15,7 +15,7 @@ const DRINK_TIME: f32 = 1.4;
 impl Game {
     /// Rubis que la partie mettra en banque si elle est gagnee (quitte ou double compris).
     pub(super) fn run_bank_if_won(&self) -> u64 {
-        (bank_amount(self.world.player.rupees, true, self.meta.bank_mult(&self.profile)) as f32 * self.run_bank_mult).round() as u64
+        (bank_amount(self.world.player.rupees, true, self.meta.bank_mult(self.rules())) as f32 * self.run_bank_mult).round() as u64
     }
 
     /// Diseuse de bonne aventure : `None` quand la partie reprend (l'etat est deja pose).
@@ -44,7 +44,7 @@ impl Game {
                     Some(1) => {
                         self.fortune_played[1] = true;
                         let win = self.rng.chance(fortune::DOUBLE_WIN);
-                        self.run_bank_mult = if win { 2.0 } else { 0.5 };
+                        self.run_bank_mult *= if win { 2.0 } else { 0.5 };
                         self.sfx(ctx, "confirm");
                         State::Fortune { phase: Phase::Double { win }, sel: 0, t: 0.0 }
                     }

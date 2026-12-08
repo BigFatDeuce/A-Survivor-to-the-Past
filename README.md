@@ -20,6 +20,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 - **19 weapons**, the **Master Sword** and **13 passive items**, with their **fusions**
 - **Progression between runs**: Kakariko shop, Great Fairy blessings, relics, 4 difficulties and Ganon's seals
 - **Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op
+- A **Daily Challenge**: the same character, stage, Seals and luck for everyone, with red rupee rewards for the top three
 - Collection, Gallery and 59 trophies, 5 local profiles, online saves shared between devices
 - Original SNES graphics, music and sounds, retro video filters, 7 languages
 - **Windows, Linux, macOS, Android, retro handhelds (PortMaster) and the browser**
@@ -43,7 +44,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 
 ## Play
 
-**Windows**: download the latest version from the [Releases page](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest), extract the whole zip and launch `A Survivor to the Past.exe`. Windows may warn that the game is not signed: click *More info* → *Run anyway*. **Linux, macOS and handhelds** (PortMaster, experimental): same page, take the zip for your system and follow its `README.txt`. **Android** (phones and tablets, touch controls): same page, download the `.apk` and open it (allow installs from your browser); it does not update itself. The game then **updates itself**: at launch it checks GitHub for a new version, downloads it in the background and installs it at the next launch (Options → Updates: Automatic / Ask me / Off). Your settings are kept and no personal data is sent: updates only contact GitHub, and the world leaderboard only contacts the game's website when you open it or publish a score (nickname and score).
+**Windows**: download the latest version from the [Releases page](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest), extract the whole zip and launch `A Survivor to the Past.exe`. Windows may warn that the game is not signed: click *More info* → *Run anyway*. **Linux, macOS and handhelds** (PortMaster, experimental): same page, take the zip for your system and follow its `README.txt`. **Android** (phones and tablets, touch controls): same page, download the `.apk` and open it (allow installs from your browser); it does not update itself. The game then **updates itself**: at launch it checks GitHub for a new version, downloads it in the background and installs it at the next launch (Options → Updates: Automatic / Ask me / Off). Your settings are kept and no personal data is sent: updates only contact GitHub, and the world leaderboard only contacts the game's website when you open it, play the Daily Challenge or publish a run (profile name and score).
 
 **Browser**: [play directly on the website](https://a-survivor-to-the-past.holy-c.men/play/), nothing to install. It works best on a computer, in Chrome, Edge or Firefox, and your progress is saved in the browser. You can also build the game from source with [Rust](https://rustup.rs) (stable):
 

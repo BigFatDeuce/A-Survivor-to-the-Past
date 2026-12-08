@@ -63,7 +63,7 @@
                     "shoot_up":   (frames: [(308, 114, 17, 17)], pivot: (0, -1), align: Bottom),
                 },
                 "proj_fireball": { "0": (frames: [(498, 291, 12, 12), (514, 291, 12, 12), (530, 291, 12, 12), (547, 291, 12, 12)], fps: 14, pivot: (0, 0), align: Center) },
-                "shot_rock": { "0": (frames: [(371, 118, 8, 8)], pivot: (0, 0), align: Center) },
+                "shot_octorok_rock": { "0": (frames: [(371, 118, 8, 8)], pivot: (0, 0), align: Center) },
             },
         ),
         (

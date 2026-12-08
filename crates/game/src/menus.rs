@@ -1515,7 +1515,7 @@ fn pause_y(view: Vec2, k: usize) -> f32 {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: usize, world: &World, known: &std::collections::BTreeSet<String>, fallback: Option<Offer>) {
+pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: usize, world: &World, known: &std::collections::BTreeSet<String>, fallback: Option<Offer>, relics: &[&crate::meta::Relic]) {
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     dim(list, vis, view, DIM);
@@ -1540,8 +1540,13 @@ pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: u
         }
     }
     let y0 = pause_y(view, items.len()) + 16.0;
+    // reliques a droite du menu ; elles s'arretent au-dessus des fusions (ou de l'aide) qui les croisent
+    let x0 = (view.x * 0.5 + items.iter().map(|l| (main.measure(l) as f32 + 48.0).max(160.0)).fold(0.0, f32::max) * 0.5 + 8.0).round();
     // fusions possibles avec les armes en main (a la place de l'aide des commandes)
-    if draw_fusions(list, ctx, vis, lang, world, known, y0) {
+    let fusions = draw_fusions(list, ctx, vis, lang, world, known, y0);
+    let bottom = if fusions.is_none_or(|right| right > x0) { y0 - 6.0 } else { view.y - 8.0 };
+    draw_relics(list, ctx, vis, lang, relics, x0, bottom);
+    if fusions.is_some() {
         return;
     }
     let help = ["ui.help.move", "ui.help.attack", "ui.help.dash", "ui.help.auto", "ui.help.keys"];
@@ -1553,7 +1558,8 @@ pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: u
 /// Une carte par arme qui peut evoluer : arme + objet partenaire, et l'arme evoluee en dessous
 /// (silhouette tant qu'elle n'a jamais ete obtenue). Rose qui pulse : prete pour le prochain coffre ;
 /// partenaire manquant : grise ; partenaire deja utilise par une autre fusion : barree.
-fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, world: &World, known: &std::collections::BTreeSet<String>, y0: f32) -> bool {
+/// Rend le bord droit des cartes (aucune carte : None).
+fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, world: &World, known: &std::collections::BTreeSet<String>, y0: f32) -> Option<f32> {
     let c = &world.content;
     let atlas = &ctx.atlas;
     let main = atlas.font("main");
@@ -1567,7 +1573,7 @@ fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, world: &
         })
         .collect();
     if cards.is_empty() {
-        return false;
+        return None;
     }
     let cx = (ctx.view.x * 0.5).round();
     text(list, main, &crate::hud::hl_fusion(lang.get("ui.fusions_title")), Vec2::new(cx, y0), 1.0, WHITE, Align::Center);
@@ -1617,7 +1623,42 @@ fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, world: &
         }
         list.probe_block(p, Vec2::new(cw, ch), "carte de fusion");
     }
-    true
+    Some(x0 + n * cw + (n - 1.0) * gap)
+}
+
+/// Reliques actives de la partie (1.1.1), dans un cadre entre `x0` et le bord droit : icone, nom et
+/// bonus de chacune. Pas la place pour tout : les bonus seuls, sans les noms.
+fn draw_relics(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, relics: &[&crate::meta::Relic], x0: f32, bottom: f32) {
+    if relics.is_empty() {
+        return;
+    }
+    let atlas = &ctx.atlas;
+    let main = atlas.font("main");
+    let (x1, top, lh) = (ctx.view.x - 8.0, 58.0, 13.0);
+    let fx: Vec<Vec<String>> = relics.iter().map(|r| wrap(main, &crate::meta::relic_fx(lang, r).join(", "), x1 - x0 - 30.0, 1.0)).collect();
+    let height = |names: bool| 24.0 + fx.iter().map(|l| (l.len() + names as usize) as f32 * lh + 4.0).sum::<f32>();
+    let names = top + height(true) <= bottom;
+    let (p, s) = (Vec2::new(x0, top), Vec2::new(x1 - x0, height(names).min(bottom - top)));
+    list.rect(&vis.white, p, s, with_alpha(BACK, 0.85));
+    frame_rect(list, &vis.white, p, s, with_alpha(GOLD, 0.6));
+    list.probe_panel(p, s, "reliques");
+    text(list, main, lang.get("ui.tab.relics"), Vec2::new((x0 + s.x * 0.5).round(), top + 5.0), 1.0, WHITE, Align::Center);
+    let mut y = top + 22.0;
+    for (r, lines) in relics.iter().zip(&fx) {
+        let name = names.then(|| (lang.get(&format!("relic.{}.name", r.id)).to_string(), GOLD));
+        let rows: Vec<(String, Color)> = name.into_iter().chain(lines.iter().map(|l| (l.clone(), SOFT))).collect();
+        if y + rows.len() as f32 * lh > p.y + s.y {
+            break;
+        }
+        if let Some(a) = atlas.find(&r.icon, "0") {
+            crate::daily_intro::icon_at(list, atlas, a, Vec2::new(x0 + 13.0, (y + main.line_height as f32 * 0.5).round()), 1.0, 1.0);
+        }
+        for (line, c) in rows {
+            text(list, main, &line, Vec2::new(x0 + 24.0, y), 1.0, c, Align::Left);
+            y += lh;
+        }
+        y += 4.0;
+    }
 }
 
 pub fn input_menu(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, y_of: impl Fn(usize) -> f32, width: f32) -> (Option<usize>, bool) {
@@ -1958,10 +1999,10 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
 
 /// Delai avant de pouvoir choisir (evite de relancer par reflexe).
 pub const DEAD_LOCK: f32 = 0.8;
-pub const DEAD_ITEMS: [&str; 2] = ["ui.retry", "ui.to_title"];
+pub const DEAD_ITEMS: [&str; 3] = ["ui.to_title", "ui.retry", "ui.world_board"];
 
 fn dead_y(view: Vec2, k: usize) -> f32 {
-    (view.y - 52.0).round() + k as f32 * 20.0
+    (view.y - 18.0 - DEAD_ITEMS.len() as f32 * 20.0).round() + k as f32 * 20.0
 }
 
 pub fn input_dead(nav: &NavIn, view: Vec2, sel: &mut usize) -> (Option<usize>, bool) {

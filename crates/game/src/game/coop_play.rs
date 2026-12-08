@@ -244,6 +244,7 @@ impl Game {
         let map = start.map.clone();
         self.set_map(ctx, &map);
         self.opts.character = start.heroes[me].character.clone();
+        self.daily = None;
         // remise a zero de la partie, puis le monde commun remplace le monde solo
         self.restart(ctx);
         self.world = coop::build_world(&self.content, &start, me as u8);

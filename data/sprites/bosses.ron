@@ -61,7 +61,7 @@
                     "shadow": (frames: [(249, 190, 12, 6)], pivot: (0, 0), align: Center),
                 },
                 "lanmola_body": { "0": (frames: [(136, 232, 15, 15)], pivot: (0, -1), align: Bottom) },
-                "shot_rock": { "0": (frames: [(246, 142, 8, 8), (258, 142, 8, 8), (269, 142, 8, 8), (281, 143, 8, 8)], fps: 10, pivot: (0, 0), align: Center) },
+                "shot_lanmola_rock": { "0": (frames: [(246, 142, 8, 8), (258, 142, 8, 8), (269, 142, 8, 8), (281, 143, 8, 8)], fps: 10, pivot: (0, 0), align: Center) },
             },
         ),
         (

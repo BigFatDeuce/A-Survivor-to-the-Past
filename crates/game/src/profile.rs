@@ -172,9 +172,29 @@ pub struct Profile {
     pub name: String,
     #[serde(default)]
     pub avatar: usize,
-    /// Pseudo utilise pour le classement en ligne (le nom par defaut).
+    /// Parties gagnees publiees d'office dans le classement mondial, sauf si le joueur l'a coupe (1.1.0).
     #[serde(default)]
-    pub pseudo: String,
+    pub auto_publish_off: bool,
+    /// 1.1.1 : graine du Sceau du hasard, changee a la fin d'une partie d'au moins 3 min jouee avec lui.
+    #[serde(default)]
+    pub chance_seed: u64,
+    /// 1.1.1 : Avis de recherche (personnages du jour, jour UTC du tirage) et parties par personnage.
+    #[serde(default)]
+    pub wanted: Vec<String>,
+    #[serde(default)]
+    pub wanted_day: u32,
+    #[serde(default)]
+    pub char_runs: BTreeMap<String, u32>,
+    /// 1.1.1 : cle secrete du joueur aupres du serveur (donnee au premier envoi solo ou du defi du jour) :
+    /// ses parties portent le nom du profil, renommees avec lui. `named_online` : dernier nom confirme
+    /// par le serveur (un autre nom y est envoye au prochain ecran titre). `daily_days` : jours du defi
+    /// joues dont la recompense n'est pas encore reclamee.
+    #[serde(default)]
+    pub player_key: String,
+    #[serde(default)]
+    pub named_online: String,
+    #[serde(default)]
+    pub daily_days: BTreeSet<u32>,
     /// Meilleures parties par stage (du meilleur score au moins bon).
     #[serde(default)]
     pub scores: BTreeMap<String, Vec<ScoreRecord>>,
@@ -222,6 +242,11 @@ pub struct CloudLink {
     pub rev: u64,
     #[serde(default)]
     pub dirty: bool,
+}
+
+/// Jour UTC (jours depuis 1970), aussi dans le navigateur.
+pub fn today() -> u32 {
+    web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as u32)
 }
 
 fn d_difficulty() -> usize {
@@ -361,6 +386,15 @@ impl Profile {
             self.coop_scores.get_mut(&coop_key(map, players))
         } else {
             self.scores.get_mut(map)
+        }
+    }
+
+    /// Profil renomme : son nom dans les equipes de ses parties de coop aussi.
+    pub fn rename_in_records(&mut self, old: &str, new: &str) {
+        for r in self.coop_scores.values_mut().flatten() {
+            for n in r.team.iter_mut().filter(|n| *n == old) {
+                *n = new.to_string();
+            }
         }
     }
 

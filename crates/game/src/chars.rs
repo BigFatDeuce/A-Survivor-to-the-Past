@@ -14,7 +14,7 @@ const DIMMED: Color = rgb(120, 116, 140);
 
 /// Personnages proposes, dans l'ordre.
 pub fn roster(content: &Content) -> Vec<String> {
-    let mut v: Vec<(u32, &String)> = content.characters.iter().map(|(id, c)| (c.order, id)).collect();
+    let mut v: Vec<(u32, &String)> = content.characters.iter().filter(|(_, c)| !c.hidden).map(|(id, c)| (c.order, id)).collect();
     v.sort();
     v.into_iter().map(|(_, id)| id.clone()).collect()
 }
@@ -26,9 +26,61 @@ pub fn group_of(def: &CharacterDef) -> usize {
     GROUPS.iter().position(|g| *g == def.group).unwrap_or(0)
 }
 
-/// Personnages d'une page (univers), dans l'ordre.
+/// Page « Avis de recherche » (1.1.1), apres les univers : les personnages recherches du jour.
+pub const WANTED_PAGE: usize = GROUPS.len();
+pub const WANTED_COUNT: usize = 5;
+/// Rubis en banque d'une partie jouee avec un personnage recherche (le score ne change pas).
+pub const WANTED_BANK: f32 = 1.5;
+
+/// Personnages d'une page (univers, ou l'Avis de recherche), dans l'ordre.
 pub fn page_roster(content: &Content, page: usize) -> Vec<String> {
-    roster(content).into_iter().filter(|id| group_of(&content.characters[id]) == page).collect()
+    roster(content)
+        .into_iter()
+        .filter(|id| {
+            let c = &content.characters[id];
+            if page == WANTED_PAGE { c.wanted } else { group_of(c) == page }
+        })
+        .collect()
+}
+
+/// Avis de recherche : nouveau tirage au premier passage d'un nouveau jour (une horloge qui recule ne
+/// change rien). Vrai si le profil a change.
+pub fn refresh_wanted(content: &Content, p: &mut Profile, today: u32) -> bool {
+    if today <= p.wanted_day && !p.wanted.is_empty() {
+        return false;
+    }
+    p.wanted_day = p.wanted_day.max(today);
+    p.wanted.clear();
+    fill_wanted(content, p, "");
+    true
+}
+
+/// Partie gagnee avec un personnage recherche : un autre le remplace, a sa place.
+pub fn wanted_won(content: &Content, p: &mut Profile, id: &str) {
+    if let Some(k) = p.wanted.iter().position(|w| w == id) {
+        p.wanted.remove(k);
+        let n = p.wanted.len();
+        fill_wanted(content, p, id);
+        if p.wanted.len() > n {
+            let new = p.wanted.pop().expect("ajoute");
+            p.wanted.insert(k, new);
+        }
+    }
+}
+
+/// Complete l'avis avec les personnages debloques les moins joues (au hasard entre egaux, tirage fixe pour
+/// ce profil et ce jour : relancer le jeu ne change rien).
+fn fill_wanted(content: &Content, p: &mut Profile, except: &str) {
+    let salt = p.name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+    let mut rng = sim::rng::Rng::new(salt ^ ((p.wanted_day as u64) << 20) ^ p.wanted.len() as u64);
+    let mut pool: Vec<(u32, u32, String)> = roster(content)
+        .into_iter()
+        .filter(|id| id != except && !p.wanted.contains(id) && unlocked(content, &content.characters[id], p))
+        .map(|id| (p.char_runs.get(&id).copied().unwrap_or(0), rng.next_u32(), id))
+        .collect();
+    pool.sort();
+    let room = WANTED_COUNT.saturating_sub(p.wanted.len());
+    p.wanted.extend(pool.into_iter().take(room).map(|(_, _, id)| id));
 }
 
 /// Personnages affiches : la page, ou (recherche en cours) tous ceux dont le nom contient la recherche.
@@ -76,11 +128,13 @@ pub fn progress(content: &Content, def: &CharacterDef, p: &Profile) -> Option<(u
             let others: Vec<&CharacterDef> = content
                 .characters
                 .values()
-                .filter(|d| d.order < 1000 && !matches!(d.unlock, Some(UnlockDef::AllOthers | UnlockDef::Shop(_))))
+                .filter(|d| d.order < 1000 && !matches!(d.unlock, Some(UnlockDef::AllOthers | UnlockDef::Shop(_) | UnlockDef::AllTrophies)))
                 .collect();
             let done = others.iter().filter(|d| progress(content, d, p).is_none_or(|(a, b)| a >= b)).count();
             (done as u64, others.len() as u64)
         }
+        // revele par `apply_skins` quand tous les trophees sont obtenus
+        UnlockDef::AllTrophies => (!def.hidden as u64, 1),
     })
 }
 
@@ -100,9 +154,15 @@ pub fn owned_skins(def: &CharacterDef, p: &Profile, meta: &crate::meta::Meta) ->
     (0..def.skins.len()).filter(|&k| !meta.skin_locked(p, &def.skins[k].0)).collect()
 }
 
-/// Remplace le sprite des personnages a couleurs par la couleur choisie dans le profil.
+/// Remplace le sprite des personnages a couleurs par la couleur choisie dans le profil, et cache les
+/// personnages secrets tant que tous les trophees ne sont pas obtenus.
 pub fn apply_skins(content: &mut Content, p: &Profile, meta: &crate::meta::Meta) {
+    let all = crate::trophies::all_done(content, meta, p);
+    for def in content.characters.values_mut() {
+        def.hidden = def.unlock == Some(UnlockDef::AllTrophies) && !all;
+    }
     for (id, def) in content.characters.iter_mut() {
+        def.wanted = p.wanted.contains(id);
         if !def.skins.is_empty() {
             let k = skin(def, p, id, meta);
             def.sprite = def.skins[k].0.clone();
@@ -128,6 +188,8 @@ pub fn hint(lang: &Lang, def: &CharacterDef) -> String {
         Some(UnlockDef::Level(n)) => lang.get("ui.unlock_level").replace("{n}", &n.to_string()),
         Some(UnlockDef::Slain(e)) => lang.get("ui.unlock_slain").replace("{s}", &crate::hud::hl(lang.get(&format!("enemy.{e}")))),
         Some(UnlockDef::AllOthers) => lang.get("ui.unlock_all_others").to_string(),
+        // jamais annonce
+        Some(UnlockDef::AllTrophies) => String::new(),
         Some(UnlockDef::Shop(n)) if def.after_ending => lang.get("ui.unlock_shop_ending").replace("{n}", &crate::hud::hl(&n.to_string())),
         Some(UnlockDef::Shop(n)) => lang.get("ui.unlock_shop").replace("{n}", &crate::hud::hl(&n.to_string())),
     }
@@ -492,7 +554,8 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     arrow(list, white, Vec2::new(tp.x + ts.x - 5.0, mid), 1.0, if on { GOLD } else { SOFT });
     let open_n = ids.iter().filter(|id| unlocked(content, &content.characters[*id], profile)).count();
     let label = if query.is_empty() {
-        format!("{} ({open_n}/{})", lang.get(&format!("group.{}", GROUPS[page.min(GROUPS.len() - 1)])), ids.len())
+        let group = GROUPS.get(page).map_or("ui.wanted".to_string(), |g| format!("group.{g}"));
+        format!("{} ({open_n}/{})", lang.get(&group), ids.len())
     } else {
         format!("{} : {query} ({open_n}/{})", lang.get("ui.search"), ids.len())
     };
@@ -527,7 +590,15 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
         }
         if !open {
             crate::stages::padlock(list, white, p + Vec2::new(s.x - 10.0, 3.0), with_alpha(DIMMED, 0.9));
-        } else if profile.new_chars.contains(id) {
+        }
+        if open && def.wanted {
+            // recherche : rubis rouge qui pulse dans le coin oppose
+            if let Some(a) = atlas.find("icon_rupees", "0") {
+                let a2 = 0.7 + 0.3 * (rt * 3.0 + k as f32).sin();
+                list.frame(atlas.frame(a, 0.0), p + Vec2::new(8.0, 8.0), &Params::default().color([1.0, 1.0, 1.0, a2]));
+            }
+        }
+        if open && profile.new_chars.contains(id) {
             // pas encore joue : etincelle verte dans le coin
             let a = 0.6 + 0.4 * (rt * 5.0 + k as f32).sin();
             let c = p + Vec2::new(s.x - 6.0, 5.0);
@@ -548,6 +619,16 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     let ty = crate::hud::mid_y(main, bp.y, bs.y, 1.0);
     text(list, main, lang.get("ui.back"), Vec2::new(bp.x + bs.x * 0.5, ty), 1.0, if on { GOLD } else { SOFT }, Align::Center);
     crate::hub::draw_search(list, ctx, lang.get("ui.search"), l.back);
+    if page == WANTED_PAGE && query.is_empty() {
+        // la page ne remplit jamais l'ecran : la regle s'affiche sous les boutons
+        let (x0, x1) = (12.0, l.panel.0.x - 12.0);
+        let mut y = (bp.y + bs.y + 16.0).round();
+        let rule = lang.get("ui.wanted_help").replace("{m}", &format!("{WANTED_BANK}")).replace("{n}", &WANTED_COUNT.to_string());
+        for line in wrap(main, &rule, x1 - x0, 1.0) {
+            text(list, main, &line, Vec2::new(((x0 + x1) * 0.5).round(), y), 1.0, SOFT, Align::Center);
+            y += 13.0;
+        }
+    }
 
     // fiche du personnage
     let (pp, ps) = l.panel;
@@ -569,7 +650,9 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     let (bw, bh) = (bsize.x, bsize.y);
     list.rect(white, bp, bsize, [0.0, 0.0, 0.0, 0.35]);
     frame_rect(list, white, bp, bsize, with_alpha(GOLD, 0.35));
-    list.probe_block(bp, bsize, "portrait");
+    // personnage recherche : la pastille du bonus occupe le haut du cadre, au-dessus du personnage
+    let band = if open && def.wanted { 16.0 } else { 0.0 };
+    list.probe_block(bp + Vec2::new(0.0, band), bsize - Vec2::new(0.0, band), "portrait");
     let turn = ((t / 1.4) as usize) % 4;
     let (anim, side) = match turn {
         0 => ("walk_down", 0),
@@ -664,6 +747,15 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
         }
         return;
     }
+    if def.wanted {
+        // pastille dans le coin du portrait (rubis + bonus) : la fiche garde sa place pour la description
+        let (bx, _, _) = portrait_box(&l);
+        if let Some(a) = atlas.find("icon_rupees", "0") {
+            list.frame(atlas.frame(a, 0.0), bx + Vec2::new(9.0, 10.0), &Params::default());
+        }
+        let s = format!("x{:.1}", WANTED_BANK);
+        text(list, main, &s, bx + Vec2::new(17.0, 3.0), 1.0, rgb(255, 140, 90), Align::Left);
+    }
     let mut rows: Vec<(String, String)> = vec![
         (lang.get("ui.char_health").to_string(), format!("{}", (def.max_hp / 10.0).round() as u32)),
         (lang.get("ui.char_speed").to_string(), format!("{}", def.speed.round() as u32)),
@@ -752,6 +844,39 @@ mod tests {
     }
 
     #[test]
+    fn wanted_daily_and_after_win() {
+        let mut c = content();
+        let mut p = Profile::new();
+        p.stages.entry("hyrule_field".into()).or_default().wins = 1;
+        p.totals.kills = 100_000;
+        let open: Vec<String> = super::roster(&c).into_iter().filter(|id| super::unlocked(&c, &c.characters[id], &p)).collect();
+        assert!(open.len() > super::WANTED_COUNT, "{open:?}");
+        // le moins joue passe en premier : tous les autres ont deja ete joues
+        for id in &open[1..] {
+            p.char_runs.insert(id.clone(), 3);
+        }
+        assert!(super::refresh_wanted(&c, &mut p, 100));
+        assert_eq!(p.wanted.len(), super::WANTED_COUNT);
+        assert!(p.wanted.contains(&open[0]));
+        let first = p.wanted.clone();
+        // meme jour ou horloge qui recule : rien ne change ; meme tirage pour ce profil et ce jour
+        assert!(!super::refresh_wanted(&c, &mut p, 100) && !super::refresh_wanted(&c, &mut p, 99));
+        let mut q = p.clone();
+        q.wanted.clear();
+        q.wanted_day = 0;
+        super::refresh_wanted(&c, &mut q, 100);
+        assert_eq!(q.wanted, first);
+        // victoire avec un recherche : remplace a sa place par un autre
+        let won = p.wanted[2].clone();
+        super::wanted_won(&c, &mut p, &won);
+        assert_eq!(p.wanted.len(), super::WANTED_COUNT);
+        assert!(!p.wanted.contains(&won) && p.wanted[2] != won);
+        super::apply_skins(&mut c, &p, &Default::default());
+        assert_eq!(super::page_roster(&c, super::WANTED_PAGE).len(), super::WANTED_COUNT);
+        assert!(super::refresh_wanted(&c, &mut p, 101));
+    }
+
+    #[test]
     fn characters_load_and_unlock() {
         let c = content();
         let ids = super::roster(&c);
@@ -797,6 +922,11 @@ mod tests {
         super::apply_skins(&mut c2, &p, &meta);
         assert_eq!(c2.characters["link_fsa"].sprite, "link_fsa_blue");
         assert!(meta.wardrobe.iter().all(|w| w.cost > 0), "chaque couleur a un prix");
+        // 1.1.0 : personnage secret, cache tant que tous les trophees ne sont pas obtenus (pas de boucle :
+        // le trophee des personnages ne le compte pas)
+        assert!(c2.characters["triforce_trophy"].hidden && !super::roster(&c2).iter().any(|id| id == "triforce_trophy"));
+        assert!(!super::unlocked(&c2, &c2.characters["triforce_trophy"], &all));
+        assert!(!crate::trophies::all_done(&c2, &meta, &all));
         // 0.6.5 : personnages du Randomizer, chacun dans une page, un tiers en boutique
         let sale = super::for_sale(&c, true);
         assert!(super::for_sale(&c, false).len() < sale.len(), "personnages caches avant la fin du jeu");
@@ -889,6 +1019,26 @@ mod tests {
         for _ in 0..30 {
             let o = reward::roll(&w, &meta, &p, &taken, &mut rng);
             assert!(!o.contains(&Reward::Relic(k)));
+        }
+    }
+
+    /// Les volants (vol en zigzag, au-dessus du sol) blessent au contact comme les autres.
+    #[test]
+    fn flying_enemies_hurt_on_contact() {
+        let c = content();
+        for id in ["keese", "vulture", "bari"] {
+            let mut w = World::new(c.clone(), "link", "desert", 4);
+            w.spawning = false;
+            let k = c.enemy_index(id).unwrap();
+            let pos = w.player.pos;
+            let i = w.spawn_enemy(k, pos);
+            w.horde.hp[i] = 1.0e9;
+            let mut hurt = false;
+            for _ in 0..240 {
+                w.tick(&sim::PlayerInput::default());
+                hurt |= w.events.iter().any(|e| matches!(e, Event::PlayerHurt { .. }));
+            }
+            assert!(hurt, "{id} ne blesse pas au contact");
         }
     }
 

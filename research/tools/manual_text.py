@@ -219,7 +219,9 @@ T = {
                     "Voici 20 des 375 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
                     "se rangent par univers (gauche / droite sur le nom de l'univers, en haut de la grille) : certains se "
                     "débloquent par des exploits, les autres s'achètent à la boutique (onglet Personnages), comme "
-                    "l'équipe de *Clair Obscur: Expedition 33*.",
+                    "l'équipe de *Clair Obscur: Expedition 33*. "
+                    "Chaque jour, l'**Avis de recherche** (une page de la grille) désigne les 5 personnages débloqués "
+                    "que vous jouez le moins : une partie avec l'un d'eux rapporte x1,5 rubis rouges en banque.",
         unlocked="Disponible dès le début.",
         # 7. Stages
         ch_stages="7. Les stages",
@@ -243,7 +245,9 @@ T = {
                      "Toutes les légendaires donnent un projectile de plus.",
         seals_h="Défis : les Sceaux de Ganon",
         seals_intro="Des défis optionnels, réglés dans les **Préparatifs** : chaque sceau rend les parties plus dures, mais "
-                    "rapporte plus de rubis et de points.",
+                    "rapporte plus de rubis et de points. Le **Sceau du hasard** tire au sort un avantage et un défaut : "
+                    "le score ne change pas, mais il rapporte 10 % de rubis en plus ; nouveau tirage après une partie de "
+                    "3 minutes avec lui.",
         diff_h="Difficultés",
         diff_intro="Quatre difficultés, choisies dans les Préparatifs. Plus c'est dur, plus la banque et le score grimpent.",
         profile_h="Recueil, exploits et sauvegarde",
@@ -276,15 +280,21 @@ T = {
             ("ui.scores_players", "Le meilleur score de chaque joueur de cet ordinateur : qui est le meilleur de la maison ?"),
             ("ui.score_mode", "Solo, ou coop à 2, 3 ou 4 joueurs : chaque nombre de joueurs a ses propres classements."),
             ("ui.scores_world", "Le top 100 mondial du stage, en solo ou en coop."),
+            ("ui.daily", "Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Héros, "
+                         "sans les améliorations permanentes. Essais illimités (parties d'au moins 3 minutes) : la "
+                         "meilleure du jour compte et part toute seule. Les trois premiers gagnent 50 000, 25 000 et "
+                         "10 000 rubis rouges, chaque participant 2 500. Un nouveau défi chaque jour."),
+            ("ui.medals", "Vos médailles d'or, d'argent et de bronze gagnées au Défi du jour."),
         ],
         publish_h="Publier un score",
         publish=[
-            "Choisissez un **pseudo** (12 caractères au plus), puis validez : le score part dans le classement mondial. "
-            "Le serveur vérifie que la partie est vraisemblable ; les pseudos injurieux sont refusés.",
-            "Seuls le pseudo et la partie sont envoyés (stage, version, score, temps, ennemis, niveau, personnage, "
+            "Validez une partie dans Mes parties : elle part dans le classement mondial sous le **nom de votre "
+            "profil**. Avec l'option **Publier mes victoires**, les parties gagnées y vont d'office. Le serveur vérifie "
+            "que la partie est vraisemblable ; si le nom est refusé, renommez le profil dans l'écran Joueurs.",
+            "Seuls le nom et la partie sont envoyés (stage, version, score, temps, ennemis, niveau, personnage, "
             "difficulté). Aucune donnée personnelle n'est demandée. Le classement n'est contacté que quand vous "
-            "ouvrez l'onglet Monde ou publiez un score.",
-            "Une partie en coop se publie sous les pseudos de toute l'équipe ; n'importe quel joueur de l'équipe peut "
+            "ouvrez les onglets Monde ou Défi du jour, ou publiez une partie.",
+            "Une partie en coop se publie sous les noms de toute l'équipe ; n'importe quel joueur de l'équipe peut "
             "l'envoyer, une seule fois.",
         ],
         # 10. Bestiaire
@@ -515,7 +525,8 @@ T = {
                     "Here are 20 of the 375 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
                     "are sorted by universe (left / right on the universe name, above the grid): some unlock through "
                     "feats, the rest are bought in the shop (Characters tab), like the *Clair Obscur: Expedition 33* "
-                    "party.",
+                    "party. Every day, the **Wanted** page of the grid names the 5 unlocked characters you play the "
+                    "least: a run with one of them banks x1.5 red rupees.",
         unlocked="Available from the start.",
         ch_stages="7. Stages",
         stages_intro="Stages open one after the other: win one to open the next. Each has its own weather, music, mid-boss "
@@ -536,7 +547,8 @@ T = {
                      "the stage), sorted by rank: legendary (gold), rare (purple), common (blue). Every legendary gives one extra projectile.",
         seals_h="Challenges: Ganon's Seals",
         seals_intro="Optional challenges, set in the **Preparations** screen: each seal makes runs harder, but earns more "
-                    "rupees and points.",
+                    "rupees and points. The **Seal of Chance** draws one perk and one flaw at random: the score is "
+                    "unchanged, but it pays 10% more rupees; new draw after a 3-minute run with it.",
         diff_h="Difficulties",
         diff_intro="Four difficulties, chosen in the Preparations screen. The harder, the higher the bank and the score.",
         profile_h="Collection, achievements and save",
@@ -567,14 +579,20 @@ T = {
             ("ui.scores_players", "The best score of each player on this computer: who's the best in the house?"),
             ("ui.score_mode", "Solo, or co-op with 2, 3 or 4 players: each number of players has its own leaderboards."),
             ("ui.scores_world", "The world top 100 of the stage, solo or co-op."),
+            ("ui.daily", "Same character, stage, Seals, relics and luck for everyone, on Hero, without permanent "
+                         "upgrades. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
+                         "on its own. The top three win 50,000, 25,000 and 10,000 red rupees, every player 2,500. A new "
+                         "challenge every day."),
+            ("ui.medals", "Your gold, silver and bronze medals from the Daily Challenge."),
         ],
         publish_h="Publishing a score",
         publish=[
-            "Choose a **name** (12 characters at most), then confirm: the score goes to the world leaderboard. The "
-            "server checks that the run is plausible; offensive names are refused.",
+            "Confirm a run in My runs: it goes to the world leaderboard under your **profile name**. With the "
+            "**Publish my wins** option, won runs go there automatically. The server checks that the run is "
+            "plausible; if the name is refused, rename the profile in the Players screen.",
             "Only the name and the run are sent (stage, version, score, time, enemies, level, character, difficulty). "
-            "No personal data is asked for. The leaderboard is only contacted when you open the World tab or publish "
-            "a score.",
+            "No personal data is asked for. The leaderboard is only contacted when you open the World or Daily "
+            "Challenge tabs, or publish a run.",
             "A co-op run is published under the names of the whole team; any player of the team can send it, once.",
         ],
         ch_bestiary="10. Bestiary of Hyrule",

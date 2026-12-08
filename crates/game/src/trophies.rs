@@ -37,7 +37,9 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let won = p.stages.values().filter(|r| r.wins > 0).count() as u64;
     let seen = |id: &str| p.bestiary.get(id).copied().unwrap_or(0) > 0;
     let bosses: Vec<&String> = content.enemy_ids.iter().zip(&content.enemies).filter(|(_, e)| e.boss && e.bestiary).map(|(id, _)| id).collect();
-    let chars = content.characters.values().filter(|d| crate::chars::unlocked(content, d, p)).count() as u64;
+    // sans les personnages secrets : ils viennent apres tous les trophees
+    let open: Vec<&sim::defs::CharacterDef> = content.characters.values().filter(|d| d.unlock != Some(sim::defs::UnlockDef::AllTrophies)).collect();
+    let chars = open.iter().filter(|d| crate::chars::unlocked(content, d, p)).count() as u64;
     let fusions = content.weapons.iter().filter(|w| w.evolved).count() as u64;
     let bestiary = crate::records::bestiary_order(content, p).len() as u64;
     let best_score = p.scores.values().flatten().map(|r| r.score).max().unwrap_or(0);
@@ -45,29 +47,35 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let top_diff = meta.difficulties.len().saturating_sub(1) as u64;
     let n = |v: usize| v as u64;
     vec![
-        Family::new("wins", "icon_crystal", [1, 10, 50], n(t.wins as usize)),
-        Family::new("stages", "icon_pendant_courage", [1, 5, stages], won),
-        Family::new("bosses", "icon_big_key", [3, 12, n(bosses.len())], n(bosses.iter().filter(|b| seen(b)).count())),
-        Family::new("ganon", "icon_silver_bow", [0, 0, 1], seen("ganon") as u64),
-        Family::new("master_sword", "icon_master_sword", [0, 0, 1], p.evolutions.contains("master_sword") as u64),
-        Family::new("difficulty", "icon_medallion_quake", [1, top_diff.div_ceil(2), top_diff], best_diff),
-        Family::new("score", "icon_rupees", [25_000, 100_000, 300_000], best_score),
-        Family::new("kills", "icon_sword", [1_000, 25_000, 250_000], t.kills),
-        Family::new("elites", "icon_sage_shadow", [5, 50, 250], n(t.elites as usize)),
-        Family::new("level", "icon_blue_potion", [20, 40, 70], n(t.best_level as usize)),
-        Family::new("characters", "icon_moon_pearl", [10, 50, content.characters.len() as u64], chars),
-        Family::new("fusions", "icon_golden_sword", [3, 10, fusions], n(p.evolutions.len())),
-        Family::new("bestiary", "icon_book", [20, 40, bestiary], n(crate::records::bestiary_known(content, p).len())),
-        Family::new("figurines", "icon_vaati_jar", [5, 25, bestiary], n(p.figurines.len())),
-        Family::new("relics", "icon_pendant_power", [3, 8, n(meta.relics.len())], n(p.relics.len())),
+        Family::new("wins", "icon_zora_sapphire", [1, 10, 50], n(t.wins as usize)),
+        Family::new("stages", "icon_dungeon_map", [1, 5, stages], won),
+        Family::new("bosses", "icon_odolwa_remains", [3, 12, n(bosses.len())], n(bosses.iter().filter(|b| seen(b)).count())),
+        Family::new("ganon", "icon_triforce", [0, 0, 1], seen("ganon") as u64),
+        Family::new("master_sword", "icon_goddess_sword", [0, 0, 1], p.evolutions.contains("master_sword") as u64),
+        Family::new("difficulty", "icon_majora_mask", [1, top_diff.div_ceil(2), top_diff], best_diff),
+        Family::new("score", "icon_gold_medallion", [25_000, 100_000, 300_000], best_score),
+        Family::new("kills", "icon_skull", [1_000, 25_000, 250_000], t.kills),
+        Family::new("elites", "icon_captain_hat", [5, 50, 250], n(t.elites as usize)),
+        Family::new("level", "icon_seashell", [20, 40, 70], n(t.best_level as usize)),
+        Family::new("characters", "icon_mojo_mask", [10, 50, open.len() as u64], chars),
+        Family::new("fusions", "icon_gold_dust", [3, 10, fusions], n(p.evolutions.len())),
+        Family::new("bestiary", "icon_monster_horn", [20, 40, bestiary], n(crate::records::bestiary_known(content, p).len())),
+        Family::new("figurines", "icon_gold_statuette", [5, 25, bestiary], n(p.figurines.len())),
+        Family::new("relics", "icon_conch_horn", [3, 8, n(meta.relics.len())], n(p.relics.len())),
         // tenues decrites dans meta.ron (pas les centaines de couleurs ajoutees en 0.7.1)
-        Family::new("wardrobe", "icon_green_mail", [1, 4, n(meta.wardrobe.iter().filter(|w| !w.auto).count())], n(p.wardrobe.len())),
-        Family::new("titles", "icon_fairy", [1, 2, n(meta.titles.len())], n(p.title as usize)),
-        Family::new("banked", "icon_rupees", [5_000, 50_000, 500_000], t.banked),
-        Family::new("chests", "icon_small_key", [25, 250, 1_000], n(t.chests as usize)),
-        Family::new("runs", "icon_boots", [10, 100, 500], n(t.runs as usize)),
-        Family { hours: true, ..Family::new("time", "icon_ocarina_of_time", [3_600, 36_000, 180_000], t.time as u64) },
+        Family::new("wardrobe", "icon_green_cap", [1, 4, n(meta.wardrobe.iter().filter(|w| !w.auto).count())], n(p.wardrobe.len())),
+        Family::new("titles", "icon_fairy_mask", [1, 2, n(meta.titles.len())], n(p.title as usize)),
+        Family::new("banked", "icon_gold_bar", [5_000, 50_000, 500_000], t.banked),
+        Family::new("chests", "icon_small_chest", [25, 250, 1_000], n(t.chests as usize)),
+        Family::new("runs", "icon_compass", [10, 100, 500], n(t.runs as usize)),
+        Family { hours: true, ..Family::new("time", "icon_pocket_watch", [3_600, 36_000, 180_000], t.time as u64) },
     ]
+}
+
+/// Tous les trophees obtenus (deblocage des personnages secrets).
+pub fn all_done(content: &Content, meta: &Meta, p: &Profile) -> bool {
+    let (got, total) = count(&families(content, meta, p));
+    got.iter().sum::<usize>() == total
 }
 
 /// Trophees obtenus et total, par rang (bronze, argent, or).
@@ -133,6 +141,35 @@ pub fn rows(content: &Content, meta: &Meta, atlas: &Atlas, p: &Profile, lang: &L
 mod tests {
     use super::*;
     use std::path::Path;
+
+    /// Une icone ne sert qu'a une seule chose : arme, objet, relique, Sceau, bonus de boutique,
+    /// benediction, tenue, trophee, offrande, juke-box.
+    #[test]
+    fn icons_are_unique() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let content = crate::content::load_content(&root);
+        let meta = Meta::load(&root);
+        let mut uses: Vec<(&str, String)> = Vec::new();
+        uses.extend(content.weapons.iter().zip(&content.weapon_ids).map(|(w, id)| (w.icon.as_str(), format!("arme {id}"))));
+        uses.extend(content.passives.iter().map(|p| (p.icon.as_str(), "objet".to_string())));
+        uses.extend(meta.shop.iter().map(|s| (s.icon.as_str(), format!("boutique {}", s.id))));
+        uses.extend(meta.blessings.iter().map(|b| (b.icon.as_str(), format!("benediction {}", b.id))));
+        uses.extend(meta.relics.iter().map(|r| (r.icon.as_str(), format!("relique {}", r.id))));
+        uses.extend(meta.seals.iter().map(|s| (s.icon.as_str(), format!("sceau {}", s.id))));
+        uses.extend(meta.wardrobe.iter().filter(|w| !w.icon.is_empty()).map(|w| (w.icon.as_str(), format!("tenue {}", w.sprite))));
+        let fams = families(&content, &meta, &Profile::new());
+        uses.extend(fams.iter().map(|f| (f.icon, format!("trophee {}", f.id))));
+        uses.push((crate::shop::OFFERING_ICON, "offrande".into()));
+        uses.push((crate::shop::JUKEBOX_ICON, "juke-box".into()));
+        let mut seen: std::collections::BTreeMap<&str, &String> = std::collections::BTreeMap::new();
+        let mut dups = Vec::new();
+        for (icon, what) in &uses {
+            if let Some(first) = seen.insert(icon, what) {
+                dups.push(format!("{icon} : {first} et {what}"));
+            }
+        }
+        assert!(dups.is_empty(), "icones partagees : {dups:#?}");
+    }
 
     /// Profil neuf : aucun trophee ; tout gagne : tous. Chaque famille a un texte et une icone.
     #[test]

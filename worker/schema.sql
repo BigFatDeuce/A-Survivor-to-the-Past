@@ -20,13 +20,16 @@ CREATE TABLE IF NOT EXISTS scores (
   -- 0.6.3 : titre offert a la Grande Fee (0 : aucun) ; base existante : worker/migrations/0063_title.sql
   title INTEGER NOT NULL DEFAULT 0,
   -- 0.9 : joueurs de la partie (1 : solo, 2 a 4 : coop) ; base existante : worker/migrations/0090_coop.sql
-  players INTEGER NOT NULL DEFAULT 1
+  players INTEGER NOT NULL DEFAULT 1,
+  -- 1.1.1 : empreinte de la cle du joueur (solo ; vide avant) ; base existante : worker/migrations/0111_daily.sql
+  key_hash TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS scores_board ON scores (map, version, score DESC);
 CREATE INDEX IF NOT EXISTS scores_players ON scores (map, version, players, score DESC);
 CREATE INDEX IF NOT EXISTS scores_map_players ON scores (map, players, score DESC);
 CREATE INDEX IF NOT EXISTS scores_name ON scores (map, version, name);
 CREATE INDEX IF NOT EXISTS scores_ip ON scores (ip, created);
+CREATE INDEX IF NOT EXISTS scores_key ON scores (key_hash);
 -- 0.8.1 : journal des envois (limite par heure et par jour), purge au bout d'un jour ;
 -- base existante : worker/migrations/0081_submits.sql
 CREATE TABLE IF NOT EXISTS submits (
@@ -53,3 +56,27 @@ CREATE TABLE IF NOT EXISTS links (
   key TEXT NOT NULL,
   expires INTEGER NOT NULL
 );
+-- 1.1.1 : defi du jour (worker/daily.js) ; base existante : worker/migrations/0111_daily.sql
+CREATE TABLE IF NOT EXISTS daily_days (
+  day INTEGER PRIMARY KEY,
+  map TEXT NOT NULL,
+  character TEXT NOT NULL,
+  -- Sceaux du jour, separes par des virgules
+  seals TEXT NOT NULL DEFAULT '',
+  seed INTEGER NOT NULL
+);
+-- meilleure partie du jour par joueur (empreinte SHA-256 de sa cle) ; claimed : recompense versee
+CREATE TABLE IF NOT EXISTS daily (
+  day INTEGER NOT NULL,
+  key_hash TEXT NOT NULL,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  time REAL NOT NULL,
+  kills INTEGER NOT NULL,
+  won INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  claimed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, key_hash)
+);
+CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, score DESC, created ASC);
+CREATE INDEX IF NOT EXISTS daily_key ON daily (key_hash, claimed);

@@ -67,6 +67,9 @@ pub struct Submission {
     pub players: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub team: Vec<String>,
+    /// 1.1.1, solo : cle du joueur (vide au premier envoi : le serveur en cree une et la renvoie).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub key: String,
 }
 
 fn is_solo(n: &usize) -> bool {
@@ -81,6 +84,80 @@ pub struct SubmitReply {
     pub rank: Option<u32>,
     #[serde(default)]
     pub error: Option<String>,
+    /// 1.1.1 : cle creee pour un premier envoi solo.
+    #[serde(default)]
+    pub key: Option<String>,
+}
+
+/// Reponse a un renommage (POST /api/name).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Renamed {
+    #[serde(default)]
+    pub ok: bool,
+}
+
+/// Defi du jour (worker/daily.js, 1.1.1) : le meme stage, personnage et graine pour tous ce jour-la.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Daily {
+    pub day: u32,
+    pub map: String,
+    pub character: String,
+    /// Sceaux du jour.
+    #[serde(default)]
+    pub seals: Vec<String>,
+    pub seed: u64,
+    /// Secondes avant le defi suivant (a la lecture).
+    #[serde(default)]
+    pub ends: u32,
+    #[serde(default)]
+    pub scores: Vec<Entry>,
+}
+
+/// Palmares du defi du jour : medailles par joueur.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Medal {
+    pub rank: u32,
+    pub name: String,
+    pub gold: u32,
+    pub silver: u32,
+    pub bronze: u32,
+    pub played: u32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Medals {
+    #[serde(default)]
+    pub medals: Vec<Medal>,
+}
+
+/// Reponse a une partie du defi : place du jour, et la cle de joueur creee au premier envoi.
+#[derive(Clone, Debug, Deserialize)]
+pub struct DailyReply {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default)]
+    pub rank: Option<u32>,
+    #[serde(default)]
+    pub key: Option<String>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+/// Recompense d'un defi termine : jour, place, rubis rouges.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Reward {
+    pub day: u32,
+    pub rank: u32,
+    pub rupees: u64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Claim {
+    /// Faux pour une erreur du serveur : les jours restent a reclamer.
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default)]
+    pub rewards: Vec<Reward>,
 }
 
 /// Sauvegarde en ligne (worker/save.js) : operation demandee.
@@ -131,11 +208,86 @@ pub struct Online {
     board: Arc<BoardSlot>,
     submit: Arc<Mutex<Status<SubmitReply>>>,
     cloud: Arc<Mutex<(CloudOp, Status<CloudReply>)>>,
+    pub daily: Slot<Daily>,
+    pub medals: Slot<Medals>,
+    pub daily_sent: Slot<DailyReply>,
+    pub claim: Slot<Claim>,
+    /// Renommage envoye : le nom qu'il porte, puis la reponse.
+    pub renamed: Slot<Renamed>,
+}
+
+/// Une requete du defi du jour et son etat.
+#[derive(Clone)]
+pub struct Slot<T>(Arc<Mutex<Status<T>>>);
+
+impl<T: Clone> Slot<T> {
+    pub fn get(&self) -> Status<T> {
+        self.0.lock().map(|g| g.clone()).unwrap_or(Status::Idle)
+    }
+
+    pub fn set(&self, s: Status<T>) {
+        if let Ok(mut g) = self.0.lock() {
+            *g = s;
+        }
+    }
+
+    /// Reponse arrivee (rendue une seule fois, l'etat revient a Idle).
+    pub fn take(&self) -> Option<Result<T, String>> {
+        let mut g = self.0.lock().ok()?;
+        match std::mem::replace(&mut *g, Status::Idle) {
+            Status::Done(v) => Some(Ok(v)),
+            Status::Failed(e) => Some(Err(e)),
+            other => {
+                *g = other;
+                None
+            }
+        }
+    }
+
+    /// Lance la requete sauf si une est deja en cours ou arrivee (`force` : relit quand meme).
+    fn start(&self, force: bool) -> bool {
+        let Ok(mut g) = self.0.lock() else { return false };
+        if matches!(*g, Status::Busy) || (!force && matches!(*g, Status::Done(_))) {
+            return false;
+        }
+        *g = Status::Busy;
+        true
+    }
+
+    fn done(&self) -> impl FnOnce(Result<T, String>) + Send + 'static
+    where
+        T: Send + 'static,
+    {
+        let slot = self.0.clone();
+        move |r| {
+            if let Ok(mut g) = slot.lock() {
+                *g = match r {
+                    Ok(v) => Status::Done(v),
+                    Err(e) => Status::Failed(e),
+                };
+            }
+        }
+    }
+}
+
+impl<T> Default for Slot<T> {
+    fn default() -> Self {
+        Slot(Arc::new(Mutex::new(Status::Idle)))
+    }
 }
 
 impl Default for Online {
     fn default() -> Self {
-        Online { board: Arc::new(Mutex::new(((String::new(), 1), Status::Idle))), submit: Arc::new(Mutex::new(Status::Idle)), cloud: Arc::new(Mutex::new((CloudOp::Fetch, Status::Idle))) }
+        Online {
+            board: Arc::new(Mutex::new(((String::new(), 1), Status::Idle))),
+            submit: Arc::new(Mutex::new(Status::Idle)),
+            cloud: Arc::new(Mutex::new((CloudOp::Fetch, Status::Idle))),
+            daily: Slot::default(),
+            medals: Slot::default(),
+            daily_sent: Slot::default(),
+            claim: Slot::default(),
+            renamed: Slot::default(),
+        }
     }
 }
 
@@ -247,6 +399,50 @@ impl Online {
             }
         };
         Some((g.0, r))
+    }
+
+    /// Defi du jour et son top 100 (`force` : relu meme s'il est deja la).
+    pub fn fetch_daily(&self, force: bool) {
+        if self.daily.start(force) {
+            get_json::<Daily>(format!("{}/api/daily", base()), self.daily.done());
+        }
+    }
+
+    pub fn fetch_medals(&self) {
+        if self.medals.start(false) {
+            get_json::<Medals>(format!("{}/api/daily/medals", base()), self.medals.done());
+        }
+    }
+
+    /// Partie du defi `day` (la cle du joueur est dans la partie).
+    pub fn submit_daily(&self, s: &Submission, day: u32) {
+        let mut body = serde_json::to_value(s).unwrap_or_default();
+        body["day"] = day.into();
+        self.daily_sent.set(Status::Busy);
+        let slot = self.daily_sent.clone();
+        post_json::<DailyReply>(format!("{}/api/daily", base()), body.to_string(), move |r| {
+            slot.set(match r {
+                Ok(rep) if rep.ok => Status::Done(rep),
+                Ok(rep) => Status::Failed(rep.error.unwrap_or_else(|| "refused".into())),
+                Err(e) => Status::Failed(e),
+            })
+        });
+    }
+
+    /// Recompenses des defis termines (une fois par jour et par cle, le serveur y veille).
+    pub fn claim_daily(&self, key: &str) {
+        if self.claim.start(true) {
+            let body = serde_json::json!({ "key": key }).to_string();
+            post_json::<Claim>(format!("{}/api/daily/claim", base()), body, self.claim.done());
+        }
+    }
+
+    /// Profil renomme : ses parties en ligne (solo, defi du jour) prennent le nom `name`.
+    pub fn rename(&self, key: &str, name: &str) {
+        if self.renamed.start(true) {
+            let body = serde_json::json!({ "key": key, "name": name }).to_string();
+            post_json::<Renamed>(format!("{}/api/name", base()), body, self.renamed.done());
+        }
     }
 
     pub fn submit(&self, s: Submission) {
@@ -453,6 +649,7 @@ mod tests {
             title: 0,
             players: 1,
             team: Vec::new(),
+            key: String::new(),
         };
         o.submit(s);
         let wait = |f: &dyn Fn() -> bool| {
@@ -472,5 +669,16 @@ mod tests {
         let (_, b) = o.board();
         let Status::Done(b) = b else { panic!("{b:?}") };
         assert!(b.scores.iter().any(|e| e.name == "Essai"), "{b:?}");
+        // 1.1.1 : profil renomme avec la cle recue, ses parties aussi
+        let Status::Done(rep) = st else { unreachable!() };
+        let key = rep.key.expect("cle du joueur");
+        o.rename(&key, "Renomme");
+        wait(&|| !matches!(o.renamed.get(), Status::Busy | Status::Idle));
+        assert!(matches!(o.renamed.get(), Status::Done(r) if r.ok));
+        o.refresh();
+        o.fetch("lost_woods", 1);
+        wait(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
+        let Status::Done(b) = o.board().1 else { panic!() };
+        assert!(b.scores.iter().any(|e| e.name == "Renomme") && !b.scores.iter().any(|e| e.name == "Essai"), "{b:?}");
     }
 }

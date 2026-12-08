@@ -21,12 +21,14 @@ const LOGO_HALF_W: f32 = 41.0;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
 /// monstre de A Link to the Past pour une petite (x.y.z).
-pub const CODENAME: &str = "Ganon";
+pub const CODENAME: &str = "Keese";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TitleItem {
     Play,
+    /// Defi du jour (1.1.1) : ouvre son onglet des Classements.
+    Daily,
     /// Coop en ligne : salle a creer ou a rejoindre.
     Coop,
     /// Joueur actif (nom et avatar) : ouvre l'ecran Joueurs.
@@ -393,6 +395,20 @@ pub fn draw_title(
     if t < 0.6 {
         list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.0, 1.0 - t / 0.6]);
     }
+}
+
+/// Message passager au-dessus du pied de page (defi du jour : recompenses, place), en fondu sur la fin.
+pub fn draw_note(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, msg: &str, left: f32) {
+    let main = ctx.atlas.font("main");
+    let view = ctx.view;
+    let a = left.min(1.0);
+    let w = (main.measure(msg) as f32 + 24.0).min(view.x - 8.0);
+    let at = Vec2::new(((view.x - w) * 0.5).round(), view.y - 46.0);
+    let size = Vec2::new(w.round(), 20.0);
+    list.rect(white, at, size, with_alpha(BACK, 0.9 * a));
+    frame_rect(list, white, at, size, with_alpha(GOLD, 0.8 * a));
+    list.probe_panel(at, size, "message du titre");
+    text(list, main, msg, Vec2::new(view.x * 0.5, crate::hud::mid_y(main, at.y, size.y, 1.0)), 1.0, with_alpha(GOLD, a), Align::Center);
 }
 
 pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usize>, bool) {

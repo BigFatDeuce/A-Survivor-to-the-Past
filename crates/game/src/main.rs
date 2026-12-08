@@ -24,6 +24,7 @@
 
 mod card;
 mod coop;
+mod daily_intro;
 mod chars;
 mod gallery;
 mod content;

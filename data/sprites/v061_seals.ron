@@ -9,6 +9,7 @@
                 "icon_sage_shadow": { "0": (frames: [(1, 459, 15, 15)], pivot: (0, 0), align: Center) },
                 "icon_sage_fire":   { "0": (frames: [(1, 476, 15, 15)], pivot: (0, 0), align: Center) },
                 "icon_sage_forest": { "0": (frames: [(1, 493, 15, 15)], pivot: (0, 0), align: Center) },
+                "icon_sage_light":  { "0": (frames: [(1, 510, 15, 15)], pivot: (0, 0), align: Center) },
                 "icon_sage_spirit": { "0": (frames: [(1, 527, 15, 15)], pivot: (0, 0), align: Center) },
                 "icon_sage_water":  { "0": (frames: [(1, 544, 15, 15)], pivot: (0, 0), align: Center) },
             },

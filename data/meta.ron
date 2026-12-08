@@ -13,33 +13,33 @@
     ],
     // Boutique de Kakariko : bonus permanents par niveau
     shop: [
-        (id: "heart",    icon: "icon_heart_container", stat: Some(MaxHp),        per_level: 10.0,  max: 5, cost: 150, growth: 1.6),
-        (id: "might",    icon: "icon_red_potion",      stat: Some(Might),        per_level: 0.05,  max: 5, cost: 200, growth: 1.6),
+        (id: "heart",    icon: "icon_life_medal",      stat: Some(MaxHp),        per_level: 10.0,  max: 5, cost: 150, growth: 1.6),
+        (id: "might",    icon: "icon_power_bracelet",  stat: Some(Might),        per_level: 0.05,  max: 5, cost: 200, growth: 1.6),
         (id: "armor",    icon: "icon_blue_mail",       stat: Some(Armor),        per_level: 1.0,   max: 3, cost: 300, growth: 1.8),
-        (id: "speed",    icon: "icon_boots",           stat: Some(MoveSpeed),    per_level: 0.04,  max: 3, cost: 200, growth: 1.6),
-        (id: "cooldown", icon: "icon_half_magic",      stat: Some(Cooldown),     per_level: -0.03, max: 3, cost: 300, growth: 1.7),
-        (id: "area",     icon: "icon_green_potion",    stat: Some(Area),         per_level: 0.05,  max: 3, cost: 250, growth: 1.6),
-        (id: "magnet",   icon: "icon_bug_net",         stat: Some(Magnet),       per_level: 0.15,  max: 3, cost: 120, growth: 1.5),
-        (id: "regen",    icon: "icon_heart",           stat: Some(Regen),        per_level: 0.1,   max: 3, cost: 300, growth: 1.8),
-        (id: "luck",     icon: "icon_mushroom",        stat: Some(Luck),         per_level: 0.05,  max: 3, cost: 250, growth: 1.7),
-        (id: "growth",   icon: "icon_book",            stat: Some(Growth),       per_level: 0.04,  max: 3, cost: 300, growth: 1.8),
-        (id: "greed",    icon: "icon_rupees",          stat: None,               per_level: 0.1,   max: 5, cost: 250, growth: 1.7),
+        (id: "speed",    icon: "icon_hover_boots",     stat: Some(MoveSpeed),    per_level: 0.04,  max: 3, cost: 200, growth: 1.6),
+        (id: "cooldown", icon: "icon_hourglass",       stat: Some(Cooldown),     per_level: -0.03, max: 3, cost: 300, growth: 1.7),
+        (id: "area",     icon: "icon_magnifying_lens", stat: Some(Area),         per_level: 0.05,  max: 3, cost: 250, growth: 1.6),
+        (id: "magnet",   icon: "icon_magnet",          stat: Some(Magnet),       per_level: 0.15,  max: 3, cost: 120, growth: 1.5),
+        (id: "regen",    icon: "icon_lon_lon_milk",    stat: Some(Regen),        per_level: 0.1,   max: 3, cost: 300, growth: 1.8),
+        (id: "luck",     icon: "icon_lucky_star",      stat: Some(Luck),         per_level: 0.05,  max: 3, cost: 250, growth: 1.7),
+        (id: "growth",   icon: "icon_tiger_scroll",    stat: Some(Growth),       per_level: 0.04,  max: 3, cost: 300, growth: 1.8),
+        (id: "greed",    icon: "icon_rupee_medal",     stat: None,               per_level: 0.1,   max: 5, cost: 250, growth: 1.7),
         // 0.6.2 : relances et passes en plus a la montee de niveau
-        (id: "reroll",   icon: "icon_lens_of_truth",   stat: None, perk: Some(Reroll), per_level: 1.0, max: 3, cost: 400, growth: 2.0),
-        (id: "skip",     icon: "icon_kinstone",        stat: None, perk: Some(Skip),   per_level: 1.0, max: 3, cost: 300, growth: 2.0),
+        (id: "reroll",   icon: "icon_yoshi_doll",      stat: None, perk: Some(Reroll), per_level: 1.0, max: 3, cost: 400, growth: 2.0),
+        (id: "skip",     icon: "icon_gerudo_pass",     stat: None, perk: Some(Skip),   per_level: 1.0, max: 3, cost: 300, growth: 2.0),
     ],
     // Grande Fee : benedictions achetees une fois
     blessings: [
         // 0.6.3 : la sorciere (poudre magique) passe dans chaque partie et vend ses potions ; en tete (0.6.4)
-        (id: "witch",   icon: "icon_magic_powder", cost: 10000, effect: Witch),
+        (id: "witch",   icon: "icon_witch_hood",   cost: 10000, effect: Witch),
         (id: "fairy",   icon: "icon_fairy_bottle", cost: 800,  effect: Revive),
-        (id: "fairy2",  icon: "icon_fairy_bottle", cost: 2500, effect: Revive, requires: Some("fairy")),
-        (id: "wisdom",  icon: "icon_blue_potion",  cost: 1200, effect: Xp(0.15)),
-        (id: "healing", icon: "icon_heart",        cost: 900,  effect: Heal(0.5)),
+        (id: "fairy2",  icon: "icon_bottled_fairy", cost: 2500, effect: Revive, requires: Some("fairy")),
+        (id: "wisdom",  icon: "icon_seeds",        cost: 1200, effect: Xp(0.15)),
+        (id: "healing", icon: "icon_secret_medicine", cost: 900,  effect: Heal(0.5)),
         // 1.0 : bonus permanents de la Grande Fee (puissance, recharge, +1 projectile)
-        (id: "power",   icon: "icon_red_potion",   cost: 3000,  effect: Stat(Might, 0.1)),
-        (id: "haste",   icon: "icon_half_magic",   cost: 4000,  effect: Stat(Cooldown, -0.1)),
-        (id: "plenty",  icon: "icon_green_potion", cost: 15000, effect: Stat(Amount, 1.0)),
+        (id: "power",   icon: "icon_fairy_sword",  cost: 3000,  effect: Stat(Might, 0.1)),
+        (id: "haste",   icon: "icon_hourglass_medal", cost: 4000,  effect: Stat(Cooldown, -0.1)),
+        (id: "plenty",  icon: "icon_gold_leaf",    cost: 15000, effect: Stat(Amount, 1.0)),
     ],
     // Reliques : la premiere victoire d'un stage donne la sienne ; `max_relics` equipees a la fois.
     // `encounter: true` : relique proposee par les champions errants (rencontres), gardee si la partie est gagnee.
@@ -51,8 +51,8 @@
         (id: "apple",          icon: "icon_apple",          cost: 50, stats: [(MaxHp, 10.0)]),
         (id: "fighter_shield", icon: "icon_fighter_shield", cost: 100, stats: [(Armor, 1.0)]),
         (id: "magic_jar",      icon: "icon_magic_jar",      cost: 100, stats: [(Cooldown, -0.03)]),
-        // icones deja vues ailleurs (boutique de Cocorico, garde-robe) : pas d'autre objet dans les planches
-        (id: "rupee_pouch",    icon: "icon_rupees",         cost: 150, stats: [(Magnet, 0.15)]),
+        // 1.1.1 : chaque icone ne sert qu'a une seule chose (test trophies::tests::icons_are_unique)
+        (id: "rupee_pouch",    icon: "icon_wallet",         cost: 150, stats: [(Magnet, 0.15)]),
         (id: "green_tunic",    icon: "icon_green_mail",     cost: 150, stats: [(Growth, 0.05)]),
         (id: "bottle",         icon: "icon_bottle",         cost: 400, stats: [(Regen, 0.2)]),
         (id: "pendant_courage", icon: "icon_pendant_courage", stage: "hyrule_field", stats: [(Amount, 1.0), (Might, 0.25)]),
@@ -84,8 +84,8 @@
     // 0.6.3 : de quoi depenser les rubis une fois tout debloque, sans rendre les personnages plus forts.
     // Garde-robe : tenues achetees une fois (couleurs du personnage, voir `skins`).
     wardrobe: [
-        (character: "link", sprite: "link_blue", icon: "icon_blue_mail", cost: 3000),
-        (character: "link", sprite: "link_red",  icon: "icon_red_mail",  cost: 6000),
+        (character: "link", sprite: "link_blue", cost: 3000),
+        (character: "link", sprite: "link_red",  cost: 6000),
         // 0.6.4 : sans icone, la ligne montre la tenue elle-meme (recolorations : gen_wardrobe_v064.py)
         (character: "link",       sprite: "link_bunny",       cost: 4000),
         (character: "toon_link",  sprite: "toon_link_red",    cost: 2500),
@@ -139,5 +139,12 @@
         (id: "seal_fury",   icon: "icon_sage_fire",       enemy_damage: 1.5, bonus: 0.25, score: 0.5),
         (id: "seal_haste",  icon: "icon_sage_water",      enemy_speed: 1.2,  bonus: 0.2,  score: 0.4),
         (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.0,         bonus: 0.3,  score: 0.6),
+        // Sceau du hasard (1.1.1) : un avantage et un defaut tires au sort (stats du personnage), sans effet
+        // sur le score ; nouveau tirage seulement apres une partie d'au moins 3 min jouee avec ce sceau.
+        (id: "seal_chance", icon: "icon_sage_light", bonus: 0.1, score: 0.0,
+            good: [(Might, 0.15), (Cooldown, -0.12), (Area, 0.2), (Amount, 1.0), (MoveSpeed, 0.12), (MaxHp, 20.0),
+                   (Armor, 1.0), (Luck, 0.25), (Growth, 0.2), (Magnet, 0.5), (Regen, 0.3), (Duration, 0.2)],
+            bad:  [(Might, -0.12), (Cooldown, 0.12), (Area, -0.15), (MoveSpeed, -0.1), (MaxHp, -20.0), (Armor, -1.0),
+                   (Luck, -0.2), (Growth, -0.15), (Magnet, -0.3), (Speed, -0.2), (Duration, -0.2)]),
     ],
 )

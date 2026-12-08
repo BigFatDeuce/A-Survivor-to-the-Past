@@ -92,6 +92,7 @@ window.I18N = {
 "sea_zora": "Sea Zora",
 "crewmate": "Crewmate",
 "sheik": "Sheik",
+"triforce_trophy": "Triforce Trophy",
 "mario": "Mario",
 "skull_kid": "Skull Kid",
 "simon": "Simon Belmont",
@@ -540,6 +541,7 @@ window.I18N = {
 "shy_guy": "Maskass",
 "link_ooa": "Link (Oracle of Ages)",
 "sea_zora": "Zora des mers",
+"triforce_trophy": "Trophée de la Triforce",
 "might_guy": "Gaï Maito",
 "emperor": "Empereur"
 }
@@ -632,6 +634,7 @@ window.I18N = {
 "link_ooa": "Link (Oracle of Ages)",
 "sea_zora": "Meeres-Zora",
 "sheik": "Shiek",
+"triforce_trophy": "Triforce-Trophäe",
 "skull_kid": "Horror Kid",
 "stormtrooper": "Sturmtruppler",
 "emperor": "Kaiser"
@@ -723,6 +726,7 @@ window.I18N = {
 "deku_link": "Link Deku",
 "link_ooa": "Link (Oracle of Ages)",
 "sea_zora": "Zora marino",
+"triforce_trophy": "Trofeo de la Trifuerza",
 "stormtrooper": "Soldado de asalto",
 "emperor": "Emperador"
 }
@@ -814,6 +818,7 @@ window.I18N = {
 "shy_guy": "Tipo Timido",
 "link_ooa": "Link (Oracle of Ages)",
 "sea_zora": "Zora marino",
+"triforce_trophy": "Trofeo della Triforza",
 "stormtrooper": "Assaltatore",
 "emperor": "Imperatore"
 }
@@ -904,6 +909,7 @@ window.I18N = {
 "deku_link": "Link Deku",
 "link_ooa": "Link (Oracle of Ages)",
 "sea_zora": "Zora marinho",
+"triforce_trophy": "Troféu da Triforça",
 "emperor": "Imperador"
 }
 }
@@ -1001,6 +1007,7 @@ window.I18N = {
 "sea_zora": "うみの ゾーラ",
 "crewmate": "クルーメイト",
 "sheik": "シーク",
+"triforce_trophy": "トライフォースのトロフィー",
 "mario": "マリオ",
 "skull_kid": "スタルキッド",
 "simon": "シモン ベルモンド",

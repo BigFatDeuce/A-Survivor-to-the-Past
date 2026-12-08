@@ -207,7 +207,9 @@ T_MORE = {
                     "Hier sind 20 der 375 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
                     "Randomizer sind nach Universum sortiert (Links / Rechts auf dem Namen des Universums, über dem "
                     "Raster): einige werden durch Leistungen freigeschaltet, die übrigen im Laden gekauft (Reiter "
-                    "Figuren), wie die Gruppe aus *Clair Obscur: Expedition 33*.",
+                    "Figuren), wie die Gruppe aus *Clair Obscur: Expedition 33*. "
+                    "Jeden Tag nennt die Seite **Steckbriefe** im Raster die 5 freigeschalteten Figuren, die du am "
+                    "wenigsten spielst: ein Lauf mit einer von ihnen bringt x1,5 rote Rubine auf die Bank.",
         unlocked="Von Anfang an verfügbar.",
         ch_stages="7. Stages",
         stages_intro="Die Stages öffnen sich nacheinander: gewinne eine, um die nächste zu öffnen. Jede hat ihr eigenes "
@@ -229,7 +231,9 @@ T_MORE = {
                      "Jedes legendäre Relikt gibt ein Projektil mehr.",
         seals_h="Herausforderungen: Ganons Siegel",
         seals_intro="Optionale Herausforderungen, eingestellt im Bildschirm **Vorbereitung**: jedes Siegel macht die "
-                    "Läufe schwerer, bringt aber mehr Rubine und Punkte.",
+                    "Läufe schwerer, bringt aber mehr Rubine und Punkte. Das **Siegel des Zufalls** lost einen Vorteil "
+                    "und einen Nachteil aus: die Punktzahl bleibt gleich, aber es bringt 10 % mehr Rubine; neue "
+                    "Auslosung nach einem Lauf von 3 Minuten damit.",
         diff_h="Schwierigkeitsgrade",
         diff_intro="Vier Schwierigkeitsgrade, gewählt in der Vorbereitung. Je schwerer, desto höher Bank und Punktzahl.",
         profile_h="Sammlung, Erfolge und Speicherstand",
@@ -263,14 +267,20 @@ T_MORE = {
             ("ui.scores_players", "Die beste Punktzahl jedes Spielers an diesem Computer: wer ist der Beste im Haus?"),
             ("ui.score_mode", "Solo oder Koop mit 2, 3 oder 4 Spielern: jede Spielerzahl hat ihre eigenen Bestenlisten."),
             ("ui.scores_world", "Die weltweiten Top 100 der Stage, solo oder im Koop."),
+            ("ui.daily", "Gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle, auf Held, ohne dauerhafte "
+                         "Verbesserungen. Unbegrenzte Versuche (Läufe ab 3 Minuten): dein bester des Tages zählt und wird "
+                         "von selbst gesendet. Die ersten drei gewinnen 50.000, 25.000 und 10.000 rote Rubine, jeder "
+                         "Teilnehmer 2.500. Jeden Tag eine neue Herausforderung."),
+            ("ui.medals", "Deine Gold-, Silber- und Bronzemedaillen aus der Tagesaufgabe."),
         ],
         publish_h="Eine Punktzahl veröffentlichen",
         publish=[
-            "Wähle einen **Namen** (höchstens 12 Zeichen) und bestätige: die Punktzahl geht in die Weltrangliste. Der "
-            "Server prüft, ob der Lauf plausibel ist; beleidigende Namen werden abgelehnt.",
+            "Bestätige einen Lauf unter Meine Runden: er geht unter dem **Namen deines Profils** in die Weltrangliste. "
+            "Mit der Option **Siege veröffentlichen** landen gewonnene Läufe automatisch dort. Der Server prüft, "
+            "ob der Lauf plausibel ist; wird der Name abgelehnt, benenne das Profil im Bildschirm Spieler um.",
             "Nur der Name und der Lauf werden gesendet (Stage, Version, Punktzahl, Zeit, Gegner, Stufe, Figur, "
             "Schwierigkeit). Es werden keine persönlichen Daten verlangt. Die Bestenliste wird nur kontaktiert, wenn du "
-            "den Reiter Welt öffnest oder eine Punktzahl veröffentlichst.",
+            "die Reiter Welt oder Tagesaufgabe öffnest oder einen Lauf veröffentlichst.",
             "Ein Koop-Lauf wird unter den Namen des ganzen Teams veröffentlicht; jeder Spieler des Teams kann ihn einmal "
             "senden.",
         ],
@@ -504,7 +514,9 @@ T_MORE = {
                     "jugando. Aquí tienes 20 de los 375 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
                     "Randomizer, están ordenados por universo (Izquierda / Derecha sobre el nombre del universo, encima de "
                     "la cuadrícula): algunos se desbloquean con hazañas, el resto se compra en la tienda (pestaña "
-                    "Personajes), como el grupo de *Clair Obscur: Expedition 33*.",
+                    "Personajes), como el grupo de *Clair Obscur: Expedition 33*. Cada día, la página **Se busca** de "
+                    "la cuadrícula señala los 5 personajes desbloqueados que menos juegas: una partida con uno de ellos "
+                    "da x1,5 rupias rojas en el banco.",
         unlocked="Disponible desde el principio.",
         ch_stages="7. Niveles",
         stages_intro="Los niveles se abren uno tras otro: gana uno para abrir el siguiente. Cada uno tiene su clima, su "
@@ -526,7 +538,8 @@ T_MORE = {
                      "Todas las legendarias dan un proyectil más.",
         seals_h="Desafíos: los Sellos de Ganon",
         seals_intro="Desafíos opcionales, ajustados en la pantalla de **Preparativos**: cada sello hace las partidas más "
-                    "difíciles, pero da más rupias y puntos.",
+                    "difíciles, pero da más rupias y puntos. El **Sello del azar** sortea una ventaja y un defecto: la "
+                    "puntuación no cambia, pero da un 10 % más de rupias; nuevo sorteo tras una partida de 3 minutos con él.",
         diff_h="Dificultades",
         diff_intro="Cuatro dificultades, elegidas en los Preparativos. Cuanto más difícil, más suben el banco y la puntuación.",
         profile_h="Colección, hazañas y guardado",
@@ -559,14 +572,20 @@ T_MORE = {
             ("ui.scores_players", "La mejor puntuación de cada jugador de este ordenador: ¿quién es el mejor de la casa?"),
             ("ui.score_mode", "Solo, o cooperativo con 2, 3 o 4 jugadores: cada número de jugadores tiene sus propias clasificaciones."),
             ("ui.scores_world", "El top 100 mundial del nivel, en solitario o en cooperativo."),
+            ("ui.daily", "Mismo personaje, nivel, Sellos, reliquias y misma suerte para todos, en Héroe, sin las mejoras "
+                         "permanentes. Intentos ilimitados (partidas de al menos 3 minutos): cuenta la mejor del día y se "
+                         "envía sola. Los tres primeros ganan 50 000, 25 000 y 10 000 rupias rojas, cada participante "
+                         "2500. Un desafío nuevo cada día."),
+            ("ui.medals", "Tus medallas de oro, plata y bronce del Reto del día."),
         ],
         publish_h="Publicar una puntuación",
         publish=[
-            "Elige un **nombre** (12 caracteres como máximo) y confirma: la puntuación va a la clasificación mundial. El "
-            "servidor comprueba que la partida sea verosímil; los nombres ofensivos se rechazan.",
+            "Confirma una partida en Mis partidas: va a la clasificación mundial con el **nombre de tu perfil**. Con la "
+            "opción **Publicar mis victorias**, las partidas ganadas van allí solas. El servidor comprueba que la "
+            "partida sea verosímil; si el nombre se rechaza, cambia el nombre del perfil en la pantalla Jugadores.",
             "Solo se envían el nombre y la partida (nivel, versión, puntuación, tiempo, enemigos, nivel de personaje, "
-            "personaje, dificultad). No se piden datos personales. La clasificación solo se contacta cuando abres la "
-            "pestaña Mundo o publicas una puntuación.",
+            "personaje, dificultad). No se piden datos personales. La clasificación solo se contacta cuando abres las "
+            "pestañas Mundo o Reto del día, o publicas una partida.",
             "Una partida cooperativa se publica con los nombres de todo el equipo; cualquier jugador del equipo puede "
             "enviarla, una vez.",
         ],
@@ -802,7 +821,8 @@ T_MORE = {
                     "Ecco 20 dei 375 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
                     "ordinati per universo (Sinistra / Destra sul nome dell'universo, sopra la griglia): alcuni si "
                     "sbloccano con delle imprese, gli altri si comprano nel negozio (scheda Personaggi), come il gruppo "
-                    "di *Clair Obscur: Expedition 33*.",
+                    "di *Clair Obscur: Expedition 33*. Ogni giorno la pagina **Ricercati** della griglia indica i 5 "
+                    "personaggi sbloccati che usi di meno: una partita con uno di loro porta x1,5 rupie rosse in banca.",
         unlocked="Disponibile fin dall'inizio.",
         ch_stages="7. Stage",
         stages_intro="Gli stage si aprono uno dopo l'altro: vincine uno per aprire il successivo. Ognuno ha il suo meteo, la "
@@ -824,7 +844,9 @@ T_MORE = {
                      "Tutte le leggendarie danno un proiettile in più.",
         seals_h="Sfide: i Sigilli di Ganon",
         seals_intro="Sfide facoltative, impostate nella schermata **Preparativi**: ogni sigillo rende le partite più dure, "
-                    "ma fa guadagnare più rupie e punti.",
+                    "ma fa guadagnare più rupie e punti. Il **Sigillo del caso** estrae un vantaggio e un difetto: il "
+                    "punteggio non cambia, ma rende il 10% di rupie in più; nuova estrazione dopo una partita di 3 minuti "
+                    "con esso.",
         diff_h="Difficoltà",
         diff_intro="Quattro difficoltà, scelte nei Preparativi. Più è difficile, più salgono la banca e il punteggio.",
         profile_h="Raccolta, imprese e salvataggio",
@@ -857,14 +879,20 @@ T_MORE = {
             ("ui.scores_players", "Il miglior punteggio di ogni giocatore di questo computer: chi è il migliore di casa?"),
             ("ui.score_mode", "Solo, o cooperativa a 2, 3 o 4 giocatori: ogni numero di giocatori ha le sue classifiche."),
             ("ui.scores_world", "La top 100 mondiale dello stage, in singolo o in cooperativa."),
+            ("ui.daily", "Stesso personaggio, stage, Sigilli, reliquie e stessa fortuna per tutti, in Eroe, senza i "
+                         "potenziamenti permanenti. Tentativi illimitati (partite di almeno 3 minuti): conta la migliore "
+                         "del giorno, inviata da sola. I primi tre vincono 50.000, 25.000 e 10.000 rupie rosse, ogni "
+                         "partecipante 2.500. Una nuova sfida ogni giorno."),
+            ("ui.medals", "Le tue medaglie d'oro, d'argento e di bronzo della Sfida del giorno."),
         ],
         publish_h="Pubblicare un punteggio",
         publish=[
-            "Scegli un **nome** (al massimo 12 caratteri), poi conferma: il punteggio va nella classifica mondiale. Il "
-            "server controlla che la partita sia plausibile; i nomi offensivi vengono rifiutati.",
+            "Conferma una partita in Le mie partite: va nella classifica mondiale con il **nome del tuo profilo**. Con "
+            "l'opzione **Pubblica le vittorie**, le partite vinte ci vanno da sole. Il server controlla che la "
+            "partita sia plausibile; se il nome viene rifiutato, rinomina il profilo nella schermata Giocatori.",
             "Vengono inviati solo il nome e la partita (stage, versione, punteggio, tempo, nemici, livello, "
             "personaggio, difficoltà). Non vengono chiesti dati personali. La classifica viene contattata solo quando "
-            "apri la scheda Mondo o pubblichi un punteggio.",
+            "apri le schede Mondo o Sfida del giorno, o pubblichi una partita.",
             "Una partita in cooperativa viene pubblicata con i nomi di tutta la squadra; qualsiasi giocatore della "
             "squadra può inviarla, una volta.",
         ],
@@ -1098,7 +1126,8 @@ T_MORE = {
                     "jogando. Aqui estão 20 dos 375 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
                     "Randomizer, estão organizados por universo (Esquerda / Direita no nome do universo, acima da grade): "
                     "alguns são desbloqueados por façanhas, o resto é comprado na loja (aba Personagens), como o grupo de "
-                    "*Clair Obscur: Expedition 33*.",
+                    "*Clair Obscur: Expedition 33*. Todo dia, a página **Procurados** da grade aponta os 5 personagens "
+                    "desbloqueados que você menos joga: uma partida com um deles rende x1,5 rupias vermelhas no banco.",
         unlocked="Disponível desde o início.",
         ch_stages="7. Fases",
         stages_intro="As fases se abrem uma após a outra: vença uma para abrir a seguinte. Cada uma tem seu clima, sua "
@@ -1120,7 +1149,8 @@ T_MORE = {
                      "Todas as lendárias dão um projétil a mais.",
         seals_h="Desafios: os Selos de Ganon",
         seals_intro="Desafios opcionais, ajustados na tela de **Preparativos**: cada selo deixa as partidas mais difíceis, "
-                    "mas rende mais rupias e pontos.",
+                    "mas rende mais rupias e pontos. O **Selo do acaso** sorteia uma vantagem e um defeito: a pontuação "
+                    "não muda, mas rende 10% mais rupias; novo sorteio após uma partida de 3 minutos com ele.",
         diff_h="Dificuldades",
         diff_intro="Quatro dificuldades, escolhidas nos Preparativos. Quanto mais difícil, mais sobem o banco e a pontuação.",
         profile_h="Coleção, façanhas e salvamento",
@@ -1152,14 +1182,20 @@ T_MORE = {
             ("ui.scores_players", "A melhor pontuação de cada jogador deste computador: quem é o melhor da casa?"),
             ("ui.score_mode", "Solo, ou cooperativo com 2, 3 ou 4 jogadores: cada número de jogadores tem suas classificações."),
             ("ui.scores_world", "O top 100 mundial da fase, solo ou em cooperativo."),
+            ("ui.daily", "Mesmo personagem, fase, Selos, relíquias e mesma sorte para todos, no Herói, sem as melhorias "
+                         "permanentes. Tentativas ilimitadas (partidas de pelo menos 3 minutos): vale a melhor do dia, "
+                         "enviada sozinha. Os três primeiros ganham 50.000, 25.000 e 10.000 rupias vermelhas, cada "
+                         "participante 2.500. Um novo desafio todo dia."),
+            ("ui.medals", "Suas medalhas de ouro, prata e bronze do Desafio do dia."),
         ],
         publish_h="Publicar uma pontuação",
         publish=[
-            "Escolha um **nome** (no máximo 12 caracteres) e confirme: a pontuação vai para a classificação mundial. O "
-            "servidor verifica se a partida é plausível; nomes ofensivos são recusados.",
+            "Confirme uma partida em Minhas partidas: ela vai para a classificação mundial com o **nome do seu "
+            "perfil**. Com a opção **Publicar vitórias**, as partidas vencidas vão para lá sozinhas. O servidor "
+            "verifica se a partida é plausível; se o nome for recusado, renomeie o perfil na tela Jogadores.",
             "Só o nome e a partida são enviados (fase, versão, pontuação, tempo, inimigos, nível, personagem, "
-            "dificuldade). Nenhum dado pessoal é pedido. A classificação só é contatada quando você abre a aba Mundo "
-            "ou publica uma pontuação.",
+            "dificuldade). Nenhum dado pessoal é pedido. A classificação só é contatada quando você abre as abas Mundo "
+            "ou Desafio do dia, ou publica uma partida.",
             "Uma partida cooperativa é publicada com os nomes de toda a equipe; qualquer jogador da equipe pode enviá-la, "
             "uma vez.",
         ],
@@ -1383,7 +1419,8 @@ T_MORE = {
                     "ます。ここでは375人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
                     "スプライトから300以上のキャラクターが世界ごとに並んでいます(表の上の世界名で左右)。実績で解放される"
                     "ものもあれば、ショップ(キャラ タブ)で買うものもあります。*Clair Obscur: Expedition 33* の一行も"
-                    "そのひとつです。",
+                    "そのひとつです。毎日、表の**おたずねもの**ページに、あまり使っていない解放ずみのキャラクター5人が"
+                    "のります。その1人でプレイすると、赤ルピーが1.5倍になります。",
         unlocked="さいしょから つかえる。",
         ch_stages="7. ステージ",
         stages_intro="ステージは1つずつ開きます:クリアすると次が開きます。どのステージにも、それぞれの天気、音楽、中ボス、"
@@ -1404,7 +1441,8 @@ T_MORE = {
                      "ランク順に並びます:レジェンド(金)、レア(紫)、ノーマル(青)。レジェンドはどれも弾が1つふえます。",
         seals_h="チャレンジ:ガノンの ふういん",
         seals_intro="**じゅんび**画面で設定する、自由参加のチャレンジ。封印ごとにプレイはむずかしくなりますが、ルピーと"
-                    "ポイントが増えます。",
+                    "ポイントが増えます。**うんめいの ふういん**は、長所と短所を1つずつ抽選します。スコアは変わりませんが、"
+                    "ルピーが10%増えます。この封印で3分プレイすると、また抽選されます。",
         diff_h="むずかしさ",
         diff_intro="むずかしさは4段階で、じゅんび画面で選びます。むずかしいほど、バンクとスコアが上がります。",
         profile_h="ずかん、じっせき、セーブ",
@@ -1434,14 +1472,19 @@ T_MORE = {
             ("ui.scores_players", "このコンピューターの各プレイヤーのベストスコア:家でいちばんはだれ?"),
             ("ui.score_mode", "ソロ、または2・3・4人のきょうりょく:人数ごとにランキングがあります。"),
             ("ui.scores_world", "ステージの世界トップ100(ソロときょうりょくプレイ)。"),
+            ("ui.daily", "全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさはゆうしゃ、"
+                         "永久強化なしで挑みます。挑戦は何回でも(3分以上のプレイ)。その日のベストが自動で送られます。"
+                         "上位3人に赤ルピー50000、25000、10000、参加者全員に2500。毎日新しいチャレンジ。"),
+            ("ui.medals", "きょうの チャレンジで手に入れた金、銀、銅のメダル。"),
         ],
         publish_h="スコアの こうかい",
         publish=[
-            "**名前**(12文字まで)を選んで決定すると、スコアが世界ランキングに送られます。サーバーはプレイがありえるもの"
-            "かを確認し、不適切な名前はことわられます。",
+            "じぶんの きろくで プレイを決定すると、**プロフィールの名前**で世界ランキングに送られます。**しょうりを とうこう**を"
+            "オンにすると、勝ったプレイは自動で送られます。サーバーはプレイがありえるものかを確認します。名前が"
+            "ことわられたら、プレイヤー画面でプロフィールの名前を変えてください。",
             "送られるのは名前とプレイの内容だけです(ステージ、バージョン、スコア、タイム、敵の数、レベル、キャラクター、"
-            "むずかしさ)。個人情報はたずねません。ランキングに接続するのは、せかいタブを開いたときとスコアを公開した"
-            "ときだけです。",
+            "むずかしさ)。個人情報はたずねません。ランキングに接続するのは、せかいタブや きょうの チャレンジタブを開いた"
+            "ときと、プレイを公開したときだけです。",
             "きょうりょくプレイは、チーム全員の名前で公開されます。チームのだれでも1回だけ送れます。",
         ],
         ch_bestiary="10. ハイラル モンスターずかん",

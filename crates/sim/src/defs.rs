@@ -59,6 +59,12 @@ pub struct CharacterDef {
     /// Identifiant (nom du fichier ou cle), rempli au chargement.
     #[serde(skip)]
     pub id: String,
+    /// Secret pas encore debloque : absent des listes (rempli par le jeu d'apres le profil).
+    #[serde(skip)]
+    pub hidden: bool,
+    /// Avis de recherche du jour (rempli par le jeu d'apres le profil) : page a part, rubis en plus.
+    #[serde(skip)]
+    pub wanted: bool,
 }
 
 /// Condition de deblocage d'un personnage (verifiee par le jeu, d'apres le profil).
@@ -78,6 +84,8 @@ pub enum UnlockDef {
     AllOthers,
     /// Acheter a la boutique (onglet des personnages) pour ce prix en rubis rouges.
     Shop(u64),
+    /// Personnage secret : tous les trophees obtenus. Absent des listes avant (`CharacterDef::hidden`).
+    AllTrophies,
 }
 
 fn default_player_radius() -> f32 {

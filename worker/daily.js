@@ -1,0 +1,226 @@
+// Defi du jour (1.1.1) : chaque jour UTC, le meme stage, le meme personnage, les memes Sceaux (1 a tous)
+// et la meme graine pour tous, en Heros, sans les ameliorations permanentes (le jeu les ignore ; il tire les reliques
+// du jour de la graine). Essais illimites, la meilleure partie
+// du jour compte. Le jour termine (et deux heures de grace pour les parties commencees la veille),
+// les trois premiers et tous les participants recoivent des rubis rouges, reclames par le jeu avec sa
+// cle de joueur (une seule fois par jour et par cle).
+//
+//   GET  /api/daily                 -> defi du jour (stage, personnage, Sceaux, graine) et son top 100
+//   POST /api/daily   (JSON)        -> partie d'au moins 3 min ; sans `key`, le serveur en cree une
+//   GET  /api/daily/medals          -> palmares : medailles d'or, d'argent et de bronze par joueur
+//   POST /api/daily/claim  {key}    -> recompenses des defis termines pas encore reclames
+//
+// Base existante : worker/migrations/0111_daily.sql. Aucune donnee personnelle : le pseudo choisi, la
+// partie et l'empreinte SHA-256 de la cle du joueur (cle tiree au hasard par le serveur).
+import { ROSTER } from "./roster.js";
+
+export const DAY = 86400;
+// parties commencees avant minuit acceptees jusqu'a 2 h ; le classement de la veille est fige ensuite
+export const GRACE = 7200;
+export const MIN_TIME = 180;
+// difficulte Heros (4e de meta.ron) et des Sceaux qui rapportent (jamais le Sceau du hasard, sans bonus de score)
+export const DIFFICULTY = 3;
+export const PRIZES = [50000, 25000, 10000];
+export const PARTICIPATION = 2500;
+export const KEY_RE = /^[0-9a-f]{32}$/;
+
+export function hex(bytes) {
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function sha(text) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+}
+
+/// Melange d'un entier 32 bits (murmur3 fmix32).
+export function mix(n) {
+  let x = n >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+const list = (v) => (v || "").split(",").filter((x) => x.trim() !== "");
+
+/// Sceaux possibles pour le defi : ceux qui augmentent le score (SEAL_IDS / SEAL_BONUSES, ordre de meta.ron).
+export function dailySeals(env) {
+  const bonus = list(env.SEAL_BONUSES).map(Number);
+  return list(env.SEAL_IDS).filter((_, k) => bonus[k] > 0);
+}
+
+/// Defi d'un jour d'apres son numero : stage, personnage, Sceaux (de 1 a tous, dans l'ordre de `seals`), graine.
+export function pick(day, stages, roster = ROSTER, seals = []) {
+  const h = mix(day ^ 0x5eed);
+  const pool = [...seals];
+  const chosen = new Set();
+  let x = mix(h ^ 0x51ea1);
+  for (let n = seals.length ? 1 + (mix(h ^ 0x5ea15) % seals.length) : 0; n > 0; n--) {
+    x = mix(x + 1);
+    chosen.add(pool.splice(x % pool.length, 1)[0]);
+  }
+  const picked = seals.filter((s) => chosen.has(s)).join(",");
+  return { day, map: stages[h % stages.length], character: roster[mix(h) % roster.length], seals: picked, seed: mix(h ^ 0x9e3779b9) };
+}
+
+/// Classement du jour fige (recompenses, palmares) ?
+export function closed(day, now) {
+  return now >= (day + 1) * DAY + GRACE;
+}
+
+/// Recompense d'une place (1 = premier) : prix du podium et participation.
+export function reward(rank) {
+  return (PRIZES[rank - 1] || 0) + PARTICIPATION;
+}
+
+/// Partie valable pour le defi `def` (en plus des controles du classement, `check`) ? Code d'erreur, ou null.
+export function dailyCheck(s, def, now, env) {
+  const today = Math.floor(now / DAY);
+  if (!Number.isInteger(s.day) || (s.day !== today && !(s.day === today - 1 && !closed(s.day, now)))) return "daily_over";
+  if (!def || s.map !== def.map || s.character !== def.character) return "daily_over";
+  if (s.players !== undefined && s.players !== 1) return "bad_request";
+  if (s.difficulty !== DIFFICULTY) return "implausible";
+  // multiplicateurs du jeu (score_mult, kill_weight) : difficulte x Sceau du jour
+  const ids = list(env.SEAL_IDS);
+  const ks = list(def.seals).map((s) => ids.indexOf(s)).filter((k) => k >= 0);
+  const bonus = ks.reduce((a, k) => a + (Number(list(env.SEAL_BONUSES)[k]) || 0), 0);
+  const mult = (Number(list(env.DIFF_MULTS)[DIFFICULTY]) || 1) * (1 + bonus);
+  const hp = ks.reduce((a, k) => a * (Number(list(env.SEAL_HP)[k]) || 1), Number(list(env.DIFF_HP)[DIFFICULTY]) || 1);
+  if (Math.abs(s.mult - mult) > 1e-4 || (s.kw !== undefined && Math.abs(s.kw - hp) > 1e-4)) return "implausible";
+  if (!(s.time >= MIN_TIME)) return "too_short";
+  if (s.key !== undefined && (typeof s.key !== "string" || !KEY_RE.test(s.key))) return "bad_request";
+  return null;
+}
+
+/// Defi du jour, fixe une fois pour toutes a sa premiere demande (une mise a jour du jeu ne le change pas).
+async function challenge(env, day) {
+  const db = env.DB;
+  const stages = (env.STAGES || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const p = pick(day, stages.length ? stages : ["hyrule_field"], ROSTER, dailySeals(env));
+  await db
+    .prepare(`INSERT OR IGNORE INTO daily_days (day, map, character, seals, seed) VALUES (?1, ?2, ?3, ?4, ?5)`)
+    .bind(day, p.map, p.character, p.seals, p.seed)
+    .run();
+  return db.prepare(`SELECT day, map, character, seals, seed FROM daily_days WHERE day = ?1`).bind(day).first();
+}
+
+function boardKey(day) {
+  return new Request(`https://cache.local/daily/v1?day=${day}`);
+}
+
+const MEDALS_KEY = new Request("https://cache.local/daily/medals/v1");
+
+/// Joueur renomme (worker/index.js) : classements du jour et palmares relus.
+export async function forgetDaily(now) {
+  const today = Math.floor(now / DAY);
+  await Promise.all([caches.default.delete(boardKey(today)), caches.default.delete(boardKey(today - 1)), caches.default.delete(MEDALS_KEY)]);
+}
+
+export async function daily(request, env, url, { json, refuse, ipHash, check, shownName, limit }) {
+  const db = env.DB;
+  const now = Math.floor(Date.now() / 1000);
+  const today = Math.floor(now / DAY);
+  const path = url.pathname;
+  const m = request.method;
+  if (path === "/api/daily" && m === "GET") {
+    const cache = caches.default;
+    const hit = await cache.match(boardKey(today));
+    if (hit) return hit;
+    const def = await challenge(env, today);
+    const rows = await db
+      .prepare(`SELECT name, score, time, kills, won FROM daily WHERE day = ?1 ORDER BY score DESC, created ASC LIMIT 100`)
+      .bind(today)
+      .all();
+    const scores = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, character: def.character, time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY }));
+    const res = json({ ok: true, ...def, seals: list(def.seals), ends: (today + 1) * DAY - now, prizes: PRIZES, participation: PARTICIPATION, scores }, 200, { "Cache-Control": "public, max-age=60" });
+    await cache.put(boardKey(today), res.clone());
+    return res;
+  }
+  if (path === "/api/daily" && m === "POST") {
+    if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return refuse("bad_request", 415);
+    const text = await request.text();
+    if (text.length > 2048) return refuse("bad_request", 413);
+    let s;
+    try {
+      s = JSON.parse(text);
+    } catch {
+      return refuse("bad_request");
+    }
+    const err = check(s, env) || dailyCheck(s, await db.prepare(`SELECT map, character, seals FROM daily_days WHERE day = ?1`).bind(s?.day ?? -1).first(), now, env);
+    if (err) return refuse(err, err === "old_version" ? 409 : 400);
+    if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
+    const key = s.key || hex(crypto.getRandomValues(new Uint8Array(16)));
+    const kh = await sha(key);
+    // meilleure partie du jour par joueur ; a egalite, la premiere envoyee reste devant
+    await db
+      .prepare(
+        `INSERT INTO daily (day, key_hash, name, score, time, kills, won, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         ON CONFLICT (day, key_hash) DO UPDATE SET name = excluded.name, score = excluded.score, time = excluded.time,
+           kills = excluded.kills, won = excluded.won, created = excluded.created
+         WHERE excluded.score > daily.score`
+      )
+      .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now)
+      .run();
+    const me = await db.prepare(`SELECT score, created FROM daily WHERE day = ?1 AND key_hash = ?2`).bind(s.day, kh).first();
+    const better = await db
+      .prepare(`SELECT COUNT(*) AS n FROM daily WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND created < ?3))`)
+      .bind(s.day, me.score, me.created)
+      .first();
+    await caches.default.delete(boardKey(s.day));
+    return json({ ok: true, rank: (better?.n || 0) + 1, best: me.score, key: s.key ? undefined : key });
+  }
+  if (path === "/api/daily/medals" && m === "GET") {
+    const cache = caches.default;
+    const hit = await cache.match(MEDALS_KEY);
+    if (hit) return hit;
+    // jours figes seulement ; le nom affiche est le dernier pseudo du joueur
+    const last = closed(today - 1, now) ? today : today - 1;
+    const rows = await db
+      .prepare(
+        `WITH r AS (
+           SELECT key_hash, day, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk
+           FROM daily WHERE day < ?1
+         ), t AS (
+           SELECT key_hash, SUM(rk = 1) AS gold, SUM(rk = 2) AS silver, SUM(rk = 3) AS bronze, COUNT(*) AS played
+           FROM r GROUP BY key_hash
+         )
+         SELECT (SELECT name FROM daily d WHERE d.key_hash = t.key_hash ORDER BY day DESC LIMIT 1) AS name,
+                gold, silver, bronze, played
+         FROM t WHERE gold + silver + bronze > 0
+         ORDER BY gold DESC, silver DESC, bronze DESC, played DESC LIMIT 100`
+      )
+      .bind(last)
+      .all();
+    const medals = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, gold: r.gold, silver: r.silver, bronze: r.bronze, played: r.played }));
+    const res = json({ ok: true, medals }, 200, { "Cache-Control": "public, max-age=300" });
+    await cache.put(MEDALS_KEY, res.clone());
+    return res;
+  }
+  if (path === "/api/daily/claim" && m === "POST") {
+    let b;
+    try {
+      b = JSON.parse(await request.text());
+    } catch {
+      return refuse("bad_request");
+    }
+    if (typeof b?.key !== "string" || !KEY_RE.test(b.key)) return refuse("bad_request");
+    const kh = await sha(b.key);
+    const last = closed(today - 1, now) ? today : today - 1;
+    // marques reclamees d'abord : deux demandes en meme temps ne paient qu'une fois
+    const days = await db
+      .prepare(`UPDATE daily SET claimed = 1 WHERE key_hash = ?1 AND claimed = 0 AND day < ?2 RETURNING day, score, created`)
+      .bind(kh, last)
+      .all();
+    const rewards = [];
+    for (const d of days.results) {
+      const better = await db
+        .prepare(`SELECT COUNT(*) AS n FROM daily WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND created < ?3))`)
+        .bind(d.day, d.score, d.created)
+        .first();
+      const rank = (better?.n || 0) + 1;
+      rewards.push({ day: d.day, rank, rupees: reward(rank) });
+    }
+    rewards.sort((a, b) => a.day - b.day);
+    return json({ ok: true, rewards });
+  }
+  return refuse("method", 405);
+}

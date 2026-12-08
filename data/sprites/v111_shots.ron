@@ -1,0 +1,22 @@
+// Version 1.1.1 : projectiles propres a chaque ennemi, Lynel geant. Genere par research/tools/gen_shots_v111.py.
+// Planches ALttP et Four Swords Adventures. Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - shots_v111.png",
+            sprites: {
+                "shot_arrow": { "0": (frames: [(0, 0, 15, 5)], pivot: (0, 0), align: Center) },
+                "shot_kholdstare_ice": { "0": (frames: [(16, 0, 16, 16), (33, 0, 16, 16), (50, 0, 16, 16), (67, 0, 16, 16)], fps: 10, pivot: (0, 0), align: Center) },
+                "shot_blind": { "0": (frames: [(84, 0, 8, 8)], pivot: (0, 0), align: Center) },
+                "shot_trinexx_fire": { "0": (frames: [(93, 0, 16, 16), (110, 0, 16, 16), (127, 0, 16, 16), (144, 0, 16, 16)], fps: 12, pivot: (0, 0), align: Center) },
+                "shot_bone": { "0": (frames: [(161, 0, 16, 16), (178, 0, 16, 16), (195, 0, 16, 16), (212, 0, 16, 16)], fps: 12, pivot: (0, 0), align: Center) },
+                "shot_iron_ball": { "0": (frames: [(229, 0, 16, 16), (246, 0, 16, 16), (263, 0, 16, 16), (280, 0, 16, 16)], fps: 10, pivot: (0, 0), align: Center) },
+                "lynel_king": {
+                    "walk_down": (frames: [(297, 0, 22, 26), (320, 0, 22, 26)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(343, 0, 24, 27), (368, 0, 24, 26)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(393, 0, 22, 31), (416, 0, 22, 31)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

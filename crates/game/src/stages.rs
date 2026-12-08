@@ -328,11 +328,11 @@ pub const VICTORY_LOCK: f32 = 1.2;
 
 /// Entrees de l'ecran de victoire (cles de texte).
 pub fn victory_items(has_next: bool) -> Vec<&'static str> {
-    let mut v = Vec::new();
+    let mut v = vec!["ui.to_title"];
     if has_next {
         v.push("ui.next_stage");
     }
-    v.extend(["ui.stage_select", "ui.to_title"]);
+    v.extend(["ui.stage_select", "ui.world_board"]);
     v
 }
 

@@ -47,22 +47,33 @@ ALTTP_CELLS = [
 SEED = (8, 47)
 
 
+GRID = (32, 32, 32)
+
+
 def grid_line(im, x, y0):
-    """La colonne x est-elle une ligne de grille : meme couleur sur toute la hauteur de la case,
-    differente du fond de la case juste a droite."""
-    col = {im.getpixel((x, y))[:3] for y in range(y0, y0 + 16)}
-    return len(col) == 1 and im.getpixel((x, y0))[:3] != im.getpixel((x + 1, y0))[:3]
+    """La colonne x est-elle une ligne de grille (gris fonce sur au moins 12 des 16 pixels de la case) ?"""
+    return sum(im.getpixel((x, y))[:3] == GRID for y in range(y0, y0 + 16)) >= 12  # 1.1.1 : un cadre blanc voisin peut la couper
+
+
+def grid_row(im, x0, y):
+    """La ligne y est-elle une ligne de grille (gris fonce sur au moins 12 des 16 pixels de la case) ?"""
+    return sum(im.getpixel((x, y))[:3] == GRID for x in range(x0, x0 + 16)) >= 12
 
 
 def cell(im, k, j):
     """Case (k, j) sans son fond (pixels de la couleur du coin relies au bord).
-    Dans le bas de la planche, la grille est decalee d'un pixel vers la gauche : on le detecte."""
+    Dans le bas de la planche, la grille est decalee d'un pixel vers la gauche, et parfois vers le
+    haut (1.1.1 : sinon l'objet perd sa ligne du haut et garde la grille en bas) : on le detecte."""
     x0 = 17 * k + 1
     if not grid_line(im, x0 - 1, 17 * j + 1) and grid_line(im, x0 - 2, 17 * j + 1):
         x0 -= 1
-    c = im.crop((x0, 17 * j + 1, x0 + 16, 17 * j + 17)).convert('RGBA')
+    y0 = 17 * j + 1
+    if not grid_row(im, x0, y0 - 1) and grid_row(im, x0, y0 - 2):
+        y0 -= 1
+    c = im.crop((x0, y0, x0 + 16, y0 + 16)).convert('RGBA')
     px = c.load()
-    bg = px[0, 0][:3]
+    border = [(x, y) for x in range(16) for y in (0, 15)] + [(x, y) for y in range(16) for x in (0, 15)]
+    bg = max((px[q][:3] for q in border), key=lambda v: sum(px[q][:3] == v for q in border))  # le coin peut etre le contour de l'objet
     todo = [(x, y) for x in range(16) for y in (0, 15)] + [(x, y) for y in range(16) for x in (0, 15)]
     seen = set()
     while todo:
@@ -157,4 +168,5 @@ def main():
     print('ok', bb)
 
 
-main()
+if __name__ == '__main__':
+    main()

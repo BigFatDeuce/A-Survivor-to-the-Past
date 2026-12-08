@@ -1,7 +1,7 @@
 // Essais du classement : node --test worker/test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { check, multAllowed, expectedScore, versionAllowed, blockedName } from "./index.js";
+import { check, multAllowed, expectedScore, versionAllowed, blockedName, nameOk } from "./index.js";
 
 const env = { LATEST: "0.6.0", STAGES: "hyrule_field,lost_woods" };
 const base = {
@@ -239,4 +239,64 @@ test("1.0 : bareme de score des defis, l'ancien refuse", () => {
   assert.equal(multAllowed(1.6 * 1.5, 2, e), true);
   assert.equal(multAllowed(1.6 * 1.25, 2, e), false);
   assert.equal(multAllowed(1.35 * 1.25, 2, e), false);
+});
+
+// ---- 1.1.1 : nom du profil (renommage) et cle du joueur
+test("renommage : memes regles de nom que les parties envoyees", () => {
+  assert.equal(nameOk("ZELDA"), true);
+  assert.equal(nameOk(" Link "), true);
+  assert.equal(nameOk(""), false);
+  assert.equal(nameOk("ABCDEFGHIJKLM"), false);
+  assert.equal(nameOk("<b>"), false);
+  assert.equal(nameOk(42), false);
+});
+
+// ---- 1.1.1 : defi du jour
+import { pick, closed, reward, dailyCheck, dailySeals, DAY, GRACE } from "./daily.js";
+import { ROSTER } from "./roster.js";
+
+test("defi du jour : meme defi pour un jour, autre le lendemain, personnage public", () => {
+  const st = ["hyrule_field", "desert", "lost_woods"];
+  assert.deepEqual(pick(20000, st), pick(20000, st));
+  const days = Array.from({ length: 30 }, (_, k) => pick(20000 + k, st));
+  assert.ok(new Set(days.map((d) => d.character)).size > 20);
+  assert.ok(days.every((d) => st.includes(d.map) && ROSTER.includes(d.character)));
+  assert.ok(!ROSTER.includes("triforce_trophy"));
+  // Sceaux du jour : jamais celui du hasard (aucun bonus de score) ; de 1 a tous, sans doublon
+  const env = { SEAL_IDS: "seal_might,seal_swarm,seal_fury,seal_haste,seal_famine,seal_chance", SEAL_BONUSES: "0.5,0.5,0.5,0.4,0.6,0.0" };
+  const seals = dailySeals(env);
+  assert.deepEqual(seals, ["seal_might", "seal_swarm", "seal_fury", "seal_haste", "seal_famine"]);
+  const picked = Array.from({ length: 200 }, (_, k) => pick(20000 + k, st, ROSTER, seals).seals.split(","));
+  assert.ok(picked.every((p) => p.length >= 1 && p.length <= 5 && new Set(p).size === p.length && p.every((s) => seals.includes(s))));
+  assert.deepEqual([...new Set(picked.map((p) => p.length))].sort(), [1, 2, 3, 4, 5]);
+  assert.deepEqual([...new Set(picked.flat())].sort(), [...seals].sort());
+});
+test("defi du jour : recompenses (podium + participation) et jour fige apres la grace", () => {
+  assert.deepEqual([1, 2, 3, 4, 90].map(reward), [52500, 27500, 12500, 2500, 2500]);
+  assert.equal(closed(100, 101 * DAY + GRACE - 1), false);
+  assert.equal(closed(100, 101 * DAY + GRACE), true);
+});
+test("defi du jour : partie valable seulement pour le defi, en Heros avec le Sceau du jour, apres 3 min", () => {
+  const e = { DIFF_MULTS: "0.6,1.0,1.6,2.5", DIFF_HP: "0.7,1.0,1.4,2.0", SEAL_IDS: "seal_might,seal_fury", SEAL_BONUSES: "0.5,0.5", SEAL_HP: "1.5,1" };
+  const def = { map: "desert", character: "zelda", seals: "seal_might" };
+  const now = 100 * DAY + 5000;
+  const ok = { day: 100, map: "desert", character: "zelda", difficulty: 3, mult: 3.75, kw: 3, time: 200 };
+  assert.equal(dailyCheck(ok, def, now, e), null);
+  assert.equal(dailyCheck({ ...ok, key: "0123456789abcdef0123456789abcdef" }, def, now, e), null);
+  assert.equal(dailyCheck({ ...ok, key: "x" }, def, now, e), "bad_request");
+  assert.equal(dailyCheck({ ...ok, time: 179 }, def, now, e), "too_short");
+  assert.equal(dailyCheck({ ...ok, character: "link" }, def, now, e), "daily_over");
+  assert.equal(dailyCheck({ ...ok, difficulty: 1, mult: 1, kw: 1 }, def, now, e), "implausible");
+  assert.equal(dailyCheck({ ...ok, mult: 2.5, kw: 2 }, def, now, e), "implausible");
+  // autre Sceau que celui du jour (meme bonus de score, autre vie des ennemis)
+  assert.equal(dailyCheck({ ...ok, kw: 2 }, def, now, e), "implausible");
+  assert.equal(dailyCheck({ ...ok, mult: 2.5, kw: 2 }, { ...def, seals: "seal_fury" }, now, e), "implausible");
+  assert.equal(dailyCheck({ ...ok, kw: 2 }, { ...def, seals: "seal_fury" }, now, e), null);
+  // deux Sceaux : bonus additionnes, vies multipliees
+  assert.equal(dailyCheck({ ...ok, mult: 5, kw: 3 }, { ...def, seals: "seal_might,seal_fury" }, now, e), null);
+  assert.equal(dailyCheck(ok, { ...def, seals: "seal_might,seal_fury" }, now, e), "implausible");
+  // la veille : acceptee pendant la grace seulement
+  assert.equal(dailyCheck({ ...ok, day: 99 }, def, now, e), null);
+  assert.equal(dailyCheck({ ...ok, day: 99 }, def, 100 * DAY + GRACE, e), "daily_over");
+  assert.equal(dailyCheck({ ...ok, day: 101 }, def, now, e), "daily_over");
 });

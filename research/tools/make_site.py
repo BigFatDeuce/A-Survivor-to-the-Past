@@ -486,12 +486,20 @@ def sync_worker():
     diff_hp = ",".join(re.findall(r"\(id:\s*\"\w+\",\s*enemy_hp:\s*([\d.]+)[^)]*\brupees:", meta))
     hp = lambda s: (lambda m: m.group(1) if m else "1")(re.search(r"\benemy_hp:\s*([\d.]+)", s))
     seal_hp = ",".join(hp(s) for s in re.findall(r"\(id:\s*\"seal_\w+\"[^)]*\bbonus:[^)]*\)", meta))
-    for k, v in (("DIFF_MULTS", diffs), ("SEAL_BONUSES", bonuses), ("DIFF_HP", diff_hp), ("SEAL_HP", seal_hp)):
+    # 1.1.1 : noms des Sceaux dans le meme ordre (Sceau du defi du jour, worker/daily.js)
+    seal_ids = ",".join(re.findall(r"\(id:\s*\"(seal_\w+)\"[^)]*\bbonus:", meta))
+    for k, v in (("DIFF_MULTS", diffs), ("SEAL_BONUSES", bonuses), ("DIFF_HP", diff_hp), ("SEAL_HP", seal_hp), ("SEAL_IDS", seal_ids)):
         if f'"{k}"' in t:
             t = re.sub(rf'"{k}":\s*"[^"]*"', f'"{k}": "{v}"', t)
         else:
             t = re.sub(r'("MAX_MULT":\s*"[^"]*")', lambda m: f'{m.group(1)},\n    "{k}": "{v}"', t)
     cfg.write_text(t, encoding="utf-8", newline="\n")
+    # 1.1.1 : personnages du defi du jour (worker/daily.js), sans le personnage secret
+    ids = [f.stem for f in sorted((ROOT / "data/characters").glob("*.ron")) if "AllTrophies" not in f.read_text(encoding="utf-8")]
+    ids += re.findall(r'^    "(\w+)":\s*\(', (ROOT / "data/zspr_characters.ron").read_text(encoding="utf-8"), re.M)
+    roster = "// Genere par research/tools/make_site.py (personnages du defi du jour), ne pas modifier.\n"
+    roster += "export const ROSTER = [\n" + "".join(f'  "{i}",\n' for i in sorted(set(ids))) + "];\n"
+    (ROOT / "worker/roster.js").write_text(roster, encoding="utf-8", newline="\n")
 
 
 def main():

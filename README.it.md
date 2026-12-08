@@ -20,6 +20,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 - **19 armi**, la **Spada Suprema** e **13 oggetti passivi**, con le loro **fusioni**
 - **Progressione tra le partite**: negozio di Calbarico, benedizioni della Grande Fata, reliquie, 4 difficoltà e i sigilli di Ganon
 - **Cooperativa online da 2 a 4 giocatori** e **classifica mondiale**, in singolo e in cooperativa
+- Una **Sfida del giorno**: stesso personaggio, stage, Sigilli e fortuna per tutti, con rupie rosse per i primi tre
 - Collezione, Galleria e 59 trofei, 5 profili locali, salvataggio online condiviso tra dispositivi
 - Grafica, musica e suoni originali SNES, filtri video retrò, 7 lingue
 - **Windows, Linux, macOS, Android, console portatili retrò (PortMaster) e browser**
@@ -43,7 +44,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 
 ## Giocare
 
-**Windows**: scarica l'ultima versione dalla [pagina delle release](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest), estrai tutto lo zip e avvia `A Survivor to the Past.exe`. Windows potrebbe avvisare che il gioco non è firmato: fai clic su *Ulteriori informazioni* → *Esegui comunque*. **Linux, macOS e console portatili** (PortMaster, sperimentale): stessa pagina, prendi lo zip del tuo sistema e segui il suo `README.txt`. **Android** (telefoni e tablet, comandi touch): stessa pagina, scarica l'`.apk` e aprilo (consenti l'installazione dal browser); non si aggiorna da solo. Poi il gioco **si aggiorna da solo**: all'avvio controlla su GitHub se c'è una nuova versione, la scarica in background e la installa all'avvio successivo (Opzioni → Aggiornamenti: Automatici / Chiedi / No). Le tue impostazioni restano e non viene inviato alcun dato personale: gli aggiornamenti contattano solo GitHub, e la classifica mondiale contatta il sito del gioco solo quando la apri o pubblichi un punteggio (soprannome e punteggio).
+**Windows**: scarica l'ultima versione dalla [pagina delle release](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest), estrai tutto lo zip e avvia `A Survivor to the Past.exe`. Windows potrebbe avvisare che il gioco non è firmato: fai clic su *Ulteriori informazioni* → *Esegui comunque*. **Linux, macOS e console portatili** (PortMaster, sperimentale): stessa pagina, prendi lo zip del tuo sistema e segui il suo `README.txt`. **Android** (telefoni e tablet, comandi touch): stessa pagina, scarica l'`.apk` e aprilo (consenti l'installazione dal browser); non si aggiorna da solo. Poi il gioco **si aggiorna da solo**: all'avvio controlla su GitHub se c'è una nuova versione, la scarica in background e la installa all'avvio successivo (Opzioni → Aggiornamenti: Automatici / Chiedi / No). Le tue impostazioni restano e non viene inviato alcun dato personale: gli aggiornamenti contattano solo GitHub, e la classifica mondiale contatta il sito del gioco solo quando la apri, giochi la Sfida del giorno o pubblichi una partita (nome del profilo e punteggio).
 
 **Browser**: [gioca direttamente sul sito](https://a-survivor-to-the-past.holy-c.men/play/), senza installare nulla. Meglio su computer, con Chrome, Edge o Firefox; i progressi sono salvati nel browser. Puoi anche compilare il gioco dai sorgenti con [Rust](https://rustup.rs) (stable):
 

@@ -47,7 +47,7 @@ AVATARS = [
     (KK, 8, 445, 16, 27),
     (DW, 162, 40, 16, 27),
     (DW, 569, 41, 16, 25),
-    (DW, 287, 44, 16, 17),
+    (DW, 567, 147, 17, 23),  # habitant de la Montagne de la Mort (1.1.1 : remplace le marchand de bombes, vu de dos)
     (DW, 9, 65, 16, 17),
 ]
 

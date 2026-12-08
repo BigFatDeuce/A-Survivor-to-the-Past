@@ -353,8 +353,10 @@ impl World {
                     let look = if h.state[i] == ST_WINDUP || want.length_squared() < 1.0 { dirp } else { want };
                     h.face[i] = face_from(look, h.face[i]);
                 }
-                // contact avec les joueurs
-                if h.z[i] < 6.0 && h.freeze[i] <= 0.0 {
+                // contact avec les joueurs ; les volants (Keese, vautours, Bari) planent a hauteur de tete :
+                // leur altitude est visuelle, ils touchent toujours (avant 1.1.1, jamais : z >= 7)
+                let low = h.z[i] < 6.0 || matches!(def.behavior, Behavior::Flutter { .. });
+                if low && h.freeze[i] <= 0.0 {
                     let dmg = def.damage * h.power[i];
                     for (k, tg) in targets.iter().enumerate() {
                         let rr = tg.radius + h.radius[i] * 0.75;

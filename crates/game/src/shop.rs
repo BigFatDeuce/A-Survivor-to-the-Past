@@ -28,6 +28,10 @@ pub const TIER_COLORS: [engine::draw::Color; 3] = [rgb(255, 205, 70), rgb(200, 1
 
 /// Nom d'une musique d'apres son identifiant (titres anglais officiels de la bande originale) :
 /// « princess_zelda_s_rescue » -> « Princess Zelda's Rescue ».
+/// Icones des lignes d'offrande et du juke-box (chaque icone ne sert qu'a une chose : trophies::tests).
+pub const OFFERING_ICON: &str = "icon_regal_ring";
+pub const JUKEBOX_ICON: &str = "icon_surf_harp";
+
 pub fn track_title(id: &str) -> String {
     let small = ["of", "the", "to", "in", "a"];
     id.replace("_s_", "'s_")
@@ -179,7 +183,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 let open = p.title as usize >= j;
                 let name = lang.get(&format!("title.{}", t.id));
                 rows.push(Row {
-                    icon: icon(atlas, "icon_fairy_bottle"),
+                    icon: icon(atlas, OFFERING_ICON),
                     icon_dim: !open && !owned,
                     label: format!("{} {}", lang.get("ui.offering"), titled_name(j as u32 + 1, name)),
                     value: if owned { lang.get("ui.owned").to_string() } else { t.cost.to_string() },
@@ -262,7 +266,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 // sans choix : la premiere (offerte) est celle de l'ecran titre
                 let on = current.map_or(j == 0, |c| c == t.id);
                 rows.push(Row {
-                    icon: icon(atlas, "icon_ocarina"),
+                    icon: icon(atlas, JUKEBOX_ICON),
                     icon_dim: !owned,
                     label: track_title(&t.id),
                     value: if on {
@@ -344,12 +348,21 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 rows.push(Row {
                     icon: icon(atlas, &s.icon),
                     label: lang.get(&format!("seal.{}.name", s.id)).to_string(),
-                    value: lang.get("ui.score_bonus").replace("{n}", &(s.score * 100.0).round().to_string()),
+                    // Sceau du hasard : sans score, seulement le bonus de rubis
+                    value: if s.score > 0.0 { lang.get("ui.score_bonus").replace("{n}", &(s.score * 100.0).round().to_string()) } else { lang.get("ui.rupee_bonus").replace("{n}", &(s.bonus * 100.0).round().to_string()) },
                     value_color: Some(if on { GREEN } else { DIMMED }),
                     mark: on,
                     ..Default::default()
                 });
-                details.push(lang.get(&format!("seal.{}.desc", s.id)).to_string());
+                let mut detail = lang.get(&format!("seal.{}.desc", s.id)).to_string();
+                if let Some([g, b]) = crate::meta::chance_draw(s, p.chance_seed) {
+                    let draw = lang.get("ui.chance_draw").replace("{a}", &crate::menus::stat_text(lang, g.0, g.1)).replace("{b}", &crate::menus::stat_text(lang, b.0, b.1));
+                    let renew = lang.get("ui.chance_renew").replace("{n}", &(crate::meta::CHANCE_RUN_TIME / 60.0).to_string());
+                    detail = format!("{detail}
+{draw}
+{renew}");
+                }
+                details.push(detail);
             }
         }
     }
@@ -522,7 +535,10 @@ pub fn grid(meta: &Meta, p: &Profile, lang: &Lang, atlas: &Atlas, tab: usize) ->
                 lang.get("ui.bank_mult").replace("{m}", &format!("{:.2}", meta.bank_mult(p))),
                 lang.get("ui.score_mult").replace("{m}", &format!("{:.2}", meta.score_mult(p)))
             );
-            Some(crate::hub::Grid { lines: vec![meta.difficulties.len(), meta.seals.len()], cell: Vec2::new(200.0, 52.0), slots: Vec::new(), head })
+            // sceaux sur deux lignes : des cartes assez larges pour leur nom
+            let half = meta.seals.len().div_ceil(2);
+            let lines = [meta.difficulties.len(), half, meta.seals.len() - half].into_iter().filter(|&n| n > 0).collect();
+            Some(crate::hub::Grid { lines, cell: Vec2::new(200.0, 52.0), slots: Vec::new(), head })
         }
         _ => None,
     }

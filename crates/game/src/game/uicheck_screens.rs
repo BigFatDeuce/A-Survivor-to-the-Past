@@ -74,6 +74,12 @@ impl Game {
         if let Some(s) = self.meta.seals.first() {
             self.profile.seals.insert(s.id.clone());
         }
+        // Sceau du hasard actif (son tirage dans le detail) et Avis de recherche du jour (page a part)
+        if let Some(s) = self.meta.seals.iter().find(|s| !s.good.is_empty()) {
+            self.profile.seals.insert(s.id.clone());
+        }
+        chars::refresh_wanted(&self.content, &mut self.profile, 1);
+        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
         for (k, id) in self.content.enemy_ids.iter().enumerate() {
             if k % 2 == 0 {
                 self.profile.bestiary.insert(id.clone(), 123456);
@@ -208,7 +214,7 @@ impl Game {
                 }
                 screens.push(("stages_retour".into(), State::StageSelect { sel: self.stage_ids.len() }));
                 // chaque personnage de chaque univers, puis Retour et le choix de l'univers
-                for page in 0..chars::GROUPS.len() {
+                for page in 0..=chars::WANTED_PAGE {
                     let nc = chars::page_roster(&self.content, page).len();
                     for k in 0..nc + 2 {
                         screens.push((format!("persos_{page}_{k}"), State::CharSelect { page, sel: k }));
@@ -221,6 +227,20 @@ impl Game {
                     }
                 }
                 screens.push(("victoire".into(), State::Victory { t: 3.0, sel: 0 }));
+                // tirage du Sceau du hasard : plusieurs tirages arretes, et un rouleau qui tourne
+                for seed in 0..12 {
+                    screens.push((format!("hasard_{seed}"), State::ChanceReveal { t: 9.0 }));
+                }
+                screens.push(("hasard_tourne".into(), State::ChanceReveal { t: 0.9 }));
+                // reliques de la partie dans la pause : quelques-unes, puis toutes (place trop juste : sans les noms)
+                for n in [3, 6, self.meta.relics.len()] {
+                    screens.push((format!("pause_reliques_{n}"), State::Paused { sel: 0 }));
+                }
+                // resume du defi du jour : de 1 a tous les Sceaux possibles, d'autres reliques a chaque fois
+                let seals: Vec<&str> = self.meta.seals.iter().filter(|s| s.good.is_empty()).map(|s| s.id.as_str()).collect();
+                for k in 1..=seals.len() {
+                    screens.push((format!("defi_{k}_{}", seals[..k].join(",")), State::DailyIntro { t: 9.0, sel: k % 5, held: 0.0 }));
+                }
                 for tab in shop::SHOP {
                     screens.push((format!("boutique_{tab}"), State::Shop { tab, sel: 1 }));
                 }
@@ -343,6 +363,16 @@ impl Game {
                         _ => UpdateStatus::Idle,
                     });
                     self.state = st;
+                    // defi du jour (« defi_<graine>_<sceau> ») : ses regles ; les autres ecrans sans defi
+                    self.daily = name.strip_prefix("defi_").and_then(|r| r.split_once('_')).map(|(k, seal)| {
+                        let mut rules = Profile::new();
+                        rules.difficulty = DAILY_DIFFICULTY;
+                        rules.seals = seal.split(',').map(String::from).collect();
+                        rules.equipped = self.meta.daily_relics(k.parse().unwrap_or(0));
+                        DailyRun { day: 0, rules }
+                    });
+                    let n = name.strip_prefix("pause_reliques_").and_then(|n| n.parse().ok()).unwrap_or(0);
+                    self.run_relics = self.meta.relics.iter().take(n).map(|r| r.id.clone()).collect();
                     // fiche ouverte (« fiche_<onglet>_<element> » ; onglet 0 : bestiaire)
                     self.card = None;
                     self.beast = None;
@@ -374,9 +404,15 @@ impl Game {
                     }
                     let players = if name.starts_with("classement_coop") { 4 } else { 1 };
                     self.online.force(&first, players, NetStatus::Done(if players > 1 { coop_board.clone() } else { board.clone() }));
+                    let chance = (self.profile.seals.clone(), self.profile.chance_seed);
+                    if name.starts_with("hasard") {
+                        self.profile.seals.insert("seal_chance".into());
+                        self.profile.chance_seed = name.strip_prefix("hasard_").and_then(|k| k.parse().ok()).unwrap_or(3);
+                    }
                     let mut list = DrawList::default();
                     list.probe = Some(Vec::new());
                     self.draw(ctx, 1.0, &mut list);
+                    (self.profile.seals, self.profile.chance_seed) = chance;
                     ctx.input.last_device = device;
                     self.char_lock = false;
                     self.profile.totals.kills = kills;

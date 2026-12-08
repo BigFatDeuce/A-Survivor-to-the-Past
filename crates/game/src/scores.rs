@@ -5,21 +5,28 @@ use sim::defs::Content;
 use crate::hub::{Row, DIMMED, LOST, PUBLISHED, WON};
 use crate::hud::GOLD;
 use crate::lang::Lang;
-use crate::online::{Board, Entry, Status};
+use crate::online::{Board, Daily, Entry, Medals, Status};
 use crate::players;
 use crate::profile::{Profile, ScoreRecord};
 use crate::stages::{fmt_time, stage_name};
 use engine::assets::{AnimId, Atlas};
 use engine::draw::{rgb, Color};
 
-pub const TABS: [&str; 3] = ["ui.scores_mine", "ui.scores_players", "ui.scores_world"];
+pub const TABS: [&str; 5] = ["ui.scores_mine", "ui.scores_players", "ui.scores_world", "ui.daily", "ui.medals"];
 pub const MINE: usize = 0;
 pub const PLAYERS: usize = 1;
 pub const WORLD: usize = 2;
+/// 1.1.1 : defi du jour (premiere ligne : le lancer, puis le top du jour) et palmares des medailles.
+pub const DAILY: usize = 3;
+pub const MEDALS: usize = 4;
+/// Onglet Defi du jour : ligne qui lance la partie.
+pub const PLAY_ROW: usize = 0;
 /// Premiere ligne : choix du stage ; onglets Mes parties et Monde, deuxieme ligne : solo ou coop (un
 /// classement par nombre de joueurs) ; onglet Monde, troisieme ligne : choix de la version.
 pub const STAGE_ROW: usize = 0;
 pub const MODE_ROW: usize = 1;
+/// Onglet Mes scores : publication automatique des victoires (oui / non).
+pub const AUTO_ROW: usize = 2;
 /// Joueurs par partie : 1 (solo) a 4 (coop).
 pub const MAX_PLAYERS: usize = 4;
 
@@ -29,14 +36,21 @@ const BRONZE: Color = rgb(222, 150, 96);
 /// Lignes de reglage en tete de liste.
 pub fn head(tab: usize) -> usize {
     match tab {
-        WORLD | MINE => 2,
+        MINE => 3,
+        WORLD => 2,
+        MEDALS => 0,
         _ => 1,
     }
 }
 
+/// Le choix du stage existe dans cet onglet (pas pour le defi du jour : un stage impose).
+pub fn has_stage(tab: usize) -> bool {
+    tab < DAILY
+}
+
 /// Le choix solo / coop existe dans cet onglet.
 pub fn has_mode(tab: usize) -> bool {
-    tab != PLAYERS
+    tab == MINE || tab == WORLD
 }
 
 /// Equipe courte pour une ligne (« Zelda +2 ») ; le detail donne les pseudos de tous.
@@ -88,6 +102,9 @@ pub struct View<'a> {
     pub board: &'a (crate::online::BoardKey, Status<Board>),
     /// Joueurs : 1 (solo) ou 2 a 4 (coop).
     pub players: usize,
+    /// Defi du jour et palmares (demandes a l'ouverture de leur onglet).
+    pub daily: &'a Status<Daily>,
+    pub medals: &'a Status<Medals>,
 }
 
 impl View<'_> {
@@ -160,17 +177,48 @@ impl View<'_> {
 /// Lignes et details de l'onglet.
 pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     let l = v.lang;
-    let mut rows = vec![Row {
-        label: l.get("ui.stage").to_string(),
-        value: format!("◀ {} ▶", stage_name(l, v.stage)),
-        value_color: Some(GOLD),
-        ..Default::default()
-    }];
-    let mut details = vec![format!("{}\n{}", l.get("ui.scores_stage_hint"), l.get("ui.scores_legend"))];
+    let mut rows = Vec::new();
+    let mut details = Vec::new();
     let empty = |rows: &mut Vec<Row>, details: &mut Vec<String>, key: &str| {
         rows.push(Row { label: l.get(key).to_string(), dim: true, ..Default::default() });
         details.push(String::new());
     };
+    match tab {
+        DAILY => return daily_rows(v),
+        MEDALS => {
+            match v.medals {
+                Status::Done(m) if m.medals.is_empty() => empty(&mut rows, &mut details, "ui.medals_none"),
+                Status::Done(m) => {
+                    for e in &m.medals {
+                        rows.push(Row {
+                            label: format!("{}. {}", e.rank, e.name),
+                            value: format!("{} / {} / {}", e.gold, e.silver, e.bronze),
+                            value_color: rank_color(e.rank as usize),
+                            ..Default::default()
+                        });
+                        details.push(
+                            l.get("ui.medals_detail")
+                                .replace("{g}", &e.gold.to_string())
+                                .replace("{s}", &e.silver.to_string())
+                                .replace("{b}", &e.bronze.to_string())
+                                .replace("{n}", &e.played.to_string()),
+                        );
+                    }
+                }
+                Status::Failed(_) => empty(&mut rows, &mut details, "ui.online_failed"),
+                _ => empty(&mut rows, &mut details, "ui.loading"),
+            }
+            return (rows, details);
+        }
+        _ => {}
+    }
+    rows.push(Row {
+        label: l.get("ui.stage").to_string(),
+        value: format!("◀ {} ▶", stage_name(l, v.stage)),
+        value_color: Some(GOLD),
+        ..Default::default()
+    });
+    details.push(format!("{}\n{}", l.get("ui.scores_stage_hint"), l.get("ui.scores_legend")));
     if has_mode(tab) {
         let mode = if v.players > 1 { l.get("ui.score_coop").replace("{n}", &v.players.to_string()) } else { l.get("ui.score_solo").to_string() };
         rows.push(Row { label: l.get("ui.score_mode").to_string(), value: format!("◀ {mode} ▶"), value_color: Some(GOLD), ..Default::default() });
@@ -178,6 +226,9 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     }
     match tab {
         MINE => {
+            let on = if v.profile.auto_publish_off { l.get("ui.off") } else { l.get("ui.on") };
+            rows.push(Row { label: l.get("ui.auto_publish").to_string(), value: format!("◀ {on} ▶"), value_color: Some(GOLD), ..Default::default() });
+            details.push(l.get("ui.auto_publish_hint").to_string());
             let list = v.profile.score_list(v.stage, v.players);
             if list.is_empty() {
                 empty(&mut rows, &mut details, "ui.no_scores");
@@ -242,6 +293,47 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                 _ => empty(&mut rows, &mut details, "ui.loading"),
             }
         }
+    }
+    (rows, details)
+}
+
+/// Onglet Defi du jour : la ligne qui lance la partie (personnage et stage du jour, regles en detail),
+/// puis le top 100 du jour.
+fn daily_rows(v: &View) -> (Vec<Row>, Vec<String>) {
+    let l = v.lang;
+    let mut rows = Vec::new();
+    let mut details = Vec::new();
+    let Status::Done(d) = v.daily else {
+        let key = if matches!(v.daily, Status::Failed(_)) { "ui.online_failed" } else { "ui.loading" };
+        rows.push(Row { label: l.get(key).to_string(), dim: true, ..Default::default() });
+        details.push(l.get("ui.daily_rules").replace("{h}", "-"));
+        return (rows, details);
+    };
+    let known = v.content.characters.contains_key(&d.character);
+    rows.push(Row {
+        icon: if known { v.char_icon(&d.character) } else { None },
+        label: l.get("ui.daily_play").to_string(),
+        value: format!("{} - {}", if known { v.char_name(&d.character) } else { "?".into() }, stage_name(l, &d.map)),
+        value_color: Some(GOLD),
+        mark: true,
+        ..Default::default()
+    });
+    let h = d.ends.div_ceil(3600).max(1);
+    let rules = if known { l.get("ui.daily_rules").replace("{h}", &h.to_string()) } else { l.get("ui.daily_update").to_string() };
+    details.push(rules);
+    if d.scores.is_empty() {
+        rows.push(Row { label: l.get("ui.daily_none").to_string(), dim: true, ..Default::default() });
+        details.push(String::new());
+    }
+    for e in &d.scores {
+        rows.push(Row {
+            label: format!("{}. {}", e.rank, e.name),
+            value: fmt_score(e.score),
+            value_color: rank_color(e.rank as usize),
+            label_color: Some(if e.won { WON } else { LOST }),
+            ..Default::default()
+        });
+        details.push(v.entry_detail(e));
     }
     (rows, details)
 }

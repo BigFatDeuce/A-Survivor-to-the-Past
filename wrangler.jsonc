@@ -22,10 +22,11 @@
     "LATEST": "1.1.0",
     "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid",
     "MAX_MULT": "8.75",
-    "SEAL_BONUSES": "0.5,0.5,0.5,0.4,0.6",
+    "SEAL_IDS": "seal_might,seal_swarm,seal_fury,seal_haste,seal_famine,seal_chance",
+    "SEAL_BONUSES": "0.5,0.5,0.5,0.4,0.6,0.0",
     "DIFF_MULTS": "0.6,1.0,1.6,2.5",
     "DIFF_HP": "0.7,1.0,1.4,2.0",
-    "SEAL_HP": "1.5,1,1,1,1"
+    "SEAL_HP": "1.5,1,1,1,1,1"
   },
   "routes": [
     { "pattern": "a-survivor-to-the-past.holy-c.men", "custom_domain": true }

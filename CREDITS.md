@@ -43,6 +43,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | The Minish Cap (GBA) - Bob-omb | Bob-omb | Robbydude |
 | Four Swords (GBA) - Princess Zelda | Zelda | Deathbringer |
 | Four Swords Adventures (GameCube) - Link (Green, Red, Blue, Purple), Shadow Link (itemless) | Four Swords Link and its colors, Shadow Link | Vaati |
+| Four Swords Adventures (GameCube) - Enemies (GBA Palette) | Archer arrows, Stalfos Knight bones, Flail Knight iron balls | Vaati and Someone |
 | Oracle of Ages (Game Boy Color) - Link | Oracle of Ages Link | Mister Mike |
 
 ## Other games: rips
