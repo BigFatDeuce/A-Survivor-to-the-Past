@@ -1156,6 +1156,53 @@ mod tests {
     }
 
     #[test]
+    fn sword_and_bombs_share_the_mirror_shield() {
+        use sim::upgrades::Offer;
+        let c = content();
+        let id = |s: &str| c.weapon_index(s).unwrap();
+        let (sword, bombs, master, combat, sbomb) = (id("sword"), id("bombs"), id("master_sword"), id("combat_sword"), id("super_bomb"));
+        let max_all = |w: &mut World, passives: &[&str]| {
+            for wid in [sword, bombs] {
+                if w.weapon_level(wid).is_none() {
+                    w.add_weapon(wid);
+                }
+                while w.weapon_level(wid).unwrap() < c.weapons[wid as usize].max_level() {
+                    w.apply_offer(Offer::UpgradeWeapon(wid));
+                }
+            }
+            for p in passives {
+                let pid = c.passive_index(p).unwrap();
+                w.apply_offer(Offer::NewPassive(pid));
+                while w.passive_level(pid).unwrap() < c.passives[pid as usize].max_level() {
+                    w.apply_offer(Offer::UpgradePassive(pid));
+                }
+            }
+        };
+        for pick_bombs in [false, true] {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 5);
+            w.spawning = false;
+            max_all(&mut w, &["mirror_shield", "heart_container"]);
+            let mut ch: Vec<u16> = w.evolution_choices().into_iter().map(|e| e.1).collect();
+            ch.sort();
+            let mut want = vec![master, sbomb];
+            want.sort();
+            assert_eq!(ch, want, "le bouclier miroir : Master Sword ou Super Bombe");
+            let slot = w.weapons.iter().position(|s| s.id == if pick_bombs { bombs } else { sword }).unwrap();
+            let r = w.open_chest_choice(false, Some(slot)).evolution;
+            if pick_bombs {
+                assert_eq!(r, Some((bombs, sbomb)));
+                // l'epee garde sa fusion normale avec le receptacle
+                assert_eq!(w.evolution_choices_all().into_iter().map(|e| e.1).collect::<Vec<_>>(), [combat]);
+                let offers = w.roll_offers();
+                assert!(!offers.contains(&Offer::Evolve(master)), "{offers:?}");
+            } else {
+                assert_eq!(r, Some((sword, master)));
+                assert!(w.evolution_choices_all().is_empty(), "plus rien : bouclier pris, epee deja fusionnee");
+            }
+        }
+    }
+
+    #[test]
     fn finished_burn_does_not_keep_its_strength() {
         use sim::defs::StatusDef;
         let c = content();

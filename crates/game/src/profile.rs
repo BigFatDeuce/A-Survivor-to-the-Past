@@ -225,6 +225,9 @@ pub struct Profile {
     /// Fin du jeu vue (Ganon vaincu une premiere fois : mort epique, generique, felicitations).
     #[serde(default)]
     pub ending: bool,
+    /// 1.1.2 : defi du jour annonce par la fee (5e stage gagne).
+    #[serde(default)]
+    pub daily_told: bool,
     /// 1.0 : sauvegarde en ligne liee (worker/save.js) ; absente du code d'export.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<CloudLink>,
@@ -352,6 +355,14 @@ impl Profile {
         }
         self.skins.remove("link_adult");
         self.new_chars.remove("link_adult");
+        // 1.1.2 : « Time of the Falling Rain » retire du juke-box (meme morceau que « Seal of Seven
+        // Maidens », offert) : rembourse (300)
+        if self.jukebox.remove("time_of_the_falling_rain") {
+            self.rupees += 300;
+        }
+        if self.title_music == "time_of_the_falling_rain" {
+            self.title_music.clear();
+        }
         self.version = VERSION;
     }
 
@@ -620,6 +631,13 @@ mod tests {
         assert!(p.character.is_empty() && p.wardrobe.len() == 1);
         p.migrate();
         assert_eq!(p.rupees, 6100);
+        // 1.1.2 : morceau en double du juke-box rembourse, une seule fois
+        p.jukebox.insert("time_of_the_falling_rain".into());
+        p.title_music = "time_of_the_falling_rain".into();
+        p.migrate();
+        p.migrate();
+        assert_eq!(p.rupees, 6400);
+        assert!(p.jukebox.is_empty() && p.title_music.is_empty());
     }
 
     /// Ancien profil unique repris dans le premier emplacement, puis plusieurs joueurs.

@@ -280,8 +280,8 @@ T = {
             ("ui.scores_players", "Le meilleur score de chaque joueur de cet ordinateur : qui est le meilleur de la maison ?"),
             ("ui.score_mode", "Solo, ou coop à 2, 3 ou 4 joueurs : chaque nombre de joueurs a ses propres classements."),
             ("ui.scores_world", "Le top 100 mondial du stage, en solo ou en coop."),
-            ("ui.daily", "Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Héros, "
-                         "sans les améliorations permanentes. Essais illimités (parties d'au moins 3 minutes) : la "
+            ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Héros, "
+                         "avec vos achats de Cocorico, les faveurs de la Grande Fée et vos armes débloquées. Essais illimités (parties d'au moins 3 minutes) : la "
                          "meilleure du jour compte et part toute seule. Les trois premiers gagnent 50 000, 25 000 et "
                          "10 000 rubis rouges, chaque participant 2 500. Un nouveau défi chaque jour."),
             ("ui.medals", "Vos médailles d'or, d'argent et de bronze gagnées au Défi du jour."),
@@ -579,8 +579,8 @@ T = {
             ("ui.scores_players", "The best score of each player on this computer: who's the best in the house?"),
             ("ui.score_mode", "Solo, or co-op with 2, 3 or 4 players: each number of players has its own leaderboards."),
             ("ui.scores_world", "The world top 100 of the stage, solo or co-op."),
-            ("ui.daily", "Same character, stage, Seals, relics and luck for everyone, on Hero, without permanent "
-                         "upgrades. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
+            ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hero, with your Kakariko "
+                         "upgrades, Great Fairy blessings and unlocked weapons. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
                          "on its own. The top three win 50,000, 25,000 and 10,000 red rupees, every player 2,500. A new "
                          "challenge every day."),
             ("ui.medals", "Your gold, silver and bronze medals from the Daily Challenge."),

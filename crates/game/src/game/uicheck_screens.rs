@@ -313,7 +313,7 @@ impl Game {
                 // page suivante : tous les personnages d'un coup (bien plus qu'une page)
                 let all: Vec<menus::Unlock> = chars::roster(&c).into_iter().map(menus::Unlock::Char).collect();
                 screens.push(("deblocages_pages".into(), State::Unlocks { items: all, t: 20.0, next: menus::AfterUnlock::Victory }));
-                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory)] {
+                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily)] {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }

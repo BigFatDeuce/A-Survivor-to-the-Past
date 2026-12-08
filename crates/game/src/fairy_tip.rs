@@ -17,6 +17,8 @@ pub enum Talk {
     Shop,
     Intro,
     Victory,
+    /// 1.1.2 : defi du jour debloque (5e stage gagne).
+    Daily,
 }
 
 impl Talk {
@@ -26,6 +28,7 @@ impl Talk {
             Talk::Shop => 5,
             Talk::Intro => 6,
             Talk::Victory => 4,
+            Talk::Daily => 4,
         }
     }
     fn prefix(self) -> &'static str {
@@ -33,6 +36,7 @@ impl Talk {
             Talk::Shop => "tip",
             Talk::Intro => "intro",
             Talk::Victory => "win",
+            Talk::Daily => "daily",
         }
     }
 }

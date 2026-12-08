@@ -10,7 +10,7 @@ import sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
-from gen_items_v062 import GRID, ROOT, SHEET, SRC, cell  # noqa: E402
+from gen_items_v062 import GRID, ROOT, SHEET, SRC, grid_line, grid_row  # noqa: E402
 
 # nom de l'icone -> (colonne, ligne) dans la grille de 17 px
 CELLS = [
@@ -91,17 +91,94 @@ def clean(c):
         todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
     return c
 
+# 1.1.2 : trous de l'objet ou le fond bleu de la planche se voit (a effacer aussi)
+HOLES = {'icon_power_bracelet', 'icon_regal_ring', 'icon_surf_harp'}
+# marge autour de la case : certains objets en debordent (rouleau, bague des offrandes)
+PAD = 4
+
+
+def grab(im, k, j, holes=False):
+    """1.1.2 : objet de la case (k, j), entier meme s'il deborde de sa case. Fond bleu, grille et cadres
+    blancs relies au bord effaces (et tout le bleu si `holes`), puis seuls les morceaux surtout dans la case
+    sont gardes (pas les bouts des voisins)."""
+    x0 = 17 * k + 1
+    if not grid_line(im, x0 - 1, 17 * j + 1) and grid_line(im, x0 - 2, 17 * j + 1):
+        x0 -= 1
+    y0 = 17 * j + 1
+    if not grid_row(im, x0, y0 - 1) and grid_row(im, x0, y0 - 2):
+        y0 -= 1
+    n = 16 + 2 * PAD
+    c = im.crop((x0 - PAD, y0 - PAD, x0 - PAD + n, y0 - PAD + n)).convert('RGBA')
+    px = c.load()
+    blue = lambda q: q[3] and all(abs(v - w) < 12 for v, w in zip(q[:3], BLUE))  # noqa: E731
+    white = lambda q: q[3] and min(q[:3]) >= 230  # noqa: E731
+    # cadre blanc des cases mises en valeur : longues lignes droites
+    frame = set()
+    for y in range(n):
+        run = [x for x in range(n) if white(px[x, y])]
+        xs = set(run)
+        for x in run:
+            if all((x + d) in xs for d in range(8)):
+                frame.update((x + d, y) for d in range(8))
+    for x in range(n):
+        ys = {y for y in range(n) if white(px[x, y])}
+        for y in ys:
+            if all((y + d) in ys for d in range(8)):
+                frame.update((x, y + d) for d in range(8))
+    # fond propre de la case (certaines cases sont colorees) : couleur la plus courante de son bord
+    rim = [(x, y) for x in range(PAD, PAD + 16) for y in (PAD, PAD + 15)] + [(x, y) for y in range(PAD, PAD + 16) for x in (PAD, PAD + 15)]
+    own = max((px[q][:3] for q in rim), key=lambda v: sum(px[q][:3] == v for q in rim))
+    if own == (0, 0, 0):
+        own = None  # le contour de l'objet, pas un fond
+    bg = lambda x, y: not px[x, y][3] or blue(px[x, y]) or px[x, y][:3] in (GRID, own) or (x, y) in frame  # noqa: E731
+    todo = [(x, y) for x in range(n) for y in (0, n - 1)] + [(x, y) for y in range(n) for x in (0, n - 1)]
+    seen = set()
+    while todo:
+        x, y = todo.pop()
+        if (x, y) in seen or not (0 <= x < n and 0 <= y < n) or not bg(x, y):
+            continue
+        seen.add((x, y))
+        px[x, y] = (0, 0, 0, 0)
+        todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    for y in range(n):
+        for x in range(n):
+            if (x, y) in frame or px[x, y][:3] == GRID or (holes and blue(px[x, y])):
+                px[x, y] = (0, 0, 0, 0)
+    # morceaux (8-connexes) : gardes s'ils sont surtout dans la case
+    done = set()
+    for y in range(n):
+        for x in range(n):
+            if (x, y) in done or not px[x, y][3]:
+                continue
+            part, todo = [], [(x, y)]
+            while todo:
+                q = todo.pop()
+                if q in done or not (0 <= q[0] < n and 0 <= q[1] < n) or not px[q][3]:
+                    continue
+                done.add(q)
+                part.append(q)
+                todo += [(q[0] + a, q[1] + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+            inside = sum(PAD <= a < PAD + 16 and PAD <= b < PAD + 16 for a, b in part)
+            if inside * 2 <= len(part):
+                for q in part:
+                    px[q] = (0, 0, 0, 0)
+    return c
+
 
 def main():
     im = Image.open(os.path.join(SRC, SHEET)).convert('RGBA')
-    out = Image.new('RGBA', (17 * len(CELLS), 16), (0, 0, 0, 0))
+    # rognees a leur contenu : le jeu centre l'image, donc l'objet est centre dans sa case
+    crops = []
+    for name, (k, j) in CELLS:
+        c = grab(im, k, j, name in HOLES)
+        crops.append(c.crop(c.getbbox()))
+    out = Image.new('RGBA', (sum(c.width + 1 for c in crops), max(c.height for c in crops)), (0, 0, 0, 0))
     lines = []
-    for n, (name, (k, j)) in enumerate(CELLS):
-        # rognee a son contenu : le jeu centre l'image, donc l'objet est centre dans sa case
-        c = clean(cell(im, k, j))
-        c = c.crop(c.getbbox())
-        out.paste(c, (17 * n, 0))
-        lines.append(f'                "{name}": {{ "0": (frames: [({17 * n}, 0, {c.width}, {c.height})], pivot: (0, 0), align: Center) }},')
+    x = 0
+    for (name, _), c in zip(CELLS, crops):
+        out.paste(c, (x, 0))
+        lines.append(f'                "{name}": {{ "0": (frames: [({x}, 0, {c.width}, {c.height})], pivot: (0, 0), align: Center) }},')
+        x += c.width + 1
     assert len({n for n, _ in CELLS}) == len(CELLS) and len({c for _, c in CELLS}) == len(CELLS), 'icone en double'
     out.save(os.path.join(SRC, 'Derived - icons_v111.png'))
     ron = ['// Version 1.1.1 : une icone propre a chaque chose. Genere par research/tools/gen_icons_v111.py.',

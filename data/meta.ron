@@ -96,7 +96,6 @@
         (id: "seal_of_seven_maidens", cost: 0),
         (id: "title_link_to_the_past", cost: 300),
         (id: "beginning_of_the_journey", cost: 300),
-        (id: "time_of_the_falling_rain", cost: 300),
         (id: "majestic_castle", cost: 400),
         (id: "princess_zelda_s_rescue", cost: 400),
         (id: "safety_in_the_sanctuary", cost: 400),

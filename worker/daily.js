@@ -1,5 +1,5 @@
 // Defi du jour (1.1.1) : chaque jour UTC, le meme stage, le meme personnage, les memes Sceaux (1 a tous)
-// et la meme graine pour tous, en Heros, sans les ameliorations permanentes (le jeu les ignore ; il tire les reliques
+// et la meme graine pour tous, en Heros, avec les achats de Kakariko et les faveurs de la Grande Fee et les armes debloquees du joueur (1.1.2 ; le jeu tire les reliques
 // du jour de la graine). Essais illimites, la meilleure partie
 // du jour compte. Le jour termine (et deux heures de grace pour les parties commencees la veille),
 // les trois premiers et tous les participants recoivent des rubis rouges, reclames par le jeu avec sa

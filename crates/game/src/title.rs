@@ -21,7 +21,7 @@ const LOGO_HALF_W: f32 = 41.0;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
 /// monstre de A Link to the Past pour une petite (x.y.z).
-pub const CODENAME: &str = "Keese";
+pub const CODENAME: &str = "Rope";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -343,6 +343,7 @@ pub fn draw_title(
     sel: usize,
     avatar: usize,
     t: f32,
+    locked: &[TitleItem],
 ) {
     let view = ctx.view;
     let l = layout(view, items.len());
@@ -367,6 +368,9 @@ pub fn draw_title(
             GOLD
         } else if *item == TitleItem::Update {
             rgb(150, 230, 150)
+        } else if locked.contains(item) {
+            // 1.1.2 : entree pas encore debloquee (defi du jour), grisee
+            rgb(110, 110, 125)
         } else {
             SOFT
         };

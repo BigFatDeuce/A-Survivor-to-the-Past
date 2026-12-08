@@ -267,8 +267,8 @@ T_MORE = {
             ("ui.scores_players", "Die beste Punktzahl jedes Spielers an diesem Computer: wer ist der Beste im Haus?"),
             ("ui.score_mode", "Solo oder Koop mit 2, 3 oder 4 Spielern: jede Spielerzahl hat ihre eigenen Bestenlisten."),
             ("ui.scores_world", "Die weltweiten Top 100 der Stage, solo oder im Koop."),
-            ("ui.daily", "Gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle, auf Held, ohne dauerhafte "
-                         "Verbesserungen. Unbegrenzte Versuche (Läufe ab 3 Minuten): dein bester des Tages zählt und wird "
+            ("ui.daily", "Öffnet sich, sobald du den Palast der Finsternis gewonnen hast. Gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle, auf Held, mit deinen Käufen "
+                         "in Kakariko, dem Segen der Großen Fee und deinen freigeschalteten Waffen. Unbegrenzte Versuche (Läufe ab 3 Minuten): dein bester des Tages zählt und wird "
                          "von selbst gesendet. Die ersten drei gewinnen 50.000, 25.000 und 10.000 rote Rubine, jeder "
                          "Teilnehmer 2.500. Jeden Tag eine neue Herausforderung."),
             ("ui.medals", "Deine Gold-, Silber- und Bronzemedaillen aus der Tagesaufgabe."),
@@ -572,8 +572,8 @@ T_MORE = {
             ("ui.scores_players", "La mejor puntuación de cada jugador de este ordenador: ¿quién es el mejor de la casa?"),
             ("ui.score_mode", "Solo, o cooperativo con 2, 3 o 4 jugadores: cada número de jugadores tiene sus propias clasificaciones."),
             ("ui.scores_world", "El top 100 mundial del nivel, en solitario o en cooperativo."),
-            ("ui.daily", "Mismo personaje, nivel, Sellos, reliquias y misma suerte para todos, en Héroe, sin las mejoras "
-                         "permanentes. Intentos ilimitados (partidas de al menos 3 minutos): cuenta la mejor del día y se "
+            ("ui.daily", "Se abre al ganar el Palacio de la Oscuridad. Mismo personaje, nivel, Sellos, reliquias y misma suerte para todos, en Héroe, con tus compras "
+                         "de Kakariko, las bendiciones de la Gran Hada y tus armas desbloqueadas. Intentos ilimitados (partidas de al menos 3 minutos): cuenta la mejor del día y se "
                          "envía sola. Los tres primeros ganan 50 000, 25 000 y 10 000 rupias rojas, cada participante "
                          "2500. Un desafío nuevo cada día."),
             ("ui.medals", "Tus medallas de oro, plata y bronce del Reto del día."),
@@ -879,8 +879,8 @@ T_MORE = {
             ("ui.scores_players", "Il miglior punteggio di ogni giocatore di questo computer: chi è il migliore di casa?"),
             ("ui.score_mode", "Solo, o cooperativa a 2, 3 o 4 giocatori: ogni numero di giocatori ha le sue classifiche."),
             ("ui.scores_world", "La top 100 mondiale dello stage, in singolo o in cooperativa."),
-            ("ui.daily", "Stesso personaggio, stage, Sigilli, reliquie e stessa fortuna per tutti, in Eroe, senza i "
-                         "potenziamenti permanenti. Tentativi illimitati (partite di almeno 3 minuti): conta la migliore "
+            ("ui.daily", "Si apre dopo aver vinto il Palazzo dell'Oscurità. Stesso personaggio, stage, Sigilli, reliquie e stessa fortuna per tutti, in Eroe, con i tuoi "
+                         "acquisti a Calbarico, le benedizioni della Grande Fata e le armi sbloccate. Tentativi illimitati (partite di almeno 3 minuti): conta la migliore "
                          "del giorno, inviata da sola. I primi tre vincono 50.000, 25.000 e 10.000 rupie rosse, ogni "
                          "partecipante 2.500. Una nuova sfida ogni giorno."),
             ("ui.medals", "Le tue medaglie d'oro, d'argento e di bronzo della Sfida del giorno."),
@@ -1182,8 +1182,8 @@ T_MORE = {
             ("ui.scores_players", "A melhor pontuação de cada jogador deste computador: quem é o melhor da casa?"),
             ("ui.score_mode", "Solo, ou cooperativo com 2, 3 ou 4 jogadores: cada número de jogadores tem suas classificações."),
             ("ui.scores_world", "O top 100 mundial da fase, solo ou em cooperativo."),
-            ("ui.daily", "Mesmo personagem, fase, Selos, relíquias e mesma sorte para todos, no Herói, sem as melhorias "
-                         "permanentes. Tentativas ilimitadas (partidas de pelo menos 3 minutos): vale a melhor do dia, "
+            ("ui.daily", "Abre ao vencer o Palácio das Trevas. Mesmo personagem, fase, Selos, relíquias e mesma sorte para todos, no Herói, com suas compras "
+                         "em Kakariko, as bênçãos da Grande Fada e suas armas desbloqueadas. Tentativas ilimitadas (partidas de pelo menos 3 minutos): vale a melhor do dia, "
                          "enviada sozinha. Os três primeiros ganham 50.000, 25.000 e 10.000 rupias vermelhas, cada "
                          "participante 2.500. Um novo desafio todo dia."),
             ("ui.medals", "Suas medalhas de ouro, prata e bronze do Desafio do dia."),
@@ -1472,8 +1472,8 @@ T_MORE = {
             ("ui.scores_players", "このコンピューターの各プレイヤーのベストスコア:家でいちばんはだれ?"),
             ("ui.score_mode", "ソロ、または2・3・4人のきょうりょく:人数ごとにランキングがあります。"),
             ("ui.scores_world", "ステージの世界トップ100(ソロときょうりょくプレイ)。"),
-            ("ui.daily", "全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさはゆうしゃ、"
-                         "永久強化なしで挑みます。挑戦は何回でも(3分以上のプレイ)。その日のベストが自動で送られます。"
+            ("ui.daily", "やみの しんでんを クリアすると あそべます。全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさはゆうしゃ。"
+                         "カカリコの強化、ようせいの祝福、手に入れた武器は使えます。挑戦は何回でも(3分以上のプレイ)。その日のベストが自動で送られます。"
                          "上位3人に赤ルピー50000、25000、10000、参加者全員に2500。毎日新しいチャレンジ。"),
             ("ui.medals", "きょうの チャレンジで手に入れた金、銀、銅のメダル。"),
         ],

@@ -87,6 +87,7 @@ fn sprites() {
         for sheet in &m.sheets {
             let img = src.get(&sheet.source, &sheet.transparent).clone();
             for (sname, anims) in &sheet.sprites {
+                let first_item = items.len();
                 for (aname, spec) in anims {
                     let top = spec.frames.iter().map(|f| f.1 as i32).min().unwrap_or(0);
                     let bottom = spec.frames.iter().map(|f| (f.1 + f.3) as i32).max().unwrap_or(0);
@@ -105,6 +106,7 @@ fn sprites() {
                     }
                     anim_info.insert((sname.clone(), aname.clone()), (spec.fps, spec.mode, spec.frames.len()));
                 }
+                harmonize_outline(sname, &mut items[first_item..]);
             }
         }
         for f in &m.fonts {
@@ -200,6 +202,65 @@ fn sprites() {
         meta.fonts.len(),
         meta.tilesets.len()
     );
+}
+
+/// 1.1.2 : contours harmonises sur ceux d'A Link to the Past (gris tres fonce 40,40,40) : le noir des
+/// objets, armes, trophees et personnages venus d'autres planches y passe. Seules les couleurs noires qui
+/// font le bord du sprite comptent (une tenue noire n'est pas un contour). Personnages a tenue sombre
+/// (Noob Saibot, Shaco sombre...) : contour plus fonce, toujours plus sombre que la tenue. Decors, effets
+/// et ombres gardent leurs couleurs. Decision sur toutes les images du sprite (aucun clignotement).
+fn harmonize_outline(name: &str, items: &mut [Item]) {
+    // decors, effets, interface et fond de l'ecran titre
+    const SKIP: [&str; 6] = ["prop_", "fx_", "cursor_", "white", "hud_", "title_"];
+    if name == "shadow" || SKIP.iter().any(|s| name.starts_with(s)) {
+        return;
+    }
+    let spread = |p: &[u8; 3]| p[0].max(p[1]).max(p[2]) - p[0].min(p[1]).min(p[2]);
+    let lum = |p: &[u8; 3]| (p[0] as u32 * 3 + p[1] as u32 * 6 + p[2] as u32) / 10;
+    let blackish = |p: &[u8; 3]| p[0].max(p[1]).max(p[2]) <= 30 && spread(p) <= 14;
+    // par couleur : pixels, et pixels au bord (un voisin transparent ou hors de l'image)
+    let mut count: HashMap<[u8; 3], (u32, u32)> = HashMap::new();
+    let mut opaque = 0u32;
+    for it in items.iter() {
+        let img = &it.img;
+        let (w, h) = img.dimensions();
+        let clear = |x: i64, y: i64| x < 0 || y < 0 || x >= w as i64 || y >= h as i64 || img.get_pixel(x as u32, y as u32)[3] < 128;
+        for (x, y, p) in img.enumerate_pixels() {
+            if p[3] < 128 {
+                continue;
+            }
+            opaque += 1;
+            let (x, y) = (x as i64, y as i64);
+            let edge = clear(x + 1, y) || clear(x - 1, y) || clear(x, y + 1) || clear(x, y - 1);
+            let e = count.entry([p[0], p[1], p[2]]).or_default();
+            e.0 += 1;
+            e.1 += edge as u32;
+        }
+    }
+    // noir de contour : presque noir, presque gris, au moins un quart de ses pixels au bord ; plus sombre
+    // que le contour d'A Link to the Past
+    let outline: Vec<[u8; 3]> = count.iter().filter(|(c, &(n, e))| blackish(c) && lum(c) < 38 && e * 4 >= n).map(|(c, _)| *c).collect();
+    let blacks: u32 = outline.iter().map(|c| count[c].0).sum();
+    // presque tout noir : image sombre (silhouette, fond), pas un contour
+    if blacks == 0 || blacks * 10 > opaque * 6 {
+        return;
+    }
+    // tenue sombre : les couleurs sombres (pas le contour) couvrent une bonne part du sprite ; leur
+    // luminosite moyenne sert de reference
+    let dark: Vec<(u32, u32)> = count.iter().filter(|(c, _)| !outline.contains(c) && lum(c) < 52 && spread(c) <= 32).map(|(c, &(n, _))| (lum(c), n)).collect();
+    let dark_n: u32 = dark.iter().map(|d| d.1).sum();
+    let tunic = (dark_n * 100 >= opaque * 8).then(|| dark.iter().map(|d| d.0 * d.1).sum::<u32>() / dark_n);
+    let v = match tunic {
+        Some(l) => (l * 55 / 100).clamp(8, 30) as u8,
+        None => 40,
+    };
+    for it in items.iter_mut() {
+        for p in it.img.pixels_mut() {
+            if p[3] >= 128 && outline.contains(&[p[0], p[1], p[2]]) {
+                *p = Rgba([v, v, v, p[3]]);
+            }
+        }
+    }
 }
 
 /// Construit une police : cases des blocs, puis glyphes composes, puis rognage.

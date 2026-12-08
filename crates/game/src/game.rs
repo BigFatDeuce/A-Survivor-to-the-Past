@@ -223,7 +223,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily, .. }
         )
     }
 }
@@ -457,6 +457,8 @@ const TITLE_ABOUT: usize = 10;
 const TITLE_UPDATE: usize = 11;
 /// Defi du jour : difficulte Normal pour tous.
 const DAILY_DIFFICULTY: usize = 3;
+/// 1.1.2 : defi du jour ferme tant que ce stage (5e, Palais des Tenebres) n'est pas gagne.
+const DAILY_UNLOCK_STAGE: usize = 4;
 /// Extrait du juke-box : environ 5 s entendues (depart differe et fondu d'entree compris), puis fondu
 /// de sortie vers la musique du menu.
 const JUKEBOX_PREVIEW: f64 = 5.5;
@@ -754,6 +756,7 @@ impl Game {
             Some("fairy_skip") => State::Fairy { talk: fairy_tip::Talk::Shop, page: 1, t: 3.0, ask: Some(0) },
             Some("fairy_win") => State::Fairy { talk: fairy_tip::Talk::Victory, page: 0, t: 3.0, ask: None },
             Some("fairy_intro") => State::Fairy { talk: fairy_tip::Talk::Intro, page: 0, t: 3.0, ask: None },
+            Some("fairy_daily") => State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 3.0, ask: None },
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
             // tout le roster d'un coup : plusieurs pages (captures)
             Some("unlocks_all") => State::Unlocks { items: chars::roster(&g.content).into_iter().map(menus::Unlock::Char).collect(), t: 0.0, next: menus::AfterUnlock::Title },
@@ -2319,6 +2322,7 @@ impl Game {
             ("pause", first("pause")),
             ("zoom", first("zoom")),
             ("zoom_out", first("zoom_out")),
+            ("stage", self.daily_stage_name()),
         ];
         fairy_tip::Fill { touch: dev == Device::Touch, keys }
     }
@@ -3286,6 +3290,11 @@ impl Game {
         rules.seals = d.seals.iter().filter(|id| self.meta.seals.iter().any(|s| s.id == **id && s.good.is_empty())).cloned().collect();
         rules.equipped = self.meta.daily_relics(d.seed);
         rules.relics = rules.equipped.iter().cloned().collect();
+        // 1.1.2 : achats de Kakariko, faveurs de la Grande Fee et armes debloquees du joueur comptent
+        // (sans eux, trop dur)
+        rules.shop = self.profile.shop.clone();
+        rules.blessings = self.profile.blessings.clone();
+        rules.weapons = self.profile.weapons.clone();
         self.opts.character = d.character.clone();
         self.set_map(ctx, &d.map);
         self.opts.seed = d.seed;
@@ -3296,8 +3305,22 @@ impl Game {
         true
     }
 
+    /// 1.1.2 : le defi du jour s'ouvre une fois le 5e stage gagne.
+    fn daily_open(&self) -> bool {
+        self.stage_ids.get(DAILY_UNLOCK_STAGE).and_then(|id| self.profile.stages.get(id)).is_some_and(|r| r.wins > 0)
+    }
+
+    /// Nom du stage qui ouvre le defi du jour.
+    fn daily_stage_name(&self) -> String {
+        self.stage_ids.get(DAILY_UNLOCK_STAGE).map_or_else(String::new, |id| self.lang.get(&format!("map.{id}.name")).to_string())
+    }
+
     /// Lance le defi du jour lu sur le serveur ; sinon le texte a afficher (aucun : lecture en cours).
     fn play_daily(&mut self, ctx: &mut Ctx) -> Result<(), Option<&'static str>> {
+        if !self.daily_open() {
+            self.sfx(ctx, "error");
+            return Err(Some("ui.daily_locked"));
+        }
         let d = match self.online.daily.get() {
             NetStatus::Done(d) => d,
             NetStatus::Failed(_) => {
@@ -4752,6 +4775,7 @@ impl Game {
                     match talk {
                         fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
                         fairy_tip::Talk::Victory => State::Title { sel: 0 },
+                        fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Intro => {
                             self.resume(ctx);
                             return;
@@ -4765,6 +4789,13 @@ impl Game {
             self.congrats = false;
             self.sfx(ctx, "fairy");
             self.state = State::Fairy { talk: fairy_tip::Talk::Victory, page: 0, t: 0.0, ask: None };
+        }
+        // 5e stage gagne : la fee annonce le defi du jour (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.daily_told && self.daily_open() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.profile.daily_told = true;
+            self.profile.save(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 0.0, ask: None };
         }
         // apres deux defaites, une fee vient parler de la Boutique (une fois, l'ecran titre installe)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && fairy_tip::due(&self.profile) && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
@@ -6027,7 +6058,8 @@ impl Game {
                 }
                 State::Title { sel } => {
                     let items = self.title_items();
-                    title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, self.profile.avatar, self.menu_t);
+                    let locked: &[TitleItem] = if self.daily_open() { &[] } else { &[TitleItem::Daily] };
+                    title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, self.profile.avatar, self.menu_t, locked);
                     if self.title_note.1 > 0.0 {
                         title::draw_note(list, ctx, &white, &self.title_note.0, self.title_note.1);
                     }
