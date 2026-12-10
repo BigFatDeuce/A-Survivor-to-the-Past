@@ -99,6 +99,7 @@ window.I18N = {
 "vivi": "Vivi",
 "shaco": "Shaco",
 "stormtrooper": "Stormtrooper",
+"luxo": "Luxo Jr.",
 "ashe": "Ashe",
 "noob_saibot": "Noob Saibot",
 "isaac": "Isaac",

@@ -315,6 +315,13 @@ code { background: #000; padding: 1px 6px; border-radius: 4px; font-size: 14px; 
 #lb tr.won td:nth-child(4) { color: #80e890; }
 #lb tr.lost td:nth-child(4) { color: #ff8a80; }
 #lb .t1 { color: #80e890; } #lb .t2 { color: var(--gold); } #lb .t3 { color: #ff9ad8; }
+/* cadres dores (offrandes 4 a 8) */
+#lb .frame { display: inline-block; padding: 0 5px; border: 2px solid #f5c23a; box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06; }
+#lb .f2, #lb .f3, #lb .f4, #lb .f5 { border-width: 0 6px 0 6px; border-style: double; border-top: 2px solid #f5c23a; border-bottom: 2px solid #f5c23a; }
+#lb .f3, #lb .f4, #lb .f5 { box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06, 0 0 6px #f5c23a; }
+#lb .f4, #lb .f5 { animation: lbshine 2s ease-in-out infinite; }
+@keyframes lbshine { 50% { box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06, 0 0 12px #fff2b0; } }
+#lb .f5::before { content: "\\25B2  "; color: #f5c23a; }
 .legal { max-width: 1040px; margin: 10px auto 0; padding: 18px 16px 40px; color: var(--dim); font-size: 14px; border-top: 2px solid var(--line); }
 .legal h2 { font-size: 18px; }
 .legal strong { color: var(--ink); }
@@ -398,7 +405,9 @@ APP = """(function () {
         var tr = body.insertRow();
         tr.className = e.won ? 'won' : 'lost';
         cell(tr, e.rank);
-        cell(tr, e.name, e.title ? 't' + Math.min(e.title, 3) : '');
+        var who = cell(tr, e.title > 3 ? '' : e.name, e.title ? 't' + Math.min(e.title, 3) : '');
+        // titres 4 a 8 : cadre dore autour du pseudo (offrandes du jeu 1.1.5)
+        if (e.title > 3) { var f = document.createElement('span'); f.className = 'frame f' + Math.min(e.title - 3, 5); f.textContent = e.name; who.appendChild(f); }
         cell(tr, chars(e.character));
         cell(tr, e.score.toLocaleString(sel.value), 'num');
         cell(tr, time(e.time), 'num');
