@@ -321,6 +321,9 @@ impl<G: Game> Runner<G> {
         log::info!("racine du jeu : {}", root.display());
         let (atlas, img) = Atlas::load(&root);
         gfx.set_atlas(&img, img.width(), img.height());
+        // bureau : fenetre montree des la premiere image (noire), le reste se charge derriere
+        gfx.render(&DrawList::default(), Vec2::ZERO, 1.0, [0.0; 3]);
+        gfx.window.set_visible(true);
         let audio = Audio::new(&root);
         let mut ctx = Ctx {
             root,
@@ -408,7 +411,9 @@ impl<G: Game> ApplicationHandler for Runner<G> {
             let k = ((mh as f32 * 0.8) / 360.0).floor().max(1.0) as u32;
             (640 * k, 360 * k)
         });
+        // fenetre cachee jusqu'a la premiere image noire : sinon Windows la montre blanche pendant le chargement
         let mut attrs = Window::default_attributes()
+            .with_visible(cfg!(target_os = "android"))
             .with_title(self.cfg.title.clone())
             .with_inner_size(PhysicalSize::new(size.0, size.1))
             .with_min_inner_size(PhysicalSize::new(640, 360))

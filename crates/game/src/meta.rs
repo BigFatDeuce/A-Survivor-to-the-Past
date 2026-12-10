@@ -559,7 +559,7 @@ mod tests {
         assert_eq!(meta.run_mods(&q).stats.len(), m.stats.len() + 2);
         assert_eq!(meta.score_mult(&q), meta.score_mult(&p));
         assert!(m.stats.iter().any(|&(s, v)| s == Stat::MaxHp && v == 20.0));
-        assert!((m.enemy_hp - 3.0).abs() < 1e-4);
+        assert!((m.enemy_hp - 2.6).abs() < 1e-4);
         assert!(meta.bank_mult(&p) > 2.0);
         // relances / passes : 2 de base, plus la boutique et les reliques equipees
         assert_eq!((base.rerolls, base.skips), (2, 2));

@@ -1242,10 +1242,13 @@ mod tests {
         use sim::upgrades::Offer;
         let c = content();
         let locked: Vec<u16> = (0..c.weapons.len() as u16).filter(|&k| c.weapons[k as usize].unlock.is_some()).collect();
-        // six armes de mini-boss, plus la Master Sword (fusion ultime, Ganon vaincu)
+        // six armes de mini-boss, plus la Master Sword (Ganon vaincu) et le Baril de poudre (Arrghus vaincu)
         assert_eq!(locked.iter().filter(|&&k| !c.weapons[k as usize].evolved).count(), 6, "une arme par mini-boss");
         let ultimate: Vec<&str> = locked.iter().filter(|&&k| c.weapons[k as usize].evolved).map(|&k| c.weapon_ids[k as usize].as_str()).collect();
-        assert_eq!(ultimate, ["master_sword"]);
+        let mut ultimate = ultimate;
+        ultimate.sort();
+        assert_eq!(ultimate, ["master_sword", "powder_keg"]);
+        assert_eq!(c.weapons[c.weapon_index("powder_keg").unwrap() as usize].unlock.as_deref(), Some("arrghus"));
         assert_eq!(c.weapons[c.weapon_index("master_sword").unwrap() as usize].unlock.as_deref(), Some("ganon"));
         for &k in &locked {
             let boss = c.weapons[k as usize].unlock.as_ref().unwrap();
@@ -1428,5 +1431,18 @@ mod tests {
             parried |= w.events.drain(..).any(|e| matches!(e, Event::ShotParried { .. }));
         }
         assert!(parried && w.shots.is_empty(), "tir detruit par la fleche");
+    }
+    #[cfg(feature = "test_unlock")]
+    #[test]
+    fn test_copy_unlocks_everything() {
+        let c = content();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = crate::meta::Meta::load(&root);
+        let mut p = Profile::default();
+        crate::game::unlock_everything(&mut p, &c, &meta);
+        let locked: Vec<&String> = c.characters.iter().filter(|(_, d)| d.unlock != Some(sim::defs::UnlockDef::AllTrophies) && !super::unlocked(&c, d, &p)).map(|(id, _)| id).collect();
+        assert!(locked.is_empty(), "encore verrouilles : {locked:?}");
+        assert!(crate::stages::stage_ids(&c).iter().all(|s| p.won(s)));
+        assert!(p.weapons.contains("powder_keg") && p.weapons.contains("master_sword"));
     }
 }

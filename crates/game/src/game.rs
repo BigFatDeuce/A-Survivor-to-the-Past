@@ -50,6 +50,8 @@ pub struct Options {
     pub bench: Option<u32>,
     /// Link invincible (essais : fin du jeu, boss).
     pub god: bool,
+    /// Essais : dessine les vraies zones de touche des armes (rouge) et les pieds des ennemis (jaune).
+    pub hits: bool,
     /// Deplacement et choix automatiques (captures, essais).
     pub demo: bool,
     /// Bande-annonce : le pilote automatique lisse sa direction (pas d'allers-retours a chaque image).
@@ -223,7 +225,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg, .. }
         )
     }
 }
@@ -617,6 +619,8 @@ impl Game {
             shop_query: String::new(),
             char_lock: false,
         };
+        #[cfg(feature = "test_unlock")]
+        unlock_everything(&mut g.profile, &g.content, &g.meta);
         g.shot_hit = g
             .vis
             .shots
@@ -738,11 +742,16 @@ impl Game {
             }
             Some("levelup") => State::LevelUp { offers: g.world.roll_offers(), sel: 0, t: 1.0 },
             // fusion proposee (et fusion ultime) au milieu de choix ordinaires (captures)
-            Some(m @ ("levelup_fusion" | "levelup_ultimate")) => {
+            Some(m @ ("levelup_fusion" | "levelup_ultimate" | "levelup_keg")) => {
                 let c = g.world.content.clone();
-                let into = if m == "levelup_ultimate" { "master_sword" } else { "combat_sword" };
+                let into = match m {
+                    "levelup_ultimate" => "master_sword",
+                    "levelup_keg" => "powder_keg",
+                    _ => "combat_sword",
+                };
                 let mut offers: Vec<Offer> = c.weapon_index(into).map(Offer::Evolve).into_iter().collect();
-                offers.extend(["quiver", "lamp"].iter().filter_map(|id| c.passive_index(id)).map(Offer::NewPassive));
+                let extra: &[&str] = if m == "levelup_keg" { &["bomb_bag", "lamp"] } else { &["quiver", "lamp"] };
+                offers.extend(extra.iter().filter_map(|id| c.passive_index(id)).map(Offer::NewPassive));
                 State::LevelUp { offers, sel: 1, t: 1.0 }
             }
             // objets dont un partenaire de fusion n'est pas encore debloque : « ??? » (captures)
@@ -757,12 +766,14 @@ impl Game {
             Some("fairy_win") => State::Fairy { talk: fairy_tip::Talk::Victory, page: 0, t: 3.0, ask: None },
             Some("fairy_intro") => State::Fairy { talk: fairy_tip::Talk::Intro, page: 0, t: 3.0, ask: None },
             Some("fairy_daily") => State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 3.0, ask: None },
+            Some("fairy_keg") => State::Fairy { talk: fairy_tip::Talk::Keg, page: 0, t: 3.0, ask: None },
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
             // tout le roster d'un coup : plusieurs pages (captures)
             Some("unlocks_all") => State::Unlocks { items: chars::roster(&g.content).into_iter().map(menus::Unlock::Char).collect(), t: 0.0, next: menus::AfterUnlock::Title },
-            Some("unlocks") => {
+            Some(m @ ("unlocks" | "unlocks_keg")) => {
                 let mut items: Vec<menus::Unlock> = ["sheik", "mario", "vivi"].iter().map(|s| menus::Unlock::Char(s.to_string())).collect();
-                items.extend(["slingshot", "ocarina"].iter().filter_map(|id| g.content.weapon_index(id)).map(menus::Unlock::Weapon));
+                let weapons: &[&str] = if m == "unlocks_keg" { &["slingshot", "powder_keg"] } else { &["slingshot", "ocarina"] };
+                items.extend(weapons.iter().filter_map(|id| g.content.weapon_index(id)).map(menus::Unlock::Weapon));
                 State::Unlocks { items, t: 0.0, next: menus::AfterUnlock::Title }
             }
             // fusion : arc et carquois au maximum, le coffre fait evoluer l'arc (captures)
@@ -820,6 +831,7 @@ impl Game {
             Some("shop") => State::Shop { tab: 0, sel: 0 },
             // onglets de la boutique et fiche du bestiaire (captures)
             Some("prep") => State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW },
+            Some("prep_seals") => State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() },
             // Sceau du hasard selectionne, page de l'Avis de recherche (captures)
             Some("chance") => State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() + g.meta.seals.iter().position(|s| !s.good.is_empty()).unwrap_or(0) },
             Some("wanted") => {
@@ -858,13 +870,15 @@ impl Game {
             }
             Some("controls") => State::Controls { tab: 0, sel: 0, wait: None, from_title: true },
             // annonce d'arme debloquee et case d'arme evoluee qui brille, en jeu (captures)
-            Some("toast") => {
-                if let Some(k) = g.content.weapon_index("slingshot") {
+            Some(m @ ("toast" | "toast_keg")) => {
+                let wid = if m == "toast_keg" { "powder_keg" } else { "slingshot" };
+                if let Some(k) = g.content.weapon_index(wid) {
+                    let (title, sub) = if m == "toast_keg" { ("ui.ultimate_unlocked", menus::ultimate_sub_key(&g.lang, wid)) } else { ("ui.weapon_unlocked", "ui.weapon_unlocked_sub".to_string()) };
                     g.hud.toasts.push(crate::hud::Toast {
                         icon: g.vis.weapons[k as usize].icon,
-                        title: g.lang.get("ui.weapon_unlocked").to_string(),
-                        name: g.lang.get("weapon.slingshot.name").to_string(),
-                        sub: g.lang.get("ui.weapon_unlocked_sub").to_string(),
+                        title: g.lang.get(title).to_string(),
+                        name: g.lang.get(&format!("weapon.{wid}.name")).to_string(),
+                        sub: g.lang.get(&sub).to_string(),
                         t: 0.0,
                         life: 60.0,
                     });
@@ -887,6 +901,7 @@ impl Game {
             }
             // recueil, onglet des armes, sur le lance-pierre (indice du mini-boss s'il est verrouille)
             Some("armory") => State::Records { tab: records::TAB_WEAPONS, sel: 0, armed: false },
+            Some(m) if m.starts_with("fusions") => State::Records { tab: records::TAB_FUSIONS, sel: m[7..].trim_start_matches(':').parse().unwrap_or(0), armed: false },
             _ if direct => State::Playing,
             _ => State::Title { sel: 0 },
         };
@@ -954,7 +969,7 @@ impl Game {
             self.run_new_weapons.push(w);
             // Master Sword : fusion ultime (epee + bouclier), annoncee avec la fanfare de l'epee
             let ultimate = self.content.weapons[w as usize].evolved;
-            let (title, sub) = if ultimate { ("ui.ultimate_unlocked", "ui.ultimate_unlocked_sub") } else { ("ui.weapon_unlocked", "ui.weapon_unlocked_sub") };
+            let (title, sub) = if ultimate { ("ui.ultimate_unlocked", crate::menus::ultimate_sub_key(&self.lang, &wid)) } else { ("ui.weapon_unlocked", "ui.weapon_unlocked_sub".to_string()) };
             if ultimate {
                 self.sfx(ctx, "evo_merge");
                 self.juice.flash([1.0, 0.8, 1.0, 0.5], 0.4);
@@ -963,7 +978,7 @@ impl Game {
                 icon: self.vis.weapons[w as usize].icon,
                 title: self.lang.get(title).to_string(),
                 name: self.lang.get(&format!("weapon.{wid}.name")).to_string(),
-                sub: self.lang.get(sub).to_string(),
+                sub: self.lang.get(&sub).to_string(),
                 t: 0.0,
                 life: 6.5,
             });
@@ -2436,7 +2451,8 @@ impl Game {
     }
 
     fn poll_updates(&mut self) {
-        if self.update_started || self.settings.updates != UpdateMode::Auto {
+        // Android : jamais de navigateur ouvert sans que le joueur le demande (« Mise a jour » sur l'ecran titre)
+        if self.update_started || self.settings.updates != UpdateMode::Auto || cfg!(target_os = "android") {
             return;
         }
         if let UpdateStatus::Available(r) = self.updater.status() {
@@ -2994,6 +3010,8 @@ impl Game {
     fn switch_profile(&mut self, root: &std::path::Path, slot: usize) {
         self.profile.save(root);
         self.profile = Profile::load_slot(root, slot).unwrap_or_else(|| Profile::fresh(slot, profiles::DEFAULT_NAME, 0));
+        #[cfg(feature = "test_unlock")]
+        unlock_everything(&mut self.profile, &self.content, &self.meta);
         profiles::set_active(root, slot);
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
         self.slots = profiles::all_slots(root);
@@ -4776,6 +4794,7 @@ impl Game {
                         fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
                         fairy_tip::Talk::Victory => State::Title { sel: 0 },
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
+                        fairy_tip::Talk::Keg => State::Title { sel: 0 },
                         fairy_tip::Talk::Intro => {
                             self.resume(ctx);
                             return;
@@ -4796,6 +4815,13 @@ impl Game {
             self.profile.daily_told = true;
             self.profile.save(&ctx.root);
             self.state = State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 0.0, ask: None };
+        }
+        // Arrghus vaincu : la fee explique la nouvelle fusion des bombes (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.keg_told && self.profile.weapons.contains("powder_keg") && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.profile.keg_told = true;
+            self.profile.save(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Keg, page: 0, t: 0.0, ask: None };
         }
         // apres deux defaites, une fee vient parler de la Boutique (une fois, l'ecran titre installe)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && fairy_tip::due(&self.profile) && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
@@ -4930,6 +4956,51 @@ impl Game {
         dot(list, at(a0 + 0.2, 16.5), c, al);
     }
 
+    /// Essais (`--hits`) : zones de touche telles que la simulation les teste (memes centres et rayons que
+    /// arsenal.rs), pour verifier que chaque effet est dessine la ou il blesse.
+    fn draw_hit_zones(&self, list: &mut DrawList, white: &assetkit::meta::Frame, w: &World, alpha: f32) {
+        let red = [1.0, 0.15, 0.15, 0.9];
+        let circle = |list: &mut DrawList, c: Vec2, r: f32, col: [f32; 4]| {
+            let n = ((r * 0.6) as usize).clamp(12, 96);
+            for k in 0..n {
+                let q = c + Vec2::from_angle(k as f32 / n as f32 * TAU) * r;
+                list.rect(white, q.round(), Vec2::ONE, col);
+            }
+        };
+        let pp = w.player.prev.lerp(w.player.pos, alpha);
+        for p in &w.projectiles {
+            let pos = p.prev.lerp(p.pos, alpha);
+            if p.kind == ProjKind::Lob {
+                circle(list, p.target, p.blast, [1.0, 0.5, 0.1, 0.7]);
+            } else if p.radius > 0.0 {
+                circle(list, pos + Vec2::new(0.0, 6.0), p.radius, red);
+            }
+        }
+        for z in &w.zones {
+            circle(list, z.pos, if z.fired { z.radius * 0.8 } else { z.radius }, red);
+        }
+        for ws in &w.weapons {
+            let def = &self.content.weapons[ws.id as usize];
+            match def.kind {
+                WeaponKind::Aura => circle(list, pp - Vec2::new(0.0, 4.0), ws.stats.area, red),
+                WeaponKind::Orbit if ws.active > 0.0 => {
+                    for q in ws.orbit_points(pp - Vec2::new(0.0, 6.0), ws.phase) {
+                        circle(list, q, 7.0 * w.player.stats.area.sqrt(), red);
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Some(sw) = w.player.swing {
+            circle(list, pp, sw.radius, [1.0, 0.15, 0.15, 0.5]);
+        }
+        let h = &w.horde;
+        for i in 0..h.len() {
+            let p = h.prev[i].lerp(h.pos[i], alpha);
+            list.rect(white, p.round(), Vec2::ONE, [1.0, 1.0, 0.2, 1.0]);
+        }
+    }
+
     /// Nuage autour d'un joueur (arme Aura) : poudre magique, fanal, jarre.
     #[allow(clippy::too_many_arguments)]
     fn draw_aura(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, white: &assetkit::meta::Frame, rt: f32, ws: &sim::upgrades::WeaponSlot, pp: Vec2, under: bool) {
@@ -4963,7 +5034,8 @@ impl Game {
             if !shown(a) {
                 continue;
             }
-            let q = pp - Vec2::new(0.0, 2.0) + Vec2::new(a.cos() * r, a.sin() * r * 0.6);
+            // meme disque que les degats (sim : fire_aura, centre 4 px au-dessus des pieds)
+            let q = pp - Vec2::new(0.0, 4.0) + Vec2::new(a.cos(), a.sin()) * r;
             let al = 0.45 + 0.25 * (rt * 2.0 + s as f32 * 0.7).sin();
             list.rect(white, q.round(), Vec2::splat(2.0), [edge[0], edge[1], edge[2], al]);
         }
@@ -4971,13 +5043,13 @@ impl Game {
             let kf = k as f32;
             // fanal, jarre (teinte propre) : grains sur le pourtour, pour ne pas cacher le joueur
             let ring_only = def.tint.is_some();
-            let rr = if ring_only { r * (0.7 + 0.3 * (kf * 0.618).fract()) } else { r * (0.3 + 0.7 * (kf * 0.618).fract()) };
+            let rr = if ring_only { r * (0.4 + 0.6 * (kf * 0.618).fract()) } else { r * (0.3 + 0.7 * (kf * 0.618).fract()) };
             let dir = if k % 2 == 0 { 1.0 } else { -1.0 };
             let a = kf * 2.399 + rt * (0.7 + 0.5 * (kf * 0.37).fract()) * dir;
             if !shown(a) {
                 continue;
             }
-            let q = pp - Vec2::new(0.0, 6.0) + Vec2::new(a.cos(), a.sin() * 0.6) * rr;
+            let q = pp - Vec2::new(0.0, 4.0) + Vec2::new(a.cos(), a.sin()) * rr;
             let f = atlas.frame(anim, rt + kf * 0.17);
             let al = 0.7 + 0.3 * (rt * 3.0 + kf).sin().abs();
             // un grain sur trois en x2 : le nuage se lit mieux dans la foule
@@ -5057,7 +5129,7 @@ impl Game {
                 let segs = 16;
                 for k in 0..segs {
                     let a = k as f32 / segs as f32 * TAU + rt * 2.0;
-                    let p = z.pos + Vec2::new(a.cos(), a.sin() * 0.5) * r;
+                    let p = z.pos + Vec2::from_angle(a) * r;
                     list.rect(&white, p.round(), Vec2::splat(2.0), [1.0, 0.5, 0.2, 0.4 + 0.5 * u]);
                 }
                 continue;
@@ -5072,7 +5144,17 @@ impl Game {
             let anim = if left < 0.35 { self.vis.flame_fade } else { self.vis.flame };
             let t = if left < 0.35 { 0.35 - left } else { wt + z.pos.x * 0.01 };
             let f = atlas.frame(anim, t);
-            list.frame(f, z.pos + Vec2::new(0.0, 2.0), &Params::default().scale(Vec2::splat(sc)).color([1.0, 1.0, 1.0, 0.6 + 0.4 * fade]));
+            let prm = Params::default().color([1.0, 1.0, 1.0, 0.6 + 0.4 * fade]);
+            list.frame(f, z.pos + Vec2::new(0.0, 2.0), &prm.scale(Vec2::splat(sc)));
+            // la brulure couvre 0,8 x le rayon (sim : update_zones) : petites flammes autour pour en montrer le bord
+            let burn = z.radius * 0.8;
+            if burn > 10.0 && self.settings.perf == 0 {
+                let a0 = z.pos.x * 0.37;
+                for k in 0..4 {
+                    let q = z.pos + Vec2::from_angle(a0 + k as f32 * TAU / 4.0) * burn * 0.65 + Vec2::new(0.0, 2.0);
+                    list.frame(atlas.frame(anim, t + k as f32 * 0.13), q.round(), &prm);
+                }
+            }
         }
 
         // ombres
@@ -5557,6 +5639,9 @@ impl Game {
             for ws in weapons {
                 self.draw_aura(list, atlas, &white, rt, ws, pp, false);
             }
+        }
+        if self.opts.hits {
+            self.draw_hit_zones(list, &white, w, alpha);
         }
 
         // tirs ennemis
@@ -6444,4 +6529,52 @@ mod tests {
         let (c, _) = Game::edge_point(Vec2::new(640.0, 360.0), Vec2::new(-30.0, 10.0)).unwrap();
         assert_eq!(c, Vec2::new(22.0, 22.0));
     }
+}
+
+/// Copie de test seulement (`make_web.py --test`, servie sur le reseau local ; jamais publiee) : a chaque
+/// chargement, tout est debloque (stages gagnes en Heros, armes, fusions, personnages, tenues, juke-box,
+/// reliques, figurines) et la banque est pleine. La Boutique et la Grande Fee restent a acheter.
+#[cfg(feature = "test_unlock")]
+pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &crate::meta::Meta) {
+    for s in stages::stage_ids(c) {
+        let r = p.stages.entry(s).or_default();
+        r.wins = r.wins.max(1);
+        r.runs = r.runs.max(1);
+        r.best_difficulty = r.best_difficulty.max(3);
+        if r.best_time <= 0.0 {
+            r.best_time = 600.0;
+        }
+    }
+    for e in &c.enemy_ids {
+        let n = p.bestiary.entry(e.clone()).or_default();
+        *n = (*n).max(1);
+        p.figurines.insert(e.clone());
+    }
+    for (k, w) in c.weapons.iter().enumerate() {
+        if w.unlock.is_some() {
+            p.weapons.insert(c.weapon_ids[k].clone());
+        }
+        if w.evolved {
+            p.evolutions.insert(c.weapon_ids[k].clone());
+        }
+    }
+    for (id, d) in &c.characters {
+        if matches!(d.unlock, Some(sim::defs::UnlockDef::Shop(_))) {
+            p.chars_bought.insert(id.clone());
+        }
+    }
+    p.wardrobe.extend(m.wardrobe.iter().map(|w| w.sprite.clone()));
+    p.jukebox.extend(m.jukebox.iter().map(|t| t.id.clone()));
+    p.relics.extend(m.relics.iter().map(|r| r.id.clone()));
+    let t = &mut p.totals;
+    t.kills = t.kills.max(1_000_000);
+    t.bosses = t.bosses.max(1000);
+    t.elites = t.elites.max(1000);
+    t.best_level = t.best_level.max(200);
+    t.chests = t.chests.max(1000);
+    p.rupees = p.rupees.max(9_999_999);
+    p.ending = true;
+    p.fairy_intro = true;
+    p.fairy_tip = true;
+    p.daily_told = true;
 }

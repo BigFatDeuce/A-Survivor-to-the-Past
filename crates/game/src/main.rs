@@ -62,8 +62,10 @@ mod title;
 mod trinexx;
 mod trophies;
 mod uicheck;
-// version web : rien a mettre a jour (le site sert la derniere version) ; Android : l'APK se met a jour a la main
-#[cfg_attr(any(target_arch = "wasm32", target_os = "android"), path = "update_web.rs")]
+// version web : rien a mettre a jour (le site sert la derniere version) ; Android : la nouvelle version est
+// signalee, son APK s'ouvre dans le navigateur
+#[cfg_attr(target_arch = "wasm32", path = "update_web.rs")]
+#[cfg_attr(target_os = "android", path = "update_android.rs")]
 mod update;
 mod visuals;
 mod witch;
@@ -78,6 +80,7 @@ fn default_options() -> game::Options {
     game::Options {
         bench: None,
         god: false,
+        hits: false,
         demo: false,
         cinematic: false,
         seed: 0x5eed,
@@ -195,6 +198,7 @@ fn main() {
                 i += 1;
             }
             "--god" => opts.god = true,
+            "--hits" => opts.hits = true,
             "--bench" => {
                 opts.bench = Some(num(args.get(i + 1)) as u32);
                 i += 1;

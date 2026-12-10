@@ -61,6 +61,11 @@ CELLS = [
     ('icon_small_chest', (28, 121)),
     ('icon_compass', (16, 27)),
     ('icon_pocket_watch', (2, 69)),
+    # 1.1.3 : Sac de bombes, fusions sans medaillon (A Link Between Worlds)
+    ('icon_bomb_bag', (2, 32)),           # Ocarina of Time
+    ('icon_flame_rod', (13, 127)),
+    ('icon_blizzard_rod', (13, 128)),
+    ('icon_titan_mallet', (15, 128)),
 ]
 BLUE = (0, 99, 156)
 

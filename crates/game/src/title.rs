@@ -21,7 +21,7 @@ const LOGO_HALF_W: f32 = 41.0;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
 /// monstre de A Link to the Past pour une petite (x.y.z).
-pub const CODENAME: &str = "Rope";
+pub const CODENAME: &str = "Arrghus";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -75,11 +75,33 @@ impl Links {
         {
             web_sys::window().and_then(|w| w.open_with_url_and_target(url, "_blank").ok().flatten()).is_some()
         }
-        // shortcut: Android n'ouvre pas encore les liens (il faudrait un Intent par JNI), le jeu le dit au joueur
+        // Android : Intent ACTION_VIEW par JNI (NativeActivity, pas de code Java), comme le presse-papiers
         #[cfg(target_os = "android")]
         {
-            log::warn!("liens non pris en charge sur Android : {url}");
-            false
+            use jni::{jni_sig, jni_str, objects::JObject, JValue, JavaVM};
+            let ctx = ndk_context::android_context();
+            let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) };
+            let r = vm.attach_current_thread(|env| {
+                let run = |env: &mut jni::Env<'_>| -> jni::errors::Result<()> {
+                    let context = unsafe { JObject::from_raw(env, ctx.context().cast()) };
+                    let s = env.new_string(url)?;
+                    let uri = env
+                        .call_static_method(jni_str!("android/net/Uri"), jni_str!("parse"), jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"), &[(&s).into()])?
+                        .l()?;
+                    let action = env.new_string("android.intent.action.VIEW")?;
+                    let intent = env.new_object(jni_str!("android/content/Intent"), jni_sig!("(Ljava/lang/String;Landroid/net/Uri;)V"), &[(&action).into(), (&uri).into()])?;
+                    // FLAG_ACTIVITY_NEW_TASK
+                    env.call_method(&intent, jni_str!("addFlags"), jni_sig!("(I)Landroid/content/Intent;"), &[JValue::Int(0x1000_0000)])?;
+                    env.call_method(&context, jni_str!("startActivity"), jni_sig!("(Landroid/content/Intent;)V"), &[(&intent).into()])?;
+                    Ok(())
+                };
+                let r = run(env);
+                if env.exception_check() {
+                    env.exception_clear();
+                }
+                r
+            });
+            r.map_err(|e| log::warn!("ouverture de {url} impossible : {e}")).is_ok()
         }
         #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
         match open::that_detached(url) {

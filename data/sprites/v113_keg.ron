@@ -1,0 +1,12 @@
+// Version 1.1.3 : Baril de poudre. Genere par research/tools/gen_keg_v113.py.
+(
+    sheets: [
+        (
+            source: "Derived - powder_keg.png",
+            sprites: {
+                "proj_powder_keg": { "0": (frames: [(33, 0, 16, 12)], pivot: (0, -1), align: Bottom) },
+                "icon_powder_keg": { "0": (frames: [(33, 0, 16, 12)], pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

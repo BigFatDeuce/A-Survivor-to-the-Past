@@ -116,7 +116,7 @@
         evolution: Some((passive: "lamp", into: "bombos")),
     ),
     "bombos": (
-        kind: Pillars, icon: "icon_medallion_bombos", sprite: "fx_flame", sfx: "bombos", evolved: true,
+        kind: Pillars, icon: "icon_flame_rod", sprite: "fx_flame", sfx: "bombos", evolved: true,
         base: (damage: 29.0, cooldown: 2.6, amount: 6, area: 20.0, knockback: 60.0),
         range: 220.0,
         status: Some(Burn(dps: 12.0, time: 2.5)),
@@ -137,7 +137,7 @@
         evolution: Some((passive: "half_magic", into: "ether")),
     ),
     "ether": (
-        kind: Storm, icon: "icon_medallion_ether", sfx: "ether", evolved: true,
+        kind: Storm, icon: "icon_blizzard_rod", sfx: "ether", evolved: true,
         base: (damage: 43.0, cooldown: 5.0, area: 1.0, knockback: 0.0),
         range: 330.0,
         status: Some(Freeze(time: 2.5)),
@@ -155,7 +155,7 @@
         evolution: Some((passive: "power_glove", into: "quake")),
     ),
     "quake": (
-        kind: Slam, icon: "icon_medallion_quake", sfx: "quake", evolved: true,
+        kind: Slam, icon: "icon_titan_mallet", sfx: "quake", evolved: true,
         base: (damage: 56.0, cooldown: 3.2, area: 130.0, knockback: 380.0, crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Stun(time: 2.0)),
     ),
@@ -170,10 +170,20 @@
             [Amount(1), Cooldown(-0.1), Damage(6.9), Area(0.2)],
         ],
         evolution: Some((passive: "mirror_shield", into: "super_bomb")),
+        // 1.1.3 : seconde fusion (Arrghus vaincu), sans le Bouclier miroir de la Master Sword
+        ultimate: Some((passive: "bomb_bag", into: "powder_keg")),
     ),
     "super_bomb": (
         kind: Lob, icon: "icon_super_bomb", sprite: "proj_bomb_red", sfx: "bomb", evolved: true,
         base: (damage: 48.0, cooldown: 2.4, amount: 3, area: 56.0, duration: 0.45, knockback: 340.0,
+               crit_chance: 0.1, crit_mult: 2.0),
+        range: 170.0,
+    ),
+    // 1.1.3 : un seul gros baril. Simulation (balance_horde / balance_boss) : autant que la Super bombe dans
+    // la foule (+1 % au milieu, +4 % en fin), un peu moins sur les boss
+    "powder_keg": (
+        kind: Lob, icon: "icon_powder_keg", sprite: "proj_powder_keg", sfx: "bomb", evolved: true, unlock: Some("arrghus"),
+        base: (damage: 75.0, cooldown: 3.0, amount: 1, area: 75.0, duration: 0.6, knockback: 450.0,
                crit_chance: 0.1, crit_mult: 2.0),
         range: 170.0,
     ),
@@ -337,7 +347,7 @@
         evolution: Some((passive: "half_magic", into: "blue_lantern")),
     ),
     "blue_lantern": (
-        kind: Aura, icon: "icon_blue_lantern", sprite: "fx_flame", tint: Some((0.45, 0.7, 1.0)), evolved: true,
+        kind: Aura, icon: "icon_blue_lantern", sprite: "fx_flame_blue", tint: Some((0.45, 0.7, 1.0)), evolved: true,
         base: (damage: 19.0, cooldown: 0.4, area: 46.0, knockback: 0.0, hit_interval: 0.4,
                crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Burn(dps: 19.0, time: 2.0)),

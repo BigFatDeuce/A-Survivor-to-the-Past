@@ -7,6 +7,10 @@ edition.workspace = true
 name = "a_survivor_to_the_past"
 path = "src/main.rs"
 
+[features]
+# copie de test servie sur le reseau local (make_web.py --test) : tout est debloque ; jamais publiee
+test_unlock = []
+
 [dependencies]
 engine.workspace = true
 sim.workspace = true

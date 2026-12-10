@@ -228,6 +228,9 @@ pub struct Profile {
     /// 1.1.2 : defi du jour annonce par la fee (5e stage gagne).
     #[serde(default)]
     pub daily_told: bool,
+    /// 1.1.3 : Baril de poudre (fusion des bombes) explique par la fee.
+    #[serde(default)]
+    pub keg_told: bool,
     /// 1.0 : sauvegarde en ligne liee (worker/save.js) ; absente du code d'export.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<CloudLink>,
@@ -355,6 +358,10 @@ impl Profile {
         }
         self.skins.remove("link_adult");
         self.new_chars.remove("link_adult");
+        // 1.1.3 : Baril de poudre, debloque par Arrghus : offert a ceux qui l'ont deja vaincu
+        if self.bestiary.get("arrghus").is_some_and(|&n| n > 0) {
+            self.weapons.insert("powder_keg".to_string());
+        }
         // 1.1.2 : « Time of the Falling Rain » retire du juke-box (meme morceau que « Seal of Seven
         // Maidens », offert) : rembourse (300)
         if self.jukebox.remove("time_of_the_falling_rain") {
@@ -620,6 +627,21 @@ mod tests {
         p.wardrobe.insert("zspr_bowsette_red".into());
         p.migrate();
         assert!(p.wardrobe.contains("zspr_bowsette_red_skin") && !p.wardrobe.contains("zspr_bowsette_red"));
+    }
+
+    #[test]
+    fn finished_save_gets_the_powder_keg() {
+        // sauvegarde d'avant 1.1.3, jeu termine : Arrghus et Ganon deja vaincus
+        let mut p = Profile { version: VERSION, ..Default::default() };
+        p.bestiary.extend([("arrghus".to_string(), 3), ("ganon".to_string(), 1)]);
+        p.weapons.insert("master_sword".to_string());
+        p.migrate();
+        assert!(p.weapons.contains("powder_keg") && p.weapons.contains("master_sword"));
+        assert!(!p.keg_told, "la fee l'explique au prochain passage sur l'ecran titre");
+        // pas encore vaincu : rien d'offert
+        let mut q = Profile { version: VERSION, ..Default::default() };
+        q.migrate();
+        assert!(!q.weapons.contains("powder_keg"));
     }
 
     #[test]

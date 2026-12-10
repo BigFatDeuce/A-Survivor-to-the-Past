@@ -6,7 +6,8 @@ Contenu :
   assets/audio/music/      les musiques utilisees (lues en streaming par le navigateur)
   index.html, play.js, play.css   page de lancement (telechargement, puis clic pour jouer)
 
-Usage : python research/tools/make_web.py [--no-build]
+Usage : python research/tools/make_web.py [--no-build] [--test]
+  --test : copie de test (dist/web-test, tout debloque, feature test_unlock) pour le reseau local ; jamais publiee
 Necessite la cible wasm32-unknown-unknown et wasm-bindgen-cli de la meme version que la crate.
 """
 import hashlib
@@ -323,10 +324,15 @@ try {
 
 def main():
     ap = argparse.ArgumentParser()
+    global OUT
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
+    feats = ["--features", "test_unlock"] if a.test else []
+    if a.test:
+        OUT = ROOT / "dist" / "web-test"
     if not a.no_build:
-        subprocess.run(["cargo", "build", "--release", "--target", "wasm32-unknown-unknown", "-p", "game"],
+        subprocess.run(["cargo", "build", "--release", "--target", "wasm32-unknown-unknown", "-p", "game"] + feats,
                        cwd=ROOT, check=True)
     if OUT.exists():
         shutil.rmtree(OUT)

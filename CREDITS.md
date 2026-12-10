@@ -83,7 +83,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Naruto walk sheets | Naruto, Sasuke and his black outfit, Kakashi, Gaara, Rock Lee, Might Guy, Zabuza, Jiraiya, Konohamaru | not stated (sheets supplied by the game's author, scaled to the anime heights by `research/tools/gen_naruto.py`) |
 | Adolf, Joseph, Emperor (frames) | Adolf, Joseph, Emperor | pixel-art frames supplied by the game's author, outlines softened (Emperor recolored to Hirohito's dress uniform) and scaled down by `research/tools/gen_leaders.py` |
 | Clair Obscur: Expedition 33 party (pixel art sheets) | Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie (reduced to the game's size) | the game's author |
-| Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone; slingshot seed | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
+| Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone, Bomb Bag, Flame Rod, Blizzard Rod, Megaton Hammer; slingshot seed; Powder Keg (barrel ripped by A.J. Nitro) | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
 
 ## Project files
 

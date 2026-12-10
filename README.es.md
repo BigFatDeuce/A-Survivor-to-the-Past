@@ -17,7 +17,7 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
 
 - **10 niveles**, de la Llanura de Hyrule a la Pirámide del Poder, cada uno con su clima, su música, su minijefe y su jefe — hasta Agahnim y Ganon
 - **375 personajes jugables** de seis universos, desbloqueados con hazañas o comprados con rupias rojas
-- **19 armas**, la **Espada Maestra** y **13 objetos pasivos**, con sus **fusiones**
+- **19 armas**, la **Espada Maestra** y **14 objetos pasivos**, con sus **fusiones**
 - **Progresión entre partidas**: tienda de Kakariko, bendiciones de la Gran Hada, reliquias, 4 dificultades y los sellos de Ganon
 - **Cooperativo en línea de 2 a 4 jugadores** y **clasificación mundial**, en solitario y en cooperativo
 - Un **Reto del día**: mismo personaje, nivel, Sellos y suerte para todos, con rupias rojas para los tres primeros

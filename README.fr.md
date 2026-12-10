@@ -17,7 +17,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 
 - **10 stages** de la Plaine d'Hyrule à la Pyramide du Pouvoir, chacun avec sa météo, sa musique, son mini-boss et son boss — jusqu'à Agahnim et Ganon
 - **375 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges
-- **19 armes**, l'**Épée de légende** et **13 objets passifs**, avec leurs **fusions**
+- **19 armes**, l'**Épée de légende** et **14 objets passifs**, avec leurs **fusions**
 - **Progression entre les parties** : boutique de Cocorico, bénédictions de la Grande Fée, reliques, 4 difficultés et sceaux de Ganon
 - **Coop en ligne de 2 à 4 joueurs** et **classement mondial**, en solo et en coop
 - Un **Défi du jour** : même personnage, même stage, mêmes Sceaux et même hasard pour tous, avec des rubis rouges pour les trois premiers

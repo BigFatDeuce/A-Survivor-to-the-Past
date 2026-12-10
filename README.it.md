@@ -17,7 +17,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 
 - **10 stage** dalla Piana di Hyrule alla Piramide del Potere, ognuno con il suo meteo, la sua musica, il suo miniboss e il suo boss — fino ad Agahnim e Ganon
 - **375 personaggi giocabili** da sei universi, sbloccati con le imprese o comprati con le rupie rosse
-- **19 armi**, la **Spada Suprema** e **13 oggetti passivi**, con le loro **fusioni**
+- **19 armi**, la **Spada Suprema** e **14 oggetti passivi**, con le loro **fusioni**
 - **Progressione tra le partite**: negozio di Calbarico, benedizioni della Grande Fata, reliquie, 4 difficoltà e i sigilli di Ganon
 - **Cooperativa online da 2 a 4 giocatori** e **classifica mondiale**, in singolo e in cooperativa
 - Una **Sfida del giorno**: stesso personaggio, stage, Sigilli e fortuna per tutti, con rupie rosse per i primi tre

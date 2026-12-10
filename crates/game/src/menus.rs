@@ -1383,8 +1383,9 @@ pub fn draw_unlocks(list: &mut DrawList, ctx: &Ctx, content: &sim::defs::Content
     if items.iter().any(|u| matches!(u, Unlock::Weapon(_)) && !ultimate(u)) {
         notes.push(lang.get("ui.unlocks_weapons_note").to_string());
     }
-    if items.iter().any(ultimate) {
-        notes.push(crate::hud::hl_fusion(lang.get("ui.ultimate_unlocked_sub")));
+    // une seule note de fusion ultime (Ganon et Arrghus sont sur des stages differents)
+    if let Some(Unlock::Weapon(w)) = items.iter().find(|u| ultimate(u)) {
+        notes.push(crate::hud::hl_fusion(lang.get(&ultimate_sub_key(lang, &content.weapon_ids[*w as usize]))));
     }
     if items.iter().any(|u| matches!(u, Unlock::Char(_))) {
         notes.push(lang.get("ui.unlocks_chars_note").to_string());
@@ -2007,4 +2008,11 @@ fn dead_y(view: Vec2, k: usize) -> f32 {
 
 pub fn input_dead(nav: &NavIn, view: Vec2, sel: &mut usize) -> (Option<usize>, bool) {
     input_menu(nav, view, DEAD_ITEMS.len(), sel, |k| dead_y(view, k), 220.0)
+}
+
+/// Texte d'une fusion ultime debloquee : « weapon.<id>.unlocked » s'il existe (Baril de poudre), sinon celui
+/// de la Master Sword.
+pub fn ultimate_sub_key(lang: &crate::lang::Lang, wid: &str) -> String {
+    let k = format!("weapon.{wid}.unlocked");
+    if lang.has(&k) { k } else { "ui.ultimate_unlocked_sub".to_string() }
 }

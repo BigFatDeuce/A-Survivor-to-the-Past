@@ -17,7 +17,7 @@ Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível
 
 - **10 fases**, da Planície de Hyrule à Pirâmide do Poder, cada uma com seu clima, sua música, seu mini-chefe e seu chefe — até Agahnim e Ganon
 - **375 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas
-- **19 armas**, a **Espada Mestra** e **13 itens passivos**, com suas **fusões**
+- **19 armas**, a **Espada Mestra** e **14 itens passivos**, com suas **fusões**
 - **Progressão entre partidas**: loja de Kakariko, bênçãos da Grande Fada, relíquias, 4 dificuldades e os selos de Ganon
 - **Cooperativo online de 2 a 4 jogadores** e **classificação mundial**, solo e em cooperativo
 - Um **Desafio do dia**: mesmo personagem, fase, Selos e sorte para todos, com rupias vermelhas para os três primeiros
