@@ -68,6 +68,17 @@ export function closed(day, now) {
 }
 
 /// Recompense d'une place (1 = premier) : prix du podium et participation.
+/// Rang d'une partie du jour parmi les pseudos (un pseudo joue sur plusieurs appareils compte une fois) ;
+/// `dup` : le meme pseudo a mieux fait ce jour-la depuis un autre appareil.
+function rankOf(db, day, me) {
+  return db
+    .prepare(
+      `SELECT COUNT(DISTINCT CASE WHEN lower(name) != lower(?4) THEN lower(name) END) AS n, SUM(lower(name) = lower(?4)) AS dup
+       FROM daily WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND created < ?3))`
+    )
+    .bind(day, me.score, me.created, me.name);
+}
+
 export function reward(rank) {
   return (PRIZES[rank - 1] || 0) + PARTICIPATION;
 }
@@ -110,6 +121,26 @@ function boardKey(day) {
 const MEDALS_KEY = new Request("https://cache.local/daily/medals/v1");
 
 /// Joueur renomme (worker/index.js) : classements du jour et palmares relus.
+/// 1.1.3 : offrande de la Grande Fee (titre 1 a 3) gardee par pseudo : jamais diminuee, elle s'affiche
+/// sur toutes les parties du joueur (classements des stages, defi du jour, palmares).
+/// 1.1.4 : le pseudo est-il a ce joueur ? Libre : il le devient (en une requete, deux nouveaux joueurs
+/// ne peuvent pas le prendre ensemble). Pris par une autre cle : faux.
+export async function ownName(db, name, kh) {
+  const [, mine] = await db.batch([
+    db
+      .prepare(`INSERT INTO names (name, key_hash) SELECT lower(?1), ?2 WHERE NOT EXISTS (SELECT 1 FROM names WHERE name = lower(?1))`)
+      .bind(name, kh),
+    db.prepare(`SELECT 1 AS ok FROM names WHERE name = lower(?1) AND key_hash = ?2`).bind(name, kh),
+  ]);
+  return mine.results.length > 0;
+}
+
+export function saveTitle(db, name, title) {
+  return db
+    .prepare(`INSERT INTO titles (name, title) VALUES (lower(?1), ?2) ON CONFLICT (name) DO UPDATE SET title = max(title, excluded.title)`)
+    .bind(name, title);
+}
+
 export async function forgetDaily(now) {
   const today = Math.floor(now / DAY);
   await Promise.all([caches.default.delete(boardKey(today)), caches.default.delete(boardKey(today - 1)), caches.default.delete(MEDALS_KEY)]);
@@ -127,10 +158,16 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     if (hit) return hit;
     const def = await challenge(env, today);
     const rows = await db
-      .prepare(`SELECT name, score, time, kills, won FROM daily WHERE day = ?1 ORDER BY score DESC, created ASC LIMIT 100`)
+      .prepare(
+        `SELECT name, score, time, kills, won, title FROM (
+           SELECT d.name, d.score, d.time, d.kills, d.won, d.created, COALESCE(t.title, 0) AS title,
+                  ROW_NUMBER() OVER (PARTITION BY lower(d.name) ORDER BY d.score DESC, d.created ASC) AS rn
+           FROM daily d LEFT JOIN titles t ON t.name = lower(d.name) WHERE d.day = ?1
+         ) WHERE rn = 1 ORDER BY score DESC, created ASC LIMIT 100`
+      )
       .bind(today)
       .all();
-    const scores = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, character: def.character, time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY }));
+    const scores = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, character: def.character, time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY, title: r.title }));
     const res = json({ ok: true, ...def, seals: list(def.seals), ends: (today + 1) * DAY - now, prizes: PRIZES, participation: PARTICIPATION, scores }, 200, { "Cache-Control": "public, max-age=60" });
     await cache.put(boardKey(today), res.clone());
     return res;
@@ -150,6 +187,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
     const key = s.key || hex(crypto.getRandomValues(new Uint8Array(16)));
     const kh = await sha(key);
+    if (!(await ownName(db, shownName(s), kh))) return refuse("name_taken", 409);
     // meilleure partie du jour par joueur ; a egalite, la premiere envoyee reste devant
     await db
       .prepare(
@@ -160,11 +198,9 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       )
       .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now)
       .run();
-    const me = await db.prepare(`SELECT score, created FROM daily WHERE day = ?1 AND key_hash = ?2`).bind(s.day, kh).first();
-    const better = await db
-      .prepare(`SELECT COUNT(*) AS n FROM daily WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND created < ?3))`)
-      .bind(s.day, me.score, me.created)
-      .first();
+    if (s.title > 0) await saveTitle(db, shownName(s), s.title).run();
+    const me = await db.prepare(`SELECT score, created, name FROM daily WHERE day = ?1 AND key_hash = ?2`).bind(s.day, kh).first();
+    const better = await rankOf(db, s.day, me).first();
     await caches.default.delete(boardKey(s.day));
     return json({ ok: true, rank: (better?.n || 0) + 1, best: me.score, key: s.key ? undefined : key });
   }
@@ -172,25 +208,31 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const cache = caches.default;
     const hit = await cache.match(MEDALS_KEY);
     if (hit) return hit;
-    // jours figes seulement ; le nom affiche est le dernier pseudo du joueur
+    // jours figes seulement ; 1.1.4 : un joueur = un pseudo (comme le classement mondial), meme s'il joue sur
+    // plusieurs appareils : sa meilleure partie du jour compte, ses medailles se cumulent
     const last = closed(today - 1, now) ? today : today - 1;
     const rows = await db
       .prepare(
-        `WITH r AS (
-           SELECT key_hash, day, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk
+        `WITH b AS (
+           SELECT day, lower(name) AS lname, score, created,
+                  ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC) AS rn
            FROM daily WHERE day < ?1
+         ), r AS (
+           SELECT lname, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
          ), t AS (
-           SELECT key_hash, SUM(rk = 1) AS gold, SUM(rk = 2) AS silver, SUM(rk = 3) AS bronze, COUNT(*) AS played
-           FROM r GROUP BY key_hash
+           SELECT lname, SUM(rk = 1) AS gold, SUM(rk = 2) AS silver, SUM(rk = 3) AS bronze, COUNT(*) AS played
+           FROM r GROUP BY lname
+         ), n AS (
+           SELECT (SELECT name FROM daily d WHERE lower(d.name) = t.lname ORDER BY day DESC, created DESC LIMIT 1) AS name,
+                  gold, silver, bronze, played
+           FROM t WHERE gold + silver + bronze > 0
          )
-         SELECT (SELECT name FROM daily d WHERE d.key_hash = t.key_hash ORDER BY day DESC LIMIT 1) AS name,
-                gold, silver, bronze, played
-         FROM t WHERE gold + silver + bronze > 0
+         SELECT n.*, COALESCE(tt.title, 0) AS title FROM n LEFT JOIN titles tt ON tt.name = lower(n.name)
          ORDER BY gold DESC, silver DESC, bronze DESC, played DESC LIMIT 100`
       )
       .bind(last)
       .all();
-    const medals = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, gold: r.gold, silver: r.silver, bronze: r.bronze, played: r.played }));
+    const medals = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, gold: r.gold, silver: r.silver, bronze: r.bronze, played: r.played, title: r.title }));
     const res = json({ ok: true, medals }, 200, { "Cache-Control": "public, max-age=300" });
     await cache.put(MEDALS_KEY, res.clone());
     return res;
@@ -207,17 +249,15 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const last = closed(today - 1, now) ? today : today - 1;
     // marques reclamees d'abord : deux demandes en meme temps ne paient qu'une fois
     const days = await db
-      .prepare(`UPDATE daily SET claimed = 1 WHERE key_hash = ?1 AND claimed = 0 AND day < ?2 RETURNING day, score, created`)
+      .prepare(`UPDATE daily SET claimed = 1 WHERE key_hash = ?1 AND claimed = 0 AND day < ?2 RETURNING day, score, created, name`)
       .bind(kh, last)
       .all();
     const rewards = [];
     for (const d of days.results) {
-      const better = await db
-        .prepare(`SELECT COUNT(*) AS n FROM daily WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND created < ?3))`)
-        .bind(d.day, d.score, d.created)
-        .first();
+      const better = await rankOf(db, d.day, d).first();
       const rank = (better?.n || 0) + 1;
-      rewards.push({ day: d.day, rank, rupees: reward(rank) });
+      // meme pseudo mieux classe depuis un autre appareil : le podium est deja paye, participation seule
+      rewards.push({ day: d.day, rank, rupees: better?.dup ? PARTICIPATION : reward(rank) });
     }
     rewards.sort((a, b) => a.day - b.day);
     return json({ ok: true, rewards });

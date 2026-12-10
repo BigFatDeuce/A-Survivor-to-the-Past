@@ -162,8 +162,7 @@ T = {
             "forme légendaire. Les boss laissent un grand coffre.",
             "Certains objets sont partenaires de **deux armes**, mais un objet ne sert qu'à **une seule fusion par "
             "partie** : si deux armes sont prêtes en même temps, le coffre vous laisse choisir celle qui évolue. "
-            "Aux choix de niveau, une nouvelle arme dont l'objet est déjà visé par une arme que vous avez porte un "
-            "bandeau orange « Même fusion que … ».",
+            "Aux choix de niveau, les objets de fusion possibles sont séparés par « ou » : une arme ne fusionne qu'avec l'un d'eux. Un objet visé par deux de vos armes est encadré en orange (pastille « Une seule fusion »), un objet déjà pris est grisé (« Déjà pris »). Quand vous avez une arme et l'objet de sa **fusion ultime**, celle-ci passe toujours en premier : l'arme attend cet objet, et aucune autre arme ne le prend (« Ultime d'abord »).",
         ],
         drops_h="Ce que l'on trouve au sol",
         drops=[
@@ -209,9 +208,7 @@ T = {
         weapons_h="Les armes",
         passives_h="Les objets",
         evos_h="Évolutions",
-        evos_intro="Une arme au **niveau 5** et son objet partenaire au **niveau maximum** : le prochain coffre la "
-                   "fait évoluer. Sur les cartes de niveau, le partenaire possédé affiche son niveau "
-                   "(par exemple « Gant de puissance 3/4 »).",
+        evos_intro="Une arme au **niveau 5** et son objet partenaire au **niveau maximum** : le prochain coffre la fait évoluer. Sur les cartes de niveau, le partenaire possédé affiche ses points de niveau à côté de son icône.",
         evos_cols=("Arme", "Objet", "Évolution"),
         # 6. Personnages
         ch_chars="6. Les personnages",
@@ -268,6 +265,7 @@ T = {
             "Chaque partie, gagnée ou perdue, reçoit un score :",
             "**10 points** par ennemi vaincu, **10 points** par seconde de survie, **1 000 points** par boss et "
             "**5 000 points** pour une victoire, le tout multiplié par la **difficulté** et les **Sceaux de Ganon** actifs.",
+            "Quand le **boss final** apparaît, les ennemis vaincus et le temps ne comptent plus : le vaincre vite donne un **bonus** de +50 % en moins de 5 secondes, 4 % de moins par tranche de 5 secondes, plus rien après 1 minute.",
             "Multiplicateur : x0,6 en Facile, x1 en Normal, x1,6 en Difficile, x2,5 en Héros ; chaque Sceau ajoute "
             "de +0,4 à +0,6 (jusqu'à x8,75 en Héros avec les cinq Sceaux). Les rubis gagnés suivent la même idée : "
             "jouer en Facile ne rapporte jamais plus qu'en Normal, et chaque Sceau rapporte plus.",
@@ -473,8 +471,7 @@ T = {
             "Bosses drop a big chest.",
             "Some items partner with **two weapons**, but an item serves **only one fusion per run**: the first "
             "weapon to be ready wins it; if both are ready at once, the chest lets you pick which one evolves. "
-            "At level-up, a new weapon whose item is already wanted by a weapon you hold shows an orange "
-            "\"Same fusion as …\" banner.",
+            "At level-up, possible fusion items are separated by \"or\": a weapon fuses with only one of them. An item wanted by two of your weapons gets an orange frame (\"Only one fusion\" tag), an item already used is greyed out (\"Already used\"). When you hold a weapon and the item for its **ultimate fusion**, that fusion always comes first: the weapon waits for that item, and no other weapon takes it (\"Ultimate first\").",
         ],
         drops_h="What lies on the ground",
         drops=[
@@ -517,8 +514,7 @@ T = {
         weapons_h="Weapons",
         passives_h="Items",
         evos_h="Evolutions",
-        evos_intro="A weapon at **level 5** plus its partner item at **max level**: the next chest evolves it. On "
-                   "level-up cards, an owned partner shows its level (for example “Power Glove 3/4”).",
+        evos_intro="A weapon at **level 5** plus its partner item at **max level**: the next chest evolves it. On level-up cards, an owned partner shows its level dots next to its icon.",
         evos_cols=("Weapon", "Item", "Evolution"),
         ch_chars="6. Characters",
         chars_intro="Each character has strengths, weaknesses and a starting weapon. The others unlock as you play. "
@@ -567,6 +563,7 @@ T = {
             "Every run, won or lost, gets a score:",
             "**10 points** per enemy defeated, **10 points** per second survived, **1,000 points** per boss and "
             "**5,000 points** for a victory, all multiplied by the **difficulty** and the active **Ganon's Seals**.",
+            "When the **final boss** appears, enemies defeated and time stop counting: beating it fast gives a **bonus** of +50% under 5 seconds, 4% less for every 5 seconds, nothing after 1 minute.",
             "Multiplier: x0.6 on Easy, x1 on Normal, x1.6 on Hard, x2.5 on Hero; each Seal adds +0.4 to +0.6 (up to "
             "x8.75 on Hero with all five Seals). Banked rupees follow the same idea: Easy never pays more than "
             "Normal, and every Seal pays more.",

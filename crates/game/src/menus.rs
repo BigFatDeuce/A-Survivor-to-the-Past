@@ -23,6 +23,8 @@ const FUSION: Color = rgb(255, 120, 230);
 const FUSION_LIGHT: Color = rgb(255, 190, 245);
 /// Meme objet de fusion qu'une arme possedee (une seule des deux fusionnera).
 const CLASH: Color = rgb(255, 150, 60);
+/// Objet de fusion deja pris par une autre fusion.
+const TAKEN: Color = rgb(140, 140, 155);
 const FUSION_BG: Color = [0.2, 0.06, 0.22, 0.95];
 /// Cartes d'objets gardes apres la partie (reliques) : or de la Triforce.
 const KEEP: Color = rgb(255, 215, 80);
@@ -252,18 +254,32 @@ pub struct OfferInfo {
     pub max: u32,
     /// Partenaire d'evolution : (icone, nom, deja possede). Le nom d'un partenaire possede porte
     /// son niveau (« Abeilles 3/8 ») : la fusion demande les deux au niveau maximal.
-    /// Partenaires de fusion : icone, nom, possede, inconnu (arme pas encore debloquee : « ??? »).
-    pub evo: Vec<(AnimId, String, bool, bool)>,
+    /// Partenaires de fusion : icone, (niveau, niveau maximal) (niveau 0 : pas possede), possede, etat
+    /// (`EVO_*` : normal, inconnu pour une arme pas encore debloquee, dispute par une autre arme possedee,
+    /// deja pris par une autre fusion, en attente de la fusion ultime). 1.1.4 : icones et points de niveau,
+    /// sans les noms (ecran moins charge).
+    pub evo: Vec<(AnimId, (u32, u32), bool, u8)>,
     /// Texte devant `evo` (vide : « Evolue avec »).
     pub evo_label: String,
     /// Objet garde apres la partie (relique) : carte doree, bandeau et etincelles.
     pub keep: bool,
     /// Fusion proposee (1) ou fusion ultime (2) : la carte la plus mise en valeur de l'ecran.
     pub fusion: u8,
-    /// Nouvelle arme dont l'objet de fusion est deja vise par une arme possedee (son nom) : un objet
-    /// ne sert qu'a une fusion par partie, la carte le signale (vide : rien a signaler).
+    /// Bandeau orange : un objet de fusion est vise par deux armes possedees (un objet ne sert qu'a une
+    /// fusion par partie) ; texte complet, vide : rien a signaler.
     pub clash: String,
+    /// Bandeau gris : un objet de fusion de cette arme a deja servi a une autre fusion (vide : rien).
+    pub note: String,
+    /// Bandeau dore : la fusion ultime passe avant la fusion normale (son objet est en main).
+    pub prio: bool,
 }
+
+pub const EVO_OK: u8 = 0;
+pub const EVO_HIDDEN: u8 = 1;
+pub const EVO_CLASH: u8 = 2;
+pub const EVO_TAKEN: u8 = 3;
+/// Fusion normale en attente : la fusion ultime de la meme arme passe d'abord.
+pub const EVO_WAIT: u8 = 4;
 
 fn signed(v: f32) -> String {
     if (v - v.round()).abs() < 0.001 {
@@ -332,33 +348,33 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                     .map(|ms| ms.iter().map(|m| mod_text(lang, m, def.kind)).collect::<Vec<_>>().join(", "))
                     .unwrap_or_default()
             };
-            let evo = world
-                .recipes_of(id)
-                .into_iter()
-                .filter_map(|e| c.passive_index(&e.passive))
-                // partenaire deja pris par une autre fusion : cette arme n'evoluera plus avec lui
-                .filter(|&pid| world.partner_free(pid))
-                .map(|pid| {
-                    let lv = world.passive_level(pid);
-                    let mut name = lang.get(&format!("passive.{}.name", c.passive_ids[pid as usize])).to_string();
-                    if let Some(l) = lv {
-                        name = format!("{name} {l}/{}", c.passives[pid as usize].max_level());
-                    }
-                    (vis.passives[pid as usize], name, lv.is_some(), false)
-                })
-                .collect();
-            // arme possedee qui vise deja le meme objet de fusion : une seule des deux fusionnera
-            let clash = if is_new {
-                let mine: Vec<u16> = world.recipes_of(id).iter().filter_map(|e| c.passive_index(&e.passive)).filter(|&p| world.partner_free(p)).collect();
+            // autre arme possedee qui vise le meme objet : une seule des deux fusionnera
+            let rival = |p: u16| {
                 world
                     .weapons
                     .iter()
-                    .find(|w| world.recipes_of(w.id).iter().any(|e| c.passive_index(&e.passive).is_some_and(|p| mine.contains(&p))))
-                    .map(|w| lang.get(&format!("weapon.{}.name", c.weapon_ids[w.id as usize])).to_string())
-                    .unwrap_or_default()
-            } else {
-                String::new()
+                    .find(|w| w.id != id && !world.fusion_waits(w.id, p) && world.recipes_of(w.id).iter().any(|e| c.passive_index(&e.passive) == Some(p)))
+                    .map(|w| w.id)
             };
+            let (mut evo, mut rivals, mut note) = (Vec::new(), Vec::new(), String::new());
+            for pid in world.recipes_of(id).iter().filter_map(|e| c.passive_index(&e.passive)) {
+                let pmax = c.passives[pid as usize].max_level();
+                if !world.partner_free(pid) {
+                    // deja pris par une autre fusion
+                    note = lang.get("ui.fusion_taken").to_string();
+                    evo.push((vis.passives[pid as usize], (0, pmax), false, EVO_TAKEN));
+                    continue;
+                }
+                let lv = world.passive_level(pid);
+                let r = rival(pid);
+                rivals.extend(r);
+                let wait = world.fusion_waits(id, pid);
+                let state = if wait { EVO_WAIT } else if r.is_some() { EVO_CLASH } else { EVO_OK };
+                evo.push((vis.passives[pid as usize], (lv.unwrap_or(0), pmax), lv.is_some(), state));
+            }
+            // dispute : bandeau orange sur une nouvelle arme seulement (amelioration : partenaire en orange)
+            let clash = if is_new && !rivals.is_empty() { lang.get("ui.fusion_one").to_string() } else { String::new() };
+            let prio = evo.iter().any(|e: &(AnimId, (u32, u32), bool, u8)| e.3 == EVO_WAIT);
             OfferInfo {
                 icon: vis.weapons[id as usize].icon,
                 name: lang.get(&format!("weapon.{wid}.name")).to_string(),
@@ -372,6 +388,8 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 keep: false,
                 fusion: 0,
                 clash,
+                note,
+                prio,
             }
         }
         Offer::NewPassive(id) | Offer::UpgradePassive(id) => {
@@ -398,16 +416,27 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 .map(|(k, w)| {
                     // arme pas encore debloquee (boss intermediaire) : le joueur ne peut pas l'avoir
                     if world.locked_weapons.contains(&(k as u16)) {
-                        return (vis.weapons[k].icon, "???".to_string(), false, true);
+                        return (vis.weapons[k].icon, (0, 0), false, EVO_HIDDEN);
                     }
                     let lv = world.weapon_level(k as u16);
-                    let mut name = lang.get(&format!("weapon.{}.name", c.weapon_ids[k])).to_string();
-                    if let Some(l) = lv {
-                        name = format!("{name} {l}/{}", w.max_level());
-                    }
-                    (vis.weapons[k].icon, name, lv.is_some(), false)
+                    // fusion ultime de cette arme en attente : cet objet (fusion normale) attend
+                    let wait = lv.is_some() && world.fusion_waits(k as u16, id);
+                    (vis.weapons[k].icon, (lv.unwrap_or(0), w.max_level()), lv.is_some(), if wait { EVO_WAIT } else { EVO_OK })
                 })
                 .collect();
+            // deux armes possedees visent cet objet : une seule fusionnera
+            let mut evo: Vec<(AnimId, (u32, u32), bool, u8)> = evo;
+            let prio = evo.iter().any(|e| e.3 == EVO_WAIT);
+            // une arme en attente (fusion ultime prioritaire) ne dispute pas l'objet
+            let owners: Vec<usize> = (0..evo.len()).filter(|&k| evo[k].2 && evo[k].3 != EVO_WAIT).collect();
+            let clash = if owners.len() >= 2 {
+                for &k in &owners {
+                    evo[k].3 = EVO_CLASH;
+                }
+                lang.get("ui.fusion_one").to_string()
+            } else {
+                String::new()
+            };
             OfferInfo {
                 icon: vis.passives[id as usize],
                 name: lang.get(&format!("passive.{pid}.name")).to_string(),
@@ -420,7 +449,9 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 evo_label: String::new(),
                 keep: false,
                 fusion: 0,
-                clash: String::new(),
+                clash,
+                note: String::new(),
+                prio,
             }
         }
         Offer::Heal => OfferInfo {
@@ -436,6 +467,8 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             keep: false,
             fusion: 0,
             clash: String::new(),
+            note: String::new(),
+            prio: false,
         },
         Offer::Rupees => OfferInfo {
             icon: vis.icon_rupees,
@@ -450,6 +483,8 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             keep: false,
             fusion: 0,
             clash: String::new(),
+            note: String::new(),
+            prio: false,
         },
         Offer::Evolve(into) => {
             let id = &c.weapon_ids[into as usize];
@@ -462,10 +497,12 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 .map_or((None, None), |(k, e)| (Some(k), Some(e)));
             let mut evo = Vec::new();
             if let Some(k) = from {
-                evo.push((vis.weapons[k].icon, lang.get(&format!("weapon.{}.name", c.weapon_ids[k])).to_string(), true, false));
+                let m = c.weapons[k].max_level();
+                evo.push((vis.weapons[k].icon, (world.weapon_level(k as u16).unwrap_or(m), m), true, EVO_OK));
             }
             if let Some(pid) = recipe.and_then(|e| c.passive_index(&e.passive)) {
-                evo.push((vis.passives[pid as usize], lang.get(&format!("passive.{}.name", c.passive_ids[pid as usize])).to_string(), true, false));
+                let m = c.passives[pid as usize].max_level();
+                evo.push((vis.passives[pid as usize], (world.passive_level(pid).unwrap_or(m), m), true, EVO_OK));
             }
             let ultimate = from.is_some_and(|k| c.weapons[k].ultimate.as_ref().is_some_and(|u| &u.into == id));
             OfferInfo {
@@ -481,6 +518,8 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 keep: false,
                 fusion: if ultimate { 2 } else { 1 },
                 clash: String::new(),
+                note: String::new(),
+                prio: false,
             }
         }
     }
@@ -592,11 +631,13 @@ pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis,
                 desc: lang.get(&format!("weapon.{}.desc", c.weapon_ids[into as usize])).to_string(),
                 level: 0,
                 max: 0,
-                evo: vec![(vis.weapons[from as usize].icon, lang.get(&format!("weapon.{}.name", c.weapon_ids[from as usize])).to_string(), true, false)],
+                evo: vec![(vis.weapons[from as usize].icon, (world.weapon_level(from).unwrap_or(0), c.weapons[from as usize].max_level()), true, EVO_OK)],
                 evo_label: lang.get("ui.evo_from").to_string(),
                 keep: false,
                 fusion: 1,
                 clash: String::new(),
+                note: String::new(),
+                prio: false,
             }
         })
         .collect();
@@ -641,7 +682,7 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
         // fusion possible avec un objet (ou une arme) deja possede : la carte brille en rose
         let star = info.fusion;
         // meme objet de fusion qu'une arme possedee : pas de rose « fusion possible », le bandeau orange previent
-        let fusion = info.evo.iter().any(|e| e.2) && !info.keep && star == 0 && info.clash.is_empty();
+        let fusion = info.evo.iter().any(|e| e.2 && e.3 == EVO_OK) && !info.keep && star == 0 && info.clash.is_empty();
         let keep = info.keep;
         // fusion proposee : couleur de la carte (rose ; or pour la fusion ultime)
         let hc_star = if star == 2 { KEEP } else { FUSION };
@@ -743,14 +784,6 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
             list.rect(white, bp, Vec2::new(lw, 16.0), with_alpha(fill, a));
             frame_rect(list, white, bp, Vec2::new(lw, 16.0), with_alpha(edge, a));
             text(list, main, label, Vec2::new(bp.x + lw * 0.5, crate::hud::mid_y(main, bp.y, 16.0, 1.0)), 1.0, with_alpha(ink, a), Align::Center);
-        } else if !info.clash.is_empty() {
-            // meme objet de fusion qu'une arme possedee : bandeau orange (une seule des deux fusionnera)
-            let label = lang.get("ui.fusion_clash").replace("{a}", &info.clash);
-            let lw = main.measure(&label) as f32 + 12.0;
-            let bp = Vec2::new((pos.x + size.x * 0.5 - lw * 0.5).round(), pos.y - 8.0);
-            list.rect(white, bp, Vec2::new(lw, 16.0), with_alpha(CLASH, a));
-            frame_rect(list, white, bp, Vec2::new(lw, 16.0), with_alpha(rgb(120, 50, 0), a));
-            text(list, main, &label, Vec2::new(bp.x + lw * 0.5, crate::hud::mid_y(main, bp.y, 16.0, 1.0)), 1.0, with_alpha(rgb(60, 20, 0), a), Align::Center);
         }
         // icone x2 dans sa case
         let ib = Vec2::new(44.0, 44.0);
@@ -815,17 +848,61 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
                 lang.get("ui.evolves")
             };
             let lc = if star > 0 { hc_star } else if fusion { FUSION } else { rgb(190, 170, 110) };
-            let mut x = tx + text(list, main, lbl, Vec2::new(tx, y), 1.0, with_alpha(lc, a), Align::Left) + 10.0;
-            for (icon, name, owned, hidden) in &info.evo {
-                let c = if !info.clash.is_empty() { CLASH } else if *owned { FUSION_LIGHT } else { [1.0, 1.0, 1.0, 0.55] };
-                // l'objet deja possede sautille ; inconnu : silhouette sombre
-                let hop = if *owned { (2.0 * (rt * 6.0).sin().abs()).round() } else { 0.0 };
-                let ic = if *hidden { [0.05, 0.05, 0.1, 0.9] } else if *owned { WHITE } else { c };
+            let mut x = tx + text(list, main, lbl, Vec2::new(tx, y), 1.0, with_alpha(lc, a), Align::Left) + 14.0;
+            // pastille au bout de la ligne, dans la carte : orange (une seule fusion), doree (fusion ultime
+            // d'abord), grise (objet deja pris)
+            let pill = if !info.clash.is_empty() {
+                Some((info.clash.as_str(), CLASH, rgb(120, 50, 0), rgb(60, 20, 0)))
+            } else if info.prio {
+                Some((lang.get("ui.fusion_prio"), KEEP, rgb(120, 70, 0), rgb(60, 30, 0)))
+            } else if !info.note.is_empty() {
+                Some((info.note.as_str(), rgb(150, 150, 165), rgb(70, 70, 85), rgb(30, 30, 40)))
+            } else {
+                None
+            };
+            if let Some((label, fill, edge, ink)) = pill {
+                let lw = main.measure(label) as f32 + 10.0;
+                let bp = Vec2::new(pos.x + size.x - 8.0 - lw, y - 1.0);
+                list.rect(white, bp, Vec2::new(lw, 14.0), with_alpha(fill, a));
+                frame_rect(list, white, bp, Vec2::new(lw, 14.0), with_alpha(edge, a));
+                text(list, main, label, Vec2::new(bp.x + lw * 0.5, crate::hud::mid_y(main, bp.y, 14.0, 1.0)), 1.0, with_alpha(ink, a), Align::Center);
+            }
+            for (k, (icon, (lv, max), owned, state)) in info.evo.iter().enumerate() {
+                // partenaires possibles : l'un OU l'autre (une seule fusion par arme) ; recette d'une fusion
+                // proposee (« Fusion de ») : l'arme + son objet
+                if k > 0 {
+                    let sep = if info.evo_label.is_empty() { lang.get("ui.or") } else { "+" };
+                    x += text(list, main, sep, Vec2::new(x, y), 1.0, with_alpha(SOFT, a), Align::Left) + 14.0;
+                }
+                let c = match *state {
+                    EVO_CLASH => CLASH,
+                    EVO_TAKEN | EVO_WAIT => TAKEN,
+                    _ if *owned => FUSION_LIGHT,
+                    _ => [1.0, 1.0, 1.0, 0.55],
+                };
+                // l'objet deja possede sautille ; inconnu : silhouette sombre ; deja pris : grise
+                let hop = if *owned && *state == EVO_OK { (2.0 * (rt * 6.0).sin().abs()).round() } else { 0.0 };
+                let ic = match *state {
+                    EVO_HIDDEN => [0.05, 0.05, 0.1, 0.9],
+                    EVO_TAKEN | EVO_WAIT => [0.35, 0.35, 0.4, 0.8],
+                    _ if *owned => WHITE,
+                    _ => c,
+                };
                 list.frame(atlas.frame(*icon, 0.0), Vec2::new(x, y + 6.0 - hop), &Params::default().color(with_alpha(ic, a)));
-                x += 10.0;
-                // partenaire possede : nom mis en valeur (la fusion est a portee)
-                let shown = if *owned && info.clash.is_empty() { crate::hud::hl_fusion(name) } else { name.clone() };
-                x += text(list, main, &shown, Vec2::new(x, y), 1.0, with_alpha(c, a), Align::Left) + 12.0;
+                // disputee par une autre arme : cadre orange autour de l'icone
+                if *state == EVO_CLASH {
+                    frame_rect(list, white, Vec2::new(x - 9.0, y - 4.0), Vec2::new(18.0, 18.0), with_alpha(CLASH, a));
+                }
+                x += 11.0;
+                // partenaire possede : ses points de niveau (la fusion demande le maximum)
+                if *owned && *max > 1 {
+                    for l in 1..=*max {
+                        let on = l <= *lv;
+                        list.rect(white, Vec2::new(x + (l - 1) as f32 * 4.0, y + 4.0), Vec2::new(3.0, 3.0), with_alpha(c, if on { a } else { 0.25 * a }));
+                    }
+                    x += *max as f32 * 4.0 + 2.0;
+                }
+                x += 4.0;
             }
         }
     }

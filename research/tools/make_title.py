@@ -136,6 +136,10 @@ def main():
                 if key[y, x] not in outside:
                     bg[y, x] = ref
 
+    # 1.1.4 : marque blanche dans le coin bas droit de l'image source (derniere ligne) : l'eau de la
+    # ligne du dessus a la place
+    bg[NH - 1, NW - 8:] = bg[NH - 2, NW - 8:]
+
     OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray(bg.astype(np.uint8)).save(OUT / "title_bg.png")
     ys, xs = np.nonzero(logo)

@@ -191,7 +191,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                 Status::Done(m) => {
                     for e in &m.medals {
                         rows.push(Row {
-                            label: format!("{}. {}", e.rank, e.name),
+                            label: format!("{}. {}", e.rank, crate::shop::titled_name(e.title, &e.name)),
                             value: format!("{} / {} / {}", e.gold, e.silver, e.bronze),
                             value_color: rank_color(e.rank as usize),
                             ..Default::default()
@@ -260,7 +260,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
             for (k, (rec, p)) in best.iter().enumerate() {
                 rows.push(Row {
                     icon: players::avatar_anim(v.atlas, p.avatar),
-                    label: format!("{}. {}", k + 1, p.name),
+                    label: format!("{}. {}", k + 1, crate::shop::titled_name(p.title, &p.name)),
                     value: rec.map(|r| fmt_score(r.score)).unwrap_or_else(|| "-".into()),
                     value_color: if rec.is_some() { rank_color(k + 1) } else { Some(DIMMED) },
                     label_color: rec.map(|r| if r.won { WON } else { LOST }),
@@ -327,7 +327,7 @@ fn daily_rows(v: &View) -> (Vec<Row>, Vec<String>) {
     }
     for e in &d.scores {
         rows.push(Row {
-            label: format!("{}. {}", e.rank, e.name),
+            label: format!("{}. {}", e.rank, crate::shop::titled_name(e.title, &e.name)),
             value: fmt_score(e.score),
             value_color: rank_color(e.rank as usize),
             label_color: Some(if e.won { WON } else { LOST }),

@@ -285,5 +285,46 @@ mod tests {
             println!("  {w:20} {:.0}k", d / 1000.0);
         }
     }
+    /// Fin de partie au plus dur : profil au maximum (boutique, Grande Fee), difficulte `SOAK_DIFF`
+    /// (Heros par defaut) et les cinq Sceaux, sur les trois derniers stages, fees illimitees : chutes par partie.
+    /// `cargo test --release -p game soak_endgame -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn soak_endgame() {
+        let c = content();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = crate::meta::Meta::load(&root);
+        let mut p = crate::profile::Profile::default();
+        for s in &meta.shop {
+            p.shop.insert(s.id.clone(), s.max);
+        }
+        p.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
+        p.difficulty = std::env::var("SOAK_DIFF").ok().and_then(|s| s.parse().ok()).unwrap_or(3);
+        p.seals.extend(meta.seals.iter().filter(|s| s.id != "seal_chance").map(|s| s.id.clone()));
+        let mods = meta.run_mods(&p);
+        let jobs: Vec<(String, &str, u64)> = ["thieves_town", "ice_lake", "pyramid"]
+            .iter()
+            .flat_map(|m| ["link", "sonic", "ganondorf", "zelda"].into_iter().flat_map(move |ch| (0..3).map(move |s| (m.to_string(), ch, 7 + s))))
+            .collect();
+        let runs: Vec<(String, Run)> = std::thread::scope(|sc| {
+            let hs: Vec<_> = jobs
+                .iter()
+                .map(|(m, ch, s)| {
+                    let (c, mut mods) = (&c, mods.clone());
+                    // fees illimitees : on compte les chutes sur une partie complete
+                    mods.revives = u32::MAX;
+                    sc.spawn(move || (m.clone(), play_with(c, ch, m, *s, 11.0, |w| w.set_mods(mods))))
+                })
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        for m in ["thieves_town", "ice_lake", "pyramid"] {
+            let r: Vec<&Run> = runs.iter().filter(|(x, _)| x == m).map(|(_, r)| r).collect();
+            let falls = r.iter().map(|r| r.falls).sum::<u32>() as f32 / r.len() as f32;
+            let won = r.iter().filter(|r| r.won).count();
+            let lvl = r.iter().map(|r| r.level).sum::<u32>() as f32 / r.len() as f32;
+            println!("{m:14} chutes moyennes {falls:5.1}   niveau {lvl:4.1}   victoires {won}/{}", r.len());
+        }
+    }
 }
 

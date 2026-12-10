@@ -324,6 +324,10 @@ pub struct World {
     pub boss_defeated: bool,
     /// Boss final (identifiant) et etat de la fin de partie.
     pub final_uid: Option<u32>,
+    /// 1.1.4 : apparition du boss final (temps, ennemis vaincus par l'equipe) et instant de sa chute ;
+    /// le score s'arrete a l'apparition, puis un bonus recompense la vitesse.
+    pub final_at: Option<(f32, u32)>,
+    pub final_down: Option<f32>,
     final_done: bool,
     /// Porte de sortie et temps depuis son apparition.
     pub portal: Option<Vec2>,
@@ -422,6 +426,8 @@ impl World {
             boss_uid: None,
             boss_defeated: false,
             final_uid: None,
+            final_at: None,
+            final_down: None,
             final_done: false,
             portal: None,
             portal_t: 0.0,
@@ -500,10 +506,12 @@ impl World {
         let def = &self.content.enemies[kind as usize];
         let grow = if def.boss { self.mods.boss_hp } else { 1.0 + self.time / 60.0 * self.content.rules.hp_growth };
         let seed = self.rng.next_u32();
-        // difficulte du stage : ennemis ordinaires plus resistants et plus dangereux
+        // difficulte du stage : ennemis ordinaires plus resistants (puissance entiere) et plus dangereux
+        // (1.1.4 : moitie de la puissance pour les degats ; en Heros avec tous les Sceaux, les derniers
+        // stages frappaient 7 fois plus fort qu'en Normal)
         let stage = if def.boss { 1.0 } else { self.map.power };
         let i = self.horde.spawn(kind, pos, def.hp * grow * self.mods.enemy_hp * stage, def.radius, seed);
-        self.horde.power[i] = self.mods.enemy_damage * stage;
+        self.horde.power[i] = self.mods.enemy_damage * stage_damage(stage);
         i
     }
 
@@ -876,6 +884,10 @@ impl World {
         }
         if let Some((at, t)) = self.portal_pending {
             let t = t - DT;
+            // rubis aspires 3 s avant la porte : tout est ramasse quand elle s'ouvre
+            if t <= Self::VACUUM_LEAD && t + DT > Self::VACUUM_LEAD {
+                self.vacuum();
+            }
             self.portal_pending = if t <= 0.0 { None } else { Some((at, t)) };
             if t <= 0.0 {
                 self.open_portal(at);
@@ -896,6 +908,8 @@ impl World {
 
     /// Secondes entre la chute du boss final et l'ouverture de la porte de sortie.
     pub const PORTAL_DELAY: f32 = 5.0;
+    /// Secondes avant l'ouverture de la porte ou les derniers rubis sont aspires.
+    pub const VACUUM_LEAD: f32 = 3.0;
 
     /// Ouvre la porte de sortie (hors des obstacles) et arrete les apparitions.
     pub fn open_portal(&mut self, at: Vec2) {
@@ -1057,6 +1071,7 @@ impl World {
                     // boss final : la diseuse de bonne aventure remplace le grand coffre ; elle se tient
                     // devant (plus bas a l'ecran), la porte s'ouvre derriere elle quelques secondes apres
                     self.final_uid = None;
+                    self.final_down = Some(self.time);
                     self.spawning = false;
                     self.add_npc(crate::npc::NpcKind::Fortune, pos + Vec2::new(0.0, 12.0));
                     self.portal_pending = Some((pos - Vec2::new(0.0, 30.0), Self::PORTAL_DELAY));
@@ -1539,6 +1554,8 @@ impl World {
                         let uid = self.horde.uid[i];
                         self.boss_uid = Some(uid);
                         self.final_uid = Some(uid);
+                        let kills = self.player.kills + self.others.iter().map(|h| h.player.kills).sum::<u32>();
+                        self.final_at = Some((self.time, kills));
                         self.events.push(Event::BossSpawned { pos: p, kind: k, last: true });
                     }
                 }
@@ -1606,4 +1623,9 @@ impl World {
         let uid = self.boss_uid?;
         self.horde.uid.iter().position(|&u| u == uid)
     }
+}
+
+/// Part de la puissance d'un stage appliquee aux degats des ennemis ordinaires (la vie la prend entiere).
+pub fn stage_damage(power: f32) -> f32 {
+    1.0 + (power - 1.0) * 0.5
 }

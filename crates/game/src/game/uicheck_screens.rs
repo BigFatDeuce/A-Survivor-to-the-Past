@@ -106,6 +106,7 @@ impl Game {
                 difficulty: 3,
                 mult: 2.5,
                 kw: Some(3.0),
+                boss: Some((99_999, 540.0, 50)),
                 version: "10.20.30".into(),
                 published: k == 1,
                 team: Vec::new(),
@@ -146,7 +147,7 @@ impl Game {
             e.character = team_chars.clone();
         }
         for k in 0..profiles::KEEP_SCORES {
-            let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), version: "10.20.30".into(), published: k == 1, team: team.clone() };
+            let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, version: "10.20.30".into(), published: k == 1, team: team.clone() };
             self.profile.add_score(&first, rec);
         }
         let mut rep = Report::default();
@@ -226,6 +227,9 @@ impl Game {
                         screens.push((format!("persos_couleur_souris_{page}"), State::CharSelect { page, sel: k }));
                     }
                 }
+                // bilan complet : boss final vaincu vite (ligne du bonus de vitesse)
+                self.world.final_at = Some((540.0, 0));
+                self.world.final_down = Some(572.0);
                 screens.push(("victoire".into(), State::Victory { t: 3.0, sel: 0 }));
                 // tirage du Sceau du hasard : plusieurs tirages arretes, et un rouleau qui tourne
                 for seed in 0..12 {

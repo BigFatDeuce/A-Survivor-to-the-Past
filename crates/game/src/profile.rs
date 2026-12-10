@@ -49,6 +49,10 @@ pub struct ScoreRecord {
     /// Poids de vie des ennemis (`Meta::kill_weight`) ; absent avant la 0.9 (poids 1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kw: Option<f32>,
+    /// 1.1.4 : boss final apparu (ennemis vaincus et temps a son apparition, bonus de vitesse en %) : le
+    /// score compte ces valeurs-la (absent : boss final pas apparu, ou version precedente).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boss: Option<(u32, f32, u32)>,
     /// Version du jeu de la partie.
     #[serde(default)]
     pub version: String,
@@ -493,11 +497,22 @@ pub fn all_slots(root: &Path) -> Vec<Option<Profile>> {
 
 /// Score d'une partie : ennemis x10 x poids de vie + secondes x10 + boss x1000 + victoire 5000, puis le
 /// multiplicateur (difficulte et Sceaux de Ganon). Poids en centiemes, calcul entier : le serveur refait
-/// exactement le meme (worker/index.js, expectedScore).
-pub fn score(kills: u32, time: f32, bosses: u32, won: bool, mult: f32, kw: Option<f32>) -> u64 {
+/// exactement le meme (worker/index.js, expectedScore). 1.1.4, `boss` (ennemis vaincus et temps a
+/// l'apparition du boss final, bonus de vitesse en %) : farmer pendant le boss ne rapporte plus rien,
+/// le vaincre vite rapporte jusqu'a +50 %.
+pub fn score(kills: u32, time: f32, bosses: u32, won: bool, mult: f32, kw: Option<f32>, boss: Option<(u32, f32, u32)>) -> u64 {
+    let (kills, time, fast) = boss.unwrap_or((kills, time, 0));
     let kwc = kw.map_or(100, |w| (w.max(0.0) * 100.0).round() as u64);
     let base = kills as u64 * kwc / 10 + (time.max(0.0) as u64) * 10 + bosses as u64 * 1000 + if won { 5000 } else { 0 };
+    let base = base * (100 + fast as u64) / 100;
     (base as f64 * mult.max(0.0) as f64).round() as u64
+}
+
+/// 1.1.4 : bonus de vitesse (%) pour un boss final vaincu `secs` secondes apres son apparition : +50 % en
+/// moins de 5 s, 4 % de moins par tranche de 5 s, rien apres 1 min.
+pub fn speed_bonus(secs: f32) -> u32 {
+    let tier = (secs.max(0.0) / 5.0) as u32;
+    if tier < 12 { 50 - 4 * tier } else { 0 }
 }
 
 /// Cle des parties de coop : stage et nombre de joueurs.
@@ -561,13 +576,17 @@ mod tests {
 
     #[test]
     fn score_formula() {
-        assert_eq!(score(100, 600.9, 2, true, 1.0, None), 1000 + 6000 + 2000 + 5000);
-        assert_eq!(score(100, 600.0, 2, true, 1.5, None), 21000);
-        assert_eq!(score(0, 0.0, 0, false, 2.0, None), 0);
+        assert_eq!(score(100, 600.9, 2, true, 1.0, None, None), 1000 + 6000 + 2000 + 5000);
+        assert_eq!(score(100, 600.0, 2, true, 1.5, None, None), 21000);
+        assert_eq!(score(0, 0.0, 0, false, 2.0, None, None), 0);
         // poids de vie : Facile 0,7 ; Heros + Sceau de la Force 2 x 1,5 (f32 : 2,9999998)
-        assert_eq!(score(100, 0.0, 0, false, 1.0, Some(0.7)), 700);
-        assert_eq!(score(101, 0.0, 0, false, 1.0, Some(2.0f32 * 1.5f32)), 3030);
-        assert_eq!(score(3, 0.0, 0, false, 1.0, Some(1.4f32 * 1.5f32)), 63);
+        assert_eq!(score(100, 0.0, 0, false, 1.0, Some(0.7), None), 700);
+        assert_eq!(score(101, 0.0, 0, false, 1.0, Some(2.0f32 * 1.5f32), None), 3030);
+        assert_eq!(score(3, 0.0, 0, false, 1.0, Some(1.4f32 * 1.5f32), None), 63);
+        // 1.1.4 : boss final apparu a 540 s avec 1000 ennemis vaincus, abattu vite (+50 %) : les 400 ennemis
+        // et 60 s de plus ne comptent pas
+        assert_eq!(score(1400, 600.0, 2, true, 2.0, None, Some((1000, 540.0, 50))), (10000 + 5400 + 2000 + 5000) * 3);
+        assert_eq!((speed_bonus(0.0), speed_bonus(4.9), speed_bonus(5.0), speed_bonus(59.9), speed_bonus(60.0)), (50, 50, 46, 6, 0));
     }
 
     #[test]

@@ -138,6 +138,8 @@ pub fn info(world: &World, vis: &Vis, atlas: &Atlas, lang: &Lang, meta: &Meta, r
         keep: false,
         fusion: 0,
         clash: String::new(),
+        note: String::new(),
+        prio: false,
     };
     match r {
         Reward::Blessing(s, v) => blank(blessing_icon(world, vis, s), stat_text(lang, s, v), lang.get("ui.reward.blessing"), lang.get("ui.reward.blessing_desc").to_string()),

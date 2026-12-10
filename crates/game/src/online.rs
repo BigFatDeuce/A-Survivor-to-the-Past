@@ -59,6 +59,14 @@ pub struct Submission {
     /// Poids de vie des ennemis (0.9) : absent pour les parties des versions precedentes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kw: Option<f32>,
+    /// 1.1.4, boss final apparu : ennemis vaincus et temps a son apparition, bonus de vitesse (%) ; le
+    /// score est calcule sur ces valeurs (absents : formule precedente).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bk: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bt: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fast: Option<u32>,
     /// 0.6.3 : titre offert a la Grande Fee (0 : aucun).
     pub title: u32,
     /// 0.9, coop : joueurs de la partie et leurs pseudos (dans l'ordre de la partie) ; `character` liste
@@ -94,6 +102,8 @@ pub struct SubmitReply {
 pub struct Renamed {
     #[serde(default)]
     pub ok: bool,
+    #[serde(default)]
+    pub error: Option<String>,
 }
 
 /// Defi du jour (worker/daily.js, 1.1.1) : le meme stage, personnage et graine pour tous ce jour-la.
@@ -122,6 +132,9 @@ pub struct Medal {
     pub silver: u32,
     pub bronze: u32,
     pub played: u32,
+    /// 1.1.3 : offrande du joueur (0 : aucune).
+    #[serde(default)]
+    pub title: u32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -636,7 +649,7 @@ mod tests {
             map: "lost_woods".into(),
             version: std::env::var("ASTP_VERSION").unwrap_or_else(|_| env!("CARGO_PKG_VERSION").into()),
             name: "Essai".into(),
-            score: crate::profile::score(1200, 420.25, 1, false, 1.0, Some(1.0)),
+            score: crate::profile::score(1200, 420.25, 1, false, 1.0, Some(1.0), None),
             time: 420.25,
             kills: 1200,
             level: 30,
@@ -646,6 +659,9 @@ mod tests {
             difficulty: 1,
             mult: 1.0,
             kw: Some(1.0),
+            bk: None,
+            bt: None,
+            fast: None,
             title: 0,
             players: 1,
             team: Vec::new(),

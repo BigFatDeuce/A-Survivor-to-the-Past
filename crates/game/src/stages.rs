@@ -383,29 +383,30 @@ pub fn draw_victory(
     let name = stage_name(lang, &world.map_id);
     text(list, main, &name, Vec2::new(view.x * 0.5, (view.y * 0.16).round() + 40.0), 1.0, with_alpha(SOFT, a), Align::Center);
     let p = &world.player;
-    let rows = [
-        (lang.get("ui.time_win"), fmt_time(world.time)),
-        (lang.get("ui.level_reached"), p.level.to_string()),
-        (lang.get("ui.enemies_defeated"), p.kills.to_string()),
+    let mut rows = vec![
+        (lang.get("ui.time_win"), fmt_time(world.time), WHITE),
+        (lang.get("ui.level_reached"), p.level.to_string(), WHITE),
+        (lang.get("ui.enemies_defeated"), p.kills.to_string(), WHITE),
         // rubis verts de la partie, puis ce qu'ils deviennent en banque
-        (lang.get("ui.rupees_collected"), p.rupees.to_string()),
-        (lang.get("ui.rupees_banked"), format!("+{banked}")),
-        (lang.get("ui.score"), score.map(|s| crate::scores::fmt_score(s.0)).unwrap_or_default()),
+        (lang.get("ui.rupees_collected"), p.rupees.to_string(), GREEN_RUPEE),
+        (lang.get("ui.rupees_banked"), format!("+{banked}"), WIN),
     ];
-    let rows = &rows[..if score.is_some() { 6 } else { 5 }];
+    // 1.1.4 : temps mis a vaincre le boss final et bonus de vitesse du score
+    if let (Some((at, _)), Some(down)) = (world.final_at, world.final_down) {
+        let pct = crate::profile::speed_bonus(down - at);
+        let v = if pct > 0 { format!("{} (+{pct} %)", fmt_time(down - at)) } else { fmt_time(down - at) };
+        rows.push((lang.get("ui.boss_speed"), v, if pct > 0 { GOLD } else { WHITE }));
+    }
+    if let Some(s) = score {
+        rows.push((lang.get("ui.score"), crate::scores::fmt_score(s.0), GOLD));
+    }
     let w = 300.0f32.min(view.x - 40.0);
     let x0 = ((view.x - w) * 0.5).round();
     let ry = (view.y * 0.16).round() + 62.0;
-    for (k, (l, v)) in rows.iter().enumerate() {
+    for (k, (l, v, vc)) in rows.iter().enumerate() {
         let y = ry + k as f32 * 16.0;
         text(list, main, l, Vec2::new(x0, y), 1.0, with_alpha(SOFT, a), Align::Left);
-        let vc = match k {
-            3 => GREEN_RUPEE,
-            4 => WIN,
-            5 => GOLD,
-            _ => WHITE,
-        };
-        text(list, main, v, Vec2::new(x0 + w, y), 1.0, with_alpha(vc, a), Align::Right);
+        text(list, main, v, Vec2::new(x0 + w, y), 1.0, with_alpha(*vc, a), Align::Right);
     }
     let mut y = ry + rows.len() as f32 * 16.0 + 8.0;
     let blink = (t * 2.5).fract() < 0.75;

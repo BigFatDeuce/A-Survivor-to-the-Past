@@ -152,8 +152,7 @@ T_MORE = {
             "Partner-Gegenstand zu ihrer legendären Form. Bosse lassen eine große Truhe fallen.",
             "Manche Gegenstände passen zu **zwei Waffen**, aber ein Gegenstand dient **nur einer Fusion pro Lauf**: die "
             "erste bereite Waffe gewinnt ihn; sind beide gleichzeitig bereit, lässt dich die Truhe wählen. "
-            "Beim Stufenaufstieg zeigt eine neue Waffe, deren Gegenstand schon eine deiner Waffen braucht, ein "
-            "oranges Banner „Gleiche Fusion wie …“.",
+            "Beim Stufenaufstieg steht „oder“ zwischen den möglichen Fusionsgegenständen: eine Waffe verschmilzt nur mit einem davon. Ein Gegenstand, den zwei deiner Waffen brauchen, hat einen orangen Rahmen (Schild „Nur eine Fusion“), ein schon belegter ist grau („Schon belegt“). Hast du eine Waffe und den Gegenstand ihrer **ultimativen Fusion**, kommt diese immer zuerst: die Waffe wartet darauf, und keine andere Waffe nimmt ihn („Ultimativ zuerst“).",
         ],
         drops_h="Was auf dem Boden liegt",
         drops=[
@@ -198,9 +197,7 @@ T_MORE = {
         weapons_h="Waffen",
         passives_h="Gegenstände",
         evos_h="Evolutionen",
-        evos_intro="Eine Waffe auf **Stufe 5** plus ihr Partner-Gegenstand auf **Höchststufe**: die nächste Truhe lässt sie "
-                   "sich entwickeln. Auf den Karten zeigt ein Partner, den du besitzt, seine Stufe (zum Beispiel "
-                   "„Krafthandschuh 3/4“).",
+        evos_intro="Eine Waffe auf **Stufe 5** plus ihr Partner-Gegenstand auf **Höchststufe**: die nächste Truhe lässt sie sich entwickeln. Auf den Karten zeigt ein Partner, den du besitzt, seine Stufenpunkte neben dem Symbol.",
         evos_cols=("Waffe", "Gegenstand", "Evolution"),
         ch_chars="6. Figuren",
         chars_intro="Jede Figur hat Stärken, Schwächen und eine Startwaffe. Die anderen schaltest du beim Spielen frei. "
@@ -255,6 +252,7 @@ T_MORE = {
             "**10 Punkte** pro besiegtem Gegner, **10 Punkte** pro überlebter Sekunde, **1.000 Punkte** pro Boss und "
             "**5.000 Punkte** für einen Sieg, alles multipliziert mit dem **Schwierigkeitsgrad** und den aktiven "
             "**Siegeln Ganons**.",
+            "Sobald der **Endboss** erscheint, zählen besiegte Gegner und Zeit nicht mehr: wer ihn schnell besiegt, erhält einen **Bonus** von +50 % unter 5 Sekunden, 4 % weniger je 5 Sekunden, nichts mehr nach 1 Minute.",
             "Multiplikator: x0,6 auf Leicht, x1 auf Normal, x1,6 auf Schwer, x2,5 auf Held; jedes Siegel fügt +0,4 bis "
             "+0,6 hinzu (bis x8,75 auf Held mit allen fünf Siegeln). Gesparte Rubine folgen derselben Idee: Leicht "
             "bringt nie mehr als Normal, und jedes Siegel bringt mehr.",
@@ -460,8 +458,7 @@ T_MORE = {
             "jefes sueltan un cofre grande.",
             "Algunos objetos acompañan a **dos armas**, pero un objeto sirve **solo para una fusión por partida**: se lo "
             "lleva la primera arma lista; si ambas lo están a la vez, el cofre te deja elegir cuál evoluciona. "
-            "Al subir de nivel, un arma nueva cuyo objeto ya necesita un arma tuya muestra una banda naranja "
-            "«Misma fusión que…».",
+            "Al subir de nivel, los objetos de fusión posibles van separados por «o»: un arma solo se fusiona con uno de ellos. Un objeto que quieren dos de tus armas lleva un marco naranja (etiqueta «Solo una fusión»), uno ya usado sale en gris («Ya usado»). Si tienes un arma y el objeto de su **fusión definitiva**, esta va siempre primero: el arma espera ese objeto y ninguna otra arma lo toma («Definitiva primero»).",
         ],
         drops_h="Lo que hay en el suelo",
         drops=[
@@ -506,8 +503,7 @@ T_MORE = {
         weapons_h="Armas",
         passives_h="Objetos",
         evos_h="Evoluciones",
-        evos_intro="Un arma a **nivel 5** más su objeto compañero al **nivel máximo**: el siguiente cofre la hace evolucionar. "
-                   "En las cartas de nivel, un compañero que ya tienes muestra su nivel (por ejemplo «Guante de poder 3/4»).",
+        evos_intro="Un arma a **nivel 5** más su objeto compañero al **nivel máximo**: el siguiente cofre la hace evolucionar. En las cartas de nivel, un compañero que ya tienes muestra sus puntos de nivel junto a su icono.",
         evos_cols=("Arma", "Objeto", "Evolución"),
         ch_chars="6. Personajes",
         chars_intro="Cada personaje tiene puntos fuertes, puntos débiles y un arma inicial. Los demás se desbloquean "
@@ -560,6 +556,7 @@ T_MORE = {
             "Cada partida, ganada o perdida, recibe una puntuación:",
             "**10 puntos** por enemigo derrotado, **10 puntos** por segundo sobrevivido, **1.000 puntos** por jefe y "
             "**5.000 puntos** por una victoria, todo multiplicado por la **dificultad** y los **Sellos de Ganon** activos.",
+            "Cuando aparece el **jefe final**, los enemigos derrotados y el tiempo dejan de contar: vencerlo rápido da un **bono** de +50 % en menos de 5 segundos, 4 % menos cada 5 segundos, nada después de 1 minuto.",
             "Multiplicador: x0,6 en Fácil, x1 en Normal, x1,6 en Difícil, x2,5 en Héroe; cada Sello añade de +0,4 a "
             "+0,6 (hasta x8,75 en Héroe con los cinco Sellos). Las rupias ahorradas siguen la misma idea: Fácil nunca da "
             "más que Normal, y cada Sello da más.",
@@ -766,8 +763,7 @@ T_MORE = {
             "leggendaria. I boss lasciano un grande scrigno.",
             "Alcuni oggetti accompagnano **due armi**, ma un oggetto serve **una sola fusione per partita**: lo prende "
             "la prima arma pronta; se lo sono entrambe insieme, lo scrigno ti lascia scegliere quale evolve. "
-            "Al passaggio di livello, un'arma nuova il cui oggetto serve già a una tua arma mostra una fascia "
-            "arancione «Stessa fusione di…».",
+            "Al passaggio di livello, gli oggetti di fusione possibili sono separati da «o»: un'arma si fonde con uno solo di essi. Un oggetto che serve a due tue armi ha una cornice arancione (etichetta «Una sola fusione»), uno già usato è grigio («Già usato»). Se hai un'arma e l'oggetto della sua **fusione suprema**, questa viene sempre prima: l'arma aspetta quell'oggetto e nessun'altra arma lo prende («Prima la suprema»).",
         ],
         drops_h="Cosa c'è per terra",
         drops=[
@@ -812,9 +808,7 @@ T_MORE = {
         weapons_h="Armi",
         passives_h="Oggetti",
         evos_h="Evoluzioni",
-        evos_intro="Un'arma al **livello 5** più il suo oggetto compagno al **livello massimo**: il prossimo scrigno la fa "
-                   "evolvere. Sulle carte di livello, un compagno che possiedi mostra il suo livello (per esempio "
-                   "«Guanto del potere 3/4»).",
+        evos_intro="Un'arma al **livello 5** più il suo oggetto compagno al **livello massimo**: il prossimo scrigno la fa evolvere. Sulle carte di livello, un compagno che possiedi mostra i suoi punti di livello accanto all'icona.",
         evos_cols=("Arma", "Oggetto", "Evoluzione"),
         ch_chars="6. Personaggi",
         chars_intro="Ogni personaggio ha punti di forza, punti deboli e un'arma iniziale. Gli altri si sbloccano giocando. "
@@ -867,6 +861,7 @@ T_MORE = {
             "Ogni partita, vinta o persa, riceve un punteggio:",
             "**10 punti** per nemico sconfitto, **10 punti** per secondo di sopravvivenza, **1.000 punti** per boss e "
             "**5.000 punti** per una vittoria, il tutto moltiplicato per la **difficoltà** e i **Sigilli di Ganon** attivi.",
+            "Quando appare il **boss finale**, i nemici sconfitti e il tempo non contano più: batterlo in fretta dà un **bonus** del +50 % sotto i 5 secondi, il 4 % in meno ogni 5 secondi, niente dopo 1 minuto.",
             "Moltiplicatore: x0,6 in Facile, x1 in Normale, x1,6 in Difficile, x2,5 in Eroe; ogni Sigillo aggiunge da "
             "+0,4 a +0,6 (fino a x8,75 in Eroe con tutti e cinque i Sigilli). Le rupie messe da parte seguono la "
             "stessa idea: Facile non dà mai più di Normale, e ogni Sigillo dà di più.",
@@ -1072,8 +1067,7 @@ T_MORE = {
             "baú grande.",
             "Alguns itens combinam com **duas armas**, mas um item serve **só para uma fusão por partida**: fica com a "
             "primeira arma pronta; se as duas ficarem prontas ao mesmo tempo, o baú deixa você escolher qual evolui. "
-            "Ao subir de nível, uma arma nova cujo item já é usado por uma arma sua mostra uma faixa laranja "
-            "«Mesma fusão que…».",
+            "Ao subir de nível, os itens de fusão possíveis vêm separados por «ou»: uma arma só se funde com um deles. Um item que duas armas suas querem ganha uma moldura laranja (etiqueta «Só uma fusão»), um item já usado fica cinza («Já usado»). Se você tem uma arma e o item da sua **fusão suprema**, ela vem sempre primeiro: a arma espera esse item e nenhuma outra arma o pega («Suprema primeiro»).",
         ],
         drops_h="O que fica no chão",
         drops=[
@@ -1118,8 +1112,7 @@ T_MORE = {
         weapons_h="Armas",
         passives_h="Itens",
         evos_h="Evoluções",
-        evos_intro="Uma arma no **nível 5** mais seu item parceiro no **nível máximo**: o próximo baú a faz evoluir. Nas "
-                   "cartas de nível, um parceiro que você tem mostra o nível dele (por exemplo “Luva de poder 3/4”).",
+        evos_intro="Uma arma no **nível 5** mais seu item parceiro no **nível máximo**: o próximo baú a faz evoluir. Nas cartas de nível, um parceiro que você tem mostra seus pontos de nível ao lado do ícone.",
         evos_cols=("Arma", "Item", "Evolução"),
         ch_chars="6. Personagens",
         chars_intro="Cada personagem tem pontos fortes, pontos fracos e uma arma inicial. Os outros são desbloqueados "
@@ -1170,6 +1163,7 @@ T_MORE = {
             "Cada partida, vencida ou perdida, recebe uma pontuação:",
             "**10 pontos** por inimigo derrotado, **10 pontos** por segundo sobrevivido, **1.000 pontos** por chefe e "
             "**5.000 pontos** por vitória, tudo multiplicado pela **dificuldade** e pelos **Selos de Ganon** ativos.",
+            "Quando o **chefe final** aparece, inimigos derrotados e tempo deixam de contar: vencê-lo rápido dá um **bônus** de +50% em menos de 5 segundos, 4% a menos a cada 5 segundos, nada depois de 1 minuto.",
             "Multiplicador: x0,6 no Fácil, x1 no Normal, x1,6 no Difícil, x2,5 no Herói; cada Selo soma de +0,4 a +0,6 "
             "(até x8,75 no Herói com os cinco Selos). As rupias guardadas seguem a mesma ideia: o Fácil nunca rende "
             "mais que o Normal, e cada Selo rende mais.",
@@ -1369,8 +1363,7 @@ T_MORE = {
             "レベルのパートナーアイテムがそろうと、伝説の姿に変わります。ボスは大きな宝箱を落とします。",
             "**2つの武器**と組めるアイテムもありますが、1つのアイテムが使えるのは**1回のプレイで1つの合成だけ**です。"
             "先に準備ができた武器が使います。両方同時なら、宝箱でどちらを進化させるか選べます。"
-            "レベルアップのとき、持っている武器と同じアイテムを使う新しい武器には、オレンジの帯"
-            "「…と おなじ がったい」が出ます。",
+            "レベルアップのとき、合成できるアイテムは「か」でつながっています:武器が合成できるのはどれか1つだけです。2つの武器が使いたいアイテムはオレンジのわく(「がったいは ひとつ」)、もう使われたアイテムは灰色(「つかわれた」)になります。武器と、その**究極の合成**のアイテムを持っていると、究極の合成がいつも先です:武器はそのアイテムを待ち、ほかの武器はそれを使いません(「きゅうきょくが さき」)。",
         ],
         drops_h="じめんに おちている もの",
         drops=[
@@ -1411,8 +1404,7 @@ T_MORE = {
         weapons_h="ぶき",
         passives_h="アイテム",
         evos_h="しんか",
-        evos_intro="**レベル5**の武器と、**最大レベル**のパートナーアイテム:次の宝箱で進化します。レベルアップのカードでは、"
-                   "持っているパートナーのレベルが表示されます(たとえば「パワーグローブ 3/4」)。",
+        evos_intro="**レベル5**の武器と、**最大レベル**のパートナーアイテム:次の宝箱で進化します。レベルアップのカードでは、持っているパートナーのアイコンの横にレベルの点が表示されます。",
         evos_cols=("ぶき", "アイテム", "しんか"),
         ch_chars="6. キャラクター",
         chars_intro="キャラクターには、それぞれ長所、短所、最初の武器があります。ほかのキャラクターは遊ぶうちに解放され"
@@ -1461,6 +1453,7 @@ T_MORE = {
             "クリアしても負けても、プレイごとにスコアがつきます:",
             "たおした敵1体につき**10点**、生きのびた1秒につき**10点**、ボス1体につき**1,000点**、クリアで**5,000点**。"
             "すべてに**むずかしさ**と、使っている**ガノンの封印**の倍率がかかります。",
+            "**最後のボス**が出たら、たおした敵と時間はもう数えません。ボスを早くたおすと**ボーナス**:5秒未満で+50%、5秒ごとに4%ずつ減り、1分をこえるとなし。",
             "倍率:やさしい x0.6、ふつう x1、むずかしい x1.6、ゆうしゃ x2.5。封印1つごとに +0.4〜+0.6 (ゆうしゃで"
             "封印5つすべてなら最大 x8.75)。ためるルピーも同じ考え方です:やさしいが ふつうより多くもらえることは"
             "なく、封印はどれも多くもらえます。",

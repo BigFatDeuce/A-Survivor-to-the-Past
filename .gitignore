@@ -34,7 +34,7 @@ Thumbs.db
 desktop.ini
 
 # Cache local de wrangler (contient des informations de compte)
-/.wrangler/
+.wrangler/
 
 # Paquets publies
 /dist/

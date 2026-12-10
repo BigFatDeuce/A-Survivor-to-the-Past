@@ -80,3 +80,7 @@ CREATE TABLE IF NOT EXISTS daily (
 );
 CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, score DESC, created ASC);
 CREATE INDEX IF NOT EXISTS daily_key ON daily (key_hash, claimed);
+-- 1.1.3 : offrande (titre) de chaque pseudo, gardee pour tous ses scores (migrations/0113_titles.sql)
+CREATE TABLE IF NOT EXISTS titles (name TEXT PRIMARY KEY, title INTEGER NOT NULL);
+-- 1.1.4 : proprietaires des pseudos (migrations/0114_names.sql)
+CREATE TABLE IF NOT EXISTS names (name TEXT NOT NULL, key_hash TEXT NOT NULL, PRIMARY KEY (name, key_hash));

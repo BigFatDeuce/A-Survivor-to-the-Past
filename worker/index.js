@@ -24,7 +24,7 @@
 //   npx wrangler d1 execute astp-scores --remote --command "DELETE FROM scores WHERE id = 123"
 import { coop } from "./room.js";
 import { save } from "./save.js";
-import { daily, forgetDaily, hex, sha, KEY_RE } from "./daily.js";
+import { daily, forgetDaily, hex, sha, saveTitle, ownName, KEY_RE } from "./daily.js";
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -141,7 +141,13 @@ function multAllowed(mult, difficulty, env) {
 /// (en centiemes, calcul entier ; poids 1 pour les versions qui ne l'envoient pas).
 function expectedScore(s) {
   const kwc = s.kw === undefined ? 100 : Math.round(Math.max(0, s.kw) * 100);
-  const base = Math.floor((s.kills * kwc) / 10) + Math.floor(Math.max(0, s.time)) * 10 + s.bosses * 1000 + (s.won ? 5000 : 0);
+  // 1.1.4 : boss final apparu : ennemis et temps a son apparition (bk, bt), bonus de vitesse en % (fast)
+  const boss = s.bk !== undefined;
+  const kills = boss ? s.bk : s.kills;
+  const time = boss ? s.bt : s.time;
+  const fast = boss ? s.fast : 0;
+  let base = Math.floor((kills * kwc) / 10) + Math.floor(Math.max(0, time)) * 10 + s.bosses * 1000 + (s.won ? 5000 : 0);
+  base = Math.floor((base * (100 + fast)) / 100);
   return Math.round(base * Math.max(0, s.mult));
 }
 
@@ -206,6 +212,14 @@ function check(s, env) {
   if (s.title !== undefined && (!int(s.title) || s.title < 0 || s.title > 3)) return "bad_request";
   if (s.kw !== undefined && !num(s.kw)) return "bad_request";
   if (s.kw === undefined && cmpVersion(s.version, KW_AFTER) > 0) return "bad_request";
+  // 1.1.4 : boss final (bk, bt, fast) : les trois ensemble ; bonus de 50 % a 6 %, de 4 en 4, ou 0
+  const bossKeys = [s.bk, s.bt, s.fast].filter((v) => v !== undefined).length;
+  if (bossKeys !== 0 && bossKeys !== 3) return "bad_request";
+  if (bossKeys === 3) {
+    if (!int(s.bk) || !num(s.bt) || !int(s.fast)) return "bad_request";
+    if (s.bk < 0 || s.bk > s.kills || s.bt < 1 || s.bt > s.time + 0.01) return "implausible";
+    if (s.fast !== 0 && (s.fast < 6 || s.fast > 50 || (50 - s.fast) % 4 !== 0)) return "implausible";
+  }
   // limites larges : une partie dure au plus 2 h ; 60 ennemis par seconde en moyenne au plus
   if (s.time < 1 || s.time > 7200) return "implausible";
   if (s.kills < 0 || s.kills > s.time * 60 * players) return "implausible";
@@ -235,10 +249,13 @@ async function board(request, env, url) {
   const hit = await cache.match(key);
   if (hit) return hit;
   const rows = await env.DB.prepare(
-    `SELECT name, score, character, time, kills, won, difficulty, title FROM (
+    `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty,
+            CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
+     FROM (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
        FROM scores WHERE map = ?1 AND players = ?2
-     ) WHERE rn = 1 ORDER BY score DESC, created ASC LIMIT 100`
+     ) x LEFT JOIN titles t ON t.name = lower(x.name)
+     WHERE x.rn = 1 ORDER BY x.score DESC, x.created ASC LIMIT 100`
   ).bind(map, players).all();
   const scores = rows.results.map((r, i) => ({
     rank: i + 1,
@@ -299,6 +316,7 @@ async function submit(request, env) {
   // solo : cle du joueur (creee au premier envoi), pour renommer ses parties avec son profil
   const key = players === 1 ? s.key || hex(crypto.getRandomValues(new Uint8Array(16))) : "";
   const kh = key ? await sha(key) : "";
+  if (kh && !(await ownName(db, name, kh))) return refuse("name_taken", 409);
   // Partie qui ne resterait pas (le pseudo a deja KEEP_PER_NAME parties au moins aussi bonnes) :
   // rien n'est ecrit. Avant, elle etait inseree puis effacee aussitot, donc jamais comptee par la
   // limite d'envois : des envois sans fin de parties faibles faisaient autant d'ecritures en base.
@@ -306,7 +324,8 @@ async function submit(request, env) {
     .prepare(`SELECT COUNT(*) AS n FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score >= ?3 AND players = ?4`)
     .bind(s.map, name, s.score, players)
     .first();
-  if ((kept?.n || 0) < KEEP_PER_NAME) await db.batch([
+  const writes = players === 1 && s.title > 0 ? [saveTitle(db, name, s.title)] : [];
+  if ((kept?.n || 0) < KEEP_PER_NAME) writes.push(
     db
       .prepare(
         `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash)
@@ -325,7 +344,8 @@ async function submit(request, env) {
       .bind(s.map, name, KEEP_PER_NAME, players),
     // empreintes d'adresse effacees au bout de 30 jours
     db.prepare(`UPDATE scores SET ip = '' WHERE ip != '' AND created < ?1`).bind(now - 30 * 86400),
-  ]);
+  );
+  if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
   const better = await db
     .prepare(
@@ -365,10 +385,23 @@ async function rename(request, env) {
   if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
   const kh = await sha(b.key);
   const name = b.name.trim();
+  if (!(await ownName(db, name, kh))) return refuse("name_taken", 409);
   const maps = await db.prepare(`SELECT DISTINCT map FROM scores WHERE key_hash = ?1 AND players = 1`).bind(kh).all();
   await db.batch([
+    // l'offrande suit le joueur sous son nouveau nom
+    db
+      .prepare(
+        `INSERT INTO titles (name, title)
+         SELECT lower(?2), max(title) FROM titles
+         WHERE name IN (SELECT lower(name) FROM scores WHERE key_hash = ?1 UNION SELECT lower(name) FROM daily WHERE key_hash = ?1)
+         HAVING max(title) IS NOT NULL
+         ON CONFLICT (name) DO UPDATE SET title = max(title, excluded.title)`
+      )
+      .bind(kh, name),
     db.prepare(`UPDATE scores SET name = ?2 WHERE key_hash = ?1 AND players = 1`).bind(kh, name),
     db.prepare(`UPDATE daily SET name = ?2 WHERE key_hash = ?1`).bind(kh, name),
+    // l'ancien pseudo est libere (les autres appareils non lies qui le portent le gardent)
+    db.prepare(`DELETE FROM names WHERE key_hash = ?1 AND name != lower(?2)`).bind(kh, name),
   ]);
   await Promise.all(maps.results.map((r) => caches.default.delete(boardKey(r.map, 1))));
   await forgetDaily(now);

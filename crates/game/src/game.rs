@@ -719,7 +719,11 @@ impl Game {
                 g.profile.wardrobe.extend(all);
                 g.char_select()
             }
-            Some("victory") => State::Victory { t: 3.0, sel: 0 },
+            Some("victory") => {
+                g.world.final_at = Some((540.0, 0));
+                g.world.final_down = Some(572.0);
+                State::Victory { t: 3.0, sel: 0 }
+            }
             // fiche de la Collection (captures) : card_<arme ou objet>, beast_<ennemi>, buy_<ennemi> (question
             // d'achat de sa figurine)
             Some(m) if m.starts_with("card_") || m.starts_with("beast_") || m.starts_with("buy_") => {
@@ -753,6 +757,45 @@ impl Game {
                 let extra: &[&str] = if m == "levelup_keg" { &["bomb_bag", "lamp"] } else { &["quiver", "lamp"] };
                 offers.extend(extra.iter().filter_map(|id| c.passive_index(id)).map(Offer::NewPassive));
                 State::LevelUp { offers, sel: 1, t: 1.0 }
+            }
+            // 1.1.4, captures : objet de fusion vise par deux armes possedees (epee et bombes), puis deja pris
+            Some(m @ ("levelup_share" | "levelup_taken" | "levelup_prio")) => {
+                let c = g.world.content.clone();
+                g.world.locked_weapons.clear();
+                g.profile.weapons.extend(c.weapon_ids.iter().cloned());
+                let mut offers = Vec::new();
+                let own = |g: &mut Game, id: &str| {
+                    if let Some(k) = c.weapon_index(id) {
+                        if g.world.weapon_level(k).is_none() {
+                            g.world.add_weapon(k);
+                        }
+                        g.world.apply_offer(Offer::UpgradeWeapon(k));
+                    }
+                };
+                if m == "levelup_prio" {
+                    // epee et Bouclier miroir en main : la Master Sword passe avant l'Epee du chevalier
+                    own(&mut g, "sword");
+                    if let Some(p) = c.passive_index("mirror_shield") {
+                        g.world.apply_offer(Offer::NewPassive(p));
+                    }
+                    offers.extend(c.passive_index("heart_container").map(Offer::NewPassive));
+                    offers.extend(c.weapon_index("sword").map(Offer::UpgradeWeapon));
+                    offers.extend(c.passive_index("lamp").map(Offer::NewPassive));
+                } else if m == "levelup_share" {
+                    own(&mut g, "sword");
+                    own(&mut g, "bombs");
+                    offers.extend(c.passive_index("mirror_shield").map(Offer::NewPassive));
+                    offers.extend(["bombs", "sword"].iter().filter_map(|id| c.weapon_index(id)).map(Offer::UpgradeWeapon));
+                } else {
+                    own(&mut g, "sword");
+                    own(&mut g, "super_bomb");
+                    own(&mut g, "slingshot");
+                    g.world.used_partners.extend(c.passive_index("mirror_shield"));
+                    offers.extend(c.weapon_index("sword").map(Offer::UpgradeWeapon));
+                    offers.extend(c.weapon_index("bow").map(Offer::NewWeapon));
+                    offers.extend(c.passive_index("heart_container").map(Offer::NewPassive));
+                }
+                State::LevelUp { offers, sel: 0, t: 1.0 }
             }
             // objets dont un partenaire de fusion n'est pas encore debloque : « ??? » (captures)
             Some("levelup_locked") => {
@@ -1267,13 +1310,15 @@ impl Game {
             self.profile.save(root);
             return banked;
         }
+        // 1.1.4 : boss final apparu : le score s'arrete a son apparition, un bonus recompense sa chute rapide
+        let boss = w.final_at.map(|(t, k)| (k, t, w.final_down.map_or(0, |d| profiles::speed_bonus(d - t))));
         let rec = match self.coop_rules {
             None => {
                 let rules = self.daily.as_ref().map_or(&self.profile, |d| &d.rules);
                 let mult = self.meta.score_mult(rules);
                 let kw = Some(self.meta.kill_weight(rules));
                 ScoreRecord {
-                    score: profiles::score(w.player.kills, w.time, self.run_bosses, won, mult, kw),
+                    score: profiles::score(w.player.kills, w.time, self.run_bosses, won, mult, kw, boss),
                     time: w.time,
                     kills: w.player.kills,
                     level: w.player.level,
@@ -1283,6 +1328,7 @@ impl Game {
                     difficulty: rules.difficulty,
                     mult,
                     kw,
+                    boss,
                     version: title::VERSION.to_string(),
                     published: false,
                     team: Vec::new(),
@@ -1297,7 +1343,7 @@ impl Game {
                 };
                 let kills = heroes.iter().map(|p| p.kills).sum();
                 ScoreRecord {
-                    score: profiles::score(kills, w.time, self.run_bosses, won, r.score, Some(r.kw)),
+                    score: profiles::score(kills, w.time, self.run_bosses, won, r.score, Some(r.kw), boss),
                     time: w.time,
                     kills,
                     level: heroes.iter().map(|p| p.level).max().unwrap_or(1),
@@ -1307,6 +1353,7 @@ impl Game {
                     difficulty: r.difficulty,
                     mult: r.score,
                     kw: Some(r.kw),
+                    boss,
                     version: title::VERSION.to_string(),
                     published: false,
                     team: self.coop_names.clone(),
@@ -3386,7 +3433,12 @@ impl Game {
                     self.profile.named_online = std::mem::take(&mut self.rename_name);
                     self.profile.save(&ctx.root);
                 }
-                other => log::info!("renommage en ligne refuse : {other:?}"),
+                other => {
+                    log::info!("renommage en ligne refuse : {other:?}");
+                    if matches!(&other, Ok(rep) if rep.error.as_deref() == Some("name_taken")) {
+                        self.title_note = (self.lang.get("ui.net.name_taken").to_string(), 8.0);
+                    }
+                }
             }
         }
     }
@@ -3417,6 +3469,7 @@ impl Game {
                     let key = match e.as_str() {
                         "daily_over" => "ui.daily_over",
                         "bad_name" => "ui.net.bad_name",
+                        "name_taken" => "ui.net.name_taken",
                         "rate_limited" => "ui.net.rate_limited",
                         "old_version" => "ui.net.old_version",
                         _ => "ui.daily_failed",
@@ -3462,6 +3515,9 @@ impl Game {
             difficulty: rec.difficulty,
             mult: rec.mult,
             kw: rec.kw,
+            bk: rec.boss.map(|b| b.0),
+            bt: rec.boss.map(|b| b.1),
+            fast: rec.boss.map(|b| b.2),
             title: if rec.team.is_empty() { self.profile.title } else { 0 },
             players: rec.team.len().max(1),
             team: rec.team.clone(),
@@ -3491,6 +3547,7 @@ impl Game {
             NetStatus::Failed(e) => {
                 let key = match e.as_str() {
                     "bad_name" => "ui.net.bad_name",
+                    "name_taken" => "ui.net.name_taken",
                     "implausible" => "ui.net.implausible",
                     "rate_limited" => "ui.net.rate_limited",
                     "duplicate" => "ui.already_published",

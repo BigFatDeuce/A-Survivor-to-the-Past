@@ -15,6 +15,21 @@ const run = (o = {}) => {
 };
 
 test("partie normale acceptee", () => assert.equal(check(run(), env), null));
+test("1.1.4 : score arrete a l'apparition du boss final, bonus de vitesse", () => {
+  // meme calcul que le jeu (profile.rs, score_formula)
+  assert.equal(expectedScore({ kills: 1400, time: 600, bosses: 2, won: true, mult: 2, bk: 1000, bt: 540, fast: 50 }), (10000 + 5400 + 2000 + 5000) * 3);
+  assert.equal(check(run({ bk: 2000, bt: 540.2, fast: 26 }), env), null);
+  assert.equal(check(run({ bk: 2000, bt: 540.2, fast: 0 }), env), null);
+  assert.equal(check(run({ bk: 2000, bt: 540.2, fast: 27 }), env), "implausible");
+  assert.equal(check(run({ bk: 2000, bt: 540.2, fast: 54 }), env), "implausible");
+  assert.equal(check(run({ bk: 2401, bt: 540.2, fast: 6 }), env), "implausible");
+  assert.equal(check(run({ bk: 2000, bt: 540.2 }), env), "bad_request");
+  // score calcule sans tenir compte du boss : refuse
+  const s = run({ bk: 2000, bt: 540.2, fast: 50 });
+  s.score = expectedScore({ ...s, bk: undefined, bt: undefined, fast: undefined });
+  assert.equal(check(s, env), "implausible");
+});
+
 test("score falsifie refuse", () => assert.equal(check(run({ score: 99999999 }), env), "implausible"));
 test("score du jeu (f32) accepte", () => {
   // le jeu calcule avec un multiplicateur f32 : 1.35f32 = 1.35000002384...

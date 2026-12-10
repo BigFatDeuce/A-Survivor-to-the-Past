@@ -949,6 +949,72 @@ mod tests {
     }
 
     #[test]
+    fn ultimate_fusion_goes_first() {
+        use sim::upgrades::Offer;
+        let c = content();
+        let max = |w: &mut World, o: Offer| {
+            for _ in 0..12 {
+                w.apply_offer(o);
+            }
+        };
+        let id = |s: &str| c.weapon_index(s).unwrap();
+        let pid = |s: &str| c.passive_index(s).unwrap();
+        // sans l'arme de depart (l'epee de Link garderait le bouclier pour la Master Sword)
+        let fresh = || {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+            w.locked_weapons.clear();
+            w.weapons.clear();
+            w
+        };
+        for bag in [false, true] {
+            let mut w = fresh();
+            w.add_weapon(id("bombs"));
+            max(&mut w, Offer::UpgradeWeapon(id("bombs")));
+            w.apply_offer(Offer::NewPassive(pid("mirror_shield")));
+            max(&mut w, Offer::UpgradePassive(pid("mirror_shield")));
+            if bag {
+                w.apply_offer(Offer::NewPassive(pid("bomb_bag")));
+            }
+            let ready = w.evolution_ready().map(|e| e.1);
+            if bag {
+                // Sac de bombes en main : les bombes attendent le Baril, le bouclier reste libre
+                assert_eq!(ready, None);
+                assert!(w.ultimate_first(id("bombs")));
+                max(&mut w, Offer::UpgradePassive(pid("bomb_bag")));
+                assert_eq!(w.evolution_ready().map(|e| e.1), Some(id("powder_keg")));
+            } else {
+                assert_eq!(ready, Some(id("super_bomb")));
+            }
+        }
+        // epee et Bouclier miroir en main : le bouclier est garde pour la Master Sword, meme sans Sac de bombes
+        let mut w = fresh();
+        w.add_weapon(id("bombs"));
+        max(&mut w, Offer::UpgradeWeapon(id("bombs")));
+        w.apply_offer(Offer::NewPassive(pid("mirror_shield")));
+        max(&mut w, Offer::UpgradePassive(pid("mirror_shield")));
+        assert_eq!(w.evolution_ready().map(|e| e.1), Some(id("super_bomb")), "sans epee : la Super bombe");
+        w.add_weapon(id("sword"));
+        assert_eq!(w.evolution_ready().map(|e| e.1), None, "epee en main : le bouclier attend la Master Sword");
+        let slot = w.weapons.iter().position(|x| x.id == id("sword")).unwrap();
+        max(&mut w, Offer::UpgradeWeapon(id("sword")));
+        assert_eq!(w.evolution_ready(), Some((slot, id("master_sword"))));
+    }
+
+    #[test]
+    fn last_rupees_collected_before_portal() {
+        let c = content();
+        let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+        w.spawning = false;
+        let far = w.player.pos + engine::Vec2::new(300.0, 0.0);
+        w.pickups.spawn(PickupKind::RupeeRed, 20, far, engine::Vec2::ZERO, 0.0);
+        w.portal_pending = Some((far, World::PORTAL_DELAY));
+        while w.portal.is_none() {
+            w.tick(&sim::PlayerInput::default());
+        }
+        assert!(!(0..w.pickups.len()).any(|i| w.pickups.kind[i].is_rupee()), "rubis ramasses avant la porte");
+    }
+
+    #[test]
     fn bobomb_clears_screen_but_not_bosses() {
         let c = content();
         let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
@@ -1160,7 +1226,7 @@ mod tests {
         use sim::upgrades::Offer;
         let c = content();
         let id = |s: &str| c.weapon_index(s).unwrap();
-        let (sword, bombs, master, combat, sbomb) = (id("sword"), id("bombs"), id("master_sword"), id("combat_sword"), id("super_bomb"));
+        let (sword, bombs, master) = (id("sword"), id("bombs"), id("master_sword"));
         let max_all = |w: &mut World, passives: &[&str]| {
             for wid in [sword, bombs] {
                 if w.weapon_level(wid).is_none() {
@@ -1178,28 +1244,16 @@ mod tests {
                 }
             }
         };
-        for pick_bombs in [false, true] {
-            let mut w = World::new(c.clone(), "link", "hyrule_field", 5);
-            w.spawning = false;
-            max_all(&mut w, &["mirror_shield", "heart_container"]);
-            let mut ch: Vec<u16> = w.evolution_choices().into_iter().map(|e| e.1).collect();
-            ch.sort();
-            let mut want = vec![master, sbomb];
-            want.sort();
-            assert_eq!(ch, want, "le bouclier miroir : Master Sword ou Super Bombe");
-            let slot = w.weapons.iter().position(|s| s.id == if pick_bombs { bombs } else { sword }).unwrap();
-            let r = w.open_chest_choice(false, Some(slot)).evolution;
-            if pick_bombs {
-                assert_eq!(r, Some((bombs, sbomb)));
-                // l'epee garde sa fusion normale avec le receptacle
-                assert_eq!(w.evolution_choices_all().into_iter().map(|e| e.1).collect::<Vec<_>>(), [combat]);
-                let offers = w.roll_offers();
-                assert!(!offers.contains(&Offer::Evolve(master)), "{offers:?}");
-            } else {
-                assert_eq!(r, Some((sword, master)));
-                assert!(w.evolution_choices_all().is_empty(), "plus rien : bouclier pris, epee deja fusionnee");
-            }
-        }
+        // 1.1.4 : epee et bouclier en main, la fusion ultime passe toujours d'abord : pas de choix, la Master
+        // Sword prend le bouclier (la Super bombe l'attendait)
+        let mut w = World::new(c.clone(), "link", "hyrule_field", 5);
+        w.spawning = false;
+        max_all(&mut w, &["mirror_shield", "heart_container"]);
+        let ch: Vec<u16> = w.evolution_choices().into_iter().map(|e| e.1).collect();
+        assert_eq!(ch, [master], "le bouclier miroir est garde pour la Master Sword");
+        let r = w.open_chest_choice(false, None).evolution;
+        assert_eq!(r, Some((sword, master)));
+        assert!(w.evolution_choices_all().is_empty(), "plus rien : bouclier pris, epee deja fusionnee");
     }
 
     #[test]

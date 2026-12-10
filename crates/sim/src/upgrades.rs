@@ -405,6 +405,35 @@ impl World {
         !self.used_partners.contains(&pid)
     }
 
+    /// 1.1.4 : objet de la fusion ultime de l'arme `k` en main (pas encore utilise) : sa fusion normale
+    /// attend, sans prendre son objet (Sac de bombes en main : le Bouclier miroir reste pour la Master Sword).
+    pub fn ultimate_first(&self, k: u16) -> bool {
+        let c = &self.content;
+        let Some(u) = c.weapons[k as usize].ultimate.as_ref() else { return false };
+        self.recipes_of(k).iter().any(|e| e.into == u.into)
+            && c.passive_index(&u.passive).is_some_and(|p| self.partner_free(p) && self.passive_level(p).is_some())
+    }
+
+    /// 1.1.4 : l'objet `pid` est celui de la fusion ultime d'une autre arme possedee (`k` exclue) : il lui est
+    /// garde (epee et Bouclier miroir en main : la Super bombe ne prend pas le bouclier).
+    pub fn kept_for_ultimate(&self, k: u16, pid: u16) -> bool {
+        let c = &self.content;
+        self.weapons.iter().any(|w| {
+            w.id != k
+                && c.weapons[w.id as usize].ultimate.as_ref().is_some_and(|u| {
+                    c.passive_index(&u.passive) == Some(pid) && self.recipes_of(w.id).iter().any(|e| e.into == u.into)
+                })
+        })
+    }
+
+    /// Normale (pas ultime) fusion de l'arme `k` avec l'objet `pid` en attente : la fusion ultime passe toujours
+    /// d'abord quand ses objets sont pris (celle de cette arme, ou une autre arme qui veut cet objet).
+    pub fn fusion_waits(&self, k: u16, pid: u16) -> bool {
+        let c = &self.content;
+        let ultimate = c.weapons[k as usize].ultimate.as_ref().is_some_and(|u| c.passive_index(&u.passive) == Some(pid));
+        !ultimate && (self.ultimate_first(k) || self.kept_for_ultimate(k, pid))
+    }
+
     /// Evolution possible : (emplacement, arme evoluee). Retour 0.6.1 : l'arme ET son objet
     /// partenaire doivent etre tous deux au niveau maximal.
     pub fn evolution_ready(&self) -> Option<(usize, u16)> {
@@ -438,6 +467,9 @@ impl World {
             recipes.reverse();
             for evo in recipes {
                 let Some(pid) = c.passive_index(&evo.passive) else { continue };
+                if self.fusion_waits(w.id, pid) {
+                    continue;
+                }
                 // un objet partenaire ne sert qu'a une seule fusion par partie
                 if self.used_partners.contains(&pid) {
                     continue;

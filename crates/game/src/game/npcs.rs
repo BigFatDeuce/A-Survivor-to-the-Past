@@ -238,6 +238,8 @@ impl Game {
             keep: false,
             fusion: 0,
             clash: String::new(),
+            note: String::new(),
+            prio: false,
         });
         let sub = lang.get("ui.witch.sub").replace("{n}", &rupees.to_string());
         menus::draw_cards(list, ctx, &self.vis, lang, (lang.get("ui.witch.title"), &sub, WITCH), &infos, sel, t);
