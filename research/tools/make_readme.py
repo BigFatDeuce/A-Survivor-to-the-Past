@@ -53,7 +53,7 @@ T = {
         high_h='Highlights',
         high=[
             '**10 stages** from Hyrule Field to the Pyramid of Power, each with its own weather, music, mid-boss and boss — up to Agahnim and Ganon',
-            '**375 playable characters** across six universes, unlocked through feats or bought with red rupees',
+            '**376 playable characters** across six universes, unlocked through feats or bought with red rupees',
             '**19 weapons**, the **Master Sword** and **14 passive items**, with their **fusions**',
             "**Progression between runs**: Kakariko shop, Great Fairy blessings, relics, 4 difficulties and Ganon's seals",
             '**Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op',
@@ -71,7 +71,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
         feat_h="Features",
         feats=[
             "**10 stages** in the order of the original game — Hyrule Field, Desert of Mystery, Death Mountain, Hyrule Castle, Palace of Darkness, Swamp, Lost Woods, Thieves' Town, Frozen Lake and the Pyramid of Power — each with its own weather, music, mid-boss and final boss, up to Agahnim and Ganon",
-            "**375 playable characters** in six universes — the hand-made cast (Link, Minish Link, Sonic, Zelda, Mario, Vivi, the *Clair Obscur: Expedition 33* party, Ganondorf, the very last one...) and more than 300 sprites from the *A Link to the Past Randomizer* community, each with its authors credited and up to four colors (blue mail, red mail, bunny). Some are unlocked by feats (enemies, bosses, levels, stages), others are bought with red rupees — each with strengths, weaknesses and a starting weapon",
+            "**376 playable characters** in six universes — the hand-made cast (Link, Minish Link, Sonic, Zelda, Mario, Vivi, the *Clair Obscur: Expedition 33* party, Ganondorf, the very last one...) and more than 300 sprites from the *A Link to the Past Randomizer* community, each with its authors credited and up to four colors (blue mail, red mail, bunny). Some are unlocked by feats (enemies, bosses, levels, stages), others are bought with red rupees — each with strengths, weaknesses and a starting weapon",
             'A rare **Bob-omb** that blows away every enemy on screen, and **breakable scenery** hiding rupees, hearts, fairies or the Ether medallion',
             'Random **encounters**: a wandering champion waits somewhere, an arrow shows the way — beat it for a blessing, a special weapon upgrade or a relic you keep if you win',
             "A **thief Boo** that steals your rupees bit by bit — catch it to get them back",
@@ -133,7 +133,7 @@ Rights holders: to have content removed, open an issue or contact us on [Discord
         high_h='Points forts',
         high=[
             "**10 stages** de la Plaine d'Hyrule à la Pyramide du Pouvoir, chacun avec sa météo, sa musique, son mini-boss et son boss — jusqu'à Agahnim et Ganon",
-            '**375 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges',
+            '**376 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges',
             "**19 armes**, l'**Épée de légende** et **14 objets passifs**, avec leurs **fusions**",
             '**Progression entre les parties** : boutique de Cocorico, bénédictions de la Grande Fée, reliques, 4 difficultés et sceaux de Ganon',
             '**Coop en ligne de 2 à 4 joueurs** et **classement mondial**, en solo et en coop',
@@ -151,7 +151,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
         feat_h="Contenu",
         feats=[
             "**10 stages** dans l'ordre du jeu d'origine — Plaine d'Hyrule, Désert du Mystère, Montagne de la Mort, Château d'Hyrule, Palais des Ténèbres, Grand Marais, Bois Perdus, Village des Voleurs, Lac gelé et Pyramide de la Puissance — chacun avec sa météo, sa musique, son boss intermédiaire et son boss final, jusqu'à Agahnim et Ganon",
-            "**375 personnages jouables** dans six univers — la troupe faite main (Link, Link Minish, Sonic, Zelda, Mario, Vivi, l'équipe de *Clair Obscur: Expedition 33*, Ganondorf, le tout dernier...) et plus de 300 sprites de la communauté du *A Link to the Past Randomizer*, chacun crédité à ses auteurs, avec jusqu'à quatre couleurs (cotte bleue, cotte rouge, lapin). Certains se débloquent par des exploits (ennemis, boss, niveaux, stages), d'autres s'achètent en rubis rouges — chacun avec ses forces, ses faiblesses et son arme de départ",
+            "**376 personnages jouables** dans six univers — la troupe faite main (Link, Link Minish, Sonic, Zelda, Mario, Vivi, l'équipe de *Clair Obscur: Expedition 33*, Ganondorf, le tout dernier...) et plus de 300 sprites de la communauté du *A Link to the Past Randomizer*, chacun crédité à ses auteurs, avec jusqu'à quatre couleurs (cotte bleue, cotte rouge, lapin). Certains se débloquent par des exploits (ennemis, boss, niveaux, stages), d'autres s'achètent en rubis rouges — chacun avec ses forces, ses faiblesses et son arme de départ",
             "Une **Bob-omb** rare qui souffle tous les ennemis à l'écran, et un **décor cassable** qui cache rubis, cœurs, fées ou médaillon d'Éther",
             "Des **rencontres** aléatoires : un champion errant attend quelque part, une flèche indique où aller — battez-le pour une bénédiction, une amélioration spéciale d'arme ou une relique gardée si vous gagnez",
             "Un **Boo voleur** qui vous vole peu à peu vos rubis — rattrapez-le pour les récupérer",
@@ -213,7 +213,7 @@ Ayants droit : pour faire retirer un contenu, ouvrez une issue ou contactez-nous
         high_h='Highlights',
         high=[
             '**10 Stages** von der Hyrule-Ebene bis zur Pyramide der Macht, jede mit eigenem Wetter, eigener Musik, Zwischenboss und Boss — bis zu Agahnim und Ganon',
-            '**375 spielbare Figuren** aus sechs Universen, freigeschaltet durch Erfolge oder mit roten Rubinen gekauft',
+            '**376 spielbare Figuren** aus sechs Universen, freigeschaltet durch Erfolge oder mit roten Rubinen gekauft',
             '**19 Waffen**, das **Master-Schwert** und **14 passive Gegenstände**, mit ihren **Fusionen**',
             '**Fortschritt zwischen den Läufen**: Laden in Kakariko, Segen der Großen Fee, Relikte, 4 Schwierigkeitsgrade und Ganons Siegel',
             '**Online-Koop für 2 bis 4 Spieler** und eine **Weltrangliste**, solo und im Koop',
@@ -231,7 +231,7 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
         feat_h="Inhalt",
         feats=[
             "**10 Stages** in der Reihenfolge des Originals — Hyrule-Ebene, Wüste der Mysterien, Todesberg, Schloss Hyrule, Palast der Finsternis, Sumpf, Verlorene Wälder, Diebesdorf, Gefrorener See und Pyramide der Macht — jede mit eigenem Wetter, eigener Musik, Zwischen- und Endboss, bis zu Agahnim und Ganon",
-            "**375 spielbare Figuren** in sechs Welten — die handgemachte Truppe (Link, Minish-Link, Sonic, Zelda, Mario, Vivi, die Truppe aus *Clair Obscur: Expedition 33*, Ganondorf als Allerletzter...) und über 300 Sprites der *A Link to the Past Randomizer*-Community, jeweils mit Nennung der Autoren und bis zu vier Farben (blaues Kettenhemd, rotes Kettenhemd, Hase). Manche werden durch Erfolge freigeschaltet (Gegner, Bosse, Level, Stages), andere mit roten Rubinen gekauft — jede mit Stärken, Schwächen und Startwaffe",
+            "**376 spielbare Figuren** in sechs Welten — die handgemachte Truppe (Link, Minish-Link, Sonic, Zelda, Mario, Vivi, die Truppe aus *Clair Obscur: Expedition 33*, Ganondorf als Allerletzter...) und über 300 Sprites der *A Link to the Past Randomizer*-Community, jeweils mit Nennung der Autoren und bis zu vier Farben (blaues Kettenhemd, rotes Kettenhemd, Hase). Manche werden durch Erfolge freigeschaltet (Gegner, Bosse, Level, Stages), andere mit roten Rubinen gekauft — jede mit Stärken, Schwächen und Startwaffe",
             'Ein seltener **Bob-omb**, der alle Gegner auf dem Bildschirm wegsprengt, und **zerstörbare Umgebung** mit Rubinen, Herzen, Feen oder dem Äther-Medaillon',
             'Zufällige **Begegnungen**: Ein wandernder Champion wartet irgendwo, ein Pfeil zeigt den Weg — besiege ihn für einen Segen, eine Spezialverbesserung oder ein Relikt, das bleibt, wenn du gewinnst',
             "Ein **diebischer Boo**, der dir nach und nach Rubine stiehlt — fang ihn, um sie zurückzubekommen",
@@ -293,7 +293,7 @@ Rechteinhaber: Um Inhalte entfernen zu lassen, eröffne ein Issue oder kontaktie
         high_h='Lo más destacado',
         high=[
             '**10 niveles**, de la Llanura de Hyrule a la Pirámide del Poder, cada uno con su clima, su música, su minijefe y su jefe — hasta Agahnim y Ganon',
-            '**375 personajes jugables** de seis universos, desbloqueados con hazañas o comprados con rupias rojas',
+            '**376 personajes jugables** de seis universos, desbloqueados con hazañas o comprados con rupias rojas',
             '**19 armas**, la **Espada Maestra** y **14 objetos pasivos**, con sus **fusiones**',
             '**Progresión entre partidas**: tienda de Kakariko, bendiciones de la Gran Hada, reliquias, 4 dificultades y los sellos de Ganon',
             '**Cooperativo en línea de 2 a 4 jugadores** y **clasificación mundial**, en solitario y en cooperativo',
@@ -311,7 +311,7 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
         feat_h="Contenido",
         feats=[
             "**10 fases** en el orden del juego original — Llanura de Hyrule, Desierto del Misterio, Montaña de la Muerte, Castillo de Hyrule, Palacio de la Oscuridad, Pantano, Bosque Perdido, Aldea de los Ladrones, Lago helado y Pirámide del Poder — cada una con su clima, su música, su jefe intermedio y su jefe final, hasta Agahnim y Ganon",
-            "**375 personajes jugables** en seis universos — el elenco hecho a mano (Link, Link Minish, Sonic, Zelda, Mario, Vivi, el grupo de *Clair Obscur: Expedition 33*, Ganondorf, el último de todos...) y más de 300 sprites de la comunidad del *A Link to the Past Randomizer*, cada uno con sus autores en los créditos y hasta cuatro colores (malla azul, malla roja, conejo). Unos se desbloquean con hazañas (enemigos, jefes, niveles, stages), otros se compran con rupias rojas — cada uno con sus fuerzas, sus debilidades y su arma inicial",
+            "**376 personajes jugables** en seis universos — el elenco hecho a mano (Link, Link Minish, Sonic, Zelda, Mario, Vivi, el grupo de *Clair Obscur: Expedition 33*, Ganondorf, el último de todos...) y más de 300 sprites de la comunidad del *A Link to the Past Randomizer*, cada uno con sus autores en los créditos y hasta cuatro colores (malla azul, malla roja, conejo). Unos se desbloquean con hazañas (enemigos, jefes, niveles, stages), otros se compran con rupias rojas — cada uno con sus fuerzas, sus debilidades y su arma inicial",
             'Una **Bob-omb** rara que barre a todos los enemigos de la pantalla, y **decorado destructible** que esconde rupias, corazones, hadas o el medallón de Éter',
             '**Encuentros** aleatorios: un campeón errante espera en algún lugar y una flecha indica el camino — derrótalo para obtener una bendición, una mejora especial de arma o una reliquia que conservas si ganas',
             "Un **Boo ladrón** que te roba rupias poco a poco — atrápalo para recuperarlas",
@@ -373,7 +373,7 @@ Titulares de derechos: para retirar un contenido, abrid una issue o contactad co
         high_h='In breve',
         high=[
             '**10 stage** dalla Piana di Hyrule alla Piramide del Potere, ognuno con il suo meteo, la sua musica, il suo miniboss e il suo boss — fino ad Agahnim e Ganon',
-            '**375 personaggi giocabili** da sei universi, sbloccati con le imprese o comprati con le rupie rosse',
+            '**376 personaggi giocabili** da sei universi, sbloccati con le imprese o comprati con le rupie rosse',
             '**19 armi**, la **Spada Suprema** e **14 oggetti passivi**, con le loro **fusioni**',
             '**Progressione tra le partite**: negozio di Calbarico, benedizioni della Grande Fata, reliquie, 4 difficoltà e i sigilli di Ganon',
             '**Cooperativa online da 2 a 4 giocatori** e **classifica mondiale**, in singolo e in cooperativa',
@@ -391,7 +391,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
         feat_h="Contenuti",
         feats=[
             "**10 stage** nell'ordine del gioco originale — Piana di Hyrule, Deserto del Mistero, Montagna della Morte, Castello di Hyrule, Palazzo delle Tenebre, Palude, Boschi Perduti, Villaggio dei Ladri, Lago ghiacciato e Piramide del Potere — ognuno con il suo meteo, la sua musica, il suo boss intermedio e il suo boss finale, fino ad Agahnim e Ganon",
-            "**375 personaggi giocabili** in sei universi — il cast fatto a mano (Link, Link Minish, Sonic, Zelda, Mario, Vivi, la squadra di *Clair Obscur: Expedition 33*, Ganondorf, l'ultimo di tutti...) e più di 300 sprite della comunità del *A Link to the Past Randomizer*, ognuno con i suoi autori nei crediti e fino a quattro colori (maglia blu, maglia rossa, coniglio). Alcuni si sbloccano con le imprese (nemici, boss, livelli, stage), altri si comprano con le rupie rosse — ognuno con punti di forza, debolezze e arma iniziale",
+            "**376 personaggi giocabili** in sei universi — il cast fatto a mano (Link, Link Minish, Sonic, Zelda, Mario, Vivi, la squadra di *Clair Obscur: Expedition 33*, Ganondorf, l'ultimo di tutti...) e più di 300 sprite della comunità del *A Link to the Past Randomizer*, ognuno con i suoi autori nei crediti e fino a quattro colori (maglia blu, maglia rossa, coniglio). Alcuni si sbloccano con le imprese (nemici, boss, livelli, stage), altri si comprano con le rupie rosse — ognuno con punti di forza, debolezze e arma iniziale",
             "Una **Bob-omb** rara che spazza via tutti i nemici sullo schermo, e **scenari distruttibili** che nascondono rupie, cuori, fate o il medaglione dell'Etere",
             '**Incontri** casuali: un campione errante aspetta da qualche parte, una freccia indica la strada — sconfiggilo per una benedizione, un potenziamento speciale o una reliquia che resta se vinci',
             "Un **Boo ladro** che ti ruba le rupie un po' alla volta — prendilo per riaverle",
@@ -453,7 +453,7 @@ Titolari dei diritti: per far rimuovere un contenuto, aprite una issue o contatt
         high_h='Destaques',
         high=[
             '**10 fases**, da Planície de Hyrule à Pirâmide do Poder, cada uma com seu clima, sua música, seu mini-chefe e seu chefe — até Agahnim e Ganon',
-            '**375 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas',
+            '**376 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas',
             '**19 armas**, a **Espada Mestra** e **14 itens passivos**, com suas **fusões**',
             '**Progressão entre partidas**: loja de Kakariko, bênçãos da Grande Fada, relíquias, 4 dificuldades e os selos de Ganon',
             '**Cooperativo online de 2 a 4 jogadores** e **classificação mundial**, solo e em cooperativo',
@@ -471,7 +471,7 @@ Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível
         feat_h="Conteúdo",
         feats=[
             "**10 fases** na ordem do jogo original — Campo de Hyrule, Deserto do Mistério, Montanha da Morte, Castelo de Hyrule, Palácio das Trevas, Pântano, Bosque Perdido, Vila dos Ladrões, Lago congelado e Pirâmide do Poder — cada uma com seu clima, sua música, seu chefe intermediário e seu chefe final, até Agahnim e Ganon",
-            "**375 personagens jogáveis** em seis universos — o elenco feito à mão (Link, Link Minish, Sonic, Zelda, Mario, Vivi, o grupo de *Clair Obscur: Expedition 33*, Ganondorf, o último de todos...) e mais de 300 sprites da comunidade do *A Link to the Past Randomizer*, cada um com seus autores nos créditos e até quatro cores (malha azul, malha vermelha, coelho). Alguns são desbloqueados por façanhas (inimigos, chefes, níveis, stages), outros comprados com rupias vermelhas — cada um com forças, fraquezas e arma inicial",
+            "**376 personagens jogáveis** em seis universos — o elenco feito à mão (Link, Link Minish, Sonic, Zelda, Mario, Vivi, o grupo de *Clair Obscur: Expedition 33*, Ganondorf, o último de todos...) e mais de 300 sprites da comunidade do *A Link to the Past Randomizer*, cada um com seus autores nos créditos e até quatro cores (malha azul, malha vermelha, coelho). Alguns são desbloqueados por façanhas (inimigos, chefes, níveis, stages), outros comprados com rupias vermelhas — cada um com forças, fraquezas e arma inicial",
             'Uma **Bob-omb** rara que varre todos os inimigos da tela, e **cenário destrutível** que esconde rupias, corações, fadas ou o medalhão do Éter',
             '**Encontros** aleatórios: um campeão errante espera em algum lugar e uma seta mostra o caminho — derrote-o para ganhar uma bênção, uma melhoria especial de arma ou uma relíquia mantida se você vencer',
             "Um **Boo ladrão** que rouba suas rupias aos poucos — pegue-o para recuperá-las",
@@ -533,7 +533,7 @@ Detentores de direitos: para remover um conteúdo, abram uma issue ou falem cono
         high_h='みどころ',
         high=[
             'ハイラル平原から力のピラミッドまで **10 ステージ**。それぞれに天候、音楽、中ボス、ボス — アグニム、そしてガノンまで',
-            '6 つの世界から **375 人のプレイアブルキャラクター**。実績で解放、または赤ルピーで購入',
+            '6 つの世界から **376 人のプレイアブルキャラクター**。実績で解放、または赤ルピーで購入',
             '**19 種類の武器**、**マスターソード**、**14 種類のパッシブアイテム**、そして**合体**',
             '**プレイをまたぐ成長**：カカリコのショップ、大妖精の祝福、レリック、4 段階の難易度、ガノンの封印',
             '**2〜4 人のオンライン協力プレイ**と**世界ランキング**（ソロと協力）',
@@ -551,7 +551,7 @@ Detentores de direitos: para remover um conteúdo, abram uma issue ou falem cono
         feat_h="特徴",
         feats=[
             "原作と同じ順番の**10のステージ** — ハイラル平原、幻の砂漠、デスマウンテン、ハイラル城、闇の神殿、沼地、迷いの森、盗賊の村、凍った湖、力のピラミッド。それぞれ天候・音楽・中ボス・最終ボスが異なり、アグニムとガノンまで",
-            "**375人のキャラクター**（6つのせかい）— てづくりのメンバー（リンク、ミニッシュリンク、ソニック、ゼルダ、マリオ、ビビ、『Clair Obscur: Expedition 33』のなかま、さいごのガノンドロフ…）と、*A Link to the Past Randomizer* コミュニティの300いじょうのスプライト。さくしゃをクレジットし、いろは4つまで（あおいふく、あかいふく、うさぎ）。じっせきでかいほうするキャラと、あかいルピーでかうキャラ — それぞれにつよみ、よわみ、さいしょのぶき",
+            "**376人のキャラクター**（6つのせかい）— てづくりのメンバー（リンク、ミニッシュリンク、ソニック、ゼルダ、マリオ、ビビ、『Clair Obscur: Expedition 33』のなかま、さいごのガノンドロフ…）と、*A Link to the Past Randomizer* コミュニティの300いじょうのスプライト。さくしゃをクレジットし、いろは4つまで（あおいふく、あかいふく、うさぎ）。じっせきでかいほうするキャラと、あかいルピーでかうキャラ — それぞれにつよみ、よわみ、さいしょのぶき",
             '画面の敵をすべて吹き飛ばすレアな**ボム兵**と、ルピー・ハート・妖精・エーテルのメダルが隠れた**壊せる背景**',
             'ランダムな**遭遇戦**：どこかで待つ放浪のチャンピオンを矢印が示します。倒すと祝福、武器の特別強化、勝利すれば持ち帰れるレリックが手に入ります',
             "ルピーを少しずつ盗んでいく**泥棒テレサ** — 捕まえれば取り戻せます",

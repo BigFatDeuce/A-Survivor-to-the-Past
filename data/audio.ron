@@ -104,6 +104,8 @@
         "fairy":             (max_voices: 1, min_interval: 0.2, volume: 0.32, pitch_jitter: 0.0),
         "quake_1":           (max_voices: 1, min_interval: 0.3, volume: 0.55, pitch_jitter: 0.0),
         "thunder":           (max_voices: 1, min_interval: 0.3, volume: 0.5, pitch_jitter: 0.0),
+        // etoile (1.1.5) : jingle de 10 s, fondu de sortie inclus dans le fichier
+        "star":              (max_voices: 1, min_interval: 0.0, volume: 1.0, pitch_jitter: 0.0),
         "shock":             (max_voices: 2, min_interval: 0.1, volume: 0.3, pitch_jitter: 0.05),
         "throw":             (max_voices: 3, min_interval: 0.08, volume: 0.3, pitch_jitter: 0.08),
         "soldier":           (max_voices: 2, min_interval: 0.25, volume: 0.28, pitch_jitter: 0.05),
@@ -143,6 +145,8 @@
         // 1.0.3 : oiseau de la Flute, copie du battement d'ailes de la Plume de Roc, a mi-volume (entre
         // l'arc et l'epee) et une seule voix, meme avec trois oiseaux
         "bird_flap":         (max_voices: 1, min_interval: 0.5, volume: 0.45, pitch_jitter: 0.05),
+        // 1.1.5 : rubis jetes dans le bassin de la Grande Fee (offrande)
+        "item_in_water":     (max_voices: 4, min_interval: 0.05, volume: 0.5, pitch_jitter: 0.08),
     },
     // Evenement du jeu -> effets (un tirage au hasard si plusieurs).
     events: {
@@ -152,6 +156,12 @@
         "enemy_crit":    ["enemy_hit"],
         "enemy_die":     ["enemy_dies"],
         "rupee":         ["rupee"],
+        // 1.1.5 : scene de l'offrande a la Grande Fee
+        "offering_throw":  ["throw"],
+        "offering_splash": ["item_in_water"],
+        "offering_glow":   ["secret"],
+        "offering_fairy":  ["fairy"],
+        "offering_reward": ["item_get_1"],
         "heart":         ["heart"],
         "dash":          ["pegasus_boots"],
         "hurt":          ["link_hurt"],
@@ -232,7 +242,6 @@
         "screen_rumble": ["quake_2"],
         "net_pickup":    ["bug_net"],
         "fairy_pickup":  ["life_refill"],
-        "medallion":     ["thunder"],
         "char_unlock":   ["secret"],
         "weapon_unlock": ["item_get_3"],
         "evo_merge":     ["master_sword_fusion"],

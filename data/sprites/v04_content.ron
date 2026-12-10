@@ -60,8 +60,6 @@
                 "icon_bee_bottle":   { "0": (frames: [(205, 144, 14, 16)], pivot: (0, 0), align: Center) },
                 "icon_golden_bee":   { "0": (frames: [(229, 144, 14, 16)], pivot: (0, 0), align: Center) },
                 // objets rares du decor (au sol)
-                "pickup_net":       { "0": (frames: [(102, 120, 13, 16)], pivot: (0, -1), align: Bottom) },
-                "pickup_medallion": { "0": (frames: [(176, 96, 16, 16)], pivot: (0, -1), align: Bottom) },
             },
         ),
         (

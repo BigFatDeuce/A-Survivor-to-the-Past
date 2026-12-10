@@ -622,7 +622,7 @@ def build(lang, atlas):
         b.para(s)
     b.bar(t["drops_h"])
     drop_icons = {"rupee": "rupee_red", "heart": "heart_small", "fairy": "fairy", "magnet": "pickup_net",
-                  "medallion": "pickup_medallion", "bomb": "bobomb"}
+                  "medallion": "pickup_ice_arrow", "star": "pickup_star", "bomb": "bobomb"}
     for key, desc in t["drops"]:
         spr = drop_icons[key]
         b.item(b.sprite(spr, max_mm=8) if spr in atlas.sprites else "", "", desc)

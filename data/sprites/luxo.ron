@@ -1,0 +1,18 @@
+// Luxo Jr. (Pixar). Genere par research/tools/gen_luxo.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - luxo.png",
+            sprites: {
+                "luxo": {
+                    "idle_down": (frames: [(0, 1, 18, 22)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(0, 1, 18, 22), (19, 1, 18, 22), (38, 1, 18, 22), (57, 1, 18, 22), (76, 1, 18, 22), (95, 1, 18, 22), (114, 1, 18, 22), (133, 1, 18, 22)], fps: 12, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(152, 0, 18, 23)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(152, 0, 18, 23), (171, 0, 18, 23), (190, 0, 18, 23), (209, 0, 18, 23), (228, 0, 18, 23), (247, 0, 18, 23), (266, 0, 18, 23), (285, 0, 18, 23)], fps: 12, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(304, 1, 27, 22)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(304, 1, 27, 22), (332, 1, 27, 22), (360, 1, 27, 22), (388, 1, 27, 22), (416, 1, 27, 22), (444, 1, 27, 22), (472, 1, 27, 22), (500, 1, 27, 22)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

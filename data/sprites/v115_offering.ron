@@ -1,0 +1,13 @@
+// Scene de l'offrande a la Grande Fee. Genere par research/tools/gen_offering.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - offering.png",
+            sprites: {
+                "offering_room": { "0": (frames: [(0, 0, 196, 204)], pivot: (0, 0), align: Center) },
+                "offering_fairy": { "0": (frames: [(197, 0, 32, 48), (230, 0, 24, 48)], fps: 4, pivot: (0, 0), align: Center) },
+                "offering_link": { "back": (frames: [(255, 0, 16, 21)], pivot: (0, -1), align: Bottom), "front": (frames: [(272, 0, 16, 22)], pivot: (0, -1), align: Bottom) },
+            },
+        ),
+    ],
+)

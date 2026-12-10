@@ -33,16 +33,18 @@
     // Bob-omb : une toutes les 60 a 100 s (pas deux a la fois) ; vaincue, elle vide l'ecran
     bomb_enemy: "bobomb",
     bomb_every: (170.0, 240.0),
-    // decor cassable : butin (objet, poids) ; la Chance rend le « rien » plus rare
+    // decor cassable : butin (objet, poids) ; la Chance rend le « rien » plus rare.
+    // 1.1.5 : total 100, chaque poids est le pourcentage par objet casse (Chance normale)
     prop_drops: [
-        (Nothing, 58.0),
-        (RupeeGreen, 24.0),
+        (Nothing, 55.4),
+        (RupeeGreen, 25.0),
         (RupeeBlue, 6.0),
         (RupeeRed, 1.5),
-        (Heart, 6.0),
-        (Magnet, 1.2),
-        (Fairy, 0.8),
-        (Medallion, 1.0),
+        (Heart, 7.5),
+        (Magnet, 1.3),
+        (Fairy, 1.1),
+        (Medallion, 1.2),
+        (Star, 1.0),
     ],
     // Chance : +10 % de chance = +3 points de critique
     luck_crit: 0.3,

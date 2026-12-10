@@ -1,6 +1,6 @@
 // Filtres video : l'image du jeu (texture intermediaire) vers l'ecran.
 // Les effets suivent la grille des pixels du jeu (`post.scale` pixels ecran par pixel du jeu).
-struct Post { region: vec4<f32>, scale: f32, mode: u32, src: f32, _p: f32 };
+struct Post { region: vec4<f32>, scale: f32, mode: u32, src: f32, hue: f32, tint: f32, _q0: f32, _q1: f32, _q2: f32 };
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> post: Post;
 
@@ -129,6 +129,13 @@ fn fs(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
             c = srgb_to_linear(pal[i32(level)]) * lcd_grid(p, 0.85);
         }
         default: {}
+    }
+    if (post.tint > 0.0) {
+        // etoile : rotation des teintes autour de l'axe gris (luminosite gardee)
+        let k = vec3<f32>(0.57735);
+        let a = post.hue;
+        let r = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a));
+        c = mix(c, clamp(r, vec3<f32>(0.0), vec3<f32>(1.0)), post.tint);
     }
     return vec4<f32>(c, 1.0);
 }

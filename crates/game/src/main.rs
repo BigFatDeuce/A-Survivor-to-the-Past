@@ -12,6 +12,7 @@
 //!   --demo                  Link se deplace et choisit seul (captures, essais)
 //!   --time 290              commence la partie a 4:50 (essais du boss, de fin de partie)
 //!   --give bow,quiver,bow   armes et objets donnes au depart (repetes = niveaux ; chest, big_chest = coffre)
+//!                           (star_drop : une etoile a ramasser, pour entendre son jingle)
 //!   --lang fr               langue pour cette session (sinon celle des reglages, anglais par defaut)
 //!   --menu options          ouvre un ecran au depart (title, about, pause, options, title_options, gameover)
 //!   --play                  partie directe, sans ecran titre
@@ -31,6 +32,7 @@ mod content;
 mod controls;
 mod director;
 mod ending;
+mod offering;
 mod fairy_tip;
 mod fortune;
 mod game;

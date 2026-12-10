@@ -107,6 +107,8 @@ pub struct Ctx {
     /// Mode performances (reglage du jeu) : 0 = non, 1 = effets reduits + rendu a la resolution du jeu,
     /// 2 = idem a 30 images/s, 3 = effets reduits seulement (le jeu allege ses effets des que `perf > 0`).
     pub perf: u8,
+    /// Arc-en-ciel de tout l'ecran (rotation des teintes, force 0..1), remis par le jeu a chaque image.
+    pub rainbow: (f32, f32),
     req_quit: bool,
     req_video: Option<(VideoFilter, Aspect)>,
     req_fullscreen: Option<bool>,
@@ -341,6 +343,7 @@ impl<G: Game> Runner<G> {
             video: self.cfg.video,
             aspect: self.cfg.aspect,
             perf: 0,
+            rainbow: (0.0, 0.0),
             req_quit: false,
             req_video: None,
             req_fullscreen: None,
@@ -682,6 +685,7 @@ impl<G: Game> Running<G> {
             self.gfx.request_raw();
         }
         self.gfx.lowres = matches!(ctx.perf, 1 | 2);
+        self.gfx.rainbow = ctx.rainbow;
         self.gfx.render(&self.list, fr.camera, fr.zoom, fr.clear);
         if let Some(rec) = self.rec.as_mut() {
             let img = self.gfx.raw_frame.take().unwrap_or_default();

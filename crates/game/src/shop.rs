@@ -58,13 +58,15 @@ pub fn track_owned(t: &crate::meta::Track, p: &Profile) -> bool {
     t.cost == 0 || p.jukebox.contains(&t.id)
 }
 
-/// Pseudo au classement selon le titre offert (1 a 3) : vert, or, rose chatoyant.
+/// Pseudo au classement selon le titre offert (1 a 3) : vert, or, rose chatoyant ; 4 a 8 : rose dans un cadre dore.
 pub fn titled_name(title: u32, name: &str) -> String {
     match title {
         0 => name.to_string(),
         1 => crate::hud::hl_new(name),
         2 => crate::hud::hl(name),
-        _ => crate::hud::hl_fusion(name),
+        3 => crate::hud::hl_fusion(name),
+        // 1.1.5 : cadres dores (offrandes 4 a 8)
+        t => format!("{}{}", crate::hud::frame_mark(t - 3), crate::hud::hl_fusion(name)),
     }
 }
 

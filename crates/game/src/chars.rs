@@ -618,7 +618,7 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     list.probe_panel(bp, bs, "retour");
     let ty = crate::hud::mid_y(main, bp.y, bs.y, 1.0);
     text(list, main, lang.get("ui.back"), Vec2::new(bp.x + bs.x * 0.5, ty), 1.0, if on { GOLD } else { SOFT }, Align::Center);
-    crate::hub::draw_search(list, ctx, lang.get("ui.search"), l.back);
+    crate::hub::draw_search(list, ctx, lang.get("ui.search"), l.back, sel == crate::hub::SEARCH_ROW);
     if page == WANTED_PAGE && query.is_empty() {
         // la page ne remplit jamais l'ecran : la regle s'affiche sous les boutons
         let (x0, x1) = (12.0, l.panel.0.x - 12.0);
@@ -1012,6 +1012,33 @@ mod tests {
             w.tick(&sim::PlayerInput::default());
         }
         assert!(!(0..w.pickups.len()).any(|i| w.pickups.kind[i].is_rupee()), "rubis ramasses avant la porte");
+    }
+
+    #[test]
+    fn star_makes_invincible_and_hurts_on_contact() {
+        let c = content();
+        let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+        w.spawning = false;
+        w.weapons.clear();
+        let hinox = c.enemy_index("hinox").unwrap();
+        let i = w.spawn_enemy(hinox, w.player.pos);
+        w.horde.hp[i] = 100_000.0;
+        w.player.star = World::STAR_TIME;
+        let hp = w.player.hp;
+        for _ in 0..(1.0 / sim::DT).round() as usize {
+            w.horde.pos[i] = w.player.pos;
+            w.tick(&sim::PlayerInput::default());
+        }
+        assert_eq!(w.player.hp, hp, "invincible");
+        let lost = 100_000.0 - w.horde.hp[i];
+        assert!((300.0..=500.0).contains(&lost), "100 degats par quart de seconde : {lost}");
+        // etoile finie : le contact fait de nouveau mal
+        w.player.star = 0.0;
+        for _ in 0..30 {
+            w.horde.pos[i] = w.player.pos;
+            w.tick(&sim::PlayerInput::default());
+        }
+        assert!(w.player.hp < hp);
     }
 
     #[test]

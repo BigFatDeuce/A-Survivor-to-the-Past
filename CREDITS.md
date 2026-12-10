@@ -1,6 +1,6 @@
 # Credits
 
-**A Survivor to the Past** is an unofficial fan game. All graphics, music and sound effects from *The Legend of Zelda* series (and Mario and Shy Guy, from the *Mario* series) belong to **Nintendo**. *Sonic the Hedgehog* belongs to **SEGA**, *Among Us* to **Innersloth**, Simon Belmont (*Castlevania*) to **Konami**, Shaco and Ashe (*League of Legends*) to **Riot Games**, Noob Saibot (*Mortal Kombat*) to **Warner Bros. Discovery**, Isaac (*The Binding of Isaac*) to **Edmund McMillen**, the *Naruto* characters to **Masashi Kishimoto** and **Shueisha**, Vivi (*Final Fantasy IX*) to **Square Enix**, and the *Clair Obscur: Expedition 33* characters to **Sandfall Interactive**. This project is not affiliated with, sponsored or endorsed by any of these companies.
+**A Survivor to the Past** is an unofficial fan game. All graphics, music and sound effects from *The Legend of Zelda* series (and Mario and Shy Guy, from the *Mario* series) belong to **Nintendo**. *Sonic the Hedgehog* belongs to **SEGA**, *Among Us* to **Innersloth**, Simon Belmont (*Castlevania*) to **Konami**, Shaco and Ashe (*League of Legends*) to **Riot Games**, Noob Saibot (*Mortal Kombat*) to **Warner Bros. Discovery**, Isaac (*The Binding of Isaac*) to **Edmund McMillen**, the *Naruto* characters to **Masashi Kishimoto** and **Shueisha**, Vivi (*Final Fantasy IX*) to **Square Enix**, and the *Clair Obscur: Expedition 33* characters to **Sandfall Interactive**, and Luxo Jr. to **Pixar**. This project is not affiliated with, sponsored or endorsed by any of these companies.
 
 The sprite sheets used by the game were found on [The Spriters Resource](https://www.spriters-resource.com/). Many thanks to the people who ripped, edited or drew them. The names below are the ones written on each sheet; a sheet with no name on it is marked "not stated".
 
@@ -22,6 +22,8 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Enemies - Object Enemies & Traps | Enemies, Medusa statue, Ice Palace block (Frozen Lake) | Barack Obama (with ZSNES, vSNES, Recolor) |
 | Enemies - Pikit, Buzz Blob, Cukeman & Golden Bee | Enemies, Pikit avatar | Barack Obama (with ZSNES, vSNES) |
 | Non-Playable Characters - Light World Animals, King Zora & Mad Batter | Flute bird (Link removed), Cucco | Barack Obama |
+| Non-Playable Characters - Princess Zelda, Maidens & Fairies | Great Fairy of the offering scene | Barack Obama (with ZSNES, vSNES) |
+| Caves - Waterfall of Wishing / Storytelling Insect's Cave | Fountain room of the offering scene (sprites cut by `research/tools/gen_offering.py`) | not stated |
 | Miscellaneous - Status Screen (JPN / USA) | Flute icon | Deathbringer |
 | Enemies - Stalfos | Enemies | Barack Obama (with ZSNES, vSNES) |
 | Enemies - Taros & Moblin | Enemies | not stated |
@@ -53,6 +55,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Super Mario Bros. Crossover (browser game, Exploding Rabbit) - Link skin: Link's Awakening | Game Boy look of Link's Awakening Link | not stated |
 | Konami Wai Wai Sokoban (mobile) - Simon Belmont | Simon Belmont | not stated |
 | Final Fantasy Record Keeper (mobile) - Final Fantasy IX: Vivi | Vivi | not stated |
+| Super Star (Mario series, spinning; sheet supplied by the game's author) | Star pickup | TJ the Kid |
 
 ## Custom sprites (fan art)
 
@@ -69,6 +72,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Sage Medallions (Ocarina of Time-style) | Seal icons (challenges) | not stated (signed with a monogram) |
 | Sheik (Ocarina of Time sprites) | Sheik | Oldskoolmario (back and side poses drawn for this game in the same palette) |
 | Mario (Link's Awakening-style) | Mario | AquariusAlexx |
+| Luxo Jr. (Pixar, frames supplied by the game's author) | Luxo Jr. (north run animated and frames fixed by `research/tools/gen_luxo.py`) | not stated |
 | Skull Kid (A Link to the Past-style) | Skull Kid | Bad Ass Bill |
 | Ganondorf (Wind Waker costume, Minish Cap-style) | Ganondorf | bucketboy (edited from his *King of Hyrule* rip) |
 | Boo Buddy (A Link to the Past-style) | Boo, the rupee thief | JulioTanaka |
@@ -83,7 +87,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Naruto walk sheets | Naruto, Sasuke and his black outfit, Kakashi, Gaara, Rock Lee, Might Guy, Zabuza, Jiraiya, Konohamaru | not stated (sheets supplied by the game's author, scaled to the anime heights by `research/tools/gen_naruto.py`) |
 | Adolf, Joseph, Emperor (frames) | Adolf, Joseph, Emperor | pixel-art frames supplied by the game's author, outlines softened (Emperor recolored to Hirohito's dress uniform) and scaled down by `research/tools/gen_leaders.py` |
 | Clair Obscur: Expedition 33 party (pixel art sheets) | Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie (reduced to the game's size) | the game's author |
-| Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone, Bomb Bag, Flame Rod, Blizzard Rod, Megaton Hammer; slingshot seed; Powder Keg (barrel ripped by A.J. Nitro) | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
+| Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone, Bomb Bag, Flame Rod, Blizzard Rod, Megaton Hammer, Ice Arrow (freeze pickup); slingshot seed; Powder Keg (barrel ripped by A.J. Nitro) | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
 
 ## Project files
 

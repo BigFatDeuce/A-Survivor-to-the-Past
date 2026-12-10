@@ -1,0 +1,26 @@
+// Version 1.1.5 : etoile (objet rare du decor, invincibilite). Planche fournie par le joueur, ripped by TJ the Kid.
+(
+    sheets: [
+        (
+            source: "Custom - Super Star (spinning, ripped by TJ the Kid).png",
+            transparent: ["#ffffff"],
+            sprites: {
+                "pickup_star": { "0": (frames: [(4, 7, 24, 23), (29, 7, 20, 23), (50, 7, 12, 23), (63, 7, 14, 23), (78, 7, 22, 23), (101, 7, 14, 23), (116, 7, 12, 23), (129, 7, 20, 23)], fps: 10, pivot: (0, -1), align: Bottom) },
+            },
+        ),
+        (
+            // filet a papillons du decor, bout du manche ferme (research/tools/gen_pickups_v115.py)
+            source: "Derived - pickup_net.png",
+            sprites: {
+                "pickup_net": { "0": (frames: [(0, 0, 13, 17)], pivot: (0, -1), align: Bottom) },
+            },
+        ),
+        (
+            // gel des ennemis : fleche de glace d'Ocarina of Time (research/tools/gen_pickups_v115.py)
+            source: "Derived - pickup_ice_arrow.png",
+            sprites: {
+                "pickup_ice_arrow": { "0": (frames: [(0, 0, 16, 16)], pivot: (0, -1), align: Bottom) },
+            },
+        ),
+    ],
+)

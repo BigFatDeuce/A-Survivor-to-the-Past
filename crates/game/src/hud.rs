@@ -35,6 +35,14 @@ pub const HL_NEW: char = '\u{4}';
 pub const HL_GOOD: char = '\u{5}';
 pub const HL_BAD: char = '\u{6}';
 
+/// 1.1.5 : cadre dore autour du mot mis en valeur qui suit (paliers 1 a 5 : offrandes a la Grande Fee).
+pub const FRAME_1: char = '\u{10}';
+pub const FRAME_5: char = '\u{14}';
+
+pub fn frame_mark(tier: u32) -> char {
+    char::from_u32(FRAME_1 as u32 + tier.clamp(1, 5) - 1).unwrap_or(FRAME_1)
+}
+
 pub fn hl_good(s: &str) -> String {
     format!("{HL_GOOD}{s}{HL_END}")
 }
@@ -62,6 +70,90 @@ thread_local! {
 
 pub fn set_text_time(t: f32) {
     HL_TIME.with(|c| c.set(t));
+}
+
+thread_local! {
+    /// Pixel blanc de l'atlas, pour les cadres des pseudos (le texte n'a pas acces a `Vis`).
+    static TEXT_WHITE: std::cell::Cell<Option<assetkit::meta::Frame>> = const { std::cell::Cell::new(None) };
+}
+
+pub fn set_text_white(f: assetkit::meta::Frame) {
+    TEXT_WHITE.with(|c| c.set(Some(f)));
+}
+
+/// Place laissee de chaque cote d'un mot encadre (pixels a l'echelle 1), cadre compris.
+pub fn frame_pad(tier: u32) -> f32 {
+    if tier >= 2 { 6.0 } else { 4.0 }
+}
+
+/// Cadre dore autour d'un mot (de `x0` a `x1`, ligne en `y` de hauteur `h`) ; `u` : taille d'un pixel. Il
+/// depasse la ligne de 4 pixels au plus (hauteur des lignes de liste : `hub::ROW_H`). 1 : filet ; 2 : double
+/// filet ; 3 : coins ; 4 : reflet qui fait le tour ; 5 : triforce et etincelles.
+#[allow(clippy::too_many_arguments)]
+pub fn name_frame(list: &mut DrawList, white: &assetkit::meta::Frame, x0: f32, x1: f32, y: f32, h: f32, tier: u32, t: f32, alpha: f32, u: f32) {
+    let light = [1.0, 0.94, 0.6, alpha];
+    let mid = [0.97, 0.76, 0.22, alpha];
+    let dark = [0.5, 0.3, 0.04, alpha];
+    let ring = |list: &mut DrawList, i: f32, c: Color| {
+        let p = Vec2::new(x0 - (2.0 + i) * u, y - (1.0 + i) * u);
+        let s = Vec2::new(x1 - x0 + (4.0 + 2.0 * i) * u, h + (2.0 + 2.0 * i) * u);
+        list.rect(white, p, Vec2::new(s.x, u), c);
+        list.rect(white, p + Vec2::new(0.0, s.y - u), Vec2::new(s.x, u), c);
+        list.rect(white, p + Vec2::new(0.0, u), Vec2::new(u, s.y - 2.0 * u), c);
+        list.rect(white, p + Vec2::new(s.x - u, u), Vec2::new(u, s.y - 2.0 * u), c);
+        (p, s)
+    };
+    ring(list, 0.0, dark);
+    let (mut p, mut s) = ring(list, 1.0, mid);
+    if tier >= 2 {
+        // second filet, ferme sur les quatre cotes
+        ring(list, 2.0, dark);
+        (p, s) = ring(list, 3.0, light);
+    }
+    if tier >= 3 {
+        for c in [p, p + Vec2::new(s.x - 2.0 * u, 0.0), p + Vec2::new(0.0, s.y - 2.0 * u), p + s - Vec2::splat(2.0 * u)] {
+            list.rect(white, c, Vec2::splat(2.0 * u), light);
+        }
+    }
+    if tier >= 4 {
+        // reflet : un trait blanc qui fait le tour du cadre
+        let per = 2.0 * (s.x + s.y);
+        let head = (t * 0.45).fract() * per;
+        for k in 0..6 {
+            let d = (head - k as f32 * u + per) % per;
+            let q = if d < s.x {
+                p + Vec2::new(d, 0.0)
+            } else if d < s.x + s.y {
+                p + Vec2::new(s.x - u, d - s.x)
+            } else if d < 2.0 * s.x + s.y {
+                p + Vec2::new(s.x - (d - s.x - s.y) - u, s.y - u)
+            } else {
+                p + Vec2::new(0.0, s.y - (d - 2.0 * s.x - s.y) - u)
+            };
+            list.rect(white, q.floor(), Vec2::splat(u), [1.0, 1.0, 0.95, alpha * (1.0 - k as f32 / 6.0)]);
+        }
+    }
+    if tier >= 5 {
+        // petite triforce posee sur le haut du cadre (7 x 4 pixels)
+        let cx = (p.x + s.x * 0.5).floor() - 3.0 * u;
+        let top = p.y - 2.0 * u;
+        for (r, row) in ["...#...", "..###..", ".#...#.", "###.###"].iter().enumerate() {
+            for (k, ch) in row.chars().enumerate() {
+                if ch == '#' {
+                    list.rect(white, Vec2::new(cx + k as f32 * u, top + r as f32 * u), Vec2::splat(u), if r == 3 { mid } else { light });
+                }
+            }
+        }
+        // etincelles qui font le tour du cadre
+        let c = p + s * 0.5;
+        for k in 0..4 {
+            let a = t * 1.6 + k as f32 * std::f32::consts::FRAC_PI_2;
+            let q = c + Vec2::new(a.cos() * (s.x * 0.5 + 2.0 * u), a.sin() * (s.y * 0.5));
+            let tw = 0.5 + 0.5 * (t * 7.0 + k as f32 * 1.3).sin();
+            list.rect(white, (q - Vec2::new(u, 0.0)).floor(), Vec2::new(3.0 * u, u), [1.0, 1.0, 0.9, alpha * tw]);
+            list.rect(white, (q - Vec2::new(0.0, u)).floor(), Vec2::new(u, 3.0 * u), [1.0, 1.0, 0.9, alpha * tw]);
+        }
+    }
 }
 
 fn mix(a: Color, b: Color, k: f32) -> Color {
@@ -99,7 +191,8 @@ pub fn text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, co
 
 #[allow(clippy::too_many_arguments)]
 fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, color: Color, align: Align) -> f32 {
-    let w = font.measure(s) as f32 * scale;
+    let framed: f32 = s.chars().filter(|c| (FRAME_1..=FRAME_5).contains(c)).map(|c| 2.0 * frame_pad(c as u32 - FRAME_1 as u32 + 1)).sum();
+    let w = font.measure(s) as f32 * scale + framed * scale.max(1.0);
     let mut x = match align {
         Align::Left => pos.x,
         Align::Center => (pos.x - w * 0.5).round(),
@@ -115,6 +208,8 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
     let mut first = true;
     let mut words: Vec<(f32, f32, char)> = Vec::new();
     let mut word_start = 0.0;
+    let mut frame: Option<u32> = None;
+    let mut frames: Vec<(f32, f32, u32)> = Vec::new();
     let mut idx = 0usize;
     let mut buf = String::new();
     // texte ordinaire : par morceaux ; texte mis en valeur : lettre par lettre (couleur et reflet)
@@ -138,8 +233,20 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
                 word_start = x + if first { 0.0 } else { sp };
                 idx = 0;
             }
+            FRAME_1..=FRAME_5 => {
+                flush(list, &mut buf, &mut x, &mut first);
+                let tier = ch as u32 - FRAME_1 as u32 + 1;
+                frame = Some(tier);
+                x += frame_pad(tier) * scale.max(1.0);
+            }
             HL_END => {
-                if let Some(st) = style.take().filter(|st| !matches!(*st, HL_GOOD | HL_BAD)) {
+                // mot encadre : pas d'etincelles (elles passeraient sur le cadre)
+                let framed = frame.take();
+                let st = style.take();
+                if let Some(tier) = framed {
+                    frames.push((word_start, x, tier));
+                    x += frame_pad(tier) * scale.max(1.0);
+                } else if let Some(st) = st.filter(|st| !matches!(*st, HL_GOOD | HL_BAD)) {
                     words.push((word_start, x, st));
                 }
             }
@@ -159,7 +266,9 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
                     let (base, bob) = match st {
                         HL_FUSION => {
                             let k = 0.5 + 0.5 * (t * 2.5 - i * 0.6).sin();
-                            (mix(rgb(255, 120, 240), rgb(255, 210, 120), k), ((t * 5.0 - i * 0.7).sin() * 1.0).round())
+                            // dans un cadre, les lettres ne sautillent pas (elles toucheraient le cadre)
+                            let bob = if frame.is_some() { 0.0 } else { ((t * 5.0 - i * 0.7).sin() * 1.0).round() };
+                            (mix(rgb(255, 120, 240), rgb(255, 210, 120), k), bob)
                         }
                         HL_NEW => (rgb(120, 255, 150), 0.0),
                         HL_GOOD => (rgb(90, 220, 90), 0.0),
@@ -178,6 +287,11 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
     flush(list, &mut buf, &mut x, &mut first);
     if let Some(st) = style.filter(|st| !matches!(*st, HL_GOOD | HL_BAD)) {
         words.push((word_start, x, st));
+    }
+    if let Some(white) = TEXT_WHITE.with(|c| c.get()) {
+        for &(x0, x1, tier) in &frames {
+            name_frame(list, &white, x0, x1, pos.y, font.line_height as f32 * scale, tier, t, color[3], scale.max(1.0));
+        }
     }
     // etincelles autour des mots mis en valeur
     if color[3] > 0.3 {

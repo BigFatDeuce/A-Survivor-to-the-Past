@@ -18,6 +18,8 @@ pub enum PickupKind {
     Fairy = 7,
     /// Medaillon d'Ether : gele les ennemis a l'ecran.
     Medallion = 8,
+    /// 1.1.5 : etoile : invincible 10 s, les ennemis touches prennent 100 degats.
+    Star = 9,
 }
 
 impl PickupKind {
@@ -29,7 +31,7 @@ impl PickupKind {
     }
     /// Objet rare du decor (jamais oublie au loin, ni fusionne).
     pub fn is_special(self) -> bool {
-        matches!(self, PickupKind::Magnet | PickupKind::Fairy | PickupKind::Medallion)
+        matches!(self, PickupKind::Magnet | PickupKind::Fairy | PickupKind::Medallion | PickupKind::Star)
     }
 }
 

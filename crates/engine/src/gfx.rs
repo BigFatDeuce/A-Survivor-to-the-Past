@@ -300,7 +300,10 @@ struct PostUniform {
     mode: u32,
     /// Pixels ecran par pixel de la texture intermediaire (1, ou `scale` en mode performances).
     src: f32,
-    _p: f32,
+    /// Arc-en-ciel (etoile) : rotation des teintes (radians) et force 0..1.
+    hue: f32,
+    tint: f32,
+    _q: [f32; 3],
 }
 
 const POST_SHADER: &str = include_str!("post.wgsl");
@@ -349,6 +352,8 @@ pub struct Gfx {
     post_buf: wgpu::Buffer,
     scene: Option<Scene>,
     pub video: VideoFilter,
+    /// Arc-en-ciel de tout l'ecran : (rotation des teintes en radians, force 0..1).
+    pub rainbow: (f32, f32),
     pub aspect: Aspect,
     /// Coin haut-gauche de l'image de jeu dans la fenetre (pixels ecran, bandes noires en 4:3).
     pub origin: Vec2,
@@ -603,6 +608,7 @@ impl Gfx {
             post_buf,
             scene: None,
             video: VideoFilter::default(),
+            rainbow: (0.0, 0.0),
             aspect: Aspect::default(),
             origin: Vec2::ZERO,
             region: (1, 1),
@@ -764,7 +770,9 @@ impl Gfx {
             scale: self.scale as f32,
             mode: self.video.code(),
             src: d as f32,
-            _p: 0.0,
+            hue: self.rainbow.0,
+            tint: self.rainbow.1,
+            _q: [0.0; 3],
         };
         self.queue.write_buffer(&self.post_buf, 0, bytemuck::bytes_of(&post));
         let (w, h) = (size.0 as f32, size.1 as f32);

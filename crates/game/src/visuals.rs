@@ -135,7 +135,7 @@ pub struct Vis {
     pub flame_fade: AnimId,
     pub ice_shatter: AnimId,
     /// Objets rares du decor : filet, fee, medaillon.
-    pub specials: [AnimId; 3],
+    pub specials: [AnimId; 4],
     /// Cocotte qui suit le joueur : marche, vol (quand elle rattrape son retard).
     pub cucco: [AnimId; 2],
     /// Animation de casse de chaque element du decor (meme ordre que `MapDef::props`).
@@ -234,7 +234,7 @@ impl Vis {
             flame: atlas.get("fx_flame", "0"),
             flame_fade: atlas.get("fx_flame_fade", "0"),
             ice_shatter: atlas.get("fx_ice_shatter", "0"),
-            specials: [atlas.get("pickup_net", "0"), atlas.get("fairy", "0"), atlas.get("pickup_medallion", "0")],
+            specials: [atlas.get("pickup_net", "0"), atlas.get("fairy", "0"), atlas.get("pickup_ice_arrow", "0"), atlas.get("pickup_star", "0")],
             cucco: [atlas.get("fx_cucco", "0"), atlas.get("fx_cucco_fly", "0")],
             prop_break: map.props.iter().map(|p| (!p.break_fx.is_empty()).then(|| atlas.get(&p.break_fx, "0"))).collect(),
             bomb_red: atlas.find("bobomb", "red"),

@@ -65,7 +65,8 @@ pub struct Grid {
 const GAP: f32 = 6.0;
 const HEAD_H: f32 = 30.0;
 
-const ROW_H: f32 = 22.0;
+/// 1.1.5 : 26 (22 avant) pour les cadres dores autour des pseudos (`hud::name_frame`).
+pub const ROW_H: f32 = 26.0;
 
 /// Valeur de `sel` quand le curseur est sur la rangee des onglets.
 pub const TABS_ROW: usize = usize::MAX;
@@ -368,8 +369,11 @@ pub fn draw(
     }
     if let Some((icon, s)) = corner {
         let x = l.tabs.last().map(|t| t.0.x + t.1.x).unwrap_or(view.x - 16.0);
-        let w = text(list, main, &s, Vec2::new(x, l.title_y + 8.0), 1.0, GOLD, Align::Right);
-        list.frame(atlas.frame(icon, 0.0), Vec2::new(x - w - 10.0, l.title_y + 13.0), &Params::default());
+        let y = l.title_y + 8.0;
+        let w = text(list, main, &s, Vec2::new(x, y), 1.0, GOLD, Align::Right);
+        // rubis (centre) a la hauteur du milieu des chiffres
+        let (top, h) = engine::draw::ink_band(main, 1.0, false);
+        list.frame(atlas.frame(icon, 0.0), Vec2::new(x - w - 8.0, (y + top + h * 0.5).round()), &Params::default());
     }
     let on_tabs = sel == TABS_ROW;
     // onglet sous la souris : surligne (fond plus clair, cadre doux, nom en blanc)
@@ -551,20 +555,57 @@ pub fn search_button(back: (Vec2, Vec2)) -> (Vec2, Vec2) {
 }
 pub const SEARCH_W: f32 = 96.0;
 
-pub fn search_clicked(nav: &NavIn, back: (Vec2, Vec2)) -> bool {
-    let (p, s) = search_button(back);
-    nav.click && inside(nav.mouse, p, s)
+/// Valeur de `sel` sur le bouton Rechercher (voisin de droite de Retour).
+pub const SEARCH_ROW: usize = usize::MAX - 2;
+
+pub enum Search {
+    Open,
+    Moved,
+    /// Le choix reste sur Rechercher : le reste du menu ne traite pas l'entree.
+    Stay,
 }
 
-/// Libelle avec la touche du clavier ou de la manette.
-pub fn draw_search(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec2)) {
+/// Bouton Rechercher : souris (survol, clic), clavier et manette (droite depuis Retour, `back_sel`).
+/// None : au reste du menu de traiter l'entree ; si le choix etait sur Rechercher, il passe sur Retour,
+/// d'ou haut / bas / survol continuent comme d'habitude.
+pub fn search_nav(nav: &NavIn, back: (Vec2, Vec2), sel: &mut usize, back_sel: usize) -> Option<Search> {
+    let (p, s) = search_button(back);
+    if nav.search || (nav.click && inside(nav.mouse, p, s)) {
+        return Some(Search::Open);
+    }
+    let over = nav.hover.map(|m| inside(m, p, s));
+    if *sel != SEARCH_ROW {
+        if over == Some(true) || (*sel == back_sel && nav.right) {
+            *sel = SEARCH_ROW;
+            return Some(Search::Moved);
+        }
+        return None;
+    }
+    if nav.confirm {
+        return Some(Search::Open);
+    }
+    if nav.left {
+        *sel = back_sel;
+        return Some(Search::Moved);
+    }
+    if nav.up || nav.down || nav.back || nav.tab_prev || nav.tab_next || nav.click || nav.wheel != 0 || over == Some(false) {
+        *sel = back_sel;
+        return None;
+    }
+    Some(Search::Stay)
+}
+
+/// Comme le bouton Retour ; libelle avec la touche du clavier ou de la manette.
+pub fn draw_search(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec2), on: bool) {
     let (p, s) = search_button(back);
     let main = ctx.atlas.font("main");
     let key = if ctx.input.last_device == engine::input::Device::Gamepad { "X" } else { "F" };
-    list.rect(&ctx.atlas.white, p, s, with_alpha(BACK, 0.75));
-    frame_rect(list, &ctx.atlas.white, p, s, with_alpha(GOLD, 0.35));
+    list.rect(&ctx.atlas.white, p, s, with_alpha(BACK, if on { 0.95 } else { 0.75 }));
+    if on {
+        focus_frame(list, ctx, p, s);
+    }
     list.probe_panel(p, s, "recherche");
-    text(list, main, &format!("{label} ({key})"), Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, SOFT, Align::Center);
+    text(list, main, &format!("{label} ({key})"), Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
 }
 
 /// Cadre de selection bien visible : double bordure doree qui pulse, halo et coins marques.
@@ -594,6 +635,33 @@ pub fn focus_frame(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Rechercher : droite depuis Retour, gauche y revient, A l'ouvre, haut repart de Retour, survol et clic.
+    #[test]
+    fn search_button_reachable() {
+        let back = (Vec2::new(100.0, 200.0), Vec2::new(140.0, 20.0));
+        let (bp, _) = search_button(back);
+        let nav = |f: fn(&mut NavIn)| {
+            let mut n = NavIn::default();
+            f(&mut n);
+            n
+        };
+        let mut sel = 5;
+        assert!(search_nav(&nav(|n| n.right = true), back, &mut sel, 5).is_some() && sel == SEARCH_ROW);
+        assert!(matches!(search_nav(&NavIn::default(), back, &mut sel, 5), Some(Search::Stay)));
+        assert!(matches!(search_nav(&nav(|n| n.confirm = true), back, &mut sel, 5), Some(Search::Open)));
+        assert!(matches!(search_nav(&nav(|n| n.left = true), back, &mut sel, 5), Some(Search::Moved)) && sel == 5);
+        sel = SEARCH_ROW;
+        assert!(search_nav(&nav(|n| n.up = true), back, &mut sel, 5).is_none() && sel == 5);
+        sel = 2;
+        let over = NavIn { hover: Some(bp + Vec2::ONE), ..NavIn::default() };
+        assert!(matches!(search_nav(&over, back, &mut sel, 5), Some(Search::Moved)) && sel == SEARCH_ROW);
+        let click = NavIn { click: true, mouse: bp + Vec2::ONE, ..NavIn::default() };
+        assert!(matches!(search_nav(&click, back, &mut 0, 5), Some(Search::Open)));
+        // ailleurs dans la liste, droite ne va pas sur Rechercher
+        sel = 2;
+        assert!(search_nav(&nav(|n| n.right = true), back, &mut sel, 5).is_none() && sel == 2);
+    }
 
     /// Grand bouton du haut : dans la boucle clavier / manette (haut de la liste, sous Retour), et A le valide.
     #[test]

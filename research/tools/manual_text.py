@@ -170,10 +170,11 @@ T = {
             ("heart", "**Cœur** : rend un peu de vie."),
             ("fairy", "**Fée** : rend toute la vie."),
             ("magnet", "**Filet à papillons** : attire tous les rubis de l'écran."),
-            ("medallion", "**Médaillon d'Éther** : gèle les ennemis à l'écran."),
+            ("medallion", "**Flèche de glace** : gèle les ennemis à l'écran."),
+            ("star", "**Étoile** : 10 secondes d'invincibilité, et chaque ennemi touché prend 100 dégâts."),
             ("bomb", "**Bob-omb** (rare) : souffle tous les ennemis à l'écran."),
         ],
-        drops_note="Les buissons, pots et autres décors se cassent et cachent parfois rubis, cœurs, fées ou médaillons.",
+        drops_note="Les buissons, pots et autres décors se cassent et cachent parfois rubis, cœurs, fées, flèches de glace ou étoiles.",
         shots_h="Les tirs ennemis",
         shots="Les archers, Lynels, sorciers et boss tirent. Leurs projectiles sont entourés d'un halo rouge, et leur "
               "zone de contact est un peu plus petite que leur dessin : un frôlement ne compte pas. Comme dans les jeux "
@@ -213,7 +214,7 @@ T = {
         # 6. Personnages
         ch_chars="6. Les personnages",
         chars_intro="Chaque personnage a ses forces, ses faiblesses et son arme de départ. Les autres se débloquent en jouant. "
-                    "Voici 20 des 375 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
+                    "Voici 20 des 376 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
                     "se rangent par univers (gauche / droite sur le nom de l'univers, en haut de la grille) : certains se "
                     "débloquent par des exploits, les autres s'achètent à la boutique (onglet Personnages), comme "
                     "l'équipe de *Clair Obscur: Expedition 33*. "
@@ -234,7 +235,7 @@ T = {
         shop_h="Boutique de Kakariko",
         shop_intro="Des améliorations permanentes, achetées niveau par niveau.",
         fairy_h="La Grande Fée",
-        fairy_intro="Des bénédictions achetées une fois pour toutes.",
+        fairy_intro="Des bénédictions achetées une fois pour toutes. Les **offrandes** changent l'allure de votre nom dans les classements en ligne : trois couleurs, puis cinq **cadres dorés** de plus en plus chers (jusqu'à 10 milliards de rubis), chacun offert à la fontaine dans une petite scène.",
         relics_h="Reliques",
         relics_intro="La première victoire de chaque stage donne sa relique ; les champions en proposent d'autres. "
                      "Cinq reliques peuvent être équipées à la fois, dont **une légendaire et deux rares au plus**, dans les "
@@ -479,10 +480,11 @@ T = {
             ("heart", "**Heart**: restores a little life."),
             ("fairy", "**Fairy**: restores all your life."),
             ("magnet", "**Bug-Catching Net**: pulls every rupee on screen."),
-            ("medallion", "**Ether Medallion**: freezes the enemies on screen."),
+            ("medallion", "**Ice Arrow**: freezes the enemies on screen."),
+            ("star", "**Star**: 10 seconds of invincibility, and every enemy you touch takes 100 damage."),
             ("bomb", "**Bob-omb** (rare): blows away every enemy on screen."),
         ],
-        drops_note="Bushes, pots and other scenery break, and sometimes hide rupees, hearts, fairies or medallions.",
+        drops_note="Bushes, pots and other scenery break, and sometimes hide rupees, hearts, fairies, ice arrows or stars.",
         shots_h="Enemy shots",
         shots="Archers, Lynels, wizards and bosses shoot. Their projectiles glow with a red halo, and their hitbox is a "
               "little smaller than their drawing: a graze doesn't count. As in the games of old, a projectile about to "
@@ -518,7 +520,7 @@ T = {
         evos_cols=("Weapon", "Item", "Evolution"),
         ch_chars="6. Characters",
         chars_intro="Each character has strengths, weaknesses and a starting weapon. The others unlock as you play. "
-                    "Here are 20 of the 375 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
+                    "Here are 20 of the 376 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
                     "are sorted by universe (left / right on the universe name, above the grid): some unlock through "
                     "feats, the rest are bought in the shop (Characters tab), like the *Clair Obscur: Expedition 33* "
                     "party. Every day, the **Wanted** page of the grid names the 5 unlocked characters you play the "
@@ -536,7 +538,7 @@ T = {
         shop_h="Kakariko Shop",
         shop_intro="Permanent upgrades, bought level by level.",
         fairy_h="The Great Fairy",
-        fairy_intro="Blessings bought once and for all.",
+        fairy_intro="Blessings bought once and for all. **Offerings** change how your name looks on the online leaderboards: three colors, then five **golden frames**, each pricier than the last (up to 10 billion rupees), each given at the fountain in a short scene.",
         relics_h="Relics",
         relics_intro="The first win on each stage grants its relic; champions offer others. Five relics can be equipped at "
                      "once, with **at most one legendary and two rares**, in the **Preparations** screen (right after choosing "

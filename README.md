@@ -16,7 +16,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 ## Highlights
 
 - **10 stages** from Hyrule Field to the Pyramid of Power, each with its own weather, music, mid-boss and boss — up to Agahnim and Ganon
-- **375 playable characters** across six universes, unlocked through feats or bought with red rupees
+- **376 playable characters** across six universes, unlocked through feats or bought with red rupees
 - **19 weapons**, the **Master Sword** and **14 passive items**, with their **fusions**
 - **Progression between runs**: Kakariko shop, Great Fairy blessings, relics, 4 difficulties and Ganon's seals
 - **Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op

@@ -137,6 +137,10 @@ pub struct Audio {
     music_track: Option<TrackHandle>,
     sfx_track: Option<TrackHandle>,
     sfx: HashMap<String, Sfx>,
+    /// Jingle (etoile) : un effet qu'on peut mettre en pause avec le jeu.
+    jingle: Option<StaticSoundHandle>,
+    /// Fin du jingle en cours (horloge interne) : jusque-la musique et effets sont baisses.
+    jingle_until: f64,
     #[cfg(not(target_arch = "wasm32"))]
     music: Option<Voice>,
     /// Ambiance sonore (pluie, vent), sur la piste des effets.
@@ -259,6 +263,8 @@ impl Audio {
             music_track: None,
             sfx_track: None,
             sfx: HashMap::new(),
+            jingle: None,
+            jingle_until: 0.0,
             #[cfg(not(target_arch = "wasm32"))]
             music: None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -507,10 +513,49 @@ impl Audio {
         self.rng as f32 / u32::MAX as f32
     }
 
+    /// Jingle : joue l'effet `name` depuis le debut (remplace le precedent).
+    /// Le jingle passe par-dessus les autres effets, baisses tant qu'il joue (la musique : au jeu de la baisser).
+    pub fn play_jingle(&mut self, name: &str) {
+        self.stop_jingle(0.05);
+        let (Some(track), Some(s)) = (self.sfx_track.as_mut(), self.sfx.get(name)) else { return };
+        if let Some(log) = self.log.as_mut() {
+            log.push((self.clock, name.to_string(), s.rule.volume, 1.0));
+        }
+        self.jingle_until = self.clock + s.data.duration().as_secs_f64();
+        self.jingle = track.play(s.data.volume(amp_to_db(s.rule.volume))).ok();
+    }
+
+    /// shortcut: le jingle en pause (menu) continue de compter ; a revoir si un jingle long doit
+    /// survivre a une longue pause.
+    fn jingle_on(&self) -> bool {
+        self.jingle.is_some() && self.clock < self.jingle_until
+    }
+
+
+    /// Jingle en pause (menus) ou repris.
+    pub fn pause_jingle(&mut self, paused: bool) {
+        let tween = Tween { duration: Duration::from_millis(30), ..Default::default() };
+        if let Some(h) = self.jingle.as_mut() {
+            if paused {
+                h.pause(tween);
+            } else {
+                h.resume(tween);
+            }
+        }
+    }
+
+    pub fn stop_jingle(&mut self, fade: f32) {
+        if let Some(mut h) = self.jingle.take() {
+            h.stop(Tween { duration: Duration::from_secs_f32(fade.max(0.01)), ..Default::default() });
+            self.jingle_until = 0.0;
+        }
+    }
+
     /// Joue un effet. `pitch` multiplie la vitesse de lecture, `gain` le volume.
     pub fn play(&mut self, name: &str, gain: f32, pitch: f32) {
         let r = self.rand() * 2.0 - 1.0;
         let clock = self.clock;
+        let gain = gain * if self.jingle_on() { 0.4 } else { 1.0 };
         let (Some(track), Some(s)) = (self.sfx_track.as_mut(), self.sfx.get_mut(name)) else { return };
         if clock - s.last < s.rule.min_interval as f64 {
             return;
@@ -537,6 +582,12 @@ impl Audio {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn play_music(&mut self, id: &str, def: &MusicDef, root: &Path, fade: f32) {
         let path = root.join("assets/audio/music").join(&def.file);
+        // --record : la musique (fichier) dans le journal, pour remonter le son de la video
+        if self.music.as_ref().is_none_or(|m| m.id != id) {
+            if let Some(log) = self.log.as_mut() {
+                log.push((self.clock, format!("music:{}", def.file), 1.0, 1.0));
+            }
+        }
         Self::start_voice(&mut self.music, self.music_track.as_mut(), id, def, path, fade, true, None);
     }
 
@@ -557,6 +608,9 @@ impl Audio {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn duck_music(&mut self, level: f32, time: f32) {
         let v = self.volumes.master * self.volumes.music * level;
+        if let Some(log) = self.log.as_mut() {
+            log.push((self.clock, "duck".to_string(), level, time));
+        }
         if let Some(t) = self.music_track.as_mut() {
             t.set_volume(amp_to_db(v), Tween { duration: Duration::from_secs_f32(time.max(0.01)), ..Default::default() });
         }

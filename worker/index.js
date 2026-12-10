@@ -209,7 +209,8 @@ function check(s, env) {
   if (typeof s.won !== "boolean") return "bad_request";
   if (s.key !== undefined && (typeof s.key !== "string" || !KEY_RE.test(s.key))) return "bad_request";
   // 0.6.3 : titre offert a la Grande Fee (absent des versions precedentes)
-  if (s.title !== undefined && (!int(s.title) || s.title < 0 || s.title > 3)) return "bad_request";
+  // titres 1 a 3 (pseudo en couleur), 4 a 8 : cadres dores (jeu 1.1.5)
+  if (s.title !== undefined && (!int(s.title) || s.title < 0 || s.title > 8)) return "bad_request";
   if (s.kw !== undefined && !num(s.kw)) return "bad_request";
   if (s.kw === undefined && cmpVersion(s.version, KW_AFTER) > 0) return "bad_request";
   // 1.1.4 : boss final (bk, bt, fast) : les trois ensemble ; bonus de 50 % a 6 %, de 4 en 4, ou 0

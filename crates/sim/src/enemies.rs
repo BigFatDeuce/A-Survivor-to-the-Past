@@ -412,7 +412,7 @@ impl World {
             // coop : un joueur qui choisit (protege) n'est ni vise ni touche
             .map(|p| {
                 let alive = p.alive && !p.shielded();
-                Target { slot: p.slot, pos: p.pos, radius: p.radius, alive, can_hurt: alive && p.invuln <= 0.0 && !p.god, dashing: p.dashing() }
+                Target { slot: p.slot, pos: p.pos, radius: p.radius, alive, can_hurt: alive && p.invuln <= 0.0 && !p.god && p.star <= 0.0, dashing: p.dashing() }
             })
             .collect();
         v.sort_by_key(|t| t.slot);

@@ -67,7 +67,9 @@
         var tr = body.insertRow();
         tr.className = e.won ? 'won' : 'lost';
         cell(tr, e.rank);
-        cell(tr, e.name, e.title ? 't' + Math.min(e.title, 3) : '');
+        var who = cell(tr, e.title > 3 ? '' : e.name, e.title ? 't' + Math.min(e.title, 3) : '');
+        // titres 4 a 8 : cadre dore autour du pseudo (offrandes du jeu 1.1.5)
+        if (e.title > 3) { var f = document.createElement('span'); f.className = 'frame f' + Math.min(e.title - 3, 5); f.textContent = e.name; who.appendChild(f); }
         cell(tr, chars(e.character));
         cell(tr, e.score.toLocaleString(sel.value), 'num');
         cell(tr, time(e.time), 'num');

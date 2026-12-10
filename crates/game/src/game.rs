@@ -5,6 +5,7 @@ use crate::content::{load_bindings, load_content, AudioConfig};
 use crate::director::{Director, Moment};
 use crate::fairy_tip;
 use crate::ending;
+use crate::offering;
 use crate::gallery;
 use crate::hub;
 use crate::hud::{Hud, GOLD};
@@ -127,6 +128,9 @@ enum State {
     /// Generique de fin (portail franchi apres la premiere victoire sur Ganon).
     /// `wait` : temps passe au bout du rouleau (il faut un nouvel appui pour continuer).
     Credits { t: f32, scroll: f32, wait: f32 },
+    /// 1.1.5 : offrande a la Grande Fee pour un cadre dore (`tier` 1 a 5) ; `before` : rubis rouges avant
+    /// l'achat, `price` : son prix ; `sel` : ligne de la boutique au retour.
+    Offering { tier: u32, t: f32, before: u64, price: u64, sel: usize },
     /// Choix du personnage, puis du stage (sur le decor du titre).
     /// `page` : univers (chars::GROUPS) ; `sel` : rang dans la page (n : Retour, n + 1 : univers).
     CharSelect { page: usize, sel: usize },
@@ -279,6 +283,9 @@ pub struct Game {
     debug: bool,
     rupee_chain: u32,
     rupee_chain_t: f32,
+    /// Etoile du joueur local : effets en cours (jingle, musique baissee) et teinte de l'arc-en-ciel.
+    star_fx: bool,
+    star_hue: f32,
     /// Cocotte (objet passif) qui suit chaque joueur qui la possede (0 = joueur local, puis les allies).
     cucco: Vec<Option<Cucco>>,
     low_hp_t: f32,
@@ -321,6 +328,8 @@ pub struct Game {
     credits: Option<(ending::Credits, Vec<String>)>,
     /// Generique relance depuis l'ecran A propos (retour a cet ecran a la fin).
     credits_replay: bool,
+    /// Cadre dore qui vient d'etre achete : (palier, rubis avant, prix), scene a lancer.
+    offering_next: Option<(u32, u64, u64)>,
     title_vis: TitleVis,
     links: Links,
     /// Temps des animations de l'ecran titre (s).
@@ -524,6 +533,8 @@ impl Game {
             cam: None,
             frame_dt: 0.0,
             rupee_chain: 0,
+            star_fx: false,
+            star_hue: 0.0,
             rupee_chain_t: 0.0,
             cucco: Vec::new(),
             low_hp_t: 0.0,
@@ -550,6 +561,7 @@ impl Game {
             congrats: false,
             credits: None,
             credits_replay: false,
+            offering_next: None,
             title_vis: TitleVis::new(ctx),
             weather_vis: WeatherVis::new(&ctx.atlas),
             prop_buf: Vec::new(),
@@ -811,6 +823,19 @@ impl Game {
             Some("fairy_daily") => State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 3.0, ask: None },
             Some("fairy_keg") => State::Fairy { talk: fairy_tip::Talk::Keg, page: 0, t: 3.0, ask: None },
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
+            // scene de l'offrande d'un cadre dore, palier 1 a 5 (captures)
+            Some(m) if m.starts_with("offering") => {
+                let tier = m[8..].parse().unwrap_or(1u32).clamp(1, 5);
+                let price = g.meta.titles.get(tier as usize + 2).map_or(0, |t| t.cost);
+                g.profile.title = tier + 3;
+                State::Offering { tier, t: 0.0, before: price + 284_350, price, sel: 0 }
+            }
+            // les cinq cadres a la boutique de la Grande Fee (captures ; profil en memoire seulement)
+            Some("frames") => {
+                g.profile.title = 3 + 5;
+                State::Shop { tab: shop::TAB_FAIRY, sel: g.meta.blessings.len() + 7 }
+            }
+            Some("shop_search") => State::Shop { tab: shop::TAB_FAIRY, sel: hub::SEARCH_ROW },
             // tout le roster d'un coup : plusieurs pages (captures)
             Some("unlocks_all") => State::Unlocks { items: chars::roster(&g.content).into_iter().map(menus::Unlock::Char).collect(), t: 0.0, next: menus::AfterUnlock::Title },
             Some(m @ ("unlocks" | "unlocks_keg")) => {
@@ -1468,9 +1493,15 @@ impl Game {
                 w.pending_rewards += 1;
             } else if id == "relics" {
                 // captures : reliques du HUD (voir Game::new)
+            } else if id == "star" {
+                // essais : etoile active des le depart
+                w.player.star = World::STAR_TIME;
+            } else if id == "star_drop" {
+                // essais : une etoile a ramasser juste a cote (jingle et volume)
+                w.pickups.spawn(PickupKind::Star, 0, w.player.pos + Vec2::new(0.0, -20.0), Vec2::ZERO, 0.0);
             } else if id == "drops" {
                 // essais : les objets rares du decor au sol
-                for (k, kind) in [PickupKind::Magnet, PickupKind::Fairy, PickupKind::Medallion].into_iter().enumerate() {
+                for (k, kind) in [PickupKind::Magnet, PickupKind::Fairy, PickupKind::Medallion, PickupKind::Star].into_iter().enumerate() {
                     let at = w.player.pos + Vec2::new(-30.0 + k as f32 * 30.0, -40.0);
                     w.pickups.spawn(kind, 0, at, Vec2::ZERO, 0.0);
                 }
@@ -1866,7 +1897,7 @@ impl Game {
                         self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 50.0, 0.5, rgb(255, 170, 230));
                         self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 16, rgb(255, 200, 240), 90.0, true);
                     }
-                    PickupKind::Medallion => {}
+                    PickupKind::Medallion | PickupKind::Star => {}
                     _ => {
                         // les rubis ramasses en chaine montent la gamme
                         self.rupee_chain = (self.rupee_chain + 1).min(16);
@@ -2209,8 +2240,17 @@ impl Game {
                         self.hud.banner(&s, npcs::WITCH, 2.0);
                     }
                 }
+                Event::Star { pos, slot } => {
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 70.0, 0.5, GOLD);
+                    if slot == self.world.local {
+                        ctx.audio.play_jingle("star");
+                        let s = self.lang.get("ui.pickup_star").to_string();
+                        self.hud.banner(&s, GOLD, 2.2);
+                        self.juice.flash([1.0, 0.95, 0.6, 0.4], 0.35);
+                    }
+                }
                 Event::Medallion { pos } => {
-                    self.sfx(ctx, "medallion");
+                    self.sfx(ctx, "ice_rod");
                     let s = self.lang.get("ui.pickup_medallion").to_string();
                     self.hud.banner(&s, ICE, 2.2);
                     self.juice.flash([0.7, 0.85, 1.0, 0.5], 0.45);
@@ -2451,6 +2491,35 @@ impl Game {
     /// Mises a jour automatiques : le telechargement part seul des qu'une version est trouvee.
     /// Ecran titre sous l'orage : pluie, tonnerre apres chaque eclair, image sans filtre.
     /// En partie (et dans les options, pour juger du rendu), le filtre choisi par le joueur.
+    /// Etoile du joueur local : musique baissee, jingle en pause hors du jeu, arc-en-ciel sur tout l'ecran
+    /// (s'eteint sur la derniere seconde et demie, comme le jingle).
+    fn star_frame(&mut self, ctx: &mut Ctx, dt: f32) {
+        let w = &self.world;
+        let star = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).find(|p| p.slot == w.local).map_or(0.0, |p| p.star);
+        let playing = matches!(self.state, State::Playing);
+        let on = star > 0.0 && playing;
+        if on != self.star_fx {
+            self.star_fx = on;
+            ctx.audio.pause_jingle(!on);
+            if on {
+                ctx.audio.duck_music(0.15, 0.3);
+            } else if playing {
+                // etoile finie (les menus baissent eux-memes la musique)
+                ctx.audio.duck_music(1.0, 0.6);
+            }
+        }
+        if star <= 0.0 && !self.star_fx {
+            ctx.audio.stop_jingle(0.2);
+        }
+        if on {
+            self.star_hue = (self.star_hue + dt * std::f32::consts::TAU * 0.6) % std::f32::consts::TAU;
+            let fade_in = ((sim::world::World::STAR_TIME - star) / 0.3).min(1.0);
+            ctx.rainbow = (self.star_hue, 0.65 * fade_in * (star / 1.5).min(1.0));
+        } else {
+            ctx.rainbow = (0.0, 0.0);
+        }
+    }
+
     fn title_ambience(&mut self, ctx: &mut Ctx) {
         // galerie : la musique seule, sans l'orage du titre
         if matches!(self.state, State::Gallery { .. }) {
@@ -2607,9 +2676,18 @@ impl Game {
         // indice dans la liste complete de l'onglet
         let full = |k: usize| map.get(k).copied().unwrap_or(usize::MAX);
         let mut rel = tab - book.start;
-        if !prep && (nav.search || hub::search_clicked(nav, hub::layout(ctx.view, ntabs, n, sel, false, None).back)) {
-            self.sfx(ctx, "confirm");
-            return Some(State::NameEntry { purpose: NamePurpose::Search(SearchIn::Shop { tab, sel }), text: String::new(), sel: 0 });
+        let search = if prep { None } else { hub::search_nav(nav, hub::layout(ctx.view, ntabs, n, sel, false, None).back, &mut sel, n) };
+        match search {
+            Some(hub::Search::Open) => {
+                self.sfx(ctx, "confirm");
+                return Some(State::NameEntry { purpose: NamePurpose::Search(SearchIn::Shop { tab, sel }), text: String::new(), sel: 0 });
+            }
+            Some(hub::Search::Moved) => {
+                self.sfx(ctx, "cursor");
+                return Some(make(tab, sel));
+            }
+            Some(hub::Search::Stay) => return Some(make(tab, sel)),
+            None => {}
         }
         let grid = shop::grid(&self.meta, &self.profile, &self.lang, &ctx.atlas, tab);
         let input = hub::input(nav, ctx.view, ntabs, rel, n, &mut sel, prep, grid.as_ref());
@@ -2670,6 +2748,10 @@ impl Game {
             hub::Input::Pick(k) if k < n => self.shop_act(ctx, tab, full(k), 0),
             _ => {}
         }
+        if let Some((tier, before, price)) = self.offering_next.take() {
+            self.play_music(ctx, "great_fairys_fountain", 0.4);
+            return Some(State::Offering { tier, t: 0.0, before, price, sel });
+        }
         Some(make(tab, sel))
     }
 
@@ -2700,7 +2782,12 @@ impl Game {
     }
 
     fn shop_act(&mut self, ctx: &mut Ctx, tab: usize, k: usize, dir: i32) {
+        let (before, title) = (self.profile.rupees, self.profile.title);
         let outcome = shop::act(&self.meta, &self.content, &self.lang, &mut self.profile, tab, k, dir);
+        // cadre dore achete : la scene de l'offrande (la sauvegarde est faite plus bas, comme tout achat)
+        if matches!(outcome, shop::Outcome::Done) && tab == shop::TAB_FAIRY && self.profile.title > title && self.profile.title > 3 {
+            self.offering_next = Some((self.profile.title - 3, before, before - self.profile.rupees));
+        }
         if matches!(outcome, shop::Outcome::Done) {
             // un achat peut finir les trophees (garde-robe, figurines, personnages)
             let new = self.reveal_secrets();
@@ -3748,7 +3835,7 @@ impl Game {
         };
         hub::draw(list, ctx, &title, corner, &tabs, tab, &rows, sel, detail, lang.get("ui.back"), go_btn, grid.as_ref());
         if matches!(self.state, State::Shop { .. }) {
-            hub::draw_search(list, ctx, lang.get("ui.search"), hub::layout(ctx.view, tabs.len(), rows.len(), sel, false, None).back);
+            hub::draw_search(list, ctx, lang.get("ui.search"), hub::layout(ctx.view, tabs.len(), rows.len(), sel, false, None).back, sel == hub::SEARCH_ROW);
         }
         if let (State::Records { tab: 0, .. }, Some((k, t0))) = (&self.state, self.beast) {
             self.draw_beast(ctx, list, k, (ctx.real_time - t0) as f32);
@@ -4076,11 +4163,22 @@ impl Game {
                     None => State::Title { sel },
                 }
             }
-            State::CharSelect { page, sel } if nav.search || hub::search_clicked(nav, chars::grid_layout(view, chars::visible(&self.content, &self.lang, page, &self.char_query).len(), self.char_top).back) => {
-                self.sfx(ctx, "confirm");
-                State::NameEntry { purpose: NamePurpose::Search(SearchIn::Chars { page, sel }), text: String::new(), sel: 0 }
-            }
-            State::CharSelect { mut page, mut sel } => {
+            State::CharSelect { mut page, mut sel } => 'cs: {
+                if !self.char_lock {
+                    let n = chars::visible(&self.content, &self.lang, page, &self.char_query).len();
+                    match hub::search_nav(nav, chars::grid_layout(view, n, self.char_top).back, &mut sel, n) {
+                        Some(hub::Search::Open) => {
+                            self.sfx(ctx, "confirm");
+                            break 'cs State::NameEntry { purpose: NamePurpose::Search(SearchIn::Chars { page, sel }), text: String::new(), sel: 0 };
+                        }
+                        Some(hub::Search::Moved) => {
+                            self.sfx(ctx, "cursor");
+                            break 'cs State::CharSelect { page, sel };
+                        }
+                        Some(hub::Search::Stay) => break 'cs State::CharSelect { page, sel },
+                        None => {}
+                    }
+                }
                 if chars::refresh_wanted(&self.content, &mut self.profile, crate::profile::today()) {
                     chars::apply_skins(&mut self.content, &self.profile, &self.meta);
                     self.profile.save(&ctx.root);
@@ -4804,6 +4902,21 @@ impl Game {
                 }
                 State::GanonDeath { t: t2, pos }
             }
+            State::Offering { tier, t, before, price, sel } => {
+                let t2 = t + dt;
+                for (s, pitch) in offering::sounds(t, t2) {
+                    self.sfx_p(ctx, s, 1.0, pitch);
+                }
+                // pas de passage : un appui seulement une fois la scene finie
+                if t2 > offering::READY && (nav.confirm || nav.click || nav.back) {
+                    self.sfx(ctx, "confirm");
+                    let m = self.menu_music();
+                    self.play_music(ctx, &m, 0.8);
+                    State::Shop { tab: shop::TAB_FAIRY, sel }
+                } else {
+                    State::Offering { tier, t: t2, before, price, sel }
+                }
+            }
             State::Credits { t, scroll, wait } => {
                 if self.credits.as_ref().is_none_or(|c| c.0.stale(ctx)) {
                     self.credits = Some((ending::Credits::new(ctx, &self.lang), chars::roster(&self.content)));
@@ -5260,6 +5373,7 @@ impl Game {
                 PickupKind::Magnet => (self.vis.specials[0], 0.0),
                 PickupKind::Fairy => (self.vis.specials[1], wt),
                 PickupKind::Medallion => (self.vis.specials[2], 0.0),
+                PickupKind::Star => (self.vis.specials[3], wt),
                 k => (self.vis.rupees[k as usize], wt + i as f32 * 0.37),
             };
             if pk.z[i] > 0.5 {
@@ -5269,10 +5383,11 @@ impl Game {
             let mut pos = p - Vec2::new(0.0, pk.z[i].round());
             if k.is_special() {
                 // objet rare (1.1.0 : plus gros, a sa couleur) : halo au sol, onde, colonne de lumiere,
-                // etincelles qui montent ; il flotte et brille. Filet : vert, fee : rose, medaillon : glace.
+                // etincelles qui montent ; il flotte et brille. Filet : vert, fee : rose, medaillon : glace, etoile : or.
                 let col = match k {
                     PickupKind::Magnet => [0.55, 1.0, 0.45],
                     PickupKind::Fairy => [1.0, 0.55, 0.9],
+                    PickupKind::Star => [1.0, 0.85, 0.3],
                     _ => [0.5, 0.85, 1.0],
                 };
                 let ground = pos;
@@ -5280,6 +5395,10 @@ impl Game {
                 let pulse = 0.5 + 0.5 * (rt * 5.0 + i as f32).sin();
                 // petite fee du Grand Envol (un coeur) : plus petite que la fee du decor
                 let sc = if pk.value[i] > 0 { 1.0 } else { 1.5 };
+                // la fee (sprite de l'Anneau de fees) est centree, les autres objets sont poses par le bas
+                if k == PickupKind::Fairy {
+                    pos.y -= (f.h as f32 * 0.5 * sc).round();
+                }
                 list.set(Space::World, Blend::Add);
                 // halo ovale au sol, trois couches
                 for (r, a) in [(16.0, 0.22), (11.0, 0.3), (6.0, 0.4)] {
@@ -5301,7 +5420,12 @@ impl Game {
                     list.rect(&white, q.round(), Vec2::splat(2.0), [col[0], col[1], col[2], 0.9 * (1.0 - wave)]);
                 }
                 // colonne de lumiere au-dessus de l'objet
-                let top = pos.y - f.h as f32 * sc;
+                // la colonne part du haut du dessin au milieu de l'objet (fee centree ; fleche de glace : 4 px vides)
+                let top = match k {
+                    PickupKind::Fairy => pos.y - f.h as f32 * sc * 0.5,
+                    PickupKind::Medallion => pos.y - (f.h as f32 - 4.0) * sc,
+                    _ => pos.y - f.h as f32 * sc,
+                };
                 for s in 0..10 {
                     let y = top - s as f32 * 4.0;
                     list.rect(&white, Vec2::new((pos.x - 3.0).round(), y.round()), Vec2::new(6.0, 4.0), [col[0], col[1], col[2], (0.4 - s as f32 * 0.035) * (0.6 + 0.4 * pulse)]);
@@ -5414,6 +5538,12 @@ impl Game {
                     let mut prm = Params::default().flip(pflip);
                     if player.hurt_t < 0.12 {
                         prm = prm.flash([1.0, 1.0, 1.0], 1.0);
+                    } else if player.star > 0.0 {
+                        // etoile : clignote aux couleurs de l'arc-en-ciel, plus lentement a la fin
+                        const RAINBOW: [[f32; 3]; 6] =
+                            [[1.0, 0.2, 0.2], [1.0, 0.6, 0.1], [1.0, 1.0, 0.2], [0.2, 1.0, 0.3], [0.2, 0.6, 1.0], [0.8, 0.3, 1.0]];
+                        let hz = if player.star < 1.5 { 7.0 } else { 15.0 };
+                        prm = prm.flash(RAINBOW[(rt * hz) as usize % RAINBOW.len()], 0.6);
                     }
                     if !player.alive {
                         prm = prm.color([1.0, 0.75, 0.75, 1.0]);
@@ -6033,7 +6163,7 @@ impl Game {
                 let at = self.to_ui(*pos - Vec2::new(0.0, 16.0), cam, ctx.view);
                 ending::draw_death(list, ctx, lang, &self.vis.white, at, *t);
             }
-            State::Credits { .. } => {}
+            State::Credits { .. } | State::Offering { .. } => {}
             State::Fairy { talk, page, t, ask } => {
                 let white = self.vis.white;
                 fairy_tip::draw(list, ctx, lang, *talk, &self.fairy_fill(ctx), &white, *page, *t, *ask);
@@ -6184,6 +6314,12 @@ impl Game {
     }
 
     fn draw_scene(&mut self, ctx: &Ctx, alpha: f32, list: &mut DrawList) -> Frame {
+        if let State::Offering { tier, t, before, price, .. } = self.state {
+            let title = self.meta.titles.get(tier as usize + 2).map(|x| self.lang.get(&format!("title.{}", x.id)).to_string()).unwrap_or_default();
+            let name = shop::titled_name(tier + 3, &self.profile.name);
+            offering::draw(list, ctx, &self.lang, &self.vis.white, &name, &title, t, before, price);
+            return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
+        }
         if let (State::Credits { t, scroll, wait }, Some((c, roster))) = (&self.state, &self.credits) {
             let done = *wait > 1.5;
             ending::draw_credits(list, ctx, &self.lang, &self.content, roster, &self.vis.white, c, *t, *scroll, done);
@@ -6401,6 +6537,7 @@ impl GameTrait for Game {
         self.cloud_frame(ctx);
         self.coop_frame(ctx, dt);
         self.update_menus(ctx, &nav, dt);
+        self.star_frame(ctx, dt);
         self.title_ambience(ctx);
         self.update_zoom(ctx, dt);
         if let Some(fx) = &mut self.revive_fx {
@@ -6492,6 +6629,7 @@ impl GameTrait for Game {
 
     fn draw(&mut self, ctx: &Ctx, alpha: f32, list: &mut DrawList) -> Frame {
         crate::hud::set_text_time(ctx.real_time as f32);
+        crate::hud::set_text_white(self.vis.white);
         let f = self.draw_scene(ctx, alpha, list);
         self.draw_cursor(ctx, list);
         f
@@ -6629,7 +6767,8 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
     t.elites = t.elites.max(1000);
     t.best_level = t.best_level.max(200);
     t.chests = t.chests.max(1000);
-    p.rupees = p.rupees.max(9_999_999);
+    // de quoi offrir les 5 cadres dores (11,1 milliards au total)
+    p.rupees = p.rupees.max(12_000_000_000);
     p.ending = true;
     p.fairy_intro = true;
     p.fairy_tip = true;

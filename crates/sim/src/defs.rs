@@ -780,6 +780,8 @@ pub enum DropDef {
     Fairy,
     /// Medaillon : gele les ennemis a l'ecran.
     Medallion,
+    /// Etoile : invincibilite et degats au contact.
+    Star,
 }
 
 /// Tout le contenu charge, indexe pour la simulation.

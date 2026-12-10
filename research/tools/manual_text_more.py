@@ -160,10 +160,11 @@ T_MORE = {
             ("heart", "**Herz**: stellt etwas Leben wieder her."),
             ("fairy", "**Fee**: stellt dein ganzes Leben wieder her."),
             ("magnet", "**Käfernetz**: zieht alle Rubine auf dem Bildschirm an."),
-            ("medallion", "**Ether-Medaillon**: friert die Gegner auf dem Bildschirm ein."),
+            ("medallion", "**Eispfeil**: friert die Gegner auf dem Bildschirm ein."),
+            ("star", "**Stern**: 10 Sekunden unbesiegbar, und jeder berührte Gegner erleidet 100 Schaden."),
             ("bomb", "**Bob-omb** (selten): sprengt alle Gegner auf dem Bildschirm weg."),
         ],
-        drops_note="Büsche, Krüge und andere Dekoration gehen kaputt und verbergen manchmal Rubine, Herzen, Feen oder Medaillons.",
+        drops_note="Büsche, Krüge und andere Dekoration gehen kaputt und verbergen manchmal Rubine, Herzen, Feen, Eispfeile oder Sterne.",
         shots_h="Gegnerische Schüsse",
         shots="Bogenschützen, Leunen, Zauberer und Bosse schießen. Ihre Geschosse leuchten mit einem roten Schein, und ihre "
               "Trefferzone ist etwas kleiner als ihre Zeichnung: ein Streifschuss zählt nicht. Wie in den alten Spielen "
@@ -201,7 +202,7 @@ T_MORE = {
         evos_cols=("Waffe", "Gegenstand", "Evolution"),
         ch_chars="6. Figuren",
         chars_intro="Jede Figur hat Stärken, Schwächen und eine Startwaffe. Die anderen schaltest du beim Spielen frei. "
-                    "Hier sind 20 der 375 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
+                    "Hier sind 20 der 376 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
                     "Randomizer sind nach Universum sortiert (Links / Rechts auf dem Namen des Universums, über dem "
                     "Raster): einige werden durch Leistungen freigeschaltet, die übrigen im Laden gekauft (Reiter "
                     "Figuren), wie die Gruppe aus *Clair Obscur: Expedition 33*. "
@@ -220,7 +221,7 @@ T_MORE = {
         shop_h="Laden von Kakariko",
         shop_intro="Dauerhafte Verbesserungen, Stufe für Stufe gekauft.",
         fairy_h="Die Große Fee",
-        fairy_intro="Segen, ein für alle Mal gekauft.",
+        fairy_intro="Segen, ein für alle Mal gekauft. **Opfergaben** verändern deinen Namen in den Online-Bestenlisten: drei Farben, dann fünf immer teurere **Goldrahmen** (bis zu 10 Milliarden Rubine), jeder in einer kleinen Szene am Brunnen geopfert.",
         relics_h="Relikte",
         relics_intro="Der erste Sieg auf jeder Stage gibt ihr Relikt; Champions bieten weitere an. Fünf Relikte können "
                      "gleichzeitig ausgerüstet werden, davon **höchstens ein legendäres und zwei seltene**, im Bildschirm "
@@ -466,10 +467,11 @@ T_MORE = {
             ("heart", "**Corazón**: recupera un poco de vida."),
             ("fairy", "**Hada**: recupera toda tu vida."),
             ("magnet", "**Red cazabichos**: atrae todas las rupias de la pantalla."),
-            ("medallion", "**Medallón Éter**: congela a los enemigos de la pantalla."),
+            ("medallion", "**Flecha de hielo**: congela a los enemigos de la pantalla."),
+            ("star", "**Estrella**: 10 segundos de invencibilidad, y cada enemigo que tocas recibe 100 de daño."),
             ("bomb", "**Bob-omb** (rara): hace volar a todos los enemigos de la pantalla."),
         ],
-        drops_note="Arbustos, jarrones y otros decorados se rompen y a veces esconden rupias, corazones, hadas o medallones.",
+        drops_note="Arbustos, jarrones y otros decorados se rompen y a veces esconden rupias, corazones, hadas, flechas de hielo o estrellas.",
         shots_h="Disparos enemigos",
         shots="Arqueros, Lynels, magos y jefes disparan. Sus proyectiles brillan con un halo rojo y su zona de impacto es "
               "algo más pequeña que su dibujo: un roce no cuenta. Como en los juegos de antes, un proyectil a punto de "
@@ -507,7 +509,7 @@ T_MORE = {
         evos_cols=("Arma", "Objeto", "Evolución"),
         ch_chars="6. Personajes",
         chars_intro="Cada personaje tiene puntos fuertes, puntos débiles y un arma inicial. Los demás se desbloquean "
-                    "jugando. Aquí tienes 20 de los 375 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
+                    "jugando. Aquí tienes 20 de los 376 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
                     "Randomizer, están ordenados por universo (Izquierda / Derecha sobre el nombre del universo, encima de "
                     "la cuadrícula): algunos se desbloquean con hazañas, el resto se compra en la tienda (pestaña "
                     "Personajes), como el grupo de *Clair Obscur: Expedition 33*. Cada día, la página **Se busca** de "
@@ -526,7 +528,7 @@ T_MORE = {
         shop_h="Tienda de Kakariko",
         shop_intro="Mejoras permanentes, compradas nivel a nivel.",
         fairy_h="La Gran Hada",
-        fairy_intro="Bendiciones compradas de una vez para siempre.",
+        fairy_intro="Bendiciones compradas de una vez para siempre. Las **ofrendas** cambian el aspecto de tu nombre en las clasificaciones en línea: tres colores y luego cinco **marcos dorados** cada vez más caros (hasta 10 000 millones de rupias), cada uno entregado en la fuente en una pequeña escena.",
         relics_h="Reliquias",
         relics_intro="La primera victoria en cada nivel da su reliquia; los campeones ofrecen otras. Se pueden equipar cinco "
                      "reliquias a la vez, con **una legendaria y dos raras como máximo**, en la pantalla de **Preparativos** "
@@ -771,10 +773,11 @@ T_MORE = {
             ("heart", "**Cuore**: ridà un po' di vita."),
             ("fairy", "**Fata**: ridà tutta la vita."),
             ("magnet", "**Retino**: attira tutte le rupie sullo schermo."),
-            ("medallion", "**Medaglione Etere**: congela i nemici sullo schermo."),
+            ("medallion", "**Freccia di ghiaccio**: congela i nemici sullo schermo."),
+            ("star", "**Stella**: 10 secondi di invincibilità, e ogni nemico toccato subisce 100 danni."),
             ("bomb", "**Bob-omba** (rara): spazza via tutti i nemici sullo schermo."),
         ],
-        drops_note="Cespugli, vasi e altre decorazioni si rompono e a volte nascondono rupie, cuori, fate o medaglioni.",
+        drops_note="Cespugli, vasi e altre decorazioni si rompono e a volte nascondono rupie, cuori, fate, frecce di ghiaccio o stelle.",
         shots_h="Colpi nemici",
         shots="Arcieri, Lynel, maghi e boss sparano. I loro proiettili brillano con un alone rosso e la loro zona di "
               "impatto è un po' più piccola del disegno: un colpo di striscio non conta. Come nei giochi di una volta, "
@@ -812,7 +815,7 @@ T_MORE = {
         evos_cols=("Arma", "Oggetto", "Evoluzione"),
         ch_chars="6. Personaggi",
         chars_intro="Ogni personaggio ha punti di forza, punti deboli e un'arma iniziale. Gli altri si sbloccano giocando. "
-                    "Ecco 20 dei 375 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
+                    "Ecco 20 dei 376 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
                     "ordinati per universo (Sinistra / Destra sul nome dell'universo, sopra la griglia): alcuni si "
                     "sbloccano con delle imprese, gli altri si comprano nel negozio (scheda Personaggi), come il gruppo "
                     "di *Clair Obscur: Expedition 33*. Ogni giorno la pagina **Ricercati** della griglia indica i 5 "
@@ -830,7 +833,7 @@ T_MORE = {
         shop_h="Negozio di Calbarico",
         shop_intro="Potenziamenti permanenti, comprati livello dopo livello.",
         fairy_h="La Grande Fata",
-        fairy_intro="Benedizioni comprate una volta per tutte.",
+        fairy_intro="Benedizioni comprate una volta per tutte. Le **offerte** cambiano l'aspetto del tuo nome nelle classifiche online: tre colori, poi cinque **cornici dorate** sempre più care (fino a 10 miliardi di rupie), ognuna donata alla fontana in una breve scena.",
         relics_h="Reliquie",
         relics_intro="La prima vittoria in ogni stage dà la sua reliquia; i campioni ne offrono altre. Si possono equipaggiare "
                      "cinque reliquie alla volta, con **al massimo una leggendaria e due rare**, nella schermata **Preparativi** "
@@ -1075,10 +1078,11 @@ T_MORE = {
             ("heart", "**Coração**: recupera um pouco de vida."),
             ("fairy", "**Fada**: recupera toda a sua vida."),
             ("magnet", "**Rede de insetos**: puxa todas as rupias da tela."),
-            ("medallion", "**Medalhão Éter**: congela os inimigos da tela."),
+            ("medallion", "**Flecha de gelo**: congela os inimigos da tela."),
+            ("star", "**Estrela**: 10 segundos de invencibilidade, e cada inimigo tocado sofre 100 de dano."),
             ("bomb", "**Bob-omb** (raro): explode todos os inimigos da tela."),
         ],
-        drops_note="Arbustos, vasos e outros cenários quebram e às vezes escondem rupias, corações, fadas ou medalhões.",
+        drops_note="Arbustos, vasos e outros cenários quebram e às vezes escondem rupias, corações, fadas, flechas de gelo ou estrelas.",
         shots_h="Tiros inimigos",
         shots="Arqueiros, Lynels, magos e chefes atiram. Os projéteis brilham com um halo vermelho e sua área de acerto é "
               "um pouco menor que o desenho: um raspão não conta. Como nos jogos antigos, um projétil prestes a sumir "
@@ -1116,7 +1120,7 @@ T_MORE = {
         evos_cols=("Arma", "Item", "Evolução"),
         ch_chars="6. Personagens",
         chars_intro="Cada personagem tem pontos fortes, pontos fracos e uma arma inicial. Os outros são desbloqueados "
-                    "jogando. Aqui estão 20 dos 375 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
+                    "jogando. Aqui estão 20 dos 376 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
                     "Randomizer, estão organizados por universo (Esquerda / Direita no nome do universo, acima da grade): "
                     "alguns são desbloqueados por façanhas, o resto é comprado na loja (aba Personagens), como o grupo de "
                     "*Clair Obscur: Expedition 33*. Todo dia, a página **Procurados** da grade aponta os 5 personagens "
@@ -1134,7 +1138,7 @@ T_MORE = {
         shop_h="Loja de Kakariko",
         shop_intro="Melhorias permanentes, compradas nível por nível.",
         fairy_h="A Grande Fada",
-        fairy_intro="Bênçãos compradas de uma vez por todas.",
+        fairy_intro="Bênçãos compradas de uma vez por todas. As **oferendas** mudam o visual do seu nome nas classificações online: três cores e depois cinco **molduras douradas** cada vez mais caras (até 10 bilhões de rupias), cada uma entregue na fonte numa pequena cena.",
         relics_h="Relíquias",
         relics_intro="A primeira vitória em cada fase dá a relíquia dela; os campeões oferecem outras. Dá para equipar cinco "
                      "relíquias ao mesmo tempo, com **no máximo uma lendária e duas raras**, na tela de **Preparativos** "
@@ -1371,10 +1375,11 @@ T_MORE = {
             ("heart", "**ハート**:体力を少し回復。"),
             ("fairy", "**妖精**:体力を全回復。"),
             ("magnet", "**むしとりあみ**:画面中のルピーをすべて引きよせる。"),
-            ("medallion", "**エーテルのメダル**:画面中の敵をこおらせる。"),
+            ("medallion", "**こおりの矢**:画面中の敵をこおらせる。"),
+            ("star", "**スター**:10秒間むてきになり、さわった敵に100ダメージ。"),
             ("bomb", "**ボムへい**(レア):画面中の敵をすべてふきとばす。"),
         ],
-        drops_note="草むら、つぼ、そのほかの飾りはこわれて、ルピー、ハート、妖精、メダルがかくれていることがあります。",
+        drops_note="草むら、つぼ、そのほかの飾りはこわれて、ルピー、ハート、妖精、こおりの矢、スターがかくれていることがあります。",
         shots_h="てきの こうげき",
         shots="弓兵、ライネル、魔法使い、ボスは弾をうちます。弾は赤く光り、当たり判定は見た目より少し小さいので、"
               "かすっただけならセーフ。むかしのゲームと同じく、消える直前の弾は点滅します。"
@@ -1408,7 +1413,7 @@ T_MORE = {
         evos_cols=("ぶき", "アイテム", "しんか"),
         ch_chars="6. キャラクター",
         chars_intro="キャラクターには、それぞれ長所、短所、最初の武器があります。ほかのキャラクターは遊ぶうちに解放され"
-                    "ます。ここでは375人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
+                    "ます。ここでは376人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
                     "スプライトから300以上のキャラクターが世界ごとに並んでいます(表の上の世界名で左右)。実績で解放される"
                     "ものもあれば、ショップ(キャラ タブ)で買うものもあります。*Clair Obscur: Expedition 33* の一行も"
                     "そのひとつです。毎日、表の**おたずねもの**ページに、あまり使っていない解放ずみのキャラクター5人が"
@@ -1426,7 +1431,7 @@ T_MORE = {
         shop_h="カカリコの ショップ",
         shop_intro="レベルごとに買う、永続的な強化。",
         fairy_h="だいようせい",
-        fairy_intro="一度買えばずっと続く祝福。",
+        fairy_intro="一度買えばずっと続く祝福。**おそなえ**で、オンラインランキングの名前が変わります。3つの色のあとに、だんだん高くなる5つの**きんのがくぶち**（最大100億ルピー）。どれも泉の小さな場面でささげます。",
         relics_h="レリック",
         relics_intro="各ステージの初クリアでそのレリックがもらえます。チャンピオンもほかのレリックをくれます。**じゅんび**画面"
                      "(ステージを選んだすぐあと)で同時に5つまで装備できます(**レジェンドは1つ、レアは2つまで**)。"

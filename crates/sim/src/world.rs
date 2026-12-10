@@ -86,6 +86,8 @@ pub enum Event {
     Burst { pos: Vec2, weapon: u16 },
     /// Medaillon ramasse : ennemis a l'ecran geles.
     Medallion { pos: Vec2 },
+    /// Etoile ramassee par le joueur `slot` (invincible `STAR_TIME` s).
+    Star { pos: Vec2, slot: u8 },
     /// Pikit voleur : arrive (annonce et fleche), repart sans etre vaincu, ou vaincu (rubis rendus).
     ThiefSpawned { pos: Vec2 },
     ThiefFled { pos: Vec2 },
@@ -146,6 +148,8 @@ pub struct Player {
     pub dash_cd: f32,
     pub dash_dir: Vec2,
     pub invuln: f32,
+    /// Etoile : secondes d'invincibilite restantes (degats aux ennemis touches).
+    pub star: f32,
     /// Temps depuis le dernier coup recu.
     pub hurt_t: f32,
     pub auto_attack: bool,
@@ -204,6 +208,7 @@ impl Player {
             dash_cd: 0.0,
             dash_dir: Vec2::Y,
             invuln: 0.0,
+            star: 0.0,
             hurt_t: 99.0,
             auto_attack: true,
             swing: None,
@@ -627,6 +632,7 @@ impl World {
             self.update_player(&input);
             self.leash();
             self.update_weapons(&input);
+            self.star_touch();
             self.update_projectiles();
             self.update_zones();
             if self.breakables {
@@ -906,6 +912,29 @@ impl World {
         }
     }
 
+    /// Etoile : duree, degats et intervalle entre deux touches du meme ennemi.
+    pub const STAR_TIME: f32 = 10.0;
+    pub const STAR_DAMAGE: f32 = 100.0;
+    const STAR_INTERVAL: f32 = 0.25;
+
+    /// Etoile : les ennemis au contact du joueur au premier plan prennent `STAR_DAMAGE`.
+    fn star_touch(&mut self) {
+        let p = &self.player;
+        if p.star <= 0.0 || !p.alive {
+            return;
+        }
+        let (pp, r) = (p.pos, p.radius);
+        let mut near = Vec::new();
+        self.grid.query(pp, r + 24.0, |i| near.push(i));
+        for i in near {
+            let d = self.horde.pos[i] - pp;
+            if self.horde.hp[i] > 0.0 && d.length() < r + self.horde.radius[i] {
+                let dir = d.normalize_or_zero();
+                self.strike(i, HIT_SLOTS - 1, u16::MAX, Self::STAR_DAMAGE, (0.0, 1.0), dir, 140.0, Self::STAR_INTERVAL, None);
+            }
+        }
+    }
+
     /// Secondes entre la chute du boss final et l'ouverture de la porte de sortie.
     pub const PORTAL_DELAY: f32 = 5.0;
     /// Secondes avant l'ouverture de la porte ou les derniers rubis sont aspires.
@@ -924,6 +953,7 @@ impl World {
         let dash_cd = self.player.dash_cooldown();
         let p = &mut self.player;
         p.invuln = (p.invuln - DT).max(0.0);
+        p.star = (p.star - DT).max(0.0);
         p.hurt_t += DT;
         p.dash_cd = (p.dash_cd - DT).max(0.0);
         if !p.alive {
@@ -1257,6 +1287,7 @@ impl World {
             DropDef::Magnet => (PickupKind::Magnet, 0),
             DropDef::Fairy => (PickupKind::Fairy, 0),
             DropDef::Medallion => (PickupKind::Medallion, 0),
+            DropDef::Star => (PickupKind::Star, 0),
         };
         let v = self.rng.dir() * 14.0;
         self.pickups.spawn(kind, value, pos, v, 95.0);
@@ -1288,7 +1319,7 @@ impl World {
     /// Degats subis par le joueur (armure deduite).
     pub(crate) fn hurt_player(&mut self, dmg: f32) {
         let p = &mut self.player;
-        if !p.alive || p.invuln > 0.0 || p.god {
+        if !p.alive || p.invuln > 0.0 || p.god || p.star > 0.0 {
             return;
         }
         let dmg = (dmg - p.stats.armor).max(1.0);
@@ -1422,6 +1453,11 @@ impl World {
                 p.hp = if value > 0 { (p.hp + heal).min(p.max_hp) } else { p.max_hp };
             }
             PickupKind::Medallion => self.medallion(pos),
+            PickupKind::Star => {
+                self.player.star = Self::STAR_TIME;
+                let slot = self.player.slot;
+                self.events.push(Event::Star { pos, slot });
+            }
             // coop : tous les joueurs en profitent, a la fin du pas (`share_xp`)
             _ if self.coop() => self.shared_xp += value,
             _ => self.gain_xp(value),
