@@ -13,6 +13,8 @@ use engine::assets::{AnimId, Atlas};
 use engine::draw::{rgb, Color};
 
 pub const TABS: [&str; 5] = ["ui.scores_mine", "ui.scores_players", "ui.scores_world", "ui.daily", "ui.medals"];
+/// Explication de chaque onglet (cadre du bas, curseur sur les onglets).
+pub const TAB_ABOUT: [&str; 5] = ["ui.scores_about_mine", "ui.scores_about_players", "ui.scores_about_world", "ui.scores_about_daily", "ui.scores_about_medals"];
 pub const MINE: usize = 0;
 pub const PLAYERS: usize = 1;
 pub const WORLD: usize = 2;

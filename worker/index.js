@@ -153,6 +153,10 @@ function expectedScore(s) {
 
 /// Poids de vie (0.9) obligatoire apres cette version : avant, les parties n'en avaient pas.
 const KW_AFTER = "0.8.0";
+/// 1.2 : duree et ennemis par seconde au plus (records reels : environ 10 min, 20 ennemis par seconde).
+/// Version minimale des parties : MIN_VERSION (wrangler.jsonc, 1.1.4 : boss final envoye).
+const MAX_TIME = 1200;
+const MAX_KILL_RATE = 30;
 
 /// Multiplicateur et poids de vie expliques par la meme combinaison de Sceaux ? DIFF_HP et SEAL_HP (vie des
 /// ennemis par difficulte, par Sceau, meme ordre que SEAL_BONUSES) viennent de data/meta.ron (make_site.py).
@@ -192,7 +196,7 @@ function check(s, env) {
   if (known.length && !known.includes(s.map)) return "bad_request";
   if (typeof s.version !== "string" || !VERSION_RE.test(s.version)) return "bad_request";
   if (cmpVersion(s.version, env.LATEST) > 0) return "bad_request";
-  if (!versionAllowed(s.version, env.LATEST)) return "old_version";
+  if (!versionAllowed(s.version, env.LATEST) || (env.MIN_VERSION && cmpVersion(s.version, env.MIN_VERSION) < 0)) return "old_version";
   const players = playersOf(s);
   if (!int(players) || players < 1 || players > MAX_PLAYERS) return "bad_request";
   // coop : un pseudo et un personnage par joueur
@@ -221,9 +225,13 @@ function check(s, env) {
     if (s.bk < 0 || s.bk > s.kills || s.bt < 1 || s.bt > s.time + 0.01) return "implausible";
     if (s.fast !== 0 && (s.fast < 6 || s.fast > 50 || (50 - s.fast) % 4 !== 0)) return "implausible";
   }
-  // limites larges : une partie dure au plus 2 h ; 60 ennemis par seconde en moyenne au plus
-  if (s.time < 1 || s.time > 7200) return "implausible";
-  if (s.kills < 0 || s.kills > s.time * 60 * players) return "implausible";
+  // boss final apparu (FINAL_AT, depuis data/maps par make_site.py) : ses champs sont obligatoires,
+  // et le score s'arrete a son apparition
+  const finalAt = Number(env.FINAL_AT) || 0;
+  if (finalAt > 0 && s.time > finalAt + 1 && bossKeys !== 3) return "implausible";
+  if (finalAt > 0 && bossKeys === 3 && s.bt > finalAt + 1) return "implausible";
+  if (s.time < 1 || s.time > MAX_TIME) return "implausible";
+  if (s.kills < 0 || s.kills > s.time * MAX_KILL_RATE * players) return "implausible";
   if (s.level < 1 || s.level > 5 + s.time / 2) return "implausible";
   if (s.bosses < 0 || s.bosses > 20 || s.bosses > 1 + s.time / 60) return "implausible";
   if (s.won && (s.bosses < 1 || s.time < 300)) return "implausible";
@@ -416,7 +424,7 @@ export default {
     if (url.pathname.startsWith("/api/coop/")) return coop(request, env, url);
     if (url.pathname === "/api/save" || url.pathname.startsWith("/api/save/")) {
       try {
-        return await save(request, env, url, { json, refuse, ipHash });
+        return await save(request, env, url, { json, refuse, ipHash, limit });
       } catch (e) {
         console.error(e);
         return refuse("server", 500);

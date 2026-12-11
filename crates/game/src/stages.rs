@@ -370,7 +370,7 @@ pub fn draw_victory(
     list.rect(white, Vec2::ZERO, view, [0.04, 0.03, 0.0, 0.7 * a]);
     // rayons dores derriere le titre
     list.set(Space::Ui, Blend::Add);
-    let c = Vec2::new(view.x * 0.5, (view.y * 0.16).round() + 12.0);
+    let c = Vec2::new(view.x * 0.5, (view.y * 0.16).round() + 6.0);
     for r in 0..12 {
         let ang = r as f32 / 12.0 * std::f32::consts::TAU + t * 0.25;
         for s in 0..8 {
@@ -379,7 +379,8 @@ pub fn draw_victory(
         }
     }
     list.set(Space::Ui, Blend::Alpha);
-    text(list, main, lang.get("ui.victory"), Vec2::new(view.x * 0.5, (view.y * 0.16).round()), 3.0, with_alpha(WIN, a), Align::Center);
+    // titre remonte de 6 px : ses jambages (« y ») et son ombre touchaient le nom du stage
+    text(list, main, lang.get("ui.victory"), Vec2::new(view.x * 0.5, (view.y * 0.16).round() - 6.0), 3.0, with_alpha(WIN, a), Align::Center);
     let name = stage_name(lang, &world.map_id);
     text(list, main, &name, Vec2::new(view.x * 0.5, (view.y * 0.16).round() + 40.0), 1.0, with_alpha(SOFT, a), Align::Center);
     let p = &world.player;

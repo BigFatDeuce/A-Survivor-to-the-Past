@@ -1,6 +1,7 @@
 """Propositions d'icones du jeu (pixel art 32x32, agrandi sans flou).
 
-Sorties : assets/icons/proposals/icon_<lettre>_<taille>.png et une planche de comparaison.
+Sorties : assets/icons/proposals/icon_<lettre>_<taille>.png et une planche de comparaison (non suivies
+par git ; export_icon.py reprend les fonctions de dessin pour l'icone retenue).
 Usage : python research/tools/make_icons.py
 """
 import math

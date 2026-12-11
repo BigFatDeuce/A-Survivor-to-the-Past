@@ -114,7 +114,9 @@ pub struct Seal {
 }
 
 /// Duree de jeu avec le Sceau du hasard avant un nouveau tirage (secondes).
-pub const CHANCE_RUN_TIME: f32 = 180.0;
+pub const CHANCE_RUN_TIME: f32 = 90.0;
+/// Duree minimale d'une partie du Defi du jour envoyee au serveur (secondes, = MIN_TIME de worker/daily.js).
+pub const DAILY_RUN_TIME: f32 = 180.0;
 
 /// Tirage du Sceau du hasard pour cette graine du profil : un avantage, puis un defaut sur une autre stat.
 pub fn chance_draw(s: &Seal, seed: u64) -> Option<[(Stat, f32); 2]> {
@@ -469,6 +471,41 @@ pub fn stat_text(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Le serveur controle les scores avec les regles du jeu (wrangler.jsonc et worker/roster.js, ecrits
+    /// par make_site.py) : un ecart refuserait des parties honnetes (« implausible ») ou un nouveau stage.
+    #[test]
+    fn worker_matches_game_rules() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = Meta::load(&root);
+        let cfg = std::fs::read_to_string(root.join("wrangler.jsonc")).unwrap();
+        let var = |k: &str| -> String {
+            let i = cfg.find(&format!("\"{k}\": \"")).unwrap_or_else(|| panic!("{k} absent de wrangler.jsonc")) + k.len() + 5;
+            cfg[i..i + cfg[i..].find('"').unwrap()].to_string()
+        };
+        let nums = |k: &str| -> Vec<f32> { var(k).split(',').map(|v| v.parse().unwrap()).collect() };
+        let msg = "relancer research/tools/make_site.py puis deployer le Worker";
+        assert_eq!(nums("DIFF_MULTS"), meta.difficulties.iter().map(|d| d.score).collect::<Vec<_>>(), "{msg}");
+        assert_eq!(nums("DIFF_HP"), meta.difficulties.iter().map(|d| d.enemy_hp).collect::<Vec<_>>(), "{msg}");
+        assert_eq!(var("SEAL_IDS"), meta.seals.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(","), "{msg}");
+        assert_eq!(nums("SEAL_BONUSES"), meta.seals.iter().map(|s| s.score).collect::<Vec<_>>(), "{msg}");
+        assert_eq!(nums("SEAL_HP"), meta.seals.iter().map(|s| s.enemy_hp).collect::<Vec<_>>(), "{msg}");
+        let best = meta.difficulties.iter().map(|d| d.score).fold(0.0, f32::max);
+        let max = best * (1.0 + meta.seals.iter().map(|s| s.score).sum::<f32>());
+        assert!((nums("MAX_MULT")[0] - max).abs() < 1e-3, "{msg}");
+        let content = crate::content::load_content(&root);
+        let mut stages: Vec<&str> = var("STAGES").leak().split(',').collect();
+        let mut game: Vec<&str> = content.maps.iter().filter(|(_, m)| m.order > 0).map(|(id, _)| id.as_str()).collect();
+        stages.sort();
+        game.sort();
+        assert_eq!(stages, game, "{msg}");
+        // score arrete a l'apparition du boss final : le serveur refuse au-dela
+        for (id, m) in content.maps.iter().filter(|(_, m)| m.order > 0) {
+            assert_eq!(m.final_boss.as_ref().map(|b| b.at), Some(nums("FINAL_AT")[0]), "{id} : {msg}");
+        }
+        let daily = std::fs::read_to_string(root.join("worker/daily.js")).unwrap();
+        assert!(daily.contains(&format!("MIN_TIME = {};", DAILY_RUN_TIME as u32)), "duree minimale du defi du jour");
+    }
 
     #[test]
     fn element_relics_tiers() {

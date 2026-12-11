@@ -1,4 +1,4 @@
-// Textes (Italiano). Genere par research/tools/gen_lang.py, modifiable a la main.
+// Textes (Italiano). Modifies a la main (personnages du Randomizer : research/tools/gen_zspr_chars.py).
 {
     "lang.name": "Italiano",
     "ui.paused": "Pausa",
@@ -168,7 +168,7 @@
     "ui.score_bonus": "Punti +{n} %",
     "ui.rupee_bonus": "Rupie +{n}%",
     "ui.chance_draw": "Estrazione: {a} / {b}",
-    "ui.chance_renew": "Nuova estrazione dopo una partita di {n} min con questo sigillo (anche abbandonando).",
+    "ui.chance_renew": "Nuova estrazione dopo {n} di partita con questo sigillo (anche abbandonando).",
     "ui.chance_good": "Vantaggio",
     "ui.chance_bad": "Difetto",
     "ui.wanted": "Ricercati",
@@ -218,6 +218,7 @@
     "ui.cloud.disabled": "Salvataggio online disattivato: cancellato dal server, altri dispositivi scollegati",
     "ui.cloud.linked": "Dispositivo collegato: progressi caricati",
     "ui.cloud.synced": "Progressi caricati dal salvataggio online",
+    "ui.cloud.merged": "Progressi uniti a quelli dell'altro dispositivo",
     "ui.cloud.failed": "Server irraggiungibile: riprova più tardi",
     "ui.cloud.bad_code": "Codice errato o scaduto",
     "ui.cloud.need_on": "Attiva prima il salvataggio online",
@@ -491,6 +492,11 @@
     "ui.scores_mine": "Le mie partite",
     "ui.scores_players": "Giocatori",
     "ui.scores_world": "Mondo",
+    "ui.scores_about_mine": "Le tue partite su questo profilo, livello per livello. Conferma su una vittoria per pubblicarla nella classifica mondiale (o attiva Pubblica le vittorie).",
+    "ui.scores_about_players": "Il miglior punteggio di ogni profilo di questo dispositivo nel livello scelto.",
+    "ui.scores_about_world": "I migliori punteggi online del livello, in singolo o in cooperativa (una classifica per numero di giocatori).",
+    "ui.scores_about_daily": "Lo stesso livello, lo stesso personaggio e gli stessi sigilli per tutti, ogni giorno. Tentativi illimitati: conta la tua migliore partita del giorno.",
+    "ui.scores_about_medals": "L'albo d'oro della Sfida del giorno: le medaglie d'oro, d'argento e di bronzo di ogni giocatore.",
     "ui.stage": "Livello",
     "ui.scores_stage_hint": "Sinistra/Destra: cambia livello.",
     "ui.no_scores": "Ancora nessuna partita in questo livello.",

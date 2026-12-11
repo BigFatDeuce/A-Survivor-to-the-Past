@@ -494,6 +494,9 @@ impl<G: Game> ApplicationHandler for Runner<G> {
                         }
                     }
                     s.ctx.input.key_event(code, down, event.repeat);
+                } else if let PhysicalKey::Unidentified(winit::keyboard::NativeKeyCode::Android(c)) = event.physical_key {
+                    // Android : boutons de manette (gilrs n'y voit aucune manette)
+                    s.ctx.input.native_pad_key(c, event.state == ElementState::Pressed, event.repeat);
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
@@ -512,6 +515,16 @@ impl<G: Game> ApplicationHandler for Runner<G> {
                     winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
                 };
                 s.ctx.input.wheel_event(n);
+            }
+            // Android : winit transmet le stick gauche d'une manette comme un doigt dont la position est la
+            // valeur des axes (-1 a 1) ; un vrai doigt n'est jamais a moins d'un pixel du coin
+            WindowEvent::Touch(t)
+                if cfg!(target_os = "android")
+                    && t.phase == winit::event::TouchPhase::Moved
+                    && t.location.x.abs() <= 1.0
+                    && t.location.y.abs() <= 1.0 =>
+            {
+                s.ctx.input.native_stick(t.location.x as f32, t.location.y as f32);
             }
             WindowEvent::Touch(t) => {
                 use crate::input::TouchPhase as P;

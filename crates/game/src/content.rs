@@ -241,6 +241,19 @@ mod tests {
             bad.extend(en.difference(&other).map(|k| format!("{code} : texte manquant {k}")));
             bad.extend(other.difference(&en).map(|k| format!("{code} : texte absent de en {k}")));
         }
+        // memes champs a remplir ({n}, {name}...) dans chaque langue : sinon une valeur manque a l'ecran
+        let texts = |code: &str| -> HashMap<String, String> {
+            ron::from_str(&std::fs::read_to_string(root.join(format!("data/lang/{code}.ron"))).unwrap()).unwrap()
+        };
+        let fields = |s: &str| -> BTreeSet<String> { s.split('{').skip(1).filter_map(|r| r.split_once('}')).map(|(f, _)| f.to_string()).filter(|f| f.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).collect() };
+        let en_texts = texts("en");
+        for code in crate::lang::LANGS.iter().filter(|l| **l != "en") {
+            for (k, v) in texts(code) {
+                if let Some(e) = en_texts.get(&k).filter(|e| fields(e) != fields(&v)) {
+                    bad.push(format!("{code} : {k} n'a pas les champs de en ({:?} / {:?})", fields(e), fields(&v)));
+                }
+            }
+        }
         let mut need = |k: String| {
             if !en.contains(&k) {
                 bad.push(format!("texte absent : {k}"));

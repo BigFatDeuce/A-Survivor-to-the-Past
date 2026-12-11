@@ -5,7 +5,10 @@
 //
 //   POST   /api/save                 corps {data}        -> {id, key, rev}   cree la sauvegarde
 //   GET    /api/save/<id>            X-Save-Key          -> {rev, data}
-//   PUT    /api/save/<id>            X-Save-Key, {data}  -> {rev}            remplace (dernier envoi gagne)
+//   PUT    /api/save/<id>            X-Save-Key, {data, base} -> {rev}       remplace la version `base`
+//                                    (409 {error: "conflict", rev, data} si un autre appareil a envoye
+//                                    depuis : le jeu reunit les deux progressions et renvoie ; sans
+//                                    `base`, jeux d'avant la 1.2 : le dernier envoi gagne)
 //   DELETE /api/save/<id>            X-Save-Key          -> {ok}             efface la sauvegarde et ses codes
 //   POST   /api/save/<id>/link       X-Save-Key          -> {code}           code de liaison (6 lettres)
 //   POST   /api/save/link/<code>                         -> {id, key, rev, data}  code consomme
@@ -68,7 +71,7 @@ async function owned(request, env, id) {
   return row && row.key_hash === (await sha(key)) ? { ...row, key } : null;
 }
 
-export async function save(request, env, url, { json, refuse, ipHash }) {
+export async function save(request, env, url, { json, refuse, ipHash, limit }) {
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
   const parts = url.pathname.split("/").slice(3); // ["", "api", "save", ...]
@@ -90,6 +93,8 @@ export async function save(request, env, url, { json, refuse, ipHash }) {
   if (parts.length === 2 && parts[0] === "link" && m === "POST") {
     const code = parts[1].toUpperCase();
     if (!new RegExp(`^[${LINK_CHARS}]{${LINK_LEN}}$`).test(code)) return refuse("bad_code");
+    // essais limites par adresse (comme les envois de scores) : sinon les codes se devinent en masse
+    if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
     // un code ne sert qu'une fois : efface en le lisant
     const link = await db.prepare(`DELETE FROM links WHERE code = ?1 RETURNING id, key, expires`).bind(code).first();
     if (!link || link.expires < now) return refuse("bad_code", 404);
@@ -103,8 +108,16 @@ export async function save(request, env, url, { json, refuse, ipHash }) {
   if (parts.length === 1 && m === "PUT") {
     const b = await body(request);
     if (!b) return refuse("bad_request");
-    const r = await db.prepare(`UPDATE saves SET data = ?2, rev = rev + 1, updated = ?3 WHERE id = ?1 RETURNING rev`).bind(row.id, b.data, now).first();
-    return json({ ok: true, rev: r.rev });
+    // version de depart verifiee dans la meme requete : deux envois croises ne s'ecrasent pas
+    const base = Number.isSafeInteger(b.base) && b.base > 0 ? b.base : null;
+    const r = await db
+      .prepare(`UPDATE saves SET data = ?2, rev = rev + 1, updated = ?3 WHERE id = ?1 AND (?4 IS NULL OR rev = ?4) RETURNING rev`)
+      .bind(row.id, b.data, now, base)
+      .first();
+    if (r) return json({ ok: true, rev: r.rev });
+    const cur = await db.prepare(`SELECT rev, data FROM saves WHERE id = ?1`).bind(row.id).first();
+    if (!cur) return refuse("not_found", 404);
+    return json({ ok: false, error: "conflict", rev: cur.rev, data: cur.data }, 409);
   }
   if (parts.length === 1 && m === "DELETE") {
     await db.batch([db.prepare(`DELETE FROM links WHERE id = ?1`).bind(row.id), db.prepare(`DELETE FROM saves WHERE id = ?1`).bind(row.id)]);

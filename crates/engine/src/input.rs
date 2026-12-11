@@ -83,6 +83,35 @@ pub struct Input {
     /// Console portable (PortMaster, `ASTP_CONSOLE`) : gilrs lit mal ses boutons ; gptokeyb envoie
     /// F1..F10 et les fleches, traduits ici en boutons de manette.
     console: bool,
+    /// Android : gilrs n'y lit aucune manette ; ses boutons et son stick gauche arrivent par winit
+    /// (`native_pad_key`, `native_stick`). Stick : y vers le haut, comme gilrs.
+    native_stick: Vec2,
+    native_pad: bool,
+}
+
+/// Android : bouton de manette (KEYCODE_BUTTON_* : A = 96 ... MODE = 110) -> bouton du jeu. Croix : codes
+/// DPAD (19 a 22) envoyes par la copie de winit de make_apk.py a partir des axes HAT.
+fn android_button(code: u32) -> Option<Button> {
+    Some(match code {
+        19 => Button::DPadUp,
+        20 => Button::DPadDown,
+        21 => Button::DPadLeft,
+        22 => Button::DPadRight,
+        96 => Button::South,
+        97 => Button::East,
+        99 => Button::West,
+        100 => Button::North,
+        102 => Button::LeftTrigger,
+        103 => Button::RightTrigger,
+        104 => Button::LeftTrigger2,
+        105 => Button::RightTrigger2,
+        106 => Button::LeftThumb,
+        107 => Button::RightThumb,
+        108 => Button::Start,
+        109 => Button::Select,
+        110 => Button::Mode,
+        _ => return None,
+    })
 }
 
 /// Touches envoyees par gptokeyb en mode console -> bouton de manette.
@@ -172,20 +201,48 @@ impl Input {
             touch_started: Default::default(),
             tap: None,
             console,
+            native_stick: Vec2::ZERO,
+            native_pad: false,
+        }
+    }
+
+    /// Bouton de manette venu du clavier virtuel de la console ou d'Android.
+    fn pad_key(&mut self, b: Button, down: bool, repeat: bool) {
+        if !down {
+            self.pad_buttons.remove(&b);
+        } else if !repeat {
+            self.pad_buttons.insert(b);
+            self.pad_pressed.iter_mut().for_each(|s| {
+                s.insert(b);
+            });
+            self.last_device = Device::Gamepad;
+        }
+    }
+
+    /// Android : touche sans equivalent clavier (code Android) ; les boutons de manette sont gardes.
+    pub(crate) fn native_pad_key(&mut self, code: u32, down: bool, repeat: bool) {
+        match android_button(code) {
+            Some(b) => {
+                self.native_pad = true;
+                self.pad_key(b, down, repeat);
+            }
+            None if down && self.pad_logged.insert(code) => log::info!("touche Android sans correspondance : {code}"),
+            None => {}
+        }
+    }
+
+    /// Android : stick gauche de la manette (valeurs -1 a 1, y vers le bas comme l'ecran).
+    pub(crate) fn native_stick(&mut self, x: f32, y: f32) {
+        self.native_stick = Vec2::new(x, -y);
+        if self.native_stick.length() > 0.5 {
+            self.native_pad = true;
+            self.last_device = Device::Gamepad;
         }
     }
 
     pub(crate) fn key_event(&mut self, code: KeyCode, down: bool, repeat: bool) {
         if let Some(b) = console_button(code).filter(|_| self.console) {
-            if !down {
-                self.pad_buttons.remove(&b);
-            } else if !repeat {
-                self.pad_buttons.insert(b);
-                self.pad_pressed.iter_mut().for_each(|s| {
-                    s.insert(b);
-                });
-                self.last_device = Device::Gamepad;
-            }
+            self.pad_key(b, down, repeat);
             return;
         }
         if down {
@@ -285,6 +342,7 @@ impl Input {
         self.mouse.clear();
         self.touches.clear();
         self.tap = None;
+        self.native_stick = Vec2::ZERO;
         self.focused = false;
     }
 
@@ -435,13 +493,17 @@ impl Input {
     }
 
     pub fn has_pad(&self) -> bool {
-        self.console || self.pad.is_some()
+        self.console || self.pad.is_some() || self.native_pad
     }
 
     fn axis(&self, a: Axis) -> f32 {
         match (&self.gilrs, self.pad) {
             (Some(g), Some(id)) => g.connected_gamepad(id).map(|p| p.value(a)).unwrap_or(0.0),
-            _ => 0.0,
+            _ => match a {
+                Axis::LeftStickX => self.native_stick.x,
+                Axis::LeftStickY => self.native_stick.y,
+                _ => 0.0,
+            },
         }
     }
 
@@ -525,6 +587,35 @@ mod tests {
         assert!(!i.console_exit());
         i.key_event(KeyCode::F9, true, false);
         assert!(i.console_exit());
+    }
+
+    /// Android : boutons (codes KEYCODE_BUTTON_*) et stick gauche lus par winit, sans gilrs.
+    #[test]
+    fn android_pad_without_gilrs() {
+        let mut i = Input::new();
+        i.gilrs = None;
+        assert!(!i.has_pad());
+        i.native_pad_key(96, true, false);
+        assert!(i.pad_pressed(Button::South) && i.pad(Button::South) && i.has_pad() && i.last_device == Device::Gamepad);
+        i.native_pad_key(96, false, false);
+        assert!(!i.pad(Button::South));
+        i.native_pad_key(108, true, false);
+        assert!(i.pad(Button::Start));
+        // croix (axes HAT traduits en codes DPAD par la copie de winit de make_apk.py)
+        i.native_pad_key(21, true, false);
+        assert!(i.pad_pressed(Button::DPadLeft) && i.pad(Button::DPadLeft));
+        i.native_pad_key(21, false, false);
+        assert!(!i.pad(Button::DPadLeft));
+        // touche inconnue : ignoree
+        i.native_pad_key(4242, true, false);
+        // stick pousse en bas a droite (y de l'ecran vers le bas) : meme sens que stick()
+        i.native_stick(0.0, 0.0);
+        assert_eq!(i.stick(false), Vec2::ZERO);
+        i.native_stick(0.7, 0.7);
+        let s = i.stick(false);
+        assert!(s.x > 0.5 && s.y > 0.5, "{s}");
+        i.focus_lost();
+        assert_eq!(i.stick(false), Vec2::ZERO);
     }
 
     #[test]

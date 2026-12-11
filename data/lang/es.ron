@@ -1,4 +1,4 @@
-// Textes (Español). Genere par research/tools/gen_lang.py, modifiable a la main.
+// Textes (Español). Modifies a la main (personnages du Randomizer : research/tools/gen_zspr_chars.py).
 {
     "lang.name": "Español",
     "ui.paused": "Pausa",
@@ -168,7 +168,7 @@
     "ui.score_bonus": "Puntos +{n} %",
     "ui.rupee_bonus": "Rupias +{n} %",
     "ui.chance_draw": "Sorteo: {a} / {b}",
-    "ui.chance_renew": "Nuevo sorteo tras una partida de {n} min con este sello (abandonar cuenta).",
+    "ui.chance_renew": "Nuevo sorteo tras {n} de partida con este sello (abandonar cuenta).",
     "ui.chance_good": "Ventaja",
     "ui.chance_bad": "Defecto",
     "ui.wanted": "Se busca",
@@ -218,6 +218,7 @@
     "ui.cloud.disabled": "Guardado en línea desactivado: borrado del servidor, otros dispositivos desvinculados",
     "ui.cloud.linked": "Dispositivo vinculado: progreso cargado",
     "ui.cloud.synced": "Progreso cargado desde el guardado en línea",
+    "ui.cloud.merged": "Progreso combinado con el del otro dispositivo",
     "ui.cloud.failed": "Servidor inaccesible: inténtalo más tarde",
     "ui.cloud.bad_code": "Código incorrecto o caducado",
     "ui.cloud.need_on": "Activa primero el guardado en línea",
@@ -491,6 +492,11 @@
     "ui.scores_mine": "Mis partidas",
     "ui.scores_players": "Jugadores",
     "ui.scores_world": "Mundo",
+    "ui.scores_about_mine": "Tus partidas en este perfil, fase a fase. Confirma en una victoria para publicarla en la clasificación mundial (o activa Publicar mis victorias).",
+    "ui.scores_about_players": "La mejor puntuación de cada perfil de este dispositivo en la fase elegida.",
+    "ui.scores_about_world": "Las mejores puntuaciones en línea de la fase, en solitario o cooperativo (una clasificación por número de jugadores).",
+    "ui.scores_about_daily": "La misma fase, el mismo personaje y los mismos sellos para todos, cada día. Intentos ilimitados: cuenta tu mejor partida del día.",
+    "ui.scores_about_medals": "El palmarés del Desafío diario: las medallas de oro, plata y bronce de cada jugador.",
     "ui.stage": "Fase",
     "ui.scores_stage_hint": "Izquierda/Derecha: cambiar de fase.",
     "ui.no_scores": "Aún no hay partidas en esta fase.",

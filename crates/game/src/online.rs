@@ -178,7 +178,8 @@ pub struct Claim {
 pub enum CloudOp {
     Create,
     Fetch,
-    Push,
+    /// `base` : version du serveur sur laquelle repose ce profil (refus « conflict » si elle a change).
+    Push { base: u64 },
     Delete,
     Code,
     Join,
@@ -376,17 +377,21 @@ impl Online {
         let (method, path) = match op {
             CloudOp::Create => ("POST", String::new()),
             CloudOp::Fetch => ("GET", format!("/{}", enc(id))),
-            CloudOp::Push => ("PUT", format!("/{}", enc(id))),
+            CloudOp::Push { .. } => ("PUT", format!("/{}", enc(id))),
             CloudOp::Delete => ("DELETE", format!("/{}", enc(id))),
             CloudOp::Code => ("POST", format!("/{}/link", enc(id))),
             CloudOp::Join => ("POST", format!("/link/{}", enc(id))),
         };
-        let body = data.map(|d| serde_json::json!({ "data": d }).to_string());
+        let body = data.map(|d| match op {
+            CloudOp::Push { base } => serde_json::json!({ "data": d, "base": base }).to_string(),
+            _ => serde_json::json!({ "data": d }).to_string(),
+        });
         let slot = self.cloud.clone();
         request_json::<CloudReply>(method, format!("{}/api/save{path}", base()), key.to_string(), body, move |r| {
             if let Ok(mut g) = slot.lock() {
                 g.1 = match r {
-                    Ok(rep) if rep.ok => Status::Done(rep),
+                    // conflit : la reponse porte la sauvegarde du serveur, a reunir avec celle-ci
+                    Ok(rep) if rep.ok || rep.error.as_deref() == Some("conflict") => Status::Done(rep),
                     Ok(rep) => Status::Failed(rep.error.unwrap_or_else(|| "refused".into())),
                     Err(e) => Status::Failed(e),
                 };
@@ -632,7 +637,11 @@ mod tests {
         // un code ne sert qu'une fois
         assert!(run(CloudOp::Join, &code, "", None).is_err());
         p.rupees = 456;
-        assert_eq!(run(CloudOp::Push, &made.id, &made.key, Some(p.export_code())).unwrap().rev, 2);
+        assert_eq!(run(CloudOp::Push { base: 1 }, &made.id, &made.key, Some(p.export_code())).unwrap().rev, 2);
+        // envoi d'un appareil reste a la version 1 : refuse, avec la sauvegarde du serveur
+        let stale = run(CloudOp::Push { base: 1 }, &made.id, &made.key, Some(crate::profile::Profile::new().export_code())).unwrap();
+        assert_eq!((stale.error.as_deref(), stale.rev), (Some("conflict"), 2));
+        assert_eq!(crate::profile::Profile::import_code(&stale.data).unwrap().rupees, 456);
         let got = run(CloudOp::Fetch, &made.id, &made.key, None).unwrap();
         assert_eq!((got.rev, crate::profile::Profile::import_code(&got.data).unwrap().rupees), (2, 456));
         assert_eq!(run(CloudOp::Fetch, &made.id, &"0".repeat(32), None).unwrap_err(), "not_found");

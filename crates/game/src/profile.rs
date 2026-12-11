@@ -411,6 +411,87 @@ impl Profile {
         }
     }
 
+    /// Sauvegarde en ligne jouee sur deux appareils (worker/save.js refuse l'envoi croise) : la
+    /// progression de `o` rejoint celle-ci. Achats, deblocages et jours joues : reunis ; compteurs,
+    /// rubis et niveaux : le plus haut ; meilleures parties : les deux listes ; reglages : ceux d'ici.
+    // shortcut: sans etat commun aux deux, une depense faite d'un seul cote est rendue (rubis au max)
+    // et les parties d'un cote ne s'ajoutent pas aux compteurs ; etat commun a garder si ca gene.
+    pub fn merge(&mut self, o: &Profile) {
+        fn top<K: Ord + Clone, V: Ord + Copy>(a: &mut BTreeMap<K, V>, b: &BTreeMap<K, V>) {
+            for (k, &v) in b {
+                let e = a.entry(k.clone()).or_insert(v);
+                *e = (*e).max(v);
+            }
+        }
+        fn scores(a: &mut BTreeMap<String, Vec<ScoreRecord>>, b: &BTreeMap<String, Vec<ScoreRecord>>) {
+            for (k, list) in b {
+                let mine = a.entry(k.clone()).or_default();
+                for r in list {
+                    let same = |m: &ScoreRecord| m.score == r.score && m.time == r.time && m.kills == r.kills && m.character == r.character;
+                    match mine.iter_mut().find(|m| same(m)) {
+                        Some(m) => m.published |= r.published,
+                        None => mine.push(r.clone()),
+                    }
+                }
+                mine.sort_by_key(|x| std::cmp::Reverse(x.score));
+                mine.truncate(KEEP_SCORES);
+            }
+        }
+        self.version = self.version.max(o.version);
+        for (k, s) in &o.stages {
+            let m = self.stages.entry(k.clone()).or_insert_with(|| s.clone());
+            m.wins = m.wins.max(s.wins);
+            m.runs = m.runs.max(s.runs);
+            if s.best_time > 0.0 && (m.best_time <= 0.0 || s.best_time < m.best_time) {
+                m.best_time = s.best_time;
+            }
+            m.best_difficulty = m.best_difficulty.max(s.best_difficulty);
+        }
+        self.rupees = self.rupees.max(o.rupees);
+        top(&mut self.shop, &o.shop);
+        top(&mut self.bestiary, &o.bestiary);
+        top(&mut self.armory, &o.armory);
+        top(&mut self.char_runs, &o.char_runs);
+        for (a, b) in [
+            (&mut self.relics, &o.relics),
+            (&mut self.blessings, &o.blessings),
+            (&mut self.seals, &o.seals),
+            (&mut self.evolutions, &o.evolutions),
+            (&mut self.new_chars, &o.new_chars),
+            (&mut self.weapons, &o.weapons),
+            (&mut self.wardrobe, &o.wardrobe),
+            (&mut self.chars_bought, &o.chars_bought),
+            (&mut self.jukebox, &o.jukebox),
+            (&mut self.figurines, &o.figurines),
+        ] {
+            a.extend(b.iter().cloned());
+        }
+        self.daily_days.extend(o.daily_days.iter().copied());
+        for (k, &v) in &o.skins {
+            self.skins.entry(k.clone()).or_insert(v);
+        }
+        let (t, u) = (&mut self.totals, &o.totals);
+        t.runs = t.runs.max(u.runs);
+        t.wins = t.wins.max(u.wins);
+        t.deaths = t.deaths.max(u.deaths);
+        t.kills = t.kills.max(u.kills);
+        t.bosses = t.bosses.max(u.bosses);
+        t.elites = t.elites.max(u.elites);
+        t.time = t.time.max(u.time);
+        t.rupees = t.rupees.max(u.rupees);
+        t.banked = t.banked.max(u.banked);
+        t.best_level = t.best_level.max(u.best_level);
+        t.chests = t.chests.max(u.chests);
+        scores(&mut self.scores, &o.scores);
+        scores(&mut self.coop_scores, &o.coop_scores);
+        self.title = self.title.max(o.title);
+        self.fairy_tip |= o.fairy_tip;
+        self.fairy_intro |= o.fairy_intro;
+        self.ending |= o.ending;
+        self.daily_told |= o.daily_told;
+        self.keg_told |= o.keg_told;
+    }
+
     /// Profil renomme : son nom dans les equipes de ses parties de coop aussi.
     pub fn rename_in_records(&mut self, old: &str, new: &str) {
         for r in self.coop_scores.values_mut().flatten() {
@@ -573,6 +654,46 @@ mod b64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Deux appareils lies, joues chacun de leur cote : rien de l'un ni de l'autre ne se perd.
+    #[test]
+    fn merge_keeps_both_devices() {
+        let rec = |score| ScoreRecord { score, character: "link".into(), ..Default::default() };
+        let mut a = Profile::new();
+        a.rupees = 900;
+        a.chars_bought.insert("ashe".into());
+        a.shop.insert("hearts".into(), 2);
+        a.stages.insert("hyrule".into(), StageRecord { wins: 1, runs: 4, best_time: 500.0, best_difficulty: 1 });
+        a.totals.kills = 1000;
+        a.add_score("hyrule", rec(50));
+        a.daily_days.insert(10);
+        a.difficulty = 1;
+        let mut b = Profile::new();
+        b.rupees = 300;
+        b.chars_bought.insert("shaco".into());
+        b.shop.insert("hearts".into(), 3);
+        b.stages.insert("hyrule".into(), StageRecord { wins: 2, runs: 3, best_time: 450.0, best_difficulty: 0 });
+        b.stages.insert("desert".into(), StageRecord { runs: 1, ..Default::default() });
+        b.totals.kills = 700;
+        b.add_score("hyrule", rec(80));
+        b.add_score("hyrule", rec(50));
+        b.daily_days.insert(11);
+        b.ending = true;
+        b.difficulty = 3;
+        a.merge(&b);
+        assert_eq!(a.rupees, 900);
+        assert!(a.chars_bought.contains("ashe") && a.chars_bought.contains("shaco"));
+        assert_eq!(a.shop["hearts"], 3);
+        let h = &a.stages["hyrule"];
+        assert_eq!((h.wins, h.runs, h.best_time, h.best_difficulty), (2, 4, 450.0, 1));
+        assert!(a.stages.contains_key("desert"));
+        assert_eq!(a.totals.kills, 1000);
+        assert_eq!(a.scores["hyrule"].iter().map(|r| r.score).collect::<Vec<_>>(), [80, 50]);
+        assert_eq!(a.daily_days.len(), 2);
+        assert!(a.ending);
+        // reglages : ceux de l'appareil qui reunit
+        assert_eq!(a.difficulty, 1);
+    }
 
     #[test]
     fn score_formula() {

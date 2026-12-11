@@ -83,6 +83,22 @@ test("versions", () => {
   assert.equal(check(run({ version: "0.9.0" }), { ...env, LATEST: "1.0.0" }), "old_version");
 });
 
+// 1.2 : bornes resserrees (partie forgee mais vraisemblable : 2 h et 432 000 ennemis passaient)
+test("1.2 : duree, ennemis par seconde, boss final obligatoire, versions d'avant la 1.1.4", () => {
+  const e = { ...env, LATEST: "1.2.0", MIN_VERSION: "1.1.4", FINAL_AT: "540" };
+  const boss = { version: "1.2.0", kw: 1, bk: 2000, bt: 540.02, fast: 0 };
+  assert.equal(check(run(boss), e), null);
+  assert.equal(check(run({ ...boss, version: "1.1.3" }), e), "old_version");
+  // plus de 20 min, plus de 30 ennemis par seconde
+  assert.equal(check(run({ ...boss, time: 1201, bk: 2000 }), e), "implausible");
+  assert.equal(check(run({ ...boss, kills: Math.ceil(600.5 * 30) + 1 }), e), "implausible");
+  assert.equal(check(run({ ...boss, kills: Math.floor(600.5 * 30) }), e), null);
+  // boss final passe sans ses champs, ou apparu trop tard
+  assert.equal(check(run({ version: "1.2.0", kw: 1 }), e), "implausible");
+  assert.equal(check(run({ version: "1.2.0", kw: 1, time: 530, won: false, bosses: 1 }), e), null);
+  assert.equal(check(run({ ...boss, bt: 600 }), e), "implausible");
+});
+
 // 0.9 : chaque ennemi vaut 10 x son poids de vie (difficulte, Sceau de la Force)
 const env9 = {
   LATEST: "0.9.0", STAGES: "hyrule_field,lost_woods", MAX_MULT: "4.05", DIFF_MULTS: "0.75,1,1.35,1.8",
@@ -220,8 +236,8 @@ test("coop : equipe acceptee, un classement par nombre de joueurs", () => {
   const team = { players: 3, team: ["LINK", "Zelda", "Impa"], character: "link,zelda,link", kills: 2400 * 2 };
   assert.equal(check(run(team), env), null);
   // une equipe tue plus : la limite suit le nombre de joueurs
-  assert.equal(check(run({ ...team, kills: 600 * 61 * 2 }), env), null);
-  assert.equal(check(run({ ...team, kills: 600 * 61 * 3 }), env), "implausible");
+  assert.equal(check(run({ ...team, kills: 600 * 31 * 2 }), env), null);
+  assert.equal(check(run({ ...team, kills: 600 * 31 * 3 }), env), "implausible");
 });
 test("coop : equipe mal formee refusee", () => {
   assert.equal(check(run({ players: 2, team: ["LINK"], character: "link,link" }), env), "bad_name");
@@ -315,4 +331,52 @@ test("defi du jour : partie valable seulement pour le defi, en Heros avec le Sce
   assert.equal(dailyCheck({ ...ok, day: 99 }, def, now, e), null);
   assert.equal(dailyCheck({ ...ok, day: 99 }, def, 100 * DAY + GRACE, e), "daily_over");
   assert.equal(dailyCheck({ ...ok, day: 101 }, def, now, e), "daily_over");
+});
+
+test("code de liaison : essais limites par adresse (pas de recherche en masse)", async () => {
+  const { save } = await import("./save.js");
+  const json = (body, status = 200) => ({ body, status });
+  const refuse = (error, status = 400) => json({ ok: false, error }, status);
+  const db = { prepare: () => assert.fail("la base ne doit pas etre lue au-dela de la limite") };
+  const url = new URL("https://x/api/save/link/ABCDEF");
+  const r = await save(new Request(url, { method: "POST" }), { DB: db }, url, { json, refuse, ipHash: async () => "ip", limit: async () => false });
+  assert.deepEqual([r.status, r.body.error], [429, "rate_limited"]);
+});
+
+test("sauvegarde en ligne : un envoi parti d'une version depassee est refuse avec la sauvegarde du serveur", async () => {
+  const { save } = await import("./save.js");
+  const json = (body, status = 200) => ({ body, status });
+  const refuse = (error, status = 400) => json({ ok: false, error }, status);
+  const key = "0123456789abcdef0123456789abcdef";
+  const keyHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))]
+    .map((x) => x.toString(16).padStart(2, "0"))
+    .join("");
+  // base factice : une seule sauvegarde, en version 3 (un autre appareil a deja envoye)
+  const row = { id: "0123456789abcdef", key_hash: keyHash, rev: 3, data: "ASTP1:serveur" };
+  const db = {
+    prepare: (sql) => ({
+      bind: (...a) => ({
+        first: async () => {
+          if (sql.startsWith("SELECT")) return { ...row };
+          const base = a[3];
+          if (base !== null && base !== row.rev) return null;
+          Object.assign(row, { data: a[1], rev: row.rev + 1 });
+          return { rev: row.rev };
+        },
+      }),
+    }),
+  };
+  const put = (body) => {
+    const url = new URL(`https://x/api/save/${row.id}`);
+    const req = new Request(url, { method: "PUT", headers: { "X-Save-Key": key }, body: JSON.stringify(body) });
+    return save(req, { DB: db }, url, { json, refuse, ipHash: async () => "ip", limit: async () => true });
+  };
+  const stale = await put({ data: "ASTP1:ici", base: 2 });
+  assert.deepEqual([stale.status, stale.body.error, stale.body.rev, stale.body.data], [409, "conflict", 3, "ASTP1:serveur"]);
+  assert.equal(row.data, "ASTP1:serveur");
+  const merged = await put({ data: "ASTP1:reunie", base: 3 });
+  assert.deepEqual([merged.status, merged.body.rev, row.data], [200, 4, "ASTP1:reunie"]);
+  // jeu d'avant la 1.2 (pas de base) : remplace comme avant
+  const old = await put({ data: "ASTP1:ancien" });
+  assert.deepEqual([old.status, old.body.rev, row.data], [200, 5, "ASTP1:ancien"]);
 });

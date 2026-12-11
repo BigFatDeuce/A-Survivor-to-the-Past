@@ -924,6 +924,8 @@ impl Game {
             }
             Some("players") => State::Players { sel: 0, armed: false },
             Some("scores") => State::Scores { tab: 0, sel: 0, stage: 0, players: 1 },
+            // explication de l'onglet N (curseur sur les onglets)
+            Some(m) if m.starts_with("scores_tab") => State::Scores { tab: m[10..].parse().unwrap_or(0), sel: hub::TABS_ROW, stage: 0, players: 1 },
             Some("scores_world") => State::Scores { tab: scores::WORLD, sel: 0, stage: 0, players: 1 },
             Some("daily") => State::Scores { tab: scores::DAILY, sel: 0, stage: 0, players: 1 },
             Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
@@ -1132,8 +1134,8 @@ impl Game {
     }
 
     /// Sauvegarde en ligne : reponses du serveur (lues hors partie), envoi apres chaque partie,
-    /// relecture au lancement (et au changement de joueur). Deux appareils joues en meme temps :
-    /// le dernier envoi gagne.
+    /// relecture au lancement (et au changement de joueur). Deux appareils joues en meme temps : le
+    /// serveur refuse l'envoi parti d'une version depassee, les deux progressions sont reunies et renvoyees.
     fn cloud_frame(&mut self, ctx: &mut Ctx) {
         if self.opts.demo || self.opts.scripted || self.opts.bench.is_some() || self.run_open {
             return;
@@ -1146,7 +1148,7 @@ impl Game {
             return;
         }
         if c.dirty {
-            self.cloud_send(CloudOp::Push, &c.id, &c.key, Some(self.profile.export_code()));
+            self.cloud_send(CloudOp::Push { base: c.rev }, &c.id, &c.key, Some(self.profile.export_code()));
         } else if self.cloud_checked != Some(self.profile.slot) {
             self.cloud_checked = Some(self.profile.slot);
             self.cloud_send(CloudOp::Fetch, &c.id, &c.key, None);
@@ -1180,7 +1182,20 @@ impl Game {
                     self.toast("ui.cloud.bad_code");
                 }
             },
-            (CloudOp::Push, Ok(rep)) if mine => {
+            (CloudOp::Push { .. }, Ok(rep)) if mine && rep.error.is_some() => {
+                // un autre appareil a envoye entre-temps : rien n'est ecrase, les deux sont reunies puis
+                // renvoyees (reste `dirty`) sur la version du serveur
+                if let Some(o) = Profile::import_code(&rep.data) {
+                    self.profile.merge(&o);
+                    chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+                    self.toast("ui.cloud.merged");
+                }
+                if let Some(c) = &mut self.profile.cloud {
+                    c.rev = rep.rev;
+                }
+                self.profile.save(&ctx.root);
+            }
+            (CloudOp::Push { .. }, Ok(rep)) if mine => {
                 if let Some(c) = &mut self.profile.cloud {
                     c.rev = rep.rev;
                     c.dirty = false;
@@ -1387,7 +1402,7 @@ impl Game {
         };
         let score = rec.score;
         // defi du jour : chaque partie d'au moins 3 min (mort ou victoire) est envoyee, la meilleure compte
-        if let Some(d) = self.daily.as_ref().filter(|_| w.time >= crate::meta::CHANCE_RUN_TIME) {
+        if let Some(d) = self.daily.as_ref().filter(|_| w.time >= crate::meta::DAILY_RUN_TIME) {
             self.online.submit_daily(&self.submission(w.map_id.clone(), &rec, self.profile.name.clone()), d.day);
             self.profile.daily_days.insert(d.day);
         }
@@ -3820,6 +3835,8 @@ impl Game {
             self.hub_toast.0.as_str()
         } else if let (hub::GO_ROW, Some(g)) = (sel, &go) {
             g.2.as_str()
+        } else if let (hub::TABS_ROW, State::Scores { tab, .. }) = (sel, &self.state) {
+            scores::TAB_ABOUT.get(*tab).map_or("", |k| lang.get(k))
         } else {
             details.get(sel).map(|s| s.as_str()).unwrap_or("")
         };
@@ -6471,7 +6488,12 @@ impl Game {
         self.juice.draw_numbers(list, &ctx.atlas);
         self.draw_ally_tags(ctx, list, cam_shaken, alpha);
         let mult = self.coop_rules.map_or_else(|| self.meta.bank_mult(self.rules()), |r| r.bank);
-        self.hud.banked = (bank_amount(self.world.player.rupees, false, mult) as f32 * self.run_bank_mult).round() as u64;
+        // quitte ou double : le compteur garde l'ancienne banque jusqu'au resultat (surprise)
+        let shown = match self.state {
+            State::Fortune { phase: crate::fortune::Phase::Double { win }, t, .. } if t < crate::fortune::DOUBLE_GAZE => self.run_bank_mult / if win { 2.0 } else { 0.5 },
+            _ => self.run_bank_mult,
+        };
+        self.hud.banked = (bank_amount(self.world.player.rupees, false, mult) as f32 * shown).round() as u64;
         self.hud.busy = !matches!(self.state, State::Playing | State::Dying(_));
         self.hud.paused = matches!(self.state, State::Paused { .. });
         let hud_from = list.instances.len();

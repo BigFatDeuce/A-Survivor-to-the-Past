@@ -1,4 +1,4 @@
-// Textes (English). Genere par research/tools/gen_lang.py, modifiable a la main.
+// Textes (English). Modifies a la main (personnages du Randomizer : research/tools/gen_zspr_chars.py).
 {
     "lang.name": "English",
     "ui.paused": "Paused",
@@ -168,7 +168,7 @@
     "ui.score_bonus": "Score +{n} %",
     "ui.rupee_bonus": "Rupees +{n}%",
     "ui.chance_draw": "Draw: {a} / {b}",
-    "ui.chance_renew": "New draw after a {n}-minute run with this seal (quitting counts).",
+    "ui.chance_renew": "New draw after a {n} run with this seal (quitting counts).",
     "ui.chance_good": "Perk",
     "ui.chance_bad": "Flaw",
     "ui.wanted": "Wanted",
@@ -218,6 +218,7 @@
     "ui.cloud.disabled": "Online save off: deleted from the server, other devices unlinked",
     "ui.cloud.linked": "Device linked: progress loaded",
     "ui.cloud.synced": "Progress loaded from your online save",
+    "ui.cloud.merged": "Progress combined with your other device",
     "ui.cloud.failed": "Server unreachable: try again later",
     "ui.cloud.bad_code": "Wrong or expired code",
     "ui.cloud.need_on": "Turn on online save first",
@@ -491,6 +492,11 @@
     "ui.scores_mine": "My runs",
     "ui.scores_players": "Players",
     "ui.scores_world": "World",
+    "ui.scores_about_mine": "Your runs on this profile, stage by stage. Confirm on a win to publish it to the world leaderboard (or turn on Publish my wins).",
+    "ui.scores_about_players": "The best score of each profile on this device for the chosen stage.",
+    "ui.scores_about_world": "The best online scores of the stage, solo or co-op (one leaderboard per number of players).",
+    "ui.scores_about_daily": "The same stage, character and seals for everyone, every day. Unlimited tries: your best run of the day counts.",
+    "ui.scores_about_medals": "The Daily Challenge hall of fame: the gold, silver and bronze medals of every player.",
     "ui.stage": "Stage",
     "ui.scores_stage_hint": "Left/Right: change stage.",
     "ui.no_scores": "No runs on this stage yet.",

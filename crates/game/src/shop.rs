@@ -359,7 +359,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 let mut detail = lang.get(&format!("seal.{}.desc", s.id)).to_string();
                 if let Some([g, b]) = crate::meta::chance_draw(s, p.chance_seed) {
                     let draw = lang.get("ui.chance_draw").replace("{a}", &crate::menus::stat_text(lang, g.0, g.1)).replace("{b}", &crate::menus::stat_text(lang, b.0, b.1));
-                    let renew = lang.get("ui.chance_renew").replace("{n}", &(crate::meta::CHANCE_RUN_TIME / 60.0).to_string());
+                    let renew = lang.get("ui.chance_renew").replace("{n}", &crate::stages::fmt_time(crate::meta::CHANCE_RUN_TIME));
                     detail = format!("{detail}
 {draw}
 {renew}");

@@ -4,6 +4,7 @@
 
 # Reglages et fichiers locaux du joueur
 /settings.ron
+/settings.broken.ron
 /profile.ron
 /profile.broken.ron
 /profile.old.ron
@@ -18,6 +19,8 @@
 
 # Outils locaux
 /.claude/
+# propositions d'icone (python research/tools/make_icons.py) : l'icone retenue sort de export_icon.py
+/assets/icons/proposals/
 .vscode/
 .idea/
 __pycache__/

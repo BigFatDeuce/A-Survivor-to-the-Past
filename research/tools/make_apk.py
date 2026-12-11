@@ -83,6 +83,71 @@ def version_code(v):
     return a * 10000 + b * 100 + c
 
 
+# Croix des manettes : Android l'envoie en axes HAT, que winit jette (il ne lit que AXIS_X / AXIS_Y). Ce
+# bout de code, ajoute a une copie de winit (dist/android-winit, hors du depot) a chaque construction,
+# en fait des appuis de touches aux codes Android DPAD (19 a 22), lus par crates/engine (native_pad_key).
+WINIT_ANCHOR = """                let device_id = event::DeviceId(DeviceId(motion_event.device_id()));
+"""
+WINIT_HAT = """
+                // A Survivor to the Past (research/tools/make_apk.py) : croix d'une manette (axes HAT)
+                if motion_event.source() == android_activity::input::Source::Joystick {
+                    use android_activity::input::Axis;
+                    use std::sync::atomic::{AtomicI32, Ordering};
+                    // (x + 1) * 3 + (y + 1) : 4 = croix relachee
+                    static HAT: AtomicI32 = AtomicI32::new(4);
+                    let p = motion_event.pointer_at_index(0);
+                    let dir = |a: Axis| {
+                        let v = p.axis_value(a);
+                        if v > 0.5 { 1 } else if v < -0.5 { -1 } else { 0 }
+                    };
+                    let (x, y) = (dir(Axis::HatX), dir(Axis::HatY));
+                    let before = HAT.swap((x + 1) * 3 + (y + 1), Ordering::Relaxed);
+                    let (bx, by) = (before / 3 - 1, before % 3 - 1);
+                    for (code, was, is) in [(19u32, by < 0, y < 0), (20, by > 0, y > 0), (21, bx < 0, x < 0), (22, bx > 0, x > 0)] {
+                        if was == is {
+                            continue;
+                        }
+                        let event = event::Event::WindowEvent {
+                            window_id,
+                            event: event::WindowEvent::KeyboardInput {
+                                device_id,
+                                event: event::KeyEvent {
+                                    state: if is { event::ElementState::Pressed } else { event::ElementState::Released },
+                                    physical_key: crate::keyboard::PhysicalKey::Unidentified(crate::keyboard::NativeKeyCode::Android(code)),
+                                    logical_key: crate::keyboard::Key::Unidentified(crate::keyboard::NativeKey::Android(code)),
+                                    location: crate::keyboard::KeyLocation::Standard,
+                                    repeat: false,
+                                    text: None,
+                                    platform_specific: KeyEventExtra {},
+                                },
+                                is_synthetic: false,
+                            },
+                        };
+                        callback(event, self.window_target());
+                    }
+                }
+"""
+
+
+def patched_winit(env):
+    """Copie de winit (version de crates/android/Cargo.lock) avec la lecture de la croix ; chemin a donner a cargo."""
+    lock = (CRATE / "Cargo.lock").read_text(encoding="utf-8")
+    ver = re.search(r'name = "winit"\nversion = "([^"]+)"', lock).group(1)
+    subprocess.run(["cargo", "fetch"], cwd=CRATE, env=env, check=True)
+    home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
+    src = next((home / "registry" / "src").glob(f"*/winit-{ver}"))
+    out = ROOT / "dist" / "android-winit" / f"winit-{ver}"
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(src, out)
+    f = out / "src" / "platform_impl" / "android" / "mod.rs"
+    t = f.read_text(encoding="utf-8")
+    if t.count(WINIT_ANCHOR) != 1:
+        sys.exit(f"winit {ver} : point d'insertion de la croix introuvable (adapter WINIT_ANCHOR dans make_apk.py)")
+    f.write_text(t.replace(WINIT_ANCHOR, WINIT_ANCHOR + WINIT_HAT), encoding="utf-8")
+    return out
+
+
 def build(abis):
     ndk = Path(os.environ.get("ANDROID_NDK_HOME") or latest(SDK / "ndk"))
     bin_dir = next((ndk / "toolchains" / "llvm" / "prebuilt").iterdir()) / "bin"
@@ -94,7 +159,17 @@ def build(abis):
         env[f"CARGO_TARGET_{u.upper()}_LINKER"] = clang
         env[f"CC_{u}"] = clang
         env[f"AR_{u}"] = str(bin_dir / f"llvm-ar{EXE}")
-        subprocess.run(["cargo", "build", "--release", "--target", t], cwd=CRATE, env=env, check=True)
+    winit = patched_winit(env).as_posix()
+    # le patch reecrit l'entree winit de Cargo.lock : remise a l'identique apres la construction (lu apres
+    # le `cargo fetch` de patched_winit, qui y a deja reporte un changement de version du jeu)
+    lock = (CRATE / "Cargo.lock").read_bytes()
+    try:
+        for abi in abis:
+            t = ABIS[abi]
+            subprocess.run(["cargo", "build", "--release", "--target", t, "--config", f'patch.crates-io.winit.path="{winit}"'],
+                           cwd=CRATE, env=env, check=True)
+    finally:
+        (CRATE / "Cargo.lock").write_bytes(lock)
 
 
 def key():

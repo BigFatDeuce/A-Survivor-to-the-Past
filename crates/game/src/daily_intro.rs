@@ -261,7 +261,7 @@ pub fn draw_chance(list: &mut DrawList, ctx: &Ctx, lang: &Lang, s: &Seal, got: [
 
     // nouveau tirage plus tard : rappel de la regle
     let u = ramp(t, BAD_LAND, 0.3);
-    let renew = lang.get("ui.chance_renew").replace("{n}", &(crate::meta::CHANCE_RUN_TIME / 60.0).to_string());
+    let renew = lang.get("ui.chance_renew").replace("{n}", &crate::stages::fmt_time(crate::meta::CHANCE_RUN_TIME));
     let mut ry = y + h + 12.0;
     for line in wrap(main, &renew, view.x - 48.0, 1.0) {
         text(list, main, &line, Vec2::new(cx, ry), 1.0, with_alpha(SOFT, u), Align::Center);

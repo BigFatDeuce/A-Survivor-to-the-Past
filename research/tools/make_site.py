@@ -497,7 +497,14 @@ def sync_worker():
     seal_hp = ",".join(hp(s) for s in re.findall(r"\(id:\s*\"seal_\w+\"[^)]*\bbonus:[^)]*\)", meta))
     # 1.1.1 : noms des Sceaux dans le meme ordre (Sceau du defi du jour, worker/daily.js)
     seal_ids = ",".join(re.findall(r"\(id:\s*\"(seal_\w+)\"[^)]*\bbonus:", meta))
-    for k, v in (("DIFF_MULTS", diffs), ("SEAL_BONUSES", bonuses), ("DIFF_HP", diff_hp), ("SEAL_HP", seal_hp), ("SEAL_IDS", seal_ids)):
+    # 1.2 : apparition du boss final (la meme sur chaque stage) : le score s'arrete la (worker/index.js)
+    final_at = {re.search(r"final_boss:\s*Some\(\(at:\s*([\d.]+)", (ROOT / f"data/maps/{s}.ron").read_text(encoding="utf-8")).group(1)
+                for s in stage_ids()}
+    if len(final_at) != 1:
+        sys.exit(f"boss final a des moments differents selon le stage ({sorted(final_at)}) : FINAL_AT par stage a prevoir")
+    final_at = f"{float(final_at.pop()):g}"
+    for k, v in (("DIFF_MULTS", diffs), ("SEAL_BONUSES", bonuses), ("DIFF_HP", diff_hp), ("SEAL_HP", seal_hp), ("SEAL_IDS", seal_ids),
+                 ("FINAL_AT", final_at)):
         if f'"{k}"' in t:
             t = re.sub(rf'"{k}":\s*"[^"]*"', f'"{k}": "{v}"', t)
         else:

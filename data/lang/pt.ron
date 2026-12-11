@@ -1,4 +1,4 @@
-// Textes (Português). Genere par research/tools/gen_lang.py, modifiable a la main.
+// Textes (Português). Modifies a la main (personnages du Randomizer : research/tools/gen_zspr_chars.py).
 {
     "lang.name": "Português",
     "ui.paused": "Pausa",
@@ -168,7 +168,7 @@
     "ui.score_bonus": "Pontos +{n} %",
     "ui.rupee_bonus": "Rupias +{n}%",
     "ui.chance_draw": "Sorteio: {a} / {b}",
-    "ui.chance_renew": "Novo sorteio após uma partida de {n} min com este selo (desistir conta).",
+    "ui.chance_renew": "Novo sorteio após {n} de partida com este selo (desistir conta).",
     "ui.chance_good": "Vantagem",
     "ui.chance_bad": "Defeito",
     "ui.wanted": "Procurados",
@@ -218,6 +218,7 @@
     "ui.cloud.disabled": "Salvamento online desativado: apagado do servidor, outros aparelhos desvinculados",
     "ui.cloud.linked": "Aparelho vinculado: progresso carregado",
     "ui.cloud.synced": "Progresso carregado do salvamento online",
+    "ui.cloud.merged": "Progresso combinado com o do outro aparelho",
     "ui.cloud.failed": "Servidor inacessível: tente mais tarde",
     "ui.cloud.bad_code": "Código errado ou expirado",
     "ui.cloud.need_on": "Ative primeiro o salvamento online",
@@ -491,6 +492,11 @@
     "ui.scores_mine": "Minhas partidas",
     "ui.scores_players": "Jogadores",
     "ui.scores_world": "Mundo",
+    "ui.scores_about_mine": "Suas partidas neste perfil, fase por fase. Confirme numa vitória para publicá-la na classificação mundial (ou ative Publicar vitórias).",
+    "ui.scores_about_players": "A melhor pontuação de cada perfil deste aparelho na fase escolhida.",
+    "ui.scores_about_world": "As melhores pontuações online da fase, solo ou cooperativo (uma classificação por número de jogadores).",
+    "ui.scores_about_daily": "A mesma fase, o mesmo personagem e os mesmos selos para todos, todo dia. Tentativas ilimitadas: vale a sua melhor partida do dia.",
+    "ui.scores_about_medals": "O hall da fama do Desafio diário: as medalhas de ouro, prata e bronze de cada jogador.",
     "ui.stage": "Fase",
     "ui.scores_stage_hint": "Esquerda/Direita: trocar de fase.",
     "ui.no_scores": "Nenhuma partida nesta fase ainda.",

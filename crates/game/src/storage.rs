@@ -12,7 +12,13 @@ pub fn read(root: &Path, name: &str) -> Option<String> {
 pub fn write(root: &Path, name: &str, text: &str) -> Result<(), String> {
     let path = root.join(name);
     let tmp = root.join(format!("{name}.tmp"));
-    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    // contenu sur le disque avant le renommage : sans cela, une coupure de courant juste apres peut
+    // laisser un fichier vide a la place de la sauvegarde (ext4 / f2fs, Android)
+    let written = std::fs::File::create(&tmp).and_then(|mut f| {
+        std::io::Write::write_all(&mut f, text.as_bytes())?;
+        f.sync_all()
+    });
+    written.map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, &path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         e.to_string()

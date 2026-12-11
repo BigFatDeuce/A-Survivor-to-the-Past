@@ -1,4 +1,4 @@
-// Textes (Deutsch). Genere par research/tools/gen_lang.py, modifiable a la main.
+// Textes (Deutsch). Modifies a la main (personnages du Randomizer : research/tools/gen_zspr_chars.py).
 {
     "lang.name": "Deutsch",
     "ui.paused": "Pause",
@@ -168,7 +168,7 @@
     "ui.score_bonus": "Punkte +{n} %",
     "ui.rupee_bonus": "Rubine +{n} %",
     "ui.chance_draw": "Ziehung: {a} / {b}",
-    "ui.chance_renew": "Neue Ziehung nach einer Partie von {n} Min. mit diesem Siegel (auch bei Abbruch).",
+    "ui.chance_renew": "Neue Ziehung nach {n} Min. Spielzeit mit diesem Siegel (auch bei Abbruch).",
     "ui.chance_good": "Vorteil",
     "ui.chance_bad": "Nachteil",
     "ui.wanted": "Steckbriefe",
@@ -218,6 +218,7 @@
     "ui.cloud.disabled": "Online-Speicherstand aus: vom Server gelöscht, andere Geräte getrennt",
     "ui.cloud.linked": "Gerät verbunden: Fortschritt geladen",
     "ui.cloud.synced": "Fortschritt aus dem Online-Speicherstand geladen",
+    "ui.cloud.merged": "Fortschritt mit dem anderen Gerät zusammengeführt",
     "ui.cloud.failed": "Server nicht erreichbar: später erneut versuchen",
     "ui.cloud.bad_code": "Falscher oder abgelaufener Code",
     "ui.cloud.need_on": "Schalte zuerst den Online-Speicherstand ein",
@@ -491,6 +492,11 @@
     "ui.scores_mine": "Meine Runden",
     "ui.scores_players": "Spieler",
     "ui.scores_world": "Welt",
+    "ui.scores_about_mine": "Deine Läufe auf diesem Profil, Stage für Stage. Bestätige einen Sieg, um ihn in der Weltbestenliste zu veröffentlichen (oder schalte Siege veröffentlichen ein).",
+    "ui.scores_about_players": "Der beste Punktestand jedes Profils auf diesem Gerät für die gewählte Stage.",
+    "ui.scores_about_world": "Die besten Online-Punktestände der Stage, solo oder koop (eine Bestenliste pro Spielerzahl).",
+    "ui.scores_about_daily": "Jeden Tag dieselbe Stage, dieselbe Figur und dieselben Siegel für alle. Unbegrenzte Versuche: dein bester Lauf des Tages zählt.",
+    "ui.scores_about_medals": "Die Ruhmeshalle der Tagesherausforderung: Gold-, Silber- und Bronzemedaillen jedes Spielers.",
     "ui.stage": "Stage",
     "ui.scores_stage_hint": "Links/Rechts: Stage wechseln.",
     "ui.no_scores": "Noch keine Runde auf diesem Stage.",

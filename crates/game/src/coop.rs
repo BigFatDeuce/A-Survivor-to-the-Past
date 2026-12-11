@@ -946,6 +946,29 @@ mod tests {
         assert_eq!(w[0].checksum(), w[1].checksum());
     }
 
+    /// Empreinte d'une partie a deux, 4 min de commandes fixes (choix compris) : la meme sur toutes les
+    /// plateformes. Ce test tourne ici (Windows), dans `check.yml` (Linux) et `builds.yml` (Linux arm64,
+    /// macOS) : une valeur differente sur une seule machine = coop desynchronisee entre plateformes.
+    /// Regles ou contenu changes volontairement : recopier la nouvelle valeur affichee.
+    #[test]
+    fn cross_platform_fingerprint() {
+        const GOLDEN: u64 = 0x62d7_c4db_8728_110c;
+        let c = content();
+        let start = two_start(&c);
+        let mut w = build_world(&c, &start, 0);
+        for t in 0..14_400u32 {
+            if let Some(cmd) = choose(&mut w) {
+                apply_cmd(&mut w, 0, &cmd);
+            }
+            // commandes passees par leur forme compacte, comme en ligne
+            let i = |g: f32| unpack(pack(&PlayerInput { move_dir: Vec2::from_angle(t as f32 * 0.01 + g), aim: Some(Vec2::from_angle(t as f32 * 0.03)), attack: true, dash: t % 200 == 0, ..Default::default() }));
+            w.tick_all(&[i(0.0), i(2.0)]);
+        }
+        assert!(w.horde.len() > 5 && w.player.level > 1);
+        let h = w.checksum();
+        assert_eq!(h, GOLDEN, "empreinte {h:#018x}");
+    }
+
     /// Un coffre tire sans l'ouvrir (`roll_chest`) puis ouvert (`apply_chest`) donne le meme etat qu'un
     /// coffre ouvert d'un coup, et ne change rien avant son ouverture.
     /// Un joueur a terre, l'autre (seul debout) se deconnecte : la defaite part quand meme.

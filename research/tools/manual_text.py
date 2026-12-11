@@ -245,7 +245,7 @@ T = {
         seals_intro="Des défis optionnels, réglés dans les **Préparatifs** : chaque sceau rend les parties plus dures, mais "
                     "rapporte plus de rubis et de points. Le **Sceau du hasard** tire au sort un avantage et un défaut : "
                     "le score ne change pas, mais il rapporte 10 % de rubis en plus ; nouveau tirage après une partie de "
-                    "3 minutes avec lui.",
+                    "1 min 30 avec lui.",
         diff_h="Difficultés",
         diff_intro="Quatre difficultés, choisies dans les Préparatifs. Plus c'est dur, plus la banque et le score grimpent.",
         profile_h="Recueil, exploits et sauvegarde",
@@ -546,7 +546,7 @@ T = {
         seals_h="Challenges: Ganon's Seals",
         seals_intro="Optional challenges, set in the **Preparations** screen: each seal makes runs harder, but earns more "
                     "rupees and points. The **Seal of Chance** draws one perk and one flaw at random: the score is "
-                    "unchanged, but it pays 10% more rupees; new draw after a 3-minute run with it.",
+                    "unchanged, but it pays 10% more rupees; new draw after a 90-second run with it.",
         diff_h="Difficulties",
         diff_intro="Four difficulties, chosen in the Preparations screen. The harder, the higher the bank and the score.",
         profile_h="Collection, achievements and save",

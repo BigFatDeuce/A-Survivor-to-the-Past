@@ -9,7 +9,7 @@ Ecrit :
                                    doublons), puis la rangee du lapin (palette 3)
   data/sprites/zspr.ron            manifeste des planches
   data/zspr_characters.ron         personnages (stats, deblocage, couleurs, univers, auteur)
-  research/tools/lang_zspr.py      noms et descriptions (7 langues)
+  data/lang/*.ron                  noms et descriptions (7 langues, textes existants remplaces)
   CREDITS.md                       liste des auteurs (entre les marqueurs zspr)
 et met a jour les personnages remplaces (data/characters/<id>.ron : sprite et couleurs).
 Stats et deblocages sont tires d'un hachage de l'identifiant : relancer donne le meme resultat.
@@ -109,7 +109,7 @@ BAD = [("Might", [-0.05, -0.1]), ("Luck", [-0.1]), ("MoveSpeed", [-0.05, -0.08])
        ("Growth", [-0.1]), ("Cooldown", [0.1]), ("DashCooldown", [0.2]), ("Speed", [-0.1])]
 # 0.7.1 : ni origine ni auteur dans le jeu (CREDITS.md seulement) ; le jeu montre l'arme de depart
 DESC = [""] * 7
-# nom de l'univers dans la description (memes textes que group.* de lang_v065.py)
+# nom de l'univers dans la description (memes textes que les cles group.* de data/lang)
 GROUP_TEXT = {
     "zelda": ["Zelda", "Zelda", "Zelda", "Zelda", "Zelda", "Zelda", "ゼルダ"],
     "nintendo": ["Nintendo", "Nintendo", "Nintendo", "Nintendo", "Nintendo", "Nintendo", "ニンテンドー"],
@@ -317,6 +317,29 @@ def unlocks(ids, names):
     return out
 
 
+LANGS = ["fr", "en", "de", "es", "it", "pt", "ja"]
+
+
+def write_texts(rows):
+    """Textes {cle: [7 langues, ordre LANGS]} dans data/lang/<langue>.ron : la ligne de la cle est remplacee,
+    ou ajoutee avant la fin du fichier ; fins de ligne du fichier gardees."""
+    for i, code in enumerate(LANGS):
+        p = ROOT / "data" / "lang" / f"{code}.ron"
+        t = p.read_bytes().decode("utf-8")
+        nl = "\r\n" if "\r\n" in t else "\n"
+        lines = t.replace("\r\n", "\n").split("\n")
+        at = {re.match(r'\s*"([^"]+)":', x).group(1): k for k, x in enumerate(lines) if re.match(r'\s*"([^"]+)":', x)}
+        for key, texts in rows.items():
+            v = texts[i].replace("\\", "\\\\").replace('"', '\\"')
+            line = f'    "{key}": "{v}",'
+            if key in at:
+                lines[at[key]] = line
+            else:
+                end = max(k for k, x in enumerate(lines) if x.strip() == "}")
+                lines.insert(end, line)
+        p.write_bytes(nl.join(lines).encode("utf-8"))
+
+
 def main():
     folder, index = Path(sys.argv[1]), Path(sys.argv[2])
     meta = {s["slug"]: s for s in json.loads(index.read_text(encoding="utf-8")) if "slug" in s}
@@ -410,14 +433,11 @@ def main():
         p.write_text(t, encoding="utf-8")
 
     # textes : noms (identiques dans toutes les langues) et description avec l'auteur
-    rows = ["# 0.6.5 : noms et descriptions des personnages du Randomizer. Genere par gen_zspr_chars.py.", "ROWS = {"]
+    rows = {}
     for cid in new:
-        n = json.dumps(shown(names[cid]), ensure_ascii=False)
-        rows.append(f'    "char.{cid}.name": [{", ".join([n] * 7)}],')
-        d = [json.dumps(t.format(n=shown(names[cid]), g=g), ensure_ascii=False) for t, g in zip(DESC, GROUP_TEXT[groups[cid]])]
-        rows.append(f'    "char.{cid}.desc": [{", ".join(d)}],')
-    rows += ["}", ""]
-    (ROOT / "research" / "tools" / "lang_zspr.py").write_text("\n".join(rows), encoding="utf-8")
+        rows[f"char.{cid}.name"] = [shown(names[cid])] * 7
+        rows[f"char.{cid}.desc"] = [t.format(n=shown(names[cid]), g=g) for t, g in zip(DESC, GROUP_TEXT[groups[cid]])]
+    write_texts(rows)
 
     # credits
     cp = ROOT / "CREDITS.md"

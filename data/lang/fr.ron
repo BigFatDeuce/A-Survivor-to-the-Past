@@ -1,4 +1,4 @@
-// Textes (Français). Genere par research/tools/gen_lang.py, modifiable a la main.
+// Textes (Français). Modifies a la main (personnages du Randomizer : research/tools/gen_zspr_chars.py).
 {
     "lang.name": "Français",
     "ui.paused": "Pause",
@@ -168,7 +168,7 @@
     "ui.score_bonus": "Score +{n} %",
     "ui.rupee_bonus": "Rubis +{n} %",
     "ui.chance_draw": "Tirage : {a} / {b}",
-    "ui.chance_renew": "Nouveau tirage après une partie de {n} min avec ce sceau (abandon compris).",
+    "ui.chance_renew": "Nouveau tirage après {n} de partie avec ce sceau (abandon compris).",
     "ui.chance_good": "Avantage",
     "ui.chance_bad": "Défaut",
     "ui.wanted": "Avis de recherche",
@@ -218,6 +218,7 @@
     "ui.cloud.disabled": "Sauvegarde en ligne coupée : effacée du serveur, autres appareils déliés",
     "ui.cloud.linked": "Appareil lié : progression chargée",
     "ui.cloud.synced": "Progression chargée depuis la sauvegarde en ligne",
+    "ui.cloud.merged": "Progression réunie avec celle de l'autre appareil",
     "ui.cloud.failed": "Serveur injoignable : réessayez plus tard",
     "ui.cloud.bad_code": "Code faux ou expiré",
     "ui.cloud.need_on": "Activez d'abord la sauvegarde en ligne",
@@ -491,6 +492,11 @@
     "ui.scores_mine": "Mes parties",
     "ui.scores_players": "Joueurs",
     "ui.scores_world": "Monde",
+    "ui.scores_about_mine": "Vos parties sur ce profil, stage par stage. Valider sur une victoire la publie dans le classement mondial (ou l'option Publier mes victoires le fait seule).",
+    "ui.scores_about_players": "Le meilleur score de chaque profil de cet appareil sur le stage choisi.",
+    "ui.scores_about_world": "Les meilleurs scores en ligne du stage, en solo ou en coop (un classement par nombre de joueurs).",
+    "ui.scores_about_daily": "Le même stage, le même personnage et les mêmes sceaux pour tous, chaque jour. Essais illimités : votre meilleure partie du jour compte.",
+    "ui.scores_about_medals": "Le palmarès du Défi du jour : les médailles d'or, d'argent et de bronze de chaque joueur.",
     "ui.stage": "Stage",
     "ui.scores_stage_hint": "Gauche/Droite : changer de stage.",
     "ui.no_scores": "Aucune partie sur ce stage.",

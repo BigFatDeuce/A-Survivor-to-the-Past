@@ -231,7 +231,7 @@ T_MORE = {
         seals_intro="Optionale Herausforderungen, eingestellt im Bildschirm **Vorbereitung**: jedes Siegel macht die "
                     "Läufe schwerer, bringt aber mehr Rubine und Punkte. Das **Siegel des Zufalls** lost einen Vorteil "
                     "und einen Nachteil aus: die Punktzahl bleibt gleich, aber es bringt 10 % mehr Rubine; neue "
-                    "Auslosung nach einem Lauf von 3 Minuten damit.",
+                    "Auslosung nach einem Lauf von 90 Sekunden damit.",
         diff_h="Schwierigkeitsgrade",
         diff_intro="Vier Schwierigkeitsgrade, gewählt in der Vorbereitung. Je schwerer, desto höher Bank und Punktzahl.",
         profile_h="Sammlung, Erfolge und Speicherstand",
@@ -537,7 +537,7 @@ T_MORE = {
         seals_h="Desafíos: los Sellos de Ganon",
         seals_intro="Desafíos opcionales, ajustados en la pantalla de **Preparativos**: cada sello hace las partidas más "
                     "difíciles, pero da más rupias y puntos. El **Sello del azar** sortea una ventaja y un defecto: la "
-                    "puntuación no cambia, pero da un 10 % más de rupias; nuevo sorteo tras una partida de 3 minutos con él.",
+                    "puntuación no cambia, pero da un 10 % más de rupias; nuevo sorteo tras una partida de 90 segundos con él.",
         diff_h="Dificultades",
         diff_intro="Cuatro dificultades, elegidas en los Preparativos. Cuanto más difícil, más suben el banco y la puntuación.",
         profile_h="Colección, hazañas y guardado",
@@ -842,7 +842,7 @@ T_MORE = {
         seals_h="Sfide: i Sigilli di Ganon",
         seals_intro="Sfide facoltative, impostate nella schermata **Preparativi**: ogni sigillo rende le partite più dure, "
                     "ma fa guadagnare più rupie e punti. Il **Sigillo del caso** estrae un vantaggio e un difetto: il "
-                    "punteggio non cambia, ma rende il 10% di rupie in più; nuova estrazione dopo una partita di 3 minuti "
+                    "punteggio non cambia, ma rende il 10% di rupie in più; nuova estrazione dopo una partita di 90 secondi "
                     "con esso.",
         diff_h="Difficoltà",
         diff_intro="Quattro difficoltà, scelte nei Preparativi. Più è difficile, più salgono la banca e il punteggio.",
@@ -1147,7 +1147,7 @@ T_MORE = {
         seals_h="Desafios: os Selos de Ganon",
         seals_intro="Desafios opcionais, ajustados na tela de **Preparativos**: cada selo deixa as partidas mais difíceis, "
                     "mas rende mais rupias e pontos. O **Selo do acaso** sorteia uma vantagem e um defeito: a pontuação "
-                    "não muda, mas rende 10% mais rupias; novo sorteio após uma partida de 3 minutos com ele.",
+                    "não muda, mas rende 10% mais rupias; novo sorteio após uma partida de 90 segundos com ele.",
         diff_h="Dificuldades",
         diff_intro="Quatro dificuldades, escolhidas nos Preparativos. Quanto mais difícil, mais sobem o banco e a pontuação.",
         profile_h="Coleção, façanhas e salvamento",
@@ -1439,7 +1439,7 @@ T_MORE = {
         seals_h="チャレンジ:ガノンの ふういん",
         seals_intro="**じゅんび**画面で設定する、自由参加のチャレンジ。封印ごとにプレイはむずかしくなりますが、ルピーと"
                     "ポイントが増えます。**うんめいの ふういん**は、長所と短所を1つずつ抽選します。スコアは変わりませんが、"
-                    "ルピーが10%増えます。この封印で3分プレイすると、また抽選されます。",
+                    "ルピーが10%増えます。この封印で90秒プレイすると、また抽選されます。",
         diff_h="むずかしさ",
         diff_intro="むずかしさは4段階で、じゅんび画面で選びます。むずかしいほど、バンクとスコアが上がります。",
         profile_h="ずかん、じっせき、セーブ",

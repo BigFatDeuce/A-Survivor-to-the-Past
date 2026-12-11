@@ -157,7 +157,8 @@ fn check(w: &World, peaks: &mut [usize; 4]) {
         *pk = (*pk).max(n);
     }
     // bornes larges : au-dela, une liste grossit sans jamais se vider
-    assert!(now[0] < 4000 && now[1] < 6000 && now[2] <= 160 && now[3] < 5000, "listes trop longues a {:.1} s : {now:?}", w.time);
+    // la horde suit le plafond du stage (jusqu'a 4800) ; les invocations des boss peuvent le depasser un peu
+    assert!(now[0] <= w.map.max_enemies as usize + 200 && now[1] < 6000 && now[2] <= 160 && now[3] < 5000, "listes trop longues a {:.1} s : {now:?}", w.time);
 }
 
 #[cfg(test)]
