@@ -112,7 +112,8 @@ pub fn name_frame(list: &mut DrawList, white: &assetkit::meta::Frame, x0: f32, x
     }
     if tier >= 3 {
         for c in [p, p + Vec2::new(s.x - 2.0 * u, 0.0), p + Vec2::new(0.0, s.y - 2.0 * u), p + s - Vec2::splat(2.0 * u)] {
-            list.rect(white, c, Vec2::splat(2.0 * u), light);
+            // or fonce du cadre : en clair, les coins se confondaient avec le filet (III = II)
+            list.rect(white, c, Vec2::splat(2.0 * u), dark);
         }
     }
     if tier >= 4 {

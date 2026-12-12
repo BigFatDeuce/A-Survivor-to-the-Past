@@ -22,7 +22,10 @@ CREATE TABLE IF NOT EXISTS scores (
   -- 0.9 : joueurs de la partie (1 : solo, 2 a 4 : coop) ; base existante : worker/migrations/0090_coop.sql
   players INTEGER NOT NULL DEFAULT 1,
   -- 1.1.1 : empreinte de la cle du joueur (solo ; vide avant) ; base existante : worker/migrations/0111_daily.sql
-  key_hash TEXT NOT NULL DEFAULT ''
+  key_hash TEXT NOT NULL DEFAULT '',
+  -- 1.2.1 : Sceaux (NULL : inconnus ; vide : aucun) et equipement (JSON) ; base existante : worker/migrations/0121_build.sql
+  seals TEXT,
+  build TEXT
 );
 CREATE INDEX IF NOT EXISTS scores_board ON scores (map, version, score DESC);
 CREATE INDEX IF NOT EXISTS scores_players ON scores (map, version, players, score DESC);
@@ -76,6 +79,8 @@ CREATE TABLE IF NOT EXISTS daily (
   won INTEGER NOT NULL,
   created INTEGER NOT NULL,
   claimed INTEGER NOT NULL DEFAULT 0,
+  -- 1.2.1 : equipement de fin de partie (JSON)
+  build TEXT,
   PRIMARY KEY (day, key_hash)
 );
 CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, score DESC, created ASC);

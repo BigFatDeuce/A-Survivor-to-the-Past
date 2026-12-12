@@ -1854,8 +1854,6 @@ pub struct OptValues<'a> {
 }
 
 pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: usize, v: &OptValues) {
-    use engine::audio::AudioFilter;
-    use engine::gfx::{Aspect, VideoFilter};
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     let white = &vis.white;
@@ -1892,38 +1890,11 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
         }
         text(list, main, lang.get(label), Vec2::new(x0, y), 1.0, c, Align::Left);
         let right = x0 + w;
+        // 1.2.1 : valeurs a choix entre fleches (clic a gauche : precedente, a droite : suivante)
+        if let Some(val) = opt_value(lang, *o, v) {
+            text(list, main, &format!("◀ {val} ▶"), Vec2::new(right, y), 1.0, if selected { GOLD } else { WHITE }, Align::Right);
+        }
         match o {
-            Opt::Language => {
-                text(list, main, v.lang_name, Vec2::new(right, y), 1.0, WHITE, Align::Right);
-            }
-            Opt::Video => {
-                let s = lang.get(match v.video {
-                    VideoFilter::None => "ui.video.none",
-                    VideoFilter::Snes => "ui.video.snes",
-                    VideoFilter::Crt => "ui.video.crt",
-                    VideoFilter::Scanlines => "ui.video.scanlines",
-                    VideoFilter::Gba => "ui.video.gba",
-                    VideoFilter::GameBoy => "ui.video.gb",
-                });
-                text(list, main, s, Vec2::new(right, y), 1.0, WHITE, Align::Right);
-            }
-            Opt::Aspect => {
-                let s = lang.get(match v.aspect {
-                    Aspect::Wide => "ui.aspect.wide",
-                    Aspect::Classic => "ui.aspect.classic",
-                });
-                text(list, main, s, Vec2::new(right, y), 1.0, WHITE, Align::Right);
-            }
-            Opt::Filter => {
-                let s = lang.get(match v.filter {
-                    AudioFilter::Off => "ui.filter.off",
-                    AudioFilter::Soft => "ui.filter.soft",
-                    AudioFilter::Retro => "ui.filter.retro",
-                    AudioFilter::Gba => "ui.filter.gba",
-                    AudioFilter::GameBoy => "ui.filter.gb",
-                });
-                text(list, main, s, Vec2::new(right, y), 1.0, WHITE, Align::Right);
-            }
             Opt::Master | Opt::Music | Opt::Sfx => {
                 let val = match o {
                     Opt::Master => v.master,
@@ -1937,29 +1908,50 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
                     list.rect(white, bp + Vec2::new(s as f32 * (bs.x / 10.0), 0.0), Vec2::new(bs.x / 10.0 - 2.0, bs.y), c);
                 }
             }
-            Opt::Perf => {
-                let s = lang.get(["ui.off", "ui.perf.60", "ui.perf.30", "ui.perf.fx"][v.perf.min(3) as usize]);
-                text(list, main, s, Vec2::new(right, y), 1.0, WHITE, Align::Right);
-            }
-            Opt::Fullscreen => {
-                let s = if v.fullscreen { lang.get("ui.on") } else { lang.get("ui.off") };
-                text(list, main, s, Vec2::new(right, y), 1.0, WHITE, Align::Right);
-            }
-            Opt::Updates => {
-                use crate::update::UpdateMode;
-                let s = lang.get(match v.updates {
-                    UpdateMode::Auto => "ui.update.auto",
-                    UpdateMode::Ask => "ui.update.ask",
-                    UpdateMode::Off => "ui.off",
-                });
-                text(list, main, s, Vec2::new(right, y), 1.0, WHITE, Align::Right);
-            }
             Opt::Controls | Opt::Save => {
                 text(list, main, "▶", Vec2::new(right, y), 1.0, if selected { GOLD } else { SOFT }, Align::Right);
             }
-            Opt::Back => {}
+            _ => {}
         }
     }
+}
+
+/// Texte de la valeur d'une option a choix (None : barre de volume, sous-menu, Retour).
+pub fn opt_value(lang: &Lang, o: Opt, v: &OptValues) -> Option<String> {
+    use crate::update::UpdateMode;
+    use engine::audio::AudioFilter;
+    use engine::gfx::{Aspect, VideoFilter};
+    let key = match o {
+        Opt::Language => return Some(v.lang_name.to_string()),
+        Opt::Video => match v.video {
+            VideoFilter::None => "ui.video.none",
+            VideoFilter::Snes => "ui.video.snes",
+            VideoFilter::Crt => "ui.video.crt",
+            VideoFilter::Scanlines => "ui.video.scanlines",
+            VideoFilter::Gba => "ui.video.gba",
+            VideoFilter::GameBoy => "ui.video.gb",
+        },
+        Opt::Aspect => match v.aspect {
+            Aspect::Wide => "ui.aspect.wide",
+            Aspect::Classic => "ui.aspect.classic",
+        },
+        Opt::Filter => match v.filter {
+            AudioFilter::Off => "ui.filter.off",
+            AudioFilter::Soft => "ui.filter.soft",
+            AudioFilter::Retro => "ui.filter.retro",
+            AudioFilter::Gba => "ui.filter.gba",
+            AudioFilter::GameBoy => "ui.filter.gb",
+        },
+        Opt::Perf => ["ui.off", "ui.perf.60", "ui.perf.30", "ui.perf.fx"][v.perf.min(3) as usize],
+        Opt::Fullscreen => if v.fullscreen { "ui.on" } else { "ui.off" },
+        Opt::Updates => match v.updates {
+            UpdateMode::Auto => "ui.update.auto",
+            UpdateMode::Ask => "ui.update.ask",
+            UpdateMode::Off => "ui.off",
+        },
+        _ => return None,
+    };
+    Some(lang.get(key).to_string())
 }
 
 fn volume_bar(right: f32, y: f32) -> (Vec2, Vec2) {
@@ -1976,7 +1968,8 @@ pub enum OptAction {
     Back,
 }
 
-pub fn input_options(nav: &NavIn, view: Vec2, sel: &mut usize) -> (OptAction, bool) {
+/// `value_w(o)` : largeur dessinee de la valeur « ◀ x ▶ » de l'option (clic : moitie gauche recule).
+pub fn input_options(nav: &NavIn, view: Vec2, sel: &mut usize, value_w: impl Fn(Opt) -> Option<f32>) -> (OptAction, bool) {
     let n = OPTIONS.len();
     let w = OPT_W.min(view.x - 24.0);
     let (r, moved) = input_menu(nav, view, n, sel, |k| options_y(view, k), w + 8.0);
@@ -2000,6 +1993,10 @@ pub fn input_options(nav: &NavIn, view: Vec2, sel: &mut usize) -> (OptAction, bo
             let (bp, bs) = volume_bar(x0 + w, options_y(view, k));
             let f = ((nav.mouse.x - bp.x) / bs.x).clamp(0.0, 1.0);
             return (OptAction::Set(o, (f * 10.0).ceil() / 10.0), moved);
+        }
+        if let (true, Some(vw)) = (nav.click, value_w(o)) {
+            let right = ((view.x - w) * 0.5).round() + w;
+            return (OptAction::Step(o, if nav.mouse.x < right - vw * 0.5 { -1 } else { 1 }), moved);
         }
         return (OptAction::Step(o, 1), moved);
     }

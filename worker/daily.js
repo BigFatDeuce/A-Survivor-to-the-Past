@@ -146,7 +146,7 @@ export async function forgetDaily(now) {
   await Promise.all([caches.default.delete(boardKey(today)), caches.default.delete(boardKey(today - 1)), caches.default.delete(MEDALS_KEY)]);
 }
 
-export async function daily(request, env, url, { json, refuse, ipHash, check, shownName, limit }) {
+export async function daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild }) {
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
   const today = Math.floor(now / DAY);
@@ -159,15 +159,15 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const def = await challenge(env, today);
     const rows = await db
       .prepare(
-        `SELECT name, score, time, kills, won, title FROM (
-           SELECT d.name, d.score, d.time, d.kills, d.won, d.created, COALESCE(t.title, 0) AS title,
+        `SELECT name, score, time, kills, won, title, build FROM (
+           SELECT d.name, d.score, d.time, d.kills, d.won, d.created, d.build, COALESCE(t.title, 0) AS title,
                   ROW_NUMBER() OVER (PARTITION BY lower(d.name) ORDER BY d.score DESC, d.created ASC) AS rn
            FROM daily d LEFT JOIN titles t ON t.name = lower(d.name) WHERE d.day = ?1
          ) WHERE rn = 1 ORDER BY score DESC, created ASC LIMIT 100`
       )
       .bind(today)
       .all();
-    const scores = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, character: def.character, time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY, title: r.title }));
+    const scores = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, character: def.character, time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY, title: r.title, build: readBuild(r.build) ?? undefined }));
     const res = json({ ok: true, ...def, seals: list(def.seals), ends: (today + 1) * DAY - now, prizes: PRIZES, participation: PARTICIPATION, scores }, 200, { "Cache-Control": "public, max-age=60" });
     await cache.put(boardKey(today), res.clone());
     return res;
@@ -175,7 +175,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
   if (path === "/api/daily" && m === "POST") {
     if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return refuse("bad_request", 415);
     const text = await request.text();
-    if (text.length > 2048) return refuse("bad_request", 413);
+    if (text.length > 4096) return refuse("bad_request", 413);
     let s;
     try {
       s = JSON.parse(text);
@@ -191,12 +191,12 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     // meilleure partie du jour par joueur ; a egalite, la premiere envoyee reste devant
     await db
       .prepare(
-        `INSERT INTO daily (day, key_hash, name, score, time, kills, won, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+        `INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, build) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
          ON CONFLICT (day, key_hash) DO UPDATE SET name = excluded.name, score = excluded.score, time = excluded.time,
-           kills = excluded.kills, won = excluded.won, created = excluded.created
+           kills = excluded.kills, won = excluded.won, created = excluded.created, build = excluded.build
          WHERE excluded.score > daily.score`
       )
-      .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now)
+      .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now, buildOf(s.build) || null)
       .run();
     if (s.title > 0) await saveTitle(db, shownName(s), s.title).run();
     const me = await db.prepare(`SELECT score, created, name FROM daily WHERE day = ?1 AND key_hash = ?2`).bind(s.day, kh).first();

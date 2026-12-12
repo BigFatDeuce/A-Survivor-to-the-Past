@@ -23,7 +23,9 @@
 // pas de console derriere la fenetre en version publiee
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod buildview;
 mod card;
+mod changelog;
 mod coop;
 mod daily_intro;
 mod chars;

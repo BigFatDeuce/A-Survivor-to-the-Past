@@ -56,6 +56,9 @@ pub struct Settings {
     /// Zoom en partie : 0 = vue normale (la plus large), 1 a 3 = plus pres (`game::ZOOMS`).
     #[serde(default)]
     pub zoom: u8,
+    /// Panneau du haut a droite de l'ecran titre replie (1.2.1 : un appui sur son onglet ouvert le replie).
+    #[serde(default)]
+    pub title_panel_closed: bool,
     /// Mode performances : 0 = non, 1 = effets reduits + rendu a la resolution du jeu (60 images/s),
     /// 2 = idem a 30 images/s, 3 = effets reduits seulement (valeur ajoutee en 1.0.1 : les reglages gardent leur sens).
     /// Ordre dans les Options : `PERF_ORDER`.
@@ -81,6 +84,7 @@ impl Default for Settings {
             bindings: BTreeMap::new(),
             updates: UpdateMode::default(),
             zoom: 0,
+            title_panel_closed: false,
             perf: 0,
         }
     }

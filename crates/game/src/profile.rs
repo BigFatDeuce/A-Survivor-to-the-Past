@@ -13,8 +13,8 @@ const INDEX: &str = "profiles.ron";
 const VERSION: u32 = 5;
 /// Nombre d'emplacements de joueurs.
 pub const SLOTS: usize = 5;
-/// Meilleures parties gardees par stage.
-pub const KEEP_SCORES: usize = 5;
+/// Meilleures parties gardees par stage (1.2.1 : 10, 5 avant).
+pub const KEEP_SCORES: usize = 10;
 /// « Mes parties » : une partie plus courte n'est pas gardee (retour 0.6.1).
 pub const MIN_RUN_TIME: f32 = 30.0;
 /// Nom par defaut (celui du heros d'A Link to the Past).
@@ -63,6 +63,25 @@ pub struct ScoreRecord {
     /// les personnages, separes par des virgules.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub team: Vec<String>,
+    /// 1.2.1, solo : Sceaux de la partie (None : inconnus, parties precedentes) et equipement de fin de partie.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seals: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<Build>,
+}
+
+/// 1.2.1 : equipement en fin de partie, montre dans les classements : armes (fusions comprises) et objets
+/// avec leur niveau, reliques equipees, sprite du personnage (sa couleur).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Build {
+    #[serde(default)]
+    pub weapons: Vec<(String, u32)>,
+    #[serde(default)]
+    pub items: Vec<(String, u32)>,
+    #[serde(default)]
+    pub relics: Vec<String>,
+    #[serde(default)]
+    pub skin: String,
 }
 
 /// Index des profils : emplacement du joueur actif.
@@ -717,12 +736,12 @@ mod tests {
         assert_eq!(p.add_score("a", rec(10)), Some(0));
         assert_eq!(p.add_score("a", rec(30)), Some(0));
         assert_eq!(p.add_score("a", rec(20)), Some(1));
-        for s in [5, 6, 7] {
+        for s in [5, 6, 7, 8, 9, 11, 12, 13] {
             p.add_score("a", rec(s));
         }
         assert_eq!(p.add_score("a", rec(1)), None);
         let l: Vec<u64> = p.scores["a"].iter().map(|r| r.score).collect();
-        assert_eq!(l, vec![30, 20, 10, 7, 6]);
+        assert_eq!(l, vec![30, 20, 13, 12, 11, 10, 9, 8, 7, 6]);
         assert_eq!(p.best_score("a").map(|r| r.score), Some(30));
         assert!(p.best_score("b").is_none());
     }

@@ -33,6 +33,11 @@ pub struct Entry {
     pub difficulty: usize,
     #[serde(default)]
     pub title: u32,
+    /// 1.2.1 : Sceaux et equipement (absents des parties precedentes).
+    #[serde(default)]
+    pub seals: Option<Vec<String>>,
+    #[serde(default)]
+    pub build: Option<crate::profile::Build>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -78,6 +83,11 @@ pub struct Submission {
     /// 1.1.1, solo : cle du joueur (vide au premier envoi : le serveur en cree une et la renvoie).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub key: String,
+    /// 1.2.1, solo : Sceaux de la partie (le serveur verifie qu'ils expliquent `mult` et `kw`) et equipement.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seals: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub build: Option<crate::profile::Build>,
 }
 
 fn is_solo(n: &usize) -> bool {
@@ -104,6 +114,28 @@ pub struct Renamed {
     pub ok: bool,
     #[serde(default)]
     pub error: Option<String>,
+}
+
+/// 1.2.1 : record du monde battu (GET /api/records) : la partie, son stage et son nombre de joueurs.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Record {
+    pub name: String,
+    pub map: String,
+    pub score: u64,
+    #[serde(default = "one")]
+    pub players: usize,
+    #[serde(default)]
+    pub title: u32,
+}
+
+fn one() -> usize {
+    1
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Records {
+    #[serde(default)]
+    pub records: Vec<Record>,
 }
 
 /// Defi du jour (worker/daily.js, 1.1.1) : le meme stage, personnage et graine pour tous ce jour-la.
@@ -228,6 +260,8 @@ pub struct Online {
     pub claim: Slot<Claim>,
     /// Renommage envoye : le nom qu'il porte, puis la reponse.
     pub renamed: Slot<Renamed>,
+    /// 1.2.1 : derniers records du monde battus (ecran titre).
+    pub records: Slot<Records>,
 }
 
 /// Une requete du defi du jour et son etat.
@@ -301,6 +335,7 @@ impl Default for Online {
             daily_sent: Slot::default(),
             claim: Slot::default(),
             renamed: Slot::default(),
+            records: Slot::default(),
         }
     }
 }
@@ -423,6 +458,12 @@ impl Online {
     pub fn fetch_daily(&self, force: bool) {
         if self.daily.start(force) {
             get_json::<Daily>(format!("{}/api/daily", base()), self.daily.done());
+        }
+    }
+
+    pub fn fetch_records(&self, force: bool) {
+        if self.records.start(force) {
+            get_json::<Records>(format!("{}/api/records", base()), self.records.done());
         }
     }
 
@@ -675,6 +716,8 @@ mod tests {
             players: 1,
             team: Vec::new(),
             key: String::new(),
+            seals: None,
+            build: None,
         };
         o.submit(s);
         let wait = |f: &dyn Fn() -> bool| {

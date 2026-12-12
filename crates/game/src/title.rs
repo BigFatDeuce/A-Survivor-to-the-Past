@@ -186,6 +186,59 @@ pub struct Layout {
     pub items: Vec<(Vec2, Vec2)>,
 }
 
+/// Haut du texte du pied de page (« fan game », bouton Nouveautes, version), depuis le bas de la vue.
+pub const FOOT: f32 = 22.0;
+
+/// Bouton « Nouveautes » du pied de page, a gauche de la version, texte sur la meme ligne qu'elle.
+pub fn changelog_button(view: Vec2, font: &assetkit::meta::Font, label: &str) -> (Vec2, Vec2) {
+    let vw = font.measure(&format!("{VERSION} {CODENAME}")) as f32;
+    let size = Vec2::new(font.measure(label) as f32 + 16.0, 18.0);
+    (Vec2::new(view.x - 10.0 - vw - 10.0 - size.x, view.y - FOOT - 2.0).round(), size)
+}
+
+/// Panneau du haut a droite (1.2.1) : deux onglets (defi du jour, derniers records du monde) et la liste.
+/// Absent si la vue est trop petite.
+pub struct Panel {
+    pub tabs: [(Vec2, Vec2); 2],
+    pub body: (Vec2, Vec2),
+}
+
+pub const PANEL_ROWS: usize = 5;
+/// Hauteur d'une ligne du panneau (nom et score, puis la ligne grise).
+const PANEL_ROW_H: f32 = 37.0;
+
+/// `rows` : lignes affichees (le cadre s'arrete sous la derniere, au moins la hauteur d'un message).
+pub fn panel_layout(view: Vec2, rows: usize) -> Option<Panel> {
+    // 4:3 (480 de large) compris : le panneau tient a droite du menu
+    if view.x < 470.0 || view.y < 300.0 {
+        return None;
+    }
+    let w = 204.0;
+    let p = Vec2::new(view.x - 8.0 - w, 8.0);
+    let tw = (w - 2.0) * 0.5;
+    Some(Panel {
+        tabs: [(p, Vec2::new(tw, 16.0)), (p + Vec2::new(tw + 2.0, 0.0), Vec2::new(tw, 16.0))],
+        body: (p + Vec2::new(0.0, 18.0), Vec2::new(w, 6.0 + rows.clamp(1, PANEL_ROWS) as f32 * PANEL_ROW_H)),
+    })
+}
+
+/// Ligne du panneau : nom (deja mis en forme), score, et sous-ligne grise (stage du record).
+pub struct PanelRow {
+    pub name: String,
+    pub score: String,
+    pub sub: String,
+}
+
+/// Contenu du panneau : onglet choisi, ses lignes, ou un message (chargement, hors ligne, vide).
+pub struct PanelView<'a> {
+    pub tab: usize,
+    /// Replie : seulement les onglets.
+    pub open: bool,
+    pub labels: [&'a str; 2],
+    pub rows: &'a [PanelRow],
+    pub msg: &'a str,
+}
+
 pub fn layout(view: Vec2, n: usize) -> Layout {
     let k = (view.x / BG_W).max(view.y / BG_H);
     let bg_pos = ((view - Vec2::new(BG_W, BG_H) * k) * 0.5).round();
@@ -199,7 +252,8 @@ pub fn layout(view: Vec2, n: usize) -> Layout {
     let item_w = (logo.x - LOGO_HALF_W * k - left - 4.0).clamp(140.0, 260.0);
     // menu long (mise a jour, petite fenetre) : on remonte jusque sous le nom du jeu, on resserre,
     // et si les grands caracteres n'y tiennent plus, nom du jeu et menu passent en petits caracteres
-    let foot = view.y - 30.0;
+    // 1.2.1 : pied de page remonte (bouton Nouveautes) : 6 pixels de plus sous le menu
+    let foot = view.y - FOOT - 14.0;
     let nf = n.max(1) as f32;
     let place = |big: bool| -> (f32, f32) {
         let item_h: f32 = if big { 30.0 } else { 22.0 };
@@ -366,6 +420,7 @@ pub fn draw_title(
     avatar: usize,
     t: f32,
     locked: &[TitleItem],
+    panel: Option<&PanelView>,
 ) {
     let view = ctx.view;
     let l = layout(view, items.len());
@@ -413,13 +468,61 @@ pub fn draw_title(
             crate::players::draw_avatar(list, &ctx.atlas, avatar, at, 16.0, t, WHITE);
         }
     }
-    // pied de page
-    let fy = view.y - 16.0;
+    // pied de page : « fan game », bouton Nouveautes et version sur une meme ligne
+    let fy = view.y - FOOT;
     text(list, main, lang.get("ui.fangame"), Vec2::new(l.left - 6.0, fy), 1.0, [1.0, 1.0, 1.0, 0.85], Align::Left);
     text(list, main, &format!("{VERSION} {CODENAME}"), Vec2::new(view.x - 10.0, fy), 1.0, [1.0, 1.0, 1.0, 0.85], Align::Right);
+    let label = lang.get("ui.changelog");
+    let (bp, bs) = changelog_button(view, main, label);
+    let on = sel == items.len();
+    list.rect(white, bp, bs, with_alpha(BACK, if on { 0.95 } else { 0.75 }));
+    frame_rect(list, white, bp, bs, with_alpha(GOLD, if on { 0.0 } else { 0.6 }));
+    if on {
+        crate::hub::focus_frame(list, ctx, bp, bs);
+    }
+    list.probe_panel(bp, bs, "bouton nouveautes");
+    text(list, main, label, Vec2::new(bp.x + bs.x * 0.5, fy), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+    if let Some((pl, pv)) = panel.and_then(|pv| Some((panel_layout(view, pv.rows.len())?, pv))) {
+        draw_panel(list, ctx, white, &pl, pv, sel.checked_sub(items.len() + 1));
+    }
     // ouverture en fondu
     if t < 0.6 {
         list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.0, 1.0 - t / 0.6]);
+    }
+}
+
+fn draw_panel(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, pl: &Panel, pv: &PanelView, focus: Option<usize>) {
+    let main = ctx.atlas.font("main");
+    for (k, &(p, s)) in pl.tabs.iter().enumerate() {
+        let on = pv.open && k == pv.tab;
+        list.rect(white, p, s, with_alpha(BACK, if on { 0.95 } else { 0.7 }));
+        frame_rect(list, white, p, s, with_alpha(GOLD, if on { 0.8 } else { 0.3 }));
+        if focus == Some(k) {
+            crate::hub::focus_frame(list, ctx, p, s);
+        }
+        list.probe_panel(p, s, "onglet du panneau");
+        let c = if on { GOLD } else { SOFT };
+        text(list, main, pv.labels[k], Vec2::new(p.x + s.x * 0.5, crate::hud::mid_y(main, p.y, s.y, 1.0)), 1.0, c, Align::Center);
+    }
+    if !pv.open {
+        return;
+    }
+    let (bp, bs) = pl.body;
+    list.rect(white, bp, bs, with_alpha(BACK, 0.82));
+    frame_rect(list, white, bp, bs, with_alpha(GOLD, 0.8));
+    list.probe_panel(bp, bs, "panneau du titre");
+    if pv.rows.is_empty() {
+        for (i, line) in wrap(main, pv.msg, bs.x - 16.0, 1.0).iter().enumerate() {
+            text(list, main, line, Vec2::new(bp.x + bs.x * 0.5, bp.y + 8.0 + i as f32 * 13.0), 1.0, SOFT, Align::Center);
+        }
+        return;
+    }
+    for (i, r) in pv.rows.iter().take(PANEL_ROWS).enumerate() {
+        // cadre dore du nom (titres de la Grande Fee) : 3 px de marge au-dessus, la ligne grise dessous
+        let y = bp.y + 8.0 + i as f32 * PANEL_ROW_H;
+        text(list, main, &r.score, Vec2::new(bp.x + bs.x - 10.0, y), 1.0, GOLD, Align::Right);
+        text(list, main, &r.name, Vec2::new(bp.x + 12.0, y), 1.0, WHITE, Align::Left);
+        text(list, main, &r.sub, Vec2::new(bp.x + 12.0, y + 18.0), 1.0, rgb(175, 175, 200), Align::Left);
     }
 }
 
@@ -437,9 +540,44 @@ pub fn draw_note(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, 
     text(list, main, msg, Vec2::new(view.x * 0.5, crate::hud::mid_y(main, at.y, size.y, 1.0)), 1.0, with_alpha(GOLD, a), Align::Center);
 }
 
-pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usize>, bool) {
-    *sel = (*sel).min(n.saturating_sub(1));
-    input_rects(nav, &layout(view, n).items, sel)
+/// Choix de l'ecran titre : 0..n les entrees du menu, n le bouton Nouveautes, n + 1 et n + 2 les onglets du
+/// panneau (`tab` : celui affiche). Haut / bas : menu et bouton ; droite : vers les onglets ; gauche : retour
+/// au menu. Souris : survol et clic partout.
+pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (Vec2, Vec2), tab: usize) -> (Option<usize>, bool) {
+    let mut rects = layout(view, n).items;
+    rects.push(button);
+    let panel = panel_layout(view, 1);
+    if let Some(p) = &panel {
+        rects.extend(p.tabs);
+    }
+    *sel = (*sel).min(rects.len() - 1);
+    let before = *sel;
+    let on_tab = *sel > n;
+    if on_tab {
+        if nav.left {
+            *sel = if *sel == n + 2 { n + 1 } else { 0 };
+        } else if nav.right && *sel == n + 1 {
+            *sel = n + 2;
+        }
+    } else if nav.right && panel.is_some() {
+        *sel = n + 1 + tab.min(1);
+    } else if nav.up || nav.down {
+        // menu et bouton en boucle (le bouton apres la derniere entree)
+        let m = n + 1;
+        *sel = if nav.up { (*sel + m - 1) % m } else { (*sel + 1) % m };
+    }
+    let mut moved = *sel != before;
+    let mut pick = None;
+    if let Some(m) = nav.hover {
+        if let Some(k) = rects.iter().position(|&(p, s)| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y) {
+            moved |= *sel != k;
+            *sel = k;
+        }
+    }
+    if nav.click {
+        pick = rects.iter().position(|&(p, s)| nav.mouse.x >= p.x && nav.mouse.y >= p.y && nav.mouse.x < p.x + s.x && nav.mouse.y < p.y + s.y);
+    }
+    (pick.or(nav.confirm.then_some(*sel)), moved)
 }
 
 // ---------------------------------------------------------------------------------------------

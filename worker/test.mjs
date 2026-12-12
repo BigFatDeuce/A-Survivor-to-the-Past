@@ -380,3 +380,42 @@ test("sauvegarde en ligne : un envoi parti d'une version depassee est refuse ave
   const old = await put({ data: "ASTP1:ancien" });
   assert.deepEqual([old.status, old.body.rev, row.data], [200, 5, "ASTP1:ancien"]);
 });
+
+// 1.2.1 : Sceaux annonces et equipement de fin de partie
+import { sealsOk, buildOf, readBuild } from "./index.js";
+
+test("sealsOk : les Sceaux expliquent le multiplicateur et le poids de vie", () => {
+  const e = {
+    DIFF_MULTS: "0.6,1.0,1.6,2.5", DIFF_HP: "0.7,1.0,1.4,2.0",
+    SEAL_IDS: "seal_might,seal_swarm,seal_fury,seal_haste,seal_famine,seal_chance",
+    SEAL_BONUSES: "0.5,0.5,0.5,0.4,0.6,0.0", SEAL_HP: "1.3,1,1,1,1,1",
+  };
+  const all5 = ["seal_might", "seal_swarm", "seal_fury", "seal_haste", "seal_famine"];
+  assert.ok(sealsOk({ difficulty: 3, mult: 8.75, kw: 2.6, seals: all5 }, e));
+  assert.ok(sealsOk({ difficulty: 3, mult: 8.75, kw: 2.6, seals: [...all5, "seal_chance"] }, e));
+  assert.ok(sealsOk({ difficulty: 1, mult: 1, kw: 1, seals: [] }, e));
+  assert.ok(sealsOk({ difficulty: 1, mult: 1, kw: 1 }, e), "parties sans Sceaux annonces (avant 1.2.1)");
+  // Sceaux qui ne collent pas au multiplicateur, au poids de vie, doublons, inconnus
+  assert.ok(!sealsOk({ difficulty: 3, mult: 8.75, kw: 2.6, seals: ["seal_might"] }, e));
+  assert.ok(!sealsOk({ difficulty: 1, mult: 1.5, kw: 1, seals: ["seal_might"] }, e), "Puissance : vie x1.3");
+  assert.ok(sealsOk({ difficulty: 1, mult: 1.5, kw: 1, seals: ["seal_swarm"] }, e));
+  assert.ok(!sealsOk({ difficulty: 1, mult: 2, kw: 1, seals: ["seal_swarm", "seal_swarm"] }, e));
+  assert.ok(!sealsOk({ difficulty: 1, mult: 1, kw: 1, seals: ["seal_nope"] }, e));
+  assert.ok(!sealsOk({ difficulty: 1, mult: 1, kw: 1, seals: "seal_might" }, e));
+});
+
+test("buildOf : forme stricte, relue telle quelle", () => {
+  const b = { weapons: [["sword", 8], ["great_flight", 1]], items: [["cucco", 5]], relics: ["relic_fire"], skin: "link_red" };
+  const kept = buildOf(b);
+  assert.deepEqual(readBuild(kept), b);
+  assert.equal(buildOf(undefined), "");
+  assert.equal(readBuild(""), null);
+  assert.equal(readBuild(null), null);
+  assert.equal(buildOf([]), null);
+  assert.equal(buildOf({ weapons: [["Sword!", 1]] }), null);
+  assert.equal(buildOf({ weapons: [["sword", 0]] }), null);
+  assert.equal(buildOf({ weapons: Array(13).fill(["sword", 1]) }), null);
+  assert.equal(buildOf({ relics: [1] }), null);
+  assert.equal(buildOf({ skin: "<script>" }), null);
+  assert.deepEqual(readBuild(buildOf({})), { weapons: [], items: [], relics: [], skin: "" });
+});

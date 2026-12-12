@@ -139,7 +139,7 @@ impl View<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn detail(&self, character: &str, time: f32, kills: u32, level: Option<u32>, difficulty: usize, won: bool) -> String {
+    fn detail(&self, character: &str, time: f32, kills: u32, level: Option<u32>, difficulty: usize, won: bool, seals: Option<&[String]>) -> String {
         let mut s = self
             .lang
             .get("ui.score_detail")
@@ -150,6 +150,11 @@ impl View<'_> {
         if let Some(l) = level {
             s.push_str(&format!(" - {}", self.lang.get("ui.score_level").replace("{n}", &l.to_string())));
         }
+        // 1.2.1 : Sceaux de la partie (inconnus avant : rien)
+        let st = crate::buildview::seals_text(self.lang, seals);
+        if !st.is_empty() {
+            s.push_str(&format!(" - {st}"));
+        }
         if won {
             s.push_str(&format!(" - {}", self.lang.get("ui.score_won")));
         }
@@ -157,12 +162,13 @@ impl View<'_> {
     }
 
     fn record_detail(&self, r: &ScoreRecord) -> String {
-        let d = self.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won);
+        let d = self.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won, r.seals.as_deref());
         self.with_team(&r.team.join(TEAM_SEP), d)
     }
 
-    fn entry_detail(&self, e: &Entry) -> String {
-        let d = self.with_team(&e.name, self.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won));
+    /// `seals` : ceux de la partie, ou ceux du defi du jour (les memes pour tous).
+    fn entry_detail(&self, e: &Entry, seals: Option<&[String]>) -> String {
+        let d = self.with_team(&e.name, self.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, seals.or(e.seals.as_deref())));
         match self.titles.get((e.title as usize).wrapping_sub(1)) {
             Some(t) => format!("{} - {d}", crate::shop::titled_name(e.title, t)),
             None => d,
@@ -251,14 +257,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
         }
         PLAYERS => {
             // meilleur score de chaque joueur local (le joueur actif tel qu'en memoire)
-            let mut best: Vec<(Option<&ScoreRecord>, &Profile)> = Vec::new();
-            for (k, slot) in v.slots.iter().enumerate() {
-                let p = if k == v.profile.slot { Some(v.profile) } else { slot.as_ref() };
-                if let Some(p) = p {
-                    best.push((p.best_score(v.stage), p));
-                }
-            }
-            best.sort_by(|a, b| b.0.map(|r| r.score).cmp(&a.0.map(|r| r.score)));
+            let best = players_best(v);
             for (k, (rec, p)) in best.iter().enumerate() {
                 rows.push(Row {
                     icon: players::avatar_anim(v.atlas, p.avatar),
@@ -270,7 +269,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                     ..Default::default()
                 });
                 details.push(match rec {
-                    Some(r) => v.record_detail(r),
+                    Some(r) => format!("{}\n{}", v.record_detail(r), l.get("ui.build_hint")),
                     None => l.get("ui.no_scores").to_string(),
                 });
             }
@@ -288,7 +287,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                             label_color: Some(if e.won { WON } else { LOST }),
                             ..Default::default()
                         });
-                        details.push(v.entry_detail(e));
+                        details.push(format!("{}\n{}", v.entry_detail(e, None), l.get("ui.build_hint")));
                     }
                 }
                 Some(Status::Failed(_)) => empty(&mut rows, &mut details, "ui.online_failed"),
@@ -335,9 +334,69 @@ fn daily_rows(v: &View) -> (Vec<Row>, Vec<String>) {
             label_color: Some(if e.won { WON } else { LOST }),
             ..Default::default()
         });
-        details.push(v.entry_detail(e));
+        details.push(format!("{}\n{}", v.entry_detail(e, Some(&d.seals)), l.get("ui.build_hint")));
     }
     (rows, details)
+}
+
+/// Meilleure partie de chaque profil de cet appareil, du meilleur au moins bon (onglet Joueurs).
+fn players_best<'a>(v: &View<'a>) -> Vec<(Option<&'a ScoreRecord>, &'a Profile)> {
+    let mut best: Vec<(Option<&ScoreRecord>, &Profile)> = Vec::new();
+    for (k, slot) in v.slots.iter().enumerate() {
+        let p = if k == v.profile.slot { Some(v.profile) } else { slot.as_ref() };
+        if let Some(p) = p {
+            best.push((p.best_score(v.stage), p));
+        }
+    }
+    best.sort_by(|a, b| b.0.map(|r| r.score).cmp(&a.0.map(|r| r.score)));
+    best
+}
+
+/// 1.2.1 : fenetre de la partie de la ligne `k` (Valider ou clic) ; None : ligne sans partie.
+pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::BuildView> {
+    use crate::buildview::{seals_text, BuildView};
+    let l = v.lang;
+    let of_record = |r: &ScoreRecord, name: String, publish: bool| BuildView {
+        name,
+        score: r.score,
+        character: r.character.clone(),
+        detail: v.with_team(&r.team.join(TEAM_SEP), v.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won, None)),
+        seals: seals_text(l, r.seals.as_deref()),
+        build: r.build.clone(),
+        publish,
+        sel: 0,
+    };
+    let of_entry = |e: &Entry, seals: Option<&[String]>| BuildView {
+        name: crate::shop::titled_name(e.title, &team_label(&e.name)),
+        score: e.score,
+        character: e.character.clone(),
+        detail: v.with_team(&e.name, v.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, None)),
+        seals: seals_text(l, seals.or(e.seals.as_deref())),
+        build: e.build.clone(),
+        publish: false,
+        sel: 0,
+    };
+    match tab {
+        MINE => {
+            let r = v.profile.score_list(v.stage, v.players).get(k.checked_sub(head(tab))?)?;
+            let name = r.team.first().cloned().unwrap_or_else(|| crate::shop::titled_name(v.profile.title, &v.profile.name));
+            Some(of_record(r, name, !r.published))
+        }
+        PLAYERS => {
+            let best = players_best(v);
+            let (r, p) = best.get(k.checked_sub(head(tab))?)?;
+            Some(of_record((*r)?, crate::shop::titled_name(p.title, &p.name), false))
+        }
+        WORLD => match v.board() {
+            Some(Status::Done(b)) => b.scores.get(k.checked_sub(head(tab))?).map(|e| of_entry(e, None)),
+            _ => None,
+        },
+        DAILY => match v.daily {
+            Status::Done(d) => d.scores.get(k.checked_sub(1)?).map(|e| of_entry(e, Some(&d.seals))),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 #[cfg(test)]

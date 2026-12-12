@@ -539,6 +539,12 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.55]);
     let l = grid_layout(view, ids.len(), follow(view, ids.len(), sel, top));
     text(list, main, lang.get("ui.characters"), Vec2::new(view.x * 0.5, 3.0), 2.0, WHITE, Align::Center);
+    // 1.2.1 : barre de defilement entre la grille et le panneau
+    if let (Some(&(c0, cs)), Some(&(cl, _))) = (l.cells.first(), l.cells.last()) {
+        let h = (GRID_TOP + l.fit as f32 * (cs.y + 4.0) - 4.0).max(cl.y + cs.y) - c0.y;
+        let gx = l.cells.iter().map(|(p, s)| p.x + s.x).fold(0.0, f32::max);
+        crate::hub::scrollbar(list, white, gx + 4.0, c0.y, h, l.first / l.cols, l.fit, ids.len().div_ceil(l.cols));
+    }
     let rt = ctx.real_time as f32;
     // univers : fleches aux deux bouts, nom et personnages debloques de la page
     let (tp, ts) = l.tabs;

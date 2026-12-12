@@ -102,6 +102,8 @@ enum State {
     Title { sel: usize },
     /// Ecran « A propos » ; `toast` = confirmation d'ouverture d'un lien.
     About { sel: usize, toast: f32 },
+    /// 1.2.1 : Nouveautes de chaque version ; `scroll` : premiere ligne visible.
+    Changelog { scroll: usize },
     Playing,
     Paused { sel: usize },
     /// Options, ouvertes depuis l'ecran titre ou depuis la pause.
@@ -214,6 +216,7 @@ impl State {
             self,
             State::Title { .. }
                 | State::About { .. }
+                | State::Changelog { .. }
                 | State::CharSelect { .. }
                 | State::SkinBuy { .. }
                 | State::StageSelect { .. }
@@ -448,6 +451,11 @@ pub struct Game {
     char_query: String,
     shop_query: String,
     char_lock: bool,
+    /// 1.2.1 : onglet du panneau du titre (0 defi du jour, 1 records du monde) et dernier rafraichissement.
+    title_panel: usize,
+    title_fetch: f64,
+    /// Fenetre d'une partie ouverte depuis les Classements (1.2.1) et sa ligne.
+    build_view: Option<(crate::buildview::BuildView, usize)>,
 }
 
 /// Musique de la galerie (fournie pour elle).
@@ -630,6 +638,9 @@ impl Game {
             char_query: String::new(),
             shop_query: String::new(),
             char_lock: false,
+            title_panel: 0,
+            title_fetch: f64::NEG_INFINITY,
+            build_view: None,
         };
         #[cfg(feature = "test_unlock")]
         unlock_everything(&mut g.profile, &g.content, &g.meta);
@@ -927,6 +938,52 @@ impl Game {
             // explication de l'onglet N (curseur sur les onglets)
             Some(m) if m.starts_with("scores_tab") => State::Scores { tab: m[10..].parse().unwrap_or(0), sel: hub::TABS_ROW, stage: 0, players: 1 },
             Some("scores_world") => State::Scores { tab: scores::WORLD, sel: 0, stage: 0, players: 1 },
+            // 1.2.1 : Nouveautes, et fenetre d'une partie avec un equipement d'exemple (captures)
+            Some("changelog") => State::Changelog { scroll: 0 },
+            // panneau du titre rempli : top 5 du jour, puis derniers records (captures)
+            Some("title_daily") | Some("title_records") => {
+                g.title_fetch = f64::INFINITY;
+                let daily = serde_json::json!({"day": 1, "map": "hyrule_castle", "character": "link", "seed": 1, "scores": [
+                    {"rank": 1, "name": "Ravio", "score": 3749288, "time": 547.0, "title": 8},
+                    {"rank": 2, "name": "Tingle", "score": 2105440, "time": 600.0, "title": 6},
+                    {"rank": 3, "name": "Saria", "score": 982310, "time": 498.0, "title": 4},
+                    {"rank": 4, "name": "Kokiri_Forever", "score": 455020, "time": 311.0},
+                    {"rank": 5, "name": "Malon", "score": 200460, "time": 195.0}]});
+                let rec = serde_json::json!({"records": [
+                    {"name": "Ravio", "map": "pyramid", "score": 3749288, "title": 8},
+                    {"name": "Tingle", "map": "thieves_town", "score": 2105440, "title": 6},
+                    {"name": "LINK + ZELDA", "map": "lost_woods", "score": 1544000, "players": 2},
+                    {"name": "Saria", "map": "death_mountain", "score": 982310, "title": 4},
+                    {"name": "Kokiri_Forever", "map": "hyrule_castle", "score": 455020}]});
+                g.online.daily.set(online::Status::Done(serde_json::from_value(daily).expect("defi d'essai")));
+                g.online.records.set(online::Status::Done(serde_json::from_value(rec).expect("records d'essai")));
+                g.title_panel = (g.opts.menu.as_deref() == Some("title_records")) as usize;
+                State::Title { sel: 0 }
+            }
+            Some("build") => {
+                let c = &g.content;
+                let build = crate::profile::Build {
+                    weapons: ["sword", "bombs", "great_flight", "boomerang", "powder_keg", "flute"].iter().filter(|id| c.weapon_index(id).is_some()).map(|id| (id.to_string(), 8)).collect(),
+                    items: c.passive_ids.iter().take(6).map(|id| (id.clone(), 5)).collect(),
+                    relics: g.meta.relics.iter().take(5).map(|r| r.id.clone()).collect(),
+                    skin: String::new(),
+                };
+                let seals: Vec<String> = g.meta.seals.iter().map(|s| s.id.clone()).collect();
+                g.build_view = Some((
+                    crate::buildview::BuildView {
+                        name: shop::titled_name(4, "Ravio"),
+                        score: 3_749_288,
+                        character: "skull_kid".into(),
+                        detail: "Skull Kid - 9:07 - 10565".into(),
+                        seals: crate::buildview::seals_text(&g.lang, Some(&seals)),
+                        build: Some(build),
+                        publish: true,
+                        sel: 0,
+                    },
+                    0,
+                ));
+                State::Scores { tab: scores::MINE, sel: 3, stage: 0, players: 1 }
+            }
             Some("daily") => State::Scores { tab: scores::DAILY, sel: 0, stage: 0, players: 1 },
             Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
             // resume du defi du jour (trois Sceaux, reliques de la graine 7), tout affiche
@@ -1372,6 +1429,8 @@ impl Game {
                     version: title::VERSION.to_string(),
                     published: false,
                     team: Vec::new(),
+                    seals: Some(rules.seals.iter().cloned().collect()),
+                    build: Some(self.run_build(rules)),
                 }
             }
             // coop : ennemis vaincus par toute l'equipe, regles de l'hote ; la meme partie dans chaque jeu
@@ -1397,6 +1456,8 @@ impl Game {
                     version: title::VERSION.to_string(),
                     published: false,
                     team: self.coop_names.clone(),
+                    seals: None,
+                    build: None,
                 }
             }
         };
@@ -3624,6 +3685,8 @@ impl Game {
             players: rec.team.len().max(1),
             team: rec.team.clone(),
             key: if rec.team.is_empty() { self.profile.player_key.clone() } else { String::new() },
+            seals: rec.seals.clone(),
+            build: rec.build.clone(),
         }
     }
 
@@ -3676,8 +3739,30 @@ impl Game {
         self.hub_toast = (msg, 4.0);
     }
 
+    /// Valeurs affichees dans les Options.
+    fn opt_values(&self, ctx: &Ctx) -> OptValues<'_> {
+        let code_idx = LANGS.iter().position(|&c| c == self.settings.lang).unwrap_or(0);
+        OptValues {
+            lang_name: &self.lang_names[code_idx],
+            video: ctx.video,
+            aspect: ctx.aspect,
+            filter: self.settings.filter,
+            master: self.settings.master,
+            music: self.settings.music,
+            sfx: self.settings.sfx,
+            fullscreen: ctx.fullscreen,
+            perf: self.settings.perf,
+            updates: self.settings.updates,
+        }
+    }
+
     /// Lignes de l'ecran Classements.
     fn score_rows(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize) -> (Vec<hub::Row>, Vec<String>) {
+        self.with_scores_view(ctx, tab, stage, players, |v| scores::rows(v, tab))
+    }
+
+    /// Vue des Classements (stage, joueurs, listes locales et en ligne) passee a `f`.
+    fn with_scores_view<R>(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize, f: impl FnOnce(&scores::View) -> R) -> R {
         let lang = &self.lang;
         let stage_id = self.stage_ids.get(stage).map(|s| s.as_str()).unwrap_or("");
         let board = self.online.board();
@@ -3697,9 +3782,17 @@ impl Game {
             daily: &self.online.daily.get(),
             medals: &self.online.medals.get(),
         };
-        scores::rows(&v, tab)
+        f(&v)
     }
 
+
+    /// Clic sur les fleches « ◀ x ▶ » d'une ligne des classements : -1 (gauche) ou 1 (droite).
+    #[allow(clippy::too_many_arguments)]
+    fn score_click_side(&self, ctx: &Ctx, nav: &NavIn, tab: usize, sel: usize, stage: usize, players: usize, k: usize) -> i32 {
+        let rows = self.score_rows(ctx, tab, stage, players).0;
+        let l = hub::layout(ctx.view, scores::TABS.len(), rows.len(), sel, false, None);
+        rows.get(k).map_or(1, |r| hub::value_side(&l, k, &r.value, ctx.atlas.font("main"), nav.mouse))
+    }
 
     #[allow(clippy::too_many_arguments)]
     fn update_scores(&mut self, ctx: &mut Ctx, nav: &NavIn, (mut tab, mut sel, mut stage): (usize, usize, usize), mut players: usize) -> State {
@@ -3711,6 +3804,22 @@ impl Game {
             scores::DAILY => self.online.fetch_daily(false),
             scores::MEDALS => self.online.fetch_medals(),
             _ => {}
+        }
+        // fenetre d'une partie ouverte : elle prend toutes les commandes
+        if let Some((mut v, k)) = self.build_view.take() {
+            match crate::buildview::input(nav, ctx.view, &mut v) {
+                crate::buildview::Action::Close => self.sfx(ctx, "confirm"),
+                crate::buildview::Action::Publish => {
+                    let rec = self.profile.score_list(&stage_id, players).get(k.wrapping_sub(scores::head(tab))).cloned();
+                    self.publish_record(ctx, &stage_id, rec);
+                }
+                crate::buildview::Action::Moved => {
+                    self.sfx(ctx, "cursor");
+                    self.build_view = Some((v, k));
+                }
+                crate::buildview::Action::None => self.build_view = Some((v, k)),
+            }
+            return State::Scores { tab, sel, stage, players };
         }
         let n = self.score_rows(ctx, tab, stage, players).0.len();
         // solo, puis coop a 2, 3 ou 4
@@ -3755,15 +3864,32 @@ impl Game {
                 self.sfx(ctx, "cursor");
             }
             hub::Input::Pick(k) if scores::has_stage(tab) && k == scores::STAGE_ROW => {
-                stage = (stage + 1) % ns;
+                let d = self.score_click_side(ctx, nav, tab, sel, stage, players, k);
+                stage = (stage as i32 + d).rem_euclid(ns as i32) as usize;
                 self.sfx(ctx, "cursor");
             }
             hub::Input::Pick(k) if scores::has_mode(tab) && k == scores::MODE_ROW => {
-                players = step_players(players, 1);
+                let d = self.score_click_side(ctx, nav, tab, sel, stage, players, k);
+                players = step_players(players, d);
                 self.sfx(ctx, "cursor");
             }
-            hub::Input::Pick(k) if tab == scores::MINE => {
-                let rec = self.profile.score_list(&stage_id, players).get(k.wrapping_sub(head)).cloned();
+            // 1.2.1 : une partie (toutes les listes) : sa fenetre ; « Mes parties » : Publier y est propose
+            hub::Input::Pick(k) if k >= head && tab != scores::MEDALS => {
+                if let Some(v) = self.score_view(ctx, tab, stage, players, k) {
+                    self.sfx(ctx, "dialog_open");
+                    self.build_view = Some((v, k));
+                }
+            }
+            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
+        }
+        State::Scores { tab, sel, stage, players }
+    }
+
+    /// Publication d'une de « Mes parties » (deja publiee, envoi en cours : refus).
+    fn publish_record(&mut self, ctx: &mut Ctx, stage_id: &str, rec: Option<ScoreRecord>) {
+        let stage_id = stage_id.to_string();
+        {
+            {
                 match rec {
                     Some(r) if r.published => {
                         self.sfx(ctx, "error");
@@ -3786,9 +3912,12 @@ impl Game {
                     None => {}
                 }
             }
-            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
         }
-        State::Scores { tab, sel, stage, players }
+    }
+
+    /// Fenetre de la partie de la ligne `k` des Classements.
+    fn score_view(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize, k: usize) -> Option<crate::buildview::BuildView> {
+        self.with_scores_view(ctx, tab, stage, players, |v| scores::build_view(v, tab, k))
     }
 
     fn draw_hub(&self, ctx: &Ctx, list: &mut DrawList) {
@@ -4061,6 +4190,160 @@ impl Game {
         crate::hud::text(list, main, hint, Vec2::new(cx, pos.y + size.y - 18.0), 1.0, [0.6, 0.6, 0.72, 1.0], engine::draw::Align::Center);
     }
 
+    /// Equipement du joueur en fin de partie (classements, 1.2.1).
+    fn run_build(&self, rules: &Profile) -> crate::profile::Build {
+        let w = &self.world;
+        let c = &self.content;
+        crate::profile::Build {
+            weapons: w.weapons.iter().filter_map(|s| c.weapon_ids.get(s.id as usize).map(|id| (id.clone(), s.level.max(1)))).collect(),
+            items: w.passives.iter().filter_map(|s| c.passive_ids.get(s.id as usize).map(|id| (id.clone(), s.level.max(1)))).collect(),
+            relics: self.meta.active_relics(rules).into_iter().map(|k| self.meta.relics[k].id.clone()).collect(),
+            skin: c.characters.get(&self.opts.character).map(|d| d.sprite.clone()).unwrap_or_default(),
+        }
+    }
+
+    /// Lignes du panneau du titre (onglet choisi), ou le message a afficher a la place.
+    fn title_panel_rows(&self) -> (Vec<title::PanelRow>, String) {
+        let l = &self.lang;
+        let status = |busy: bool, failed: bool| {
+            l.get(if busy { "ui.loading" } else if failed { "ui.net.offline" } else { "ui.title_empty" }).to_string()
+        };
+        if self.title_panel == 0 {
+            match self.online.daily.get() {
+                NetStatus::Done(d) => {
+                    let rows: Vec<title::PanelRow> = d
+                        .scores
+                        .iter()
+                        .take(title::PANEL_ROWS)
+                        .map(|e| title::PanelRow {
+                            name: format!("{}. {}", e.rank, shop::titled_name(e.title, &e.name)),
+                            score: scores::fmt_score(e.score),
+                            sub: crate::stages::fmt_time(e.time),
+                        })
+                        .collect();
+                    (rows, status(false, false))
+                }
+                s => (Vec::new(), status(matches!(s, NetStatus::Busy | NetStatus::Idle), true)),
+            }
+        } else {
+            match self.online.records.get() {
+                NetStatus::Done(r) => {
+                    let rows = r
+                        .records
+                        .iter()
+                        .take(title::PANEL_ROWS)
+                        .map(|e| {
+                            let mut sub = crate::stages::stage_name(l, &e.map);
+                            if e.players > 1 {
+                                sub = format!("{sub} - {}", l.get("ui.score_coop").replace("{n}", &e.players.to_string()));
+                            }
+                            title::PanelRow { name: shop::titled_name(e.title, &e.name), score: scores::fmt_score(e.score), sub }
+                        })
+                        .collect();
+                    (rows, status(false, false))
+                }
+                s => (Vec::new(), status(matches!(s, NetStatus::Busy | NetStatus::Idle), true)),
+            }
+        }
+    }
+
+    /// Entree du menu titre choisie.
+    fn title_pick(&mut self, ctx: &mut Ctx, item: TitleItem, sel: usize) -> State {
+        match item {
+            TitleItem::Play => {
+                self.sfx(ctx, "confirm");
+                self.char_select()
+            }
+            // salle deja rejointe : retour au salon
+            TitleItem::Coop => {
+                self.sfx(ctx, "confirm");
+                if self.coop.is_some() {
+                    State::Lobby { sel: 0 }
+                } else {
+                    State::Coop { sel: 0 }
+                }
+            }
+            TitleItem::Players => {
+                self.sfx(ctx, "confirm");
+                self.hub_toast.1 = 0.0;
+                self.slots = profiles::all_slots(&ctx.root);
+                State::Players { sel: self.profile.slot, armed: false }
+            }
+            TitleItem::Shop => {
+                self.sfx(ctx, "confirm");
+                self.hub_toast.1 = 0.0;
+                State::Shop { tab: 0, sel: hub::TABS_ROW }
+            }
+            TitleItem::Daily => match self.play_daily(ctx) {
+                Ok(()) => std::mem::replace(&mut self.state, State::Playing),
+                Err(key) => {
+                    self.title_note = (self.lang.get(key.unwrap_or("ui.daily_loading")).to_string(), 4.0);
+                    State::Title { sel }
+                }
+            },
+            TitleItem::Scores => {
+                self.sfx(ctx, "confirm");
+                self.hub_toast.1 = 0.0;
+                self.slots = profiles::all_slots(&ctx.root);
+                let stage = self.stage_ids.iter().position(|s| *s == self.world.map_id).unwrap_or(0);
+                self.build_view = None;
+                State::Scores { tab: scores::MINE, sel: hub::TABS_ROW, stage, players: 1 }
+            }
+            TitleItem::Collection => {
+                self.sfx(ctx, "confirm");
+                self.hub_toast.1 = 0.0;
+                State::Records { tab: 0, sel: hub::TABS_ROW, armed: false }
+            }
+            TitleItem::Gallery => {
+                self.sfx(ctx, "confirm");
+                self.gallery = Some(gallery::Room::new(&self.content, &self.meta, &self.profile, 0));
+                self.play_music(ctx, GALLERY_MUSIC, 0.6);
+                State::Gallery { wing: 0, from_title: true }
+            }
+            TitleItem::Exploits => {
+                self.sfx(ctx, "confirm");
+                self.hub_toast.1 = 0.0;
+                State::Records { tab: records::TAB_TROPHIES, sel: hub::TABS_ROW, armed: false }
+            }
+            TitleItem::Options => {
+                self.sfx(ctx, "confirm");
+                self.settings.fullscreen = ctx.fullscreen;
+                State::Options { sel: 0, from_title: true }
+            }
+            TitleItem::About => {
+                self.sfx(ctx, "confirm");
+                State::About { sel: 0, toast: 0.0 }
+            }
+            TitleItem::Update => {
+                match self.updater.status() {
+                    UpdateStatus::Available(r) => {
+                        self.sfx(ctx, "confirm");
+                        self.updater.download(r);
+                    }
+                    UpdateStatus::Ready(_) => {
+                        // l'installateur remplace le jeu puis le relance
+                        self.settings.save(&ctx.root);
+                        if update::launch_pending(&ctx.root) {
+                            ctx.quit();
+                        } else {
+                            self.sfx(ctx, "error");
+                        }
+                    }
+                    UpdateStatus::Failed(_) => {
+                        let ok = Links::open(&self.links.releases);
+                        self.sfx(ctx, if ok { "confirm" } else { "error" });
+                    }
+                    _ => self.sfx(ctx, "error"),
+                }
+                State::Title { sel }
+            }
+            TitleItem::Quit => {
+                ctx.quit();
+                State::Title { sel }
+            }
+        }
+    }
+
     fn update_menus(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32) {
         let view = ctx.view;
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
@@ -4075,7 +4358,17 @@ impl Game {
         self.state = match state {
             State::Title { mut sel } => {
                 let items = self.title_items();
-                let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel);
+                // panneau du haut a droite : defi du jour et records du monde, relus toutes les 2 minutes
+                if ctx.real_time - self.title_fetch > 120.0 {
+                    self.title_fetch = ctx.real_time;
+                    self.online.fetch_daily(true);
+                    self.online.fetch_records(true);
+                }
+                let button = title::changelog_button(view, ctx.atlas.font("main"), self.lang.get("ui.changelog"));
+                let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, self.title_panel);
+                if sel > items.len() {
+                    self.title_panel = sel - items.len() - 1;
+                }
                 if self.menu_t < 0.5 {
                     // pendant le fondu d'ouverture : pas de choix par un appui reste enfonce
                     pick = None;
@@ -4086,98 +4379,37 @@ impl Game {
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
-                match pick.map(|k| items[k].0) {
-                    Some(TitleItem::Play) => {
+                let n_items = items.len();
+                match pick.map(|k| items.get(k).map(|i| i.0)) {
+                    Some(None) if pick == Some(n_items) => {
                         self.sfx(ctx, "confirm");
-                        self.char_select()
+                        State::Changelog { scroll: 0 }
                     }
-                    // salle deja rejointe : retour au salon
-                    Some(TitleItem::Coop) => {
-                        self.sfx(ctx, "confirm");
-                        if self.coop.is_some() {
-                            State::Lobby { sel: 0 }
-                        } else {
-                            State::Coop { sel: 0 }
-                        }
-                    }
-                    Some(TitleItem::Players) => {
-                        self.sfx(ctx, "confirm");
-                        self.hub_toast.1 = 0.0;
-                        self.slots = profiles::all_slots(&ctx.root);
-                        State::Players { sel: self.profile.slot, armed: false }
-                    }
-                    Some(TitleItem::Shop) => {
-                        self.sfx(ctx, "confirm");
-                        self.hub_toast.1 = 0.0;
-                        State::Shop { tab: 0, sel: hub::TABS_ROW }
-                    }
-                    Some(TitleItem::Daily) => match self.play_daily(ctx) {
-                        Ok(()) => std::mem::replace(&mut self.state, State::Playing),
-                        Err(key) => {
-                            self.title_note = (self.lang.get(key.unwrap_or("ui.daily_loading")).to_string(), 4.0);
-                            State::Title { sel }
-                        }
-                    },
-                    Some(TitleItem::Scores) => {
-                        self.sfx(ctx, "confirm");
-                        self.hub_toast.1 = 0.0;
-                        self.slots = profiles::all_slots(&ctx.root);
-                        let stage = self.stage_ids.iter().position(|s| *s == self.world.map_id).unwrap_or(0);
-                        State::Scores { tab: scores::MINE, sel: hub::TABS_ROW, stage, players: 1 }
-                    }
-                    Some(TitleItem::Collection) => {
-                        self.sfx(ctx, "confirm");
-                        self.hub_toast.1 = 0.0;
-                        State::Records { tab: 0, sel: hub::TABS_ROW, armed: false }
-                    }
-                    Some(TitleItem::Gallery) => {
-                        self.sfx(ctx, "confirm");
-                        self.gallery = Some(gallery::Room::new(&self.content, &self.meta, &self.profile, 0));
-                        self.play_music(ctx, GALLERY_MUSIC, 0.6);
-                        State::Gallery { wing: 0, from_title: true }
-                    }
-                    Some(TitleItem::Exploits) => {
-                        self.sfx(ctx, "confirm");
-                        self.hub_toast.1 = 0.0;
-                        State::Records { tab: records::TAB_TROPHIES, sel: hub::TABS_ROW, armed: false }
-                    }
-                    Some(TitleItem::Options) => {
-                        self.sfx(ctx, "confirm");
-                        self.settings.fullscreen = ctx.fullscreen;
-                        State::Options { sel: 0, from_title: true }
-                    }
-                    Some(TitleItem::About) => {
-                        self.sfx(ctx, "confirm");
-                        State::About { sel: 0, toast: 0.0 }
-                    }
-                    Some(TitleItem::Update) => {
-                        match self.updater.status() {
-                            UpdateStatus::Available(r) => {
-                                self.sfx(ctx, "confirm");
-                                self.updater.download(r);
-                            }
-                            UpdateStatus::Ready(_) => {
-                                // l'installateur remplace le jeu puis le relance
-                                self.settings.save(&ctx.root);
-                                if update::launch_pending(&ctx.root) {
-                                    ctx.quit();
-                                } else {
-                                    self.sfx(ctx, "error");
-                                }
-                            }
-                            UpdateStatus::Failed(_) => {
-                                let ok = Links::open(&self.links.releases);
-                                self.sfx(ctx, if ok { "confirm" } else { "error" });
-                            }
-                            _ => self.sfx(ctx, "error"),
-                        }
+                    // onglet du panneau : l'onglet deja ouvert replie le panneau, l'autre l'ouvre sur lui
+                    Some(None) => {
+                        self.sfx(ctx, "cursor");
+                        let k = pick.unwrap_or(0).saturating_sub(n_items + 1);
+                        let close = !self.settings.title_panel_closed && k == self.title_panel;
+                        self.title_panel = k;
+                        self.settings.title_panel_closed = close;
+                        self.settings.save(&ctx.root);
                         State::Title { sel }
                     }
-                    Some(TitleItem::Quit) => {
-                        ctx.quit();
-                        State::Title { sel }
-                    }
+                    Some(Some(item)) => self.title_pick(ctx, item, sel),
                     None => State::Title { sel },
+                }
+            }
+            State::Changelog { mut scroll } => {
+                let before = scroll;
+                let done = crate::changelog::input(nav, view, &self.lang, ctx.atlas.font("main"), &mut scroll);
+                if done {
+                    self.sfx(ctx, "confirm");
+                    State::Title { sel: self.title_items().len() }
+                } else {
+                    if scroll != before {
+                        self.sfx(ctx, "cursor");
+                    }
+                    State::Changelog { scroll }
                 }
             }
             State::CharSelect { mut page, mut sel } => 'cs: {
@@ -4625,7 +4857,10 @@ impl Game {
                 }
             }
             State::Options { mut sel, from_title } => {
-                let (act, moved) = menus::input_options(nav, view, &mut sel);
+                let main = ctx.atlas.font("main");
+                let v = self.opt_values(ctx);
+                let widths: Vec<Option<f32>> = menus::OPTIONS.iter().map(|&o| menus::opt_value(&self.lang, o, &v).map(|t| main.measure(&format!("◀ {t} ▶")) as f32)).collect();
+                let (act, moved) = menus::input_options(nav, view, &mut sel, |o| menus::OPTIONS.iter().position(|&x| x == o).and_then(|k| widths[k]));
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
@@ -6174,7 +6409,7 @@ impl Game {
         }
         let lang = &self.lang;
         match &self.state {
-            State::Title { .. } | State::About { .. } => {}
+            State::Title { .. } | State::About { .. } | State::Changelog { .. } => {}
             State::GanonDeath { t, pos } => {
                 let cam = self.cam.unwrap_or(self.world.player.pos);
                 let at = self.to_ui(*pos - Vec2::new(0.0, 16.0), cam, ctx.view);
@@ -6186,22 +6421,7 @@ impl Game {
                 fairy_tip::draw(list, ctx, lang, *talk, &self.fairy_fill(ctx), &white, *page, *t, *ask);
             }
             State::Paused { sel } => menus::draw_pause(list, ctx, &self.vis, lang, *sel, &self.world, &self.profile.evolutions, self.fallback, &self.active_relics()),
-            State::Options { sel, .. } => {
-                let code_idx = LANGS.iter().position(|&c| c == self.settings.lang).unwrap_or(0);
-                let v = OptValues {
-                    lang_name: &self.lang_names[code_idx],
-                    video: ctx.video,
-                    aspect: ctx.aspect,
-                    filter: self.settings.filter,
-                    master: self.settings.master,
-                    music: self.settings.music,
-                    sfx: self.settings.sfx,
-                    fullscreen: ctx.fullscreen,
-                    perf: self.settings.perf,
-                    updates: self.settings.updates,
-                };
-                menus::draw_options(list, ctx, &self.vis, lang, *sel, &v);
-            }
+            State::Options { sel, .. } => menus::draw_options(list, ctx, &self.vis, lang, *sel, &self.opt_values(ctx)),
             State::LevelUp { offers, sel, t } => menus::draw_levelup(list, ctx, &self.world, &self.vis, lang, offers, *sel, *t),
             State::Chest { reward, big, t } => menus::draw_chest(list, ctx, &self.world, &self.vis, lang, reward, *big, *t),
             State::EvoChoice { options, sel, t, .. } => menus::draw_evo_choice(list, ctx, &self.world, &self.vis, lang, options, *sel, *t),
@@ -6334,7 +6554,7 @@ impl Game {
         if let State::Offering { tier, t, before, price, .. } = self.state {
             let title = self.meta.titles.get(tier as usize + 2).map(|x| self.lang.get(&format!("title.{}", x.id)).to_string()).unwrap_or_default();
             let name = shop::titled_name(tier + 3, &self.profile.name);
-            offering::draw(list, ctx, &self.lang, &self.vis.white, &name, &title, t, before, price);
+            offering::draw(list, ctx, &self.lang, &self.vis.white, &name, &title, tier, t, before, price);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
         if let (State::Credits { t, scroll, wait }, Some((c, roster))) = (&self.state, &self.credits) {
@@ -6348,13 +6568,20 @@ impl Game {
             self.title_vis.champion = last.is_some_and(|r| r.wins > 0) || self.opts.menu.as_deref() == Some("champion");
             let white = self.vis.white;
             match &self.state {
+                State::Changelog { scroll } => {
+                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    crate::changelog::draw(list, ctx, &self.lang, &white, *scroll, self.menu_t);
+                }
                 State::About { sel, toast } => {
                     title::draw_about(list, ctx, &self.title_vis, &self.lang, &white, &self.links, *sel, self.menu_t, *toast)
                 }
                 State::Title { sel } => {
                     let items = self.title_items();
                     let locked: &[TitleItem] = if self.daily_open() { &[] } else { &[TitleItem::Daily] };
-                    title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, self.profile.avatar, self.menu_t, locked);
+                    let (rows, msg) = self.title_panel_rows();
+                    let labels = [self.lang.get("ui.title_tab_daily"), self.lang.get("ui.title_tab_records")];
+                    let pv = title::PanelView { tab: self.title_panel, open: !self.settings.title_panel_closed, labels, rows: &rows, msg: &msg };
+                    title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, self.profile.avatar, self.menu_t, locked, Some(&pv));
                     if self.title_note.1 > 0.0 {
                         title::draw_note(list, ctx, &white, &self.title_note.0, self.title_note.1);
                     }
@@ -6367,6 +6594,9 @@ impl Game {
                 State::Shop { .. } | State::Prep { .. } | State::Records { .. } | State::Controls { .. } | State::Scores { .. } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
                     self.draw_hub(ctx, list);
+                    if let (State::Scores { .. }, Some((v, _))) = (&self.state, &self.build_view) {
+                        crate::buildview::draw(list, ctx, &self.lang, &self.content, &self.meta, &white, v, self.menu_t);
+                    }
                 }
                 State::Players { sel, armed } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);

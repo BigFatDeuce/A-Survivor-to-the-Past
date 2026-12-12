@@ -68,7 +68,7 @@ pub fn sounds(t0: f32, t1: f32) -> Vec<(&'static str, f32)> {
 /// `name` : pseudo deja mis en forme (`shop::titled_name`, donc avec son cadre) ; `title` : nom du cadre ;
 /// `before` : rubis rouges avant l'achat, `price` : prix du cadre.
 #[allow(clippy::too_many_arguments)]
-pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, name: &str, title: &str, t: f32, before: u64, price: u64) {
+pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, name: &str, title: &str, tier: u32, t: f32, before: u64, price: u64) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let main = atlas.font("main");
@@ -175,7 +175,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, name: &s
         let u = ease((t - REWARD) / 0.3);
         let c = at(Vec2::new(LINK.x - 7.0, y - link_h - 12.0 - 4.0 * u));
         let s = zoom.round().max(1.0);
-        name_frame(list, white, c.x + 3.0 * s, c.x + 11.0 * s, c.y + s, 7.0 * s, 1, t, u, s);
+        name_frame(list, white, c.x + 3.0 * s, c.x + 11.0 * s, c.y + s, 7.0 * s, tier, t, u, s);
     }
     // compteur de rubis rouges qui se vide pendant les lancers
     let paid = price as f64 * ease((t - THROW_AT) / (THROWS as f32 * GAP + FLIGHT)) as f64;

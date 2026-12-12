@@ -71,6 +71,9 @@ pub struct SelectLayout {
     pub title_y: f32,
     /// D'autres lignes au-dessus / au-dessous de la fenetre.
     pub more: (bool, bool),
+    /// Premiere ligne visible et lignes visibles (barre de defilement).
+    pub first: usize,
+    pub fit: usize,
 }
 
 impl SelectLayout {
@@ -103,7 +106,7 @@ pub fn select_layout(view: Vec2, n: usize, sel: usize) -> SelectLayout {
     items.push((Vec2::new(m, y0 + shown as f32 * ROW + 10.0), Vec2::new(lw, 22.0)));
     let px = m + lw + 10.0;
     let panel = (Vec2::new(px, y0 - 4.0), Vec2::new(view.x - px - m, view.y - y0 - 14.0));
-    SelectLayout { items, panel, title_y: 14.0, more: (first > 0, first + shown < n) }
+    SelectLayout { items, panel, title_y: 14.0, more: (first > 0, first + shown < n), first, fit: shown }
 }
 
 /// Petits triangles au-dessus et au-dessous de la liste quand elle defile.
@@ -113,6 +116,8 @@ pub fn draw_scroll_marks(list: &mut DrawList, white: &assetkit::meta::Frame, l: 
     let bob = ((t * 4.0).sin() * 1.5).round();
     let cx = (p0.x + s0.x * 0.5).round();
     let c = with_alpha(GOLD, 0.9);
+    // 1.2.1 : barre de defilement entre la liste et le panneau
+    crate::hub::scrollbar(list, white, p0.x + s0.x + 3.0, p0.y, last.0.y + last.1.y - p0.y, l.first, l.fit, n);
     if l.more.0 {
         for k in 0..4 {
             let w = 1.0 + 2.0 * k as f32;

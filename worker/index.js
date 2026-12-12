@@ -186,6 +186,55 @@ function runAllowed(s, env) {
   return false;
 }
 
+/// 1.2.1 : Sceaux de la partie (identifiants de SEAL_IDS, sans doublon) : ils doivent expliquer a eux seuls
+/// le multiplicateur et le poids de vie annonces.
+export function sealsOk(s, env) {
+  if (s.seals === undefined) return true;
+  const ids = (env.SEAL_IDS || "").split(",").filter((x) => x);
+  if (!Array.isArray(s.seals) || s.seals.length > ids.length || new Set(s.seals).size !== s.seals.length) return false;
+  if (!s.seals.every((x) => typeof x === "string" && ids.includes(x))) return false;
+  const num = (v) => (v || "").split(",").filter((x) => x.trim() !== "").map(Number);
+  const d = num(env.DIFF_MULTS)[s.difficulty];
+  const h = num(env.DIFF_HP)[s.difficulty];
+  if (d === undefined || h === undefined) return !num(env.DIFF_MULTS).length;
+  let sum = 0;
+  let hp = h;
+  for (const x of s.seals) {
+    const k = ids.indexOf(x);
+    sum += num(env.SEAL_BONUSES)[k] || 0;
+    hp *= num(env.SEAL_HP)[k] ?? 1;
+  }
+  return Math.abs(s.mult - d * (1 + sum)) <= 1e-4 && (s.kw === undefined || Math.abs(s.kw - hp) <= 1e-4);
+}
+
+/// 1.2.1 : equipement de fin de partie (fenetre du joueur dans les classements) : armes et objets
+/// (identifiant, niveau), reliques, couleur du personnage. Renvoie la forme gardee (JSON), "" si absent,
+/// null si invalide.
+export function buildOf(b) {
+  if (b === undefined) return "";
+  if (typeof b !== "object" || b === null || Array.isArray(b)) return null;
+  const pairs = (v, max) =>
+    Array.isArray(v) && v.length <= max && v.every((e) => Array.isArray(e) && e.length === 2 && typeof e[0] === "string" && ID_RE.test(e[0]) && Number.isInteger(e[1]) && e[1] >= 1 && e[1] <= 99);
+  const weapons = b.weapons ?? [];
+  const items = b.items ?? [];
+  const relics = b.relics ?? [];
+  const skin = b.skin ?? "";
+  if (!pairs(weapons, 12) || !pairs(items, 12)) return null;
+  if (!Array.isArray(relics) || relics.length > 8 || !relics.every((r) => typeof r === "string" && ID_RE.test(r))) return null;
+  if (typeof skin !== "string" || (skin !== "" && !/^[A-Za-z0-9_\-]{1,64}$/.test(skin))) return null;
+  return JSON.stringify({ weapons, items, relics, skin });
+}
+
+/// Equipement garde en base, relu pour les classements (null : partie sans equipement, avant la 1.2.1).
+export function readBuild(text) {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 /// Partie vraisemblable ? Renvoie un code d'erreur, ou null.
 function check(s, env) {
   const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -239,6 +288,8 @@ function check(s, env) {
   const maxMult = Number(env.MAX_MULT) || 6;
   if (s.mult < 0.5 || s.mult > maxMult * 1.0001) return "implausible";
   if (!multAllowed(s.mult, s.difficulty, env) || !runAllowed(s, env)) return "implausible";
+  if (!sealsOk(s, env)) return "implausible";
+  if (buildOf(s.build) === null) return "bad_request";
   const want = expectedScore(s);
   if (Math.abs(s.score - want) > Math.max(2, want * 1e-6)) return "implausible";
   return null;
@@ -258,7 +309,7 @@ async function board(request, env, url) {
   const hit = await cache.match(key);
   if (hit) return hit;
   const rows = await env.DB.prepare(
-    `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty,
+    `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
@@ -276,9 +327,36 @@ async function board(request, env, url) {
     won: !!r.won,
     difficulty: r.difficulty,
     title: r.title || 0,
+    // 1.2.1 : Sceaux et equipement (absents des parties precedentes)
+    seals: r.seals == null ? undefined : r.seals.split(",").filter((x) => x),
+    build: readBuild(r.build) ?? undefined,
   }));
   // `version` et `versions` vides : les jeux 0.9 attendent encore ces champs
   const res = json({ map, version: "", players, versions: [], scores }, 200, { "Cache-Control": "public, max-age=60" });
+  await cache.put(key, res.clone());
+  return res;
+}
+
+/// 1.2.1 : derniers records du monde battus (ecran titre) : parties qui depassaient, a leur envoi, toutes
+/// les parties deja gardees du meme stage et du meme nombre de joueurs. Lecture mise en cache une minute.
+async function records(env) {
+  const cache = caches.default;
+  const key = new Request("https://records.local/v1");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const rows = await env.DB.prepare(
+    `SELECT x.name, x.map, x.score, x.players,
+            CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
+     FROM (
+       SELECT *, MAX(score) OVER (PARTITION BY map, players ORDER BY created, id
+                                  ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev
+       FROM scores
+     ) x LEFT JOIN titles t ON t.name = lower(x.name)
+     WHERE x.prev IS NULL OR x.score > x.prev
+     ORDER BY x.created DESC, x.id DESC LIMIT 5`
+  ).all();
+  const list = rows.results.map((r) => ({ name: r.name, map: r.map, score: r.score, players: r.players, title: r.title || 0 }));
+  const res = json({ records: list }, 200, { "Cache-Control": "public, max-age=60" });
   await cache.put(key, res.clone());
   return res;
 }
@@ -302,7 +380,8 @@ async function limit(request, env, db, now) {
 async function submit(request, env) {
   if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return refuse("bad_request", 415);
   const text = await request.text();
-  if (text.length > 2048) return refuse("bad_request", 413);
+  // 1.2.1 : 4 Ko (equipement de fin de partie)
+  if (text.length > 4096) return refuse("bad_request", 413);
   let s;
   try {
     s = JSON.parse(text);
@@ -337,10 +416,11 @@ async function submit(request, env) {
   if ((kept?.n || 0) < KEEP_PER_NAME) writes.push(
     db
       .prepare(
-        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)`
+        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)`
       )
-      .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh),
+      .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh,
+        s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null),
     // seules les meilleures parties de chaque pseudo restent
     db
       .prepare(
@@ -432,7 +512,7 @@ export default {
     }
     if (url.pathname === "/api/daily" || url.pathname.startsWith("/api/daily/")) {
       try {
-        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit });
+        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild });
       } catch (e) {
         console.error(e);
         return refuse("server", 500);
@@ -441,6 +521,14 @@ export default {
     if (url.pathname === "/api/name" && request.method === "POST") {
       try {
         return await rename(request, env);
+      } catch (e) {
+        console.error(e);
+        return refuse("server", 500);
+      }
+    }
+    if (url.pathname === "/api/records" && request.method === "GET") {
+      try {
+        return await records(env);
       } catch (e) {
         console.error(e);
         return refuse("server", 500);

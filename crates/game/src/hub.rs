@@ -38,6 +38,17 @@ pub struct Row {
     pub mark: bool,
 }
 
+/// Clic sur une valeur « ◀ x ▶ » de la ligne `k` (dessinee a droite, `draw`) : -1 a gauche de son
+/// milieu, 1 a droite.
+pub fn value_side(l: &Layout, k: usize, value: &str, font: &assetkit::meta::Font, mouse: Vec2) -> i32 {
+    let Some(&(_, p, s)) = l.rows.iter().find(|r| r.0 == k) else { return 1 };
+    if mouse.x < p.x + s.x - 6.0 - font.measure(value) as f32 * 0.5 {
+        -1
+    } else {
+        1
+    }
+}
+
 pub struct Layout {
     pub title_y: f32,
     /// Grand bouton en haut, a la place du titre (« Partir ! » des Preparatifs).
@@ -402,6 +413,11 @@ pub fn draw(
     for &(k, p, s) in l.rows.iter().filter(|_| grid.is_some()) {
         draw_cell(list, ctx, &rows[k], k == sel, p, s);
     }
+    // 1.2.1 : barre de defilement a droite de la liste quand elle ne tient pas
+    if let (None, Some(&(first, p0, _)), Some(&(_, pl, sl))) = (grid, l.rows.first(), l.rows.last()) {
+        let w = l.detail.1.x;
+        scrollbar(list, white, p0.x + w + 6.0, p0.y, pl.y + sl.y - p0.y, first, l.rows.len(), rows.len());
+    }
     for &(k, p, s) in l.rows.iter().filter(|_| grid.is_none()) {
         let r = &rows[k];
         let on = k == sel;
@@ -596,6 +612,19 @@ pub fn search_nav(nav: &NavIn, back: (Vec2, Vec2), sel: &mut usize, back_sel: us
 }
 
 /// Comme le bouton Retour ; libelle avec la touche du clavier ou de la manette.
+/// Barre de defilement verticale (piste discrete, curseur or) de `h` px a partir de `top`, en `x` : rien
+/// quand toute la liste tient (`n <= fit`). Meme dessin partout (listes, grilles, Nouveautes).
+#[allow(clippy::too_many_arguments)]
+pub fn scrollbar(list: &mut DrawList, white: &assetkit::meta::Frame, x: f32, top: f32, h: f32, first: usize, fit: usize, n: usize) {
+    if n <= fit || h < 8.0 {
+        return;
+    }
+    list.rect(white, Vec2::new(x, top), Vec2::new(4.0, h), [1.0, 1.0, 1.0, 0.12]);
+    let bh = (h * fit as f32 / n as f32).max(8.0).round();
+    let at = first.min(n - fit) as f32 / (n - fit) as f32;
+    list.rect(white, Vec2::new(x, (top + (h - bh) * at).round()), Vec2::new(4.0, bh), with_alpha(GOLD, 0.8));
+}
+
 pub fn draw_search(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec2), on: bool) {
     let (p, s) = search_button(back);
     let main = ctx.atlas.font("main");
@@ -635,6 +664,19 @@ pub fn focus_frame(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Fleches « ◀ x ▶ » : un clic sur la fleche de gauche recule, sur celle de droite avance.
+    #[test]
+    fn value_arrows_go_both_ways() {
+        let font = assetkit::meta::Font { space: 6, ..Default::default() };
+        let l = layout(Vec2::new(1280.0, 720.0), 5, 3, 0, false, None);
+        let (_, p, s) = l.rows[0];
+        let v = "◀ Stage ▶";
+        let right = p.x + s.x - 6.0;
+        let y = p.y + s.y * 0.5;
+        assert_eq!(value_side(&l, 0, v, &font, Vec2::new(right - 2.0, y)), 1);
+        assert_eq!(value_side(&l, 0, v, &font, Vec2::new(right - font.measure(v) as f32 + 2.0, y)), -1);
+    }
 
     /// Rechercher : droite depuis Retour, gauche y revient, A l'ouvre, haut repart de Retour, survol et clic.
     #[test]
