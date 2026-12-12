@@ -257,15 +257,15 @@ T_MORE = {
             "Multiplikator: x0,6 auf Leicht, x1 auf Normal, x1,6 auf Schwer, x2,5 auf Held; jedes Siegel fügt +0,4 bis "
             "+0,6 hinzu (bis x8,75 auf Held mit allen fünf Siegeln). Gesparte Rubine folgen derselben Idee: Leicht "
             "bringt nie mehr als Normal, und jedes Siegel bringt mehr.",
-            "Jeder Spieler behält seine fünf besten Läufe auf jeder Stage. Abgebrochene Läufe und Läufe unter 30 "
+            "Jeder Spieler behält seine zehn besten Läufe auf jeder Stage. Abgebrochene Läufe und Läufe unter 30 "
             "Sekunden zählen nicht.",
         ],
         boards_h="Der Bildschirm Bestenlisten",
         boards=[
-            ("ui.scores_mine", "Deine fünf besten Läufe auf der gewählten Stage. Bestätige einen Lauf, um ihn zu veröffentlichen."),
+            ("ui.scores_mine", "Deine zehn besten Läufe auf der gewählten Stage. Bestätige einen Lauf, um sein Fenster zu öffnen: Ausrüstung, Ansehen (die Wiederholung) und Veröffentlichen."),
             ("ui.scores_players", "Die beste Punktzahl jedes Spielers an diesem Computer: wer ist der Beste im Haus?"),
             ("ui.score_mode", "Solo oder Koop mit 2, 3 oder 4 Spielern: jede Spielerzahl hat ihre eigenen Bestenlisten."),
-            ("ui.scores_world", "Die weltweiten Top 100 der Stage, solo oder im Koop."),
+            ("ui.scores_world", "Die weltweiten Top 100 der Stage, solo oder im Koop. Bestätige einen Lauf, um seine Ausrüstung zu sehen und seine Wiederholung anzusehen."),
             ("ui.daily", "Öffnet sich, sobald du den Palast der Finsternis gewonnen hast. Gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle, auf Held, mit deinen Käufen "
                          "in Kakariko, dem Segen der Großen Fee und deinen freigeschalteten Waffen. Unbegrenzte Versuche (Läufe ab 3 Minuten): dein bester des Tages zählt und wird "
                          "von selbst gesendet. Die ersten drei gewinnen 50.000, 25.000 und 10.000 rote Rubine, jeder "
@@ -562,15 +562,15 @@ T_MORE = {
             "Multiplicador: x0,6 en Fácil, x1 en Normal, x1,6 en Difícil, x2,5 en Héroe; cada Sello añade de +0,4 a "
             "+0,6 (hasta x8,75 en Héroe con los cinco Sellos). Las rupias ahorradas siguen la misma idea: Fácil nunca da "
             "más que Normal, y cada Sello da más.",
-            "Cada jugador conserva sus cinco mejores partidas en cada nivel. Las partidas abandonadas y las de menos de "
+            "Cada jugador conserva sus diez mejores partidas en cada nivel. Las partidas abandonadas y las de menos de "
             "30 segundos no cuentan.",
         ],
         boards_h="La pantalla de clasificaciones",
         boards=[
-            ("ui.scores_mine", "Tus cinco mejores partidas en el nivel elegido. Confirma una partida para publicarla."),
+            ("ui.scores_mine", "Tus diez mejores partidas en el nivel elegido. Confirma una partida para abrir su ventana: su equipo, Ver (la repetición) y Publicar."),
             ("ui.scores_players", "La mejor puntuación de cada jugador de este ordenador: ¿quién es el mejor de la casa?"),
             ("ui.score_mode", "Solo, o cooperativo con 2, 3 o 4 jugadores: cada número de jugadores tiene sus propias clasificaciones."),
-            ("ui.scores_world", "El top 100 mundial del nivel, en solitario o en cooperativo."),
+            ("ui.scores_world", "El top 100 mundial del nivel, en solitario o en cooperativo. Confirma una partida para ver su equipo y su repetición."),
             ("ui.daily", "Se abre al ganar el Palacio de la Oscuridad. Mismo personaje, nivel, Sellos, reliquias y misma suerte para todos, en Héroe, con tus compras "
                          "de Kakariko, las bendiciones de la Gran Hada y tus armas desbloqueadas. Intentos ilimitados (partidas de al menos 3 minutos): cuenta la mejor del día y se "
                          "envía sola. Los tres primeros ganan 50 000, 25 000 y 10 000 rupias rojas, cada participante "
@@ -868,15 +868,15 @@ T_MORE = {
             "Moltiplicatore: x0,6 in Facile, x1 in Normale, x1,6 in Difficile, x2,5 in Eroe; ogni Sigillo aggiunge da "
             "+0,4 a +0,6 (fino a x8,75 in Eroe con tutti e cinque i Sigilli). Le rupie messe da parte seguono la "
             "stessa idea: Facile non dà mai più di Normale, e ogni Sigillo dà di più.",
-            "Ogni giocatore conserva le sue cinque migliori partite in ogni stage. Le partite abbandonate e quelle "
+            "Ogni giocatore conserva le sue dieci migliori partite in ogni stage. Le partite abbandonate e quelle "
             "sotto i 30 secondi non contano.",
         ],
         boards_h="La schermata delle classifiche",
         boards=[
-            ("ui.scores_mine", "Le tue cinque migliori partite nello stage scelto. Conferma una partita per pubblicarla."),
+            ("ui.scores_mine", "Le tue dieci migliori partite nello stage scelto. Conferma una partita per aprire la sua finestra: equipaggiamento, Guarda (il replay) e Pubblica."),
             ("ui.scores_players", "Il miglior punteggio di ogni giocatore di questo computer: chi è il migliore di casa?"),
             ("ui.score_mode", "Solo, o cooperativa a 2, 3 o 4 giocatori: ogni numero di giocatori ha le sue classifiche."),
-            ("ui.scores_world", "La top 100 mondiale dello stage, in singolo o in cooperativa."),
+            ("ui.scores_world", "La top 100 mondiale dello stage, in singolo o in cooperativa. Conferma una partita per vederne l'equipaggiamento e il replay."),
             ("ui.daily", "Si apre dopo aver vinto il Palazzo dell'Oscurità. Stesso personaggio, stage, Sigilli, reliquie e stessa fortuna per tutti, in Eroe, con i tuoi "
                          "acquisti a Calbarico, le benedizioni della Grande Fata e le armi sbloccate. Tentativi illimitati (partite di almeno 3 minuti): conta la migliore "
                          "del giorno, inviata da sola. I primi tre vincono 50.000, 25.000 e 10.000 rupie rosse, ogni "
@@ -1171,15 +1171,15 @@ T_MORE = {
             "Multiplicador: x0,6 no Fácil, x1 no Normal, x1,6 no Difícil, x2,5 no Herói; cada Selo soma de +0,4 a +0,6 "
             "(até x8,75 no Herói com os cinco Selos). As rupias guardadas seguem a mesma ideia: o Fácil nunca rende "
             "mais que o Normal, e cada Selo rende mais.",
-            "Cada jogador guarda suas cinco melhores partidas em cada fase. Partidas abandonadas e as de menos de 30 "
+            "Cada jogador guarda suas dez melhores partidas em cada fase. Partidas abandonadas e as de menos de 30 "
             "segundos não contam.",
         ],
         boards_h="A tela de classificações",
         boards=[
-            ("ui.scores_mine", "Suas cinco melhores partidas na fase escolhida. Confirme uma partida para publicá-la."),
+            ("ui.scores_mine", "Suas dez melhores partidas na fase escolhida. Confirme uma partida para abrir sua janela: equipamento, Assistir (o replay) e Publicar."),
             ("ui.scores_players", "A melhor pontuação de cada jogador deste computador: quem é o melhor da casa?"),
             ("ui.score_mode", "Solo, ou cooperativo com 2, 3 ou 4 jogadores: cada número de jogadores tem suas classificações."),
-            ("ui.scores_world", "O top 100 mundial da fase, solo ou em cooperativo."),
+            ("ui.scores_world", "O top 100 mundial da fase, solo ou em cooperativo. Confirme uma partida para ver seu equipamento e seu replay."),
             ("ui.daily", "Abre ao vencer o Palácio das Trevas. Mesmo personagem, fase, Selos, relíquias e mesma sorte para todos, no Herói, com suas compras "
                          "em Kakariko, as bênçãos da Grande Fada e suas armas desbloqueadas. Tentativas ilimitadas (partidas de pelo menos 3 minutos): vale a melhor do dia, "
                          "enviada sozinha. Os três primeiros ganham 50.000, 25.000 e 10.000 rupias vermelhas, cada "
@@ -1462,14 +1462,14 @@ T_MORE = {
             "倍率:やさしい x0.6、ふつう x1、むずかしい x1.6、ゆうしゃ x2.5。封印1つごとに +0.4〜+0.6 (ゆうしゃで"
             "封印5つすべてなら最大 x8.75)。ためるルピーも同じ考え方です:やさしいが ふつうより多くもらえることは"
             "なく、封印はどれも多くもらえます。",
-            "プレイヤーごとに、各ステージのベスト5プレイが残ります。やめたプレイと30秒未満のプレイは数えません。",
+            "プレイヤーごとに、各ステージのベスト10プレイが残ります。やめたプレイと30秒未満のプレイは数えません。",
         ],
         boards_h="ランキング がめん",
         boards=[
-            ("ui.scores_mine", "選んだステージでの自分のベスト5。プレイを決定すると公開できます。"),
+            ("ui.scores_mine", "選んだステージでの自分のベスト10。プレイを決定すると、そうび・リプレイ・公開のウィンドウが開きます。"),
             ("ui.scores_players", "このコンピューターの各プレイヤーのベストスコア:家でいちばんはだれ?"),
             ("ui.score_mode", "ソロ、または2・3・4人のきょうりょく:人数ごとにランキングがあります。"),
-            ("ui.scores_world", "ステージの世界トップ100(ソロときょうりょくプレイ)。"),
+            ("ui.scores_world", "ステージの世界トップ100(ソロときょうりょくプレイ)。プレイを決定すると、そうびとリプレイが見られます。"),
             ("ui.daily", "やみの しんでんを クリアすると あそべます。全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさはゆうしゃ。"
                          "カカリコの強化、ようせいの祝福、手に入れた武器は使えます。挑戦は何回でも(3分以上のプレイ)。その日のベストが自動で送られます。"
                          "上位3人に赤ルピー50000、25000、10000、参加者全員に2500。毎日新しいチャレンジ。"),

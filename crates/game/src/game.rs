@@ -18,6 +18,7 @@ use crate::players;
 use crate::profile::{self as profiles, Profile, ScoreRecord};
 use crate::scores;
 use crate::settings::Settings;
+use crate::replay::{self, Act, LevelAct, Replay};
 use crate::reward::{self, Reward};
 use crate::{clipboard, controls, records, shop, storage};
 use crate::stages;
@@ -80,6 +81,10 @@ pub struct Options {
     pub video: Option<VideoFilter>,
     /// Session pilotee par un script (`--seconds`, captures) : la fermeture n'enregistre pas la partie.
     pub scripted: bool,
+    /// Essai des replays : partie (demo comprise) enregistree dans ce fichier jusqu'a ce pas, puis fermeture.
+    pub replay_out: Option<(std::path::PathBuf, u64)>,
+    /// Essai des replays : ce fichier rejoue des le lancement, au plus vite, puis fermeture.
+    pub replay_in: Option<std::path::PathBuf>,
 }
 
 /// Niveaux de zoom en partie : la vue la plus large (celle d'avant la 0.8) puis deux plus proches.
@@ -95,6 +100,11 @@ const REVIVE_FX: f32 = 2.0;
 
 /// Points de reprise de la partie en cours (profil enregistre comme si elle etait abandonnee) la ou
 /// le jeu peut etre ferme sans prevenir : navigateur, Android.
+/// Replay : pas joues par image pendant un saut (30 s = 1800 pas, en quelques images).
+const SEEK_STEPS: usize = 300;
+/// Replay : un ecran de choix reste visible ce temps avant le choix enregistre.
+const WATCH_MENU: f32 = 0.45;
+
 const RUN_CHECKPOINTS: bool = cfg!(any(target_arch = "wasm32", target_os = "android"));
 
 enum State {
@@ -377,6 +387,8 @@ pub struct Game {
     drink: Option<(usize, f64)>,
     /// Navigateur : prochain enregistrement de la partie en cours (temps reel) et focus precedent.
     checkpoint_at: f64,
+    /// Sauvegarde de la partie en cours (navigateur, Android) : rien n'est envoye, le replay continue.
+    checkpointing: bool,
     was_focused: bool,
     /// Deblocages a montrer apres la partie (rempli a la fin d'une partie).
     pending_unlocks: Vec<menus::Unlock>,
@@ -456,6 +468,29 @@ pub struct Game {
     title_fetch: f64,
     /// Fenetre d'une partie ouverte depuis les Classements (1.2.1) et sa ligne.
     build_view: Option<(crate::buildview::BuildView, usize)>,
+    /// Partie solo enregistree (replay) et sa derniere taille d'ecran.
+    rec: Option<Replay>,
+    rec_view: Vec2,
+    /// Tirages de la partie faits hors simulation (recompenses, sorciere) : reproductibles au replay.
+    run_rng: Rng,
+    /// Replay en lecture, et ce qu'il faut retrouver a sa fin.
+    watch: Option<replay::Player>,
+    watch_back: Option<WatchBack>,
+    /// Replay demande au serveur : le joueur et l'ecran des Classements.
+    replay_wait: Option<(String, (usize, usize, usize, usize))>,
+    /// Essai --replay-in : sauts faits (en avant au 1/5, en arriere aux 3/4).
+    seek_test: u8,
+}
+
+/// Avant un replay : le profil du spectateur (jamais touche), ses options et l'ecran des classements.
+struct WatchBack {
+    profile: Profile,
+    opts: Options,
+    daily: Option<DailyRun>,
+    fallback: Option<Offer>,
+    scores: (usize, usize, usize, usize),
+    /// Joueur regarde.
+    name: String,
 }
 
 /// Musique de la galerie (fournie pour elle).
@@ -597,6 +632,7 @@ impl Game {
             npc_met: None,
             drink: None,
             checkpoint_at: 0.0,
+            checkpointing: false,
             was_focused: true,
             pending_unlocks: Vec::new(),
             meta: Meta::load(&ctx.root),
@@ -641,6 +677,13 @@ impl Game {
             title_panel: 0,
             title_fetch: f64::NEG_INFINITY,
             build_view: None,
+            rec: None,
+            rec_view: Vec2::ZERO,
+            run_rng: Rng::new(1),
+            watch: None,
+            watch_back: None,
+            replay_wait: None,
+            seek_test: 0,
         };
         #[cfg(feature = "test_unlock")]
         unlock_everything(&mut g.profile, &g.content, &g.meta);
@@ -680,7 +723,8 @@ impl Game {
             g.hud.relics = g.meta.relics.iter().take(3).filter_map(|r| ctx.atlas.find(&r.icon, "0")).collect();
         }
         let o = &g.opts;
-        let direct = o.play || o.demo || o.bench.is_some() || o.start_time > 0.0 || !o.give.is_empty();
+        // essai --replay-in : par l'ecran titre (le replay s'y lance), meme avec --give
+        let direct = (o.play || o.demo || o.bench.is_some() || o.start_time > 0.0 || !o.give.is_empty()) && o.replay_in.is_none();
         // premier lancement (aucun joueur enregistre) : nom et portrait avant tout le reste
         let first_run = !direct && g.opts.menu.is_none() && !g.opts.uicheck && !g.opts.scripted && profiles::all_slots(&ctx.root).iter().all(Option::is_none);
         g.state = match g.opts.menu.as_deref() {
@@ -978,6 +1022,7 @@ impl Game {
                         seals: crate::buildview::seals_text(&g.lang, Some(&seals)),
                         build: Some(build),
                         publish: true,
+                        replay: Some(replay::Source::Local(String::new())),
                         sel: 0,
                     },
                     0,
@@ -1043,16 +1088,33 @@ impl Game {
             g.start_music(ctx);
             g.run_open = true;
             g.apply_mods();
+            g.run_rng = Rng::new(g.opts.seed ^ 0x5eed_7a11);
+            g.start_recording();
         }
         g
     }
 
     /// Bonus de la boutique, reliques, difficulte et Sceaux pour la partie qui commence.
     fn apply_mods(&mut self) {
-        if self.opts.demo || self.opts.bench.is_some() || self.opts.uicheck {
+        // replay : les modificateurs et armes verrouillees de la partie enregistree
+        if let Some(w) = &self.watch {
+            if let Some(m) = &w.rep.mods {
+                self.world.set_mods(m.clone());
+            }
+            self.world.locked_weapons = w.rep.locked.clone();
             return;
         }
-        let m = self.meta.run_mods(self.rules());
+        if (self.opts.demo && self.opts.replay_out.is_none()) || self.opts.bench.is_some() || self.opts.uicheck {
+            return;
+        }
+        let mut m = self.meta.run_mods(self.rules());
+        // essai des replays : sorciere ; invincible, assez de force pour les boss (coffres, reliques, diseuse)
+        if self.chaos(1).is_some() {
+            m.witch = true;
+        }
+        if self.chaos(1).is_some() && self.opts.god {
+            m.stats.extend([(sim::defs::Stat::Might, 4.0), (sim::defs::Stat::Area, 0.6), (sim::defs::Stat::Amount, 2.0)]);
+        }
         self.world.set_mods(m);
         // armes a debloquer (mini-boss) : pas proposees tant que le joueur ne les a pas gagnees
         let p = self.rules();
@@ -1071,7 +1133,9 @@ impl Game {
             return;
         }
         let keep = (self.profile.clone(), self.last_score, std::mem::take(&mut self.last_chars));
+        self.checkpointing = true;
         self.commit_run(&ctx.root, false);
+        self.checkpointing = false;
         (self.profile, self.last_score, self.last_chars) = keep;
         self.run_open = true;
     }
@@ -1146,6 +1210,9 @@ impl Game {
     }
 
     fn relic_icons(&self, atlas: &engine::assets::Atlas) -> Vec<engine::assets::AnimId> {
+        if let Some(w) = &self.watch {
+            return w.rep.relics.iter().filter_map(|id| self.meta.relics.iter().find(|r| r.id == *id)).filter_map(|r| atlas.find(&r.icon, "0")).collect();
+        }
         self.active_relics().into_iter().filter_map(|r| atlas.find(&r.icon, "0")).collect()
     }
 
@@ -1313,7 +1380,17 @@ impl Game {
         }
         self.run_open = false;
         self.last_score = None;
-        if self.opts.demo || self.opts.bench.is_some() || self.opts.uicheck {
+        // essai des replays : la partie passe par l'enregistrement normal (scores, fichier du replay)
+        let test = self.chaos(1).is_some();
+        // replay de la partie : garde avec elle s'il entre dans les meilleures, envoye avec elle
+        // sauvegarde en cours de partie : le replay continue et n'est pas garde (sinon un fichier toutes les 10 s)
+        let rec = if self.checkpointing { None } else { self.rec.take() };
+        let replay_text = rec.map(|r| r.to_text()).filter(|t| t.len() <= replay::MAX_BYTES);
+        if let (Some((path, _)), Some(t)) = (self.opts.replay_out.take_if(|_| !self.checkpointing), &replay_text) {
+            let ok = std::fs::write(&path, t).is_ok();
+            log::info!("replay : enregistre a la fin de la partie ({ok}), {} octets, empreinte {:x}, score {}", t.len(), self.world.checksum(), self.world.player.kills);
+        }
+        if (self.opts.demo && !test) || self.opts.bench.is_some() || self.opts.uicheck {
             return 0;
         }
         let before = self.profile.clone();
@@ -1431,6 +1508,7 @@ impl Game {
                     team: Vec::new(),
                     seals: Some(rules.seals.iter().cloned().collect()),
                     build: Some(self.run_build(rules)),
+                    replay: None,
                 }
             }
             // coop : ennemis vaincus par toute l'equipe, regles de l'hote ; la meme partie dans chaque jeu
@@ -1458,21 +1536,40 @@ impl Game {
                     team: self.coop_names.clone(),
                     seals: None,
                     build: None,
+                    replay: None,
                 }
             }
         };
         let score = rec.score;
+        let mut rec = rec;
+        rec.replay = replay_text.as_deref().filter(|_| rec.team.is_empty()).map(replay::key_of);
         // defi du jour : chaque partie d'au moins 3 min (mort ou victoire) est envoyee, la meilleure compte
         if let Some(d) = self.daily.as_ref().filter(|_| w.time >= crate::meta::DAILY_RUN_TIME) {
-            self.online.submit_daily(&self.submission(w.map_id.clone(), &rec, self.profile.name.clone()), d.day);
+            if !self.checkpointing {
+                self.online.submit_daily(&self.submission(w.map_id.clone(), &rec, self.profile.name.clone(), replay_text.clone()), d.day);
+            }
             self.profile.daily_days.insert(d.day);
         }
         if won && !self.profile.auto_publish_off {
             let name = rec.team.first().cloned().unwrap_or_else(|| self.profile.name.clone());
             self.auto_publish = Some((w.map_id.clone(), rec.clone(), name));
         }
-        let had = !self.profile.score_list(&w.map_id, rec.team.len().max(1)).is_empty();
+        let players = rec.team.len().max(1);
+        let had = !self.profile.score_list(&w.map_id, players).is_empty();
+        let keys = |p: &Profile| p.score_list(&w.map_id, players).iter().filter_map(|r| r.replay.clone()).collect::<Vec<_>>();
+        let before_keys = keys(&self.profile);
         let place = self.profile.add_score(&w.map_id, rec);
+        // fichiers des replays : celui de la partie si elle est gardee, plus celui de la partie sortie de la liste
+        // shortcut: navigateur (localStorage ~5 Mo) : un replay qui ne tient plus n'est pas garde (erreur ignoree)
+        let after_keys = keys(&self.profile);
+        if let (Some(t), Some(k)) = (&replay_text, after_keys.iter().find(|k| !before_keys.contains(k))) {
+            if let Err(e) = storage::write(root, &replay::file(k), t) {
+                log::warn!("replay non garde : {e}");
+            }
+        }
+        for k in before_keys.iter().filter(|k| !after_keys.contains(k)) {
+            storage::remove(root, &replay::file(k));
+        }
         self.last_score = Some((score, had && place == Some(0)));
         self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);
         let new = self.reveal_secrets();
@@ -1489,6 +1586,252 @@ impl Game {
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
         let after = hidden(&self.content);
         before.into_iter().filter(|id| !after.contains(id)).collect()
+    }
+
+    /// Un pas de partie solo. Faux : fin des commandes du replay en lecture.
+    fn step(&mut self, ctx: &mut Ctx) -> bool {
+        // commande compacte, comme en coop : la meme au replay (deplacement et visee arrondis ;
+        // pack(unpack(v)) n'est pas toujours v : le replay prend la valeur enregistree telle quelle)
+        let packed = if self.watch.is_some() {
+            self.watch_tick_acts();
+            let Some(w) = self.watch.as_mut() else { return false };
+            match w.next_input() {
+                Some(v) => v,
+                None => {
+                    w.paused = true;
+                    return false;
+                }
+            }
+        } else {
+            // essai des replays : bonus garde change (menu Pause) et ecran redimensionne de temps en temps
+            if self.chaos(1).is_some() && self.world.ticks % 1500 == 700 {
+                let o = if self.fallback == Some(Offer::Heal) { Offer::Rupees } else { Offer::Heal };
+                self.fallback = Some(o);
+                self.rec_act(Act::Fallback { o });
+                self.world.view_half.x += 16.0;
+            }
+            // et les sauvegardes de la partie en cours du navigateur et d'Android (toutes les 10 s)
+            if self.chaos(1).is_some() && self.world.ticks % 600 == 300 {
+                self.save_run_checkpoint(ctx);
+            }
+            let input = self.read_input(ctx);
+            crate::coop::pack(&input)
+        };
+        let input = crate::coop::unpack(packed);
+        let t = self.world.ticks;
+        if let Some(r) = &mut self.rec {
+            if self.world.view_half != self.rec_view {
+                self.rec_view = self.world.view_half;
+                r.push_act(t, replay::view_act(self.rec_view));
+            }
+            r.push_input(packed);
+        }
+        // les appuis accumules pendant un menu ne doivent pas declencher de dash au retour
+        self.suppress = false;
+        self.world.tick(&input);
+        let t = self.world.ticks;
+        if t.is_multiple_of(replay::SUM_EVERY) && (self.rec.is_some() || self.watch.is_some()) {
+            let sum = self.world.checksum();
+            if let Some(r) = &mut self.rec {
+                r.push_sum(t, sum);
+            }
+            if let Some(w) = &mut self.watch {
+                w.check_sum(t, sum);
+            }
+        }
+        self.on_events(ctx);
+        self.bench_refill();
+        if matches!(self.state, State::Playing) {
+            self.check_pending(ctx);
+        }
+        // essai : partie enregistree jusqu'au pas demande, puis fermeture
+        if let (Some((path, n)), Some(r)) = (&self.opts.replay_out, &self.rec) {
+            if self.world.ticks >= *n {
+                let path = path.clone();
+                let text = r.to_text();
+                let ok = std::fs::write(&path, &text).is_ok();
+                log::info!("replay : enregistre {} pas, {} choix, {} octets ({ok}), empreinte {:x}, score {}", r.ticks(), r.acts.len(), text.len(), self.world.checksum(), self.world.player.kills);
+                self.opts.replay_out = None;
+                self.rec = None;
+                ctx.quit();
+            }
+        }
+        true
+    }
+
+    /// Replay : choix faits a ce pas hors des menus (taille d'ecran, bonus de niveau garde).
+    fn watch_tick_acts(&mut self) {
+        let t = self.world.ticks;
+        loop {
+            let Some(w) = self.watch.as_mut() else { return };
+            match w.peek_act(t).cloned() {
+                Some(Act::View { x, y }) => {
+                    w.take_act(t);
+                    self.world.view_half = Vec2::new(x, y);
+                }
+                Some(Act::Fallback { o }) => {
+                    w.take_act(t);
+                    self.fallback = Some(o);
+                }
+                // choix d'un menu qui ne s'est pas ouvert : la partie a diverge
+                Some(_) if w.rep.acts.iter().any(|(at, _)| *at < t) && w.desync.is_none() => {
+                    w.desync = Some(t);
+                    return;
+                }
+                _ => return,
+            }
+        }
+    }
+
+    /// Choix enregistre : au pas courant de la partie en cours d'enregistrement.
+    fn rec_act(&mut self, a: Act) {
+        let t = self.world.ticks;
+        if let Some(r) = &mut self.rec {
+            r.push_act(t, a);
+        }
+    }
+
+    /// Replay : le choix du menu ouvert a ce pas (None : pas encore, ou plus rien : la partie a diverge).
+    fn watch_act(&mut self) -> Option<Act> {
+        let t = self.world.ticks;
+        let w = self.watch.as_mut()?;
+        let a = w.take_act(t);
+        if a.is_none() && w.desync.is_none() {
+            w.desync = Some(t);
+        }
+        a
+    }
+
+    /// Replay : saut en cours (+/- 30 s, clic sur la barre).
+    fn seeking(&self) -> bool {
+        self.watch.as_ref().is_some_and(|w| w.seek.is_some())
+    }
+
+    /// Replay : saut vers le pas demande. En arriere, la partie reprend du debut ; les pas sont joues
+    /// sans image ni son (SEEK_STEPS par image), les menus se choisissent aussitot.
+    fn seek_steps(&mut self, ctx: &mut Ctx) {
+        let Some(w) = self.watch.as_mut() else { return };
+        let Some(target) = w.seek else { return };
+        if target < w.tick {
+            let mut p = replay::Player::new(w.rep.clone());
+            (p.speed, p.paused, p.seek) = (w.speed, w.paused, Some(target));
+            self.watch = Some(p);
+            self.restart(ctx);
+        }
+        for _ in 0..SEEK_STEPS {
+            let at = self.watch.as_ref().map_or(0, |w| w.tick);
+            if at >= target || self.state.frozen() || !self.step(ctx) {
+                break;
+            }
+        }
+        let Some(w) = self.watch.as_mut() else { return };
+        if w.tick >= target || w.ended {
+            w.seek = None;
+            self.juice.clear();
+            self.hud.toasts.clear();
+        }
+    }
+
+    /// Essai --demo --replay-out : choix au hasard dans les menus (cartes, relance, passe, potions)
+    /// pour que le replay rejoue tous les genres de choix. None hors de cet essai.
+    fn chaos(&self, n: usize) -> Option<usize> {
+        let h = (self.world.ticks ^ ((self.world.mods.rerolls as u64) << 40) ^ self.opts.seed.rotate_left(20)).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 33;
+        (self.opts.demo && self.opts.replay_out.is_some() && n > 0).then_some(h as usize % n)
+    }
+
+    /// Debut d'une partie solo : enregistrement du replay (pas en essai, demo, test ni replay).
+    fn start_recording(&mut self) {
+        let o = &self.opts;
+        let skip = self.coop.is_some() || self.watch.is_some() || (o.demo && o.replay_out.is_none()) || o.scripted || o.uicheck || o.bench.is_some() || (o.god && o.replay_out.is_none()) || o.start_time > 0.0 || (!o.give.is_empty() && o.replay_out.is_none());
+        self.rec = None;
+        if skip {
+            return;
+        }
+        self.rec_view = self.world.view_half;
+        self.rec = Some(Replay {
+            format: replay::FORMAT,
+            version: title::VERSION.to_string(),
+            seed: o.seed,
+            map: o.map.clone(),
+            character: o.character.clone(),
+            skin: self.profile.skins.get(&o.character).copied(),
+            // demo : aucun modificateur applique (voir `apply_mods`)
+            mods: (!o.demo || o.replay_out.is_some()).then(|| self.world.mods.clone()),
+            locked: self.world.locked_weapons.clone(),
+            view: [self.rec_view.x, self.rec_view.y],
+            relics: self.active_relics().iter().map(|r| r.id.clone()).collect(),
+            fallback: self.fallback,
+            god: self.opts.god,
+            give: self.opts.give.clone(),
+            ..Default::default()
+        });
+    }
+
+    /// Lance un replay ; `scores` : l'ecran des Classements (onglet, stage, joueurs) a retrouver ensuite.
+    fn start_replay(&mut self, ctx: &mut Ctx, rep: Replay, name: String, scores: (usize, usize, usize, usize)) {
+        if !rep.playable(title::VERSION) || !self.content.characters.contains_key(&rep.character) || !self.stage_ids.contains(&rep.map) {
+            self.sfx(ctx, "error");
+            self.hub_toast = (self.lang.get("ui.replay_version").replace("{v}", &rep.version), 4.0);
+            return;
+        }
+        // le profil regarde n'est qu'une copie (couleur du personnage de la partie) : rien n'est enregistre
+        let mut copy = self.profile.clone();
+        if let Some(k) = rep.skin {
+            copy.skins.insert(rep.character.clone(), k);
+        }
+        self.watch_back = Some(WatchBack {
+            profile: std::mem::replace(&mut self.profile, copy),
+            opts: self.opts.clone(),
+            daily: self.daily.take(),
+            fallback: self.fallback,
+            scores,
+            name,
+        });
+        // decor du stage, personnage et sa couleur : ceux de la partie
+        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+        self.opts.character = rep.character.clone();
+        self.set_map(ctx, &rep.map);
+        self.opts.seed = rep.seed;
+        self.opts.start_time = 0.0;
+        // ceux de la partie (essais --demo --replay-out) ; --replay-in les garde aussi pour les anciens fichiers
+        if self.opts.replay_in.is_none() {
+            self.opts.give.clear();
+            self.opts.god = false;
+        }
+        self.opts.god |= rep.god;
+        if !rep.give.is_empty() {
+            self.opts.give.clone_from(&rep.give);
+        }
+        self.build_view = None;
+        self.run_open = false;
+        replay::set_watching(true);
+        self.watch = Some(replay::Player::new(rep));
+        log::info!("replay : lecture");
+        self.restart(ctx);
+    }
+
+    /// Fin du replay : le spectateur retrouve son profil et les Classements.
+    fn exit_replay(&mut self, ctx: &mut Ctx) {
+        if let Some(w) = self.watch.as_ref().filter(|_| self.opts.replay_in.is_some()) {
+            log::info!("replay : arrete au pas {} sur {}, ecart {:?}, empreinte {:x}, score {}", w.tick, w.rep.ticks(), w.desync, self.world.checksum(), self.world.player.kills);
+            ctx.quit();
+        }
+        let Some(b) = self.watch_back.take() else { return };
+        self.watch = None;
+        self.rec = None;
+        self.profile = b.profile;
+        self.opts = b.opts;
+        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+        let map = self.opts.map.clone();
+        self.set_map(ctx, &map);
+        self.fallback = b.fallback;
+        self.pending_unlocks.clear();
+        self.run_open = false;
+        replay::set_watching(false);
+        self.quit_to_title(ctx);
+        self.daily = b.daily;
+        let (tab, sel, stage, players) = b.scores;
+        self.state = State::Scores { tab, sel, stage, players };
     }
 
     /// Retour a l'ecran titre (partie abandonnee).
@@ -1658,12 +2001,20 @@ impl Game {
         self.hud.relics = self.relic_icons(&ctx.atlas);
         self.director.clear();
         self.state = State::Playing;
+        self.run_rng = Rng::new(self.opts.seed ^ 0x5eed_7a11);
+        self.start_recording();
+        if let Some(w) = &self.watch {
+            self.world.view_half = Vec2::new(w.rep.view[0], w.rep.view[1]);
+            self.fallback = w.rep.fallback;
+            // rien de la partie regardee ne compte pour le spectateur
+            self.run_open = false;
+        }
         // Sceau du hasard : le joueur voit d'abord ce qu'il a tire
-        if self.coop.is_none() && !self.opts.demo && !self.opts.scripted && !self.opts.uicheck && self.opts.bench.is_none() && self.chance().is_some() {
+        if self.coop.is_none() && self.watch.is_none() && !self.opts.demo && !self.opts.scripted && !self.opts.uicheck && self.opts.bench.is_none() && self.chance().is_some() {
             self.state = State::ChanceReveal { t: 0.0 };
         }
         // premiere partie seul : la fee explique les bases (une fois par profil)
-        if !self.profile.fairy_intro && self.coop.is_none() && !self.opts.demo && !self.opts.scripted && !self.opts.uicheck && self.opts.bench.is_none() {
+        if !self.profile.fairy_intro && self.coop.is_none() && self.watch.is_none() && !self.opts.demo && !self.opts.scripted && !self.opts.uicheck && self.opts.bench.is_none() {
             self.profile.fairy_intro = true;
             self.profile.save(&ctx.root);
             self.sfx(ctx, "fairy");
@@ -1692,6 +2043,9 @@ impl Game {
     }
 
     fn sfx_p(&mut self, ctx: &mut Ctx, event: &str, gain: f32, pitch: f32) {
+        if self.seeking() {
+            return;
+        }
         let Some(list) = self.audio_cfg.events.get(event) else { return };
         if list.is_empty() {
             return;
@@ -1802,6 +2156,12 @@ impl Game {
             }
             if l < 180.0 && target.is_none_or(|t| l < t.0) {
                 target = Some((l, d));
+            }
+        }
+        // essai des replays : va voir la sorciere et la diseuse
+        if self.chaos(1).is_some() {
+            if let Some(n) = w.npcs.first() {
+                target = Some((0.0, n.pos - me));
             }
         }
         self.bench_angle += DT * 0.35;
@@ -2292,7 +2652,7 @@ impl Game {
                         sim::npc::NpcKind::Witch => {
                             // potions tirees a l'arrivee : les memes jusqu'a son depart
                             let d = self.meta.difficulty(&self.profile).map(|d| d.rupees).unwrap_or(1.0);
-                            self.witch_offer = crate::witch::roll(&mut self.rng, self.world.map.power, d, self.world.time);
+                            self.witch_offer = crate::witch::roll(&mut self.run_rng, self.world.map.power, d, self.world.time);
                             ("ui.witch.arrived", npcs::WITCH)
                         }
                     };
@@ -2408,7 +2768,7 @@ impl Game {
             }
             while self.world.pending_rewards > 0 {
                 self.world.pending_rewards -= 1;
-                let o = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, &mut self.rng);
+                let o = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, &mut self.run_rng);
                 if let Some(id) = reward::apply(&mut self.world, &self.meta, o[0]) {
                     self.run_relics.push(id);
                     self.hud.relics = self.relic_icons(&ctx.atlas);
@@ -2440,7 +2800,7 @@ impl Game {
             return true;
         }
         if self.world.pending_rewards > 0 {
-            let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, &mut self.rng);
+            let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, &mut self.run_rng);
             self.state = State::Reward { offers, sel: 0, t: 0.0 };
             ctx.audio.duck_music(0.45, 0.2);
             return true;
@@ -3496,7 +3856,8 @@ impl Game {
 
     /// Publie une partie (`name` : pseudo ; coop : les pseudos de l'equipe sont dans la partie).
     fn publish(&mut self, ctx: &mut Ctx, map: String, rec: ScoreRecord, name: String) {
-        self.online.submit(self.submission(map.clone(), &rec, name));
+        let text = rec.replay.as_ref().and_then(|k| storage::read(&ctx.root, &replay::file(k)));
+        self.online.submit(self.submission(map.clone(), &rec, name, text));
         self.publishing = Some((map, rec));
         self.sfx(ctx, "confirm");
         self.hub_toast = (self.lang.get("ui.publishing").to_string(), 30.0);
@@ -3663,7 +4024,7 @@ impl Game {
     }
 
     /// Partie telle qu'envoyee au classement (`name` : pseudo ; coop : les pseudos sont dans la partie).
-    fn submission(&self, map: String, rec: &ScoreRecord, name: String) -> Submission {
+    fn submission(&self, map: String, rec: &ScoreRecord, name: String, replay: Option<String>) -> Submission {
         Submission {
             map,
             version: rec.version.clone(),
@@ -3687,6 +4048,7 @@ impl Game {
             key: if rec.team.is_empty() { self.profile.player_key.clone() } else { String::new() },
             seals: rec.seals.clone(),
             build: rec.build.clone(),
+            replay,
         }
     }
 
@@ -3808,7 +4170,12 @@ impl Game {
         // fenetre d'une partie ouverte : elle prend toutes les commandes
         if let Some((mut v, k)) = self.build_view.take() {
             match crate::buildview::input(nav, ctx.view, &mut v) {
-                crate::buildview::Action::Close => self.sfx(ctx, "confirm"),
+                crate::buildview::Action::Close => {
+                    // replay demande au serveur : abandonne avec la fenetre
+                    self.replay_wait = None;
+                    self.hub_toast.1 = 0.0;
+                    self.sfx(ctx, "confirm");
+                }
                 crate::buildview::Action::Publish => {
                     let rec = self.profile.score_list(&stage_id, players).get(k.wrapping_sub(scores::head(tab))).cloned();
                     self.publish_record(ctx, &stage_id, rec);
@@ -3817,7 +4184,53 @@ impl Game {
                     self.sfx(ctx, "cursor");
                     self.build_view = Some((v, k));
                 }
+                crate::buildview::Action::Replay => {
+                    let back = (tab, sel, stage, players);
+                    match v.replay.clone() {
+                        Some(replay::Source::Local(key)) => {
+                            match storage::read(&ctx.root, &replay::file(&key)).and_then(|t| Replay::from_text(&t)) {
+                                Some(rep) => self.start_replay(ctx, rep, v.name.clone(), back),
+                                None => {
+                                    self.sfx(ctx, "error");
+                                    self.toast("ui.replay_missing");
+                                    self.build_view = Some((v, k));
+                                }
+                            }
+                        }
+                        Some(replay::Source::Online(id)) => {
+                            self.sfx(ctx, "confirm");
+                            self.online.fetch_replay(&id);
+                            self.replay_wait = Some((v.name.clone(), back));
+                            self.toast("ui.replay_loading");
+                            self.build_view = Some((v, k));
+                        }
+                        None => self.build_view = Some((v, k)),
+                    }
+                    if self.watch.is_some() {
+                        return State::Playing;
+                    }
+                }
                 crate::buildview::Action::None => self.build_view = Some((v, k)),
+            }
+            // replay demande au serveur : arrive, il se lance
+            if let Some(r) = self.online.replay.take() {
+                if let Some((name, back)) = self.replay_wait.take() {
+                    // serveur injoignable, ou replay absent (efface, illisible)
+                    let offline = r.as_ref().is_err_and(|e| !e.starts_with("HTTP 4"));
+                    match r.ok().and_then(|t| Replay::from_text(&t.data)) {
+                        Some(rep) => {
+                            self.hub_toast.1 = 0.0;
+                            self.start_replay(ctx, rep, name, back);
+                        }
+                        None => {
+                            self.sfx(ctx, "error");
+                            self.toast(if offline { "ui.net.offline" } else { "ui.replay_missing" });
+                        }
+                    }
+                }
+                if self.watch.is_some() {
+                    return State::Playing;
+                }
             }
             return State::Scores { tab, sel, stage, players };
         }
@@ -4354,8 +4767,67 @@ impl Game {
         self.poll_daily(ctx);
         self.sync_name(ctx);
         self.tick_preview(ctx);
+        // replay : la partie regardee est finie (mort, victoire) : derniere image figee, avec le lecteur
+        // (fin du replay ; Quitter ramene aux Classements)
+        if let Some(w) = self.watch.as_mut().filter(|_| matches!(self.state, State::Dead { .. } | State::Victory { .. } | State::Unlocks { .. })) {
+            w.ended = true;
+            self.state = State::Playing;
+        }
+        if self.watch.is_some() && matches!(self.state, State::Credits { .. } | State::Title { .. }) {
+            self.exit_replay(ctx);
+            return;
+        }
         let state = std::mem::replace(&mut self.state, State::Playing);
         self.state = match state {
+            State::Playing if self.watch.is_some() => {
+                let Some(w) = self.watch.as_mut() else { return };
+                if self.opts.replay_in.is_some() {
+                    w.speed = replay::SPEEDS.len() - 1;
+                    // les sauts doivent retomber sur la meme partie : en avant au 1/5, en arriere aux 3/4
+                    let n = w.rep.ticks();
+                    if self.seek_test == 0 && w.tick >= n / 5 {
+                        w.seek_to(n / 2);
+                        self.seek_test = 1;
+                    } else if self.seek_test == 1 && w.seek.is_none() && w.tick >= n * 3 / 4 {
+                        w.seek_to(n / 4);
+                        self.seek_test = 2;
+                        log::info!("replay : saut en arriere du pas {} au pas {}", w.tick, n / 4);
+                    }
+                    if w.ended {
+                        log::info!("replay : rejoue {} pas, ecart {:?}, empreinte {:x}, score {}", w.tick, w.desync, self.world.checksum(), self.world.player.kills);
+                        ctx.quit();
+                    }
+                }
+                match crate::replayui::input(nav, view, pause, w) {
+                    crate::replayui::Action::Quit => {
+                        self.sfx(ctx, "confirm");
+                        self.exit_replay(ctx);
+                        return;
+                    }
+                    crate::replayui::Action::Changed => self.sfx(ctx, "cursor"),
+                    crate::replayui::Action::None => {}
+                }
+                State::Playing
+            }
+            State::Title { sel } if self.opts.replay_in.is_some() && self.watch.is_none() => {
+                let rep = self.opts.replay_in.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| Replay::from_text(&t));
+                match rep {
+                    Some(rep) => {
+                        // nom affiche : celui du fichier (captures)
+                        let name = self.opts.replay_in.as_ref().and_then(|p| p.file_stem()).map_or("essai".into(), |s| s.to_string_lossy().into_owned());
+                        self.start_replay(ctx, rep, name, (scores::WORLD, 0, 0, 1))
+                    }
+                    None => {
+                        log::error!("replay : fichier illisible");
+                        ctx.quit();
+                    }
+                }
+                if self.watch.is_none() {
+                    State::Title { sel }
+                } else {
+                    return;
+                }
+            }
             State::Title { mut sel } => {
                 let items = self.title_items();
                 // panneau du haut a droite : defi du jour et records du monde, relus toutes les 2 minutes
@@ -4849,7 +5321,9 @@ impl Game {
                     }
                     // bonus de niveau garde : Fee <-> Rubis
                     Some(_) => {
-                        self.fallback = Some(if self.fallback == Some(Offer::Heal) { Offer::Rupees } else { Offer::Heal });
+                        let o = if self.fallback == Some(Offer::Heal) { Offer::Rupees } else { Offer::Heal };
+                        self.fallback = Some(o);
+                        self.rec_act(Act::Fallback { o });
                         self.sfx(ctx, "confirm");
                         State::Paused { sel }
                     }
@@ -4900,7 +5374,7 @@ impl Game {
                     OptAction::None => State::Options { sel, from_title },
                 }
             }
-            State::LevelUp { offers, mut sel, t } => {
+            State::LevelUp { mut offers, mut sel, t } => {
                 let t = t + dt;
                 let avail = [self.world.mods.rerolls > 0, self.world.mods.skips > 0];
                 let (mut pick, moved) = menus::input_levelup_ex(nav, view, offers.len(), &mut sel, t, avail);
@@ -4908,11 +5382,36 @@ impl Game {
                     self.sfx(ctx, "cursor");
                 }
                 if self.opts.demo && t > 1.2 {
-                    pick = Some(menus::LevelPick::Card(0));
+                    pick = Some(match self.chaos(offers.len() + 2) {
+                        Some(0) if avail[0] => menus::LevelPick::Reroll,
+                        Some(1) if avail[1] => menus::LevelPick::Skip,
+                        Some(k) => menus::LevelPick::Card(k % offers.len()),
+                        None => menus::LevelPick::Card(0),
+                    });
+                }
+                // replay : le choix enregistre, une fois l'ecran montre
+                if self.watch.is_some() {
+                    pick = None;
+                    if t > WATCH_MENU || self.seeking() {
+                        pick = match self.watch_act() {
+                            Some(Act::Level { a: LevelAct::Reroll }) => Some(menus::LevelPick::Reroll),
+                            Some(Act::Level { a: LevelAct::Skip }) => Some(menus::LevelPick::Skip),
+                            Some(Act::Level { a: LevelAct::Card(o) }) => {
+                                let k = offers.iter().position(|&x| x == o).unwrap_or_else(|| {
+                                    offers[0] = o;
+                                    0
+                                });
+                                sel = k;
+                                Some(menus::LevelPick::Card(k))
+                            }
+                            _ => Some(menus::LevelPick::Card(0)),
+                        };
+                    }
                 }
                 match pick {
                     // Relancer : de nouveaux choix (les cartes rentrent a nouveau)
                     Some(menus::LevelPick::Reroll) => {
+                        self.rec_act(Act::Level { a: LevelAct::Reroll });
                         self.world.mods.rerolls -= 1;
                         self.coop_rerolls += 1;
                         self.sfx(ctx, "reroll");
@@ -4922,6 +5421,7 @@ impl Game {
                     }
                     // Passer : le niveau est consomme, sans rien en echange
                     Some(menus::LevelPick::Skip) => {
+                        self.rec_act(Act::Level { a: LevelAct::Skip });
                         self.world.mods.skips -= 1;
                         self.take_level(None);
                         self.sfx(ctx, "skip");
@@ -4938,6 +5438,7 @@ impl Game {
                             Offer::Evolve(into) => self.world.evolution_choices_all().into_iter().find(|e| e.1 == into).map(|e| (self.world.weapons[e.0].id, into)),
                             _ => None,
                         };
+                        self.rec_act(Act::Level { a: LevelAct::Card(offers[k]) });
                         self.take_level(Some(offers[k]));
                         if matches!(offers[k], Offer::Heal | Offer::Rupees) {
                             self.fallback = Some(offers[k]);
@@ -4960,7 +5461,7 @@ impl Game {
                     None => State::LevelUp { offers, sel, t },
                 }
             }
-            State::Reward { offers, mut sel, t } => {
+            State::Reward { mut offers, mut sel, t } => {
                 let t = t + dt;
                 let (mut pick, moved) = menus::input_levelup(nav, view, offers.len(), &mut sel, t);
                 if moved {
@@ -4968,10 +5469,27 @@ impl Game {
                 }
                 // demo : la carte choisie (la premiere ; --menu reward : la relique)
                 if self.opts.demo && t > 1.2 {
-                    pick = Some(sel);
+                    pick = Some(self.chaos(offers.len()).unwrap_or(sel));
+                }
+                // replay : la recompense prise (tiree avec le profil du joueur : mise a sa place si absente)
+                if self.watch.is_some() {
+                    pick = None;
+                    if t > WATCH_MENU || self.seeking() {
+                        let r = match self.watch_act() {
+                            Some(Act::Reward { r }) => r,
+                            _ => offers[0],
+                        };
+                        let k = offers.iter().position(|&x| x == r).unwrap_or_else(|| {
+                            offers[0] = r;
+                            0
+                        });
+                        sel = k;
+                        pick = Some(k);
+                    }
                 }
                 match pick {
                     Some(k) => {
+                        self.rec_act(Act::Reward { r: offers[k] });
                         if let Some(id) = reward::apply(&mut self.world, &self.meta, offers[k]) {
                             self.run_relics.push(id);
                             self.hud.relics = self.relic_icons(&ctx.atlas);
@@ -5000,10 +5518,23 @@ impl Game {
                     self.sfx(ctx, "cursor");
                 }
                 if self.opts.demo && t > 1.2 {
-                    pick = Some(0);
+                    pick = Some(self.chaos(options.len()).unwrap_or(0));
+                }
+                if self.watch.is_some() {
+                    pick = None;
+                    if t > WATCH_MENU || self.seeking() {
+                        let w = match self.watch_act() {
+                            Some(Act::Evo { w }) => w,
+                            _ => options[0].0,
+                        };
+                        let k = options.iter().position(|o| o.0 == w).unwrap_or(0);
+                        sel = k;
+                        pick = Some(k);
+                    }
                 }
                 match pick {
                     Some(k) => {
+                        self.rec_act(Act::Evo { w: options[k].0 });
                         self.sfx(ctx, "pick_big");
                         let reward = self.take_chest(big, Some(options[k].0));
                         State::Chest { reward, big, t: 0.0 }
@@ -5065,7 +5596,7 @@ impl Game {
                     self.sfx(ctx, "chest_fanfare");
                 }
                 let done = if evo.is_some() { menus::EVO_DONE } else { menus::CHEST_DONE };
-                let go = t2 >= done && (nav.confirm || nav.click || (self.opts.demo && t2 > done + 0.5));
+                let go = t2 >= done && (nav.confirm || nav.click || ((self.opts.demo || self.watch.is_some()) && t2 > done + 0.5) || self.seeking());
                 if go {
                     self.sfx(ctx, "confirm");
                     if let Some((_, into)) = evo {
@@ -6494,7 +7025,10 @@ impl Game {
             | State::Scores { .. } => {}
             State::Controls { .. } => self.draw_hub(ctx, list),
             State::Playing => {
-                self.touch.draw(list, ctx, lang, self.world.player.auto_attack);
+                match (&self.watch, &self.watch_back) {
+                    (Some(w), Some(b)) => crate::replayui::draw(list, ctx, lang, white, w, &b.name),
+                    _ => self.touch.draw(list, ctx, lang, self.world.player.auto_attack),
+                }
                 let p = &self.world.player;
                 if p.alive && p.hp < p.max_hp * 0.3 {
                     let beat = 0.5 + 0.5 * (ctx.real_time as f32 * 6.0).sin();
@@ -6596,6 +7130,9 @@ impl Game {
                     self.draw_hub(ctx, list);
                     if let (State::Scores { .. }, Some((v, _))) = (&self.state, &self.build_view) {
                         crate::buildview::draw(list, ctx, &self.lang, &self.content, &self.meta, &white, v, self.menu_t);
+                        if self.hub_toast.1 > 0.0 {
+                            crate::buildview::draw_note(list, ctx, &white, v, &self.hub_toast.0);
+                        }
                     }
                 }
                 State::Players { sel, armed } => {
@@ -6725,6 +7262,7 @@ impl Game {
         };
         self.hud.banked = (bank_amount(self.world.player.rupees, false, mult) as f32 * shown).round() as u64;
         self.hud.busy = !matches!(self.state, State::Playing | State::Dying(_));
+        self.hud.replay = self.watch.is_some();
         self.hud.paused = matches!(self.state, State::Paused { .. });
         let hud_from = list.instances.len();
         // resume du defi du jour : pas encore de partie a suivre, son titre prend le haut de l'ecran
@@ -6816,6 +7354,19 @@ impl GameTrait for Game {
         if self.coop_run() {
             ctx.time_scale = 1.0;
         }
+        if self.opts.replay_out.is_some() {
+            ctx.time_scale *= 4.0;
+        }
+        // replay : vitesse choisie (x8 : deux pas par pas, voir `tick`), arret en pause et a la fin
+        if let Some(w) = &self.watch {
+            ctx.time_scale *= if w.seek.is_some() {
+                1.0
+            } else if w.paused || w.ended {
+                0.0
+            } else {
+                replay::SPEEDS[w.speed].min(4.0)
+            };
+        }
         self.juice.update(dt * ctx.time_scale, dt);
         self.hud.update(dt, &self.world);
         self.update_cucco(dt * ctx.time_scale);
@@ -6824,7 +7375,7 @@ impl GameTrait for Game {
             self.rupee_chain = 0;
         }
         // coop : la taille d'ecran de la partie est commune (lancement)
-        if !self.coop_run() {
+        if !self.coop_run() && self.watch.is_none() {
             self.world.view_half = spawn_half(ctx.view);
         }
 
@@ -6865,17 +7416,15 @@ impl GameTrait for Game {
             self.coop_tick(ctx);
             return;
         }
-        if self.state.frozen() {
+        if self.seeking() {
+            self.seek_steps(ctx);
             return;
         }
-        let input = self.read_input(ctx);
-        // les appuis accumules pendant un menu ne doivent pas declencher de dash au retour
-        self.suppress = false;
-        self.world.tick(&input);
-        self.on_events(ctx);
-        self.bench_refill();
-        if matches!(self.state, State::Playing) {
-            self.check_pending(ctx);
+        let steps = if self.watch.as_ref().is_some_and(|w| replay::SPEEDS[w.speed] > 4.0) { 2 } else { 1 };
+        for _ in 0..steps {
+            if self.state.frozen() || !self.step(ctx) {
+                break;
+            }
         }
     }
 

@@ -419,3 +419,20 @@ test("buildOf : forme stricte, relue telle quelle", () => {
   assert.equal(buildOf({ skin: "<script>" }), null);
   assert.deepEqual(readBuild(buildOf({})), { weapons: [], items: [], relics: [], skin: "" });
 });
+
+import { replayOf } from "./index.js";
+
+test("replayOf : replay solo de la meme partie, taille bornee", () => {
+  const rep = (o = {}) => JSON.stringify({ format: 1, version: "1.2.1", map: "hyrule_field", character: "link", input_z: "eJw=", acts: [], ...o });
+  const s = (replay, o = {}) => ({ map: "hyrule_field", character: "link", version: "1.2.1", replay, ...o });
+  assert.equal(replayOf(s(undefined)), "");
+  assert.equal(replayOf(s(rep())), rep());
+  assert.equal(replayOf(s(rep({ map: "lost_woods" }))), null, "autre stage");
+  assert.equal(replayOf(s(rep({ character: "zelda" }))), null, "autre personnage");
+  assert.equal(replayOf(s(rep({ version: "1.2.0" }))), null, "autre version");
+  assert.equal(replayOf(s(rep(), { players: 2, team: ["A", "B"] })), null, "coop");
+  assert.equal(replayOf(s("{oops")), null);
+  assert.equal(replayOf(s(42)), null);
+  assert.equal(replayOf(s(rep({ input_z: 3 }))), null);
+  assert.equal(replayOf(s(rep({ pad: "x".repeat(400000) }))), null, "trop gros");
+});

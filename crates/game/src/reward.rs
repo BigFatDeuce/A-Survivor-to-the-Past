@@ -14,7 +14,7 @@ use sim::rng::Rng;
 use sim::upgrades::WeaponBoost;
 use sim::World;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Reward {
     Blessing(Stat, f32),
     Boost { slot: usize, boost: WeaponBoost },

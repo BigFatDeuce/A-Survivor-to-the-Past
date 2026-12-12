@@ -50,6 +50,8 @@ mod players;
 mod profile;
 mod records;
 mod scores;
+mod replay;
+mod replayui;
 mod reward;
 mod settings;
 mod shop;
@@ -100,6 +102,8 @@ fn default_options() -> game::Options {
         update_source: None,
         video: None,
         scripted: false,
+        replay_out: None,
+        replay_in: None,
     }
 }
 
@@ -228,6 +232,15 @@ fn main() {
             }
             "--skin" => {
                 opts.skin = args.get(i + 1).and_then(|s| s.parse().ok());
+                i += 1;
+            }
+            // essais des replays : --replay-out <fichier> <pas>, --replay-in <fichier>
+            "--replay-out" => {
+                opts.replay_out = args.get(i + 1).map(|p| (std::path::PathBuf::from(p), num(args.get(i + 2)) as u64));
+                i += 2;
+            }
+            "--replay-in" => {
+                opts.replay_in = args.get(i + 1).map(std::path::PathBuf::from);
                 i += 1;
             }
             "--seed" => {

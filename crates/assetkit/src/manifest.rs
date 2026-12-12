@@ -124,6 +124,9 @@ pub enum Compose {
     AccentArt(char, char, Vec<String>),
     /// (resultat, source) : demi-tour (¿ ¡).
     Rotate(char, char),
+    /// (resultat, source) : miroir gauche-droite, meme hauteur que la source (◀ de ▶ ; un demi-tour
+    /// le remontait d'un pixel dans la case).
+    Mirror(char, char),
     /// (resultat, rangee de la case, masque) : glyphe dessine, contour automatique.
     Art(char, u32, Vec<String>),
 }

@@ -68,6 +68,9 @@ pub struct ScoreRecord {
     pub seals: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<Build>,
+    /// 1.2.1, solo : replay de la partie (cle de son fichier, `replay::file`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay: Option<String>,
 }
 
 /// 1.2.1 : equipement en fin de partie, montre dans les classements : armes (fusions comprises) et objets
@@ -532,6 +535,10 @@ impl Profile {
     }
 
     pub fn save(&self, root: &Path) {
+        // replay en cours : le profil du spectateur n'est jamais ecrit
+        if crate::replay::watching() {
+            return;
+        }
         if let Err(e) = self.try_save(root) {
             log::warn!("enregistrement du profil impossible : {e}");
         }

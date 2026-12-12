@@ -32,6 +32,13 @@ impl Game {
                 if (nav.back && ready) || demo {
                     pick = Some(2);
                 }
+                // replay : la diseuse ne change rien a la partie (banque seulement) : depart aussitot
+                if self.watch.is_some() {
+                    pick = (t > WATCH_MENU || self.seeking()).then(|| {
+                        self.watch_act();
+                        2
+                    });
+                }
                 match pick {
                     Some(k) if k < 2 && self.fortune_played[k] => {
                         self.sfx(ctx, "error");
@@ -49,6 +56,7 @@ impl Game {
                         State::Fortune { phase: Phase::Double { win }, sel: 0, t: 0.0 }
                     }
                     Some(_) => {
+                        self.rec_act(Act::Fortune);
                         self.world.remove_npc(NpcKind::Fortune);
                         let id = self.world.map.music.clone();
                         self.play_music(ctx, &id, 1.0);
@@ -162,7 +170,25 @@ impl Game {
         if self.opts.demo && t > 1.2 {
             let rupees = self.world.player.rupees;
             pick = Some(self.witch_offer.iter().position(|p| p.price <= rupees).unwrap_or(n - 1));
+            // essai des replays : une potion abordable au hasard, ou rien
+            if let Some(k) = self.chaos(n) {
+                pick = Some(if self.witch_offer.get(k).is_some_and(|p| p.price <= rupees) { k } else { n - 1 });
+            }
         }
+        // replay : la potion bue (tiree avec le profil du joueur : mise a sa place si absente), ou rien
+        if self.watch.is_some() {
+            pick = None;
+            if t > WATCH_MENU || self.seeking() {
+                pick = Some(match self.watch_act() {
+                    Some(Act::Witch { p: Some(p) }) => self.witch_offer.iter().position(|x| *x == p).unwrap_or_else(|| {
+                        self.witch_offer.insert(0, p);
+                        0
+                    }),
+                    _ => n - 1,
+                });
+            }
+        }
+        let n = self.witch_offer.len() + 1;
         match pick {
             Some(k) if k + 1 < n => {
                 let p = self.witch_offer[k].clone();
@@ -170,6 +196,7 @@ impl Game {
                     self.sfx(ctx, "error");
                     return Some(State::Witch { sel, t });
                 }
+                self.rec_act(Act::Witch { p: Some(p.clone()) });
                 self.world.player.rupees -= p.price;
                 self.world.add_run_stats(&witch::effects(&p));
                 self.witch_offer.clear();
@@ -194,6 +221,7 @@ impl Game {
                 None
             }
             Some(_) => {
+                self.rec_act(Act::Witch { p: None });
                 self.sfx(ctx, "menu_close");
                 self.resume(ctx);
                 None

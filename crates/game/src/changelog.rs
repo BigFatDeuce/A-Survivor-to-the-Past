@@ -11,7 +11,8 @@ use engine::gfx::DrawList;
 use engine::Vec2;
 
 /// Versions, de la plus recente a la plus ancienne, avec leur nom de code (1.0.0 n'en avait pas).
-pub const VERSIONS: [(&str, &str); 18] = [
+pub const VERSIONS: [(&str, &str); 19] = [
+    ("1.2.1", "Poe"),
     ("1.2.0", "Aginah"),
     ("1.1.5", "Buzzblob"),
     ("1.1.4", "Wizzrobe"),

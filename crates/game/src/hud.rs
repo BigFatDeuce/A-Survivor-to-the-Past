@@ -431,6 +431,8 @@ pub struct Hud {
     /// Menu pose sur la partie (niveau, coffre...) : le HUD reste, mais le chrono (fige), le nom et la barre du boss
     /// et les annonces (au milieu de l'ecran) sont caches : ils passeraient sous le titre du menu. En pause, le chrono reste.
     pub busy: bool,
+    /// Replay en lecture : ni mode d'attaque ni raccourcis en bas a gauche (bandeau du lecteur).
+    pub replay: bool,
     pub paused: bool,
 }
 
@@ -445,6 +447,7 @@ impl Hud {
             toasts: Vec::new(),
             evo_flash: None,
             busy: false,
+            replay: false,
             paused: false,
             banner: None,
             hp_trail: 0.0,
@@ -712,53 +715,56 @@ impl Hud {
             }
         }
 
-        // mode d'attaque
-        let mode = if p.auto_attack { lang.get("ui.auto") } else { lang.get("ui.manual") };
-        let a = if self.mode_banner > 0.0 { 1.0 } else { 0.7 };
-        let sc = if self.mode_banner > 1.2 { 2.0 } else { 1.0 };
-        let my = view.y - 8.0 - 14.0 * sc;
-        let mw = text(list, main, mode, Vec2::new(8.0, my), sc, with_alpha(if p.auto_attack { GOLD } else { WHITE }, a), Align::Left);
-        // milieu de l'encre des majuscules (lettre A : decalage `nudge`, haut et hauteur du glyphe) : icones,
-        // cadres des touches et leur texte se centrent tous sur cette ligne
-        let ink_mid = main.glyph('A').map_or(4.0, |g| (main.nudge + g.oy) as f32 + g.h as f32 * 0.5);
-        let cy = (my + ink_mid * sc).round();
-        // le mode ne concerne que l'epee : son icone a cote (grisee si le personnage n'en a pas)
-        let sword = world.weapons.iter().find(|w| world.content.weapons[w.id as usize].kind == sim::defs::WeaponKind::Swing).map(|w| (w.id, true));
-        let sword = sword.or_else(|| world.content.weapon_index("sword").map(|i| (i, false)));
-        let mut hx = 8.0 + mw;
-        if let Some((id, owned)) = sword {
-            let c = if owned { [1.0, 1.0, 1.0, a] } else { [0.6, 0.6, 0.6, 0.45 * a] };
-            // icone centree sur la ligne des lettres, 4 px d'ecart
-            let f = atlas.frame(vis.weapons[id as usize].icon, 0.0);
-            let half_w = (f.w as f32 * 0.5).ceil();
-            let at = Vec2::new((8.0 + mw + (4.0 + half_w) * sc).round(), cy);
-            list.frame(f, at, &Params::default().scale(Vec2::splat(sc)).color(c));
-            list.probe_block(at - Vec2::splat(8.0 * sc), Vec2::splat(16.0 * sc), "icone du mode d'attaque");
-            hx = at.x + half_w * sc;
-        }
-        // raccourcis de l'appareil utilise (premiere touche liee) : bascule du mode, puis dash (bottes)
-        let dev = ctx.input.last_device;
-        if dev != Device::Touch && !self.busy {
-            let pad = dev == Device::Gamepad;
-            let first = |act: &str| {
-                let b = bindings.actions.get(act)?.iter().find(|b| matches!(b, Binding::Pad(_)) == pad)?;
-                Some(crate::controls::binding_name(&ctx.input, lang, b))
-            };
-            let cap = |list: &mut DrawList, x: f32, s: &str| -> f32 {
-                let w = main.measure(s) as f32;
-                list.rect(white, Vec2::new(x, cy - 7.0), Vec2::new(w + 6.0, 14.0), [0.0, 0.0, 0.0, 0.7 * a]);
-                text(list, main, s, Vec2::new(x + 3.0, (cy - ink_mid).round()), 1.0, with_alpha(WHITE, 0.8 * a), Align::Left);
-                w + 6.0
-            };
-            let mut x = hx + 6.0;
-            if let Some(s) = first("toggle_auto") {
-                x += cap(list, x, &s) + 12.0;
+        // mode d'attaque et raccourcis (pas en replay : le bandeau du lecteur prend le bas de l'ecran)
+        if !self.replay {
+            // mode d'attaque
+            let mode = if p.auto_attack { lang.get("ui.auto") } else { lang.get("ui.manual") };
+            let a = if self.mode_banner > 0.0 { 1.0 } else { 0.7 };
+            let sc = if self.mode_banner > 1.2 { 2.0 } else { 1.0 };
+            let my = view.y - 8.0 - 14.0 * sc;
+            let mw = text(list, main, mode, Vec2::new(8.0, my), sc, with_alpha(if p.auto_attack { GOLD } else { WHITE }, a), Align::Left);
+            // milieu de l'encre des majuscules (lettre A : decalage `nudge`, haut et hauteur du glyphe) : icones,
+            // cadres des touches et leur texte se centrent tous sur cette ligne
+            let ink_mid = main.glyph('A').map_or(4.0, |g| (main.nudge + g.oy) as f32 + g.h as f32 * 0.5);
+            let cy = (my + ink_mid * sc).round();
+            // le mode ne concerne que l'epee : son icone a cote (grisee si le personnage n'en a pas)
+            let sword = world.weapons.iter().find(|w| world.content.weapons[w.id as usize].kind == sim::defs::WeaponKind::Swing).map(|w| (w.id, true));
+            let sword = sword.or_else(|| world.content.weapon_index("sword").map(|i| (i, false)));
+            let mut hx = 8.0 + mw;
+            if let Some((id, owned)) = sword {
+                let c = if owned { [1.0, 1.0, 1.0, a] } else { [0.6, 0.6, 0.6, 0.45 * a] };
+                // icone centree sur la ligne des lettres, 4 px d'ecart
+                let f = atlas.frame(vis.weapons[id as usize].icon, 0.0);
+                let half_w = (f.w as f32 * 0.5).ceil();
+                let at = Vec2::new((8.0 + mw + (4.0 + half_w) * sc).round(), cy);
+                list.frame(f, at, &Params::default().scale(Vec2::splat(sc)).color(c));
+                list.probe_block(at - Vec2::splat(8.0 * sc), Vec2::splat(16.0 * sc), "icone du mode d'attaque");
+                hx = at.x + half_w * sc;
             }
-            if let (Some(boots), Some(s)) = (atlas.find("icon_boots", "0"), first("dash")) {
-                let f = atlas.frame(boots, 0.0);
-                let hw = (f.w as f32 * 0.5).ceil();
-                list.frame(f, Vec2::new(x + hw, cy), &Params::default().color([1.0, 1.0, 1.0, a]));
-                cap(list, x + hw * 2.0 + 4.0, &s);
+            // raccourcis de l'appareil utilise (premiere touche liee) : bascule du mode, puis dash (bottes)
+            let dev = ctx.input.last_device;
+            if dev != Device::Touch && !self.busy {
+                let pad = dev == Device::Gamepad;
+                let first = |act: &str| {
+                    let b = bindings.actions.get(act)?.iter().find(|b| matches!(b, Binding::Pad(_)) == pad)?;
+                    Some(crate::controls::binding_name(&ctx.input, lang, b))
+                };
+                let cap = |list: &mut DrawList, x: f32, s: &str| -> f32 {
+                    let w = main.measure(s) as f32;
+                    list.rect(white, Vec2::new(x, cy - 7.0), Vec2::new(w + 6.0, 14.0), [0.0, 0.0, 0.0, 0.7 * a]);
+                    text(list, main, s, Vec2::new(x + 3.0, (cy - ink_mid).round()), 1.0, with_alpha(WHITE, 0.8 * a), Align::Left);
+                    w + 6.0
+                };
+                let mut x = hx + 6.0;
+                if let Some(s) = first("toggle_auto") {
+                    x += cap(list, x, &s) + 12.0;
+                }
+                if let (Some(boots), Some(s)) = (atlas.find("icon_boots", "0"), first("dash")) {
+                    let f = atlas.frame(boots, 0.0);
+                    let hw = (f.w as f32 * 0.5).ceil();
+                    list.frame(f, Vec2::new(x + hw, cy), &Params::default().color([1.0, 1.0, 1.0, a]));
+                    cap(list, x + hw * 2.0 + 4.0, &s);
+                }
             }
         }
 

@@ -29,15 +29,32 @@ pub struct BuildView {
     pub build: Option<Build>,
     /// « Mes parties » : la partie peut etre publiee (bouton Publier).
     pub publish: bool,
-    /// Bouton choisi : 0 Publier (s'il existe), puis Fermer.
+    /// Partie enregistree (bouton Revoir).
+    pub replay: Option<crate::replay::Source>,
+    /// Bouton choisi : Revoir et Publier (s'ils existent), puis Fermer.
     pub sel: usize,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
     None,
     Moved,
     Close,
     Publish,
+    Replay,
+}
+
+/// Boutons de la fenetre, dans l'ordre : Revoir, Publier, Fermer.
+fn buttons(v: &BuildView) -> Vec<Action> {
+    let mut b = Vec::new();
+    if v.replay.is_some() {
+        b.push(Action::Replay);
+    }
+    if v.publish {
+        b.push(Action::Publish);
+    }
+    b.push(Action::Close);
+    b
 }
 
 pub struct Layout {
@@ -45,12 +62,11 @@ pub struct Layout {
     pub buttons: Vec<(Vec2, Vec2)>,
 }
 
-pub fn layout(view: Vec2, publish: bool) -> Layout {
+pub fn layout(view: Vec2, n: usize) -> Layout {
     let w = (view.x - 24.0).min(420.0).round();
     let h = (view.y - 24.0).min(270.0).round();
     let pos = ((view - Vec2::new(w, h)) * 0.5).round();
-    let n = 1 + publish as usize;
-    let bw = 110.0;
+    let bw = if n > 2 { 100.0 } else { 110.0 };
     let gap = 10.0;
     let x0 = (pos.x + (w - bw * n as f32 - gap * (n - 1) as f32) * 0.5).round();
     let buttons = (0..n).map(|k| (Vec2::new(x0 + k as f32 * (bw + gap), pos.y + h - 26.0), Vec2::new(bw, 18.0))).collect();
@@ -63,7 +79,8 @@ fn inside(m: Vec2, (p, s): (Vec2, Vec2)) -> bool {
 
 /// Gauche / droite entre les boutons ; Valider ou clic : le bouton ; Retour ou clic hors de la fenetre : fermer.
 pub fn input(nav: &NavIn, view: Vec2, v: &mut BuildView) -> Action {
-    let l = layout(view, v.publish);
+    let kinds = buttons(v);
+    let l = layout(view, kinds.len());
     let n = l.buttons.len();
     let before = v.sel;
     v.sel = v.sel.min(n - 1);
@@ -90,8 +107,7 @@ pub fn input(nav: &NavIn, view: Vec2, v: &mut BuildView) -> Action {
         nav.confirm.then_some(v.sel)
     };
     match pick {
-        Some(k) if v.publish && k == 0 => Action::Publish,
-        Some(_) => Action::Close,
+        Some(k) => kinds[k],
         None if v.sel != before => Action::Moved,
         None => Action::None,
     }
@@ -118,7 +134,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let main = atlas.font("main");
-    let l = layout(view, v.publish);
+    let l = layout(view, buttons(v).len());
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.05, 0.55]);
     let (pp, ps) = l.panel;
     // fond plein : la liste des classements ne transparait pas sous le texte
@@ -191,9 +207,23 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
     draw_buttons(list, ctx, lang, white, &l, v, t);
 }
 
+/// Message du jeu (replay en chargement, introuvable) : sous la fenetre, qui cache le panneau du bas.
+pub fn draw_note(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, v: &BuildView, note: &str) {
+    let main = ctx.atlas.font("main");
+    let (pp, ps) = layout(ctx.view, buttons(v).len()).panel;
+    let w = main.measure(note) as f32 + 12.0;
+    let p = Vec2::new((pp.x + ps.x * 0.5 - w * 0.5).round(), pp.y + ps.y + 1.0);
+    list.rect(white, p, Vec2::new(w, 11.0), with_alpha(BACK, 0.95));
+    text(list, main, note, Vec2::new(pp.x + ps.x * 0.5, p.y), 1.0, GOLD, Align::Center);
+}
+
 fn draw_buttons(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &assetkit::meta::Frame, l: &Layout, v: &BuildView, t: f32) {
     let main = ctx.atlas.font("main");
-    let labels: Vec<&str> = if v.publish { vec![lang.get("ui.publish"), lang.get("ui.close")] } else { vec![lang.get("ui.close")] };
+    let labels = buttons(v).into_iter().map(|b| match b {
+        Action::Replay => lang.get("ui.replay_watch"),
+        Action::Publish => lang.get("ui.publish"),
+        _ => lang.get("ui.close"),
+    });
     for (k, (&(p, s), label)) in l.buttons.iter().zip(labels).enumerate() {
         let on = k == v.sel;
         list.rect(white, p, s, with_alpha(BACK, if on { 0.95 } else { 0.75 }));
@@ -262,8 +292,18 @@ mod tests {
         // clic hors de la fenetre : fermer
         let out = NavIn { click: true, mouse: Vec2::new(1.0, 1.0), ..NavIn::default() };
         assert!(matches!(input(&out, view, &mut v), Action::Close));
-        let b = layout(view, true).buttons[0];
+        let b = layout(view, 2).buttons[0];
         let on = NavIn { click: true, mouse: b.0 + Vec2::ONE, ..NavIn::default() };
         assert!(matches!(input(&on, view, &mut v), Action::Publish));
+        // partie enregistree : Revoir en premier, trois boutons qui tiennent dans la fenetre (4:3 compris)
+        v.replay = Some(crate::replay::Source::Local("k".into()));
+        v.sel = 0;
+        assert_eq!(input(&nav(|n| n.confirm = true), view, &mut v), Action::Replay);
+        assert!(matches!(input(&nav(|n| n.left = true), view, &mut v), Action::Moved) && v.sel == 2);
+        for w in [Vec2::new(480.0, 360.0), view] {
+            let l = layout(w, 3);
+            let (p, s) = l.panel;
+            assert!(l.buttons.iter().all(|b| b.0.x >= p.x && b.0.x + b.1.x <= p.x + s.x));
+        }
     }
 }

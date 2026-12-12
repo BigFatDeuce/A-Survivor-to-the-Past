@@ -4,7 +4,7 @@
 [package]
 name = "astp-android"
 # meme version que l'espace de travail (verifie par make_apk.py)
-version = "1.2.0"
+version = "1.2.1"
 edition = "2021"
 publish = false
 
@@ -30,6 +30,9 @@ jni = "0.22"
 ndk-context = "0.1"
 # coop en ligne (WebSocket), comme crates/game
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+# replays : commandes compressees, comme crates/game
+miniz_oxide = "0.9.1"
+base64 = "0.23.1"
 
 [profile.release]
 lto = "thin"

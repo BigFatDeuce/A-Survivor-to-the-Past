@@ -270,15 +270,15 @@ T = {
             "Multiplicateur : x0,6 en Facile, x1 en Normal, x1,6 en Difficile, x2,5 en Héros ; chaque Sceau ajoute "
             "de +0,4 à +0,6 (jusqu'à x8,75 en Héros avec les cinq Sceaux). Les rubis gagnés suivent la même idée : "
             "jouer en Facile ne rapporte jamais plus qu'en Normal, et chaque Sceau rapporte plus.",
-            "Les cinq meilleures parties de chaque stage sont gardées pour chaque joueur. Les parties quittées et "
+            "Les dix meilleures parties de chaque stage sont gardées pour chaque joueur. Les parties quittées et "
             "celles de moins de 30 secondes ne comptent pas.",
         ],
         boards_h="L'écran Classements",
         boards=[
-            ("ui.scores_mine", "Vos cinq meilleures parties sur le stage choisi. Validez une partie pour la publier."),
+            ("ui.scores_mine", "Vos dix meilleures parties sur le stage choisi. Validez une partie pour ouvrir sa fenêtre : son équipement, Revoir (le replay) et Publier."),
             ("ui.scores_players", "Le meilleur score de chaque joueur de cet ordinateur : qui est le meilleur de la maison ?"),
             ("ui.score_mode", "Solo, ou coop à 2, 3 ou 4 joueurs : chaque nombre de joueurs a ses propres classements."),
-            ("ui.scores_world", "Le top 100 mondial du stage, en solo ou en coop."),
+            ("ui.scores_world", "Le top 100 mondial du stage, en solo ou en coop. Validez une partie pour voir son équipement et revoir son replay."),
             ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Héros, "
                          "avec vos achats de Cocorico, les faveurs de la Grande Fée et vos armes débloquées. Essais illimités (parties d'au moins 3 minutes) : la "
                          "meilleure du jour compte et part toute seule. Les trois premiers gagnent 50 000, 25 000 et "
@@ -569,15 +569,15 @@ T = {
             "Multiplier: x0.6 on Easy, x1 on Normal, x1.6 on Hard, x2.5 on Hero; each Seal adds +0.4 to +0.6 (up to "
             "x8.75 on Hero with all five Seals). Banked rupees follow the same idea: Easy never pays more than "
             "Normal, and every Seal pays more.",
-            "Each player keeps their five best runs on every stage. Runs you quit and runs shorter than 30 seconds "
+            "Each player keeps their ten best runs on every stage. Runs you quit and runs shorter than 30 seconds "
             "don't count.",
         ],
         boards_h="The Leaderboards screen",
         boards=[
-            ("ui.scores_mine", "Your five best runs on the chosen stage. Confirm a run to publish it."),
+            ("ui.scores_mine", "Your ten best runs on the chosen stage. Confirm a run to open its window: its build, Watch (the replay) and Publish."),
             ("ui.scores_players", "The best score of each player on this computer: who's the best in the house?"),
             ("ui.score_mode", "Solo, or co-op with 2, 3 or 4 players: each number of players has its own leaderboards."),
-            ("ui.scores_world", "The world top 100 of the stage, solo or co-op."),
+            ("ui.scores_world", "The world top 100 of the stage, solo or co-op. Confirm a run to see its build and watch its replay."),
             ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hero, with your Kakariko "
                          "upgrades, Great Fairy blessings and unlocked weapons. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
                          "on its own. The top three win 50,000, 25,000 and 10,000 red rupees, every player 2,500. A new "

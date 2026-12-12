@@ -307,6 +307,7 @@ fn build_font(src: &mut Sources, f: &FontSpec, items: &mut Vec<Item>) {
                 (*res, out, 0)
             }),
             Compose::Rotate(res, from) => cells.get(from).map(|b| (*res, image::imageops::rotate180(&b.0), b.2)),
+            Compose::Mirror(res, from) => cells.get(from).map(|b| (*res, image::imageops::flip_horizontal(&b.0), b.2)),
             Compose::Art(res, row, mask) => {
                 let h = f.blocks.first().map(|b| b.cell.1).unwrap_or(16);
                 let mw = mask.iter().map(|l| l.chars().count()).max().unwrap_or(0) as u32;

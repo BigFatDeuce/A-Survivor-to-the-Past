@@ -19,7 +19,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 - **376 playable characters** across six universes, unlocked through feats or bought with red rupees
 - **19 weapons**, the **Master Sword** and **14 passive items**, with their **fusions**
 - **Progression between runs**: Kakariko shop, Great Fairy blessings, relics, 4 difficulties and Ganon's seals
-- **Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op
+- **Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op, with the **replay** of every run
 - A **Daily Challenge**: the same character, stage, Seals and luck for everyone, with red rupee rewards for the top three
 - Collection, Gallery and 59 trophies, 5 local profiles, online saves shared between devices
 - Original SNES graphics, music and sounds, retro video filters, 7 languages
@@ -39,6 +39,10 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 <tr>
 <td width="50%" align="center"><img src="media/levelup.png" alt="Level up: choose 1 of 3"><br><sub>Level up: choose 1 of 3</sub></td>
 <td width="50%" align="center"><img src="media/shop.png" alt="Kakariko shop: permanent upgrades"><br><sub>Kakariko shop: permanent upgrades</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="media/replay.png" alt="Watching a replay"><br><sub>Watching a replay</sub></td>
+<td width="50%" align="center"><img src="media/evolution.png" alt="Evolution chest"><br><sub>Evolution chest</sub></td>
 </tr>
 </table>
 

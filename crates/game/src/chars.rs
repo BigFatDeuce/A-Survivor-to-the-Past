@@ -354,7 +354,7 @@ pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
     let bw = used.clamp(100.0, 160.0).min(gw - crate::hub::SEARCH_W - 6.0);
     // a droite : le bouton Rechercher (hub::search_button)
     let back = (Vec2::new((m + (gw - bw - crate::hub::SEARCH_W - 6.0) * 0.5).round(), by), Vec2::new(bw, 20.0));
-    let tw = used.clamp(160.0, gw);
+    let tw = used.max(160.0).min(gw); // pas de clamp : gw < 160 dans une fenetre tres etroite
     let tabs = (Vec2::new((m + (gw - tw) * 0.5).round(), GRID_TOP - 18.0), Vec2::new(tw, 15.0));
     let px = m + gw + 10.0;
     let panel = (Vec2::new(px, GRID_TOP - 6.0), Vec2::new(view.x - px - m, view.y - GRID_TOP - 4.0));

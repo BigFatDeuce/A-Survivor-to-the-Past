@@ -25,7 +25,9 @@ CREATE TABLE IF NOT EXISTS scores (
   key_hash TEXT NOT NULL DEFAULT '',
   -- 1.2.1 : Sceaux (NULL : inconnus ; vide : aucun) et equipement (JSON) ; base existante : worker/migrations/0121_build.sql
   seals TEXT,
-  build TEXT
+  build TEXT,
+  -- 1.2.1 : id du replay (table replays)
+  replay TEXT
 );
 CREATE INDEX IF NOT EXISTS scores_board ON scores (map, version, score DESC);
 CREATE INDEX IF NOT EXISTS scores_players ON scores (map, version, players, score DESC);
@@ -79,10 +81,13 @@ CREATE TABLE IF NOT EXISTS daily (
   won INTEGER NOT NULL,
   created INTEGER NOT NULL,
   claimed INTEGER NOT NULL DEFAULT 0,
-  -- 1.2.1 : equipement de fin de partie (JSON)
+  -- 1.2.1 : equipement de fin de partie (JSON) et id du replay (table replays)
   build TEXT,
+  replay TEXT,
   PRIMARY KEY (day, key_hash)
 );
+-- 1.2.1 : replays des parties classees (texte du jeu, 400 Ko au plus) ; base existante : migrations/0121_build.sql
+CREATE TABLE IF NOT EXISTS replays (id TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, score DESC, created ASC);
 CREATE INDEX IF NOT EXISTS daily_key ON daily (key_hash, claimed);
 -- 1.1.3 : offrande (titre) de chaque pseudo, gardee pour tous ses scores (migrations/0113_titles.sql)

@@ -19,7 +19,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 - **376 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges
 - **19 armes**, l'**Épée de légende** et **14 objets passifs**, avec leurs **fusions**
 - **Progression entre les parties** : boutique de Cocorico, bénédictions de la Grande Fée, reliques, 4 difficultés et sceaux de Ganon
-- **Coop en ligne de 2 à 4 joueurs** et **classement mondial**, en solo et en coop
+- **Coop en ligne de 2 à 4 joueurs** et **classement mondial**, en solo et en coop, avec le **replay** de chaque partie
 - Un **Défi du jour** : même personnage, même stage, mêmes Sceaux et même hasard pour tous, avec des rubis rouges pour les trois premiers
 - Recueil, Galerie et 59 trophées, 5 profils locaux, sauvegarde en ligne partagée entre appareils
 - Graphismes, musiques et sons SNES d'origine, filtres vidéo rétro, 7 langues
@@ -39,6 +39,10 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 <tr>
 <td width="50%" align="center"><img src="media/levelup.png" alt="Niveau supérieur : 1 choix parmi 3"><br><sub>Niveau supérieur : 1 choix parmi 3</sub></td>
 <td width="50%" align="center"><img src="media/shop.png" alt="Boutique de Cocorico : améliorations permanentes"><br><sub>Boutique de Cocorico : améliorations permanentes</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="media/replay.png" alt="Revoir une partie"><br><sub>Revoir une partie</sub></td>
+<td width="50%" align="center"><img src="media/evolution.png" alt="Coffre d'évolution"><br><sub>Coffre d'évolution</sub></td>
 </tr>
 </table>
 

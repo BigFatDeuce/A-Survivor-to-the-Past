@@ -364,6 +364,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         seals: seals_text(l, r.seals.as_deref()),
         build: r.build.clone(),
         publish,
+        replay: r.replay.clone().map(crate::replay::Source::Local),
         sel: 0,
     };
     let of_entry = |e: &Entry, seals: Option<&[String]>| BuildView {
@@ -374,6 +375,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         seals: seals_text(l, seals.or(e.seals.as_deref())),
         build: e.build.clone(),
         publish: false,
+        replay: e.replay.clone().map(crate::replay::Source::Online),
         sel: 0,
     };
     match tab {

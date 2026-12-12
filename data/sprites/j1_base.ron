@@ -170,7 +170,9 @@
                 AccentArt('ñ', 'n', [".oo.o", "o..o."]),
                 AccentArt('ã', 'a', [".oo.o", "o..o."]),
                 AccentArt('õ', 'o', [".oo.o", "o..o."]),
-                Rotate('¿', '?'), Rotate('¡', '!'), Rotate('◀', '▶'),
+                Rotate('¿', '?'), Rotate('¡', '!'), Mirror('◀', '▶'),
+                // Pause du lecteur de replay (1.2.1) : deux barres a la hauteur des majuscules (rangees 3 a 12)
+                Art('⏸', 3, ["oo..oo", "oo..oo", "oo..oo", "oo..oo", "oo..oo", "oo..oo", "oo..oo", "oo..oo", "oo..oo", "oo..oo"]),
                 Art('+', 4, ["..o..", "..o..", "ooooo", "..o..", "..o.."]),
                 Art('/', 3, ["...o", "...o", "..o.", "..o.", "..o.", ".o..", ".o..", ".o..", "o...", "o..."]),
                 Art('%', 3, ["oo...o", "oo...o", "....o.", "...o..", "...o..", "..o...", "..o...", ".o....", "o...oo", "o...oo"]),

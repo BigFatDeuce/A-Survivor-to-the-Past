@@ -19,31 +19,31 @@ OUT = ROOT / "site"
 UI = {
     "en": dict(download="Download", web="Play in your browser", soon=f"Free, for Windows, Linux, macOS, handhelds (PortMaster, experimental), Android and the browser",
                discord="Join the Discord", github="Source code", lang="Language", nav_what="The game",
-               nav_shots="Screenshots", nav_evo="Evolutions", nav_play="Play", horde="A horde at 3:30", manual="Instruction booklet (PDF)",
+               nav_shots="Screenshots", nav_evo="Evolutions", nav_play="Play", horde="A horde at 3:00", manual="Instruction booklet (PDF)",
                nav_scores="Leaderboard", scores_h="World leaderboard"),
     "fr": dict(download="Télécharger", web="Jouer dans le navigateur", soon=f"Gratuit, pour Windows, Linux, macOS, consoles portables (PortMaster, expérimental), Android et le navigateur",
                discord="Rejoindre le Discord", github="Code source", lang="Langue", nav_what="Le jeu",
-               nav_shots="Captures", nav_evo="Évolutions", nav_play="Jouer", horde="Une horde à 3:30", manual="Livret d'instructions (PDF)",
+               nav_shots="Captures", nav_evo="Évolutions", nav_play="Jouer", horde="Une horde à 3:00", manual="Livret d'instructions (PDF)",
                nav_scores="Classement", scores_h="Classement mondial"),
     "de": dict(download="Herunterladen", web="Im Browser spielen", soon=f"Kostenlos, für Windows, Linux, macOS, Handhelds (PortMaster, experimentell), Android und den Browser",
                discord="Zum Discord", github="Quellcode", lang="Sprache", nav_what="Das Spiel",
-               nav_shots="Bilder", nav_evo="Entwicklungen", nav_play="Spielen", horde="Eine Horde bei 3:30", manual="Spielanleitung (PDF)",
+               nav_shots="Bilder", nav_evo="Entwicklungen", nav_play="Spielen", horde="Eine Horde bei 3:00", manual="Spielanleitung (PDF)",
                nav_scores="Rangliste", scores_h="Weltrangliste"),
     "es": dict(download="Descargar", web="Jugar en el navegador", soon=f"Gratis, para Windows, Linux, macOS, portátiles (PortMaster, experimental), Android y el navegador",
                discord="Únete al Discord", github="Código fuente", lang="Idioma", nav_what="El juego",
-               nav_shots="Capturas", nav_evo="Evoluciones", nav_play="Jugar", horde="Una horda a los 3:30", manual="Manual de instrucciones (PDF)",
+               nav_shots="Capturas", nav_evo="Evoluciones", nav_play="Jugar", horde="Una horda a los 3:00", manual="Manual de instrucciones (PDF)",
                nav_scores="Clasificación", scores_h="Clasificación mundial"),
     "it": dict(download="Scarica", web="Gioca nel browser", soon=f"Gratis, per Windows, Linux, macOS, console portatili (PortMaster, sperimentale), Android e il browser",
                discord="Entra nel Discord", github="Codice sorgente", lang="Lingua", nav_what="Il gioco",
-               nav_shots="Immagini", nav_evo="Evoluzioni", nav_play="Gioca", horde="Un'orda a 3:30", manual="Libretto di istruzioni (PDF)",
+               nav_shots="Immagini", nav_evo="Evoluzioni", nav_play="Gioca", horde="Un'orda a 3:00", manual="Libretto di istruzioni (PDF)",
                nav_scores="Classifica", scores_h="Classifica mondiale"),
     "pt": dict(download="Baixar", web="Jogar no navegador", soon=f"Grátis, para Windows, Linux, macOS, portáteis (PortMaster, experimental), Android e o navegador",
                discord="Entrar no Discord", github="Código-fonte", lang="Idioma", nav_what="O jogo",
-               nav_shots="Imagens", nav_evo="Evoluções", nav_play="Jogar", horde="Uma horda aos 3:30", manual="Manual de instruções (PDF)",
+               nav_shots="Imagens", nav_evo="Evoluções", nav_play="Jogar", horde="Uma horda aos 3:00", manual="Manual de instruções (PDF)",
                nav_scores="Classificação", scores_h="Classificação mundial"),
     "ja": dict(download="ダウンロード", web="ブラウザでプレイ", soon=f"無料：Windows・Linux・macOS・携帯機（PortMaster、試験版）・Android・ブラウザ",
                discord="Discord に参加", github="ソースコード", lang="言語", nav_what="ゲーム",
-               nav_shots="スクリーンショット", nav_evo="進化", nav_play="プレイ", horde="3:30 の大群", manual="取扱説明書（PDF）",
+               nav_shots="スクリーンショット", nav_evo="進化", nav_play="プレイ", horde="3:00 の大群", manual="取扱説明書（PDF）",
                nav_scores="ランキング", scores_h="せかいランキング"),
 }
 
@@ -52,7 +52,7 @@ MANUALS = (("A-Survivor-to-the-Past-Manual-en.pdf", "English"), ("A-Survivor-to-
            ("A-Survivor-to-the-Past-Handbuch-de.pdf", "Deutsch"), ("A-Survivor-to-the-Past-Manual-es.pdf", "Español"),
            ("A-Survivor-to-the-Past-Manuale-it.pdf", "Italiano"), ("A-Survivor-to-the-Past-Manual-pt.pdf", "Português"),
            ("A-Survivor-to-the-Past-Manual-ja.pdf", "日本語"))
-SHOTS = ["title", "stages", "chars", "mountain", "levelup", "evolution", "boss", "shop", "options", "about"]
+SHOTS = ["title", "stages", "chars", "mountain", "levelup", "evolution", "boss", "replay", "shop", "options", "about"]
 
 
 def md(s):

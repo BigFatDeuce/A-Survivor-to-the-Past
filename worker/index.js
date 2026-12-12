@@ -225,6 +225,45 @@ export function buildOf(b) {
   return JSON.stringify({ weapons, items, relics, skin });
 }
 
+// pas exportees : le Worker refuse au demarrage un export du module principal qui n'est pas un gestionnaire
+const REPLAY_MAX = 400000;
+const REPLAY_ID_RE = /^[0-9a-f]{16}$/;
+/// 1.2.1 : replay d'une partie solo (texte JSON du jeu, commandes compressees), du meme stage, personnage
+/// et version que la partie. Renvoie le texte garde, "" si absent, null si invalide.
+export function replayOf(s) {
+  const r = s?.replay;
+  if (r === undefined) return "";
+  if (typeof r !== "string" || r.length > REPLAY_MAX || playersOf(s) !== 1) return null;
+  try {
+    const v = JSON.parse(r);
+    const ok = v && typeof v === "object" && Number.isInteger(v.format) && typeof v.input_z === "string" && Array.isArray(v.acts);
+    return ok && v.map === s.map && v.character === s.character && v.version === s.version ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+/// Replays plus attaches a aucune partie (partie sortie du classement, moins bonne au defi du jour) : effaces ;
+/// ceux du defi du jour partent au bout de 30 jours.
+export function dropReplays(db, today) {
+  return [
+    db.prepare(`UPDATE daily SET replay = NULL WHERE replay IS NOT NULL AND day < ?1`).bind(today - 30),
+    db.prepare(
+      `DELETE FROM replays WHERE id NOT IN (SELECT replay FROM scores WHERE replay IS NOT NULL)
+         AND id NOT IN (SELECT replay FROM daily WHERE replay IS NOT NULL)`
+    ),
+  ];
+}
+
+/// Replay d'une partie des classements (bouton Revoir du jeu) : il ne change plus, gardé en cache un jour.
+async function replay(env, url) {
+  const id = url.searchParams.get("id") || "";
+  if (!REPLAY_ID_RE.test(id)) return refuse("bad_request");
+  const r = await env.DB.prepare(`SELECT data FROM replays WHERE id = ?1`).bind(id).first();
+  if (!r) return refuse("not_found", 404);
+  return json({ ok: true, data: r.data }, 200, { "Cache-Control": "public, max-age=86400" });
+}
+
 /// Equipement garde en base, relu pour les classements (null : partie sans equipement, avant la 1.2.1).
 export function readBuild(text) {
   if (!text) return null;
@@ -309,7 +348,7 @@ async function board(request, env, url) {
   const hit = await cache.match(key);
   if (hit) return hit;
   const rows = await env.DB.prepare(
-    `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build,
+    `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
@@ -330,6 +369,7 @@ async function board(request, env, url) {
     // 1.2.1 : Sceaux et equipement (absents des parties precedentes)
     seals: r.seals == null ? undefined : r.seals.split(",").filter((x) => x),
     build: readBuild(r.build) ?? undefined,
+    replay: r.replay ?? undefined,
   }));
   // `version` et `versions` vides : les jeux 0.9 attendent encore ces champs
   const res = json({ map, version: "", players, versions: [], scores }, 200, { "Cache-Control": "public, max-age=60" });
@@ -380,8 +420,8 @@ async function limit(request, env, db, now) {
 async function submit(request, env) {
   if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return refuse("bad_request", 415);
   const text = await request.text();
-  // 1.2.1 : 4 Ko (equipement de fin de partie)
-  if (text.length > 4096) return refuse("bad_request", 413);
+  // 1.2.1 : 4 Ko (equipement de fin de partie), plus le replay
+  if (text.length > 4096 + REPLAY_MAX) return refuse("bad_request", 413);
   let s;
   try {
     s = JSON.parse(text);
@@ -390,6 +430,8 @@ async function submit(request, env) {
   }
   const err = check(s, env);
   if (err) return refuse(err, err === "old_version" ? 409 : 400);
+  const rep = replayOf(s);
+  if (rep === null) return refuse("bad_request");
   const name = shownName(s);
   const players = playersOf(s);
   const ip = await ipHash(request, env);
@@ -413,14 +455,16 @@ async function submit(request, env) {
     .bind(s.map, name, s.score, players)
     .first();
   const writes = players === 1 && s.title > 0 ? [saveTitle(db, name, s.title)] : [];
+  const rid = rep ? hex(crypto.getRandomValues(new Uint8Array(8))) : null;
   if ((kept?.n || 0) < KEEP_PER_NAME) writes.push(
+    ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, rep, now)] : []),
     db
       .prepare(
-        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)`
+        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build, replay)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)`
       )
       .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh,
-        s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null),
+        s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null, rid),
     // seules les meilleures parties de chaque pseudo restent
     db
       .prepare(
@@ -433,6 +477,7 @@ async function submit(request, env) {
       .bind(s.map, name, KEEP_PER_NAME, players),
     // empreintes d'adresse effacees au bout de 30 jours
     db.prepare(`UPDATE scores SET ip = '' WHERE ip != '' AND created < ?1`).bind(now - 30 * 86400),
+    ...dropReplays(db, Math.floor(now / 86400)),
   );
   if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
@@ -512,7 +557,7 @@ export default {
     }
     if (url.pathname === "/api/daily" || url.pathname.startsWith("/api/daily/")) {
       try {
-        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild });
+        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, replayOf, dropReplays, REPLAY_MAX });
       } catch (e) {
         console.error(e);
         return refuse("server", 500);
@@ -529,6 +574,14 @@ export default {
     if (url.pathname === "/api/records" && request.method === "GET") {
       try {
         return await records(env);
+      } catch (e) {
+        console.error(e);
+        return refuse("server", 500);
+      }
+    }
+    if (url.pathname === "/api/replay" && request.method === "GET") {
+      try {
+        return await replay(env, url);
       } catch (e) {
         console.error(e);
         return refuse("server", 500);

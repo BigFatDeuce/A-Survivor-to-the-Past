@@ -38,6 +38,15 @@ pub struct Entry {
     pub seals: Option<Vec<String>>,
     #[serde(default)]
     pub build: Option<crate::profile::Build>,
+    /// 1.2.1 : id du replay de la partie (`/api/replay?id=`).
+    #[serde(default)]
+    pub replay: Option<String>,
+}
+
+/// Replay demande au serveur (son texte, `replay::Replay::from_text`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct ReplayText {
+    pub data: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -88,6 +97,9 @@ pub struct Submission {
     pub seals: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub build: Option<crate::profile::Build>,
+    /// 1.2.1, solo : replay de la partie (son texte).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replay: Option<String>,
 }
 
 fn is_solo(n: &usize) -> bool {
@@ -262,6 +274,8 @@ pub struct Online {
     pub renamed: Slot<Renamed>,
     /// 1.2.1 : derniers records du monde battus (ecran titre).
     pub records: Slot<Records>,
+    /// 1.2.1 : replay demande (bouton Revoir).
+    pub replay: Slot<ReplayText>,
 }
 
 /// Une requete du defi du jour et son etat.
@@ -336,6 +350,7 @@ impl Default for Online {
             claim: Slot::default(),
             renamed: Slot::default(),
             records: Slot::default(),
+            replay: Slot::default(),
         }
     }
 }
@@ -464,6 +479,12 @@ impl Online {
     pub fn fetch_records(&self, force: bool) {
         if self.records.start(force) {
             get_json::<Records>(format!("{}/api/records", base()), self.records.done());
+        }
+    }
+
+    pub fn fetch_replay(&self, id: &str) {
+        if self.replay.start(true) {
+            get_json::<ReplayText>(format!("{}/api/replay?id={}", base(), enc(id)), self.replay.done());
         }
     }
 
@@ -718,6 +739,7 @@ mod tests {
             key: String::new(),
             seals: None,
             build: None,
+            replay: None,
         };
         o.submit(s);
         let wait = |f: &dyn Fn() -> bool| {
@@ -748,5 +770,109 @@ mod tests {
         wait(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let Status::Done(b) = o.board().1 else { panic!() };
         assert!(b.scores.iter().any(|e| e.name == "Renomme") && !b.scores.iter().any(|e| e.name == "Essai"), "{b:?}");
+    }
+
+    fn wait_for(f: &dyn Fn() -> bool) {
+        for _ in 0..100 {
+            if f() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        panic!("pas de reponse");
+    }
+
+    /// Partie solo de 5 min, avec son replay (`time` et `mult`, `kw` : ceux du defi du jour s'il le faut).
+    fn with_replay(map: &str, character: &str, name: &str, mult: f32, kw: f32, replay: Option<String>) -> Submission {
+        // un score different a chaque essai (le serveur refuse deux fois la meme partie)
+        let kills = 900 + std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() % 1000) as u32;
+        Submission {
+            map: map.into(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            name: name.into(),
+            score: crate::profile::score(kills, 300.5, 0, false, mult, Some(kw), None),
+            time: 300.5,
+            kills,
+            level: 25,
+            bosses: 0,
+            won: false,
+            character: character.into(),
+            difficulty: if mult == 1.0 { 1 } else { 3 },
+            mult,
+            kw: Some(kw),
+            bk: None,
+            bt: None,
+            fast: None,
+            title: 0,
+            players: 1,
+            team: Vec::new(),
+            key: String::new(),
+            seals: None,
+            build: None,
+            replay,
+        }
+    }
+
+    fn replay_text(map: &str, character: &str) -> String {
+        let mut r = crate::replay::Replay { format: crate::replay::FORMAT, version: env!("CARGO_PKG_VERSION").into(), seed: 7, map: map.into(), character: character.into(), ..Default::default() };
+        for k in 0..3600u32 {
+            r.push_input(k / 50 * 0x0101);
+        }
+        r.to_text()
+    }
+
+    /// Le replay demande au serveur : le meme texte que celui envoye.
+    fn fetch_same(o: &Online, id: &str, text: &str) {
+        o.fetch_replay(id);
+        wait_for(&|| !matches!(o.replay.get(), Status::Busy | Status::Idle));
+        let Some(Ok(got)) = o.replay.take() else { panic!("replay {id} introuvable") };
+        assert_eq!(got.data, text);
+        assert_eq!(crate::replay::Replay::from_text(&got.data).map(|r| r.ticks()), Some(3600));
+    }
+
+    /// Replays en ligne contre un serveur local (classement du stage et defi du jour) :
+    /// ASTP_SERVER=http://127.0.0.1:8787 cargo test -p game replay_online -- --ignored
+    #[test]
+    #[ignore]
+    fn replay_online() {
+        let o = Online::default();
+        // classement du stage : la partie et son replay
+        let text = replay_text("lost_woods", "link");
+        o.submit(with_replay("lost_woods", "link", "Saria", 1.0, 1.0, Some(text.clone())));
+        wait_for(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
+        assert!(matches!(o.submit_status(), Status::Done(r) if r.rank.is_some()), "{:?}", o.submit_status());
+        o.fetch("lost_woods", 1);
+        wait_for(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
+        let Status::Done(b) = o.board().1 else { panic!() };
+        let id = b.scores.iter().find(|e| e.name == "Saria").and_then(|e| e.replay.clone()).expect("id du replay");
+        fetch_same(&o, &id, &text);
+        // replay d'une autre partie (autre personnage) : refuse
+        o.clear_submit();
+        o.submit(with_replay("lost_woods", "link", "Malon", 1.0, 1.0, Some(replay_text("lost_woods", "mario"))));
+        wait_for(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
+        assert!(matches!(o.submit_status(), Status::Failed(_)), "{:?}", o.submit_status());
+        // id inconnu ou mal forme : rien
+        for bad in ["0123456789abcdef", "../scores"] {
+            o.fetch_replay(bad);
+            wait_for(&|| !matches!(o.replay.get(), Status::Busy | Status::Idle));
+            assert!(matches!(o.replay.take(), Some(Err(_))), "{bad}");
+        }
+        // defi du jour (Difficile x Sceaux du jour : wrangler.jsonc)
+        o.fetch_daily(true);
+        wait_for(&|| !matches!(o.daily.get(), Status::Busy | Status::Idle));
+        let Status::Done(d) = o.daily.get() else { panic!() };
+        let seals = [("seal_might", 0.5, 1.3), ("seal_swarm", 0.5, 1.0), ("seal_fury", 0.5, 1.0), ("seal_haste", 0.4, 1.0), ("seal_famine", 0.6, 1.0), ("seal_chance", 0.0, 1.0)];
+        let on = || seals.iter().filter(|s| d.seals.iter().any(|x| x == s.0));
+        let mult = 2.5 * (1.0 + on().map(|s| s.1).sum::<f32>());
+        let kw = 2.0 * on().map(|s| s.2).product::<f32>();
+        let text = replay_text(&d.map, &d.character);
+        o.submit_daily(&with_replay(&d.map, &d.character, "Tingle", mult, kw, Some(text.clone())), d.day);
+        wait_for(&|| !matches!(o.daily_sent.get(), Status::Busy | Status::Idle));
+        assert!(matches!(o.daily_sent.get(), Status::Done(_)), "{:?}", o.daily_sent.get());
+        o.fetch_daily(true);
+        wait_for(&|| !matches!(o.daily.get(), Status::Busy | Status::Idle));
+        let Status::Done(d) = o.daily.get() else { panic!() };
+        let id = d.scores.iter().find(|e| e.name == "Tingle").and_then(|e| e.replay.clone()).expect("id du replay du defi");
+        fetch_same(&o, &id, &text);
     }
 }

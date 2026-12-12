@@ -65,7 +65,7 @@ impl Stats {
 }
 
 /// Amelioration speciale d'une arme (recompense de rencontre) : suit l'arme quand elle evolue.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WeaponBoost {
     /// Degats en plus (+0.25 = +25 %).
     pub damage: f32,

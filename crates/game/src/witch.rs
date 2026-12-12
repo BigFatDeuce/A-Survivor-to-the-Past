@@ -7,7 +7,7 @@ use crate::visuals::Vis;
 use sim::defs::Stat;
 use sim::rng::Rng;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Potion {
     /// 0 rouge (attaque), 1 verte (vie), 2 bleue (adresse) : couleur du premier bonus.
     pub color: usize,

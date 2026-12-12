@@ -19,7 +19,7 @@ Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível
 - **376 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas
 - **19 armas**, a **Espada Mestra** e **14 itens passivos**, com suas **fusões**
 - **Progressão entre partidas**: loja de Kakariko, bênçãos da Grande Fada, relíquias, 4 dificuldades e os selos de Ganon
-- **Cooperativo online de 2 a 4 jogadores** e **classificação mundial**, solo e em cooperativo
+- **Cooperativo online de 2 a 4 jogadores** e **classificação mundial**, solo e em cooperativo, com o **replay** de cada partida
 - Um **Desafio do dia**: mesmo personagem, fase, Selos e sorte para todos, com rupias vermelhas para os três primeiros
 - Coleção, Galeria e 59 troféus, 5 perfis locais, progresso online compartilhado entre aparelhos
 - Gráficos, músicas e sons originais do SNES, filtros de vídeo retrô, 7 idiomas
@@ -39,6 +39,10 @@ Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível
 <tr>
 <td width="50%" align="center"><img src="media/levelup.png" alt="Subir de nível: escolha 1 de 3"><br><sub>Subir de nível: escolha 1 de 3</sub></td>
 <td width="50%" align="center"><img src="media/shop.png" alt="Loja de Kakariko: melhorias permanentes"><br><sub>Loja de Kakariko: melhorias permanentes</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="media/replay.png" alt="Assistindo a um replay"><br><sub>Assistindo a um replay</sub></td>
+<td width="50%" align="center"><img src="media/evolution.png" alt="Baú de evolução"><br><sub>Baú de evolução</sub></td>
 </tr>
 </table>
 

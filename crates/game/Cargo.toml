@@ -20,6 +20,9 @@ ron.workspace = true
 log.workspace = true
 serde_json = "1.0.154"
 web-time = "1.1.0"
+# replays : commandes compressees (deja dans les dependances verrouillees)
+miniz_oxide = "0.9.1"
+base64 = "0.23.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 arboard = { version = "3.7.0", default-features = false }

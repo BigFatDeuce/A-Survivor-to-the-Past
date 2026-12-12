@@ -19,7 +19,7 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 - **376 spielbare Figuren** aus sechs Universen, freigeschaltet durch Erfolge oder mit roten Rubinen gekauft
 - **19 Waffen**, das **Master-Schwert** und **14 passive Gegenstände**, mit ihren **Fusionen**
 - **Fortschritt zwischen den Läufen**: Laden in Kakariko, Segen der Großen Fee, Relikte, 4 Schwierigkeitsgrade und Ganons Siegel
-- **Online-Koop für 2 bis 4 Spieler** und eine **Weltrangliste**, solo und im Koop
+- **Online-Koop für 2 bis 4 Spieler** und eine **Weltrangliste**, solo und im Koop, mit der **Wiederholung** jeder Runde
 - Eine **Tagesaufgabe**: gleiche Figur, Stage, Siegel und gleiches Glück für alle, mit roten Rubinen für die ersten drei
 - Sammlung, Galerie und 59 Trophäen, 5 lokale Profile, Online-Spielstand für mehrere Geräte
 - Originale SNES-Grafik, -Musik und -Sounds, Retro-Videofilter, 7 Sprachen
@@ -39,6 +39,10 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 <tr>
 <td width="50%" align="center"><img src="media/levelup.png" alt="Stufenaufstieg: 1 aus 3 wählen"><br><sub>Stufenaufstieg: 1 aus 3 wählen</sub></td>
 <td width="50%" align="center"><img src="media/shop.png" alt="Laden von Kakariko: dauerhafte Verbesserungen"><br><sub>Laden von Kakariko: dauerhafte Verbesserungen</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="media/replay.png" alt="Eine Wiederholung ansehen"><br><sub>Eine Wiederholung ansehen</sub></td>
+<td width="50%" align="center"><img src="media/evolution.png" alt="Entwicklungstruhe"><br><sub>Entwicklungstruhe</sub></td>
 </tr>
 </table>
 
