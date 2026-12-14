@@ -77,6 +77,10 @@ pub enum Act {
     View { x: f32, y: f32 },
 }
 
+/// Versions precedentes dont la simulation (crates/sim, data/ hors textes) est identique a celle-ci : leurs
+/// replays se rejouent a l'identique (1.2.2 : menus et affichage seulement). A vider des que la simulation change.
+pub const SAME_SIM: &[&str] = &["1.2.1"];
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
     pub format: u32,
@@ -153,9 +157,9 @@ impl Replay {
         Some(r)
     }
 
-    /// Lisible par ce jeu (meme format, meme version).
+    /// Lisible par ce jeu (meme format, meme version, ou une version a la simulation identique).
     pub fn playable(&self, version: &str) -> bool {
-        self.format == FORMAT && self.version == version
+        self.format == FORMAT && (self.version == version || SAME_SIM.contains(&self.version.as_str()))
     }
 }
 
@@ -262,6 +266,9 @@ mod tests {
         p.check_sum(4, 0xdead_beef_0123_4567);
         assert!(p.desync.is_none());
         assert!(!r.playable("y") && r.playable("x"));
+        // version a la simulation identique (SAME_SIM) : lisible aussi
+        let old = Replay { format: FORMAT, version: SAME_SIM[0].into(), ..Default::default() };
+        assert!(old.playable("y"));
         // une heure de commandes au clavier : quelques Ko
         let mut big = Replay::default();
         for k in 0..216_000u32 {
