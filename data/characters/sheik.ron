@@ -1,8 +1,8 @@
-// Sheik (planche Ocarina of Time d'Oldskoolmario, dos et profil ajoutes) : tres rapide, dash vif, fragile.
+// Sheik (1.2.3 : planche facon Minish Cap de JoshR_691, gen_chars_v123.py) : tres rapide, dash vif, fragile.
 // Part avec l'arc (ses aiguilles). Debloquee en vainquant Vitreous (Desert).
 (
     name: "Sheik",
-    sprite: "sheik",
+    sprite: "sheik_mc",
     max_hp: 50.0,
     speed: 86.0,
     radius: 5.0,
@@ -14,4 +14,5 @@
     stats: [(MoveSpeed, 0.2), (DashCooldown, -0.3), (Might, -0.05)],
     order: 17,
     unlock: Some(Slain("vitreous")),
+    credit: "JoshR_691",
 )

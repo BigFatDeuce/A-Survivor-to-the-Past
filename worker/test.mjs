@@ -1,7 +1,7 @@
 // Essais du classement : node --test worker/test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { check, multAllowed, expectedScore, versionAllowed, blockedName, nameOk } from "./index.js";
+import { check, multAllowed, expectedScore, scoreParts, versionAllowed, blockedName, nameOk } from "./index.js";
 
 const env = { LATEST: "0.6.0", STAGES: "hyrule_field,lost_woods" };
 const base = {
@@ -18,11 +18,30 @@ test("partie normale acceptee", () => assert.equal(check(run(), env), null));
 test("1.1.4 : score arrete a l'apparition du boss final, bonus de vitesse", () => {
   // meme calcul que le jeu (profile.rs, score_formula)
   assert.equal(expectedScore({ kills: 1400, time: 600, bosses: 2, won: true, mult: 2, bk: 1000, bt: 540, fast: 50 }), (10000 + 5400 + 2000 + 5000) * 3);
+  // 1.2.3 : victoire sans chute ou avec une seule, par difficulte, ajoutee apres le multiplicateur (comme profile.rs)
+  const won = { kills: 1400, time: 600, bosses: 2, won: true, mult: 2, bk: 1000, bt: 540, fast: 50, difficulty: 3 };
+  assert.equal(expectedScore({ ...won, falls: 0 }), 67200 + 250000);
+  assert.equal(expectedScore({ ...won, falls: 1 }), 67200 + 100000);
+  assert.equal(expectedScore({ ...won, falls: 2 }), 67200);
+  assert.equal(expectedScore({ ...won, falls: 0, difficulty: 0 }), 67200 + 50000);
+  assert.equal(expectedScore({ ...won, falls: 1, difficulty: 1 }), 67200 + 40000);
+  assert.equal(expectedScore({ ...won, falls: 0, difficulty: 2 }), 67200 + 150000);
+  assert.equal(expectedScore({ ...won, won: false, falls: 0 }), (10000 + 5400 + 2000) * 3);
+  assert.equal(check(run({ falls: -1 }), env), "bad_request");
+  assert.equal(check(run({ falls: 0 }), env), null);
   assert.equal(check(run({ bk: 2000, bt: 540.2, fast: 26 }), env), null);
   assert.equal(check(run({ bk: 2000, bt: 540.2, fast: 0 }), env), null);
   assert.equal(check(run({ bk: 2000, bt: 540.2, fast: 27 }), env), "implausible");
   assert.equal(check(run({ bk: 2000, bt: 540.2, fast: 54 }), env), "implausible");
   assert.equal(check(run({ bk: 2401, bt: 540.2, fast: 6 }), env), "implausible");
+  // 1.2.3 : bonus double (100 % a 12 %, de 8 en 8) ; les 1.2.2 gardent l'ancien
+  const v3 = { version: "1.2.3", kw: 1, bk: 2000, bt: 540.2 }, e3 = { ...env, LATEST: "1.2.3" };
+  assert.equal(check(run({ ...v3, fast: 100 }), e3), null);
+  assert.equal(check(run({ ...v3, fast: 12 }), e3), null);
+  assert.equal(check(run({ ...v3, fast: 46 }), e3), "implausible");
+  assert.equal(check(run({ ...v3, fast: 4 }), e3), "implausible");
+  assert.equal(check(run({ ...v3, version: "1.2.2", fast: 46 }), e3), null);
+  assert.equal(check(run({ ...v3, version: "1.2.2", fast: 100 }), e3), "implausible");
   assert.equal(check(run({ bk: 2000, bt: 540.2 }), env), "bad_request");
   // score calcule sans tenir compte du boss : refuse
   const s = run({ bk: 2000, bt: 540.2, fast: 50 });
@@ -505,4 +524,22 @@ test("renommage : les parties et le pseudo des anciennes cles rejoignent le prof
   assert.deepEqual(DB.raw.prepare(`SELECT name FROM titles`).all().map((x) => x.name), ["holy c"]);
   // cles mal formees : refusees
   assert.equal((await call({ key: a, name: "Holy C", old: ["zz"] })).status, 400);
+});
+
+// 1.2.3 : detail du score garde a l'envoi, relu dans le classement (fenetre de la partie)
+test("detail du score : envoye, garde, relu dans le classement", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.2.3", STAGES: "hyrule_field" };
+  const s = { ...base, version: "1.2.3", kw: 1, bk: 2000, bt: 540.2, fast: 92, falls: 0 };
+  s.score = expectedScore(s);
+  const p = scoreParts(s);
+  // base : Normal (difficulte 1)
+  assert.deepEqual(p, { kills: 20000, time: 5400, bosses: 2000, won: 5000, fast: 92, clean: 100000, mult: 1.35 });
+  assert.equal(Math.round(Math.floor(((20000 + 5400 + 2000 + 5000) * 192) / 100) * 1.35) + 100000, s.score);
+  const post = await worker.fetch(new Request("http://x/api/scores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) }), env);
+  assert.equal(post.status, 200, await post.clone().text());
+  const board = await (await worker.fetch(new Request("http://x/api/scores?map=hyrule_field"), env)).json();
+  assert.equal(board.scores[0].falls, 0);
+  assert.deepEqual(board.scores[0].parts, p);
 });

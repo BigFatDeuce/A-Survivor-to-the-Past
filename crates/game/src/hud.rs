@@ -719,6 +719,16 @@ impl Hud {
             for s in 1..10 {
                 list.rect(white, pos + Vec2::new((bw * s as f32 / 10.0).round(), 0.0), Vec2::new(1.0, 6.0), [0.0, 0.0, 0.0, 0.5]);
             }
+            // boss final : bonus de vitesse du score en cours et secondes avant sa prochaine baisse
+            if let (Some((at, _)), None, true) = (world.final_at, world.final_down, world.final_uid == Some(world.horde.uid[i])) {
+                let secs = (world.time - at).max(0.0);
+                let pct = crate::profile::speed_bonus(secs);
+                if pct > 0 {
+                    let left = (5.0 - secs % 5.0).ceil() as u32;
+                    let s = lang.get("ui.speed_live").replace("{n}", &pct.to_string()).replace("{s}", &left.to_string());
+                    text(list, main, &s, Vec2::new(view.x * 0.5, 62.0), 1.0, GOLD, Align::Center);
+                }
+            }
         }
 
         // mode d'attaque et raccourcis (pas en replay : le bandeau du lecteur prend le bas de l'ecran)

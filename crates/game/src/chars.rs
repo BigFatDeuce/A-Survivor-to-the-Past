@@ -545,7 +545,7 @@ fn arrow(list: &mut DrawList, white: &assetkit::meta::Frame, tip: Vec2, dir: f32
 #[allow(clippy::too_many_arguments)]
 /// `browse` : couleur regardee du personnage selectionne (pas encore achetee : grisee, avec son prix).
 /// `top` : premiere ligne visible de la grille ; `lock` : personnage valide, choix de sa couleur.
-pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta: &crate::meta::Meta, profile: &Profile, (page, sel, top, lock): (usize, usize, usize, bool), t: f32, browse: Option<usize>, query: &str) {
+pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta: &crate::meta::Meta, profile: &Profile, (page, sel, top, lock): (usize, usize, usize, bool), (t, since): (f32, f32), browse: Option<usize>, query: &str) {
     let ids = &visible(content, lang, page, query);
     let view = ctx.view;
     let atlas = &ctx.atlas;
@@ -674,7 +674,8 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     // personnage recherche : la pastille du bonus occupe le haut du cadre, au-dessus du personnage
     let band = if open && def.wanted { 16.0 } else { 0.0 };
     list.probe_block(bp + Vec2::new(0.0, band), bsize - Vec2::new(0.0, band), "portrait");
-    let turn = ((t / 1.4) as usize) % 4;
+    // 1.2.3 : de face au repos ; en arrivant sur un personnage (`since`), un tour (profil, dos, profil), puis de face
+    let turn = if since < 1.4 * 4.0 { (since / 1.4) as usize } else { 0 };
     let (anim, side) = match turn {
         0 => ("walk_down", 0),
         1 => ("walk_side", 1),
@@ -788,10 +789,10 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
         if y + 12.0 > bottom {
             return;
         }
-        text(list, main, &label, Vec2::new(x, y), 1.0, DIMMED, Align::Left);
+        let lw = text(list, main, &label, Vec2::new(x, y), 1.0, DIMMED, Align::Left);
         let vw = text(list, main, &value, Vec2::new(x + w, y), 1.0, WHITE, Align::Right);
-        // arme de depart : son icone devant le nom
-        if r + 1 == n {
+        // arme de depart : son icone devant le nom, si elle tient entre le libelle et le nom
+        if r + 1 == n && lw + vw + 22.0 <= w {
             let icon = content.weapon_index(&def.weapon).and_then(|i| atlas.find(&content.weapons[i as usize].icon, "0"));
             if let Some(a) = icon {
                 let at = Vec2::new((x + w - vw - 12.0).round(), y + 6.0);
@@ -1022,6 +1023,29 @@ mod tests {
     }
 
     #[test]
+    fn bobomb_blasts_every_enemy_whatever_the_screen() {
+        // ennemis a 100, 400 (visible en 21:9 seulement) et 2000 px : tous souffles, quel que soit l'ecran
+        let c = content();
+        let soldier = c.enemy_index("soldier_green").unwrap();
+        let kills = |half: Vec2, fixed: bool| {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+            w.view_half = half;
+            w.fixed_zones = fixed;
+            let p = w.player.pos;
+            w.spawn_enemy(soldier, p + Vec2::new(100.0, 0.0));
+            w.spawn_enemy(soldier, p + Vec2::new(400.0, 0.0));
+            w.spawn_enemy(soldier, p + Vec2::new(2000.0, 0.0));
+            w.screen_clear(p);
+            w.horde.hp.iter().filter(|&&h| h <= 0.0).count()
+        };
+        let (std, wide) = (Vec2::new(320.0, 180.0), Vec2::new(426.5, 180.0));
+        assert_eq!(kills(std, true), 3);
+        assert_eq!(kills(wide, true), 3);
+        // anciens replays : zone a la taille de l'ecran
+        assert_eq!(kills(wide, false), 2);
+    }
+
+    #[test]
     fn last_rupees_collected_before_portal() {
         let c = content();
         let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
@@ -1063,7 +1087,7 @@ mod tests {
     }
 
     #[test]
-    fn bobomb_clears_screen_but_not_bosses() {
+    fn bobomb_clears_every_enemy_but_not_bosses() {
         let c = content();
         let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
         w.spawning = false;
@@ -1083,9 +1107,9 @@ mod tests {
             Event::ScreenClear { count, .. } => Some(*count),
             _ => None,
         });
-        assert_eq!(cleared, Some(20));
+        assert_eq!(cleared, Some(21));
         assert!(w.horde.hp[b] > 0.0, "le boss survit");
-        assert!(w.horde.hp[far] > 0.0, "hors de l'ecran : epargne");
+        assert!(w.horde.hp[far] <= 0.0, "hors de l'ecran : souffle aussi");
     }
 
     #[test]

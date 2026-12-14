@@ -78,8 +78,9 @@ pub enum Act {
 }
 
 /// Versions precedentes dont la simulation (crates/sim, data/ hors textes) est identique a celle-ci : leurs
-/// replays se rejouent a l'identique (1.2.2 : menus et affichage seulement). A vider des que la simulation change.
-pub const SAME_SIM: &[&str] = &["1.2.1"];
+/// replays se rejouent a l'identique (1.2.2 : menus et affichage seulement ; 1.2.3 : zones fixes, mais
+/// `Replay::fixed_zones` rend l'ancienne regle aux replays d'avant). A vider des que la simulation change.
+pub const SAME_SIM: &[&str] = &["1.2.1", "1.2.2"];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
@@ -94,6 +95,9 @@ pub struct Replay {
     pub mods: Option<RunMods>,
     pub locked: Vec<u16>,
     pub view: [f32; 2],
+    /// Zones fixes de la simulation (`World::fixed_zones`) : absent des replays 1.2.2 et d'avant.
+    #[serde(default)]
+    pub fixed_zones: bool,
     /// Reliques actives (icones du HUD).
     #[serde(default)]
     pub relics: Vec<String>,

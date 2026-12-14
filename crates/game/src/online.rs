@@ -46,6 +46,11 @@ pub struct Entry {
     /// 1.2.1 : id du replay de la partie (`/api/replay?id=`).
     #[serde(default)]
     pub replay: Option<String>,
+    /// 1.2.3 : chutes et detail du score (absents des parties precedentes).
+    #[serde(default)]
+    pub falls: Option<u32>,
+    #[serde(default)]
+    pub parts: Option<crate::profile::ScoreParts>,
 }
 
 /// Replay demande au serveur (son texte, `replay::Replay::from_text`).
@@ -86,6 +91,9 @@ pub struct Submission {
     pub bt: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fast: Option<u32>,
+    /// 1.2.3 : chutes de la partie (bonus sans chute, `profile::CLEAN_BONUS`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub falls: Option<u32>,
     /// 0.6.3 : titre offert a la Grande Fee (0 : aucun).
     pub title: u32,
     /// 0.9, coop : joueurs de la partie et leurs pseudos (dans l'ordre de la partie) ; `character` liste
@@ -160,6 +168,10 @@ pub struct Record {
     pub build: Option<crate::profile::Build>,
     #[serde(default)]
     pub replay: Option<String>,
+    #[serde(default)]
+    pub falls: Option<u32>,
+    #[serde(default)]
+    pub parts: Option<crate::profile::ScoreParts>,
 }
 
 impl Record {
@@ -178,6 +190,8 @@ impl Record {
             seals: self.seals.clone(),
             build: self.build.clone(),
             replay: self.replay.clone(),
+            falls: self.falls,
+            parts: self.parts,
         }
     }
 }
@@ -781,7 +795,7 @@ mod tests {
             map: "lost_woods".into(),
             version: std::env::var("ASTP_VERSION").unwrap_or_else(|_| env!("CARGO_PKG_VERSION").into()),
             name: "Essai".into(),
-            score: crate::profile::score(1200, 420.25, 1, false, 1.0, Some(1.0), None),
+            score: crate::profile::score(1200, 420.25, 1, false, 1.0, Some(1.0), None, None, 1),
             time: 420.25,
             kills: 1200,
             level: 30,
@@ -794,6 +808,7 @@ mod tests {
             bk: None,
             bt: None,
             fast: None,
+            falls: None,
             title: 0,
             players: 1,
             team: Vec::new(),
@@ -851,7 +866,7 @@ mod tests {
             map: map.into(),
             version: env!("CARGO_PKG_VERSION").into(),
             name: name.into(),
-            score: crate::profile::score(kills, 300.5, 0, false, mult, Some(kw), None),
+            score: crate::profile::score(kills, 300.5, 0, false, mult, Some(kw), None, None, 1),
             time: 300.5,
             kills,
             level: 25,
@@ -864,6 +879,7 @@ mod tests {
             bk: None,
             bt: None,
             fast: None,
+            falls: None,
             title: 0,
             players: 1,
             team: Vec::new(),

@@ -27,7 +27,11 @@ CREATE TABLE IF NOT EXISTS scores (
   seals TEXT,
   build TEXT,
   -- 1.2.1 : id du replay (table replays)
-  replay TEXT
+  replay TEXT,
+  -- 1.2.3 : chutes de la partie (NULL : avant) ; base existante : worker/migrations/0123_falls.sql
+  falls INTEGER,
+  -- 1.2.3 : detail du score (JSON, comme profile::ScoreParts) ; NULL : avant
+  parts TEXT
 );
 CREATE INDEX IF NOT EXISTS scores_board ON scores (map, version, score DESC);
 CREATE INDEX IF NOT EXISTS scores_players ON scores (map, version, players, score DESC);
@@ -84,6 +88,9 @@ CREATE TABLE IF NOT EXISTS daily (
   -- 1.2.1 : equipement de fin de partie (JSON) et id du replay (table replays)
   build TEXT,
   replay TEXT,
+  -- 1.2.3 : chutes de la partie ; base existante : migrations/0123_falls.sql
+  falls INTEGER,
+  parts TEXT,
   PRIMARY KEY (day, key_hash)
 );
 -- 1.2.1 : replays des parties classees (texte du jeu, 400 Ko au plus) ; base existante : migrations/0121_build.sql

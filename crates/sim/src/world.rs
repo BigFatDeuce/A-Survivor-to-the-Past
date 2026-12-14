@@ -9,6 +9,10 @@ use crate::pickups::{PickupKind, Pickups};
 use crate::rng::Rng;
 use crate::upgrades::{PassiveSlot, Stats, WeaponSlot};
 use glam::Vec2;
+
+/// Au-dela de cet ecart au joueur (axe par axe), un ennemi est replace devant lui : l'ecran de
+/// reference 640x360 + 140, comme avant sur un ecran 1080p.
+pub const RECYCLE_HALF: Vec2 = Vec2::new(460.0, 320.0);
 use std::collections::HashSet;
 
 pub const DT: f32 = 1.0 / 60.0;
@@ -163,6 +167,8 @@ pub struct Player {
     pub xp_next: f32,
     pub rupees: u32,
     pub kills: u32,
+    /// Chutes de la partie (vie a 0, relevee par une fee ou non) : bonus du score sans chute (1.2.3).
+    pub falls: u32,
     pub alive: bool,
     /// Invincible (tests de charge).
     pub god: bool,
@@ -220,6 +226,7 @@ impl Player {
             xp_next: 1.0,
             rupees: 0,
             kills: 0,
+            falls: 0,
             alive: true,
             god: false,
             walk_t: 0.0,
@@ -301,6 +308,10 @@ pub struct World {
     pub events: Vec<Event>,
     /// Demi-taille de la vue (pixels logiques) : apparition juste hors ecran.
     pub view_half: Vec2,
+    /// Regles independantes de l'ecran : le Bob-omb souffle et la Fleche de glace gele tous les ennemis
+    /// vivants, ennemis replaces devant le joueur a distance fixe. Faux seulement pour les replays d'avant
+    /// (1.2.2 et plus tot : zones a la taille de l'ecran).
+    pub fixed_zones: bool,
     /// Apparitions automatiques actives.
     pub spawning: bool,
     /// Armes et objets passifs possedes.
@@ -415,6 +426,7 @@ impl World {
             rng: Rng::new(seed),
             events: Vec::with_capacity(1024),
             view_half: Vec2::new(320.0, 180.0),
+            fixed_zones: true,
             spawning: true,
             weapons: Vec::new(),
             passives: Vec::new(),
@@ -517,6 +529,7 @@ impl World {
         let stage = if def.boss { 1.0 } else { self.map.power };
         let i = self.horde.spawn(kind, pos, def.hp * grow * self.mods.enemy_hp * stage, def.radius, seed);
         self.horde.power[i] = self.mods.enemy_damage * stage_damage(stage);
+        self.horde.born[i] = self.ticks;
         i
     }
 
@@ -1144,7 +1157,8 @@ impl World {
     /// Souffle de la Bob-omb : tous les ennemis visibles meurent (sauf les boss) ; en coop, visibles
     /// par au moins un joueur debout.
     pub fn screen_clear(&mut self, at: Vec2) {
-        let lim = self.view_half + Vec2::splat(16.0);
+        // toute la carte (sinon : l'ecran, regle des replays d'avant)
+        let lim = if self.fixed_zones { Vec2::splat(f32::MAX) } else { self.view_half + Vec2::splat(16.0) };
         let mut eyes: Vec<Vec2> = self.heroes().into_iter().filter(|h| h.2).map(|h| h.1).collect();
         if eyes.is_empty() {
             eyes.push(self.player.pos);
@@ -1170,9 +1184,9 @@ impl World {
         self.events.push(Event::ScreenClear { pos: at, count });
     }
 
-    /// Medaillon : gele les ennemis visibles (les boss un instant seulement).
+    /// Medaillon (Fleche de glace) : gele tous les ennemis (les boss un instant seulement).
     fn medallion(&mut self, at: Vec2) {
-        let lim = self.view_half + Vec2::splat(16.0);
+        let lim = if self.fixed_zones { Vec2::splat(f32::MAX) } else { self.view_half + Vec2::splat(16.0) };
         let pp = self.player.pos;
         for j in 0..self.horde.len() {
             let d = (self.horde.pos[j] - pp).abs();
@@ -1324,6 +1338,9 @@ impl World {
         }
         let dmg = (dmg - p.stats.armor).max(1.0);
         p.hp = (p.hp - dmg).max(0.0);
+        if p.hp <= 0.0 {
+            p.falls += 1;
+        }
         p.invuln = self.content.rules.hurt_iframes;
         p.hurt_t = 0.0;
         let pos = p.pos;
@@ -1611,7 +1628,7 @@ impl World {
 
     /// Les ennemis distances sont replaces devant le joueur (la pression reste constante).
     fn recycle_far(&mut self) {
-        let lim = self.view_half + Vec2::splat(140.0);
+        let lim = if self.fixed_zones { RECYCLE_HALF } else { self.view_half + Vec2::splat(140.0) };
         let pp = self.player.pos;
         let heroes: Vec<Vec2> = self.heroes().into_iter().map(|h| h.1).collect();
         // ecart au joueur le plus proche, axe par axe (solo : au joueur)
@@ -1627,6 +1644,7 @@ impl World {
                 self.horde.pos[i] = p;
                 self.horde.prev[i] = p;
                 self.horde.knock[i] = Vec2::ZERO;
+                self.horde.born[i] = self.ticks;
             }
         }
         // objets trop loin : oublies (sauf coffres)

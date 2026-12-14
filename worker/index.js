@@ -140,20 +140,45 @@ function multAllowed(mult, difficulty, env) {
 
 /// Score de la partie, calcule comme dans le jeu (profile::score) : chaque ennemi vaut 10 x son poids de vie
 /// (en centiemes, calcul entier ; poids 1 pour les versions qui ne l'envoient pas).
-function expectedScore(s) {
+/// 1.2.3 : bonus d'une victoire sans chute, puis avec une seule (fee), par difficulte (Facile a Heros), ajoute
+/// apres le multiplicateur ; le jeu a le meme (profile::CLEAN_BONUS).
+const CLEAN_BONUS = [[50000, 20000], [100000, 40000], [150000, 60000], [250000, 100000]];
+
+/// Detail du score, memes champs que le jeu (profile::ScoreParts) : 1.2.3, garde en base (colonne parts)
+/// et montre dans la fenetre de chaque partie des classements.
+function scoreParts(s) {
   const kwc = s.kw === undefined ? 100 : Math.round(Math.max(0, s.kw) * 100);
   // 1.1.4 : boss final apparu : ennemis et temps a son apparition (bk, bt), bonus de vitesse en % (fast)
   const boss = s.bk !== undefined;
   const kills = boss ? s.bk : s.kills;
   const time = boss ? s.bt : s.time;
-  const fast = boss ? s.fast : 0;
-  let base = Math.floor((kills * kwc) / 10) + Math.floor(Math.max(0, time)) * 10 + s.bosses * 1000 + (s.won ? 5000 : 0);
-  base = Math.floor((base * (100 + fast)) / 100);
-  return Math.round(base * Math.max(0, s.mult));
+  return {
+    kills: Math.floor((kills * kwc) / 10),
+    time: Math.floor(Math.max(0, time)) * 10,
+    bosses: s.bosses * 1000,
+    won: s.won ? 5000 : 0,
+    fast: boss ? s.fast : 0,
+    // 1.2.3 : victoire sans chute ou avec une seule (absent : versions precedentes, pas de bonus)
+    clean: s.won && s.falls !== undefined ? CLEAN_BONUS[s.difficulty]?.[s.falls] || 0 : 0,
+    mult: s.mult,
+  };
+}
+
+function expectedScore(s) {
+  const p = scoreParts(s);
+  const base = Math.floor(((p.kills + p.time + p.bosses + p.won) * (100 + p.fast)) / 100);
+  return Math.round(base * Math.max(0, p.mult)) + p.clean;
+}
+
+/// Detail du score garde en base (JSON).
+export function partsOf(s) {
+  return JSON.stringify(scoreParts(s));
 }
 
 /// Poids de vie (0.9) obligatoire apres cette version : avant, les parties n'en avaient pas.
 const KW_AFTER = "0.8.0";
+/// 1.2.3 : bonus de vitesse sur le boss final doublé (jusqu'a +100 %, de 8 en 8) ; avant : jusqu'a +50 %, de 4 en 4.
+const FAST2_AFTER = "1.2.2";
 /// 1.2 : duree et ennemis par seconde au plus (records reels : environ 10 min, 20 ennemis par seconde).
 /// Version minimale des parties : MIN_VERSION (wrangler.jsonc, 1.1.4 : boss final envoye).
 const MAX_TIME = 1200;
@@ -305,14 +330,17 @@ function check(s, env) {
   // titres 1 a 3 (pseudo en couleur), 4 a 8 : cadres dores (jeu 1.1.5)
   if (s.title !== undefined && (!int(s.title) || s.title < 0 || s.title > 8)) return "bad_request";
   if (s.kw !== undefined && !num(s.kw)) return "bad_request";
+  if (s.falls !== undefined && (!int(s.falls) || s.falls < 0 || s.falls > 99)) return "bad_request";
   if (s.kw === undefined && cmpVersion(s.version, KW_AFTER) > 0) return "bad_request";
-  // 1.1.4 : boss final (bk, bt, fast) : les trois ensemble ; bonus de 50 % a 6 %, de 4 en 4, ou 0
+  // 1.1.4 : boss final (bk, bt, fast) : les trois ensemble ; bonus de 50 % a 6 %, de 4 en 4, ou 0 ;
+  // 1.2.3 : de 100 % a 12 %, de 8 en 8
   const bossKeys = [s.bk, s.bt, s.fast].filter((v) => v !== undefined).length;
   if (bossKeys !== 0 && bossKeys !== 3) return "bad_request";
   if (bossKeys === 3) {
     if (!int(s.bk) || !num(s.bt) || !int(s.fast)) return "bad_request";
     if (s.bk < 0 || s.bk > s.kills || s.bt < 1 || s.bt > s.time + 0.01) return "implausible";
-    if (s.fast !== 0 && (s.fast < 6 || s.fast > 50 || (50 - s.fast) % 4 !== 0)) return "implausible";
+    const [top, step] = cmpVersion(s.version, FAST2_AFTER) > 0 ? [100, 8] : [50, 4];
+    if (s.fast !== 0 && (s.fast < top - 11 * step || s.fast > top || (top - s.fast) % step !== 0)) return "implausible";
   }
   // boss final apparu (FINAL_AT, depuis data/maps par make_site.py) : ses champs sont obligatoires,
   // et le score s'arrete a son apparition
@@ -349,7 +377,7 @@ async function board(request, env, url) {
   const hit = await cache.match(key);
   if (hit) return hit;
   const rows = await env.DB.prepare(
-    `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay,
+    `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
@@ -371,6 +399,9 @@ async function board(request, env, url) {
     seals: r.seals == null ? undefined : r.seals.split(",").filter((x) => x),
     build: readBuild(r.build) ?? undefined,
     replay: r.replay ?? undefined,
+    // 1.2.3 : chutes (absentes des parties precedentes)
+    falls: r.falls ?? undefined,
+    parts: readBuild(r.parts) ?? undefined,
   }));
   // `version` et `versions` vides : les jeux 0.9 attendent encore ces champs
   const res = json({ map, version: "", players, versions: [], scores }, 200, { "Cache-Control": "public, max-age=60" });
@@ -386,7 +417,7 @@ async function records(env) {
   const hit = await cache.match(key);
   if (hit) return hit;
   const rows = await env.DB.prepare(
-    `SELECT x.name, x.map, x.score, x.players, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay,
+    `SELECT x.name, x.map, x.score, x.players, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM (
        SELECT *, MAX(score) OVER (PARTITION BY map, players ORDER BY created, id
@@ -403,6 +434,8 @@ async function records(env) {
     seals: r.seals == null ? undefined : r.seals.split(",").filter((x) => x),
     build: readBuild(r.build) ?? undefined,
     replay: r.replay ?? undefined,
+    falls: r.falls ?? undefined,
+    parts: readBuild(r.parts) ?? undefined,
   }));
   const res = json({ records: list }, 200, { "Cache-Control": "public, max-age=60" });
   await cache.put(key, res.clone());
@@ -468,11 +501,11 @@ async function submit(request, env) {
     ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, rep, now)] : []),
     db
       .prepare(
-        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build, replay)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)`
+        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build, replay, falls, parts)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)`
       )
       .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh,
-        s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null, rid),
+        s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s)),
     // seules les meilleures parties de chaque pseudo restent
     db
       .prepare(
@@ -583,7 +616,7 @@ export default {
     }
     if (url.pathname === "/api/daily" || url.pathname.startsWith("/api/daily/")) {
       try {
-        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, replayOf, dropReplays, REPLAY_MAX });
+        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, dropReplays, REPLAY_MAX });
       } catch (e) {
         console.error(e);
         return refuse("server", 500);
@@ -631,4 +664,4 @@ export default {
 export { Room } from "./room.js";
 
 // Pour les essais (node --test).
-export { check, multAllowed, runAllowed, expectedScore, versionAllowed, blockedName, cmpVersion, nameOk };
+export { check, multAllowed, runAllowed, expectedScore, scoreParts, versionAllowed, blockedName, cmpVersion, nameOk };

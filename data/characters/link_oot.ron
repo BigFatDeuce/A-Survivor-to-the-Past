@@ -1,0 +1,19 @@
+// Link adulte (Ocarina of Time, planche d'Oldskoolmario) : le Heros du Temps, frappe fort mais marche un peu
+// moins vite. Part avec l'epee. Debloque en gagnant au Chateau d'Hyrule (1.2.3). Images : gen_chars_v123.py.
+(
+    name: "Adult Link",
+    sprite: "link_oot",
+    side_faces_left: true,
+    max_hp: 70.0,
+    speed: 84.0,
+    radius: 5.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "sword",
+    weapon_sprite: "sword1",
+    // avantages : degats +15 % ; defauts : marche -5 % ; 7 coeurs
+    stats: [(Might, 0.15), (MoveSpeed, -0.05)],
+    order: 8,
+    unlock: Some(Win("hyrule_castle")),
+    credit: "Oldskoolmario",
+)

@@ -53,14 +53,14 @@ impl Game {
     }
 
     /// Fiche du joueur pour le salon : ses modificateurs une fois son personnage et ses preparatifs choisis.
-    fn coop_info(&self, view: Vec2) -> coop::Info {
+    fn coop_info(&self) -> coop::Info {
         coop::Info {
             name: self.profile.name.clone(),
             character: self.opts.character.clone(),
             // couleur du profil (deja appliquee au contenu, voir `chars::apply_skins`)
             skin: self.content.characters.get(&self.opts.character).map(|d| d.sprite.clone()).unwrap_or_default(),
             mods: self.coop_ready.then(|| self.meta.run_mods(&self.profile)),
-            view: super::spawn_half(view).into(),
+            view: super::SIM_HALF.into(),
             version: title::VERSION.to_string(),
         }
     }
@@ -78,9 +78,9 @@ impl Game {
     }
 
     /// Preparatifs termines (« Partir ! ») : pret dans le salon.
-    pub(super) fn coop_set_ready(&mut self, ctx: &Ctx) {
+    pub(super) fn coop_set_ready(&mut self) {
         self.coop_ready = true;
-        let info = self.coop_info(ctx.view);
+        let info = self.coop_info();
         if let Some(s) = &mut self.coop {
             s.set_info(info);
         }
@@ -185,7 +185,7 @@ impl Game {
             Some(LobbyItem::Character) => {
                 self.sfx(ctx, "confirm");
                 self.coop_ready = false;
-                let info = self.coop_info(view);
+                let info = self.coop_info();
                 if let Some(s) = &mut self.coop {
                     s.set_info(info);
                 }
@@ -275,7 +275,7 @@ impl Game {
             s.send(&Msg::Lobby);
         }
         self.coop_rules = None;
-        self.coop_set_ready(ctx);
+        self.coop_set_ready();
         if matches!(self.state, State::Title { .. }) {
             self.state = State::Lobby { sel: 0 };
         }
@@ -284,7 +284,7 @@ impl Game {
     /// Chaque image : messages de la salle, choix des autres arrives a leur pas, departs, liaison perdue.
     pub(super) fn coop_frame(&mut self, ctx: &mut Ctx, dt: f32) {
         let Some(mut sess) = self.coop.take() else { return };
-        let info = self.coop_info(ctx.view);
+        let info = self.coop_info();
         sess.update(ctx.real_time, dt, &info);
         if let Some(st) = sess.started.take() {
             self.coop = Some(sess);

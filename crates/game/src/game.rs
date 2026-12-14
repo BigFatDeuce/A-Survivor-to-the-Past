@@ -90,11 +90,13 @@ pub struct Options {
 /// Niveaux de zoom en partie : la vue la plus large (celle d'avant la 0.8) puis deux plus proches.
 pub const ZOOMS: [f32; 4] = [1.0, 1.25, 1.5, 1.75];
 
-/// Demi-vue de la simulation (apparitions juste hors ecran) : celle du zoom le plus large, pour que les
-/// monstres n'apparaissent jamais a l'ecran, quel que soit le zoom (et la meme pour tous en coop).
-pub fn spawn_half(view: Vec2) -> Vec2 {
-    view * 0.5 / ZOOMS[0]
-}
+/// Demi-vue de la simulation (apparitions juste hors de cette vue, Boo, champions, oiseaux...) : celle de
+/// l'ecran de reference 640x360 au zoom le plus large, la meme sur tous les ecrans (1.2.3 : classements
+/// equitables entre PC, telephone et ecran large ; avant, la taille de l'ecran du joueur). Sur un ecran
+/// plus large, les monstres apparaissent parfois a l'image : fondu d'apparition (`ENEMY_FADE`).
+pub const SIM_HALF: Vec2 = Vec2::new(320.0, 180.0);
+/// Fondu d'apparition d'un ennemi (pas de la simulation, 0,3 s).
+const ENEMY_FADE: f32 = 18.0;
 /// Duree de l'ecran de resurrection (la partie est en pause pendant ce temps, hors coop).
 const REVIVE_FX: f32 = 2.0;
 
@@ -347,6 +349,8 @@ pub struct Game {
     links: Links,
     /// Temps des animations de l'ecran titre (s).
     menu_t: f32,
+    /// 1.2.3 : personnage montre dans l'ecran des personnages (page, choix) et l'instant ou on y est arrive.
+    char_turn: (usize, usize, f32),
     updater: Updater,
     /// Telechargement automatique deja lance.
     update_started: bool,
@@ -418,6 +422,8 @@ pub struct Game {
     cloud_retry: f64,
     /// Score de la derniere partie et record du stage battu.
     last_score: Option<(u64, bool)>,
+    /// Detail du dernier score (bilan de fin de partie).
+    last_parts: Option<profiles::ScoreParts>,
     /// Les 5 emplacements de joueurs (relus a l'ouverture des ecrans Joueurs et Classements).
     slots: Vec<Option<Profile>>,
     /// Partie en cours de publication (stage, partie).
@@ -561,7 +567,7 @@ impl Game {
         let ch = content.characters.get(&opts.character).unwrap_or_else(|| panic!("personnage {}", opts.character));
         let map = content.maps.get(&opts.map).unwrap_or_else(|| panic!("carte {}", opts.map));
         let vis = Vis::new(&ctx.atlas, &content, ch, map);
-        let world = Self::make_world(&content, &opts, ctx.view);
+        let world = Self::make_world(&content, &opts);
         let mut g = Game {
             debug: opts.bench.is_some(),
             opts,
@@ -616,6 +622,7 @@ impl Game {
             prop_buf: Vec::new(),
             links: Links::load(&ctx.root),
             menu_t: 0.0,
+            char_turn: (0, 0, 0.0),
             updater,
             update_started: false,
             thunder: None,
@@ -656,6 +663,7 @@ impl Game {
             cloud_id: String::new(),
             cloud_retry: 0.0,
             last_score: None,
+            last_parts: None,
             slots: Vec::new(),
             publishing: None,
             auto_publish: None,
@@ -1037,6 +1045,7 @@ impl Game {
                         character: "skull_kid".into(),
                         detail: "Skull Kid - 9:07 - 10565".into(),
                         seals: crate::buildview::seals_text(&g.lang, Some(&seals)),
+                        parts: scores::parts_line(&g.lang, &crate::profile::ScoreParts { kills: 105_650, time: 5_400, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 8.75 }),
                         build: Some(build),
                         publish: true,
                         replay: Some(replay::Source::Local(String::new())),
@@ -1407,6 +1416,7 @@ impl Game {
         }
         self.run_open = false;
         self.last_score = None;
+        self.last_parts = None;
         // essai des replays : la partie passe par l'enregistrement normal (scores, fichier du replay)
         let test = self.chaos(1).is_some();
         // replay de la partie : garde avec elle s'il entre dans les meilleures, envoye avec elle
@@ -1513,13 +1523,15 @@ impl Game {
         }
         // 1.1.4 : boss final apparu : le score s'arrete a son apparition, un bonus recompense sa chute rapide
         let boss = w.final_at.map(|(t, k)| (k, t, w.final_down.map_or(0, |d| profiles::speed_bonus(d - t))));
+        // chutes de toute l'equipe (solo : le joueur)
+        let run_falls: u32 = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.falls).sum();
         let rec = match self.coop_rules {
             None => {
                 let rules = self.daily.as_ref().map_or(&self.profile, |d| &d.rules);
                 let mult = self.meta.score_mult(rules);
                 let kw = Some(self.meta.kill_weight(rules));
                 ScoreRecord {
-                    score: profiles::score(w.player.kills, w.time, self.run_bosses, won, mult, kw, boss),
+                    score: profiles::score(w.player.kills, w.time, self.run_bosses, won, mult, kw, boss, Some(run_falls), rules.difficulty),
                     time: w.time,
                     kills: w.player.kills,
                     level: w.player.level,
@@ -1530,6 +1542,7 @@ impl Game {
                     mult,
                     kw,
                     boss,
+                    falls: Some(run_falls),
                     version: title::VERSION.to_string(),
                     published: false,
                     team: Vec::new(),
@@ -1547,7 +1560,7 @@ impl Game {
                 };
                 let kills = heroes.iter().map(|p| p.kills).sum();
                 ScoreRecord {
-                    score: profiles::score(kills, w.time, self.run_bosses, won, r.score, Some(r.kw), boss),
+                    score: profiles::score(kills, w.time, self.run_bosses, won, r.score, Some(r.kw), boss, Some(run_falls), r.difficulty),
                     time: w.time,
                     kills,
                     level: heroes.iter().map(|p| p.level).max().unwrap_or(1),
@@ -1558,6 +1571,7 @@ impl Game {
                     mult: r.score,
                     kw: Some(r.kw),
                     boss,
+                    falls: Some(run_falls),
                     version: title::VERSION.to_string(),
                     published: false,
                     team: self.coop_names.clone(),
@@ -1568,6 +1582,7 @@ impl Game {
             }
         };
         let score = rec.score;
+        self.last_parts = Some(profiles::score_parts(rec.kills, rec.time, rec.bosses, rec.won, rec.mult, rec.kw, rec.boss, rec.falls, rec.difficulty));
         let mut rec = rec;
         rec.replay = replay_text.as_deref().filter(|_| rec.team.is_empty()).map(replay::key_of);
         // defi du jour : chaque partie d'au moins 3 min (mort ou victoire) est envoyee, la meilleure compte
@@ -1786,6 +1801,7 @@ impl Game {
             mods: (!o.demo || o.replay_out.is_some()).then(|| self.world.mods.clone()),
             locked: self.world.locked_weapons.clone(),
             view: [self.rec_view.x, self.rec_view.y],
+            fixed_zones: self.world.fixed_zones,
             relics: self.active_relics().iter().map(|r| r.id.clone()).collect(),
             fallback: self.fallback,
             god: self.opts.god,
@@ -1903,9 +1919,9 @@ impl Game {
         shop::title_music(&self.meta, &self.profile).map(str::to_string).unwrap_or_else(|| self.audio_cfg.menu_music.clone())
     }
 
-    fn make_world(content: &Content, opts: &Options, view: Vec2) -> World {
+    fn make_world(content: &Content, opts: &Options) -> World {
         let mut w = World::new(content.clone(), &opts.character, &opts.map, opts.seed);
-        w.view_half = spawn_half(view);
+        w.view_half = SIM_HALF;
         if opts.start_time > 0.0 {
             w.skip_to(opts.start_time);
         }
@@ -1965,7 +1981,7 @@ impl Game {
                 .collect();
             for i in 0..n {
                 let k = kinds[i as usize % kinds.len()];
-                let p = w.player.pos + w.rng.dir() * w.rng.range(40.0, view.length() * 0.5);
+                let p = w.player.pos + w.rng.dir() * w.rng.range(40.0, SIM_HALF.length());
                 w.spawn_enemy(k, p);
             }
         }
@@ -2017,7 +2033,7 @@ impl Game {
         self.run_chests = 0;
         self.thunder = None;
         ctx.audio.stop_ambience(0.5);
-        self.world = Self::make_world(&self.content, &self.opts, ctx.view);
+        self.world = Self::make_world(&self.content, &self.opts);
         self.fallback = None;
         // nouvelle partie : directement au zoom choisi
         self.zoom = ZOOMS[self.settings.zoom as usize % ZOOMS.len()];
@@ -2032,6 +2048,7 @@ impl Game {
         self.start_recording();
         if let Some(w) = &self.watch {
             self.world.view_half = Vec2::new(w.rep.view[0], w.rep.view[1]);
+            self.world.fixed_zones = w.rep.fixed_zones;
             self.fallback = w.rep.fallback;
             // rien de la partie regardee ne compte pour le spectateur
             self.run_open = false;
@@ -2190,6 +2207,10 @@ impl Game {
             if let Some(n) = w.npcs.first() {
                 target = Some((0.0, n.pos - me));
             }
+        }
+        // boss final vaincu : sort par le portail (essais jusqu'a l'ecran de victoire)
+        if let Some(p) = w.portal {
+            target = Some((0.0, p - me));
         }
         self.bench_angle += DT * 0.35;
         let wander = Vec2::from_angle(self.bench_angle) * 0.35;
@@ -3191,7 +3212,7 @@ impl Game {
             }
             hub::Input::Go if self.coop.is_some() => {
                 self.sfx(ctx, "confirm");
-                self.coop_set_ready(ctx);
+                self.coop_set_ready();
                 return Some(State::Lobby { sel: 0 });
             }
             hub::Input::Go => {
@@ -4077,6 +4098,7 @@ impl Game {
             bk: rec.boss.map(|b| b.0),
             bt: rec.boss.map(|b| b.1),
             fast: rec.boss.map(|b| b.2),
+            falls: rec.falls,
             title: if rec.team.is_empty() { self.profile.title } else { 0 },
             players: rec.team.len().max(1),
             team: rec.team.clone(),
@@ -6461,6 +6483,10 @@ impl Game {
             let f = atlas.frame(anim, t);
             let es = self.vis.enemy_scale[k];
             let mut prm = Params::default().flip(flip);
+            let fade = ((w.ticks.saturating_sub(h.born[i])) as f32 / ENEMY_FADE).min(1.0);
+            if fade < 1.0 {
+                prm = prm.color([1.0, 1.0, 1.0, fade]);
+            }
             let hurt = h.hurt[i];
             if windup {
                 // annonce d'attaque : tremble et clignote
@@ -7096,7 +7122,7 @@ impl Game {
                     daily_intro::draw(list, ctx, lang, &self.content, &self.meta, &d.rules, &self.opts.character, &self.world.map_id, *t, *sel);
                 }
             }
-            State::Dead { t, sel } => menus::draw_dead(list, ctx, &self.world, &self.vis, lang, *t, *sel, self.last_score, self.last_banked),
+            State::Dead { t, sel } => menus::draw_dead(list, ctx, &self.world, &self.vis, lang, *t, *sel, self.last_score, self.last_parts.as_ref(), self.last_banked),
             State::Victory { t, sel } => {
                 let items = stages::victory_items(self.next_stage().is_some());
                 let mut notes = Vec::new();
@@ -7117,7 +7143,7 @@ impl Game {
                     let key = if new_chars.len() > 1 { "ui.new_characters" } else { "ui.new_character" };
                     notes.push(lang.get(key).replace("{s}", &new_chars.join(", ")));
                 }
-                stages::draw_victory(list, ctx, &self.world, lang, *t, *sel, &items, self.last_banked, self.last_score, &notes);
+                stages::draw_victory(list, ctx, &self.world, lang, *t, *sel, &items, self.last_banked, self.last_score, self.last_parts.as_ref(), &notes);
             }
             State::CharSelect { .. }
             | State::SkinBuy { .. }
@@ -7318,11 +7344,11 @@ impl Game {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
                     let ids = chars::visible(&self.content, &self.lang, *page, &self.char_query);
                     let browse = self.skin_browse.as_ref().filter(|b| ids.get(*sel) == Some(&b.0)).map(|b| b.1);
-                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, self.char_lock), self.menu_t, browse, &self.char_query);
+                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, self.char_lock), (self.menu_t, self.menu_t - self.char_turn.2), browse, &self.char_query);
                 }
                 State::SkinBuy { page, sel, skin, ans } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, true), self.menu_t, Some(*skin), &self.char_query);
+                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, true), (self.menu_t, self.menu_t - self.char_turn.2), Some(*skin), &self.char_query);
                     let ids = chars::visible(&self.content, &self.lang, *page, &self.char_query);
                     let q = fairy_tip::question(ctx, &self.skin_question(&ids[*sel], *skin));
                     q.draw(list, ctx, &white, [self.lang.get("ui.skin_no"), self.lang.get("ui.skin_yes")], *ans);
@@ -7438,6 +7464,11 @@ impl GameTrait for Game {
         }
         let nav = self.nav.read(ctx, &self.bindings, dt);
         self.menu_t += dt;
+        if let State::CharSelect { page, sel } | State::SkinBuy { page, sel, .. } = self.state {
+            if (page, sel) != (self.char_turn.0, self.char_turn.1) {
+                self.char_turn = (page, sel, self.menu_t);
+            }
+        }
         self.poll_updates();
         self.juice.lite = crate::settings::reduced(ctx.perf);
         self.juice.no_numbers = ctx.perf > 0;
@@ -7490,10 +7521,6 @@ impl GameTrait for Game {
         self.rupee_chain_t -= dt * ctx.time_scale;
         if self.rupee_chain_t <= 0.0 {
             self.rupee_chain = 0;
-        }
-        // coop : la taille d'ecran de la partie est commune (lancement)
-        if !self.coop_run() && self.watch.is_none() {
-            self.world.view_half = spawn_half(ctx.view);
         }
 
         // bip de vie basse facon ALttP

@@ -26,6 +26,8 @@ pub struct BuildView {
     pub detail: String,
     /// Texte des Sceaux (vide : inconnus).
     pub seals: String,
+    /// 1.2.3 : detail du score (`scores::parts_line` ; vide : inconnu, parties precedentes).
+    pub parts: String,
     pub build: Option<Build>,
     /// « Mes parties » : la partie peut etre publiee (bouton Publier).
     pub publish: bool,
@@ -169,6 +171,10 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
     }
     if !v.seals.is_empty() {
         text(list, main, &v.seals, Vec2::new(x, y), 1.0, rgb(255, 214, 160), Align::Left);
+        y += 12.0;
+    }
+    for line in wrap(main, &v.parts, w, 1.0) {
+        text(list, main, &line, Vec2::new(x, y), 1.0, GOLD, Align::Left);
         y += 12.0;
     }
     y += 6.0;

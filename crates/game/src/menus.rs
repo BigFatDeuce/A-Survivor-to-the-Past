@@ -2056,7 +2056,7 @@ pub fn input_options(nav: &NavIn, view: Vec2, sel: &mut usize, value_w: impl Fn(
 
 /// `score` : score de la partie et record du stage.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, t: f32, sel: usize, score: Option<(u64, bool)>, banked: u64) {
+pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, t: f32, sel: usize, score: Option<(u64, bool)>, parts: Option<&crate::profile::ScoreParts>, banked: u64) {
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     dim(list, vis, view, [0.1, 0.0, 0.02, 0.72]);
@@ -2095,6 +2095,12 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
             ny += 16.0;
         }
         ny += 18.0;
+        if let Some(p) = parts {
+            for line in crate::hud::wrap(main, &crate::scores::parts_line(lang, p), view.x - 40.0, 1.0) {
+                text(list, main, &line, Vec2::new(view.x * 0.5, ny - 4.0), 1.0, SOFT, Align::Center);
+                ny += 13.0;
+            }
+        }
     }
     // armes et objets de la partie
     let atlas = &ctx.atlas;

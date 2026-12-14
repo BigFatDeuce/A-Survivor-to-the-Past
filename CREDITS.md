@@ -70,7 +70,9 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Sea Zora (A Link to the Past-style) | Sea Zora | Toni |
 | Among Us Crewmate (A Link to the Past-style) | Crewmate and its colors | Spikira |
 | Sage Medallions (Ocarina of Time-style) | Seal icons (challenges) | not stated (signed with a monogram) |
-| Sheik (Ocarina of Time sprites) | Sheik | Oldskoolmario (back and side poses drawn for this game in the same palette) |
+| Sheik (Minish Cap-style) | Sheik (since 1.2.3) | JoshR_691 |
+| Link (Ocarina of Time, adult) | Adult Link | Oldskoolmario |
+| Sheik (Ocarina of Time sprites) | Sheik until 1.2.2 | Oldskoolmario (back and side poses drawn for this game in the same palette) |
 | Mario (Link's Awakening-style) | Mario | AquariusAlexx |
 | Luxo Jr. (Pixar, frames supplied by the game's author) | Luxo Jr. (north run animated and frames fixed by `research/tools/gen_luxo.py`) | not stated |
 | Skull Kid (A Link to the Past-style) | Skull Kid | Bad Ass Bill |
@@ -91,7 +93,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 
 ## Project files
 
-- `assets/source/Derived - *.png`: frames cut out of the sheets above and repacked by `research/tools/gen_chars.py`, `research/tools/gen_chars_v061.py` and `research/tools/gen_chars_v062.py`, so the walk cycles line up, item icons cut by `research/tools/gen_items_v062.py`, and the Frozen Lake props (ice floes and stakes cut out of the Dark World map, water removed) by `research/tools/gen_ice_props_v062.py`. The Flute bird, the Cucco and the Flute icon are cut by `research/tools/gen_flute.py` (Link removed from under the bird, the black box around the icon removed). The pixels are unchanged, with these exceptions: the Crewmate colors other than red are palette swaps using the colors of the original game; the shadows drawn under Sheik and Simon Belmont are removed (the game draws its own); the blue lantern and Vaati's Jar icons are hue shifts of the lantern and Gust Jar; Sheik's back and side poses are new drawings, added to a copy of the sheet (`assets/source/Custom - Sheik (Oldskoolmario, back and side added).png`).
+- `assets/source/Derived - *.png`: frames cut out of the sheets above and repacked by `research/tools/gen_chars.py`, `research/tools/gen_chars_v061.py`, `research/tools/gen_chars_v062.py` and `research/tools/gen_chars_v123.py`, so the walk cycles line up, item icons cut by `research/tools/gen_items_v062.py`, and the Frozen Lake props (ice floes and stakes cut out of the Dark World map, water removed) by `research/tools/gen_ice_props_v062.py`. The Flute bird, the Cucco and the Flute icon are cut by `research/tools/gen_flute.py` (Link removed from under the bird, the black box around the icon removed). The pixels are unchanged, with these exceptions: the Crewmate colors other than red are palette swaps using the colors of the original game; the shadows drawn under Sheik and Simon Belmont are removed (the game draws its own); the blue lantern and Vaati's Jar icons are hue shifts of the lantern and Gust Jar; Sheik's back and side poses are new drawings, added to a copy of the sheet (`assets/source/Custom - Sheik (Oldskoolmario, back and side added).png`).
 - Wardrobe outfits made by `research/tools/gen_wardrobe_v064.py` (`assets/source/Derived - <outfit>.png`): the drawings are the work of the authors credited above for each character (NES Link: Mister Mike; Toon Link: Oldskoolmario; Mario: AquariusAlexx; Shy Guy: yesilovenachos; Sonic: Ragnarockerbunny and Blueblur64); only the colors were changed for this game (green NES tunic, red and blue Toon Link, Mario in Luigi's colors, blue / green / yellow Shy Guy, Super Sonic). The NES Link red ring outfit and Bunny Link use the sheets' own colors.
 - The stage props, title screen background and logo were prepared for this project from Nintendo artwork.
 - The atlas in `assets/gen/` is built from all of the above by `tools/forge`.

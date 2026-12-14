@@ -68,6 +68,30 @@ fn team_label(name: &str) -> String {
 pub const TEAM_SEP: &str = " + ";
 
 /// Score lisible : chiffres groupes par trois (« 12 345 »).
+/// Detail d'un score en une ligne : « Ennemis 12 340 + temps 5 400 + boss 2 000 + victoire 5 000,
+/// vitesse +46 %, x2.50 » (bonus et multiplicateur seulement s'ils comptent).
+pub fn parts_line(lang: &Lang, p: &crate::profile::ScoreParts) -> String {
+    let mut s = lang
+        .get("ui.score_parts")
+        .replace("{k}", &fmt_score(p.kills))
+        .replace("{t}", &fmt_score(p.time))
+        .replace("{b}", &fmt_score(p.bosses))
+        .replace("{v}", &fmt_score(p.won));
+    if p.fast > 0 {
+        s += ", ";
+        s += &lang.get("ui.score_fast").replace("{n}", &p.fast.to_string());
+    }
+    if (p.mult - 1.0).abs() > 0.001 {
+        s += &format!(", x{:.2}", p.mult);
+    }
+    // ajoute apres le multiplicateur
+    if p.clean > 0 {
+        s += ", ";
+        s += &lang.get("ui.score_clean").replace("{n}", &fmt_score(p.clean));
+    }
+    s
+}
+
 pub fn fmt_score(n: u64) -> String {
     let s = n.to_string();
     let mut out = String::new();
@@ -139,7 +163,7 @@ impl View<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn detail(&self, character: &str, time: f32, kills: u32, level: Option<u32>, difficulty: usize, won: bool, seals: Option<&[String]>) -> String {
+    fn detail(&self, character: &str, time: f32, kills: u32, level: Option<u32>, difficulty: usize, won: bool, seals: Option<&[String]>, falls: Option<u32>) -> String {
         let mut s = self
             .lang
             .get("ui.score_detail")
@@ -158,17 +182,26 @@ impl View<'_> {
         if won {
             s.push_str(&format!(" - {}", self.lang.get("ui.score_won")));
         }
+        // 1.2.3 : chutes (inconnues avant : rien)
+        if let Some(f) = falls {
+            let t = match f {
+                0 => self.lang.get("ui.falls_0").to_string(),
+                1 => self.lang.get("ui.falls_1").to_string(),
+                n => self.lang.get("ui.falls_n").replace("{n}", &n.to_string()),
+            };
+            s.push_str(&format!(" - {t}"));
+        }
         s
     }
 
     fn record_detail(&self, r: &ScoreRecord) -> String {
-        let d = self.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won, r.seals.as_deref());
+        let d = self.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won, r.seals.as_deref(), r.falls);
         self.with_team(&r.team.join(TEAM_SEP), d)
     }
 
     /// `seals` : ceux de la partie, ou ceux du defi du jour (les memes pour tous).
     fn entry_detail(&self, e: &Entry, seals: Option<&[String]>) -> String {
-        let d = self.with_team(&e.name, self.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, seals.or(e.seals.as_deref())));
+        let d = self.with_team(&e.name, self.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, seals.or(e.seals.as_deref()), e.falls));
         match self.titles.get((e.title as usize).wrapping_sub(1)) {
             Some(t) => format!("{} - {d}", crate::shop::titled_name(e.title, t)),
             None => d,
@@ -360,8 +393,13 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         name,
         score: r.score,
         character: r.character.clone(),
-        detail: v.with_team(&r.team.join(TEAM_SEP), v.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won, None)),
+        detail: v.with_team(&r.team.join(TEAM_SEP), v.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won, None, r.falls)),
         seals: seals_text(l, r.seals.as_deref()),
+        // recalcule ; seulement s'il redonne le score (parties d'anciennes formules : rien)
+        parts: Some(crate::profile::score_parts(r.kills, r.time, r.bosses, r.won, r.mult, r.kw, r.boss, r.falls, r.difficulty))
+            .filter(|p| p.total() == r.score)
+            .map(|p| parts_line(l, &p))
+            .unwrap_or_default(),
         build: r.build.clone(),
         publish,
         replay: r.replay.clone().map(crate::replay::Source::Local),
@@ -397,8 +435,9 @@ pub fn entry_view(v: &View, e: &Entry, seals: Option<&[String]>) -> crate::build
         name: crate::shop::titled_name(e.title, &team_label(&e.name)),
         score: e.score,
         character: e.character.clone(),
-        detail: v.with_team(&e.name, v.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, None)),
+        detail: v.with_team(&e.name, v.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, None, e.falls)),
         seals: crate::buildview::seals_text(v.lang, seals.or(e.seals.as_deref())),
+        parts: e.parts.as_ref().map(|p| parts_line(v.lang, p)).unwrap_or_default(),
         build: e.build.clone(),
         publish: false,
         replay: e.replay.clone().map(crate::replay::Source::Online),

@@ -5,7 +5,7 @@ T_MORE = {
     "de": dict(
         file="Handbuch",
         booklet="SPIELANLEITUNG",
-        cover_note="Inoffizielles, kostenloses und nicht kommerzielles Fan-Spiel",
+        cover_note="Inoffizielles, kostenloses und nicht kommerzielles Fan-Spiel",
         notice_h="Vor dem Spielen",
         notice=[
             "Danke, dass du dich für **A Survivor to the Past** entschieden hast. Dieses Heft erklärt alles, was du "
@@ -14,7 +14,7 @@ T_MORE = {
             "**A Survivor to the Past** ist ein **inoffizielles**, kostenloses und nicht kommerzielles Fan-Spiel, von "
             "Fans zum Spaß gemacht. Es wird von Nintendo weder produziert noch genehmigt oder unterstützt. *The Legend "
             "of Zelda* und *A Link to the Past* sind Marken von Nintendo; die originalen Sprites, Musik und Klänge "
-            "gehören Nintendo. Die Autoren der Sprite-Sheets werden in der Datei CREDITS.md genannt.",
+            "gehören Nintendo. Die Autoren der Sprite-Sheets werden in der Datei CREDITS.md genannt.",
         ],
         needs_h="Was du brauchst",
         needs=[
@@ -159,10 +159,10 @@ T_MORE = {
             ("rupee", "**Rubin** (grün, blau oder rot): Erfahrung und Rubine für die Bank."),
             ("heart", "**Herz**: stellt etwas Leben wieder her."),
             ("fairy", "**Fee**: stellt dein ganzes Leben wieder her."),
-            ("magnet", "**Käfernetz**: zieht alle Rubine auf dem Bildschirm an."),
-            ("medallion", "**Eispfeil**: friert die Gegner auf dem Bildschirm ein."),
+            ("magnet", "**Käfernetz**: zieht alle fallengelassenen Rubine an, wo sie auch sind."),
+            ("medallion", "**Eispfeil**: friert alle Gegner ein (Bosse nur kurz)."),
             ("star", "**Stern**: 10 Sekunden unbesiegbar, und jeder berührte Gegner erleidet 100 Schaden."),
-            ("bomb", "**Bob-omb** (selten): sprengt alle Gegner auf dem Bildschirm weg."),
+            ("bomb", "**Bob-omb** (selten): sprengt alle Gegner weg, wo sie auch sind (außer Bossen und Champions)."),
         ],
         drops_note="Büsche, Krüge und andere Dekoration gehen kaputt und verbergen manchmal Rubine, Herzen, Feen, Eispfeile oder Sterne.",
         shots_h="Gegnerische Schüsse",
@@ -202,7 +202,7 @@ T_MORE = {
         evos_cols=("Waffe", "Gegenstand", "Evolution"),
         ch_chars="6. Figuren",
         chars_intro="Jede Figur hat Stärken, Schwächen und eine Startwaffe. Die anderen schaltest du beim Spielen frei. "
-                    "Hier sind 20 der 376 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
+                    "Hier sind 20 der 377 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
                     "Randomizer sind nach Universum sortiert (Links / Rechts auf dem Namen des Universums, über dem "
                     "Raster): einige werden durch Leistungen freigeschaltet, die übrigen im Laden gekauft (Reiter "
                     "Figuren), wie die Gruppe aus *Clair Obscur: Expedition 33*. "
@@ -253,7 +253,8 @@ T_MORE = {
             "**10 Punkte** pro besiegtem Gegner, **10 Punkte** pro überlebter Sekunde, **1.000 Punkte** pro Boss und "
             "**5.000 Punkte** für einen Sieg, alles multipliziert mit dem **Schwierigkeitsgrad** und den aktiven "
             "**Siegeln Ganons**.",
-            "Sobald der **Endboss** erscheint, zählen besiegte Gegner und Zeit nicht mehr: wer ihn schnell besiegt, erhält einen **Bonus** von +50 % unter 5 Sekunden, 4 % weniger je 5 Sekunden, nichts mehr nach 1 Minute.",
+            "Sobald der **Endboss** erscheint, zählen besiegte Gegner und Zeit nicht mehr: wer ihn schnell besiegt, erhält einen **Bonus** von +100 % unter 5 Sekunden, 8 % weniger je 5 Sekunden, nichts mehr nach 1 Minute.",
+            "Ein **Sieg ohne Sturz** bringt am Ende **50 000** Punkte auf Leicht, **100 000** auf Normal, **150 000** auf Schwer und **250 000** auf Held; mit nur einem Sturz (von einer Fee gerettet): **20 000**, **40 000**, **60 000** und **100 000**. Siegel ändern diesen Bonus nicht. Die Bilanz am Ende und das Fenster jeder Runde in den Ranglisten schlüsseln den Punktestand auf, die Ranglisten zeigen die Stürze.",
             "Multiplikator: x0,6 auf Leicht, x1 auf Normal, x1,6 auf Schwer, x2,5 auf Held; jedes Siegel fügt +0,4 bis "
             "+0,6 hinzu (bis x8,75 auf Held mit allen fünf Siegeln). Gesparte Rubine folgen derselben Idee: Leicht "
             "bringt nie mehr als Normal, und jedes Siegel bringt mehr.",
@@ -281,7 +282,7 @@ T_MORE = {
             "Schwierigkeit). Es werden keine persönlichen Daten verlangt. Die Bestenliste wird nur kontaktiert, wenn du "
             "die Reiter Welt oder Tagesaufgabe öffnest oder einen Lauf veröffentlichst.",
             "Ein Koop-Lauf wird unter den Namen des ganzen Teams veröffentlicht; jeder Spieler des Teams kann ihn einmal "
-            "senden.",
+            "senden.",
         ],
         ch_bestiary="10. Bestiarium von Hyrule",
         bestiary_intro="Die Kreaturen, denen du begegnen wirst. Trau den Zahlen nicht zu sehr: Schwierigkeit und Siegel "
@@ -315,7 +316,7 @@ T_MORE = {
     "es": dict(
         file="Manual",
         booklet="MANUAL DE INSTRUCCIONES",
-        cover_note="Fan game no oficial, gratuito y sin fines comerciales",
+        cover_note="Fan game no oficial, gratuito y sin fines comerciales",
         notice_h="Antes de jugar",
         notice=[
             "Gracias por elegir **A Survivor to the Past**. Este manual explica todo lo que necesitas saber para "
@@ -323,7 +324,7 @@ T_MORE = {
             "**A Survivor to the Past** es un fan game **no oficial**, gratuito y sin fines comerciales, hecho por fans "
             "por diversión. No está producido, aprobado ni respaldado por Nintendo. *The Legend of Zelda* y *A Link to "
             "the Past* son marcas de Nintendo; los sprites, la música y los sonidos originales le pertenecen. Los "
-            "autores de las hojas de sprites aparecen en el archivo CREDITS.md.",
+            "autores de las hojas de sprites aparecen en el archivo CREDITS.md.",
         ],
         needs_h="Lo que necesitas",
         needs=[
@@ -466,10 +467,10 @@ T_MORE = {
             ("rupee", "**Rupia** (verde, azul o roja): experiencia y rupias para el banco."),
             ("heart", "**Corazón**: recupera un poco de vida."),
             ("fairy", "**Hada**: recupera toda tu vida."),
-            ("magnet", "**Red cazabichos**: atrae todas las rupias de la pantalla."),
-            ("medallion", "**Flecha de hielo**: congela a los enemigos de la pantalla."),
+            ("magnet", "**Red cazabichos**: atrae todas las rupias caídas, estén donde estén."),
+            ("medallion", "**Flecha de hielo**: congela a todos los enemigos (a los jefes solo un instante)."),
             ("star", "**Estrella**: 10 segundos de invencibilidad, y cada enemigo que tocas recibe 100 de daño."),
-            ("bomb", "**Bob-omb** (rara): hace volar a todos los enemigos de la pantalla."),
+            ("bomb", "**Bob-omb** (rara): hace volar a todos los enemigos, estén donde estén (salvo jefes y campeones)."),
         ],
         drops_note="Arbustos, jarrones y otros decorados se rompen y a veces esconden rupias, corazones, hadas, flechas de hielo o estrellas.",
         shots_h="Disparos enemigos",
@@ -509,7 +510,7 @@ T_MORE = {
         evos_cols=("Arma", "Objeto", "Evolución"),
         ch_chars="6. Personajes",
         chars_intro="Cada personaje tiene puntos fuertes, puntos débiles y un arma inicial. Los demás se desbloquean "
-                    "jugando. Aquí tienes 20 de los 376 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
+                    "jugando. Aquí tienes 20 de los 377 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
                     "Randomizer, están ordenados por universo (Izquierda / Derecha sobre el nombre del universo, encima de "
                     "la cuadrícula): algunos se desbloquean con hazañas, el resto se compra en la tienda (pestaña "
                     "Personajes), como el grupo de *Clair Obscur: Expedition 33*. Cada día, la página **Se busca** de "
@@ -558,7 +559,8 @@ T_MORE = {
             "Cada partida, ganada o perdida, recibe una puntuación:",
             "**10 puntos** por enemigo derrotado, **10 puntos** por segundo sobrevivido, **1.000 puntos** por jefe y "
             "**5.000 puntos** por una victoria, todo multiplicado por la **dificultad** y los **Sellos de Ganon** activos.",
-            "Cuando aparece el **jefe final**, los enemigos derrotados y el tiempo dejan de contar: vencerlo rápido da un **bono** de +50 % en menos de 5 segundos, 4 % menos cada 5 segundos, nada después de 1 minuto.",
+            "Cuando aparece el **jefe final**, los enemigos derrotados y el tiempo dejan de contar: vencerlo rápido da un **bono** de +100 % en menos de 5 segundos, 8 % menos cada 5 segundos, nada después de 1 minuto.",
+            "Una **victoria sin caídas** suma al final **50 000** puntos en Fácil, **100 000** en Normal, **150 000** en Difícil y **250 000** en Héroe; con una sola caída (salvado por un hada): **20 000**, **40 000**, **60 000** y **100 000**. Los Sellos no cambian este bono. El resumen final y la ventana de cada partida en las clasificaciones desglosan la puntuación, y las clasificaciones muestran las caídas.",
             "Multiplicador: x0,6 en Fácil, x1 en Normal, x1,6 en Difícil, x2,5 en Héroe; cada Sello añade de +0,4 a "
             "+0,6 (hasta x8,75 en Héroe con los cinco Sellos). Las rupias ahorradas siguen la misma idea: Fácil nunca da "
             "más que Normal, y cada Sello da más.",
@@ -586,7 +588,7 @@ T_MORE = {
             "personaje, dificultad). No se piden datos personales. La clasificación solo se contacta cuando abres las "
             "pestañas Mundo o Reto del día, o publicas una partida.",
             "Una partida cooperativa se publica con los nombres de todo el equipo; cualquier jugador del equipo puede "
-            "enviarla, una vez.",
+            "enviarla, una vez.",
         ],
         ch_bestiary="10. Bestiario de Hyrule",
         bestiary_intro="Las criaturas que encontrarás. No te fíes demasiado de los números: la dificultad y los Sellos las "
@@ -620,7 +622,7 @@ T_MORE = {
     "it": dict(
         file="Manuale",
         booklet="LIBRETTO DI ISTRUZIONI",
-        cover_note="Fan game non ufficiale, gratuito e non commerciale",
+        cover_note="Fan game non ufficiale, gratuito e non commerciale",
         notice_h="Prima di giocare",
         notice=[
             "Grazie per aver scelto **A Survivor to the Past**. Questo libretto spiega tutto ciò che serve per "
@@ -629,7 +631,7 @@ T_MORE = {
             "**A Survivor to the Past** è un fan game **non ufficiale**, gratuito e non commerciale, fatto da fan per "
             "divertimento. Non è prodotto, approvato né sostenuto da Nintendo. *The Legend of Zelda* e *A Link to the "
             "Past* sono marchi di Nintendo; gli sprite, le musiche e i suoni originali le appartengono. Gli autori dei "
-            "fogli di sprite sono citati nel file CREDITS.md.",
+            "fogli di sprite sono citati nel file CREDITS.md.",
         ],
         needs_h="Cosa ti serve",
         needs=[
@@ -772,10 +774,10 @@ T_MORE = {
             ("rupee", "**Rupia** (verde, blu o rossa): esperienza e rupie per la banca."),
             ("heart", "**Cuore**: ridà un po' di vita."),
             ("fairy", "**Fata**: ridà tutta la vita."),
-            ("magnet", "**Retino**: attira tutte le rupie sullo schermo."),
-            ("medallion", "**Freccia di ghiaccio**: congela i nemici sullo schermo."),
+            ("magnet", "**Retino**: attira tutte le rupie cadute, ovunque siano."),
+            ("medallion", "**Freccia di ghiaccio**: congela tutti i nemici (i boss solo per un istante)."),
             ("star", "**Stella**: 10 secondi di invincibilità, e ogni nemico toccato subisce 100 danni."),
-            ("bomb", "**Bob-omba** (rara): spazza via tutti i nemici sullo schermo."),
+            ("bomb", "**Bob-omba** (rara): spazza via tutti i nemici, ovunque siano (tranne boss e campioni)."),
         ],
         drops_note="Cespugli, vasi e altre decorazioni si rompono e a volte nascondono rupie, cuori, fate, frecce di ghiaccio o stelle.",
         shots_h="Colpi nemici",
@@ -815,7 +817,7 @@ T_MORE = {
         evos_cols=("Arma", "Oggetto", "Evoluzione"),
         ch_chars="6. Personaggi",
         chars_intro="Ogni personaggio ha punti di forza, punti deboli e un'arma iniziale. Gli altri si sbloccano giocando. "
-                    "Ecco 20 dei 376 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
+                    "Ecco 20 dei 377 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
                     "ordinati per universo (Sinistra / Destra sul nome dell'universo, sopra la griglia): alcuni si "
                     "sbloccano con delle imprese, gli altri si comprano nel negozio (scheda Personaggi), come il gruppo "
                     "di *Clair Obscur: Expedition 33*. Ogni giorno la pagina **Ricercati** della griglia indica i 5 "
@@ -864,7 +866,8 @@ T_MORE = {
             "Ogni partita, vinta o persa, riceve un punteggio:",
             "**10 punti** per nemico sconfitto, **10 punti** per secondo di sopravvivenza, **1.000 punti** per boss e "
             "**5.000 punti** per una vittoria, il tutto moltiplicato per la **difficoltà** e i **Sigilli di Ganon** attivi.",
-            "Quando appare il **boss finale**, i nemici sconfitti e il tempo non contano più: batterlo in fretta dà un **bonus** del +50 % sotto i 5 secondi, il 4 % in meno ogni 5 secondi, niente dopo 1 minuto.",
+            "Quando appare il **boss finale**, i nemici sconfitti e il tempo non contano più: batterlo in fretta dà un **bonus** del +100 % sotto i 5 secondi, l'8 % in meno ogni 5 secondi, niente dopo 1 minuto.",
+            "Una **vittoria senza cadute** aggiunge alla fine **50 000** punti a Facile, **100 000** a Normale, **150 000** a Difficile e **250 000** a Eroe; con una sola caduta (salvati da una fata): **20 000**, **40 000**, **60 000** e **100 000**. I Sigilli non cambiano questo bonus. Il riepilogo finale e la finestra di ogni partita nelle classifiche scompongono il punteggio, e le classifiche mostrano le cadute.",
             "Moltiplicatore: x0,6 in Facile, x1 in Normale, x1,6 in Difficile, x2,5 in Eroe; ogni Sigillo aggiunge da "
             "+0,4 a +0,6 (fino a x8,75 in Eroe con tutti e cinque i Sigilli). Le rupie messe da parte seguono la "
             "stessa idea: Facile non dà mai più di Normale, e ogni Sigillo dà di più.",
@@ -892,7 +895,7 @@ T_MORE = {
             "personaggio, difficoltà). Non vengono chiesti dati personali. La classifica viene contattata solo quando "
             "apri le schede Mondo o Sfida del giorno, o pubblichi una partita.",
             "Una partita in cooperativa viene pubblicata con i nomi di tutta la squadra; qualsiasi giocatore della "
-            "squadra può inviarla, una volta.",
+            "squadra può inviarla, una volta.",
         ],
         ch_bestiary="10. Bestiario di Hyrule",
         bestiary_intro="Le creature che incontrerai. Non fidarti troppo dei numeri: difficoltà e Sigilli le rendono più "
@@ -926,7 +929,7 @@ T_MORE = {
     "pt": dict(
         file="Manual",
         booklet="MANUAL DE INSTRUÇÕES",
-        cover_note="Fan game não oficial, gratuito e sem fins comerciais",
+        cover_note="Fan game não oficial, gratuito e sem fins comerciais",
         notice_h="Antes de jogar",
         notice=[
             "Obrigado por escolher **A Survivor to the Past**. Este manual explica tudo o que você precisa saber para "
@@ -934,7 +937,7 @@ T_MORE = {
             "**A Survivor to the Past** é um fan game **não oficial**, gratuito e sem fins comerciais, feito por fãs por "
             "diversão. Ele não é produzido, aprovado nem apoiado pela Nintendo. *The Legend of Zelda* e *A Link to the "
             "Past* são marcas da Nintendo; os sprites, músicas e sons originais pertencem a ela. Os autores das folhas "
-            "de sprites estão creditados no arquivo CREDITS.md.",
+            "de sprites estão creditados no arquivo CREDITS.md.",
         ],
         needs_h="O que você precisa",
         needs=[
@@ -1077,10 +1080,10 @@ T_MORE = {
             ("rupee", "**Rupia** (verde, azul ou vermelha): experiência e rupias para o banco."),
             ("heart", "**Coração**: recupera um pouco de vida."),
             ("fairy", "**Fada**: recupera toda a sua vida."),
-            ("magnet", "**Rede de insetos**: puxa todas as rupias da tela."),
-            ("medallion", "**Flecha de gelo**: congela os inimigos da tela."),
+            ("magnet", "**Rede de insetos**: puxa todas as rupias caídas, onde quer que estejam."),
+            ("medallion", "**Flecha de gelo**: congela todos os inimigos (os chefes só por um instante)."),
             ("star", "**Estrela**: 10 segundos de invencibilidade, e cada inimigo tocado sofre 100 de dano."),
-            ("bomb", "**Bob-omb** (raro): explode todos os inimigos da tela."),
+            ("bomb", "**Bob-omb** (raro): explode todos os inimigos, onde quer que estejam (exceto chefes e campeões)."),
         ],
         drops_note="Arbustos, vasos e outros cenários quebram e às vezes escondem rupias, corações, fadas, flechas de gelo ou estrelas.",
         shots_h="Tiros inimigos",
@@ -1120,7 +1123,7 @@ T_MORE = {
         evos_cols=("Arma", "Item", "Evolução"),
         ch_chars="6. Personagens",
         chars_intro="Cada personagem tem pontos fortes, pontos fracos e uma arma inicial. Os outros são desbloqueados "
-                    "jogando. Aqui estão 20 dos 376 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
+                    "jogando. Aqui estão 20 dos 377 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
                     "Randomizer, estão organizados por universo (Esquerda / Direita no nome do universo, acima da grade): "
                     "alguns são desbloqueados por façanhas, o resto é comprado na loja (aba Personagens), como o grupo de "
                     "*Clair Obscur: Expedition 33*. Todo dia, a página **Procurados** da grade aponta os 5 personagens "
@@ -1167,7 +1170,8 @@ T_MORE = {
             "Cada partida, vencida ou perdida, recebe uma pontuação:",
             "**10 pontos** por inimigo derrotado, **10 pontos** por segundo sobrevivido, **1.000 pontos** por chefe e "
             "**5.000 pontos** por vitória, tudo multiplicado pela **dificuldade** e pelos **Selos de Ganon** ativos.",
-            "Quando o **chefe final** aparece, inimigos derrotados e tempo deixam de contar: vencê-lo rápido dá um **bônus** de +50% em menos de 5 segundos, 4% a menos a cada 5 segundos, nada depois de 1 minuto.",
+            "Quando o **chefe final** aparece, inimigos derrotados e tempo deixam de contar: vencê-lo rápido dá um **bônus** de +100% em menos de 5 segundos, 8% a menos a cada 5 segundos, nada depois de 1 minuto.",
+            "Uma **vitória sem quedas** soma no fim **50 000** pontos no Fácil, **100 000** no Normal, **150 000** no Difícil e **250 000** no Herói; com uma só queda (salvo por uma fada): **20 000**, **40 000**, **60 000** e **100 000**. Os Selos não mudam este bônus. O resumo final e a janela de cada partida nas classificações detalham a pontuação, e as classificações mostram as quedas.",
             "Multiplicador: x0,6 no Fácil, x1 no Normal, x1,6 no Difícil, x2,5 no Herói; cada Selo soma de +0,4 a +0,6 "
             "(até x8,75 no Herói com os cinco Selos). As rupias guardadas seguem a mesma ideia: o Fácil nunca rende "
             "mais que o Normal, e cada Selo rende mais.",
@@ -1195,7 +1199,7 @@ T_MORE = {
             "dificuldade). Nenhum dado pessoal é pedido. A classificação só é contatada quando você abre as abas Mundo "
             "ou Desafio do dia, ou publica uma partida.",
             "Uma partida cooperativa é publicada com os nomes de toda a equipe; qualquer jogador da equipe pode enviá-la, "
-            "uma vez.",
+            "uma vez.",
         ],
         ch_bestiary="10. Bestiário de Hyrule",
         bestiary_intro="As criaturas que você vai encontrar. Não confie demais nos números: a dificuldade e os Selos as "
@@ -1229,7 +1233,7 @@ T_MORE = {
     "ja": dict(
         file="Manual",
         booklet="とりあつかい せつめいしょ",
-        cover_note="非公式・無料・非営利のファンゲーム",
+        cover_note="非公式・無料・非営利のファンゲーム",
         notice_h="あそぶ まえに",
         notice=[
             "**A Survivor to the Past** をえらんでくれて、ありがとう。この説明書には、ハイラルの大群を生きのびるために"
@@ -1238,7 +1242,7 @@ T_MORE = {
             "**A Survivor to the Past** は、ファンが楽しみのために作った**非公式**・無料・非営利のファンゲームです。"
             "任天堂が制作・承認・支援したものではありません。*ゼルダの伝説* と *神々のトライフォース* は任天堂の"
             "商標であり、元のスプライト・音楽・効果音は任天堂のものです。スプライトシートの作者は CREDITS.md に"
-            "記載されています。",
+            "記載されています。",
         ],
         needs_h="ひつような もの",
         needs=[
@@ -1374,10 +1378,10 @@ T_MORE = {
             ("rupee", "**ルピー**(緑・青・赤):経験値と、バンクにためるルピー。"),
             ("heart", "**ハート**:体力を少し回復。"),
             ("fairy", "**妖精**:体力を全回復。"),
-            ("magnet", "**むしとりあみ**:画面中のルピーをすべて引きよせる。"),
-            ("medallion", "**こおりの矢**:画面中の敵をこおらせる。"),
+            ("magnet", "**むしとりあみ**:おちているルピーをどこにあってもすべて引きよせる。"),
+            ("medallion", "**こおりの矢**:すべての敵をこおらせる(ボスは一しゅんだけ)。"),
             ("star", "**スター**:10秒間むてきになり、さわった敵に100ダメージ。"),
-            ("bomb", "**ボムへい**(レア):画面中の敵をすべてふきとばす。"),
+            ("bomb", "**ボムへい**(レア):敵をどこにいてもすべてふきとばす(ボスとチャンピオンはのぞく)。"),
         ],
         drops_note="草むら、つぼ、そのほかの飾りはこわれて、ルピー、ハート、妖精、こおりの矢、スターがかくれていることがあります。",
         shots_h="てきの こうげき",
@@ -1413,7 +1417,7 @@ T_MORE = {
         evos_cols=("ぶき", "アイテム", "しんか"),
         ch_chars="6. キャラクター",
         chars_intro="キャラクターには、それぞれ長所、短所、最初の武器があります。ほかのキャラクターは遊ぶうちに解放され"
-                    "ます。ここでは376人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
+                    "ます。ここでは377人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
                     "スプライトから300以上のキャラクターが世界ごとに並んでいます(表の上の世界名で左右)。実績で解放される"
                     "ものもあれば、ショップ(キャラ タブ)で買うものもあります。*Clair Obscur: Expedition 33* の一行も"
                     "そのひとつです。毎日、表の**おたずねもの**ページに、あまり使っていない解放ずみのキャラクター5人が"
@@ -1458,7 +1462,8 @@ T_MORE = {
             "クリアしても負けても、プレイごとにスコアがつきます:",
             "たおした敵1体につき**10点**、生きのびた1秒につき**10点**、ボス1体につき**1,000点**、クリアで**5,000点**。"
             "すべてに**むずかしさ**と、使っている**ガノンの封印**の倍率がかかります。",
-            "**最後のボス**が出たら、たおした敵と時間はもう数えません。ボスを早くたおすと**ボーナス**:5秒未満で+50%、5秒ごとに4%ずつ減り、1分をこえるとなし。",
+            "**最後のボス**が出たら、たおした敵と時間はもう数えません。ボスを早くたおすと**ボーナス**:5秒未満で+100%、5秒ごとに8%ずつ減り、1分をこえるとなし。",
+            "**一度もたおれずに勝つ**と、さいごに やさしい **50 000点**、ふつう **100 000点**、むずかしい **150 000点**、ゆうしゃ **250 000点** がくわわります。たおれたのが1回(妖精にたすけられた)なら **20 000**、**40 000**、**60 000**、**100 000点**。封印はこのボーナスをかえません。さいごのまとめと、ランキングの各プレイのウィンドウで点のうちわけが、ランキングでたおれた回数が見られます。",
             "倍率:やさしい x0.6、ふつう x1、むずかしい x1.6、ゆうしゃ x2.5。封印1つごとに +0.4〜+0.6 (ゆうしゃで"
             "封印5つすべてなら最大 x8.75)。ためるルピーも同じ考え方です:やさしいが ふつうより多くもらえることは"
             "なく、封印はどれも多くもらえます。",
@@ -1483,7 +1488,7 @@ T_MORE = {
             "送られるのは名前とプレイの内容だけです(ステージ、バージョン、スコア、タイム、敵の数、レベル、キャラクター、"
             "むずかしさ)。個人情報はたずねません。ランキングに接続するのは、せかいタブや きょうの チャレンジタブを開いた"
             "ときと、プレイを公開したときだけです。",
-            "きょうりょくプレイは、チーム全員の名前で公開されます。チームのだれでも1回だけ送れます。",
+            "きょうりょくプレイは、チーム全員の名前で公開されます。チームのだれでも1回だけ送れます。",
         ],
         ch_bestiary="10. ハイラル モンスターずかん",
         bestiary_intro="出会うことになるモンスターたち。数字を信じすぎないように:むずかしさと封印で、もっとタフで危険に"

@@ -115,6 +115,7 @@ impl Game {
                 mult: 2.5,
                 kw: Some(3.0),
                 boss: Some((99_999, 540.0, 50)),
+                falls: Some(0),
                 version: "10.20.30".into(),
                 published: k == 1,
                 team: Vec::new(),
@@ -125,6 +126,7 @@ impl Game {
             self.profile.add_score(&first, rec);
         }
         self.last_score = Some((9_876_543, true));
+        self.last_parts = Some(crate::profile::ScoreParts { kills: 1_234_560, time: 5_400, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5 });
         self.slots = (0..profiles::SLOTS)
             .map(|k| {
                 let mut p = Profile::fresh(k, "WWWWWWWWWWWW", k * 3);
@@ -149,6 +151,8 @@ impl Game {
                 seals: Some(all_seals.clone()),
                 build: Some(full.clone()),
                 replay: Some("x".into()),
+                falls: Some(12),
+                parts: Some(crate::profile::ScoreParts { kills: 9_999_990, time: 36_000, bosses: 9_000, won: 5_000, fast: 50, clean: 250_000, mult: 8.75 }),
             })
             .collect();
         let board = online::Board { scores: entries };
@@ -161,7 +165,7 @@ impl Game {
             e.character = team_chars.clone();
         }
         for k in 0..profiles::KEEP_SCORES {
-            let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, version: "10.20.30".into(), published: k == 1, team: team.clone(), seals: None, build: None, replay: None };
+            let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, falls: None, version: "10.20.30".into(), published: k == 1, team: team.clone(), seals: None, build: None, replay: None };
             self.profile.add_score(&first, rec);
         }
         let mut rep = Report::default();

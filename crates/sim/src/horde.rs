@@ -60,6 +60,8 @@ pub struct Horde {
     pub stun: Vec<f32>,
     /// Elite : contour dore, coffre a la mort.
     pub elite: Vec<bool>,
+    /// Pas de la simulation ou l'ennemi est apparu (ou a ete replace devant le joueur) : fondu a l'affichage.
+    pub born: Vec<u64>,
     /// Multiplicateur de degats au contact.
     pub power: Vec<f32>,
     /// Nombre d'ennemis vivants par type.
@@ -106,6 +108,7 @@ impl Horde {
         self.freeze.push(0.0);
         self.stun.push(0.0);
         self.elite.push(false);
+        self.born.push(0);
         self.power.push(1.0);
         self.alive[kind as usize] += 1;
         self.pos.len() - 1
@@ -136,6 +139,7 @@ impl Horde {
         self.freeze.swap_remove(i);
         self.stun.swap_remove(i);
         self.elite.swap_remove(i);
+        self.born.swap_remove(i);
         self.power.swap_remove(i);
     }
 

@@ -169,10 +169,10 @@ T = {
             ("rupee", "**Rubis** vert, bleu ou rouge : expérience, et rubis pour la banque."),
             ("heart", "**Cœur** : rend un peu de vie."),
             ("fairy", "**Fée** : rend toute la vie."),
-            ("magnet", "**Filet à papillons** : attire tous les rubis de l'écran."),
-            ("medallion", "**Flèche de glace** : gèle les ennemis à l'écran."),
+            ("magnet", "**Filet à papillons** : attire tous les rubis tombés, où qu'ils soient."),
+            ("medallion", "**Flèche de glace** : gèle tous les ennemis (les boss un instant)."),
             ("star", "**Étoile** : 10 secondes d'invincibilité, et chaque ennemi touché prend 100 dégâts."),
-            ("bomb", "**Bob-omb** (rare) : souffle tous les ennemis à l'écran."),
+            ("bomb", "**Bob-omb** (rare) : souffle tous les ennemis, où qu'ils soient (sauf les boss et les champions)."),
         ],
         drops_note="Les buissons, pots et autres décors se cassent et cachent parfois rubis, cœurs, fées, flèches de glace ou étoiles.",
         shots_h="Les tirs ennemis",
@@ -214,7 +214,7 @@ T = {
         # 6. Personnages
         ch_chars="6. Les personnages",
         chars_intro="Chaque personnage a ses forces, ses faiblesses et son arme de départ. Les autres se débloquent en jouant. "
-                    "Voici 20 des 376 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
+                    "Voici 20 des 377 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
                     "se rangent par univers (gauche / droite sur le nom de l'univers, en haut de la grille) : certains se "
                     "débloquent par des exploits, les autres s'achètent à la boutique (onglet Personnages), comme "
                     "l'équipe de *Clair Obscur: Expedition 33*. "
@@ -266,7 +266,8 @@ T = {
             "Chaque partie, gagnée ou perdue, reçoit un score :",
             "**10 points** par ennemi vaincu, **10 points** par seconde de survie, **1 000 points** par boss et "
             "**5 000 points** pour une victoire, le tout multiplié par la **difficulté** et les **Sceaux de Ganon** actifs.",
-            "Quand le **boss final** apparaît, les ennemis vaincus et le temps ne comptent plus : le vaincre vite donne un **bonus** de +50 % en moins de 5 secondes, 4 % de moins par tranche de 5 secondes, plus rien après 1 minute.",
+            "Quand le **boss final** apparaît, les ennemis vaincus et le temps ne comptent plus : le vaincre vite donne un **bonus** de +100 % en moins de 5 secondes, 8 % de moins par tranche de 5 secondes, plus rien après 1 minute.",
+            "Une **victoire sans chute** ajoute à la fin **50 000** points en Facile, **100 000** en Normal, **150 000** en Difficile et **250 000** en Héros ; avec une seule chute (relevé par une fée) : **20 000**, **40 000**, **60 000** et **100 000**. Les Sceaux ne changent pas ce bonus. Le bilan de fin de partie et la fenêtre de chaque partie des classements détaillent le score, et les classements montrent les chutes.",
             "Multiplicateur : x0,6 en Facile, x1 en Normal, x1,6 en Difficile, x2,5 en Héros ; chaque Sceau ajoute "
             "de +0,4 à +0,6 (jusqu'à x8,75 en Héros avec les cinq Sceaux). Les rubis gagnés suivent la même idée : "
             "jouer en Facile ne rapporte jamais plus qu'en Normal, et chaque Sceau rapporte plus.",
@@ -479,10 +480,10 @@ T = {
             ("rupee", "**Rupee** (green, blue or red): experience, and rupees for the bank."),
             ("heart", "**Heart**: restores a little life."),
             ("fairy", "**Fairy**: restores all your life."),
-            ("magnet", "**Bug-Catching Net**: pulls every rupee on screen."),
-            ("medallion", "**Ice Arrow**: freezes the enemies on screen."),
+            ("magnet", "**Bug-Catching Net**: pulls every dropped rupee, wherever it is."),
+            ("medallion", "**Ice Arrow**: freezes every enemy (bosses only for a moment)."),
             ("star", "**Star**: 10 seconds of invincibility, and every enemy you touch takes 100 damage."),
-            ("bomb", "**Bob-omb** (rare): blows away every enemy on screen."),
+            ("bomb", "**Bob-omb** (rare): blows away every enemy, wherever it is (except bosses and champions)."),
         ],
         drops_note="Bushes, pots and other scenery break, and sometimes hide rupees, hearts, fairies, ice arrows or stars.",
         shots_h="Enemy shots",
@@ -520,7 +521,7 @@ T = {
         evos_cols=("Weapon", "Item", "Evolution"),
         ch_chars="6. Characters",
         chars_intro="Each character has strengths, weaknesses and a starting weapon. The others unlock as you play. "
-                    "Here are 20 of the 376 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
+                    "Here are 20 of the 377 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
                     "are sorted by universe (left / right on the universe name, above the grid): some unlock through "
                     "feats, the rest are bought in the shop (Characters tab), like the *Clair Obscur: Expedition 33* "
                     "party. Every day, the **Wanted** page of the grid names the 5 unlocked characters you play the "
@@ -565,7 +566,8 @@ T = {
             "Every run, won or lost, gets a score:",
             "**10 points** per enemy defeated, **10 points** per second survived, **1,000 points** per boss and "
             "**5,000 points** for a victory, all multiplied by the **difficulty** and the active **Ganon's Seals**.",
-            "When the **final boss** appears, enemies defeated and time stop counting: beating it fast gives a **bonus** of +50% under 5 seconds, 4% less for every 5 seconds, nothing after 1 minute.",
+            "When the **final boss** appears, enemies defeated and time stop counting: beating it fast gives a **bonus** of +100% under 5 seconds, 8% less for every 5 seconds, nothing after 1 minute.",
+            "A **victory without a fall** adds, at the end, **50,000** points on Easy, **100,000** on Normal, **150,000** on Hard and **250,000** on Hero; with a single fall (saved by a fairy): **20,000**, **40,000**, **60,000** and **100,000**. Seals do not change this bonus. The end-of-run summary and each run's window in the leaderboards break the score down, and the leaderboards show the falls.",
             "Multiplier: x0.6 on Easy, x1 on Normal, x1.6 on Hard, x2.5 on Hero; each Seal adds +0.4 to +0.6 (up to "
             "x8.75 on Hero with all five Seals). Banked rupees follow the same idea: Easy never pays more than "
             "Normal, and every Seal pays more.",

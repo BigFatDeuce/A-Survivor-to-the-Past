@@ -377,6 +377,7 @@ pub fn draw_victory(
     items: &[&str],
     banked: u64,
     score: Option<(u64, bool)>,
+    parts: Option<&crate::profile::ScoreParts>,
     notes: &[String],
 ) {
     let view = ctx.view;
@@ -417,18 +418,36 @@ pub fn draw_victory(
         let v = if pct > 0 { format!("{} (+{pct} %)", fmt_time(down - at)) } else { fmt_time(down - at) };
         rows.push((lang.get("ui.boss_speed"), v, if pct > 0 { GOLD } else { WHITE }));
     }
+    // 1.2.3 : chutes (fee comprise) ; en or quand elles valent le bonus sans chute
+    let falls = p.falls as usize;
+    rows.push((lang.get("ui.falls"), falls.to_string(), if falls < crate::profile::CLEAN_BONUS.len() { GOLD } else { WHITE }));
     if let Some(s) = score {
         rows.push((lang.get("ui.score"), crate::scores::fmt_score(s.0), GOLD));
     }
     let w = 300.0f32.min(view.x - 40.0);
     let x0 = ((view.x - w) * 0.5).round();
     let ry = (view.y * 0.16).round() + 62.0;
+    // lignes resserrees quand le detail du score suit (sinon il ne tient pas en 640x360)
+    let step = if parts.is_some() && score.is_some() { 13.0 } else { 16.0 };
     for (k, (l, v, vc)) in rows.iter().enumerate() {
-        let y = ry + k as f32 * 16.0;
+        let y = ry + k as f32 * step;
         text(list, main, l, Vec2::new(x0, y), 1.0, with_alpha(SOFT, a), Align::Left);
         text(list, main, v, Vec2::new(x0 + w, y), 1.0, with_alpha(*vc, a), Align::Right);
     }
-    let mut y = ry + rows.len() as f32 * 16.0 + 8.0;
+    let mut y = ry + rows.len() as f32 * step + 8.0;
+    // d'ou vient le score : ennemis, temps, boss, victoire, bonus de vitesse et multiplicateur
+    // (seulement s'il reste la place au-dessus du menu, ligne du record comprise)
+    if let (Some(p), true) = (parts, score.is_some()) {
+        let lines = wrap(main, &crate::scores::parts_line(lang, p), view.x - 40.0, 1.0);
+        let need = lines.len() as f32 * 13.0 + 2.0 + if score.is_some_and(|s| s.1) { 14.0 } else { 0.0 };
+        if y + need <= victory_y(view, items.len(), 0) - 10.0 {
+            for line in lines {
+                text(list, main, &line, Vec2::new(view.x * 0.5, y), 1.0, with_alpha(SOFT, a * 0.85), Align::Center);
+                y += 13.0;
+            }
+            y += 2.0;
+        }
+    }
     let blink = (t * 2.5).fract() < 0.75;
     if score.is_some_and(|s| s.1) {
         text(list, main, lang.get("ui.new_record"), Vec2::new(view.x * 0.5, y), 1.0, with_alpha(GOLD, if blink { a } else { a * 0.6 }), Align::Center);
