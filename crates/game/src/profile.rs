@@ -219,6 +219,13 @@ pub struct Profile {
     pub player_key: String,
     #[serde(default)]
     pub named_online: String,
+    /// 1.2.2 : cles d'autres appareils remplacees par `player_key` (sauvegarde en ligne adoptee ou
+    /// reunie) : leurs parties sont rattachees a `player_key` au prochain renommage, puis oubliees.
+    #[serde(default)]
+    pub old_keys: Vec<String>,
+    /// 1.2.2 : date (secondes) du dernier renommage : deux appareils reunis gardent le nom le plus recent.
+    #[serde(default)]
+    pub named_at: u64,
     #[serde(default)]
     pub daily_days: BTreeSet<u32>,
     /// Meilleures parties par stage (du meilleur score au moins bon).
@@ -489,6 +496,7 @@ impl Profile {
             a.extend(b.iter().cloned());
         }
         self.daily_days.extend(o.daily_days.iter().copied());
+        self.keep_keys(o);
         for (k, &v) in &o.skins {
             self.skins.entry(k.clone()).or_insert(v);
         }
@@ -512,6 +520,31 @@ impl Profile {
         self.ending |= o.ending;
         self.daily_told |= o.daily_told;
         self.keg_told |= o.keg_told;
+        // renomme sur l'autre appareil : son nom l'emporte ; `named_online` reste celui d'ici, si bien que
+        // le nom repart au serveur depuis cet appareil (ses parties jouees sous l'ancien nom le rejoignent)
+        if o.named_at > self.named_at && o.name != self.name {
+            let old = std::mem::replace(&mut self.name, o.name.clone());
+            self.rename_in_records(&old, &o.name);
+        }
+        self.named_at = self.named_at.max(o.named_at);
+    }
+
+    /// Renommage local : date, et sauvegarde en ligne a renvoyer (les autres appareils prennent le nom).
+    pub fn renamed(&mut self, old: &str) {
+        self.rename_in_records(old, &self.name.clone());
+        self.named_at = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        if let Some(c) = &mut self.cloud {
+            c.dirty = true;
+        }
+    }
+
+    /// Cles de `o` que ce profil ne porte pas : gardees pour rattacher leurs parties en ligne.
+    pub fn keep_keys(&mut self, o: &Profile) {
+        for k in std::iter::once(&o.player_key).chain(&o.old_keys) {
+            if !k.is_empty() && *k != self.player_key && !self.old_keys.contains(k) {
+                self.old_keys.push(k.clone());
+            }
+        }
     }
 
     /// Profil renomme : son nom dans les equipes de ses parties de coop aussi.
@@ -680,6 +713,35 @@ mod b64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 1.2.2 : la cle de l'autre appareil (et celles qu'il gardait) reste connue apres la reunion,
+    /// sans doublon ni la cle du profil lui-meme.
+    #[test]
+    fn merge_keeps_newest_name() {
+        let mut here = Profile { name: "Poop".into(), named_online: "Poop".into(), ..Profile::new() };
+        let mut there = here.clone();
+        there.name = "Holy C".into();
+        there.renamed("Poop");
+        assert!(there.named_at > 0);
+        // l'appareil pas encore renomme apprend le nom, et le renverra au serveur
+        here.merge(&there);
+        assert_eq!((here.name.as_str(), here.named_online.as_str(), here.named_at), ("Holy C", "Poop", there.named_at));
+        // dans l'autre sens, le nom recent reste
+        there.merge(&Profile { name: "Poop".into(), ..Profile::new() });
+        assert_eq!(there.name, "Holy C");
+    }
+
+    #[test]
+    fn merge_keeps_other_keys() {
+        let mut a = Profile { player_key: "a".into(), ..Profile::new() };
+        let b = Profile { player_key: "b".into(), old_keys: vec!["c".into(), "a".into()], ..Profile::new() };
+        a.merge(&b);
+        a.merge(&b);
+        assert_eq!((a.player_key.as_str(), a.old_keys.clone()), ("a", vec!["b".to_string(), "c".to_string()]));
+        let mut fresh = Profile::new();
+        fresh.keep_keys(&Profile::new());
+        assert!(fresh.old_keys.is_empty());
+    }
 
     /// Deux appareils lies, joues chacun de leur cote : rien de l'un ni de l'autre ne se perd.
     #[test]

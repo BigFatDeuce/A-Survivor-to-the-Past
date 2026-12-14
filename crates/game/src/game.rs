@@ -442,9 +442,11 @@ pub struct Game {
     daily: Option<DailyRun>,
     /// Message de l'ecran titre (recompenses du defi du jour, place du jour) et son temps restant.
     title_note: (String, f32),
-    /// Renommage en ligne deja tente pour le nom actuel, et nom envoye.
-    rename_tried: bool,
+    /// Renommage en ligne : secondes avant le prochain essai (infini : reponse attendue, ou nom deja
+    /// pris), nom et anciennes cles envoyes.
+    rename_wait: f32,
     rename_name: String,
+    rename_old: Vec<String>,
     /// Recompenses du defi du jour deja demandees depuis le lancement.
     daily_claimed: bool,
     /// Relances utilisees sur l'ecran de niveau en cours (envoyees avec le choix).
@@ -465,6 +467,8 @@ pub struct Game {
     char_lock: bool,
     /// 1.2.1 : onglet du panneau du titre (0 defi du jour, 1 records du monde) et dernier rafraichissement.
     title_panel: usize,
+    /// 1.2.2 : empreinte des lignes du panneau du titre et instant ou elles ont change (leur animation d'arrivee).
+    panel_anim: (u64, f64),
     title_fetch: f64,
     /// Fenetre d'une partie ouverte depuis les Classements (1.2.1) et sa ligne.
     build_view: Option<(crate::buildview::BuildView, usize)>,
@@ -498,6 +502,8 @@ const GALLERY_MUSIC: &str = "great_fairys_fountain";
 
 /// Position des entrees fixes du menu titre (retour depuis un sous-ecran).
 const TITLE_DAILY: usize = 1;
+/// 1.2.2 : onglet de retour d'un replay lance depuis le panneau du titre (retour au titre, pas aux Classements).
+const BACK_TO_TITLE: usize = usize::MAX;
 const TITLE_COOP: usize = 2;
 const TITLE_PLAYERS: usize = 3;
 const TITLE_SHOP: usize = 4;
@@ -662,8 +668,9 @@ impl Game {
             coop_rules: None,
             daily: None,
             title_note: (String::new(), 0.0),
-            rename_tried: false,
+            rename_wait: 0.0,
             rename_name: String::new(),
+            rename_old: Vec::new(),
             daily_claimed: false,
             coop_rerolls: 0,
             others_vis: Vec::new(),
@@ -675,6 +682,7 @@ impl Game {
             shop_query: String::new(),
             char_lock: false,
             title_panel: 0,
+            panel_anim: (0, 0.0),
             title_fetch: f64::NEG_INFINITY,
             build_view: None,
             rec: None,
@@ -873,10 +881,19 @@ impl Game {
             // deblocages de fin de partie : 3 personnages et 2 armes (captures)
             Some("fairy") => State::Fairy { talk: fairy_tip::Talk::Shop, page: 0, t: 3.0, ask: None },
             Some("fairy_skip") => State::Fairy { talk: fairy_tip::Talk::Shop, page: 1, t: 3.0, ask: Some(0) },
-            Some("fairy_win") => State::Fairy { talk: fairy_tip::Talk::Victory, page: 0, t: 3.0, ask: None },
-            Some("fairy_intro") => State::Fairy { talk: fairy_tip::Talk::Intro, page: 0, t: 3.0, ask: None },
-            Some("fairy_daily") => State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 3.0, ask: None },
-            Some("fairy_keg") => State::Fairy { talk: fairy_tip::Talk::Keg, page: 0, t: 3.0, ask: None },
+            // fairy_<discours>[:page], page comptee a partir de 1 (captures)
+            Some(m) if m.starts_with("fairy_") && m != "fairy_skip" => {
+                let (name, page) = m[6..].split_once(':').unwrap_or((&m[6..], "1"));
+                let talk = match name {
+                    "win" => fairy_tip::Talk::Victory,
+                    "intro" => fairy_tip::Talk::Intro,
+                    "daily" => fairy_tip::Talk::Daily,
+                    "keg" => fairy_tip::Talk::Keg,
+                    _ => fairy_tip::Talk::Shop,
+                };
+                let page = page.parse::<usize>().unwrap_or(1).clamp(1, talk.pages()) - 1;
+                State::Fairy { talk, page, t: 30.0, ask: None }
+            }
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
             // scene de l'offrande d'un cadre dore, palier 1 a 5 (captures)
             Some(m) if m.starts_with("offering") => {
@@ -1030,6 +1047,15 @@ impl Game {
                 State::Scores { tab: scores::MINE, sel: 3, stage: 0, players: 1 }
             }
             Some("daily") => State::Scores { tab: scores::DAILY, sel: 0, stage: 0, players: 1 },
+            // classement du jour d'essai : sans cadre puis cadres I a V, ligne N choisie (captures du detail)
+            Some(m) if m.starts_with("daily_board") => {
+                let scores: Vec<_> = (0..6u32)
+                    .map(|k| serde_json::json!({"rank": k + 1, "name": format!("Hylia{k}"), "score": 900000 - k * 1000, "time": 540.0, "kills": 9000, "character": "skull_kid", "difficulty": 3, "won": true, "title": if k == 0 { 0 } else { k + 3 }}))
+                    .collect();
+                let daily = serde_json::json!({"day": 1, "map": "hyrule_castle", "character": "skull_kid", "seed": 1, "ends": 3600, "seals": ["seal_might", "seal_swarm", "seal_fury", "seal_haste", "seal_famine"], "scores": scores});
+                g.online.daily.set(online::Status::Done(serde_json::from_value(daily).expect("defi d'essai")));
+                State::Scores { tab: scores::DAILY, sel: m[11..].trim_start_matches(':').parse().unwrap_or(1), stage: 0, players: 1 }
+            }
             Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
             // resume du defi du jour (trois Sceaux, reliques de la graine 7), tout affiche
             Some("daily_intro") => {
@@ -1236,6 +1262,7 @@ impl Game {
     /// Remplace le joueur actif (import, sauvegarde en ligne) : meme emplacement, enregistre aussitot.
     fn adopt_profile(&mut self, ctx: &mut Ctx, mut p: Profile) -> bool {
         p.slot = self.profile.slot;
+        p.keep_keys(&self.profile);
         // enregistre d'abord : si l'ecriture echoue, le joueur actuel reste (rien de faux a l'ecran)
         if let Err(e) = p.try_save(&ctx.root) {
             log::warn!("enregistrement du profil impossible : {e}");
@@ -1831,7 +1858,7 @@ impl Game {
         self.quit_to_title(ctx);
         self.daily = b.daily;
         let (tab, sel, stage, players) = b.scores;
-        self.state = State::Scores { tab, sel, stage, players };
+        self.state = if tab == BACK_TO_TITLE { State::Title { sel } } else { State::Scores { tab, sel, stage, players } };
     }
 
     /// Retour a l'ecran titre (partie abandonnee).
@@ -3824,9 +3851,9 @@ impl Game {
             }
             NamePurpose::Rename => {
                 let old = std::mem::replace(&mut self.profile.name, name.clone());
-                self.profile.rename_in_records(&old, &name);
+                self.profile.renamed(&old);
                 // classements en ligne : le nouveau nom part au prochain ecran titre
-                self.rename_tried = false;
+                self.rename_wait = 0.0;
                 self.profile.save(&root);
                 self.slots = profiles::all_slots(&root);
                 self.sfx(ctx, "equip");
@@ -3941,26 +3968,34 @@ impl Game {
         self.profile.save(root);
     }
 
-    /// Profil renomme depuis son dernier envoi : ses parties en ligne prennent le nouveau nom (un essai
-    /// par session et par nom ; sinon au prochain lancement).
-    fn sync_name(&mut self, ctx: &Ctx) {
+    /// Profil renomme depuis son dernier envoi, ou cles d'autres appareils a rattacher : ses parties en
+    /// ligne prennent le nom du profil. Refus (hors ligne, trop d'envois) : nouvel essai une minute apres.
+    fn sync_name(&mut self, ctx: &Ctx, dt: f32) {
+        self.rename_wait -= dt;
         let p = &self.profile;
-        if !self.rename_tried && matches!(self.state, State::Title { .. }) && !p.player_key.is_empty() && p.named_online != p.name {
-            self.rename_tried = true;
-            self.online.rename(&p.player_key, &p.name);
+        let due = p.named_online != p.name || !p.old_keys.is_empty();
+        if self.rename_wait <= 0.0 && matches!(self.state, State::Title { .. }) && !p.player_key.is_empty() && due {
+            self.rename_wait = f32::INFINITY;
+            self.online.rename(&p.player_key, &p.name, &p.old_keys);
             self.rename_name = p.name.clone();
+            self.rename_old = p.old_keys.clone();
         }
         if let Some(r) = self.online.renamed.take() {
             match r {
-                // le profil a pu changer entre-temps : seul le nom envoye est confirme
+                // le profil a pu changer entre-temps : seuls le nom et les cles envoyes sont confirmes
                 Ok(rep) if rep.ok => {
                     self.profile.named_online = std::mem::take(&mut self.rename_name);
+                    let sent = std::mem::take(&mut self.rename_old);
+                    self.profile.old_keys.retain(|k| !sent.contains(k));
                     self.profile.save(&ctx.root);
+                    self.rename_wait = 0.0;
                 }
                 other => {
                     log::info!("renommage en ligne refuse : {other:?}");
                     if matches!(&other, Ok(rep) if rep.error.as_deref() == Some("name_taken")) {
                         self.title_note = (self.lang.get("ui.net.name_taken").to_string(), 8.0);
+                    } else {
+                        self.rename_wait = 60.0;
                     }
                 }
             }
@@ -4212,25 +4247,9 @@ impl Game {
                 }
                 crate::buildview::Action::None => self.build_view = Some((v, k)),
             }
-            // replay demande au serveur : arrive, il se lance
-            if let Some(r) = self.online.replay.take() {
-                if let Some((name, back)) = self.replay_wait.take() {
-                    // serveur injoignable, ou replay absent (efface, illisible)
-                    let offline = r.as_ref().is_err_and(|e| !e.starts_with("HTTP 4"));
-                    match r.ok().and_then(|t| Replay::from_text(&t.data)) {
-                        Some(rep) => {
-                            self.hub_toast.1 = 0.0;
-                            self.start_replay(ctx, rep, name, back);
-                        }
-                        None => {
-                            self.sfx(ctx, "error");
-                            self.toast(if offline { "ui.net.offline" } else { "ui.replay_missing" });
-                        }
-                    }
-                }
-                if self.watch.is_some() {
-                    return State::Playing;
-                }
+            self.poll_replay(ctx);
+            if self.watch.is_some() {
+                return State::Playing;
             }
             return State::Scores { tab, sel, stage, players };
         }
@@ -4296,6 +4315,68 @@ impl Game {
             hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
         }
         State::Scores { tab, sel, stage, players }
+    }
+
+    /// Replay demande au serveur : arrive, il se lance (`self.watch`).
+    fn poll_replay(&mut self, ctx: &mut Ctx) {
+        let Some(r) = self.online.replay.take() else { return };
+        let Some((name, back)) = self.replay_wait.take() else { return };
+        // serveur injoignable, ou replay absent (efface, illisible)
+        let offline = r.as_ref().is_err_and(|e| !e.starts_with("HTTP 4"));
+        match r.ok().and_then(|t| Replay::from_text(&t.data)) {
+            Some(rep) => {
+                self.hub_toast.1 = 0.0;
+                self.start_replay(ctx, rep, name, back);
+            }
+            None => {
+                self.sfx(ctx, "error");
+                self.toast(if offline { "ui.net.offline" } else { "ui.replay_missing" });
+            }
+        }
+    }
+
+    /// 1.2.2 : fenetre d'une partie du panneau du titre (`i` : sa ligne dans l'onglet affiche).
+    fn title_row_view(&self, ctx: &Ctx, i: usize) -> Option<crate::buildview::BuildView> {
+        if self.title_panel == 0 {
+            let NetStatus::Done(d) = self.online.daily.get() else { return None };
+            let e = d.scores.get(i)?;
+            Some(self.with_scores_view(ctx, scores::DAILY, 0, 1, |v| scores::entry_view(v, e, Some(&d.seals))))
+        } else {
+            let NetStatus::Done(r) = self.online.records.get() else { return None };
+            let rec = r.records.get(i)?;
+            let mut v = self.with_scores_view(ctx, scores::WORLD, 0, rec.players, |v| scores::entry_view(v, &rec.entry(), None));
+            v.detail = format!("{} - {}", crate::stages::stage_name(&self.lang, &rec.map), v.detail);
+            Some(v)
+        }
+    }
+
+    /// 1.2.2 : fenetre ouverte sur l'ecran titre : Revoir (replay du serveur) et Fermer.
+    fn title_window(&mut self, ctx: &mut Ctx, nav: &NavIn, sel: usize) -> State {
+        let Some((mut v, k)) = self.build_view.take() else { return State::Title { sel } };
+        match crate::buildview::input(nav, ctx.view, &mut v) {
+            crate::buildview::Action::Close => {
+                self.replay_wait = None;
+                self.hub_toast.1 = 0.0;
+                self.sfx(ctx, "confirm");
+                return State::Title { sel };
+            }
+            crate::buildview::Action::Moved => self.sfx(ctx, "cursor"),
+            crate::buildview::Action::Replay => {
+                if let Some(replay::Source::Online(id)) = v.replay.clone() {
+                    self.sfx(ctx, "confirm");
+                    self.online.fetch_replay(&id);
+                    self.replay_wait = Some((v.name.clone(), (BACK_TO_TITLE, sel, 0, 1)));
+                    self.toast("ui.replay_loading");
+                }
+            }
+            crate::buildview::Action::Publish | crate::buildview::Action::None => {}
+        }
+        self.build_view = Some((v, k));
+        self.poll_replay(ctx);
+        if self.watch.is_some() {
+            return State::Playing;
+        }
+        State::Title { sel }
     }
 
     /// Publication d'une de « Mes parties » (deja publiee, envoi en cours : refus).
@@ -4765,7 +4846,7 @@ impl Game {
         let pause = ctx.input.action_pressed(&self.bindings, "pause") || touch_pause;
         self.poll_publish(ctx);
         self.poll_daily(ctx);
-        self.sync_name(ctx);
+        self.sync_name(ctx, dt);
         self.tick_preview(ctx);
         // replay : la partie regardee est finie (mort, victoire) : derniere image figee, avec le lecteur
         // (fin du replay ; Quitter ramene aux Classements)
@@ -4828,17 +4909,35 @@ impl Game {
                     return;
                 }
             }
+            // 1.2.2 : fenetre d'une partie ouverte depuis le panneau
+            State::Title { sel } if self.build_view.is_some() => self.title_window(ctx, nav, sel),
             State::Title { mut sel } => {
                 let items = self.title_items();
                 // panneau du haut a droite : defi du jour et records du monde, relus toutes les 2 minutes
                 if ctx.real_time - self.title_fetch > 120.0 {
                     self.title_fetch = ctx.real_time;
-                    self.online.fetch_daily(true);
-                    self.online.fetch_records(true);
+                    self.online.refresh_title();
                 }
                 let button = title::changelog_button(view, ctx.atlas.font("main"), self.lang.get("ui.changelog"));
-                let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, self.title_panel);
-                if sel > items.len() {
+                let shown = if self.settings.title_panel_closed {
+                    0
+                } else {
+                    // lignes nouvelles (arrivee, autre onglet, record battu) : elles entrent en glissant
+                    let rows = self.title_panel_rows().0;
+                    let h = {
+                        use std::hash::{Hash, Hasher};
+                        let mut s = std::hash::DefaultHasher::new();
+                        self.title_panel.hash(&mut s);
+                        rows.iter().for_each(|r| (&r.name, &r.score, &r.sub).hash(&mut s));
+                        s.finish()
+                    };
+                    if h != self.panel_anim.0 {
+                        self.panel_anim = (h, ctx.real_time);
+                    }
+                    rows.len()
+                };
+                let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, self.title_panel, shown);
+                if sel == items.len() + 1 || sel == items.len() + 2 {
                     self.title_panel = sel - items.len() - 1;
                 }
                 if self.menu_t < 0.5 {
@@ -4857,6 +4956,15 @@ impl Game {
                         self.sfx(ctx, "confirm");
                         State::Changelog { scroll: 0 }
                     }
+                    // 1.2.2 : ligne du panneau : la fenetre de la partie (Revoir)
+                    Some(None) if pick.unwrap_or(0) >= n_items + 3 => {
+                        let i = pick.unwrap_or(0) - n_items - 3;
+                        if let Some(v) = self.title_row_view(ctx, i) {
+                            self.sfx(ctx, "dialog_open");
+                            self.build_view = Some((v, i));
+                        }
+                        State::Title { sel }
+                    }
                     // onglet du panneau : l'onglet deja ouvert replie le panneau, l'autre l'ouvre sur lui
                     Some(None) => {
                         self.sfx(ctx, "cursor");
@@ -4864,6 +4972,7 @@ impl Game {
                         let close = !self.settings.title_panel_closed && k == self.title_panel;
                         self.title_panel = k;
                         self.settings.title_panel_closed = close;
+                        self.panel_anim.0 = 0;
                         self.settings.save(&ctx.root);
                         State::Title { sel }
                     }
@@ -5795,7 +5904,7 @@ impl Game {
         }
         let pp = w.player.prev.lerp(w.player.pos, alpha) - Vec2::new(0.0, 8.0);
         let ui = self.to_ui(pp, cam, ctx.view);
-        weather::draw(list, ctx, &self.weather_vis, &white, w.map.weather, w.map.tint, cam, ui, w.time, ctx.perf > 0);
+        weather::draw(list, ctx, &self.weather_vis, &white, w.map.weather, w.map.tint, cam, ui, w.time, crate::settings::reduced(ctx.perf));
         self.draw_drink(ctx, list, ui);
     }
 
@@ -5968,7 +6077,7 @@ impl Game {
         let n = ((r * 0.7) as usize).clamp(12, 48);
         // fanal, jarre : moitie moins de grains (gros sprites de flamme) ; mode performances : encore moitie moins
         let n = if def.tint.is_some() { n / 2 } else { n };
-        let n = if self.settings.perf > 0 { n / 2 } else { n };
+        let n = if crate::settings::reduced(self.settings.perf) { n / 2 } else { n };
         let tint = match def.tint {
             Some(t) => [t.0, t.1, t.2],
             None if def.evolved => [1.0, 0.7, 1.0],
@@ -6101,7 +6210,7 @@ impl Game {
             list.frame(f, z.pos + Vec2::new(0.0, 2.0), &prm.scale(Vec2::splat(sc)));
             // la brulure couvre 0,8 x le rayon (sim : update_zones) : petites flammes autour pour en montrer le bord
             let burn = z.radius * 0.8;
-            if burn > 10.0 && self.settings.perf == 0 {
+            if burn > 10.0 && !crate::settings::reduced(self.settings.perf) {
                 let a0 = z.pos.x * 0.37;
                 for k in 0..4 {
                     let q = z.pos + Vec2::from_angle(a0 + k as f32 * TAU / 4.0) * burn * 0.65 + Vec2::new(0.0, 2.0);
@@ -7114,10 +7223,17 @@ impl Game {
                     let locked: &[TitleItem] = if self.daily_open() { &[] } else { &[TitleItem::Daily] };
                     let (rows, msg) = self.title_panel_rows();
                     let labels = [self.lang.get("ui.title_tab_daily"), self.lang.get("ui.title_tab_records")];
-                    let pv = title::PanelView { tab: self.title_panel, open: !self.settings.title_panel_closed, labels, rows: &rows, msg: &msg };
+                    let age = (ctx.real_time - self.panel_anim.1) as f32;
+                    let pv = title::PanelView { tab: self.title_panel, open: !self.settings.title_panel_closed, labels, rows: &rows, msg: &msg, age };
                     title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, self.profile.avatar, self.menu_t, locked, Some(&pv));
                     if self.title_note.1 > 0.0 {
                         title::draw_note(list, ctx, &white, &self.title_note.0, self.title_note.1);
+                    }
+                    if let Some((v, _)) = &self.build_view {
+                        crate::buildview::draw(list, ctx, &self.lang, &self.content, &self.meta, &white, v, self.menu_t);
+                        if self.hub_toast.1 > 0.0 {
+                            crate::buildview::draw_note(list, ctx, &white, v, &self.hub_toast.0);
+                        }
                     }
                 }
                 State::Fairy { talk, page, t, ask } => {
@@ -7196,7 +7312,7 @@ impl Game {
                         (_, false) => "ui.name_hint",
                         (_, true) => "ui.name_hint_pad",
                     };
-                    players::draw_name(list, ctx, &self.lang, (self.lang.get(key), hint), text, *sel, Some(avatar), self.menu_t);
+                    players::draw_name(list, ctx, &self.lang, (self.lang.get(key), hint), text, (*sel, code_len(purpose).unwrap_or(players::MAX_LEN)), Some(avatar), self.menu_t);
                 }
                 State::CharSelect { page, sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
@@ -7323,7 +7439,8 @@ impl GameTrait for Game {
         let nav = self.nav.read(ctx, &self.bindings, dt);
         self.menu_t += dt;
         self.poll_updates();
-        self.juice.lite = ctx.perf > 0;
+        self.juice.lite = crate::settings::reduced(ctx.perf);
+        self.juice.no_numbers = ctx.perf > 0;
         self.cloud_frame(ctx);
         self.coop_frame(ctx, dt);
         self.update_menus(ctx, &nav, dt);

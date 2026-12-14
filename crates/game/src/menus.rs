@@ -57,6 +57,8 @@ pub struct NavIn {
     pub search: bool,
     /// Molette : lignes a faire defiler (positif = vers le bas de la liste).
     pub wheel: i32,
+    /// Bouton gauche de la souris (ou doigt) tenu : glisser la barre de defilement.
+    pub held: bool,
 }
 
 /// Recherche : minuscules sans accents ni balises.
@@ -165,6 +167,7 @@ impl Nav {
             skin: i.action_pressed(b, "skin"),
             search: i.action_pressed(b, "search"),
             wheel: wheel as i32,
+            held: i.mouse(MouseButton::Left),
         }
     }
 }
@@ -208,6 +211,51 @@ pub fn first_row(list: List, n: usize, fit: usize, sel: usize) -> usize {
 pub fn keep_scroll(list: List, n: usize, fit: usize, sel: usize) {
     let f = first_row(list, n, fit, sel);
     SCROLL.with(|s| s[list as usize].set(f));
+}
+
+thread_local! {
+    /// Barre de defilement saisie a la souris (jusqu'au relachement du bouton).
+    static DRAG: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Barre de defilement (`hub::scrollbar` en `x`, de `top` sur `h` pixels) cliquee ou glissee : premiere
+/// ligne a montrer, le curseur centre sous la souris. La saisie commence par un clic sur la barre (un peu
+/// plus large qu'elle) et dure tant que le bouton reste tenu.
+pub fn bar_drag(nav: &NavIn, (x, top, h): (f32, f32, f32), fit: usize, n: usize) -> Option<usize> {
+    if nav.click {
+        let m = nav.mouse;
+        DRAG.with(|d| d.set(n > fit && m.x >= x - 4.0 && m.x < x + 8.0 && m.y >= top - 2.0 && m.y < top + h + 2.0));
+    }
+    if !nav.held && !nav.click {
+        DRAG.with(|d| d.set(false));
+    }
+    if n <= fit || !DRAG.with(|d| d.get()) {
+        return None;
+    }
+    // memes mesures que le dessin du curseur
+    let bh = (h * fit as f32 / n as f32).max(8.0).round();
+    let at = ((nav.mouse.y - top - bh * 0.5) / (h - bh).max(1.0)).clamp(0.0, 1.0);
+    Some((at * (n - fit) as f32).round() as usize)
+}
+
+/// Barre de defilement d'une liste `List` : fait defiler et garde la selection dans la partie visible.
+/// Renvoie vrai si la selection a change.
+pub fn bar_scroll(list: List, nav: &NavIn, bar: Option<(f32, f32, f32)>, n: usize, fit: usize, sel: &mut usize) -> bool {
+    let Some(f) = bar.and_then(|b| bar_drag(nav, b, fit, n)) else { return false };
+    SCROLL.with(|s| s[list as usize].set(f));
+    if *sel < n {
+        let s = (*sel).clamp(f, f + fit - 1);
+        if s != *sel {
+            *sel = s;
+            return true;
+        }
+    }
+    false
+}
+
+/// Saisie de la barre en cours : les clics et survols ne choisissent rien d'autre.
+pub fn dragging() -> bool {
+    DRAG.with(|d| d.get())
 }
 
 /// Molette : fait defiler la liste et garde la selection dans la partie visible.
@@ -1942,7 +1990,7 @@ pub fn opt_value(lang: &Lang, o: Opt, v: &OptValues) -> Option<String> {
             AudioFilter::Gba => "ui.filter.gba",
             AudioFilter::GameBoy => "ui.filter.gb",
         },
-        Opt::Perf => ["ui.off", "ui.perf.60", "ui.perf.30", "ui.perf.fx"][v.perf.min(3) as usize],
+        Opt::Perf => ["ui.off", "ui.perf.60", "ui.perf.30", "ui.perf.fx", "ui.perf.nonum"][v.perf.min(4) as usize],
         Opt::Fullscreen => if v.fullscreen { "ui.on" } else { "ui.off" },
         Opt::Updates => match v.updates {
             UpdateMode::Auto => "ui.update.auto",
@@ -2089,4 +2137,24 @@ pub fn input_dead(nav: &NavIn, view: Vec2, sel: &mut usize) -> (Option<usize>, b
 pub fn ultimate_sub_key(lang: &crate::lang::Lang, wid: &str) -> String {
     let k = format!("weapon.{wid}.unlocked");
     if lang.has(&k) { k } else { "ui.ultimate_unlocked_sub".to_string() }
+}
+
+#[cfg(test)]
+mod bar_tests {
+    use super::*;
+
+    #[test]
+    fn scrollbar_click_and_drag() {
+        // barre en x 100, de y 0 a 100 ; 10 lignes visibles sur 40 : curseur de 25 px
+        let bar = (100.0, 0.0, 100.0);
+        let at = |y: f32, click: bool, held: bool| NavIn { click, held, mouse: Vec2::new(101.0, y), ..NavIn::default() };
+        assert_eq!(bar_drag(&at(0.0, true, true), bar, 10, 40), Some(0), "clic en haut : debut");
+        assert_eq!(bar_drag(&at(100.0, false, true), bar, 10, 40), Some(30), "glisse en bas : fin");
+        assert_eq!(bar_drag(&at(50.0, false, true), bar, 10, 40), Some(15), "milieu");
+        assert_eq!(bar_drag(&at(50.0, false, false), bar, 10, 40), None, "relache");
+        assert_eq!(bar_drag(&at(50.0, false, true), bar, 10, 40), None, "tenu sans saisie : rien");
+        let off = NavIn { click: true, held: true, mouse: Vec2::new(50.0, 50.0), ..NavIn::default() };
+        assert_eq!(bar_drag(&off, bar, 10, 40), None, "clic a cote de la barre");
+        assert_eq!(bar_drag(&at(50.0, true, true), bar, 10, 8), None, "tout tient : pas de barre");
+    }
 }

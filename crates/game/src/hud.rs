@@ -86,6 +86,12 @@ pub fn frame_pad(tier: u32) -> f32 {
     if tier >= 2 { 6.0 } else { 4.0 }
 }
 
+/// Place a laisser au-dessus et au-dessous d'une ligne de texte pour son cadre dore (`name_frame` deborde
+/// de 2 pixels, 4 a partir du double filet), plus un pixel d'ecart ; 0 sans cadre.
+pub fn frame_room(s: &str) -> f32 {
+    s.chars().filter(|c| (FRAME_1..=FRAME_5).contains(c)).map(|c| if c as u32 > FRAME_1 as u32 { 5.0 } else { 3.0 }).fold(0.0, f32::max)
+}
+
 /// Cadre dore autour d'un mot (de `x0` a `x1`, ligne en `y` de hauteur `h`) ; `u` : taille d'un pixel. Il
 /// depasse la ligne de 4 pixels au plus (hauteur des lignes de liste : `hub::ROW_H`). 1 : filet ; 2 : double
 /// filet ; 3 : coins ; 4 : reflet qui fait le tour ; 5 : triforce et etincelles.

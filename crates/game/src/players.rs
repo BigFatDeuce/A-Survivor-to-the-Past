@@ -463,7 +463,7 @@ pub fn name_input(ctx: &Ctx, nav: &NavIn, text: &mut String, sel: &mut usize) ->
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn draw_name(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (title, hint): (&str, &str), name: &str, sel: usize, avatar: Option<usize>, t: f32) {
+pub fn draw_name(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (title, hint): (&str, &str), name: &str, (sel, max): (usize, usize), avatar: Option<usize>, t: f32) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -485,7 +485,7 @@ pub fn draw_name(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (title, hint): (&s
     if name.chars().count() < MAX_LEN && (rt * 2.0).fract() < 0.6 {
         list.rect(white, Vec2::new(fp.x + 9.0 + w, fy + 12.0), Vec2::new(6.0, 1.0), GOLD);
     }
-    let count = format!("{}/{MAX_LEN}", name.chars().count());
+    let count = format!("{}/{max}", name.chars().count());
     text(list, main, &count, Vec2::new(fp.x + fs.x - 6.0, fy), 1.0, DIMMED, Align::Right);
     for (k, &(p, s)) in l.cells.iter().enumerate() {
         let selected = k == sel;

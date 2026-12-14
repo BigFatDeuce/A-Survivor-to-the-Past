@@ -68,7 +68,7 @@ T = {
             ("ui.gallery", "La salle de la collection : Link s'y promène parmi trophées, armes, objets, figurines et statues."),
             ("ui.exploits", "Trophées (bronze, argent, or) et statistiques du joueur actif."),
             ("ui.scores", "Les meilleurs scores de chaque stage : les vôtres, ceux des autres joueurs, le monde."),
-            ("ui.options", "Son, image, filtres rétro (écran titre compris), mode performances (quatre réglages), langue, commandes, mises à jour et sauvegarde."),
+            ("ui.options", "Son, image, filtres rétro (écran titre compris), mode performances (cinq réglages, dont un qui retire seulement les chiffres de dégâts), langue, commandes, mises à jour et sauvegarde."),
             ("ui.about", "Crédits et liens (site, Discord, code source), et le générique de fin à revoir."),
         ],
         players_h="L'écran des joueurs",
@@ -137,8 +137,8 @@ T = {
         run=[
             "Une partie dure une dizaine de minutes. Les vagues de monstres grossissent sans cesse ; vos armes "
             "frappent toutes seules, à vous de bouger, d'esquiver et de bien choisir vos améliorations.",
-            "Vers **4:30**, un boss du milieu se montre. À **9:00**, le **boss final** s'éveille : vainquez-le et la "
-            "**porte de sortie** s'ouvre. Franchissez-la pour gagner le stage.",
+            "Vers **4:30**, un boss du milieu se montre. À **9:00**, le **boss final** s'éveille : vainquez-le et le "
+            "**portail de sortie** s'ouvre. Franchissez-le pour gagner le stage.",
         ],
         levelup_h="Monter de niveau",
         levelup=[
@@ -282,7 +282,7 @@ T = {
             ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Héros, "
                          "avec vos achats de Cocorico, les faveurs de la Grande Fée et vos armes débloquées. Essais illimités (parties d'au moins 3 minutes) : la "
                          "meilleure du jour compte et part toute seule. Les trois premiers gagnent 50 000, 25 000 et "
-                         "10 000 rubis rouges, chaque participant 2 500. Un nouveau défi chaque jour."),
+                         "10 000 rubis rouges, les autres participants 2 500. Un nouveau défi chaque jour."),
             ("ui.medals", "Vos médailles d'or, d'argent et de bronze gagnées au Défi du jour."),
         ],
         publish_h="Publier un score",
@@ -386,7 +386,7 @@ T = {
             ("ui.gallery", "The collection room: Link walks among trophies, weapons, items, figurines and statues."),
             ("ui.exploits", "Trophies (bronze, silver, gold) and statistics of the active player."),
             ("ui.scores", "The best scores of every stage: yours, the other players', the world's."),
-            ("ui.options", "Sound, video, retro filters (title screen included), performance mode (four settings), language, controls, updates and save."),
+            ("ui.options", "Sound, video, retro filters (title screen included), performance mode (five settings, one of which only hides damage numbers), language, controls, updates and save."),
             ("ui.about", "Credits and links (website, Discord, source code), and the end credits to watch again."),
         ],
         players_h="The players screen",
@@ -449,8 +449,8 @@ T = {
         run=[
             "A run lasts about ten minutes. The waves of monsters keep growing; your weapons strike on their own, "
             "it's up to you to move, dodge and choose your upgrades well.",
-            "Around **4:30** a mid-boss shows up. At **9:00** the **final boss** awakens: defeat it and the **exit door** "
-            "opens. Walk through it to win the stage.",
+            "Around **4:30** a mid-boss shows up. At **9:00** the **final boss** awakens: defeat it and the **exit portal** "
+            "opens. Step into it to win the stage.",
         ],
         levelup_h="Leveling up",
         levelup=[
@@ -580,7 +580,7 @@ T = {
             ("ui.scores_world", "The world top 100 of the stage, solo or co-op. Confirm a run to see its build and watch its replay."),
             ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hero, with your Kakariko "
                          "upgrades, Great Fairy blessings and unlocked weapons. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
-                         "on its own. The top three win 50,000, 25,000 and 10,000 red rupees, every player 2,500. A new "
+                         "on its own. The top three win 50,000, 25,000 and 10,000 red rupees, every other player 2,500. A new "
                          "challenge every day."),
             ("ui.medals", "Your gold, silver and bronze medals from the Daily Challenge."),
         ],

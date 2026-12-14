@@ -90,6 +90,8 @@ pub struct Juice {
     /// Mode performances : pas de chiffres de degats ni d'images remanentes, bien moins de debris,
     /// de corps projetes et d'animations.
     pub lite: bool,
+    /// Aucun chiffre de degats (tous les modes performances, y compris « sans chiffres » seul).
+    pub no_numbers: bool,
 }
 
 const NUM_LIFE: f32 = 0.55;
@@ -115,6 +117,7 @@ impl Juice {
             time: 0.0,
             n_anims: 0,
             lite: false,
+            no_numbers: false,
         }
     }
 
@@ -259,7 +262,7 @@ impl Juice {
     }
 
     pub fn number(&mut self, pos: Vec2, value: f32, kind: NumKind) {
-        if self.lite {
+        if self.no_numbers {
             return;
         }
         if self.numbers.len() >= MAX_NUMBERS {

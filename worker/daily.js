@@ -80,7 +80,8 @@ function rankOf(db, day, me) {
 }
 
 export function reward(rank) {
-  return (PRIZES[rank - 1] || 0) + PARTICIPATION;
+  // podium : le prix seul ; les autres : la participation
+  return PRIZES[rank - 1] || PARTICIPATION;
 }
 
 /// Partie valable pour le defi `def` (en plus des controles du classement, `check`) ? Code d'erreur, ou null.

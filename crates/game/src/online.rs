@@ -5,9 +5,14 @@ use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 
 /// Adresse du service (le site du jeu) ; `ASTP_SERVER` la remplace pour les essais (serveur local).
+/// `ASTP_TEST_SERVER` a la compilation fait de meme la ou l'on ne peut pas passer de variable (APK
+/// d'essai sur l'emulateur : http://10.0.2.2:8787) ; jamais defini pour une version publiee.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn base() -> String {
-    std::env::var("ASTP_SERVER").unwrap_or_else(|_| "https://a-survivor-to-the-past.holy-c.men".to_string())
+    std::env::var("ASTP_SERVER")
+        .ok()
+        .or(option_env!("ASTP_TEST_SERVER").map(String::from))
+        .unwrap_or_else(|| "https://a-survivor-to-the-past.holy-c.men".to_string())
 }
 
 /// Dans le navigateur, le jeu est servi par le meme domaine que le classement.
@@ -129,6 +134,7 @@ pub struct Renamed {
 }
 
 /// 1.2.1 : record du monde battu (GET /api/records) : la partie, son stage et son nombre de joueurs.
+/// 1.2.2 : la partie entiere (`entry`), absente des serveurs precedents.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Record {
     pub name: String,
@@ -138,6 +144,42 @@ pub struct Record {
     pub players: usize,
     #[serde(default)]
     pub title: u32,
+    #[serde(default)]
+    pub character: String,
+    #[serde(default)]
+    pub time: f32,
+    #[serde(default)]
+    pub kills: u32,
+    #[serde(default)]
+    pub won: bool,
+    #[serde(default)]
+    pub difficulty: usize,
+    #[serde(default)]
+    pub seals: Option<Vec<String>>,
+    #[serde(default)]
+    pub build: Option<crate::profile::Build>,
+    #[serde(default)]
+    pub replay: Option<String>,
+}
+
+impl Record {
+    /// Le record comme une ligne de classement (fenetre de la partie).
+    pub fn entry(&self) -> Entry {
+        Entry {
+            rank: 0,
+            name: self.name.clone(),
+            score: self.score,
+            character: self.character.clone(),
+            time: self.time,
+            kills: self.kills,
+            won: self.won,
+            difficulty: self.difficulty,
+            title: self.title,
+            seals: self.seals.clone(),
+            build: self.build.clone(),
+            replay: self.replay.clone(),
+        }
+    }
 }
 
 fn one() -> usize {
@@ -316,6 +358,20 @@ impl<T: Clone> Slot<T> {
         true
     }
 
+    /// 1.2.2 : relecture qui garde la reponse precedente jusqu'a l'arrivee de la nouvelle (ecran titre : pas de
+    /// « Chargement » toutes les 2 minutes). Rien si une lecture est deja en cours.
+    fn refresh(&self) -> bool {
+        let Ok(mut g) = self.0.lock() else { return false };
+        match *g {
+            Status::Busy => false,
+            Status::Done(_) => true,
+            _ => {
+                *g = Status::Busy;
+                true
+            }
+        }
+    }
+
     fn done(&self) -> impl FnOnce(Result<T, String>) + Send + 'static
     where
         T: Send + 'static,
@@ -476,8 +532,12 @@ impl Online {
         }
     }
 
-    pub fn fetch_records(&self, force: bool) {
-        if self.records.start(force) {
+    /// Ecran titre : relecture du defi du jour et des records sans effacer ce qui est affiche.
+    pub fn refresh_title(&self) {
+        if self.daily.refresh() {
+            get_json::<Daily>(format!("{}/api/daily", base()), self.daily.done());
+        }
+        if self.records.refresh() {
             get_json::<Records>(format!("{}/api/records", base()), self.records.done());
         }
     }
@@ -517,10 +577,11 @@ impl Online {
         }
     }
 
-    /// Profil renomme : ses parties en ligne (solo, defi du jour) prennent le nom `name`.
-    pub fn rename(&self, key: &str, name: &str) {
+    /// Profil renomme : ses parties en ligne (solo, defi du jour) prennent le nom `name` ; celles des
+    /// cles `old` (autres appareils) passent a `key`.
+    pub fn rename(&self, key: &str, name: &str, old: &[String]) {
         if self.renamed.start(true) {
-            let body = serde_json::json!({ "key": key, "name": name }).to_string();
+            let body = serde_json::json!({ "key": key, "name": name, "old": old }).to_string();
             post_json::<Renamed>(format!("{}/api/name", base()), body, self.renamed.done());
         }
     }
@@ -762,7 +823,7 @@ mod tests {
         // 1.1.1 : profil renomme avec la cle recue, ses parties aussi
         let Status::Done(rep) = st else { unreachable!() };
         let key = rep.key.expect("cle du joueur");
-        o.rename(&key, "Renomme");
+        o.rename(&key, "Renomme", &[]);
         wait(&|| !matches!(o.renamed.get(), Status::Busy | Status::Idle));
         assert!(matches!(o.renamed.get(), Status::Done(r) if r.ok));
         o.refresh();
@@ -811,6 +872,37 @@ mod tests {
             build: None,
             replay,
         }
+    }
+
+    /// 1.2.2 : profil joue sur deux appareils, chacun avec sa cle ; le renommage avec l'ancienne cle
+    /// rattache ses parties au profil. ASTP_SERVER=http://127.0.0.1:8787 cargo test -p game rename_old_keys -- --ignored
+    #[test]
+    #[ignore]
+    fn rename_old_keys() {
+        let o = Online::default();
+        let mut keys = Vec::new();
+        for (map, name) in [("lost_woods", "Appareil A"), ("desert", "Appareil B")] {
+            o.clear_submit();
+            o.submit(with_replay(map, "link", name, 1.0, 1.0, None));
+            wait_for(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
+            let Status::Done(r) = o.submit_status() else { panic!("{:?}", o.submit_status()) };
+            keys.push(r.key.expect("cle du joueur"));
+        }
+        o.rename(&keys[0], "Profil uni", &keys[1..]);
+        wait_for(&|| !matches!(o.renamed.get(), Status::Busy | Status::Idle));
+        assert!(matches!(o.renamed.get(), Status::Done(r) if r.ok), "{:?}", o.renamed.get());
+        for map in ["lost_woods", "desert"] {
+            o.refresh();
+            o.fetch(map, 1);
+            wait_for(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
+            let Status::Done(b) = o.board().1 else { panic!() };
+            assert!(b.scores.iter().any(|e| e.name == "Profil uni"), "{map} {b:?}");
+            assert!(!b.scores.iter().any(|e| e.name.starts_with("Appareil")), "{map} {b:?}");
+        }
+        // l'ancien pseudo de l'autre appareil est libre, le nouveau appartient a la cle du profil
+        o.rename(&keys[1], "Profil uni", &[]);
+        wait_for(&|| !matches!(o.renamed.get(), Status::Busy | Status::Idle));
+        assert!(matches!(o.renamed.get(), Status::Done(r) if !r.ok), "{:?}", o.renamed.get());
     }
 
     fn replay_text(map: &str, character: &str) -> String {

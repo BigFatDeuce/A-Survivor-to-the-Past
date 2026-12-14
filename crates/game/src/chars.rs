@@ -380,6 +380,14 @@ pub fn follow(view: Vec2, n: usize, sel: usize, top: usize) -> usize {
     }
 }
 
+/// Barre de defilement entre la grille et le panneau : x, haut, hauteur (dessin et souris).
+fn grid_bar(l: &GridLayout) -> Option<(f32, f32, f32)> {
+    let (&(c0, cs), &(cl, _)) = (l.cells.first()?, l.cells.last()?);
+    let h = (GRID_TOP + l.fit as f32 * (cs.y + 4.0) - 4.0).max(cl.y + cs.y) - c0.y;
+    let gx = l.cells.iter().map(|(p, s)| p.x + s.x).fold(0.0, f32::max);
+    Some((gx + 4.0, c0.y, h))
+}
+
 /// Fleches : deplacement dans la grille (« Retour » sous la derniere ligne, choix de l'univers au-dessus
 /// de la premiere : `n + 1`, gauche / droite y changent de page) ; souris : survol et clic.
 /// `top` : premiere ligne visible (molette : la grille defile d'une ligne, le choix avec elle).
@@ -388,6 +396,15 @@ pub fn input_select(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, top: &mu
     *top = follow(view, n, *sel, *top);
     let cols = grid_layout(view, n, *top).cols;
     let before = *sel;
+    // barre de defilement saisie : la grille suit la souris, le choix reste dans la partie visible
+    let l = grid_layout(view, n, *top);
+    if let Some(row) = grid_bar(&l).and_then(|b| crate::menus::bar_drag(nav, b, l.fit, n.div_ceil(cols))) {
+        *top = row;
+        if *sel < n {
+            *sel = (*sel).clamp(row * cols, ((row + l.fit) * cols).min(n) - 1);
+        }
+        return (None, *sel != before, 0);
+    }
     let (back, tabs) = (n, n + 1);
     let mut page = 0;
     if *sel == tabs {
@@ -540,10 +557,8 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     let l = grid_layout(view, ids.len(), follow(view, ids.len(), sel, top));
     text(list, main, lang.get("ui.characters"), Vec2::new(view.x * 0.5, 3.0), 2.0, WHITE, Align::Center);
     // 1.2.1 : barre de defilement entre la grille et le panneau
-    if let (Some(&(c0, cs)), Some(&(cl, _))) = (l.cells.first(), l.cells.last()) {
-        let h = (GRID_TOP + l.fit as f32 * (cs.y + 4.0) - 4.0).max(cl.y + cs.y) - c0.y;
-        let gx = l.cells.iter().map(|(p, s)| p.x + s.x).fold(0.0, f32::max);
-        crate::hub::scrollbar(list, white, gx + 4.0, c0.y, h, l.first / l.cols, l.fit, ids.len().div_ceil(l.cols));
+    if let Some((x, top, h)) = grid_bar(&l) {
+        crate::hub::scrollbar(list, white, x, top, h, l.first / l.cols, l.fit, ids.len().div_ceil(l.cols));
     }
     let rt = ctx.real_time as f32;
     // univers : fleches aux deux bouts, nom et personnages debloques de la page

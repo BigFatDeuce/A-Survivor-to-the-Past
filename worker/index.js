@@ -8,7 +8,8 @@
 //   GET  /api/coop/new | /api/coop/<code>  (WebSocket)  -> salle de coop en ligne (worker/room.js)
 //   /api/save[/...]                                     -> sauvegarde en ligne, appareils lies (worker/save.js)
 //   /api/daily[/...]                                    -> defi du jour et palmares (worker/daily.js)
-//   POST /api/name  {key, name}                         -> 1.1.1 : profil renomme, ses parties aussi
+//   POST /api/name  {key, name, old?}                   -> 1.1.1 : profil renomme, ses parties aussi ;
+//                                                         1.2.2 : old, cles d'autres appareils rattachees
 //
 // 1.1.1 : chaque joueur a une cle secrete tiree par le serveur (premier envoi solo ou du defi du jour),
 // gardee par le jeu ; la base ne garde que son empreinte SHA-256 (`key_hash`). Le nom affiche est
@@ -381,11 +382,11 @@ async function board(request, env, url) {
 /// les parties deja gardees du meme stage et du meme nombre de joueurs. Lecture mise en cache une minute.
 async function records(env) {
   const cache = caches.default;
-  const key = new Request("https://records.local/v1");
+  const key = new Request("https://records.local/v2");
   const hit = await cache.match(key);
   if (hit) return hit;
   const rows = await env.DB.prepare(
-    `SELECT x.name, x.map, x.score, x.players,
+    `SELECT x.name, x.map, x.score, x.players, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM (
        SELECT *, MAX(score) OVER (PARTITION BY map, players ORDER BY created, id
@@ -395,7 +396,14 @@ async function records(env) {
      WHERE x.prev IS NULL OR x.score > x.prev
      ORDER BY x.created DESC, x.id DESC LIMIT 5`
   ).all();
-  const list = rows.results.map((r) => ({ name: r.name, map: r.map, score: r.score, players: r.players, title: r.title || 0 }));
+  // 1.2.2 : la partie entiere (fenetre ouverte depuis l'ecran titre, bouton Revoir)
+  const list = rows.results.map((r) => ({
+    name: r.name, map: r.map, score: r.score, players: r.players, title: r.title || 0,
+    character: r.character, time: r.time, kills: r.kills, won: !!r.won, difficulty: r.difficulty,
+    seals: r.seals == null ? undefined : r.seals.split(",").filter((x) => x),
+    build: readBuild(r.build) ?? undefined,
+    replay: r.replay ?? undefined,
+  }));
   const res = json({ records: list }, 200, { "Cache-Control": "public, max-age=60" });
   await cache.put(key, res.clone());
   return res;
@@ -514,27 +522,45 @@ async function rename(request, env) {
   }
   if (typeof b?.key !== "string" || !KEY_RE.test(b.key)) return refuse("bad_request");
   if (!nameOk(b.name)) return refuse("bad_name");
+  // 1.2.2 : cles d'autres appareils du meme profil (sauvegarde en ligne adoptee ou reunie)
+  const old = b.old === undefined ? [] : b.old;
+  if (!Array.isArray(old) || old.length > 8 || !old.every((k) => typeof k === "string" && KEY_RE.test(k))) return refuse("bad_request");
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
   if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
   const kh = await sha(b.key);
+  const olds = (await Promise.all(old.map(sha))).filter((h) => h !== kh);
   const name = b.name.trim();
+  // ?1 : cle du profil, puis les anciennes cles a partir de ?from (D1 refuse un parametre en trop)
+  const keys = (from) => ["?1", ...olds.map((_, i) => `?${i + from}`)].join(", ");
+  const all = keys(3);
+  // les pseudos des anciennes cles passent d'abord a la cle du profil
+  if (olds.length) await db.prepare(`UPDATE names SET key_hash = ?1 WHERE key_hash IN (${keys(2)})`).bind(kh, ...olds).run();
   if (!(await ownName(db, name, kh))) return refuse("name_taken", 409);
-  const maps = await db.prepare(`SELECT DISTINCT map FROM scores WHERE key_hash = ?1 AND players = 1`).bind(kh).all();
+  const maps = await db.prepare(`SELECT DISTINCT map FROM scores WHERE key_hash IN (${keys(2)}) AND players = 1`).bind(kh, ...olds).all();
+  // ?2 : nouveau nom
+  const bind = (s) => db.prepare(s).bind(kh, name, ...olds);
   await db.batch([
     // l'offrande suit le joueur sous son nouveau nom
+    bind(
+      `INSERT INTO titles (name, title)
+       SELECT lower(?2), max(title) FROM titles
+       WHERE name IN (SELECT lower(name) FROM scores WHERE key_hash IN (${all}) UNION SELECT lower(name) FROM daily WHERE key_hash IN (${all}))
+       HAVING max(title) IS NOT NULL
+       ON CONFLICT (name) DO UPDATE SET title = max(title, excluded.title)`
+    ),
+    bind(`UPDATE scores SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all}) AND players = 1`),
+    // meme jour joue sur deux appareils : la ligne de l'autre cle reste a elle (cle primaire jour + cle)
+    bind(`UPDATE OR IGNORE daily SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all})`),
+    bind(`UPDATE daily SET name = ?2 WHERE key_hash IN (${all})`),
+    // l'ancien pseudo est libere (les autres appareils non lies qui le portent le gardent), son offrande
+    // avec lui : celui qui le reprendrait n'en herite pas
     db
       .prepare(
-        `INSERT INTO titles (name, title)
-         SELECT lower(?2), max(title) FROM titles
-         WHERE name IN (SELECT lower(name) FROM scores WHERE key_hash = ?1 UNION SELECT lower(name) FROM daily WHERE key_hash = ?1)
-         HAVING max(title) IS NOT NULL
-         ON CONFLICT (name) DO UPDATE SET title = max(title, excluded.title)`
+        `DELETE FROM titles WHERE name IN (SELECT name FROM names WHERE key_hash = ?1 AND name != lower(?2))
+           AND name NOT IN (SELECT name FROM names WHERE key_hash != ?1)`
       )
       .bind(kh, name),
-    db.prepare(`UPDATE scores SET name = ?2 WHERE key_hash = ?1 AND players = 1`).bind(kh, name),
-    db.prepare(`UPDATE daily SET name = ?2 WHERE key_hash = ?1`).bind(kh, name),
-    // l'ancien pseudo est libere (les autres appareils non lies qui le portent le gardent)
     db.prepare(`DELETE FROM names WHERE key_hash = ?1 AND name != lower(?2)`).bind(kh, name),
   ]);
   await Promise.all(maps.results.map((r) => caches.default.delete(boardKey(r.map, 1))));

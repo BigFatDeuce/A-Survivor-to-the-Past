@@ -100,6 +100,19 @@ newest = max(sources, key=lambda p: p.stat().st_mtime)
 if newest.stat().st_mtime > atlas.stat().st_mtime + 1:
     problems.append(f"atlas plus ancien que {newest.relative_to(ROOT)} : cargo run --release -p forge -- sprites")
 
+# chaque caractere des textes existe dans la police (sinon un blanc a l'ecran) ; replis de base_letter
+# (crates/assetkit/src/meta.rs) inclus, `{x}` et prefixes du changelog exclus
+font = re.search(r'"main": \(\s*glyphs: \{(.*?)\},\s*line_height', atlas.read_text(encoding="utf-8"), re.S).group(1)
+glyphs = set(re.findall(r"'(\\'|[^'])': \(x", font)) | set(" '*\n") | set("àáâäãåÀÁÂÄÃÅéèêëÉÈÊËíìîïÍÌÎÏóòôöõÓÒÔÖÕúùûüÚÙÛÜçÇñÑÿ’‘«»“”？！（）／：")
+for f in sorted((ROOT / "data/lang").glob("*.ron")):
+    for key, val in re.findall(r'^\s*"([^"]+)": "((?:[^"\\]|\\.)*)"', f.read_text(encoding="utf-8"), re.M):
+        val = re.sub(r"\{[a-z_0-9]*\}", "", val.replace("\\n", "\n").replace('\\"', '"'))
+        if key.startswith("changelog."):
+            val = re.sub(r"(^|\n)[+~!-] ", r"\1", val)
+        missing = {c for c in val if c not in glyphs and ord(c) >= 32}
+        if missing:
+            problems.append(f"{f.name} {key} : caracteres absents de la police {''.join(sorted(missing))}")
+
 # fins de ligne (git ls-files --eol : i/<index> w/<copie de travail>)
 for line in (git("ls-files", "--eol") or "").splitlines():
     parts = line.split(None, 3)

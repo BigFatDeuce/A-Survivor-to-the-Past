@@ -105,7 +105,7 @@ pub struct Ctx {
     pub video: VideoFilter,
     pub aspect: Aspect,
     /// Mode performances (reglage du jeu) : 0 = non, 1 = effets reduits + rendu a la resolution du jeu,
-    /// 2 = idem a 30 images/s, 3 = effets reduits seulement (le jeu allege ses effets des que `perf > 0`).
+    /// 2 = idem a 30 images/s, 3 = effets reduits seulement, 4 = sans chiffres de degats (le jeu allege ses effets des que `perf > 0`).
     pub perf: u8,
     /// Arc-en-ciel de tout l'ecran (rotation des teintes, force 0..1), remis par le jeu a chaque image.
     pub rainbow: (f32, f32),

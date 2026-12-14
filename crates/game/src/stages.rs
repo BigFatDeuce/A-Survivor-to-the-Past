@@ -109,6 +109,13 @@ pub fn select_layout(view: Vec2, n: usize, sel: usize) -> SelectLayout {
     SelectLayout { items, panel, title_y: 14.0, more: (first > 0, first + shown < n), first, fit: shown }
 }
 
+/// Barre de defilement entre la liste et le panneau : x, haut, hauteur (dessin et souris).
+fn select_bar(l: &SelectLayout, n: usize) -> Option<(f32, f32, f32)> {
+    let &(p0, s0) = l.items.iter().take(n).find(|(p, _)| p.y >= 0.0)?;
+    let last = l.items.iter().take(n).rfind(|(p, _)| p.y >= 0.0).copied().unwrap_or((p0, s0));
+    Some((p0.x + s0.x + 3.0, p0.y, last.0.y + last.1.y - p0.y))
+}
+
 /// Petits triangles au-dessus et au-dessous de la liste quand elle defile.
 pub fn draw_scroll_marks(list: &mut DrawList, white: &assetkit::meta::Frame, l: &SelectLayout, n: usize, t: f32) {
     let Some(&(p0, s0)) = l.items.iter().take(n).find(|(p, _)| p.y >= 0.0) else { return };
@@ -117,7 +124,9 @@ pub fn draw_scroll_marks(list: &mut DrawList, white: &assetkit::meta::Frame, l: 
     let cx = (p0.x + s0.x * 0.5).round();
     let c = with_alpha(GOLD, 0.9);
     // 1.2.1 : barre de defilement entre la liste et le panneau
-    crate::hub::scrollbar(list, white, p0.x + s0.x + 3.0, p0.y, last.0.y + last.1.y - p0.y, l.first, l.fit, n);
+    if let Some((x, top, h)) = select_bar(l, n) {
+        crate::hub::scrollbar(list, white, x, top, h, l.first, l.fit, n);
+    }
     if l.more.0 {
         for k in 0..4 {
             let w = 1.0 + 2.0 * k as f32;
@@ -137,7 +146,12 @@ pub fn draw_scroll_marks(list: &mut DrawList, white: &assetkit::meta::Frame, l: 
 pub fn input_select(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usize>, bool) {
     use crate::menus::{keep_scroll, wheel_scroll, List};
     let fit = select_fit(view);
+    let barred = crate::menus::bar_scroll(List::Select, nav, select_bar(&select_layout(view, n, *sel), n), n, fit, sel);
     let wheeled = wheel_scroll(List::Select, nav.wheel, n, fit, sel);
+    if crate::menus::dragging() {
+        keep_scroll(List::Select, n, fit, *sel);
+        return (None, barred || wheeled);
+    }
     let (pick, moved) = input_rects(nav, &select_layout(view, n, *sel).items, sel);
     keep_scroll(List::Select, n, fit, *sel);
     (pick, moved || wheeled)

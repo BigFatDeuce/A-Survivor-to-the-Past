@@ -367,17 +367,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         replay: r.replay.clone().map(crate::replay::Source::Local),
         sel: 0,
     };
-    let of_entry = |e: &Entry, seals: Option<&[String]>| BuildView {
-        name: crate::shop::titled_name(e.title, &team_label(&e.name)),
-        score: e.score,
-        character: e.character.clone(),
-        detail: v.with_team(&e.name, v.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, None)),
-        seals: seals_text(l, seals.or(e.seals.as_deref())),
-        build: e.build.clone(),
-        publish: false,
-        replay: e.replay.clone().map(crate::replay::Source::Online),
-        sel: 0,
-    };
+    let of_entry = |e: &Entry, seals: Option<&[String]>| entry_view(v, e, seals);
     match tab {
         MINE => {
             let r = v.profile.score_list(v.stage, v.players).get(k.checked_sub(head(tab))?)?;
@@ -398,6 +388,21 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
             _ => None,
         },
         _ => None,
+    }
+}
+
+/// Fenetre d'une partie du serveur (classement, defi du jour, record de l'ecran titre).
+pub fn entry_view(v: &View, e: &Entry, seals: Option<&[String]>) -> crate::buildview::BuildView {
+    crate::buildview::BuildView {
+        name: crate::shop::titled_name(e.title, &team_label(&e.name)),
+        score: e.score,
+        character: e.character.clone(),
+        detail: v.with_team(&e.name, v.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, None)),
+        seals: crate::buildview::seals_text(v.lang, seals.or(e.seals.as_deref())),
+        build: e.build.clone(),
+        publish: false,
+        replay: e.replay.clone().map(crate::replay::Source::Online),
+        sel: 0,
     }
 }
 

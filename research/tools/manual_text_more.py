@@ -63,7 +63,7 @@ T_MORE = {
             ("ui.gallery", "Der Sammlungssaal: Link geht zwischen Trophäen, Waffen, Gegenständen, Figuren und Statuen umher."),
             ("ui.exploits", "Trophäen (Bronze, Silber, Gold) und Statistiken des aktiven Spielers."),
             ("ui.scores", "Die besten Punktzahlen jeder Stage: deine, die der anderen Spieler, die der Welt."),
-            ("ui.options", "Ton, Bild, Retro-Filter (auch auf dem Titelbild), Leistungsmodus (vier Stufen), Sprache, Steuerung, Updates und Speicherstand."),
+            ("ui.options", "Ton, Bild, Retro-Filter (auch auf dem Titelbild), Leistungsmodus (fünf Stufen, eine blendet nur die Schadenszahlen aus), Sprache, Steuerung, Updates und Speicherstand."),
             ("ui.about", "Credits und Links (Website, Discord, Quellcode) und der Abspann zum erneuten Ansehen."),
         ],
         players_h="Der Spielerbildschirm",
@@ -129,8 +129,8 @@ T_MORE = {
         run=[
             "Ein Lauf dauert etwa zehn Minuten. Die Monsterwellen werden immer größer; deine Waffen schlagen von selbst "
             "zu, an dir ist es, dich zu bewegen, auszuweichen und deine Verbesserungen gut zu wählen.",
-            "Gegen **4:30** taucht ein Zwischenboss auf. Um **9:00** erwacht der **Endboss**: besiege ihn, und die "
-            "**Ausgangstür** öffnet sich. Geh hindurch, um die Stage zu gewinnen.",
+            "Gegen **4:30** taucht ein Zwischenboss auf. Um **9:00** erwacht der **Endboss**: besiege ihn, und das "
+            "**Ausgangsportal** öffnet sich. Tritt hinein, um die Stage zu gewinnen.",
         ],
         levelup_h="Stufenaufstieg",
         levelup=[
@@ -268,8 +268,8 @@ T_MORE = {
             ("ui.scores_world", "Die weltweiten Top 100 der Stage, solo oder im Koop. Bestätige einen Lauf, um seine Ausrüstung zu sehen und seine Wiederholung anzusehen."),
             ("ui.daily", "Öffnet sich, sobald du den Palast der Finsternis gewonnen hast. Gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle, auf Held, mit deinen Käufen "
                          "in Kakariko, dem Segen der Großen Fee und deinen freigeschalteten Waffen. Unbegrenzte Versuche (Läufe ab 3 Minuten): dein bester des Tages zählt und wird "
-                         "von selbst gesendet. Die ersten drei gewinnen 50.000, 25.000 und 10.000 rote Rubine, jeder "
-                         "Teilnehmer 2.500. Jeden Tag eine neue Herausforderung."),
+                         "von selbst gesendet. Die ersten drei gewinnen 50.000, 25.000 und 10.000 rote Rubine, alle "
+                         "anderen Teilnehmer 2.500. Jeden Tag eine neue Herausforderung."),
             ("ui.medals", "Deine Gold-, Silber- und Bronzemedaillen aus der Tagesaufgabe."),
         ],
         publish_h="Eine Punktzahl veröffentlichen",
@@ -372,7 +372,7 @@ T_MORE = {
             ("ui.gallery", "La sala de colección: Link pasea entre trofeos, armas, objetos, figuras y estatuas."),
             ("ui.exploits", "Trofeos (bronce, plata, oro) y estadísticas del jugador activo."),
             ("ui.scores", "Las mejores puntuaciones de cada nivel: las tuyas, las de los otros jugadores, las del mundo."),
-            ("ui.options", "Sonido, imagen, filtros retro (también en la pantalla de título), modo rendimiento (cuatro ajustes), idioma, controles, actualizaciones y guardado."),
+            ("ui.options", "Sonido, imagen, filtros retro (también en la pantalla de título), modo rendimiento (cinco ajustes, uno solo oculta las cifras de daño), idioma, controles, actualizaciones y guardado."),
             ("ui.about", "Créditos y enlaces (web, Discord, código fuente), y los créditos finales para volver a verlos."),
         ],
         players_h="La pantalla de jugadores",
@@ -437,7 +437,7 @@ T_MORE = {
             "Una partida dura unos diez minutos. Las oleadas de monstruos no paran de crecer; tus armas golpean solas, "
             "a ti te toca moverte, esquivar y elegir bien tus mejoras.",
             "Hacia las **4:30** aparece un jefe intermedio. A las **9:00** despierta el **jefe final**: derrótalo y se "
-            "abre la **puerta de salida**. Crúzala para ganar el nivel.",
+            "abre el **portal de salida**. Crúzalo para ganar el nivel.",
         ],
         levelup_h="Subir de nivel",
         levelup=[
@@ -573,8 +573,8 @@ T_MORE = {
             ("ui.scores_world", "El top 100 mundial del nivel, en solitario o en cooperativo. Confirma una partida para ver su equipo y su repetición."),
             ("ui.daily", "Se abre al ganar el Palacio de la Oscuridad. Mismo personaje, nivel, Sellos, reliquias y misma suerte para todos, en Héroe, con tus compras "
                          "de Kakariko, las bendiciones de la Gran Hada y tus armas desbloqueadas. Intentos ilimitados (partidas de al menos 3 minutos): cuenta la mejor del día y se "
-                         "envía sola. Los tres primeros ganan 50 000, 25 000 y 10 000 rupias rojas, cada participante "
-                         "2500. Un desafío nuevo cada día."),
+                         "envía sola. Los tres primeros ganan 50 000, 25 000 y 10 000 rupias rojas, los demás "
+                         "participantes 2500. Un desafío nuevo cada día."),
             ("ui.medals", "Tus medallas de oro, plata y bronce del Reto del día."),
         ],
         publish_h="Publicar una puntuación",
@@ -678,7 +678,7 @@ T_MORE = {
             ("ui.gallery", "La sala della collezione: Link passeggia tra trofei, armi, oggetti, statuine e statue."),
             ("ui.exploits", "Trofei (bronzo, argento, oro) e statistiche del giocatore attivo."),
             ("ui.scores", "I migliori punteggi di ogni stage: i tuoi, quelli degli altri giocatori, quelli del mondo."),
-            ("ui.options", "Audio, video, filtri retrò (anche sulla schermata del titolo), modalità prestazioni (quattro livelli), lingua, comandi, aggiornamenti e salvataggio."),
+            ("ui.options", "Audio, video, filtri retrò (anche sulla schermata del titolo), modalità prestazioni (cinque livelli, uno nasconde solo i numeri di danno), lingua, comandi, aggiornamenti e salvataggio."),
             ("ui.about", "Riconoscimenti e link (sito, Discord, codice sorgente), e i titoli di coda da rivedere."),
         ],
         players_h="La schermata dei giocatori",
@@ -743,7 +743,7 @@ T_MORE = {
             "Una partita dura una decina di minuti. Le ondate di mostri continuano a crescere; le tue armi colpiscono "
             "da sole, a te tocca muoverti, schivare e scegliere bene i potenziamenti.",
             "Verso le **4:30** compare un boss intermedio. Alle **9:00** si sveglia il **boss finale**: sconfiggilo e si "
-            "apre la **porta d'uscita**. Attraversala per vincere lo stage.",
+            "apre il **portale d'uscita**. Attraversalo per vincere lo stage.",
         ],
         levelup_h="Salire di livello",
         levelup=[
@@ -879,8 +879,8 @@ T_MORE = {
             ("ui.scores_world", "La top 100 mondiale dello stage, in singolo o in cooperativa. Conferma una partita per vederne l'equipaggiamento e il replay."),
             ("ui.daily", "Si apre dopo aver vinto il Palazzo dell'Oscurità. Stesso personaggio, stage, Sigilli, reliquie e stessa fortuna per tutti, in Eroe, con i tuoi "
                          "acquisti a Calbarico, le benedizioni della Grande Fata e le armi sbloccate. Tentativi illimitati (partite di almeno 3 minuti): conta la migliore "
-                         "del giorno, inviata da sola. I primi tre vincono 50.000, 25.000 e 10.000 rupie rosse, ogni "
-                         "partecipante 2.500. Una nuova sfida ogni giorno."),
+                         "del giorno, inviata da sola. I primi tre vincono 50.000, 25.000 e 10.000 rupie rosse, gli altri "
+                         "partecipanti 2.500. Una nuova sfida ogni giorno."),
             ("ui.medals", "Le tue medaglie d'oro, d'argento e di bronzo della Sfida del giorno."),
         ],
         publish_h="Pubblicare un punteggio",
@@ -983,7 +983,7 @@ T_MORE = {
             ("ui.gallery", "O salão da coleção: Link passeia entre troféus, armas, itens, miniaturas e estátuas."),
             ("ui.exploits", "Troféus (bronze, prata, ouro) e estatísticas do jogador ativo."),
             ("ui.scores", "As melhores pontuações de cada fase: as suas, as dos outros jogadores, as do mundo."),
-            ("ui.options", "Som, imagem, filtros retrô (inclusive na tela de título), modo desempenho (quatro ajustes), idioma, controles, atualizações e salvamento."),
+            ("ui.options", "Som, imagem, filtros retrô (inclusive na tela de título), modo desempenho (cinco ajustes, um só oculta os números de dano), idioma, controles, atualizações e salvamento."),
             ("ui.about", "Créditos e links (site, Discord, código-fonte), e os créditos finais para rever."),
         ],
         players_h="A tela de jogadores",
@@ -1047,8 +1047,8 @@ T_MORE = {
         run=[
             "Uma partida dura cerca de dez minutos. As ondas de monstros não param de crescer; suas armas atacam "
             "sozinhas, cabe a você se mover, desviar e escolher bem as melhorias.",
-            "Por volta de **4:30** aparece um chefe intermediário. Às **9:00** desperta o **chefe final**: derrote-o e a "
-            "**porta de saída** se abre. Atravesse-a para vencer a fase.",
+            "Por volta de **4:30** aparece um chefe intermediário. Às **9:00** desperta o **chefe final**: derrote-o e o "
+            "**portal de saída** se abre. Atravesse-o para vencer a fase.",
         ],
         levelup_h="Subir de nível",
         levelup=[
@@ -1182,8 +1182,8 @@ T_MORE = {
             ("ui.scores_world", "O top 100 mundial da fase, solo ou em cooperativo. Confirme uma partida para ver seu equipamento e seu replay."),
             ("ui.daily", "Abre ao vencer o Palácio das Trevas. Mesmo personagem, fase, Selos, relíquias e mesma sorte para todos, no Herói, com suas compras "
                          "em Kakariko, as bênçãos da Grande Fada e suas armas desbloqueadas. Tentativas ilimitadas (partidas de pelo menos 3 minutos): vale a melhor do dia, "
-                         "enviada sozinha. Os três primeiros ganham 50.000, 25.000 e 10.000 rupias vermelhas, cada "
-                         "participante 2.500. Um novo desafio todo dia."),
+                         "enviada sozinha. Os três primeiros ganham 50.000, 25.000 e 10.000 rupias vermelhas, os outros "
+                         "participantes 2.500. Um novo desafio todo dia."),
             ("ui.medals", "Suas medalhas de ouro, prata e bronze do Desafio do dia."),
         ],
         publish_h="Publicar uma pontuação",
@@ -1285,7 +1285,7 @@ T_MORE = {
             ("ui.gallery", "コレクションの間:トロフィー、武器、アイテム、フィギュア、像のあいだをリンクが歩きます。"),
             ("ui.exploits", "いまのプレイヤーのトロフィー(銅・銀・金)と記録。"),
             ("ui.scores", "各ステージのベストスコア:自分、ほかのプレイヤー、世界。"),
-            ("ui.options", "音、映像、レトロフィルター(タイトル画面にも)、けいりょうモード(4段階)、言語、操作、アップデート、セーブ。"),
+            ("ui.options", "音、映像、レトロフィルター(タイトル画面にも)、けいりょうモード(5段階、ダメージ ひょうじ だけ けす せってい も)、言語、操作、アップデート、セーブ。"),
             ("ui.about", "クレジットとリンク(サイト、Discord、ソースコード)、エンディングのスタッフロールも見られます。"),
         ],
         players_h="プレイヤー がめん",
@@ -1345,7 +1345,7 @@ T_MORE = {
         run=[
             "1回のプレイは約10分。モンスターの波はどんどん大きくなります。武器は自動で攻撃するので、きみは動いて、"
             "よけて、強化をうまく選びましょう。",
-            "**4:30**ごろに中ボスが現れます。**9:00**には**ラスボス**が目を覚まします。たおすと**出口の扉**が開きます。"
+            "**4:30**ごろに中ボスが現れます。**9:00**には**ラスボス**が目を覚まします。たおすと**出口のポータル**が開きます。"
             "くぐればステージクリアです。",
         ],
         levelup_h="レベルアップ",
@@ -1472,7 +1472,7 @@ T_MORE = {
             ("ui.scores_world", "ステージの世界トップ100(ソロときょうりょくプレイ)。プレイを決定すると、そうびとリプレイが見られます。"),
             ("ui.daily", "やみの しんでんを クリアすると あそべます。全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさはゆうしゃ。"
                          "カカリコの強化、ようせいの祝福、手に入れた武器は使えます。挑戦は何回でも(3分以上のプレイ)。その日のベストが自動で送られます。"
-                         "上位3人に赤ルピー50000、25000、10000、参加者全員に2500。毎日新しいチャレンジ。"),
+                         "上位3人に赤ルピー50000、25000、10000、ほかの参加者全員に2500。毎日新しいチャレンジ。"),
             ("ui.medals", "きょうの チャレンジで手に入れた金、銀、銅のメダル。"),
         ],
         publish_h="スコアの こうかい",

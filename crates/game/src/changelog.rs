@@ -11,7 +11,8 @@ use engine::gfx::DrawList;
 use engine::Vec2;
 
 /// Versions, de la plus recente a la plus ancienne, avec leur nom de code (1.0.0 n'en avait pas).
-pub const VERSIONS: [(&str, &str); 19] = [
+pub const VERSIONS: [(&str, &str); 20] = [
+    ("1.2.2", "Pengator"),
     ("1.2.1", "Poe"),
     ("1.2.0", "Aginah"),
     ("1.1.5", "Buzzblob"),
@@ -152,7 +153,16 @@ pub fn input(nav: &NavIn, view: Vec2, lang: &Lang, font: &assetkit::meta::Font, 
         }
     }
     *scroll = (*scroll as i64 + d).clamp(0, max) as usize;
+    if let Some(f) = crate::menus::bar_drag(nav, bar(&l), l.rows, max as usize + l.rows) {
+        *scroll = f;
+    }
     nav.back || nav.confirm
+}
+
+/// Barre de defilement entre les deux fleches : x, haut, hauteur (dessin et souris).
+fn bar(l: &Layout) -> (f32, f32, f32) {
+    let ty = l.up.0.y + l.up.1.y + 2.0;
+    (l.up.0.x + 6.0, ty, l.down.0.y - 2.0 - ty)
 }
 
 /// Triangle de 7 x 4 pixels pointe vers le haut (`dir` -1) ou le bas (1), pointe en `tip`.
@@ -180,7 +190,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &assetkit::meta:
     for (s, c) in parts {
         list.rect(white, Vec2::new(x, l.legend_y + 3.0), Vec2::splat(6.0), c);
         x += 10.0;
-        x += text(list, main, s, Vec2::new(x, l.legend_y), 1.0, SOFT, Align::Left) + 14.0;
+        x += text(list, main, s, Vec2::new(x, l.legend_y - 1.0), 1.0, SOFT, Align::Left) + 14.0;
     }
     let all = lines(lang, main, l.text_w);
     let scroll = scroll.min(all.len().saturating_sub(l.rows));
@@ -190,13 +200,13 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &assetkit::meta:
             list.rect(white, Vec2::new(l.text_x, y + 3.0), Vec2::splat(6.0), c);
         }
         let x = if line.indent { l.text_x + 12.0 } else { l.text_x };
-        text(list, main, &line.text, Vec2::new(x, y), 1.0, if line.head { GOLD } else { SOFT }, Align::Left);
+        text(list, main, &line.text, Vec2::new(x, y - 1.0), 1.0, if line.head { GOLD } else { SOFT }, Align::Left);
     }
     // barre de defilement entre les deux fleches
     let (up, down) = (l.up, l.down);
     if all.len() > l.rows {
-        let (ty, th) = (up.0.y + up.1.y + 2.0, down.0.y - 2.0 - (up.0.y + up.1.y + 2.0));
-        crate::hub::scrollbar(list, white, up.0.x + 6.0, ty, th, scroll, l.rows, all.len());
+        let (x, ty, th) = bar(&l);
+        crate::hub::scrollbar(list, white, x, ty, th, scroll, l.rows, all.len());
         let on = |s: usize, lim: usize| if s == lim { 0.3 } else { 1.0 };
         triangle(list, white, up.0 + Vec2::new(8.0, 5.0), -1.0, with_alpha(GOLD, on(scroll, 0)));
         triangle(list, white, down.0 + Vec2::new(8.0, 11.0), 1.0, with_alpha(GOLD, on(scroll, all.len() - l.rows)));

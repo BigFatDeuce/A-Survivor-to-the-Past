@@ -85,8 +85,9 @@ pub const TABS_ROW: usize = usize::MAX;
 pub const GO_ROW: usize = usize::MAX - 1;
 
 /// Lignes visibles a la fois.
-/// panneau de detail : trois lignes de texte avec une marge egale en haut et en bas
-const DETAIL_H: f32 = 50.0;
+/// panneau de detail : trois lignes de texte avec une marge egale en haut et en bas, cadre dore compris
+/// (pseudo des classements, offrandes)
+const DETAIL_H: f32 = 56.0;
 
 fn fit(view: Vec2) -> usize {
     let list_top = 40.0 + 28.0;
@@ -181,13 +182,16 @@ pub enum Input {
 /// (Q / E) changent d'onglet de partout.
 #[allow(clippy::too_many_arguments)]
 pub fn input(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, sel: &mut usize, go: bool, grid: Option<&Grid>) -> Input {
-    use crate::menus::{keep_scroll, wheel_scroll, List};
+    use crate::menus::{bar_scroll, dragging, keep_scroll, wheel_scroll, List};
     if grid.is_some() {
         return input_rows(nav, view, ntabs, tab, nrows, sel, go, grid);
     }
     let fit = fit(view);
-    let r = if wheel_scroll(List::Hub, nav.wheel, nrows, fit, sel) {
+    let bar = list_bar(&layout(view, ntabs, nrows, *sel, go, None));
+    let r = if bar_scroll(List::Hub, nav, bar, nrows, fit, sel) || wheel_scroll(List::Hub, nav.wheel, nrows, fit, sel) {
         Input::Moved
+    } else if dragging() {
+        Input::None
     } else {
         input_rows(nav, view, ntabs, tab, nrows, sel, go, None)
     };
@@ -414,9 +418,8 @@ pub fn draw(
         draw_cell(list, ctx, &rows[k], k == sel, p, s);
     }
     // 1.2.1 : barre de defilement a droite de la liste quand elle ne tient pas
-    if let (None, Some(&(first, p0, _)), Some(&(_, pl, sl))) = (grid, l.rows.first(), l.rows.last()) {
-        let w = l.detail.1.x;
-        scrollbar(list, white, p0.x + w + 6.0, p0.y, pl.y + sl.y - p0.y, first, l.rows.len(), rows.len());
+    if let (None, Some((x, top, h)), Some(&(first, ..))) = (grid, list_bar(&l), l.rows.first()) {
+        scrollbar(list, white, x, top, h, first, l.rows.len(), rows.len());
     }
     for &(k, p, s) in l.rows.iter().filter(|_| grid.is_none()) {
         let r = &rows[k];
@@ -460,13 +463,17 @@ pub fn draw(
     list.rect(white, dp, ds, PANEL);
     frame_rect(list, white, dp + Vec2::splat(1.0), ds - Vec2::splat(2.0), with_alpha(GOLD, 0.5));
     list.probe_panel(dp, ds, "detail");
-    // bloc de 1 a 3 lignes centre verticalement dans le panneau
+    // bloc de 1 a 3 lignes centre verticalement dans le panneau ; une ligne avec un cadre dore s'ecarte
+    // de ses voisines
     let lines = wrap(main, detail, ds.x - 16.0, 1.0);
-    let n = lines.len().min(3);
-    let mut y = mid_y(main, dp.y, ds.y, 1.0) - ((n.max(1) - 1) as f32 * 13.0 * 0.5).floor();
-    for line in lines.iter().take(3) {
+    let lines = &lines[..lines.len().min(3)];
+    let room: Vec<f32> = lines.iter().map(|l| crate::hud::frame_room(l)).collect();
+    let span: f32 = room.windows(2).map(|w| 13.0 + w[0] + w[1]).sum();
+    let (first, last) = (room.first().copied().unwrap_or(0.0), room.last().copied().unwrap_or(0.0));
+    let mut y = mid_y(main, dp.y, ds.y, 1.0) - ((span + last - first) * 0.5).floor();
+    for (k, line) in lines.iter().enumerate() {
         text(list, main, line, Vec2::new(dp.x + 8.0, y), 1.0, SOFT, Align::Left);
-        y += 13.0;
+        y += 13.0 + room[k] + room.get(k + 1).copied().unwrap_or(0.0);
     }
     let (bp, bs) = l.back;
     let on = sel == rows.len();
@@ -609,6 +616,12 @@ pub fn search_nav(nav: &NavIn, back: (Vec2, Vec2), sel: &mut usize, back_sel: us
         return None;
     }
     Some(Search::Stay)
+}
+
+/// Barre de defilement d'une liste (pas d'une grille) : x, haut, hauteur ; la meme pour le dessin et la souris.
+fn list_bar(l: &Layout) -> Option<(f32, f32, f32)> {
+    let (&(_, p0, _), &(_, pl, sl)) = (l.rows.first()?, l.rows.last()?);
+    Some((p0.x + l.detail.1.x + 6.0, p0.y, pl.y + sl.y - p0.y))
 }
 
 /// Comme le bouton Retour ; libelle avec la touche du clavier ou de la manette.

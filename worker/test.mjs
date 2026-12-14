@@ -303,8 +303,8 @@ test("defi du jour : meme defi pour un jour, autre le lendemain, personnage publ
   assert.deepEqual([...new Set(picked.map((p) => p.length))].sort(), [1, 2, 3, 4, 5]);
   assert.deepEqual([...new Set(picked.flat())].sort(), [...seals].sort());
 });
-test("defi du jour : recompenses (podium + participation) et jour fige apres la grace", () => {
-  assert.deepEqual([1, 2, 3, 4, 90].map(reward), [52500, 27500, 12500, 2500, 2500]);
+test("defi du jour : recompenses (podium ou participation) et jour fige apres la grace", () => {
+  assert.deepEqual([1, 2, 3, 4, 90].map(reward), [50000, 25000, 10000, 2500, 2500]);
   assert.equal(closed(100, 101 * DAY + GRACE - 1), false);
   assert.equal(closed(100, 101 * DAY + GRACE), true);
 });
@@ -435,4 +435,74 @@ test("replayOf : replay solo de la meme partie, taille bornee", () => {
   assert.equal(replayOf(s(42)), null);
   assert.equal(replayOf(s(rep({ input_z: 3 }))), null);
   assert.equal(replayOf(s(rep({ pad: "x".repeat(400000) }))), null, "trop gros");
+});
+
+// 1.2.2 : renommage avec les cles d'autres appareils, sur une vraie base SQLite en memoire (meme
+// interface que D1 : prepare/bind/all/first/run/batch ; un parametre en trop est refuse, comme D1)
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import worker from "./index.js";
+import { sha } from "./daily.js";
+
+function fakeD1() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
+  const stmt = (sql, args = []) => ({
+    bind: (...a) => stmt(sql, a),
+    exec() {
+      const s = db.prepare(sql);
+      return /^\s*(SELECT|WITH)|RETURNING/i.test(sql) ? { results: s.all(...args) } : (s.run(...args), { results: [] });
+    },
+    async all() { return this.exec(); },
+    async first() { return this.exec().results[0] ?? null; },
+    async run() { return this.exec(); },
+  });
+  return {
+    raw: db,
+    prepare: (sql) => stmt(sql),
+    async batch(list) {
+      db.exec("BEGIN");
+      try {
+        const out = list.map((s) => s.exec());
+        db.exec("COMMIT");
+        return out;
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    },
+  };
+}
+
+test("renommage : les parties et le pseudo des anciennes cles rejoignent le profil", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const [a, b] = ["a".repeat(32), "b".repeat(32)];
+  const [ha, hb] = [await sha(a), await sha(b)];
+  const row = (map, name, kh) =>
+    DB.raw.prepare(`INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, key_hash)
+      VALUES (?, '1.2.1', ?, 100, 300, 50, 10, 0, 0, 'link', 1, 1, 'x', 1, ?)`).run(map, name, kh);
+  row("desert", "Poop", ha);
+  row("swamp", "Poop", hb);
+  DB.raw.prepare(`INSERT INTO names (name, key_hash) VALUES ('poop', ?)`).run(hb);
+  DB.raw.prepare(`INSERT INTO titles (name, title) VALUES ('poop', 3)`).run();
+  // meme jour du defi joue sur les deux appareils
+  for (const kh of [ha, hb]) DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created) VALUES (7, ?, 'Poop', 1, 200, 1, 0, 1)`).run(kh);
+  const call = (body) =>
+    worker.fetch(new Request("http://x/api/name", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), { DB });
+  // sans l'ancienne cle : seul le profil est renomme
+  let r = await call({ key: a, name: "Holy C" });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.deepEqual(DB.raw.prepare(`SELECT map, name FROM scores ORDER BY map`).all().map((x) => `${x.map}:${x.name}`), ["desert:Holy C", "swamp:Poop"]);
+  // avec : toutes les parties et le jour du defi, sous la cle du profil ; ancien pseudo libere, offrande gardee
+  r = await call({ key: a, name: "Holy C", old: [b] });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.deepEqual(DB.raw.prepare(`SELECT DISTINCT name, key_hash FROM scores`).all().map((x) => [x.name, x.key_hash]), [["Holy C", ha]]);
+  assert.deepEqual(DB.raw.prepare(`SELECT name FROM daily`).all().map((x) => x.name), ["Holy C", "Holy C"]);
+  assert.deepEqual(DB.raw.prepare(`SELECT name, key_hash FROM names`).all().map((x) => [x.name, x.key_hash]), [["holy c", ha]]);
+  assert.equal(DB.raw.prepare(`SELECT title FROM titles WHERE name = 'holy c'`).get().title, 3);
+  // l'offrande ne reste pas au pseudo libere (qui le reprendrait en heriterait)
+  assert.deepEqual(DB.raw.prepare(`SELECT name FROM titles`).all().map((x) => x.name), ["holy c"]);
+  // cles mal formees : refusees
+  assert.equal((await call({ key: a, name: "Holy C", old: ["zz"] })).status, 400);
 });

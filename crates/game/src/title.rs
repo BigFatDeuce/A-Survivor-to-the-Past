@@ -21,7 +21,7 @@ const LOGO_HALF_W: f32 = 41.0;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
 /// monstre de A Link to the Past pour une petite (x.y.z).
-pub const CODENAME: &str = "Poe";
+pub const CODENAME: &str = "Pengator";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -192,8 +192,9 @@ pub const FOOT: f32 = 22.0;
 /// Bouton « Nouveautes » du pied de page, a gauche de la version, texte sur la meme ligne qu'elle.
 pub fn changelog_button(view: Vec2, font: &assetkit::meta::Font, label: &str) -> (Vec2, Vec2) {
     let vw = font.measure(&format!("{VERSION} {CODENAME}")) as f32;
-    let size = Vec2::new(font.measure(label) as f32 + 16.0, 18.0);
-    (Vec2::new(view.x - 10.0 - vw - 10.0 - size.x, view.y - FOOT - 2.0).round(), size)
+    // 20 de haut (comme les onglets du panneau) : le texte, centre (`hud::mid_y`), reste sur la ligne du pied
+    let size = Vec2::new(font.measure(label) as f32 + 16.0, BUTTON_H);
+    (Vec2::new(view.x - 10.0 - vw - 10.0 - size.x, view.y - FOOT - 3.0).round(), size)
 }
 
 /// Panneau du haut a droite (1.2.1) : deux onglets (defi du jour, derniers records du monde) et la liste.
@@ -204,8 +205,12 @@ pub struct Panel {
 }
 
 pub const PANEL_ROWS: usize = 5;
-/// Hauteur d'une ligne du panneau (nom et score, puis la ligne grise).
-const PANEL_ROW_H: f32 = 37.0;
+/// Hauteur des onglets du panneau et du bouton Nouveautes : majuscules et ombre a 3 pixels du cadre.
+const BUTTON_H: f32 = 20.0;
+/// Hauteur d'une ligne du panneau (nom et score, puis la ligne grise), separation comprise.
+const PANEL_ROW_H: f32 = 50.0;
+/// Espace entre deux lignes (le trait de separation est au milieu) et marge du haut et du bas du panneau.
+const PANEL_GAP: f32 = 6.0;
 
 /// `rows` : lignes affichees (le cadre s'arrete sous la derniere, au moins la hauteur d'un message).
 pub fn panel_layout(view: Vec2, rows: usize) -> Option<Panel> {
@@ -217,9 +222,16 @@ pub fn panel_layout(view: Vec2, rows: usize) -> Option<Panel> {
     let p = Vec2::new(view.x - 8.0 - w, 8.0);
     let tw = (w - 2.0) * 0.5;
     Some(Panel {
-        tabs: [(p, Vec2::new(tw, 16.0)), (p + Vec2::new(tw + 2.0, 0.0), Vec2::new(tw, 16.0))],
-        body: (p + Vec2::new(0.0, 18.0), Vec2::new(w, 6.0 + rows.clamp(1, PANEL_ROWS) as f32 * PANEL_ROW_H)),
+        tabs: [(p, Vec2::new(tw, BUTTON_H)), (p + Vec2::new(tw + 2.0, 0.0), Vec2::new(tw, BUTTON_H))],
+        body: (p + Vec2::new(0.0, BUTTON_H + 2.0), Vec2::new(w, PANEL_GAP + rows.clamp(1, PANEL_ROWS) as f32 * PANEL_ROW_H)),
     })
+}
+
+/// 1.2.2 : ligne `i` du panneau (cadre du choix, zone du clic).
+pub fn panel_row(pl: &Panel, i: usize) -> (Vec2, Vec2) {
+    // cadre du choix dans la ligne, coins (3 px dehors) compris : rien ne deborde sur l'onglet ni sur la voisine
+    let (bp, bs) = pl.body;
+    (Vec2::new(bp.x + 6.0, bp.y + PANEL_GAP + i as f32 * PANEL_ROW_H), Vec2::new(bs.x - 12.0, PANEL_ROW_H - PANEL_GAP))
 }
 
 /// Ligne du panneau : nom (deja mis en forme), score, et sous-ligne grise (stage du record).
@@ -237,6 +249,8 @@ pub struct PanelView<'a> {
     pub labels: [&'a str; 2],
     pub rows: &'a [PanelRow],
     pub msg: &'a str,
+    /// Secondes depuis l'arrivee de ces lignes (1.2.2 : elles entrent une a une).
+    pub age: f32,
 }
 
 pub fn layout(view: Vec2, n: usize) -> Layout {
@@ -481,7 +495,7 @@ pub fn draw_title(
         crate::hub::focus_frame(list, ctx, bp, bs);
     }
     list.probe_panel(bp, bs, "bouton nouveautes");
-    text(list, main, label, Vec2::new(bp.x + bs.x * 0.5, fy), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+    text(list, main, label, Vec2::new(bp.x + bs.x * 0.5, crate::hud::mid_y(main, bp.y, bs.y, 1.0) - 1.0), 1.0, if on { GOLD } else { SOFT }, Align::Center);
     if let Some((pl, pv)) = panel.and_then(|pv| Some((panel_layout(view, pv.rows.len())?, pv))) {
         draw_panel(list, ctx, white, &pl, pv, sel.checked_sub(items.len() + 1));
     }
@@ -502,7 +516,8 @@ fn draw_panel(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, pl:
         }
         list.probe_panel(p, s, "onglet du panneau");
         let c = if on { GOLD } else { SOFT };
-        text(list, main, pv.labels[k], Vec2::new(p.x + s.x * 0.5, crate::hud::mid_y(main, p.y, s.y, 1.0)), 1.0, c, Align::Center);
+        // 1 px plus haut que le centre : l'ombre du texte ne touche pas le bas du cadre
+        text(list, main, pv.labels[k], Vec2::new(p.x + s.x * 0.5, crate::hud::mid_y(main, p.y, s.y, 1.0) - 1.0), 1.0, c, Align::Center);
     }
     if !pv.open {
         return;
@@ -518,11 +533,24 @@ fn draw_panel(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, pl:
         return;
     }
     for (i, r) in pv.rows.iter().take(PANEL_ROWS).enumerate() {
-        // cadre dore du nom (titres de la Grande Fee) : 3 px de marge au-dessus, la ligne grise dessous
-        let y = bp.y + 8.0 + i as f32 * PANEL_ROW_H;
-        text(list, main, &r.score, Vec2::new(bp.x + bs.x - 10.0, y), 1.0, GOLD, Align::Right);
-        text(list, main, &r.name, Vec2::new(bp.x + 12.0, y), 1.0, WHITE, Align::Left);
-        text(list, main, &r.sub, Vec2::new(bp.x + 12.0, y + 18.0), 1.0, rgb(175, 175, 200), Align::Left);
+        // arrivee : chaque ligne glisse depuis la droite en apparaissant, l'une apres l'autre
+        let k = ((pv.age - i as f32 * 0.07) / 0.35).clamp(0.0, 1.0);
+        let a = 1.0 - (1.0 - k).powi(3);
+        let dx = ((1.0 - a) * 14.0).round();
+        let (p, s) = panel_row(pl, i);
+        if i > 0 {
+            // separation : trait fin et transparent au milieu de l'espace, qui s'etire depuis le centre
+            let w = (s.x - 8.0) * a;
+            list.rect(white, Vec2::new((p.x + (s.x - w) * 0.5).round(), p.y - PANEL_GAP * 0.5), Vec2::new(w.round(), 1.0), with_alpha(GOLD, 0.28 * a));
+        }
+        if focus == Some(2 + i) {
+            crate::hub::focus_frame(list, ctx, p, s);
+        }
+        // cadre dore du nom (titres de la Grande Fee, 5 px au plus autour du texte) dans la ligne
+        let y = p.y + 8.0;
+        text(list, main, &r.score, Vec2::new(p.x + s.x - 5.0 + dx, y), 1.0, with_alpha(GOLD, a), Align::Right);
+        text(list, main, &r.name, Vec2::new(p.x + 7.0 + dx, y), 1.0, with_alpha(WHITE, a), Align::Left);
+        text(list, main, &r.sub, Vec2::new(p.x + 7.0 + dx, y + 17.0), 1.0, with_alpha(rgb(175, 175, 200), a), Align::Left);
     }
 }
 
@@ -541,19 +569,33 @@ pub fn draw_note(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, 
 }
 
 /// Choix de l'ecran titre : 0..n les entrees du menu, n le bouton Nouveautes, n + 1 et n + 2 les onglets du
-/// panneau (`tab` : celui affiche). Haut / bas : menu et bouton ; droite : vers les onglets ; gauche : retour
-/// au menu. Souris : survol et clic partout.
-pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (Vec2, Vec2), tab: usize) -> (Option<usize>, bool) {
+/// panneau (`tab` : celui affiche), puis ses `rows` lignes (1.2.2). Haut / bas : menu et bouton, ou onglet et
+/// lignes ; droite : vers les onglets ; gauche : retour au menu. Souris : survol et clic partout.
+#[allow(clippy::too_many_arguments)]
+pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (Vec2, Vec2), tab: usize, rows: usize) -> (Option<usize>, bool) {
     let mut rects = layout(view, n).items;
     rects.push(button);
-    let panel = panel_layout(view, 1);
+    let panel = panel_layout(view, rows);
+    let rows = if panel.is_some() { rows.min(PANEL_ROWS) } else { 0 };
     if let Some(p) = &panel {
         rects.extend(p.tabs);
+        rects.extend((0..rows).map(|i| panel_row(p, i)));
     }
     *sel = (*sel).min(rects.len() - 1);
     let before = *sel;
     let on_tab = *sel > n;
-    if on_tab {
+    let first_row = n + 3;
+    if *sel >= first_row {
+        if nav.left {
+            *sel = 0;
+        } else if nav.up {
+            *sel = if *sel == first_row { n + 1 + tab.min(1) } else { *sel - 1 };
+        } else if nav.down && *sel + 1 < first_row + rows {
+            *sel += 1;
+        }
+    } else if on_tab && nav.down && rows > 0 {
+        *sel = first_row;
+    } else if on_tab {
         if nav.left {
             *sel = if *sel == n + 2 { n + 1 } else { 0 };
         } else if nav.right && *sel == n + 1 {

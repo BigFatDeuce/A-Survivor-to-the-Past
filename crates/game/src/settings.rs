@@ -60,14 +60,20 @@ pub struct Settings {
     #[serde(default)]
     pub title_panel_closed: bool,
     /// Mode performances : 0 = non, 1 = effets reduits + rendu a la resolution du jeu (60 images/s),
-    /// 2 = idem a 30 images/s, 3 = effets reduits seulement (valeur ajoutee en 1.0.1 : les reglages gardent leur sens).
+    /// 2 = idem a 30 images/s, 3 = effets reduits seulement (valeur ajoutee en 1.0.1 : les reglages gardent leur sens),
+    /// 4 = sans chiffres de degats, effets intacts (1.2.2).
     /// Ordre dans les Options : `PERF_ORDER`.
     #[serde(default)]
     pub perf: u8,
 }
 
-/// Valeurs du mode performances dans l'ordre des Options : non, effets reduits, puis 60 et 30 images/s.
-pub const PERF_ORDER: [u8; 4] = [0, 3, 1, 2];
+/// Valeurs du mode performances dans l'ordre des Options : non, sans chiffres, effets reduits, puis 60 et 30 images/s.
+pub const PERF_ORDER: [u8; 5] = [0, 4, 3, 1, 2];
+
+/// Effets alleges (debris, meteo, images remanentes) : tous les modes sauf « sans chiffres de degats ».
+pub fn reduced(perf: u8) -> bool {
+    matches!(perf, 1..=3)
+}
 
 impl Default for Settings {
     fn default() -> Self {
