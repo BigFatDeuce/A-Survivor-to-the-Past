@@ -26,6 +26,7 @@ export const ROSTER = [
   "link_minish",
   "link_nes",
   "link_ooa",
+  "link_oot",
   "luxo",
   "mario",
   "might_guy",
