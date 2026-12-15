@@ -13,6 +13,7 @@ pub mod vfs;
 mod webmusic;
 
 pub use glam;
+pub use image;
 pub use glam::{vec2, Vec2};
 
 /// Resolution logique de reference (hauteur fixe 360, largeur adaptee a l'ecran).

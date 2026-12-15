@@ -11,6 +11,8 @@ pub(super) const WITCH: Color = rgb(170, 240, 120);
 const POTION_COLORS: [Color; 3] = [rgb(255, 96, 96), rgb(120, 240, 120), rgb(110, 170, 255)];
 /// Duree de l'animation de la potion bue.
 const DRINK_TIME: f32 = 1.4;
+/// 1.3.0 : place du marchand par rapport au depart : a l'ecran, a quelques pas du heros.
+pub(super) const MERCHANT_AT: Vec2 = Vec2::new(56.0, -22.0);
 
 impl Game {
     /// Rubis que la partie mettra en banque si elle est gagnee (quitte ou double compris).
@@ -230,6 +232,147 @@ impl Game {
         }
     }
 
+    /// Marchand : six armes au hasard, ni evoluees, ni verrouillees, ni deja portees (le meme tirage a
+    /// chaque visite de la partie, et dans son replay).
+    pub(super) fn roll_merchant(&mut self) {
+        let c = &self.world.content;
+        let w = &self.world;
+        let mut pool: Vec<u16> = (0..c.weapons.len() as u16).filter(|&i| !c.weapons[i as usize].evolved && !w.locked_weapons.contains(&i) && !w.weapons.iter().any(|s| s.id == i)).collect();
+        let mut rng = Rng::new(self.opts.seed ^ 0x3e7c_4a11);
+        let mut out = Vec::new();
+        while out.len() < crate::merchant::OFFERS && !pool.is_empty() {
+            out.push(pool.swap_remove(rng.below(pool.len() as u32) as usize));
+        }
+        self.merchant_offer = out;
+    }
+
+    /// Emplacement de l'arme de depart du personnage (la premiere a defaut).
+    fn start_slot(&self) -> usize {
+        let start = self.content.characters.get(&self.opts.character).and_then(|d| self.content.weapon_index(&d.weapon));
+        self.world.weapons.iter().position(|s| Some(s.id) == start).unwrap_or(0)
+    }
+
+    /// Marchand : achat d'une arme (rubis rouges) ou depart. `None` quand la partie reprend.
+    pub(super) fn update_merchant(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, t: f32, warn: f32) -> Option<State> {
+        use crate::merchant::{LEAVE, PRICE};
+        let lh = ctx.atlas.font("main").line_height as f32;
+        let (mut pick, moved) = if t >= menus::LEVELUP_LOCK { crate::merchant::input(nav, ctx.view, lh, &mut sel) } else { (None, false) };
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        // replay : l'arme achetee (mise a sa place si absente du tirage), ou rien
+        let mut bought = None;
+        if self.watch.is_some() {
+            pick = None;
+            if t > WATCH_MENU || self.seeking() {
+                pick = Some(LEAVE);
+                if let Some(Act::Merchant { w: Some(id) }) = self.watch_act() {
+                    bought = self.content.weapon_index(&id);
+                }
+            }
+        }
+        let new = match pick {
+            Some(k) if k < self.merchant_offer.len() => self.merchant_offer[k],
+            _ if bought.is_some() => bought.unwrap_or_default(),
+            Some(_) => {
+                self.rec_act(Act::Merchant { w: None });
+                self.sfx(ctx, "menu_close");
+                self.resume(ctx);
+                return None;
+            }
+            None => return Some(State::Merchant { sel, t, warn }),
+        };
+        if self.watch.is_none() {
+            if self.profile.rupees < PRICE {
+                self.sfx(ctx, "error");
+                return Some(State::Merchant { sel, t, warn: 2.5 });
+            }
+            self.profile.rupees -= PRICE;
+            self.profile.save(&ctx.root);
+        }
+        self.rec_act(Act::Merchant { w: Some(self.content.weapon_ids[new as usize].clone()) });
+        self.sfx(ctx, "buy");
+        let slot = self.start_slot();
+        let old = self.world.weapons.get(slot).map_or(new, |s| s.id);
+        self.merchant_offer.clear();
+        Some(State::Swap { t: 0.0, slot, old, new })
+    }
+
+    /// Echange : bruitages, puis la nouvelle arme remplace l'ancienne et le marchand s'en va.
+    pub(super) fn update_swap(&mut self, ctx: &mut Ctx, t: f32, t2: f32, slot: usize, old: u16, new: u16) -> Option<State> {
+        for s in crate::merchant::swap_sounds(t, t2) {
+            self.sfx(ctx, s);
+        }
+        if t2 < crate::merchant::SWAP_END && !self.seeking() {
+            return Some(State::Swap { t: t2, slot, old, new });
+        }
+        if slot < self.world.weapons.len() {
+            self.world.swap_weapon(slot, new);
+        }
+        self.world.remove_npc(NpcKind::Merchant);
+        let name = self.lang.get(&format!("weapon.{}.name", self.content.weapon_ids[new as usize])).to_string();
+        let s = self.lang.get("ui.merchant.got").replace("{w}", &name);
+        self.hud.banner(&s, GOLD, 2.6);
+        self.resume(ctx);
+        None
+    }
+
+    pub(super) fn start_weapon_name(&self) -> String {
+        let id = self.world.weapons.get(self.start_slot()).map(|s| self.content.weapon_ids[s.id as usize].clone()).unwrap_or_default();
+        self.lang.get(&format!("weapon.{id}.name")).to_string()
+    }
+
+    fn weapon_icon(&self, ctx: &Ctx, id: u16) -> Option<engine::assets::AnimId> {
+        ctx.atlas.find(&self.content.weapons[id as usize].icon, "0")
+    }
+
+    pub(super) fn draw_merchant(&self, ctx: &Ctx, list: &mut DrawList, sel: usize, t: f32, warn: f32) {
+        let lang = &self.lang;
+        let start = self.world.weapons.get(self.start_slot()).map(|s| self.content.weapon_ids[s.id as usize].clone()).unwrap_or_default();
+        let sub = lang.get("ui.merchant.sub").replace("{w}", lang.get(&format!("weapon.{start}.name"))).replace("{n}", &crate::scores::fmt_score(crate::merchant::PRICE));
+        let have = format!("{} {}", lang.get("ui.chance_have"), crate::scores::fmt_score(self.profile.rupees));
+        let names: Vec<(String, String)> = self
+            .merchant_offer
+            .iter()
+            .map(|&i| {
+                let id = &self.content.weapon_ids[i as usize];
+                (lang.get(&format!("weapon.{id}.name")).to_string(), lang.get(&format!("weapon.{id}.desc")).to_string())
+            })
+            .collect();
+        let offers: Vec<crate::merchant::Offer> =
+            self.merchant_offer.iter().zip(&names).map(|(&i, (n, d))| crate::merchant::Offer { icon: self.weapon_icon(ctx, i), name: n, desc: d }).collect();
+        let v = crate::merchant::View {
+            title: lang.get("ui.merchant.title"),
+            sub: &sub,
+            have: &have,
+            leave: lang.get("ui.merchant.leave"),
+            poor_msg: lang.get("ui.not_enough"),
+            offers: &offers,
+            poor: self.watch.is_none() && self.profile.rupees < crate::merchant::PRICE,
+            warn,
+            merchant: Some(self.vis.npc_merchant),
+            sel,
+            t,
+        };
+        crate::merchant::draw(list, ctx, &v);
+    }
+
+    pub(super) fn draw_swap(&self, ctx: &Ctx, list: &mut DrawList, t: f32, old: u16, new: u16) {
+        let cam = self.cam.unwrap_or(self.world.player.pos);
+        let npc = self.world.npcs.iter().find(|n| n.kind == NpcKind::Merchant).map_or(self.world.player.pos + MERCHANT_AT, |n| n.pos);
+        let s = crate::merchant::Swap {
+            t,
+            hero: self.to_ui(self.world.player.pos, cam, ctx.view),
+            merchant: self.to_ui(npc, cam, ctx.view),
+            zoom: self.view_zoom,
+            old: self.weapon_icon(ctx, old),
+            new: self.weapon_icon(ctx, new),
+            poof: self.vis.poof,
+            twinkle: ctx.atlas.find("fx_twinkle", "0"),
+        };
+        crate::merchant::draw_swap(list, ctx, &s);
+    }
+
     pub(super) fn draw_fortune(&self, ctx: &Ctx, list: &mut DrawList, phase: &Phase, sel: usize, t: f32) {
         let lang = &self.lang;
         let vis = &self.vis;
@@ -286,11 +429,19 @@ impl Game {
             let anim = match n.kind {
                 NpcKind::Fortune => self.vis.npc_fortune,
                 NpcKind::Witch => self.vis.npc_witch,
+                NpcKind::Merchant => self.vis.npc_merchant,
             };
             let a = (n.t / 0.4).min(1.0);
             // la sorciere clignote pendant ses 5 dernieres secondes
             if n.life - n.t < 5.0 && (rt * 8.0).fract() < 0.35 {
                 continue;
+            }
+            // marchand : un cercle dore qui pulse a ses pieds, pour qu'on le remarque
+            if n.kind == NpcKind::Merchant {
+                let p = 0.5 + 0.5 * (rt * 5.0).sin();
+                list.set(Space::World, Blend::Add);
+                list.frame(shadow, n.pos, &Params::default().scale(Vec2::new(3.5 + p, 1.8 + p * 0.5)).flash([GOLD[0], GOLD[1], GOLD[2]], 1.0).color([1.0, 1.0, 1.0, (0.35 + 0.3 * p) * a]));
+                list.set(Space::World, Blend::Alpha);
             }
             list.frame(shadow, n.pos, &Params::default().scale(Vec2::new(2.0, 1.0)).color([1.0, 1.0, 1.0, 0.55 * a]));
             let f = atlas.frame(anim, rt);
@@ -316,13 +467,23 @@ impl Game {
         let font = ctx.atlas.font("main");
         let blink = (ctx.real_time * 3.0).fract() < 0.65;
         for n in &self.world.npcs {
+            // pas encore apparu (arrivee du heros, roulette) : ni fleche ni compte a rebours
+            if n.t < 0.4 {
+                continue;
+            }
             let ui = self.to_ui(n.pos, cam, view);
-            let col = if n.kind == NpcKind::Witch { WITCH } else { fortune::PURPLE };
+            let col = match n.kind {
+                NpcKind::Witch => WITCH,
+                NpcKind::Merchant => GOLD,
+                NpcKind::Fortune => fortune::PURPLE,
+            };
             match Self::edge_point(view, ui) {
                 Some((c, d)) => self.edge_arrow(ctx, list, over, c, d, col, true),
-                None if n.kind == NpcKind::Witch => {
+                None if n.kind != NpcKind::Fortune => {
                     let s = format!("{}s", (n.life - n.t).ceil() as i32);
-                    crate::hud::text(list, font, &s, ui + Vec2::new(0.0, 6.0), 1.0, with_alpha(col, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
+                    // marchand : au-dessus de sa bulle (sous lui, il toucherait la barre de vie du heros voisin)
+                    let off = if n.kind == NpcKind::Merchant { Vec2::new(0.0, -(17.0 + 9.0 + 9.0) * self.view_zoom - 14.0) } else { Vec2::new(0.0, 6.0) };
+                    crate::hud::text(list, font, &s, ui + off, 1.0, with_alpha(col, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
                 }
                 None => {}
             }

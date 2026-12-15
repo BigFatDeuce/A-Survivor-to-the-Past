@@ -11,7 +11,8 @@ use engine::gfx::DrawList;
 use engine::Vec2;
 
 /// Versions, de la plus recente a la plus ancienne, avec leur nom de code (1.0.0 n'en avait pas).
-pub const VERSIONS: [(&str, &str); 21] = [
+pub const VERSIONS: [(&str, &str); 22] = [
+    ("1.3.0", "Zelda"),
     ("1.2.3", "Tektite"),
     ("1.2.2", "Pengator"),
     ("1.2.1", "Poe"),
@@ -43,7 +44,7 @@ const KINDS: [(&str, &str, Color); 4] = [
     ("! ", "ui.changelog.fixed", rgb(140, 200, 255)),
 ];
 
-const LH: f32 = 13.0;
+const LH: f32 = crate::hud::LINE;
 const SOFT: Color = rgb(228, 228, 244);
 
 /// Ligne affichee : texte, retrait, couleur du carre (premiere ligne d'un changement) ou titre de version.

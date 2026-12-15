@@ -167,21 +167,21 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
     let mut y = card.0.y;
     for line in wrap(main, &v.detail, w, 1.0) {
         text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
-        y += 12.0;
+        y += crate::hud::LINE;
     }
     if !v.seals.is_empty() {
         text(list, main, &v.seals, Vec2::new(x, y), 1.0, rgb(255, 214, 160), Align::Left);
-        y += 12.0;
+        y += crate::hud::LINE;
     }
     for line in wrap(main, &v.parts, w, 1.0) {
         text(list, main, &line, Vec2::new(x, y), 1.0, GOLD, Align::Left);
-        y += 12.0;
+        y += crate::hud::LINE;
     }
     y += 6.0;
     let Some(b) = &v.build else {
         for line in wrap(main, lang.get("ui.build_none"), w, 1.0) {
             text(list, main, &line, Vec2::new(x, y), 1.0, rgb(150, 150, 175), Align::Left);
-            y += 12.0;
+            y += crate::hud::LINE;
         }
         draw_buttons(list, ctx, lang, white, &l, v, t);
         return;

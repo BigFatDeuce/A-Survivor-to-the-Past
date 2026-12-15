@@ -1,0 +1,13 @@
+// Arrivee en debut de partie (1.3.0). Genere par research/tools/gen_arrival.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - arrival.png",
+            sprites: {
+                "fx_appear": { "0": (frames: [(1, 1, 38, 40), (41, 1, 38, 40), (81, 1, 38, 40), (121, 1, 38, 40)], fps: 14, mode: Once, pivot: (0, 0), align: Center) },
+                "fx_twinkle": { "0": (frames: [(1, 43, 20, 21), (41, 43, 20, 21), (81, 43, 20, 21), (121, 43, 20, 21), (161, 43, 20, 21), (201, 43, 20, 21), (241, 43, 20, 21), (281, 43, 20, 21)], fps: 10, mode: Once, pivot: (0, 0), align: Center) },
+                "npc_merchant": { "0": (frames: [(1, 85, 17, 17), (41, 85, 17, 17)], fps: 3, pivot: (0, 0), align: Bottom) },
+            },
+        ),
+    ],
+)

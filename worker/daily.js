@@ -7,7 +7,7 @@
 //
 //   GET  /api/daily                 -> defi du jour (stage, personnage, Sceaux, graine) et son top 100
 //   POST /api/daily   (JSON)        -> partie d'au moins 3 min ; sans `key`, le serveur en cree une
-//   GET  /api/daily/medals          -> palmares : medailles d'or, d'argent et de bronze par joueur
+//   GET  /api/daily/medals          -> palmares : medailles d'or, d'argent et de bronze par joueur, top 500 (1.2.3)
 //   POST /api/daily/claim  {key}    -> recompenses des defis termines pas encore reclames
 //
 // Base existante : worker/migrations/0111_daily.sql. Aucune donnee personnelle : le pseudo choisi, la
@@ -119,7 +119,8 @@ function boardKey(day) {
   return new Request(`https://cache.local/daily/v1?day=${day}`);
 }
 
-const MEDALS_KEY = new Request("https://cache.local/daily/medals/v1");
+/// 1.3.0 : palmares entier (le top 500 est montre ; `me` est cherche dans le reste)
+const MEDALS_KEY = new Request("https://cache.local/daily/medals/v3");
 
 /// Joueur renomme (worker/index.js) : classements du jour et palmares relus.
 /// 1.1.3 : offrande de la Grande Fee (titre 1 a 3) gardee par pseudo : jamais diminuee, elle s'affiche
@@ -147,7 +148,42 @@ export async function forgetDaily(now) {
   await Promise.all([caches.default.delete(boardKey(today)), caches.default.delete(boardKey(today - 1)), caches.default.delete(MEDALS_KEY)]);
 }
 
-export async function daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, dropReplays, REPLAY_MAX }) {
+/// Palmares entier (jours figes seulement), garde en cache 5 min : toutes les medailles, triees.
+/// 1.1.4 : un joueur = un pseudo (comme le classement mondial), meme s'il joue sur plusieurs appareils :
+/// sa meilleure partie du jour compte, ses medailles se cumulent.
+async function medalsAll(db, today, now) {
+  const cache = caches.default;
+  const hit = await cache.match(MEDALS_KEY);
+  if (hit) return hit;
+  const last = closed(today - 1, now) ? today : today - 1;
+  const rows = await db
+    .prepare(
+      `WITH b AS (
+         SELECT day, lower(name) AS lname, score, created,
+                ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC) AS rn
+         FROM daily WHERE day < ?1
+       ), r AS (
+         SELECT lname, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
+       ), t AS (
+         SELECT lname, SUM(rk = 1) AS gold, SUM(rk = 2) AS silver, SUM(rk = 3) AS bronze, COUNT(*) AS played
+         FROM r GROUP BY lname
+       ), n AS (
+         SELECT (SELECT name FROM daily d WHERE lower(d.name) = t.lname ORDER BY day DESC, created DESC LIMIT 1) AS name,
+                gold, silver, bronze, played
+         FROM t WHERE gold + silver + bronze > 0
+       )
+       SELECT n.*, COALESCE(tt.title, 0) AS title FROM n LEFT JOIN titles tt ON tt.name = lower(n.name)
+       ORDER BY gold DESC, silver DESC, bronze DESC, played DESC`
+    )
+    .bind(last)
+    .all();
+  const medals = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, gold: r.gold, silver: r.silver, bronze: r.bronze, played: r.played, title: r.title }));
+  const res = new Response(JSON.stringify(medals), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" } });
+  await cache.put(MEDALS_KEY, res.clone());
+  return res;
+}
+
+export async function daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, dropReplays, REPLAY_MAX, meOf, inTeam, withMe }) {
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
   const today = Math.floor(now / DAY);
@@ -155,8 +191,24 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
   const m = request.method;
   if (path === "/api/daily" && m === "GET") {
     const cache = caches.default;
+    const me = meOf(url);
+    const dailyEntry = (r, character) => ({ name: r.name, score: r.score, character, time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY, title: r.title, build: readBuild(r.build) ?? undefined, replay: r.replay ?? undefined, falls: r.falls ?? undefined, parts: readBuild(r.parts) ?? undefined });
+    // 1.3.0 : place du joueur hors du top 100 (sa meilleure partie du jour)
+    const look = async (body) => {
+      const r = await db
+        .prepare(
+          `SELECT d.name, d.score, d.created, d.time, d.kills, d.won, d.build, d.replay, d.falls, d.parts, COALESCE(t.title, 0) AS title
+           FROM daily d LEFT JOIN titles t ON t.name = lower(d.name) WHERE d.day = ?1 AND lower(d.name) = ?2
+           ORDER BY d.score DESC, d.created ASC LIMIT 1`
+        )
+        .bind(today, me)
+        .first();
+      if (!r) return null;
+      const better = await rankOf(db, today, r).first();
+      return { rank: (better?.n || 0) + 1, ...dailyEntry(r, body.character) };
+    };
     const hit = await cache.match(boardKey(today));
-    if (hit) return hit;
+    if (hit) return withMe(hit, "scores", me, look);
     const def = await challenge(env, today);
     const rows = await db
       .prepare(
@@ -168,10 +220,10 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       )
       .bind(today)
       .all();
-    const scores = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, character: def.character, time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY, title: r.title, build: readBuild(r.build) ?? undefined, replay: r.replay ?? undefined, falls: r.falls ?? undefined, parts: readBuild(r.parts) ?? undefined }));
+    const scores = rows.results.map((r, i) => ({ rank: i + 1, ...dailyEntry(r, def.character) }));
     const res = json({ ok: true, ...def, seals: list(def.seals), ends: (today + 1) * DAY - now, prizes: PRIZES, participation: PARTICIPATION, scores }, 200, { "Cache-Control": "public, max-age=60" });
     await cache.put(boardKey(today), res.clone());
-    return res;
+    return withMe(res, "scores", me, look);
   }
   if (path === "/api/daily" && m === "POST") {
     if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return refuse("bad_request", 415);
@@ -214,37 +266,10 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     return json({ ok: true, rank: (better?.n || 0) + 1, best: me.score, key: s.key ? undefined : key });
   }
   if (path === "/api/daily/medals" && m === "GET") {
-    const cache = caches.default;
-    const hit = await cache.match(MEDALS_KEY);
-    if (hit) return hit;
-    // jours figes seulement ; 1.1.4 : un joueur = un pseudo (comme le classement mondial), meme s'il joue sur
-    // plusieurs appareils : sa meilleure partie du jour compte, ses medailles se cumulent
-    const last = closed(today - 1, now) ? today : today - 1;
-    const rows = await db
-      .prepare(
-        `WITH b AS (
-           SELECT day, lower(name) AS lname, score, created,
-                  ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC) AS rn
-           FROM daily WHERE day < ?1
-         ), r AS (
-           SELECT lname, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
-         ), t AS (
-           SELECT lname, SUM(rk = 1) AS gold, SUM(rk = 2) AS silver, SUM(rk = 3) AS bronze, COUNT(*) AS played
-           FROM r GROUP BY lname
-         ), n AS (
-           SELECT (SELECT name FROM daily d WHERE lower(d.name) = t.lname ORDER BY day DESC, created DESC LIMIT 1) AS name,
-                  gold, silver, bronze, played
-           FROM t WHERE gold + silver + bronze > 0
-         )
-         SELECT n.*, COALESCE(tt.title, 0) AS title FROM n LEFT JOIN titles tt ON tt.name = lower(n.name)
-         ORDER BY gold DESC, silver DESC, bronze DESC, played DESC LIMIT 100`
-      )
-      .bind(last)
-      .all();
-    const medals = rows.results.map((r, i) => ({ rank: i + 1, name: r.name, gold: r.gold, silver: r.silver, bronze: r.bronze, played: r.played, title: r.title }));
-    const res = json({ ok: true, medals }, 200, { "Cache-Control": "public, max-age=300" });
-    await cache.put(MEDALS_KEY, res.clone());
-    return res;
+    const all = await (await medalsAll(db, today, now)).json();
+    const me = meOf(url);
+    const mine = me && all.findIndex((e) => inTeam(e.name, me)) >= 500 ? all.find((e) => inTeam(e.name, me)) : undefined;
+    return json({ ok: true, medals: all.slice(0, 500), me: mine }, 200, { "Cache-Control": mine ? "no-store" : "public, max-age=300" });
   }
   if (path === "/api/daily/claim" && m === "POST") {
     let b;

@@ -633,6 +633,7 @@ def build(lang, atlas):
     b.para(t["champion"])
     b.figure("thief")
     b.item(b.sprite("boo", max_mm=9), ename("boo"), t["thief"])
+    b.item(b.sprite("npc_merchant", max_mm=9), b.get("ui.merchant.title"), t["merchant"])
     b.bar(t["coop_h"])
     for s in t["coop"]:
         b.para(s)

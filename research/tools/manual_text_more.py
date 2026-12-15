@@ -95,7 +95,7 @@ T_MORE = {
             ("Dash (schnelles Ausweichen)", "Leertaste / K", "Rechtsklick", "A / linker Trigger"),
             ("Automatische oder manuelle Angriffe", "Tab / R", "", "Y"),
             ("Pause", "Esc / P", "", "Start"),
-            ("Heran- / herauszoomen (4 Stufen)", "E / Q", "Mausrad", "RB / LB"),
+            ("Heran- / herauszoomen (4 Stufen)", "E / Q", "Mausrad", "R / L"),
             ("Menüs: bestätigen", "Enter / Leertaste / J", "Linksklick", "A"),
             ("Menüs: zurück", "Esc / Rücktaste", "Rechtsklick", "B"),
             ("Menüs: vorheriger / nächster Reiter", "Q / E", "Klick auf den Reiter", "Trigger"),
@@ -178,6 +178,7 @@ T_MORE = {
         thief="**Diebischer Boo**: zwei- oder dreimal pro Lauf erscheint ein Boo und stiehlt nach und nach deine Rubine "
               "(bis zu 30 %). Er flitzt davon, wenn du näherkommst, und verschwindet nach 45 Sekunden mit seiner Beute. "
               "Fang ihn und besiege ihn: er **gibt zurück, was er gestohlen hat**, und zieht alle Rubine am Boden an!",
+        merchant="**Waffenhändler**: zu Beginn einer Runde bietet er einmal an, deine Startwaffe gegen eine von sechs anderen zu tauschen, für rote Rubine. Er bleibt nicht lange!",
         coop_h="Zusammen spielen: Online-Koop",
         coop=[
             "Von **2 bis 4 Spielern**, jeder an seinem eigenen Computer, Smartphone oder Browser, mit derselben "
@@ -231,7 +232,7 @@ T_MORE = {
         seals_intro="Optionale Herausforderungen, eingestellt im Bildschirm **Vorbereitung**: jedes Siegel macht die "
                     "Läufe schwerer, bringt aber mehr Rubine und Punkte. Das **Siegel des Zufalls** lost einen Vorteil "
                     "und einen Nachteil aus: die Punktzahl bleibt gleich, aber es bringt 10 % mehr Rubine; neue "
-                    "Auslosung nach einem Lauf von 90 Sekunden damit.",
+                    "Auslosung nach einem Lauf von 90 Sekunden damit. Nicht überzeugt? Das Glücksrad zieht neu, für rote Rubine, jedes Mal doppelt so teuer.",
         diff_h="Schwierigkeitsgrade",
         diff_intro="Vier Schwierigkeitsgrade, gewählt in der Vorbereitung. Je schwerer, desto höher Bank und Punktzahl.",
         profile_h="Sammlung, Erfolge und Speicherstand",
@@ -271,7 +272,7 @@ T_MORE = {
                          "in Kakariko, dem Segen der Großen Fee und deinen freigeschalteten Waffen. Unbegrenzte Versuche (Läufe ab 3 Minuten): dein bester des Tages zählt und wird "
                          "von selbst gesendet. Die ersten drei gewinnen 50.000, 25.000 und 10.000 rote Rubine, alle "
                          "anderen Teilnehmer 2.500. Jeden Tag eine neue Herausforderung."),
-            ("ui.medals", "Deine Gold-, Silber- und Bronzemedaillen aus der Tagesaufgabe."),
+            ("ui.medals", "Deine Gold-, Silber- und Bronzemedaillen aus der Tagesaufgabe. Die **Legenden Hyrules** zeigen die der Stage-Ranglisten: 1. Gold, 2. Silber, 3. Bronze."),
         ],
         publish_h="Eine Punktzahl veröffentlichen",
         publish=[
@@ -403,7 +404,7 @@ T_MORE = {
             ("Dash (esquiva rápida)", "Espacio / K", "Clic derecho", "A / gatillo izquierdo"),
             ("Ataques automáticos o manuales", "Tab / R", "", "Y"),
             ("Pausa", "Esc / P", "", "Start"),
-            ("Acercar / alejar (4 niveles)", "E / Q", "Rueda", "RB / LB"),
+            ("Acercar / alejar (4 niveles)", "E / Q", "Rueda", "R / L"),
             ("Menús: confirmar", "Intro / Espacio / J", "Clic izquierdo", "A"),
             ("Menús: volver", "Esc / Retroceso", "Clic derecho", "B"),
             ("Menús: pestaña anterior / siguiente", "Q / E", "Clic en la pestaña", "Gatillos"),
@@ -486,6 +487,7 @@ T_MORE = {
         thief="**Boo ladrón**: dos o tres veces por partida aparece un Boo que roba tus rupias poco a poco (hasta un 30 %). "
               "Huye cuando te acercas y se marcha con su botín a los 45 segundos. Atrápalo y derrótalo: **devuelve lo "
               "robado** y atrae todas las rupias que quedan en el suelo.",
+        merchant="**Mercader de armas**: al empezar la partida ofrece, una sola vez, cambiar tu arma inicial por una de otras seis, a cambio de rupias rojas. ¡No se queda mucho!",
         coop_h="Jugar juntos: cooperativo en línea",
         coop=[
             "De **2 a 4 jugadores**, cada uno en su ordenador, teléfono o navegador, con la misma versión del juego. En "
@@ -538,7 +540,7 @@ T_MORE = {
         seals_h="Desafíos: los Sellos de Ganon",
         seals_intro="Desafíos opcionales, ajustados en la pantalla de **Preparativos**: cada sello hace las partidas más "
                     "difíciles, pero da más rupias y puntos. El **Sello del azar** sortea una ventaja y un defecto: la "
-                    "puntuación no cambia, pero da un 10 % más de rupias; nuevo sorteo tras una partida de 90 segundos con él.",
+                    "puntuación no cambia, pero da un 10 % más de rupias; nuevo sorteo tras una partida de 90 segundos con él. ¿No te convence el sorteo? La ruleta sortea de nuevo por rupias rojas, el doble de caro cada vez.",
         diff_h="Dificultades",
         diff_intro="Cuatro dificultades, elegidas en los Preparativos. Cuanto más difícil, más suben el banco y la puntuación.",
         profile_h="Colección, hazañas y guardado",
@@ -577,7 +579,7 @@ T_MORE = {
                          "de Kakariko, las bendiciones de la Gran Hada y tus armas desbloqueadas. Intentos ilimitados (partidas de al menos 3 minutos): cuenta la mejor del día y se "
                          "envía sola. Los tres primeros ganan 50 000, 25 000 y 10 000 rupias rojas, los demás "
                          "participantes 2500. Un desafío nuevo cada día."),
-            ("ui.medals", "Tus medallas de oro, plata y bronce del Reto del día."),
+            ("ui.medals", "Tus medallas de oro, plata y bronce del Reto del día. Las **Leyendas de Hyrule** muestran las de las clasificaciones de las fases: 1.º oro, 2.º plata, 3.º bronce."),
         ],
         publish_h="Publicar una puntuación",
         publish=[
@@ -710,7 +712,7 @@ T_MORE = {
             ("Scatto (schivata rapida)", "Spazio / K", "Clic destro", "A / grilletto sinistro"),
             ("Attacchi automatici o manuali", "Tab / R", "", "Y"),
             ("Pausa", "Esc / P", "", "Start"),
-            ("Avvicinare / allontanare (4 livelli)", "E / Q", "Rotellina", "RB / LB"),
+            ("Avvicinare / allontanare (4 livelli)", "E / Q", "Rotellina", "R / L"),
             ("Menu: conferma", "Invio / Spazio / J", "Clic sinistro", "A"),
             ("Menu: indietro", "Esc / Backspace", "Clic destro", "B"),
             ("Menu: scheda precedente / successiva", "Q / E", "Clic sulla scheda", "Grilletti"),
@@ -793,6 +795,7 @@ T_MORE = {
         thief="**Boo ladro**: due o tre volte per partita compare un Boo che ruba le tue rupie poco a poco (fino al 30%). "
               "Scappa quando ti avvicini e se ne va col bottino dopo 45 secondi. Prendilo e sconfiggilo: **restituisce "
               "quanto rubato** e attira tutte le rupie rimaste a terra!",
+        merchant="**Mercante d'armi**: all'inizio della partita propone, una sola volta, di scambiare la tua arma iniziale con una di altre sei, per rupie rosse. Non resta a lungo!",
         coop_h="Giocare insieme: cooperativa online",
         coop=[
             "Da **2 a 4 giocatori**, ognuno sul proprio computer, telefono o browser, con la stessa versione del gioco. "
@@ -845,7 +848,7 @@ T_MORE = {
         seals_intro="Sfide facoltative, impostate nella schermata **Preparativi**: ogni sigillo rende le partite più dure, "
                     "ma fa guadagnare più rupie e punti. Il **Sigillo del caso** estrae un vantaggio e un difetto: il "
                     "punteggio non cambia, ma rende il 10% di rupie in più; nuova estrazione dopo una partita di 90 secondi "
-                    "con esso.",
+                    "con esso. Non ti convince l'estrazione? La ruota estrae di nuovo per rupie rosse, ogni volta al doppio del prezzo.",
         diff_h="Difficoltà",
         diff_intro="Quattro difficoltà, scelte nei Preparativi. Più è difficile, più salgono la banca e il punteggio.",
         profile_h="Raccolta, imprese e salvataggio",
@@ -884,7 +887,7 @@ T_MORE = {
                          "acquisti a Calbarico, le benedizioni della Grande Fata e le armi sbloccate. Tentativi illimitati (partite di almeno 3 minuti): conta la migliore "
                          "del giorno, inviata da sola. I primi tre vincono 50.000, 25.000 e 10.000 rupie rosse, gli altri "
                          "partecipanti 2.500. Una nuova sfida ogni giorno."),
-            ("ui.medals", "Le tue medaglie d'oro, d'argento e di bronzo della Sfida del giorno."),
+            ("ui.medals", "Le tue medaglie d'oro, d'argento e di bronzo della Sfida del giorno. Le **Leggende di Hyrule** mostrano quelle delle classifiche degli stage: 1º oro, 2º argento, 3º bronzo."),
         ],
         publish_h="Pubblicare un punteggio",
         publish=[
@@ -1016,7 +1019,7 @@ T_MORE = {
             ("Dash (esquiva rápida)", "Espaço / K", "Clique direito", "A / gatilho esquerdo"),
             ("Ataques automáticos ou manuais", "Tab / R", "", "Y"),
             ("Pausa", "Esc / P", "", "Start"),
-            ("Aproximar / afastar (4 níveis)", "E / Q", "Roda", "RB / LB"),
+            ("Aproximar / afastar (4 níveis)", "E / Q", "Roda", "R / L"),
             ("Menus: confirmar", "Enter / Espaço / J", "Clique esquerdo", "A"),
             ("Menus: voltar", "Esc / Backspace", "Clique direito", "B"),
             ("Menus: aba anterior / seguinte", "Q / E", "Clique na aba", "Gatilhos"),
@@ -1099,6 +1102,7 @@ T_MORE = {
         thief="**Boo ladrão**: duas ou três vezes por partida aparece um Boo que rouba suas rupias aos poucos (até 30%). "
               "Ele foge quando você se aproxima e vai embora com o saque depois de 45 segundos. Pegue-o e derrote-o: "
               "ele **devolve o que roubou** e puxa todas as rupias que ainda estão no chão!",
+        merchant="**Mercador de armas**: no início da partida ele oferece, uma única vez, trocar sua arma inicial por uma de outras seis, por rupias vermelhas. Ele não fica muito tempo!",
         coop_h="Jogar juntos: cooperativo online",
         coop=[
             "De **2 a 4 jogadores**, cada um no seu computador, celular ou navegador, com a mesma versão do jogo. No "
@@ -1150,7 +1154,7 @@ T_MORE = {
         seals_h="Desafios: os Selos de Ganon",
         seals_intro="Desafios opcionais, ajustados na tela de **Preparativos**: cada selo deixa as partidas mais difíceis, "
                     "mas rende mais rupias e pontos. O **Selo do acaso** sorteia uma vantagem e um defeito: a pontuação "
-                    "não muda, mas rende 10% mais rupias; novo sorteio após uma partida de 90 segundos com ele.",
+                    "não muda, mas rende 10% mais rupias; novo sorteio após uma partida de 90 segundos com ele. Não gostou do sorteio? A roleta sorteia de novo por rupias vermelhas, o dobro do preço a cada vez.",
         diff_h="Dificuldades",
         diff_intro="Quatro dificuldades, escolhidas nos Preparativos. Quanto mais difícil, mais sobem o banco e a pontuação.",
         profile_h="Coleção, façanhas e salvamento",
@@ -1188,7 +1192,7 @@ T_MORE = {
                          "em Kakariko, as bênçãos da Grande Fada e suas armas desbloqueadas. Tentativas ilimitadas (partidas de pelo menos 3 minutos): vale a melhor do dia, "
                          "enviada sozinha. Os três primeiros ganham 50.000, 25.000 e 10.000 rupias vermelhas, os outros "
                          "participantes 2.500. Um novo desafio todo dia."),
-            ("ui.medals", "Suas medalhas de ouro, prata e bronze do Desafio do dia."),
+            ("ui.medals", "Suas medalhas de ouro, prata e bronze do Desafio do dia. As **Lendas de Hyrule** mostram as dos rankings das fases: 1º ouro, 2º prata, 3º bronze."),
         ],
         publish_h="Publicar uma pontuação",
         publish=[
@@ -1317,7 +1321,7 @@ T_MORE = {
             ("ダッシュ(すばやい回避)", "Space / K", "右クリック", "A / 左トリガー"),
             ("自動攻撃 / 手動攻撃", "Tab / R", "", "Y"),
             ("ポーズ", "Esc / P", "", "Start"),
-            ("ズームイン / アウト(4段階)", "E / Q", "ホイール", "RB / LB"),
+            ("ズームイン / アウト(4段階)", "E / Q", "ホイール", "R / L"),
             ("メニュー:決定", "Enter / Space / J", "左クリック", "A"),
             ("メニュー:もどる", "Esc / Backspace", "右クリック", "B"),
             ("メニュー:前 / 次のタブ", "Q / E", "タブをクリック", "トリガー"),
@@ -1394,6 +1398,7 @@ T_MORE = {
         thief="**どろぼうテレサ**:1回のプレイで2〜3回、テレサが現れてルピーを少しずつぬすみます(最大30%)。近づくと"
               "にげて、45秒たつと獲物を持って去ります。つかまえてたおせば、**ぬすんだ分を返し**、地面に残ったルピーも"
               "ぜんぶ引きよせます!",
+        merchant="**ぶきや**:プレイのはじめに、さいしょの武器をほかの6つの武器の1つと1回だけ交換してくれます(赤ルピーが必要)。すぐにいなくなるので急いで!",
         coop_h="いっしょに あそぶ:オンライン きょうりょく",
         coop=[
             "**2〜4人**で、それぞれ自分のコンピューター、スマホ、ブラウザから、同じバージョンのゲームで遊びます。"
@@ -1443,7 +1448,7 @@ T_MORE = {
         seals_h="チャレンジ:ガノンの ふういん",
         seals_intro="**じゅんび**画面で設定する、自由参加のチャレンジ。封印ごとにプレイはむずかしくなりますが、ルピーと"
                     "ポイントが増えます。**うんめいの ふういん**は、長所と短所を1つずつ抽選します。スコアは変わりませんが、"
-                    "ルピーが10%増えます。この封印で90秒プレイすると、また抽選されます。",
+                    "ルピーが10%増えます。この封印で90秒プレイすると、また抽選されます。引いた結果がいやなら、赤ルピーでルーレットをもう1回。そのたびに値段は2倍になります。",
         diff_h="むずかしさ",
         diff_intro="むずかしさは4段階で、じゅんび画面で選びます。むずかしいほど、バンクとスコアが上がります。",
         profile_h="ずかん、じっせき、セーブ",
@@ -1478,7 +1483,7 @@ T_MORE = {
             ("ui.daily", "やみの しんでんを クリアすると あそべます。全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさはゆうしゃ。"
                          "カカリコの強化、ようせいの祝福、手に入れた武器は使えます。挑戦は何回でも(3分以上のプレイ)。その日のベストが自動で送られます。"
                          "上位3人に赤ルピー50000、25000、10000、ほかの参加者全員に2500。毎日新しいチャレンジ。"),
-            ("ui.medals", "きょうの チャレンジで手に入れた金、銀、銅のメダル。"),
+            ("ui.medals", "きょうの チャレンジで手に入れた金、銀、銅のメダル。**ハイラルのでんせつ**では、ステージ ランキングの1位(金)、2位(銀)、3位(銅)のメダルが見られます。"),
         ],
         publish_h="スコアの こうかい",
         publish=[

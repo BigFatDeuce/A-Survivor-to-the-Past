@@ -389,7 +389,8 @@ impl Game {
     /// Messages de la partie de coop : joueurs attendus, choix des autres, joueur local a terre.
     pub(super) fn draw_coop_overlay(&self, ctx: &Ctx, list: &mut DrawList) {
         let Some(run) = self.coop.as_ref().and_then(|s| s.run.as_ref()) else { return };
-        if self.run_over() {
+        // fini, ou cartes du choix local a l'ecran (les lignes passaient dessus, 1.3.0)
+        if self.run_over() || self.world.player.choosing() {
             return;
         }
         let view = ctx.view;
@@ -411,7 +412,7 @@ impl Game {
         }
         list.set(Space::Ui, Blend::Alpha);
         for (k, (s, c)) in lines.iter().enumerate() {
-            text(list, main, s, Vec2::new((view.x * 0.5).round(), (view.y * 0.66).round() + k as f32 * 14.0), 1.0, *c, Align::Center);
+            text(list, main, s, Vec2::new((view.x * 0.5).round(), (view.y * 0.66).round() + k as f32 * crate::hud::LINE), 1.0, *c, Align::Center);
         }
     }
 
@@ -483,8 +484,11 @@ impl Game {
     pub(super) fn draw_coop_menu(&self, ctx: &Ctx, list: &mut DrawList, sel: usize) {
         let view = ctx.view;
         let main = ctx.atlas.font("main");
+        // voile sur le decor (comme A propos) : les textes ne sont plus poses sur l'epee du fond (1.3.0)
+        list.rect(&self.vis.white, Vec2::ZERO, view, [0.0, 0.0, 0.05, 0.45]);
         text(list, main, self.lang.get("ui.coop"), Vec2::new(view.x * 0.5, (view.y * 0.14).round()), 3.0, WHITE, Align::Center);
-        text(list, main, self.lang.get("ui.coop.about"), Vec2::new(view.x * 0.5, (view.y * 0.14).round() + 40.0), 1.0, SOFT, Align::Center);
+        // sous les jambages (et l'ombre) du titre x3
+        text(list, main, self.lang.get("ui.coop.about"), Vec2::new(view.x * 0.5, (view.y * 0.14).round() + 51.0), 1.0, SOFT, Align::Center);
         let items: Vec<(String, bool)> = COOP_ITEMS.iter().map(|k| (self.lang.get(k).to_string(), true)).collect();
         menus::draw_items(list, ctx, &items, sel, |k| coop_y(view, k));
     }
@@ -499,6 +503,7 @@ impl Game {
         let l = &self.lang;
         let cx = (view.x * 0.5).round();
         let top = (view.y * 0.1).round();
+        list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.05, 0.45]);
         let head = if s.status == CoopStatus::Lobby { l.get("ui.coop.room").replace("{c}", &crate::hud::hl(&s.room)) } else { l.get("ui.coop").to_string() };
         text(list, main, &head, Vec2::new(cx, top), 2.0, WHITE, Align::Center);
         let (line, c) = match &s.status {
@@ -507,12 +512,13 @@ impl Game {
             CoopStatus::Lobby if s.is_host() => (l.get("ui.coop.share").to_string(), SOFT),
             CoopStatus::Lobby => (l.get("ui.coop.wait_host").to_string(), SOFT),
         };
-        text(list, main, &line, Vec2::new(cx, top + 26.0), 1.0, c, Align::Center);
+        // sous les jambages et l'ombre du titre x2 (1.3.0 : ils se touchaient)
+        text(list, main, &line, Vec2::new(cx, top + 33.0), 1.0, c, Align::Center);
         if s.status == CoopStatus::Lobby {
             let w = 300.0f32.min(view.x - 32.0);
             let x0 = ((view.x - w) * 0.5).round();
             for (k, slot) in s.players().into_iter().enumerate() {
-                let y = top + 46.0 + k as f32 * 26.0;
+                let y = top + 52.0 + k as f32 * 26.0;
                 let me = slot == s.slot;
                 list.rect(white, Vec2::new(x0, y), Vec2::new(w, 22.0), with_alpha([0.08, 0.08, 0.14, 1.0], 0.85));
                 crate::hud::frame_rect(list, white, Vec2::new(x0, y), Vec2::new(w, 22.0), if me { with_alpha(GOLD, 0.7) } else { [0.4, 0.4, 0.5, 0.6] });
@@ -531,7 +537,7 @@ impl Game {
             }
             if s.rtt > 0.0 {
                 let ping = l.get("ui.coop.ping").replace("{n}", &format!("{:.0}", s.rtt));
-                text(list, main, &ping, Vec2::new(cx, top + 46.0 + 4.0 * 26.0 + 2.0), 1.0, SOFT, Align::Center);
+                text(list, main, &ping, Vec2::new(cx, top + 52.0 + 4.0 * 26.0 + 2.0), 1.0, SOFT, Align::Center);
             }
         }
         let items: Vec<(String, bool)> = self.lobby_items().into_iter().map(|(_, s, ok)| (s, ok)).collect();

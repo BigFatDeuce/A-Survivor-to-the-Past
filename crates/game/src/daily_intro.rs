@@ -1,4 +1,5 @@
-//! Defi du jour (1.1.1) : resume des regles avant le depart, sur la partie prete et figee. Le titre
+//! Defi du jour (1.1.1) : resume des regles avant le depart, sur la partie prete et figee. 1.3.0 : il suit
+//! l'arrivee du heros et s'ouvre comme un rideau (un trait d'or s'etire au centre puis s'ecarte). Le titre
 //! descend, le personnage du jour marche au centre de son halo, puis les regles et les reliques
 //! apparaissent l'une apres l'autre ; « Partir ! » pulse quand tout est affiche. Le detail des reliques
 //! (nom et bonus) passe ensuite de l'une a l'autre, ou au choix avec gauche / droite.
@@ -23,8 +24,10 @@ const RELIC_STEP: f32 = 0.18;
 fn relic_at(n: usize) -> f32 {
     LINE_AT[2] + SEAL_STEP * n as f32 + 0.25
 }
+/// Ouverture en rideau, avant le reste.
+const OPEN: f32 = 0.55;
 /// Tout est affiche, au plus tard (cinq Sceaux, cinq reliques) ; un appui avant saute l'animation.
-pub const SHOWN: f32 = LINE_AT[2] + SEAL_STEP * 5.0 + 0.25 + RELIC_STEP * 5.0 + 0.25;
+pub const SHOWN: f32 = OPEN + LINE_AT[2] + SEAL_STEP * 5.0 + 0.25 + RELIC_STEP * 5.0 + 0.25;
 /// Duree du detail d'une relique avant la suivante.
 pub const RELIC_HOLD: f32 = 2.5;
 
@@ -49,7 +52,21 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
     let rt = ctx.real_time as f32;
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
-    list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.78 * ramp(t, 0.0, 0.3)]);
+    // rideau : un trait d'or s'etire depuis le centre, puis le voile s'ouvre vers le haut et le bas
+    let stretch = 1.0 - (1.0 - ramp(t, 0.0, 0.18)).powi(2);
+    let open = 1.0 - (1.0 - ramp(t, 0.18, OPEN - 0.18)).powi(3);
+    let h = (view.y * open).max(2.0).round();
+    let top = ((view.y - h) * 0.5).round();
+    list.rect(white, Vec2::new(0.0, top), Vec2::new(view.x, h), [0.01, 0.01, 0.05, 0.78 * stretch]);
+    let edge = 1.0 - ramp(t, OPEN, 0.35);
+    if edge > 0.0 {
+        let w = (view.x * stretch).round();
+        let x = ((view.x - w) * 0.5).round();
+        for y in [top, top + h - 1.0] {
+            list.rect(white, Vec2::new(x, y), Vec2::new(w, 1.0), with_alpha(GOLD, edge));
+        }
+    }
+    let t = t - OPEN;
     let cx = (view.x * 0.5).round();
 
     // titre qui descend
@@ -75,7 +92,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
         list.set(Space::Ui, Blend::Alpha);
         if let Some(a) = content.characters.get(character).and_then(|c| atlas.find(&c.sprite, "walk_down")) {
             let pop = 3.0 + (1.0 - u) * 1.5;
-            list.frame(atlas.frame(a, t), Vec2::new(px, py), &Params::default().scale(Vec2::splat(pop)).color([1.0, 1.0, 1.0, u]));
+            list.frame(atlas.frame(a, t.max(0.0)), Vec2::new(px, py), &Params::default().scale(Vec2::splat(pop)).color([1.0, 1.0, 1.0, u]));
         }
         text(list, main, &crate::chars::name(lang, character), Vec2::new(px, py + 8.0), 1.0, with_alpha(GOLD, u), Align::Center);
     }
@@ -107,7 +124,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
         }
         for line in wrap(main, lang.get(&format!("seal.{}.desc", s.id)), x1 - x0 - 20.0, 1.0) {
             text(list, main, &line, Vec2::new(x0 + 20.0 + slide, y), 1.0, with_alpha(GOLD, u), Align::Left);
-            y += 13.0;
+            y += crate::hud::LINE;
         }
         y += 3.0;
     }
@@ -120,7 +137,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
     let relics: Vec<_> = rules.equipped.iter().filter_map(|id| meta.relics.iter().find(|r| r.id == *id)).filter(|r| atlas.find(&r.icon, "0").is_some()).collect();
     let icons: Vec<_> = relics.iter().filter_map(|r| atlas.find(&r.icon, "0")).collect();
     // relique detaillee sous la rangee, une fois toutes arrivees
-    let pick = (t >= SHOWN && !icons.is_empty()).then(|| sel % icons.len());
+    let pick = (t >= SHOWN - OPEN && !icons.is_empty()).then(|| sel % icons.len());
     // case de 40 px : une icone de 16 px a l'echelle 2 (32 px) y tient avec sa marge
     let (cell, half) = (44.0, 20.0);
     let iy = y + 38.0;
@@ -154,12 +171,12 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
         let mut y = iy + half + 6.0;
         text(list, main, lang.get(&format!("relic.{}.name", r.id)), Vec2::new(((x0 + x1) * 0.5).round(), y), 1.0, GOLD, Align::Center);
         for line in wrap(main, &crate::meta::relic_fx(lang, r).join(", "), x1 - x0, 1.0) {
-            y += 13.0;
+            y += crate::hud::LINE;
             text(list, main, &line, Vec2::new(((x0 + x1) * 0.5).round(), y), 1.0, SOFT, Align::Center);
         }
     }
 
-    go_button(list, ctx, lang, ramp(t, SHOWN - 0.1, 0.2));
+    go_button(list, ctx, lang, ramp(t, SHOWN - OPEN - 0.1, 0.2));
 }
 
 /// « Partir ! » qui pulse en bas de l'ecran (`u` : apparition).
@@ -265,7 +282,7 @@ pub fn draw_chance(list: &mut DrawList, ctx: &Ctx, lang: &Lang, s: &Seal, got: [
     let mut ry = y + h + 12.0;
     for line in wrap(main, &renew, view.x - 48.0, 1.0) {
         text(list, main, &line, Vec2::new(cx, ry), 1.0, with_alpha(SOFT, u), Align::Center);
-        ry += 13.0;
+        ry += crate::hud::LINE;
     }
     go_button(list, ctx, lang, ramp(t, CHANCE_SHOWN - 0.1, 0.2));
 }

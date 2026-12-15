@@ -1,6 +1,7 @@
 // Classement en ligne d'A Survivor to the Past (Cloudflare Worker + base D1).
 //
 //   GET  /api/scores?map=<stage>&players=<1-4>         -> top 100 du stage, toutes versions confondues
+//        (&top=500 : top 500, page Top 500 du site)
 //                                                         depuis la 1.0 (`version` ignore) ;
 //                                                         players : solo (1, par defaut) ou coop (2 a 4)
 //   POST /api/scores  (JSON)                            -> publie un score, renvoie son rang ; coop :
@@ -8,6 +9,9 @@
 //   GET  /api/coop/new | /api/coop/<code>  (WebSocket)  -> salle de coop en ligne (worker/room.js)
 //   /api/save[/...]                                     -> sauvegarde en ligne, appareils lies (worker/save.js)
 //   /api/daily[/...]                                    -> defi du jour et palmares (worker/daily.js)
+//   GET  /api/legends                                   -> 1.3.0 : Legendes d'Hyrule (medailles du top 3 de chaque classement)
+//        1.3.0 : &me=<pseudo> sur /api/scores, /api/daily, /api/daily/medals et /api/legends : `me`, la place
+//        du joueur, s'il est classe mais hors de la liste (le jeu l'affiche en tete)
 //   POST /api/name  {key, name, old?}                   -> 1.1.1 : profil renomme, ses parties aussi ;
 //                                                         1.2.2 : old, cles d'autres appareils rattachees
 //
@@ -74,6 +78,28 @@ function json(body, status = 200, extra = {}) {
   return new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...extra } });
 }
 
+/// 1.3.0 : pseudo du joueur (`me=`), en minuscules ; null s'il manque ou n'est pas un pseudo valide.
+export function meOf(url) {
+  const n = (url.searchParams.get("me") || "").trim();
+  return NAME_RE.test(n) ? n.toLowerCase() : null;
+}
+
+/// Le joueur `me` (minuscules) est-il dans cette ligne (seul ou dans l'equipe) ?
+export function inTeam(name, me) {
+  return String(name).toLowerCase().split(" + ").includes(me);
+}
+
+/// 1.3.0 : classement `res` (liste `field`) complete de `me`, la place du joueur, s'il n'y est pas ;
+/// `look` la cherche (null : pas classe). Reponse propre au joueur : jamais gardee en cache.
+export async function withMe(res, field, me, look) {
+  if (!me || !res.ok) return res;
+  const body = await res.clone().json();
+  if ((body[field] || []).some((e) => inTeam(e.name, me))) return res;
+  const mine = await look(body);
+  if (!mine) return res;
+  return json({ ...body, me: mine }, 200, { "Cache-Control": "no-store" });
+}
+
 function refuse(error, status = 400) {
   return json({ ok: false, error }, status);
 }
@@ -98,8 +124,8 @@ function versionAllowed(v, latest) {
 }
 
 /// Cle du cache d'un classement (`v1` : un seul classement pour toutes les versions depuis la 1.0).
-function boardKey(map, players) {
-  return new Request(`https://cache.local/scores/v1?map=${map}&players=${players}`);
+function boardKey(map, players, top) {
+  return new Request(`https://cache.local/scores/v1?map=${map}&players=${players}&top=${top}`);
 }
 
 function stages(env) {
@@ -371,11 +397,14 @@ async function board(request, env, url) {
   // stages du jeu seulement : sinon chaque nom invente contourne le cache et interroge la base
   const known = stages(env);
   if (known.length && !known.includes(map)) return refuse("bad_request");
+  // 100 pour le jeu, 500 pour la page Top 500 du site ; deux valeurs seulement (une cle de cache chacune)
+  const top = url.searchParams.get("top") === "500" ? 500 : 100;
   // lecture mise en cache une minute (dans chaque centre de donnees)
   const cache = caches.default;
-  const key = boardKey(map, players);
+  const key = boardKey(map, players, top);
+  const me = meOf(url);
   const hit = await cache.match(key);
-  if (hit) return hit;
+  if (hit) return withMe(hit, "scores", me, () => worldMe(env, map, players, me));
   const rows = await env.DB.prepare(
     `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
@@ -383,10 +412,18 @@ async function board(request, env, url) {
        SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
        FROM scores WHERE map = ?1 AND players = ?2
      ) x LEFT JOIN titles t ON t.name = lower(x.name)
-     WHERE x.rn = 1 ORDER BY x.score DESC, x.created ASC LIMIT 100`
-  ).bind(map, players).all();
-  const scores = rows.results.map((r, i) => ({
-    rank: i + 1,
+     WHERE x.rn = 1 ORDER BY x.score DESC, x.created ASC LIMIT ?3`
+  ).bind(map, players, top).all();
+  const scores = rows.results.map((r, i) => ({ rank: i + 1, ...entryOf(r) }));
+  // `version` et `versions` vides : les jeux 0.9 attendent encore ces champs
+  const res = json({ map, version: "", players, versions: [], scores }, 200, { "Cache-Control": "public, max-age=60" });
+  await cache.put(key, res.clone());
+  return withMe(res, "scores", me, () => worldMe(env, map, players, me));
+}
+
+/// Ligne de classement d'une partie de `scores`.
+function entryOf(r) {
+  return {
     name: r.name,
     score: r.score,
     character: r.character,
@@ -402,9 +439,72 @@ async function board(request, env, url) {
     // 1.2.3 : chutes (absentes des parties precedentes)
     falls: r.falls ?? undefined,
     parts: readBuild(r.parts) ?? undefined,
-  }));
-  // `version` et `versions` vides : les jeux 0.9 attendent encore ces champs
-  const res = json({ map, version: "", players, versions: [], scores }, 200, { "Cache-Control": "public, max-age=60" });
+  };
+}
+
+/// 1.3.0 : meilleure partie du joueur `me` (seul ou en equipe) sur ce classement et sa place : 1 + les
+/// pseudos (ou equipes) qui ont fait mieux, ou autant plus tot (comme l'ordre du classement).
+async function worldMe(env, map, players, me) {
+  const r = await env.DB.prepare(
+    `SELECT x.name, x.score, x.created, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.falls, x.parts,
+            CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
+     FROM scores x LEFT JOIN titles t ON t.name = lower(x.name)
+     WHERE x.map = ?1 AND x.players = ?2 AND ' + ' || lower(x.name) || ' + ' LIKE ?3
+     ORDER BY x.score DESC, x.created ASC LIMIT 1`
+  ).bind(map, players, `% + ${me} + %`).first();
+  if (!r) return null;
+  const above = await env.DB.prepare(
+    `SELECT COUNT(DISTINCT lower(name)) AS n FROM scores
+     WHERE map = ?1 AND players = ?2 AND lower(name) != lower(?5) AND (score > ?3 OR (score = ?3 AND created < ?4))`
+  ).bind(map, players, r.score, r.created, r.name).first();
+  return { rank: (above?.n || 0) + 1, ...entryOf(r) };
+}
+
+/// 1.3.0 : Legendes d'Hyrule : sur chaque classement du monde (stage x solo / coop a 2, 3 ou 4), le 1er
+/// gagne l'or, le 2e l'argent, le 3e le bronze ; en coop chaque equipier recoit la medaille. `rows` : les
+/// trois premiers de chaque classement ({name, rank}). Tri : or, argent, bronze, puis pseudo.
+export function tallyLegends(rows, titles = new Map()) {
+  const by = new Map();
+  for (const r of rows) {
+    for (const n of String(r.name).split(" + ")) {
+      const k = n.toLowerCase();
+      const e = by.get(k) ?? { name: n, gold: 0, silver: 0, bronze: 0 };
+      e[["gold", "silver", "bronze"][r.rank - 1]]++;
+      by.set(k, e);
+    }
+  }
+  return [...by.entries()]
+    .map(([k, e]) => ({ ...e, title: titles.get(k) ?? 0 }))
+    .sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze || a.name.localeCompare(b.name))
+    .map((e, i) => ({ rank: i + 1, ...e }));
+}
+
+/// Top 500 des Legendes ; 1.3.0 : `me` hors du top, cherche dans la liste entiere (gardee en cache 5 min).
+async function legends(env, me) {
+  const all = await (await legendsAll(env)).json();
+  const mine = me && all.findIndex((e) => inTeam(e.name, me)) >= 500 ? all.find((e) => inTeam(e.name, me)) : undefined;
+  return json({ ok: true, legends: all.slice(0, 500), me: mine }, 200, { "Cache-Control": mine ? "no-store" : "public, max-age=300" });
+}
+
+async function legendsAll(env) {
+  const cache = caches.default;
+  const key = new Request("https://legends.local/v2");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const known = stages(env);
+  const rows = await env.DB.prepare(
+    `SELECT map, name, rk AS rank FROM (
+       SELECT map, name, ROW_NUMBER() OVER (PARTITION BY map, players ORDER BY score DESC, created ASC) AS rk FROM (
+         SELECT *, ROW_NUMBER() OVER (PARTITION BY map, players, lower(name) ORDER BY score DESC, created ASC) AS rn FROM scores
+       ) WHERE rn = 1
+     ) WHERE rk <= 3`
+  ).all();
+  const titles = await env.DB.prepare("SELECT name, title FROM titles").all();
+  const list = tallyLegends(
+    rows.results.filter((r) => !known.length || known.includes(r.map)),
+    new Map(titles.results.map((t) => [t.name, t.title]))
+  );
+  const res = json(list, 200, { "Cache-Control": "public, max-age=300" });
   await cache.put(key, res.clone());
   return res;
 }
@@ -616,7 +716,7 @@ export default {
     }
     if (url.pathname === "/api/daily" || url.pathname.startsWith("/api/daily/")) {
       try {
-        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, dropReplays, REPLAY_MAX });
+        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, dropReplays, REPLAY_MAX, meOf, inTeam, withMe });
       } catch (e) {
         console.error(e);
         return refuse("server", 500);
@@ -625,6 +725,14 @@ export default {
     if (url.pathname === "/api/name" && request.method === "POST") {
       try {
         return await rename(request, env);
+      } catch (e) {
+        console.error(e);
+        return refuse("server", 500);
+      }
+    }
+    if (url.pathname === "/api/legends" && request.method === "GET") {
+      try {
+        return await legends(env, meOf(url));
       } catch (e) {
         console.error(e);
         return refuse("server", 500);

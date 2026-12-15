@@ -21,8 +21,9 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Non-Playable Characters - Other Light World NPCs | Fortune Teller (pieces put together), her chest game, the Witch | Barack Obama (with ZSNES, vSNES) |
 | Enemies - Object Enemies & Traps | Enemies, Medusa statue, Ice Palace block (Frozen Lake) | Barack Obama (with ZSNES, vSNES, Recolor) |
 | Enemies - Pikit, Buzz Blob, Cukeman & Golden Bee | Enemies, Pikit avatar | Barack Obama (with ZSNES, vSNES) |
-| Non-Playable Characters - Light World Animals, King Zora & Mad Batter | Flute bird (Link removed), Cucco | Barack Obama |
-| Non-Playable Characters - Princess Zelda, Maidens & Fairies | Great Fairy of the offering scene | Barack Obama (with ZSNES, vSNES) |
+| Non-Playable Characters - Light World Animals, King Zora & Mad Batter | Flute bird (Link removed), Cucco, magic appearing effect of the run start | Barack Obama |
+| Non-Playable Characters - Princess Zelda, Maidens & Fairies | Great Fairy of the offering scene, fairy sparkles of the run start | Barack Obama (with ZSNES, vSNES) |
+| Non-Playable Characters - Dark World NPCs | Weapon merchant of the run start | Barack Obama (with ZSNES, vSNES) |
 | Caves - Waterfall of Wishing / Storytelling Insect's Cave | Fountain room of the offering scene (sprites cut by `research/tools/gen_offering.py`) | not stated |
 | Miscellaneous - Status Screen (JPN / USA) | Flute icon | Deathbringer |
 | Enemies - Stalfos | Enemies | Barack Obama (with ZSNES, vSNES) |
@@ -94,6 +95,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 ## Project files
 
 - `assets/source/Derived - *.png`: frames cut out of the sheets above and repacked by `research/tools/gen_chars.py`, `research/tools/gen_chars_v061.py`, `research/tools/gen_chars_v062.py` and `research/tools/gen_chars_v123.py`, so the walk cycles line up, item icons cut by `research/tools/gen_items_v062.py`, and the Frozen Lake props (ice floes and stakes cut out of the Dark World map, water removed) by `research/tools/gen_ice_props_v062.py`. The Flute bird, the Cucco and the Flute icon are cut by `research/tools/gen_flute.py` (Link removed from under the bird, the black box around the icon removed). The pixels are unchanged, with these exceptions: the Crewmate colors other than red are palette swaps using the colors of the original game; the shadows drawn under Sheik and Simon Belmont are removed (the game draws its own); the blue lantern and Vaati's Jar icons are hue shifts of the lantern and Gust Jar; Sheik's back and side poses are new drawings, added to a copy of the sheet (`assets/source/Custom - Sheik (Oldskoolmario, back and side added).png`).
+- `assets/source/Custom - Zoom magnifier (A Link to the Past-Style).png`: the magnifier of the in-game zoom hint, drawn for this game in the palette of the A Link to the Past item icons.
 - Wardrobe outfits made by `research/tools/gen_wardrobe_v064.py` (`assets/source/Derived - <outfit>.png`): the drawings are the work of the authors credited above for each character (NES Link: Mister Mike; Toon Link: Oldskoolmario; Mario: AquariusAlexx; Shy Guy: yesilovenachos; Sonic: Ragnarockerbunny and Blueblur64); only the colors were changed for this game (green NES tunic, red and blue Toon Link, Mario in Luigi's colors, blue / green / yellow Shy Guy, Super Sonic). The NES Link red ring outfit and Bunny Link use the sheets' own colors.
 - The stage props, title screen background and logo were prepared for this project from Nintendo artwork.
 - The atlas in `assets/gen/` is built from all of the above by `tools/forge`.

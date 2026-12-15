@@ -100,7 +100,7 @@ T = {
             ("Dash (esquive rapide)", "Espace / K", "Clic droit", "A / gâchette gauche"),
             ("Attaque automatique ou manuelle", "Tab / R", "", "Y"),
             ("Pause", "Échap / P", "", "Start"),
-            ("Rapprocher / éloigner (4 niveaux)", "E / A", "Molette", "RB / LB"),
+            ("Rapprocher / éloigner (4 niveaux)", "E / A", "Molette", "R / L"),
             ("Menus : valider", "Entrée / Espace / J", "Clic gauche", "A"),
             ("Menus : retour", "Échap / Retour arrière", "Clic droit", "B"),
             ("Menus : onglet précédent / suivant", "A / E", "Clic sur l'onglet", "Gâchettes"),
@@ -188,6 +188,7 @@ T = {
         thief="**Boo voleur** : deux à trois fois par partie, un Boo surgit et vous vole peu à peu vos rubis (jusqu'à 30 %). "
               "Il s'enfuit par bonds quand vous approchez et repart avec son butin au bout de 45 secondes. Rattrapez-le et vainquez-le : "
               "il **rend ce qu'il a volé** et vous attire tous les rubis encore au sol !",
+        merchant="**Marchand d'armes** : en début de partie, il propose une seule fois d'échanger votre arme de départ contre l'une de six autres, contre des rubis rouges. Il ne reste pas longtemps !",
         coop_h="Jouer à plusieurs : la coop en ligne",
         coop=[
             "De **2 à 4 joueurs**, chacun sur son ordinateur, son téléphone ou son navigateur, avec la même version du "
@@ -245,7 +246,7 @@ T = {
         seals_intro="Des défis optionnels, réglés dans les **Préparatifs** : chaque sceau rend les parties plus dures, mais "
                     "rapporte plus de rubis et de points. Le **Sceau du hasard** tire au sort un avantage et un défaut : "
                     "le score ne change pas, mais il rapporte 10 % de rubis en plus ; nouveau tirage après une partie de "
-                    "1 min 30 avec lui.",
+                    "1 min 30 avec lui. Pas convaincu par le tirage ? La roue en tire un nouveau contre des rubis rouges, deux fois plus cher à chaque fois.",
         diff_h="Difficultés",
         diff_intro="Quatre difficultés, choisies dans les Préparatifs. Plus c'est dur, plus la banque et le score grimpent.",
         profile_h="Recueil, exploits et sauvegarde",
@@ -284,7 +285,7 @@ T = {
                          "avec vos achats de Cocorico, les faveurs de la Grande Fée et vos armes débloquées. Essais illimités (parties d'au moins 3 minutes) : la "
                          "meilleure du jour compte et part toute seule. Les trois premiers gagnent 50 000, 25 000 et "
                          "10 000 rubis rouges, les autres participants 2 500. Un nouveau défi chaque jour."),
-            ("ui.medals", "Vos médailles d'or, d'argent et de bronze gagnées au Défi du jour."),
+            ("ui.medals", "Vos médailles d'or, d'argent et de bronze gagnées au Défi du jour. Les **Légendes d'Hyrule** montrent celles des classements des stages : 1er or, 2e argent, 3e bronze."),
         ],
         publish_h="Publier un score",
         publish=[
@@ -417,7 +418,7 @@ T = {
             ("Dash (quick dodge)", "Space / K", "Right click", "A / left trigger"),
             ("Automatic or manual attacks", "Tab / R", "", "Y"),
             ("Pause", "Esc / P", "", "Start"),
-            ("Zoom in / out (4 levels)", "E / Q", "Wheel", "RB / LB"),
+            ("Zoom in / out (4 levels)", "E / Q", "Wheel", "R / L"),
             ("Menus: confirm", "Enter / Space / J", "Left click", "A"),
             ("Menus: back", "Esc / Backspace", "Right click", "B"),
             ("Menus: previous / next tab", "Q / E", "Click the tab", "Triggers"),
@@ -497,6 +498,7 @@ T = {
         thief="**Thief Boo**: two or three times per run, a Boo shows up and steals your rupees bit by bit (up to 30%). "
               "It darts away when you get close and leaves with its loot after 45 seconds. Catch it and defeat it: it "
               "**gives back what it stole** and pulls in every rupee still on the ground!",
+        merchant="**Weapon Merchant**: at the start of a run he offers, once, to trade your starting weapon for one of six others, for red rupees. He doesn't stay long!",
         coop_h="Playing together: online co-op",
         coop=[
             "From **2 to 4 players**, each on their own computer, phone or browser, with the same game version. In "
@@ -547,7 +549,7 @@ T = {
         seals_h="Challenges: Ganon's Seals",
         seals_intro="Optional challenges, set in the **Preparations** screen: each seal makes runs harder, but earns more "
                     "rupees and points. The **Seal of Chance** draws one perk and one flaw at random: the score is "
-                    "unchanged, but it pays 10% more rupees; new draw after a 90-second run with it.",
+                    "unchanged, but it pays 10% more rupees; new draw after a 90-second run with it. Not convinced by the draw? The wheel draws a new one for red rupees, twice as expensive each time.",
         diff_h="Difficulties",
         diff_intro="Four difficulties, chosen in the Preparations screen. The harder, the higher the bank and the score.",
         profile_h="Collection, achievements and save",
@@ -584,7 +586,7 @@ T = {
                          "upgrades, Great Fairy blessings and unlocked weapons. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
                          "on its own. The top three win 50,000, 25,000 and 10,000 red rupees, every other player 2,500. A new "
                          "challenge every day."),
-            ("ui.medals", "Your gold, silver and bronze medals from the Daily Challenge."),
+            ("ui.medals", "Your gold, silver and bronze medals from the Daily Challenge. The **Legends of Hyrule** show those of the stage leaderboards: 1st gold, 2nd silver, 3rd bronze."),
         ],
         publish_h="Publishing a score",
         publish=[

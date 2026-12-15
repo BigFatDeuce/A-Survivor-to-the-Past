@@ -139,7 +139,7 @@ fn backdrop(list: &mut DrawList, ctx: &Ctx, vis: &Vis, title: &str, t: f32) {
     list.rect(&vis.white, Vec2::ZERO, view, with_alpha(DIM, (t / 0.15).min(1.0)));
     list.rect(&vis.white, Vec2::ZERO, view, [0.25, 0.05, 0.35, 0.25]);
     let main = ctx.atlas.font("main");
-    text(list, main, title, Vec2::new(view.x * 0.5, 14.0), crate::hud::title_scale(main, title, view.x, 2.0), PURPLE, Align::Center);
+    text(list, main, title, Vec2::new(view.x * 0.5, 8.0), crate::hud::title_scale(main, title, view.x, 2.0), PURPLE, Align::Center);
     let f = ctx.atlas.frame(vis.npc_fortune, ctx.real_time as f32);
     list.frame(f, Vec2::new(view.x * 0.5, TELLER_Y), &Params::default().scale(Vec2::splat(3.0)));
     draw_table(list, vis, Vec2::new(view.x * 0.5, TELLER_Y + 3.0), 3.0, PURPLE);
@@ -150,8 +150,8 @@ fn table_ball(base: Vec2, s: f32) -> Vec2 {
     (base - Vec2::new(0.0, 7.5 * s)).round()
 }
 
-/// Pied de la diseuse dans les menus (sprite x3).
-const TELLER_Y: f32 = 104.0;
+/// Pied de la diseuse dans les menus (sprite x3) : la pointe du chapeau sous le titre, sans le toucher (1.3.0).
+const TELLER_Y: f32 = 110.0;
 
 /// Table drapee et boule de cristal devant la diseuse (elle est assise derriere, comme dans le jeu
 /// d'origine) ; `base` : milieu du bas de la nappe.
@@ -175,7 +175,7 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
     let main = ctx.atlas.font("main");
     backdrop(list, ctx, vis, lang.get("ui.fortune.chests"), t);
     let rt = ctx.real_time as f32;
-    text(list, main, &lang.get("ui.fortune.pick").replace("{n}", &stake.to_string()), Vec2::new(view.x * 0.5, TELLER_Y + 14.0), 1.0, WHITE, Align::Center);
+    text(list, main, &lang.get("ui.fortune.pick").replace("{n}", &stake.to_string()), Vec2::new(view.x * 0.5, TELLER_Y + 8.0), 1.0, WHITE, Align::Center);
     let picked = opened.map(|o| o.1);
     // suspense : 0 -> 1 pendant que le coffre choisi tremble, puis il s'ouvre
     let s = if opened.is_some() { (t / CHEST_SUSPENSE).min(1.0) } else { 0.0 };
@@ -233,7 +233,8 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
                 }
                 // contenu qui jaillit du coffre (plus haut pour le coffre choisi)
                 let rise = (a / 0.35).clamp(0.0, 1.0);
-                let h = if picked == Some(k) { 34.0 } else { 10.0 };
+                // le saut s'arrete sous la ligne de la mise (1.3.0 : les rubis passaient dessus)
+                let h = (if picked == Some(k) { 34.0f32 } else { 10.0 }).min((c.y - 24.0 - 26.0 - (TELLER_Y + 8.0 + 16.0)).max(0.0));
                 let jump = h * (1.0 - (1.0 - rise) * (1.0 - rise));
                 if m > 0 {
                     let r = ctx.atlas.frame(vis.rupees[2], rt);
@@ -259,7 +260,8 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
             };
             // le resultat tombe en grand puis se pose
             let size = crate::hud::title_scale(main, &s, view.x, if a < 0.12 { 3.0 } else { 2.0 });
-            text(list, main, &s, Vec2::new(view.x * 0.5, view.y - 52.0), size, col, Align::Center);
+            // au-dessus de « Continuer » : jambages et ombre x2 ne le touchent plus (1.3.0)
+            text(list, main, &s, Vec2::new(view.x * 0.5, view.y - 58.0), size, col, Align::Center);
         }
         continue_hint(list, ctx, lang, age);
     }
@@ -354,7 +356,9 @@ fn burst(list: &mut DrawList, ctx: &Ctx, vis: &Vis, c: Vec2, a: f32, m: u32, see
             let ang = -std::f32::consts::PI * (0.2 + 0.6 * h(s));
             let v = 110.0 + 90.0 * h(s + 1);
             let p = c + Vec2::new(ang.cos() * v * a, ang.sin() * v * a + 220.0 * a * a);
-            if p.y < ctx.view.y + 16.0 {
+            // ils s'effacent en passant sur la ligne de la mise et au-dessus du message du bas (1.3.0)
+            let on_pick = (p.y - (TELLER_Y + 16.0)).abs() < 24.0;
+            if !on_pick && p.y + 16.0 < ctx.view.y - 62.0 {
                 list.frame(r, p.round(), &Params::default().scale(Vec2::splat(2.0)));
             }
         }
@@ -420,7 +424,8 @@ pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, win: 
             let ang = -std::f32::consts::PI * (0.15 + 0.7 * h(i + 300));
             let v = 120.0 + 110.0 * h(i + 400);
             let p = c + Vec2::new(ang.cos() * v * a, ang.sin() * v * a + 230.0 * a * a);
-            if p.y < view.y + 16.0 {
+            // ils disparaissent au-dessus du message (1.3.0 : ils passaient dessous)
+            if p.y + 16.0 < view.y - 62.0 {
                 list.frame(r, p.round(), &Params::default().scale(Vec2::splat(2.0)));
             }
         }
@@ -431,7 +436,7 @@ pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, win: 
         lang.get("ui.fortune.gazing").to_string()
     };
     let size = if !reveal { 1.0 } else { crate::hud::title_scale(main, &msg, view.x, if a < 0.12 { 3.0 } else { 2.0 }) };
-    text(list, main, &msg, Vec2::new(view.x * 0.5, view.y - 52.0), size, if reveal { col } else { WHITE }, Align::Center);
+    text(list, main, &msg, Vec2::new(view.x * 0.5, view.y - 58.0), size, if reveal { col } else { WHITE }, Align::Center);
     if reveal {
         continue_hint(list, ctx, lang, t - DOUBLE_GAZE);
     }
@@ -461,6 +466,15 @@ pub fn disc(list: &mut DrawList, vis: &Vis, c: Vec2, r: f32, col: Color) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // 1.3.0 : manette et tactile sur les trois coffres
+    #[test]
+    fn chests_pad_and_touch() {
+        for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
+            let rects = chest_centers(v).map(chest_box);
+            crate::menus::pad_touch::check("coffres", &rects, |nav, sel| input_chests(nav, v, sel, 1.0).0);
+        }
+    }
 
     #[test]
     fn games_favour_the_player_a_little() {

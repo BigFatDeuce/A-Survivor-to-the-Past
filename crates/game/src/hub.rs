@@ -74,7 +74,7 @@ pub struct Grid {
 }
 
 const GAP: f32 = 6.0;
-const HEAD_H: f32 = 30.0;
+const HEAD_H: f32 = 34.0;
 
 /// 1.1.5 : 26 (22 avant) pour les cadres dores autour des pseudos (`hud::name_frame`).
 pub const ROW_H: f32 = 26.0;
@@ -117,7 +117,7 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
         .map(|(j, k)| (k, Vec2::new(x0, list_top + j as f32 * ROW_H), Vec2::new(w, ROW_H - 3.0)))
         .collect();
     let (rows, head) = match grid {
-        Some(g) => grid_cells(g, x0, w, list_top),
+        Some(g) => grid_cells(g, x0, w, list_top, list_bottom),
         None => (rows, None),
     };
     let detail = (Vec2::new(x0, list_bottom + 4.0), Vec2::new(w, detail_h));
@@ -129,17 +129,21 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
 /// Cases de la grille, chaque ligne centree. shortcut: une ligne trop longue retrecit ses cases au lieu
 /// de passer a la ligne ; a revoir si un rang depasse une douzaine de reliques.
 #[allow(clippy::type_complexity)]
-fn grid_cells(g: &Grid, x0: f32, w: f32, top: f32) -> (Vec<(usize, Vec2, Vec2)>, Option<(Vec2, Vec2)>) {
+fn grid_cells(g: &Grid, x0: f32, w: f32, top: f32, bottom: f32) -> (Vec<(usize, Vec2, Vec2)>, Option<(Vec2, Vec2)>) {
     let head = (g.slots.len() + g.head.len() > 0).then(|| (Vec2::new(x0, top), Vec2::new(w, HEAD_H)));
     let mut y = top + head.map_or(0.0, |_| HEAD_H + GAP);
+    // 1.3.0 : cases moins hautes si les lignes depassent sur le panneau de detail (defis : trois lignes
+    // de 52 en 640 x 360 mordaient de 6 px sur le cadre du bas)
+    let n = g.lines.len().max(1) as f32;
+    let ch = g.cell.y.min(((bottom - y - GAP * (n - 1.0)) / n).floor());
     let mut cells = Vec::new();
     for &n in &g.lines {
         let cw = g.cell.x.min(((w - GAP * (n as f32 - 1.0)) / n.max(1) as f32).floor());
         let x = (x0 + (w - n as f32 * (cw + GAP) + GAP) * 0.5).round();
         for j in 0..n {
-            cells.push((cells.len(), Vec2::new(x + j as f32 * (cw + GAP), y), Vec2::new(cw, g.cell.y)));
+            cells.push((cells.len(), Vec2::new(x + j as f32 * (cw + GAP), y), Vec2::new(cw, ch)));
         }
-        y += g.cell.y + GAP;
+        y += ch + GAP;
     }
     (cells, head)
 }
@@ -230,6 +234,9 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
                 return Input::Moved;
             }
         }
+        if nav.click && inside(nav.mouse, l.back.0, l.back.1) {
+            return Input::Back;
+        }
         if nav.click {
             for (k, &(p, s)) in l.tabs.iter().enumerate() {
                 if inside(nav.mouse, p, s) {
@@ -248,10 +255,14 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
     }
     if *sel == TABS_ROW {
         if let Some(m) = nav.hover {
-            if let Some(k) = l.rows.iter().find(|r| inside(m, r.1, r.2)).map(|r| r.0) {
+            let back = inside(m, l.back.0, l.back.1).then_some(nrows);
+            if let Some(k) = l.rows.iter().find(|r| inside(m, r.1, r.2)).map(|r| r.0).or(back) {
                 *sel = k;
                 return Input::Moved;
             }
+        }
+        if nav.click && inside(nav.mouse, l.back.0, l.back.1) {
+            return Input::Back;
         }
         if nav.click {
             for (k, &(p, s)) in l.tabs.iter().enumerate() {
@@ -468,12 +479,12 @@ pub fn draw(
     let lines = wrap(main, detail, ds.x - 16.0, 1.0);
     let lines = &lines[..lines.len().min(3)];
     let room: Vec<f32> = lines.iter().map(|l| crate::hud::frame_room(l)).collect();
-    let span: f32 = room.windows(2).map(|w| 13.0 + w[0] + w[1]).sum();
+    let span: f32 = room.windows(2).map(|w| crate::hud::LINE + w[0] + w[1]).sum();
     let (first, last) = (room.first().copied().unwrap_or(0.0), room.last().copied().unwrap_or(0.0));
     let mut y = mid_y(main, dp.y, ds.y, 1.0) - ((span + last - first) * 0.5).floor();
     for (k, line) in lines.iter().enumerate() {
         text(list, main, line, Vec2::new(dp.x + 8.0, y), 1.0, SOFT, Align::Left);
-        y += 13.0 + room[k] + room.get(k + 1).copied().unwrap_or(0.0);
+        y += crate::hud::LINE + room[k] + room.get(k + 1).copied().unwrap_or(0.0);
     }
     let (bp, bs) = l.back;
     let on = sel == rows.len();
@@ -521,12 +532,19 @@ fn draw_cell(list: &mut DrawList, ctx: &Ctx, r: &Row, on: bool, p: Vec2, s: Vec2
     list.probe_panel(p, s, "case");
     // de haut en bas : icone, libelle (cases larges), valeur ; le tout centre verticalement
     let label = s.x >= 60.0 && !r.label.is_empty();
-    let line = 12.0;
+    let line = crate::hud::LINE;
     let texts = (label as u8 + !r.value.is_empty() as u8) as f32 * line;
-    let room = if r.icon.is_some() { (s.y - 6.0 - texts).min(s.x - 6.0).max(8.0) } else { 0.0 };
+    let mut room = if r.icon.is_some() { (s.y - 6.0 - texts).min(s.x - 6.0).max(8.0) } else { 0.0 };
+    let mut cx = p.x + s.x * 0.5;
+    // case basse mais large : l'icone a gauche des textes plutot que reduite au-dessus (1.3.0)
+    if let (Some(icon), true) = (r.icon, room < 16.0 && s.x >= 120.0 && texts > 0.0) {
+        let side = (s.y - 8.0).min(24.0);
+        draw_icon(list, ctx, icon, r.icon_dim, Vec2::new(p.x + 6.0 + side * 0.5, p.y + s.y * 0.5).round(), side);
+        cx = p.x + 6.0 + side + (s.x - 6.0 - side) * 0.5;
+        room = 0.0;
+    }
     let mut y = (p.y + (s.y - room - texts) * 0.5).round();
-    let cx = p.x + s.x * 0.5;
-    if let Some(icon) = r.icon {
+    if let (Some(icon), true) = (r.icon, room > 0.0) {
         draw_icon(list, ctx, icon, r.icon_dim, Vec2::new(cx, y + room * 0.5), room);
         y += room;
     }
@@ -566,9 +584,10 @@ fn draw_head(list: &mut DrawList, ctx: &Ctx, g: &Grid, p: Vec2, s: Vec2) {
     }
     let lines: Vec<&str> = g.head.lines().take(2).collect();
     let (tx, align) = if g.slots.is_empty() { (p.x + s.x * 0.5, Align::Center) } else { (x + 6.0, Align::Left) };
-    let band = s.y / lines.len().max(1) as f32;
+    // bloc centre, lignes au pas des paragraphes
+    let top = p.y + ((s.y - (lines.len().max(1) - 1) as f32 * crate::hud::LINE - 14.0) * 0.5).floor();
     for (j, l) in lines.iter().enumerate() {
-        text(list, main, l, Vec2::new(tx, mid_y(main, p.y + j as f32 * band, band, 1.0)), 1.0, if j == 0 { SOFT } else { GOLD }, align);
+        text(list, main, l, Vec2::new(tx, mid_y(main, top + j as f32 * crate::hud::LINE, 14.0, 1.0)), 1.0, if j == 0 { SOFT } else { GOLD }, align);
     }
 }
 
@@ -691,6 +710,23 @@ mod tests {
         assert_eq!(value_side(&l, 0, v, &font, Vec2::new(right - font.measure(v) as f32 + 2.0, y)), -1);
     }
 
+    /// Doigt sur Retour quand le curseur est sur les onglets ou le grand bouton : l'appui revient en arriere.
+    #[test]
+    fn back_tap_from_tabs_and_go() {
+        let view = Vec2::new(640.0, 360.0);
+        for (go, from) in [(false, TABS_ROW), (true, GO_ROW), (true, TABS_ROW)] {
+            let l = layout(view, 5, 3, from, go, None);
+            let c = l.back.0 + l.back.1 * 0.5;
+            let down = NavIn { hover: Some(c), mouse: c, ..NavIn::default() };
+            let up = NavIn { mouse: c, click: true, ..NavIn::default() };
+            let mut sel = from;
+            assert!(matches!(input_rows(&down, view, 5, 0, 3, &mut sel, go, None), Input::Moved) && sel == 3);
+            assert!(matches!(input_rows(&up, view, 5, 0, 3, &mut sel, go, None), Input::Back));
+            let mut sel = from;
+            assert!(matches!(input_rows(&up, view, 5, 0, 3, &mut sel, go, None), Input::Back), "appui bref depuis {from}");
+        }
+    }
+
     /// Rechercher : droite depuis Retour, gauche y revient, A l'ouvre, haut repart de Retour, survol et clic.
     #[test]
     fn search_button_reachable() {
@@ -747,6 +783,16 @@ mod tests {
 
     /// Grille (reliques) : haut / bas vont a la case la plus proche de la ligne voisine, gauche / droite
     /// suivent l'ordre ; au-dessus, les onglets ; en dessous, Retour.
+    #[test]
+    fn grid_stays_above_detail() {
+        let g = Grid { lines: vec![4, 3, 3], cell: Vec2::new(200.0, 52.0), slots: Vec::new(), head: "a\nb".into() };
+        for view in [Vec2::new(640.0, 360.0), Vec2::new(568.0, 320.0), Vec2::new(800.0, 480.0)] {
+            let l = layout(view, 7, 10, 0, true, Some(&g));
+            let bottom = l.rows.iter().map(|c| c.1.y + c.2.y).fold(0.0, f32::max);
+            assert!(bottom <= l.detail.0.y, "{view:?} : {bottom} > {}", l.detail.0.y);
+        }
+    }
+
     #[test]
     fn grid_moves() {
         let view = Vec2::new(640.0, 360.0);

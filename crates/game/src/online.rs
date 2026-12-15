@@ -61,6 +61,9 @@ pub struct ReplayText {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Board {
+    /// 1.3.0 : place du joueur (`me=`) s'il est classe hors de la liste.
+    #[serde(default)]
+    pub me: Option<Entry>,
     #[serde(default)]
     pub scores: Vec<Entry>,
 }
@@ -221,6 +224,9 @@ pub struct Daily {
     pub ends: u32,
     #[serde(default)]
     pub scores: Vec<Entry>,
+    /// 1.3.0 : place du joueur hors du top 100.
+    #[serde(default)]
+    pub me: Option<Entry>,
 }
 
 /// Palmares du defi du jour : medailles par joueur.
@@ -231,6 +237,8 @@ pub struct Medal {
     pub gold: u32,
     pub silver: u32,
     pub bronze: u32,
+    /// Absent des Legendes d'Hyrule (1.3.0).
+    #[serde(default)]
     pub played: u32,
     /// 1.1.3 : offrande du joueur (0 : aucune).
     #[serde(default)]
@@ -241,6 +249,18 @@ pub struct Medal {
 pub struct Medals {
     #[serde(default)]
     pub medals: Vec<Medal>,
+    /// 1.3.0 : place du joueur hors du top 500.
+    #[serde(default)]
+    pub me: Option<Medal>,
+}
+
+/// 1.3.0 : Legendes d'Hyrule : medailles du top 3 de chaque classement du monde (stage x solo / coop).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Legends {
+    #[serde(default)]
+    pub legends: Vec<Medal>,
+    #[serde(default)]
+    pub me: Option<Medal>,
 }
 
 /// Reponse a une partie du defi : place du jour, et la cle de joueur creee au premier envoi.
@@ -324,6 +344,7 @@ pub struct Online {
     cloud: Arc<Mutex<(CloudOp, Status<CloudReply>)>>,
     pub daily: Slot<Daily>,
     pub medals: Slot<Medals>,
+    pub legends: Slot<Legends>,
     pub daily_sent: Slot<DailyReply>,
     pub claim: Slot<Claim>,
     /// Renommage envoye : le nom qu'il porte, puis la reponse.
@@ -332,6 +353,8 @@ pub struct Online {
     pub records: Slot<Records>,
     /// 1.2.1 : replay demande (bouton Revoir).
     pub replay: Slot<ReplayText>,
+    /// 1.3.0 : pseudo du joueur actif, envoye avec les classements (`me=`) pour connaitre sa place.
+    me: Arc<Mutex<String>>,
 }
 
 /// Une requete du defi du jour et son etat.
@@ -346,6 +369,15 @@ impl<T: Clone> Slot<T> {
     pub fn set(&self, s: Status<T>) {
         if let Ok(mut g) = self.0.lock() {
             *g = s;
+        }
+    }
+
+    /// A relire (sauf lecture en cours).
+    fn reset(&self) {
+        if let Ok(mut g) = self.0.lock() {
+            if !matches!(*g, Status::Busy) {
+                *g = Status::Idle;
+            }
         }
     }
 
@@ -416,11 +448,13 @@ impl Default for Online {
             cloud: Arc::new(Mutex::new((CloudOp::Fetch, Status::Idle))),
             daily: Slot::default(),
             medals: Slot::default(),
+            legends: Slot::default(),
             daily_sent: Slot::default(),
             claim: Slot::default(),
             renamed: Slot::default(),
             records: Slot::default(),
             replay: Slot::default(),
+            me: Arc::default(),
         }
     }
 }
@@ -432,6 +466,34 @@ fn enc(s: &str) -> String {
 }
 
 impl Online {
+    /// 1.3.0 : pseudo du joueur actif ; un autre joueur ensuite : classements relus (avec sa place).
+    pub fn set_me(&self, name: &str) {
+        let Ok(mut g) = self.me.lock() else { return };
+        if *g == name {
+            return;
+        }
+        let first = g.is_empty();
+        *g = name.to_string();
+        drop(g);
+        // premier joueur (demarrage) : rien a relire (et les donnees d'essai de --menu restent)
+        if first {
+            return;
+        }
+        if let Ok(mut b) = self.board.lock() {
+            *b = ((String::new(), 1), Status::Idle);
+        }
+        // une lecture en cours arrive quand meme (sans la place) : sans gravite, le jeu verifie le pseudo
+        self.daily.reset();
+        self.medals.reset();
+        self.legends.reset();
+    }
+
+    /// `&me=<pseudo>` (rien sans joueur).
+    fn me_q(&self) -> String {
+        let me = self.me.lock().map(|g| g.clone()).unwrap_or_default();
+        if me.is_empty() { String::new() } else { format!("&me={}", enc(&me)) }
+    }
+
     /// Classement demande et son etat.
     pub fn board(&self) -> (BoardKey, Status<Board>) {
         self.board.lock().map(|g| g.clone()).unwrap_or(((String::new(), 1), Status::Idle))
@@ -446,7 +508,7 @@ impl Online {
             }
             *g = (key.clone(), Status::Busy);
         }
-        let url = format!("{}/api/scores?map={}&players={players}", base(), enc(map));
+        let url = format!("{}/api/scores?map={}&players={players}{}", base(), enc(map), self.me_q());
         let slot = self.board.clone();
         get_json::<Board>(url, move |r| {
             if let Ok(mut g) = slot.lock() {
@@ -542,14 +604,14 @@ impl Online {
     /// Defi du jour et son top 100 (`force` : relu meme s'il est deja la).
     pub fn fetch_daily(&self, force: bool) {
         if self.daily.start(force) {
-            get_json::<Daily>(format!("{}/api/daily", base()), self.daily.done());
+            get_json::<Daily>(format!("{}/api/daily?{}", base(), self.me_q()), self.daily.done());
         }
     }
 
     /// Ecran titre : relecture du defi du jour et des records sans effacer ce qui est affiche.
     pub fn refresh_title(&self) {
         if self.daily.refresh() {
-            get_json::<Daily>(format!("{}/api/daily", base()), self.daily.done());
+            get_json::<Daily>(format!("{}/api/daily?{}", base(), self.me_q()), self.daily.done());
         }
         if self.records.refresh() {
             get_json::<Records>(format!("{}/api/records", base()), self.records.done());
@@ -564,7 +626,13 @@ impl Online {
 
     pub fn fetch_medals(&self) {
         if self.medals.start(false) {
-            get_json::<Medals>(format!("{}/api/daily/medals", base()), self.medals.done());
+            get_json::<Medals>(format!("{}/api/daily/medals?{}", base(), self.me_q()), self.medals.done());
+        }
+    }
+
+    pub fn fetch_legends(&self) {
+        if self.legends.start(false) {
+            get_json::<Legends>(format!("{}/api/legends?{}", base(), self.me_q()), self.legends.done());
         }
     }
 

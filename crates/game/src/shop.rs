@@ -540,7 +540,7 @@ pub fn grid(meta: &Meta, p: &Profile, lang: &Lang, atlas: &Atlas, tab: usize) ->
             // sceaux sur deux lignes : des cartes assez larges pour leur nom
             let half = meta.seals.len().div_ceil(2);
             let lines = [meta.difficulties.len(), half, meta.seals.len() - half].into_iter().filter(|&n| n > 0).collect();
-            Some(crate::hub::Grid { lines, cell: Vec2::new(200.0, 52.0), slots: Vec::new(), head })
+            Some(crate::hub::Grid { lines, cell: Vec2::new(200.0, 60.0), slots: Vec::new(), head })
         }
         _ => None,
     }

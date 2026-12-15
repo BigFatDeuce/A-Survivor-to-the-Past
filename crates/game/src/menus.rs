@@ -584,10 +584,16 @@ pub fn card_rects(view: Vec2, n: usize) -> Vec<(Vec2, Vec2)> {
 /// Cartes de choix avec `extra` pixels reserves dessous (boutons Relancer / Passer).
 pub fn card_rects_ex(view: Vec2, n: usize, extra: f32) -> Vec<(Vec2, Vec2)> {
     let w = (view.x - 40.0).min(400.0).round();
-    let h = 64.0;
-    let gap = 8.0;
-    let total = n as f32 * h + (n.saturating_sub(1)) as f32 * gap + extra;
-    let y0 = (78.0f32).max(((view.y - total) * 0.5 + 18.0).round());
+    let gap = 12.0;
+    let place = |h: f32| {
+        let total = n as f32 * h + (n.saturating_sub(1)) as f32 * gap + extra;
+        ((78.0f32).max(((view.y - total) * 0.5 + 18.0).round()), total)
+    };
+    // 70 de haut quand la vue le permet : les icones de fusion (bas de carte) ne touchent plus la 2e ligne de la
+    // description (1.3.0) ; sinon 64
+    // (le haut reste celui des cartes de 64 : titre et sous-titre ne bougent pas, elles grandissent vers le bas)
+    let y0 = place(64.0).0;
+    let h = if y0 + place(72.0).1 <= view.y - 8.0 { 72.0 } else { 64.0 };
     (0..n).map(|k| (Vec2::new(((view.x - w) * 0.5).round(), y0 + k as f32 * (h + gap)), Vec2::new(w, h))).collect()
 }
 
@@ -718,7 +724,9 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
     let veil = theme.map_or(DIM, |c| [c[0] * 0.12, c[1] * 0.06, c[2] * 0.16, DIM[3]]);
     dim(list, vis, view, with_alpha(veil, (t / 0.15).min(1.0)));
     let rects = card_rects_ex(view, infos.len(), extra);
-    let y0 = rects.first().map_or(94.0, |r| r.0.y);
+    // bandeau a cheval sur le haut de la premiere carte (8 px au-dessus) : titre et sous-titre remontent (1.3.0)
+    let lift = if infos.first().is_some_and(|i| i.keep || i.fusion > 0) { 13.0 } else { 0.0 };
+    let y0 = rects.first().map_or(94.0, |r| r.0.y) - lift;
     let big = crate::hud::title_scale(main, head.0, view.x, 2.0);
     let pop = if t < 0.1 { big + 1.0 } else { big };
     text(list, main, head.0, Vec2::new(view.x * 0.5, y0 - 54.0 - (pop - 2.0) * 7.0 + (2.0 - big) * 7.0), pop, head.2, Align::Center);
@@ -828,7 +836,7 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
             };
             let (fill, edge, ink) = if star == 1 { (FUSION, rgb(110, 20, 95), rgb(60, 0, 50)) } else { (KEEP, rgb(120, 70, 0), rgb(60, 30, 0)) };
             let lw = main.measure(label) as f32 + 12.0;
-            let bp = Vec2::new((pos.x + size.x * 0.5 - lw * 0.5).round(), pos.y - 8.0);
+            let bp = Vec2::new((pos.x + size.x * 0.5 - lw * 0.5).round(), pos.y - 12.0);
             list.rect(white, bp, Vec2::new(lw, 16.0), with_alpha(fill, a));
             frame_rect(list, white, bp, Vec2::new(lw, 16.0), with_alpha(edge, a));
             text(list, main, label, Vec2::new(bp.x + lw * 0.5, crate::hud::mid_y(main, bp.y, 16.0, 1.0)), 1.0, with_alpha(ink, a), Align::Center);
@@ -855,16 +863,16 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
         text(list, atlas.font("hud"), &(k + 1).to_string(), pos + Vec2::new(4.0, 4.0), 1.0, [1.0, 1.0, 1.0, 0.4 * a], Align::Left);
         let tx = ip.x + ib.x + 10.0;
         let name_c = if keep || star == 2 { KEEP } else if star == 1 { FUSION_LIGHT } else if selected { WHITE } else { SOFT };
-        text(list, main, &info.name, Vec2::new(tx, pos.y + 6.0), 1.0, with_alpha(name_c, a), Align::Left);
+        text(list, main, &info.name, Vec2::new(tx, pos.y + 4.0), 1.0, with_alpha(name_c, a), Align::Left);
         let mut tag_w = 0.0;
         if !info.tag.is_empty() {
             let c = if star > 0 { hc_star } else if let (Some(c), false) = (theme, keep) { c } else if info.is_new { NEW_GREEN } else { GOLD };
-            tag_w = text(list, main, &info.tag, Vec2::new(pos.x + size.x - 8.0, pos.y + 6.0), 1.0, with_alpha(c, a), Align::Right);
+            tag_w = text(list, main, &info.tag, Vec2::new(pos.x + size.x - 8.0, pos.y + 4.0), 1.0, with_alpha(c, a), Align::Right);
         }
         // pastilles de niveau, sur la ligne du nom, a gauche de l'etiquette
         if info.max > 1 {
             let right = pos.x + size.x - 8.0 - tag_w - 8.0;
-            list.probe_block(Vec2::new(right - info.max as f32 * 6.0 + 2.0, pos.y + 10.0), Vec2::new(info.max as f32 * 6.0 - 2.0, 4.0), "niveaux");
+            list.probe_block(Vec2::new(right - info.max as f32 * 6.0 + 2.0, pos.y + 8.0), Vec2::new(info.max as f32 * 6.0 - 2.0, 4.0), "niveaux");
             for l in 1..=info.max {
                 let px = right - (info.max - l + 1) as f32 * 6.0 + 2.0;
                 let c = if l < info.level {
@@ -875,14 +883,16 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
                 } else {
                     [1.0, 1.0, 1.0, 0.18 * a]
                 };
-                list.rect(white, Vec2::new(px, pos.y + 10.0), Vec2::new(4.0, 4.0), c);
+                list.rect(white, Vec2::new(px, pos.y + 8.0), Vec2::new(4.0, 4.0), c);
             }
         }
         let width = size.x - (tx - pos.x) - 10.0;
         let lines = wrap(main, &info.desc, width, 1.0);
-        let evo_room = if info.evo.is_empty() { 0 } else { 1 };
-        for (li, l) in lines.iter().take(2 + (1 - evo_room)).enumerate() {
-            let y = pos.y + 21.0 + li as f32 * 12.0;
+        // lignes qui tiennent au-dessus du partenaire d'evolution (ou du bas de la carte)
+        let floor = if info.evo.is_empty() { size.y - 3.0 } else { size.y - 17.0 - 3.0 };
+        let fit = ((floor - 21.0 - 14.0) / crate::hud::LINE).floor().max(0.0) as usize + 1;
+        for (li, l) in lines.iter().take(fit).enumerate() {
+            let y = pos.y + 4.0 + crate::hud::LINE + li as f32 * crate::hud::LINE;
             text(list, main, l, Vec2::new(tx, y), 1.0, with_alpha(rgb(230, 230, 240), a), Align::Left);
         }
         // partenaire d'evolution : c'est la que les choix prennent du sens
@@ -1140,7 +1150,7 @@ pub fn draw_chest(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
         let desc = lang.get(&format!("weapon.{}.desc", c.weapon_ids[into as usize]));
         for l in wrap(main, desc, view.x - 80.0, 1.0) {
             text(list, main, &l, Vec2::new(view.x * 0.5, y), 1.0, with_alpha(SOFT, u), Align::Center);
-            y += 13.0;
+            y += crate::hud::LINE;
         }
         y += 6.0;
     }
@@ -1310,9 +1320,19 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
             list.frame(atlas.frame(icon, 0.0), p.round(), &Params::default().scale(Vec2::splat(2.0)).flash([1.0, 1.0, 1.0], u * u));
             // nom sous chaque objet, au debut
             let la = (1.0 - u / 0.5).clamp(0.0, 1.0);
-            if la > 0.0 {
+            // pas sur le coffre tant qu'il s'efface (1.3.0 : le nom passait dessus)
+            let at = (p + Vec2::new(0.0, 20.0)).round();
+            let half = Vec2::new(main.measure(label) as f32 * 0.5 + 1.0, 0.0);
+            let on_chest = ca > 0.05 && {
+                let f = atlas.frame(vis.chest_open[big as usize], 0.0);
+                let sc = if big { 2.0 } else { 3.0 };
+                let lo = chest_pos - Vec2::new(f.px as f32, f.py as f32) * sc;
+                let hi = lo + Vec2::new(f.w as f32, f.h as f32) * sc;
+                at.x + half.x > lo.x && at.x - half.x < hi.x && at.y - 3.0 < hi.y && at.y + 17.0 > lo.y
+            };
+            if la > 0.0 && !on_chest {
                 let name = if side < 0.0 { crate::hud::hl(label) } else { crate::hud::hl_fusion(label) };
-                text(list, main, &name, (p + Vec2::new(0.0, 20.0)).round(), 1.0, with_alpha(WHITE, la), Align::Center);
+                text(list, main, &name, at, 1.0, with_alpha(WHITE, la), Align::Center);
             }
         }
         return;
@@ -1358,7 +1378,8 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
     let mut y = merge.y + 44.0;
     let name = lang.get(&format!("weapon.{}.name", c.weapon_ids[into as usize]));
     text(list, main, &crate::hud::hl_fusion(name), Vec2::new(cx, y), 2.0, with_alpha(WHITE, fade(0.1)), Align::Center);
-    y += 30.0;
+    // sous les jambages x2 (« j ») et l'ombre du nom : les accents de la ligne suivante ne les touchent plus (1.3.0)
+    y += 34.0;
     let fusion = lang.get("ui.evo_fusion").replace("{a}", &crate::hud::hl(&from_name)).replace("{b}", &crate::hud::hl(&partner_name));
     text(list, main, &fusion, Vec2::new(cx, y), 1.0, with_alpha(SOFT, fade(0.25)), Align::Center);
     y += 18.0;
@@ -1392,7 +1413,7 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
     let desc = lang.get(&format!("weapon.{}.desc", c.weapon_ids[into as usize]));
     for l in wrap(main, desc, view.x - 80.0, 1.0).iter().take(2) {
         text(list, main, l, Vec2::new(cx, y), 1.0, with_alpha(rgb(230, 230, 240), fade(0.8)), Align::Center);
-        y += 13.0;
+        y += crate::hud::LINE;
     }
     // grand coffre : les ameliorations en plus, sur une ligne d'icones
     if !reward.upgrades.is_empty() {
@@ -1464,8 +1485,8 @@ pub const UNLOCK_SETTLE: f32 = 0.3;
 pub fn unlocks_per_page(view: Vec2) -> usize {
     let cols = (((view.x - 16.0) / 84.0).floor() as usize).clamp(3, 8);
     // memes mesures que draw_unlocks a l'echelle 1, trois notes sous la grille
-    let room = (view.y - 32.0 - 13.0 * 3.0 - 4.0) - 62.0;
-    cols * ((room / 70.0).floor() as usize).max(1)
+    let room = (view.y - 32.0 - crate::hud::LINE * 3.0 - 4.0) - 62.0;
+    cols * ((room / (26.0 + 10.0 + 4.0 + 2.0 * crate::hud::LINE + 4.0)).floor() as usize).max(1)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1484,8 +1505,6 @@ pub fn draw_unlocks(list: &mut DrawList, ctx: &Ctx, content: &sim::defs::Content
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.02, 0.3 * fade_in]);
     let cx = (view.x * 0.5).round();
     let big = crate::hud::title_scale(main, lang.get("ui.unlocks_title"), view.x, 3.0);
-    let ts = if t < 0.12 { big + 1.0 } else { big };
-    text(list, main, &crate::hud::hl(lang.get("ui.unlocks_title")), Vec2::new(cx, 22.0), ts, WHITE, Align::Center);
     // grille : autant de colonnes que la largeur le permet, rangees equilibrees ; plus il y a de
     // rangees, plus les figures sont petites, pour que tout tienne entre le titre et les notes
     let n = items.len().max(1);
@@ -1493,15 +1512,14 @@ pub fn draw_unlocks(list: &mut DrawList, ctx: &Ctx, content: &sim::defs::Content
     let rows = n.div_ceil(((avail / 84.0).floor() as usize).clamp(3, 8));
     let per_row = n.div_ceil(rows);
     let cell = (avail / per_row as f32).min(112.0).floor();
-    let sc = match rows {
+    let mut sc: f32 = match rows {
         1 => 3.0,
         2 => 2.0,
         _ => 1.0,
     };
-    let kind_label = rows < 3;
-    let above = 26.0 * sc;
-    let below = 10.0 + 4.0 * sc + if kind_label { 39.0 } else { 26.0 };
-    let row_h = above + below + 4.0;
+    let mut kind_label = rows < 3;
+    // (au-dessus, hauteur) d'une rangee : figure, nom sur deux lignes au plus (pas des paragraphes), genre
+    let row_of = |sc: f32, kind: bool| (26.0 * sc, 26.0 * sc + 10.0 + 4.0 * sc + 2.0 * crate::hud::LINE + if kind { 14.0 } else { 0.0 } + 4.0);
     // notes sous la grille (ce que cela change pour le joueur), au-dessus de « Continuer »
     let ultimate = |u: &Unlock| matches!(u, Unlock::Weapon(w) if content.weapons[*w as usize].evolved);
     let mut notes = Vec::new();
@@ -1515,8 +1533,24 @@ pub fn draw_unlocks(list: &mut DrawList, ctx: &Ctx, content: &sim::defs::Content
     if items.iter().any(|u| matches!(u, Unlock::Char(_))) {
         notes.push(lang.get("ui.unlocks_chars_note").to_string());
     }
-    let notes_y = view.y - 32.0 - 13.0 * notes.len() as f32;
-    let (top, bottom) = (62.0, notes_y - 4.0);
+    let notes_y = view.y - 32.0 - crate::hud::LINE * notes.len() as f32;
+    // sous l'encre du titre (jambages et ombre : 16 lignes de police a son echelle) ; titre x2 si la grille ne
+    // tient pas sous le titre x3 (1.3.0)
+    let below_title = |b: f32| (22.0 + 16.0 * b + 2.0).max(62.0);
+    let bottom = notes_y - 4.0;
+    // trop haut sous le titre x2 : sans le genre, puis des figures plus petites
+    while below_title(big.min(2.0)) + rows as f32 * row_of(sc, kind_label).1 > bottom && (kind_label || sc > 1.0) {
+        if kind_label {
+            kind_label = false;
+        } else {
+            sc -= 1.0;
+        }
+    }
+    let (above, row_h) = row_of(sc, kind_label);
+    let big = if below_title(big) + rows as f32 * row_h > bottom { big.min(2.0) } else { big };
+    let top = below_title(big);
+    let ts = if t < 0.12 { big + 1.0 } else { big };
+    text(list, main, &crate::hud::hl(lang.get("ui.unlocks_title")), Vec2::new(cx, 22.0), ts, WHITE, Align::Center);
     let y0 = (top + ((bottom - top - rows as f32 * row_h) * 0.5).max(0.0) + above).round();
     for (i, it) in items.iter().enumerate() {
         let ti = unlock_at(i, n_items);
@@ -1586,7 +1620,7 @@ pub fn draw_unlocks(list: &mut DrawList, ctx: &Ctx, content: &sim::defs::Content
         // nom sur deux lignes au plus, dans la largeur de sa case
         for l in wrap(main, &name, cell - 6.0, 1.0).iter().take(2) {
             text(list, main, &crate::hud::hl_new(l), Vec2::new(at.x, ny), 1.0, with_alpha(WHITE, a), Align::Center);
-            ny += 13.0;
+            ny += crate::hud::LINE;
         }
         if kind_label {
             text(list, main, label, Vec2::new(at.x, ny), 1.0, with_alpha(col_main, a * 0.8), Align::Center);
@@ -1595,7 +1629,7 @@ pub fn draw_unlocks(list: &mut DrawList, ctx: &Ctx, content: &sim::defs::Content
     let done = unlocks_done(n_items);
     if t >= done {
         for (k, s) in notes.iter().enumerate() {
-            text(list, main, s, Vec2::new(cx, notes_y + 13.0 * k as f32), 1.0, SOFT, Align::Center);
+            text(list, main, s, Vec2::new(cx, notes_y + crate::hud::LINE * k as f32), 1.0, SOFT, Align::Center);
         }
         if t >= done + UNLOCK_SETTLE && (ctx.real_time * 2.0).fract() < 0.7 {
             let next = if more > 0 { lang.get("ui.unlocks_more").replace("{n}", &more.to_string()) } else { lang.get("ui.continue").to_string() };
@@ -1760,7 +1794,7 @@ fn draw_relics(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, relics: &
     }
     let atlas = &ctx.atlas;
     let main = atlas.font("main");
-    let (x1, top, lh) = (ctx.view.x - 8.0, 58.0, 13.0);
+    let (x1, top, lh) = (ctx.view.x - 8.0, 58.0, crate::hud::LINE);
     let fx: Vec<Vec<String>> = relics.iter().map(|r| wrap(main, &crate::meta::relic_fx(lang, r).join(", "), x1 - x0 - 30.0, 1.0)).collect();
     let height = |names: bool| 24.0 + fx.iter().map(|l| (l.len() + names as usize) as f32 * lh + 4.0).sum::<f32>();
     let names = top + height(true) <= bottom;
@@ -2085,6 +2119,8 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
         text(list, main, v, Vec2::new(x0 + w, y), 1.0, vc, Align::Right);
     }
     let mut ny = y0 + rows.len() as f32 * 18.0;
+    // haut du menu (accents compris)
+    let menu_top = dead_y(view, 0) - 4.0;
     if let Some((s, record)) = score {
         text(list, main, lang.get("ui.score"), Vec2::new(x0, ny), 1.0, SOFT, Align::Left);
         text(list, main, &crate::scores::fmt_score(s), Vec2::new(x0 + w, ny), 1.0, GOLD, Align::Right);
@@ -2096,9 +2132,13 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
         }
         ny += 18.0;
         if let Some(p) = parts {
-            for line in crate::hud::wrap(main, &crate::scores::parts_line(lang, p), view.x - 40.0, 1.0) {
-                text(list, main, &line, Vec2::new(view.x * 0.5, ny - 4.0), 1.0, SOFT, Align::Center);
-                ny += 13.0;
+            // detail du score : seulement s'il tient au-dessus du menu (sinon il le touchait en 4:3, 1.3.0)
+            let lines = crate::hud::wrap(main, &crate::scores::parts_line(lang, p), view.x - 40.0, 1.0);
+            if ny - 4.0 + lines.len() as f32 * crate::hud::LINE + 6.0 <= menu_top {
+                for line in lines {
+                    text(list, main, &line, Vec2::new(view.x * 0.5, ny - 4.0), 1.0, SOFT, Align::Center);
+                    ny += crate::hud::LINE;
+                }
             }
         }
     }
@@ -2106,11 +2146,13 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
     let atlas = &ctx.atlas;
     let mut x = (view.x * 0.5 - (world.weapons.len() + world.passives.len()) as f32 * 11.0).round() + 11.0;
     let y = ny + 14.0;
-    for w in &world.weapons {
+    // icones (16 px, centrees) : seulement si elles ne touchent pas le menu
+    let room = y + 10.0 <= menu_top;
+    for w in world.weapons.iter().filter(|_| room) {
         list.frame(atlas.frame(vis.weapons[w.id as usize].icon, 0.0), Vec2::new(x, y), &Params::default());
         x += 22.0;
     }
-    for p in &world.passives {
+    for p in world.passives.iter().filter(|_| room) {
         list.frame(atlas.frame(vis.passives[p.id as usize], 0.0), Vec2::new(x, y), &Params::default());
         x += 22.0;
     }
@@ -2162,5 +2204,71 @@ mod bar_tests {
         let off = NavIn { click: true, held: true, mouse: Vec2::new(50.0, 50.0), ..NavIn::default() };
         assert_eq!(bar_drag(&off, bar, 10, 40), None, "clic a cote de la barre");
         assert_eq!(bar_drag(&at(50.0, true, true), bar, 10, 8), None, "tout tient : pas de barre");
+    }
+}
+
+/// 1.3.0 : controle commun des menus a la manette et au tactile (tests de chaque ecran).
+#[cfg(test)]
+pub mod pad_touch {
+    use super::*;
+
+    /// `rects` : zones des choix ; `step` : une image de jeu (entrees `nav`), rend le choix valide s'il y en a un.
+    /// Manette : depuis le premier choix, la croix (haut, bas, gauche, droite) atteint chacun ; Valider rend le choix
+    /// courant. Tactile : doigt pose (survol) : le curseur va sur le choix, rien n'est valide ; doigt leve (clic) : ce
+    /// choix, une seule fois (pas de double appui) ; doigt pose ailleurs : rien.
+    pub fn check(name: &str, rects: &[(Vec2, Vec2)], mut step: impl FnMut(&NavIn, &mut usize) -> Option<usize>) {
+        let n = rects.len();
+        let dirs: [fn(&mut NavIn); 4] = [|k| k.up = true, |k| k.down = true, |k| k.left = true, |k| k.right = true];
+        let mut seen = std::collections::BTreeSet::from([0usize]);
+        let mut todo = vec![0usize];
+        while let Some(from) = todo.pop() {
+            for d in dirs {
+                let mut nav = NavIn::default();
+                d(&mut nav);
+                let mut sel = from;
+                assert_eq!(step(&nav, &mut sel), None, "{name} : une fleche a valide un choix");
+                if seen.insert(sel) {
+                    todo.push(sel);
+                }
+            }
+        }
+        assert_eq!(seen, (0..n).collect(), "{name} : choix hors d'atteinte de la croix");
+        for k in 0..n {
+            let mut sel = k;
+            let ok = NavIn { confirm: true, ..NavIn::default() };
+            assert_eq!(step(&ok, &mut sel), Some(k), "{name} : Valider sur le choix {k}");
+        }
+        for (k, &(p, s)) in rects.iter().enumerate() {
+            let c = p + s * 0.5;
+            let mut sel = (k + 1) % n;
+            let down = NavIn { hover: Some(c), mouse: c, ..NavIn::default() };
+            assert_eq!(step(&down, &mut sel), None, "{name} : doigt pose sur {k} : deja valide");
+            assert_eq!(sel, k, "{name} : doigt pose sur {k} : curseur ailleurs");
+            let up = NavIn { hover: Some(c), mouse: c, click: true, ..NavIn::default() };
+            assert_eq!(step(&up, &mut sel), Some(k), "{name} : appui sur {k}");
+            assert_eq!(step(&down, &mut sel), None, "{name} : appui sur {k} valide deux fois");
+        }
+        let away = Vec2::new(-50.0, -50.0);
+        let mut sel = 0;
+        let tap = NavIn { hover: Some(away), mouse: away, click: true, ..NavIn::default() };
+        assert_eq!(step(&tap, &mut sel), None, "{name} : appui hors des choix");
+    }
+
+    const VIEWS: [Vec2; 4] = [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0), Vec2::new(568.0, 320.0)];
+
+    #[test]
+    fn dead_pause_and_cards() {
+        for v in VIEWS {
+            let rects: Vec<_> = (0..DEAD_ITEMS.len()).map(|k| item_rect(v, dead_y(v, k), 220.0)).collect();
+            check("fin de partie", &rects, |nav, sel| input_dead(nav, v, sel).0);
+            for fb in [false, true] {
+                let n = PAUSE_ITEMS.len() + fb as usize;
+                let rects: Vec<_> = (0..n).map(|k| item_rect(v, pause_y(v, k), 260.0)).collect();
+                check("pause", &rects, |nav, sel| input_pause(nav, v, sel, fb).0);
+            }
+            for n in 1..=4 {
+                check("montee de niveau", &card_rects(v, n), |nav, sel| input_levelup(nav, v, n, sel, 1.0).0);
+            }
+        }
     }
 }

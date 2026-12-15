@@ -147,6 +147,7 @@ pub struct Vis {
     /// verte, bleue, puis la bouteille vide).
     pub npc_fortune: AnimId,
     pub npc_witch: AnimId,
+    pub npc_merchant: AnimId,
     pub fortune_chest: [AnimId; 2],
     pub potions: [AnimId; 4],
     /// Curseur de la souris (fee).
@@ -241,6 +242,7 @@ impl Vis {
             ui_arrow: atlas.get("ui_arrow", "0"),
             npc_fortune: atlas.get("npc_fortune", "0"),
             npc_witch: atlas.get("npc_witch", "0"),
+            npc_merchant: atlas.get("npc_merchant", "0"),
             fortune_chest: [atlas.get("fortune_chest", "closed"), atlas.get("fortune_chest", "open")],
             potions: [atlas.get("icon_red_potion", "0"), atlas.get("icon_green_potion", "0"), atlas.get("icon_blue_potion", "0"), atlas.get("icon_bottle", "0")],
             cursor: atlas.get("cursor_sword", "0"),

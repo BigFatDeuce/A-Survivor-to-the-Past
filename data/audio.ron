@@ -186,6 +186,23 @@
         "npc_leave":     ["magic_powder_1"],
         "potion_drink":  ["magic_meter_1"],
         "fortune_win":   ["item_get_3"],
+        "arrive_twinkle": ["magic_powder_1"],
+        "arrive_fairy":   ["fairy"],
+        "arrive_burst":   ["warp"],
+        "arrive_weapon":  ["sword_shine_1"],
+        // defi du jour : le resume s'ouvre a la fin de l'arrivee
+        "daily_open":     ["secret"],
+        "swap_throw":     ["throw"],
+        "swap_tink":      ["tink"],
+        "swap_poof":      ["magic_powder_2"],
+        "swap_toss":      ["throw"],
+        "swap_get":       ["item_get_1"],
+        // 1.2.4 : roulette du Sceau du hasard : plus la relance est chere, plus elle est dramatique
+        "roll_energy":   ["spin_energy"],
+        "roll_charge":   ["agahnim_charge"],
+        "roll_thunder":  ["thunder"],
+        "roll_rumble":   ["quake_2"],
+        "roll_fanfare":  ["item_get_4"],
         "explosion":     ["bomb_explode"],
         "frozen":        ["tink"],
         // fleche ou graine qui detruit un tir ennemi

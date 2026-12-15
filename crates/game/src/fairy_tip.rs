@@ -21,6 +21,8 @@ pub enum Talk {
     Daily,
     /// 1.1.3 : Baril de poudre debloque (Arrghus vaincu) : nouvelle fusion des bombes.
     Keg,
+    /// 1.3.0 : le marchand d'armes se presente (en partie), puis sa grille d'armes.
+    Merchant,
 }
 
 impl Talk {
@@ -32,6 +34,7 @@ impl Talk {
             Talk::Victory => 4,
             Talk::Daily => 4,
             Talk::Keg => 3,
+            Talk::Merchant => 1,
         }
     }
     fn prefix(self) -> &'static str {
@@ -41,6 +44,7 @@ impl Talk {
             Talk::Victory => "win",
             Talk::Daily => "daily",
             Talk::Keg => "keg",
+            Talk::Merchant => "merchant",
         }
     }
 }
@@ -57,7 +61,7 @@ const ARRIVE: f32 = 0.9;
 const CPS: f32 = 42.0;
 /// Attente apres la derniere lettre avant qu'un appui passe a la page suivante.
 pub const SETTLE: f32 = 0.3;
-const LINE_H: f32 = 16.0;
+const LINE_H: f32 = crate::hud::LINE;
 const MIN_LINES: usize = 3;
 
 pub fn due(p: &crate::profile::Profile) -> bool {
@@ -176,6 +180,10 @@ pub fn update(ctx: &Ctx, lang: &Lang, talk: Talk, fill: &Fill, nav: &NavIn, dt: 
         None => {
             let t2 = t + dt;
             let ready = t2 >= start(page);
+            // marchand : rien a passer, Retour mene aussi a ses armes (on peut partir de la)
+            if nav.back && ready && talk == Talk::Merchant {
+                return Step::Done;
+            }
             if nav.back && ready {
                 return Step::Sfx("dialog_open", page, t, Some(0));
             }
@@ -218,17 +226,23 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, talk: Talk, fill: &Fill
     let bob = Vec2::new((rt * 1.3).sin() * 3.0, (rt * 2.6).sin() * 3.0);
     let at = (from.lerp(rest, e) + arc + bob * k).round();
     list.set(Space::Ui, Blend::Add);
-    for s in 0..6 {
+    for s in 0..if talk == Talk::Merchant { 0 } else { 6 } {
         let ph = (rt * 0.9 + s as f32 / 6.0).fract();
         let p = at + Vec2::new(((s as f32 * 2.3 + rt).sin() * 10.0).round(), (ph * 18.0).round());
         let a = (1.0 - ph) * 0.9;
         list.rect(white, p, Vec2::splat(2.0), with_alpha(rgb(255, 210, 250), a));
     }
     list.set(Space::Ui, Blend::Alpha);
-    if let Some(anim) = atlas.find("fairy", "0") {
+    // marchand : pose au-dessus de la boite, il apparait sur place
+    let speaker = if talk == Talk::Merchant { "npc_merchant" } else { "fairy" };
+    let at = if talk == Talk::Merchant { rest + Vec2::new(0.0, 10.0) } else { at };
+    let k = if talk == Talk::Merchant { (t / 0.3).min(1.0) } else { k };
+    if let Some(anim) = atlas.find(speaker, "0") {
         let f = atlas.frame(anim, rt);
-        list.frame(f, at + Vec2::new(0.0, 20.0), &Params::default().scale(Vec2::new(1.5, 0.5)).color([0.0, 0.0, 0.0, 0.3 * k]));
-        list.frame(f, at, &Params::default().scale(Vec2::splat(2.0)));
+        // ombre sous la fee qui vole ; le marchand a les pieds sur `at`
+        let shade = if talk == Talk::Merchant { at } else { at + Vec2::new(0.0, 20.0) };
+        list.frame(f, shade, &Params::default().scale(Vec2::new(1.5, 0.5)).color([0.0, 0.0, 0.0, 0.3 * k]));
+        list.frame(f, at, &Params::default().scale(Vec2::splat(2.0)).color([1.0, 1.0, 1.0, k.max(if talk == Talk::Merchant { 0.0 } else { 1.0 })]));
     }
     // boite : s'ouvre verticalement, bordure claire doublee de bleu comme dans le jeu d'origine
     let open = if page == 0 { ((t - 0.55) / 0.3).clamp(0.0, 1.0) } else { 1.0 };
@@ -273,7 +287,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, talk: Talk, fill: &Fill
     if ask.is_some() {
         return;
     }
-    let hint = format!("{}  {}/{}", lang.get("fairy.hint"), page + 1, talk.pages());
+    let hint = if talk == Talk::Merchant { lang.get("fairy.merchant_hint").to_string() } else { format!("{}  {}/{}", lang.get("fairy.hint"), page + 1, talk.pages()) };
     text(list, main, &hint, Vec2::new((view.x * 0.5).round(), l.pos.y + l.size.y + 8.0), 1.0, [0.6, 0.6, 0.72, 1.0], Align::Center);
 }
 

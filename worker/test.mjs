@@ -1,7 +1,7 @@
 // Essais du classement : node --test worker/test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { check, multAllowed, expectedScore, scoreParts, versionAllowed, blockedName, nameOk } from "./index.js";
+import { check, multAllowed, expectedScore, scoreParts, versionAllowed, blockedName, nameOk, tallyLegends, meOf, inTeam, withMe } from "./index.js";
 
 const env = { LATEST: "0.6.0", STAGES: "hyrule_field,lost_woods" };
 const base = {
@@ -542,4 +542,30 @@ test("detail du score : envoye, garde, relu dans le classement", async () => {
   const board = await (await worker.fetch(new Request("http://x/api/scores?map=hyrule_field"), env)).json();
   assert.equal(board.scores[0].falls, 0);
   assert.deepEqual(board.scores[0].parts, p);
+});
+
+test("Legendes d'Hyrule : or / argent / bronze par classement, chaque equipier compte", () => {
+  const rows = [
+    { name: "Holy C", rank: 1 }, { name: "MM", rank: 2 }, { name: "holy c + Lonk", rank: 1 },
+    { name: "Lonk", rank: 3 }, { name: "MM", rank: 1 },
+  ];
+  const l = tallyLegends(rows, new Map([["mm", 4]]));
+  assert.deepEqual(l.map((e) => [e.rank, e.name, e.gold, e.silver, e.bronze]),
+    [[1, "Holy C", 2, 0, 0], [2, "MM", 1, 1, 0], [3, "Lonk", 1, 0, 1]]);
+  assert.equal(l[1].title, 4);
+});
+
+test("1.3.0 : place du joueur hors de la liste (me=)", async () => {
+  const u = (q) => new URL("https://x/api/scores?" + q);
+  assert.equal(meOf(u("me=Holy%20C")), "holy c");
+  assert.equal(meOf(u("me=a%25b")), null);
+  assert.equal(meOf(u("")), null);
+  assert.ok(inTeam("Zelda + Holy C", "holy c"));
+  assert.ok(!inTeam("Holy Cow", "holy c"));
+  const res = () => new Response(JSON.stringify({ scores: [{ rank: 1, name: "MM" }] }), { headers: { "Content-Type": "application/json" } });
+  const mine = { rank: 140, name: "Holy C" };
+  assert.deepEqual((await (await withMe(res(), "scores", "holy c", async () => mine)).json()).me, mine);
+  // deja dans la liste, ou pas classe : reponse telle quelle
+  assert.equal((await (await withMe(res(), "scores", "mm", async () => mine)).json()).me, undefined);
+  assert.equal((await (await withMe(res(), "scores", "holy c", async () => null)).json()).me, undefined);
 });

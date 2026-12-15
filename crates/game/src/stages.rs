@@ -287,11 +287,12 @@ pub fn draw_select(
     let open = unlocked(ids, profile, k);
     let x = pp.x + 12.0;
     let w = ps.x - 24.0;
-    let mut y = pp.y + 10.0;
+    // nom remonte de 2 px : le jambage du « y » et son ombre ne touchent plus l'apercu (1.3.0)
+    let mut y = pp.y + 8.0;
     let name = if open { stage_name(lang, id) } else { lang.get("ui.locked").to_string() };
     let big = main.measure(&name) as f32 * 2.0 <= w;
     text(list, main, &name, Vec2::new(x, y), if big { 2.0 } else { 1.0 }, if open { GOLD } else { DIMMED }, Align::Left);
-    y += if big { 30.0 } else { 16.0 };
+    y += if big { 32.0 } else { 18.0 };
     // apercu
     let cols = ((w / 16.0).floor() as i32).max(4);
     let rows = if ps.y > 260.0 { 5 } else { 4 };
@@ -307,13 +308,13 @@ pub fn draw_select(
         let prev = stage_name(lang, &ids[k - 1]);
         for line in wrap(main, &lang.get("ui.unlock_hint").replace("{s}", &prev), w, 1.0) {
             text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
-            y += 13.0;
+            y += crate::hud::LINE;
         }
         return;
     }
     for line in wrap(main, lang.get(&format!("map.{id}.desc")), w, 1.0) {
         text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
-        y += 13.0;
+        y += crate::hud::LINE;
     }
     y += 6.0;
     let boss_name = |b: &Option<sim::defs::SpawnAt>| b.as_ref().map(|b| lang.get(&format!("enemy.{}", b.enemy)).to_string());
@@ -334,7 +335,7 @@ pub fn draw_select(
         }
         text(list, main, &label, Vec2::new(x, y), 1.0, DIMMED, Align::Left);
         text(list, main, &value, Vec2::new(x + w, y), 1.0, WHITE, Align::Right);
-        y += 14.0;
+        y += crate::hud::LINE;
     }
     let _ = t;
 }
@@ -427,8 +428,8 @@ pub fn draw_victory(
     let w = 300.0f32.min(view.x - 40.0);
     let x0 = ((view.x - w) * 0.5).round();
     let ry = (view.y * 0.16).round() + 62.0;
-    // lignes resserrees quand le detail du score suit (sinon il ne tient pas en 640x360)
-    let step = if parts.is_some() && score.is_some() { 13.0 } else { 16.0 };
+    // 1.3.0 : pas des paragraphes (le detail du score suit s'il tient encore)
+    let step = crate::hud::LINE;
     for (k, (l, v, vc)) in rows.iter().enumerate() {
         let y = ry + k as f32 * step;
         text(list, main, l, Vec2::new(x0, y), 1.0, with_alpha(SOFT, a), Align::Left);
@@ -439,29 +440,36 @@ pub fn draw_victory(
     // (seulement s'il reste la place au-dessus du menu, ligne du record comprise)
     if let (Some(p), true) = (parts, score.is_some()) {
         let lines = wrap(main, &crate::scores::parts_line(lang, p), view.x - 40.0, 1.0);
-        let need = lines.len() as f32 * 13.0 + 2.0 + if score.is_some_and(|s| s.1) { 14.0 } else { 0.0 };
+        let need = lines.len() as f32 * crate::hud::LINE + 2.0 + if score.is_some_and(|s| s.1) { 14.0 } else { 0.0 };
         if y + need <= victory_y(view, items.len(), 0) - 10.0 {
             for line in lines {
                 text(list, main, &line, Vec2::new(view.x * 0.5, y), 1.0, with_alpha(SOFT, a * 0.85), Align::Center);
-                y += 13.0;
+                y += crate::hud::LINE;
             }
             y += 2.0;
         }
     }
     let blink = (t * 2.5).fract() < 0.75;
     if score.is_some_and(|s| s.1) {
-        text(list, main, lang.get("ui.new_record"), Vec2::new(view.x * 0.5, y), 1.0, with_alpha(GOLD, if blink { a } else { a * 0.6 }), Align::Center);
-        y += 14.0;
+        let rec = with_alpha(GOLD, if blink { a } else { a * 0.6 });
+        if y + 14.0 <= victory_y(view, items.len(), 0) - 6.0 {
+            text(list, main, lang.get("ui.new_record"), Vec2::new(view.x * 0.5, y), 1.0, rec, Align::Center);
+            y += crate::hud::LINE;
+        } else {
+            // plus de place sous le bilan : au milieu de la ligne du score
+            let sy = ry + (rows.len() - 1) as f32 * step;
+            text(list, main, lang.get("ui.new_record"), Vec2::new(view.x * 0.5, sy), 1.0, rec, Align::Center);
+        }
     }
     // notes entre le bilan et le menu : une colonne, deux si elles ne tiennent pas, puis coupees
     let bottom = victory_y(view, items.len(), 0) - 10.0;
     let note_c = with_alpha(rgb(150, 240, 150), if blink { a } else { a * 0.7 });
     let one: Vec<String> = notes.iter().flat_map(|s| wrap(main, s, view.x - 40.0, 1.0)).collect();
-    let rows_fit = (((bottom - y) / 13.0).floor().max(0.0)) as usize;
+    let rows_fit = (((bottom - y) / crate::hud::LINE).floor().max(0.0)) as usize;
     if one.len() <= rows_fit {
         for line in &one {
             text(list, main, line, Vec2::new(view.x * 0.5, y), 1.0, note_c, Align::Center);
-            y += 13.0;
+            y += crate::hud::LINE;
         }
     } else {
         let cw = ((view.x - 48.0) * 0.5).floor();
@@ -471,7 +479,7 @@ pub fn draw_victory(
             let cut = k + 1 == per * 2 && two.len() > per * 2;
             let s = if cut { "…".to_string() } else { line.clone() };
             let x = if k < per { 20.0 + cw * 0.5 } else { view.x - 20.0 - cw * 0.5 };
-            text(list, main, &s, Vec2::new(x.round(), y + (k % per) as f32 * 13.0), 1.0, note_c, Align::Center);
+            text(list, main, &s, Vec2::new(x.round(), y + (k % per) as f32 * crate::hud::LINE), 1.0, note_c, Align::Center);
         }
     }
     if t > VICTORY_LOCK {
@@ -481,6 +489,26 @@ pub fn draw_victory(
             let tw = text(list, main, lang.get(key), Vec2::new(view.x * 0.5, y), 1.0, c, Align::Center);
             if k == sel {
                 text(list, main, "▶", Vec2::new(((view.x - tw) * 0.5 - 14.0).round(), y), 1.0, GOLD, Align::Left);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod pad_touch_tests {
+    use super::*;
+
+    // 1.3.0 : manette et tactile sur le choix du stage et l'ecran de victoire
+    #[test]
+    fn select_and_victory() {
+        for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
+            for n in 3..=select_fit(v) {
+                let rects = select_layout(v, n, 0).items;
+                crate::menus::pad_touch::check("stages", &rects, |nav, sel| input_select(nav, v, n, sel).0);
+            }
+            for n in 3..=4 {
+                let rects: Vec<_> = (0..n).map(|k| (Vec2::new(((v.x - 240.0) * 0.5).round(), victory_y(v, n, k) - 3.0), Vec2::new(240.0, 18.0))).collect();
+                crate::menus::pad_touch::check("victoire", &rects, |nav, sel| input_victory(nav, v, n, sel).0);
             }
         }
     }

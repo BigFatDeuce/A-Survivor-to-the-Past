@@ -136,7 +136,7 @@ impl Game {
                 Some(p)
             })
             .collect();
-        let entries = (1..=100)
+        let entries: Vec<online::Entry> = (1..=100)
             .map(|r| online::Entry {
                 rank: r,
                 name: "WWWWWWWWWWWW".into(),
@@ -155,7 +155,9 @@ impl Game {
                 parts: Some(crate::profile::ScoreParts { kills: 9_999_990, time: 36_000, bosses: 9_000, won: 5_000, fast: 50, clean: 250_000, mult: 8.75 }),
             })
             .collect();
-        let board = online::Board { scores: entries };
+        // 1.3.0 : place du joueur hors du top (ligne en tete, rang large)
+        let me = online::Entry { rank: 99_999, name: self.profile.name.clone(), ..entries[0].clone() };
+        let board = online::Board { me: Some(me), scores: entries };
         // coop a 4 : pseudos les plus larges, tous les personnages
         let team = vec!["WWWWWWWWWWWW".to_string(); 4];
         let team_chars = [self.opts.character.as_str(); 4].join(",");
@@ -164,11 +166,19 @@ impl Game {
             e.name = team.join(crate::scores::TEAM_SEP);
             e.character = team_chars.clone();
         }
+        // 1.3.0 : palmares du defi et Legendes d'Hyrule : pseudos et nombres les plus larges
+        let medals: Vec<online::Medal> = (1..=12u32)
+            .map(|k| online::Medal { rank: k, name: "WWWWWWWWWWWW".into(), gold: 999, silver: 999, bronze: 999, played: 9999, title: k % 9 })
+            .collect();
+        let me = Some(online::Medal { rank: 99_999, name: self.profile.name.clone(), ..medals[0].clone() });
+        self.online.medals.set(NetStatus::Done(online::Medals { medals: medals.clone(), me: me.clone() }));
+        self.online.legends.set(NetStatus::Done(online::Legends { legends: medals, me }));
         for k in 0..profiles::KEEP_SCORES {
             let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, falls: None, version: "10.20.30".into(), published: k == 1, team: team.clone(), seals: None, build: None, replay: None };
             self.profile.add_score(&first, rec);
         }
-        let mut rep = Report::default();
+        // encre exacte des lettres : pixels de l'atlas
+        let mut rep = Report::with_atlas(engine::assets::Atlas::load(&ctx.root).1);
         for code in LANGS {
             self.lang = Lang::load(&ctx.root, code);
             let boss = self.lang.get("ui.boss").to_string();
@@ -217,6 +227,18 @@ impl Game {
                 self.fortune_played = [true, false];
                 screens.push(("sorciere".into(), State::Witch { sel: 0, t: 1.0 }));
                 screens.push(("sorciere_rien".into(), State::Witch { sel: 3, t: 1.0 }));
+                // 1.3.0 : marchand d'armes : toutes les armes passent dans la grille (six par ecran), curseur sur
+                // une arme, sur « partir », et le message « pas assez de rubis » ; puis l'echange
+                let base: Vec<u16> = (0..self.content.weapons.len() as u16).filter(|&i| !self.content.weapons[i as usize].evolved).collect();
+                for k in 0..base.len().div_ceil(crate::merchant::OFFERS) {
+                    screens.push((format!("marchand_{k}"), State::Merchant { sel: k % crate::merchant::OFFERS, t: 1.0, warn: 0.0 }));
+                }
+                screens.push(("marchand_parle".into(), State::Fairy { talk: crate::fairy_tip::Talk::Merchant, page: 0, t: 30.0, ask: None }));
+                screens.push(("marchand_partir".into(), State::Merchant { sel: crate::merchant::LEAVE, t: 1.0, warn: 0.0 }));
+                screens.push(("marchand_pauvre".into(), State::Merchant { sel: 2, t: 1.0, warn: 2.0 }));
+                for (k, t) in [0.4, 0.85, 1.5, 2.4].into_iter().enumerate() {
+                    screens.push((format!("marchand_echange_{k}"), State::Swap { t, slot: 0, old: base[0], new: base[base.len() - 1] }));
+                }
                 screens.push(("diseuse".into(), State::Fortune { phase: Phase::Menu, sel: 1, t: 1.0 }));
                 screens.push(("diseuse_mise".into(), State::Fortune { phase: Phase::Stake, sel: 0, t: 1.0 }));
                 screens.push(("diseuse_coffres".into(), State::Fortune { phase: Phase::Chests { stake: 2000 }, sel: 1, t: 1.0 }));
@@ -254,6 +276,14 @@ impl Game {
                     screens.push((format!("hasard_{seed}"), State::ChanceReveal { t: 9.0 }));
                 }
                 screens.push(("hasard_tourne".into(), State::ChanceReveal { t: 0.9 }));
+                // 1.3.0 : roulette : tirages arretes (prix de plus en plus longs), puis un tour en cours
+                for seed in 0..12 {
+                    screens.push((format!("hasard_roulette_{seed}"), State::Chance { t: 9.0, sel: crate::chance_roll::SPIN }));
+                }
+                screens.push(("hasard_roulette_tourne".into(), State::Chance { t: 0.9, sel: 0 }));
+                // 1.3.0 : arrivee du heros : etincelles, puis bandeau stage / personnage / arme
+                screens.push(("arrivee_etincelles".into(), State::Arrival { t: 0.9 }));
+                screens.push(("arrivee_bandeau".into(), State::Arrival { t: 3.0 }));
                 // reliques de la partie dans la pause : quelques-unes, puis toutes (place trop juste : sans les noms)
                 for n in [3, 6, self.meta.relics.len()] {
                     screens.push((format!("pause_reliques_{n}"), State::Paused { sel: 0 }));
@@ -302,6 +332,9 @@ impl Game {
                 }
                 for tab in 0..scores::TABS.len() {
                     screens.push((format!("classement_{tab}"), State::Scores { tab, sel: 1, stage: 0, players: 1 }));
+                }
+                for (n, sel) in [("defi", 0), ("defi", 1), ("legendes", 0), ("legendes", 1)] {
+                    screens.push((format!("classement_palmares_{n}_{sel}"), State::Scores { tab: scores::MEDALS, sel, stage: 0, players: 1 }));
                 }
                 // coop a 4 : equipe dans le detail (Mes parties) et classement mondial a part
                 for tab in [scores::MINE, scores::WORLD] {
@@ -420,6 +453,7 @@ impl Game {
                         self.profile.totals.kills = 1234;
                     }
                     self.char_lock = name.starts_with("persos_couleur");
+                    self.legends_on = name.starts_with("classement_palmares_legendes");
                     let device = ctx.input.last_device;
                     if name.starts_with("persos_couleur_souris") {
                         ctx.input.last_device = engine::input::Device::Mouse;
@@ -427,9 +461,24 @@ impl Game {
                     let players = if name.starts_with("classement_coop") { 4 } else { 1 };
                     self.online.force(&first, players, NetStatus::Done(if players > 1 { coop_board.clone() } else { board.clone() }));
                     let chance = (self.profile.seals.clone(), self.profile.chance_seed);
+                    if name.starts_with("marchand") {
+                        // page k de toutes les armes non evoluees (la derniere peut etre incomplete)
+                        let base: Vec<u16> = (0..self.content.weapons.len() as u16).filter(|&i| !self.content.weapons[i as usize].evolved).collect();
+                        let k: usize = name.rsplit('_').next().and_then(|k| k.parse().ok()).unwrap_or(0);
+                        let n = crate::merchant::OFFERS;
+                        self.merchant_offer = base.chunks(n).nth(k).unwrap_or(&base[..n]).to_vec();
+                    }
                     if name.starts_with("hasard") {
                         self.profile.seals.insert("seal_chance".into());
-                        self.profile.chance_seed = name.strip_prefix("hasard_").and_then(|k| k.parse().ok()).unwrap_or(3);
+                        let k: Option<u64> = name.rsplit('_').next().and_then(|k| k.parse().ok());
+                        self.profile.chance_seed = k.unwrap_or(3);
+                        // roulette : relances deja faites (prix jusqu'a 20 480 000)
+                        if let Some((_, d)) = name.contains("roulette").then(|| self.chance()).flatten() {
+                            let mut roll = crate::chance_roll::Roll::new(d);
+                            roll.spins = k.unwrap_or(2) as u32;
+                            roll.poor = if k.is_some_and(|k| k % 2 == 1) { 1.0 } else { 0.0 };
+                            self.chance_roll = Some(roll);
+                        }
                     }
                     let mut list = DrawList::default();
                     list.probe = Some(Vec::new());

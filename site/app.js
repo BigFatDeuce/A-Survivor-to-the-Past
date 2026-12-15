@@ -29,15 +29,64 @@
     try { localStorage.setItem('lang', sel.value); } catch (e) {}
     apply(sel.value);
     board.lang();
+    hall.lang();
   });
 
   // Classement mondial (/api/scores du worker), charge quand la section devient visible
+  // pseudo avec la couleur de son titre ; titres 4 a 8 : cadre dore autour du pseudo (offrandes du jeu 1.1.5)
+  function nameCell(tr, e) {
+    var who = tr.insertCell();
+    if (e.title > 3) { var f = document.createElement('span'); f.className = 'frame f' + Math.min(e.title - 3, 5); f.textContent = e.name; who.appendChild(f); }
+    else { who.textContent = e.name; if (e.title) who.className = 't' + Math.min(e.title, 3); }
+  }
+
+  // 1.2.3 : palmares du defi du jour (/api/daily/medals) ; 1.3.0 : Legendes d'Hyrule (/api/legends, medailles
+  // des classements des stages) ; top 10 ici, top 500 sur hall.html (data-all)
+  function hallTable(id, url, field, title, about, none, detail) {
+    var tb = document.getElementById(id);
+    if (!tb) return { lang: function () {} };
+    var all = tb.hasAttribute('data-all'), data = null, st = 'idle';
+    function render() {
+      var t = (L[sel.value] || L.en).board, b = tb.tBodies[0];
+      document.getElementById(id + '-h').textContent = title(t) + (all ? ' — Top 500' : '');
+      document.getElementById(id + '-h-player').textContent = t.player;
+      document.getElementById(id + '-msg').textContent = st === 'loading' ? t.loading : st === 'failed' ? t.failed
+        : data && !data[field].length ? t[none] : about ? t[about] : '';
+      b.textContent = '';
+      if (data) data[field].slice(0, all ? 500 : 10).forEach(function (e) {
+        var tr = b.insertRow();
+        tr.insertCell().textContent = e.rank;
+        nameCell(tr, e);
+        tr.insertCell().textContent = t[detail].replace('{g}', e.gold).replace('{s}', e.silver)
+          .replace('{b}', e.bronze).replace('{n}', e.played);
+      });
+    }
+    function load() {
+      st = 'loading'; render();
+      fetch(url).then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) { data = d; st = 'done'; render(); })
+        .catch(function () { st = 'failed'; render(); });
+    }
+    render();
+    if (all || !('IntersectionObserver' in window)) load();
+    else new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); load(); } }).observe(tb);
+    return { lang: render };
+  }
+  var halls = [
+    hallTable('md', '/api/daily/medals', 'medals', function (t) { return t.medals + ' (' + t.daily + ')'; }, '', 'medals_none', 'medals_detail'),
+    hallTable('lg', '/api/legends', 'legends', function (t) { return t.legends; }, 'legends_about', 'legends_none', 'legends_detail')
+  ];
+  var hall = { lang: function () { halls.forEach(function (h) { h.lang(); }); } };
+
   var board = (function () {
     var lb = document.getElementById('lb');
     if (!lb) return { lang: function () {} };
     function $(id) { return document.getElementById(id); }
     var map = $('lb-map'), mode = $('lb-mode'), msg = $('lb-msg'), body = lb.tBodies[0];
-    var data = null, status = 'idle';
+    // top 10 ici, top 500 sur hall.html (data-all, sans le defi du jour)
+    var data = null, status = 'idle', all = lb.hasAttribute('data-all');
+    // 1.2.3 : top 10 du defi du jour en cours (/api/daily), difficulte toujours Heros
+    var dl = $('dl'), dbody = dl && dl.tBodies[0], daily = null, dstatus = 'idle';
     function T() { return (L[sel.value] || L.en).board; }
     function chars(id) {
       return String(id).split(',').map(function (c) { return T().chars[c] || L.en.board.chars[c] || c; }).join(' + ');
@@ -61,26 +110,39 @@
       options(mode, modes, true);
       body.textContent = '';
       msg.textContent = status === 'loading' ? t.loading : status === 'failed' ? t.failed : '';
+      if (all) $('world').textContent = (L[sel.value] || L.en).ui_scores_h + ' — Top 500';
+      var sep = sel.value === 'fr' ? ' : ' : ': ';
+      if (dbody) {
+      $('dl-h').textContent = t.daily;
+      ['player', 'char', 'score', 'time', 'kills'].forEach(function (k) { $('dl-h-' + k).textContent = t[k]; });
+      dbody.textContent = '';
+      $('dl-msg').textContent = dstatus === 'loading' ? t.loading : dstatus === 'failed' ? t.failed
+        : daily ? t.stage + sep + (t.maps[daily.map] || daily.map) + ' · ' + t.char + sep + chars(daily.character)
+          + (daily.scores.length ? '' : ' — ' + t.empty) : '';
+      if (daily) daily.scores.slice(0, 10).forEach(function (e) { row(dbody, e, false); });
+      }
       if (!data) return;
       if (!data.scores.length) msg.textContent = t.empty;
-      data.scores.forEach(function (e) {
-        var tr = body.insertRow();
+      data.scores.slice(0, all ? 500 : 10).forEach(function (e) { row(body, e, true); });
+    }
+    function row(tb, e, diff) {
+      var t = T();
+      {
+        var tr = tb.insertRow();
         tr.className = e.won ? 'won' : 'lost';
         cell(tr, e.rank);
-        var who = cell(tr, e.title > 3 ? '' : e.name, e.title ? 't' + Math.min(e.title, 3) : '');
-        // titres 4 a 8 : cadre dore autour du pseudo (offrandes du jeu 1.1.5)
-        if (e.title > 3) { var f = document.createElement('span'); f.className = 'frame f' + Math.min(e.title - 3, 5); f.textContent = e.name; who.appendChild(f); }
+        nameCell(tr, e);
         cell(tr, chars(e.character));
         cell(tr, e.score.toLocaleString(sel.value), 'num');
         cell(tr, time(e.time), 'num');
         cell(tr, e.kills.toLocaleString(sel.value), 'num');
-        cell(tr, t.diffs[e.difficulty] || '');
-      });
+        if (diff) cell(tr, t.diffs[e.difficulty] || '');
+      }
     }
     function load() {
       status = 'loading'; data = null; render();
       var q = 'map=' + encodeURIComponent(map.value) + '&players=' + mode.value;
-      fetch('/api/scores?' + q).then(function (r) { if (!r.ok) throw r; return r.json(); })
+      fetch('/api/scores?' + q + (all ? '&top=500' : '')).then(function (r) { if (!r.ok) throw r; return r.json(); })
         .then(function (d) { data = d; status = 'done'; render(); })
         .catch(function () { status = 'failed'; render(); });
     }
@@ -88,12 +150,21 @@
     mode.addEventListener('change', load);
     render();
     var started = false;
-    function start() { if (!started) { started = true; load(); } }
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); start(); } }).observe(lb);
+    function start() {
+      if (started) return;
+      started = true; load();
+      if (!dbody) return;
+      dstatus = 'loading';
+      fetch('/api/daily').then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) { daily = d; dstatus = 'done'; render(); })
+        .catch(function () { dstatus = 'failed'; render(); });
+    }
+    if (!all && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); start(); } }).observe(dl || lb);
     } else start();
     return { lang: render };
   })();
   apply(pick());
   board.lang();
+  hall.lang();
 })();

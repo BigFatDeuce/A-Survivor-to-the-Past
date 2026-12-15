@@ -115,6 +115,12 @@ pub enum Probe {
     MissingGlyph { ch: char, text: String },
     /// Voile plein ecran : ce qui suit est un nouveau calque (menu par-dessus le jeu assombri).
     Layer,
+    /// 1.3.0 : encre d'un texte : chaque lettre et le coin haut gauche de sa case, a l'echelle `scale`, avec
+    /// ombre (un pixel a droite et en bas) ; `lh` : hauteur de ligne de la police (pour retrouver ses glyphes).
+    Ink { glyphs: Vec<(char, Vec2)>, scale: f32, shadow: bool, lh: u16, text: String },
+    /// 1.3.0 : image dessinee en interface (sprite, icone, apercu) ; `add` : lumiere additive (etincelles).
+    /// `uv` : case de l'atlas (x, y, l, h) ; `flip` : image retournee (echelle negative) en x, en y.
+    Image { pos: Vec2, size: Vec2, add: bool, uv: [f32; 4], flip: (bool, bool) },
 }
 
 /// Liste de dessin d'une image : instances + lots (changement d'espace ou de melange).
@@ -125,6 +131,8 @@ pub struct DrawList {
     state: Option<(Space, Blend)>,
     /// Releve des textes et cadres (verification de l'interface), desactive en jeu.
     pub probe: Option<Vec<Probe>>,
+    /// Releve : les lettres et rectangles poses en ce moment ne sont pas des images.
+    pub mute: bool,
 }
 
 impl DrawList {
@@ -169,6 +177,18 @@ impl DrawList {
         match self.batches.last_mut() {
             Some(b) if b.space == space && b.blend == blend && b.start + b.count == idx => b.count += 1,
             _ => self.batches.push(Batch { space, blend, start: idx, count: 1 }),
+        }
+        // controle des ecrans : chaque image d'interface (hors lettres et rectangles), sans rotation
+        if let (Some(p), false, Space::Ui, true) = (self.probe.as_mut(), self.mute, space, inst.rot == 0.0) {
+            let (w, h) = (inst.uv[2], inst.uv[3]);
+            let xs = [inst.pos[0] - inst.pivot[0] * inst.scale[0], inst.pos[0] + (w - inst.pivot[0]) * inst.scale[0]];
+            let ys = [inst.pos[1] - inst.pivot[1] * inst.scale[1], inst.pos[1] + (h - inst.pivot[1]) * inst.scale[1]];
+            let lo = Vec2::new(xs[0].min(xs[1]), ys[0].min(ys[1]));
+            let hi = Vec2::new(xs[0].max(xs[1]), ys[0].max(ys[1]));
+            if inst.color[3] > 0.05 {
+                let flip = (inst.scale[0] < 0.0, inst.scale[1] < 0.0);
+                p.push(Probe::Image { pos: lo, size: hi - lo, add: blend == Blend::Add, uv: inst.uv, flip });
+            }
         }
         self.instances.push(inst);
     }

@@ -71,6 +71,8 @@ pub enum Act {
     Witch { p: Option<Potion> },
     /// Depart de chez la diseuse.
     Fortune,
+    /// 1.3.0 : arme achetee au marchand (son id), ou rien.
+    Merchant { w: Option<String> },
     /// Bonus de niveau garde (Fee ou Rubis), change depuis la pause.
     Fallback { o: Offer },
     /// Zone d'apparition des ennemis (taille de l'ecran) changee.
@@ -79,8 +81,10 @@ pub enum Act {
 
 /// Versions precedentes dont la simulation (crates/sim, data/ hors textes) est identique a celle-ci : leurs
 /// replays se rejouent a l'identique (1.2.2 : menus et affichage seulement ; 1.2.3 : zones fixes, mais
-/// `Replay::fixed_zones` rend l'ancienne regle aux replays d'avant). A vider des que la simulation change.
-pub const SAME_SIM: &[&str] = &["1.2.1", "1.2.2"];
+/// `Replay::fixed_zones` rend l'ancienne regle aux replays d'avant ; 1.3.0 : le marchand n'apparait
+/// dans un replay que si le joueur lui a parle, verifie sur des parties 1.2.3 du classement). A vider des que la
+/// simulation change.
+pub const SAME_SIM: &[&str] = &["1.2.1", "1.2.2", "1.2.3"];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {

@@ -5,7 +5,7 @@ use sim::defs::Content;
 use crate::hub::{Row, DIMMED, LOST, PUBLISHED, WON};
 use crate::hud::GOLD;
 use crate::lang::Lang;
-use crate::online::{Board, Daily, Entry, Medals, Status};
+use crate::online::{Board, Daily, Entry, Legends, Medal, Medals, Status};
 use crate::players;
 use crate::profile::{Profile, ScoreRecord};
 use crate::stages::{fmt_time, stage_name};
@@ -40,7 +40,8 @@ pub fn head(tab: usize) -> usize {
     match tab {
         MINE => 3,
         WORLD => 2,
-        MEDALS => 0,
+        // 1.3.0 : choix Defi du jour / Legendes d'Hyrule
+        MEDALS => 1,
         _ => 1,
     }
 }
@@ -66,6 +67,20 @@ fn team_label(name: &str) -> String {
 
 /// Separateur des pseudos d'une equipe (comme le serveur).
 pub const TEAM_SEP: &str = " + ";
+
+/// Palmares affiche et la place du joueur hors de la liste.
+type MedalList<'a> = Option<(&'a [Medal], &'a Option<Medal>)>;
+
+/// 1.3.0 : le joueur `me` est-il dans cette ligne (seul ou dans l'equipe) ?
+fn is_me(me: &str, name: &str) -> bool {
+    !me.is_empty() && name.split(TEAM_SEP).any(|n| n.eq_ignore_ascii_case(me))
+}
+
+/// 1.3.0 : lignes d'un classement : la place du joueur d'abord s'il est classe hors de la liste (le serveur
+/// ne la donne qu'alors), puis la liste.
+fn with_me<'a, T>(me: &str, mine: &'a Option<T>, list: &'a [T], name: impl Fn(&T) -> &str) -> Vec<&'a T> {
+    mine.iter().filter(|e| is_me(me, name(e))).chain(list).collect()
+}
 
 /// Score lisible : chiffres groupes par trois (« 12 345 »).
 /// Detail d'un score en une ligne : « Ennemis 12 340 + temps 5 400 + boss 2 000 + victoire 5 000,
@@ -131,6 +146,9 @@ pub struct View<'a> {
     /// Defi du jour et palmares (demandes a l'ouverture de leur onglet).
     pub daily: &'a Status<Daily>,
     pub medals: &'a Status<Medals>,
+    /// 1.3.0 : Legendes d'Hyrule, montrees a la place du palmares du defi quand `legends_on`.
+    pub legends: &'a Status<Legends>,
+    pub legends_on: bool,
 }
 
 impl View<'_> {
@@ -227,18 +245,41 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     match tab {
         DAILY => return daily_rows(v),
         MEDALS => {
-            match v.medals {
-                Status::Done(m) if m.medals.is_empty() => empty(&mut rows, &mut details, "ui.medals_none"),
-                Status::Done(m) => {
-                    for e in &m.medals {
+            // 1.3.0 : premiere ligne : palmares du Defi du jour ou Legendes d'Hyrule (records des stages)
+            let (kind, about) = if v.legends_on { ("ui.legends", "ui.legends_about") } else { ("ui.daily", "ui.scores_about_medals") };
+            rows.push(Row {
+                label: l.get("ui.medals_show").to_string(),
+                value: format!("◀ {} ▶", l.get(kind)),
+                value_color: Some(GOLD),
+                ..Default::default()
+            });
+            details.push(l.get(about).to_string());
+            let (list, none, detail): (MedalList, &str, &str) = if v.legends_on {
+                match v.legends {
+                    Status::Done(m) => (Some((&m.legends, &m.me)), "ui.legends_none", "ui.legends_detail"),
+                    Status::Failed(_) => (None, "ui.online_failed", ""),
+                    _ => (None, "ui.loading", ""),
+                }
+            } else {
+                match v.medals {
+                    Status::Done(m) => (Some((&m.medals, &m.me)), "ui.medals_none", "ui.medals_detail"),
+                    Status::Failed(_) => (None, "ui.online_failed", ""),
+                    _ => (None, "ui.loading", ""),
+                }
+            };
+            match list {
+                Some(([], _)) | None => empty(&mut rows, &mut details, none),
+                Some((list, mine)) => {
+                    for e in with_me(&v.profile.name, mine, list, |e| &e.name) {
                         rows.push(Row {
                             label: format!("{}. {}", e.rank, crate::shop::titled_name(e.title, &e.name)),
                             value: format!("{} / {} / {}", e.gold, e.silver, e.bronze),
                             value_color: rank_color(e.rank as usize),
+                            mark: is_me(&v.profile.name, &e.name),
                             ..Default::default()
                         });
                         details.push(
-                            l.get("ui.medals_detail")
+                            l.get(detail)
                                 .replace("{g}", &e.gold.to_string())
                                 .replace("{s}", &e.silver.to_string())
                                 .replace("{b}", &e.bronze.to_string())
@@ -246,8 +287,6 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                         );
                     }
                 }
-                Status::Failed(_) => empty(&mut rows, &mut details, "ui.online_failed"),
-                _ => empty(&mut rows, &mut details, "ui.loading"),
             }
             return (rows, details);
         }
@@ -311,13 +350,14 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
             match v.board() {
                 Some(Status::Done(b)) if b.scores.is_empty() => empty(&mut rows, &mut details, "ui.no_scores_world"),
                 Some(Status::Done(b)) => {
-                    for e in &b.scores {
+                    for e in with_me(&v.profile.name, &b.me, &b.scores, |e| &e.name) {
                         rows.push(Row {
                             icon: v.char_icon(&e.character),
                             label: format!("{}. {}", e.rank, crate::shop::titled_name(e.title, &team_label(&e.name))),
                             value: fmt_score(e.score),
                             value_color: rank_color(e.rank as usize),
                             label_color: Some(if e.won { WON } else { LOST }),
+                            mark: is_me(&v.profile.name, &e.name),
                             ..Default::default()
                         });
                         details.push(format!("{}\n{}", v.entry_detail(e, None), l.get("ui.build_hint")));
@@ -359,12 +399,13 @@ fn daily_rows(v: &View) -> (Vec<Row>, Vec<String>) {
         rows.push(Row { label: l.get("ui.daily_none").to_string(), dim: true, ..Default::default() });
         details.push(String::new());
     }
-    for e in &d.scores {
+    for e in with_me(&v.profile.name, &d.me, &d.scores, |e| &e.name) {
         rows.push(Row {
             label: format!("{}. {}", e.rank, crate::shop::titled_name(e.title, &e.name)),
             value: fmt_score(e.score),
             value_color: rank_color(e.rank as usize),
             label_color: Some(if e.won { WON } else { LOST }),
+            mark: is_me(&v.profile.name, &e.name),
             ..Default::default()
         });
         details.push(format!("{}\n{}", v.entry_detail(e, Some(&d.seals)), l.get("ui.build_hint")));
@@ -418,11 +459,11 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
             Some(of_record((*r)?, crate::shop::titled_name(p.title, &p.name), false))
         }
         WORLD => match v.board() {
-            Some(Status::Done(b)) => b.scores.get(k.checked_sub(head(tab))?).map(|e| of_entry(e, None)),
+            Some(Status::Done(b)) => with_me(&v.profile.name, &b.me, &b.scores, |e| &e.name).get(k.checked_sub(head(tab))?).map(|e| of_entry(e, None)),
             _ => None,
         },
         DAILY => match v.daily {
-            Status::Done(d) => d.scores.get(k.checked_sub(1)?).map(|e| of_entry(e, Some(&d.seals))),
+            Status::Done(d) => with_me(&v.profile.name, &d.me, &d.scores, |e| &e.name).get(k.checked_sub(1)?).map(|e| of_entry(e, Some(&d.seals))),
             _ => None,
         },
         _ => None,
@@ -447,6 +488,16 @@ pub fn entry_view(v: &View, e: &Entry, seals: Option<&[String]>) -> crate::build
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn own_place_first_only_when_ranked_elsewhere() {
+        let list = ["MM".to_string(), "Zelda + Holy C".to_string()];
+        let lonk = Some("Lonk".to_string());
+        assert!(super::is_me("holy c", "Zelda + Holy C") && !super::is_me("holy c", "Holy Cow") && !super::is_me("", "MM"));
+        assert_eq!(super::with_me("Lonk", &lonk, &list, String::as_str), [&lonk.clone().unwrap(), &list[0], &list[1]]);
+        // place d'un autre joueur (profil change) : ignoree
+        assert_eq!(super::with_me("MM", &lonk, &list, String::as_str).len(), 2);
+    }
+
     #[test]
     fn team_label_is_short() {
         assert_eq!(super::team_label("Zelda"), "Zelda");

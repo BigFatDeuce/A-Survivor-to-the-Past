@@ -1,10 +1,11 @@
 """Version Android : construit dist/A-Survivor-to-the-Past-android.apk.
 
-Le jeu (crates/game/src/main.rs) est compile en bibliotheque pour NativeActivity (crates/android, sans code
-Java) pour les telephones (arm64-v8a) et les emulateurs / Chromebook (x86_64). Les fichiers du jeu sont
+Le jeu (crates/game/src/main.rs) est compile en bibliotheque pour NativeActivity (crates/android) pour les telephones (arm64-v8a) et les emulateurs / Chromebook (x86_64). Les fichiers du jeu sont
 dans assets/game.pak (meme format que la version web, musiques comprises), extraits au premier lancement.
+Seul code Java : research/tools/android/MainActivity.java (NativeActivity en plein ecran immersif, barres du
+systeme cachees ; un glissement depuis le bas les montre).
 
-Necessite : SDK Android (ANDROID_HOME, build-tools, plateforme), NDK, JDK (keytool, apksigner), cibles Rust
+Necessite : SDK Android (ANDROID_HOME, build-tools, plateforme), NDK, JDK (javac, keytool, apksigner), cibles Rust
 aarch64-linux-android et x86_64-linux-android.
 
 Signature : cle de publication hors du depot (ANDROID_KEYSTORE, par defaut ~/.astp-android/release.jks),
@@ -15,6 +16,7 @@ creee au premier passage ; son mot de passe est dans le fichier voisin release.p
   python research/tools/make_apk.py --abi x86_64 --no-build
 """
 import argparse
+import hashlib
 import os
 import re
 import secrets
@@ -47,10 +49,10 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <application android:label="A Survivor to the Past" android:icon="@mipmap/ic_launcher"
-        android:hasCode="false" android:extractNativeLibs="true" android:isGame="true"
+        android:hasCode="true" android:extractNativeLibs="true" android:isGame="true"
         android:appCategory="game" android:allowBackup="true"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-        <activity android:name="android.app.NativeActivity" android:exported="true"
+        <activity android:name="{package}.MainActivity" android:exported="true"
             android:screenOrientation="sensorLandscape" android:launchMode="singleTask"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale|colorMode|fontWeightAdjustment|grammaticalGender">
             <meta-data android:name="android.app.lib_name" android:value="astp" />
@@ -220,6 +222,12 @@ def main():
     subprocess.run([str(tools / f"aapt2{EXE}"), "link", "-o", str(base), "-I", str(platform),
                     "--manifest", str(work / "AndroidManifest.xml"), "--min-sdk-version", str(MIN_SDK),
                     "--target-sdk-version", str(TARGET_SDK), str(flat)], check=True)
+    # MainActivity.java -> classes.dex
+    classes = work / "classes"
+    subprocess.run(["javac", "--release", "8", "-Xlint:-options", "-classpath", str(platform), "-d", str(classes),
+                    str(ROOT / "research/tools/android/MainActivity.java")], check=True)
+    subprocess.run([str(tools / f"d8{BAT}"), "--release", "--min-api", str(MIN_SDK), "--lib", str(platform),
+                    "--output", str(work), *map(str, classes.rglob("*.class"))], check=True)
     # fichiers du jeu (comme la version web) + musiques utilisees
     files = make_web.pak_files() + [f"assets/audio/music/{m}" for m in make_web.music_files()]
     pak = work / "game.pak"
@@ -228,6 +236,9 @@ def main():
     shutil.copy(base, unsigned)
     with zipfile.ZipFile(unsigned, "a") as z:
         z.write(pak, "assets/game.pak", compress_type=zipfile.ZIP_STORED)
+        # empreinte du paquet : le jeu reinstalle ses fichiers quand elle change, meme sans nouveau numero de version
+        z.writestr("assets/game.pak.id", hashlib.sha256(pak.read_bytes()).hexdigest())
+        z.write(work / "classes.dex", "classes.dex", compress_type=zipfile.ZIP_DEFLATED)
         for abi in abis:
             so = CRATE / "target" / ABIS[abi] / "release" / "libastp.so"
             if not so.is_file():

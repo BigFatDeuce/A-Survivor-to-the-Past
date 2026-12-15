@@ -145,6 +145,15 @@ enum State {
     /// 1.1.5 : offrande a la Grande Fee pour un cadre dore (`tier` 1 a 5) ; `before` : rubis rouges avant
     /// l'achat, `price` : son prix ; `sel` : ligne de la boutique au retour.
     Offering { tier: u32, t: f32, before: u64, price: u64, sel: usize },
+    /// 1.3.0 : roulette du Sceau du hasard avant une partie (`chance_roll`) ; `t` : temps depuis le debut du
+    /// tour en cours, `sel` : bouton (chance_roll::PLAY, SPIN, BACK).
+    Chance { t: f32, sel: usize },
+    /// 1.3.0 : arrivee du heros en debut de partie, puis `after_arrival`
+    Arrival { t: f32 },
+    /// 1.3.0 : marchand d'armes (grille de six armes) ; `warn` : message « pas assez de rubis »
+    Merchant { sel: usize, t: f32, warn: f32 },
+    /// 1.3.0 : echange d'arme (jet de l'ancienne, lancer de la nouvelle), puis la partie reprend
+    Swap { t: f32, slot: usize, old: u16, new: u16 },
     /// Choix du personnage, puis du stage (sur le decor du titre).
     /// `page` : univers (chars::GROUPS) ; `sel` : rang dans la page (n : Retour, n + 1 : univers).
     CharSelect { page: usize, sel: usize },
@@ -345,12 +354,18 @@ pub struct Game {
     credits_replay: bool,
     /// Cadre dore qui vient d'etre achete : (palier, rubis avant, prix), scene a lancer.
     offering_next: Option<(u32, u64, u64)>,
+    /// 1.3.0 : roulette du Sceau du hasard en cours (relances, tirages sortis).
+    chance_roll: Option<crate::chance_roll::Roll>,
+    /// ecran qui suit l'arrivee (roulette, tirage, fee, ou la partie)
+    after_arrival: Option<State>,
     title_vis: TitleVis,
     links: Links,
     /// Temps des animations de l'ecran titre (s).
     menu_t: f32,
     /// 1.2.3 : personnage montre dans l'ecran des personnages (page, choix) et l'instant ou on y est arrive.
     char_turn: (usize, usize, f32),
+    /// 1.3.0 : onglet Palmares : Legendes d'Hyrule (records des stages) plutot que le Defi du jour.
+    legends_on: bool,
     updater: Updater,
     /// Telechargement automatique deja lance.
     update_started: bool,
@@ -385,6 +400,8 @@ pub struct Game {
     /// double), multiplicateur de banque du quitte ou double, PNJ touche (menu a ouvrir) et potion
     /// bue (couleur, instant en temps reel).
     witch_offer: Vec<crate::witch::Potion>,
+    /// 1.3.0 : armes du marchand (tirees quand on lui parle)
+    merchant_offer: Vec<u16>,
     fortune_played: [bool; 2],
     run_bank_mult: f32,
     npc_met: Option<sim::npc::NpcKind>,
@@ -617,12 +634,15 @@ impl Game {
             credits: None,
             credits_replay: false,
             offering_next: None,
+            chance_roll: None,
+            after_arrival: None,
             title_vis: TitleVis::new(ctx),
             weather_vis: WeatherVis::new(&ctx.atlas),
             prop_buf: Vec::new(),
             links: Links::load(&ctx.root),
             menu_t: 0.0,
             char_turn: (0, 0, 0.0),
+            legends_on: false,
             updater,
             update_started: false,
             thunder: None,
@@ -640,6 +660,7 @@ impl Game {
             last_chars: Vec::new(),
             run_new_weapons: Vec::new(),
             witch_offer: Vec::new(),
+            merchant_offer: Vec::new(),
             fortune_played: [false; 2],
             run_bank_mult: 1.0,
             npc_met: None,
@@ -785,6 +806,15 @@ impl Game {
             Some(m @ ("chance_reveal" | "chance_reveal_spin")) => {
                 g.profile.seals.insert("seal_chance".into());
                 State::ChanceReveal { t: if m == "chance_reveal" { 9.0 } else { 0.9 } }
+            }
+            // 1.3.0 : roulette du Sceau du hasard (profil en memoire) : chance_roll:<relances deja faites>
+            Some(m) if m.starts_with("chance_roll") => {
+                g.profile.seals.insert("seal_chance".into());
+                let draw = g.chance().map(|c| c.1);
+                let mut roll = crate::chance_roll::Roll::new(draw.expect("tirage"));
+                roll.spins = m[11..].trim_start_matches(':').parse().unwrap_or(0);
+                g.chance_roll = Some(roll);
+                State::Chance { t: 0.0, sel: crate::chance_roll::PLAY }
             }
             // reliques gagnees en partie, montrees dans la pause
             Some("pause_relics") => {
@@ -1066,6 +1096,29 @@ impl Game {
                 State::Scores { tab: scores::DAILY, sel: m[11..].trim_start_matches(':').parse().unwrap_or(1), stage: 0, players: 1 }
             }
             Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
+            Some("legends") => {
+                g.legends_on = true;
+                State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 }
+            }
+            // 1.3.0 : Legendes d'essai, le joueur classe 140e (hors de la liste) : sa ligne en tete
+            Some("legends_me") => {
+                g.legends_on = true;
+                let medal = |rank: u32, name: &str, gold| online::Medal { rank, name: name.into(), gold, silver: 1, bronze: 2, played: 0, title: 0 };
+                let legends = (1..=8u32).map(|k| medal(k, &format!("Hylia{k}"), 20 - k)).collect();
+                let me = Some(medal(140, &g.profile.name, 0));
+                g.online.legends.set(online::Status::Done(online::Legends { legends, me }));
+                State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 }
+            }
+            // depart reel d'un defi du jour d'essai : arrivee du heros, puis le resume qui s'ouvre (1.3.0)
+            Some("daily_start") => {
+                let daily = serde_json::json!({"day": 1, "map": "hyrule_field", "character": "link", "seed": 7, "ends": 3600, "seals": ["seal_might", "seal_fury", "seal_famine"], "scores": []});
+                let d: online::Daily = serde_json::from_value(daily).expect("defi d'essai");
+                if g.start_daily(ctx, &d) {
+                    std::mem::replace(&mut g.state, State::Playing)
+                } else {
+                    State::Playing
+                }
+            }
             // resume du defi du jour (trois Sceaux, reliques de la graine 7), tout affiche
             Some("daily_intro") => {
                 let mut rules = Profile::new();
@@ -2053,9 +2106,22 @@ impl Game {
             // rien de la partie regardee ne compte pour le spectateur
             self.run_open = false;
         }
-        // Sceau du hasard : le joueur voit d'abord ce qu'il a tire
-        if self.coop.is_none() && self.watch.is_none() && !self.opts.demo && !self.opts.scripted && !self.opts.uicheck && self.opts.bench.is_none() && self.chance().is_some() {
-            self.state = State::ChanceReveal { t: 0.0 };
+        // 1.3.0 : le marchand d'armes attend pres du depart (replay : seulement si le joueur lui a parle)
+        let watched_merchant = self.watch.as_ref().map(|w| w.rep.acts.iter().any(|(_, a)| matches!(a, Act::Merchant { .. })));
+        if self.coop.is_none() && self.daily.is_none() && !self.opts.demo && self.opts.bench.is_none() && watched_merchant.unwrap_or(true) {
+            self.world.add_npc(sim::npc::NpcKind::Merchant, self.world.player.pos + npcs::MERCHANT_AT);
+        }
+        // Sceau du hasard : le joueur voit d'abord ce qu'il a tire (tournages scriptes compris : leur profil n'a pas de sceau)
+        if self.coop.is_none() && self.watch.is_none() && !self.opts.demo && !self.opts.uicheck && self.opts.bench.is_none() && self.chance().is_some() {
+            // 1.3.0 : hors defi du jour, roulette : garder le tirage ou le relancer (prix remis a 5 000 a
+            // chaque depart ; une relance relance la partie et garde la roulette en cours)
+            self.state = match self.chance() {
+                Some((_, d)) if self.daily.is_none() => {
+                    self.chance_roll.get_or_insert_with(|| crate::chance_roll::Roll::new(d));
+                    State::Chance { t: 0.0, sel: crate::chance_roll::PLAY }
+                }
+                _ => State::ChanceReveal { t: 0.0 },
+            };
         }
         // premiere partie seul : la fee explique les bases (une fois par profil)
         if !self.profile.fairy_intro && self.coop.is_none() && self.watch.is_none() && !self.opts.demo && !self.opts.scripted && !self.opts.uicheck && self.opts.bench.is_none() {
@@ -2064,11 +2130,18 @@ impl Game {
             self.sfx(ctx, "fairy");
             self.state = State::Fairy { talk: fairy_tip::Talk::Intro, page: 0, t: 0.0, ask: None };
         }
+        // 1.3.0 : le heros arrive dans le monde (pas a la relance de la roulette, qui garde la scene)
+        if self.coop.is_none() && self.watch.is_none() && !self.opts.demo && !self.opts.uicheck && self.opts.bench.is_none() && self.chance_roll.as_ref().is_none_or(|r| r.spins == 0) {
+            self.after_arrival = Some(std::mem::replace(&mut self.state, State::Arrival { t: 0.0 }));
+        }
         self.cam = None;
         self.rupee_chain = 0;
         self.suppress = true;
-        ctx.audio.stop_music(0.2);
-        self.start_music(ctx);
+        // 1.3.0 : relance de la roulette : la musique du stage continue
+        if self.chance_roll.as_ref().is_none_or(|r| r.spins == 0) {
+            ctx.audio.stop_music(0.2);
+            self.start_music(ctx);
+        }
     }
 
     fn sfx(&mut self, ctx: &mut Ctx, event: &str) {
@@ -2697,6 +2770,8 @@ impl Game {
                     self.sfx(ctx, "npc_arrive");
                     let (key, col) = match kind {
                         sim::npc::NpcKind::Fortune => ("ui.fortune.arrived", crate::fortune::PURPLE),
+                        // le marchand se presente lui-meme quand on le touche : pas d'annonce
+                        sim::npc::NpcKind::Merchant => ("", GOLD),
                         sim::npc::NpcKind::Witch => {
                             // potions tirees a l'arrivee : les memes jusqu'a son depart
                             let d = self.meta.difficulty(&self.profile).map(|d| d.rupees).unwrap_or(1.0);
@@ -2704,8 +2779,10 @@ impl Game {
                             ("ui.witch.arrived", npcs::WITCH)
                         }
                     };
-                    let s = self.lang.get(key).to_string();
-                    self.hud.banner(&s, col, 3.0);
+                    if !key.is_empty() {
+                        let s = self.lang.get(key).to_string();
+                        self.hud.banner(&s, col, 3.0);
+                    }
                     // apparition : eclair violet, anneaux et etincelles
                     self.juice.flash([0.8, 0.5, 1.0, 0.35], 0.4);
                     for (k, r) in [40.0, 80.0].iter().enumerate() {
@@ -2718,6 +2795,10 @@ impl Game {
                     self.sfx(ctx, "npc_leave");
                     self.juice.debris(pos - Vec2::new(0.0, 12.0), Vec2::ZERO, 16, rgb(200, 180, 255), 90.0, true);
                     // partie sans achat : la sorciere s'en va
+                    if kind == sim::npc::NpcKind::Merchant && !matches!(self.state, State::Swap { .. }) {
+                        let s = self.lang.get("ui.merchant.left").to_string();
+                        self.hud.banner(&s, GOLD, 2.0);
+                    }
                     if kind == sim::npc::NpcKind::Witch && !self.witch_offer.is_empty() {
                         self.witch_offer.clear();
                         let s = self.lang.get("ui.witch.left").to_string();
@@ -2879,6 +2960,16 @@ impl Game {
                     self.state = State::Witch { sel: 0, t: 0.0 };
                     ctx.audio.duck_music(0.45, 0.2);
                 }
+                sim::npc::NpcKind::Merchant => {
+                    // il se presente, puis ses armes (replay : directement ses armes)
+                    self.roll_merchant();
+                    self.state = if self.watch.is_some() {
+                        State::Merchant { sel: 0, t: 0.0, warn: 0.0 }
+                    } else {
+                        State::Fairy { talk: fairy_tip::Talk::Merchant, page: 0, t: 0.0, ask: None }
+                    };
+                    ctx.audio.duck_music(0.45, 0.2);
+                }
             }
             return true;
         }
@@ -2909,6 +3000,9 @@ impl Game {
             ("zoom", first("zoom")),
             ("zoom_out", first("zoom_out")),
             ("stage", self.daily_stage_name()),
+            // marchand : l'arme de depart et son prix
+            ("w", self.start_weapon_name()),
+            ("n", crate::scores::fmt_score(crate::merchant::PRICE)),
         ];
         fairy_tip::Fill { touch: dev == Device::Touch, keys }
     }
@@ -3937,8 +4031,13 @@ impl Game {
         self.opts.seed = d.seed;
         self.daily = Some(DailyRun { day: d.day, rules });
         self.restart(ctx);
-        // partie prete et figee derriere le resume des regles
-        self.state = State::DailyIntro { t: 0.0, sel: 0, held: 0.0 };
+        // partie prete et figee derriere le resume des regles ; 1.3.0 : apres l'arrivee du heros
+        let intro = State::DailyIntro { t: 0.0, sel: 0, held: 0.0 };
+        if matches!(self.state, State::Arrival { .. }) {
+            self.after_arrival = Some(intro);
+        } else {
+            self.state = intro;
+        }
         true
     }
 
@@ -4200,6 +4299,8 @@ impl Game {
             players: if scores::has_mode(tab) { players } else { 1 },
             daily: &self.online.daily.get(),
             medals: &self.online.medals.get(),
+            legends: &self.online.legends.get(),
+            legends_on: self.legends_on,
         };
         f(&v)
     }
@@ -4213,6 +4314,59 @@ impl Game {
         rows.get(k).map_or(1, |r| hub::value_side(&l, k, &r.value, ctx.atlas.font("main"), nav.mouse))
     }
 
+    /// 1.3.0 : roulette du Sceau du hasard (partie prete, figee) : jouer avec ce tirage ou le relancer (prix
+    /// double a chaque fois).
+    fn update_chance(&mut self, ctx: &mut Ctx, nav: &NavIn, t: f32, mut sel: usize, dt: f32) -> State {
+        use crate::chance_roll as cr;
+        let Some(roll) = self.chance_roll.as_mut() else { return State::Playing };
+        roll.poor = (roll.poor - dt).max(0.0);
+        let (spin, price) = (roll.spins, roll.price());
+        let t2 = t + dt;
+        // le prix de la relance en cours (deja payee) pour le drame
+        for (s, pitch) in cr::sounds(spin, if spin == 0 { 0 } else { price / 2 }, t, t2) {
+            self.sfx_p(ctx, s, 1.0, pitch);
+        }
+        if !cr::ready(spin, t2) {
+            return State::Chance { t: t2, sel };
+        }
+        let (pick, moved) = cr::input(nav, ctx.view, &mut sel);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        match pick {
+            Some(cr::PLAY) => {
+                self.chance_roll = None;
+                self.sfx(ctx, "confirm");
+                return State::Playing;
+            }
+            Some(cr::SPIN) if self.profile.rupees >= price => {
+                let Some((seal, _)) = self.chance() else { return State::Chance { t: t2, sel } };
+                let seal = seal.clone();
+                let roll = self.chance_roll.as_mut().expect("roulette");
+                self.profile.rupees -= price;
+                self.profile.chance_seed = cr::reroll(&seal, self.profile.chance_seed, &roll.seen);
+                roll.seen.extend(crate::meta::chance_draw(&seal, self.profile.chance_seed));
+                roll.spins += 1;
+                self.profile.save(&ctx.root);
+                self.sfx(ctx, "buy");
+                // partie pas encore commencee : refaite avec le nouveau tirage, sans compter comme jouee
+                self.run_open = false;
+                self.restart(ctx);
+                // de retour sur la roulette (restart ne la montre pas dans les tournages scriptes)
+                self.state = State::Playing;
+                return State::Chance { t: 0.0, sel };
+            }
+            Some(cr::SPIN) => {
+                self.sfx(ctx, "error");
+                if let Some(r) = self.chance_roll.as_mut() {
+                    r.poor = 2.5;
+                }
+            }
+            _ => {}
+        }
+        State::Chance { t: t2, sel }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn update_scores(&mut self, ctx: &mut Ctx, nav: &NavIn, (mut tab, mut sel, mut stage): (usize, usize, usize), mut players: usize) -> State {
         let ns = self.stage_ids.len().max(1);
@@ -4221,6 +4375,7 @@ impl Game {
         match tab {
             scores::WORLD => self.online.fetch(&stage_id, players),
             scores::DAILY => self.online.fetch_daily(false),
+            scores::MEDALS if self.legends_on => self.online.fetch_legends(),
             scores::MEDALS => self.online.fetch_medals(),
             _ => {}
         }
@@ -4305,6 +4460,11 @@ impl Game {
                 Err(Some(key)) => self.toast(key),
                 Err(None) => {}
             },
+            // 1.3.0 : palmares du Defi du jour <-> Legendes d'Hyrule
+            hub::Input::Left(0) | hub::Input::Right(0) | hub::Input::Pick(0) if tab == scores::MEDALS => {
+                self.legends_on = !self.legends_on;
+                self.sfx(ctx, "cursor");
+            }
             hub::Input::Left(k) | hub::Input::Right(k) => {
                 let d = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
                 if scores::has_stage(tab) && k == scores::STAGE_ROW {
@@ -4529,15 +4689,31 @@ impl Game {
         let view = ctx.view;
         let main = atlas.font("main");
         let white = &self.vis.white;
-        let lh = main.line_height as f32 + 1.0;
-        let width = (view.x - 16.0).min(420.0).round();
-        let inner = width - 24.0;
-        let desc = crate::hud::wrap(main, &c.desc, inner, 1.0);
-        let notes: Vec<String> = c.notes.iter().flat_map(|n| crate::hud::wrap(main, n, inner, 1.0)).collect();
+        let lh = crate::hud::LINE;
         let stats = c.lines.iter().any(|l| matches!(l, Line::Stat(_, _, b) if !b.is_empty()));
         let rows = c.lines.len() + stats as usize;
         let hint = self.lang.get("card.hint");
-        let height = (12.0 + 34.0 + lh + 4.0 + desc.len() as f32 * lh + 6.0 + rows as f32 * lh + 6.0 + notes.len() as f32 * lh + 4.0 + lh + 8.0).min(view.y - 8.0).round();
+        // fiche haute : elle s'elargit (moins de lignes de texte) tant qu'elle depasse de l'ecran ; puis le tableau se resserre
+        let fit = |width: f32| {
+            let inner = width - 24.0;
+            let desc = crate::hud::wrap(main, &c.desc, inner, 1.0);
+            let notes: Vec<String> = c.notes.iter().flat_map(|n| crate::hud::wrap(main, n, inner, 1.0)).collect();
+            let h = 12.0 + 34.0 + lh + 4.0 + desc.len() as f32 * lh + 6.0 + rows as f32 * lh + 6.0 + notes.len() as f32 * lh + 4.0 + lh + 8.0;
+            (width, inner, desc, notes, h)
+        };
+        let mut card = fit((view.x - 16.0).min(420.0).round());
+        while card.4 > view.y - 8.0 && card.0 + 40.0 <= (view.x - 16.0).min(640.0) {
+            card = fit(card.0 + 40.0);
+        }
+        let (width, inner, desc, notes, mut full) = card;
+        // toujours trop haute : l'icone passe a gauche du titre (34 px de gagnes)
+        let compact = full > view.y - 8.0;
+        let head = if compact { 12.0 } else { 12.0 + 34.0 };
+        if compact {
+            full -= 34.0;
+        }
+        let row_h = (lh - ((full - (view.y - 8.0)) / rows.max(1) as f32).max(0.0).ceil()).max(13.0);
+        let height = (full - rows as f32 * (lh - row_h)).min(view.y - 8.0).round();
         let size = Vec2::new(width, height);
         let pos = ((view - size) * 0.5).round();
         let u = (t / 0.15).min(1.0);
@@ -4553,12 +4729,13 @@ impl Game {
         // icone agrandie, qui flotte doucement
         if let Some(icon) = icon {
             let f = atlas.frame(icon, 0.0);
-            let sc = (32.0 / f.w.max(f.h).max(1) as f32).floor().clamp(1.0, 3.0);
+            let sc = if compact { 1.0 } else { (32.0 / f.w.max(f.h).max(1) as f32).floor().clamp(1.0, 3.0) };
             let bob = (t * 2.0).sin() * 1.5;
-            let at = Vec2::new(cx, pos.y + 8.0 + 16.0 + bob) + Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * sc;
+            let c = if compact { Vec2::new(pos.x + 22.0, pos.y + 18.0) } else { Vec2::new(cx, pos.y + 8.0 + 16.0 + bob) };
+            let at = c + Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * sc;
             list.frame(f, at.round(), &Params::default().scale(Vec2::splat(sc)));
         }
-        let mut y = pos.y + 12.0 + 34.0;
+        let mut y = pos.y + head;
         let title = if c.fusion { crate::hud::hl_fusion(&c.title) } else { c.title.clone() };
         crate::hud::text(list, main, &title, Vec2::new(cx, y), 1.0, GOLD, Align::Center);
         y += lh + 4.0;
@@ -4574,12 +4751,12 @@ impl Game {
             let dim = [0.6, 0.6, 0.72, 1.0];
             crate::hud::text(list, main, self.lang.get("card.lv_first"), Vec2::new(col, y), 1.0, dim, Align::Right);
             crate::hud::text(list, main, self.lang.get("card.lv_max"), Vec2::new(right, y), 1.0, dim, Align::Right);
-            y += lh;
+            y += row_h;
         }
         for (i, l) in c.lines.iter().enumerate() {
             // une ligne sur deux legerement eclairee (lecture du tableau)
             if i % 2 == 0 {
-                list.rect(white, Vec2::new(left - 4.0, y - 1.0), Vec2::new(inner + 8.0, lh), [1.0, 1.0, 1.0, 0.04]);
+                list.rect(white, Vec2::new(left - 4.0, y - 1.0), Vec2::new(inner + 8.0, row_h), [1.0, 1.0, 1.0, 0.04]);
             }
             match l {
                 Line::Stat(name, a, b) if b.is_empty() => {
@@ -4596,7 +4773,7 @@ impl Game {
                     crate::hud::text(list, main, v, Vec2::new(right, y), 1.0, [0.95, 0.85, 0.55, 1.0], Align::Right);
                 }
             }
-            y += lh;
+            y += row_h;
         }
         y += 6.0;
         for l in &notes {
@@ -4629,6 +4806,9 @@ impl Game {
                 fh = fh.max(g.h as u32);
             }
         }
+        // tres grand ennemi : reduit pour que ses lignes (traits, stats, achat, aide) ne passent pas dessus
+        let n_traits = crate::card::enemy_traits(&self.content, &self.lang, k).len() as f32;
+        let sc = sc.min(((view.y - 12.0 - 104.0 - n_traits * crate::hud::LINE) / fh.max(1) as f32).max(0.25));
         let (w, h) = (fw as f32 * sc, fh as f32 * sc);
         let name = self.lang.get(&format!("enemy.{}", self.content.enemy_ids[k])).to_string();
         let stats = format!(
@@ -4652,9 +4832,10 @@ impl Game {
         };
         // comportement et particularites (enemies.ron), une ligne chacun
         let traits = crate::card::enemy_traits(&self.content, &self.lang, k);
-        let extra = traits.len() as f32 * 12.0;
+        let extra = traits.len() as f32 * crate::hud::LINE;
+        // tres grand ennemi : reduit pour que ses lignes ne passent pas dessus
         let tw = [name.as_str(), stats.as_str(), hint, fig.as_str()].into_iter().chain(traits.iter().map(String::as_str)).map(|s| main.measure(s) as f32).fold(0.0, f32::max);
-        let size = Vec2::new((w + 48.0).max(200.0).max(tw + 24.0), (h + 98.0 + extra).max(144.0 + extra)).min(view - Vec2::splat(12.0)).round();
+        let size = Vec2::new((w + 48.0).max(200.0).max(tw + 24.0), (h + 104.0 + extra).max(150.0 + extra)).min(view - Vec2::splat(12.0)).round();
         let pos = ((view - size) * 0.5).round();
         let u = (t / 0.15).min(1.0);
         list.set(Space::Ui, Blend::Alpha);
@@ -4667,7 +4848,7 @@ impl Game {
         let cx = (view.x * 0.5).round();
         crate::hud::text(list, main, &name, Vec2::new(cx, pos.y + 8.0), 1.0, if e.boss { rgb(255, 170, 170) } else { GOLD }, engine::draw::Align::Center);
         // sol : ombre, puis le sprite pose dessus ; figurine achetee : socle dore qui scintille
-        let floor = (pos.y + 26.0 + h + ((size.y - 98.0 - extra - h) * 0.5).max(0.0)).round();
+        let floor = (pos.y + 26.0 + h + ((size.y - 104.0 - extra - h) * 0.5).max(0.0)).round();
         if owned {
             let pw = (w * 0.8 + 16.0).round();
             list.rect(white, Vec2::new(cx - pw * 0.5, floor - 2.0).round(), Vec2::new(pw, 5.0), rgb(240, 200, 80));
@@ -4698,11 +4879,11 @@ impl Game {
             return;
         }
         for (i, s) in traits.iter().enumerate() {
-            let y = pos.y + size.y - 46.0 - extra + i as f32 * 12.0;
+            let y = pos.y + size.y - 52.0 - extra + i as f32 * crate::hud::LINE;
             crate::hud::text(list, main, s, Vec2::new(cx, y), 1.0, [0.8, 0.9, 1.0, 1.0], engine::draw::Align::Center);
         }
-        crate::hud::text(list, main, &stats, Vec2::new(cx, pos.y + size.y - 46.0), 1.0, [0.82, 0.82, 0.92, 1.0], engine::draw::Align::Center);
-        crate::hud::text(list, main, &fig, Vec2::new(cx, pos.y + size.y - 32.0), 1.0, if owned { GOLD } else { [0.95, 0.85, 0.55, 1.0] }, engine::draw::Align::Center);
+        crate::hud::text(list, main, &stats, Vec2::new(cx, pos.y + size.y - 52.0), 1.0, [0.82, 0.82, 0.92, 1.0], engine::draw::Align::Center);
+        crate::hud::text(list, main, &fig, Vec2::new(cx, pos.y + size.y - 35.0), 1.0, if owned { GOLD } else { [0.95, 0.85, 0.55, 1.0] }, engine::draw::Align::Center);
         crate::hud::text(list, main, hint, Vec2::new(cx, pos.y + size.y - 18.0), 1.0, [0.6, 0.6, 0.72, 1.0], engine::draw::Align::Center);
     }
 
@@ -4864,6 +5045,7 @@ impl Game {
         let view = ctx.view;
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);
+        self.online.set_me(&self.profile.name);
         let touch_pause = self.touch.update(&ctx.input, view, ctx.scale as f32, matches!(self.state, State::Playing));
         let pause = ctx.input.action_pressed(&self.bindings, "pause") || touch_pause;
         self.poll_publish(ctx);
@@ -4959,7 +5141,10 @@ impl Game {
                     rows.len()
                 };
                 let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, self.title_panel, shown);
-                if sel == items.len() + 1 || sel == items.len() + 2 {
+                // fleches sur un onglet : il s'ouvre ; un survol (souris, doigt pose) ne change rien : sinon l'appui
+                // qui suit voyait son onglet deja ouvert et repliait le panneau (deux appuis au tactile, 1.3.0)
+                let arrows = nav.up || nav.down || nav.left || nav.right;
+                if arrows && (sel == items.len() + 1 || sel == items.len() + 2) {
                     self.title_panel = sel - items.len() - 1;
                 }
                 if self.menu_t < 0.5 {
@@ -5253,6 +5438,9 @@ impl Game {
                 }
             }
             State::DailyIntro { t, mut sel, mut held } => {
+                if t == 0.0 {
+                    self.sfx(ctx, "daily_open");
+                }
                 let t = t + dt;
                 // detail des reliques : l'une apres l'autre, ou au choix (gauche / droite)
                 let n = self.daily.as_ref().map_or(0, |d| d.rules.equipped.len()).max(1);
@@ -5271,6 +5459,17 @@ impl Game {
                 } else {
                     self.sfx(ctx, "confirm");
                     State::Playing
+                }
+            }
+            State::Arrival { t } => {
+                let t2 = t + dt;
+                for s in crate::arrival::sounds(t, t2) {
+                    self.sfx(ctx, s);
+                }
+                if t2 >= crate::arrival::END || (t2 > crate::arrival::SKIP_AFTER && (nav.confirm || nav.click)) {
+                    self.after_arrival.take().unwrap_or(State::Playing)
+                } else {
+                    State::Arrival { t: t2 }
                 }
             }
             State::ChanceReveal { t } => {
@@ -5642,6 +5841,14 @@ impl Game {
                 Some(s) => s,
                 None => return,
             },
+            State::Merchant { sel, t, warn } => match self.update_merchant(ctx, nav, sel, t + dt, (warn - dt).max(0.0)) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Swap { t, slot, old, new } => match self.update_swap(ctx, t, t + dt, slot, old, new) {
+                Some(s) => s,
+                None => return,
+            },
             State::EvoChoice { options, big, mut sel, t } => {
                 let t = t + dt;
                 let (mut pick, moved) = menus::input_levelup(nav, view, options.len(), &mut sel, t);
@@ -5816,6 +6023,7 @@ impl Game {
                 }
                 State::GanonDeath { t: t2, pos }
             }
+            State::Chance { t, sel } => self.update_chance(ctx, nav, t, sel, dt),
             State::Offering { tier, t, before, price, sel } => {
                 let t2 = t + dt;
                 for (s, pitch) in offering::sounds(t, t2) {
@@ -5872,6 +6080,10 @@ impl Game {
                     self.sfx(ctx, s);
                     State::Fairy { talk, page, t, ask }
                 }
+                fairy_tip::Step::Done if talk == fairy_tip::Talk::Merchant => {
+                    self.sfx(ctx, "confirm");
+                    State::Merchant { sel: 0, t: 0.0, warn: 0.0 }
+                }
                 fairy_tip::Step::Done => {
                     self.sfx(ctx, "fairy");
                     match talk {
@@ -5879,7 +6091,7 @@ impl Game {
                         fairy_tip::Talk::Victory => State::Title { sel: 0 },
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Keg => State::Title { sel: 0 },
-                        fairy_tip::Talk::Intro => {
+                        fairy_tip::Talk::Intro | fairy_tip::Talk::Merchant => {
                             self.resume(ctx);
                             return;
                         }
@@ -6448,8 +6660,13 @@ impl Game {
             if id == u32::MAX {
                 // Link : clignote pendant l'invulnerabilite apres un coup
                 let blink = player.hurt_t < self.content.rules.hurt_iframes && ((player.hurt_t * 24.0) as i32) % 2 == 1;
-                if !blink || !player.alive {
+                // 1.3.0 : arrivee : invisible, puis descend dans un eclat blanc
+                let (fa, lift, glow) = if let State::Arrival { t } = self.state { crate::arrival::player_fx(t) } else { (1.0, 0.0, 0.0) };
+                if (!blink || !player.alive) && fa > 0.0 {
                     let mut prm = Params::default().flip(pflip);
+                    if glow > 0.0 {
+                        prm = prm.flash([1.0, 1.0, 1.0], glow).color([1.0, 1.0, 1.0, fa]);
+                    }
                     if player.hurt_t < 0.12 {
                         prm = prm.flash([1.0, 1.0, 1.0], 1.0);
                     } else if player.star > 0.0 {
@@ -6468,7 +6685,7 @@ impl Game {
                     } else {
                         0.0
                     };
-                    list.frame(&pframe, pp - Vec2::new(0.0, jump_h.round()), &prm);
+                    list.frame(&pframe, pp - Vec2::new(0.0, jump_h.round() + lift), &prm);
                 }
                 continue;
             }
@@ -6821,7 +7038,10 @@ impl Game {
         }
 
         // jauges sous Link
-        self.hud.draw_under_player(list, w, &self.vis, pp);
+        // arrivee : la barre de vie vient avec le heros
+        if !matches!(self.state, State::Arrival { t } if crate::arrival::player_fx(t).0 <= 0.0) {
+            self.hud.draw_under_player(list, w, &self.vis, pp);
+        }
 
         // petits nuages de poussiere en marchant
         if player.moving && !player.dashing() && player.alive {
@@ -6864,7 +7084,7 @@ impl Game {
         (p - cam) * self.view_zoom + view * 0.5
     }
 
-    /// Zoom en partie : la touche Zoom (E / RB, Options > Commandes) rapproche, Q / LB eloigne, la loupe
+    /// Zoom en partie : la touche Zoom (E / R, Options > Commandes) rapproche, Q / L eloigne, la loupe
     /// tactile passe au niveau suivant (en boucle), la molette rapproche ou eloigne ; la vue glisse vers
     /// le niveau choisi (garde dans les reglages).
     fn update_zoom(&mut self, ctx: &mut Ctx, dt: f32) {
@@ -7082,6 +7302,40 @@ impl Game {
                 ending::draw_death(list, ctx, lang, &self.vis.white, at, *t);
             }
             State::Credits { .. } | State::Offering { .. } => {}
+            State::Arrival { t } => {
+                let cam = self.cam.unwrap_or(self.world.player.pos);
+                let at = self.to_ui(self.world.player.pos, cam, ctx.view);
+                let ch = self.content.characters.get(&self.opts.character);
+                let weapon = ch.map(|d| lang.get(&format!("weapon.{}.name", d.weapon)).to_string()).unwrap_or_default();
+                let weapon_icon = ch.and_then(|d| self.content.weapon_index(&d.weapon)).and_then(|i| ctx.atlas.find(&self.content.weapons[i as usize].icon, "0"));
+                let v = crate::arrival::View {
+                    t: *t,
+                    at,
+                    zoom: self.view_zoom,
+                    stage: &stages::stage_name(lang, &self.world.map_id),
+                    hero: &chars::name(lang, &self.opts.character),
+                    weapon: &weapon,
+                    weapon_icon,
+                };
+                crate::arrival::draw(list, ctx, &self.vis.white, &v);
+            }
+            State::Chance { t, sel } => {
+                if let (Some(roll), Some((seal, draw))) = (&self.chance_roll, self.chance()) {
+                    let v = crate::chance_roll::View {
+                        lang,
+                        icon: ctx.atlas.find(&seal.icon, "0"),
+                        rupee: Some(self.vis.icon_rupees),
+                        good: &seal.good,
+                        bad: &seal.bad,
+                        draw,
+                        roll,
+                        rupees: self.profile.rupees,
+                        t: *t,
+                        sel: *sel,
+                    };
+                    crate::chance_roll::draw(list, ctx, &self.vis.white, &v);
+                }
+            }
             State::Fairy { talk, page, t, ask } => {
                 let white = self.vis.white;
                 fairy_tip::draw(list, ctx, lang, *talk, &self.fairy_fill(ctx), &white, *page, *t, *ask);
@@ -7108,6 +7362,8 @@ impl Game {
             }
             State::Fortune { phase, sel, t } => self.draw_fortune(ctx, list, phase, *sel, *t),
             State::Witch { sel, t } => self.draw_witch(ctx, list, *sel, *t),
+            State::Merchant { sel, t, warn } => self.draw_merchant(ctx, list, *sel, *t, *warn),
+            State::Swap { t, old, new, .. } => self.draw_swap(ctx, list, *t, *old, *new),
             State::Dying(t) => {
                 let a = (t / 1.8).min(1.0) * 0.55;
                 list.rect(white, Vec2::ZERO, view, [0.25, 0.0, 0.0, a]);
@@ -7207,7 +7463,8 @@ impl Game {
     /// joue au clavier ou a la manette.
     fn draw_cursor(&self, ctx: &Ctx, list: &mut DrawList) {
         let i = &ctx.input;
-        if i.last_device != Device::Mouse || !i.mouse_inside || !i.focused {
+        // --uicheck : la vraie souris passant sur la fenetre ne doit pas compter comme une image sur les textes
+        if i.last_device != Device::Mouse || !i.mouse_inside || !i.focused || self.opts.uicheck {
             return;
         }
         let m = ctx.mouse_ui().round();
@@ -7408,7 +7665,7 @@ impl Game {
         self.hud.paused = matches!(self.state, State::Paused { .. });
         let hud_from = list.instances.len();
         // resume du defi du jour : pas encore de partie a suivre, son titre prend le haut de l'ecran
-        if !matches!(self.state, State::DailyIntro { .. } | State::ChanceReveal { .. }) {
+        if !matches!(self.state, State::DailyIntro { .. } | State::ChanceReveal { .. } | State::Chance { .. } | State::Arrival { .. }) {
             self.hud.draw(list, ctx, &self.world, &self.vis, &self.lang, &self.bindings);
         }
         // fleches vers ce qui est hors champ : par-dessus l'interface, transparentes sur ses elements

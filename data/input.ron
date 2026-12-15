@@ -28,8 +28,8 @@
         "search":      [Key(KeyF), Pad(West)],
         // plein ecran : Select de la manette (F11 ou Alt+Entree au clavier)
         "fullscreen":  [Pad(Select)],
-        // zoom en partie (4 niveaux) : E ou bouton de tranche droit (R1 / RB) rapproche, Q ou bouton de
-        // tranche gauche (L1 / LB) eloigne
+        // zoom en partie (4 niveaux) : E ou bouton de tranche droit (R) rapproche, Q ou bouton de
+        // tranche gauche (L) eloigne
         "zoom":        [Key(KeyE), Pad(RightTrigger)],
         "zoom_out":    [Key(KeyQ), Pad(LeftTrigger)],
     },

@@ -186,6 +186,14 @@ impl World {
         self.weapons.push(WeaponSlot { id, boost: WeaponBoost::default(), level: 1, cd: 0.4, stats, active: 0.0, phase: 0.0 });
     }
 
+    /// Marchand (1.3.0) : l'arme `slot` remplacee par `id`, au meme niveau (borne au dernier de la nouvelle).
+    pub fn swap_weapon(&mut self, slot: usize, id: u16) {
+        let def = &self.content.weapons[id as usize];
+        let level = self.weapons[slot].level.min(def.levels.len() as u32 + 1);
+        let stats = resolve(def, level, &self.player.stats);
+        self.weapons[slot] = WeaponSlot { id, boost: WeaponBoost::default(), level, cd: 0.4, stats, active: 0.0, phase: 0.0 };
+    }
+
     fn add_passive(&mut self, id: u16) {
         self.passives.push(PassiveSlot { id, level: 1 });
         self.recompute_stats();

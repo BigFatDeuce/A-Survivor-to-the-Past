@@ -166,7 +166,7 @@ impl Credits {
         let top = y;
         for l in wrap(main, lang.get("credits.thanks"), (view.x - 48.0).min(400.0), 1.0) {
             push(y, cx, &l, 1.0, WHITE);
-            y += 16.0;
+            y += crate::hud::LINE;
         }
         y += 10.0;
         push(y, cx, lang.get("credits.sign"), 1.0, GOLD);

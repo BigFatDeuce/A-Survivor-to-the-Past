@@ -35,6 +35,9 @@ mod controls;
 mod director;
 mod ending;
 mod offering;
+mod arrival;
+mod merchant;
+mod chance_roll;
 mod fairy_tip;
 mod fortune;
 mod game;
@@ -360,8 +363,13 @@ mod android {
     /// Extrait `game.pak` (assets de l'APK) dans `dir` si la version installee n'est pas celle-ci.
     pub fn install(app: &engine::app::AndroidApp, dir: &Path) -> Result<(), String> {
         let stamp = dir.join("installed_version");
-        let want = env!("CARGO_PKG_VERSION");
-        if std::fs::read_to_string(&stamp).ok().as_deref() == Some(want) {
+        // version + empreinte du paquet (ecrite par make_apk) : un APK de test au meme numero reinstalle aussi
+        let mut id = String::new();
+        if let Some(mut a) = app.asset_manager().open(c"game.pak.id") {
+            let _ = a.read_to_string(&mut id);
+        }
+        let want = format!("{} {id}", env!("CARGO_PKG_VERSION"));
+        if std::fs::read_to_string(&stamp).ok().as_deref() == Some(want.as_str()) {
             return Ok(());
         }
         let mut asset = app.asset_manager().open(c"game.pak").ok_or("game.pak absent de l'APK")?;
@@ -379,7 +387,7 @@ mod android {
             }
             std::fs::write(&p, &pak[*a..*b]).map_err(|e| format!("{name} : {e}"))?;
         }
-        std::fs::write(&stamp, want).map_err(|e| e.to_string())?;
+        std::fs::write(&stamp, &want).map_err(|e| e.to_string())?;
         log::info!("fichiers du jeu installes : {} (v{want})", entries.len());
         Ok(())
     }

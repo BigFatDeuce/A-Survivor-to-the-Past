@@ -93,7 +93,9 @@ impl DrawList {
             }
         }
         let p = Params { scale: size, color, ..Default::default() };
+        self.mute = true;
         self.push(instance(white, pos, &p));
+        self.mute = false;
     }
 
     /// Texte sur une ligne ; renvoie la largeur dessinee.
@@ -136,6 +138,11 @@ impl DrawList {
                 probe.push(crate::gfx::Probe::MissingGlyph { ch, text: s.to_string() });
             }
         }
+        if let (Some(probe), true) = (self.probe.as_mut(), ui) {
+            let glyphs = glyph_cells(font, s, Vec2::new(x0, pos.y), scale);
+            probe.push(crate::gfx::Probe::Ink { glyphs, scale, shadow: shadow.is_some(), lh: font.line_height, text: s.to_string() });
+        }
+        let was = std::mem::replace(&mut self.mute, true);
         let passes: &[(Option<Color>, f32)] = &[(shadow, scale.max(1.0)), (Some(color), 0.0)];
         for &(col, off) in passes {
             let Some(col) = col else { continue };
@@ -167,8 +174,31 @@ impl DrawList {
                 }
             }
         }
+        self.mute = was;
         w
     }
+}
+
+/// Lettres d'un texte pose en `pos` (gauche, haut de ligne `nudge` compris) et coin haut gauche de leur case
+/// (accent compris). Meme avance que `text_ex`.
+pub fn glyph_cells(font: &Font, s: &str, pos: Vec2, scale: f32) -> Vec<(char, Vec2)> {
+    let mut out = Vec::new();
+    let mut x = pos.x;
+    let mut first = true;
+    for c in s.chars().filter(|c| !c.is_control()) {
+        if !first {
+            x += font.spacing as f32 * scale;
+        }
+        first = false;
+        match font.glyph(c) {
+            Some(g) => {
+                out.push((c, Vec2::new(x, pos.y + g.oy as f32 * scale)));
+                x += g.w as f32 * scale;
+            }
+            None => x += font.space as f32 * scale,
+        }
+    }
+    out
 }
 
 /// Bande verticale de l'encre des majuscules (contour et ombre compris) par rapport au haut de la ligne de mise en

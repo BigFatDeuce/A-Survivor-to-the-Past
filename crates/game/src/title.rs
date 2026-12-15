@@ -21,7 +21,7 @@ const LOGO_HALF_W: f32 = 41.0;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
 /// monstre de A Link to the Past pour une petite (x.y.z).
-pub const CODENAME: &str = "Tektite";
+pub const CODENAME: &str = "Zelda";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -528,7 +528,7 @@ fn draw_panel(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, pl:
     list.probe_panel(bp, bs, "panneau du titre");
     if pv.rows.is_empty() {
         for (i, line) in wrap(main, pv.msg, bs.x - 16.0, 1.0).iter().enumerate() {
-            text(list, main, line, Vec2::new(bp.x + bs.x * 0.5, bp.y + 8.0 + i as f32 * 13.0), 1.0, SOFT, Align::Center);
+            text(list, main, line, Vec2::new(bp.x + bs.x * 0.5, bp.y + 8.0 + i as f32 * crate::hud::LINE), 1.0, SOFT, Align::Center);
         }
         return;
     }
@@ -592,9 +592,12 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (
             *sel = if *sel == first_row { n + 1 + tab.min(1) } else { *sel - 1 };
         } else if nav.down && *sel + 1 < first_row + rows {
             *sel += 1;
+        } else if nav.down {
+            // 1.3.0 : sous la derniere ligne, le bouton Nouveautes (en bas a droite)
+            *sel = n;
         }
-    } else if on_tab && nav.down && rows > 0 {
-        *sel = first_row;
+    } else if on_tab && nav.down {
+        *sel = if rows > 0 { first_row } else { n };
     } else if on_tab {
         if nav.left {
             *sel = if *sel == n + 2 { n + 1 } else { 0 };
@@ -645,7 +648,7 @@ pub fn about_layout(view: Vec2, lang: &Lang, font: &assetkit::meta::Font) -> Abo
         .iter()
         .map(|k| wrap(font, lang.get(k), text_w, 1.0).len())
         .sum();
-    let lh = 13.0;
+    let lh = crate::hud::LINE;
     let para_h = lines as f32 * lh + 2.0 * 8.0;
     let items_h = ABOUT_ITEMS.len() as f32 * 20.0;
     let h = (28.0 + 14.0 + para_h + 10.0 + items_h + 30.0).min(view.y - 16.0);
@@ -686,7 +689,7 @@ pub fn draw_about(
         let col = if i == 1 { rgb(255, 214, 160) } else { SOFT };
         for line in wrap(main, lang.get(key), l.text_w, 1.0) {
             text(list, main, &line, Vec2::new(l.text_x, y), 1.0, col, Align::Left);
-            y += 13.0;
+            y += crate::hud::LINE;
         }
         y += 8.0;
     }
@@ -701,7 +704,8 @@ pub fn draw_about(
         text(list, main, lang.get(key), Vec2::new(p.x + 4.0, crate::hud::mid_y(main, p.y, s.y, 1.0)), 1.0, c, Align::Left);
     }
     // adresse du lien choisi (ou confirmation d'ouverture)
-    let foot = Vec2::new(pp.x + ps.x * 0.5, pp.y + ps.y - 17.0);
+    // jambages et ombre au-dessus du cadre dore (1.3.0 : ils le touchaient)
+    let foot = Vec2::new(pp.x + ps.x * 0.5, pp.y + ps.y - 20.0);
     if toast > 0.0 {
         let a = (toast / 0.3).min(1.0);
         text(list, main, lang.get("ui.link.opened"), foot, 1.0, with_alpha(rgb(150, 240, 150), a), Align::Center);
@@ -739,6 +743,76 @@ mod tests {
                 let box_top = l.items[0].0.y - 8.0;
                 assert!(box_top >= ink_bottom, "vue {w}x{h}, {n} choix : cadre {box_top} < nom {ink_bottom}");
             }
+        }
+    }
+
+    // 1.3.0 : manette et tactile sur tout l'ecran titre (menu, Nouveautes, onglets et lignes du panneau)
+    #[test]
+    fn title_pad_and_touch() {
+        for view in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
+            let n = 8;
+            let button = (Vec2::new(view.x - 150.0, view.y - 24.0), Vec2::new(80.0, BUTTON_H));
+            for rows in [0, 3] {
+                let mut rects = layout(view, n).items;
+                rects.push(button);
+                if let Some(p) = panel_layout(view, rows) {
+                    rects.extend(p.tabs);
+                    rects.extend((0..rows.min(PANEL_ROWS)).map(|i| panel_row(&p, i)));
+                }
+                crate::menus::pad_touch::check("titre", &rects, |nav, sel| input_title(nav, view, n, sel, button, 0, rows).0);
+            }
+        }
+    }
+
+    fn press(f: impl Fn(&mut NavIn)) -> NavIn {
+        let mut n = NavIn::default();
+        f(&mut n);
+        n
+    }
+
+    // 1.3.0 : manette / clavier dans le panneau du haut a droite : Bas depuis la derniere ligne (ou depuis
+    // l'onglet d'une liste vide) mene au bouton Nouveautes ; Gauche ramene au menu
+    #[test]
+    fn panel_down_reaches_changelog() {
+        let view = Vec2::new(640.0, 360.0);
+        let (n, button) = (8, (Vec2::new(400.0, 330.0), Vec2::new(90.0, 20.0)));
+        for rows in [0, 1, 3, PANEL_ROWS] {
+            for tab in 0..2 {
+                let mut sel = n + 1 + tab;
+                // Bas jusqu'a sortir du panneau (onglet puis lignes)
+                for _ in 0..=rows + 1 {
+                    if sel <= n {
+                        break;
+                    }
+                    input_title(&press(|k| k.down = true), view, n, &mut sel, button, tab, rows);
+                }
+                assert_eq!(sel, n, "{rows} ligne(s), onglet {tab}");
+            }
+        }
+        let mut sel = n + 3;
+        input_title(&press(|k| k.left = true), view, n, &mut sel, button, 0, 3);
+        assert_eq!(sel, 0);
+        let mut sel = 0;
+        input_title(&press(|k| k.right = true), view, n, &mut sel, button, 1, 3);
+        assert_eq!(sel, n + 2);
+        let mut sel = n + 3;
+        input_title(&press(|k| k.up = true), view, n, &mut sel, button, 1, 3);
+        assert_eq!(sel, n + 2);
+    }
+
+    // 1.3.0 : tactile : le doigt pose (survol) puis leve (clic) sur un onglet donne un seul choix, cet onglet
+    #[test]
+    fn tap_on_tab_picks_it_once() {
+        let view = Vec2::new(640.0, 360.0);
+        let (n, button) = (8, (Vec2::new(400.0, 330.0), Vec2::new(90.0, 20.0)));
+        let p = panel_layout(view, 3).unwrap();
+        for (k, &(tp, ts)) in p.tabs.iter().enumerate() {
+            let at = tp + ts * 0.5;
+            let mut sel = 0;
+            let (pick, _) = input_title(&press(|i| i.hover = Some(at)), view, n, &mut sel, button, 1 - k, 3);
+            assert_eq!((pick, sel), (None, n + 1 + k));
+            let (pick, _) = input_title(&press(|i| (i.hover, i.click, i.mouse) = (Some(at), true, at)), view, n, &mut sel, button, 1 - k, 3);
+            assert_eq!(pick, Some(n + 1 + k));
         }
     }
 }

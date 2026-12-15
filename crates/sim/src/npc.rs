@@ -1,6 +1,7 @@
 //! PNJ de passage (0.6.3). La diseuse de bonne aventure remplace le grand coffre du boss final ; la
 //! sorciere (achetee a la Grande Fee) passe une fois par partie, entre la 2e et la 5e minute, et
-//! repart au bout de 30 s. Les toucher ouvre leur menu (le jeu se met en pause : le chrono aussi).
+//! repart au bout de 30 s ; le marchand (1.3.0) attend au depart de chaque partie, 15 s au plus, et echange
+//! l'arme de depart. Les toucher ouvre leur menu (le jeu se met en pause : le chrono aussi).
 use crate::world::{Event, World, DT};
 use glam::Vec2;
 
@@ -8,6 +9,8 @@ use glam::Vec2;
 pub enum NpcKind {
     Fortune,
     Witch,
+    /// 1.3.0 : vend une autre arme de depart, au debut de la partie seulement.
+    Merchant,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -22,6 +25,7 @@ pub struct Npc {
 }
 
 pub const WITCH_LIFE: f32 = 30.0;
+pub const MERCHANT_LIFE: f32 = 15.0;
 /// Arrivee de la sorciere : entre 2 et 3 minutes de partie.
 pub const WITCH_WINDOW: (f32, f32) = (120.0, 180.0);
 const TOUCH: f32 = 16.0;
@@ -29,7 +33,11 @@ const TOUCH: f32 = 16.0;
 impl World {
     pub fn add_npc(&mut self, kind: NpcKind, at: Vec2) {
         let at = crate::props::resolve(&self.map.props, self.prop_seed, at, 12.0, Vec2::ZERO, 1.0);
-        let life = if kind == NpcKind::Witch { WITCH_LIFE } else { f32::INFINITY };
+        let life = match kind {
+            NpcKind::Witch => WITCH_LIFE,
+            NpcKind::Merchant => MERCHANT_LIFE,
+            NpcKind::Fortune => f32::INFINITY,
+        };
         self.npcs.push(Npc { kind, pos: at, t: 0.0, life, near: false });
         self.events.push(Event::NpcArrived { kind, pos: at });
     }

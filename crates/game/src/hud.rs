@@ -13,6 +13,9 @@ use sim::World;
 pub const XP_GREEN: Color = rgb(64, 216, 64);
 pub const BACK: Color = [0.06, 0.04, 0.10, 0.85];
 pub const GOLD: Color = rgb(248, 216, 88);
+/// Pas des lignes d'un paragraphe : le jambage (g, y, p, ombre comprise) d'une ligne ne touche ni la hampe ni
+/// l'accent minuscule de la suivante (police « main » : encre des lignes -1 a 14).
+pub const LINE: f32 = 17.0;
 pub const HP_RED: Color = rgb(224, 48, 56);
 const DASH_BLUE: Color = rgb(120, 200, 255);
 
@@ -337,6 +340,8 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
             pr.push(engine::gfx::Probe::MissingGlyph { ch, text: clean.clone() });
         }
         let ink = engine::draw::ink_band(font, scale, true);
+        let glyphs = engine::draw::glyph_cells(font, &clean, Vec2::new(x_start, pos.y + font.nudge as f32 * scale), scale);
+        pr.push(engine::gfx::Probe::Ink { glyphs, scale, shadow: true, lh: font.line_height, text: clean.clone() });
         pr.push(engine::gfx::Probe::Text { pos: at, size, text: clean, ink });
     }
     w
@@ -781,6 +786,34 @@ impl Hud {
                     list.frame(f, Vec2::new(x + hw, cy), &Params::default().color([1.0, 1.0, 1.0, a]));
                     cap(list, x + hw * 2.0 + 4.0, &s);
                 }
+                // zoom en partie, en bas a droite et plus discret : « loupe [Q] - | [E] + » (touches de l'appareil),
+                // une barre separe les deux touches
+                if let (Some(out), Some(zin)) = (first("zoom_out"), first("zoom")) {
+                    let za = 0.55;
+                    let loupe = atlas.find("icon_zoom_hint", "0").map(|l| atlas.frame(l, 0.0));
+                    let lw = loupe.map_or(0.0, |f| f.w as f32);
+                    let w = |s: &str| main.measure(s) as f32;
+                    let parts = [(out.as_str(), "-"), (zin.as_str(), "+")];
+                    let total = lw + parts.iter().map(|(k, sign)| 6.0 + w(k) + 6.0 + 3.0 + w(sign)).sum::<f32>() + 7.0;
+                    let ty = (cy - ink_mid).round();
+                    let mut x = (view.x - 8.0 - total).round();
+                    if let Some(f) = loupe {
+                        list.frame(f, Vec2::new(x + (lw * 0.5).ceil(), cy), &Params::default().color([1.0, 1.0, 1.0, 0.85]));
+                        x += lw;
+                    }
+                    for (i, (k, sign)) in parts.into_iter().enumerate() {
+                        if i == 1 {
+                            x += 6.0;
+                            list.rect(white, Vec2::new(x, cy - 6.0), Vec2::new(1.0, 12.0), with_alpha(WHITE, za * 0.6));
+                            x += 1.0;
+                        }
+                        x += 6.0;
+                        list.rect(white, Vec2::new(x, cy - 7.0), Vec2::new(w(k) + 6.0, 14.0), [0.0, 0.0, 0.0, 0.6 * za]);
+                        text(list, main, k, Vec2::new(x + 3.0, ty), 1.0, with_alpha(WHITE, za), Align::Left);
+                        x += w(k) + 6.0 + 3.0;
+                        x += text(list, main, sign, Vec2::new(x, ty), 1.0, with_alpha(WHITE, za * 0.8), Align::Left);
+                    }
+                }
             }
         }
 
@@ -827,7 +860,7 @@ impl Hud {
         let slide = (tt.t / 0.3).min(1.0).min(((tt.life - tt.t) / 0.4).max(0.0));
         let e = 1.0 - (1.0 - slide) * (1.0 - slide);
         let tw = [&tt.title, &tt.name, &tt.sub].iter().map(|s| main.measure(s) as f32).fold(0.0, f32::max);
-        let size = Vec2::new((tw + 62.0).round(), 48.0);
+        let size = Vec2::new((tw + 62.0).round(), 56.0);
         let pos = Vec2::new(((view.x - size.x) * 0.5).round(), (view.y - 90.0 + (1.0 - e) * 100.0).round());
         let green = rgb(120, 255, 150);
         list.rect(white, pos, size, BACK);
@@ -844,7 +877,7 @@ impl Hud {
         list.set(Space::Ui, Blend::Alpha);
         // icone x2 avec etincelles qui tournent autour
         let ib = Vec2::new(36.0, 36.0);
-        let ip = pos + Vec2::new(6.0, 6.0);
+        let ip = pos + Vec2::new(6.0, 10.0);
         list.rect(white, ip, ib, [0.0, 0.0, 0.0, 0.5]);
         frame_rect(list, white, ip, ib, with_alpha(green, 0.7));
         list.frame(atlas.frame(tt.icon, 0.0), ip + ib * 0.5, &Params::default().scale(Vec2::splat(2.0)));
@@ -857,8 +890,8 @@ impl Hud {
         list.set(Space::Ui, Blend::Alpha);
         let tx = ip.x + ib.x + 8.0;
         text(list, main, &tt.title, Vec2::new(tx, pos.y + 3.0), 1.0, GOLD, Align::Left);
-        text(list, main, &hl_new(&tt.name), Vec2::new(tx, pos.y + 17.0), 1.0, WHITE, Align::Left);
-        text(list, main, &tt.sub, Vec2::new(tx, pos.y + 31.0), 1.0, rgb(200, 200, 220), Align::Left);
+        text(list, main, &hl_new(&tt.name), Vec2::new(tx, pos.y + 3.0 + LINE), 1.0, WHITE, Align::Left);
+        text(list, main, &tt.sub, Vec2::new(tx, pos.y + 3.0 + 2.0 * LINE), 1.0, rgb(200, 200, 220), Align::Left);
     }
 }
 

@@ -84,7 +84,10 @@ def paras(s):
 BOARD_KEYS = dict(stage="ui.stage", mode="ui.score_mode", solo="ui.score_solo",
                   coop="ui.score_coop", score="ui.score", player="ui.scores_players", char="ui.unlock_kind_char",
                   time="ui.time_win", kills="ui.enemies_defeated", diff="ui.difficulty", loading="ui.loading",
-                  failed="ui.online_failed", empty="ui.no_scores_world", legend="ui.scores_legend")
+                  failed="ui.online_failed", empty="ui.no_scores_world", legend="ui.scores_legend", daily="ui.daily",
+                  medals="ui.medals", medals_detail="ui.medals_detail", medals_none="ui.medals_none",
+                  legends="ui.legends", legends_detail="ui.legends_detail", legends_none="ui.legends_none",
+                  legends_about="ui.legends_about")
 
 
 def lang_dict(code):
@@ -134,7 +137,31 @@ def strings(code):
             s["ui_" + k] = md(v)
     for k in SHOTS:
         s["cap_" + k] = md(t["caps"][k])
+    s["log_h"], s["log"] = changelog(code)
     return s
+
+
+# 1.2.3 : onglet Nouveautes, les textes de l'ecran du jeu (changelog.rs : versions et noms de code)
+LOG_KINDS = [("+ ", "new"), ("~ ", "changed"), ("- ", "removed"), ("! ", "fixed")]
+
+
+def changelog(code):
+    d = lang_dict(code)
+    src = (ROOT / "crates/game/src/changelog.rs").read_text(encoding="utf-8")
+    versions = re.findall(r'^\s*\("(\d+\.\d+\.\d+)", "([^"]*)"\),', src[src.index("VERSIONS"):], re.M)
+    out = []
+    for v, name in versions:
+        items = []
+        for line in d[f"changelog.{v}"].replace('\\"', '"').split("\\n"):
+            kind = next(k for p, k in LOG_KINDS if line.startswith(p))
+            items.append(f'<li class="{kind}"><span class="tag">{html.escape(d["ui.changelog." + kind])}</span> '
+                         f'{html.escape(line[2:])}</li>')
+        out.append(f'<h3>{v}{f" « {name} »" if name else ""}</h3><ul class="log">{"".join(items)}</ul>'.replace(
+            "« ", '"' if code != "fr" else "« ").replace(" »", '"' if code != "fr" else " »"))
+    return html.escape(d["ui.changelog"]), "".join(out)
+
+
+HALL_TOP = '  <h2 id="md-h"></h2>\n  <p id="md-msg" class="soon"></p>\n  <div class="scroll"><table id="md" class="board" data-all><thead><tr><th>#</th><th id="md-h-player"></th><th></th></tr></thead><tbody></tbody></table></div>\n  <h2 id="lg-h"></h2>\n  <p id="lg-msg" class="soon"></p>\n  <div class="scroll"><table id="lg" class="board" data-all><thead><tr><th>#</th><th id="lg-h-player"></th><th></th></tr></thead><tbody></tbody></table></div>\n'
 
 
 PAGE = """<!doctype html>
@@ -165,6 +192,7 @@ PAGE = """<!doctype html>
     <a href="#shots" data-i="ui_nav_shots">{ui_nav_shots}</a>
     <a href="#evo" data-i="ui_nav_evo">{ui_nav_evo}</a>
     <a href="#scores" data-i="ui_nav_scores">{ui_nav_scores}</a>
+    <a href="#log" data-i="log_h">{log_h}</a>
     <a href="#play" data-i="ui_nav_play">{ui_nav_play}</a>
   </nav>
   <label class="lang"><span class="sr" data-i="ui_lang">{ui_lang}</span>
@@ -210,16 +238,34 @@ PAGE = """<!doctype html>
 </section>
 
 <section id="scores" class="panel">
-  <h2 data-i="ui_scores_h">{ui_scores_h}</h2>
+  <h2 id="dl-h"></h2>
+  <p id="dl-msg" class="soon"></p>
+  <div class="scroll"><table id="dl" class="board"><thead><tr><th>#</th><th id="dl-h-player"></th><th id="dl-h-char"></th>
+    <th id="dl-h-score" class="num"></th><th id="dl-h-time" class="num"></th><th id="dl-h-kills" class="num"></th></tr></thead><tbody></tbody></table></div>
+  <h2 id="md-h"></h2>
+  <p id="md-msg" class="soon"></p>
+  <div class="scroll"><table id="md" class="board"><thead><tr><th>#</th><th id="md-h-player"></th><th></th></tr></thead><tbody></tbody></table></div>
+  <p class="cta"><a class="btn" href="hall.html#md-h">Top 500</a></p>
+  <h2 id="lg-h"></h2>
+  <p id="lg-msg" class="soon"></p>
+  <div class="scroll"><table id="lg" class="board"><thead><tr><th>#</th><th id="lg-h-player"></th><th></th></tr></thead><tbody></tbody></table></div>
+  <p class="cta"><a class="btn" href="hall.html#lg-h">Top 500</a></p>
+  <h2 id="world" data-i="ui_scores_h">{ui_scores_h}</h2>
   <div class="lb-bar">
     <label><span id="lb-l-stage"></span><select id="lb-map"></select></label>
     <label><span id="lb-l-mode"></span><select id="lb-mode"></select></label>
   </div>
   <p id="lb-msg" class="soon"></p>
-  <div class="scroll"><table id="lb"><thead><tr><th>#</th><th id="lb-h-player"></th><th id="lb-h-char"></th>
+  <div class="scroll"><table id="lb" class="board"><thead><tr><th>#</th><th id="lb-h-player"></th><th id="lb-h-char"></th>
     <th id="lb-h-score" class="num"></th><th id="lb-h-time" class="num"></th><th id="lb-h-kills" class="num"></th>
     <th id="lb-h-diff"></th></tr></thead><tbody></tbody></table></div>
   <p id="lb-legend" class="soon"></p>
+  <p class="cta"><a class="btn" href="hall.html#world">Top 500</a></p>
+</section>
+
+<section id="log" class="panel">
+  <h2 data-i="log_h">{log_h}</h2>
+  <div class="scroll log-box" data-i="log">{log}</div>
 </section>
 
 <section id="play" class="panel">
@@ -288,6 +334,14 @@ section { scroll-margin-top: 72px; }
 .btn.gold { background: linear-gradient(#f8d850, #d8a020); color: #2a1a00; border-color: #fff0a0; }
 .btn.discord { background: var(--discord); border-color: #aab4ff; }
 .btn.web { background: linear-gradient(#58c070, #2a8040); border-color: #b0f0b8; }
+#dl-h { margin-top: 0; }
+h3 { color: var(--gold); margin: 18px 0 6px; font-size: 18px; }
+.log-box { max-height: 560px; overflow-y: auto; }
+ul.log { list-style: none; padding-left: 0; margin: 0; }
+ul.log li { margin: 4px 0; }
+ul.log .tag { display: inline-block; min-width: 92px; font-weight: bold; }
+ul.log .new .tag { color: #78f082; } ul.log .changed .tag { color: #f0d060; }
+ul.log .removed .tag { color: #f08070; } ul.log .fixed .tag { color: #80c0f0; }
 .soon { color: var(--dim); font-size: 14px; margin: 6px 0 0; }
 .panel {
   margin: 36px 0; padding: 24px 28px; background: linear-gradient(var(--bg2), var(--panel));
@@ -310,16 +364,16 @@ code { background: #000; padding: 1px 6px; border-radius: 4px; font-size: 14px; 
 .lb-bar label { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 15px; }
 .lb-bar select { background: var(--panel); color: var(--ink); border: 2px solid var(--frame); border-radius: 4px;
   padding: 4px 8px; font: inherit; font-size: 14px; max-width: 100%; }
-#lb td.num, #lb th.num { text-align: right; white-space: nowrap; }
-#lb td { font-size: 14px; }
-#lb tr.won td:nth-child(4) { color: #80e890; }
-#lb tr.lost td:nth-child(4) { color: #ff8a80; }
-#lb .t1 { color: #80e890; } #lb .t2 { color: var(--gold); } #lb .t3 { color: #ff9ad8; }
+.board td.num, .board th.num { text-align: right; white-space: nowrap; }
+.board td { font-size: 14px; }
+.board tr.won td:nth-child(4) { color: #80e890; }
+.board tr.lost td:nth-child(4) { color: #ff8a80; }
+.board .t1 { color: #80e890; } .board .t2 { color: var(--gold); } .board .t3 { color: #ff9ad8; }
 /* cadres dores (offrandes 4 a 8) */
-#lb .frame { display: inline-block; padding: 0 5px; border: 2px solid #f5c23a; box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06; }
-#lb .f2, #lb .f3, #lb .f4, #lb .f5 { border-width: 0 6px 0 6px; border-style: double; border-top: 2px solid #f5c23a; border-bottom: 2px solid #f5c23a; }
-#lb .f3, #lb .f4, #lb .f5 { box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06, 0 0 6px #f5c23a; }
-#lb .f4, #lb .f5 { animation: lbshine 2s ease-in-out infinite; }
+.board .frame { display: inline-block; padding: 0 5px; border: 2px solid #f5c23a; box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06; }
+.board .f2, .board .f3, .board .f4, .board .f5 { border-width: 0 6px 0 6px; border-style: double; border-top: 2px solid #f5c23a; border-bottom: 2px solid #f5c23a; }
+.board .f3, .board .f4, .board .f5 { box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06, 0 0 6px #f5c23a; }
+.board .f4, .board .f5 { animation: lbshine 2s ease-in-out infinite; }
 @keyframes lbshine { 50% { box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06, 0 0 12px #fff2b0; } }
 #lb .f5::before { content: "\\25B2  "; color: #f5c23a; }
 .legal { max-width: 1040px; margin: 10px auto 0; padding: 18px 16px 40px; color: var(--dim); font-size: 14px; border-top: 2px solid var(--line); }
@@ -367,15 +421,64 @@ APP = """(function () {
     try { localStorage.setItem('lang', sel.value); } catch (e) {}
     apply(sel.value);
     board.lang();
+    hall.lang();
   });
 
   // Classement mondial (/api/scores du worker), charge quand la section devient visible
+  // pseudo avec la couleur de son titre ; titres 4 a 8 : cadre dore autour du pseudo (offrandes du jeu 1.1.5)
+  function nameCell(tr, e) {
+    var who = tr.insertCell();
+    if (e.title > 3) { var f = document.createElement('span'); f.className = 'frame f' + Math.min(e.title - 3, 5); f.textContent = e.name; who.appendChild(f); }
+    else { who.textContent = e.name; if (e.title) who.className = 't' + Math.min(e.title, 3); }
+  }
+
+  // 1.2.3 : palmares du defi du jour (/api/daily/medals) ; 1.3.0 : Legendes d'Hyrule (/api/legends, medailles
+  // des classements des stages) ; top 10 ici, top 500 sur hall.html (data-all)
+  function hallTable(id, url, field, title, about, none, detail) {
+    var tb = document.getElementById(id);
+    if (!tb) return { lang: function () {} };
+    var all = tb.hasAttribute('data-all'), data = null, st = 'idle';
+    function render() {
+      var t = (L[sel.value] || L.en).board, b = tb.tBodies[0];
+      document.getElementById(id + '-h').textContent = title(t) + (all ? ' — Top 500' : '');
+      document.getElementById(id + '-h-player').textContent = t.player;
+      document.getElementById(id + '-msg').textContent = st === 'loading' ? t.loading : st === 'failed' ? t.failed
+        : data && !data[field].length ? t[none] : about ? t[about] : '';
+      b.textContent = '';
+      if (data) data[field].slice(0, all ? 500 : 10).forEach(function (e) {
+        var tr = b.insertRow();
+        tr.insertCell().textContent = e.rank;
+        nameCell(tr, e);
+        tr.insertCell().textContent = t[detail].replace('{g}', e.gold).replace('{s}', e.silver)
+          .replace('{b}', e.bronze).replace('{n}', e.played);
+      });
+    }
+    function load() {
+      st = 'loading'; render();
+      fetch(url).then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) { data = d; st = 'done'; render(); })
+        .catch(function () { st = 'failed'; render(); });
+    }
+    render();
+    if (all || !('IntersectionObserver' in window)) load();
+    else new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); load(); } }).observe(tb);
+    return { lang: render };
+  }
+  var halls = [
+    hallTable('md', '/api/daily/medals', 'medals', function (t) { return t.medals + ' (' + t.daily + ')'; }, '', 'medals_none', 'medals_detail'),
+    hallTable('lg', '/api/legends', 'legends', function (t) { return t.legends; }, 'legends_about', 'legends_none', 'legends_detail')
+  ];
+  var hall = { lang: function () { halls.forEach(function (h) { h.lang(); }); } };
+
   var board = (function () {
     var lb = document.getElementById('lb');
     if (!lb) return { lang: function () {} };
     function $(id) { return document.getElementById(id); }
     var map = $('lb-map'), mode = $('lb-mode'), msg = $('lb-msg'), body = lb.tBodies[0];
-    var data = null, status = 'idle';
+    // top 10 ici, top 500 sur hall.html (data-all, sans le defi du jour)
+    var data = null, status = 'idle', all = lb.hasAttribute('data-all');
+    // 1.2.3 : top 10 du defi du jour en cours (/api/daily), difficulte toujours Heros
+    var dl = $('dl'), dbody = dl && dl.tBodies[0], daily = null, dstatus = 'idle';
     function T() { return (L[sel.value] || L.en).board; }
     function chars(id) {
       return String(id).split(',').map(function (c) { return T().chars[c] || L.en.board.chars[c] || c; }).join(' + ');
@@ -399,26 +502,39 @@ APP = """(function () {
       options(mode, modes, true);
       body.textContent = '';
       msg.textContent = status === 'loading' ? t.loading : status === 'failed' ? t.failed : '';
+      if (all) $('world').textContent = (L[sel.value] || L.en).ui_scores_h + ' — Top 500';
+      var sep = sel.value === 'fr' ? ' : ' : ': ';
+      if (dbody) {
+      $('dl-h').textContent = t.daily;
+      ['player', 'char', 'score', 'time', 'kills'].forEach(function (k) { $('dl-h-' + k).textContent = t[k]; });
+      dbody.textContent = '';
+      $('dl-msg').textContent = dstatus === 'loading' ? t.loading : dstatus === 'failed' ? t.failed
+        : daily ? t.stage + sep + (t.maps[daily.map] || daily.map) + ' · ' + t.char + sep + chars(daily.character)
+          + (daily.scores.length ? '' : ' — ' + t.empty) : '';
+      if (daily) daily.scores.slice(0, 10).forEach(function (e) { row(dbody, e, false); });
+      }
       if (!data) return;
       if (!data.scores.length) msg.textContent = t.empty;
-      data.scores.forEach(function (e) {
-        var tr = body.insertRow();
+      data.scores.slice(0, all ? 500 : 10).forEach(function (e) { row(body, e, true); });
+    }
+    function row(tb, e, diff) {
+      var t = T();
+      {
+        var tr = tb.insertRow();
         tr.className = e.won ? 'won' : 'lost';
         cell(tr, e.rank);
-        var who = cell(tr, e.title > 3 ? '' : e.name, e.title ? 't' + Math.min(e.title, 3) : '');
-        // titres 4 a 8 : cadre dore autour du pseudo (offrandes du jeu 1.1.5)
-        if (e.title > 3) { var f = document.createElement('span'); f.className = 'frame f' + Math.min(e.title - 3, 5); f.textContent = e.name; who.appendChild(f); }
+        nameCell(tr, e);
         cell(tr, chars(e.character));
         cell(tr, e.score.toLocaleString(sel.value), 'num');
         cell(tr, time(e.time), 'num');
         cell(tr, e.kills.toLocaleString(sel.value), 'num');
-        cell(tr, t.diffs[e.difficulty] || '');
-      });
+        if (diff) cell(tr, t.diffs[e.difficulty] || '');
+      }
     }
     function load() {
       status = 'loading'; data = null; render();
       var q = 'map=' + encodeURIComponent(map.value) + '&players=' + mode.value;
-      fetch('/api/scores?' + q).then(function (r) { if (!r.ok) throw r; return r.json(); })
+      fetch('/api/scores?' + q + (all ? '&top=500' : '')).then(function (r) { if (!r.ok) throw r; return r.json(); })
         .then(function (d) { data = d; status = 'done'; render(); })
         .catch(function () { status = 'failed'; render(); });
     }
@@ -426,14 +542,23 @@ APP = """(function () {
     mode.addEventListener('change', load);
     render();
     var started = false;
-    function start() { if (!started) { started = true; load(); } }
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); start(); } }).observe(lb);
+    function start() {
+      if (started) return;
+      started = true; load();
+      if (!dbody) return;
+      dstatus = 'loading';
+      fetch('/api/daily').then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) { daily = d; dstatus = 'done'; render(); })
+        .catch(function () { dstatus = 'failed'; render(); });
+    }
+    if (!all && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); start(); } }).observe(dl || lb);
     } else start();
     return { lang: render };
   })();
   apply(pick());
   board.lang();
+  hall.lang();
 })();
 """
 
@@ -544,6 +669,10 @@ def main():
                        repo=rd.REPO, version=rd.VERSION, lang_options=opts, gallery=gallery,
                        manual_links=" · ".join(f'<a href="manual/{f}">{n}</a>' for f, n in MANUALS), **en)
     (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")
+    world = page[page.index('  <h2 id="world"'):page.index('  <p class="cta"><a class="btn" href="hall.html#world"')]
+    hall = re.sub(r'href="#', 'href="/#', page[:page.index("<main>")]) + '<main>\n<section class="panel">\n' \
+        + HALL_TOP + world.replace('<table id="lb" class="board"', '<table id="lb" class="board" data-all') + '</section>\n</main>\n' + page[page.index("</main>") + 7:]
+    (OUT / "hall.html").write_text(hall, encoding="utf-8", newline="\n")
     (OUT / "style.css").write_text(CSS, encoding="utf-8", newline="\n")
     (OUT / "app.js").write_text(APP, encoding="utf-8", newline="\n")
     (OUT / "i18n.js").write_text("window.I18N = " + json.dumps(all_s, ensure_ascii=False, indent=0) + ";\n",

@@ -647,7 +647,7 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
         let rule = lang.get("ui.wanted_help").replace("{m}", &format!("{WANTED_BANK}")).replace("{n}", &WANTED_COUNT.to_string());
         for line in wrap(main, &rule, x1 - x0, 1.0) {
             text(list, main, &line, Vec2::new(((x0 + x1) * 0.5).round(), y), 1.0, SOFT, Align::Center);
-            y += 13.0;
+            y += crate::hud::LINE;
         }
     }
 
@@ -695,6 +695,8 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     let found = if flip { atlas.find(sprite, "walk_side_flip").or_else(|| atlas.find(sprite, anim)) } else { atlas.find(sprite, anim) };
     if let Some(a) = found {
         let f = atlas.frame(a, t);
+        // grand sprite : echelle entiere qui le garde dans le cadre (il touchait le nom au-dessus, 1.3.0)
+        let sc = sc.min(((bh - 5.0) / f.h as f32).floor()).max(1.0);
         let mut prm = Params::default().scale(Vec2::splat(sc)).flip(flip);
         if !open {
             prm = prm.flash([0.08, 0.06, 0.14], 1.0);
@@ -761,7 +763,7 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
     if !open {
         for line in wrap(main, &hint(lang, def), w, 1.0) {
             text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
-            y += 13.0;
+            y += crate::hud::LINE;
         }
         if let Some((a, b)) = progress(content, def, profile).filter(|p| p.1 > 1) {
             let s = format!("{a} / {b}");
@@ -800,18 +802,28 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
                 list.probe_block(at - Vec2::splat(8.0), Vec2::splat(16.0), "icone de l'arme");
             }
         }
-        y += 15.0;
+        y += crate::hud::LINE;
     }
-    for &(s, v) in &def.stats {
+    // bonus sur deux colonnes quand ils y tiennent (la description garde sa place, 1.3.0)
+    let stats: Vec<(String, Color)> = def
+        .stats
+        .iter()
+        .map(|&(s, v)| {
+            // une recharge plus courte est un avantage : vert pour les avantages, rouge pour les defauts
+            let good = if matches!(s, Stat::Cooldown | Stat::DashCooldown) { v < 0.0 } else { v > 0.0 };
+            (menus::stat_text(lang, s, v), if good { rgb(150, 230, 150) } else { rgb(240, 130, 120) })
+        })
+        .collect();
+    let half = ((w - 8.0) * 0.5).floor();
+    let cols = if stats.len() > 1 && stats.iter().all(|(s, _)| main.measure(s) as f32 <= half) { 2 } else { 1 };
+    for row in stats.chunks(cols) {
         if y + 12.0 > bottom {
             return;
         }
-        let line = menus::stat_text(lang, s, v);
-        // une recharge plus courte est un avantage : vert pour les avantages, rouge pour les defauts
-        let good = if matches!(s, Stat::Cooldown | Stat::DashCooldown) { v < 0.0 } else { v > 0.0 };
-        let c = if good { rgb(150, 230, 150) } else { rgb(240, 130, 120) };
-        text(list, main, &line, Vec2::new(x, y), 1.0, c, Align::Left);
-        y += 13.0;
+        for (k, (line, c)) in row.iter().enumerate() {
+            text(list, main, line, Vec2::new(x + k as f32 * (half + 8.0), y), 1.0, *c, Align::Left);
+        }
+        y += crate::hud::LINE;
     }
     y += 3.0;
     for line in wrap(main, &desc(lang, def), w, 1.0) {
@@ -819,7 +831,7 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
             break;
         }
         text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
-        y += 13.0;
+        y += crate::hud::LINE;
     }
 }
 
