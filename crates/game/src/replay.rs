@@ -84,7 +84,7 @@ pub enum Act {
 /// `Replay::fixed_zones` rend l'ancienne regle aux replays d'avant ; 1.3.0 : le marchand n'apparait
 /// dans un replay que si le joueur lui a parle, verifie sur des parties 1.2.3 du classement). A vider des que la
 /// simulation change.
-pub const SAME_SIM: &[&str] = &["1.2.1", "1.2.2", "1.2.3"];
+pub const SAME_SIM: &[&str] = &["1.2.1", "1.2.2", "1.2.3", "1.3.0"];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
@@ -102,6 +102,13 @@ pub struct Replay {
     /// Zones fixes de la simulation (`World::fixed_zones`) : absent des replays 1.2.2 et d'avant.
     #[serde(default)]
     pub fixed_zones: bool,
+    /// 1.3.1 : pas de simulation entre un champion vaincu et son menu (animation) ; 0 dans les replays
+    /// d'avant, ou le menu s'ouvrait aussitot : chaque replay rejoue la regle de son enregistrement.
+    #[serde(default)]
+    pub reward_wait: u64,
+    /// 1.3.1 : tirage du marchand propre a la partie (0 : replays d'avant, defi du jour).
+    #[serde(default)]
+    pub merchant_salt: u64,
     /// Reliques actives (icones du HUD).
     #[serde(default)]
     pub relics: Vec<String>,

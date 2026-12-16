@@ -2,8 +2,9 @@
 //! une fois chacun, pendant que la partie (et son chrono) est en pause :
 //! - jeu des coffres : une mise prise dans la banque, trois coffres (x3, x1, rien) ;
 //! - quitte ou double : les rubis que la partie mettra en banque sont doubles... ou divises par deux.
-use crate::hud::{frame_rect, text, GOLD};
+use crate::hud::{frame_rect, text, wrap, GOLD};
 use crate::lang::Lang;
+use crate::hub::{RED, SOFT};
 use crate::menus::{NavIn, OfferInfo, DIM};
 use crate::visuals::Vis;
 use engine::app::Ctx;
@@ -131,8 +132,190 @@ pub fn input_chests(nav: &NavIn, view: Vec2, sel: &mut usize, t: f32) -> (Option
     (nav.confirm.then_some(*sel), moved)
 }
 
-/// Fond violet, la diseuse en grand et le titre.
-fn backdrop(list: &mut DrawList, ctx: &Ctx, vis: &Vis, title: &str, t: f32) {
+/// 1.3.1 : haut des cartes de tarot (menu et mises), sous la ligne d'aide.
+const ROW_TOP: f32 = TELLER_Y + 30.0;
+
+/// 1.3.1 : cartes de tarot cote a cote sous la diseuse (menu et mises), de gauche a droite.
+pub fn row_rects(view: Vec2, n: usize) -> Vec<(Vec2, Vec2)> {
+    let gap = 10.0;
+    let nf = n.max(1) as f32;
+    let w = ((view.x - 20.0 - gap * (nf - 1.0)) / nf).min(150.0).floor();
+    let h = (view.y - ROW_TOP - 8.0).min(204.0).floor();
+    let x0 = ((view.x - (w * nf + gap * (nf - 1.0))) * 0.5).round();
+    (0..n).map(|k| (Vec2::new(x0 + k as f32 * (w + gap), ROW_TOP), Vec2::new(w, h))).collect()
+}
+
+/// Choix d'une carte : gauche/droite, souris et doigt, chiffres.
+pub fn input_row(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f32) -> (Option<usize>, bool) {
+    let before = *sel;
+    if nav.left && *sel > 0 {
+        *sel -= 1;
+    }
+    if nav.right && *sel + 1 < n {
+        *sel += 1;
+    }
+    let rects = row_rects(view, n);
+    let hit = |m: Vec2| rects.iter().position(|&(p, s)| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y);
+    if let Some(k) = nav.hover.and_then(hit) {
+        *sel = k;
+    }
+    let moved = *sel != before;
+    if t < crate::menus::LEVELUP_LOCK {
+        return (None, moved);
+    }
+    if let Some(d) = nav.digit.filter(|&d| d < n) {
+        return (Some(d), moved);
+    }
+    if nav.click {
+        if let Some(k) = hit(nav.mouse) {
+            return (Some(k), moved);
+        }
+    }
+    (nav.confirm.then_some(*sel), moved)
+}
+
+const CARD_GOLD: Color = rgb(232, 184, 72);
+
+/// 1.3.1 : menu de la diseuse en cartes de tarot (dos violet, double bordure doree, medaillon) ;
+/// `enabled` : jeu pas encore fait, mise que la banque couvre.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_row(list: &mut DrawList, ctx: &Ctx, vis: &Vis, title: &str, sub: &str, infos: &[OfferInfo], enabled: &[bool], sel: usize, t: f32) {
+    let view = ctx.view;
+    let main = ctx.atlas.font("main");
+    let white = &vis.white;
+    let lh = crate::hud::LINE;
+    let rt = ctx.real_time as f32;
+    backdrop(list, ctx, vis, title, t, None);
+    text(list, main, sub, Vec2::new(view.x * 0.5, TELLER_Y + 8.0), 1.0, WHITE, Align::Center);
+    let twinkle = ctx.atlas.find("fx_twinkle", "0");
+    for (k, (info, &(p0, s))) in infos.iter().zip(&row_rects(view, infos.len())).enumerate() {
+        let on = enabled.get(k).copied().unwrap_or(true);
+        let chosen = k == sel;
+        // distribuees une a une depuis la table, la carte choisie flotte un peu plus haut
+        let q = ((t - 0.07 * k as f32) / 0.25).clamp(0.0, 1.0);
+        let lift = if chosen { -4.0 - (1.5 * (rt * 3.0).sin()).round() } else { 0.0 };
+        let p = (p0 + Vec2::new(0.0, 24.0 * (1.0 - q) * (1.0 - q) + lift)).round();
+        let a = q * if on { 1.0 } else { 0.5 };
+        list.rect(white, p, s, [0.12, 0.04, 0.19, 0.95 * q]);
+        list.rect(white, p + Vec2::splat(3.0), s - Vec2::splat(6.0), [0.2, 0.07, 0.3, 0.9 * q]);
+        frame_rect(list, white, p, s, with_alpha(if on { CARD_GOLD } else { rgb(120, 100, 140) }, a));
+        frame_rect(list, white, p + Vec2::splat(3.0), s - Vec2::splat(6.0), with_alpha(PURPLE, 0.6 * a));
+        // losanges aux coins, comme sur un dos de carte
+        for c in [p + Vec2::splat(8.0), p + Vec2::new(s.x - 8.0, 8.0), p + Vec2::new(8.0, s.y - 8.0), p + s - Vec2::splat(8.0)] {
+            list.rect(white, c - Vec2::new(0.0, 2.0), Vec2::new(1.0, 5.0), with_alpha(CARD_GOLD, 0.8 * a));
+            list.rect(white, c - Vec2::new(2.0, 0.0), Vec2::new(5.0, 1.0), with_alpha(CARD_GOLD, 0.8 * a));
+        }
+        if chosen {
+            crate::hub::focus_frame(list, ctx, p - Vec2::splat(2.0), s + Vec2::splat(4.0));
+        }
+        let cx = (p.x + s.x * 0.5).round();
+        // medaillon : disque violet cercle d'or, l'icone au milieu ; la carte choisie s'illumine
+        let mc = Vec2::new(cx, p.y + 28.0);
+        if chosen && on {
+            list.set(Space::Ui, Blend::Add);
+            disc(list, vis, mc, 23.0 + 2.0 * (rt * 4.0).sin(), with_alpha(PURPLE, 0.25 * a));
+            list.set(Space::Ui, Blend::Alpha);
+        }
+        disc(list, vis, mc, 18.0, with_alpha([0.3, 0.12, 0.42, 1.0], a));
+        ring(list, vis, mc, 18.0, with_alpha(CARD_GOLD, 0.85 * a));
+        list.frame(ctx.atlas.frame(info.icon, rt), mc, &Params::default().scale(Vec2::splat(2.0)).color(with_alpha(WHITE, a)));
+        list.probe_block(mc - Vec2::splat(18.0), Vec2::splat(36.0), "medaillon");
+        if let (true, true, Some(tw)) = (chosen, on, twinkle) {
+            for (j, d) in [Vec2::new(-17.0, -13.0), Vec2::new(16.0, 11.0)].into_iter().enumerate() {
+                list.frame(ctx.atlas.frame(tw, rt * 1.3 + j as f32 * 0.5), mc + d, &Params::default());
+            }
+        }
+        text(list, main, &(k + 1).to_string(), p + Vec2::new(6.0, 4.0), 1.0, with_alpha(SOFT, 0.6 * a), Align::Left);
+        let mut y = mc.y + 22.0;
+        for line in wrap(main, &info.name, s.x - 12.0, 1.0) {
+            text(list, main, &line, Vec2::new(cx, y), 1.0, with_alpha(GOLD, a), Align::Center);
+            y += lh;
+        }
+        y += 3.0;
+        list.rect(white, Vec2::new(cx - 16.0, y), Vec2::new(32.0, 1.0), with_alpha(PURPLE, 0.7 * a));
+        y += 5.0;
+        // etiquette en bas (banque, deja joue, trop pauvre) ; la description s'arrete au-dessus
+        let tags: Vec<String> = wrap(main, &info.tag, s.x - 10.0, 1.0).into_iter().take(2).collect();
+        let tag_y = p.y + s.y - 7.0 - lh * tags.len().max(1) as f32;
+        for line in wrap(main, &info.desc, s.x - 14.0, 1.0) {
+            if y + lh > tag_y - 2.0 {
+                break;
+            }
+            text(list, main, &line, Vec2::new(cx, y), 1.0, with_alpha(SOFT, a), Align::Center);
+            y += lh;
+        }
+        for (j, tag) in tags.iter().enumerate() {
+            text(list, main, tag, Vec2::new(cx, tag_y + j as f32 * lh), 1.0, with_alpha(if on { GOLD } else { RED }, q), Align::Center);
+        }
+    }
+}
+
+/// Fete (gain) ou tristesse (perte) apres un resultat ; `a` : secondes depuis le resultat, `c` : coffre ou boule.
+pub fn draw_mood(list: &mut DrawList, ctx: &Ctx, vis: &Vis, win: bool, a: f32, c: Vec2) {
+    let view = ctx.view;
+    let rt = ctx.real_time as f32;
+    if win {
+        // fontaine de rubis des trois couleurs depuis les deux coins du bas, et etoiles partout
+        if a < 3.0 {
+            for i in 0..28u32 {
+                let side = if i % 2 == 0 { -1.0 } else { 1.0 };
+                let start = 0.6 * h(i + 900);
+                let b = a - start;
+                if b <= 0.0 {
+                    continue;
+                }
+                let o = Vec2::new(if side < 0.0 { 0.0 } else { view.x }, view.y);
+                let ang = std::f32::consts::PI * (0.3 + 0.18 * h(i + 910));
+                let v = 260.0 + 120.0 * h(i + 920);
+                let pos = o + Vec2::new(-side * ang.cos() * v * b, -ang.sin() * v * b + 260.0 * b * b);
+                // au-dessus du message du resultat seulement
+                if pos.y + 16.0 < view.y - 62.0 {
+                    let r = ctx.atlas.frame(vis.rupees[(i % 3) as usize], rt);
+                    list.frame(r, pos.round(), &Params::default().scale(Vec2::splat(2.0)));
+                }
+            }
+        }
+        if let Some(tw) = ctx.atlas.find("fx_twinkle", "0") {
+            // sur les cotes, a hauteur de la diseuse : loin des textes et des coffres
+            let side = (view.x * 0.5 - 170.0).max(24.0);
+            for i in 0..10u32 {
+                let ph = (a * 0.9 + h(i + 950)).fract();
+                let x = 12.0 + (side - 24.0) * h(i + 960);
+                let pos = Vec2::new(if i % 2 == 0 { x } else { view.x - x }, TELLER_Y - 40.0 + 70.0 * h(i + 970));
+                list.frame(ctx.atlas.frame(tw, ph * 1.2), pos.round(), &Params::default().color(with_alpha(WHITE, 1.0 - ph)));
+            }
+        }
+    } else {
+        // l'ecran s'assombrit par les bords, les rubis perdus tombent et s'eteignent
+        let k = (a / 1.2).min(1.0);
+        for (y, hgt) in [(0.0, 60.0), (view.y - 60.0, 60.0)] {
+            for j in 0..6 {
+                let al = 0.28 * k * (1.0 - j as f32 / 6.0);
+                let yy = if y == 0.0 { y + j as f32 * 10.0 } else { y + hgt - (j + 1) as f32 * 10.0 };
+                list.rect(&vis.white, Vec2::new(0.0, yy), Vec2::new(view.x, 10.0), [0.05, 0.02, 0.1, al]);
+            }
+        }
+        if a < 3.2 {
+            let r = ctx.atlas.frame(vis.rupees[2], 0.0);
+            for i in 0..7u32 {
+                let b = a - 0.15 * i as f32;
+                if b <= 0.0 {
+                    continue;
+                }
+                let x = c.x + (h(i + 980) - 0.5) * 90.0 + 6.0 * (b * 3.0 + i as f32).sin();
+                let pos = Vec2::new(x, c.y + 18.0 + 70.0 * b * b);
+                let fade = (1.0 - b / 2.2).max(0.0);
+                if fade > 0.0 && pos.y + 16.0 < view.y - 62.0 {
+                    list.frame(r, pos.round(), &Params::default().scale(Vec2::splat(2.0)).color([0.55, 0.5, 0.6, fade]));
+                }
+            }
+        }
+    }
+}
+
+/// Fond violet, la diseuse en grand et le titre ; `mood` : resultat (gain ?, secondes depuis) : elle
+/// saute de joie ou se tasse, tristounette.
+fn backdrop(list: &mut DrawList, ctx: &Ctx, vis: &Vis, title: &str, t: f32, mood: Option<(bool, f32)>) {
     let view = ctx.view;
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
@@ -141,7 +324,12 @@ fn backdrop(list: &mut DrawList, ctx: &Ctx, vis: &Vis, title: &str, t: f32) {
     let main = ctx.atlas.font("main");
     text(list, main, title, Vec2::new(view.x * 0.5, 8.0), crate::hud::title_scale(main, title, view.x, 2.0), PURPLE, Align::Center);
     let f = ctx.atlas.frame(vis.npc_fortune, ctx.real_time as f32);
-    list.frame(f, Vec2::new(view.x * 0.5, TELLER_Y), &Params::default().scale(Vec2::splat(3.0)));
+    let (off, tint) = match mood {
+        Some((true, a)) if a < 1.8 => (Vec2::new(0.0, -(9.0 * (a * 9.0).sin().abs() * (1.0 - a / 1.8)).round()), WHITE),
+        Some((false, a)) => (Vec2::new((1.5 * (a * 2.2).sin()).round(), (3.0 * (a / 0.6).min(1.0)).round()), [0.7, 0.68, 0.85, 1.0]),
+        _ => (Vec2::ZERO, WHITE),
+    };
+    list.frame(f, Vec2::new(view.x * 0.5, TELLER_Y) + off, &Params::default().scale(Vec2::splat(3.0)).color(tint));
     draw_table(list, vis, Vec2::new(view.x * 0.5, TELLER_Y + 3.0), 3.0, PURPLE);
 }
 
@@ -173,7 +361,11 @@ pub fn draw_table(list: &mut DrawList, vis: &Vis, base: Vec2, s: f32, glow: Colo
 pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake: u64, opened: Option<([u32; 3], usize)>, sel: usize, t: f32) {
     let view = ctx.view;
     let main = ctx.atlas.font("main");
-    backdrop(list, ctx, vis, lang.get("ui.fortune.chests"), t);
+    let mood = opened.filter(|_| t >= CHEST_SUSPENSE).and_then(|(m, k)| (m[k] != 1).then_some((m[k] > 1, t - CHEST_SUSPENSE)));
+    backdrop(list, ctx, vis, lang.get("ui.fortune.chests"), t, mood);
+    if let (Some((win, a)), Some((_, k))) = (mood, opened) {
+        draw_mood(list, ctx, vis, win, a, chest_centers(view)[k]);
+    }
     let rt = ctx.real_time as f32;
     text(list, main, &lang.get("ui.fortune.pick").replace("{n}", &stake.to_string()), Vec2::new(view.x * 0.5, TELLER_Y + 8.0), 1.0, WHITE, Align::Center);
     let picked = opened.map(|o| o.1);
@@ -369,10 +561,13 @@ fn burst(list: &mut DrawList, ctx: &Ctx, vis: &Vis, c: Vec2, a: f32, m: u32, see
 pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, win: bool, t: f32) {
     let view = ctx.view;
     let main = ctx.atlas.font("main");
-    backdrop(list, ctx, vis, lang.get("ui.fortune.double"), t);
+    let reveal = t > DOUBLE_GAZE;
+    backdrop(list, ctx, vis, lang.get("ui.fortune.double"), t, reveal.then_some((win, t - DOUBLE_GAZE)));
     // boule de la table (voir `draw_table`, echelle 3)
     let c = table_ball(Vec2::new(view.x * 0.5, TELLER_Y + 3.0), 3.0);
-    let reveal = t > DOUBLE_GAZE;
+    if reveal {
+        draw_mood(list, ctx, vis, win, t - DOUBLE_GAZE, c);
+    }
     let col = if !reveal { PURPLE } else if win { GOLD } else { rgb(255, 110, 110) };
     // boule : disque de pixels, eclat additif qui pulse de plus en plus vite, comme un coeur qui s'emballe
     let k = (t / DOUBLE_GAZE).min(1.0);
@@ -473,6 +668,23 @@ mod tests {
         for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
             let rects = chest_centers(v).map(chest_box);
             crate::menus::pad_touch::check("coffres", &rects, |nav, sel| input_chests(nav, v, sel, 1.0).0);
+        }
+    }
+
+    /// 1.3.1 : cartes de la diseuse en rangee (menu : 3, mises : 4) : manette, souris et doigt ; elles
+    /// tiennent dans l'ecran sans se toucher.
+    #[test]
+    fn tarot_row_pad_and_touch() {
+        for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
+            for n in [3, STAKES.len() + 1] {
+                let rects = row_rects(v, n);
+                for w in rects.windows(2) {
+                    assert!(w[0].0.x + w[0].1.x < w[1].0.x, "{v} {n}");
+                }
+                let (p, s) = rects[n - 1];
+                assert!(rects[0].0.x >= 0.0 && p.x + s.x <= v.x && p.y + s.y <= v.y && s.x >= 90.0, "{v} {n}");
+                crate::menus::pad_touch::check("diseuse", &rects, |nav, sel| input_row(nav, v, n, sel, 1.0).0);
+            }
         }
     }
 

@@ -27,7 +27,7 @@ impl Game {
         let ready = t >= menus::LEVELUP_LOCK;
         Some(match phase {
             Phase::Menu => {
-                let (mut pick, moved) = menus::input_levelup(nav, view, 3, &mut sel, t);
+                let (mut pick, moved) = fortune::input_row(nav, view, 3, &mut sel, t);
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
@@ -70,7 +70,7 @@ impl Game {
             }
             Phase::Stake => {
                 let n = fortune::STAKES.len() + 1;
-                let (mut pick, moved) = menus::input_levelup(nav, view, n, &mut sel, t);
+                let (mut pick, moved) = fortune::input_row(nav, view, n, &mut sel, t);
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
@@ -145,7 +145,24 @@ impl Game {
                         self.juice.flash([1.0, 0.9, 0.5, 0.5], 0.5);
                     } else if !even {
                         self.sfx(ctx, if matches!(phase, Phase::Double { .. }) { "pot_break" } else { "error" });
+                        // 1.3.1 : chute descendante, plus triste
+                        self.sfx_p(ctx, "fortune_lose", 0.5, 0.9);
                         self.juice.flash([1.0, 0.3, 0.3, 0.35], 0.3);
+                    }
+                }
+                // 1.3.1 : gain : pluie de rubis qui tintent, puis le carillon du secret
+                let won = match phase {
+                    Phase::Double { win } => win,
+                    Phase::Opened { mults, pick, .. } => mults[pick] > 1,
+                    _ => false,
+                };
+                if won {
+                    let at = |d: f32| t >= wait + d && t - dt < wait + d;
+                    if [0.35, 0.5, 0.65, 0.8, 0.95].into_iter().any(at) {
+                        self.sfx_p(ctx, "rupee", 0.35, 1.0 + 0.1 * ((t - wait) * 7.0).floor().rem_euclid(4.0));
+                    }
+                    if at(1.1) {
+                        self.sfx_p(ctx, "fortune_secret", 0.45, 1.0);
                     }
                 }
                 if t >= lock && (nav.confirm || nav.click || nav.back || self.opts.demo) {
@@ -233,17 +250,12 @@ impl Game {
     }
 
     /// Marchand : six armes au hasard, ni evoluees, ni verrouillees, ni deja portees (le meme tirage a
-    /// chaque visite de la partie, et dans son replay).
+    /// chaque visite de la partie, et dans son replay ; 1.3.1 : different a chaque partie, `merchant_salt`).
     pub(super) fn roll_merchant(&mut self) {
         let c = &self.world.content;
         let w = &self.world;
-        let mut pool: Vec<u16> = (0..c.weapons.len() as u16).filter(|&i| !c.weapons[i as usize].evolved && !w.locked_weapons.contains(&i) && !w.weapons.iter().any(|s| s.id == i)).collect();
-        let mut rng = Rng::new(self.opts.seed ^ 0x3e7c_4a11);
-        let mut out = Vec::new();
-        while out.len() < crate::merchant::OFFERS && !pool.is_empty() {
-            out.push(pool.swap_remove(rng.below(pool.len() as u32) as usize));
-        }
-        self.merchant_offer = out;
+        let pool: Vec<u16> = (0..c.weapons.len() as u16).filter(|&i| !c.weapons[i as usize].evolved && !w.locked_weapons.contains(&i) && !w.weapons.iter().any(|s| s.id == i)).collect();
+        self.merchant_offer = crate::merchant::pick(pool, self.opts.seed ^ 0x3e7c_4a11 ^ self.merchant_salt);
     }
 
     /// Emplacement de l'arme de depart du personnage (la premiere a defaut).
@@ -380,11 +392,13 @@ impl Game {
         match phase {
             Phase::Menu => {
                 let infos = fortune::menu_infos(vis, lang, self.fortune_played, self.run_bank_if_won());
-                menus::draw_cards(list, ctx, vis, lang, head, &infos, sel, t);
+                let on = [!self.fortune_played[0], !self.fortune_played[1], true];
+                fortune::draw_row(list, ctx, vis, head.0, head.1, &infos, &on, sel, t);
             }
             Phase::Stake => {
                 let infos = fortune::stake_infos(vis, lang, self.profile.rupees);
-                menus::draw_cards(list, ctx, vis, lang, (lang.get("ui.fortune.chests"), lang.get("ui.fortune.stake_sub"), fortune::PURPLE), &infos, sel, t);
+                let on: Vec<bool> = infos.iter().enumerate().map(|(k, i)| k >= fortune::STAKES.len() || i.is_new).collect();
+                fortune::draw_row(list, ctx, vis, lang.get("ui.fortune.chests"), lang.get("ui.fortune.stake_sub"), &infos, &on, sel, t);
             }
             Phase::Chests { stake } => fortune::draw_chests(list, ctx, vis, lang, *stake, None, sel, t),
             Phase::Opened { stake, mults, pick } => fortune::draw_chests(list, ctx, vis, lang, *stake, Some((*mults, *pick)), sel, t),

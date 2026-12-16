@@ -51,6 +51,11 @@ impl Layout {
             .min_by(|a, b| (p.distance(a.0 .0) - a.0 .1).total_cmp(&(p.distance(b.0 .0) - b.0 .1)))
             .map(|(_, b)| b)
     }
+
+    /// Bouton sous le doigt ; galerie : seulement Retour (place de Pause) et Esquive.
+    pub fn button_in(&self, p: Vec2, gallery: bool) -> Option<Button> {
+        self.button_at(p).filter(|b| !gallery || matches!(b, Button::Pause | Button::Dash))
+    }
 }
 
 /// Joystick : doigt qui le tient et centre (pixels d'interface).
@@ -65,6 +70,9 @@ pub struct Touch {
     toggle: bool,
     /// Zoom touche : lu (et remis a faux) par le jeu.
     pub zoom: bool,
+    /// 1.3.1, galerie : Retour (bouton du coin) et appui a droite (ouvrir la fiche du socle), lus par le jeu.
+    pub back: bool,
+    pub tap: bool,
     /// Dernieres commandes venues de l'ecran tactile : on dessine les boutons.
     pub active: bool,
 }
@@ -79,9 +87,10 @@ pub struct Sticks {
 
 impl Touch {
     /// Une fois par image : doigts poses -> joysticks et boutons. Renvoie vrai si Pause vient d'etre touche.
-    pub fn update(&mut self, input: &Input, view: Vec2, scale: f32, playing: bool) -> bool {
+    /// `gallery` : galerie (joystick, Esquive, Retour ; un appui a droite ouvre la fiche, sans Mode ni Zoom).
+    pub fn update(&mut self, input: &Input, view: Vec2, scale: f32, playing: bool, gallery: bool) -> bool {
         self.active = input.last_device == Device::Touch;
-        if !playing {
+        if !playing && !gallery {
             *self = Touch { active: self.active, ..Touch::default() };
             return false;
         }
@@ -89,7 +98,9 @@ impl Touch {
         let mut pause = false;
         for &(id, start) in input.touch_started() {
             let p = start / scale;
-            match l.button_at(p) {
+            match l.button_in(p, gallery) {
+                Some(Button::Pause) if gallery => self.back = true,
+                None if gallery && p.x >= view.x * 0.5 => self.tap = true,
                 Some(Button::Pause) => pause = true,
                 Some(Button::Zoom) => self.zoom = true,
                 Some(Button::Dash) => self.dash = true,
@@ -135,7 +146,7 @@ impl Touch {
     }
 
     /// Boutons et joysticks, discrets (le jeu reste lisible dessous).
-    pub fn draw(&self, list: &mut DrawList, ctx: &Ctx, lang: &Lang, auto: bool) {
+    pub fn draw(&self, list: &mut DrawList, ctx: &Ctx, lang: &Lang, auto: bool, gallery: bool) {
         if !self.active {
             return;
         }
@@ -156,6 +167,19 @@ impl Touch {
             text(list, main, label, Vec2::new(c.x, crate::hud::mid_y(main, c.y - r, r * 2.0, 1.0)), 1.0, with_alpha(WHITE, 0.85), Align::Center);
         } else {
             arrow(list, white, c, with_alpha(WHITE, 0.85));
+        }
+        // galerie : Retour (fleche vers la gauche) a la place de Pause, ni Mode ni Zoom
+        if gallery {
+            let (c, r) = l.pause;
+            disc(list, white, c, r, [0.0, 0.0, 0.0, 0.3]);
+            ring(list, white, c, r, with_alpha(WHITE, 0.55));
+            for i in 0..5 {
+                let h = 1.0 + i as f32 * 2.0;
+                list.rect(white, (c + Vec2::new(-4.0 + i as f32, -h * 0.5)).round(), Vec2::new(1.0, h), with_alpha(WHITE, 0.85));
+            }
+            list.rect(white, (c + Vec2::new(0.0, -1.0)).round(), Vec2::new(5.0, 2.0), with_alpha(WHITE, 0.85));
+            self.draw_sticks(list, white, input, scale);
+            return;
         }
         // mode d'attaque
         let (c, r) = l.mode;
@@ -178,7 +202,11 @@ impl Touch {
         for k in 0..3 {
             list.rect(white, (c + Vec2::splat(2.0 + k as f32)).round(), Vec2::splat(2.0), with_alpha(WHITE, 0.85));
         }
-        // joysticks poses : socle et bouton sous le pouce
+        self.draw_sticks(list, white, input, scale);
+    }
+
+    /// Joysticks poses : socle et bouton sous le pouce.
+    fn draw_sticks(&self, list: &mut DrawList, white: &assetkit::meta::Frame, input: &Input, scale: f32) {
         for s in [self.mv, self.aim] {
             let Some((id, o)) = s else { continue };
             let Some(t) = input.touches.iter().find(|t| t.id == id) else { continue };
@@ -244,6 +272,17 @@ mod tests {
         assert_eq!(l.button_at(Vec2::new(100.0, 200.0)), None);
     }
 
+    /// 1.3.1 : galerie : Retour et Esquive repondent, Zoom et Mode (caches) non ; en partie, tous.
+    #[test]
+    fn gallery_buttons() {
+        let l = layout(Vec2::new(640.0, 360.0));
+        for (c, b) in [(l.pause.0, Button::Pause), (l.dash.0, Button::Dash), (l.zoom.0, Button::Zoom), (l.mode.0, Button::Mode)] {
+            assert_eq!(l.button_in(c, false), Some(b));
+            let shown = matches!(b, Button::Pause | Button::Dash);
+            assert_eq!(l.button_in(c, true), shown.then_some(b));
+        }
+    }
+
     /// Le socle du joystick reste ou le doigt s'est pose, meme quand le doigt va plus loin que son rayon ;
     /// doigt leve : plus de joystick.
     #[test]
@@ -253,11 +292,11 @@ mod tests {
         let mut input = Input::new();
         input.touches.push(engine::input::TouchPt { id: 1, start: o, pos: o + Vec2::new(STICK_R * 3.0, 0.0) });
         let mut t = Touch { mv: Some((1, o)), ..Touch::default() };
-        t.update(&input, view, 1.0, true);
+        t.update(&input, view, 1.0, true, false);
         assert_eq!(t.mv, Some((1, o)));
         assert_eq!(t.read(&input, 1.0).mv, Vec2::X);
         input.touches.clear();
-        t.update(&input, view, 1.0, true);
+        t.update(&input, view, 1.0, true, false);
         assert_eq!(t.mv, None);
     }
 }

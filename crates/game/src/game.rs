@@ -99,6 +99,10 @@ pub const SIM_HALF: Vec2 = Vec2::new(320.0, 180.0);
 const ENEMY_FADE: f32 = 18.0;
 /// Duree de l'ecran de resurrection (la partie est en pause pendant ce temps, hors coop).
 const REVIVE_FX: f32 = 2.0;
+/// 1.3.1 : duree (s reelles) de l'animation d'un champion vaincu avant son menu (ralenti `Moment::Reward`).
+const REWARD_FX: f32 = 0.8;
+/// Pas de simulation (pendant le ralenti) avant le menu du champion : environ `REWARD_FX` en temps reel.
+const REWARD_TICKS: u64 = 17;
 
 /// Points de reprise de la partie en cours (profil enregistre comme si elle etait abandonnee) la ou
 /// le jeu peut etre ferme sans prevenir : navigateur, Android.
@@ -362,6 +366,8 @@ pub struct Game {
     links: Links,
     /// Temps des animations de l'ecran titre (s).
     menu_t: f32,
+    /// --uicheck en cours : pas de curseur de souris
+    hide_cursor: bool,
     /// 1.2.3 : personnage montre dans l'ecran des personnages (page, choix) et l'instant ou on y est arrive.
     char_turn: (usize, usize, f32),
     /// 1.3.0 : onglet Palmares : Legendes d'Hyrule (records des stages) plutot que le Defi du jour.
@@ -427,6 +433,10 @@ pub struct Game {
     fig_ask: Option<usize>,
     /// Ecran de resurrection : (temps ecoule, fee ou allie, texte) ; voir `draw_revive`.
     revive_fx: Option<(f32, bool, String)>,
+    /// 1.3.1 : champion vaincu (position du cadavre, temps reel ecoule) : ralenti, lumiere, puis le menu
+    reward_fx: Option<(Vec2, f32, u64)>,
+    /// 1.3.1 : tirage du marchand propre a chaque partie (la graine de la partie solo ne change pas)
+    merchant_salt: u64,
     /// Demi-taille visible des sprites de tirs ennemis (zone de contact, voir `World::shot_hit`).
     shot_hit: Vec<f32>,
     /// Classement en ligne (requetes en arriere-plan).
@@ -437,6 +447,8 @@ pub struct Game {
     cloud_checked: Option<usize>,
     cloud_id: String,
     cloud_retry: f64,
+    /// Profil envoye a la sauvegarde en ligne (code, rubis) : `dirty` reste si le profil a change depuis
+    cloud_sent: Option<(String, u64)>,
     /// Score de la derniere partie et record du stage battu.
     last_score: Option<(u64, bool)>,
     /// Detail du dernier score (bilan de fin de partie).
@@ -641,6 +653,7 @@ impl Game {
             prop_buf: Vec::new(),
             links: Links::load(&ctx.root),
             menu_t: 0.0,
+            hide_cursor: false,
             char_turn: (0, 0, 0.0),
             legends_on: false,
             updater,
@@ -677,12 +690,15 @@ impl Game {
             beast_bought: f64::MIN,
             fig_ask: None,
             revive_fx: None,
+            reward_fx: None,
+            merchant_salt: 0,
             shot_hit: Vec::new(),
             online: Online::default(),
             cloud_code: None,
             cloud_checked: None,
             cloud_id: String::new(),
             cloud_retry: 0.0,
+            cloud_sent: None,
             last_score: None,
             last_parts: None,
             slots: Vec::new(),
@@ -818,7 +834,8 @@ impl Game {
             }
             // reliques gagnees en partie, montrees dans la pause
             Some("pause_relics") => {
-                g.run_relics = g.meta.relics.iter().take(6).map(|r| r.id.clone()).collect();
+                // deux reliques a malus (en rouge) parmi elles
+                g.run_relics = g.meta.relics.iter().take(4).map(|r| r.id.clone()).chain(["red_mail".into(), "golden_sword".into()]).collect();
                 State::Paused { sel: 1 }
             }
             Some("options") => State::Options { sel: 1, from_title: false },
@@ -987,6 +1004,10 @@ impl Game {
             Some("fortune") => State::Fortune { phase: crate::fortune::Phase::Menu, sel: 0, t: 0.0 },
             Some("chests") => State::Fortune { phase: crate::fortune::Phase::Opened { stake: 500, mults: [1, 3, 0], pick: 1 }, sel: 1, t: 0.0 },
             Some("double") => State::Fortune { phase: crate::fortune::Phase::Double { win: true }, sel: 0, t: 0.0 },
+            // 1.3.1 : perte aux coffres et au quitte ou double, choix de la mise (captures)
+            Some("chests_lose") => State::Fortune { phase: crate::fortune::Phase::Opened { stake: 500, mults: [1, 3, 0], pick: 2 }, sel: 2, t: 0.0 },
+            Some("double_lose") => State::Fortune { phase: crate::fortune::Phase::Double { win: false }, sel: 0, t: 0.0 },
+            Some("stake") => State::Fortune { phase: crate::fortune::Phase::Stake, sel: 1, t: 0.0 },
             Some("witch") => {
                 g.world.player.rupees = 260;
                 g.witch_offer = crate::witch::roll(&mut g.rng, 1.0, 1.0, 200.0);
@@ -999,10 +1020,14 @@ impl Game {
                 State::Playing
             }
             // butin de champion avec au moins une relique (captures)
-            Some("reward") => {
+            Some("reward" | "reward_malus") => {
                 let mut offers = reward::roll(&g.world, &g.meta, &g.profile, &[], &mut g.rng);
                 if !offers.iter().any(|o| matches!(o, Reward::Relic(_))) && !g.meta.relics.is_empty() {
                     offers[0] = Reward::Relic(0);
+                }
+                // --menu reward_malus : une relique a malus (en rouge)
+                if let (Some("reward_malus"), Some(k)) = (g.opts.menu.as_deref(), g.meta.relics.iter().position(|r| r.id == "golden_sword")) {
+                    offers[0] = Reward::Relic(k);
                 }
                 State::Reward { offers, sel: 1, t: 1.0 }
             }
@@ -1350,7 +1375,10 @@ impl Game {
     /// relecture au lancement (et au changement de joueur). Deux appareils joues en meme temps : le
     /// serveur refuse l'envoi parti d'une version depassee, les deux progressions sont reunies et renvoyees.
     fn cloud_frame(&mut self, ctx: &mut Ctx) {
-        if self.opts.demo || self.opts.scripted || self.opts.bench.is_some() || self.run_open {
+        // ASTP_CLOUD_TEST : tests de la sauvegarde en ligne pilotes par --script (deux dossiers = deux appareils)
+        static CLOUD_TEST: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let test = *CLOUD_TEST.get_or_init(|| std::env::var_os("ASTP_CLOUD_TEST").is_some());
+        if self.opts.demo || (self.opts.scripted && !test) || self.opts.bench.is_some() || self.run_open {
             return;
         }
         if let Some((op, r)) = self.online.take_cloud() {
@@ -1361,7 +1389,16 @@ impl Game {
             return;
         }
         if c.dirty {
-            self.cloud_send(CloudOp::Push { base: c.rev }, &c.id, &c.key, Some(self.profile.export_code()));
+            let code = self.profile.export_code();
+            if self.cloud_send(CloudOp::Push { base: c.rev }, &c.id, &c.key, Some(code.clone())) {
+                // garde sur le disque ce qui part : jeu ferme avant la reponse, le prochain lancement le reconnait
+                let rupees = self.profile.rupees;
+                if let Some(c) = &mut self.profile.cloud {
+                    c.sent = Some((profiles::code_hash(&code), rupees));
+                }
+                self.profile.save_synced(&ctx.root);
+                self.cloud_sent = Some((code, rupees));
+            }
         } else if self.cloud_checked != Some(self.profile.slot) {
             self.cloud_checked = Some(self.profile.slot);
             self.cloud_send(CloudOp::Fetch, &c.id, &c.key, None);
@@ -1373,9 +1410,9 @@ impl Game {
         let mine = self.profile.cloud.as_ref().is_some_and(|c| c.id == self.cloud_id);
         match (op, r) {
             (CloudOp::Create, Ok(rep)) => {
-                self.profile.cloud = Some(profiles::CloudLink { id: rep.id, key: rep.key, rev: rep.rev, dirty: false });
+                self.profile.cloud = Some(profiles::CloudLink { id: rep.id, key: rep.key, rev: rep.rev, dirty: false, rupees: Some(self.profile.rupees), sent: None });
                 self.cloud_checked = Some(self.profile.slot);
-                self.profile.save(&ctx.root);
+                self.profile.save_synced(&ctx.root);
                 self.sfx(ctx, "relic");
                 self.toast("ui.cloud.enabled");
             }
@@ -1383,7 +1420,7 @@ impl Game {
                 Some(mut p) => {
                     // l'ancien joueur reste a cote, au cas ou
                     let _ = storage::write(&ctx.root, &format!("profile_{}.before_link.ron", self.profile.slot + 1), &self.profile.to_text());
-                    p.cloud = Some(profiles::CloudLink { id: rep.id, key: rep.key, rev: rep.rev, dirty: false });
+                    p.cloud = Some(profiles::CloudLink { id: rep.id, key: rep.key, rev: rep.rev, dirty: false, rupees: Some(p.rupees), sent: None });
                     if self.adopt_profile(ctx, p) {
                         self.cloud_checked = Some(self.profile.slot);
                         self.sfx(ctx, "relic");
@@ -1398,29 +1435,45 @@ impl Game {
             (CloudOp::Push { .. }, Ok(rep)) if mine && rep.error.is_some() => {
                 // un autre appareil a envoye entre-temps : rien n'est ecrase, les deux sont reunies puis
                 // renvoyees (reste `dirty`) sur la version du serveur
-                if let Some(o) = Profile::import_code(&rep.data) {
-                    self.profile.merge(&o);
+                let theirs = Profile::import_code(&rep.data);
+                if let Some(o) = &theirs {
+                    self.profile.merge_server(o, &rep.data);
                     chars::apply_skins(&mut self.content, &self.profile, &self.meta);
                     self.toast("ui.cloud.merged");
                 }
+                // deja identique au serveur (notre envoi sans reponse) : rien a renvoyer
+                let same = self.profile.export_code() == rep.data;
                 if let Some(c) = &mut self.profile.cloud {
                     c.rev = rep.rev;
+                    c.sent = None;
+                    c.dirty = !same;
+                    // base commune desormais : la version du serveur
+                    c.rupees = theirs.map(|o| o.rupees).or(c.rupees);
                 }
-                self.profile.save(&ctx.root);
+                if same {
+                    self.profile.save_synced(&ctx.root);
+                } else {
+                    self.profile.save(&ctx.root);
+                }
             }
             (CloudOp::Push { .. }, Ok(rep)) if mine => {
+                // change pendant l'envoi (achat...) : reste a envoyer
+                let sent = self.cloud_sent.take();
+                let same = sent.as_ref().is_some_and(|s| s.0 == self.profile.export_code());
                 if let Some(c) = &mut self.profile.cloud {
                     c.rev = rep.rev;
-                    c.dirty = false;
+                    c.sent = None;
+                    c.dirty = !same;
+                    c.rupees = sent.map(|s| s.1).or(c.rupees);
                 }
-                self.profile.save(&ctx.root);
+                self.profile.save_synced(&ctx.root);
             }
             (CloudOp::Fetch, Ok(rep)) if mine => {
                 // plus recente sur le serveur (jouee sur un autre appareil) et rien a envoyer ici
                 let c = self.profile.cloud.clone().unwrap_or_default();
                 if rep.rev > c.rev && !c.dirty {
                     if let Some(mut p) = Profile::import_code(&rep.data) {
-                        p.cloud = Some(profiles::CloudLink { rev: rep.rev, ..c });
+                        p.cloud = Some(profiles::CloudLink { rev: rep.rev, rupees: Some(p.rupees), ..c });
                         if self.adopt_profile(ctx, p) {
                             self.toast("ui.cloud.synced");
                         }
@@ -1798,6 +1851,11 @@ impl Game {
     }
 
     /// Replay : saut en cours (+/- 30 s, clic sur la barre).
+    /// Replay d'une version precedente (SAME_SIM) : reliques avec leurs valeurs d'alors (`reward::apply`).
+    fn old_replay(&self) -> bool {
+        self.watch.as_ref().is_some_and(|w| w.rep.version != crate::title::VERSION)
+    }
+
     fn seeking(&self) -> bool {
         self.watch.as_ref().is_some_and(|w| w.seek.is_some())
     }
@@ -1855,6 +1913,8 @@ impl Game {
             locked: self.world.locked_weapons.clone(),
             view: [self.rec_view.x, self.rec_view.y],
             fixed_zones: self.world.fixed_zones,
+            reward_wait: if self.coop_run() { 0 } else { REWARD_TICKS },
+            merchant_salt: self.merchant_salt,
             relics: self.active_relics().iter().map(|r| r.id.clone()).collect(),
             fallback: self.fallback,
             god: self.opts.god,
@@ -2074,6 +2134,13 @@ impl Game {
         self.run_relics.clear();
         self.run_new_weapons.clear();
         self.witch_offer.clear();
+        self.reward_fx = None;
+        // marchand : d'autres armes a chaque partie ; defi du jour : le meme pour tous ; replay : le sien
+        self.merchant_salt = match &self.watch {
+            Some(w) => w.rep.merchant_salt,
+            None if self.daily.is_some() || self.coop.is_some() => 0,
+            None => web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 | 1),
+        };
         self.fortune_played = [false; 2];
         // Avis de recherche : rubis en plus pour toute la partie (la diseuse multiplie ensuite)
         self.run_bank_mult = if self.daily.is_none() && self.profile.wanted.contains(&self.opts.character) { chars::WANTED_BANK } else { 1.0 };
@@ -2689,6 +2756,15 @@ impl Game {
                 }
                 Event::EncounterWon { pos } => {
                     self.sfx(ctx, "encounter_won");
+                    // menu au pas ou il s'ouvrait a l'enregistrement (replay) ; coop : aussitot (pas de ralenti)
+                    let wait = match &self.watch {
+                        Some(w) => w.rep.reward_wait,
+                        None if self.coop_run() => 0,
+                        None => REWARD_TICKS,
+                    };
+                    self.reward_fx = Some((pos, 0.0, self.world.ticks + wait));
+                    self.sfx_p(ctx, "reward_rise", 0.45, 1.0);
+                    self.director.request(Moment::Reward);
                     let s = self.lang.get("ui.encounter_won").to_string();
                     self.hud.banner(&s, CHAMPION, 2.6);
                     self.juice.ring(pos - Vec2::new(0.0, 10.0), 4.0, 70.0, 0.55, CHAMPION);
@@ -2898,7 +2974,8 @@ impl Game {
             while self.world.pending_rewards > 0 {
                 self.world.pending_rewards -= 1;
                 let o = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, &mut self.run_rng);
-                if let Some(id) = reward::apply(&mut self.world, &self.meta, o[0]) {
+                let old = self.old_replay();
+                if let Some(id) = reward::apply(&mut self.world, &self.meta, o[0], old) {
                     self.run_relics.push(id);
                     self.hud.relics = self.relic_icons(&ctx.atlas);
                 }
@@ -2928,7 +3005,8 @@ impl Game {
             ctx.audio.duck_music(0.45, 0.2);
             return true;
         }
-        if self.world.pending_rewards > 0 {
+        // champion vaincu : le menu attend la fin du ralenti (pas en coop : le temps n'y ralentit pas)
+        if self.world.pending_rewards > 0 && self.reward_fx.is_none_or(|f| self.world.ticks >= f.2) {
             let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, &mut self.run_rng);
             self.state = State::Reward { offers, sel: 0, t: 0.0 };
             ctx.audio.duck_music(0.45, 0.2);
@@ -3776,7 +3854,7 @@ impl Game {
                     Some(p) => p,
                     None => {
                         let p = Profile::fresh(active, profiles::DEFAULT_NAME, 0);
-                        p.save(&root);
+                        p.save_synced(&root);
                         p
                     }
                 };
@@ -3843,7 +3921,9 @@ impl Game {
             let _ = self.update_records(ctx, nav, records::TAB_GALLERY, wing, false);
             return State::Gallery { wing, from_title };
         }
-        if nav.back || self.gallery.is_none() {
+        let touch_back = std::mem::take(&mut self.touch.back);
+        let tap = std::mem::take(&mut self.touch.tap);
+        if nav.back || touch_back || self.gallery.is_none() {
             self.gallery = None;
             self.sfx(ctx, "confirm");
             let id = self.menu_music();
@@ -3861,11 +3941,13 @@ impl Game {
         let Some(room) = self.gallery.as_mut() else { return State::Gallery { wing, from_title } };
         let cry = gallery::cry(&self.content, &self.profile, room);
         let near = room.near();
-        let card = if nav.confirm { near.and_then(|e| gallery::card_of(&self.content, &self.profile, room, e)) } else { None };
+        // tactile : un appui sur la moitie droite vaut A
+        let confirm = nav.confirm || tap;
+        let card = if confirm { near.and_then(|e| gallery::card_of(&self.content, &self.profile, room, e)) } else { None };
         if let Some(s) = cry {
             self.sfx_p(ctx, s, 0.5, 1.0);
         }
-        if nav.confirm {
+        if confirm {
             match card {
                 Some((records::TAB_BESTIARY, k)) => {
                     self.beast = Some((k, ctx.real_time));
@@ -3954,7 +4036,7 @@ impl Game {
             NamePurpose::Create(k) => {
                 self.profile.save(&root);
                 let p = Profile::fresh(k, &name, self.free_avatar(k));
-                p.save(&root);
+                p.save_synced(&root);
                 self.profile = p;
                 profiles::set_active(&root, k);
                 chars::apply_skins(&mut self.content, &self.profile, &self.meta);
@@ -5046,7 +5128,8 @@ impl Game {
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);
         self.online.set_me(&self.profile.name);
-        let touch_pause = self.touch.update(&ctx.input, view, ctx.scale as f32, matches!(self.state, State::Playing));
+        let in_gallery = matches!(self.state, State::Gallery { .. }) && self.beast.is_none() && self.card.is_none();
+        let touch_pause = self.touch.update(&ctx.input, view, ctx.scale as f32, matches!(self.state, State::Playing), in_gallery);
         let pause = ctx.input.action_pressed(&self.bindings, "pause") || touch_pause;
         self.poll_publish(ctx);
         self.poll_daily(ctx);
@@ -5820,7 +5903,8 @@ impl Game {
                 match pick {
                     Some(k) => {
                         self.rec_act(Act::Reward { r: offers[k] });
-                        if let Some(id) = reward::apply(&mut self.world, &self.meta, offers[k]) {
+                        let old = self.old_replay();
+                        if let Some(id) = reward::apply(&mut self.world, &self.meta, offers[k], old) {
                             self.run_relics.push(id);
                             self.hud.relics = self.relic_icons(&ctx.atlas);
                         }
@@ -7418,7 +7502,7 @@ impl Game {
             State::Playing => {
                 match (&self.watch, &self.watch_back) {
                     (Some(w), Some(b)) => crate::replayui::draw(list, ctx, lang, white, w, &b.name),
-                    _ => self.touch.draw(list, ctx, lang, self.world.player.auto_attack),
+                    _ => self.touch.draw(list, ctx, lang, self.world.player.auto_attack, false),
                 }
                 let p = &self.world.player;
                 if p.alive && p.hp < p.max_hp * 0.3 {
@@ -7463,8 +7547,7 @@ impl Game {
     /// joue au clavier ou a la manette.
     fn draw_cursor(&self, ctx: &Ctx, list: &mut DrawList) {
         let i = &ctx.input;
-        // --uicheck : la vraie souris passant sur la fenetre ne doit pas compter comme une image sur les textes
-        if i.last_device != Device::Mouse || !i.mouse_inside || !i.focused || self.opts.uicheck {
+        if i.last_device != Device::Mouse || !i.mouse_inside || !i.focused || self.hide_cursor {
             return;
         }
         let m = ctx.mouse_ui().round();
@@ -7474,6 +7557,38 @@ impl Game {
         // ombre puis epee
         list.frame(f, m + Vec2::new(1.0, 1.0), &Params::default().color([0.0, 0.0, 0.0, 0.45]));
         list.frame(f, m, &Params::default());
+    }
+
+    /// Champion vaincu : colonne de lumiere sur le cadavre, etincelles qui tournent en montant, anneau qui
+    /// se resserre (meme hors champ : rien a l'ecran ne la montre alors).
+    fn draw_reward_fx(&self, list: &mut DrawList) {
+        let Some((pos, t, _)) = self.reward_fx else { return };
+        let white = &self.vis.white;
+        let u = (t / REWARD_FX).clamp(0.0, 1.0);
+        // monte vite, tient, puis s'efface juste avant le menu
+        let a = (u / 0.15).min(1.0) * (1.0 - ((u - 0.75) / 0.25).clamp(0.0, 1.0));
+        list.set(Space::World, Blend::Add);
+        let h = 120.0 * (u / 0.25).min(1.0);
+        for (w, k) in [(18.0f32, 0.18), (10.0, 0.3), (4.0, 0.6)] {
+            list.rect(white, (pos - Vec2::new(w * 0.5, h)).round(), Vec2::new(w, h), with_alpha(CHAMPION, k * a));
+        }
+        // anneau qui se resserre sur le cadavre
+        let r = 48.0 * (1.0 - u) + 6.0;
+        for s in 0..16 {
+            let ang = s as f32 / 16.0 * std::f32::consts::TAU + t * 2.0;
+            let q = pos + Vec2::new(ang.cos() * r, ang.sin() * r * 0.5);
+            list.rect(white, (q - Vec2::splat(1.5)).round(), Vec2::splat(3.0), with_alpha(CHAMPION, 0.8 * a));
+        }
+        // etincelles en spirale qui montent le long de la colonne
+        for s in 0..8 {
+            let k = s as f32 / 8.0;
+            let v = (u * 1.6 + k).fract();
+            let ang = k * std::f32::consts::TAU + t * 6.0;
+            let q = pos + Vec2::new(ang.cos() * (14.0 - 8.0 * v), -v * 90.0 + ang.sin() * 4.0);
+            list.rect(white, (q - Vec2::splat(1.5)).round(), Vec2::splat(3.0), with_alpha(WHITE, 0.95 * a * (1.0 - v)));
+            list.rect(white, (q - Vec2::splat(3.0)).round(), Vec2::splat(6.0), with_alpha(CHAMPION, 0.35 * a * (1.0 - v)));
+        }
+        list.set(Space::World, Blend::Alpha);
     }
 
     fn draw_scene(&mut self, ctx: &Ctx, alpha: f32, list: &mut DrawList) -> Frame {
@@ -7552,6 +7667,10 @@ impl Game {
                     if let Some(room) = &self.gallery {
                         let left = self.content.characters.get("link").is_some_and(|d| d.side_faces_left);
                         gallery::draw(list, ctx, room, &self.content, &self.meta, &self.vis, &self.profile, &self.lang, left, self.menu_t);
+                    }
+                    // tactile : joystick, Esquive et Retour (1.3.1 : on restait bloque dans la galerie)
+                    if self.beast.is_none() && self.card.is_none() {
+                        self.touch.draw(list, ctx, &self.lang, false, true);
                     }
                     if let Some((k, t0)) = self.beast {
                         self.draw_beast(ctx, list, k, (ctx.real_time - t0) as f32);
@@ -7650,6 +7769,7 @@ impl Game {
         self.world.projectiles.truncate(own.0);
         self.world.zones.truncate(own.1);
         self.juice.draw_over(list, &ctx.atlas, &self.vis.white);
+        self.draw_reward_fx(list);
         self.draw_stage_fx(ctx, alpha, list, cam_shaken);
         self.juice.draw_numbers(list, &ctx.atlas);
         self.draw_ally_tags(ctx, list, cam_shaken, alpha);
@@ -7715,6 +7835,8 @@ impl GameTrait for Game {
         }
         if self.opts.uicheck {
             self.opts.uicheck = false;
+            // la vraie souris passant sur la fenetre ne doit pas compter comme une image sur les textes
+            self.hide_cursor = true;
             self.ui_check(ctx);
             ctx.quit();
             return;
@@ -7735,6 +7857,16 @@ impl GameTrait for Game {
         self.star_frame(ctx, dt);
         self.title_ambience(ctx);
         self.update_zoom(ctx, dt);
+        // scintillement quand la colonne de lumiere est montee
+        if self.reward_fx.is_some_and(|f| f.1 < 0.3 && f.1 + dt >= 0.3) {
+            self.sfx_p(ctx, "reward_twinkle", 0.4, 1.0);
+        }
+        if let Some(fx) = &mut self.reward_fx {
+            fx.1 += dt;
+            if fx.1 >= REWARD_FX && self.world.ticks >= fx.2 {
+                self.reward_fx = None;
+            }
+        }
         if let Some(fx) = &mut self.revive_fx {
             fx.0 += dt;
             if fx.0 >= REVIVE_FX || !matches!(self.state, State::Playing | State::Paused { .. }) {

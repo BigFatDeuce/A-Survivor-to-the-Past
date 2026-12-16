@@ -186,6 +186,8 @@
         "npc_leave":     ["magic_powder_1"],
         "potion_drink":  ["magic_meter_1"],
         "fortune_win":   ["item_get_3"],
+        "fortune_lose":  ["fall"],
+        "fortune_secret": ["secret"],
         "arrive_twinkle": ["magic_powder_1"],
         "arrive_fairy":   ["fairy"],
         "arrive_burst":   ["warp"],
@@ -281,6 +283,9 @@
         "encounter_won": ["item_get_3"],
         "encounter_fled": ["menu_close"],
         "reward":        ["item_get_2"],
+        // 1.3.1 : animation du champion vaincu (energie qui monte, puis scintillement), joues bas
+        "reward_rise":    ["spin_energy"],
+        "reward_twinkle": ["magic_powder_1"],
         // 0.6 : tirs et annonces propres a un ennemi (cle « shot.<ennemi> » / « windup.<ennemi> »,
         // sinon « enemy_shot » / « windup »)
         "shot.agahnim":    ["agahnim_shoot"],

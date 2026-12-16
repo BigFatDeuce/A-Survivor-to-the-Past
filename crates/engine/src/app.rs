@@ -516,6 +516,10 @@ impl<G: Game> ApplicationHandler for Runner<G> {
                 };
                 s.ctx.input.wheel_event(n);
             }
+            // Android : stick droit, envoye par la copie de winit de make_apk.py en doigt d'identifiant u64::MAX
+            WindowEvent::Touch(t) if cfg!(target_os = "android") && t.id == u64::MAX => {
+                s.ctx.input.native_right_stick(t.location.x as f32, t.location.y as f32);
+            }
             // Android : winit transmet le stick gauche d'une manette comme un doigt dont la position est la
             // valeur des axes (-1 a 1) ; un vrai doigt n'est jamais a moins d'un pixel du coin
             WindowEvent::Touch(t)

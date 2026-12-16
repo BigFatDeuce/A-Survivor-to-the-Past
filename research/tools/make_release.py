@@ -173,6 +173,8 @@ left_analog_up = up
 left_analog_down = down
 left_analog_left = left
 left_analog_right = right
+right_analog_up = home
+right_analog_down = end
 """
 
 # Lanceur PortMaster : runtime Westonpack (Weston + Xwayland + EGL GLES de Crusty), wgpu en OpenGL ES.

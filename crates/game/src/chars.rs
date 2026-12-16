@@ -809,8 +809,8 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
         .stats
         .iter()
         .map(|&(s, v)| {
-            // une recharge plus courte est un avantage : vert pour les avantages, rouge pour les defauts
-            let good = if matches!(s, Stat::Cooldown | Stat::DashCooldown) { v < 0.0 } else { v > 0.0 };
+            // vert pour les avantages, rouge pour les defauts
+            let good = crate::meta::stat_good(s, v);
             (menus::stat_text(lang, s, v), if good { rgb(150, 230, 150) } else { rgb(240, 130, 120) })
         })
         .collect();
@@ -1158,12 +1158,20 @@ mod tests {
         let Reward::Relic(k) = offers[1] else { panic!("{offers:?}") };
         assert!(meta.relics[k].encounter);
         let before = w.weapons[0].stats.damage;
-        reward::apply(&mut w, &meta, Reward::Boost { slot: 0, boost: sim::upgrades::WeaponBoost { damage: 0.3, ..Default::default() } });
+        reward::apply(&mut w, &meta, Reward::Boost { slot: 0, boost: sim::upgrades::WeaponBoost { damage: 0.3, ..Default::default() } }, false);
         assert!((w.weapons[0].stats.damage - before * 1.3).abs() < 1e-3);
         let hp = w.player.max_hp;
-        assert_eq!(reward::apply(&mut w, &meta, Reward::Blessing(sim::defs::Stat::MaxHp, 20.0)), None);
+        assert_eq!(reward::apply(&mut w, &meta, Reward::Blessing(sim::defs::Stat::MaxHp, 20.0), false), None);
         assert!(w.player.max_hp > hp);
-        assert_eq!(reward::apply(&mut w, &meta, Reward::Relic(k)), Some(meta.relics[k].id.clone()));
+        assert_eq!(reward::apply(&mut w, &meta, Reward::Relic(k), false), Some(meta.relics[k].id.clone()));
+        // 1.3.1 : relique retouchee rejouee par un replay d'avant : ses anciennes valeurs
+        if let Some(f) = meta.relics.iter().position(|r| r.id == "fire_shield") {
+            let mut a = World::new(w.content.clone(), "link", "hyrule_field", 7);
+            let mut b = World::new(w.content.clone(), "link", "hyrule_field", 7);
+            reward::apply(&mut a, &meta, Reward::Relic(f), false);
+            reward::apply(&mut b, &meta, Reward::Relic(f), true);
+            assert_eq!(a.player.max_hp - b.player.max_hp, 10.0);
+        }
         // deja choisie pendant la partie : plus proposee
         let taken = vec![meta.relics[k].id.clone()];
         for _ in 0..30 {

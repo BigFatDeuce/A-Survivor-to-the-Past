@@ -133,6 +133,8 @@ impl Nav {
         let m = ctx.mouse_ui();
         let hover = ((m - self.last_mouse).length_squared() > 0.25).then_some(m);
         self.last_mouse = m;
+        // 1.3.1 : le stick droit fait defiler les listes a ascenseur (jusqu'a 14 lignes par seconde)
+        self.wheel_acc += i.scroll_axis() * 14.0 * dt;
         self.wheel_acc -= i.wheel();
         let wheel = self.wheel_acc.trunc();
         self.wheel_acc -= wheel;
@@ -593,8 +595,28 @@ pub fn card_rects_ex(view: Vec2, n: usize, extra: f32) -> Vec<(Vec2, Vec2)> {
     // description (1.3.0) ; sinon 64
     // (le haut reste celui des cartes de 64 : titre et sous-titre ne bougent pas, elles grandissent vers le bas)
     let y0 = place(64.0).0;
-    let h = if y0 + place(72.0).1 <= view.y - 8.0 { 72.0 } else { 64.0 };
+    // 1.3.1 : 4 cartes en 640x360 (sorciere) depassaient en bas : ecart reduit a 6, puis cartes moins hautes
+    // (54 au moins : la case d'icone fait 44)
+    let room = view.y - 8.0 - y0 - extra;
+    let fits = |h: f32, g: f32| n as f32 * h + n.saturating_sub(1) as f32 * g <= room;
+    let (h, gap) = [(72.0, gap), (64.0, gap), (64.0, 6.0)]
+        .into_iter()
+        .find(|&(h, g)| fits(h, g))
+        .unwrap_or_else(|| (((room - n.saturating_sub(1) as f32 * 6.0) / n.max(1) as f32).floor().max(54.0), 6.0));
     (0..n).map(|k| (Vec2::new(((view.x - w) * 0.5).round(), y0 + k as f32 * (h + gap)), Vec2::new(w, h))).collect()
+}
+
+#[cfg(test)]
+mod card_fit {
+    #[test]
+    fn four_cards_fit_640x360() {
+        for extra in [0.0, super::LEVELUP_EXTRA] {
+            let r = super::card_rects_ex(engine::Vec2::new(640.0, 360.0), 4, extra);
+            let (p, s) = r[3];
+            assert!(p.y + s.y + extra <= 352.0, "{extra}: {p:?} {s:?}");
+            assert!(s.y >= 54.0);
+        }
+    }
 }
 
 /// Delai avant d'accepter un choix (evite de valider par erreur en attaquant).

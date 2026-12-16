@@ -277,7 +277,7 @@ pub struct Profile {
 }
 
 /// Sauvegarde en ligne d'un joueur : identifiant et cle secrete (donnes par le serveur), version
-/// connue, et `dirty` tant qu'une partie terminee n'a pas encore ete envoyee.
+/// connue, et `dirty` tant qu'un changement (partie, achat...) n'a pas encore ete envoye.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct CloudLink {
     pub id: String,
@@ -285,6 +285,20 @@ pub struct CloudLink {
     pub rev: u64,
     #[serde(default)]
     pub dirty: bool,
+    /// 1.3.1 : rubis au dernier accord avec le serveur ; base commune de `merge` (depenses et gains des
+    /// deux appareils s'additionnent). None : sauvegarde d'avant, `merge` garde le plus haut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rupees: Option<u64>,
+    /// 1.3.1 : envoi parti sans reponse lue (jeu ferme juste apres un achat) : empreinte du code envoye et
+    /// ses rubis. Si le serveur renvoie cette version en conflit, c'est la base commune (sinon la depense
+    /// serait comptee deux fois).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent: Option<(u64, u64)>,
+}
+
+/// Empreinte FNV-1a d'un code d'export (stable d'une version et d'une plateforme a l'autre).
+pub fn code_hash(code: &str) -> u64 {
+    code.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
 }
 
 /// Jour UTC (jours depuis 1970), aussi dans le navigateur.
@@ -447,8 +461,21 @@ impl Profile {
     /// Sauvegarde en ligne jouee sur deux appareils (worker/save.js refuse l'envoi croise) : la
     /// progression de `o` rejoint celle-ci. Achats, deblocages et jours joues : reunis ; compteurs,
     /// rubis et niveaux : le plus haut ; meilleures parties : les deux listes ; reglages : ceux d'ici.
-    // shortcut: sans etat commun aux deux, une depense faite d'un seul cote est rendue (rubis au max)
-    // et les parties d'un cote ne s'ajoutent pas aux compteurs ; etat commun a garder si ca gene.
+    // shortcut: les compteurs (parties, ennemis...) prennent le plus haut au lieu de s'additionner ; seuls
+    // les rubis ont une base commune (`CloudLink.rupees`), a etendre aux compteurs si ca gene.
+    /// Conflit a l'envoi : reunit avec la version du serveur (`code` : son code d'export). Si c'est notre
+    /// propre envoi reste sans reponse, ses rubis servent de base.
+    pub fn merge_server(&mut self, o: &Profile, code: &str) {
+        if let Some(c) = &mut self.cloud {
+            if let Some((h, r)) = c.sent.take() {
+                if h == code_hash(code) {
+                    c.rupees = Some(r);
+                }
+            }
+        }
+        self.merge(o);
+    }
+
     pub fn merge(&mut self, o: &Profile) {
         fn top<K: Ord + Clone, V: Ord + Copy>(a: &mut BTreeMap<K, V>, b: &BTreeMap<K, V>) {
             for (k, &v) in b {
@@ -480,7 +507,10 @@ impl Profile {
             }
             m.best_difficulty = m.best_difficulty.max(s.best_difficulty);
         }
-        self.rupees = self.rupees.max(o.rupees);
+        self.rupees = match self.cloud.as_ref().and_then(|c| c.rupees) {
+            Some(base) => (self.rupees as i128 + o.rupees as i128 - base as i128).max(0) as u64,
+            None => self.rupees.max(o.rupees),
+        };
         top(&mut self.shop, &o.shop);
         top(&mut self.bestiary, &o.bestiary);
         top(&mut self.armory, &o.armory);
@@ -571,7 +601,17 @@ impl Profile {
         format!("// Profil du joueur : progression, boutique, bestiaire. Ne pas modifier pendant une partie.\n{body}\n")
     }
 
-    pub fn save(&self, root: &Path) {
+    /// Enregistre un changement : sur l'appareil, et a envoyer a la sauvegarde en ligne des le retour aux
+    /// menus (1.3.1 : avant, seules les parties l'etaient ; un achat pouvait etre ecrase par l'autre appareil).
+    pub fn save(&mut self, root: &Path) {
+        if let Some(c) = &mut self.cloud {
+            c.dirty = true;
+        }
+        self.save_synced(root);
+    }
+
+    /// Enregistre sans rien a envoyer (reponse du serveur deja appliquee).
+    pub fn save_synced(&self, root: &Path) {
         // replay en cours : le profil du spectateur n'est jamais ecrit
         if crate::replay::watching() {
             return;
@@ -786,6 +826,57 @@ mod tests {
     }
 
     /// Deux appareils lies, joues chacun de leur cote : rien de l'un ni de l'autre ne se perd.
+    /// 1.3.1 : un achat (tout enregistrement) part a la sauvegarde en ligne, et l'autre appareil ne le rend
+    /// plus : rubis = base commune + depenses et gains des deux cotes.
+    #[test]
+    fn purchase_is_pushed_and_merged() {
+        let dir = std::env::temp_dir().join(format!("astp_cloud_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let mut a = Profile::new();
+        a.rupees = 1_000_000;
+        a.cloud = Some(CloudLink { rev: 5, rupees: Some(1_000_000), ..Default::default() });
+        a.rupees -= 1_000_000;
+        a.title = 4;
+        a.save(&dir);
+        assert!(a.cloud.as_ref().unwrap().dirty);
+        let _ = std::fs::remove_dir_all(&dir);
+        // l'autre appareil a joue une partie depuis (+3000) : l'achat reste, la depense aussi
+        let mut b = Profile::new();
+        b.rupees = 1_003_000;
+        a.merge(&b);
+        assert_eq!((a.rupees, a.title), (3000, 4));
+        // sauvegarde d'avant 1.3.1 (pas de base) : le plus haut, comme avant
+        let mut c = Profile::new();
+        c.cloud = Some(CloudLink::default());
+        c.merge(&b);
+        assert_eq!(c.rupees, 1_003_000);
+    }
+
+    /// 1.3.1 : jeu ferme juste apres un achat : le serveur a recu l'envoi, l'appareil ne l'a pas su. Au
+    /// lancement suivant (conflit), la depense n'est pas comptee deux fois, meme apres un autre achat.
+    #[test]
+    fn unacknowledged_push_not_counted_twice() {
+        let mut a = Profile::new();
+        a.rupees = 3500;
+        a.jukebox.insert("majestic_castle".into());
+        let code = a.export_code();
+        a.cloud = Some(CloudLink { rev: 4, rupees: Some(3900), sent: Some((code_hash(&code), 3500)), dirty: true, ..Default::default() });
+        let server = Profile::import_code(&code).unwrap();
+        let mut b = a.clone();
+        a.merge_server(&server, &code);
+        assert_eq!(a.rupees, 3500);
+        assert_eq!(a.cloud.as_ref().unwrap().sent, None);
+        // achat de plus (400) depuis l'envoi perdu
+        b.rupees = 3100;
+        b.merge_server(&server, &code);
+        assert_eq!(b.rupees, 3100);
+        // version d'un autre appareil : base habituelle (3900), les deux depenses comptent
+        let mut c = Profile { rupees: 3500, cloud: Some(CloudLink { rupees: Some(3900), sent: Some((1, 3500)), ..Default::default() }), ..Profile::new() };
+        let other = Profile { rupees: 3500, ..Profile::new() };
+        c.merge_server(&other, &other.export_code());
+        assert_eq!(c.rupees, 3100);
+    }
+
     #[test]
     fn merge_keeps_both_devices() {
         let rec = |score| ScoreRecord { score, character: "link".into(), ..Default::default() };
@@ -952,7 +1043,7 @@ mod tests {
         assert!(!dir.join(LEGACY).exists());
         assert!(dir.join("profile_1.ron").exists() && dir.join("profile.old.ron").exists());
         let q = Profile::fresh(3, "ZELDA", 1);
-        q.save(&dir);
+        q.save_synced(&dir);
         set_active(&dir, 3);
         let q2 = Profile::load(&dir);
         assert_eq!((q2.slot, q2.name.as_str(), q2.avatar), (3, "ZELDA", 1));

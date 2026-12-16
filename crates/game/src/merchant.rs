@@ -14,6 +14,16 @@ use engine::Vec2;
 pub const PRICE: u64 = 10_000;
 /// Armes proposees : trois par colonne.
 pub const OFFERS: usize = 6;
+
+/// `OFFERS` armes tirees du lot (graine de la partie melangee au tirage propre a la partie).
+pub fn pick(mut pool: Vec<u16>, seed: u64) -> Vec<u16> {
+    let mut rng = sim::rng::Rng::new(seed);
+    let mut out = Vec::new();
+    while out.len() < OFFERS && !pool.is_empty() {
+        out.push(pool.swap_remove(rng.below(pool.len() as u32) as usize));
+    }
+    out
+}
 const ROWS: usize = 3;
 /// Bouton « partir sans rien acheter ».
 pub const LEAVE: usize = OFFERS;
@@ -263,6 +273,17 @@ pub fn draw_swap(list: &mut DrawList, ctx: &Ctx, s: &Swap) {
 
 #[cfg(test)]
 mod tests {
+    /// 1.3.1 : meme graine de partie, autre tirage : d'autres armes (avant : toujours les memes)
+    #[test]
+    fn offers_change_with_salt() {
+        let pool: Vec<u16> = (0..20).collect();
+        let a = super::pick(pool.clone(), 0x5eed ^ 1);
+        assert_eq!(a, super::pick(pool.clone(), 0x5eed ^ 1));
+        let differ = (2..12u64).filter(|s| super::pick(pool.clone(), 0x5eed ^ s) != a).count();
+        assert!(differ >= 9, "{differ}");
+        assert_eq!(a.len(), super::OFFERS);
+    }
+
     use super::*;
 
     // 1.3.0 : manette et tactile sur la grille du marchand (6 armes et Partir)

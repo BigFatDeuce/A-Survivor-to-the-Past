@@ -323,7 +323,7 @@ test("defi du jour : meme defi pour un jour, autre le lendemain, personnage publ
   assert.deepEqual([...new Set(picked.flat())].sort(), [...seals].sort());
 });
 test("defi du jour : recompenses (podium ou participation) et jour fige apres la grace", () => {
-  assert.deepEqual([1, 2, 3, 4, 90].map(reward), [50000, 25000, 10000, 2500, 2500]);
+  assert.deepEqual([1, 2, 3, 4, 90].map(reward), [150000, 75000, 50000, 20000, 20000]);
   assert.equal(closed(100, 101 * DAY + GRACE - 1), false);
   assert.equal(closed(100, 101 * DAY + GRACE), true);
 });
@@ -569,3 +569,4 @@ test("1.3.0 : place du joueur hors de la liste (me=)", async () => {
   assert.equal((await (await withMe(res(), "scores", "mm", async () => mine)).json()).me, undefined);
   assert.equal((await (await withMe(res(), "scores", "holy c", async () => null)).json()).me, undefined);
 });
+

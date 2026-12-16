@@ -270,8 +270,8 @@ T_MORE = {
             ("ui.scores_world", "Die weltweiten Top 100 der Stage, solo oder im Koop. Bestätige einen Lauf, um seine Ausrüstung zu sehen und seine Wiederholung anzusehen."),
             ("ui.daily", "Öffnet sich, sobald du den Palast der Finsternis gewonnen hast. Gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle, auf Held, mit deinen Käufen "
                          "in Kakariko, dem Segen der Großen Fee und deinen freigeschalteten Waffen. Unbegrenzte Versuche (Läufe ab 3 Minuten): dein bester des Tages zählt und wird "
-                         "von selbst gesendet. Die ersten drei gewinnen 50.000, 25.000 und 10.000 rote Rubine, alle "
-                         "anderen Teilnehmer 2.500. Jeden Tag eine neue Herausforderung."),
+                         "von selbst gesendet. Die ersten drei gewinnen 150.000, 75.000 und 50.000 rote Rubine, alle "
+                         "anderen Teilnehmer 20.000. Jeden Tag eine neue Herausforderung."),
             ("ui.medals", "Deine Gold-, Silber- und Bronzemedaillen aus der Tagesaufgabe. Die **Legenden Hyrules** zeigen die der Stage-Ranglisten: 1. Gold, 2. Silber, 3. Bronze."),
         ],
         publish_h="Eine Punktzahl veröffentlichen",
@@ -577,8 +577,8 @@ T_MORE = {
             ("ui.scores_world", "El top 100 mundial del nivel, en solitario o en cooperativo. Confirma una partida para ver su equipo y su repetición."),
             ("ui.daily", "Se abre al ganar el Palacio de la Oscuridad. Mismo personaje, nivel, Sellos, reliquias y misma suerte para todos, en Héroe, con tus compras "
                          "de Kakariko, las bendiciones de la Gran Hada y tus armas desbloqueadas. Intentos ilimitados (partidas de al menos 3 minutos): cuenta la mejor del día y se "
-                         "envía sola. Los tres primeros ganan 50 000, 25 000 y 10 000 rupias rojas, los demás "
-                         "participantes 2500. Un desafío nuevo cada día."),
+                         "envía sola. Los tres primeros ganan 150 000, 75 000 y 50 000 rupias rojas, los demás "
+                         "participantes 20 000. Un desafío nuevo cada día."),
             ("ui.medals", "Tus medallas de oro, plata y bronce del Reto del día. Las **Leyendas de Hyrule** muestran las de las clasificaciones de las fases: 1.º oro, 2.º plata, 3.º bronce."),
         ],
         publish_h="Publicar una puntuación",
@@ -885,8 +885,8 @@ T_MORE = {
             ("ui.scores_world", "La top 100 mondiale dello stage, in singolo o in cooperativa. Conferma una partita per vederne l'equipaggiamento e il replay."),
             ("ui.daily", "Si apre dopo aver vinto il Palazzo dell'Oscurità. Stesso personaggio, stage, Sigilli, reliquie e stessa fortuna per tutti, in Eroe, con i tuoi "
                          "acquisti a Calbarico, le benedizioni della Grande Fata e le armi sbloccate. Tentativi illimitati (partite di almeno 3 minuti): conta la migliore "
-                         "del giorno, inviata da sola. I primi tre vincono 50.000, 25.000 e 10.000 rupie rosse, gli altri "
-                         "partecipanti 2.500. Una nuova sfida ogni giorno."),
+                         "del giorno, inviata da sola. I primi tre vincono 150.000, 75.000 e 50.000 rupie rosse, gli altri "
+                         "partecipanti 20.000. Una nuova sfida ogni giorno."),
             ("ui.medals", "Le tue medaglie d'oro, d'argento e di bronzo della Sfida del giorno. Le **Leggende di Hyrule** mostrano quelle delle classifiche degli stage: 1º oro, 2º argento, 3º bronzo."),
         ],
         publish_h="Pubblicare un punteggio",
@@ -1190,8 +1190,8 @@ T_MORE = {
             ("ui.scores_world", "O top 100 mundial da fase, solo ou em cooperativo. Confirme uma partida para ver seu equipamento e seu replay."),
             ("ui.daily", "Abre ao vencer o Palácio das Trevas. Mesmo personagem, fase, Selos, relíquias e mesma sorte para todos, no Herói, com suas compras "
                          "em Kakariko, as bênçãos da Grande Fada e suas armas desbloqueadas. Tentativas ilimitadas (partidas de pelo menos 3 minutos): vale a melhor do dia, "
-                         "enviada sozinha. Os três primeiros ganham 50.000, 25.000 e 10.000 rupias vermelhas, os outros "
-                         "participantes 2.500. Um novo desafio todo dia."),
+                         "enviada sozinha. Os três primeiros ganham 150.000, 75.000 e 50.000 rupias vermelhas, os outros "
+                         "participantes 20.000. Um novo desafio todo dia."),
             ("ui.medals", "Suas medalhas de ouro, prata e bronze do Desafio do dia. As **Lendas de Hyrule** mostram as dos rankings das fases: 1º ouro, 2º prata, 3º bronze."),
         ],
         publish_h="Publicar uma pontuação",
@@ -1482,7 +1482,7 @@ T_MORE = {
             ("ui.scores_world", "ステージの世界トップ100(ソロときょうりょくプレイ)。プレイを決定すると、そうびとリプレイが見られます。"),
             ("ui.daily", "やみの しんでんを クリアすると あそべます。全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさはゆうしゃ。"
                          "カカリコの強化、ようせいの祝福、手に入れた武器は使えます。挑戦は何回でも(3分以上のプレイ)。その日のベストが自動で送られます。"
-                         "上位3人に赤ルピー50000、25000、10000、ほかの参加者全員に2500。毎日新しいチャレンジ。"),
+                         "上位3人に赤ルピー150000、75000、50000、ほかの参加者全員に20000。毎日新しいチャレンジ。"),
             ("ui.medals", "きょうの チャレンジで手に入れた金、銀、銅のメダル。**ハイラルのでんせつ**では、ステージ ランキングの1位(金)、2位(銀)、3位(銅)のメダルが見られます。"),
         ],
         publish_h="スコアの こうかい",

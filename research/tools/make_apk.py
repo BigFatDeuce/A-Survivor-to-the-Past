@@ -87,7 +87,8 @@ def version_code(v):
 
 # Croix des manettes : Android l'envoie en axes HAT, que winit jette (il ne lit que AXIS_X / AXIS_Y). Ce
 # bout de code, ajoute a une copie de winit (dist/android-winit, hors du depot) a chaque construction,
-# en fait des appuis de touches aux codes Android DPAD (19 a 22), lus par crates/engine (native_pad_key).
+# en fait des appuis de touches aux codes Android DPAD (19 a 22), lus par crates/engine (native_pad_key) ;
+# 1.3.1 : le stick droit (axes Z / RZ, jetes aussi) part en doigt d'identifiant u64::MAX (native_right_stick).
 WINIT_ANCHOR = """                let device_id = event::DeviceId(DeviceId(motion_event.device_id()));
 """
 WINIT_HAT = """
@@ -127,6 +128,18 @@ WINIT_HAT = """
                         };
                         callback(event, self.window_target());
                     }
+                    // stick droit (axes Z / RZ) : doigt d'identifiant u64::MAX, lu par crates/engine (1.3.1)
+                    let event = event::Event::WindowEvent {
+                        window_id,
+                        event: event::WindowEvent::Touch(event::Touch {
+                            device_id,
+                            phase: event::TouchPhase::Moved,
+                            location: PhysicalPosition { x: p.axis_value(Axis::Z) as f64, y: p.axis_value(Axis::Rz) as f64 },
+                            id: u64::MAX,
+                            force: None,
+                        }),
+                    };
+                    callback(event, self.window_target());
                 }
 """
 

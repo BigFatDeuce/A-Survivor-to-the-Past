@@ -423,8 +423,18 @@ pub fn relic_tier(r: &Relic) -> usize {
     }
 }
 
+/// Bonus avantageux ? Une recharge plus courte (valeur negative) en est un.
+pub fn stat_good(s: Stat, v: f32) -> bool {
+    if matches!(s, Stat::Cooldown | Stat::DashCooldown) { v < 0.0 } else { v > 0.0 }
+}
+
+/// Effets d'une relique ; 1.3.1 : les malus en rouge (en jeu et dans les menus).
 pub fn relic_fx(lang: &crate::lang::Lang, r: &Relic) -> Vec<String> {
-    let mut fx: Vec<String> = r.stats.iter().map(|&(s, v)| stat_text(lang, s, v)).collect();
+    let mut fx: Vec<String> = r
+        .stats
+        .iter()
+        .map(|&(s, v)| if stat_good(s, v) { stat_text(lang, s, v) } else { crate::hud::hl_bad(&stat_text(lang, s, v)) })
+        .collect();
     if r.rerolls > 0 {
         fx.push(perk_text(lang, Perk::Reroll, r.rerolls));
     }

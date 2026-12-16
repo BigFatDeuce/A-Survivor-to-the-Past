@@ -86,6 +86,8 @@ pub struct Input {
     /// Android : gilrs n'y lit aucune manette ; ses boutons et son stick gauche arrivent par winit
     /// (`native_pad_key`, `native_stick`). Stick : y vers le haut, comme gilrs.
     native_stick: Vec2,
+    /// 1.3.1, Android : stick droit (axes Z / RZ, transmis par la copie de winit de make_apk.py).
+    native_rstick: Vec2,
     native_pad: bool,
 }
 
@@ -202,6 +204,7 @@ impl Input {
             tap: None,
             console,
             native_stick: Vec2::ZERO,
+            native_rstick: Vec2::ZERO,
             native_pad: false,
         }
     }
@@ -235,6 +238,15 @@ impl Input {
     pub(crate) fn native_stick(&mut self, x: f32, y: f32) {
         self.native_stick = Vec2::new(x, -y);
         if self.native_stick.length() > 0.5 {
+            self.native_pad = true;
+            self.last_device = Device::Gamepad;
+        }
+    }
+
+    /// Android : stick droit de la manette (memes conventions que `native_stick`).
+    pub(crate) fn native_right_stick(&mut self, x: f32, y: f32) {
+        self.native_rstick = Vec2::new(x, -y);
+        if self.native_rstick.length() > 0.5 {
             self.native_pad = true;
             self.last_device = Device::Gamepad;
         }
@@ -343,6 +355,7 @@ impl Input {
         self.touches.clear();
         self.tap = None;
         self.native_stick = Vec2::ZERO;
+        self.native_rstick = Vec2::ZERO;
         self.focused = false;
     }
 
@@ -502,9 +515,20 @@ impl Input {
             _ => match a {
                 Axis::LeftStickX => self.native_stick.x,
                 Axis::LeftStickY => self.native_stick.y,
+                Axis::RightStickX => self.native_rstick.x,
+                Axis::RightStickY => self.native_rstick.y,
                 _ => 0.0,
             },
         }
+    }
+
+    /// 1.3.1 : defilement des menus au stick droit (-1 haut a 1 bas) ; console (PortMaster) : gptokeyb
+    /// envoie le stick droit en Debut / Fin (Page precedente / suivante changent d'onglet).
+    pub fn scroll_axis(&self) -> f32 {
+        if self.console {
+            return self.key(KeyCode::End) as i32 as f32 - self.key(KeyCode::Home) as i32 as f32;
+        }
+        self.stick(true).y
     }
 
     /// Stick (gauche ou droit) avec zone morte radiale ; y vers le bas.
@@ -614,8 +638,24 @@ mod tests {
         i.native_stick(0.7, 0.7);
         let s = i.stick(false);
         assert!(s.x > 0.5 && s.y > 0.5, "{s}");
+        // 1.3.1 : stick droit (axes Z / RZ de la copie de winit) : defilement des menus
+        i.native_right_stick(0.0, 0.9);
+        assert!(i.stick(true).y > 0.5 && i.scroll_axis() > 0.5);
         i.focus_lost();
         assert_eq!(i.stick(false), Vec2::ZERO);
+        assert_eq!(i.scroll_axis(), 0.0);
+    }
+
+    /// 1.3.1, PortMaster : stick droit = Debut / Fin (gptokeyb) -> defilement.
+    #[test]
+    fn console_page_keys_scroll() {
+        let mut i = Input::new();
+        i.console = true;
+        i.key_event(KeyCode::End, true, false);
+        assert_eq!(i.scroll_axis(), 1.0);
+        i.key_event(KeyCode::End, false, false);
+        i.key_event(KeyCode::Home, true, false);
+        assert_eq!(i.scroll_axis(), -1.0);
     }
 
     #[test]

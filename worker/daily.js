@@ -20,8 +20,9 @@ export const GRACE = 7200;
 export const MIN_TIME = 180;
 // difficulte Heros (4e de meta.ron) et des Sceaux qui rapportent (jamais le Sceau du hasard, sans bonus de score)
 export const DIFFICULTY = 3;
-export const PRIZES = [50000, 25000, 10000];
-export const PARTICIPATION = 2500;
+// 1.3.1 : 150 000 / 75 000 / 50 000, et 20 000 pour chaque autre participant (avant : 50 000 / 25 000 / 10 000, 2 500)
+export const PRIZES = [150000, 75000, 50000];
+export const PARTICIPATION = 20000;
 export const KEY_RE = /^[0-9a-f]{32}$/;
 
 export function hex(bytes) {

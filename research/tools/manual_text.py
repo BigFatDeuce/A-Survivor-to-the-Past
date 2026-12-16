@@ -283,8 +283,8 @@ T = {
             ("ui.scores_world", "Le top 100 mondial du stage, en solo ou en coop. Validez une partie pour voir son équipement et revoir son replay."),
             ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Héros, "
                          "avec vos achats de Cocorico, les faveurs de la Grande Fée et vos armes débloquées. Essais illimités (parties d'au moins 3 minutes) : la "
-                         "meilleure du jour compte et part toute seule. Les trois premiers gagnent 50 000, 25 000 et "
-                         "10 000 rubis rouges, les autres participants 2 500. Un nouveau défi chaque jour."),
+                         "meilleure du jour compte et part toute seule. Les trois premiers gagnent 150 000, 75 000 et "
+                         "50 000 rubis rouges, les autres participants 20 000. Un nouveau défi chaque jour."),
             ("ui.medals", "Vos médailles d'or, d'argent et de bronze gagnées au Défi du jour. Les **Légendes d'Hyrule** montrent celles des classements des stages : 1er or, 2e argent, 3e bronze."),
         ],
         publish_h="Publier un score",
@@ -584,7 +584,7 @@ T = {
             ("ui.scores_world", "The world top 100 of the stage, solo or co-op. Confirm a run to see its build and watch its replay."),
             ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hero, with your Kakariko "
                          "upgrades, Great Fairy blessings and unlocked weapons. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
-                         "on its own. The top three win 50,000, 25,000 and 10,000 red rupees, every other player 2,500. A new "
+                         "on its own. The top three win 150,000, 75,000 and 50,000 red rupees, every other player 20,000. A new "
                          "challenge every day."),
             ("ui.medals", "Your gold, silver and bronze medals from the Daily Challenge. The **Legends of Hyrule** show those of the stage leaderboards: 1st gold, 2nd silver, 3rd bronze."),
         ],
