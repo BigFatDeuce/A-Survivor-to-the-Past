@@ -3,6 +3,7 @@
 Les noms d'armes et d'objets viennent des fichiers de langue du jeu (data/lang) : le README
 reste coherent avec le jeu. Usage : python research/tools/make_readme.py
 """
+import json
 import re
 from pathlib import Path
 
@@ -31,9 +32,9 @@ def read_evos():
 EVOS = read_evos()
 
 # proprietaires des personnages hors Zelda (origines : etiquettes de la liste officielle des sprites du Randomizer)
-OWNERS = """- **Nintendo**: *Super Mario* (Mario, Luigi, Princess Peach, Toad, Toadette, Captain Toadette, Yoshi, Birdo, Wario, Bowser, Bowsette, Roy Koopa, Boo, Cat Boo, Goomba, Lakitu, Bullet Bill, Cheep Cheep, Piranha Plant, Bandit, Shy Guy, Shy Gal, Vivian, Geno, Mario and Cappy, Tanooki Mario, the mushroom), *Metroid* (Samus, Zero Suit Samus, Baby Metroid), *Kirby* (Kirby, Gooey, with HAL Laboratory), *EarthBound* (Ness, Paula), *Animal Crossing* (Beau, Rover), *Splatoon* (Inkling)
+OWNERS = """- **Nintendo**: *Super Mario* (Mario, Luigi, Princess Peach, Toad, Toadette, Captain Toadette, Yoshi, Birdo, Wario, Bowser, Bowsette, Roy Koopa, Boo, Cat Boo, Goomba, Lakitu, Bullet Bill, Cheep Cheep, Piranha Plant, Bandit, Shy Guy, Shy Gal, Vivian, Geno, Mario and Cappy, Tanooki Mario, the mushroom), *Metroid* (Samus, Zero Suit Samus, Baby Metroid), *Kirby* (Kirby, Gooey, with HAL Laboratory), *EarthBound* (Ness, Paula), *Animal Crossing* (Beau, Rover), *Splatoon* (Inkling), *StarTropics* (Mike Jones), *Xenoblade Chronicles* (Nia, with Monolith Soft)
 - **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, MissingNo.)
-- **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Kingdom Hearts* (Sora, with Disney)
+- **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest, Fujin, Mog), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Brain Lord* (Remeer), *Kingdom Hearts* (Sora, with Disney)
 - **SEGA**: *Sonic the Hedgehog* (Sonic); **Atlus**: *Shin Megami Tensei* (Jack Frost), *Odin Sphere* (Cornelius, with Vanillaware)
 - **Konami**: *Castlevania* (Simon Belmont); **Riot Games**: *League of Legends* (Shaco, Ashe)
 - **Capcom**: *Mega Man X* (X), *Street Fighter* (Ryu), *Ace Attorney* (Phoenix Wright, Ema Skye), *Monster Hunter Stories* (Navirou)
@@ -41,11 +42,11 @@ OWNERS = """- **Nintendo**: *Super Mario* (Mario, Luigi, Princess Peach, Toad, T
 - **Microsoft**: *Conker* (Rare), *Ori* (Moon Studios), *King's Quest* (King Graham, Corona), *Warcraft* (Valeera, Blizzard)
 - **Nihon Falcom**: *Ys* (Adol, Yunica Tovah); **Taito**: *Lufia* (Selan, Dekar); **Marvelous**: *Harvest Moon* (Pete), *Contact* (Terry); **Sony Interactive Entertainment**: *Okage: Shadow King* (Stan); **Imagineer**: *Quest 64* (Brian); **Sunsoft**: *Blaster Master* (Jason Frudnick); **Valve**: *Team Fortress 2* (Pyro); **Kadokawa**: *Sword Art Online* (Asuna)
 - **Innersloth**: *Among Us* (Crewmate); **Edmund McMillen**: *The Binding of Isaac* (Isaac); **Sandfall Interactive**: *Clair Obscur: Expedition 33* (Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie)
-- Independent games: *Celeste* (Madeline, Badeline: Maddy Makes Games), *Undertale* and *Deltarune* (Frisk, Susie: Toby Fox), *Hollow Knight* (Team Cherry), *Shovel Knight* (Plague Knight: Yacht Club Games), *Shantae* (Shantae, Rottytops: WayForward), *Super Meat Boy* (Team Meat), *Crypt of the NecroDancer* (Cadence: Brace Yourself Games), *A Hat in Time* (Hat Kid: Gears for Breakfast), *OneShot* (Niko: Future Cat), *Ty the Tasmanian Tiger* (Krome Studios), *Touhou Project* (Cirno, Marisa Kirisame, Momiji Inubashiri, Rumia: Team Shanghai Alice), *Homestar Runner* (Trogdor: The Brothers Chaps)
+- Independent games: *Celeste* (Madeline, Badeline: Maddy Makes Games), *Undertale* and *Deltarune* (Frisk, Susie: Toby Fox), *Hollow Knight* (Team Cherry), *Shovel Knight* (Plague Knight: Yacht Club Games), *Shantae* (Shantae, Rottytops: WayForward), *Super Meat Boy* (Team Meat), *Crypt of the NecroDancer* (Cadence: Brace Yourself Games), *A Hat in Time* (Hat Kid: Gears for Breakfast), *OneShot* (Niko: Future Cat), *Ty the Tasmanian Tiger* (Krome Studios), *Touhou Project* (Cirno, Marisa Kirisame, Momiji Inubashiri, Rumia: Team Shanghai Alice), *Homestar Runner* (Trogdor: The Brothers Chaps), *Blossom Tales* (Lily: Castle Pixel), *Temtem* (Kinu: Crema)
 - **Disney**: *Star Wars* (Porg Knight, Stormtrooper), *Marvel* (Deadpool), *The Simpsons* (Homer Simpson, Ned Flanders, Steamed Hams), *Gravity Falls* (Dipper, Gruncle Stan), *Pixar* (Luxo Jr.)
 - **Warner Bros. Discovery**: *Mortal Kombat* (Noob Saibot), *DC* (Batman), Cartoon Network (*The Powerpuff Girls*: Blossom, Bubbles, Buttercup; *Adventure Time*: Finn, Princess Bubblegum; *Steven Universe*: Garnet), Adult Swim (*Rick and Morty*: Rick; *Aqua Teen Hunger Force*: Ignignokt, Meatwad)
 - **Paramount**: Nickelodeon (*SpongeBob SquarePants*, *Rocko's Modern Life*, *Teenage Mutant Ninja Turtles*), *South Park* (Kenny McCormick), *Garfield*
-- **DreamWorks**: *Trolls* (Branch, Poppy); **Hasbro**: *Power Rangers*, *My Little Pony* (Pony); **Sanrio**: *Hello Kitty*, *Aggretsuko*; **Scholastic**: *Clifford*; **ABC**: *Bananas in Pyjamas*; **Bob Ross Inc.**: Bob Ross; **Cinemassacre**: *Angry Video Game Nerd*
+- **DreamWorks**: *Trolls* (Branch, Poppy); **Hasbro**: *Power Rangers*, *My Little Pony* (Pony); **Sanrio**: *Hello Kitty*, *Aggretsuko*; **Scholastic**: *Clifford*; **ABC**: *Bananas in Pyjamas*; **Bob Ross Inc.**: Bob Ross; **Cinemassacre**: *Angry Video Game Nerd*; **Brian Jacques**: *Redwall* (Matthias)
 - Manga and anime, owned by their authors and publishers: *Dragon Ball* (Vegeta, Future Trunks: Bird Studio, Shueisha), *One Piece* (Luffy: Eiichiro Oda, Shueisha), *One-Punch Man* (Saitama: ONE, Shueisha), *Gintama* (Katsura: Hideaki Sorachi, Shueisha), *Naruto* (Naruto, Sasuke, Sakura, Kakashi, Gaara, Rock Lee, Might Guy, Zabuza, Jiraiya, Konohamaru: Masashi Kishimoto, Shueisha), *Sailor Moon* (Naoko Takeuchi, Kodansha)"""
 
 LANGS = [("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("es", "Español"),
@@ -763,6 +764,79 @@ def readme(code):
     return files[code]
 
 
+def split_top(text, sep):
+    """Coupe `text` sur `sep` hors parentheses."""
+    out, depth, cur, i = [], 0, "", 0
+    while i < len(text):
+        c = text[i]
+        depth += (c == "(") - (c == ")")
+        if depth == 0 and text.startswith(sep, i):
+            out.append(cur)
+            cur, i = "", i + len(sep)
+            continue
+        cur += c
+        i += 1
+    return out + [cur]
+
+
+def owner_groups():
+    """OWNERS en [(ayant droit, [(oeuvre, personnages)])] pour le generique du jeu."""
+    groups = []
+    for line in OWNERS.strip().splitlines():
+        line = line.removeprefix("- ")
+        for part in split_top(line, "; "):
+            m = re.match(r"\*\*(.+?)\*\*( \([^)]*\))?: (.*)", part)
+            if m:
+                owner, works = m.group(1) + (m.group(2) or ""), m.group(3)
+            elif not part.startswith("*") and ": " in part and groups:
+                owner, works = part.split(": ", 1)
+            else:  # suite de la ligne precedente sans ayant droit en gras
+                groups[-1][1].extend(works_of(part))
+                continue
+            groups.append((owner.replace("*", ""), works_of(works)))
+    return groups
+
+
+def works_of(text):
+    works = []
+    for w in split_top(text, ", "):
+        w = w.replace("*", "").strip()
+        m = re.match(r"(.+?) \((.*)\)$", w)
+        works.append((m.group(1), m.group(2)) if m else (w, ""))
+    return works
+
+
+# parentheses d'OWNERS qui nomment un studio ou un auteur, pas des personnages
+STUDIOS = {"Rare", "Moon Studios", "Team Cherry", "Team Meat", "Krome Studios", "Naoko Takeuchi, Kodansha"}
+
+
+def credits_owners():
+    """Ecrit la section « credits.owners » de data/credits.ron depuis OWNERS (meme liste que le README)."""
+    rows = []
+    for owner, works in owner_groups():
+        rows.append("# " + owner)
+        for w, who in works:
+            # la police n'a pas de « ; » : sous-oeuvres sur leurs lignes ; « persos: studio » -> « persos (studio) »
+            for sub in who.split("; ") if who else [""]:
+                name = f"{w} - {sub.split(': ')[0]}" if "; " in who else w
+                sub = sub.split(": ", 1)[1] if "; " in who else sub
+                if ": " in sub:
+                    sub = "{} ({})".format(*sub.rsplit(": ", 1))
+                elif sub in STUDIOS:  # studio seul : pas un nom de personnage
+                    name, sub = f"{name} ({sub})", ""
+                elif sub.endswith(", Blizzard"):
+                    sub = sub.replace(", Blizzard", " (Blizzard)")
+                rows.append(f"{name}: {sub}" if sub else name)
+    path = ROOT / "data/credits.ron"
+    text = path.read_text(encoding="utf-8")
+    body = "".join(f"        {json.dumps(r, ensure_ascii=False)},\n" for r in rows)
+    new, n = re.subn(r'(\("credits\.owners", \[\n).*?(    \], \d+\),)', lambda m: m.group(1) + body + "    ], 1),", text, flags=re.S)
+    assert n == 1, "credits.ron : section credits.owners introuvable"
+    path.write_text(new, encoding="utf-8", newline="\n")
+    return len(rows)
+
+
 if __name__ == "__main__":
     for c, _ in LANGS:
         print("ok :", readme(c))
+    print("ok : data/credits.ron,", credits_owners(), "lignes d'ayants droit")

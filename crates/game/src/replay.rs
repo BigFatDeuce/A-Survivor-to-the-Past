@@ -83,8 +83,8 @@ pub enum Act {
 /// replays se rejouent a l'identique (1.2.2 : menus et affichage seulement ; 1.2.3 : zones fixes, mais
 /// `Replay::fixed_zones` rend l'ancienne regle aux replays d'avant ; 1.3.0 : le marchand n'apparait
 /// dans un replay que si le joueur lui a parle, verifie sur des parties 1.2.3 du classement). A vider des que la
-/// simulation change.
-pub const SAME_SIM: &[&str] = &["1.2.1", "1.2.2", "1.2.3", "1.3.0"];
+/// simulation change (1.3.2 : `Replay::rules_132` garde l'ancien ramassage et l'etoile sans vitesse aux replays d'avant).
+pub const SAME_SIM: &[&str] = &["1.2.1", "1.2.2", "1.2.3", "1.3.0", "1.3.1"];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
@@ -102,6 +102,9 @@ pub struct Replay {
     /// Zones fixes de la simulation (`World::fixed_zones`) : absent des replays 1.2.2 et d'avant.
     #[serde(default)]
     pub fixed_zones: bool,
+    /// Regles 1.3.2 (`World::rules_132` : ramassage sans depassement, vitesse de l'etoile) : absent des replays 1.3.1 et d'avant.
+    #[serde(default)]
+    pub rules_132: bool,
     /// 1.3.1 : pas de simulation entre un champion vaincu et son menu (animation) ; 0 dans les replays
     /// d'avant, ou le menu s'ouvrait aussitot : chaque replay rejoue la regle de son enregistrement.
     #[serde(default)]

@@ -312,6 +312,9 @@ pub struct World {
     /// vivants, ennemis replaces devant le joueur a distance fixe. Faux seulement pour les replays d'avant
     /// (1.2.2 et plus tot : zones a la taille de l'ecran).
     pub fixed_zones: bool,
+    /// Regles 1.3.2 : un objet aspire qui atteindrait le joueur dans le pas est ramasse (sinon, rapide, il le
+    /// depasse et tourne autour) ; l'etoile donne +25 % de vitesse de deplacement. Faux pour les replays d'avant.
+    pub rules_132: bool,
     /// Apparitions automatiques actives.
     pub spawning: bool,
     /// Armes et objets passifs possedes.
@@ -427,6 +430,7 @@ impl World {
             events: Vec::with_capacity(1024),
             view_half: Vec2::new(320.0, 180.0),
             fixed_zones: true,
+            rules_132: true,
             spawning: true,
             weapons: Vec::new(),
             passives: Vec::new(),
@@ -927,6 +931,8 @@ impl World {
 
     /// Etoile : duree, degats et intervalle entre deux touches du meme ennemi.
     pub const STAR_TIME: f32 = 10.0;
+    /// Etoile : vitesse de deplacement x1.25 (regles 1.3.2).
+    pub const STAR_SPEED: f32 = 1.25;
     pub const STAR_DAMAGE: f32 = 100.0;
     const STAR_INTERVAL: f32 = 0.25;
 
@@ -964,6 +970,7 @@ impl World {
 
     fn update_player(&mut self, input: &PlayerInput) {
         let dash_cd = self.player.dash_cooldown();
+        let star_boost = if self.rules_132 && self.player.star > 0.0 { Self::STAR_SPEED } else { 1.0 };
         let p = &mut self.player;
         p.invuln = (p.invuln - DT).max(0.0);
         p.star = (p.star - DT).max(0.0);
@@ -994,7 +1001,7 @@ impl World {
             p.dash_t -= DT;
             p.vel = p.dash_dir * p.dash.speed;
         } else {
-            p.vel = mv * p.speed;
+            p.vel = mv * p.speed * star_boost;
         }
         p.pos += p.vel * DT;
         p.pos = crate::props::resolve(&self.map.props, self.prop_seed, p.pos, p.radius, p.vel, 1.0);
@@ -1428,6 +1435,9 @@ impl World {
                 // depart en arriere (anticipation), puis aspiration
                 let back = if pk.pull[i] < 0.08 { -60.0 } else { 0.0 };
                 pk.vel[i] = dir * (sp + back);
+                if self.rules_132 && back == 0.0 && sp * DT >= dist {
+                    pk.vel[i] = d / DT;
+                }
             } else {
                 pk.vel[i] *= 0.9;
             }

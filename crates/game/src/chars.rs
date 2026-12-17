@@ -1125,6 +1125,53 @@ mod tests {
     }
 
     #[test]
+    fn star_gives_speed_only_with_new_rules() {
+        let walk = |rules: bool| {
+            let mut w = World::new(content(), "link", "hyrule_field", 7);
+            w.player.god = true;
+            w.spawning = false;
+            w.rules_132 = rules;
+            w.player.star = World::STAR_TIME;
+            let from = w.player.pos;
+            let input = sim::PlayerInput { move_dir: engine::Vec2::X, ..Default::default() };
+            w.tick(&input);
+            (w.player.pos - from).length()
+        };
+        let ratio = walk(true) / walk(false);
+        assert!((ratio - World::STAR_SPEED).abs() < 0.01, "{ratio}");
+    }
+
+    #[test]
+    fn fast_vacuumed_rupee_is_caught_not_orbiting() {
+        // 1.3.2 : un rubis aspire depuis longtemps va plus vite que le rayon de ramassage par pas
+        for snap in [true, false] {
+            let mut w = World::new(content(), "link", "hyrule_field", 7);
+            w.player.god = true;
+            w.spawning = false;
+            w.rules_132 = snap;
+            let before = w.pickups.len();
+            let at = w.player.pos + engine::Vec2::new(97.0, 31.0);
+            w.pickups.spawn(sim::pickups::PickupKind::RupeeGreen, 1, at, engine::Vec2::ZERO, 0.0);
+            let k = w.pickups.len() - 1;
+            w.pickups.pull[k] = 2.5;
+            let input = sim::PlayerInput::default();
+            let mut caught = None;
+            for t in 0..60 {
+                w.tick(&input);
+                if w.pickups.len() == before {
+                    caught = Some(t);
+                    break;
+                }
+            }
+            if snap {
+                assert!(caught.is_some_and(|t| t < 10), "{caught:?}");
+            } else {
+                assert!(caught.is_none(), "l'ancienne regle le faisait tourner autour : {caught:?}");
+            }
+        }
+    }
+
+    #[test]
     fn encounter_champion_waits_then_gives_a_reward() {
         use crate::reward::{self, Reward};
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

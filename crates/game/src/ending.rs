@@ -146,18 +146,27 @@ impl Credits {
             let cols = (*cols).clamp(1, 3);
             let col_w = (view.x - 40.0).min(420.0) / cols as f32;
             let x0 = cx - col_w * cols as f32 * 0.5 + col_w * 0.5;
+            let owners = cols == 1 && names.iter().any(|n| n.starts_with("# "));
             for (i, n) in names.iter().enumerate() {
+                // une colonne : « # Ayant droit » en titre, puis une ligne par oeuvre (personnages), coupee a la largeur
+                if owners && n.starts_with("# ") {
+                    y += if i == 0 { 0.0 } else { 10.0 };
+                    push(y, cx, &n[2..], 1.0, GOLD);
+                    y += crate::hud::LINE;
+                    continue;
+                }
+                if owners {
+                    for l in wrap(main, n, col_w, 1.0) {
+                        push(y, cx, &l, 1.0, SOFT);
+                        y += crate::hud::LINE;
+                    }
+                    continue;
+                }
                 let c = i % cols;
                 push(y, (x0 + col_w * c as f32).round(), n, 1.0, WHITE);
                 if c + 1 == cols || i + 1 == names.len() {
                     y += 15.0;
                 }
-            }
-            // liste incomplete (ayants droit) : « et bien d'autres »
-            let more = format!("{key}.more");
-            if lang.has(&more) {
-                push(y, cx, lang.get(&more), 1.0, SOFT);
-                y += 15.0;
             }
             y += 40.0;
         }

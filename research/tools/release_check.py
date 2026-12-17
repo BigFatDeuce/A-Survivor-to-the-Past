@@ -113,6 +113,12 @@ for f in sorted((ROOT / "data/lang").glob("*.ron")):
         if missing:
             problems.append(f"{f.name} {key} : caracteres absents de la police {''.join(sorted(missing))}")
 
+# generique (data/credits.ron, non traduit) : memes glyphes
+for name in re.findall(r'^\s*"((?:[^"\\]|\\.)*)",', (ROOT / "data/credits.ron").read_text(encoding="utf-8"), re.M):
+    missing = {c for c in name.removeprefix("# ") if c not in glyphs and ord(c) >= 32}
+    if missing:
+        problems.append(f"credits.ron {name[:30]} : caracteres absents de la police {''.join(sorted(missing))}")
+
 # fins de ligne (git ls-files --eol : i/<index> w/<copie de travail>)
 for line in (git("ls-files", "--eol") or "").splitlines():
     parts = line.split(None, 3)

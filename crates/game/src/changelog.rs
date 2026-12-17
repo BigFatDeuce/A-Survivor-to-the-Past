@@ -11,7 +11,8 @@ use engine::gfx::DrawList;
 use engine::Vec2;
 
 /// Versions, de la plus recente a la plus ancienne, avec leur nom de code (1.0.0 n'en avait pas).
-pub const VERSIONS: [(&str, &str); 23] = [
+pub const VERSIONS: [(&str, &str); 24] = [
+    ("1.3.2", "Hoarder"),
     ("1.3.1", "Freezor"),
     ("1.3.0", "Zelda"),
     ("1.2.3", "Tektite"),

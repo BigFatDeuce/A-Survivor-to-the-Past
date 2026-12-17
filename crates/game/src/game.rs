@@ -1913,6 +1913,7 @@ impl Game {
             locked: self.world.locked_weapons.clone(),
             view: [self.rec_view.x, self.rec_view.y],
             fixed_zones: self.world.fixed_zones,
+            rules_132: self.world.rules_132,
             reward_wait: if self.coop_run() { 0 } else { REWARD_TICKS },
             merchant_salt: self.merchant_salt,
             relics: self.active_relics().iter().map(|r| r.id.clone()).collect(),
@@ -2169,6 +2170,7 @@ impl Game {
         if let Some(w) = &self.watch {
             self.world.view_half = Vec2::new(w.rep.view[0], w.rep.view[1]);
             self.world.fixed_zones = w.rep.fixed_zones;
+            self.world.rules_132 = w.rep.rules_132;
             self.fallback = w.rep.fallback;
             // rien de la partie regardee ne compte pour le spectateur
             self.run_open = false;
