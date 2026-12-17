@@ -570,3 +570,30 @@ test("1.3.0 : place du joueur hors de la liste (me=)", async () => {
   assert.equal((await (await withMe(res(), "scores", "holy c", async () => null)).json()).me, undefined);
 });
 
+// 1.3.2 : records marques a l'envoi (lecture de quelques lignes) ; menage dans la tache quotidienne
+test("records du monde : marques a l'envoi, menage quotidien", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.2.3", STAGES: "hyrule_field" };
+  const send = async (name, kills) => {
+    const s = { ...base, version: "1.2.3", name, kw: 1, bk: kills, bt: 540.2, fast: 92, falls: 0 };
+    s.score = expectedScore(s);
+    const r = await worker.fetch(new Request("http://x/api/scores", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": name }, body: JSON.stringify(s) }), env);
+    assert.equal(r.status, 200, await r.clone().text());
+  };
+  await send("Aaa", 2000); // premier du stage : record
+  await send("Bbb", 1900); // moins bon
+  await send("Ccc", 2100); // record battu
+  const rec = await (await worker.fetch(new Request("http://x/api/records"), env)).json();
+  assert.deepEqual(rec.records.map((r) => r.name), ["Ccc", "Aaa"]);
+  // menage : journal d'envois de plus d'un jour, empreintes de plus de 30 jours, replays orphelins
+  const now = Math.floor(Date.now() / 1000);
+  DB.raw.prepare(`INSERT INTO submits (ip, created) VALUES ('old', ?)`).run(now - 2 * 86400);
+  DB.raw.prepare(`UPDATE scores SET created = ? WHERE name = 'Aaa'`).run(now - 31 * 86400);
+  DB.raw.prepare(`INSERT INTO replays (id, data, created) VALUES ('orphan', '{}', 0)`).run();
+  await worker.scheduled({}, env);
+  assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM submits WHERE ip = 'old'`).get().n, 0);
+  assert.equal(DB.raw.prepare(`SELECT ip FROM scores WHERE name = 'Aaa'`).get().ip, "");
+  assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM replays WHERE id = 'orphan'`).get().n, 0);
+  assert.notEqual(DB.raw.prepare(`SELECT ip FROM scores WHERE name = 'Ccc'`).get().ip, "");
+});

@@ -31,7 +31,10 @@ CREATE TABLE IF NOT EXISTS scores (
   -- 1.2.3 : chutes de la partie (NULL : avant) ; base existante : worker/migrations/0123_falls.sql
   falls INTEGER,
   -- 1.2.3 : detail du score (JSON, comme profile::ScoreParts) ; NULL : avant
-  parts TEXT
+  parts TEXT,
+  -- 1.3.2 : 1 si la partie battait, a son envoi, toutes celles du meme stage et nombre de joueurs (records du
+  -- monde de l'ecran titre) ; base existante : worker/migrations/0132_records.sql
+  record INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS scores_board ON scores (map, version, score DESC);
 CREATE INDEX IF NOT EXISTS scores_players ON scores (map, version, players, score DESC);
@@ -39,6 +42,7 @@ CREATE INDEX IF NOT EXISTS scores_map_players ON scores (map, players, score DES
 CREATE INDEX IF NOT EXISTS scores_name ON scores (map, version, name);
 CREATE INDEX IF NOT EXISTS scores_ip ON scores (ip, created);
 CREATE INDEX IF NOT EXISTS scores_key ON scores (key_hash);
+CREATE INDEX IF NOT EXISTS scores_record ON scores (record, created DESC, id DESC);
 -- 0.8.1 : journal des envois (limite par heure et par jour), purge au bout d'un jour ;
 -- base existante : worker/migrations/0081_submits.sql
 CREATE TABLE IF NOT EXISTS submits (

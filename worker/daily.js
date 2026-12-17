@@ -184,7 +184,7 @@ async function medalsAll(db, today, now) {
   return res;
 }
 
-export async function daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, dropReplays, REPLAY_MAX, meOf, inTeam, withMe }) {
+export async function daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, REPLAY_MAX, meOf, inTeam, withMe }) {
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
   const today = Math.floor(now / DAY);
@@ -258,7 +258,6 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
            WHERE excluded.score > daily.score`
         )
         .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now, buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s)),
-      ...(rid ? dropReplays(db, today) : []),
     ]);
     if (s.title > 0) await saveTitle(db, shownName(s), s.title).run();
     const me = await db.prepare(`SELECT score, created, name FROM daily WHERE day = ?1 AND key_hash = ?2`).bind(s.day, kh).first();

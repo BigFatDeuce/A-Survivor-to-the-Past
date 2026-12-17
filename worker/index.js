@@ -510,7 +510,8 @@ async function legendsAll(env) {
 }
 
 /// 1.2.1 : derniers records du monde battus (ecran titre) : parties qui depassaient, a leur envoi, toutes
-/// les parties deja gardees du meme stage et du meme nombre de joueurs. Lecture mise en cache une minute.
+/// les parties deja gardees du meme stage et du meme nombre de joueurs (`scores.record`, fixe a l'envoi).
+/// Lecture mise en cache une minute.
 async function records(env) {
   const cache = caches.default;
   const key = new Request("https://records.local/v2");
@@ -519,12 +520,8 @@ async function records(env) {
   const rows = await env.DB.prepare(
     `SELECT x.name, x.map, x.score, x.players, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
-     FROM (
-       SELECT *, MAX(score) OVER (PARTITION BY map, players ORDER BY created, id
-                                  ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev
-       FROM scores
-     ) x LEFT JOIN titles t ON t.name = lower(x.name)
-     WHERE x.prev IS NULL OR x.score > x.prev
+     FROM scores x LEFT JOIN titles t ON t.name = lower(x.name)
+     WHERE x.record = 1
      ORDER BY x.created DESC, x.id DESC LIMIT 5`
   ).all();
   // 1.2.2 : la partie entiere (fenetre ouverte depuis l'ecran titre, bouton Revoir)
@@ -551,10 +548,7 @@ async function limit(request, env, db, now) {
     .bind(ip, now - 3600, now - 86400)
     .first();
   if ((recent?.hour || 0) >= PER_HOUR || (recent?.day || 0) >= PER_DAY) return false;
-  await db.batch([
-    db.prepare(`INSERT INTO submits (ip, created) VALUES (?1, ?2)`).bind(ip, now),
-    db.prepare(`DELETE FROM submits WHERE created < ?1`).bind(now - 86400),
-  ]);
+  await db.prepare(`INSERT INTO submits (ip, created) VALUES (?1, ?2)`).bind(ip, now).run();
   return true;
 }
 
@@ -601,8 +595,9 @@ async function submit(request, env) {
     ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, rep, now)] : []),
     db
       .prepare(
-        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build, replay, falls, parts)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)`
+        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build, replay, falls, parts, record)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22,
+                 ?4 > COALESCE((SELECT MAX(score) FROM scores WHERE map = ?1 AND players = ?16), -1))`
       )
       .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh,
         s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s)),
@@ -616,9 +611,6 @@ async function submit(request, env) {
            ) WHERE rn > ?3)`
       )
       .bind(s.map, name, KEEP_PER_NAME, players),
-    // empreintes d'adresse effacees au bout de 30 jours
-    db.prepare(`UPDATE scores SET ip = '' WHERE ip != '' AND created < ?1`).bind(now - 30 * 86400),
-    ...dropReplays(db, Math.floor(now / 86400)),
   );
   if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
@@ -701,7 +693,21 @@ async function rename(request, env) {
   return json({ ok: true });
 }
 
+/// Menage quotidien (tache planifiee, wrangler.jsonc `triggers`) : fait a chaque envoi, il relisait des tables
+/// entieres et depassait le quota gratuit de lignes lues de D1.
+export async function cleanup(db, now) {
+  await db.batch([
+    db.prepare(`DELETE FROM submits WHERE created < ?1`).bind(now - 86400),
+    // empreintes d'adresse effacees au bout de 30 jours
+    db.prepare(`UPDATE scores SET ip = '' WHERE ip != '' AND created < ?1`).bind(now - 30 * 86400),
+    ...dropReplays(db, Math.floor(now / 86400)),
+  ]);
+}
+
 export default {
+  async scheduled(_event, env) {
+    await cleanup(env.DB, Math.floor(Date.now() / 1000));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     // coop en ligne : salles (worker/room.js)
@@ -716,7 +722,7 @@ export default {
     }
     if (url.pathname === "/api/daily" || url.pathname.startsWith("/api/daily/")) {
       try {
-        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, dropReplays, REPLAY_MAX, meOf, inTeam, withMe });
+        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, REPLAY_MAX, meOf, inTeam, withMe });
       } catch (e) {
         console.error(e);
         return refuse("server", 500);
