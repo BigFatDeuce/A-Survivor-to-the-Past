@@ -597,3 +597,45 @@ test("records du monde : marques a l'envoi, menage quotidien", async () => {
   assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM replays WHERE id = 'orphan'`).get().n, 0);
   assert.notEqual(DB.raw.prepare(`SELECT ip FROM scores WHERE name = 'Ccc'`).get().ip, "");
 });
+
+// 1.3.2 : place apres un envoi comptee sur les parties au-dessus (index) : meme resultat que l'ancien
+// calcul sur tout le classement (egalites, casse des pseudos, plusieurs parties par pseudo)
+import { rankOf } from "./index.js";
+test("place apres un envoi : identique a l'ancien calcul", async () => {
+  const DB = fakeD1();
+  let seed = 7;
+  const rnd = (n) => ((seed = (seed * 48271) % 2147483647), seed % n);
+  const names = ["Aa", "aa", "Bb", "Cc", "cC", "Dd", "Ee", "Ff"];
+  for (let i = 0; i < 300; i++)
+    DB.raw.prepare(`INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, players)
+      VALUES (?, '1.3.2', ?, ?, 300, 50, 10, 0, 0, 'link', 1, 1, '', ?, ?)`).run(["desert", "swamp"][rnd(2)], names[rnd(8)], rnd(20) * 100, rnd(50), 1 + rnd(2));
+  const old = DB.raw.prepare(
+    `WITH best AS (
+       SELECT k, score, created FROM (
+         SELECT lower(name) AS k, score, created,
+                ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
+         FROM scores WHERE map = ?1 AND players = ?3
+       ) WHERE rn = 1
+     )
+     SELECT COUNT(*) AS n FROM best, (SELECT score AS s, created AS c FROM best WHERE k = lower(?2)) AS me
+     WHERE best.score > me.s OR (best.score = me.s AND best.created < me.c)`);
+  const bestOf = DB.raw.prepare(`SELECT name, score, created FROM scores WHERE map = ?1 AND players = ?3 AND lower(name) = lower(?2) ORDER BY score DESC, created ASC LIMIT 1`);
+  let n = 0;
+  for (const map of ["desert", "swamp"]) for (const players of [1, 2]) for (const name of names) {
+    const best = bestOf.get(map, name, players);
+    if (!best) continue;
+    assert.equal(await rankOf(DB, map, players, best), old.get(map, name, players).n + 1, `${map} ${players} ${name}`);
+    n++;
+  }
+  assert.ok(n >= 20);
+  // l'index par pseudo sert bien a lire les parties d'un pseudo
+  const plan = DB.raw.prepare(`EXPLAIN QUERY PLAN SELECT name, score, created FROM scores WHERE map = 'desert' AND players = 1 AND lower(name) = lower('Aa') ORDER BY score DESC, created ASC LIMIT 1`).all();
+  assert.match(plan.map((p) => p.detail).join(" "), /scores_lname/);
+});
+
+test("place : seules les parties au-dessus sont lues (index du classement)", () => {
+  const DB = fakeD1();
+  const plan = DB.raw.prepare(`EXPLAIN QUERY PLAN SELECT COUNT(DISTINCT lower(name)) AS n FROM scores INDEXED BY scores_map_players
+    WHERE map = 'desert' AND players = 1 AND score >= 5 AND (score > 5 OR created < 3) AND lower(name) != 'x'`).all();
+  assert.match(plan.map((p) => p.detail).join(" "), /scores_map_players \(map=\? AND players=\? AND score>\?\)/);
+});

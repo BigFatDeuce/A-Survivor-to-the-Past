@@ -43,6 +43,8 @@ CREATE INDEX IF NOT EXISTS scores_name ON scores (map, version, name);
 CREATE INDEX IF NOT EXISTS scores_ip ON scores (ip, created);
 CREATE INDEX IF NOT EXISTS scores_key ON scores (key_hash);
 CREATE INDEX IF NOT EXISTS scores_record ON scores (record, created DESC, id DESC);
+-- 1.3.2 : parties d'un pseudo (place, doublons, parties gardees) ; base existante : worker/migrations/0133_name_index.sql
+CREATE INDEX IF NOT EXISTS scores_lname ON scores (map, players, lower(name), score DESC, created);
 -- 0.8.1 : journal des envois (limite par heure et par jour), purge au bout d'un jour ;
 -- base existante : worker/migrations/0081_submits.sql
 CREATE TABLE IF NOT EXISTS submits (

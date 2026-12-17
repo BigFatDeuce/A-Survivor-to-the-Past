@@ -453,11 +453,18 @@ async function worldMe(env, map, players, me) {
      ORDER BY x.score DESC, x.created ASC LIMIT 1`
   ).bind(map, players, `% + ${me} + %`).first();
   if (!r) return null;
-  const above = await env.DB.prepare(
-    `SELECT COUNT(DISTINCT lower(name)) AS n FROM scores
-     WHERE map = ?1 AND players = ?2 AND lower(name) != lower(?5) AND (score > ?3 OR (score = ?3 AND created < ?4))`
+  return { rank: await rankOf(env.DB, map, players, r), ...entryOf(r) };
+}
+
+/// Place de la partie `r` ({name, score, created}, meilleure de son pseudo) : 1 + les pseudos dont une partie
+/// fait mieux, ou autant plus tot. Seules les parties au-dessus sont lues.
+async function rankOf(db, map, players, r) {
+  const above = await db.prepare(
+    // `score >= ?3` en tete et l'index impose : sinon SQLite lit tout le classement du stage
+    `SELECT COUNT(DISTINCT lower(name)) AS n FROM scores INDEXED BY scores_map_players
+     WHERE map = ?1 AND players = ?2 AND score >= ?3 AND (score > ?3 OR created < ?4) AND lower(name) != lower(?5)`
   ).bind(map, players, r.score, r.created, r.name).first();
-  return { rank: (above?.n || 0) + 1, ...entryOf(r) };
+  return (above?.n || 0) + 1;
 }
 
 /// 1.3.0 : Legendes d'Hyrule : sur chaque classement du monde (stage x solo / coop a 2, 3 ou 4), le 1er
@@ -614,22 +621,13 @@ async function submit(request, env) {
   );
   if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
-  const better = await db
-    .prepare(
-      `WITH best AS (
-         SELECT k, score, created FROM (
-           SELECT lower(name) AS k, score, created,
-                  ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
-           FROM scores WHERE map = ?1 AND players = ?3
-         ) WHERE rn = 1
-       )
-       SELECT COUNT(*) AS n FROM best, (SELECT score AS s, created AS c FROM best WHERE k = lower(?2)) AS me
-       WHERE best.score > me.s OR (best.score = me.s AND best.created < me.c)`
-    )
+  const best = await db
+    .prepare(`SELECT name, score, created FROM scores WHERE map = ?1 AND players = ?3 AND lower(name) = lower(?2) ORDER BY score DESC, created ASC LIMIT 1`)
     .bind(s.map, name, players)
     .first();
+  const rank = best ? await rankOf(db, s.map, players, best) : 1;
   await caches.default.delete(boardKey(s.map, players));
-  return json({ ok: true, rank: (better?.n || 0) + 1, key: key && !s.key ? key : undefined });
+  return json({ ok: true, rank, key: key && !s.key ? key : undefined });
 }
 
 /// Nom valable pour les classements ? (memes regles que les parties envoyees)
@@ -778,4 +776,4 @@ export default {
 export { Room } from "./room.js";
 
 // Pour les essais (node --test).
-export { check, multAllowed, runAllowed, expectedScore, scoreParts, versionAllowed, blockedName, cmpVersion, nameOk };
+export { check, multAllowed, runAllowed, expectedScore, scoreParts, versionAllowed, blockedName, cmpVersion, nameOk, rankOf };
