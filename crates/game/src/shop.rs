@@ -7,7 +7,10 @@ use crate::lang::Lang;
 use crate::meta::{perk_text, relic_fx, stat_text, Meta};
 use crate::profile::Profile;
 use engine::assets::Atlas;
-use engine::draw::rgb;
+use engine::draw::{rgb, Color};
+
+/// 1.3.3 : couleur de chaque difficulte, de la plus facile a la plus dure (Normal garde le vert des cases cochees).
+pub const DIFFICULTY_COLORS: [Color; 4] = [rgb(120, 190, 255), GREEN, rgb(255, 165, 70), rgb(240, 75, 85)];
 use engine::Vec2;
 
 /// 0.8 : Cocorico ouvre la boutique, puis la Grande Fee ; reliques et defis passent aux Preparatifs.
@@ -21,6 +24,16 @@ pub const TAB_RELICS: usize = 5;
 pub const TAB_CHALLENGES: usize = 6;
 /// Onglets de la boutique, puis ceux des Preparatifs (avant de lancer une partie).
 pub const SHOP: std::ops::Range<usize> = TAB_KAKARIKO..TAB_RELICS;
+
+/// 1.3.3 : onglets ou le filtre « pas encore achetes » existe.
+pub fn has_unowned_filter(tab: usize) -> bool {
+    tab == TAB_CHARS || tab == TAB_WARDROBE
+}
+
+/// Ligne deja achetee (Personnages, Garde-robe) : leur valeur est en vert si et seulement si elle l'est.
+pub fn owned_row(r: &Row) -> bool {
+    r.value_color == Some(GREEN)
+}
 pub const PREP: std::ops::Range<usize> = TAB_RELICS..TABS.len();
 
 /// Couleurs des rangs de reliques : legendaire, rare, commune.
@@ -29,7 +42,7 @@ pub const TIER_COLORS: [engine::draw::Color; 3] = [rgb(255, 205, 70), rgb(200, 1
 /// Nom d'une musique d'apres son identifiant (titres anglais officiels de la bande originale) :
 /// « princess_zelda_s_rescue » -> « Princess Zelda's Rescue ».
 /// Icones des lignes d'offrande et du juke-box (chaque icone ne sert qu'a une chose : trophies::tests).
-pub const OFFERING_ICON: &str = "icon_regal_ring";
+pub const OFFERING_ICON: &str = "icon_moon_pearl";
 pub const JUKEBOX_ICON: &str = "icon_surf_harp";
 
 pub fn track_title(id: &str) -> String {
@@ -128,9 +141,11 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
             for it in &meta.shop {
                 let lv = p.shop_level(&it.id);
                 let cost = meta.shop_cost(it, lv);
-                let afford = cost.is_some_and(|c| c <= p.rupees);
+                let open = meta.shop_open(it, p);
+                let afford = open && cost.is_some_and(|c| c <= p.rupees);
                 rows.push(Row {
                     icon: icon(atlas, &it.icon),
+                    icon_dim: !open,
                     label: format!("{}  {}", lang.get(&format!("shop.{}.name", it.id)), lang.get("ui.level_of").replace("{a}", &lv.to_string()).replace("{b}", &it.max.to_string())),
                     value: cost.map(|c| c.to_string()).unwrap_or_else(|| lang.get("ui.max").to_string()),
                     value_color: Some(match cost {
@@ -146,7 +161,11 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     (Some(s), None) => stat_text(lang, s, it.per_level),
                     (None, None) => format!("+{} % {}", (it.per_level * 100.0).round(), lang.get("stat.greed")),
                 };
-                details.push(format!("{} {}", lang.get(&format!("shop.{}.desc", it.id)), lang.get("ui.per_level").replace("{v}", &effect)));
+                let mut d = format!("{} {}", lang.get(&format!("shop.{}.desc", it.id)), lang.get("ui.per_level").replace("{v}", &effect));
+                if !open {
+                    d = format!("{d} {}", lang.get("ui.triforce_locked"));
+                }
+                details.push(d);
             }
         }
         TAB_FAIRY => {
@@ -157,6 +176,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 let witch = matches!(b.effect, crate::meta::BlessingEffect::Witch);
                 let name = lang.get(&format!("blessing.{}.name", b.id));
                 rows.push(Row {
+                    tint: None,
                     label_color: None,
                     icon: if witch { atlas.find("npc_witch", "0") } else { icon(atlas, &b.icon) },
                     icon_dim: !open && !owned,
@@ -301,6 +321,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 // grille (1.1.0) : le bord a la couleur du rang, le prix sous l'icone tant qu'elle est a vendre
                 let price = !found && r.cost > 0;
                 rows.push(Row {
+                    tint: None,
                     label_color: Some(TIER_COLORS[tier]),
                     icon: icon(atlas, &r.icon),
                     icon_dim: !found && r.cost == 0,
@@ -333,14 +354,16 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
         _ => {
             // cartes (1.1.0) : une par difficulte, la choisie cochee ; les totaux sont dans le bandeau (`grid`)
             let cur = meta.difficulty(p).map(|d| d.id.as_str());
-            for d in &meta.difficulties {
+            for (k, d) in meta.difficulties.iter().enumerate() {
                 let on = cur == Some(d.id.as_str());
+                let c = DIFFICULTY_COLORS[k.min(DIFFICULTY_COLORS.len() - 1)];
                 rows.push(Row {
                     label: lang.get(&format!("difficulty.{}.name", d.id)).to_string(),
                     value: lang.get("ui.score_mult").replace("{m}", &format!("{:.1}", d.score)).trim_end_matches(['.', '。']).to_string(),
-                    value_color: Some(if on { GREEN } else { DIMMED }),
-                    label_color: Some(PRICE),
+                    value_color: Some(if on { c } else { DIMMED }),
+                    label_color: Some(c),
                     mark: on,
+                    tint: Some(c),
                     ..Default::default()
                 });
                 details.push(lang.get(&format!("difficulty.{}.desc", d.id)).to_string());
@@ -387,6 +410,9 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
         TAB_KAKARIKO if dir == 0 => {
             let Some(it) = meta.shop.get(k) else { return Outcome::Nothing };
             let lv = p.shop_level(&it.id);
+            if !meta.shop_open(it, p) {
+                return Outcome::Refused("ui.triforce_locked");
+            }
             match meta.shop_cost(it, lv) {
                 Some(c) if c <= p.rupees => {
                     p.rupees -= c;
@@ -525,10 +551,10 @@ pub fn grid(meta: &Meta, p: &Profile, lang: &Lang, atlas: &Atlas, tab: usize) ->
             }
             let active = meta.active_relics(p);
             let mut slots: Vec<_> = active.iter().map(|&k| icon(atlas, &meta.relics[k].icon).map(|i| (i, TIER_COLORS[relic_tier(&meta.relics[k])]))).collect();
-            slots.resize(meta.max_relics, None);
+            slots.resize(meta.relic_slots(p), None);
             let used = |t| active.iter().filter(|&&k| relic_tier(&meta.relics[k]) == t).count();
             let tiers: Vec<String> = (0..2).map(|t| format!("{} {}/{}", lang.get(&format!("ui.tier.{t}")), used(t), TIER_MAX[t])).collect();
-            let count = lang.get("ui.relic_slots").replace("{a}", &active.len().to_string()).replace("{b}", &meta.max_relics.to_string());
+            let count = lang.get("ui.relic_slots").replace("{a}", &active.len().to_string()).replace("{b}", &meta.relic_slots(p).to_string());
             Some(crate::hub::Grid { lines: lines.into_iter().filter(|&n| n > 0).collect(), cell: Vec2::new(40.0, 44.0), slots, head: format!("{count}\n{}", tiers.join("   ")) })
         }
         TAB_CHALLENGES => {
@@ -574,6 +600,10 @@ mod tests {
         assert_eq!(sort_key("Écho Bleu"), "echo bleu");
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_WARDROBE, blue, 0), Outcome::Done));
         assert!(!meta.skin_locked(&p, "link_blue"));
+        // filtre « pas encore achetes » : la tenue achetee est reconnue, une autre non
+        let (atlas, _) = Atlas::load(&root);
+        let (r, _) = rows(&meta, &content, &p, &lang, &atlas, TAB_WARDROBE);
+        assert!(owned_row(&r[blue]) && r.iter().any(|x| !owned_row(x)));
         let left = p.rupees;
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_WARDROBE, blue, 0), Outcome::Selected));
         assert_eq!(p.rupees, left);

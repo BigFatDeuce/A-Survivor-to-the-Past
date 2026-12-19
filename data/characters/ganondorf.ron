@@ -3,15 +3,14 @@
 (
     name: "Ganondorf",
     sprite: "ganondorf",
-    max_hp: 70.0,
-    speed: 80.0,
-    radius: 6.0,
+    max_hp: 60.0,
+    speed: 86.0,
     magnet: 34.0,
-    dash: (speed: 320.0, duration: 0.15, cooldown: 2.0),
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
     weapon: "sword",
     weapon_sprite: "sword1",
-    // avantages : degats +15 %, armure +1, zone +5 % ; defauts : marche -12 % ; 7 coeurs (1.1.0)
-    stats: [(Might, 0.15), (Armor, 1.0), (Area, 0.05), (MoveSpeed, -0.12)],
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Might, 0.05), (Armor, 1.0), (MaxHp, 5.0), (MoveSpeed, -0.15), (DashCooldown, 0.3)],
     order: 99,
     unlock: Some(AllOthers),
     // 0.6.5 : sprite du Randomizer (Ganondorf), couleurs de ses palettes : gen_zspr_chars.py

@@ -79,12 +79,8 @@ pub enum Act {
     View { x: f32, y: f32 },
 }
 
-/// Versions precedentes dont la simulation (crates/sim, data/ hors textes) est identique a celle-ci : leurs
-/// replays se rejouent a l'identique (1.2.2 : menus et affichage seulement ; 1.2.3 : zones fixes, mais
-/// `Replay::fixed_zones` rend l'ancienne regle aux replays d'avant ; 1.3.0 : le marchand n'apparait
-/// dans un replay que si le joueur lui a parle, verifie sur des parties 1.2.3 du classement). A vider des que la
-/// simulation change (1.3.2 : `Replay::rules_132` garde l'ancien ramassage et l'etoile sans vitesse aux replays d'avant).
-pub const SAME_SIM: &[&str] = &["1.2.1", "1.2.2", "1.2.3", "1.3.0", "1.3.1"];
+/// 1.4.0 : un replay ne se lit qu'avec la version qui l'a enregistre (les regles des versions precedentes,
+/// gardees pour leurs replays, sont retirees ; leurs scores restent dans les classements).
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
@@ -99,12 +95,6 @@ pub struct Replay {
     pub mods: Option<RunMods>,
     pub locked: Vec<u16>,
     pub view: [f32; 2],
-    /// Zones fixes de la simulation (`World::fixed_zones`) : absent des replays 1.2.2 et d'avant.
-    #[serde(default)]
-    pub fixed_zones: bool,
-    /// Regles 1.3.2 (`World::rules_132` : ramassage sans depassement, vitesse de l'etoile) : absent des replays 1.3.1 et d'avant.
-    #[serde(default)]
-    pub rules_132: bool,
     /// 1.3.1 : pas de simulation entre un champion vaincu et son menu (animation) ; 0 dans les replays
     /// d'avant, ou le menu s'ouvrait aussitot : chaque replay rejoue la regle de son enregistrement.
     #[serde(default)]
@@ -177,7 +167,7 @@ impl Replay {
 
     /// Lisible par ce jeu (meme format, meme version, ou une version a la simulation identique).
     pub fn playable(&self, version: &str) -> bool {
-        self.format == FORMAT && (self.version == version || SAME_SIM.contains(&self.version.as_str()))
+        self.format == FORMAT && self.version == version
     }
 }
 
@@ -284,9 +274,6 @@ mod tests {
         p.check_sum(4, 0xdead_beef_0123_4567);
         assert!(p.desync.is_none());
         assert!(!r.playable("y") && r.playable("x"));
-        // version a la simulation identique (SAME_SIM) : lisible aussi
-        let old = Replay { format: FORMAT, version: SAME_SIM[0].into(), ..Default::default() };
-        assert!(old.playable("y"));
         // une heure de commandes au clavier : quelques Ko
         let mut big = Replay::default();
         for k in 0..216_000u32 {

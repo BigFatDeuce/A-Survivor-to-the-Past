@@ -12,8 +12,9 @@
 //! - `balance_arena` (1.1.0) : bilan complet de chaque arme (ennemis vaincus, degats encaisses, boss) et
 //!   calibrage de leur puissance ; `research/tools/apply_weapon_mult.py` reporte le resultat dans weapons.ron.
 //! - `balance_stats` : valeur de chaque caracteristique de personnage (parties completes, fees sans fin,
-//!   chutes comptees) ; `research/tools/char_power.py` en tire la note des personnages et
-//!   `apply_char_balance.py` les reequilibre. `balance_chars` verifie sur de vrais personnages.
+//!   chutes comptees). `balance_chars` verifie sur de vrais personnages.
+//! - `balance_stats3` (1.4.0) : la meme chose sur trois plans (survie, horde, boss) ; research/tools/char_dna.py
+//!   en tire le bareme de points des personnages.
 use crate::soak::bot_input;
 use engine::Vec2;
 use sim::defs::{Content, Mod};
@@ -289,7 +290,7 @@ fn balance_horde() {
 #[ignore]
 fn balance_boss() {
     let c = content();
-    for (map, last) in [("swamp", false), ("ice_lake", false)] {
+    for (map, last) in [("hyrule_field", false), ("swamp", false), ("ice_lake", false), ("pyramid", true)] {
         let rows: Vec<(String, Vec<u16>)> = c.weapon_ids.iter().enumerate().map(|(k, w)| (w.clone(), vec![k as u16])).collect();
         let res = table(&c, &rows, &boss_cols(map, last), 0, &[]);
         let hp = boss_hp(&c, map, last);
@@ -755,4 +756,63 @@ fn balance_relics() {
     }
     println!("chutes par partie (fees sans fin ; +5 sans victoire), {runs} parties par stage");
     char_table(&rows, &maps, runs);
+}
+
+/// 1.4.0 : valeur de chaque statistique de personnage sur trois plans, Link neutre (sans bonus) pour
+/// reference, memes graines pour tous : survie (chutes, fees sans fin), horde (ennemis vaincus), boss (temps
+/// pour les abattre) et niveau atteint. Ecrit `BALANCE_OUT` (CSV, lu par research/tools/char_dna.py) :
+/// ecarts moyens en log (negatif = mieux pour les chutes et le temps des boss) et leur erreur type.
+#[test]
+#[ignore]
+fn balance_stats3() {
+    use sim::defs::Stat;
+    let c = content();
+    let maps = env_list("BALANCE_MAPS", "desert,swamp,pyramid");
+    let runs: u64 = std::env::var("BALANCE_RUNS").ok().and_then(|s| s.parse().ok()).unwrap_or(12);
+    let mut base = c.clone();
+    {
+        let l = base.characters.get_mut("link").unwrap();
+        l.stats.clear();
+    }
+    let mut rows: Vec<(String, Content)> = vec![("Neutral 0".into(), base.clone())];
+    for (s, x) in [
+        (Stat::Might, 0.15), (Stat::Might, -0.15), (Stat::Area, 0.2), (Stat::Area, -0.2), (Stat::Cooldown, -0.12),
+        (Stat::Cooldown, 0.12), (Stat::Duration, 0.25), (Stat::Duration, -0.25), (Stat::Speed, 0.25), (Stat::Speed, -0.25),
+        (Stat::MoveSpeed, 0.12), (Stat::MoveSpeed, -0.12), (Stat::MaxHp, 20.0), (Stat::MaxHp, -20.0), (Stat::Armor, 3.0),
+        (Stat::Armor, -3.0), (Stat::Magnet, 0.4), (Stat::Magnet, -0.4), (Stat::DashCooldown, -0.3), (Stat::DashCooldown, 0.3),
+        (Stat::Regen, 0.2), (Stat::Luck, 0.3), (Stat::Luck, -0.3), (Stat::Growth, 0.15), (Stat::Growth, -0.15),
+    ] {
+        let mut v = base.clone();
+        v.characters.get_mut("link").unwrap().stats.push((s, x));
+        rows.push((format!("{s:?} {x}"), v));
+    }
+    let jobs: Vec<(usize, usize, u64)> =
+        (0..rows.len()).flat_map(|r| (0..maps.len()).flat_map(move |m| (1..=runs).map(move |s| (r, m, s)))).collect();
+    let res: Vec<(f64, f64, f64, f64)> = par_map(&jobs, |&(r, m, s)| {
+        let run = crate::soak::play_with(&rows[r].1, "link", &maps[m], s, 11.0, |w| w.mods.revives = u32::MAX);
+        let boss = if run.bosses > 0 { run.boss_time as f64 / run.bosses as f64 } else { 120.0 };
+        (run.falls as f64 + if run.won { 0.0 } else { 5.0 }, run.kills as f64, boss, run.level as f64)
+    });
+    let per = (maps.len() as u64 * runs) as usize;
+    let stat = |d: Vec<f64>| {
+        let n = d.len() as f64;
+        let mean = d.iter().sum::<f64>() / n;
+        (mean, (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n * (n - 1.0).max(1.0))).sqrt())
+    };
+    let mut csv = String::from("name,stat,value,falls,falls_se,kills,kills_se,boss,boss_se,level\n");
+    println!("{:16} {:>16} {:>16} {:>16} {:>7}", "", "chutes (log)", "ennemis (log)", "boss (log s)", "niveau");
+    for (r, (name, _)) in rows.iter().enumerate() {
+        let v = &res[r * per..(r + 1) * per];
+        let b = &res[..per];
+        let (f, fse) = stat(v.iter().zip(b).map(|(a, b)| a.0.ln_1p() - b.0.ln_1p()).collect());
+        let (k, kse) = stat(v.iter().zip(b).map(|(a, b)| a.1.max(1.0).ln() - b.1.max(1.0).ln()).collect());
+        let (t, tse) = stat(v.iter().zip(b).map(|(a, b)| a.2.max(1.0).ln() - b.2.max(1.0).ln()).collect());
+        let lv = v.iter().zip(b).map(|(a, b)| a.3 - b.3).sum::<f64>() / per as f64;
+        println!("{name:16} {f:+7.3} +-{fse:5.3} {k:+7.3} +-{kse:5.3} {t:+7.3} +-{tse:5.3} {lv:+7.2}");
+        let (s, x) = name.split_once(' ').unwrap();
+        csv += &format!("{name},{s},{x},{f},{fse},{k},{kse},{t},{tse},{lv}\n");
+    }
+    if let Ok(p) = std::env::var("BALANCE_OUT") {
+        std::fs::write(p, csv).unwrap();
+    }
 }

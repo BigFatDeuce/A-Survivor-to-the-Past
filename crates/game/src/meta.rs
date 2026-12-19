@@ -37,6 +37,8 @@ pub struct ShopItem {
 pub enum Perk {
     Reroll,
     Skip,
+    /// 1.4.0 : Triforce, emplacement de relique en plus ; en vente une fois tout le reste au maximum.
+    RelicSlot,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -228,11 +230,26 @@ impl Meta {
         }
     }
 
+    /// 1.3.3 : la plus dure des difficultes et tous les Sceaux : le maximum (effet sur « Partir ! »).
+    pub fn is_max(&self, profile: &Profile) -> bool {
+        profile.difficulty + 1 >= self.difficulties.len() && self.seals.iter().all(|s| profile.seals.contains(&s.id))
+    }
+
     pub fn difficulty(&self, profile: &Profile) -> Option<&Difficulty> {
         self.difficulties.get(profile.difficulty.min(self.difficulties.len().saturating_sub(1)))
     }
 
     /// Prix du prochain niveau (None : niveau maximum atteint).
+    /// Emplacements de relique du profil : `max_relics`, plus la Triforce de Kakariko (1.4.0).
+    pub fn relic_slots(&self, p: &Profile) -> usize {
+        self.max_relics + self.shop.iter().filter(|i| i.perk == Some(Perk::RelicSlot)).map(|i| p.shop_level(&i.id) as usize).sum::<usize>()
+    }
+
+    /// Objet de Kakariko en vente : la Triforce attend que tout le reste soit au maximum.
+    pub fn shop_open(&self, item: &ShopItem, p: &Profile) -> bool {
+        item.perk != Some(Perk::RelicSlot) || self.shop.iter().filter(|i| i.perk != Some(Perk::RelicSlot)).all(|i| p.shop_level(&i.id) >= i.max)
+    }
+
     pub fn shop_cost(&self, item: &ShopItem, level: u32) -> Option<u64> {
         if level >= item.max {
             return None;
@@ -258,7 +275,7 @@ impl Meta {
             match item.perk {
                 Some(Perk::Reroll) => m.rerolls += n,
                 Some(Perk::Skip) => m.skips += n,
-                None => {}
+                Some(Perk::RelicSlot) | None => {}
             }
         }
         for b in &self.blessings {
@@ -333,7 +350,7 @@ impl Meta {
         for id in &p.equipped {
             let Some(k) = self.relics.iter().position(|r| r.id == *id) else { continue };
             let t = relic_tier(&self.relics[k]);
-            if p.relics.contains(id) && out.len() < self.max_relics && TIER_MAX.get(t).is_none_or(|&m| used[t] < m) {
+            if p.relics.contains(id) && out.len() < self.relic_slots(p) && TIER_MAX.get(t).is_none_or(|&m| used[t] < m) {
                 used[t] += 1;
                 out.push(k);
             }
@@ -347,7 +364,7 @@ impl Meta {
         let r = self.relics.iter().find(|r| r.id == id)?;
         let t = relic_tier(r);
         let active = self.active_relics(p);
-        if active.len() >= self.max_relics {
+        if active.len() >= self.relic_slots(p) {
             return Some("ui.slots_full");
         }
         let same = active.iter().filter(|&&k| relic_tier(&self.relics[k]) == t).count();
@@ -449,6 +466,7 @@ pub fn perk_text(lang: &crate::lang::Lang, p: Perk, n: u32) -> String {
     let key = match p {
         Perk::Reroll => "stat.rerolls",
         Perk::Skip => "stat.skips",
+        Perk::RelicSlot => "stat.relic_slot",
     };
     format!("+{n} {}", lang.get(key))
 }
@@ -481,6 +499,33 @@ pub fn stat_text(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Sceau du hasard : deux profils neufs n'ont pas la meme graine, et les tirages couvrent tous les
+    /// avantages et defauts (aucun ne sort plus de deux fois sa part).
+    #[test]
+    fn chance_draws_are_random() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = Meta::load(&root);
+        let s = meta.seals.iter().find(|s| !s.good.is_empty()).expect("sceau du hasard");
+        let a = crate::profile::Profile::fresh(0, "a", 0);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let b = crate::profile::Profile::fresh(1, "b", 0);
+        assert!(a.chance_seed != 0 && a.chance_seed != b.chance_seed);
+        let (mut good, mut bad) = (std::collections::HashMap::new(), std::collections::HashMap::new());
+        let mut seed = a.chance_seed;
+        let n = 6000u64;
+        for k in 0..n {
+            let [g, x] = chance_draw(s, seed).unwrap();
+            *good.entry(format!("{:?}", g.0)).or_insert(0u64) += 1;
+            *bad.entry(format!("{:?}", x.0)).or_insert(0u64) += 1;
+            // meme suite qu'en fin de partie (temps et ennemis vaincus varient)
+            seed = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add((300.0f32 + k as f32 * 0.37).to_bits() as u64 ^ (k * 13));
+        }
+        let kinds: std::collections::HashSet<_> = s.good.iter().map(|g| format!("{:?}", g.0)).collect();
+        assert_eq!(good.len(), kinds.len());
+        assert!(good.values().all(|&c| c <= 2 * n / good.len() as u64), "{good:?}");
+        assert!(bad.values().all(|&c| c <= 2 * n / bad.len() as u64), "{bad:?}");
+    }
 
     /// Le serveur controle les scores avec les regles du jeu (wrangler.jsonc et worker/roster.js, ecrits
     /// par make_site.py) : un ecart refuserait des parties honnetes (« implausible ») ou un nouveau stage.

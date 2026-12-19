@@ -6,6 +6,21 @@ use crate::meta::{stat_text, Meta};
 use crate::profile::Profile;
 use sim::defs::{Behavior, BossAction, Content, StatusDef, WeaponKind};
 use sim::upgrades::{resolve, Stats};
+use crate::hud::{tag, C_AREA, C_COUNT, C_CRIT, C_DAMAGE, C_FORCE, C_HP, C_LUCK, C_SPEED, C_TIME};
+
+/// Couleur de chaque caracteristique (`hud::C_*`), la meme sur toutes les fiches.
+pub fn stat_code(s: sim::defs::Stat) -> char {
+    use sim::defs::Stat::*;
+    match s {
+        Might => C_DAMAGE,
+        Cooldown | Duration | DashCooldown => C_TIME,
+        Area | Magnet => C_AREA,
+        Speed | MoveSpeed => C_SPEED,
+        Amount => C_COUNT,
+        MaxHp | Regen | Armor => C_HP,
+        _ => C_LUCK,
+    }
+}
 
 /// Ligne d'une fiche : statistique au niveau 1 et au niveau maximal (vide : arme sans niveaux), ou
 /// texte sur toute la largeur.
@@ -71,52 +86,54 @@ pub fn weapon(content: &Content, lang: &Lang, p: &Profile, k: usize) -> Card {
     let mut lines = vec![Line::Text(lang.get("card.kind").to_string(), lang.get(kind_key(w.kind)).to_string())];
     // fusion sans amelioration : une seule colonne
     let single = max == 1;
-    let mut stat = |key: &str, x: String, y: String| lines.push(Line::Stat(lang.get(key).to_string(), x, if single { String::new() } else { y }));
-    stat("stat.damage", num(a.damage), num(b.damage));
-    stat("stat.cooldown", secs(a.cooldown), secs(b.cooldown));
+    let mut stat = |c: char, key: &str, x: String, y: String| {
+        lines.push(Line::Stat(tag(c, lang.get(key)), tag(c, &x), if single { String::new() } else { tag(c, &y) }))
+    };
+    stat(C_DAMAGE, "stat.damage", num(a.damage), num(b.damage));
+    stat(C_TIME, "stat.cooldown", secs(a.cooldown), secs(b.cooldown));
     // orbite et nuage frappent en continu (une touche par ennemi toutes les `hit_interval`)
     if !matches!(w.kind, WeaponKind::Orbit | WeaponKind::Aura) {
-        stat("card.frequency", format!("{:.2}", a.amount as f32 / a.cooldown), format!("{:.2}", b.amount as f32 / b.cooldown));
+        stat(C_COUNT, "card.frequency", format!("{:.2}", a.amount as f32 / a.cooldown), format!("{:.2}", b.amount as f32 / b.cooldown));
     }
     if a.amount > 1 || b.amount > a.amount {
-        stat("stat.amount", a.amount.to_string(), b.amount.to_string());
+        stat(C_COUNT, "stat.amount", a.amount.to_string(), b.amount.to_string());
     }
-    stat("stat.area", num(a.area), num(b.area));
+    stat(C_AREA, "stat.area", num(a.area), num(b.area));
     if matches!(w.kind, WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Lob | WeaponKind::Bees) {
-        stat("card.range", num(w.range), num(w.range));
+        stat(C_AREA, "card.range", num(w.range), num(w.range));
     }
     if a.speed > 0.0 {
-        stat("stat.speed", num(a.speed), num(b.speed));
+        stat(C_SPEED, "stat.speed", num(a.speed), num(b.speed));
     }
     if a.duration > 0.0 {
-        stat("stat.duration", secs(a.duration), secs(b.duration));
+        stat(C_TIME, "stat.duration", secs(a.duration), secs(b.duration));
     }
     if matches!(w.kind, WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Swing | WeaponKind::Bees | WeaponKind::Tornado) {
         let pierce = |n: u32| if n == 0 { lang.get("card.unlimited").to_string() } else { n.to_string() };
-        stat("stat.pierce", pierce(a.pierce), pierce(b.pierce));
+        stat(C_COUNT, "stat.pierce", pierce(a.pierce), pierce(b.pierce));
     }
     if b.knockback > 0.0 {
-        stat("stat.knockback", num(a.knockback), num(b.knockback));
+        stat(C_FORCE, "stat.knockback", num(a.knockback), num(b.knockback));
     }
     if b.crit_chance > 0.0 {
         let crit = |c: f32| format!("{} % x{}", (c * 100.0).round(), num(w.base.crit_mult));
-        stat("stat.crit", crit(a.crit_chance), crit(b.crit_chance));
+        stat(C_CRIT, "stat.crit", crit(a.crit_chance), crit(b.crit_chance));
     }
     let mut notes = Vec::new();
     match w.status {
-        Some(StatusDef::Burn { dps, time }) => notes.push(lang.get("card.burn").replace("{d}", &num(dps)).replace("{t}", &num(time))),
-        Some(StatusDef::Freeze { time }) => notes.push(lang.get("card.freeze").replace("{t}", &num(time))),
-        Some(StatusDef::Stun { time }) => notes.push(lang.get("card.stun").replace("{t}", &num(time))),
+        Some(StatusDef::Burn { dps, time }) => notes.push(lang.get("card.burn").replace("{d}", &tag(C_DAMAGE, &num(dps))).replace("{t}", &tag(C_TIME, &num(time)))),
+        Some(StatusDef::Freeze { time }) => notes.push(lang.get("card.freeze").replace("{t}", &tag(C_TIME, &num(time)))),
+        Some(StatusDef::Stun { time }) => notes.push(lang.get("card.stun").replace("{t}", &tag(C_TIME, &num(time)))),
         None => {}
     }
     if let Some(z) = w.zone {
-        notes.push(lang.get("card.zone").replace("{r}", &num(z.radius)).replace("{d}", &num(z.dps)).replace("{t}", &num(z.time)));
+        notes.push(lang.get("card.zone").replace("{r}", &tag(C_AREA, &num(z.radius))).replace("{d}", &tag(C_DAMAGE, &num(z.dps))).replace("{t}", &tag(C_TIME, &num(z.time))));
     }
     if let Some(bm) = &w.beam {
-        notes.push(lang.get("card.beam").replace("{p}", &num(bm.damage * 100.0)));
+        notes.push(lang.get("card.beam").replace("{p}", &tag(C_DAMAGE, &num(bm.damage * 100.0))));
     }
     if w.kind == WeaponKind::Somaria {
-        notes.push(lang.get("card.rays").replace("{n}", &w.rays.to_string()));
+        notes.push(lang.get("card.rays").replace("{n}", &tag(C_COUNT, &w.rays.to_string())));
     }
     if w.evolved {
         notes.extend(crate::records::fusion_recipe(content, lang, k));
@@ -134,7 +151,7 @@ pub fn weapon(content: &Content, lang: &Lang, p: &Profile, k: usize) -> Card {
 pub fn passive(content: &Content, lang: &Lang, p: &Profile, k: usize) -> Card {
     let id = &content.passive_ids[k];
     let def = &content.passives[k];
-    let join = |v: &[(sim::defs::Stat, f32)]| v.iter().map(|&(s, x)| stat_text(lang, s, x)).collect::<Vec<_>>().join(", ");
+    let join = |v: &[(sim::defs::Stat, f32)]| v.iter().map(|&(s, x)| tag(stat_code(s), &stat_text(lang, s, x))).collect::<Vec<_>>().join(", ");
     let mut lines: Vec<Line> = def.levels.iter().enumerate().map(|(i, lv)| Line::Text(lang.get("ui.level_of").replace("{a}", &(i + 1).to_string()).replace("{b}", &def.levels.len().to_string()), join(lv))).collect();
     // total au niveau maximal : bonus d'une meme statistique additionnes
     let mut total: Vec<(sim::defs::Stat, f32)> = Vec::new();
@@ -165,16 +182,17 @@ pub fn character(content: &Content, lang: &Lang, id: &str) -> Card {
     let Some(def) = content.characters.get(id) else {
         return Card { title: String::new(), fusion: false, desc: String::new(), lines: Vec::new(), notes: Vec::new() };
     };
+    let (hp, speed, dash) = crate::chars::effective(def);
     let mut lines = vec![
-        Line::Text(lang.get("ui.char_health").to_string(), num(def.max_hp / 10.0)),
-        Line::Text(lang.get("ui.char_speed").to_string(), num(def.speed)),
-        Line::Text(lang.get("stat.dash_cd").to_string(), secs(def.dash.cooldown)),
+        Line::Text(tag(C_HP, lang.get("ui.char_health")), tag(C_HP, &num(hp / 10.0))),
+        Line::Text(tag(C_SPEED, lang.get("ui.char_speed")), tag(C_SPEED, &num(speed.round()))),
+        Line::Text(tag(C_TIME, lang.get("stat.dash_cd")), tag(C_TIME, &secs(dash))),
         Line::Text(lang.get("ui.char_weapon").to_string(), lang.get(&format!("weapon.{}.name", def.weapon)).to_string()),
     ];
     if let Some(k) = content.weapon_index(&def.weapon) {
         let bonus: f32 = def.stats.iter().filter(|s| s.0 == sim::defs::Stat::Might).map(|s| s.1).sum();
         let st = Stats { might: 1.0 + content.rules.damage_bonus + bonus, ..Stats::default() };
-        lines.push(Line::Text(lang.get("stat.damage").to_string(), num(resolve(&content.weapons[k as usize], 1, &st).damage)));
+        lines.push(Line::Text(tag(C_DAMAGE, lang.get("stat.damage")), tag(C_DAMAGE, &num(resolve(&content.weapons[k as usize], 1, &st).damage))));
     }
     let notes = def.stats.iter().map(|&(s, v)| crate::chars::stat_colored(lang, s, v)).collect();
     Card { title: crate::chars::name(lang, id), fusion: false, desc: crate::chars::desc(lang, def), lines, notes }
@@ -209,7 +227,7 @@ pub fn trophy(content: &Content, meta: &Meta, lang: &Lang, p: &Profile, k: usize
 /// Comportement et particularites d'un ennemi (fiche du bestiaire).
 pub fn enemy_traits(content: &Content, lang: &Lang, k: usize) -> Vec<String> {
     let e = &content.enemies[k];
-    let hearts = |d: f32| num((d / 10.0 * 2.0).round() / 2.0);
+    let hearts = |d: f32| tag(C_DAMAGE, &num((d / 10.0 * 2.0).round() / 2.0));
     let mut out = Vec::new();
     match &e.behavior {
         Behavior::Chase => out.push(lang.get("card.b.chase").to_string()),
@@ -249,7 +267,7 @@ pub fn enemy_traits(content: &Content, lang: &Lang, k: usize) -> Vec<String> {
         out.push(lang.get("card.t.light").to_string());
     }
     if e.xp > 0 {
-        out.push(lang.get("card.t.rupees").replace("{n}", &e.xp.to_string()));
+        out.push(lang.get("card.t.rupees").replace("{n}", &tag(C_LUCK, &e.xp.to_string())));
     }
     out
 }
@@ -303,7 +321,7 @@ mod tests {
         // epee : degats du niveau 1 avec le bonus commun
         let k = content.weapon_index("sword").unwrap() as usize;
         let c = weapon(&content, &Lang::load(&root, "fr"), &p, k);
-        let want = num(content.weapons[k].base.damage * (1.0 + content.rules.damage_bonus));
+        let want = tag(C_DAMAGE, &num(content.weapons[k].base.damage * (1.0 + content.rules.damage_bonus)));
         assert!(c.lines.iter().any(|l| matches!(l, Line::Stat(_, a, _) if *a == want)), "degats de l'epee : {want}");
     }
 }

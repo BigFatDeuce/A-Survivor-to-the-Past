@@ -5,7 +5,7 @@ use crate::lang::Lang;
 use crate::menus::NavIn;
 use crate::profile::{Profile, SLOTS};
 use engine::app::Ctx;
-use engine::assets::{AnimId, Atlas};
+use engine::assets::Atlas;
 use engine::draw::{rgb, with_alpha, Align, Color, Params, WHITE};
 use engine::gfx::{Blend, DrawList, Space};
 use engine::input::{Device, KeyCode, PadButton};
@@ -15,44 +15,37 @@ const SOFT: Color = rgb(210, 210, 236);
 const DIMMED: Color = rgb(120, 116, 140);
 const RED: Color = rgb(255, 120, 110);
 
-/// Avatars : 30 PNJ d'A Link to the Past jamais utilises ailleurs, de face et sur une seule image (jamais animes) ;
-/// planche faite par research/tools/gen_avatars.py. L'indice est enregistre dans le profil : on garde 30 cases
-/// (1.0.10 : les monstres animes d'avant remplaces sur place).
-pub const AVATARS: [(&str, &str); 30] = [
-    ("avatar_00", "idle"), ("avatar_01", "idle"), ("avatar_02", "idle"), ("avatar_03", "idle"), ("avatar_04", "idle"),
-    ("avatar_05", "idle"), ("avatar_06", "idle"), ("avatar_07", "idle"), ("avatar_08", "idle"), ("avatar_09", "idle"),
-    ("avatar_10", "idle"), ("avatar_11", "idle"), ("avatar_12", "idle"), ("avatar_13", "idle"), ("avatar_14", "idle"),
-    ("avatar_15", "idle"), ("avatar_16", "idle"), ("avatar_17", "idle"), ("avatar_18", "idle"), ("avatar_19", "idle"),
-    ("avatar_20", "idle"), ("avatar_21", "idle"), ("avatar_22", "idle"), ("avatar_23", "idle"), ("avatar_24", "idle"),
-    ("avatar_25", "idle"), ("avatar_26", "idle"), ("avatar_27", "idle"), ("avatar_28", "idle"), ("avatar_29", "idle"),
-];
+/// 1.3.3 : portraits de la planche de OMEGA, chacun en quatre tailles nettes (research/tools/gen_avatars.py) :
+/// `big` 56 x 66, `mid` 38 x 44, `card` 28 x 34, `small` 18 x 22 (paires : centrees au pixel pres), cadre compris. L'indice est enregistre dans le profil (les 30 premiers
+/// remplacent sur place les PNJ d'avant).
+pub const AVATAR_COUNT: usize = 86;
+const AVATAR_SIZES: [(&str, f32, f32); 4] = [("big", 56.0, 66.0), ("mid", 38.0, 44.0), ("card", 28.0, 34.0), ("small", 18.0, 22.0)];
 
-/// Taille d'un humain (Link) en pixels du jeu : reference des echelles d'avatars.
-const HUMAN_HEIGHT: f32 = 24.0;
-
-pub fn avatar_anim(atlas: &Atlas, k: usize) -> Option<AnimId> {
-    let (s, a) = AVATARS[k % AVATARS.len()];
-    atlas.find(s, a)
+/// Taille a dessiner pour une case de `side` pixels de haut : la plus grande qui y tient, a x1 (x2 pour
+/// `big` dans une tres grande case) ; plus petit que `small` : `small` reduite.
+fn avatar_size(side: f32) -> (&'static str, f32) {
+    match AVATAR_SIZES.iter().find(|&&(_, _, h)| h <= side) {
+        Some(&(n, _, h)) if n == "big" => (n, (side / h).floor().max(1.0)),
+        Some(&(n, _, _)) => (n, 1.0),
+        None => ("small", side / 22.0),
+    }
 }
 
-/// Echelle d'un avatar dans une case carree : la meme pour tous (un rat reste plus petit qu'un
-/// chevalier), entiere des que la case tient un humain (pixels nets), et seuls les plus grands sont
-/// reduits pour ne pas deborder. `size` : plus grande image de son animation.
-pub fn avatar_scale(size: (u16, u16), side: f32) -> f32 {
-    let common = if side >= HUMAN_HEIGHT { (side / HUMAN_HEIGHT).floor() } else { side / HUMAN_HEIGHT };
-    common.min(side / size.0.max(size.1).max(1) as f32)
+/// Taille dessinee (pixels) d'un portrait dans une case de `side` pixels de haut : pour y caler un cadre.
+pub fn avatar_px(side: f32) -> Vec2 {
+    let (name, sc) = avatar_size(side);
+    let &(_, w, h) = AVATAR_SIZES.iter().find(|s| s.0 == name).unwrap_or(&AVATAR_SIZES[3]);
+    Vec2::new(w, h) * sc
 }
 
-/// Dessine un avatar centre dans une case carree, a l'echelle commune (`avatar_scale`).
-pub fn draw_avatar(list: &mut DrawList, atlas: &Atlas, k: usize, center: Vec2, side: f32, t: f32, color: Color) {
-    let Some(a) = avatar_anim(atlas, k) else { return };
-    let f = atlas.frame(a, t);
-    // case fixe pendant l'animation : la plus grande image
-    let size = (0..8).map(|i| atlas.frame(a, i as f32 * 0.1)).fold((0, 0), |m, g| (m.0.max(g.w), m.1.max(g.h)));
-    let sc = avatar_scale(size, side);
-    // les sprites sont cales sur leur pivot : on recentre la boite visible
-    let off = Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * sc;
-    list.frame(f, (center + off).round(), &Params::default().scale(Vec2::splat(sc)).color(color));
+/// Dessine un portrait centre dans une case de `side` pixels de haut (voir `avatar_size`).
+pub fn draw_avatar(list: &mut DrawList, atlas: &Atlas, k: usize, center: Vec2, side: f32, _t: f32, color: Color) {
+    let (name, sc) = avatar_size(side);
+    let Some(a) = atlas.find(&format!("avatar_{:02}", k % AVATAR_COUNT), name) else { return };
+    let f = atlas.frame(a, 0.0);
+    // le pivot est au centre ; une largeur ou une hauteur impaire garde des pixels entiers
+    let c = Vec2::new(center.x.round(), center.y.round());
+    list.frame(f, c, &Params::default().scale(Vec2::splat(sc)).color(color));
 }
 
 /// Resume d'un emplacement pour l'ecran Joueurs.
@@ -116,7 +109,9 @@ fn avatar_arrows(card: (Vec2, Vec2)) -> [(Vec2, Vec2); 2] {
 
 fn avatar_box(card: (Vec2, Vec2)) -> (Vec2, Vec2) {
     let (p, s) = card;
-    (Vec2::new(p.x + 14.0, p.y + 3.0), Vec2::splat(s.y - 6.0))
+    // 1.3.3 : cadre a la taille du portrait (`card`) et 2 px de marge, centre en hauteur
+    let size = avatar_px(s.y - 10.0) + Vec2::splat(4.0);
+    (Vec2::new(p.x + 14.0, (p.y + (s.y - size.y) * 0.5).round()), size)
 }
 
 fn inside(m: Vec2, (p, s): (Vec2, Vec2)) -> bool {
@@ -243,7 +238,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, slots: &[Option<SlotVie
         let tx = ap.x + asz.x + 14.0;
         match slots.get(k).and_then(|o| o.as_ref()) {
             Some(v) => {
-                draw_avatar(list, atlas, v.avatar, ap + asz * 0.5, asz.x, t, WHITE);
+                draw_avatar(list, atlas, v.avatar, ap + asz * 0.5, asz.y - 4.0, t, WHITE);
                 if is_active && selected {
                     // fleches de changement d'avatar
                     let blink = (rt * 3.0).fract() < 0.7;
@@ -478,7 +473,7 @@ pub fn draw_name(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (title, hint): (&s
     list.rect(white, fp, fs, with_alpha(BACK, 0.95));
     frame_rect(list, white, fp, fs, with_alpha(GOLD, 0.8));
     if let Some(a) = avatar {
-        draw_avatar(list, atlas, a, Vec2::new(fp.x - 22.0, fp.y + fs.y * 0.5), 20.0, t, WHITE);
+        draw_avatar(list, atlas, a, Vec2::new(fp.x - 16.0, fp.y + fs.y * 0.5), 22.0, t, WHITE);
     }
     let fy = crate::hud::mid_y(main, fp.y, fs.y, 1.0);
     let w = text(list, main, name, Vec2::new(fp.x + 8.0, fy), 1.0, WHITE, Align::Left);
@@ -521,32 +516,48 @@ pub fn draw_name(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (title, hint): (&s
     text(list, main, lang.get(hint), Vec2::new(view.x * 0.5, l.hint_y), 1.0, SOFT, Align::Center);
 }
 
-/// Grille des portraits : colonnes, cote d'une case (un humain y tient a x1 : tailles reelles) et
-/// cote de l'apercu (x2 pour presque tous).
-const GRID_COLS: usize = 10;
-const CELL: f32 = 40.0;
-const PREVIEW: f32 = 52.0;
+/// 1.3.3 : grille des portraits (taille `mid`, 38 x 44, 2 px entre deux) a droite de l'apercu (`big`),
+/// autant de colonnes que l'ecran en tient (12 au plus), les rangees de trop defilent.
+const CELL: Vec2 = Vec2::new(38.0, 44.0);
+const PITCH: Vec2 = Vec2::new(40.0, 46.0);
+/// Apercu : `big` (56 x 66) et 2 px de marge autour.
+const PREVIEW: Vec2 = Vec2::new(60.0, 70.0);
+const MAX_COLS: usize = 12;
 
-/// Cases de la grille des portraits, apercu, bouton Valider.
+/// Apercu, cases visibles (indice, position, taille), barre de defilement.
 pub struct AvatarLayout {
     pub title_y: f32,
     pub preview: (Vec2, Vec2),
-    pub cells: Vec<(Vec2, Vec2)>,
+    pub cols: usize,
+    /// Rangees visibles, premiere rangee montree.
+    pub fit: usize,
+    pub first: usize,
+    pub cells: Vec<(usize, Vec2, Vec2)>,
+    /// x, haut et hauteur de la barre de defilement.
+    pub bar: (f32, f32, f32),
     pub hint_y: f32,
 }
 
-pub fn avatar_layout(view: Vec2) -> AvatarLayout {
-    let rows = AVATARS.len().div_ceil(GRID_COLS);
-    let gw = CELL * GRID_COLS as f32;
-    let x0 = ((view.x - gw) * 0.5).round();
-    let h = 32.0 + PREVIEW + 22.0 + rows as f32 * CELL + 24.0;
-    let top = ((view.y - h) * 0.5).max(4.0).round();
-    let preview = (Vec2::new(((view.x - PREVIEW) * 0.5).round(), top + 34.0), Vec2::splat(PREVIEW));
-    let gy = top + 34.0 + PREVIEW + 20.0;
-    let cells = (0..AVATARS.len())
-        .map(|k| (Vec2::new(x0 + (k % GRID_COLS) as f32 * CELL, gy + (k / GRID_COLS) as f32 * CELL), Vec2::splat(CELL - 2.0)))
+pub fn avatar_layout(view: Vec2, sel: usize) -> AvatarLayout {
+    // titre en double taille tout en haut (comme les ecrans du hub), aide en bas
+    let top = 34.0;
+    let hint_y = view.y - 18.0;
+    let side = PREVIEW.x + 14.0;
+    let cols = (((view.x - 24.0 - side - 10.0 + 2.0) / PITCH.x).floor() as usize).clamp(4, MAX_COLS);
+    let rows = AVATAR_COUNT.div_ceil(cols);
+    let fit = (((hint_y - 6.0 - top + 2.0) / PITCH.y).floor() as usize).clamp(1, rows);
+    let gw = cols as f32 * PITCH.x - 2.0;
+    let gh = fit as f32 * PITCH.y - 2.0;
+    // apercu et grille centres ensemble, verticalement entre le titre et l'aide
+    let x0 = ((view.x - (side + gw + 10.0)) * 0.5).round();
+    let y0 = (top + ((hint_y - 6.0 - top - gh) * 0.5).max(0.0)).round();
+    let gx = x0 + side;
+    let first = crate::menus::first_row(crate::menus::List::Avatars, rows, fit, sel / cols);
+    let cells = (first * cols..AVATAR_COUNT.min((first + fit) * cols))
+        .map(|k| (k, Vec2::new(gx + (k % cols) as f32 * PITCH.x, y0 + (k / cols - first) as f32 * PITCH.y), CELL))
         .collect();
-    AvatarLayout { title_y: top + 4.0, preview, cells, hint_y: gy + rows as f32 * CELL + 8.0 }
+    let preview = (Vec2::new(x0, (y0 + (gh - PREVIEW.y - 16.0) * 0.5).max(y0).round()), PREVIEW);
+    AvatarLayout { title_y: 3.0, preview, cols, fit, first, cells, bar: (gx + gw + 6.0, y0, gh), hint_y }
 }
 
 pub enum AvatarAction {
@@ -556,56 +567,63 @@ pub enum AvatarAction {
     Back,
 }
 
-/// Grille des portraits : fleches (ou stick), A / clic pour choisir, Echap pour revenir.
+/// Grille des portraits : fleches (ou stick), molette, A / clic pour choisir, Echap pour revenir.
 pub fn avatar_input(nav: &NavIn, view: Vec2, sel: &mut usize) -> AvatarAction {
-    let l = avatar_layout(view);
-    let n = AVATARS.len();
-    if nav.back {
-        return AvatarAction::Back;
-    }
-    if let Some(m) = nav.hover {
-        if let Some(k) = l.cells.iter().position(|&r| inside(m, r)) {
-            if k != *sel {
-                *sel = k;
-                return AvatarAction::Moved;
-            }
-        }
-    }
-    if nav.click {
-        if let Some(k) = l.cells.iter().position(|&r| inside(nav.mouse, r)) {
-            *sel = k;
-            return AvatarAction::Pick;
-        }
-        return AvatarAction::None;
-    }
-    if nav.confirm {
-        return AvatarAction::Pick;
-    }
-    let before = *sel;
-    if nav.left {
-        *sel = (*sel + n - 1) % n;
-    } else if nav.right {
-        *sel = (*sel + 1) % n;
-    } else if nav.up {
-        *sel = if *sel >= GRID_COLS {
-            *sel - GRID_COLS
+    use crate::menus::List;
+    let l = avatar_layout(view, *sel);
+    let (n, cols) = (AVATAR_COUNT, l.cols);
+    let rows = n.div_ceil(cols);
+    let hit = |m: Vec2| l.cells.iter().find(|&&(_, p, s)| inside(m, (p, s))).map(|c| c.0);
+    let r = if nav.back {
+        AvatarAction::Back
+    } else if nav.wheel != 0 {
+        // molette : la grille defile, le portrait choisi reste dans sa colonne
+        let mut line = *sel / cols;
+        crate::menus::wheel_scroll(List::Avatars, nav.wheel, rows, l.fit, &mut line);
+        let s = (line * cols + *sel % cols).min(n - 1);
+        if s != *sel {
+            *sel = s;
+            AvatarAction::Moved
         } else {
-            // derniere rangee, meme colonne (une rangee plus haut si elle est incomplete)
-            let last = *sel + (n - 1) / GRID_COLS * GRID_COLS;
-            if last < n { last } else { last - GRID_COLS }
-        };
-    } else if nav.down {
-        *sel = if *sel + GRID_COLS < n { *sel + GRID_COLS } else { *sel % GRID_COLS };
-    }
-    if *sel != before {
-        AvatarAction::Moved
+            AvatarAction::None
+        }
+    } else if nav.click {
+        match hit(nav.mouse) {
+            Some(k) => {
+                *sel = k;
+                AvatarAction::Pick
+            }
+            None => AvatarAction::None,
+        }
+    } else if nav.confirm {
+        AvatarAction::Pick
     } else {
-        AvatarAction::None
-    }
+        let before = *sel;
+        if let Some(k) = nav.hover.and_then(hit) {
+            *sel = k;
+        }
+        if nav.left {
+            *sel = (*sel + n - 1) % n;
+        } else if nav.right {
+            *sel = (*sel + 1) % n;
+        } else if nav.up {
+            *sel = if *sel >= cols {
+                *sel - cols
+            } else {
+                // derniere rangee, meme colonne (une rangee plus haut si elle est incomplete)
+                let last = *sel + (n - 1) / cols * cols;
+                if last < n { last } else { last - cols }
+            };
+        } else if nav.down {
+            *sel = if *sel + cols < n { *sel + cols } else { *sel % cols };
+        }
+        if *sel != before { AvatarAction::Moved } else { AvatarAction::None }
+    };
+    crate::menus::keep_scroll(List::Avatars, rows, l.fit, *sel / cols);
+    r
 }
 
 /// Ecran du choix du portrait (creation du profil, puis depuis l'ecran Joueurs).
-#[allow(clippy::too_many_arguments)]
 pub fn draw_avatars(list: &mut DrawList, ctx: &Ctx, lang: &Lang, name: &str, sel: usize, t: f32) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
@@ -614,23 +632,24 @@ pub fn draw_avatars(list: &mut DrawList, ctx: &Ctx, lang: &Lang, name: &str, sel
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.82]);
-    let l = avatar_layout(view);
+    let l = avatar_layout(view, sel);
     text(list, main, lang.get("ui.avatars"), Vec2::new(view.x * 0.5, l.title_y), 2.0, WHITE, Align::Center);
-    // apercu : le portrait choisi en grand (meme echelle pour tous), et le nom du joueur
+    // apercu : le portrait choisi en grand dans un cadre dore, le nom du joueur dessous
     let (pp, ps) = l.preview;
     list.rect(white, pp, ps, with_alpha(BACK, 0.95));
-    frame_rect(list, white, pp, ps, with_alpha(GOLD, 0.8));
-    draw_avatar(list, atlas, sel, pp + ps * 0.5, ps.x, t, WHITE);
-    text(list, main, name, Vec2::new(view.x * 0.5, pp.y + ps.y + 4.0), 1.0, GOLD, Align::Center);
-    for (k, &(p, s)) in l.cells.iter().enumerate() {
-        list.rect(white, p, s, [0.0, 0.0, 0.0, if k == sel { 0.55 } else { 0.35 }]);
-        frame_rect(list, white, p, s, [1.0, 1.0, 1.0, 0.15]);
-        // les autres restent immobiles : seul le portrait choisi s'anime
-        draw_avatar(list, atlas, k, p + s * 0.5, s.x, if k == sel { t } else { 0.0 }, WHITE);
+    frame_rect(list, white, pp, ps, with_alpha(GOLD, 0.9));
+    draw_avatar(list, atlas, sel, pp + ps * 0.5, 66.0, t, WHITE);
+    text(list, main, name, Vec2::new(pp.x + ps.x * 0.5, pp.y + ps.y + 4.0), 1.0, GOLD, Align::Center);
+    for &(k, p, s) in &l.cells {
+        // les autres un peu assombris : le portrait choisi ressort
+        let c = if k == sel { WHITE } else { [0.72, 0.72, 0.78, 1.0] };
+        draw_avatar(list, atlas, k, p + s * 0.5, s.y, t, c);
         if k == sel {
             crate::hub::focus_frame(list, ctx, p, s);
         }
     }
+    let rows = AVATAR_COUNT.div_ceil(l.cols);
+    crate::hub::scrollbar(list, white, l.bar.0, l.bar.1, l.bar.2, l.first, l.fit, rows);
     text(list, main, lang.get("ui.avatars_hint"), Vec2::new(view.x * 0.5, l.hint_y), 1.0, SOFT, Align::Center);
 }
 
@@ -638,22 +657,16 @@ pub fn draw_avatars(list: &mut DrawList, ctx: &Ctx, lang: &Lang, name: &str, sel
 mod tests {
     use super::*;
 
-    /// Meme echelle pour tous, entiere dans une grande case ; les plus grands seulement reduits.
+    /// Taille nette de chaque case : la plus grande qui tient, `big` doublee seulement dans une tres grande case.
     #[test]
-    fn avatar_sizes_keep_proportions() {
-        let rat = (12, 16);
-        let link = (16, 24);
-        let soldier = (22, 38);
-        // case de la carte de joueur (34) : tous a x1, le soldat reduit pour tenir
-        assert_eq!(avatar_scale(rat, 34.0), 1.0);
-        assert_eq!(avatar_scale(link, 34.0), 1.0);
-        assert!(avatar_scale(soldier, 34.0) * 38.0 <= 34.0);
-        // grande case (creation du profil) : x2 pour tous
-        assert_eq!(avatar_scale(rat, 72.0), 3.0);
-        assert_eq!(avatar_scale(link, 72.0), 3.0);
-        assert!(avatar_scale(rat, 72.0) * 16.0 < avatar_scale(link, 72.0) * 24.0);
-        // petite icone : reduction commune
-        assert!(avatar_scale(rat, 16.0) * 16.0 < avatar_scale(link, 16.0) * 24.0 + 0.01);
+    fn avatar_sizes_fit() {
+        assert_eq!(avatar_size(45.0), ("mid", 1.0));
+        assert_eq!(avatar_size(66.0), ("big", 1.0));
+        assert_eq!(avatar_px(70.0), Vec2::new(56.0, 66.0));
+        assert_eq!(avatar_size(140.0), ("big", 2.0));
+        assert_eq!(avatar_size(38.0), ("card", 1.0));
+        assert_eq!(avatar_size(28.0), ("small", 1.0));
+        assert!(avatar_size(16.0).1 < 1.0);
     }
 
     /// Grille : haut / bas bouclent dans la meme colonne, chaque case dans l'ecran.
@@ -666,10 +679,13 @@ mod tests {
             avatar_input(&nav, view, &mut s);
             s
         };
-        let n = AVATARS.len();
-        assert_eq!(step(3, true), 3 + (n - 1) / GRID_COLS * GRID_COLS);
+        let n = AVATAR_COUNT;
+        let cols = avatar_layout(view, 3).cols;
+        // derniere rangee incomplete : une rangee plus haut
+        let last = 3 + (n - 1) / cols * cols;
+        assert_eq!(step(3, true), if last < n { last } else { last - cols });
         assert_eq!(step(step(3, true), false), 3);
-        for &(p, s) in &avatar_layout(view).cells {
+        for &(_, p, s) in &avatar_layout(view, n - 1).cells {
             assert!(p.x >= 0.0 && p.y >= 0.0 && p.x + s.x <= view.x && p.y + s.y <= view.y);
         }
     }

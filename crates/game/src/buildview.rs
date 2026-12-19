@@ -26,8 +26,11 @@ pub struct BuildView {
     pub detail: String,
     /// Texte des Sceaux (vide : inconnus).
     pub seals: String,
-    /// 1.2.3 : detail du score (`scores::parts_line` ; vide : inconnu, parties precedentes).
-    pub parts: String,
+    /// 1.2.3 : detail du score (None : inconnu, parties precedentes). 1.3.3 : montre en tableau
+    /// (`scores::parts_rows`) quand la fenetre est assez large, sinon en une ligne.
+    pub parts: Option<crate::profile::ScoreParts>,
+    /// Ennemis vaincus (colonne du detail du tableau).
+    pub kills: u32,
     pub build: Option<Build>,
     /// « Mes parties » : la partie peut etre publiee (bouton Publier).
     pub publish: bool,
@@ -59,13 +62,20 @@ fn buttons(v: &BuildView) -> Vec<Action> {
     b
 }
 
+/// Largeur de la fenetre (si l'ecran la tient) ; a partir de `TABLE_W`, le score est detaille en tableau.
+const WIDE: f32 = 600.0;
+const TABLE_W: f32 = 560.0;
+/// Bord gauche du tableau dans la fenetre (les rangees d'armes s'arretent avant).
+const TABLE_X: f32 = 330.0;
+
 pub struct Layout {
     pub panel: (Vec2, Vec2),
     pub buttons: Vec<(Vec2, Vec2)>,
 }
 
 pub fn layout(view: Vec2, n: usize) -> Layout {
-    let w = (view.x - 24.0).min(420.0).round();
+    // 1.3.3 : plus large pour le tableau du score a cote des armes
+    let w = (view.x - 24.0).min(WIDE).round();
     let h = (view.y - 24.0).min(270.0).round();
     let pos = ((view - Vec2::new(w, h)) * 0.5).round();
     let bw = if n > 2 { 100.0 } else { 110.0 };
@@ -161,9 +171,11 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
             text(list, main, line, Vec2::new(card.0.x + card.1.x * 0.5, card.0.y + card.1.y + 3.0 + i as f32 * 12.0), 1.0, SOFT, Align::Center);
         }
     }
-    // detail et Sceaux a droite du personnage
+    // detail et Sceaux a droite du personnage ; 1.3.3 : fenetre large, le tableau du score a leur droite
+    let table = ps.x >= TABLE_W;
+    let tx = pp.x + TABLE_X;
     let x = card.0.x + card.1.x + 10.0;
-    let w = pp.x + ps.x - 12.0 - x;
+    let w = if table { tx - 14.0 - x } else { pp.x + ps.x - 12.0 - x };
     let mut y = card.0.y;
     for line in wrap(main, &v.detail, w, 1.0) {
         text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
@@ -173,11 +185,19 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
         text(list, main, &v.seals, Vec2::new(x, y), 1.0, rgb(255, 214, 160), Align::Left);
         y += crate::hud::LINE;
     }
-    for line in wrap(main, &v.parts, w, 1.0) {
-        text(list, main, &line, Vec2::new(x, y), 1.0, GOLD, Align::Left);
-        y += crate::hud::LINE;
+    if !table {
+        if let Some(p) = &v.parts {
+            for line in wrap(main, &crate::scores::parts_line(lang, p), w, 1.0) {
+                text(list, main, &line, Vec2::new(x, y), 1.0, GOLD, Align::Left);
+                y += crate::hud::LINE;
+            }
+        }
     }
     y += 6.0;
+    let y0 = (card.0.y + card.1.y + 18.0).max(y);
+    if let (true, Some(p)) = (table, &v.parts) {
+        draw_table(list, main, white, &crate::scores::parts_rows(lang, p, v.kills, v.score), tx, pp.x + ps.x - 14.0, card.0.y + 4.0);
+    }
     let Some(b) = &v.build else {
         for line in wrap(main, lang.get("ui.build_none"), w, 1.0) {
             text(list, main, &line, Vec2::new(x, y), 1.0, rgb(150, 150, 175), Align::Left);
@@ -199,7 +219,6 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
         ("ui.tab.relics", b.relics.iter().filter_map(|id| meta.relics.iter().find(|r| r.id == *id)).map(|r| (r.icon.clone(), None, false)).collect()),
     ];
     // sous le nom du personnage ; derniere rangee a 30 px au moins des boutons
-    let y0 = (card.0.y + card.1.y + 18.0).max(y);
     for (k, (label, icons)) in rows.iter().enumerate() {
         let ry = y0 + k as f32 * 30.0;
         text(list, main, lang.get(label), Vec2::new(pp.x + 14.0, mid_y(main, ry, 24.0, 1.0)), 1.0, SOFT, Align::Left);
@@ -211,6 +230,24 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
         }
     }
     draw_buttons(list, ctx, lang, white, &l, v, t);
+}
+
+/// 1.3.3 : tableau du score : libelle, detail (aligne a droite au milieu) et points ; la derniere ligne
+/// (le score) en or sous un trait.
+fn draw_table(list: &mut DrawList, main: &assetkit::meta::Font, white: &assetkit::meta::Frame, rows: &[(String, String, String)], x0: f32, x1: f32, y: f32) {
+    let step = main.line_height as f32 + 1.0;
+    let mid = (x0 + (x1 - x0) * 0.68).round();
+    list.rect(white, Vec2::new(x0 - 6.0, y - 4.0), Vec2::new(x1 - x0 + 12.0, rows.len() as f32 * step + 9.0), [0.0, 0.0, 0.0, 0.3]);
+    for (k, (l, d, n)) in rows.iter().enumerate() {
+        let ry = y + k as f32 * step + if k + 1 == rows.len() { 4.0 } else { 0.0 };
+        let last = k + 1 == rows.len();
+        if last {
+            list.rect(white, Vec2::new(x0, ry - 3.0), Vec2::new(x1 - x0, 1.0), with_alpha(GOLD, 0.6));
+        }
+        text(list, main, l, Vec2::new(x0, ry), 1.0, if last { GOLD } else { SOFT }, Align::Left);
+        text(list, main, d, Vec2::new(mid, ry), 1.0, rgb(170, 170, 195), Align::Right);
+        text(list, main, n, Vec2::new(x1, ry), 1.0, if last { GOLD } else { WHITE }, Align::Right);
+    }
 }
 
 /// Message du jeu (replay en chargement, introuvable) : sous la fenetre, qui cache le panneau du bas.

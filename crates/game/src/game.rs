@@ -59,6 +59,8 @@ pub struct Options {
     /// Bande-annonce : le pilote automatique lisse sa direction (pas d'allers-retours a chaque image).
     pub cinematic: bool,
     pub seed: u64,
+    /// `--seed` donne : la graine reste la meme a chaque partie (essais).
+    pub seed_fixed: bool,
     pub map: String,
     pub character: String,
     /// Essais : couleur du personnage (indice dans `skins`), sans toucher au profil.
@@ -97,6 +99,10 @@ pub const ZOOMS: [f32; 4] = [1.0, 1.25, 1.5, 1.75];
 pub const SIM_HALF: Vec2 = Vec2::new(320.0, 180.0);
 /// Fondu d'apparition d'un ennemi (pas de la simulation, 0,3 s).
 const ENEMY_FADE: f32 = 18.0;
+/// Trinexx entier (queue, carapace, cous, pattes) a l'echelle 1, et ecart de son ancrage au bas des pattes
+/// (fenetre d'achat de sa figurine).
+const TRINEXX_SIZE: f32 = 124.0;
+const TRINEXX_FEET: f32 = -14.0;
 /// Duree de l'ecran de resurrection (la partie est en pause pendant ce temps, hors coop).
 const REVIVE_FX: f32 = 2.0;
 /// 1.3.1 : duree (s reelles) de l'animation d'un champion vaincu avant son menu (ralenti `Moment::Reward`).
@@ -393,6 +399,8 @@ pub struct Game {
     run_chests: u32,
     /// Bilan de la derniere victoire : rubis mis en banque, stage debloque.
     last_banked: u64,
+    /// 1.4.0 : personnage recherche capture par cette victoire (scene du tampon avant l'ecran de victoire)
+    caught: Option<String>,
     last_unlocked: Option<String>,
     /// Reliques gagnees par la derniere victoire (stage et rencontres).
     last_relics: Vec<String>,
@@ -437,6 +445,9 @@ pub struct Game {
     reward_fx: Option<(Vec2, f32, u64)>,
     /// 1.3.1 : tirage du marchand propre a chaque partie (la graine de la partie solo ne change pas)
     merchant_salt: u64,
+    /// 1.4.0 : potions de la sorciere tirees de la graine et du numero de sa visite (defi du jour : les memes
+    /// pour tous, quels que soient les coffres ouverts avant).
+    witch_visits: u64,
     /// Demi-taille visible des sprites de tirs ennemis (zone de contact, voir `World::shot_hit`).
     shot_hit: Vec<f32>,
     /// Classement en ligne (requetes en arriere-plan).
@@ -477,6 +488,8 @@ pub struct Game {
     daily: Option<DailyRun>,
     /// Message de l'ecran titre (recompenses du defi du jour, place du jour) et son temps restant.
     title_note: (String, f32),
+    /// 1.3.3 : recompenses du defi du jour au centre de l'ecran titre, et l'instant de leur arrivee.
+    daily_party: Option<(crate::dailyparty::Party, f64)>,
     /// Renommage en ligne : secondes avant le prochain essai (infini : reponse attendue, ou nom deja
     /// pris), nom et anciennes cles envoyes.
     rename_wait: f32,
@@ -499,6 +512,8 @@ pub struct Game {
     /// Recherche en cours dans le choix du personnage / la Boutique (vide : aucune).
     char_query: String,
     shop_query: String,
+    /// 1.3.3 : Boutique, Personnages et Garde-robe : seulement ce qui n'est pas encore achete.
+    shop_unowned: bool,
     char_lock: bool,
     /// 1.2.1 : onglet du panneau du titre (0 defi du jour, 1 records du monde) et dernier rafraichissement.
     title_panel: usize,
@@ -624,7 +639,8 @@ impl Game {
             low_hp_t: 0.0,
             ghost_t: 0.0,
             dust_t: 0.0,
-            rng: Rng::new(99),
+            // 1.4.0 : graine d'horloge (fixe, elle donnait les memes tirages a chaque lancement du jeu)
+            rng: Rng::new(web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(99, |d| d.as_nanos() as u64)),
             sort: Vec::with_capacity(8192),
             bench_angle: 0.0,
             demo_mv: Vec2::ZERO,
@@ -667,6 +683,7 @@ impl Game {
             run_elites: 0,
             run_chests: 0,
             last_banked: 0,
+            caught: None,
             last_unlocked: None,
             last_relics: Vec::new(),
             run_relics: Vec::new(),
@@ -692,6 +709,7 @@ impl Game {
             revive_fx: None,
             reward_fx: None,
             merchant_salt: 0,
+            witch_visits: 0,
             shot_hit: Vec::new(),
             online: Online::default(),
             cloud_code: None,
@@ -713,6 +731,7 @@ impl Game {
             coop_rules: None,
             daily: None,
             title_note: (String::new(), 0.0),
+            daily_party: None,
             rename_wait: 0.0,
             rename_name: String::new(),
             rename_old: Vec::new(),
@@ -725,6 +744,7 @@ impl Game {
             char_top: 0,
             char_query: String::new(),
             shop_query: String::new(),
+            shop_unowned: false,
             char_lock: false,
             title_panel: 0,
             panel_anim: (0, 0.0),
@@ -843,11 +863,18 @@ impl Game {
             Some("gameover") => State::Dead { t: 1.0, sel: 0 },
             Some("stages") => State::StageSelect { sel: 0 },
             Some("chars") => g.char_select(),
+            // 1.4.0 : page des personnages recherches, avec l'affiche (captures)
+            Some("chars_wanted") => State::CharSelect { page: chars::WANTED_PAGE, sel: 0 },
             // couleurs toutes achetees (profil en memoire seulement, pas enregistre) : bouton des couleurs
             Some("chars_skins") => {
                 let all: Vec<String> = g.meta.wardrobe.iter().map(|w| w.sprite.clone()).collect();
                 g.profile.wardrobe.extend(all);
                 g.char_select()
+            }
+            // 1.4.0 : scene du tampon « Capture » (capture_<personnage>), figee 1 s apres le coup de tampon
+            Some(m) if m.starts_with("capture_") => {
+                g.caught = Some(m["capture_".len()..].to_string());
+                State::Victory { t: -chars::CAPTURE_LEN, sel: 0 }
             }
             Some("victory") => {
                 g.world.final_at = Some((540.0, 0));
@@ -1010,7 +1037,7 @@ impl Game {
             Some("stake") => State::Fortune { phase: crate::fortune::Phase::Stake, sel: 1, t: 0.0 },
             Some("witch") => {
                 g.world.player.rupees = 260;
-                g.witch_offer = crate::witch::roll(&mut g.rng, 1.0, 1.0, 200.0);
+                g.witch_offer = crate::witch::roll(&mut Rng::new(99), 1.0, 1.0, 200.0);
                 g.world.add_npc(sim::npc::NpcKind::Witch, g.world.player.pos + Vec2::new(40.0, 0.0));
                 State::Witch { sel: 0, t: 0.0 }
             }
@@ -1021,7 +1048,7 @@ impl Game {
             }
             // butin de champion avec au moins une relique (captures)
             Some("reward" | "reward_malus") => {
-                let mut offers = reward::roll(&g.world, &g.meta, &g.profile, &[], &mut g.rng);
+                let mut offers = reward::roll(&g.world, &g.meta, &g.profile, &[], &mut Rng::new(99));
                 if !offers.iter().any(|o| matches!(o, Reward::Relic(_))) && !g.meta.relics.is_empty() {
                     offers[0] = Reward::Relic(0);
                 }
@@ -1034,7 +1061,21 @@ impl Game {
             Some("shop") => State::Shop { tab: 0, sel: 0 },
             // onglets de la boutique et fiche du bestiaire (captures)
             Some("prep") => State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW },
+            // 1.3.3 : recompenses du defi du jour (captures) : podium (2e) ou participation (daily_party_0)
+            Some(m) if m.starts_with("daily_party") => {
+                let podium = if m.ends_with("_0") { None } else { Some(2) };
+                let who = g.content.characters.keys().find(|k| k.as_str() == "zelda").cloned().unwrap_or_else(|| g.opts.character.clone());
+                let p = g.party(ctx, if podium.is_some() { 75_000 } else { 20_000 }, podium, &who);
+                g.daily_party = Some((p, ctx.real_time));
+                State::Title { sel: 0 }
+            }
             Some("prep_seals") => State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() },
+            // 1.3.3 : effet du maximum (Heros et tous les Sceaux) sur « Partir ! » (captures)
+            Some("prep_max") => {
+                g.profile.difficulty = g.meta.difficulties.len() - 1;
+                g.profile.seals = g.meta.seals.iter().map(|s| s.id.clone()).collect();
+                State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() - 1 }
+            }
             // Sceau du hasard selectionne, page de l'Avis de recherche (captures)
             Some("chance") => State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() + g.meta.seals.iter().position(|s| !s.good.is_empty()).unwrap_or(0) },
             Some("wanted") => {
@@ -1051,6 +1092,8 @@ impl Game {
             }
             Some("profile") => State::Records { tab: 0, sel: 0, armed: false },
             Some("trophies") => State::Records { tab: records::TAB_TROPHIES, sel: 0, armed: false },
+            // trophees_<rang> : liste descendue jusqu'a ce trophee (captures)
+            Some(m) if m.starts_with("trophies_") => State::Records { tab: records::TAB_TROPHIES, sel: m["trophies_".len()..].parse().unwrap_or(0), armed: false },
             Some("save") => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_CLOUD, armed: false },
             // fiche du bestiaire ouverte (captures) : le plus grand boss, pour tester le cadre
             Some("beast") => {
@@ -1098,9 +1141,10 @@ impl Game {
                         name: shop::titled_name(4, "Ravio"),
                         score: 3_749_288,
                         character: "skull_kid".into(),
-                        detail: "Skull Kid - 9:07 - 10565".into(),
+                        detail: "Skull Kid - 9:07 - Héros".into(),
                         seals: crate::buildview::seals_text(&g.lang, Some(&seals)),
-                        parts: scores::parts_line(&g.lang, &crate::profile::ScoreParts { kills: 105_650, time: 5_400, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 8.75 }),
+                        parts: Some(crate::profile::ScoreParts { kills: 105_650, time: 5_400, bosses: 5_000, won: 15_000, fast: 46, clean: 250_000, mult: 8.75 }),
+                        kills: 10_565,
                         build: Some(build),
                         publish: true,
                         replay: Some(replay::Source::Local(String::new())),
@@ -1121,6 +1165,8 @@ impl Game {
                 State::Scores { tab: scores::DAILY, sel: m[11..].trim_start_matches(':').parse().unwrap_or(1), stage: 0, players: 1 }
             }
             Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
+            // 1.3.3 : historique des podiums du defi du jour (lu sur le serveur, ASTP_SERVER pour un serveur local)
+            Some("history") => State::Scores { tab: scores::HISTORY, sel: 1, stage: 0, players: 1 },
             Some("legends") => {
                 g.legends_on = true;
                 State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 }
@@ -1588,6 +1634,8 @@ impl Game {
             *p.armory.entry(self.content.passive_ids[s.id as usize].clone()).or_default() += 1;
         }
         *p.char_runs.entry(self.opts.character.clone()).or_default() += 1;
+        self.caught = (won && self.daily.is_none() && p.wanted.contains(&self.opts.character)).then(|| self.opts.character.clone());
+        p.totals.captured += self.caught.is_some() as u32;
         if won && self.daily.is_none() {
             chars::wanted_won(&self.content, p, &self.opts.character);
         }
@@ -1851,11 +1899,6 @@ impl Game {
     }
 
     /// Replay : saut en cours (+/- 30 s, clic sur la barre).
-    /// Replay d'une version precedente (SAME_SIM) : reliques avec leurs valeurs d'alors (`reward::apply`).
-    fn old_replay(&self) -> bool {
-        self.watch.as_ref().is_some_and(|w| w.rep.version != crate::title::VERSION)
-    }
-
     fn seeking(&self) -> bool {
         self.watch.as_ref().is_some_and(|w| w.seek.is_some())
     }
@@ -1912,8 +1955,6 @@ impl Game {
             mods: (!o.demo || o.replay_out.is_some()).then(|| self.world.mods.clone()),
             locked: self.world.locked_weapons.clone(),
             view: [self.rec_view.x, self.rec_view.y],
-            fixed_zones: self.world.fixed_zones,
-            rules_132: self.world.rules_132,
             reward_wait: if self.coop_run() { 0 } else { REWARD_TICKS },
             merchant_salt: self.merchant_salt,
             relics: self.active_relics().iter().map(|r| r.id.clone()).collect(),
@@ -1992,6 +2033,11 @@ impl Game {
     }
 
     /// Retour a l'ecran titre (partie abandonnee).
+    /// Debut de l'ecran de victoire : negatif pendant la scene du tampon « Capture ».
+    fn victory_t0(&self) -> f32 {
+        if self.caught.is_some() { -chars::CAPTURE_LEN } else { 0.0 }
+    }
+
     fn quit_to_title(&mut self, ctx: &mut Ctx) {
         let root = ctx.root.clone();
         let was_open = self.run_open;
@@ -2140,8 +2186,18 @@ impl Game {
         self.merchant_salt = match &self.watch {
             Some(w) => w.rep.merchant_salt,
             None if self.daily.is_some() || self.coop.is_some() => 0,
-            None => web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 | 1),
+            None => {
+                let t = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 | 1);
+                // partie normale : tout le hasard change aussi (sorciere, coffres, buissons, niveaux) ; seule une
+                // graine donnee en ligne de commande reste fixe (essais)
+                if !self.opts.seed_fixed {
+                    self.opts.seed = t.wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(29);
+                }
+                t
+            }
         };
+        self.witch_visits = 0;
+        log::info!("partie : graine {:x}, marchand {:x}", self.opts.seed, self.merchant_salt);
         self.fortune_played = [false; 2];
         // Avis de recherche : rubis en plus pour toute la partie (la diseuse multiplie ensuite)
         self.run_bank_mult = if self.daily.is_none() && self.profile.wanted.contains(&self.opts.character) { chars::WANTED_BANK } else { 1.0 };
@@ -2169,8 +2225,6 @@ impl Game {
         self.start_recording();
         if let Some(w) = &self.watch {
             self.world.view_half = Vec2::new(w.rep.view[0], w.rep.view[1]);
-            self.world.fixed_zones = w.rep.fixed_zones;
-            self.world.rules_132 = w.rep.rules_132;
             self.fallback = w.rep.fallback;
             // rien de la partie regardee ne compte pour le spectateur
             self.run_open = false;
@@ -2720,7 +2774,7 @@ impl Game {
                     }
                     self.play_music(ctx, "great_victory", 0.0);
                     self.state = if self.pending_unlocks.is_empty() {
-                        State::Victory { t: 0.0, sel: 0 }
+                        State::Victory { t: self.victory_t0(), sel: 0 }
                     } else {
                         State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: menus::AfterUnlock::Victory }
                     };
@@ -2853,7 +2907,9 @@ impl Game {
                         sim::npc::NpcKind::Witch => {
                             // potions tirees a l'arrivee : les memes jusqu'a son depart
                             let d = self.meta.difficulty(&self.profile).map(|d| d.rupees).unwrap_or(1.0);
-                            self.witch_offer = crate::witch::roll(&mut self.run_rng, self.world.map.power, d, self.world.time);
+                            self.witch_visits += 1;
+                            let mut rng = Rng::new(self.opts.seed ^ 0x7c3e_5a11 ^ self.witch_visits.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+                            self.witch_offer = crate::witch::roll(&mut rng, self.world.map.power, d, self.world.time);
                             ("ui.witch.arrived", npcs::WITCH)
                         }
                     };
@@ -2927,16 +2983,6 @@ impl Game {
     }
 
     /// « Le Link bleu, ca te fera 500 rubis rouges. Tu le prends ? » (question d'achat d'une couleur).
-    /// Question avant l'achat d'une figurine : le nom de l'ennemi, le prix en rouge.
-    fn figurine_question(&self, k: usize) -> String {
-        let id = &self.content.enemy_ids[k];
-        let cost = self.meta.figurine_cost(&self.content.enemies[k], id);
-        self.lang
-            .get("ui.figurine_ask")
-            .replace("{n}", &crate::hud::hl(self.lang.get(&format!("enemy.{id}"))))
-            .replace("{p}", &crate::hud::hl_bad(&cost.to_string()))
-    }
-
     fn skin_question(&self, id: &str, skin: usize) -> String {
         let def = &self.content.characters[id];
         let price = chars::skin_price(&self.meta, &self.profile, &def.skins[skin].0).unwrap_or(0);
@@ -2976,8 +3022,7 @@ impl Game {
             while self.world.pending_rewards > 0 {
                 self.world.pending_rewards -= 1;
                 let o = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, &mut self.run_rng);
-                let old = self.old_replay();
-                if let Some(id) = reward::apply(&mut self.world, &self.meta, o[0], old) {
+                if let Some(id) = reward::apply(&mut self.world, &self.meta, o[0]) {
                     self.run_relics.push(id);
                     self.hud.relics = self.relic_icons(&ctx.atlas);
                 }
@@ -3320,6 +3365,20 @@ impl Game {
         }
     }
 
+    /// 1.3.3 : cases par ligne des listes du hub : 3 dans le Recueil (bestiaire, armes, objets, fusions,
+    /// galerie), 2 dans la Boutique, 1 ailleurs (classements, options, Preparatifs...).
+    /// Petits ecrans (liste de moins de 540 px) : une seule colonne, les noms y tiennent a peine deja.
+    fn hub_cols(&self, view: Vec2) -> usize {
+        if view.x - 32.0 < 540.0 {
+            return 1;
+        }
+        match self.state {
+            State::Records { tab, .. } if tab <= records::TAB_GALLERY => 3,
+            State::Shop { tab, .. } if shop::SHOP.contains(&tab) => 2,
+            _ => 1,
+        }
+    }
+
     /// Logique des menus (temps reel).
     /// Boutique, ou Preparatifs (`prep`) : memes onglets ; les Preparatifs ont en plus le grand bouton
     /// « Partir ! » en haut (`hub::GO_ROW`). None : la partie vient d'etre lancee.
@@ -3334,6 +3393,18 @@ impl Game {
         // indice dans la liste complete de l'onglet
         let full = |k: usize| map.get(k).copied().unwrap_or(usize::MAX);
         let mut rel = tab - book.start;
+        // filtre « pas encore achetes » : sa touche ou un clic sur son bouton (a gauche de Retour)
+        if !prep && shop::has_unowned_filter(tab) {
+            let main = ctx.atlas.font("main");
+            let label = hub::filter_label(ctx, self.lang.get("ui.unowned_only"));
+            let (fp, fs) = hub::filter_button(hub::layout(ctx.view, ntabs, n, sel, false, None).back, hub::filter_width(main, &label));
+            let m = nav.mouse;
+            if nav.unowned || (nav.click && m.x >= fp.x && m.y >= fp.y && m.x < fp.x + fs.x && m.y < fp.y + fs.y) {
+                self.shop_unowned = !self.shop_unowned;
+                self.sfx(ctx, "confirm");
+                return Some(make(tab, 0));
+            }
+        }
         let search = if prep { None } else { hub::search_nav(nav, hub::layout(ctx.view, ntabs, n, sel, false, None).back, &mut sel, n) };
         match search {
             Some(hub::Search::Open) => {
@@ -3502,8 +3573,7 @@ impl Game {
             let cost = self.meta.figurine_cost(&self.content.enemies[k], &id);
             // achat toujours confirme (prix en rouge) ; « non » est choisi d'avance
             if let Some(mut ans) = self.fig_ask {
-                let q = fairy_tip::question(ctx, &self.figurine_question(k));
-                let (pick, moved) = q.input(nav, &mut ans);
+                let (pick, moved) = crate::figbuy::layout(ctx.view).input(nav, &mut ans);
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
@@ -3793,7 +3863,7 @@ impl Game {
 
     /// Avatar propose a un nouveau joueur : le premier que personne n'a pris.
     fn free_avatar(&self, slot: usize) -> usize {
-        let n = players::AVATARS.len();
+        let n = players::AVATAR_COUNT;
         let used: Vec<usize> = self.slots.iter().flatten().filter(|p| p.slot != slot).map(|p| p.avatar).collect();
         (0..n).map(|a| (a + slot * 4) % n).find(|a| !used.contains(a)).unwrap_or(0)
     }
@@ -3823,7 +3893,7 @@ impl Game {
             }
             players::Action::Moved => self.sfx(ctx, "cursor"),
             players::Action::Avatar(d) => {
-                let n = players::AVATARS.len() as i32;
+                let n = players::AVATAR_COUNT as i32;
                 self.profile.avatar = (self.profile.avatar as i32 + d).rem_euclid(n) as usize;
                 self.profile.save(&root);
                 self.sfx(ctx, "cursor");
@@ -4023,7 +4093,11 @@ impl Game {
     /// Lignes d'un onglet de la Boutique, filtrees par la recherche, et leur indice dans la liste complete.
     fn shop_rows(&self, ctx: &Ctx, tab: usize, q: &str) -> (Vec<hub::Row>, Vec<String>, Vec<usize>) {
         let (rows, details) = shop::rows(&self.meta, &self.content, &self.profile, &self.lang, &ctx.atlas, tab);
-        let map: Vec<usize> = (0..rows.len()).filter(|&k| q.is_empty() || crate::menus::hit(&format!("{} {}", rows[k].label, rows[k].key), q)).collect();
+        let hide_owned = self.shop_unowned && shop::has_unowned_filter(tab);
+        let map: Vec<usize> = (0..rows.len())
+            .filter(|&k| q.is_empty() || crate::menus::hit(&format!("{} {}", rows[k].label, rows[k].key), q))
+            .filter(|&k| !hide_owned || !shop::owned_row(&rows[k]))
+            .collect();
         let rows = rows.into_iter().enumerate().filter(|(k, _)| map.contains(k)).map(|(_, r)| r).collect();
         let details = details.into_iter().enumerate().filter(|(k, _)| map.contains(k)).map(|(_, d)| d).collect();
         (rows, details, map)
@@ -4254,12 +4328,29 @@ impl Game {
             self.profile.daily_days.retain(|&d| d + 1 >= today);
             if total > 0 {
                 self.profile.rupees += total;
-                let best = c.rewards.iter().map(|r| r.rank).min().unwrap_or(0);
-                self.title_note = (self.lang.get("ui.daily_reward").replace("{r}", &best.to_string()).replace("{n}", &scores::fmt_score(total)), 10.0);
+                // podium : jours payes plus que la participation
+                let podium = c.rewards.iter().filter(|r| r.rupees > crate::online::PARTICIPATION).map(|r| r.rank).min();
+                let who = c.rewards.iter().rev().find_map(|r| r.character.clone()).unwrap_or_else(|| self.opts.character.clone());
+                let party = self.party(ctx, total, podium, &who);
+                self.daily_party = Some((party, ctx.real_time));
                 self.sfx(ctx, "reward");
             }
             self.profile.save(&ctx.root);
         }
+    }
+
+    /// Ecran des recompenses du defi : le personnage `who` court, trois ennemis volants (pas des boss) au
+    /// hasard le poursuivent.
+    fn party(&self, ctx: &Ctx, rupees: u64, podium: Option<u32>, who: &str) -> crate::dailyparty::Party {
+        use sim::horde::FACE_RIGHT;
+        let runner = self.content.characters.get(who).map(|d| crate::visuals::CharVis::new(&ctx.atlas, d).pick(FACE_RIGHT, true));
+        let fliers: Vec<usize> = (0..self.content.enemies.len()).filter(|&k| self.content.enemies[k].flying && !self.content.enemies[k].boss).collect();
+        let seed = (ctx.real_time * 1000.0) as u32 ^ rupees as u32;
+        let chasers = (0..3usize.min(fliers.len()))
+            .map(|i| fliers[(seed.wrapping_mul(2654435761).wrapping_add(i as u32 * 7919) >> 8) as usize % fliers.len()])
+            .map(|k| self.vis.enemies[k].pick(FACE_RIGHT, 0.0, false))
+            .collect();
+        crate::dailyparty::Party { rupees, podium, runner, chasers, seed }
     }
 
     /// Partie telle qu'envoyee au classement (`name` : pseudo ; coop : les pseudos sont dans la partie).
@@ -4376,7 +4467,6 @@ impl Game {
             atlas: &ctx.atlas,
             stage: stage_id,
             profile: &self.profile,
-            slots: &self.slots,
             difficulties: &diffs,
             titles: &titles,
             board: &board,
@@ -4385,6 +4475,8 @@ impl Game {
             medals: &self.online.medals.get(),
             legends: &self.online.legends.get(),
             legends_on: self.legends_on,
+            history: &self.online.history.get(),
+            today: crate::profile::today(),
         };
         f(&v)
     }
@@ -4461,6 +4553,7 @@ impl Game {
             scores::DAILY => self.online.fetch_daily(false),
             scores::MEDALS if self.legends_on => self.online.fetch_legends(),
             scores::MEDALS => self.online.fetch_medals(),
+            scores::HISTORY => self.online.fetch_history(),
             _ => {}
         }
         // fenetre d'une partie ouverte : elle prend toutes les commandes
@@ -4729,7 +4822,8 @@ impl Game {
         } else {
             details.get(sel).map(|s| s.as_str()).unwrap_or("")
         };
-        let go_btn = go.as_ref().map(|g| (g.0.as_str(), g.1.as_str()));
+        let max = self.meta.is_max(&self.profile);
+        let go_btn = go.as_ref().map(|g| (g.0.as_str(), g.1.as_str(), max));
         let title = if matches!(self.state, State::Shop { .. }) && !self.shop_query.is_empty() {
             format!("{title} : {}", self.shop_query)
         } else {
@@ -4741,7 +4835,13 @@ impl Game {
         };
         hub::draw(list, ctx, &title, corner, &tabs, tab, &rows, sel, detail, lang.get("ui.back"), go_btn, grid.as_ref());
         if matches!(self.state, State::Shop { .. }) {
-            hub::draw_search(list, ctx, lang.get("ui.search"), hub::layout(ctx.view, tabs.len(), rows.len(), sel, false, None).back, sel == hub::SEARCH_ROW);
+            let back = hub::layout(ctx.view, tabs.len(), rows.len(), sel, false, None).back;
+            hub::draw_search(list, ctx, lang.get("ui.search"), back, sel == hub::SEARCH_ROW);
+            if let State::Shop { tab, .. } = self.state {
+                if shop::has_unowned_filter(tab) {
+                    hub::draw_filter(list, ctx, lang.get("ui.unowned_only"), back, self.shop_unowned);
+                }
+            }
         }
         if let (State::Records { tab: 0, .. }, Some((k, t0))) = (&self.state, self.beast) {
             self.draw_beast(ctx, list, k, (ctx.real_time - t0) as f32);
@@ -4895,17 +4995,57 @@ impl Game {
         let sc = sc.min(((view.y - 12.0 - 104.0 - n_traits * crate::hud::LINE) / fh.max(1) as f32).max(0.25));
         let (w, h) = (fw as f32 * sc, fh as f32 * sc);
         let name = self.lang.get(&format!("enemy.{}", self.content.enemy_ids[k])).to_string();
+        // une couleur par sorte de nombre (la meme sur toutes les fiches) : PV, degats, vitesse
+        use crate::hud::{tag, C_DAMAGE, C_HP, C_SPEED};
         let stats = format!(
-            "{} {}  {} {}  {} {}",
-            self.lang.get("ui.beast_hp"),
-            e.hp.round(),
-            self.lang.get("ui.beast_damage"),
-            (e.damage / 10.0 * 2.0).round() / 2.0,
-            self.lang.get("ui.beast_speed"),
-            e.speed.round()
+            "{}  {}  {}",
+            tag(C_HP, &format!("{} {}", self.lang.get("ui.beast_hp"), e.hp.round())),
+            tag(C_DAMAGE, &format!("{} {}", self.lang.get("ui.beast_damage"), (e.damage / 10.0 * 2.0).round() / 2.0)),
+            tag(C_SPEED, &format!("{} {}", self.lang.get("ui.beast_speed"), e.speed.round()))
         );
         let id = &self.content.enemy_ids[k];
         let owned = self.profile.figurines.contains(id);
+        // achat en cours : la fenetre d'achat seule (figurine sur son socle, prix, boutons), sans la fiche
+        if let Some(ans) = self.fig_ask {
+            let l = &self.lang;
+            let texts = [l.get("ui.figurine_title"), name.as_str(), l.get("ui.figurine_price"), l.get("ui.figurine_left"), l.get("ui.skin_no"), l.get("ui.figurine_yes")];
+            let b = crate::figbuy::layout(view);
+            // de face, sa marche animee : il avance vers nous. Taille d'apres cette seule marche (pas les autres
+            // directions) : au-dessus des pieds, en dessous (arme), largeur ; agrandie d'un nombre entier de fois
+            // (jusqu'a x3) si elle tient, sinon reduite ; le tout centre dans la scene, le socle sous les pieds.
+            let (sp, side) = b.stage();
+            let (walk, wflip) = self.vis.enemies[k].pick(FACE_DOWN, 0.0, false);
+            let wf = atlas.frame(walk, ctx.real_time as f32);
+            let frames: Vec<_> = (0..12).map(|i| atlas.frame(walk, i as f32 * 0.09)).collect();
+            let up = frames.iter().map(|g| g.py as f32).fold(1.0, f32::max) + if e.flying { 12.0 } else { 0.0 };
+            let down = frames.iter().map(|g| g.h as f32 - g.py as f32).fold(0.0, f32::max);
+            let wide = frames.iter().map(|g| g.w as f32).fold(1.0, f32::max);
+            // 8 px de plus sous les pieds : le socle
+            let fit = ((side - 20.0) / (up + down)).min((side - 10.0) / wide);
+            let z = if fit >= 1.0 { fit.floor().min(3.0) } else { fit };
+            let foot = Vec2::new(sp.x + side * 0.5, sp.y + ((side - (up + down) * z - 8.0) * 0.5 + up * z).round());
+            // Trinexx (en morceaux, plus bas) : socle au bas de la scene, large
+            let trinexx = self.vis.trinexx.as_ref().is_some_and(|t| t.0 == k);
+            let (foot, pw) = if trinexx { (b.foot(), side * 0.6) } else { (foot, wide * z * 0.8 + 12.0) };
+            b.draw(list, ctx, self.vis.icon_rupees, texts, self.meta.figurine_cost(e, id), self.profile.rupees, ans, pw, foot);
+            let sh = atlas.frame(self.vis.shadow, 0.0);
+            list.frame(sh, foot, &Params::default().scale(Vec2::splat(z)).color([1.0, 1.0, 1.0, 0.55]));
+            // volant : au-dessus de son ombre, qui flotte doucement
+            let lift = if e.flying { ((10.0 + 2.0 * (ctx.real_time as f32 * 3.0).sin()) * z).round() } else { 0.0 };
+            // Trinexx : ses morceaux (carapace, pattes, cous, tetes) comme en jeu, cous au repos
+            if let Some((_, tx)) = self.vis.trinexx.as_ref().filter(|t| t.0 == k) {
+                let z = (side - 14.0) / TRINEXX_SIZE;
+                let prm = Params::default().scale(Vec2::splat(z));
+                let mut pose = crate::trinexx::Pose::default();
+                let rt = ctx.real_time as f32;
+                crate::trinexx::draw(tx, &mut pose, list, atlas, e, 0, sim::horde::ST_MOVE, foot - Vec2::new(0.0, (TRINEXX_FEET * z).round()), foot + Vec2::new(0.0, 40.0), rt, &prm);
+                return;
+            }
+            // point d'ancrage = pieds (l'arme qui depasse dessous passe devant le socle)
+            let at = Vec2::new(foot.x, foot.y - 1.0 - lift);
+            list.frame(wf, at, &Params::default().scale(Vec2::splat(z)).flip(wflip));
+            return;
+        }
         // figurine a acheter : A achete, la ligne d'aide ne dit plus « A : fermer »
         let hint = self.lang.get(if owned { "ui.beast_hint" } else { "ui.beast_hint_nav" });
         let fig = if owned {
@@ -4957,17 +5097,27 @@ impl Game {
         }
         list.frame(f, Vec2::new(cx, floor), &Params::default().scale(Vec2::splat(sc)).flip(flip));
         // question d'achat ouverte : elle donne le nom et le prix, et cache le bas de la fiche
-        if let Some(ans) = self.fig_ask {
-            let q = fairy_tip::question(ctx, &self.figurine_question(k));
-            q.draw(list, ctx, white, [self.lang.get("ui.skin_no"), self.lang.get("ui.figurine_yes")], ans);
-            return;
+        // achat : « Nouvelle figurine ! » qui monte au-dessus du socle
+        let since = (ctx.real_time - self.beast_bought) as f32;
+        if owned && since < 1.6 {
+            let a = (1.0 - (since - 1.1).max(0.0) / 0.5).clamp(0.0, 1.0);
+            let y = (floor - h - 18.0 - since * 10.0).round();
+            crate::hud::text(list, main, self.lang.get("ui.figurine_new"), Vec2::new(cx, y), 1.0, with_alpha(GOLD, a), engine::draw::Align::Center);
         }
         for (i, s) in traits.iter().enumerate() {
             let y = pos.y + size.y - 52.0 - extra + i as f32 * crate::hud::LINE;
             crate::hud::text(list, main, s, Vec2::new(cx, y), 1.0, [0.8, 0.9, 1.0, 1.0], engine::draw::Align::Center);
         }
         crate::hud::text(list, main, &stats, Vec2::new(cx, pos.y + size.y - 52.0), 1.0, [0.82, 0.82, 0.92, 1.0], engine::draw::Align::Center);
-        crate::hud::text(list, main, &fig, Vec2::new(cx, pos.y + size.y - 35.0), 1.0, if owned { GOLD } else { [0.95, 0.85, 0.55, 1.0] }, engine::draw::Align::Center);
+        if !owned {
+            let tw = ((main.measure(&fig) as f32 + 16.0) * 0.5).round() * 2.0;
+            let (tp, ts) = (Vec2::new((cx - tw * 0.5).round(), pos.y + size.y - 38.0), Vec2::new(tw.round(), 18.0));
+            let beat = 0.55 + 0.35 * (ctx.real_time as f32 * 3.0).sin();
+            list.rect(white, tp, ts, [0.09, 0.07, 0.015, 0.95]);
+            crate::hud::frame_rect(list, white, tp, ts, with_alpha(GOLD, beat));
+        }
+        let fig_y = if owned { pos.y + size.y - 35.0 } else { crate::hud::mid_y(main, pos.y + size.y - 38.0, 18.0, 1.0) };
+        crate::hud::text(list, main, &fig, Vec2::new(cx, fig_y), 1.0, if owned { GOLD } else { [0.95, 0.85, 0.55, 1.0] }, engine::draw::Align::Center);
         crate::hud::text(list, main, hint, Vec2::new(cx, pos.y + size.y - 18.0), 1.0, [0.6, 0.6, 0.72, 1.0], engine::draw::Align::Center);
     }
 
@@ -5126,6 +5276,7 @@ impl Game {
     }
 
     fn update_menus(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32) {
+        hub::set_cols(self.hub_cols(ctx.view));
         let view = ctx.view;
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);
@@ -5200,6 +5351,15 @@ impl Game {
             }
             // 1.2.2 : fenetre d'une partie ouverte depuis le panneau
             State::Title { sel } if self.build_view.is_some() => self.title_window(ctx, nav, sel),
+            // 1.3.3 : recompenses du defi affichees : A, Retour ou un clic les ferment (seules au bout de SHOW s)
+            State::Title { sel } if self.daily_party.is_some() => {
+                let t = self.daily_party.as_ref().map_or(0.0, |p| (ctx.real_time - p.1) as f32);
+                if (t > 0.4 && (nav.confirm || nav.back || nav.click)) || t > crate::dailyparty::SHOW {
+                    self.daily_party = None;
+                    self.sfx(ctx, "confirm");
+                }
+                State::Title { sel }
+            }
             State::Title { mut sel } => {
                 let items = self.title_items();
                 // panneau du haut a droite : defi du jour et records du monde, relus toutes les 2 minutes
@@ -5584,7 +5744,22 @@ impl Game {
                 }
             }
             State::Victory { t, mut sel } => {
-                let t = t + dt;
+                let mut t = t + dt;
+                if t - dt < 0.0 {
+                    // 1.4.0 : avis de recherche tamponne avant l'ecran de victoire (une touche le passe)
+                    let hit = chars::CAPTURE_STAMP - chars::CAPTURE_LEN;
+                    if t - dt < hit && t >= hit {
+                        self.sfx(ctx, "hammer");
+                        self.sfx(ctx, "rupee");
+                    }
+                    if t < 0.0 && t - dt > 0.4 - chars::CAPTURE_LEN && (nav.confirm || nav.click) {
+                        t = 0.0;
+                    }
+                    if t >= 0.0 {
+                        t = 0.0;
+                        self.caught = None;
+                    }
+                }
                 let next = self.next_stage();
                 let items = stages::victory_items(next.is_some());
                 if t <= stages::VICTORY_LOCK {
@@ -5905,8 +6080,7 @@ impl Game {
                 match pick {
                     Some(k) => {
                         self.rec_act(Act::Reward { r: offers[k] });
-                        let old = self.old_replay();
-                        if let Some(id) = reward::apply(&mut self.world, &self.meta, offers[k], old) {
+                        if let Some(id) = reward::apply(&mut self.world, &self.meta, offers[k]) {
                             self.run_relics.push(id);
                             self.hud.relics = self.relic_icons(&ctx.atlas);
                         }
@@ -5991,7 +6165,7 @@ impl Game {
                     } else {
                         self.sfx(ctx, "confirm");
                         match next {
-                            menus::AfterUnlock::Victory => State::Victory { t: 0.0, sel: 0 },
+                            menus::AfterUnlock::Victory => State::Victory { t: self.victory_t0(), sel: 0 },
                             menus::AfterUnlock::Dead => State::Dead { t: 0.0, sel: 0 },
                             menus::AfterUnlock::Title => State::Title { sel: 0 },
                             menus::AfterUnlock::Restart => {
@@ -6152,7 +6326,7 @@ impl Game {
                     ctx.audio.stop_music(0.5);
                     self.play_music(ctx, "great_victory", 0.0);
                     if self.pending_unlocks.is_empty() {
-                        State::Victory { t: 0.0, sel: 0 }
+                        State::Victory { t: self.victory_t0(), sel: 0 }
                     } else {
                         State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: menus::AfterUnlock::Victory }
                     }
@@ -7465,6 +7639,11 @@ impl Game {
                 }
             }
             State::Dead { t, sel } => menus::draw_dead(list, ctx, &self.world, &self.vis, lang, *t, *sel, self.last_score, self.last_parts.as_ref(), self.last_banked),
+            State::Victory { t, .. } if *t < 0.0 => {
+                if let Some(id) = &self.caught {
+                    chars::draw_capture(list, ctx, lang, &self.content, id, *t + chars::CAPTURE_LEN);
+                }
+            }
             State::Victory { t, sel } => {
                 let items = stages::victory_items(self.next_stage().is_some());
                 let mut notes = Vec::new();
@@ -7628,6 +7807,15 @@ impl Game {
                     title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, self.profile.avatar, self.menu_t, locked, Some(&pv));
                     if self.title_note.1 > 0.0 {
                         title::draw_note(list, ctx, &white, &self.title_note.0, self.title_note.1);
+                    }
+                    if let Some((p, t0)) = &self.daily_party {
+                        let l = &self.lang;
+                        let line = match p.podium {
+                            Some(r @ 1..=3) => l.get(&format!("ui.daily_party_{r}")),
+                            _ => l.get("ui.daily_party_thanks"),
+                        };
+                        let hint = l.get("ui.daily_party_hint");
+                        crate::dailyparty::draw(list, ctx, self.vis.icon_rupees, self.vis.shadow, p, [l.get("ui.daily_party_title"), line, hint], (ctx.real_time - t0) as f32);
                     }
                     if let Some((v, _)) = &self.build_view {
                         crate::buildview::draw(list, ctx, &self.lang, &self.content, &self.meta, &white, v, self.menu_t);
@@ -7966,6 +8154,7 @@ impl GameTrait for Game {
     fn draw(&mut self, ctx: &Ctx, alpha: f32, list: &mut DrawList) -> Frame {
         crate::hud::set_text_time(ctx.real_time as f32);
         crate::hud::set_text_white(self.vis.white);
+        hub::set_cols(self.hub_cols(ctx.view));
         let f = self.draw_scene(ctx, alpha, list);
         self.draw_cursor(ctx, list);
         f
@@ -8103,6 +8292,7 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
     t.elites = t.elites.max(1000);
     t.best_level = t.best_level.max(200);
     t.chests = t.chests.max(1000);
+    t.captured = t.captured.max(100);
     // de quoi offrir les 5 cadres dores (11,1 milliards au total)
     p.rupees = p.rupees.max(12_000_000_000);
     p.ending = true;

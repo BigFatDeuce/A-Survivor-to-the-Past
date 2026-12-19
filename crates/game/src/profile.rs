@@ -147,6 +147,9 @@ pub struct Totals {
     pub best_level: u32,
     #[serde(default)]
     pub chests: u32,
+    /// 1.4.0 : personnages recherches captures (victoire avec eux, co-op comprise)
+    #[serde(default)]
+    pub captured: u32,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -197,7 +200,7 @@ pub struct Profile {
     /// Couleur choisie pour les personnages qui en proposent plusieurs (indice dans `skins`).
     #[serde(default)]
     pub skins: BTreeMap<String, usize>,
-    /// Nom du joueur et avatar (indice dans `players::AVATARS`).
+    /// Nom du joueur et avatar (indice des portraits, `players::AVATAR_COUNT`).
     #[serde(default)]
     pub name: String,
     #[serde(default)]
@@ -319,6 +322,7 @@ impl Profile {
                 if let Ok(mut p) = ron::from_str::<Profile>(&t) {
                     p.slot = 0;
                     p.migrate();
+                    p.seed_chance();
                     if p.name.is_empty() {
                         p.name = DEFAULT_NAME.to_string();
                     }
@@ -341,7 +345,16 @@ impl Profile {
         p.slot = slot;
         p.name = name.to_string();
         p.avatar = avatar;
+        p.seed_chance();
         p
+    }
+
+    /// 1.4.0 : graine du Sceau du hasard propre au profil (a 0, tous les joueurs avaient le meme premier tirage).
+    pub fn seed_chance(&mut self) {
+        if self.chance_seed == 0 {
+            let t = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+            self.chance_seed = t.wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(31) | 1;
+        }
     }
 
     /// Profil d'un emplacement, s'il existe.
@@ -357,6 +370,7 @@ impl Profile {
             }
         };
         p.migrate();
+        p.seed_chance();
         p.slot = slot;
         if p.name.is_empty() {
             p.name = DEFAULT_NAME.to_string();
@@ -546,6 +560,7 @@ impl Profile {
         t.banked = t.banked.max(u.banked);
         t.best_level = t.best_level.max(u.best_level);
         t.chests = t.chests.max(u.chests);
+        t.captured = t.captured.max(u.captured);
         scores(&mut self.scores, &o.scores);
         scores(&mut self.coop_scores, &o.coop_scores);
         self.title = self.title.max(o.title);
@@ -588,11 +603,6 @@ impl Profile {
                 *n = new.to_string();
             }
         }
-    }
-
-    /// Meilleur score sur un stage.
-    pub fn best_score(&self, map: &str) -> Option<&ScoreRecord> {
-        self.scores.get(map).and_then(|l| l.first())
     }
 
     pub fn to_text(&self) -> String {
@@ -679,7 +689,7 @@ pub fn all_slots(root: &Path) -> Vec<Option<Profile>> {
     (0..SLOTS).map(|k| Profile::load_slot(root, k)).collect()
 }
 
-/// Score d'une partie : ennemis x10 x poids de vie + secondes x10 + boss x1000 + victoire 5000, puis le
+/// Score d'une partie : ennemis x10 x poids de vie + secondes x10 + boss x2500 + victoire 15000 (1.3.3 ; avant 1000 et 5000), puis le
 /// multiplicateur (difficulte et Sceaux de Ganon). Poids en centiemes, calcul entier : le serveur refait
 /// exactement le meme (worker/index.js, expectedScore). 1.1.4, `boss` (ennemis vaincus et temps a
 /// l'apparition du boss final, bonus de vitesse en %) : farmer pendant le boss ne rapporte plus rien,
@@ -722,13 +732,18 @@ pub fn score_parts(kills: u32, time: f32, bosses: u32, won: bool, mult: f32, kw:
     ScoreParts {
         kills: kills as u64 * kwc / 10,
         time: (time.max(0.0) as u64) * 10,
-        bosses: bosses as u64 * 1000,
-        won: if won { 5000 } else { 0 },
+        bosses: bosses as u64 * BOSS_POINTS,
+        won: if won { WIN_POINTS } else { 0 },
         fast,
         clean: falls.filter(|_| won).and_then(|f| CLEAN_BONUS.get(difficulty)?.get(f as usize).copied()).unwrap_or(0),
         mult,
     }
 }
+
+/// 1.3.3 : points de chaque boss vaincu et de la victoire (avant : 1000 et 5000). Le serveur a les memes
+/// pour les versions apres 1.3.2 (worker/index.js, BONUS2_AFTER).
+pub const BOSS_POINTS: u64 = 2500;
+pub const WIN_POINTS: u64 = 15_000;
 
 /// 1.1.4 : bonus de vitesse (%) pour un boss final vaincu `secs` secondes apres son apparition, rien apres
 /// 1 min. 1.2.3 : +100 % en moins de 5 s, 8 % de moins par tranche de 5 s (avant : +50 %, 4 % de moins).
@@ -918,8 +933,8 @@ mod tests {
 
     #[test]
     fn score_formula() {
-        assert_eq!(score(100, 600.9, 2, true, 1.0, None, None, None, 1), 1000 + 6000 + 2000 + 5000);
-        assert_eq!(score(100, 600.0, 2, true, 1.5, None, None, None, 1), 21000);
+        assert_eq!(score(100, 600.9, 2, true, 1.0, None, None, None, 1), 1000 + 6000 + 5000 + 15000);
+        assert_eq!(score(100, 600.0, 2, true, 1.5, None, None, None, 1), 40500);
         assert_eq!(score(0, 0.0, 0, false, 2.0, None, None, None, 1), 0);
         // poids de vie : Facile 0,7 ; Heros + Sceau de la Force 2 x 1,5 (f32 : 2,9999998)
         assert_eq!(score(100, 0.0, 0, false, 1.0, Some(0.7), None, None, 1), 700);
@@ -930,10 +945,10 @@ mod tests {
         // 1.2.3 : bonus sans chute (le serveur a les memes valeurs : worker/test.mjs)
         // ajoute apres le multiplicateur, selon la difficulte
         let won = |f, d| score(1400, 600.0, 2, true, 2.0, None, Some((1000, 540.0, 50)), Some(f), d);
-        assert_eq!((won(0, 3), won(1, 3), won(2, 3)), (67200 + 250_000, 67200 + 100_000, 67200));
-        assert_eq!((won(0, 0), won(1, 1), won(0, 2)), (67200 + 50_000, 67200 + 40_000, 67200 + 150_000));
-        assert_eq!(score(1400, 600.0, 2, false, 2.0, None, Some((1000, 540.0, 50)), Some(0), 3), (10000 + 5400 + 2000) * 3);
-        assert_eq!(score(1400, 600.0, 2, true, 2.0, None, Some((1000, 540.0, 50)), None, 3), (10000 + 5400 + 2000 + 5000) * 3);
+        assert_eq!((won(0, 3), won(1, 3), won(2, 3)), (106200 + 250_000, 106200 + 100_000, 106200));
+        assert_eq!((won(0, 0), won(1, 1), won(0, 2)), (106200 + 50_000, 106200 + 40_000, 106200 + 150_000));
+        assert_eq!(score(1400, 600.0, 2, false, 2.0, None, Some((1000, 540.0, 50)), Some(0), 3), (10000 + 5400 + 5000) * 3);
+        assert_eq!(score(1400, 600.0, 2, true, 2.0, None, Some((1000, 540.0, 50)), None, 3), (10000 + 5400 + 5000 + 15000) * 3);
         assert_eq!((speed_bonus(0.0), speed_bonus(4.9), speed_bonus(5.0), speed_bonus(59.9), speed_bonus(60.0)), (100, 100, 92, 12, 0));
     }
 
@@ -950,8 +965,6 @@ mod tests {
         assert_eq!(p.add_score("a", rec(1)), None);
         let l: Vec<u64> = p.scores["a"].iter().map(|r| r.score).collect();
         assert_eq!(l, vec![30, 20, 13, 12, 11, 10, 9, 8, 7, 6]);
-        assert_eq!(p.best_score("a").map(|r| r.score), Some(30));
-        assert!(p.best_score("b").is_none());
     }
 
     #[test]

@@ -46,6 +46,46 @@ pub fn frame_mark(tier: u32) -> char {
     char::from_u32(FRAME_1 as u32 + tier.clamp(1, 5) - 1).unwrap_or(FRAME_1)
 }
 
+/// 1.4.0 : une couleur par sorte de caracteristique, la meme sur toutes les fiches (Collection, bestiaire),
+/// calme (sans reflet ni etincelle) : le joueur reconnait d'un coup d'oeil ce qu'est chaque nombre.
+pub const C_HP: char = '\u{15}';
+pub const C_DAMAGE: char = '\u{16}';
+pub const C_TIME: char = '\u{17}';
+pub const C_AREA: char = '\u{18}';
+pub const C_SPEED: char = '\u{19}';
+pub const C_COUNT: char = '\u{1a}';
+pub const C_CRIT: char = '\u{1b}';
+pub const C_FORCE: char = '\u{1c}';
+pub const C_LUCK: char = '\u{1d}';
+/// Dans l'ordre des codes : coeurs/PV (rose), degats (orange), durees (bleu), zone et portee (vert),
+/// vitesse (turquoise), nombre de coups (violet), critique (magenta), recul (sable), chance et rubis (or).
+const STAT_COLORS: [Color; 9] = [
+    rgb(255, 70, 95),
+    rgb(255, 135, 30),
+    rgb(70, 150, 255),
+    rgb(60, 215, 75),
+    rgb(20, 215, 215),
+    rgb(165, 105, 255),
+    rgb(255, 70, 205),
+    rgb(215, 170, 100),
+    rgb(248, 216, 88),
+];
+
+/// Couleur d'un code de caracteristique (`C_HP`...).
+pub fn stat_col(c: char) -> Option<Color> {
+    (c as u32).checked_sub(C_HP as u32).and_then(|i| STAT_COLORS.get(i as usize)).copied()
+}
+
+/// Texte dans la couleur d'une caracteristique.
+pub fn tag(c: char, s: &str) -> String {
+    format!("{c}{s}{HL_END}")
+}
+
+/// Mise en valeur sans reflet ni etincelles.
+fn calm(st: char) -> bool {
+    matches!(st, HL_GOOD | HL_BAD) || stat_col(st).is_some()
+}
+
 pub fn hl_good(s: &str) -> String {
     format!("{HL_GOOD}{s}{HL_END}")
 }
@@ -249,6 +289,12 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
                 frame = Some(tier);
                 x += frame_pad(tier) * scale.max(1.0);
             }
+            c if stat_col(c).is_some() => {
+                flush(list, &mut buf, &mut x, &mut first);
+                style = Some(c);
+                word_start = x + if first { 0.0 } else { sp };
+                idx = 0;
+            }
             HL_END => {
                 // mot encadre : pas d'etincelles (elles passeraient sur le cadre)
                 let framed = frame.take();
@@ -256,7 +302,7 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
                 if let Some(tier) = framed {
                     frames.push((word_start, x, tier));
                     x += frame_pad(tier) * scale.max(1.0);
-                } else if let Some(st) = st.filter(|st| !matches!(*st, HL_GOOD | HL_BAD)) {
+                } else if let Some(st) = st.filter(|st| !calm(*st)) {
                     words.push((word_start, x, st));
                 }
             }
@@ -271,8 +317,7 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
                     let i = idx as f32;
                     idx += 1;
                     // reflet blanc qui balaie le mot
-                    let calm = matches!(st, HL_GOOD | HL_BAD);
-                    let glint = if calm { 0.0 } else { ((t * 3.2 - i * 0.45).sin().max(0.0)).powi(6) };
+                    let glint = if calm(st) { 0.0 } else { ((t * 3.2 - i * 0.45).sin().max(0.0)).powi(6) };
                     let (base, bob) = match st {
                         HL_FUSION => {
                             let k = 0.5 + 0.5 * (t * 2.5 - i * 0.6).sin();
@@ -283,7 +328,7 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
                         HL_NEW => (rgb(120, 255, 150), 0.0),
                         HL_GOOD => (rgb(90, 220, 90), 0.0),
                         HL_BAD => (rgb(250, 100, 90), 0.0),
-                        _ => (GOLD, 0.0),
+                        _ => (stat_col(st).unwrap_or(GOLD), 0.0),
                     };
                     let mut col = mix(base, WHITE, glint * 0.85);
                     col[3] = color[3];
@@ -295,7 +340,7 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
         }
     }
     flush(list, &mut buf, &mut x, &mut first);
-    if let Some(st) = style.filter(|st| !matches!(*st, HL_GOOD | HL_BAD)) {
+    if let Some(st) = style.filter(|st| !calm(*st)) {
         words.push((word_start, x, st));
     }
     if let Some(white) = TEXT_WHITE.with(|c| c.get()) {
@@ -365,6 +410,7 @@ pub fn wrap(font: &Font, s: &str, width: f32, scale: f32) -> Vec<String> {
             for c in l.chars() {
                 match c {
                     HL | HL_FUSION | HL_NEW | HL_GOOD | HL_BAD => open = Some(c),
+                    c if stat_col(c).is_some() => open = Some(c),
                     HL_END => open = None,
                     _ => {}
                 }

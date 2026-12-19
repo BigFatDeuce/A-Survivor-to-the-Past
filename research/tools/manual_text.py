@@ -214,13 +214,14 @@ T = {
         evos_cols=("Arme", "Objet", "Évolution"),
         # 6. Personnages
         ch_chars="6. Les personnages",
-        chars_intro="Chaque personnage a ses forces, ses faiblesses et son arme de départ. Les autres se débloquent en jouant. "
-                    "Voici 20 des 377 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
+        chars_intro="Chaque personnage a une arme de départ et des stats tirées de son univers, avec autant d'atouts que de défauts. Les autres se débloquent en jouant. "
+                    "Voici 20 des 382 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
                     "se rangent par univers (gauche / droite sur le nom de l'univers, en haut de la grille) : certains se "
                     "débloquent par des exploits, les autres s'achètent à la boutique (onglet Personnages), comme "
                     "l'équipe de *Clair Obscur: Expedition 33*. "
                     "Chaque jour, l'**Avis de recherche** (une page de la grille) désigne les 5 personnages débloqués "
-                    "que vous jouez le moins : une partie avec l'un d'eux rapporte x1,5 rubis rouges en banque.",
+                    "que vous jouez le moins : une partie avec l'un d'eux rapporte x1,5 rubis rouges en banque. "
+                    "Gagnez avec lui : son affiche est tamponnée **Capturé** et un autre prend sa place.",
         unlocked="Disponible dès le début.",
         # 7. Stages
         ch_stages="7. Les stages",
@@ -278,7 +279,6 @@ T = {
         boards_h="L'écran Classements",
         boards=[
             ("ui.scores_mine", "Vos dix meilleures parties sur le stage choisi. Validez une partie pour ouvrir sa fenêtre : son équipement, Revoir (le replay) et Publier."),
-            ("ui.scores_players", "Le meilleur score de chaque joueur de cet ordinateur : qui est le meilleur de la maison ?"),
             ("ui.score_mode", "Solo, ou coop à 2, 3 ou 4 joueurs : chaque nombre de joueurs a ses propres classements."),
             ("ui.scores_world", "Le top 100 mondial du stage, en solo ou en coop. Validez une partie pour voir son équipement et revoir son replay."),
             ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Héros, "
@@ -286,6 +286,7 @@ T = {
                          "meilleure du jour compte et part toute seule. Les trois premiers gagnent 150 000, 75 000 et "
                          "50 000 rubis rouges, les autres participants 20 000. Un nouveau défi chaque jour."),
             ("ui.medals", "Vos médailles d'or, d'argent et de bronze gagnées au Défi du jour. Les **Légendes d'Hyrule** montrent celles des classements des stages : 1er or, 2e argent, 3e bronze."),
+            ("ui.scores_history", "Le podium des 7 derniers Défis du jour, une fois chaque journée terminée. Validez une partie pour voir son équipement et revoir son replay. L'historique complet est sur le site du jeu."),
         ],
         publish_h="Publier un score",
         publish=[
@@ -522,12 +523,13 @@ T = {
         evos_intro="A weapon at **level 5** plus its partner item at **max level**: the next chest evolves it. On level-up cards, an owned partner shows its level dots next to its icon.",
         evos_cols=("Weapon", "Item", "Evolution"),
         ch_chars="6. Characters",
-        chars_intro="Each character has strengths, weaknesses and a starting weapon. The others unlock as you play. "
-                    "Here are 20 of the 377 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
+        chars_intro="Each character has a starting weapon and stats drawn from their own universe, with as many strengths as weaknesses. The others unlock as you play. "
+                    "Here are 20 of the 382 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
                     "are sorted by universe (left / right on the universe name, above the grid): some unlock through "
                     "feats, the rest are bought in the shop (Characters tab), like the *Clair Obscur: Expedition 33* "
                     "party. Every day, the **Wanted** page of the grid names the 5 unlocked characters you play the "
-                    "least: a run with one of them banks x1.5 red rupees.",
+                    "least: a run with one of them banks x1.5 red rupees. "
+                    "Win with one: their poster is stamped **Captured** and another takes their place.",
         unlocked="Available from the start.",
         ch_stages="7. Stages",
         stages_intro="Stages open one after the other: win one to open the next. Each has its own weather, music, mid-boss "
@@ -579,7 +581,6 @@ T = {
         boards_h="The Leaderboards screen",
         boards=[
             ("ui.scores_mine", "Your ten best runs on the chosen stage. Confirm a run to open its window: its build, Watch (the replay) and Publish."),
-            ("ui.scores_players", "The best score of each player on this computer: who's the best in the house?"),
             ("ui.score_mode", "Solo, or co-op with 2, 3 or 4 players: each number of players has its own leaderboards."),
             ("ui.scores_world", "The world top 100 of the stage, solo or co-op. Confirm a run to see its build and watch its replay."),
             ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hero, with your Kakariko "
@@ -587,6 +588,7 @@ T = {
                          "on its own. The top three win 150,000, 75,000 and 50,000 red rupees, every other player 20,000. A new "
                          "challenge every day."),
             ("ui.medals", "Your gold, silver and bronze medals from the Daily Challenge. The **Legends of Hyrule** show those of the stage leaderboards: 1st gold, 2nd silver, 3rd bronze."),
+            ("ui.scores_history", "The podium of the last 7 Daily Challenges, once each day is over. Confirm a run to see its build and watch its replay. The full history is on the game's website."),
         ],
         publish_h="Publishing a score",
         publish=[

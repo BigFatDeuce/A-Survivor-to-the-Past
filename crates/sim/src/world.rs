@@ -308,13 +308,6 @@ pub struct World {
     pub events: Vec<Event>,
     /// Demi-taille de la vue (pixels logiques) : apparition juste hors ecran.
     pub view_half: Vec2,
-    /// Regles independantes de l'ecran : le Bob-omb souffle et la Fleche de glace gele tous les ennemis
-    /// vivants, ennemis replaces devant le joueur a distance fixe. Faux seulement pour les replays d'avant
-    /// (1.2.2 et plus tot : zones a la taille de l'ecran).
-    pub fixed_zones: bool,
-    /// Regles 1.3.2 : un objet aspire qui atteindrait le joueur dans le pas est ramasse (sinon, rapide, il le
-    /// depasse et tourne autour) ; l'etoile donne +25 % de vitesse de deplacement. Faux pour les replays d'avant.
-    pub rules_132: bool,
     /// Apparitions automatiques actives.
     pub spawning: bool,
     /// Armes et objets passifs possedes.
@@ -429,8 +422,6 @@ impl World {
             rng: Rng::new(seed),
             events: Vec::with_capacity(1024),
             view_half: Vec2::new(320.0, 180.0),
-            fixed_zones: true,
-            rules_132: true,
             spawning: true,
             weapons: Vec::new(),
             passives: Vec::new(),
@@ -970,7 +961,7 @@ impl World {
 
     fn update_player(&mut self, input: &PlayerInput) {
         let dash_cd = self.player.dash_cooldown();
-        let star_boost = if self.rules_132 && self.player.star > 0.0 { Self::STAR_SPEED } else { 1.0 };
+        let star_boost = if self.player.star > 0.0 { Self::STAR_SPEED } else { 1.0 };
         let p = &mut self.player;
         p.invuln = (p.invuln - DT).max(0.0);
         p.star = (p.star - DT).max(0.0);
@@ -1164,8 +1155,8 @@ impl World {
     /// Souffle de la Bob-omb : tous les ennemis visibles meurent (sauf les boss) ; en coop, visibles
     /// par au moins un joueur debout.
     pub fn screen_clear(&mut self, at: Vec2) {
-        // toute la carte (sinon : l'ecran, regle des replays d'avant)
-        let lim = if self.fixed_zones { Vec2::splat(f32::MAX) } else { self.view_half + Vec2::splat(16.0) };
+        // toute la carte, quel que soit l'ecran
+        let lim = Vec2::splat(f32::MAX);
         let mut eyes: Vec<Vec2> = self.heroes().into_iter().filter(|h| h.2).map(|h| h.1).collect();
         if eyes.is_empty() {
             eyes.push(self.player.pos);
@@ -1193,7 +1184,7 @@ impl World {
 
     /// Medaillon (Fleche de glace) : gele tous les ennemis (les boss un instant seulement).
     fn medallion(&mut self, at: Vec2) {
-        let lim = if self.fixed_zones { Vec2::splat(f32::MAX) } else { self.view_half + Vec2::splat(16.0) };
+        let lim = Vec2::splat(f32::MAX);
         let pp = self.player.pos;
         for j in 0..self.horde.len() {
             let d = (self.horde.pos[j] - pp).abs();
@@ -1337,13 +1328,19 @@ impl World {
         self.pickups.spawn(PickupKind::rupee_for(xp), xp, pos, v, self.rng.range(50.0, 80.0));
     }
 
+    /// 1.4.0 : armure en pourcentage, degats x K / (K + armure) : chaque point ajoute la meme part de vie
+    /// effective (1/K) du debut a la fin de la partie (1 point : -6 % ; 5 : -25 % ; 15 : -50 %, jamais 100 %).
+    /// Avant : un nombre fixe de points de degats en moins, beaucoup au debut, presque rien contre les gros coups.
+    pub const ARMOR_K: f32 = 15.0;
+
     /// Degats subis par le joueur (armure deduite).
     pub(crate) fn hurt_player(&mut self, dmg: f32) {
         let p = &mut self.player;
         if !p.alive || p.invuln > 0.0 || p.god || p.star > 0.0 {
             return;
         }
-        let dmg = (dmg - p.stats.armor).max(1.0);
+        // armure negative (Sceau du hasard) : degats en plus, bornes a x2
+        let dmg = (dmg * Self::ARMOR_K / (Self::ARMOR_K + p.stats.armor.max(-Self::ARMOR_K * 0.5))).max(1.0);
         p.hp = (p.hp - dmg).max(0.0);
         if p.hp <= 0.0 {
             p.falls += 1;
@@ -1435,7 +1432,7 @@ impl World {
                 // depart en arriere (anticipation), puis aspiration
                 let back = if pk.pull[i] < 0.08 { -60.0 } else { 0.0 };
                 pk.vel[i] = dir * (sp + back);
-                if self.rules_132 && back == 0.0 && sp * DT >= dist {
+                if back == 0.0 && sp * DT >= dist {
                     pk.vel[i] = d / DT;
                 }
             } else {
@@ -1638,7 +1635,7 @@ impl World {
 
     /// Les ennemis distances sont replaces devant le joueur (la pression reste constante).
     fn recycle_far(&mut self) {
-        let lim = if self.fixed_zones { RECYCLE_HALF } else { self.view_half + Vec2::splat(140.0) };
+        let lim = RECYCLE_HALF;
         let pp = self.player.pos;
         let heroes: Vec<Vec2> = self.heroes().into_iter().map(|h| h.1).collect();
         // ecart au joueur le plus proche, axe par axe (solo : au joueur)

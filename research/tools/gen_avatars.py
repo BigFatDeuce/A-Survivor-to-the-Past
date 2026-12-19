@@ -1,78 +1,80 @@
-"""Avatars des profils : 30 PNJ d'A Link to the Past jamais utilises ailleurs dans le jeu, de face, une seule
-image (jamais animes), un personnage chacun (pas de variante de couleur d'un meme PNJ).
-Cases relevees sur les planches de PNJ (assets/source/SNES - ... - Non-Playable Characters - <planche>.png) ;
-le fond de la planche devient transparent.
+"""Portraits des profils (1.3.3) : les 86 portraits de la planche « Smash Bros. portraits » faite par OMEGA
+(assets/source/Custom - Smash Bros. portraits (by OMEGA).png, cases de 114 x 134 sur un fond bleu, 9 par
+rangee). Chaque portrait est reduit une fois pour toutes en quatre tailles nettes (pas de mise a l'echelle
+floue en jeu) : `big` 56 x 66, `mid` 38 x 44, `card` 28 x 34 (cartes de joueur)
+et `small` 18 x 22.
+L'ordre est celui de la planche ; l'indice est garde dans le profil (les 30 premiers remplacent les PNJ d'avant).
 Usage : python -I research/tools/gen_avatars.py .  ->  Derived - avatars.png + data/sprites/avatars.ron
 """
 import sys
 from pathlib import Path
 
-import numpy as np
 from PIL import Image
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
-SRC = ROOT / "assets/source"
-OUT = SRC / "Derived - avatars.png"
+SRC = ROOT / "assets/source/Custom - Smash Bros. portraits (by OMEGA).png"
+OUT = ROOT / "assets/source/Derived - avatars.png"
 RON = ROOT / "data/sprites/avatars.ron"
-PRE = "SNES - The Legend of Zelda_ A Link to the Past - Non-Playable Characters - "
-DW, KK, LW, AN, ZM = ("Dark World NPCs", "Kakariko NPCs", "Other Light World NPCs",
-                      "Light World Animals, King Zora & Mad Batter", "Princess Zelda, Maidens & Fairies")
-# (planche, x, y, l, h) ; l'ordre est celui de la grille du choix d'avatar (l'indice est garde dans le profil)
-AVATARS = [
-    (LW, 406, 21, 16, 25),   # Sahasrahla
-    (ZM, 11, 366, 20, 25),   # Princesse Zelda
-    (LW, 568, 328, 32, 32),  # le roi d'Hyrule
-    (ZM, 9, 516, 22, 27),    # la Grande Fee
-    (AN, 207, 200, 32, 32),  # le roi Zora
-    (ZM, 11, 25, 14, 23),    # une des jeunes filles
-    (LW, 590, 223, 16, 26),  # l'oncle de Link
-    (LW, 568, 113, 28, 28),  # chevalier d'Hyrule
-    (LW, 869, 134, 16, 22),  # le vieil homme perdu
-    (LW, 758, 135, 16, 21),
-    (KK, 9, 57, 14, 26),
-    (LW, 499, 21, 16, 25),
-    (DW, 438, 43, 16, 22),
-    (KK, 28, 92, 16, 26),
-    (LW, 454, 87, 14, 23),
-    (LW, 102, 189, 16, 25),
-    (KK, 50, 240, 16, 25),
-    (KK, 77, 61, 14, 22),
-    (KK, 8, 143, 16, 25),
-    (KK, 73, 143, 16, 24),
-    (KK, 168, 156, 12, 16),
-    (KK, 51, 194, 16, 24),
-    (KK, 9, 273, 16, 24),
-    (KK, 9, 307, 16, 23),
-    (KK, 8, 193, 16, 25),
-    (KK, 8, 445, 16, 27),
-    (DW, 162, 40, 16, 27),
-    (DW, 569, 41, 16, 25),
-    (DW, 567, 147, 17, 23),  # habitant de la Montagne de la Mort (1.1.1 : remplace le marchand de bombes, vu de dos)
-    (DW, 9, 65, 16, 17),
-]
+COUNT, COLS = 86, 9
+# premiere case et pas de la grille (bordure de 1 px entre les cases)
+X0, Y0, DX, DY, W, H = 7, 9, 115, 135, 114, 134
+# tailles paires : le centre tombe sur un pixel entier (portrait centre au pixel pres dans sa case)
+SIZES = [("big", 56, 66), ("mid", 38, 44), ("card", 28, 34), ("small", 18, 22)]
+# cadre d'origine de chaque case (1 px noir + 2 px blancs, absent sur quelques-unes) : retire, puis un cadre
+# net de 1 px, le meme partout, est redessine autour de l'image reduite
+INSET = 3
+EDGE = (16, 14, 28, 255)
+# fond uni de chaque portrait : semi-transparent (le decor se voit au travers, le personnage reste opaque)
+BG_ALPHA = 0.4
+
+
+def framed(tile, w, h):
+    """Image reduite a (w - 2) x (h - 2) dans un cadre sombre de 1 px."""
+    out = Image.new("RGBA", (w, h), EDGE)
+    # reduction en alpha premultiplie : le bord du personnage ne prend pas la couleur du fond
+    small = tile.convert("RGBa").resize((w - 2, h - 2), Image.LANCZOS).convert("RGBA")
+    out.paste(small, (1, 1))
+    return out
+
+
+def see_through(tile):
+    """Fond uni (couleur la plus courante du bord de l'image) rendu semi-transparent, a pleine taille."""
+    im = tile.convert("RGBA")
+    px = im.load()
+    w, h = im.size
+    rim = [px[x, y][:3] for x in range(w) for y in (0, h - 1)] + [px[x, y][:3] for y in range(h) for x in (0, w - 1)]
+    bg = max(set(rim), key=rim.count)
+    a = round(255 * BG_ALPHA)
+    for y in range(h):
+        for x in range(w):
+            if max(abs(c - d) for c, d in zip(px[x, y][:3], bg)) <= 6:
+                px[x, y] = bg + (a,)
+    return im
 
 
 def main():
-    sheets, strips, x = {}, [], 0
-    for sheet, sx, sy, w, h in AVATARS:
-        if sheet not in sheets:
-            sheets[sheet] = np.array(Image.open(SRC / f"{PRE}{sheet}.png").convert("RGBA"))
-        img = sheets[sheet]
-        c = img[sy:sy + h, sx:sx + w].copy()
-        c[(c[..., :3] == img[0, 0, :3]).all(-1)] = 0
-        strips.append((x, c))
-        x += w + 1
-    sheet = np.zeros((max(c.shape[0] for _, c in strips), x, 4), np.uint8)
-    for sx, c in strips:
-        sheet[:c.shape[0], sx:sx + c.shape[1]] = c
-    Image.fromarray(sheet).save(OUT)
-    lines = ["// Avatars des profils (PNJ d'A Link to the Past). Genere par research/tools/gen_avatars.py, ne pas modifier.",
+    sheet = Image.open(SRC).convert("RGB")
+    assert sheet.size == (1044, 1361), sheet.size
+    tiles = []
+    for k in range(COUNT):
+        x, y = X0 + (k % COLS) * DX, Y0 + (k // COLS) * DY
+        tiles.append(see_through(sheet.crop((x + INSET, y + INSET, x + W - INSET, y + H - INSET))))
+    rows = [(name, w, h, [framed(t, w, h) for t in tiles]) for name, w, h in SIZES]
+    out = Image.new("RGBA", (COUNT * (56 + 1), sum(h + 1 for _, _, h, _ in rows)), (0, 0, 0, 0))
+    lines = ["// Portraits des profils (planche de OMEGA). Genere par research/tools/gen_avatars.py, ne pas modifier.",
              "(", "    sheets: [", "        (", '            source: "Derived - avatars.png",', "            sprites: {"]
-    for k, (sx, c) in enumerate(strips):
-        lines.append(f'                "avatar_{k:02}": {{ "idle": (frames: [({sx}, 0, {c.shape[1]}, {c.shape[0]})], pivot: (0, -1), align: Bottom) }},')
+    y, rects = 0, {}
+    for name, w, h, imgs in rows:
+        for k, im in enumerate(imgs):
+            out.paste(im, (k * (w + 1), y))
+            rects.setdefault(k, []).append((name, k * (w + 1), y, w, h))
+        y += h + 1
+    out.save(OUT, optimize=True)
+    for k in range(COUNT):
+        anims = ", ".join(f'"{n}": (frames: [({x}, {y}, {w}, {h})], pivot: (0, {h // 2}), align: Top)' for n, x, y, w, h in rects[k])
+        lines.append(f'                "avatar_{k:02}": {{ {anims} }},')
     lines += ["            },", "        ),", "    ],", ")", ""]
     RON.write_text("\n".join(lines), encoding="utf-8")
-    assert len(strips) == 30
 
 
 if __name__ == "__main__":

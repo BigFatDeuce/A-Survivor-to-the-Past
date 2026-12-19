@@ -32,8 +32,12 @@ pub fn load_content(root: &Path) -> Content {
     if engine::vfs::read_string(&data.join("zspr_characters.ron")).is_some() {
         characters.extend(read::<BTreeMap<String, CharacterDef>>(&data.join("zspr_characters.ron")));
     }
+    // 1.3.3 : serie de chaque personnage (research/tools/gen_series.py), pour trier les pages
+    let series: BTreeMap<String, String> =
+        if engine::vfs::read_string(&data.join("series.ron")).is_some() { read(&data.join("series.ron")) } else { BTreeMap::new() };
     for (id, c) in characters.iter_mut() {
         c.id = id.clone();
+        c.series = series.get(id).cloned().unwrap_or_default();
     }
     let (weapon_ids, weapons) = split(read::<BTreeMap<String, WeaponDef>>(&data.join("weapons.ron")));
     let (passive_ids, passives) = split(read::<BTreeMap<String, PassiveDef>>(&data.join("passives.ron")));

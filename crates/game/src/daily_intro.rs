@@ -169,10 +169,27 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
     }
     if let Some(r) = pick.and_then(|k| relics.get(k)) {
         let mut y = iy + half + 6.0;
-        text(list, main, lang.get(&format!("relic.{}.name", r.id)), Vec2::new(((x0 + x1) * 0.5).round(), y), 1.0, GOLD, Align::Center);
-        for line in wrap(main, &crate::meta::relic_fx(lang, r).join(", "), x1 - x0, 1.0) {
-            y += crate::hud::LINE;
-            text(list, main, &line, Vec2::new(((x0 + x1) * 0.5).round(), y), 1.0, SOFT, Align::Center);
+        let cx = ((x0 + x1) * 0.5).round();
+        let name = lang.get(&format!("relic.{}.name", r.id));
+        let fx = crate::meta::relic_fx(lang, r).join(", ");
+        let lines = wrap(main, &fx, x1 - x0, 1.0);
+        // 1.3.3 : haut du bouton Partir ; nom et effets sur une meme ligne s'ils n'y tiennent pas l'un sous l'autre
+        let bottom = (ctx.view.y - 30.0).round() - 4.0;
+        let ink = main.line_height as f32;
+        if y + lines.len() as f32 * crate::hud::LINE + ink <= bottom {
+            text(list, main, name, Vec2::new(cx, y), 1.0, GOLD, Align::Center);
+            for line in lines {
+                y += crate::hud::LINE;
+                text(list, main, &line, Vec2::new(cx, y), 1.0, SOFT, Align::Center);
+            }
+        } else {
+            for line in wrap(main, &format!("{name} : {fx}"), x1 - x0, 1.0) {
+                if y + ink > bottom {
+                    break;
+                }
+                text(list, main, &line, Vec2::new(cx, y), 1.0, GOLD, Align::Center);
+                y += crate::hud::LINE;
+            }
         }
     }
 

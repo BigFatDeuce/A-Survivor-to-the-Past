@@ -50,7 +50,7 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
         Family::new("wins", "icon_zora_sapphire", [1, 10, 50], n(t.wins as usize)),
         Family::new("stages", "icon_dungeon_map", [1, 5, stages], won),
         Family::new("bosses", "icon_odolwa_remains", [3, 12, n(bosses.len())], n(bosses.iter().filter(|b| seen(b)).count())),
-        Family::new("ganon", "icon_triforce", [0, 0, 1], seen("ganon") as u64),
+        Family::new("ganon", "icon_triforce_full", [0, 0, 1], seen("ganon") as u64),
         Family::new("master_sword", "icon_goddess_sword", [0, 0, 1], p.evolutions.contains("master_sword") as u64),
         Family::new("difficulty", "icon_majora_mask", [1, top_diff.div_ceil(2), top_diff], best_diff),
         Family::new("score", "icon_gold_medallion", [25_000, 100_000, 300_000], best_score),
@@ -68,14 +68,18 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
         Family::new("titles", "icon_fairy_mask", [1, 2, 3], n(p.title as usize)),
         Family::new("banked", "icon_gold_bar", [5_000, 50_000, 500_000], t.banked),
         Family::new("chests", "icon_small_chest", [25, 250, 1_000], n(t.chests as usize)),
+        Family::new("captured", "icon_wanted_caught", [5, 10, 25], n(t.captured as usize)),
         Family::new("runs", "icon_compass", [10, 100, 500], n(t.runs as usize)),
         Family { hours: true, ..Family::new("time", "icon_pocket_watch", [3_600, 36_000, 180_000], t.time as u64) },
     ]
 }
 
 /// Tous les trophees obtenus (deblocage des personnages secrets).
+/// 1.4.0 : sans le Chasseur de primes (5 captures au plus par jour, jamais avant 5 jours) : les personnages
+/// secrets deja ouverts ne se referment pas a la mise a jour.
 pub fn all_done(content: &Content, meta: &Meta, p: &Profile) -> bool {
-    let (got, total) = count(&families(content, meta, p));
+    let fams: Vec<Family> = families(content, meta, p).into_iter().filter(|f| f.id != "captured").collect();
+    let (got, total) = count(&fams);
     got.iter().sum::<usize>() == total
 }
 
@@ -121,6 +125,7 @@ pub fn rows(content: &Content, meta: &Meta, atlas: &Atlas, p: &Profile, lang: &L
             }
             let ok = f.value >= goal;
             rows.push(Row {
+                tint: None,
                 icon: atlas.find(f.icon, "0").or_else(|| atlas.find("icon_crystal", "0")),
                 icon_dim: !ok,
                 label: format!("{} - {}", lang.get(&format!("trophy.{}", f.id)), lang.get(TIER_KEYS[r])),

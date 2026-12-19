@@ -55,6 +55,8 @@ pub struct NavIn {
     pub skin: bool,
     /// Recherche (F, X).
     pub search: bool,
+    /// 1.3.3 : filtre « pas encore achetes » (Boutique).
+    pub unowned: bool,
     /// Molette : lignes a faire defiler (positif = vers le bas de la liste).
     pub wheel: i32,
     /// Bouton gauche de la souris (ou doigt) tenu : glisser la barre de defilement.
@@ -168,6 +170,7 @@ impl Nav {
             tab_next: i.action_pressed(b, "tab_next"),
             skin: i.action_pressed(b, "skin"),
             search: i.action_pressed(b, "search"),
+            unowned: i.action_pressed(b, "unowned"),
             wheel: wheel as i32,
             held: i.mouse(MouseButton::Left),
         }
@@ -186,10 +189,12 @@ pub enum List {
     Select = 0,
     /// Ecrans du hub (boutique, reliques, bestiaire, parties, classements...).
     Hub = 1,
+    /// Grille des portraits (1.3.3), en rangees.
+    Avatars = 2,
 }
 
 thread_local! {
-    static SCROLL: [std::cell::Cell<usize>; 2] = const { [std::cell::Cell::new(0), std::cell::Cell::new(0)] };
+    static SCROLL: [std::cell::Cell<usize>; 3] = const { [std::cell::Cell::new(0), std::cell::Cell::new(0), std::cell::Cell::new(0)] };
 }
 
 /// Premiere ligne visible : celle retenue, decalee juste assez pour montrer `sel` (sans recentrer).

@@ -17,42 +17,37 @@ ROOT = rd.ROOT
 OUT = ROOT / "site"
 
 UI = {
-    "en": dict(download="Download", web="Play in your browser", soon=f"Free, for Windows, Linux, macOS, handhelds (PortMaster, experimental), Android and the browser",
-               discord="Join the Discord", github="Source code", lang="Language", nav_what="The game",
-               nav_shots="Screenshots", nav_evo="Evolutions", nav_play="Play", horde="A horde at 3:00", manual="Instruction booklet (PDF)",
+    "en": dict(date="Date", download="Download", web="Play in your browser", soon=f"Free, for Windows, Linux, macOS, handhelds (PortMaster, experimental), Android and the browser",
+               discord="Join the Discord", github="Source code", lang="Language", nav_what="The game", manual="Instruction booklet (PDF)",
                nav_scores="Leaderboard", scores_h="World leaderboard"),
-    "fr": dict(download="Télécharger", web="Jouer dans le navigateur", soon=f"Gratuit, pour Windows, Linux, macOS, consoles portables (PortMaster, expérimental), Android et le navigateur",
-               discord="Rejoindre le Discord", github="Code source", lang="Langue", nav_what="Le jeu",
-               nav_shots="Captures", nav_evo="Évolutions", nav_play="Jouer", horde="Une horde à 3:00", manual="Livret d'instructions (PDF)",
+    "fr": dict(date="Date", download="Télécharger", web="Jouer dans le navigateur", soon=f"Gratuit, pour Windows, Linux, macOS, consoles portables (PortMaster, expérimental), Android et le navigateur",
+               discord="Rejoindre le Discord", github="Code source", lang="Langue", nav_what="Le jeu", manual="Livret d'instructions (PDF)",
                nav_scores="Classement", scores_h="Classement mondial"),
-    "de": dict(download="Herunterladen", web="Im Browser spielen", soon=f"Kostenlos, für Windows, Linux, macOS, Handhelds (PortMaster, experimentell), Android und den Browser",
-               discord="Zum Discord", github="Quellcode", lang="Sprache", nav_what="Das Spiel",
-               nav_shots="Bilder", nav_evo="Entwicklungen", nav_play="Spielen", horde="Eine Horde bei 3:00", manual="Spielanleitung (PDF)",
+    "de": dict(date="Datum", download="Herunterladen", web="Im Browser spielen", soon=f"Kostenlos, für Windows, Linux, macOS, Handhelds (PortMaster, experimentell), Android und den Browser",
+               discord="Zum Discord", github="Quellcode", lang="Sprache", nav_what="Das Spiel", manual="Spielanleitung (PDF)",
                nav_scores="Rangliste", scores_h="Weltrangliste"),
-    "es": dict(download="Descargar", web="Jugar en el navegador", soon=f"Gratis, para Windows, Linux, macOS, portátiles (PortMaster, experimental), Android y el navegador",
-               discord="Únete al Discord", github="Código fuente", lang="Idioma", nav_what="El juego",
-               nav_shots="Capturas", nav_evo="Evoluciones", nav_play="Jugar", horde="Una horda a los 3:00", manual="Manual de instrucciones (PDF)",
+    "es": dict(date="Fecha", download="Descargar", web="Jugar en el navegador", soon=f"Gratis, para Windows, Linux, macOS, portátiles (PortMaster, experimental), Android y el navegador",
+               discord="Únete al Discord", github="Código fuente", lang="Idioma", nav_what="El juego", manual="Manual de instrucciones (PDF)",
                nav_scores="Clasificación", scores_h="Clasificación mundial"),
-    "it": dict(download="Scarica", web="Gioca nel browser", soon=f"Gratis, per Windows, Linux, macOS, console portatili (PortMaster, sperimentale), Android e il browser",
-               discord="Entra nel Discord", github="Codice sorgente", lang="Lingua", nav_what="Il gioco",
-               nav_shots="Immagini", nav_evo="Evoluzioni", nav_play="Gioca", horde="Un'orda a 3:00", manual="Libretto di istruzioni (PDF)",
+    "it": dict(date="Data", download="Scarica", web="Gioca nel browser", soon=f"Gratis, per Windows, Linux, macOS, console portatili (PortMaster, sperimentale), Android e il browser",
+               discord="Entra nel Discord", github="Codice sorgente", lang="Lingua", nav_what="Il gioco", manual="Libretto di istruzioni (PDF)",
                nav_scores="Classifica", scores_h="Classifica mondiale"),
-    "pt": dict(download="Baixar", web="Jogar no navegador", soon=f"Grátis, para Windows, Linux, macOS, portáteis (PortMaster, experimental), Android e o navegador",
-               discord="Entrar no Discord", github="Código-fonte", lang="Idioma", nav_what="O jogo",
-               nav_shots="Imagens", nav_evo="Evoluções", nav_play="Jogar", horde="Uma horda aos 3:00", manual="Manual de instruções (PDF)",
+    "pt": dict(date="Data", download="Baixar", web="Jogar no navegador", soon=f"Grátis, para Windows, Linux, macOS, portáteis (PortMaster, experimental), Android e o navegador",
+               discord="Entrar no Discord", github="Código-fonte", lang="Idioma", nav_what="O jogo", manual="Manual de instruções (PDF)",
                nav_scores="Classificação", scores_h="Classificação mundial"),
-    "ja": dict(download="ダウンロード", web="ブラウザでプレイ", soon=f"無料：Windows・Linux・macOS・携帯機（PortMaster、試験版）・Android・ブラウザ",
-               discord="Discord に参加", github="ソースコード", lang="言語", nav_what="ゲーム",
-               nav_shots="スクリーンショット", nav_evo="進化", nav_play="プレイ", horde="3:00 の大群", manual="取扱説明書（PDF）",
+    "ja": dict(date="ひづけ", download="ダウンロード", web="ブラウザでプレイ", soon=f"無料：Windows・Linux・macOS・携帯機（PortMaster、試験版）・Android・ブラウザ",
+               discord="Discord に参加", github="ソースコード", lang="言語", nav_what="ゲーム", manual="取扱説明書（PDF）",
                nav_scores="ランキング", scores_h="せかいランキング"),
 }
+
+# 1.3.3 : bande-annonce (YouTube, sans cookies)
+TRAILER = "BZv89aNEAwU"
 
 # livrets dans les 7 langues du jeu (make_manual.py) : (fichier, nom de la langue)
 MANUALS = (("A-Survivor-to-the-Past-Manual-en.pdf", "English"), ("A-Survivor-to-the-Past-Manuel-fr.pdf", "Français"),
            ("A-Survivor-to-the-Past-Handbuch-de.pdf", "Deutsch"), ("A-Survivor-to-the-Past-Manual-es.pdf", "Español"),
            ("A-Survivor-to-the-Past-Manuale-it.pdf", "Italiano"), ("A-Survivor-to-the-Past-Manual-pt.pdf", "Português"),
            ("A-Survivor-to-the-Past-Manual-ja.pdf", "日本語"))
-SHOTS = ["title", "stages", "chars", "mountain", "levelup", "evolution", "boss", "replay", "shop", "options", "about"]
 
 
 def md(s):
@@ -87,7 +82,7 @@ BOARD_KEYS = dict(stage="ui.stage", mode="ui.score_mode", solo="ui.score_solo",
                   failed="ui.online_failed", empty="ui.no_scores_world", legend="ui.scores_legend", daily="ui.daily",
                   medals="ui.medals", medals_detail="ui.medals_detail", medals_none="ui.medals_none",
                   legends="ui.legends", legends_detail="ui.legends_detail", legends_none="ui.legends_none",
-                  legends_about="ui.legends_about")
+                  legends_about="ui.legends_about", history="ui.scores_history")
 
 
 def lang_dict(code):
@@ -109,34 +104,14 @@ def board_strings(code, en):
 
 def strings(code):
     t, u = rd.T[code], UI[code]
-    name = rd.lang_names(code)
-    cols = t["evo_cols"]
-    evo = (f"<thead><tr><th>{md(cols[0])}</th><th>{md(cols[1])}</th><th>{md(cols[2])}</th></tr></thead><tbody>"
-           + "".join(f"<tr><td>{html.escape(name('weapon', w))}</td><td>{html.escape(name('passive', p))}</td>"
-                     f"<td><strong>{html.escape(name('weapon', e))}</strong></td></tr>" for w, p, e in rd.EVOS)
-           + "</tbody>")
-    ccols = t["ctrl_cols"]
-    ctrl = (f"<thead><tr>{''.join(f'<th>{md(c)}</th>' for c in ccols)}</tr></thead><tbody>"
-            + "".join(f"<tr><td>{md(a)}</td><td>{md(k)}</td><td>{md(p)}</td></tr>" for a, k, p in t["ctrl"])
-            + "</tbody>")
-    play = t["play"].split("\n\n")[0]
     s = {
         "tagline": t["tagline"],
         "what_h": md(t["what_h"]), "what": paras(t["what"]),
-        "feat_h": md(t["feat_h"]), "feats": "".join(f"<li>{md(f)}</li>" for f in t["feats"]),
-        "evo_h": md(t["evo_h"]), "evo": evo,
-        "shots_h": md(t["shots_h"]), "filters_cap": md(t["filters_cap"]),
-        "play_h": md(t["play_h"]), "play": paras(play),
-        "ctrl_h": md(t["ctrl_h"]), "ctrl": ctrl,
         "comm_h": md(t["comm_h"]), "comm": paras(t["comm"].split("\n\n")[0]),
         "legal_h": md(t["legal_h"]), "legal": paras(t["legal"]),
-        "horde": md(u["horde"]),
     }
     for k, v in u.items():
-        if k != "horde":
-            s["ui_" + k] = md(v)
-    for k in SHOTS:
-        s["cap_" + k] = md(t["caps"][k])
+        s["ui_" + k] = md(v)
     s["log_h"], s["log"] = changelog(code)
     return s
 
@@ -189,11 +164,9 @@ PAGE = """<!doctype html>
   <a class="brand" href="#"><img src="img/icon_64.png" width="32" height="32" alt=""><span>A Survivor to the Past</span></a>
   <nav>
     <a href="#game" data-i="ui_nav_what">{ui_nav_what}</a>
-    <a href="#shots" data-i="ui_nav_shots">{ui_nav_shots}</a>
-    <a href="#evo" data-i="ui_nav_evo">{ui_nav_evo}</a>
-    <a href="#scores" data-i="ui_nav_scores">{ui_nav_scores}</a>
     <a href="#log" data-i="log_h">{log_h}</a>
-    <a href="#play" data-i="ui_nav_play">{ui_nav_play}</a>
+    <a href="#scores" data-i="ui_nav_scores">{ui_nav_scores}</a>
+    <a href="#comm" data-i="comm_h">{comm_h}</a>
   </nav>
   <label class="lang"><span class="sr" data-i="ui_lang">{ui_lang}</span>
     <select id="lang">{lang_options}</select>
@@ -217,24 +190,13 @@ PAGE = """<!doctype html>
 <section id="game" class="panel">
   <h2 data-i="what_h">{what_h}</h2>
   <div data-i="what">{what}</div>
-  <figure><img class="shot pix" src="img/horde.png" width="1280" height="720" alt="" loading="lazy">
-    <figcaption data-i="horde">{horde}</figcaption></figure>
-  <h2 data-i="feat_h">{feat_h}</h2>
-  <ul class="feats" data-i="feats">{feats}</ul>
+  <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/{trailer}" title="A Survivor to the Past - Trailer"
+    allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe></div>
 </section>
 
-<section id="shots" class="panel">
-  <h2 data-i="shots_h">{shots_h}</h2>
-  <div class="grid">{gallery}</div>
-  <figure><img class="shot" src="img/filters.png" width="1280" height="1080" alt="" loading="lazy">
-    <figcaption data-i="filters_cap">{filters_cap}</figcaption></figure>
-</section>
-
-<section id="evo" class="panel">
-  <h2 data-i="evo_h">{evo_h}</h2>
-  <div class="scroll"><table data-i="evo">{evo}</table></div>
-  <h2 data-i="ctrl_h">{ctrl_h}</h2>
-  <div class="scroll"><table data-i="ctrl">{ctrl}</table></div>
+<section id="log" class="panel">
+  <h2 data-i="log_h">{log_h}</h2>
+  <div class="scroll log-box" data-i="log">{log}</div>
 </section>
 
 <section id="scores" class="panel">
@@ -242,6 +204,10 @@ PAGE = """<!doctype html>
   <p id="dl-msg" class="soon"></p>
   <div class="scroll"><table id="dl" class="board"><thead><tr><th>#</th><th id="dl-h-player"></th><th id="dl-h-char"></th>
     <th id="dl-h-score" class="num"></th><th id="dl-h-time" class="num"></th><th id="dl-h-kills" class="num"></th></tr></thead><tbody></tbody></table></div>
+  <h2 id="hs-h"></h2>
+  <p id="hs-msg" class="soon"></p>
+  <div class="scroll hist-box"><table id="hs" class="board"><thead><tr><th id="hs-h-date"></th><th id="hs-h-stage"></th><th id="hs-h-char"></th>
+    <th class="p1">1</th><th class="p2">2</th><th class="p3">3</th></tr></thead><tbody></tbody></table></div>
   <h2 id="md-h"></h2>
   <p id="md-msg" class="soon"></p>
   <div class="scroll"><table id="md" class="board"><thead><tr><th>#</th><th id="md-h-player"></th><th></th></tr></thead><tbody></tbody></table></div>
@@ -263,14 +229,7 @@ PAGE = """<!doctype html>
   <p class="cta"><a class="btn" href="hall.html#world">Top 500</a></p>
 </section>
 
-<section id="log" class="panel">
-  <h2 data-i="log_h">{log_h}</h2>
-  <div class="scroll log-box" data-i="log">{log}</div>
-</section>
-
-<section id="play" class="panel">
-  <h2 data-i="play_h">{play_h}</h2>
-  <div data-i="play">{play}</div>
+<section id="comm" class="panel">
   <h2 data-i="comm_h">{comm_h}</h2>
   <div data-i="comm">{comm}</div>
   <p class="cta"><a class="btn discord" href="{discord}" rel="noopener" data-i="ui_discord">{ui_discord}</a></p>
@@ -337,6 +296,13 @@ section { scroll-margin-top: 72px; }
 #dl-h { margin-top: 0; }
 h3 { color: var(--gold); margin: 18px 0 6px; font-size: 18px; }
 .log-box { max-height: 560px; overflow-y: auto; }
+/* 1.3.3 : bande-annonce (YouTube sans cookies) et historique des podiums du defi du jour */
+.video { position: relative; aspect-ratio: 16 / 9; margin: 22px 0 6px; border: 3px solid var(--frame); border-radius: 6px; overflow: hidden; background: #000; }
+.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.hist-box { max-height: 520px; overflow-y: auto; }
+.board th.p1 { color: var(--gold); } .board th.p2 { color: #c8d6e6; } .board th.p3 { color: #de9660; }
+.board td.pod small { display: block; color: var(--dim); }
+#hs td:first-child, .board td.pod { white-space: nowrap; }
 ul.log { list-style: none; padding-left: 0; margin: 0; }
 ul.log li { margin: 4px 0; }
 ul.log .tag { display: inline-block; min-width: 92px; font-weight: bold; }
@@ -422,6 +388,7 @@ APP = """(function () {
     apply(sel.value);
     board.lang();
     hall.lang();
+    history.lang();
   });
 
   // Classement mondial (/api/scores du worker), charge quand la section devient visible
@@ -469,6 +436,48 @@ APP = """(function () {
     hallTable('lg', '/api/legends', 'legends', function (t) { return t.legends; }, 'legends_about', 'legends_none', 'legends_detail')
   ];
   var hall = { lang: function () { halls.forEach(function (h) { h.lang(); }); } };
+
+  // 1.3.3 : podiums de tous les defis du jour termines (/api/daily/history?days=all), du plus recent au plus ancien
+  var history = (function () {
+    var tb = document.getElementById('hs');
+    if (!tb) return { lang: function () {} };
+    var data = null, st = 'idle';
+    function render() {
+      var code = sel.value, d = L[code] || L.en, t = d.board, b = tb.tBodies[0];
+      var name = function (c) { return t.chars[c] || L.en.board.chars[c] || c; };
+      document.getElementById('hs-h').textContent = t.history + ' (' + t.daily + ')';
+      document.getElementById('hs-h-date').textContent = d.ui_date;
+      document.getElementById('hs-h-stage').textContent = t.stage;
+      document.getElementById('hs-h-char').textContent = t.char;
+      document.getElementById('hs-msg').textContent = st === 'loading' ? t.loading : st === 'failed' ? t.failed : '';
+      b.textContent = '';
+      if (data) data.days.forEach(function (day) {
+        var tr = b.insertRow();
+        tr.insertCell().textContent = new Date(day.day * 86400000).toLocaleDateString(code, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
+        tr.insertCell().textContent = t.maps[day.map] || day.map;
+        tr.insertCell().textContent = name(day.character);
+        for (var k = 0; k < 3; k++) {
+          var e = day.scores[k];
+          if (!e) { tr.insertCell(); continue; }
+          nameCell(tr, e);
+          var td = tr.cells[tr.cells.length - 1], sc = document.createElement('small');
+          td.className = (td.className ? td.className + ' ' : '') + 'pod';
+          sc.textContent = e.score.toLocaleString(code);
+          td.appendChild(sc);
+        }
+      });
+    }
+    function load() {
+      st = 'loading'; render();
+      fetch('/api/daily/history?days=all').then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) { data = d; st = 'done'; render(); })
+        .catch(function () { st = 'failed'; render(); });
+    }
+    render();
+    if (!('IntersectionObserver' in window)) load();
+    else new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); load(); } }).observe(tb);
+    return { lang: render };
+  })();
 
   var board = (function () {
     var lb = document.getElementById('lb');
@@ -559,11 +568,12 @@ APP = """(function () {
   apply(pick());
   board.lang();
   hall.lang();
+  history.lang();
 })();
 """
 
 HEADERS = """/*
-  Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
@@ -648,7 +658,8 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "img").mkdir(parents=True)
-    for f in ["horde", "filters", *SHOTS]:
+    # bandeau (title) et apercu des liens partages (horde, og:image)
+    for f in ("title", "horde"):
         shutil.copy(ROOT / f"media/{f}.png", OUT / f"img/{f}.png")
     for s in (64, 192):
         shutil.copy(ROOT / f"assets/icons/icon_{s}.png", OUT / f"img/icon_{s}.png")
@@ -659,14 +670,10 @@ def main():
     for c, s in all_s.items():
         s["board"] = board_strings(c, None if c == "en" else en_chars)
     en = all_s["en"]
-    gallery = "".join(
-        f'<figure><img class="shot" src="img/{k}.png" width="1280" height="720" alt="{html.escape(rd.T["en"]["caps"][k])}" '
-        f'data-alt="cap_{k}" loading="lazy"><figcaption data-i="cap_{k}">{en["cap_" + k]}</figcaption></figure>'
-        for k in SHOTS)
     opts = "".join(f'<option value="{c}">{n}</option>' for c, n in rd.LANGS)
     desc = re.sub(r"<[^>]+>", "", rd.T["en"]["tagline"])
     page = PAGE.format(desc=html.escape(desc), site=rd.SITE, releases=f"{rd.REPO}/releases", discord=rd.DISCORD,
-                       repo=rd.REPO, version=rd.VERSION, lang_options=opts, gallery=gallery,
+                       repo=rd.REPO, version=rd.VERSION, lang_options=opts, trailer=TRAILER,
                        manual_links=" · ".join(f'<a href="manual/{f}">{n}</a>' for f, n in MANUALS), **en)
     (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")
     world = page[page.index('  <h2 id="world"'):page.index('  <p class="cta"><a class="btn" href="hall.html#world"')]

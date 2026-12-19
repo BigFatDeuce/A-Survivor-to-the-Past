@@ -39,6 +39,8 @@ mod arrival;
 mod merchant;
 mod chance_roll;
 mod fairy_tip;
+mod dailyparty;
+mod figbuy;
 mod fortune;
 mod game;
 mod clipboard;
@@ -93,6 +95,7 @@ fn default_options() -> game::Options {
         demo: false,
         cinematic: false,
         seed: 0x5eed,
+        seed_fixed: false,
         map: "hyrule_field".into(),
         character: "link".into(),
         skin: None,
@@ -248,6 +251,7 @@ fn main() {
             }
             "--seed" => {
                 opts.seed = num(args.get(i + 1)) as u64;
+                opts.seed_fixed = true;
                 i += 1;
             }
             "--time" => {

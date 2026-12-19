@@ -36,6 +36,8 @@ pub struct Row {
     pub dim: bool,
     /// Ligne cochee (equipee, active).
     pub mark: bool,
+    /// Couleur de la case cochee (fond, coche) a la place du vert (1.3.3 : difficultes).
+    pub tint: Option<Color>,
 }
 
 /// Clic sur une valeur « ◀ x ▶ » de la ligne `k` (dessinee a droite, `draw`) : -1 a gauche de son
@@ -74,6 +76,40 @@ pub struct Grid {
 }
 
 const GAP: f32 = 6.0;
+
+thread_local! {
+    /// 1.3.3 : cases par ligne de la liste de l'ecran en cours (1 : une ligne par element).
+    static COLS: std::cell::Cell<usize> = const { std::cell::Cell::new(1) };
+}
+
+/// Cases par ligne de la liste (`layout`, `input`, `draw`) : a donner avant chaque image de l'ecran.
+pub fn set_cols(c: usize) {
+    COLS.with(|x| x.set(c.max(1)));
+}
+
+fn cols() -> usize {
+    COLS.with(|x| x.get())
+}
+
+/// Ligne de la case `sel` (hors liste : `sel` tel quel, la liste ne bouge pas).
+fn line_of(sel: usize, nrows: usize, c: usize) -> usize {
+    if sel < nrows {
+        sel / c
+    } else {
+        sel
+    }
+}
+
+/// Defilement (molette, barre) en lignes de `c` cases : `f` le fait sur des lignes, la case garde sa colonne.
+fn by_lines(nrows: usize, sel: &mut usize, f: impl FnOnce(usize, &mut usize) -> bool) -> bool {
+    let c = cols();
+    let mut l = line_of(*sel, nrows, c);
+    let moved = f(nrows.div_ceil(c), &mut l);
+    if moved && *sel < nrows {
+        *sel = (l * c + *sel % c).min(nrows - 1);
+    }
+    moved
+}
 const HEAD_H: f32 = 34.0;
 
 /// 1.1.5 : 26 (22 avant) pour les cadres dores autour des pseudos (`hud::name_frame`).
@@ -98,7 +134,8 @@ fn fit(view: Vec2) -> usize {
 pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid: Option<&Grid>) -> Layout {
     let w = (view.x - 32.0).min(560.0);
     let x0 = ((view.x - w) * 0.5).round();
-    let title_y = 10.0;
+    // 1.3.3 : 3 comme le choix du personnage (a 10, le titre en double taille touchait les onglets)
+    let title_y = 3.0;
     // de la place a droite pour les rubis
     let gw = (w - 120.0).min(300.0).round();
     let go = go.then(|| (Vec2::new(((view.x - gw) * 0.5).round(), 4.0), Vec2::new(gw, 30.0)));
@@ -110,11 +147,14 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let list_top = tab_y + 28.0;
     let list_bottom = view.y - back_h - detail_h - 18.0;
     let fit = fit(view);
-    // onglets (TABS_ROW) ou bouton Retour : la liste ne bouge pas
-    let first = crate::menus::first_row(crate::menus::List::Hub, nrows, fit, sel);
-    let rows = (first..nrows.min(first + fit))
+    // onglets (TABS_ROW) ou bouton Retour : la liste ne bouge pas. 1.3.3 : `cols` cases par ligne (Recueil,
+    // Boutique), le defilement compte en lignes
+    let c = cols();
+    let cw = ((w - GAP * (c as f32 - 1.0)) / c as f32).floor();
+    let first = crate::menus::first_row(crate::menus::List::Hub, nrows.div_ceil(c), fit, line_of(sel, nrows, c));
+    let rows = (first * c..nrows.min((first + fit) * c))
         .enumerate()
-        .map(|(j, k)| (k, Vec2::new(x0, list_top + j as f32 * ROW_H), Vec2::new(w, ROW_H - 3.0)))
+        .map(|(j, k)| (k, Vec2::new(x0 + (j % c) as f32 * (cw + GAP), list_top + (j / c) as f32 * ROW_H), Vec2::new(cw, ROW_H - 3.0)))
         .collect();
     let (rows, head) = match grid {
         Some(g) => grid_cells(g, x0, w, list_top, list_bottom),
@@ -192,14 +232,15 @@ pub fn input(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, se
     }
     let fit = fit(view);
     let bar = list_bar(&layout(view, ntabs, nrows, *sel, go, None));
-    let r = if bar_scroll(List::Hub, nav, bar, nrows, fit, sel) || wheel_scroll(List::Hub, nav.wheel, nrows, fit, sel) {
+    let r = if by_lines(nrows, sel, |n, s| bar_scroll(List::Hub, nav, bar, n, fit, s) || wheel_scroll(List::Hub, nav.wheel, n, fit, s)) {
         Input::Moved
     } else if dragging() {
         Input::None
     } else {
         input_rows(nav, view, ntabs, tab, nrows, sel, go, None)
     };
-    keep_scroll(List::Hub, nrows, fit, *sel);
+    let c = cols();
+    keep_scroll(List::Hub, nrows.div_ceil(c), fit, line_of(*sel, nrows, c));
     r
 }
 
@@ -319,6 +360,41 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
         *sel = grid_step(&l, nav, *sel, nrows, if ntabs > 1 { TABS_ROW } else if go { GO_ROW } else { nrows });
         return Input::Moved;
     }
+    // 1.3.3 : cases sur plusieurs colonnes : haut / bas d'une ligne, gauche / droite d'une case (en diagonale
+    // les deux) ; gauche depuis la premiere colonne et droite depuis la derniere changent d'onglet
+    let c = cols();
+    if c > 1 && *sel < nrows && (nav.up || nav.down || nav.left || nav.right) {
+        let col = *sel % c;
+        if !(nav.up || nav.down) && ((nav.left && col == 0) || (nav.right && (col + 1 == c || *sel + 1 == nrows))) {
+            return if nav.left { Input::Left(*sel) } else { Input::Right(*sel) };
+        }
+        let mut s = *sel as i64;
+        if nav.up {
+            if s < c as i64 {
+                *sel = if ntabs > 1 { TABS_ROW } else if go { GO_ROW } else { nrows };
+                return Input::Moved;
+            }
+            s -= c as i64;
+        }
+        if nav.down {
+            let last_line = (nrows - 1) / c;
+            if (*sel / c) == last_line {
+                *sel = nrows;
+                return Input::Moved;
+            }
+            s = (s + c as i64).min(nrows as i64 - 1);
+        }
+        let line = s / c as i64;
+        if nav.left && s % c as i64 > 0 {
+            s -= 1;
+        }
+        if nav.right && s % c as i64 + 1 < c as i64 && s + 1 < nrows as i64 {
+            s += 1;
+        }
+        debug_assert_eq!(s / c as i64, line);
+        *sel = s as usize;
+        return Input::Moved;
+    }
     // haut depuis la premiere ligne : les onglets (ou le grand bouton) ; bas depuis Retour : le haut
     if nav.up {
         *sel = if *sel == 0 && ntabs > 1 { TABS_ROW } else if *sel == 0 && go { GO_ROW } else { (*sel + n - 1) % n };
@@ -356,7 +432,7 @@ pub fn draw(
     sel: usize,
     detail: &str,
     back: &str,
-    go: Option<(&str, &str)>,
+    go: Option<(&str, &str, bool)>,
     grid: Option<&Grid>,
 ) {
     let view = ctx.view;
@@ -369,14 +445,20 @@ pub fn draw(
     let l = layout(view, tabs.len(), rows.len(), sel, go.is_some(), grid);
     match (l.go, go) {
         // grand bouton vert a la place du titre : libelle en grand, puis la valeur (le stage)
-        (Some((p, s)), Some((label, value))) => {
+        (Some((p, s)), Some((label, value, max))) => {
             let on = sel == GO_ROW;
-            let pulse = 0.75 + 0.25 * (ctx.real_time as f32 * 4.0).sin();
-            list.rect(white, p, s, [0.06, 0.24 * if on { pulse } else { 0.8 }, 0.1, 0.97]);
+            let t = ctx.real_time as f32;
+            let pulse = 0.75 + 0.25 * (t * 4.0).sin();
+            let ink = if max { MAX_RED } else { GREEN };
+            if max {
+                draw_max(list, white, view, p, s, t);
+            } else {
+                list.rect(white, p, s, [0.06, 0.24 * if on { pulse } else { 0.8 }, 0.1, 0.97]);
+            }
             if on {
                 focus_frame(list, ctx, p, s);
             } else {
-                frame_rect(list, white, p, s, with_alpha(GREEN, 0.8));
+                frame_rect(list, white, p, s, with_alpha(ink, 0.8));
             }
             list.probe_panel(p, s, "partir");
             let lw = main.measure(label) as f32 * 2.0;
@@ -384,7 +466,7 @@ pub fn draw(
             let vw = if lw + vw > s.x - 16.0 { 0.0 } else { vw };
             let x = (p.x + (s.x - lw - vw) * 0.5).round();
             // police doublee : un pixel plus haut pour centrer l'encre des lettres (controle des ecrans)
-            text(list, main, label, Vec2::new(x, mid_y(main, p.y, s.y, 2.0) - 1.0), 2.0, if on { GOLD } else { GREEN }, Align::Left);
+            text(list, main, label, Vec2::new(x, mid_y(main, p.y, s.y, 2.0) - 1.0), 2.0, if on || max { GOLD } else { ink }, Align::Left);
             if vw > 0.0 {
                 text(list, main, value, Vec2::new(x + lw + 10.0, mid_y(main, p.y, s.y, 1.0)), 1.0, GOLD, Align::Left);
             }
@@ -442,7 +524,7 @@ pub fn draw(
         list.probe_panel(p, s, "ligne");
         let mut x = p.x + 6.0;
         if r.mark {
-            check(list, white, Vec2::new(x, p.y + 5.0));
+            check(list, white, Vec2::new(x, p.y + 5.0), GREEN);
         }
         x += 12.0;
         if let Some(icon) = r.icon {
@@ -496,9 +578,38 @@ pub fn draw(
     text(list, main, back, Vec2::new(bp.x + bs.x * 0.5, mid_y(main, bp.y, bs.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
 }
 
-fn check(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2) {
+/// Rouge du maximum (Heros et tous les Sceaux), celui de la difficulte Heros.
+const MAX_RED: Color = rgb(255, 95, 95);
+
+/// 1.3.3 : « Partir ! » au maximum de la difficulte : fond pourpre qui bat lentement, braises qui montent
+/// du bouton, bords de l'ecran un peu rougis au meme rythme.
+fn draw_max(list: &mut DrawList, white: &assetkit::meta::Frame, view: Vec2, p: Vec2, s: Vec2, t: f32) {
+    let beat = 0.5 + 0.5 * (t * 2.2).sin();
+    for k in 0..6 {
+        let (w, a) = (2.0 * (k + 1) as f32, (0.045 - 0.006 * k as f32) * (0.5 + 0.5 * beat));
+        let c = [0.7, 0.02, 0.03, a];
+        list.rect(white, Vec2::ZERO, Vec2::new(view.x, w), c);
+        list.rect(white, Vec2::new(0.0, view.y - w), Vec2::new(view.x, w), c);
+        list.rect(white, Vec2::ZERO, Vec2::new(w, view.y), c);
+        list.rect(white, Vec2::new(view.x - w, 0.0), Vec2::new(w, view.y), c);
+    }
+    list.rect(white, p, s, [0.10 + 0.05 * beat, 0.006, 0.012, 0.97]);
+    // lueur au pied du bouton
+    list.rect(white, Vec2::new(p.x, p.y + s.y - 6.0), Vec2::new(s.x, 6.0), [0.9, 0.12, 0.02, 0.12 + 0.10 * beat]);
+    for k in 0..28 {
+        let f = k as f32;
+        let phase = (t * (0.25 + 0.03 * (f * 1.7).sin().abs()) + f * 0.618).fract();
+        let x = p.x + 4.0 + ((f * 0.381 + 0.13).fract() * (s.x - 8.0)) + (t * 1.5 + f).sin() * 3.0;
+        let y = p.y + s.y - 2.0 - phase * (s.y + 6.0);
+        let a = (1.0 - phase) * 0.9;
+        let c = if k % 3 == 0 { [1.0, 0.85, 0.4, a] } else { [1.0, 0.35, 0.15, a] };
+        list.rect(white, Vec2::new(x.round(), y.round()), Vec2::splat(if k % 3 == 0 { 3.0 } else { 2.0 }), c);
+    }
+}
+
+fn check(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, c: Color) {
     for (dx, dy) in [(0.0, 4.0), (1.0, 5.0), (2.0, 6.0), (3.0, 5.0), (4.0, 4.0), (5.0, 3.0), (6.0, 2.0), (7.0, 1.0)] {
-        list.rect(white, at + Vec2::new(dx, dy), Vec2::splat(2.0), GREEN);
+        list.rect(white, at + Vec2::new(dx, dy), Vec2::splat(2.0), c);
     }
 }
 
@@ -521,13 +632,13 @@ fn draw_cell(list: &mut DrawList, ctx: &Ctx, r: &Row, on: bool, p: Vec2, s: Vec2
     let main = ctx.atlas.font("main");
     list.rect(white, p, s, with_alpha(PANEL, if on { 1.0 } else { 0.94 }));
     if r.mark {
-        list.rect(white, p, s, with_alpha(GREEN, 0.12));
+        list.rect(white, p, s, with_alpha(r.tint.unwrap_or(GREEN), 0.12));
     }
     let edge = r.label_color.unwrap_or(SOFT);
     if on {
         focus_frame(list, ctx, p, s);
     } else {
-        frame_rect(list, white, p, s, with_alpha(edge, if r.mark { 1.0 } else if r.dim { 0.25 } else { 0.55 }));
+        frame_rect(list, white, p, s, with_alpha(edge, if r.mark { 1.0 } else if r.dim { 0.25 } else if r.tint.is_some() { 0.85 } else { 0.55 }));
     }
     list.probe_panel(p, s, "case");
     // de haut en bas : icone, libelle (cases larges), valeur ; le tout centre verticalement
@@ -560,7 +671,7 @@ fn draw_cell(list: &mut DrawList, ctx: &Ctx, r: &Row, on: bool, p: Vec2, s: Vec2
         text(list, main, &r.value, Vec2::new(cx, mid_y(main, y, line, 1.0)), 1.0, vc, Align::Center);
     }
     if r.mark {
-        check(list, white, p + Vec2::new(3.0, 2.0));
+        check(list, white, p + Vec2::new(3.0, 2.0), r.tint.unwrap_or(GREEN));
     }
 }
 
@@ -655,6 +766,41 @@ pub fn scrollbar(list: &mut DrawList, white: &assetkit::meta::Frame, x: f32, top
     let bh = (h * fit as f32 / n as f32).max(8.0).round();
     let at = first.min(n - fit) as f32 / (n - fit) as f32;
     list.rect(white, Vec2::new(x, (top + (h - bh) * at).round()), Vec2::new(4.0, bh), with_alpha(GOLD, 0.8));
+}
+
+/// 1.3.3 : bouton « Pas encore achetes », a gauche de Retour (Boutique : Personnages, Garde-robe).
+pub fn filter_button(back: (Vec2, Vec2), w: f32) -> (Vec2, Vec2) {
+    (Vec2::new(back.0.x - 6.0 - w, back.0.y), Vec2::new(w, back.1.y))
+}
+
+/// Largeur du bouton du filtre : au moins celle de Rechercher, assez pour son libelle.
+const CHECK_ROOM: f32 = 14.0;
+
+pub fn filter_width(font: &assetkit::meta::Font, label: &str) -> f32 {
+    // 1.3.3 : place de la coche (14 px a gauche), qu'elle soit la ou non : le bouton ne change pas de taille
+    SEARCH_W.max(font.measure(label) as f32 + 16.0 + CHECK_ROOM).round()
+}
+
+/// Libelle du filtre avec sa touche (N au clavier, Y a la manette).
+pub fn filter_label(ctx: &Ctx, label: &str) -> String {
+    format!("{label} ({})", if ctx.input.last_device == engine::input::Device::Gamepad { "Y" } else { "N" })
+}
+
+/// Bouton du filtre : allume (fond vert, coche) quand il est actif.
+pub fn draw_filter(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec2), active: bool) {
+    let main = ctx.atlas.font("main");
+    let label = filter_label(ctx, label);
+    let (p, s) = filter_button(back, filter_width(main, &label));
+    let white = &ctx.atlas.white;
+    list.rect(white, p, s, with_alpha(BACK, if active { 0.95 } else { 0.75 }));
+    if active {
+        list.rect(white, p, s, with_alpha(GREEN, 0.15));
+        frame_rect(list, white, p, s, with_alpha(GREEN, 0.9));
+        check(list, white, p + Vec2::new(5.0, ((s.y - 9.0) * 0.5).round()), GREEN);
+    }
+    list.probe_panel(p, s, "filtre");
+    let cx = (p.x + CHECK_ROOM + (s.x - CHECK_ROOM) * 0.5).round();
+    text(list, main, &label, Vec2::new(cx, mid_y(main, p.y, s.y, 1.0)), 1.0, if active { GREEN } else { SOFT }, Align::Center);
 }
 
 pub fn draw_search(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec2), on: bool) {

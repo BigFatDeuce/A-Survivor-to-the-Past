@@ -27,6 +27,9 @@ test("1.1.4 : score arrete a l'apparition du boss final, bonus de vitesse", () =
   assert.equal(expectedScore({ ...won, falls: 1, difficulty: 1 }), 67200 + 40000);
   assert.equal(expectedScore({ ...won, falls: 0, difficulty: 2 }), 67200 + 150000);
   assert.equal(expectedScore({ ...won, won: false, falls: 0 }), (10000 + 5400 + 2000) * 3);
+  // 1.3.3 : boss 2500 et victoire 15000 ; les versions precedentes gardent 1000 et 5000
+  assert.equal(expectedScore({ ...won, version: "1.3.3" }), (10000 + 5400 + 5000 + 15000) * 3);
+  assert.equal(expectedScore({ ...won, version: "1.3.2" }), 67200);
   assert.equal(check(run({ falls: -1 }), env), "bad_request");
   assert.equal(check(run({ falls: 0 }), env), null);
   assert.equal(check(run({ bk: 2000, bt: 540.2, fast: 26 }), env), null);
@@ -638,4 +641,46 @@ test("place : seules les parties au-dessus sont lues (index du classement)", () 
   const plan = DB.raw.prepare(`EXPLAIN QUERY PLAN SELECT COUNT(DISTINCT lower(name)) AS n FROM scores INDEXED BY scores_map_players
     WHERE map = 'desert' AND players = 1 AND score >= 5 AND (score > 5 OR created < 3) AND lower(name) != 'x'`).all();
   assert.match(plan.map((p) => p.detail).join(" "), /scores_map_players \(map=\? AND players=\? AND score>\?\)/);
+});
+
+// 1.3.3 : historique des podiums du defi du jour (jours figes seulement ; 7 jours pour le jeu, tous pour le site)
+test("historique du defi du jour : top 3 des jours figes, meilleure partie par pseudo", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, STAGES: "hyrule_field", SEAL_IDS: "seal_might", SEAL_BONUSES: "0.5" };
+  const today = Math.floor(Date.now() / 1000 / 86400);
+  const add = (day, name, score, created, kh = name) =>
+    DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created) VALUES (?, ?, ?, ?, 300, 10, 1, ?)`).run(day, kh, name, score, created);
+  for (let day = today - 12; day <= today; day++) {
+    DB.raw.prepare(`INSERT INTO daily_days (day, map, character, seals, seed) VALUES (?, 'desert', 'link', 'seal_might', 1)`).run(day);
+    add(day, "Aaa", 500, 1); add(day, "Bbb", 400, 2); add(day, "Ccc", 400, 1); add(day, "Ddd", 100, 1);
+    // meme pseudo depuis un autre appareil, moins bien : compte une fois
+    add(day, "aaa", 450, 3, "other");
+  }
+  const get = async (q) => (await worker.fetch(new Request("http://x/api/daily/history" + q), env)).json();
+  const week = await get("");
+  const last = Math.floor(Date.now() / 1000) >= today * 86400 + 7200 ? today : today - 1;
+  // aujourd'hui (et hier pendant la grace) : pas encore fige
+  assert.equal(week.days[0].day, last - 1);
+  assert.equal(week.days.length, 7);
+  assert.deepEqual(week.days[0].scores.map((e) => [e.rank, e.name]), [[1, "Aaa"], [2, "Ccc"], [3, "Bbb"]]);
+  assert.equal(week.days[0].map, "desert");
+  assert.deepEqual(week.days[0].seals, ["seal_might"]);
+  assert.equal(week.days[0].scores[0].character, "link");
+  const all = await get("?days=all");
+  assert.equal(all.days.length, last - (today - 12));
+});
+
+test("recompenses du defi du jour : rang, rubis et personnage du jour", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, STAGES: "hyrule_field", SEAL_IDS: "seal_might", SEAL_BONUSES: "0.5" };
+  const day = Math.floor(Date.now() / 1000 / 86400) - 3;
+  const key = "0123456789abcdef0123456789abcdef";
+  const kh = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  DB.raw.prepare(`INSERT INTO daily_days (day, map, character, seals, seed) VALUES (?, 'desert', 'zelda', '', 1)`).run(day);
+  const add = (name, score, h) => DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created) VALUES (?, ?, ?, ?, 300, 10, 1, 1)`).run(day, h, name, score);
+  add("Aaa", 900, "a"); add("Me", 500, kh);
+  const r = await (await worker.fetch(new Request("http://x/api/daily/claim", { method: "POST", body: JSON.stringify({ key }) }), env)).json();
+  assert.deepEqual(r.rewards, [{ day, rank: 2, rupees: 75000, character: "zelda" }]);
 });

@@ -52,6 +52,7 @@ impl Game {
                     }
                     Some(1) => {
                         self.fortune_played[1] = true;
+                        // au hasard partout, defi du jour compris (il se rejoue : la diseuse ne doit pas etre previsible)
                         let win = self.rng.chance(fortune::DOUBLE_WIN);
                         self.run_bank_mult *= if win { 2.0 } else { 0.5 };
                         self.sfx(ctx, "confirm");

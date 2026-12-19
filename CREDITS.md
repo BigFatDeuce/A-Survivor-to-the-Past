@@ -1,6 +1,6 @@
 # Credits
 
-**A Survivor to the Past** is an unofficial fan game. All graphics, music and sound effects from *The Legend of Zelda* series (and Mario and Shy Guy, from the *Mario* series) belong to **Nintendo**. *Sonic the Hedgehog* belongs to **SEGA**, *Among Us* to **Innersloth**, Simon Belmont (*Castlevania*) to **Konami**, Shaco and Ashe (*League of Legends*) to **Riot Games**, Noob Saibot (*Mortal Kombat*) to **Warner Bros. Discovery**, Isaac (*The Binding of Isaac*) to **Edmund McMillen**, the *Naruto* characters to **Masashi Kishimoto** and **Shueisha**, Vivi (*Final Fantasy IX*) to **Square Enix**, and the *Clair Obscur: Expedition 33* characters to **Sandfall Interactive**, and Luxo Jr. to **Pixar**. This project is not affiliated with, sponsored or endorsed by any of these companies.
+**A Survivor to the Past** is an unofficial fan game. All graphics, music and sound effects from *The Legend of Zelda* series (and Mario and Shy Guy, from the *Mario* series, Blue Falcon, Kirby Falcon, Kirby Game & Watch, the Arwing and Mr. Game & Watch) belong to **Nintendo**. *Sonic the Hedgehog* belongs to **SEGA**, *Among Us* to **Innersloth**, Simon Belmont (*Castlevania*) to **Konami**, Shaco and Ashe (*League of Legends*) to **Riot Games**, Noob Saibot (*Mortal Kombat*) to **Warner Bros. Discovery**, Isaac (*The Binding of Isaac*) to **Edmund McMillen**, the *Naruto* characters to **Masashi Kishimoto** and **Shueisha**, Vivi (*Final Fantasy IX*) to **Square Enix**, and the *Clair Obscur: Expedition 33* characters to **Sandfall Interactive**, and Luxo Jr. to **Pixar**. This project is not affiliated with, sponsored or endorsed by any of these companies.
 
 The sprite sheets used by the game were found on [The Spriters Resource](https://www.spriters-resource.com/). Many thanks to the people who ripped, edited or drew them. The names below are the ones written on each sheet; a sheet with no name on it is marked "not stated".
 
@@ -75,6 +75,11 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Link (Ocarina of Time, adult) | Adult Link | Oldskoolmario |
 | Sheik (Ocarina of Time sprites) | Sheik until 1.2.2 | Oldskoolmario (back and side poses drawn for this game in the same palette) |
 | Mario (Link's Awakening-style) | Mario | AquariusAlexx |
+| Blue Falcon (F-Zero Climax) | Blue Falcon (1.3.3; floating added by `research/tools/gen_nintendo_v133.py`) | ripped by Solink |
+| Kirby with Captain Falcon's helmet | Kirby Falcon (1.3.3) | SpriterTrooper (Kirby sprites by Rogult and Shynkz Diablos) |
+| Kirby as Mr. Game & Watch | Kirby Game & Watch (1.3.3) | SpriterTrooper (Kirby sprites by Rogult and Shynkz Diablos) |
+| Arwing, 16 directions (blue and orange) | Arwing and its colors (1.3.3; doubled by `research/tools/gen_nintendo_v133.py`) | not stated |
+| Mr. Game & Watch (black silhouette sheet) | Mr. Game & Watch (1.3.3; reduced to 65 % by `research/tools/gen_nintendo_v133.py`) | Tanman |
 | Luxo Jr. (Pixar, frames supplied by the game's author) | Luxo Jr. (north run animated and frames fixed by `research/tools/gen_luxo.py`) | not stated |
 | Skull Kid (A Link to the Past-style) | Skull Kid | Bad Ass Bill |
 | Ganondorf (Wind Waker costume, Minish Cap-style) | Ganondorf | bucketboy (edited from his *King of Hyrule* rip) |
@@ -90,7 +95,8 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Naruto walk sheets | Naruto, Sasuke and his black outfit, Kakashi, Gaara, Rock Lee, Might Guy, Zabuza, Jiraiya, Konohamaru | not stated (sheets supplied by the game's author, scaled to the anime heights by `research/tools/gen_naruto.py`) |
 | Adolf, Joseph, Emperor (frames) | Adolf, Joseph, Emperor | pixel-art frames supplied by the game's author, outlines softened (Emperor recolored to Hirohito's dress uniform) and scaled down by `research/tools/gen_leaders.py` |
 | Clair Obscur: Expedition 33 party (pixel art sheets) | Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie (reduced to the game's size) | the game's author |
-| Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone, Bomb Bag, Flame Rod, Blizzard Rod, Megaton Hammer, Ice Arrow (freeze pickup); slingshot seed; Powder Keg (barrel ripped by A.J. Nitro) | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
+| Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone, Bomb Bag, Flame Rod, Blizzard Rod, Megaton Hammer, Ice Arrow (freeze pickup), Crystal Ball and Emerald relics (1.3.3); slingshot seed; Powder Keg (barrel ripped by A.J. Nitro) | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
+| Super Smash Bros. portraits | Player portraits (1.3.3; each reduced and reframed by `research/tools/gen_avatars.py`). The characters belong to their owners (Nintendo, SEGA, Capcom, Konami, Square Enix, Bandai Namco, SNK, Microsoft and others) | OMEGA |
 
 ## Project files
 

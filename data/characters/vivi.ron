@@ -3,15 +3,14 @@
 (
     name: "Vivi",
     sprite: "vivi",
-    max_hp: 50.0,
-    speed: 84.0,
-    radius: 5.0,
-    magnet: 36.0,
-    dash: (speed: 320.0, duration: 0.15, cooldown: 1.9),
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
     weapon: "fire_rod",
     weapon_sprite: "sword1",
-    // avantages : zone +20 %, recharge -10 % ; defauts : aucun ; 5 coeurs (1.1.0)
-    stats: [(Area, 0.2), (Cooldown, -0.1)],
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Area, 0.1), (Cooldown, -0.05), (MaxHp, -10.0)],
     order: 21,
 
     group: "rpg",

@@ -1,0 +1,20 @@
+// Blue Falcon (F-Zero) : le bolide de Captain Falcon. Rapide, dash qui revient vite, mais 5 coeurs et
+// degats un peu plus faibles. Vues tirees de F-Zero Climax (Solink), flottement par
+// research/tools/gen_nintendo_v133.py (1.3.3).
+(
+    name: "Blue Falcon",
+    sprite: "blue_falcon",
+    side_faces_left: false,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "fire_rod",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(MoveSpeed, 0.15), (DashCooldown, -0.2), (MaxHp, -10.0)],
+    order: 36,
+    group: "nintendo",
+    unlock: Some(Level(35)),
+    credit: "Solink",
+)

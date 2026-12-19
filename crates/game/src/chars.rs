@@ -32,15 +32,23 @@ pub const WANTED_COUNT: usize = 5;
 /// Rubis en banque d'une partie jouee avec un personnage recherche (le score ne change pas).
 pub const WANTED_BANK: f32 = 1.5;
 
-/// Personnages d'une page (univers, ou l'Avis de recherche), dans l'ordre.
+/// Personnages d'une page (univers, ou l'Avis de recherche). 1.3.3 : par serie puis par nom (Kirby, Kirby
+/// Falcon et Kirby Game & Watch cote a cote), ceux sans serie ensuite ; Link reste en tete.
 pub fn page_roster(content: &Content, page: usize) -> Vec<String> {
-    roster(content)
+    let mut v: Vec<String> = roster(content)
         .into_iter()
         .filter(|id| {
             let c = &content.characters[id];
             if page == WANTED_PAGE { c.wanted } else { group_of(c) == page }
         })
-        .collect()
+        .collect();
+    if page != WANTED_PAGE {
+        v.sort_by_cached_key(|id| {
+            let c = &content.characters[id];
+            (c.order != 0, c.series.is_empty(), c.series.to_lowercase(), c.name.to_lowercase(), id.clone())
+        });
+    }
+    v
 }
 
 /// Avis de recherche : nouveau tirage au premier passage d'un nouveau jour (une horloge qui recule ne
@@ -81,6 +89,120 @@ fn fill_wanted(content: &Content, p: &mut Profile, except: &str) {
     pool.sort();
     let room = WANTED_COUNT.saturating_sub(p.wanted.len());
     p.wanted.extend(pool.into_iter().take(room).map(|(_, _, id)| id));
+}
+
+/// Taille de l'affiche « Wanted » (feuille « wanted_paper », gen_wanted.py).
+pub const POSTER: Vec2 = Vec2::new(80.0, 112.0);
+
+/// 1.4.0 : affiche « Wanted » ecrite par le jeu (police d'ALttP) sur la feuille vierge : titre, Triforce, le
+/// personnage recherche en sepia, la prime et le temps avant la nouvelle liste. `c` : centre, `sc` : echelle
+/// entiere, `sway` : balancement (radians) autour du clou du haut, `stamp` : tampon « Capture » (0 -> 1 : il
+/// s'abat ; l'heure laisse alors sa place).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_poster(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, id: Option<&str>, c: Vec2, sc: f32, sway: f32, stamp: Option<f32>) {
+    let atlas = &ctx.atlas;
+    let Some(a) = atlas.find("wanted_paper", "0") else { return };
+    let (white, main) = (&atlas.white, atlas.font("ink"));
+    let start = list.instances.len();
+    let o = (c - POSTER * sc * 0.5).round();
+    let at = |x: f32, y: f32| o + Vec2::new(x, y) * sc;
+    let one = Params::default().scale(Vec2::splat(sc));
+    // couleurs lineaires (l'ecran les eclaircit) : rouge sombre et encre brune a l'affichage
+    let (red, ink) = (rgb(54, 2, 1), rgb(15, 6, 2));
+    list.frame(atlas.frame(a, 0.0), c.round(), &one);
+    list.text_ex(main, lang.get("ui.poster_title"), at(40.0, 5.0), sc, red, Align::Center, None);
+    if let Some(a) = atlas.find("icon_triforce_full", "0") {
+        list.frame(atlas.frame(a, 0.0), at(40.5, 29.0), &one);
+    }
+    // portrait : cadre d'encre a la taille du personnage (x2 s'il tient), centre entre la Triforce et la prime
+    let mut mid = at(40.0, 55.0);
+    if let Some(a) = id.and_then(|i| content.characters.get(i)).and_then(|d| atlas.find(&d.sprite, "walk_down")) {
+        let f = atlas.frame(a, 0.0);
+        let (fw, fh) = (f.w as f32, f.h as f32);
+        let k = if fh * 2.0 <= 28.0 && fw * 2.0 <= 60.0 { 2.0 } else { 1.0 };
+        let bx = Vec2::new((fw * k + 8.0).max(28.0), fh * k + 6.0);
+        let tl = at(40.0 - (bx.x * 0.5).round(), 55.0 - (bx.y * 0.5).round());
+        mid = tl + bx * sc * 0.5;
+        list.rect(white, tl, bx * sc, ink);
+        list.rect(white, tl + Vec2::splat(sc), (bx - Vec2::splat(2.0)) * sc, rgb(79, 52, 22));
+        // centre du dessin (et non son point d'appui) au centre du cadre
+        let at_sprite = mid + (Vec2::new(f.px as f32, f.py as f32) - Vec2::new(fw, fh) * 0.5) * k * sc;
+        list.frame(f, at_sprite.round(), &Params::default().scale(Vec2::splat(sc * k)).flash([0.12, 0.06, 0.02], 0.55));
+    }
+    // prime : rubis et multiplicateur
+    let s = format!("x{:.1}", WANTED_BANK);
+    if let Some(a) = atlas.find("icon_rupees", "0") {
+        let f = atlas.frame(a, 0.0);
+        let iw = f.w as f32;
+        let x = 40.0 - (iw + 2.0 + main.measure(&s) as f32) * 0.5;
+        list.frame(f, at((x + iw * 0.5).round(), 83.0), &one);
+        list.text_ex(main, &s, at((x + iw + 2.0).round(), 76.0), sc, red, Align::Left, None);
+    }
+    match stamp {
+        None => {
+            // temps avant la nouvelle liste (minuit UTC)
+            let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            let left = 86_400 - now % 86_400;
+            let s = format!("{}:{:02}:{:02}", left / 3600, left / 60 % 60, left % 60);
+            list.text_ex(main, &s, at(40.0, 94.0), sc, ink, Align::Center, None);
+        }
+        Some(k) => {
+            // tampon rouge penche qui s'abat (grand et transparent -> pose)
+            let s0 = list.instances.len();
+            let word = lang.get("ui.captured");
+            let size = Vec2::new(main.measure(word) as f32 + 10.0, 18.0);
+            let col = with_alpha(rgb(134, 2, 2), k.min(1.0));
+            let tl = (mid - size * sc * 0.5).round();
+            crate::hud::frame_rect(list, white, tl, size * sc, col);
+            crate::hud::frame_rect(list, white, tl + Vec2::splat(sc), (size - Vec2::splat(2.0)) * sc, col);
+            list.text_ex(main, word, mid - Vec2::new(0.0, 7.0 * sc), sc, col, Align::Center, None);
+            transform(list, s0, mid, -0.2, 1.0 + 2.0 * (1.0 - k.min(1.0)).powi(2));
+        }
+    }
+    transform(list, start, at(40.0, 5.5), sway, 1.0);
+}
+
+/// Scene du tampon « Capture » apres une victoire avec un personnage recherche (duree, coup de tampon).
+pub const CAPTURE_LEN: f32 = 3.0;
+pub const CAPTURE_STAMP: f32 = 1.1;
+
+/// L'affiche tombe, se balance, le tampon s'abat (secousse), puis la prime s'affiche dessous. `t` : 0..CAPTURE_LEN.
+pub fn draw_capture(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, id: &str, t: f32) {
+    let (view, atlas) = (ctx.view, &ctx.atlas);
+    let main = atlas.font("main");
+    list.set(Space::Ui, Blend::Alpha);
+    list.rect(&atlas.white, Vec2::ZERO, view, [0.04, 0.03, 0.0, 0.72 * (t / 0.4).min(1.0)]);
+    let sc = ((view.y - 64.0) / POSTER.y).floor().clamp(1.0, 3.0);
+    let drop = (1.0 - (t / 0.45).min(1.0)).powi(3);
+    let since = t - CAPTURE_STAMP;
+    let shake = if (0.0..0.18).contains(&since) { ((since * 90.0).sin() * 3.0).round() } else { 0.0 };
+    let c = Vec2::new(view.x * 0.5 + shake, view.y * 0.5 - 16.0 - drop * view.y).round();
+    let sway = 0.06 * (t * 5.0).sin() * (-t * 1.6).exp();
+    let stamp = (since > -0.14).then(|| ((since + 0.14) / 0.14).min(1.0));
+    draw_poster(list, ctx, lang, content, Some(id), c, sc, sway, stamp);
+    if since > 0.25 {
+        let a = ((since - 0.25) / 0.3).min(1.0);
+        let s = lang.get("ui.wanted_caught").replace("{s}", &crate::hud::hl(&name(lang, id))).replace("{m}", &format!("{WANTED_BANK}"));
+        let mut y = (c.y + POSTER.y * sc * 0.5 + 8.0).round();
+        for line in wrap(main, &s, view.x - 24.0, 1.0) {
+            text(list, main, &line, Vec2::new((view.x * 0.5).round(), y), 1.0, with_alpha(GOLD, a), Align::Center);
+            y += crate::hud::LINE;
+        }
+    }
+}
+
+/// Tourne et agrandit tout ce qui a ete dessine depuis `from` autour de `anchor` (comme un seul dessin).
+fn transform(list: &mut DrawList, from: usize, anchor: Vec2, rot: f32, zoom: f32) {
+    if rot == 0.0 && zoom == 1.0 {
+        return;
+    }
+    let (sn, cs) = rot.sin_cos();
+    for i in &mut list.instances[from..] {
+        let d = (Vec2::from(i.pos) - anchor) * zoom;
+        i.pos = (anchor + Vec2::new(d.x * cs - d.y * sn, d.x * sn + d.y * cs)).to_array();
+        i.rot += rot;
+        i.scale = [i.scale[0] * zoom, i.scale[1] * zoom];
+    }
 }
 
 /// Personnages affiches : la page, ou (recherche en cours) tous ceux dont le nom contient la recherche.
@@ -195,14 +317,16 @@ pub fn hint(lang: &Lang, def: &CharacterDef) -> String {
     }
 }
 
-/// Description d'un personnage ; sans texte propre (sprites du Randomizer), celle tiree de ses
-/// statistiques (`auto_desc`). Ni origine ni auteur ici : ils sont dans CREDITS.md (demande du 27/11/2026).
+/// Description d'un personnage, tiree de ses statistiques (`auto_desc`). Ni origine ni auteur ici : ils
+/// sont dans CREDITS.md (demande du 27/11/2026).
 pub fn desc(lang: &Lang, def: &CharacterDef) -> String {
-    let d = lang.get(&format!("char.{}.desc", def.id));
-    if !d.is_empty() {
-        return d.to_string();
-    }
     auto_desc(lang, def)
+}
+
+/// (vie, vitesse de marche, recharge du dash) au depart, bonus et malus du personnage compris.
+pub fn effective(def: &CharacterDef) -> (f32, f32, f32) {
+    let sum = |s: Stat| def.stats.iter().filter(|x| x.0 == s).map(|x| x.1).sum::<f32>();
+    (def.max_hp + sum(Stat::MaxHp), def.speed * (1.0 + sum(Stat::MoveSpeed)), def.dash.cooldown * (1.0 + sum(Stat::DashCooldown)))
 }
 
 /// Description dans le style des fiches ecrites (« Mage noir : sorts plus larges..., mais seulement 4
@@ -260,17 +384,21 @@ pub fn auto_desc(lang: &Lang, def: &CharacterDef) -> String {
         (true, Some(_)) => "char.auto.bad",
         (true, None) => "char.auto.none",
     };
+    // 1.4.0 : l'accroche ecrite du personnage (son univers) remplace le role ; les stats restent calculees
+    let tag = lang.get(&format!("char.{}.desc", def.id));
+    let tag = if tag.is_empty() { lang.get(&format!("char.auto.role.{role}")) } else { tag };
     lang.get(form)
-        .replace("{r}", lang.get(&format!("char.auto.role.{role}")))
+        .replace("{r}", tag)
         .replace("{g}", &goods.join(lang.get("char.auto.and")))
         .replace("{b}", bad.as_deref().unwrap_or(""))
 }
 
 /// Fiche courte (boutique) : coeurs, vitesse, puis avantages en vert et defauts en rouge.
 pub fn stats_line(lang: &Lang, def: &CharacterDef) -> String {
+    let (hp, speed, _) = effective(def);
     let mut parts = vec![
-        format!("{} {}", lang.get("ui.char_health"), (def.max_hp / 10.0).round() as u32),
-        format!("{} {}", lang.get("ui.char_speed"), def.speed.round() as u32),
+        format!("{} {}", lang.get("ui.char_health"), hp / 10.0),
+        format!("{} {}", lang.get("ui.char_speed"), speed.round() as u32),
     ];
     parts.extend(def.stats.iter().map(|&(s, v)| stat_colored(lang, s, v)));
     parts.join(", ")
@@ -649,6 +777,19 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
             text(list, main, &line, Vec2::new(((x0 + x1) * 0.5).round(), y), 1.0, SOFT, Align::Center);
             y += crate::hud::LINE;
         }
+        // 1.4.0 : l'affiche du personnage choisi dans la place libre dessous (x1 ou x2 ; rien si elle ne tient pas)
+        let top = y + 6.0;
+        let room = ctx.view.y - 8.0 - top;
+        let sc = (room / POSTER.y).min((x1 - x0) / POSTER.x).floor().min(2.0);
+        if sc >= 1.0 {
+            let c = Vec2::new(((x0 + x1) * 0.5).round(), (top + room * 0.5).round());
+            let shown = ids.get(sel.min(ids.len().saturating_sub(1))).map(String::as_str);
+            // controle des ecrans : l'affiche est un bloc ; ses textes, ecrits dessus, n'y sont pas compares
+            let probe = list.probe.take();
+            draw_poster(list, ctx, lang, content, shown, c, sc, 0.02 * (rt * 1.3).sin(), None);
+            list.probe = probe;
+            list.probe_block(c - POSTER * sc * 0.5, POSTER * sc, "affiche wanted");
+        }
     }
 
     // fiche du personnage
@@ -780,9 +921,12 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
         let s = format!("x{:.1}", WANTED_BANK);
         text(list, main, &s, bx + Vec2::new(17.0, 3.0), 1.0, rgb(255, 140, 90), Align::Left);
     }
+    // bonus et malus compris (1.4.0 : meme base pour tous)
+    let (hp, speed, _) = effective(def);
     let mut rows: Vec<(String, String)> = vec![
-        (lang.get("ui.char_health").to_string(), format!("{}", (def.max_hp / 10.0).round() as u32)),
-        (lang.get("ui.char_speed").to_string(), format!("{}", def.speed.round() as u32)),
+        // memes couleurs que les fiches de la Collection (coeurs, vitesse)
+        (crate::hud::tag(crate::hud::C_HP, lang.get("ui.char_health")), crate::hud::tag(crate::hud::C_HP, &format!("{}", hp / 10.0))),
+        (crate::hud::tag(crate::hud::C_SPEED, lang.get("ui.char_speed")), crate::hud::tag(crate::hud::C_SPEED, &format!("{}", speed.round() as u32))),
     ];
     let weapon = lang.get(&format!("weapon.{}.name", def.weapon)).to_string();
     rows.push((lang.get("ui.char_weapon").to_string(), weapon));
@@ -1039,10 +1183,9 @@ mod tests {
         // ennemis a 100, 400 (visible en 21:9 seulement) et 2000 px : tous souffles, quel que soit l'ecran
         let c = content();
         let soldier = c.enemy_index("soldier_green").unwrap();
-        let kills = |half: Vec2, fixed: bool| {
+        let kills = |half: Vec2| {
             let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
             w.view_half = half;
-            w.fixed_zones = fixed;
             let p = w.player.pos;
             w.spawn_enemy(soldier, p + Vec2::new(100.0, 0.0));
             w.spawn_enemy(soldier, p + Vec2::new(400.0, 0.0));
@@ -1051,10 +1194,8 @@ mod tests {
             w.horde.hp.iter().filter(|&&h| h <= 0.0).count()
         };
         let (std, wide) = (Vec2::new(320.0, 180.0), Vec2::new(426.5, 180.0));
-        assert_eq!(kills(std, true), 3);
-        assert_eq!(kills(wide, true), 3);
-        // anciens replays : zone a la taille de l'ecran
-        assert_eq!(kills(wide, false), 2);
+        assert_eq!(kills(std), 3);
+        assert_eq!(kills(wide), 3);
     }
 
     #[test]
@@ -1125,13 +1266,12 @@ mod tests {
     }
 
     #[test]
-    fn star_gives_speed_only_with_new_rules() {
-        let walk = |rules: bool| {
+    fn star_gives_speed() {
+        let walk = |star: bool| {
             let mut w = World::new(content(), "link", "hyrule_field", 7);
             w.player.god = true;
             w.spawning = false;
-            w.rules_132 = rules;
-            w.player.star = World::STAR_TIME;
+            w.player.star = if star { World::STAR_TIME } else { 0.0 };
             let from = w.player.pos;
             let input = sim::PlayerInput { move_dir: engine::Vec2::X, ..Default::default() };
             w.tick(&input);
@@ -1144,11 +1284,10 @@ mod tests {
     #[test]
     fn fast_vacuumed_rupee_is_caught_not_orbiting() {
         // 1.3.2 : un rubis aspire depuis longtemps va plus vite que le rayon de ramassage par pas
-        for snap in [true, false] {
+        {
             let mut w = World::new(content(), "link", "hyrule_field", 7);
             w.player.god = true;
             w.spawning = false;
-            w.rules_132 = snap;
             let before = w.pickups.len();
             let at = w.player.pos + engine::Vec2::new(97.0, 31.0);
             w.pickups.spawn(sim::pickups::PickupKind::RupeeGreen, 1, at, engine::Vec2::ZERO, 0.0);
@@ -1163,11 +1302,7 @@ mod tests {
                     break;
                 }
             }
-            if snap {
-                assert!(caught.is_some_and(|t| t < 10), "{caught:?}");
-            } else {
-                assert!(caught.is_none(), "l'ancienne regle le faisait tourner autour : {caught:?}");
-            }
+            assert!(caught.is_some_and(|t| t < 10), "{caught:?}");
         }
     }
 
@@ -1205,20 +1340,12 @@ mod tests {
         let Reward::Relic(k) = offers[1] else { panic!("{offers:?}") };
         assert!(meta.relics[k].encounter);
         let before = w.weapons[0].stats.damage;
-        reward::apply(&mut w, &meta, Reward::Boost { slot: 0, boost: sim::upgrades::WeaponBoost { damage: 0.3, ..Default::default() } }, false);
+        reward::apply(&mut w, &meta, Reward::Boost { slot: 0, boost: sim::upgrades::WeaponBoost { damage: 0.3, ..Default::default() } });
         assert!((w.weapons[0].stats.damage - before * 1.3).abs() < 1e-3);
         let hp = w.player.max_hp;
-        assert_eq!(reward::apply(&mut w, &meta, Reward::Blessing(sim::defs::Stat::MaxHp, 20.0), false), None);
+        assert_eq!(reward::apply(&mut w, &meta, Reward::Blessing(sim::defs::Stat::MaxHp, 20.0)), None);
         assert!(w.player.max_hp > hp);
-        assert_eq!(reward::apply(&mut w, &meta, Reward::Relic(k), false), Some(meta.relics[k].id.clone()));
-        // 1.3.1 : relique retouchee rejouee par un replay d'avant : ses anciennes valeurs
-        if let Some(f) = meta.relics.iter().position(|r| r.id == "fire_shield") {
-            let mut a = World::new(w.content.clone(), "link", "hyrule_field", 7);
-            let mut b = World::new(w.content.clone(), "link", "hyrule_field", 7);
-            reward::apply(&mut a, &meta, Reward::Relic(f), false);
-            reward::apply(&mut b, &meta, Reward::Relic(f), true);
-            assert_eq!(a.player.max_hp - b.player.max_hp, 10.0);
-        }
+        assert_eq!(reward::apply(&mut w, &meta, Reward::Relic(k)), Some(meta.relics[k].id.clone()));
         // deja choisie pendant la partie : plus proposee
         let taken = vec![meta.relics[k].id.clone()];
         for _ in 0..30 {

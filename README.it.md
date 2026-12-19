@@ -16,12 +16,12 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 ## In breve
 
 - **10 stage** dalla Piana di Hyrule alla Piramide del Potere, ognuno con il suo meteo, la sua musica, il suo miniboss e il suo boss — fino ad Agahnim e Ganon
-- **377 personaggi giocabili** da sei universi, sbloccati con le imprese o comprati con le rupie rosse
+- **382 personaggi giocabili** da sei universi, sbloccati con le imprese o comprati con le rupie rosse
 - **19 armi**, la **Spada Suprema** e **14 oggetti passivi**, con le loro **fusioni**
 - **Progressione tra le partite**: negozio di Calbarico, benedizioni della Grande Fata, reliquie, 4 difficoltà e i sigilli di Ganon
 - **Cooperativa online da 2 a 4 giocatori** e **classifica mondiale**, in singolo e in cooperativa, con il **replay** di ogni partita
 - Una **Sfida del giorno**: stesso personaggio, stage, Sigilli e fortuna per tutti, con rupie rosse per i primi tre
-- Collezione, Galleria e 59 trofei, 5 profili locali, salvataggio online condiviso tra dispositivi
+- Collezione, Galleria e 62 trofei, 5 profili locali, salvataggio online condiviso tra dispositivi
 - Grafica, musica e suoni originali SNES, filtri video retrò, 7 lingue
 - **Windows, Linux, macOS, Android, console portatili retrò (PortMaster) e browser**
 
@@ -89,7 +89,7 @@ La [licenza GPL-3.0](LICENSE) copre solo il codice sorgente scritto per questo p
 
 Il nome di ogni autore di rip o di sprite (Barack Obama, Mister Man, Nemau, Aztec Warrior, Deathbringer, Barubary, Vaati, Mister Mike, Ragnarockerbunny e molti altri) è elencato in **[CREDITS.md](CREDITS.md)**. Gli altri personaggi appartengono ai rispettivi proprietari:
 
-- **Nintendo**: *Super Mario* (Mario, Luigi, Princess Peach, Toad, Toadette, Captain Toadette, Yoshi, Birdo, Wario, Bowser, Bowsette, Roy Koopa, Boo, Cat Boo, Goomba, Lakitu, Bullet Bill, Cheep Cheep, Piranha Plant, Bandit, Shy Guy, Shy Gal, Vivian, Geno, Mario and Cappy, Tanooki Mario, the mushroom), *Metroid* (Samus, Zero Suit Samus, Baby Metroid), *Kirby* (Kirby, Gooey, with HAL Laboratory), *EarthBound* (Ness, Paula), *Animal Crossing* (Beau, Rover), *Splatoon* (Inkling), *StarTropics* (Mike Jones), *Xenoblade Chronicles* (Nia, with Monolith Soft)
+- **Nintendo**: *Super Mario* (Mario, Luigi, Princess Peach, Toad, Toadette, Captain Toadette, Yoshi, Birdo, Wario, Bowser, Bowsette, Roy Koopa, Boo, Cat Boo, Goomba, Lakitu, Bullet Bill, Cheep Cheep, Piranha Plant, Bandit, Shy Guy, Shy Gal, Vivian, Geno, Mario and Cappy, Tanooki Mario, the mushroom), *Metroid* (Samus, Zero Suit Samus, Baby Metroid), *Kirby* (Kirby, Kirby Falcon, Kirby Game & Watch, Gooey, with HAL Laboratory), *F-Zero* (Blue Falcon), *Star Fox* (Arwing), *Game & Watch* (Mr. Game & Watch), *EarthBound* (Ness, Paula), *Animal Crossing* (Beau, Rover), *Splatoon* (Inkling), *StarTropics* (Mike Jones), *Xenoblade Chronicles* (Nia, with Monolith Soft)
 - **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, MissingNo.)
 - **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest, Fujin, Mog), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Brain Lord* (Remeer), *Kingdom Hearts* (Sora, with Disney)
 - **SEGA**: *Sonic the Hedgehog* (Sonic); **Atlus**: *Shin Megami Tensei* (Jack Frost), *Odin Sphere* (Cornelius, with Vanillaware)

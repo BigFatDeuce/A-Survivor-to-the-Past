@@ -20,6 +20,8 @@ pub struct Run {
     pub bosses: u32,
     /// Chutes rattrapees par une fee (parties d'equilibrage a fees illimitees).
     pub falls: u32,
+    /// 1.4.0 : secondes entre l'apparition et la mort de chaque boss vaincu (somme), et leur nombre.
+    pub boss_time: f32,
     /// Degats infliges par arme (identifiant, total).
     pub damage: Vec<(String, f64)>,
     /// Pics observes : ennemis, projectiles, zones, objets au sol.
@@ -40,6 +42,7 @@ pub fn play_with(content: &sim::defs::Content, character: &str, map: &str, seed:
     let mut dmg = vec![0.0f64; content.weapons.len()];
     let mut rng = sim::rng::Rng::new(seed ^ 0x5eed);
     let ticks = (minutes * 60.0 * 60.0) as u32;
+    let mut boss_since: Option<f32> = None;
     for t in 0..ticks {
         let input = bot_input(&w, t);
         w.tick(&input);
@@ -51,8 +54,16 @@ pub fn play_with(content: &sim::defs::Content, character: &str, map: &str, seed:
                         *d += damage as f64;
                     }
                 }
-                Event::BossSpawned { .. } => run.spawned += 1,
-                Event::BossDied { .. } => run.bosses += 1,
+                Event::BossSpawned { .. } => {
+                    run.spawned += 1;
+                    boss_since = Some(w.time);
+                }
+                Event::BossDied { .. } => {
+                    run.bosses += 1;
+                    if let Some(t0) = boss_since.take() {
+                        run.boss_time += w.time - t0;
+                    }
+                }
                 Event::Victory { .. } => run.won = true,
                 Event::Revived { fairy: true, .. } => run.falls += 1,
                 _ => {}

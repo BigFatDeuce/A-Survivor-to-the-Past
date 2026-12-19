@@ -30,6 +30,7 @@
     apply(sel.value);
     board.lang();
     hall.lang();
+    history.lang();
   });
 
   // Classement mondial (/api/scores du worker), charge quand la section devient visible
@@ -77,6 +78,48 @@
     hallTable('lg', '/api/legends', 'legends', function (t) { return t.legends; }, 'legends_about', 'legends_none', 'legends_detail')
   ];
   var hall = { lang: function () { halls.forEach(function (h) { h.lang(); }); } };
+
+  // 1.3.3 : podiums de tous les defis du jour termines (/api/daily/history?days=all), du plus recent au plus ancien
+  var history = (function () {
+    var tb = document.getElementById('hs');
+    if (!tb) return { lang: function () {} };
+    var data = null, st = 'idle';
+    function render() {
+      var code = sel.value, d = L[code] || L.en, t = d.board, b = tb.tBodies[0];
+      var name = function (c) { return t.chars[c] || L.en.board.chars[c] || c; };
+      document.getElementById('hs-h').textContent = t.history + ' (' + t.daily + ')';
+      document.getElementById('hs-h-date').textContent = d.ui_date;
+      document.getElementById('hs-h-stage').textContent = t.stage;
+      document.getElementById('hs-h-char').textContent = t.char;
+      document.getElementById('hs-msg').textContent = st === 'loading' ? t.loading : st === 'failed' ? t.failed : '';
+      b.textContent = '';
+      if (data) data.days.forEach(function (day) {
+        var tr = b.insertRow();
+        tr.insertCell().textContent = new Date(day.day * 86400000).toLocaleDateString(code, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
+        tr.insertCell().textContent = t.maps[day.map] || day.map;
+        tr.insertCell().textContent = name(day.character);
+        for (var k = 0; k < 3; k++) {
+          var e = day.scores[k];
+          if (!e) { tr.insertCell(); continue; }
+          nameCell(tr, e);
+          var td = tr.cells[tr.cells.length - 1], sc = document.createElement('small');
+          td.className = (td.className ? td.className + ' ' : '') + 'pod';
+          sc.textContent = e.score.toLocaleString(code);
+          td.appendChild(sc);
+        }
+      });
+    }
+    function load() {
+      st = 'loading'; render();
+      fetch('/api/daily/history?days=all').then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) { data = d; st = 'done'; render(); })
+        .catch(function () { st = 'failed'; render(); });
+    }
+    render();
+    if (!('IntersectionObserver' in window)) load();
+    else new IntersectionObserver(function (es, o) { if (es[0].isIntersecting) { o.disconnect(); load(); } }).observe(tb);
+    return { lang: render };
+  })();
 
   var board = (function () {
     var lb = document.getElementById('lb');
@@ -167,4 +210,5 @@
   apply(pick());
   board.lang();
   hall.lang();
+  history.lang();
 })();

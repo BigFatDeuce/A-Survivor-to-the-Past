@@ -139,6 +139,9 @@ pub fn bestiary_order(content: &Content, p: &Profile) -> Vec<usize> {
     order
 }
 
+/// Nom et compte des boss dans le bestiaire (le nom de leur fiche a la meme couleur).
+pub const BOSS_PINK: engine::draw::Color = engine::draw::rgb(255, 170, 170);
+
 /// Ennemis deja vaincus, dans l'ordre du bestiaire (ceux que la fiche peut montrer).
 pub fn bestiary_known(content: &Content, p: &Profile) -> Vec<usize> {
     bestiary_order(content, p).into_iter().filter(|&k| p.bestiary.get(&content.enemy_ids[k]).copied().unwrap_or(0) > 0).collect()
@@ -161,18 +164,20 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                 // figurine achetee : nom en or
                 let fig = p.figurines.contains(id);
                 rows.push(Row {
-                    label_color: fig.then_some(crate::hud::GOLD),
+                    tint: None,
+                    // 1.3.3 : boss en rose (comme le nom de sa fiche) et « Boss » devant le compte, meme inconnu
+                    label_color: if fig { Some(crate::hud::GOLD) } else { e.boss.then_some(BOSS_PINK) },
                     icon: Some(vis.enemies[k].pick(FACE_DOWN, 0.0, false).0),
                     icon_dim: n == 0,
                     label: if n > 0 { lang.get(&format!("enemy.{id}")).to_string() } else { "???".into() },
                     key: String::new(),
-                    value: n.to_string(),
-                    value_color: Some(if n > 0 { GREEN } else { DIMMED }),
+                    value: if e.boss { format!("{} - {n}", lang.get("ui.boss_tag")) } else { n.to_string() },
+                    value_color: Some(if e.boss { BOSS_PINK } else if n > 0 { GREEN } else { DIMMED }),
                     dim: n == 0,
-                    mark: e.boss && n > 0,
+                    mark: false,
                 });
                 details.push(if n > 0 {
-                    let kind = if e.boss { lang.get("ui.boss") } else { "" };
+                    let kind = if e.boss { lang.get("ui.boss_tag") } else { "" };
                     let s = format!("{kind} {}", lang.get("ui.defeated_n").replace("{n}", &n.to_string()));
                     format!("{}\n{}  {figs}", s.trim(), lang.get(if fig { "ui.figurine_owned" } else { "ui.beast_open" }))
                 } else {
@@ -187,6 +192,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                 let n = p.armory.get(id).copied().unwrap_or(0);
                 let known = n > 0 || p.evolutions.contains(id);
                 rows.push(Row {
+                    tint: None,
                     label_color: None,
                     icon: Some(vis.weapons[k].icon),
                     icon_dim: !known,
@@ -235,6 +241,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
             for (k, id) in content.passive_ids.iter().enumerate() {
                 let n = p.armory.get(id).copied().unwrap_or(0);
                 rows.push(Row {
+                    tint: None,
                     label_color: None,
                     icon: Some(vis.passives[k]),
                     icon_dim: n == 0,
@@ -251,7 +258,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
         TAB_STATS => {
             let t = &p.totals;
             let won = p.stages.values().filter(|r| r.wins > 0).count();
-            let stats: [(&str, String); 12] = [
+            let stats: [(&str, String); 13] = [
                 ("ui.st.runs", t.runs.to_string()),
                 ("ui.st.wins", t.wins.to_string()),
                 ("ui.st.stages", format!("{won} / {}", content.maps.values().filter(|m| m.order > 0).count())),
@@ -261,6 +268,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                 ("ui.st.elites", t.elites.to_string()),
                 ("ui.st.bosses", t.bosses.to_string()),
                 ("ui.st.chests", t.chests.to_string()),
+                ("ui.st.captured", t.captured.to_string()),
                 ("ui.st.best_level", t.best_level.to_string()),
                 ("ui.st.rupees", t.rupees.to_string()),
                 ("ui.st.banked", t.banked.to_string()),

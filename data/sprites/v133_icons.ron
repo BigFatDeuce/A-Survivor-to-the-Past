@@ -1,0 +1,13 @@
+// Version 1.3.3 : icones des reliques Boule de cristal et Joyau d'emeraude. Genere par research/tools/gen_icons_v133.py.
+// Planche « Items (The Minish Cap-Style) », ChaosMiles07 et contributeurs. Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - icons_v133.png",
+            sprites: {
+                "icon_crystal_ball": { "0": (frames: [(0, 0, 16, 16)], pivot: (0, 0), align: Center) },
+                "icon_emerald": { "0": (frames: [(17, 0, 16, 13)], pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

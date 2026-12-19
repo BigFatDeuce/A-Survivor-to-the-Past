@@ -112,6 +112,9 @@ fn sprites() {
         for f in &m.fonts {
             build_font(&mut src, f, &mut items);
             font_info.insert(f.name.clone(), (f.line_h, f.space, f.spacing, f.nudge));
+            if let Some(n) = &f.ink_font {
+                font_info.insert(n.clone(), (f.line_h, f.space, f.spacing, f.nudge));
+            }
         }
         for t in &m.tilesets {
             let img = src.get(&t.source, &[]).clone();
@@ -330,6 +333,16 @@ fn build_font(src: &mut Sources, f: &FontSpec, items: &mut Vec<Item>) {
         let (x0, w) = if mono { (0, cell.width()) } else { (bx, bw) };
         let img = crop(&cell, x0, by, w, bh);
         let oy = by as i16 - f.top as i16 - lift as i16;
+        if let Some(n) = &f.ink_font {
+            // police « encre » : le contour sombre s'efface, le remplissage reste (meme case, meme chasse)
+            let mut ink = img.clone();
+            for p in ink.pixels_mut() {
+                if p[3] > 0 && p[0] as u32 + p[1] as u32 + p[2] as u32 <= 300 {
+                    *p = Rgba([0, 0, 0, 0]);
+                }
+            }
+            items.push(Item { kind: Kind::Glyph { font: n.clone(), ch, oy }, img: ink });
+        }
         items.push(Item { kind: Kind::Glyph { font: f.name.clone(), ch, oy }, img });
     }
 }

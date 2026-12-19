@@ -172,6 +172,10 @@ const CLEAN_BONUS = [[50000, 20000], [100000, 40000], [150000, 60000], [250000, 
 
 /// Detail du score, memes champs que le jeu (profile::ScoreParts) : 1.2.3, garde en base (colonne parts)
 /// et montre dans la fenetre de chaque partie des classements.
+function bonus133(s) {
+  return s.version !== undefined && cmpVersion(s.version, BONUS2_AFTER) > 0;
+}
+
 function scoreParts(s) {
   const kwc = s.kw === undefined ? 100 : Math.round(Math.max(0, s.kw) * 100);
   // 1.1.4 : boss final apparu : ennemis et temps a son apparition (bk, bt), bonus de vitesse en % (fast)
@@ -181,8 +185,9 @@ function scoreParts(s) {
   return {
     kills: Math.floor((kills * kwc) / 10),
     time: Math.floor(Math.max(0, time)) * 10,
-    bosses: s.bosses * 1000,
-    won: s.won ? 5000 : 0,
+    // 1.3.3 : boss 1000 -> 2500, victoire 5000 -> 15000 (versions precedentes : valeurs d'avant)
+    bosses: s.bosses * (bonus133(s) ? 2500 : 1000),
+    won: s.won ? (bonus133(s) ? 15000 : 5000) : 0,
     fast: boss ? s.fast : 0,
     // 1.2.3 : victoire sans chute ou avec une seule (absent : versions precedentes, pas de bonus)
     clean: s.won && s.falls !== undefined ? CLEAN_BONUS[s.difficulty]?.[s.falls] || 0 : 0,
@@ -205,6 +210,8 @@ export function partsOf(s) {
 const KW_AFTER = "0.8.0";
 /// 1.2.3 : bonus de vitesse sur le boss final doublé (jusqu'a +100 %, de 8 en 8) ; avant : jusqu'a +50 %, de 4 en 4.
 const FAST2_AFTER = "1.2.2";
+/// 1.3.3 : nouveaux bonus des boss et de la victoire (scoreParts).
+const BONUS2_AFTER = "1.3.2";
 /// 1.2 : duree et ennemis par seconde au plus (records reels : environ 10 min, 20 ennemis par seconde).
 /// Version minimale des parties : MIN_VERSION (wrangler.jsonc, 1.1.4 : boss final envoye).
 const MAX_TIME = 1200;
@@ -272,7 +279,7 @@ export function buildOf(b) {
   const relics = b.relics ?? [];
   const skin = b.skin ?? "";
   if (!pairs(weapons, 12) || !pairs(items, 12)) return null;
-  if (!Array.isArray(relics) || relics.length > 8 || !relics.every((r) => typeof r === "string" && ID_RE.test(r))) return null;
+  if (!Array.isArray(relics) || relics.length > 10 || !relics.every((r) => typeof r === "string" && ID_RE.test(r))) return null;
   if (typeof skin !== "string" || (skin !== "" && !/^[A-Za-z0-9_\-]{1,64}$/.test(skin))) return null;
   return JSON.stringify({ weapons, items, relics, skin });
 }
@@ -406,7 +413,7 @@ async function board(request, env, url) {
   const hit = await cache.match(key);
   if (hit) return withMe(hit, "scores", me, () => worldMe(env, map, players, me));
   const rows = await env.DB.prepare(
-    `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.falls, x.parts,
+    `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
@@ -436,6 +443,8 @@ function entryOf(r) {
     seals: r.seals == null ? undefined : r.seals.split(",").filter((x) => x),
     build: readBuild(r.build) ?? undefined,
     replay: r.replay ?? undefined,
+    // 1.4.0 : version de la partie (replay illisible avec une autre version du jeu)
+    version: r.version ?? undefined,
     // 1.2.3 : chutes (absentes des parties precedentes)
     falls: r.falls ?? undefined,
     parts: readBuild(r.parts) ?? undefined,
@@ -446,7 +455,7 @@ function entryOf(r) {
 /// pseudos (ou equipes) qui ont fait mieux, ou autant plus tot (comme l'ordre du classement).
 async function worldMe(env, map, players, me) {
   const r = await env.DB.prepare(
-    `SELECT x.name, x.score, x.created, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.falls, x.parts,
+    `SELECT x.name, x.score, x.created, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM scores x LEFT JOIN titles t ON t.name = lower(x.name)
      WHERE x.map = ?1 AND x.players = ?2 AND ' + ' || lower(x.name) || ' + ' LIKE ?3
@@ -525,7 +534,7 @@ async function records(env) {
   const hit = await cache.match(key);
   if (hit) return hit;
   const rows = await env.DB.prepare(
-    `SELECT x.name, x.map, x.score, x.players, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.falls, x.parts,
+    `SELECT x.name, x.map, x.score, x.players, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM scores x LEFT JOIN titles t ON t.name = lower(x.name)
      WHERE x.record = 1
@@ -538,6 +547,8 @@ async function records(env) {
     seals: r.seals == null ? undefined : r.seals.split(",").filter((x) => x),
     build: readBuild(r.build) ?? undefined,
     replay: r.replay ?? undefined,
+    // 1.4.0 : version de la partie (replay illisible avec une autre version du jeu)
+    version: r.version ?? undefined,
     falls: r.falls ?? undefined,
     parts: readBuild(r.parts) ?? undefined,
   }));

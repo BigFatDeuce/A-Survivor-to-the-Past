@@ -202,13 +202,14 @@ T_MORE = {
         evos_intro="Eine Waffe auf **Stufe 5** plus ihr Partner-Gegenstand auf **Höchststufe**: die nächste Truhe lässt sie sich entwickeln. Auf den Karten zeigt ein Partner, den du besitzt, seine Stufenpunkte neben dem Symbol.",
         evos_cols=("Waffe", "Gegenstand", "Evolution"),
         ch_chars="6. Figuren",
-        chars_intro="Jede Figur hat Stärken, Schwächen und eine Startwaffe. Die anderen schaltest du beim Spielen frei. "
-                    "Hier sind 20 der 377 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
+        chars_intro="Jede Figur hat eine Startwaffe und Werte aus ihrem eigenen Universum, mit gleich vielen Stärken wie Schwächen. Die anderen schaltest du beim Spielen frei. "
+                    "Hier sind 20 der 382 Figuren, ausgewählt, weil sie sich in Größe, Fähigkeiten und Universum unterscheiden; die übrigen, darunter mehr als 300 aus den Sprites des A Link to the Past "
                     "Randomizer sind nach Universum sortiert (Links / Rechts auf dem Namen des Universums, über dem "
                     "Raster): einige werden durch Leistungen freigeschaltet, die übrigen im Laden gekauft (Reiter "
                     "Figuren), wie die Gruppe aus *Clair Obscur: Expedition 33*. "
                     "Jeden Tag nennt die Seite **Steckbriefe** im Raster die 5 freigeschalteten Figuren, die du am "
-                    "wenigsten spielst: ein Lauf mit einer von ihnen bringt x1,5 rote Rubine auf die Bank.",
+                    "wenigsten spielst: ein Lauf mit einer von ihnen bringt x1,5 rote Rubine auf die Bank. "
+                    "Gewinnst du mit ihr, wird ihr Plakat mit **Gefasst** gestempelt und eine andere ersetzt sie.",
         unlocked="Von Anfang an verfügbar.",
         ch_stages="7. Stages",
         stages_intro="Die Stages öffnen sich nacheinander: gewinne eine, um die nächste zu öffnen. Jede hat ihr eigenes "
@@ -265,7 +266,6 @@ T_MORE = {
         boards_h="Der Bildschirm Bestenlisten",
         boards=[
             ("ui.scores_mine", "Deine zehn besten Läufe auf der gewählten Stage. Bestätige einen Lauf, um sein Fenster zu öffnen: Ausrüstung, Ansehen (die Wiederholung) und Veröffentlichen."),
-            ("ui.scores_players", "Die beste Punktzahl jedes Spielers an diesem Computer: wer ist der Beste im Haus?"),
             ("ui.score_mode", "Solo oder Koop mit 2, 3 oder 4 Spielern: jede Spielerzahl hat ihre eigenen Bestenlisten."),
             ("ui.scores_world", "Die weltweiten Top 100 der Stage, solo oder im Koop. Bestätige einen Lauf, um seine Ausrüstung zu sehen und seine Wiederholung anzusehen."),
             ("ui.daily", "Öffnet sich, sobald du den Palast der Finsternis gewonnen hast. Gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle, auf Held, mit deinen Käufen "
@@ -273,6 +273,7 @@ T_MORE = {
                          "von selbst gesendet. Die ersten drei gewinnen 150.000, 75.000 und 50.000 rote Rubine, alle "
                          "anderen Teilnehmer 20.000. Jeden Tag eine neue Herausforderung."),
             ("ui.medals", "Deine Gold-, Silber- und Bronzemedaillen aus der Tagesaufgabe. Die **Legenden Hyrules** zeigen die der Stage-Ranglisten: 1. Gold, 2. Silber, 3. Bronze."),
+            ("ui.scores_history", "Das Podium der letzten 7 Tagesaufgaben, sobald der Tag vorbei ist. Bestätige eine Runde, um ihre Ausrüstung und ihr Replay zu sehen. Der ganze Verlauf steht auf der Website des Spiels."),
         ],
         publish_h="Eine Punktzahl veröffentlichen",
         publish=[
@@ -511,13 +512,14 @@ T_MORE = {
         evos_intro="Un arma a **nivel 5** más su objeto compañero al **nivel máximo**: el siguiente cofre la hace evolucionar. En las cartas de nivel, un compañero que ya tienes muestra sus puntos de nivel junto a su icono.",
         evos_cols=("Arma", "Objeto", "Evolución"),
         ch_chars="6. Personajes",
-        chars_intro="Cada personaje tiene puntos fuertes, puntos débiles y un arma inicial. Los demás se desbloquean "
-                    "jugando. Aquí tienes 20 de los 377 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
+        chars_intro="Cada personaje tiene un arma inicial y estadísticas sacadas de su universo, con tantas ventajas como defectos. Los demás se desbloquean "
+                    "jugando. Aquí tienes 20 de los 382 personajes, elegidos por sus diferencias de tamaño, habilidades y universo; los demás, entre ellos más de 300 de los sprites del A Link to the Past "
                     "Randomizer, están ordenados por universo (Izquierda / Derecha sobre el nombre del universo, encima de "
                     "la cuadrícula): algunos se desbloquean con hazañas, el resto se compra en la tienda (pestaña "
                     "Personajes), como el grupo de *Clair Obscur: Expedition 33*. Cada día, la página **Se busca** de "
                     "la cuadrícula señala los 5 personajes desbloqueados que menos juegas: una partida con uno de ellos "
-                    "da x1,5 rupias rojas en el banco.",
+                    "da x1,5 rupias rojas en el banco. Gana con él: su cartel queda sellado **Capturado** y otro "
+                    "ocupa su lugar.",
         unlocked="Disponible desde el principio.",
         ch_stages="7. Niveles",
         stages_intro="Los niveles se abren uno tras otro: gana uno para abrir el siguiente. Cada uno tiene su clima, su "
@@ -572,7 +574,6 @@ T_MORE = {
         boards_h="La pantalla de clasificaciones",
         boards=[
             ("ui.scores_mine", "Tus diez mejores partidas en el nivel elegido. Confirma una partida para abrir su ventana: su equipo, Ver (la repetición) y Publicar."),
-            ("ui.scores_players", "La mejor puntuación de cada jugador de este ordenador: ¿quién es el mejor de la casa?"),
             ("ui.score_mode", "Solo, o cooperativo con 2, 3 o 4 jugadores: cada número de jugadores tiene sus propias clasificaciones."),
             ("ui.scores_world", "El top 100 mundial del nivel, en solitario o en cooperativo. Confirma una partida para ver su equipo y su repetición."),
             ("ui.daily", "Se abre al ganar el Palacio de la Oscuridad. Mismo personaje, nivel, Sellos, reliquias y misma suerte para todos, en Héroe, con tus compras "
@@ -580,6 +581,7 @@ T_MORE = {
                          "envía sola. Los tres primeros ganan 150 000, 75 000 y 50 000 rupias rojas, los demás "
                          "participantes 20 000. Un desafío nuevo cada día."),
             ("ui.medals", "Tus medallas de oro, plata y bronce del Reto del día. Las **Leyendas de Hyrule** muestran las de las clasificaciones de las fases: 1.º oro, 2.º plata, 3.º bronce."),
+            ("ui.scores_history", "El podio de los 7 últimos Retos del día, una vez terminado cada día. Confirma una partida para ver su equipo y su repetición. El historial completo está en la web del juego."),
         ],
         publish_h="Publicar una puntuación",
         publish=[
@@ -819,12 +821,13 @@ T_MORE = {
         evos_intro="Un'arma al **livello 5** più il suo oggetto compagno al **livello massimo**: il prossimo scrigno la fa evolvere. Sulle carte di livello, un compagno che possiedi mostra i suoi punti di livello accanto all'icona.",
         evos_cols=("Arma", "Oggetto", "Evoluzione"),
         ch_chars="6. Personaggi",
-        chars_intro="Ogni personaggio ha punti di forza, punti deboli e un'arma iniziale. Gli altri si sbloccano giocando. "
-                    "Ecco 20 dei 377 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
+        chars_intro="Ogni personaggio ha un'arma iniziale e statistiche prese dal suo universo, con tanti pregi quanti difetti. Gli altri si sbloccano giocando. "
+                    "Ecco 20 dei 382 personaggi, scelti perché diversi per taglia, abilità e universo; gli altri, tra cui più di 300 dagli sprite dell'A Link to the Past Randomizer, sono "
                     "ordinati per universo (Sinistra / Destra sul nome dell'universo, sopra la griglia): alcuni si "
                     "sbloccano con delle imprese, gli altri si comprano nel negozio (scheda Personaggi), come il gruppo "
                     "di *Clair Obscur: Expedition 33*. Ogni giorno la pagina **Ricercati** della griglia indica i 5 "
-                    "personaggi sbloccati che usi di meno: una partita con uno di loro porta x1,5 rupie rosse in banca.",
+                    "personaggi sbloccati che usi di meno: una partita con uno di loro porta x1,5 rupie rosse in banca. "
+                    "Vinci con lui: il suo manifesto viene timbrato **Catturato** e un altro prende il suo posto.",
         unlocked="Disponibile fin dall'inizio.",
         ch_stages="7. Stage",
         stages_intro="Gli stage si aprono uno dopo l'altro: vincine uno per aprire il successivo. Ognuno ha il suo meteo, la "
@@ -880,7 +883,6 @@ T_MORE = {
         boards_h="La schermata delle classifiche",
         boards=[
             ("ui.scores_mine", "Le tue dieci migliori partite nello stage scelto. Conferma una partita per aprire la sua finestra: equipaggiamento, Guarda (il replay) e Pubblica."),
-            ("ui.scores_players", "Il miglior punteggio di ogni giocatore di questo computer: chi è il migliore di casa?"),
             ("ui.score_mode", "Solo, o cooperativa a 2, 3 o 4 giocatori: ogni numero di giocatori ha le sue classifiche."),
             ("ui.scores_world", "La top 100 mondiale dello stage, in singolo o in cooperativa. Conferma una partita per vederne l'equipaggiamento e il replay."),
             ("ui.daily", "Si apre dopo aver vinto il Palazzo dell'Oscurità. Stesso personaggio, stage, Sigilli, reliquie e stessa fortuna per tutti, in Eroe, con i tuoi "
@@ -888,6 +890,7 @@ T_MORE = {
                          "del giorno, inviata da sola. I primi tre vincono 150.000, 75.000 e 50.000 rupie rosse, gli altri "
                          "partecipanti 20.000. Una nuova sfida ogni giorno."),
             ("ui.medals", "Le tue medaglie d'oro, d'argento e di bronzo della Sfida del giorno. Le **Leggende di Hyrule** mostrano quelle delle classifiche degli stage: 1º oro, 2º argento, 3º bronzo."),
+            ("ui.scores_history", "Il podio delle ultime 7 Sfide del giorno, a giornata conclusa. Conferma una partita per vederne l'equipaggiamento e il replay. La cronologia completa è sul sito del gioco."),
         ],
         publish_h="Pubblicare un punteggio",
         publish=[
@@ -1126,12 +1129,13 @@ T_MORE = {
         evos_intro="Uma arma no **nível 5** mais seu item parceiro no **nível máximo**: o próximo baú a faz evoluir. Nas cartas de nível, um parceiro que você tem mostra seus pontos de nível ao lado do ícone.",
         evos_cols=("Arma", "Item", "Evolução"),
         ch_chars="6. Personagens",
-        chars_intro="Cada personagem tem pontos fortes, pontos fracos e uma arma inicial. Os outros são desbloqueados "
-                    "jogando. Aqui estão 20 dos 377 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
+        chars_intro="Cada personagem tem uma arma inicial e atributos tirados do seu universo, com tantas vantagens quanto defeitos. Os outros são desbloqueados "
+                    "jogando. Aqui estão 20 dos 382 personagens, escolhidos por suas diferenças de tamanho, habilidades e universo; os outros, entre eles mais de 300 dos sprites do A Link to the Past "
                     "Randomizer, estão organizados por universo (Esquerda / Direita no nome do universo, acima da grade): "
                     "alguns são desbloqueados por façanhas, o resto é comprado na loja (aba Personagens), como o grupo de "
                     "*Clair Obscur: Expedition 33*. Todo dia, a página **Procurados** da grade aponta os 5 personagens "
-                    "desbloqueados que você menos joga: uma partida com um deles rende x1,5 rupias vermelhas no banco.",
+                    "desbloqueados que você menos joga: uma partida com um deles rende x1,5 rupias vermelhas no banco. "
+                    "Vença com ele: seu cartaz é carimbado **Capturado** e outro toma o lugar.",
         unlocked="Disponível desde o início.",
         ch_stages="7. Fases",
         stages_intro="As fases se abrem uma após a outra: vença uma para abrir a seguinte. Cada uma tem seu clima, sua "
@@ -1185,7 +1189,6 @@ T_MORE = {
         boards_h="A tela de classificações",
         boards=[
             ("ui.scores_mine", "Suas dez melhores partidas na fase escolhida. Confirme uma partida para abrir sua janela: equipamento, Assistir (o replay) e Publicar."),
-            ("ui.scores_players", "A melhor pontuação de cada jogador deste computador: quem é o melhor da casa?"),
             ("ui.score_mode", "Solo, ou cooperativo com 2, 3 ou 4 jogadores: cada número de jogadores tem suas classificações."),
             ("ui.scores_world", "O top 100 mundial da fase, solo ou em cooperativo. Confirme uma partida para ver seu equipamento e seu replay."),
             ("ui.daily", "Abre ao vencer o Palácio das Trevas. Mesmo personagem, fase, Selos, relíquias e mesma sorte para todos, no Herói, com suas compras "
@@ -1193,6 +1196,7 @@ T_MORE = {
                          "enviada sozinha. Os três primeiros ganham 150.000, 75.000 e 50.000 rupias vermelhas, os outros "
                          "participantes 20.000. Um novo desafio todo dia."),
             ("ui.medals", "Suas medalhas de ouro, prata e bronze do Desafio do dia. As **Lendas de Hyrule** mostram as dos rankings das fases: 1º ouro, 2º prata, 3º bronze."),
+            ("ui.scores_history", "O pódio dos 7 últimos Desafios do dia, depois de cada dia terminar. Confirme uma partida para ver o equipamento e o replay. O histórico completo está no site do jogo."),
         ],
         publish_h="Publicar uma pontuação",
         publish=[
@@ -1421,12 +1425,13 @@ T_MORE = {
         evos_intro="**レベル5**の武器と、**最大レベル**のパートナーアイテム:次の宝箱で進化します。レベルアップのカードでは、持っているパートナーのアイコンの横にレベルの点が表示されます。",
         evos_cols=("ぶき", "アイテム", "しんか"),
         ch_chars="6. キャラクター",
-        chars_intro="キャラクターには、それぞれ長所、短所、最初の武器があります。ほかのキャラクターは遊ぶうちに解放され"
-                    "ます。ここでは377人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
+        chars_intro="キャラクターには、それぞれの世界にちなんだ最初の武器と能力があり、長所と短所は同じだけです。ほかのキャラクターは遊ぶうちに解放され"
+                    "ます。ここでは382人のうち、大きさ、能力、世界がそれぞれちがう20人を紹介します。ほかにも、神々のトライフォース ランダマイザーの"
                     "スプライトから300以上のキャラクターが世界ごとに並んでいます(表の上の世界名で左右)。実績で解放される"
                     "ものもあれば、ショップ(キャラ タブ)で買うものもあります。*Clair Obscur: Expedition 33* の一行も"
                     "そのひとつです。毎日、表の**おたずねもの**ページに、あまり使っていない解放ずみのキャラクター5人が"
-                    "のります。その1人でプレイすると、赤ルピーが1.5倍になります。",
+                    "のります。その1人でプレイすると、赤ルピーが1.5倍になります。"
+                    "そのキャラで勝つと、はりがみに**つかまえた**のはんこが押され、べつのキャラに入れかわります。",
         unlocked="さいしょから つかえる。",
         ch_stages="7. ステージ",
         stages_intro="ステージは1つずつ開きます:クリアすると次が開きます。どのステージにも、それぞれの天気、音楽、中ボス、"
@@ -1477,13 +1482,13 @@ T_MORE = {
         boards_h="ランキング がめん",
         boards=[
             ("ui.scores_mine", "選んだステージでの自分のベスト10。プレイを決定すると、そうび・リプレイ・公開のウィンドウが開きます。"),
-            ("ui.scores_players", "このコンピューターの各プレイヤーのベストスコア:家でいちばんはだれ?"),
             ("ui.score_mode", "ソロ、または2・3・4人のきょうりょく:人数ごとにランキングがあります。"),
             ("ui.scores_world", "ステージの世界トップ100(ソロときょうりょくプレイ)。プレイを決定すると、そうびとリプレイが見られます。"),
             ("ui.daily", "やみの しんでんを クリアすると あそべます。全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさはゆうしゃ。"
                          "カカリコの強化、ようせいの祝福、手に入れた武器は使えます。挑戦は何回でも(3分以上のプレイ)。その日のベストが自動で送られます。"
                          "上位3人に赤ルピー150000、75000、50000、ほかの参加者全員に20000。毎日新しいチャレンジ。"),
             ("ui.medals", "きょうの チャレンジで手に入れた金、銀、銅のメダル。**ハイラルのでんせつ**では、ステージ ランキングの1位(金)、2位(銀)、3位(銅)のメダルが見られます。"),
+            ("ui.scores_history", "さいごの 7かいぶんの きょうの チャレンジの 1い・2い・3い(その日が おわってから)。プレイを けっていすると そうびと リプレイが みられます。ぜんぶの りれきは ゲームの サイトに あります。"),
         ],
         publish_h="スコアの こうかい",
         publish=[

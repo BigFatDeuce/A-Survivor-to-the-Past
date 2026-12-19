@@ -13,7 +13,9 @@ use engine::gfx::DrawList;
 use engine::Vec2;
 
 const SOFT: Color = rgb(228, 228, 244);
-const BAR_H: f32 = 40.0;
+const BAR_H: f32 = 50.0;
+/// Hauteur des boutons et de la ligne du haut (joueur, temps).
+const ROW_H: f32 = 18.0;
 
 pub enum Action {
     None,
@@ -26,18 +28,18 @@ const JUMP: i64 = 30;
 
 /// Bandeau du bas, puis les six boutons (plus lent, pause, plus vite, -30 s, +30 s, quitter).
 pub fn layout(view: Vec2) -> ((Vec2, Vec2), [(Vec2, Vec2); 6]) {
-    let w = (view.x - 16.0).min(460.0).round();
+    let w = (view.x - 16.0).min(560.0).round();
     let p = Vec2::new(((view.x - w) * 0.5).round(), view.y - BAR_H - 6.0);
-    let bw = [28.0, 44.0, 28.0, 36.0, 36.0, 70.0];
-    let y = p.y + BAR_H - 21.0;
-    let mut x = p.x + 8.0;
+    let bw = [32.0, 48.0, 32.0, 40.0, 40.0, 78.0];
+    let y = p.y + BAR_H - ROW_H - 6.0;
+    let mut x = p.x + 10.0;
     let mut out = [(Vec2::ZERO, Vec2::ZERO); 6];
     for (k, &bwk) in bw.iter().enumerate() {
         // +30 s et Quitter : a droite du bandeau, la barre du temps entre -30 s et +30 s
         if k == 4 {
-            x = p.x + w - 8.0 - bw[5] - 4.0 - bwk;
+            x = p.x + w - 10.0 - bw[5] - 4.0 - bwk;
         }
-        out[k] = (Vec2::new(x.round(), y), Vec2::new(bwk, 16.0));
+        out[k] = (Vec2::new(x.round(), y), Vec2::new(bwk, ROW_H));
         x += bwk + 4.0;
     }
     ((p, Vec2::new(w, BAR_H)), out)
@@ -46,7 +48,7 @@ pub fn layout(view: Vec2) -> ((Vec2, Vec2), [(Vec2, Vec2); 6]) {
 /// Barre du temps (zone cliquable, un peu plus haute que le trait dessine).
 fn bar(b: &[(Vec2, Vec2); 6]) -> (Vec2, Vec2) {
     let (x0, x1) = (b[3].0.x + b[3].1.x + 6.0, b[4].0.x - 6.0);
-    (Vec2::new(x0, b[0].0.y), Vec2::new((x1 - x0).max(0.0), 16.0))
+    (Vec2::new(x0, b[0].0.y), Vec2::new((x1 - x0).max(0.0), ROW_H))
 }
 
 /// Coin haut-gauche ou ecrire `s` (Align::Left) pour que son encre (contour compris, ombre translucide a
@@ -121,13 +123,13 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &assetkit::meta:
     frame_rect(list, white, p, s, with_alpha(GOLD, 0.7));
     list.probe_panel(p, s, "lecteur de replay");
     // ligne du haut : joueur regarde, temps, vitesse
-    let y = p.y + 4.0;
-    text(list, main, &format!("{} {name}", lang.get("ui.replay")), Vec2::new(p.x + 8.0, y), 1.0, GOLD, Align::Left);
+    let y = mid_y(main, p.y + 5.0, ROW_H, 1.0);
+    text(list, main, &format!("{} {name}", lang.get("ui.replay")), Vec2::new(p.x + 10.0, y), 1.0, GOLD, Align::Left);
     let right = format!("{} / {}   {}", clock(w.tick), clock(w.rep.ticks()), speed_text(SPEEDS[w.speed]));
-    text(list, main, &right, Vec2::new(p.x + s.x - 8.0, y), 1.0, WHITE, Align::Right);
+    text(list, main, &right, Vec2::new(p.x + s.x - 10.0, y), 1.0, WHITE, Align::Right);
     // barre du temps entre -30 s et +30 s (saut en cours : la cible, plus pale)
     let (bp, bs) = bar(&b);
-    let by = bp.y + 6.0;
+    let by = bp.y + ((ROW_H - 4.0) * 0.5).round();
     if bs.x > 10.0 {
         list.rect(white, Vec2::new(bp.x, by), Vec2::new(bs.x, 4.0), [1.0, 1.0, 1.0, 0.15]);
         if let Some(t) = w.seek {

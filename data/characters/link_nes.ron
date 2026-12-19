@@ -3,15 +3,14 @@
 (
     name: "Link (NES)",
     sprite: "link_nes",
-    max_hp: 80.0,
+    max_hp: 60.0,
     speed: 86.0,
-    radius: 5.0,
     magnet: 34.0,
     dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
     weapon: "bow",
     weapon_sprite: "sword1",
-    // avantages : recharge -10 %, vitesse des projectiles +15 % ; defauts : degats -10 %, zone -10 % ; 8 coeurs (1.1.0)
-    stats: [(Cooldown, -0.1), (Speed, 0.15), (Might, -0.1), (Area, -0.1)],
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Cooldown, -0.1), (Speed, 0.35), (Might, -0.1), (Area, -0.1)],
     order: 5,
     unlock: Some(Level(25)),
     // 0.6.5 : sprite du Randomizer (NES Link), couleurs de ses palettes : gen_zspr_chars.py

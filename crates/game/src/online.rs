@@ -46,6 +46,9 @@ pub struct Entry {
     /// 1.2.1 : id du replay de la partie (`/api/replay?id=`).
     #[serde(default)]
     pub replay: Option<String>,
+    /// 1.4.0 : version du jeu de la partie (vide : inconnue) ; d'une autre version, son replay ne se lit pas.
+    #[serde(default)]
+    pub version: String,
     /// 1.2.3 : chutes et detail du score (absents des parties precedentes).
     #[serde(default)]
     pub falls: Option<u32>,
@@ -193,6 +196,7 @@ impl Record {
             seals: self.seals.clone(),
             build: self.build.clone(),
             replay: self.replay.clone(),
+            version: String::new(),
             falls: self.falls,
             parts: self.parts,
         }
@@ -254,6 +258,27 @@ pub struct Medals {
     pub me: Option<Medal>,
 }
 
+/// 1.3.3 : podium d'un defi du jour termine (GET /api/daily/history).
+#[derive(Clone, Debug, Deserialize)]
+pub struct HistoryDay {
+    pub day: u32,
+    #[serde(default)]
+    pub map: String,
+    #[serde(default)]
+    pub character: String,
+    #[serde(default)]
+    pub seals: Vec<String>,
+    #[serde(default)]
+    pub scores: Vec<Entry>,
+}
+
+/// 1.3.3 : les 7 derniers defis du jour termines, du plus recent au plus ancien.
+#[derive(Clone, Debug, Deserialize)]
+pub struct History {
+    #[serde(default)]
+    pub days: Vec<HistoryDay>,
+}
+
 /// 1.3.0 : Legendes d'Hyrule : medailles du top 3 de chaque classement du monde (stage x solo / coop).
 #[derive(Clone, Debug, Deserialize)]
 pub struct Legends {
@@ -276,12 +301,18 @@ pub struct DailyReply {
     pub error: Option<String>,
 }
 
+/// Rubis de simple participation au defi du jour (worker/daily.js PARTICIPATION) : au-dela, le podium.
+pub const PARTICIPATION: u64 = 20_000;
+
 /// Recompense d'un defi termine : jour, place, rubis rouges.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Reward {
     pub day: u32,
     pub rank: u32,
     pub rupees: u64,
+    /// 1.3.3 : personnage du jour (absent avant : animation avec le personnage choisi).
+    #[serde(default)]
+    pub character: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -345,6 +376,8 @@ pub struct Online {
     pub daily: Slot<Daily>,
     pub medals: Slot<Medals>,
     pub legends: Slot<Legends>,
+    /// 1.3.3 : podiums des 7 derniers defis du jour.
+    pub history: Slot<History>,
     pub daily_sent: Slot<DailyReply>,
     pub claim: Slot<Claim>,
     /// Renommage envoye : le nom qu'il porte, puis la reponse.
@@ -449,6 +482,7 @@ impl Default for Online {
             daily: Slot::default(),
             medals: Slot::default(),
             legends: Slot::default(),
+            history: Slot::default(),
             daily_sent: Slot::default(),
             claim: Slot::default(),
             renamed: Slot::default(),
@@ -627,6 +661,12 @@ impl Online {
     pub fn fetch_medals(&self) {
         if self.medals.start(false) {
             get_json::<Medals>(format!("{}/api/daily/medals?{}", base(), self.me_q()), self.medals.done());
+        }
+    }
+
+    pub fn fetch_history(&self) {
+        if self.history.start(false) {
+            get_json::<History>(format!("{}/api/daily/history", base()), self.history.done());
         }
     }
 

@@ -8,6 +8,7 @@
 //   GET  /api/daily                 -> defi du jour (stage, personnage, Sceaux, graine) et son top 100
 //   POST /api/daily   (JSON)        -> partie d'au moins 3 min ; sans `key`, le serveur en cree une
 //   GET  /api/daily/medals          -> palmares : medailles d'or, d'argent et de bronze par joueur, top 500 (1.2.3)
+//   GET  /api/daily/history[?days=all] -> 1.3.3 : top 3 des defis termines, les 7 derniers (le jeu) ou tous (le site)
 //   POST /api/daily/claim  {key}    -> recompenses des defis termines pas encore reclames
 //
 // Base existante : worker/migrations/0111_daily.sql. Aucune donnee personnelle : le pseudo choisi, la
@@ -123,6 +124,11 @@ function boardKey(day) {
 /// 1.3.0 : palmares entier (le top 500 est montre ; `me` est cherche dans le reste)
 const MEDALS_KEY = new Request("https://cache.local/daily/medals/v3");
 
+/// 1.3.3 : historique des podiums (7 derniers jours pour le jeu, tous pour le site), par jour fige.
+function historyKey(all, last) {
+  return new Request(`https://cache.local/daily/history/v1?all=${all ? 1 : 0}&last=${last}`);
+}
+
 /// Joueur renomme (worker/index.js) : classements du jour et palmares relus.
 /// 1.1.3 : offrande de la Grande Fee (titre 1 a 3) gardee par pseudo : jamais diminuee, elle s'affiche
 /// sur toutes les parties du joueur (classements des stages, defi du jour, palmares).
@@ -146,7 +152,9 @@ export function saveTitle(db, name, title) {
 
 export async function forgetDaily(now) {
   const today = Math.floor(now / DAY);
-  await Promise.all([caches.default.delete(boardKey(today)), caches.default.delete(boardKey(today - 1)), caches.default.delete(MEDALS_KEY)]);
+  const last = closed(today - 1, now) ? today : today - 1;
+  await Promise.all([caches.default.delete(boardKey(today)), caches.default.delete(boardKey(today - 1)), caches.default.delete(MEDALS_KEY),
+    caches.default.delete(historyKey(false, last)), caches.default.delete(historyKey(true, last))]);
 }
 
 /// Palmares entier (jours figes seulement), garde en cache 5 min : toutes les medailles, triees.
@@ -271,6 +279,41 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const mine = me && all.findIndex((e) => inTeam(e.name, me)) >= 500 ? all.find((e) => inTeam(e.name, me)) : undefined;
     return json({ ok: true, medals: all.slice(0, 500), me: mine }, 200, { "Cache-Control": mine ? "no-store" : "public, max-age=300" });
   }
+  if (path === "/api/daily/history" && m === "GET") {
+    const all = url.searchParams.get("days") === "all";
+    const last = closed(today - 1, now) ? today : today - 1;
+    const key = historyKey(all, last);
+    const hit = await caches.default.match(key);
+    if (hit) return hit;
+    // meme ordre que le classement du jour : meilleure partie de chaque pseudo, puis la plus ancienne
+    const rows = await db
+      .prepare(
+        `WITH b AS (
+           SELECT d.*, ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC) AS rn
+           FROM daily d WHERE day < ?1 AND day >= ?2
+         ), r AS (
+           SELECT *, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
+         )
+         SELECT r.day, r.rk, r.name, r.score, r.time, r.kills, r.won, r.build, r.replay, r.falls, r.parts,
+                COALESCE(t.title, 0) AS title, dd.map, dd.character, dd.seals
+         FROM r LEFT JOIN titles t ON t.name = lower(r.name) LEFT JOIN daily_days dd ON dd.day = r.day
+         WHERE r.rk <= 3 ORDER BY r.day DESC, r.rk`
+      )
+      .bind(last, all ? 0 : last - 7)
+      .all();
+    const days = [];
+    for (const r of rows.results) {
+      if (days.at(-1)?.day !== r.day) days.push({ day: r.day, map: r.map || "", character: r.character || "", seals: list(r.seals), scores: [] });
+      days.at(-1).scores.push({
+        rank: r.rk, name: r.name, score: r.score, character: r.character || "", time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY,
+        title: r.title, build: readBuild(r.build) ?? undefined, replay: r.replay ?? undefined, falls: r.falls ?? undefined, parts: readBuild(r.parts) ?? undefined,
+      });
+    }
+    // jours figes : rien ne change avant le prochain (sauf un renommage, qui vide ce cache)
+    const res = json({ ok: true, days }, 200, { "Cache-Control": "public, max-age=600" });
+    await caches.default.put(key, res.clone());
+    return res;
+  }
   if (path === "/api/daily/claim" && m === "POST") {
     let b;
     try {
@@ -291,7 +334,9 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       const better = await rankOf(db, d.day, d).first();
       const rank = (better?.n || 0) + 1;
       // meme pseudo mieux classe depuis un autre appareil : le podium est deja paye, participation seule
-      rewards.push({ day: d.day, rank, rupees: better?.dup ? PARTICIPATION : reward(rank) });
+      // 1.3.3 : personnage du jour (animation des recompenses dans le jeu)
+      const dd = await db.prepare(`SELECT character FROM daily_days WHERE day = ?1`).bind(d.day).first();
+      rewards.push({ day: d.day, rank, rupees: better?.dup ? PARTICIPATION : reward(rank), character: dd?.character || null });
     }
     rewards.sort((a, b) => a.day - b.day);
     return json({ ok: true, rewards });

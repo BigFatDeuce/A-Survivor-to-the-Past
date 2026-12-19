@@ -76,19 +76,7 @@ pub fn roll(world: &World, meta: &Meta, profile: &Profile, taken: &[String], rng
 }
 
 /// Applique la recompense choisie ; renvoie l'identifiant de la relique gagnee le cas echeant.
-/// 1.3.1 : valeurs d'avant de trois reliques retouchees ; les replays des versions precedentes (SAME_SIM)
-/// les rejouent avec celles de leur version.
-fn legacy_stats(id: &str) -> Option<&'static [(Stat, f32)]> {
-    match id {
-        "pendant_courage" => Some(&[(Stat::Amount, 1.0), (Stat::Might, 0.25)]),
-        "titan_mitt" => Some(&[(Stat::Amount, 1.0), (Stat::Might, 0.06), (Stat::Armor, 1.0)]),
-        "fire_shield" => Some(&[(Stat::Amount, 1.0), (Stat::MaxHp, 10.0), (Stat::Speed, 0.05)]),
-        _ => None,
-    }
-}
-
-/// `old` : replay d'une version precedente (valeurs de reliques d'avant la 1.3.1).
-pub fn apply(world: &mut World, meta: &Meta, r: Reward, old: bool) -> Option<String> {
+pub fn apply(world: &mut World, meta: &Meta, r: Reward) -> Option<String> {
     match r {
         Reward::Blessing(s, v) => {
             world.add_run_stats(&[(s, v)]);
@@ -100,10 +88,7 @@ pub fn apply(world: &mut World, meta: &Meta, r: Reward, old: bool) -> Option<Str
         }
         Reward::Relic(k) => {
             let rel = &meta.relics[k];
-            match legacy_stats(&rel.id).filter(|_| old) {
-                Some(s) => world.add_run_stats(s),
-                None => world.add_run_stats(&rel.stats),
-            }
+            world.add_run_stats(&rel.stats);
             world.mods.rerolls += rel.rerolls;
             world.mods.skips += rel.skips;
             Some(rel.id.clone())

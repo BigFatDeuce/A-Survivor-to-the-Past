@@ -56,6 +56,9 @@ pub struct CharacterDef {
     /// Auteur du sprite (personnages du Randomizer, 0.6.5).
     #[serde(default)]
     pub credit: String,
+    /// Serie (tri des pages par serie, 1.3.3), remplie au chargement depuis `data/series.ron` ; vide : sans serie.
+    #[serde(skip)]
+    pub series: String,
     /// Identifiant (nom du fichier ou cle), rempli au chargement.
     #[serde(skip)]
     pub id: String,

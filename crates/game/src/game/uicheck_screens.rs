@@ -151,6 +151,8 @@ impl Game {
                 seals: Some(all_seals.clone()),
                 build: Some(full.clone()),
                 replay: Some("x".into()),
+                // une ligne sur deux : partie d'une version precedente (mention sous le detail, pas de Revoir)
+                version: if r % 2 == 0 { "1.3.2".into() } else { String::new() },
                 falls: Some(12),
                 parts: Some(crate::profile::ScoreParts { kills: 9_999_990, time: 36_000, bosses: 9_000, won: 5_000, fast: 50, clean: 250_000, mult: 8.75 }),
             })
@@ -173,6 +175,18 @@ impl Game {
         let me = Some(online::Medal { rank: 99_999, name: self.profile.name.clone(), ..medals[0].clone() });
         self.online.medals.set(NetStatus::Done(online::Medals { medals: medals.clone(), me: me.clone() }));
         self.online.legends.set(NetStatus::Done(online::Legends { legends: medals, me }));
+        // 1.3.3 : historique des podiums : 7 jours (le plus ancien : « il y a 7 jours »), stages differents
+        let today = crate::profile::today();
+        let days = (1..=7u32)
+            .map(|k| online::HistoryDay {
+                day: today - k,
+                map: self.stage_ids.get(k as usize % self.stage_ids.len().max(1)).cloned().unwrap_or_default(),
+                character: self.opts.character.clone(),
+                seals: all_seals.clone(),
+                scores: board.scores.iter().take(3).cloned().collect(),
+            })
+            .collect();
+        self.online.history.set(NetStatus::Done(online::History { days }));
         for k in 0..profiles::KEEP_SCORES {
             let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, falls: None, version: "10.20.30".into(), published: k == 1, team: team.clone(), seals: None, build: None, replay: None };
             self.profile.add_score(&first, rec);
@@ -327,7 +341,7 @@ impl Game {
                 for wing in 0..gallery::kinds(&c).len() {
                     screens.push((format!("galerie_{wing}"), State::Gallery { wing, from_title: false }));
                 }
-                for sel in [0, 9, players::AVATARS.len() - 1] {
+                for sel in [0, 9, players::AVATAR_COUNT - 1] {
                     screens.push((format!("portraits_{sel}"), State::Avatars { sel, setup: true }));
                 }
                 for tab in 0..scores::TABS.len() {

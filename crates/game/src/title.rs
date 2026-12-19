@@ -21,7 +21,7 @@ const LOGO_HALF_W: f32 = 41.0;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
 /// monstre de A Link to the Past pour une petite (x.y.z).
-pub const CODENAME: &str = "Hoarder";
+pub const CODENAME: &str = "Sahasrahla";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -444,13 +444,24 @@ pub fn draw_title(
     let ts = if l.big { 3.0 } else { 2.0 };
     let lh = main.line_height as f32 * ts;
     text(list, main, "A Survivor", Vec2::new(l.left, l.title_y), ts, GOLD, Align::Left);
-    text(list, main, "to the Past", Vec2::new(l.left + 10.0 * ts, l.title_y + lh), ts, GOLD, Align::Left);
+    let tw = text(list, main, "to the Past", Vec2::new(l.left + 10.0 * ts, l.title_y + lh), ts, GOLD, Align::Left);
     // cadre du menu facon ALttP
     let (p0, _) = l.items[0];
     let (pn, sn) = *l.items.last().unwrap();
     let box_pos = p0 - Vec2::new(10.0, 8.0);
     let box_size = Vec2::new(sn.x + 20.0, pn.y + sn.y - p0.y + 16.0);
     list.rect(white, box_pos, box_size, with_alpha(BACK, 0.82));
+    // 1.3.3 : portrait du joueur a droite du nom du jeu (avant : une miniature sur la ligne Joueur), centre
+    // sur les deux lignes du nom et entre la fin du nom et le bord droit du cadre du menu
+    let ph: f32 = if l.big { 66.0 } else { 44.0 };
+    let side = crate::players::avatar_px(ph) + Vec2::splat(4.0);
+    let name_end = l.left + 10.0 * ts + tw;
+    let right = box_pos.x + box_size.x;
+    let cx = ((name_end + right) * 0.5).min(right - side.x * 0.5).max(name_end + 6.0 + side.x * 0.5);
+    let pp = Vec2::new(cx - side.x * 0.5, l.title_y + lh - side.y * 0.5 + 2.0).round();
+    list.rect(white, pp, side, with_alpha(BACK, 0.95));
+    crate::players::draw_avatar(list, &ctx.atlas, avatar, pp + side * 0.5, ph, t, WHITE);
+    frame_rect(list, white, pp, side, with_alpha(GOLD, 0.9));
     frame_rect(list, white, box_pos + Vec2::splat(2.0), box_size - Vec2::splat(4.0), with_alpha(GOLD, 0.8));
     let is = if l.big { 2.0 } else { 1.0 };
     for (k, (item, label)) in items.iter().enumerate() {
@@ -465,9 +476,8 @@ pub fn draw_title(
         } else {
             SOFT
         };
-        // libelle trop long pour le cadre : plus petit (l'avatar du joueur prend la droite de sa ligne)
-        let players = *item == TitleItem::Players;
-        let room = s.x - 12.0 - 10.0 * is - if players { 22.0 } else { 0.0 };
+        // libelle trop long pour le cadre : plus petit
+        let room = s.x - 12.0 - 10.0 * is;
         let is = if main.measure(label) as f32 * is > room { 1.0 } else { is };
         let ty = crate::hud::mid_y(main, p.y, s.y, is);
         if k == sel {
@@ -477,10 +487,6 @@ pub fn draw_title(
         }
         let lx = if l.big { p.x + 28.0 } else { p.x + 18.0 };
         text(list, main, label, Vec2::new(lx, ty), is, c, Align::Left);
-        if players {
-            let at = Vec2::new(p.x + s.x - 12.0, p.y + s.y * 0.5);
-            crate::players::draw_avatar(list, &ctx.atlas, avatar, at, 16.0, t, WHITE);
-        }
     }
     // pied de page : « fan game », bouton Nouveautes et version sur une meme ligne
     let fy = view.y - FOOT;
@@ -534,9 +540,12 @@ fn draw_panel(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, pl:
     }
     for (i, r) in pv.rows.iter().take(PANEL_ROWS).enumerate() {
         // arrivee : chaque ligne glisse depuis la droite en apparaissant, l'une apres l'autre
-        let k = ((pv.age - i as f32 * 0.07) / 0.35).clamp(0.0, 1.0);
-        let a = 1.0 - (1.0 - k).powi(3);
-        let dx = ((1.0 - a) * 14.0).round();
+        // 1.3.3 : plus lent (0,35 s a 0,07 s d'ecart faisait un clignotement au changement d'onglet) ; le
+        // fondu suit la glissade avec un leger retard, pour que la ligne n'apparaisse pas avant de bouger
+        let k = ((pv.age - i as f32 * 0.12) / 0.6).clamp(0.0, 1.0);
+        let ease = 1.0 - (1.0 - k).powi(3);
+        let a = ease * ease;
+        let dx = ((1.0 - ease) * 24.0).round();
         let (p, s) = panel_row(pl, i);
         if i > 0 {
             // separation : trait fin et transparent au milieu de l'espace, qui s'etire depuis le centre

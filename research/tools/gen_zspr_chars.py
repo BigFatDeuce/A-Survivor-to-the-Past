@@ -20,7 +20,7 @@ import re
 import sys
 
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-import char_power  # noqa: E402
+import char_dna  # noqa: E402
 from pathlib import Path
 
 from PIL import Image
@@ -62,7 +62,7 @@ Medallions|Medli|Minish Link|Minish Cap Link|Moblin|Modern Link|Moosh|Nature Lin
 Outline Link|Parallel Worlds Link|Penguin Link|Pink Ribbon Link|Pride Link|Purple Chest|Rainbow Link|Robo-Link 9000|
 Santa Hat Link|Santa Link|Hyrule Soldier|Stalfos|Static Link|Super Bomb|Super Bunny|Tetra Sheet|Thief|Tile|Tingle|
 TotemLinks|TP Zelda|VanillaLink|Vitreous|Wizzrobe|Wolf Link (Festive)|Wolf Link (TP)|Zelda|Zora|Dark Boy|Dark Girl|
-Linja|Rat|Pony|Ganon|Agahnim"""
+Linja|Rat|Ganon|Agahnim"""
 NINTENDO = """Bandit|Beau|Birdo|Boo|Boo 2|Bowser|Bowsette|Bowsette Red|Bronzor|Bullet Bill|Cat Boo|Charizard|Cheep Cheep|
 Decidueye|Dragonite|Geno|Goomba|Gooey|Inkling|Kecleon|Kirby (Dreamland 3)|Kirby|Lakitu|Lapras|Lucario|Luigi|
 Mario (Classic)|Tanooki Mario|Mario and Cappy|Baby Metroid|Ness|Paula|Princess Peach|Pikachu|Piranha Plant|Pokey|
@@ -75,7 +75,7 @@ GAMES = """Badeline|Madeline|Cadence|Clyde|Conker|Crewmate|Frisk|Susie|Hat Kid|H
 Jason Frudnick|Megaman X|Ori|Plague Knight|Shantae|Solaire of Astora|Sonic the Hedgehog|Super Meat Boy|
 Trogdor the Burninator|Ty the Tasmanian Tiger|Valeera|Cirno|Marisa Kirisame|Rumia|Momiji Inubashiri|Ryu|Terry|Niko|
 Abigail|Alice|King Graham|Corona|Phoenix Wright|Ema Skye|Rottytops|Pyro|Brian|Shadow|Navirou|Hidari|Porg Knight"""
-SCREEN = """Aggretsuko|Bananas In Pyjamas|Batman|Blossom|Bubbles|Buttercup|Powerpuff Girl|Branch|Poppy|Clifford|
+SCREEN = """Pony|Aggretsuko|Bananas In Pyjamas|Batman|Blossom|Bubbles|Buttercup|Powerpuff Girl|Branch|Poppy|Clifford|
 Deadpool (SirCzah)|Deadpool (Mythic)|Dipper|Gruncle Stan|Finn Merten|Princess Bubblegum|Future Trunks|Vegeta|Garfield|
 Hello Kitty|Homer Simpson|Ned Flanders|Steamed Ham|Ignignokt|Meatwad|Kenny McCormick|Luffy|Rick|Rocko|Sailor Moon|
 Saitama|SpongeBob SquarePants|TMNT|Power Ranger|Bob Ross|Angry Video Game Nerd|Marvin the Cat|Katsura|Stan|Pete|
@@ -88,25 +88,6 @@ for g, names in zip(GROUPS, [ZELDA, NINTENDO, RPG, GAMES, SCREEN]):
         GROUP_OF.setdefault(n.strip(), g)
 
 # arme de depart d'apres le nom, sinon tiree au hasard (les armes de depart des personnages actuels)
-WEAPONS = ["sword", "sword", "sword", "bombs", "magic_powder", "fire_rod", "bow", "boomerang", "ice_rod", "hookshot",
-           "hammer", "cane_of_somaria", "byrna", "bees"]
-THEME = [
-    (r"mage|wizz|magus|kefka|terra|rydia|witch|wiitch|celes|marisa|garnet|maiden", "fire_rod"),
-    (r"ice|frost|kholdstare|cirno|penguin|vaporeon|lapras|squirtle|winter", "ice_rod"),
-    (r"bomb|bullet|pyro|trogdor|charizard|dragon|bowser", "bombs"),
-    (r"samus|megaman|robo|archer|jason|tasbot|astronaut|metroid|ness|paula", "bow"),
-    (r"blacksmith|hammer|plague|knight|solaire|hardhat|goron", "hammer"),
-    (r"boo|ghost|shuppet|navi|fairy|ori|rumia", "magic_powder"),
-    (r"\bbee|bug|beetle", "bees"),
-    (r"chest|key|tile|medallion|bottle|controller|soda|cursor", "cane_of_somaria"),
-]
-# 1.1.0 : plus de projectile en plus (trop fort pour se doser) : regeneration a la place (meme rang du tirage)
-GOOD = [("Might", [0.1, 0.15, 0.2]), ("Luck", [0.15, 0.2, 0.25]), ("MoveSpeed", [0.05, 0.08, 0.1]),
-        ("Area", [0.1, 0.15]), ("Regen", [0.15, 0.2]), ("Speed", [0.15]), ("Magnet", [0.2, 0.3]),
-        ("Cooldown", [-0.08, -0.1]), ("Duration", [0.15]), ("Armor", [1.0, 2.0]), ("Growth", [0.1]),
-        ("DashCooldown", [-0.15])]
-BAD = [("Might", [-0.05, -0.1]), ("Luck", [-0.1]), ("MoveSpeed", [-0.05, -0.08]), ("Area", [-0.1]),
-       ("Growth", [-0.1]), ("Cooldown", [0.1]), ("DashCooldown", [0.2]), ("Speed", [-0.1])]
 # 0.7.1 : ni origine ni auteur dans le jeu (CREDITS.md seulement) ; le jeu montre l'arme de depart
 DESC = [""] * 7
 # nom de l'univers dans la description (memes textes que les cles group.* de data/lang)
@@ -125,10 +106,6 @@ HUES = [(0, "red"), (30, "orange"), (55, "yellow"), (120, "green"), (180, "cyan"
 
 def h(*parts):
     return int(hashlib.sha1("/".join(map(str, parts)).encode()).hexdigest(), 16)
-
-
-def pick(seq, *parts):
-    return seq[h(*parts) % len(seq)]
 
 
 def shown(s):
@@ -254,22 +231,10 @@ def anim_lines(rects, r, bunny):
 
 
 def stats_for(cid, name):
-    weapon = next((w for pat, w in THEME if re.search(pat, name.lower())), None) or pick(WEAPONS, cid, "w")
-    goods = sorted(range(len(GOOD)), key=lambda i: h(cid, "g", i))[:2]
-    used = {GOOD[i][0] for i in goods}
-    bads = [i for i in sorted(range(len(BAD)), key=lambda i: h(cid, "b", i)) if BAD[i][0] not in used][:1]
-    stats = [(GOOD[i][0], pick(GOOD[i][1], cid, "gv", i)) for i in goods] + [(BAD[i][0], pick(BAD[i][1], cid, "bv", i)) for i in bads]
-    armor = any(s == "Armor" for s, _ in stats)
-    hp = pick([70.0, 80.0] if armor else [40.0, 50.0, 60.0, 60.0, 70.0], cid, "hp")
-    speed = pick([80.0, 82.0, 84.0, 86.0, 86.0, 88.0, 90.0, 92.0], cid, "sp")
-    magnet = pick([30.0, 34.0, 34.0, 36.0, 38.0, 40.0], cid, "mg")
-    dash = pick(["(speed: 330.0, duration: 0.15, cooldown: 1.8)", "(speed: 320.0, duration: 0.15, cooldown: 2.0)",
-                 "(speed: 340.0, duration: 0.15, cooldown: 1.5)", "(speed: 320.0, duration: 0.15, cooldown: 1.9)"], cid, "d")
-    # 1.1.0 : PV et bonus reequilibres (char_power.py, mesures de balance_stats)
-    ds, _, dc = (float(x) for x in re.findall(r"[0-9.]+", dash))
-    ch = dict(max_hp=hp, speed=speed, magnet=magnet, dash_speed=ds, dash_cd=dc, radius=5.0, weapon=weapon, stats=stats)
-    hp, stats = char_power.rebalance(ch, char_power.TARGET, True)
-    return weapon, stats, hp, speed, magnet, dash
+    # 1.4.0 : arme et stats d'apres l'univers du personnage (char_dna.py), base de Link pour tous
+    weapon, stats, _, _ = char_dna.solve(cid)
+    b = char_dna.BASE
+    return weapon, stats, b["max_hp"], b["speed"], b["magnet"], b["dash"]
 
 
 def fmt(v):

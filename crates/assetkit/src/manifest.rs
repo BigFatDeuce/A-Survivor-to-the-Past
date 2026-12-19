@@ -89,6 +89,10 @@ pub struct FontSpec {
     pub blocks: Vec<FontBlock>,
     #[serde(default)]
     pub compose: Vec<Compose>,
+    /// 1.4.0 : copie « encre » de la police sous ce nom (memes lettres et memes chasses, sans le contour
+    /// sombre), pour ecrire sur du papier (affiche Wanted).
+    #[serde(default)]
+    pub ink_font: Option<String>,
 }
 
 fn default_ink() -> (String, String) {
