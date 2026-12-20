@@ -443,6 +443,7 @@ test("buildOf : forme stricte, relue telle quelle", () => {
 });
 
 import { replayOf } from "./index.js";
+import { dispatchVerify } from "./verify.js";
 
 test("replayOf : replay solo de la meme partie, taille bornee", () => {
   const rep = (o = {}) => JSON.stringify({ format: 1, version: "1.2.1", map: "hyrule_field", character: "link", input_z: "eJw=", acts: [], ...o });
@@ -744,6 +745,19 @@ test("1.4.1 : parties en attente de verification cachees, anciennes versions ref
   // replay obligatoire des la 1.4.1 (sans lui, pas de verification possible)
   assert.equal(replayOf({ version: "1.4.1" }), null);
   assert.equal(replayOf({ version: "1.4.0" }), "");
+});
+
+test("1.4.1 : le cron du worker lance verify.yml seulement s'il y a des parties en attente et un jeton", async () => {
+  const DB = fakeD1();
+  const calls = [];
+  const f = async (url, init) => (calls.push([url, init]), { status: 204 });
+  assert.equal(await dispatchVerify({ DB, GH_DISPATCH_TOKEN: "t" }, f), null);
+  DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, verified) VALUES (1, 'k', 'A', 1, 1, 1, 0, 1, 0)`).run();
+  assert.equal(await dispatchVerify({ DB }, f), null);
+  assert.equal(await dispatchVerify({ DB, GH_DISPATCH_TOKEN: "t" }, f), 204);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0][0], /actions\/workflows\/verify\.yml\/dispatches$/);
+  assert.equal(JSON.parse(calls[0][1].body).ref, "main");
 });
 
 test("1.4.1 : points des boss et de la victoire selon la difficulte et les Sceaux (comme profile::boss_bonus)", () => {

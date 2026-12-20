@@ -30,7 +30,7 @@
 //   npx wrangler d1 execute astp-scores --remote --command "DELETE FROM scores WHERE id = 123"
 import { coop } from "./room.js";
 import { save } from "./save.js";
-import { verify, dbSize } from "./verify.js";
+import { verify, dbSize, dispatchVerify } from "./verify.js";
 import { pack, unpack } from "./replays.js";
 import { daily, forgetDaily, hex, sha, saveTitle, ownName, KEY_RE } from "./daily.js";
 
@@ -767,6 +767,9 @@ async function rename(request, env) {
 
 /// Menage quotidien (tache planifiee, wrangler.jsonc `triggers`) : fait a chaque envoi, il relisait des tables
 /// entieres et depassait le quota gratuit de lignes lues de D1.
+/// Cron des verifications (wrangler.jsonc), distinct de celui du menage quotidien.
+const VERIFY_CRON = "*/15 * * * *";
+
 export async function cleanup(db, now) {
   // 1.4.1 : filet de securite sous la limite gratuite de D1 (500 Mo) : au-dela de 450 Mo, les parties apres la
   // 100e place de leur classement perdent leur replay (le score reste) ; l'alerte de 350 Mo previent avant
@@ -785,7 +788,9 @@ export async function cleanup(db, now) {
 }
 
 export default {
-  async scheduled(_event, env) {
+  async scheduled(event, env) {
+    // 1.4.1 : toutes les 15 min, verification des parties en attente (worker/verify.js) ; une fois par jour, le menage
+    if (event?.cron === VERIFY_CRON) return void (await dispatchVerify(env));
     await cleanup(env.DB, Math.floor(Date.now() / 1000));
   },
   async fetch(request, env) {

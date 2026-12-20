@@ -15,6 +15,23 @@ import { dropBoard } from "./index.js";
 
 const TABLES = { scores: "id", daily: "rowid" };
 
+/// Le cron de GitHub ne part pas toujours (aucun passage le 2026-12-20) : toutes les 15 min, le cron du worker
+/// lance verify.yml s'il reste des parties en attente. Secret GH_DISPATCH_TOKEN : jeton GitHub a grain fin, ce
+/// depot seulement, droit Actions en ecriture (sans lui, rien n'est lance). Renvoie le statut HTTP, ou null.
+export async function dispatchVerify(env, f = fetch) {
+  if (!env.GH_DISPATCH_TOKEN) return null;
+  const db = env.DB;
+  const waiting = (await db.prepare(`SELECT 1 FROM scores WHERE verified = 0 LIMIT 1`).first()) || (await db.prepare(`SELECT 1 FROM daily WHERE verified = 0 LIMIT 1`).first());
+  if (!waiting) return null;
+  const res = await f("https://api.github.com/repos/BigFatDeuce/A-Survivor-to-the-Past/actions/workflows/verify.yml/dispatches", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "astp-worker", "X-GitHub-Api-Version": "2022-11-28" },
+    body: JSON.stringify({ ref: "main" }),
+  });
+  if (res.status !== 204) console.error(`verify.yml : lancement refuse (${res.status})`);
+  return res.status;
+}
+
 /// Taille de la base en octets (D1 la donne avec chaque requete ; null hors de D1).
 export async function dbSize(db) {
   const r = await db.prepare(`SELECT 1`).run();
