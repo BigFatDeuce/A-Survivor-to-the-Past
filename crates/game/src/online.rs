@@ -1153,7 +1153,7 @@ mod tests {
         let mut r = crate::replay::Replay { format: crate::replay::FORMAT, version: env!("CARGO_PKG_VERSION").into(), seed: 7, map: "lost_woods".into(), character: "link".into(), coop: Some(start), ..Default::default() };
         for k in 0..3600u32 {
             r.push_input(k / 50 * 0x0101);
-            r.push_input(k / 70 * 0x0001);
+            r.push_input(k / 70);
         }
         let text = r.to_text();
         let mut s = with_replay("lost_woods", "link,zelda", "", 1.0, 1.0, Some(text.clone()));

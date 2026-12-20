@@ -8691,31 +8691,6 @@ fn expiring(left: f32, window: f32) -> bool {
     left < window && left > 0.0 && ((left * 16.0) as i32) % 2 == 1
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn edge_arrow_fades_over_hud_only() {
-        let white = assetkit::meta::Frame { x: 0, y: 0, w: 1, h: 1, px: 0, py: 0 };
-        let mut list = DrawList::default();
-        list.set(Space::Ui, Blend::Alpha);
-        list.rect(&white, Vec2::new(-50.0, -50.0), Vec2::splat(10.0), [1.0; 4]);
-        let from = list.instances.len();
-        // case d'arme du HUD en haut a gauche, et un voile presque invisible (ignore)
-        list.rect(&white, Vec2::new(8.0, 40.0), Vec2::splat(16.0), [0.0, 0.0, 0.0, 0.45]);
-        list.rect(&white, Vec2::new(200.0, 200.0), Vec2::splat(40.0), [0.0, 0.0, 0.0, 0.1]);
-        let over = Game::ui_rects(&list, from);
-        assert_eq!(over.len(), 1);
-        assert!(Game::ui_veil(&over, Vec2::new(22.0, 48.0)) < 1.0);
-        assert_eq!(Game::ui_veil(&over, Vec2::new(22.0, 120.0)), 1.0);
-        assert_eq!(Game::ui_veil(&over, Vec2::new(220.0, 220.0)), 1.0);
-        // la fleche va au vrai bord de l'ecran, meme sous le HUD
-        let (c, _) = Game::edge_point(Vec2::new(640.0, 360.0), Vec2::new(-30.0, 10.0)).unwrap();
-        assert_eq!(c, Vec2::new(22.0, 22.0));
-    }
-}
-
 /// Copie de test seulement (`make_web.py --test`, servie sur le reseau local ; jamais publiee) : a chaque
 /// chargement, tout est debloque (stages gagnes en Heros, armes, fusions, personnages, tenues, juke-box,
 /// reliques, figurines) et la banque est pleine. La Boutique et la Grande Fee restent a acheter.
@@ -8780,5 +8755,30 @@ fn bolt(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, seed: i32)
             list.rect(white, p - Vec2::new(1.0, 0.0), Vec2::new(2.0, 2.0), [1.0, 1.0, 1.0, 1.0]);
         }
         prev = q;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edge_arrow_fades_over_hud_only() {
+        let white = assetkit::meta::Frame { x: 0, y: 0, w: 1, h: 1, px: 0, py: 0 };
+        let mut list = DrawList::default();
+        list.set(Space::Ui, Blend::Alpha);
+        list.rect(&white, Vec2::new(-50.0, -50.0), Vec2::splat(10.0), [1.0; 4]);
+        let from = list.instances.len();
+        // case d'arme du HUD en haut a gauche, et un voile presque invisible (ignore)
+        list.rect(&white, Vec2::new(8.0, 40.0), Vec2::splat(16.0), [0.0, 0.0, 0.0, 0.45]);
+        list.rect(&white, Vec2::new(200.0, 200.0), Vec2::splat(40.0), [0.0, 0.0, 0.0, 0.1]);
+        let over = Game::ui_rects(&list, from);
+        assert_eq!(over.len(), 1);
+        assert!(Game::ui_veil(&over, Vec2::new(22.0, 48.0)) < 1.0);
+        assert_eq!(Game::ui_veil(&over, Vec2::new(22.0, 120.0)), 1.0);
+        assert_eq!(Game::ui_veil(&over, Vec2::new(220.0, 220.0)), 1.0);
+        // la fleche va au vrai bord de l'ecran, meme sous le HUD
+        let (c, _) = Game::edge_point(Vec2::new(640.0, 360.0), Vec2::new(-30.0, 10.0)).unwrap();
+        assert_eq!(c, Vec2::new(22.0, 22.0));
     }
 }
