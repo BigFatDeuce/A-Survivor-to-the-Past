@@ -71,6 +71,9 @@ const STAT_COLORS: [Color; 9] = [
     rgb(248, 216, 88),
 ];
 
+/// 1.4.1 : rouge des malus (defauts, reliques, potions, Sceau du hasard), plus sombre que le rose des coeurs.
+pub const MALUS: Color = rgb(170, 20, 25);
+
 /// Couleur d'un code de caracteristique (`C_HP`...).
 pub fn stat_col(c: char) -> Option<Color> {
     (c as u32).checked_sub(C_HP as u32).and_then(|i| STAT_COLORS.get(i as usize)).copied()
@@ -327,7 +330,7 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
                         }
                         HL_NEW => (rgb(120, 255, 150), 0.0),
                         HL_GOOD => (rgb(90, 220, 90), 0.0),
-                        HL_BAD => (rgb(250, 100, 90), 0.0),
+                        HL_BAD => (MALUS, 0.0),
                         _ => (stat_col(st).unwrap_or(GOLD), 0.0),
                     };
                     let mut col = mix(base, WHITE, glint * 0.85);
@@ -759,7 +762,7 @@ impl Hud {
             let key = format!("enemy.{}", world.content.enemy_ids[kind]);
             let f = (world.horde.hp[i] / world.horde.max_hp[i]).clamp(0.0, 1.0);
             let bw = (view.x * 0.45).round();
-            let pos = Vec2::new(((view.x - bw) * 0.5).round(), 52.0);
+            let pos = Vec2::new(((view.x - bw) * 0.5).round(), 54.0);
             text(list, main, lang.get(&key), Vec2::new(view.x * 0.5, 38.0), 1.0, rgb(255, 200, 200), Align::Center);
             list.rect(white, pos - Vec2::splat(2.0), Vec2::new(bw + 4.0, 10.0), [0.0, 0.0, 0.0, 0.8]);
             list.rect(white, pos, Vec2::new(bw, 6.0), [0.25, 0.05, 0.08, 1.0]);
@@ -770,6 +773,17 @@ impl Hud {
             for s in 1..10 {
                 list.rect(white, pos + Vec2::new((bw * s as f32 / 10.0).round(), 0.0), Vec2::new(1.0, 6.0), [0.0, 0.0, 0.0, 0.5]);
             }
+            // 1.4.1 : immunite au gel et a l'etourdissement : bouclier argente a gauche de la barre et trait
+            // argente dessous, qui se vide jusqu'a la fin de l'immunite
+            let h = &world.horde;
+            let immune = world.rules_141 && h.cc_lock[i] > 0.0 && !h.held(i);
+            if immune {
+                let left = (h.cc_lock[i] / sim::World::BOSS_CC_IMMUNE).clamp(0.0, 1.0);
+                let sy = pos.y + 9.0;
+                list.rect(white, Vec2::new(pos.x - 2.0, sy - 1.0), Vec2::new(bw + 4.0, 5.0), [0.0, 0.0, 0.0, 0.8]);
+                list.rect(white, Vec2::new(pos.x, sy), Vec2::new((bw * left).round(), 3.0), SILVER);
+                shield(list, white, Vec2::new(pos.x - 24.0, pos.y - 8.0));
+            }
             // boss final : bonus de vitesse du score en cours et secondes avant sa prochaine baisse
             if let (Some((at, _)), None, true) = (world.final_at, world.final_down, world.final_uid == Some(world.horde.uid[i])) {
                 let secs = (world.time - at).max(0.0);
@@ -777,7 +791,7 @@ impl Hud {
                 if pct > 0 {
                     let left = (5.0 - secs % 5.0).ceil() as u32;
                     let s = lang.get("ui.speed_live").replace("{n}", &pct.to_string()).replace("{s}", &left.to_string());
-                    text(list, main, &s, Vec2::new(view.x * 0.5, 62.0), 1.0, GOLD, Align::Center);
+                    text(list, main, &s, Vec2::new(view.x * 0.5, if immune { 69.0 } else { 64.0 }), 1.0, GOLD, Align::Center);
                 }
             }
         }
@@ -948,4 +962,23 @@ pub fn frame_rect(list: &mut DrawList, white: &assetkit::meta::Frame, pos: Vec2,
     list.rect(white, pos + Vec2::new(0.0, size.y - 1.0), Vec2::new(size.x, 1.0), c);
     list.rect(white, pos + Vec2::new(0.0, 1.0), Vec2::new(1.0, size.y - 2.0), c);
     list.rect(white, pos + Vec2::new(size.x - 1.0, 1.0), Vec2::new(1.0, size.y - 2.0), c);
+}
+
+/// 1.4.1 : argent de l'immunite des boss au controle.
+const SILVER: [f32; 4] = [0.82, 0.9, 1.0, 1.0];
+
+/// Petit bouclier argente (9 x 11 pixels doubles) dessine pixel par pixel, coin haut gauche en `at`.
+fn shield(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2) {
+    const ROWS: [&str; 11] =
+        ["#########", "#ooooooo#", "#ooo#ooo#", "#ooo#ooo#", "#o#####o#", "#ooo#ooo#", ".#oo#oo#.", ".#ooooo#.", "..#ooo#..", "...#o#...", "....#...."];
+    for (y, row) in ROWS.iter().enumerate() {
+        for (x, c) in row.chars().enumerate() {
+            let col = match c {
+                '#' => [0.15, 0.2, 0.3, 1.0],
+                'o' => SILVER,
+                _ => continue,
+            };
+            list.rect(white, at + Vec2::new(x as f32, y as f32) * 2.0, Vec2::splat(2.0), col);
+        }
+    }
 }

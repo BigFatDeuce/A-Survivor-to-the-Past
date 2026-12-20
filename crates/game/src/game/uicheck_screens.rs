@@ -126,7 +126,8 @@ impl Game {
             self.profile.add_score(&first, rec);
         }
         self.last_score = Some((9_876_543, true));
-        self.last_parts = Some(crate::profile::ScoreParts { kills: 1_234_560, time: 5_400, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5 });
+        self.last_parts =
+            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 5_400, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false });
         self.slots = (0..profiles::SLOTS)
             .map(|k| {
                 let mut p = Profile::fresh(k, "WWWWWWWWWWWW", k * 3);
@@ -154,7 +155,16 @@ impl Game {
                 // une ligne sur deux : partie d'une version precedente (mention sous le detail, pas de Revoir)
                 version: if r % 2 == 0 { "1.3.2".into() } else { String::new() },
                 falls: Some(12),
-                parts: Some(crate::profile::ScoreParts { kills: 9_999_990, time: 36_000, bosses: 9_000, won: 5_000, fast: 50, clean: 250_000, mult: 8.75 }),
+                parts: Some(crate::profile::ScoreParts {
+                    kills: 9_999_990,
+                    time: 36_000,
+                    bosses: 9_000,
+                    won: 5_000,
+                    fast: 50,
+                    clean: 250_000,
+                    mult: 8.75,
+                    flat: false,
+                }),
             })
             .collect();
         // 1.3.0 : place du joueur hors du top (ligne en tete, rang large)
@@ -212,6 +222,8 @@ impl Game {
                     ("options_titre".into(), State::Options { sel: 0, from_title: true }),
                     ("jeu".into(), State::Playing),
                     ("pause".into(), State::Paused { sel: 0 }),
+                    ("quitter_recommencer".into(), State::QuitAsk { item: 2, sel: 0 }),
+                    ("quitter_titre".into(), State::QuitAsk { item: 3, sel: 1 }),
                     ("pause_bonus".into(), State::Paused { sel: 4 }),
                     ("options".into(), State::Options { sel: 3, from_title: false }),
                     ("fin".into(), State::Dead { t: 2.0, sel: 0 }),
@@ -347,9 +359,10 @@ impl Game {
                 for tab in 0..scores::TABS.len() {
                     screens.push((format!("classement_{tab}"), State::Scores { tab, sel: 1, stage: 0, players: 1 }));
                 }
-                for (n, sel) in [("defi", 0), ("defi", 1), ("legendes", 0), ("legendes", 1)] {
-                    screens.push((format!("classement_palmares_{n}_{sel}"), State::Scores { tab: scores::MEDALS, sel, stage: 0, players: 1 }));
+                for sel in [0, 1, 3] {
+                    screens.push((format!("classement_palmares_{sel}"), State::Scores { tab: scores::MEDALS, sel, stage: 0, players: 1 }));
                 }
+                screens.push(("classement_historique".into(), State::Scores { tab: scores::HISTORY, sel: 1, stage: 0, players: 1 }));
                 // coop a 4 : equipe dans le detail (Mes parties) et classement mondial a part
                 for tab in [scores::MINE, scores::WORLD] {
                     screens.push((format!("classement_coop_{tab}"), State::Scores { tab, sel: scores::head(tab), stage: 0, players: 4 }));
@@ -382,7 +395,7 @@ impl Game {
                 // page suivante : tous les personnages d'un coup (bien plus qu'une page)
                 let all: Vec<menus::Unlock> = chars::roster(&c).into_iter().map(menus::Unlock::Char).collect();
                 screens.push(("deblocages_pages".into(), State::Unlocks { items: all, t: 20.0, next: menus::AfterUnlock::Victory }));
-                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg)] {
+                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer)] {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }
@@ -467,7 +480,6 @@ impl Game {
                         self.profile.totals.kills = 1234;
                     }
                     self.char_lock = name.starts_with("persos_couleur");
-                    self.legends_on = name.starts_with("classement_palmares_legendes");
                     let device = ctx.input.last_device;
                     if name.starts_with("persos_couleur_souris") {
                         ctx.input.last_device = engine::input::Device::Mouse;

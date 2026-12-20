@@ -2,7 +2,7 @@
 //! (valeurs tirees dans des fourchettes), pour toute la partie. Le prix en rubis verts depend de la
 //! force du tirage, du stage, de la difficulte et de l'heure : tot dans la partie, tout est plus cher.
 use crate::lang::Lang;
-use crate::menus::{stat_text, OfferInfo};
+use crate::menus::OfferInfo;
 use crate::visuals::Vis;
 use sim::defs::Stat;
 use sim::rng::Rng;
@@ -97,8 +97,9 @@ pub fn effects(p: &Potion) -> Vec<(Stat, f32)> {
 
 /// Carte de la potion (achat chez la sorciere).
 pub fn info(vis: &Vis, lang: &Lang, p: &Potion, rupees: u32) -> OfferInfo {
-    let bonus: Vec<String> = p.bonus.iter().map(|&(s, v)| crate::hud::hl_new(&stat_text(lang, s, v))).collect();
-    let desc = format!("{}  {} {}", bonus.join(", "), lang.get("ui.witch.malus"), stat_text(lang, p.malus.0, p.malus.1));
+    // 1.4.1 : bonus dans la couleur de leur caracteristique, malus en rouge (c'est un defaut)
+    let bonus: Vec<String> = p.bonus.iter().map(|&(s, v)| crate::meta::stat_fx(lang, s, v)).collect();
+    let desc = format!("{}  {} {}", bonus.join(", "), lang.get("ui.witch.malus"), crate::meta::stat_fx(lang, p.malus.0, p.malus.1));
     let tag = if rupees >= p.price { lang.get("ui.witch.price") } else { lang.get("ui.witch.too_poor") };
     OfferInfo {
         icon: vis.potions[p.color],

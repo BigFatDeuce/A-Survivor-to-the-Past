@@ -36,6 +36,8 @@ const STEP: Vec2 = Vec2::new(36.0, 44.0);
 const MARGIN: f32 = 20.0;
 const HEADER: f32 = 30.0;
 const ENTRANCE: f32 = 56.0;
+/// Bandeau du bas (nom du socle, aide).
+const BANNER: f32 = 42.0;
 /// Fond de la salle : fontaine de la Grande Fee.
 const FOUNTAIN: f32 = 96.0;
 const POOL: Vec2 = Vec2::new(84.0, 26.0);
@@ -94,6 +96,8 @@ pub struct Room {
     pub dash: f32,
     pub dash_cd: f32,
     dash_dir: Vec2,
+    /// Attaque tenue a l'image precedente (une fiche par appui).
+    pub attack_held: bool,
 }
 
 /// Ailes de l'entree vers le fond : la Collection, puis un univers de personnages par aile (ceux qui en ont).
@@ -143,7 +147,7 @@ impl Room {
             wings,
             chars: shown,
             size,
-            link: Vec2::new(size.x * 0.5, size.y - 16.0),
+            link: Vec2::new(size.x * 0.5, size.y - 28.0),
             face: 1,
             walk: 0.0,
             moving: false,
@@ -151,6 +155,7 @@ impl Room {
             dash: 0.0,
             dash_cd: 0.0,
             dash_dir: Vec2::ZERO,
+            attack_held: false,
         };
         if wing > 0 {
             let kind = kinds(content).get(wing).copied();
@@ -229,8 +234,17 @@ impl Room {
     }
 
     pub fn camera(&self, view: Vec2) -> Vec2 {
-        let axis = |l: f32, room: f32, v: f32| if room <= v { (room - v) * 0.5 } else { (l - v * 0.5).clamp(0.0, room - v) };
-        Vec2::new(axis(self.link.x, self.size.x, view.x), axis(self.link.y - 12.0, self.size.y, view.y)).round()
+        let axis = |l: f32, room: f32, v: f32| {
+            if room <= v {
+                (room - v) * 0.5
+            } else {
+                (l - v * 0.5).clamp(0.0, room - v)
+            }
+        };
+        // 1.4.1 : le bas de la salle (l'entree, ou Link arrive) au-dessus du bandeau, pas dessous
+        let vy = view.y - BANNER;
+        let y = if self.size.y <= vy { (self.size.y - vy) * 0.5 } else { (self.link.y - 12.0 - vy * 0.5).clamp(0.0, self.size.y - vy) };
+        Vec2::new(axis(self.link.x, self.size.x, view.x), y).round()
     }
 }
 
@@ -589,7 +603,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
         Some(e) => label(content, meta, p, lang, room, e),
         None => (lang.get("ui.gallery").to_string(), lang.get("ui.gallery_hint").to_string()),
     };
-    let h = 42.0;
+    let h = BANNER;
     // le bandeau couvre la salle (verification des ecrans : ce qui passe dessous est cache)
     list.probe_layer();
     list.rect(white, Vec2::new(0.0, view.y - h), Vec2::new(view.x, h), [0.02, 0.01, 0.05, 0.85]);

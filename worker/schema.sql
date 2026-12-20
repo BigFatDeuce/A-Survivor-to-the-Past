@@ -34,7 +34,9 @@ CREATE TABLE IF NOT EXISTS scores (
   parts TEXT,
   -- 1.3.2 : 1 si la partie battait, a son envoi, toutes celles du meme stage et nombre de joueurs (records du
   -- monde de l'ecran titre) ; base existante : worker/migrations/0132_records.sql
-  record INTEGER NOT NULL DEFAULT 0
+  record INTEGER NOT NULL DEFAULT 0,
+  -- 1.4.1 : 1 quand le replay redonne le score (NULL : pas encore verifiee) ; migrations/0141_verify.sql
+  verified INTEGER
 );
 CREATE INDEX IF NOT EXISTS scores_board ON scores (map, version, score DESC);
 CREATE INDEX IF NOT EXISTS scores_players ON scores (map, version, players, score DESC);
@@ -97,9 +99,15 @@ CREATE TABLE IF NOT EXISTS daily (
   -- 1.2.3 : chutes de la partie ; base existante : migrations/0123_falls.sql
   falls INTEGER,
   parts TEXT,
+  verified INTEGER,
+  -- 1.4.1 : version du jeu de la partie (verification par replay)
+  version TEXT,
   PRIMARY KEY (day, key_hash)
 );
+-- 1.4.1 : parties dont le replay ne redonne pas le score, sorties de leur classement (worker/verify.js)
+CREATE TABLE IF NOT EXISTS rejected (id INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, row TEXT NOT NULL, got INTEGER, created INTEGER NOT NULL);
 -- 1.2.1 : replays des parties classees (texte du jeu, 400 Ko au plus) ; base existante : migrations/0121_build.sql
+-- 1.4.1 : data en BLOB gzip (worker/replays.js) ; texte pour les plus anciens
 CREATE TABLE IF NOT EXISTS replays (id TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, score DESC, created ASC);
 CREATE INDEX IF NOT EXISTS daily_key ON daily (key_hash, claimed);

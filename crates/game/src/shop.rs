@@ -366,7 +366,11 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     tint: Some(c),
                     ..Default::default()
                 });
-                details.push(lang.get(&format!("difficulty.{}.desc", d.id)).to_string());
+                // 1.4.1 : points des boss et de la victoire de cette difficulte (Heros : sans Sceau, puis par Sceau)
+                let (bp, vp) = crate::profile::boss_bonus(k, 0);
+                let pts = lang.get("ui.boss_points").replace("{b}", &crate::scores::fmt_score(bp)).replace("{v}", &crate::scores::fmt_score(vp));
+                let seals = if k + 1 == meta.difficulties.len() { format!("\n{}", lang.get("ui.boss_points_seals")) } else { String::new() };
+                details.push(format!("{}\n{pts}{seals}", lang.get(&format!("difficulty.{}.desc", d.id))));
             }
             for s in &meta.seals {
                 let on = p.seals.contains(&s.id);
@@ -562,6 +566,12 @@ pub fn grid(meta: &Meta, p: &Profile, lang: &Lang, atlas: &Atlas, tab: usize) ->
                 "{}\n{}",
                 lang.get("ui.bank_mult").replace("{m}", &format!("{:.2}", meta.bank_mult(p))),
                 lang.get("ui.score_mult").replace("{m}", &format!("{:.2}", meta.score_mult(p)))
+            );
+            // 1.4.1 : points des boss et de la victoire avec la difficulte et les Sceaux choisis
+            let (bp, vp) = crate::profile::boss_bonus(p.difficulty, meta.seal_count(p));
+            let head = format!(
+                "{head}   {}",
+                lang.get("ui.boss_points_short").replace("{b}", &crate::scores::fmt_score(bp)).replace("{v}", &crate::scores::fmt_score(vp))
             );
             // sceaux sur deux lignes : des cartes assez larges pour leur nom
             let half = meta.seals.len().div_ceil(2);

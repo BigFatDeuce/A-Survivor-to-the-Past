@@ -23,56 +23,57 @@
 // pas de console derriere la fenetre en version publiee
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod arrival;
+#[cfg(test)]
+mod balance;
+mod bossvis;
 mod buildview;
 mod card;
+mod chance_roll;
 mod changelog;
-mod coop;
-mod daily_intro;
 mod chars;
-mod gallery;
+mod clipboard;
 mod content;
 mod controls;
+mod coop;
+mod daily_intro;
+mod dailyparty;
 mod director;
 mod ending;
-mod offering;
-mod arrival;
-mod merchant;
-mod chance_roll;
 mod fairy_tip;
-mod dailyparty;
 mod figbuy;
 mod fortune;
+mod gallery;
 mod game;
-mod clipboard;
 mod hub;
 mod hud;
 mod juice;
 mod lang;
 mod menus;
+mod merchant;
 mod meta;
+mod offering;
 mod online;
 mod players;
 mod profile;
 mod records;
-mod scores;
 mod replay;
 mod replayui;
 mod reward;
+mod scores;
 mod settings;
 mod shop;
-#[cfg(test)]
-mod balance;
-mod bossvis;
 #[cfg(test)]
 mod soak;
 mod stages;
 mod storage;
-mod touch;
-mod weather;
 mod title;
+mod touch;
 mod trinexx;
 mod trophies;
 mod uicheck;
+mod weather;
+mod worldboard;
 // version web : rien a mettre a jour (le site sert la derniere version) ; Android : la nouvelle version est
 // signalee, son APK s'ouvre dans le navigateur
 #[cfg_attr(target_arch = "wasm32", path = "update_web.rs")]
@@ -91,6 +92,8 @@ fn default_options() -> game::Options {
     game::Options {
         bench: None,
         god: false,
+        boss_hp: None,
+        spawn: None,
         hits: false,
         demo: false,
         cinematic: false,
@@ -110,6 +113,8 @@ fn default_options() -> game::Options {
         scripted: false,
         replay_out: None,
         replay_in: None,
+        verify: false,
+        verify_rules: None,
     }
 }
 
@@ -139,9 +144,12 @@ fn crash_report(root: &Path) {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         default(info);
-        let msg = format!("A Survivor to the Past v{}
+        let msg = format!(
+            "A Survivor to the Past v{}
 {info}
-", env!("CARGO_PKG_VERSION"));
+",
+            env!("CARGO_PKG_VERSION")
+        );
         let _ = std::fs::write(root.join("crash.log"), &msg);
         message_box(&format!(
             "The game crashed. Details: crash.log
@@ -156,10 +164,7 @@ Discord: About / À propos"
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn main() {
-    env_logger::Builder::from_env(
-        env_logger::Env::default().default_filter_or("info,wgpu_core=warn,wgpu_hal=warn,naga=warn,symphonia=warn"),
-    )
-    .init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info,wgpu_core=warn,wgpu_hal=warn,naga=warn,symphonia=warn")).init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     // installateur de mise a jour (lance par l'ancienne version, depuis `.update/new/`)
     if args.first().map(String::as_str) == Some("--apply-update") {
@@ -212,6 +217,14 @@ fn main() {
                 i += 1;
             }
             "--god" => opts.god = true,
+            "--spawn" => {
+                opts.spawn = Some(num(args.get(i + 1)));
+                i += 1;
+            }
+            "--boss-hp" => {
+                opts.boss_hp = Some(num(args.get(i + 1)));
+                i += 1;
+            }
             "--hits" => opts.hits = true,
             "--bench" => {
                 opts.bench = Some(num(args.get(i + 1)) as u32);
@@ -243,6 +256,17 @@ fn main() {
             // essais des replays : --replay-out <fichier> <pas>, --replay-in <fichier>
             "--replay-out" => {
                 opts.replay_out = args.get(i + 1).map(|p| (std::path::PathBuf::from(p), num(args.get(i + 2)) as u64));
+                i += 2;
+            }
+            // 1.4.1 : verificateur des scores (sans fenetre) : --verify <fichier>
+            "--verify" => {
+                opts.replay_in = args.get(i + 1).map(std::path::PathBuf::from);
+                opts.verify = true;
+                i += 1;
+            }
+            "--rules" => {
+                let seals = args.get(i + 2).map_or(Vec::new(), |s| s.split(',').filter(|x| !x.is_empty()).map(String::from).collect());
+                opts.verify_rules = Some((num(args.get(i + 1)) as usize, seals));
                 i += 2;
             }
             "--replay-in" => {
@@ -308,16 +332,17 @@ fn main() {
                 i += 1;
             }
             "--aspect" => {
-                cfg.aspect = if args.get(i + 1).is_some_and(|s| s == "4:3") {
-                    engine::gfx::Aspect::Classic
-                } else {
-                    engine::gfx::Aspect::Wide
-                };
+                cfg.aspect = if args.get(i + 1).is_some_and(|s| s == "4:3") { engine::gfx::Aspect::Classic } else { engine::gfx::Aspect::Wide };
                 i += 1;
             }
             other => log::warn!("option inconnue : {other}"),
         }
         i += 1;
+    }
+    if opts.verify {
+        // verificateur : sans fenetre ; 2 h de jeu au plus
+        engine::app::run_headless(60 * 60 * 120, move |ctx| game::Game::new(ctx, opts));
+        return;
     }
     engine::app::run(cfg, move |ctx| game::Game::new(ctx, opts));
 }

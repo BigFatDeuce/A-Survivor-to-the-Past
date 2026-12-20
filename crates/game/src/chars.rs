@@ -443,8 +443,37 @@ pub struct GridLayout {
     pub scale: f32,
 }
 
-// sous le titre et le choix de l'univers
-const GRID_TOP: f32 = 54.0;
+// sous le titre et les onglets des univers
+const GRID_TOP: f32 = TABS_Y + TABS_H + 8.0;
+/// 1.4.1 : onglets des univers (nom, puis personnages debloques), sur toute la largeur sous le titre.
+const TABS_Y: f32 = 37.0;
+const TABS_H: f32 = 34.0;
+
+/// Nom de chaque page (univers, puis Avis de recherche).
+pub fn page_names(lang: &Lang) -> Vec<String> {
+    GROUPS.iter().map(|g| lang.get(&format!("group.{g}")).to_string()).chain([lang.get("ui.wanted").to_string()]).collect()
+}
+
+/// Onglets des univers : largeur selon le nom (la place en plus partagee), sinon tous egaux.
+pub fn tab_rects(font: &assetkit::meta::Font, lang: &Lang, view: Vec2) -> Vec<(Vec2, Vec2)> {
+    let (m, gap) = (14.0, 4.0);
+    let names = page_names(lang);
+    let avail = view.x - 2.0 * m - gap * (names.len() - 1) as f32;
+    let mut w: Vec<f32> = names.iter().map(|s| font.measure(s).max(font.measure("99/99")) as f32 + 12.0).collect();
+    let used: f32 = w.iter().sum();
+    let extra = (avail - used) / names.len() as f32;
+    for x in w.iter_mut() {
+        *x = if extra >= 0.0 { *x + extra } else { avail / names.len() as f32 };
+    }
+    let mut x = m;
+    w.iter()
+        .map(|&w| {
+            let r = (Vec2::new(x.round(), TABS_Y), Vec2::new((x + w).round() - x.round(), TABS_H));
+            x += w + gap;
+            r
+        })
+        .collect()
+}
 
 /// `top` : premiere ligne visible (voir `follow`).
 pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
@@ -482,8 +511,8 @@ pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
     let bw = used.clamp(100.0, 160.0).min(gw - crate::hub::SEARCH_W - 6.0);
     // a droite : le bouton Rechercher (hub::search_button)
     let back = (Vec2::new((m + (gw - bw - crate::hub::SEARCH_W - 6.0) * 0.5).round(), by), Vec2::new(bw, 20.0));
-    let tw = used.max(160.0).min(gw); // pas de clamp : gw < 160 dans une fenetre tres etroite
-    let tabs = (Vec2::new((m + (gw - tw) * 0.5).round(), GRID_TOP - 18.0), Vec2::new(tw, 15.0));
+    // toute la rangee des onglets (recherche : une seule barre)
+    let tabs = (Vec2::new(m, TABS_Y), Vec2::new(view.x - 2.0 * m, TABS_H));
     let px = m + gw + 10.0;
     let panel = (Vec2::new(px, GRID_TOP - 6.0), Vec2::new(view.x - px - m, view.y - GRID_TOP - 4.0));
     GridLayout { cells, first, back, tabs, panel, cols, fit, scale }
@@ -520,7 +549,15 @@ fn grid_bar(l: &GridLayout) -> Option<(f32, f32, f32)> {
 /// de la premiere : `n + 1`, gauche / droite y changent de page) ; souris : survol et clic.
 /// `top` : premiere ligne visible (molette : la grille defile d'une ligne, le choix avec elle).
 /// Rend (case choisie, curseur deplace, changement de page -1 / 0 / 1).
-pub fn input_select(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, top: &mut usize) -> (Option<usize>, bool, i32) {
+/// `page`, `tab_rects` : univers montre et ses onglets (clic : cet univers).
+pub fn input_select(
+    nav: &NavIn,
+    view: Vec2,
+    n: usize,
+    sel: &mut usize,
+    top: &mut usize,
+    (page, tab_rects): (usize, &[(Vec2, Vec2)]),
+) -> (Option<usize>, bool, i32) {
     *top = follow(view, n, *sel, *top);
     let cols = grid_layout(view, n, *top).cols;
     let before = *sel;
@@ -534,6 +571,7 @@ pub fn input_select(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, top: &mu
         return (None, *sel != before, 0);
     }
     let (back, tabs) = (n, n + 1);
+    let cur = page;
     let mut page = 0;
     if *sel == tabs {
         page = nav.right as i32 - nav.left as i32;
@@ -585,7 +623,10 @@ pub fn input_select(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, top: &mu
     if nav.click {
         if let Some(&(k, r)) = rects.iter().find(|(_, r)| inside(nav.mouse, *r)) {
             if k == tabs {
-                page = if nav.mouse.x < r.0.x + r.1.x * 0.5 { -1 } else { 1 };
+                match tab_rects.iter().position(|t| inside(nav.mouse, *t)) {
+                    Some(t) => page = t as i32 - cur as i32,
+                    None => page = if nav.mouse.x < r.0.x + r.1.x * 0.5 { -1 } else { 1 },
+                }
             } else {
                 pick = Some(k);
             }
@@ -670,10 +711,87 @@ fn arrow(list: &mut DrawList, white: &assetkit::meta::Frame, tip: Vec2, dir: f32
     }
 }
 
+/// 1.4.1 : onglets des univers : nom et personnages debloques ; l'onglet ouvert en dore, les touches
+/// pour changer d'univers aux deux bouts de la ligne du titre.
 #[allow(clippy::too_many_arguments)]
+fn draw_tabs(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, profile: &Profile, page: usize, focus: bool, keys: Option<(String, String)>) {
+    let atlas = &ctx.atlas;
+    let (white, main) = (&atlas.white, atlas.font("main"));
+    let mouse = (ctx.input.last_device == engine::input::Device::Mouse && ctx.input.mouse_inside).then(|| ctx.mouse_ui());
+    let names = page_names(lang);
+    let rects = tab_rects(main, lang, ctx.view);
+    for (k, (&(p, s), name)) in rects.iter().zip(&names).enumerate() {
+        let on = k == page;
+        let hot = !on && mouse.is_some_and(|m| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y);
+        list.rect(white, p, s, with_alpha(BACK, if on || hot { 0.95 } else { 0.7 }));
+        if on && focus {
+            crate::hub::focus_frame(list, ctx, p, s);
+        } else if on {
+            frame_rect(list, white, p, s, with_alpha(GOLD, 0.9));
+        } else if hot {
+            list.rect(white, p, s, [1.0, 1.0, 1.0, 0.08]);
+            frame_rect(list, white, p, s, with_alpha(SOFT, 0.7));
+        }
+        list.probe_panel(p, s, "univers");
+        let ids = page_roster(content, k);
+        let open = ids.iter().filter(|id| unlocked(content, &content.characters[*id], profile)).count();
+        // coupe a la lettre (le japonais n'a pas d'espaces ou couper)
+        let shown = crate::worldboard::clip(main, name, s.x - 6.0);
+        let cx = p.x + s.x * 0.5;
+        text(
+            list,
+            main,
+            &shown,
+            Vec2::new(cx, p.y + 1.0),
+            1.0,
+            if on {
+                GOLD
+            } else if hot {
+                WHITE
+            } else {
+                SOFT
+            },
+            Align::Center,
+        );
+        text(
+            list,
+            main,
+            &format!("{open}/{}", ids.len()),
+            Vec2::new(cx, p.y + 1.0 + crate::hud::LINE - 2.0),
+            1.0,
+            if on { WHITE } else { DIMMED },
+            Align::Center,
+        );
+    }
+    if let (Some((prev, next)), Some(&(p0, _)), Some(&(pl, sl))) = (keys, rects.first(), rects.last()) {
+        // fleche dessinee puis la touche, au milieu de la hauteur du titre
+        let y = 17.0;
+        let mid = crate::hud::mid_y(main, y, 0.0, 1.0);
+        arrow(list, white, Vec2::new(p0.x + 2.0, y), -1.0, SOFT);
+        text(list, main, &prev, Vec2::new(p0.x + 9.0, mid), 1.0, SOFT, Align::Left);
+        let x1 = pl.x + sl.x;
+        arrow(list, white, Vec2::new(x1 - 2.0, y), 1.0, SOFT);
+        text(list, main, &next, Vec2::new(x1 - 9.0, mid), 1.0, SOFT, Align::Right);
+    }
+}
+
 /// `browse` : couleur regardee du personnage selectionne (pas encore achetee : grisee, avec son prix).
 /// `top` : premiere ligne visible de la grille ; `lock` : personnage valide, choix de sa couleur.
-pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta: &crate::meta::Meta, profile: &Profile, (page, sel, top, lock): (usize, usize, usize, bool), (t, since): (f32, f32), browse: Option<usize>, query: &str) {
+/// `keys` : touches univers precedent / suivant de l'appareil utilise (rien au tactile).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_select(
+    list: &mut DrawList,
+    ctx: &Ctx,
+    lang: &Lang,
+    content: &Content,
+    meta: &crate::meta::Meta,
+    profile: &Profile,
+    (page, sel, top, lock): (usize, usize, usize, bool),
+    (t, since): (f32, f32),
+    browse: Option<usize>,
+    query: &str,
+    keys: Option<(String, String)>,
+) {
     let ids = &visible(content, lang, page, query);
     let view = ctx.view;
     let atlas = &ctx.atlas;
@@ -689,26 +807,22 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
         crate::hub::scrollbar(list, white, x, top, h, l.first / l.cols, l.fit, ids.len().div_ceil(l.cols));
     }
     let rt = ctx.real_time as f32;
-    // univers : fleches aux deux bouts, nom et personnages debloques de la page
-    let (tp, ts) = l.tabs;
     let on = sel == ids.len() + 1;
-    list.rect(white, tp, ts, with_alpha(BACK, if on { 0.95 } else { 0.8 }));
-    frame_rect(list, white, tp, ts, with_alpha(GOLD, if on { 0.0 } else { 0.35 }));
-    if on {
-        crate::hub::focus_frame(list, ctx, tp, ts);
-    }
-    list.probe_panel(tp, ts, "univers");
-    let mid = (tp.y + ts.y * 0.5).floor();
-    arrow(list, white, Vec2::new(tp.x + 5.0, mid), -1.0, if on { GOLD } else { SOFT });
-    arrow(list, white, Vec2::new(tp.x + ts.x - 5.0, mid), 1.0, if on { GOLD } else { SOFT });
-    let open_n = ids.iter().filter(|id| unlocked(content, &content.characters[*id], profile)).count();
-    let label = if query.is_empty() {
-        let group = GROUPS.get(page).map_or("ui.wanted".to_string(), |g| format!("group.{g}"));
-        format!("{} ({open_n}/{})", lang.get(&group), ids.len())
+    if query.is_empty() {
+        draw_tabs(list, ctx, lang, content, profile, page, on, keys);
     } else {
-        format!("{} : {query} ({open_n}/{})", lang.get("ui.search"), ids.len())
-    };
-    text(list, main, &label, Vec2::new(tp.x + ts.x * 0.5, crate::hud::mid_y(main, tp.y, ts.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+        // recherche : une seule barre (nom cherche, personnages debloques parmi les trouves)
+        let (tp, ts) = l.tabs;
+        list.rect(white, tp, ts, with_alpha(BACK, if on { 0.95 } else { 0.8 }));
+        frame_rect(list, white, tp, ts, with_alpha(GOLD, if on { 0.0 } else { 0.35 }));
+        if on {
+            crate::hub::focus_frame(list, ctx, tp, ts);
+        }
+        list.probe_panel(tp, ts, "univers");
+        let open_n = ids.iter().filter(|id| unlocked(content, &content.characters[*id], profile)).count();
+        let label = format!("{} : {query} ({open_n}/{})", lang.get("ui.search"), ids.len());
+        text(list, main, &label, Vec2::new(tp.x + ts.x * 0.5, crate::hud::mid_y(main, tp.y, ts.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+    }
     // grille : chaque personnage de face ; celui sous le curseur marche
     for (j, &(p, s)) in l.cells.iter().enumerate() {
         let k = l.first + j;
@@ -953,9 +1067,9 @@ pub fn draw_select(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conten
         .stats
         .iter()
         .map(|&(s, v)| {
-            // vert pour les avantages, rouge pour les defauts
+            // vert pour les avantages, rouge des malus (le meme partout, 1.4.1) pour les defauts
             let good = crate::meta::stat_good(s, v);
-            (menus::stat_text(lang, s, v), if good { rgb(150, 230, 150) } else { rgb(240, 130, 120) })
+            (menus::stat_text(lang, s, v), if good { rgb(150, 230, 150) } else { crate::hud::MALUS })
         })
         .collect();
     let half = ((w - 8.0) * 0.5).floor();
@@ -1003,15 +1117,15 @@ mod tests {
         let (p, s) = l.cells[low];
         let (mut sel, mut top) = (0, 0);
         let nav = NavIn { hover: Some(p + s * 0.5), mouse: p + s * 0.5, ..Default::default() };
-        input_select(&nav, view, n, &mut sel, &mut top);
+        input_select(&nav, view, n, &mut sel, &mut top, (0, &[]));
         assert_eq!((sel, top), (low, 0));
         // fleche bas : une ligne plus bas, la grille suit d'une ligne
         let nav = NavIn { down: true, ..Default::default() };
-        input_select(&nav, view, n, &mut sel, &mut top);
+        input_select(&nav, view, n, &mut sel, &mut top, (0, &[]));
         assert_eq!((sel, top), (low + l.cols, 1));
         // molette : la grille et le choix descendent ensemble
         let nav = NavIn { wheel: 1, ..Default::default() };
-        input_select(&nav, view, n, &mut sel, &mut top);
+        input_select(&nav, view, n, &mut sel, &mut top, (0, &[]));
         assert_eq!((sel, top), (low + 2 * l.cols, 2));
     }
     use sim::{Event, World};
@@ -1212,6 +1326,90 @@ mod tests {
         assert!(!(0..w.pickups.len()).any(|i| w.pickups.kind[i].is_rupee()), "rubis ramasses avant la porte");
     }
 
+    /// 1.4.1 : les fleches detruisent les tirs ennemis, mais plus ceux des boss.
+    #[test]
+    fn arrows_spare_boss_shots() {
+        let c = content();
+        let bow = c.weapon_index("bow").unwrap();
+        let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+        w.spawning = false;
+        w.player.god = true;
+        w.weapons.clear();
+        w.add_weapon(bow);
+        w.recompute_stats();
+        w.spawn_enemy(0, w.player.pos + engine::Vec2::new(120.0, 0.0));
+        // une fleche deja loin du heros (les tirs poses dessus ne doivent pas le toucher)
+        let far = |w: &World| w.projectiles.iter().find(|p| p.weapon == bow && (p.pos - w.player.pos).length() > 50.0).copied();
+        for _ in 0..600 {
+            if far(&w).is_some() {
+                break;
+            }
+            w.tick(&sim::PlayerInput::default());
+        }
+        let arrow = far(&w).expect("une fleche tiree");
+        // deux tirs immobiles sur la fleche, reconnus a leurs degats
+        for (boss, damage) in [(false, 1111.0), (true, 2222.0)] {
+            let pos = arrow.pos + arrow.vel * sim::DT;
+            w.shots.push(sim::arsenal::EnemyShot { pos, prev: pos, damage, radius: 4.0, life: 4.0, boss, ..Default::default() });
+        }
+        w.tick(&sim::PlayerInput::default());
+        assert!(!w.shots.iter().any(|s| s.damage == 1111.0), "tir ordinaire detruit");
+        assert!(w.shots.iter().any(|s| s.damage == 2222.0), "tir de boss epargne");
+    }
+
+    /// 1.4.1 : le souffle de la Bob-omb epargne le Boo (il faut le vaincre pour recuperer les rubis).
+    #[test]
+    fn bomb_spares_boo() {
+        let c = content();
+        let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+        w.spawning = false;
+        let boo = w.thief_kind.expect("voleur");
+        let at = w.player.pos;
+        let b = w.spawn_enemy(boo, at + engine::Vec2::new(60.0, 0.0));
+        let foe = w.spawn_enemy(c.enemy_index("popo").unwrap(), at + engine::Vec2::new(-60.0, 0.0));
+        w.screen_clear(at);
+        assert!(w.horde.hp[b] > 0.0, "le Boo survit");
+        assert!(w.horde.hp[foe] <= 0.0, "les autres meurent");
+    }
+
+    /// 1.4.1 : le boss de fin de stage avance plus vite (rules.ron final_boss_speed) ; regles 1.4.0 : non.
+    #[test]
+    fn final_boss_is_faster() {
+        let c = content();
+        let walk = |rules_141: bool| {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+            w.set_rules_141(rules_141);
+            w.player.god = true;
+            w.weapons.clear();
+            w.recompute_stats();
+            w.time = w.map.final_boss.as_ref().unwrap().at - 0.05;
+            for _ in 0..30 {
+                if w.final_uid.is_some() {
+                    break;
+                }
+                w.tick(&sim::PlayerInput::default());
+            }
+            let uid = w.final_uid.expect("boss de fin apparu");
+            // seul face au joueur : la horde ne le gene pas
+            w.spawning = false;
+            for j in 0..w.horde.len() {
+                if w.horde.uid[j] != uid {
+                    w.horde.hp[j] = 0.0;
+                }
+            }
+            let at = |w: &World| (0..w.horde.len()).find(|&j| w.horde.uid[j] == uid).map(|j| w.horde.pos[j]).unwrap();
+            let p0 = at(&w);
+            for _ in 0..30 {
+                w.tick(&sim::PlayerInput::default());
+            }
+            (at(&w) - p0).length()
+        };
+        let (old, new) = (walk(false), walk(true));
+        assert!(old > 1.0, "le boss avance ({old})");
+        let r = new / old;
+        assert!((r - c.rules.final_boss_speed).abs() < 0.05, "rapport {r}");
+    }
+
     #[test]
     fn star_makes_invincible_and_hurts_on_contact() {
         let c = content();
@@ -1263,6 +1461,49 @@ mod tests {
         assert_eq!(cleared, Some(21));
         assert!(w.horde.hp[b] > 0.0, "le boss survit");
         assert!(w.horde.hp[far] <= 0.0, "hors de l'ecran : souffle aussi");
+    }
+
+    #[test]
+    fn boss_cc_immunity_and_damage_windows() {
+        // 1.4.1 : un boss controle ne peut plus l'etre avant la fin de son immunite ; il prend plus de
+        // degats pendant le controle, moins en dehors. Regles 1.4.0 (replays) : controle en boucle, degats nets.
+        for rules in [true, false] {
+            let mut w = World::new(content(), "link", "hyrule_field", 7);
+            w.player.god = true;
+            w.spawning = false;
+            w.set_rules_141(rules);
+            let kind = (0..w.content.enemies.len()).find(|&k| w.content.enemies[k].boss).unwrap() as u16;
+            let at = w.player.pos + engine::Vec2::new(150.0, 0.0);
+            let i = w.spawn_enemy(kind, at);
+            let hp = w.horde.hp[i];
+            w.damage_enemy(i, 100.0, false, engine::Vec2::ZERO, 0.0, u16::MAX);
+            let free = hp - w.horde.hp[i];
+            w.apply_status(i, sim::defs::StatusDef::Stun { time: 2.0 });
+            assert!(w.horde.held(i));
+            let hp = w.horde.hp[i];
+            w.damage_enemy(i, 100.0, false, engine::Vec2::ZERO, 0.0, u16::MAX);
+            let held = hp - w.horde.hp[i];
+            if rules {
+                assert!((free - 100.0 * World::BOSS_FREE_DAMAGE).abs() < 0.01, "{free}");
+                assert!((held - 100.0 * World::BOSS_HELD_DAMAGE).abs() < 0.01, "{held}");
+            } else {
+                assert!((free - 100.0).abs() < 0.01 && (held - 100.0).abs() < 0.01, "{free} {held}");
+            }
+            // le controle finit (0,5 s chez un boss) ; une seconde plus tard, un nouveau gel ne prend que sans immunite
+            for _ in 0..90 {
+                w.tick(&sim::PlayerInput::default());
+            }
+            assert!(!w.horde.held(i));
+            w.apply_status(i, sim::defs::StatusDef::Freeze { time: 2.0 });
+            assert_eq!(w.horde.held(i), !rules);
+            if rules {
+                for _ in 0..(60.0 * World::BOSS_CC_IMMUNE) as usize {
+                    w.tick(&sim::PlayerInput::default());
+                }
+                w.apply_status(i, sim::defs::StatusDef::Freeze { time: 2.0 });
+                assert!(w.horde.held(i), "immunite finie : le gel reprend");
+            }
+        }
     }
 
     #[test]
@@ -1743,7 +1984,7 @@ mod tests {
         let at = pp + Vec2::new(70.0, -6.0);
         w.shots.push(EnemyShot {
             pos: at, prev: at, vel: Vec2::new(-20.0, 0.0), damage: 10.0, radius: 4.0, life: 4.0, age: 0.0, sprite: 0,
-            lob: false, z: 0.0, flight: 0.0, start: at, target: at, dead: false,
+            lob: false, z: 0.0, flight: 0.0, start: at, target: at, dead: false, ..Default::default()
         });
         let mut parried = false;
         for _ in 0..90 {

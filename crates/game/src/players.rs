@@ -97,7 +97,7 @@ pub fn layout(view: Vec2) -> Layout {
     let by = view.y - 28.0;
     let delete = (Vec2::new((view.x * 0.5 - bw - 6.0).round(), by), Vec2::new(bw, 20.0));
     let back = (Vec2::new((view.x * 0.5 + 6.0).round(), by), Vec2::new(bw, 20.0));
-    Layout { title_y: (y0 - 30.0).max(6.0), cards, hint_y, delete, back }
+    Layout { title_y: (y0 - 34.0).max(3.0), cards, hint_y, delete, back }
 }
 
 /// Zones des fleches de changement d'avatar sur une carte.
@@ -334,7 +334,7 @@ pub fn name_layout(view: Vec2) -> NameLayout {
     let bw = 96.0;
     let erase = (Vec2::new((view.x * 0.5 - bw - 4.0).round(), by), Vec2::new(bw, 20.0));
     let done = (Vec2::new((view.x * 0.5 + 4.0).round(), by), Vec2::new(bw, 20.0));
-    NameLayout { title_y: top + 4.0, field, cells, erase, done, hint_y: by + 30.0 }
+    NameLayout { title_y: (top - 2.0).max(3.0), field, cells, erase, done, hint_y: by + 30.0 }
 }
 
 pub enum NameAction {

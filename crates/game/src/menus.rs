@@ -185,8 +185,6 @@ impl Nav {
 /// Listes qui defilent (une seule de chaque sorte a l'ecran a la fois).
 #[derive(Clone, Copy)]
 pub enum List {
-    /// Choix du personnage et du stage.
-    Select = 0,
     /// Ecrans du hub (boutique, reliques, bestiaire, parties, classements...).
     Hub = 1,
     /// Grille des portraits (1.3.3), en rangees.
@@ -1695,6 +1693,39 @@ pub fn draw_items(list: &mut DrawList, ctx: &Ctx, items: &[(String, bool)], sel:
             text(list, main, "▶", Vec2::new(((view.x - w) * 0.5 - 14.0).round(), y), 1.0, c, Align::Left);
         }
     }
+}
+
+/// 1.4.1 : boite « vraiment quitter ? » (Recommencer : `item` 2, Ecran titre : 3) ; choix 0 : non, 1 : oui.
+fn quit_ask_box(view: Vec2) -> (Vec2, Vec2) {
+    let s = Vec2::new(300.0, 96.0);
+    (((view - s) * 0.5).round(), s)
+}
+
+fn quit_ask_y(view: Vec2, k: usize) -> f32 {
+    let (p, _) = quit_ask_box(view);
+    p.y + 46.0 + k as f32 * 22.0
+}
+
+pub fn input_quit_ask(nav: &NavIn, view: Vec2, sel: &mut usize) -> (Option<usize>, bool) {
+    input_menu(nav, view, 2, sel, |k| quit_ask_y(view, k), 200.0)
+}
+
+pub fn draw_quit_ask(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, item: usize, sel: usize) {
+    let view = ctx.view;
+    let (white, main) = (&ctx.atlas.white, ctx.atlas.font("main"));
+    // seul le titre de la pause : ses lignes passeraient par-dessus la boite (le texte est dessine apres)
+    dim(list, vis, view, DIM);
+    text(list, main, lang.get("ui.paused"), Vec2::new(view.x * 0.5, (view.y * 0.12).round()), 3.0, WHITE, Align::Center);
+    let (p, s) = quit_ask_box(view);
+    // opaque : le menu de la pause ne doit pas transparaitre
+    list.rect(white, p, s, with_alpha(BACK, 1.0));
+    frame_rect(list, white, p, s, GOLD);
+    let (ask, yes) = if item == 2 { ("ui.quit_ask.restart", "ui.quit_ask.yes_restart") } else { ("ui.quit_ask.title", "ui.quit_ask.yes_title") };
+    for (k, line) in wrap(main, lang.get(ask), s.x - 20.0, 1.0).iter().take(2).enumerate() {
+        text(list, main, line, Vec2::new(view.x * 0.5, p.y + 8.0 + k as f32 * crate::hud::LINE), 1.0, WHITE, Align::Center);
+    }
+    let items = [(lang.get("ui.quit_ask.no").to_string(), true), (lang.get(yes).to_string(), true)];
+    draw_items(list, ctx, &items, sel, |k| quit_ask_y(view, k));
 }
 
 fn pause_y(view: Vec2, k: usize) -> f32 {

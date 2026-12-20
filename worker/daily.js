@@ -13,6 +13,7 @@
 //
 // Base existante : worker/migrations/0111_daily.sql. Aucune donnee personnelle : le pseudo choisi, la
 // partie et l'empreinte SHA-256 de la cle du joueur (cle tiree au hasard par le serveur).
+import { pack } from "./replays.js";
 import { ROSTER } from "./roster.js";
 
 export const DAY = 86400;
@@ -256,16 +257,16 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     // partie moins bonne, inutile, part aussitot)
     const rid = rep ? hex(crypto.getRandomValues(new Uint8Array(8))) : null;
     await db.batch([
-      ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, rep, now)] : []),
+      ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, await pack(rep), now)] : []),
       db
         .prepare(
-          `INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, build, replay, falls, parts) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+          `INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, build, replay, falls, parts, version) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
            ON CONFLICT (day, key_hash) DO UPDATE SET name = excluded.name, score = excluded.score, time = excluded.time,
              kills = excluded.kills, won = excluded.won, created = excluded.created, build = excluded.build, replay = excluded.replay,
-             falls = excluded.falls, parts = excluded.parts
+             falls = excluded.falls, parts = excluded.parts, version = excluded.version, verified = NULL
            WHERE excluded.score > daily.score`
         )
-        .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now, buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s)),
+        .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now, buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s), s.version),
     ]);
     if (s.title > 0) await saveTitle(db, shownName(s), s.title).run();
     const me = await db.prepare(`SELECT score, created, name FROM daily WHERE day = ?1 AND key_hash = ?2`).bind(s.day, kh).first();

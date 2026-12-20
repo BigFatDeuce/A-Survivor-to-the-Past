@@ -141,19 +141,26 @@ import init from './game.js?v={v}';
 
 const T = {
   en: { load: 'Loading...', ready: 'Ready!', play: 'Play', err: 'The game could not start.',
-        note: 'Keyboard, mouse or gamepad. Best on a computer, in Chrome, Edge or Firefox. Your progress is saved in this browser.' },
+        note: 'Keyboard, mouse or gamepad. Best on a computer, in Chrome, Edge or Firefox. Your progress is saved in this browser.',
+        tap: 'On a phone, tap the screen three times in the menus to play in full screen.' },
   fr: { load: 'Chargement...', ready: 'Prêt !', play: 'Jouer', err: "Le jeu n'a pas pu démarrer.",
-        note: 'Clavier, souris ou manette. Idéal sur ordinateur, dans Chrome, Edge ou Firefox. Votre progression est enregistrée dans ce navigateur.' },
+        note: 'Clavier, souris ou manette. Idéal sur ordinateur, dans Chrome, Edge ou Firefox. Votre progression est enregistrée dans ce navigateur.',
+        tap: "Sur téléphone, touchez trois fois l'écran dans les menus pour jouer en plein écran." },
   de: { load: 'Wird geladen...', ready: 'Bereit!', play: 'Spielen', err: 'Das Spiel konnte nicht starten.',
-        note: 'Tastatur, Maus oder Controller. Am besten am Computer, in Chrome, Edge oder Firefox. Dein Fortschritt wird in diesem Browser gespeichert.' },
+        note: 'Tastatur, Maus oder Controller. Am besten am Computer, in Chrome, Edge oder Firefox. Dein Fortschritt wird in diesem Browser gespeichert.',
+        tap: 'Auf dem Handy tippe in den Menüs dreimal auf den Bildschirm, um im Vollbild zu spielen.' },
   es: { load: 'Cargando...', ready: '¡Listo!', play: 'Jugar', err: 'El juego no pudo iniciarse.',
-        note: 'Teclado, ratón o mando. Mejor en ordenador, en Chrome, Edge o Firefox. Tu progreso se guarda en este navegador.' },
+        note: 'Teclado, ratón o mando. Mejor en ordenador, en Chrome, Edge o Firefox. Tu progreso se guarda en este navegador.',
+        tap: 'En el móvil, toca la pantalla tres veces en los menús para jugar a pantalla completa.' },
   it: { load: 'Caricamento...', ready: 'Pronto!', play: 'Gioca', err: 'Il gioco non è riuscito ad avviarsi.',
-        note: 'Tastiera, mouse o controller. Meglio su computer, con Chrome, Edge o Firefox. I progressi sono salvati in questo browser.' },
+        note: 'Tastiera, mouse o controller. Meglio su computer, con Chrome, Edge o Firefox. I progressi sono salvati in questo browser.',
+        tap: 'Sul telefono, tocca tre volte lo schermo nei menu per giocare a schermo intero.' },
   pt: { load: 'Carregando...', ready: 'Pronto!', play: 'Jogar', err: 'O jogo não conseguiu iniciar.',
-        note: 'Teclado, mouse ou controle. Melhor no computador, no Chrome, Edge ou Firefox. Seu progresso fica salvo neste navegador.' },
+        note: 'Teclado, mouse ou controle. Melhor no computador, no Chrome, Edge ou Firefox. Seu progresso fica salvo neste navegador.',
+        tap: 'No celular, toque três vezes na tela nos menus para jogar em tela cheia.' },
   ja: { load: 'よみこみちゅう...', ready: 'じゅんび OK!', play: 'プレイ', err: 'ゲームを はじめられませんでした。',
-        note: 'キーボード、マウス、コントローラー。パソコンの Chrome、Edge、Firefox がおすすめ。しんこうは このブラウザに ほぞんされます。' },
+        note: 'キーボード、マウス、コントローラー。パソコンの Chrome、Edge、Firefox がおすすめ。しんこうは このブラウザに ほぞんされます。',
+        tap: 'スマホでは メニューで がめんを 3かい タップすると フルスクリーンに なります。' },
 };
 const TIPS = {"en": "No Nintendo lawyers approved this game!", "fr": "Aucun avocat de Nintendo n'a approuvé ce jeu !", "de": "Kein Nintendo-Anwalt hat dieses Spiel genehmigt!", "es": "¡Ningún abogado de Nintendo ha aprobado este juego!", "it": "Nessun avvocato di Nintendo ha approvato questo gioco!", "pt": "Nenhum advogado da Nintendo aprovou este jogo!", "ja": "このゲームは 任天堂の べんごしに みとめられていません！"};
 const params = new URLSearchParams(location.search);
@@ -166,6 +173,11 @@ const status = $('status'), fill = $('fill'), start = $('start'), overlay = $('o
 status.textContent = t.load;
 start.textContent = t.play;
 $('note').textContent = t.note;
+// telephone (sauf iPhone, ou Safari refuse le plein ecran) : le triple tape des menus
+const el0 = document.documentElement;
+if (matchMedia('(pointer: coarse)').matches && (el0.requestFullscreen || el0.webkitRequestFullscreen)) {
+  $('note').textContent = t.tap + ' ' + t.note;
+}
 
 function fail(msg) {
   failed = true;
@@ -312,6 +324,23 @@ try {
       await init({ module_or_path: wasm });
       overlay.hidden = true;
       $('game').focus();
+      // telephone : triple tape = plein ecran (le navigateur cache sinon des zones du jeu)
+      let taps = [];
+      document.addEventListener('touchend', () => {
+        // en partie, les doigts tapent sans cesse : seulement depuis les menus
+        if (window.astpPlaying) { taps = []; return; }
+        const now = performance.now();
+        taps = taps.filter((x) => now - x < 600).concat(now);
+        if (taps.length < 3) return;
+        taps = [];
+        const el = document.documentElement;
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        } else {
+          const go = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (go) go.call(el, { navigationUI: 'hide' });
+        }
+      }, { capture: true, passive: true });
     } catch (e) {
       fail(e && e.message ? e.message : e);
     }

@@ -199,7 +199,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
         draw_table(list, main, white, &crate::scores::parts_rows(lang, p, v.kills, v.score), tx, pp.x + ps.x - 14.0, card.0.y + 4.0);
     }
     let Some(b) = &v.build else {
-        for line in wrap(main, lang.get("ui.build_none"), w, 1.0) {
+        // les parties en coop n'ont jamais d'equipement (pas une question de version)
+        let none = if v.character.contains(',') { "ui.build_none_coop" } else { "ui.build_none" };
+        for line in wrap(main, lang.get(none), w, 1.0) {
             text(list, main, &line, Vec2::new(x, y), 1.0, rgb(150, 150, 175), Align::Left);
             y += crate::hud::LINE;
         }

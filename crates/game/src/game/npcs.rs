@@ -13,6 +13,9 @@ const POTION_COLORS: [Color; 3] = [rgb(255, 96, 96), rgb(120, 240, 120), rgb(110
 const DRINK_TIME: f32 = 1.4;
 /// 1.3.0 : place du marchand par rapport au depart : a l'ecran, a quelques pas du heros.
 pub(super) const MERCHANT_AT: Vec2 = Vec2::new(56.0, -22.0);
+/// 1.4.1 : le marchand n'attend au depart qu'une fois le 7e stage (Bois Perdus) gagne, puis sur tous les
+/// stages : avant, un nouveau joueur n'a jamais assez de rubis rouges pour lui. La fee l'annonce alors.
+pub(super) const MERCHANT_STAGE: usize = 6;
 
 impl Game {
     /// Rubis que la partie mettra en banque si elle est gagnee (quitte ou double compris).

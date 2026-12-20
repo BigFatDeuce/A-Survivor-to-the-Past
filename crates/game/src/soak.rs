@@ -22,6 +22,8 @@ pub struct Run {
     pub falls: u32,
     /// 1.4.0 : secondes entre l'apparition et la mort de chaque boss vaincu (somme), et leur nombre.
     pub boss_time: f32,
+    /// 1.4.1 : secondes ou un boss en vie est gele ou etourdi (somme).
+    pub boss_held: f32,
     /// Degats infliges par arme (identifiant, total).
     pub damage: Vec<(String, f64)>,
     /// Pics observes : ennemis, projectiles, zones, objets au sol.
@@ -46,6 +48,12 @@ pub fn play_with(content: &sim::defs::Content, character: &str, map: &str, seed:
     for t in 0..ticks {
         let input = bot_input(&w, t);
         w.tick(&input);
+        if boss_since.is_some() {
+            let h = &w.horde;
+            if (0..h.len()).any(|i| h.hp[i] > 0.0 && h.held(i) && w.content.enemies[h.kind[i] as usize].boss) {
+                run.boss_held += sim::DT;
+            }
+        }
         for e in w.events.drain(..) {
             match e {
                 Event::EnemyHit { damage, weapon, .. } => {

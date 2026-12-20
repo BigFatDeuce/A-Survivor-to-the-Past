@@ -141,6 +141,8 @@ pub struct Vis {
     /// Animation de casse de chaque element du decor (meme ordre que `MapDef::props`).
     pub prop_break: Vec<Option<AnimId>>,
     pub bomb_red: Option<AnimId>,
+    /// 1.4.1 : image d'un boss separe (`SplitDef`), par ennemi : anim « split » de son sprite.
+    pub split: Vec<Option<AnimId>>,
     /// Fleche d'indication (police d'A Link to the Past, pointe a droite).
     pub ui_arrow: AnimId,
     /// PNJ de passage (0.6.3) : diseuse, sorciere, coffres du jeu (ferme, ouvert), potions (rouge,
@@ -239,6 +241,7 @@ impl Vis {
             cucco: [atlas.get("fx_cucco", "0"), atlas.get("fx_cucco_fly", "0")],
             prop_break: map.props.iter().map(|p| (!p.break_fx.is_empty()).then(|| atlas.get(&p.break_fx, "0"))).collect(),
             bomb_red: atlas.find("bobomb", "red"),
+            split: content.enemies.iter().map(|e| atlas.find(&e.sprite, "split")).collect(),
             ui_arrow: atlas.get("ui_arrow", "0"),
             npc_fortune: atlas.get("npc_fortune", "0"),
             npc_witch: atlas.get("npc_witch", "0"),

@@ -164,6 +164,13 @@ impl DrawList {
         }
     }
 
+    /// Declare un voile translucide dessine en plusieurs morceaux (degrade) : le decor dessous est un fond.
+    pub fn probe_veil(&mut self, pos: Vec2, size: Vec2) {
+        if let Some(p) = self.probe.as_mut() {
+            p.push(Probe::Box { pos, size, opaque: false });
+        }
+    }
+
     /// Declare un panneau (verification de l'interface uniquement).
     pub fn probe_panel(&mut self, pos: Vec2, size: Vec2, name: &'static str) {
         if let Some(p) = self.probe.as_mut() {

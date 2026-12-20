@@ -1,6 +1,6 @@
 //! Comportements ennemis (poursuite, vol, bonds, flanerie, charge, tir, patrons de boss),
 //! separation de la horde, contact avec le joueur et projectiles ennemis.
-use crate::arsenal::EnemyShot;
+use crate::arsenal::{EnemyShot, FALL_TIME, SPLIT_TIME};
 use crate::defs::{Behavior, BossAction, Content, ShotDef};
 use crate::horde::{face_from, ST_ACT, ST_MOVE, ST_REST, ST_WINDUP};
 use crate::world::{Event, World, DT};
@@ -17,8 +17,9 @@ pub fn collect_shot_sprites(c: &Content) -> Vec<String> {
     for e in &c.enemies {
         match &e.behavior {
             Behavior::Shooter { shot, .. } => add(shot),
-            Behavior::Boss { actions } => {
-                for a in actions {
+            // les patrons d'avant 1.4.1 aussi (replays) : memes indices de sprites dans les deux cas
+            Behavior::Boss { actions, legacy } => {
+                for a in actions.iter().chain(legacy) {
                     if let BossAction::Throw { shot, .. } = a {
                         add(shot);
                     }
@@ -28,6 +29,34 @@ pub fn collect_shot_sprites(c: &Content) -> Vec<String> {
         }
     }
     out
+}
+
+/// 1.4.1 : rayon de la boule du fleau.
+pub const FLAIL_BALL: f32 = 7.0;
+
+/// 1.4.1 : boule du fleau par rapport au boss, `t` secondes apres le debut du moulinet : la chaine
+/// se deroule pendant la premiere demi-seconde.
+pub fn flail_offset(t: f32, radius: f32, spin: f32) -> Vec2 {
+    let reach = radius * (t / 0.5).clamp(0.25, 1.0);
+    Vec2::from_angle(t * spin - std::f32::consts::FRAC_PI_2) * reach - Vec2::new(0.0, 10.0)
+}
+
+impl World {
+    /// 1.4.1 : boule du fleau de l'ennemi `i` (position au sol) pendant son moulinet.
+    pub fn flail_ball(&self, i: usize) -> Option<Vec2> {
+        let h = &self.horde;
+        let Behavior::Boss { actions, .. } = &self.content.enemies[h.kind[i] as usize].behavior else { return None };
+        match actions.get(h.step[i] as usize % actions.len().max(1)) {
+            Some(BossAction::Flail { time, radius, spin, .. }) if h.state[i] == ST_ACT => Some(h.pos[i] + flail_offset(time - h.timer[i], *radius, *spin)),
+            _ => None,
+        }
+    }
+
+    /// 1.4.1 : ennemi sous terre (Lanmola enfoui).
+    #[inline]
+    pub fn buried(&self, i: usize) -> bool {
+        self.horde.z[i] < 0.0
+    }
 }
 
 /// Tir demande pendant la mise a jour de la horde (applique ensuite).
@@ -53,6 +82,14 @@ impl World {
         let mut windups: Vec<(Vec2, u16)> = Vec::new();
         let mut slams: Vec<(Vec2, f32, f32)> = Vec::new();
         let mut teleports: Vec<(Vec2, Vec2, u16)> = Vec::new();
+        let mut digs: Vec<(Vec2, u16, bool)> = Vec::new();
+        let tempo = self.mods.boss_tempo.max(0.1);
+        // 1.4.1 : boss de fin de stage plus rapide, avec ses morceaux (tete de Blind, yeux de Kholdstare)
+        let fast: Vec<u32> = match self.final_uid.filter(|_| self.rules_141) {
+            Some(u) => std::iter::once(u).chain(self.splits.iter().filter(|s| s.0 == u).flat_map(|s| s.1.iter().copied())).collect(),
+            None => Vec::new(),
+        };
+        let final_speed = self.content.rules.final_boss_speed;
         {
             let h = &mut self.horde;
             let grid = &self.grid;
@@ -187,7 +224,7 @@ impl World {
                                 }
                             }
                         }
-                        Behavior::Boss { actions } => {
+                        Behavior::Boss { actions, .. } => {
                             if actions.is_empty() {
                                 dirp * def.speed
                             } else {
@@ -198,7 +235,8 @@ impl World {
                                     BossAction::Walk(secs) => {
                                         if h.state[i] == ST_MOVE {
                                             h.state[i] = ST_ACT;
-                                            h.timer[i] = *secs;
+                                            // 1.4.1 : marche entre deux attaques plus courte aux difficultes hautes
+                                            h.timer[i] = *secs / tempo;
                                         }
                                         if h.timer[i] <= 0.0 {
                                             next = true;
@@ -278,6 +316,61 @@ impl World {
                                             }
                                         }
                                     },
+                                    // 1.4.1 : sous terre, z < 0 : ni touche ni touchable (absent de la grille)
+                                    BossAction::Burrow { windup, time, speed } => match h.state[i] {
+                                        ST_MOVE => {
+                                            h.state[i] = ST_WINDUP;
+                                            h.timer[i] = *windup;
+                                            windups.push((x, kind));
+                                            Vec2::ZERO
+                                        }
+                                        ST_WINDUP => {
+                                            if h.timer[i] <= 0.0 {
+                                                h.state[i] = ST_ACT;
+                                                h.timer[i] = *time;
+                                                h.z[i] = -1.0;
+                                                digs.push((x, kind, true));
+                                            }
+                                            Vec2::ZERO
+                                        }
+                                        _ => {
+                                            if h.timer[i] <= 0.0 {
+                                                h.z[i] = 0.0;
+                                                digs.push((x, kind, false));
+                                                slams.push((x, h.radius[i] * 2.0, def.damage * h.power[i]));
+                                                next = true;
+                                            }
+                                            dirp * *speed
+                                        }
+                                    },
+                                    BossAction::Flail { windup, time, radius, damage, spin } => match h.state[i] {
+                                        ST_MOVE => {
+                                            h.state[i] = ST_WINDUP;
+                                            h.timer[i] = *windup;
+                                            windups.push((x, kind));
+                                            Vec2::ZERO
+                                        }
+                                        ST_WINDUP => {
+                                            if h.timer[i] <= 0.0 {
+                                                h.state[i] = ST_ACT;
+                                                h.timer[i] = *time;
+                                            }
+                                            Vec2::ZERO
+                                        }
+                                        _ => {
+                                            let ball = x + flail_offset(*time - h.timer[i], *radius, *spin);
+                                            let dmg = damage * h.power[i];
+                                            for (k, tg) in targets.iter().enumerate() {
+                                                if tg.can_hurt && (tg.pos - ball).length() < tg.radius + FLAIL_BALL && contact[k].is_none_or(|d| dmg > d) {
+                                                    contact[k] = Some(dmg);
+                                                }
+                                            }
+                                            if h.timer[i] <= 0.0 {
+                                                next = true;
+                                            }
+                                            dirp * def.speed * 0.4
+                                        }
+                                    },
                                     BossAction::Teleport { windup, range } => match h.state[i] {
                                         ST_MOVE => {
                                             h.state[i] = ST_WINDUP;
@@ -309,6 +402,9 @@ impl World {
                     }
                 };
                 want *= self.mods.enemy_speed;
+                if fast.contains(&h.uid[i]) {
+                    want *= final_speed;
+                }
                 // sonne par un coup : ralenti
                 let kl = h.knock[i].length();
                 if kl > 25.0 {
@@ -355,7 +451,7 @@ impl World {
                 }
                 // contact avec les joueurs ; les volants (Keese, vautours, Bari) planent a hauteur de tete :
                 // leur altitude est visuelle, ils touchent toujours (avant 1.1.1, jamais : z >= 7)
-                let low = h.z[i] < 6.0 || matches!(def.behavior, Behavior::Flutter { .. });
+                let low = (h.z[i] >= 0.0 && h.z[i] < 6.0) || matches!(def.behavior, Behavior::Flutter { .. });
                 if low && h.freeze[i] <= 0.0 {
                     let dmg = def.damage * h.power[i];
                     for (k, tg) in targets.iter().enumerate() {
@@ -402,6 +498,9 @@ impl World {
         for (from, to, kind) in teleports {
             self.events.push(Event::Teleport { from, to, kind });
         }
+        for (pos, kind, down) in digs {
+            self.events.push(Event::Burrow { pos, kind, down });
+        }
         self.hurt_targets(&targets, &contact);
     }
 
@@ -433,7 +532,7 @@ impl World {
     fn shot_def(&self, kind: u16, boss_step: Option<u8>) -> Option<ShotDef> {
         match &self.content.enemies[kind as usize].behavior {
             Behavior::Shooter { shot, .. } => Some(shot.clone()),
-            Behavior::Boss { actions } => match boss_step.and_then(|s| actions.get(s as usize)) {
+            Behavior::Boss { actions, .. } => match boss_step.and_then(|s| actions.get(s as usize)) {
                 Some(BossAction::Throw { shot, .. }) => Some(shot.clone()),
                 _ => None,
             },
@@ -454,10 +553,36 @@ impl World {
         // tirs un peu plus lents que les valeurs de enemies.ron (lisibilite), zone de contact
         // un peu plus petite que le sprite (regle shot_hitbox)
         let speed = shot.speed * self.content.rules.shot_speed;
+        let boss = matches!(self.content.enemies[r.kind as usize].behavior, Behavior::Boss { .. });
         let hit = match self.shot_hit.get(sprite as usize).copied().filter(|&v| v > 0.0) {
             Some(v) => v * self.content.rules.shot_hitbox,
             None => shot.radius * self.content.rules.shot_hitbox,
         };
+        // 1.4.1 : glace qui tombe, eclairs : le premier impact sur le joueur, les autres autour
+        if shot.fall > 0.0 || shot.bolt {
+            let scatter = shot.fall.max(1.0);
+            for k in 0..n {
+                let target = if k == 0 { r.at } else { r.at + self.rng.dir() * self.rng.range(scatter * 0.35, scatter) };
+                self.shots.push(EnemyShot {
+                    pos: target,
+                    prev: target,
+                    damage: shot.damage * r.power,
+                    radius: shot.radius,
+                    life: FALL_TIME + k as f32 * 0.12,
+                    sprite,
+                    lob: true,
+                    flight: FALL_TIME + k as f32 * 0.12,
+                    start: target,
+                    target,
+                    fall: !shot.bolt,
+                    bolt: shot.bolt,
+                    boss,
+                    ..Default::default()
+                });
+            }
+            self.events.push(Event::EnemyShot { pos: r.from, kind: r.kind });
+            return;
+        }
         for k in 0..n {
             let off = if shot.ring { k as f32 * spread } else { (k as f32 - (n - 1) as f32 * 0.5) * spread };
             let dir = Vec2::from_angle(libm::atan2f(base.y, base.x) + off);
@@ -480,6 +605,8 @@ impl World {
                     start: r.from,
                     target,
                     dead: false,
+                    boss,
+                    ..Default::default()
                 });
             } else {
                 self.shots.push(EnemyShot {
@@ -488,7 +615,14 @@ impl World {
                     vel: dir * speed,
                     damage: shot.damage * r.power,
                     radius: hit,
-                    life: 4.0,
+                    // 1.4.1 : le trident fait l'aller et le retour ; le feu qui eclate vole peu
+                    life: if shot.returns > 0.0 {
+                        shot.returns * 2.0 + 0.2
+                    } else if shot.split > 0 {
+                        SPLIT_TIME
+                    } else {
+                        4.0
+                    },
                     age: 0.0,
                     sprite,
                     lob: false,
@@ -497,6 +631,10 @@ impl World {
                     start: from,
                     target: from,
                     dead: false,
+                    turn: shot.returns,
+                    split: shot.split.min(32) as u8,
+                    boss,
+                    ..Default::default()
                 });
             }
         }
@@ -505,7 +643,7 @@ impl World {
 
     fn boss_summon(&mut self, boss_kind: u16, at: Vec2, count: u32, step: u8) {
         let enemy = match &self.content.enemies[boss_kind as usize].behavior {
-            Behavior::Boss { actions } => match actions.get(step as usize) {
+            Behavior::Boss { actions, .. } => match actions.get(step as usize) {
                 Some(BossAction::Summon { enemy, .. }) => Some(enemy.clone()),
                 _ => None,
             },
@@ -524,6 +662,7 @@ impl World {
         let targets = self.targets();
         let mut hurt: Vec<Option<f32>> = vec![None; targets.len()];
         let mut blasts: Vec<(Vec2, f32)> = Vec::new();
+        let mut shards: Vec<EnemyShot> = Vec::new();
         for s in self.shots.iter_mut() {
             s.prev = s.pos;
             s.age += DT;
@@ -531,7 +670,14 @@ impl World {
                 if s.age < s.flight {
                     let u = s.age / s.flight;
                     s.pos = s.start.lerp(s.target, u);
-                    s.z = 4.0 * u * (1.0 - u) * 48.0;
+                    // 1.4.1 : la glace tombe droit du ciel, l'eclair frappe d'un coup (z nul)
+                    s.z = if s.fall {
+                        (1.0 - u) * 150.0
+                    } else if s.bolt {
+                        0.0
+                    } else {
+                        4.0 * u * (1.0 - u) * 48.0
+                    };
                 } else {
                     s.z = 0.0;
                     s.pos = s.target;
@@ -546,7 +692,20 @@ impl World {
                     }
                 }
             } else {
+                if s.turn > 0.0 && s.age >= s.turn {
+                    s.vel = -s.vel;
+                    s.turn = 0.0;
+                }
                 s.pos += s.vel * DT;
+                if s.split > 0 && s.age >= s.life && !s.dead {
+                    let n = s.split as usize;
+                    let a0 = libm::atan2f(s.vel.y, s.vel.x);
+                    let v = s.vel.length() * 0.85;
+                    for j in 0..n {
+                        let dir = Vec2::from_angle(a0 + j as f32 * std::f32::consts::TAU / n as f32);
+                        shards.push(EnemyShot { pos: s.pos, prev: s.pos, vel: dir * v, damage: s.damage * 0.6, radius: s.radius * 0.8, life: 3.0, sprite: s.sprite, start: s.pos, target: s.pos, boss: s.boss, ..Default::default() });
+                    }
+                }
                 // le premier joueur touche arrete le tir
                 if let Some(k) = targets.iter().position(|tg| tg.alive && (tg.pos - Vec2::new(0.0, 6.0) - s.pos).length() < s.radius + tg.radius) {
                     s.dead = true;
@@ -558,6 +717,7 @@ impl World {
             }
         }
         self.shots.retain(|s| !s.dead);
+        self.shots.extend(shards);
         for (pos, radius) in blasts {
             self.events.push(Event::ShotBlast { pos, radius });
         }

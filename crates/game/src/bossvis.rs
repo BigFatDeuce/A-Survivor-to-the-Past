@@ -109,7 +109,8 @@ fn dir16(v: Vec2) -> usize {
 
 /// Dessine le boss a la place de son image simple `f` (dessinee ici au bon moment).
 #[allow(clippy::too_many_arguments)]
-pub fn draw(bv: &BossVis, st: &mut State, list: &mut DrawList, atlas: &Atlas, f: &assetkit::meta::Frame, who: usize, ground: Vec2, z: f32, state: u8, target: Vec2, rt: f32, prm: &Params) {
+/// `split` : boss separe (1.4.1, `SplitDef`) : Kholdstare a perdu sa coque.
+pub fn draw(bv: &BossVis, st: &mut State, list: &mut DrawList, atlas: &Atlas, f: &assetkit::meta::Frame, who: usize, ground: Vec2, z: f32, state: u8, target: Vec2, rt: f32, prm: &Params, split: bool) {
     let pos = ground - Vec2::new(0.0, z);
     let s = prm.scale.y.abs().max(0.01);
     let flat = Params { scale: Vec2::splat(s), ..*prm };
@@ -175,7 +176,9 @@ pub fn draw(bv: &BossVis, st: &mut State, list: &mut DrawList, atlas: &Atlas, f:
             let eye = c + st.eye + Vec2::new((rt * 1.7).sin(), (rt * 2.3).cos()) * 2.0 * s;
             part(list, *cloud, rt, eye, &flat);
             part(list, *lens, rt, eye + st.eye * 0.35, &flat);
-            part(list, *shell, 0.0, pos, &Params { color: [1.0, 1.0, 1.0, 0.72 * prm.color[3]], ..flat });
+            if !split {
+                part(list, *shell, 0.0, pos, &Params { color: [1.0, 1.0, 1.0, 0.72 * prm.color[3]], ..flat });
+            }
         }
         Parts::Helmasaur { body, seg, end } => {
             // queue dressee derriere le corps : 16 anneaux, ondulation qui s'amplifie vers le bout

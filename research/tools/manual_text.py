@@ -180,7 +180,7 @@ T = {
               "zone de contact est un peu plus petite que leur dessin : un frôlement ne compte pas. Comme dans les jeux "
               "d'autrefois, un projectile qui va disparaître clignote. "
               "Les flèches et les graines du lance-pierre détruisent les tirs ennemis qu'elles croisent, sauf ceux "
-              "lancés en cloche.",
+              "lancés en cloche et ceux des boss.",
         encounters_h="Rencontres",
         champion="**Champions errants** : un ennemi plus fort que les autres attend quelque part ; une flèche montre "
                  "le chemin. Vaincu, il vous offre une récompense au choix : bénédiction, amélioration spéciale "
@@ -266,9 +266,8 @@ T = {
         score_h="Le score",
         score=[
             "Chaque partie, gagnée ou perdue, reçoit un score :",
-            "**10 points** par ennemi vaincu, **10 points** par seconde de survie, **1 000 points** par boss et "
-            "**5 000 points** pour une victoire, le tout multiplié par la **difficulté** et les **Sceaux de Ganon** actifs.",
-            "Quand le **boss final** apparaît, les ennemis vaincus et le temps ne comptent plus : le vaincre vite donne un **bonus** de +100 % en moins de 5 secondes, 8 % de moins par tranche de 5 secondes, plus rien après 1 minute.",
+            "**20 points** par ennemi vaincu, **10 points** par seconde de survie, et pour chaque boss et la victoire des points qui suivent la difficulté : **2 500** et **15 000** en Facile, **5 000** et **15 000** en Normal, **10 000** et **30 000** en Difficile, **20 000** et **50 000** en Héros (chaque Sceau de Ganon y ajoute **5 000** par boss et environ **8 000** pour la victoire). Le tout est multiplié par la **difficulté** et les **Sceaux de Ganon** actifs.",
+            "Quand le **boss final** apparaît, les ennemis vaincus et le temps ne comptent plus : le vaincre vite ajoute un **bonus** aux points du temps, des boss et de la victoire : +100 % en moins de 5 secondes, 8 % de moins par tranche de 5 secondes, plus rien après 1 minute.",
             "Une **victoire sans chute** ajoute à la fin **50 000** points en Facile, **100 000** en Normal, **150 000** en Difficile et **250 000** en Héros ; avec une seule chute (relevé par une fée) : **20 000**, **40 000**, **60 000** et **100 000**. Les Sceaux ne changent pas ce bonus. Le bilan de fin de partie et la fenêtre de chaque partie des classements détaillent le score, et les classements montrent les chutes.",
             "Multiplicateur : x0,6 en Facile, x1 en Normal, x1,6 en Difficile, x2,5 en Héros ; chaque Sceau ajoute "
             "de +0,4 à +0,6 (jusqu'à x8,75 en Héros avec les cinq Sceaux). Les rubis gagnés suivent la même idée : "
@@ -280,19 +279,17 @@ T = {
         boards=[
             ("ui.scores_mine", "Vos dix meilleures parties sur le stage choisi. Validez une partie pour ouvrir sa fenêtre : son équipement, Revoir (le replay) et Publier."),
             ("ui.score_mode", "Solo, ou coop à 2, 3 ou 4 joueurs : chaque nombre de joueurs a ses propres classements."),
-            ("ui.scores_world", "Le top 100 mondial du stage, en solo ou en coop. Validez une partie pour voir son équipement et revoir son replay."),
+            ("ui.scores_world", "Tous les stages d'un coup d'œil, avec leurs 3 premiers et votre place. Validez un stage pour ouvrir son top 100 mondial, en solo ou en coop : le podium, puis tous les autres. Validez une partie pour voir son équipement et revoir son replay (le replay d'une coop suit le joueur qui a créé la salle)."),
             ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Héros, "
                          "avec vos achats de Cocorico, les faveurs de la Grande Fée et vos armes débloquées. Essais illimités (parties d'au moins 3 minutes) : la "
                          "meilleure du jour compte et part toute seule. Les trois premiers gagnent 150 000, 75 000 et "
                          "50 000 rubis rouges, les autres participants 20 000. Un nouveau défi chaque jour."),
-            ("ui.medals", "Vos médailles d'or, d'argent et de bronze gagnées au Défi du jour. Les **Légendes d'Hyrule** montrent celles des classements des stages : 1er or, 2e argent, 3e bronze."),
-            ("ui.scores_history", "Le podium des 7 derniers Défis du jour, une fois chaque journée terminée. Validez une partie pour voir son équipement et revoir son replay. L'historique complet est sur le site du jeu."),
+            ("ui.medals", "Deux moitiés : à gauche, vos médailles d'or, d'argent et de bronze gagnées au Défi du jour ; à droite, les **Légendes d'Hyrule**, celles des classements des stages : 1er or, 2e argent, 3e bronze."),
+            ("ui.scores_history", "Dans l'onglet Défi du jour : le podium des 7 derniers Défis du jour, une fois chaque journée terminée. Validez une partie pour voir son équipement et revoir son replay. L'historique complet est sur le site du jeu."),
         ],
         publish_h="Publier un score",
         publish=[
-            "Validez une partie dans Mes parties : elle part dans le classement mondial sous le **nom de votre "
-            "profil**. Avec l'option **Publier mes victoires**, les parties gagnées y vont d'office. Le serveur vérifie "
-            "que la partie est vraisemblable ; si le nom est refusé, renommez le profil dans l'écran Joueurs.",
+            "Validez une partie dans Mes parties : elle part dans le classement mondial sous le **nom de votre profil**. Avec l'option **Publier mes victoires**, les parties gagnées y vont d'office. Le serveur vérifie que la partie est vraisemblable, puis la rejoue depuis son replay : un score qui ne se retrouve pas est retiré ; si le nom est refusé, renommez le profil dans l'écran Joueurs.",
             "Seuls le nom et la partie sont envoyés (stage, version, score, temps, ennemis, niveau, personnage, "
             "difficulté). Aucune donnée personnelle n'est demandée. Le classement n'est contacté que quand vous "
             "ouvrez les onglets Monde ou Défi du jour, ou publiez une partie.",
@@ -492,7 +489,7 @@ T = {
         shots="Archers, Lynels, wizards and bosses shoot. Their projectiles glow with a red halo, and their hitbox is a "
               "little smaller than their drawing: a graze doesn't count. As in the games of old, a projectile about to "
               "vanish blinks. "
-              "Arrows and slingshot seeds destroy the enemy shots they cross, except lobbed ones.",
+              "Arrows and slingshot seeds destroy the enemy shots they cross, except lobbed ones and bosses' shots.",
         encounters_h="Encounters",
         champion="**Wandering champions**: a stronger enemy waits somewhere; an arrow shows the way. Beat it for a reward "
                  "of your choice: a blessing, a special weapon upgrade, or a relic you keep if you win the stage.",
@@ -568,9 +565,8 @@ T = {
         score_h="The score",
         score=[
             "Every run, won or lost, gets a score:",
-            "**10 points** per enemy defeated, **10 points** per second survived, **1,000 points** per boss and "
-            "**5,000 points** for a victory, all multiplied by the **difficulty** and the active **Ganon's Seals**.",
-            "When the **final boss** appears, enemies defeated and time stop counting: beating it fast gives a **bonus** of +100% under 5 seconds, 8% less for every 5 seconds, nothing after 1 minute.",
+            "**20 points** per enemy defeated, **10 points** per second survived, and points for each boss and the victory that depend on the difficulty: **2,500** and **15,000** on Easy, **5,000** and **15,000** on Normal, **10,000** and **30,000** on Hard, **20,000** and **50,000** on Hero (each Ganon's Seal adds **5,000** per boss and about **8,000** for the victory). Everything is multiplied by the **difficulty** and the active **Ganon's Seals**.",
+            "When the **final boss** appears, enemies defeated and time stop counting: beating it fast adds a **bonus** to the time, bosses and victory points: +100% under 5 seconds, 8% less for every 5 seconds, nothing after 1 minute.",
             "A **victory without a fall** adds, at the end, **50,000** points on Easy, **100,000** on Normal, **150,000** on Hard and **250,000** on Hero; with a single fall (saved by a fairy): **20,000**, **40,000**, **60,000** and **100,000**. Seals do not change this bonus. The end-of-run summary and each run's window in the leaderboards break the score down, and the leaderboards show the falls.",
             "Multiplier: x0.6 on Easy, x1 on Normal, x1.6 on Hard, x2.5 on Hero; each Seal adds +0.4 to +0.6 (up to "
             "x8.75 on Hero with all five Seals). Banked rupees follow the same idea: Easy never pays more than "
@@ -582,19 +578,17 @@ T = {
         boards=[
             ("ui.scores_mine", "Your ten best runs on the chosen stage. Confirm a run to open its window: its build, Watch (the replay) and Publish."),
             ("ui.score_mode", "Solo, or co-op with 2, 3 or 4 players: each number of players has its own leaderboards."),
-            ("ui.scores_world", "The world top 100 of the stage, solo or co-op. Confirm a run to see its build and watch its replay."),
+            ("ui.scores_world", "Every stage at a glance, with its top 3 and your place. Confirm a stage to open its world top 100, solo or co-op: the podium, then everyone else. Confirm a run to see its build and watch its replay (a co-op replay follows the player who created the room)."),
             ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hero, with your Kakariko "
                          "upgrades, Great Fairy blessings and unlocked weapons. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
                          "on its own. The top three win 150,000, 75,000 and 50,000 red rupees, every other player 20,000. A new "
                          "challenge every day."),
-            ("ui.medals", "Your gold, silver and bronze medals from the Daily Challenge. The **Legends of Hyrule** show those of the stage leaderboards: 1st gold, 2nd silver, 3rd bronze."),
-            ("ui.scores_history", "The podium of the last 7 Daily Challenges, once each day is over. Confirm a run to see its build and watch its replay. The full history is on the game's website."),
+            ("ui.medals", "Two halves: on the left, your gold, silver and bronze medals from the Daily Challenge; on the right, the **Legends of Hyrule**, those of the stage leaderboards: 1st gold, 2nd silver, 3rd bronze."),
+            ("ui.scores_history", "In the Daily Challenge tab: the podium of the last 7 Daily Challenges, once each day is over. Confirm a run to see its build and watch its replay. The full history is on the game's website."),
         ],
         publish_h="Publishing a score",
         publish=[
-            "Confirm a run in My runs: it goes to the world leaderboard under your **profile name**. With the "
-            "**Publish my wins** option, won runs go there automatically. The server checks that the run is "
-            "plausible; if the name is refused, rename the profile in the Players screen.",
+            "Confirm a run in My runs: it goes to the world leaderboard under your **profile name**. With the **Publish my wins** option, won runs go there automatically. The server checks that the run is plausible, then replays it from its replay: a score that cannot be found again is removed; if the name is refused, rename the profile in the Players screen.",
             "Only the name and the run are sent (stage, version, score, time, enemies, level, character, difficulty). "
             "No personal data is asked for. The leaderboard is only contacted when you open the World or Daily "
             "Challenge tabs, or publish a run.",

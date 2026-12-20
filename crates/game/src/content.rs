@@ -81,7 +81,7 @@ fn problems(c: &Content) -> Vec<String> {
         }
     }
     for (id, e) in c.enemy_ids.iter().zip(&c.enemies) {
-        if let sim::defs::Behavior::Boss { actions } = &e.behavior {
+        if let sim::defs::Behavior::Boss { actions, .. } = &e.behavior {
             for a in actions {
                 if let sim::defs::BossAction::Summon { enemy, .. } = a {
                     if c.enemy_index(enemy).is_none() {

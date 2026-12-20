@@ -52,6 +52,10 @@ pub struct Options {
     pub bench: Option<u32>,
     /// Link invincible (essais : fin du jeu, boss).
     pub god: bool,
+    /// Essais : PV des boss multiplies (`--boss-hp 0.3` : videos de boss plus courtes).
+    pub boss_hp: Option<f32>,
+    /// Essais : vagues de monstres multipliees (`--spawn 0.1` : le boss presque seul a l'ecran).
+    pub spawn: Option<f32>,
     /// Essais : dessine les vraies zones de touche des armes (rouge) et les pieds des ennemis (jaune).
     pub hits: bool,
     /// Deplacement et choix automatiques (captures, essais).
@@ -87,6 +91,10 @@ pub struct Options {
     pub replay_out: Option<(std::path::PathBuf, u64)>,
     /// Essai des replays : ce fichier rejoue des le lancement, au plus vite, puis fermeture.
     pub replay_in: Option<std::path::PathBuf>,
+    /// 1.4.1 : `--verify` : `replay_in` rejoue sans fenetre, sans saut, puis ecrit son bilan (JSON) et ferme.
+    pub verify: bool,
+    /// `--rules <difficulte> <sceaux,...>` : ceux de l'envoi, pour les replays qui ne les gardent pas (1.4.0).
+    pub verify_rules: Option<(usize, Vec<String>)>,
 }
 
 /// Niveaux de zoom en partie : la vue la plus large (celle d'avant la 0.8) puis deux plus proches.
@@ -116,6 +124,8 @@ const REWARD_TICKS: u64 = 17;
 const SEEK_STEPS: usize = 300;
 /// Replay : un ecran de choix reste visible ce temps avant le choix enregistre.
 const WATCH_MENU: f32 = 0.45;
+/// 1.4.1 : pas de temps des ecrans et animations pendant un saut dans un replay (s) : tout finit dans l'image.
+const SEEK_DT: f32 = 60.0;
 
 const RUN_CHECKPOINTS: bool = cfg!(any(target_arch = "wasm32", target_os = "android"));
 
@@ -128,6 +138,8 @@ enum State {
     Changelog { scroll: usize },
     Playing,
     Paused { sel: usize },
+    /// 1.4.1 : « vraiment quitter ? » avant Recommencer (`item` 2) ou Ecran titre (3) ; `sel` 0 : non.
+    QuitAsk { item: usize, sel: usize },
     /// Options, ouvertes depuis l'ecran titre ou depuis la pause.
     Options { sel: usize, from_title: bool },
     LevelUp { offers: Vec<Offer>, sel: usize, t: f32 },
@@ -263,7 +275,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer, .. }
         )
     }
 }
@@ -276,6 +288,8 @@ pub(super) struct CoopRules {
     pub bank: f32,
     pub score: f32,
     pub kw: f32,
+    /// 1.4.1 : Sceaux de Ganon de l'hote (points des boss et de la victoire en Heros).
+    pub seals: u8,
 }
 
 /// Defi du jour en cours (1.1.1) : son jour et les regles communes a tous (profil neuf, sans amelioration
@@ -377,7 +391,6 @@ pub struct Game {
     /// 1.2.3 : personnage montre dans l'ecran des personnages (page, choix) et l'instant ou on y est arrive.
     char_turn: (usize, usize, f32),
     /// 1.3.0 : onglet Palmares : Legendes d'Hyrule (records des stages) plutot que le Defi du jour.
-    legends_on: bool,
     updater: Updater,
     /// Telechargement automatique deja lance.
     update_started: bool,
@@ -390,6 +403,9 @@ pub struct Game {
     profile: Profile,
     /// Stages proposes, dans l'ordre.
     stage_ids: Vec<String>,
+    /// 1.4.1 : onglet Monde : classement d'un stage ouvert (sinon la grille des stages), premiere ligne visible.
+    world_open: bool,
+    world_top: usize,
     /// Partie en cours pas encore comptee dans le profil.
     run_open: bool,
     /// Ennemis vaincus par type pendant la partie (bestiaire).
@@ -484,6 +500,8 @@ pub struct Game {
     coop_ready: bool,
     /// Partie de coop : difficulte de l'hote et multiplicateur de banque (au lieu de ceux du joueur).
     coop_rules: Option<CoopRules>,
+    /// 1.4.1 : Sceaux de l'hote en coop (score envoye : le serveur recompte les points des boss).
+    coop_seals: Vec<String>,
     /// Defi du jour en cours (None : partie normale).
     daily: Option<DailyRun>,
     /// Message de l'ecran titre (recompenses du defi du jour, place du jour) et son temps restant.
@@ -671,12 +689,13 @@ impl Game {
             menu_t: 0.0,
             hide_cursor: false,
             char_turn: (0, 0, 0.0),
-            legends_on: false,
             updater,
             update_started: false,
             thunder: None,
             profile: Profile::load(&ctx.root),
             stage_ids: Vec::new(),
+            world_open: false,
+            world_top: 0,
             run_open: false,
             run_kills: Vec::new(),
             run_bosses: 0,
@@ -729,6 +748,7 @@ impl Game {
             coop: None,
             coop_ready: false,
             coop_rules: None,
+            coop_seals: Vec::new(),
             daily: None,
             title_note: (String::new(), 0.0),
             daily_party: None,
@@ -799,7 +819,7 @@ impl Game {
         // essai --replay-in : par l'ecran titre (le replay s'y lance), meme avec --give
         let direct = (o.play || o.demo || o.bench.is_some() || o.start_time > 0.0 || !o.give.is_empty()) && o.replay_in.is_none();
         // premier lancement (aucun joueur enregistre) : nom et portrait avant tout le reste
-        let first_run = !direct && g.opts.menu.is_none() && !g.opts.uicheck && !g.opts.scripted && profiles::all_slots(&ctx.root).iter().all(Option::is_none);
+        let first_run = !direct && g.opts.menu.is_none() && !g.opts.uicheck && !g.opts.scripted && g.opts.replay_in.is_none() && profiles::all_slots(&ctx.root).iter().all(Option::is_none);
         g.state = match g.opts.menu.as_deref() {
             None if first_run => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
             Some("setup") => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
@@ -838,6 +858,8 @@ impl Game {
             Some("champion") => State::Title { sel: 0 },
             Some("about") => State::About { sel: 0, toast: 0.0 },
             Some("pause") => State::Paused { sel: 1 },
+            Some("quit_restart") => State::QuitAsk { item: 2, sel: 0 },
+            Some("quit_title") => State::QuitAsk { item: 3, sel: 0 },
             // tirage du Sceau du hasard : arrete, ou en train de tourner
             Some(m @ ("chance_reveal" | "chance_reveal_spin")) => {
                 g.profile.seals.insert("seal_chance".into());
@@ -971,6 +993,7 @@ impl Game {
                     "intro" => fairy_tip::Talk::Intro,
                     "daily" => fairy_tip::Talk::Daily,
                     "keg" => fairy_tip::Talk::Keg,
+                    "roamer" => fairy_tip::Talk::Roamer,
                     _ => fairy_tip::Talk::Shop,
                 };
                 let page = page.parse::<usize>().unwrap_or(1).clamp(1, talk.pages()) - 1;
@@ -1101,10 +1124,37 @@ impl Game {
                 State::Records { tab: 0, sel: 0, armed: false }
             }
             Some("players") => State::Players { sel: 0, armed: false },
+            Some("name") => State::NameEntry { purpose: NamePurpose::Rename, text: "DooS".into(), sel: 19 },
             Some("scores") => State::Scores { tab: 0, sel: 0, stage: 0, players: 1 },
             // explication de l'onglet N (curseur sur les onglets)
             Some(m) if m.starts_with("scores_tab") => State::Scores { tab: m[10..].parse().unwrap_or(0), sel: hub::TABS_ROW, stage: 0, players: 1 },
             Some("scores_world") => State::Scores { tab: scores::WORLD, sel: 0, stage: 0, players: 1 },
+            // 1.4.1 : grille des stages (3 premiers d'essai), puis le classement ouvert du 2e stage (en ligne)
+            Some("world_grid") => {
+                let names = ["Azukari", "Holy C", "JEREY34", "Zelda + Link", "Ganondorf123"];
+                let stages = g
+                    .stage_ids
+                    .iter()
+                    .enumerate()
+                    .map(|(k, id)| {
+                        let list = (0..3)
+                            .filter(|j| k + j < 13)
+                            .map(|j| online::TopEntry {
+                                rank: j as u32 + 1,
+                                name: names[(k + j) % names.len()].into(),
+                                score: 4_277_258 / (j as u64 + 1) / (k as u64 + 1),
+                            })
+                            .collect();
+                        (id.clone(), list)
+                    })
+                    .collect();
+                g.online.set_tops(1, online::Tops { stages });
+                State::Scores { tab: scores::WORLD, sel: crate::worldboard::FIRST + 4, stage: 0, players: 1 }
+            }
+            Some("world_stage") => {
+                g.world_open = true;
+                State::Scores { tab: scores::WORLD, sel: crate::worldboard::FIRST, stage: 1, players: 1 }
+            }
             // 1.2.1 : Nouveautes, et fenetre d'une partie avec un equipement d'exemple (captures)
             Some("changelog") => State::Changelog { scroll: 0 },
             // panneau du titre rempli : top 5 du jour, puis derniers records (captures)
@@ -1143,7 +1193,16 @@ impl Game {
                         character: "skull_kid".into(),
                         detail: "Skull Kid - 9:07 - Héros".into(),
                         seals: crate::buildview::seals_text(&g.lang, Some(&seals)),
-                        parts: Some(crate::profile::ScoreParts { kills: 105_650, time: 5_400, bosses: 5_000, won: 15_000, fast: 46, clean: 250_000, mult: 8.75 }),
+                        parts: Some(crate::profile::ScoreParts {
+                            kills: 105_650,
+                            time: 5_400,
+                            bosses: 5_000,
+                            won: 15_000,
+                            fast: 46,
+                            clean: 250_000,
+                            mult: 8.75,
+                            flat: false,
+                        }),
                         kills: 10_565,
                         build: Some(build),
                         publish: true,
@@ -1167,13 +1226,9 @@ impl Game {
             Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
             // 1.3.3 : historique des podiums du defi du jour (lu sur le serveur, ASTP_SERVER pour un serveur local)
             Some("history") => State::Scores { tab: scores::HISTORY, sel: 1, stage: 0, players: 1 },
-            Some("legends") => {
-                g.legends_on = true;
-                State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 }
-            }
+            Some("legends") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
             // 1.3.0 : Legendes d'essai, le joueur classe 140e (hors de la liste) : sa ligne en tete
             Some("legends_me") => {
-                g.legends_on = true;
                 let medal = |rank: u32, name: &str, gold| online::Medal { rank, name: name.into(), gold, silver: 1, bronze: 2, played: 0, title: 0 };
                 let legends = (1..=8u32).map(|k| medal(k, &format!("Hylia{k}"), 20 - k)).collect();
                 let me = Some(medal(140, &g.profile.name, 0));
@@ -1247,6 +1302,7 @@ impl Game {
             g.start_music(ctx);
             g.run_open = true;
             g.apply_mods();
+            g.test_mods();
             g.run_rng = Rng::new(g.opts.seed ^ 0x5eed_7a11);
             g.start_recording();
         }
@@ -1254,6 +1310,21 @@ impl Game {
     }
 
     /// Bonus de la boutique, reliques, difficulte et Sceaux pour la partie qui commence.
+    /// 1.4.1 : marchand de depart debloque (7e stage gagne une fois) : il vient alors sur tous les stages.
+    fn merchant_open(&self) -> bool {
+        self.stage_ids.get(npcs::MERCHANT_STAGE).is_some_and(|s| self.profile.won(s))
+    }
+
+    /// Essais (--boss-hp, --spawn) : par-dessus les modificateurs de la partie, demo comprise.
+    fn test_mods(&mut self) {
+        if self.opts.boss_hp.is_some() || self.opts.spawn.is_some() {
+            let mut m = self.world.mods.clone();
+            m.boss_hp *= self.opts.boss_hp.unwrap_or(1.0);
+            m.spawn_rate *= self.opts.spawn.unwrap_or(1.0);
+            self.world.set_mods(m);
+        }
+    }
+
     fn apply_mods(&mut self) {
         // replay : les modificateurs et armes verrouillees de la partie enregistree
         if let Some(w) = &self.watch {
@@ -1562,6 +1633,47 @@ impl Game {
     }
 
     /// Ajoute la partie terminee (ou abandonnee) au profil. Renvoie les rubis mis en banque.
+    /// 1.4.1 : bilan de `--verify` (verificateur des scores) : la partie rejouee, son score recalcule comme
+    /// `commit_run` (solo) avec la difficulte et les Sceaux du replay, et si ses modificateurs d'ennemis sont
+    /// bien ceux de cette difficulte et de ces Sceaux (`mods_ok`).
+    fn verify_report(&self) -> String {
+        let w = &self.world;
+        let Some(p) = self.watch.as_ref() else {
+            return "{}".into();
+        };
+        let rep = &p.rep;
+        let given = self.opts.verify_rules.clone();
+        let rules = Profile {
+            difficulty: rep.difficulty.or(given.as_ref().map(|g| g.0)).unwrap_or(1),
+            seals: if rep.difficulty.is_some() { rep.seals.clone() } else { given.map(|g| g.1).unwrap_or_default() }.into_iter().collect(),
+            ..Default::default()
+        };
+        let want = self.meta.run_mods(&rules);
+        let mods_ok = rep.mods.as_ref().is_some_and(|m| {
+            let same = |a: f32, b: f32| (a - b).abs() < 1e-4;
+            same(m.enemy_hp, want.enemy_hp)
+                && same(m.enemy_damage, want.enemy_damage)
+                && same(m.enemy_speed, want.enemy_speed)
+                && same(m.spawn_rate, want.spawn_rate)
+                && (!rep.rules_141 || same(m.boss_tempo, want.boss_tempo))
+        });
+        // bareme 1.4.1 (`boss_bonus`, ennemis a 20 points) seulement pour les parties qui l'ont eu : leurs replays
+        // gardent la difficulte (pas ceux de 1.4.0), meme avant que le numero de version change
+        let seal_n = rep.difficulty.is_some().then(|| self.meta.seal_count(&rules));
+        let boss = w.final_at.map(|(t, k)| (k, t, w.final_down.map_or(0, |d| profiles::speed_bonus(d - t))));
+        let falls: u32 = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.falls).sum();
+        // coop : ennemis de toute l'equipe, regles de l'hote (comme `commit_run`)
+        let kills: u32 = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.kills).sum();
+        let (mult, kw) = (self.meta.score_mult(&rules), self.meta.kill_weight(&rules));
+        let score = profiles::score(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seal_n);
+        serde_json::json!({
+            "version": rep.version, "map": rep.map, "character": rep.character, "difficulty": rules.difficulty, "seals": rules.seals,
+            "ticks": p.tick, "desync": p.desync, "mods_ok": mods_ok, "score": score, "kills": kills, "players": rep.heroes(), "time": w.time,
+            "bosses": self.run_bosses, "won": w.won, "falls": falls, "mult": mult, "checksum": format!("{:x}", w.checksum()),
+        })
+        .to_string()
+    }
+
     fn commit_run(&mut self, root: &std::path::Path, won: bool) -> u64 {
         if !self.run_open {
             return 0;
@@ -1685,7 +1797,18 @@ impl Game {
                 let mult = self.meta.score_mult(rules);
                 let kw = Some(self.meta.kill_weight(rules));
                 ScoreRecord {
-                    score: profiles::score(w.player.kills, w.time, self.run_bosses, won, mult, kw, boss, Some(run_falls), rules.difficulty),
+                    score: profiles::score(
+                        w.player.kills,
+                        w.time,
+                        self.run_bosses,
+                        won,
+                        mult,
+                        kw,
+                        boss,
+                        Some(run_falls),
+                        rules.difficulty,
+                        Some(self.meta.seal_count(rules)),
+                    ),
                     time: w.time,
                     kills: w.player.kills,
                     level: w.player.level,
@@ -1714,7 +1837,18 @@ impl Game {
                 };
                 let kills = heroes.iter().map(|p| p.kills).sum();
                 ScoreRecord {
-                    score: profiles::score(kills, w.time, self.run_bosses, won, r.score, Some(r.kw), boss, Some(run_falls), r.difficulty),
+                    score: profiles::score(
+                        kills,
+                        w.time,
+                        self.run_bosses,
+                        won,
+                        r.score,
+                        Some(r.kw),
+                        boss,
+                        Some(run_falls),
+                        r.difficulty,
+                        Some(r.seals as usize),
+                    ),
                     time: w.time,
                     kills,
                     level: heroes.iter().map(|p| p.level).max().unwrap_or(1),
@@ -1729,16 +1863,16 @@ impl Game {
                     version: title::VERSION.to_string(),
                     published: false,
                     team: self.coop_names.clone(),
-                    seals: None,
+                    seals: Some(self.coop_seals.clone()),
                     build: None,
                     replay: None,
                 }
             }
         };
         let score = rec.score;
-        self.last_parts = Some(profiles::score_parts(rec.kills, rec.time, rec.bosses, rec.won, rec.mult, rec.kw, rec.boss, rec.falls, rec.difficulty));
+        self.last_parts = profiles::parts_of(&rec);
         let mut rec = rec;
-        rec.replay = replay_text.as_deref().filter(|_| rec.team.is_empty()).map(replay::key_of);
+        rec.replay = replay_text.as_deref().map(replay::key_of);
         // defi du jour : chaque partie d'au moins 3 min (mort ou victoire) est envoyee, la meilleure compte
         if let Some(d) = self.daily.as_ref().filter(|_| w.time >= crate::meta::DAILY_RUN_TIME) {
             if !self.checkpointing {
@@ -1786,6 +1920,9 @@ impl Game {
 
     /// Un pas de partie solo. Faux : fin des commandes du replay en lecture.
     fn step(&mut self, ctx: &mut Ctx) -> bool {
+        if self.watch.as_ref().is_some_and(|w| w.rep.coop.is_some()) {
+            return self.watch_coop_step(ctx);
+        }
         // commande compacte, comme en coop : la meme au replay (deplacement et visee arrondis ;
         // pack(unpack(v)) n'est pas toujours v : le replay prend la valeur enregistree telle quelle)
         let packed = if self.watch.is_some() {
@@ -1881,6 +2018,10 @@ impl Game {
 
     /// Choix enregistre : au pas courant de la partie en cours d'enregistrement.
     fn rec_act(&mut self, a: Act) {
+        // coop : les choix de tous sont deja enregistres a leur pas (`Replay::team_cmds`)
+        if self.coop_run() {
+            return;
+        }
         let t = self.world.ticks;
         if let Some(r) = &mut self.rec {
             r.push_act(t, a);
@@ -1959,6 +2100,9 @@ impl Game {
             merchant_salt: self.merchant_salt,
             relics: self.active_relics().iter().map(|r| r.id.clone()).collect(),
             fallback: self.fallback,
+            rules_141: self.world.rules_141,
+            difficulty: Some(self.daily.as_ref().map_or(&self.profile, |d| &d.rules).difficulty),
+            seals: self.daily.as_ref().map_or(&self.profile, |d| &d.rules).seals.iter().cloned().collect(),
             god: self.opts.god,
             give: self.opts.give.clone(),
             ..Default::default()
@@ -1987,6 +2131,12 @@ impl Game {
         });
         // decor du stage, personnage et sa couleur : ceux de la partie
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+        // coop : la couleur de l'hote (celle qu'il montrait aux autres)
+        if let Some(h) = rep.coop.as_ref().and_then(|c| c.heroes.first()) {
+            if let Some(d) = self.content.characters.get_mut(&h.character).filter(|d| d.skins.iter().any(|s| s.0 == h.skin)) {
+                d.sprite.clone_from(&h.skin);
+            }
+        }
         self.opts.character = rep.character.clone();
         self.set_map(ctx, &rep.map);
         self.opts.seed = rep.seed;
@@ -2012,11 +2162,21 @@ impl Game {
     fn exit_replay(&mut self, ctx: &mut Ctx) {
         if let Some(w) = self.watch.as_ref().filter(|_| self.opts.replay_in.is_some()) {
             log::info!("replay : arrete au pas {} sur {}, ecart {:?}, empreinte {:x}, score {}", w.tick, w.rep.ticks(), w.desync, self.world.checksum(), self.world.player.kills);
+            // --verify : une victoire sur Ganon passe par la fin du jeu, pas par la fin du replay
+            if self.opts.verify {
+                println!("{}", self.verify_report());
+            }
             ctx.quit();
         }
         let Some(b) = self.watch_back.take() else { return };
         self.watch = None;
         self.rec = None;
+        // replay de coop : ses heros et les regles de son hote ne restent pas
+        self.coop_rules = None;
+        self.others_vis.clear();
+        self.coop_names.clear();
+        self.coop_seals.clear();
+        self.coop_chars.clear();
         self.profile = b.profile;
         self.opts = b.opts;
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
@@ -2216,6 +2376,7 @@ impl Game {
         self.zoom = ZOOMS[self.settings.zoom as usize % ZOOMS.len()];
         self.world.shot_hit = self.shot_hit.clone();
         self.apply_mods();
+        self.test_mods();
         self.juice.clear();
         self.hud = Hud::new();
         self.hud.relics = self.relic_icons(&ctx.atlas);
@@ -2226,12 +2387,15 @@ impl Game {
         if let Some(w) = &self.watch {
             self.world.view_half = Vec2::new(w.rep.view[0], w.rep.view[1]);
             self.fallback = w.rep.fallback;
+            self.world.set_rules_141(w.rep.rules_141);
             // rien de la partie regardee ne compte pour le spectateur
             self.run_open = false;
         }
-        // 1.3.0 : le marchand d'armes attend pres du depart (replay : seulement si le joueur lui a parle)
+        self.watch_coop_world(ctx);
+        // 1.3.0 : le marchand d'armes attend pres du depart, une fois le 7e stage gagne (1.4.1) ; replay :
+        // seulement si le joueur lui a parle
         let watched_merchant = self.watch.as_ref().map(|w| w.rep.acts.iter().any(|(_, a)| matches!(a, Act::Merchant { .. })));
-        if self.coop.is_none() && self.daily.is_none() && !self.opts.demo && self.opts.bench.is_none() && watched_merchant.unwrap_or(true) {
+        if self.coop.is_none() && self.daily.is_none() && !self.opts.demo && self.opts.bench.is_none() && watched_merchant.unwrap_or_else(|| self.merchant_open()) {
             self.world.add_npc(sim::npc::NpcKind::Merchant, self.world.player.pos + npcs::MERCHANT_AT);
         }
         // Sceau du hasard : le joueur voit d'abord ce qu'il a tire (tournages scriptes compris : leur profil n'a pas de sceau)
@@ -2327,7 +2491,7 @@ impl Game {
         let t = self.touch.read(i, ctx.scale as f32);
         let mv = (mv.normalize_or_zero() + i.stick(false) + t.mv).clamp_length_max(1.0);
         // visee tactile (doigt a droite) : l'epee frappe dans sa direction
-        let attack = i.action(b, "attack") || t.aim.is_some();
+        let attack = i.action(b, "attack") || t.aim.is_some() || t.attack;
         let dash = !self.suppress && (i.action_pressed(b, "dash") || t.dash);
         let toggle_auto = !self.suppress && (i.action_pressed(b, "toggle_auto") || t.toggle);
         let aim = match i.last_device {
@@ -2694,6 +2858,14 @@ impl Game {
                     self.juice.add_trauma(0.45, 0.6);
                     self.sfx(ctx, "boss_slam");
                 }
+                // 1.4.1 : Lanmola plonge dans le sable ou en jaillit
+                Event::Burrow { pos, down, .. } => {
+                    let sand = rgb(220, 190, 120);
+                    self.juice.ring(pos - Vec2::new(0.0, 2.0), 4.0, if down { 22.0 } else { 34.0 }, 0.4, sand);
+                    self.juice.debris(pos - Vec2::new(0.0, 4.0), Vec2::new(0.0, -1.0), if down { 10 } else { 22 }, sand, if down { 70.0 } else { 130.0 }, false);
+                    self.juice.add_trauma(if down { 0.2 } else { 0.45 }, 0.4);
+                    self.sfx(ctx, if down { "quake_1" } else { "bombable_wall" });
+                }
                 Event::Teleport { from, to, .. } => {
                     self.juice.ring(from - Vec2::new(0.0, 12.0), 20.0, 2.0, 0.35, rgb(200, 140, 255));
                     self.juice.ring(to - Vec2::new(0.0, 12.0), 2.0, 26.0, 0.4, rgb(200, 140, 255));
@@ -2716,6 +2888,15 @@ impl Game {
                         self.play_music(ctx, &id, 1.0);
                         self.boss_music = true;
                     }
+                }
+                Event::BossSplit { pos, .. } => {
+                    // 1.4.1 : la tete s'envole, la coque vole en eclats
+                    self.sfx(ctx, "pot_break");
+                    self.sfx(ctx, "boss_hit");
+                    self.juice.flash([1.0, 1.0, 1.0, 0.5], 0.3);
+                    self.juice.ring(pos - Vec2::new(0.0, 20.0), 4.0, 90.0, 0.45, WHITE);
+                    self.juice.debris(pos - Vec2::new(0.0, 20.0), Vec2::ZERO, 30, rgb(190, 230, 255), 160.0, true);
+                    self.juice.add_trauma(0.5, 0.6);
                 }
                 Event::BossDied { pos, last, kind } => {
                     self.run_bosses += 1;
@@ -3101,6 +3282,23 @@ impl Game {
         false
     }
 
+    /// 1.4.1 : touches onglet precedent / suivant de l'appareil utilise (rien au tactile).
+    fn tab_keys(&self, ctx: &Ctx) -> Option<(String, String)> {
+        let pad = ctx.input.last_device == Device::Gamepad;
+        let first = |act: &str| {
+            self.bindings
+                .actions
+                .get(act)?
+                .iter()
+                .find(|b| matches!(b, engine::input::Binding::Pad(_)) == pad)
+                .map(|b| crate::controls::binding_name(&ctx.input, &self.lang, b))
+        };
+        if ctx.input.last_device == Device::Touch {
+            return None;
+        }
+        Some((first("tab_prev")?, first("tab_next")?))
+    }
+
     /// Touches citees par la fee : la premiere liee a chaque action, pour l'appareil utilise.
     fn fairy_fill(&self, ctx: &Ctx) -> fairy_tip::Fill {
         let dev = ctx.input.last_device;
@@ -3374,6 +3572,8 @@ impl Game {
         }
         match self.state {
             State::Records { tab, .. } if tab <= records::TAB_GALLERY => 3,
+            // 1.4.1 : Hall of Fame coupe en deux (Defi du jour, Legendes d'Hyrule)
+            State::Scores { tab: scores::MEDALS, .. } => 2,
             State::Shop { tab, .. } if shop::SHOP.contains(&tab) => 2,
             _ => 1,
         }
@@ -4006,15 +4206,22 @@ impl Game {
             return State::Records { tab: records::TAB_GALLERY, sel: wing, armed: false };
         }
         let input = self.read_input(ctx);
-        let Some(room) = self.gallery.as_mut() else { return State::Gallery { wing, from_title } };
-        if room.step(input.move_dir, dt, input.dash) {
+        let Some(room) = self.gallery.as_mut() else {
+            return State::Gallery { wing, from_title };
+        };
+        // 1.4.1 : devant un socle, Espace (dash), le clic et l'attaque manuelle ouvrent sa fiche, sans dash
+        let facing = room.near().is_some();
+        let attack = input.attack && !std::mem::replace(&mut room.attack_held, input.attack);
+        if room.step(input.move_dir, dt, input.dash && !facing) {
             self.sfx(ctx, "dash");
         }
-        let Some(room) = self.gallery.as_mut() else { return State::Gallery { wing, from_title } };
+        let Some(room) = self.gallery.as_mut() else {
+            return State::Gallery { wing, from_title };
+        };
         let cry = gallery::cry(&self.content, &self.profile, room);
         let near = room.near();
         // tactile : un appui sur la moitie droite vaut A
-        let confirm = nav.confirm || tap;
+        let confirm = nav.confirm || tap || (facing && (input.dash || attack || nav.click));
         let card = if confirm { near.and_then(|e| gallery::card_of(&self.content, &self.profile, room, e)) } else { None };
         if let Some(s) = cry {
             self.sfx_p(ctx, s, 0.5, 1.0);
@@ -4474,7 +4681,7 @@ impl Game {
             daily: &self.online.daily.get(),
             medals: &self.online.medals.get(),
             legends: &self.online.legends.get(),
-            legends_on: self.legends_on,
+            cols: self.hub_cols(ctx.view),
             history: &self.online.history.get(),
             today: crate::profile::today(),
         };
@@ -4549,10 +4756,13 @@ impl Game {
         stage = stage.min(ns - 1);
         let stage_id = self.stage_ids.get(stage).cloned().unwrap_or_default();
         match tab {
+            scores::WORLD if !self.world_open => self.online.fetch_tops(players),
             scores::WORLD => self.online.fetch(&stage_id, players),
             scores::DAILY => self.online.fetch_daily(false),
-            scores::MEDALS if self.legends_on => self.online.fetch_legends(),
-            scores::MEDALS => self.online.fetch_medals(),
+            scores::MEDALS => {
+                self.online.fetch_medals();
+                self.online.fetch_legends();
+            }
             scores::HISTORY => self.online.fetch_history(),
             _ => {}
         }
@@ -4607,10 +4817,13 @@ impl Game {
             }
             return State::Scores { tab, sel, stage, players };
         }
+        if tab == scores::WORLD {
+            return self.update_world(ctx, nav, sel, stage, players);
+        }
         let n = self.score_rows(ctx, tab, stage, players).0.len();
         // solo, puis coop a 2, 3 ou 4
         let step_players = |p: usize, d: i32| (p as i32 - 1 + d).rem_euclid(scores::MAX_PLAYERS as i32) as usize + 1;
-        let input = hub::input(nav, ctx.view, scores::TABS.len(), tab, n, &mut sel, false, None);
+        let input = hub::input(nav, ctx.view, scores::TABS.len(), scores::shown_tab(tab), n, &mut sel, false, None);
         let head = scores::head(tab);
         match input {
             hub::Input::Back => {
@@ -4619,7 +4832,7 @@ impl Game {
             }
             hub::Input::Moved => self.sfx(ctx, "cursor"),
             hub::Input::Tab(k) => {
-                if k != tab {
+                if k != scores::shown_tab(tab) {
                     tab = k;
                     if sel != hub::TABS_ROW {
                         sel = 0;
@@ -4632,15 +4845,16 @@ impl Game {
                 self.profile.save(&ctx.root);
                 self.sfx(ctx, "cursor");
             }
-            hub::Input::Pick(k) if tab == scores::DAILY && k == scores::PLAY_ROW => match self.play_daily(ctx) {
-                Ok(()) => return std::mem::replace(&mut self.state, State::Playing),
-                Err(Some(key)) => self.toast(key),
-                Err(None) => {}
-            },
-            // 1.3.0 : palmares du Defi du jour <-> Legendes d'Hyrule
-            hub::Input::Left(0) | hub::Input::Right(0) | hub::Input::Pick(0) if tab == scores::MEDALS => {
-                self.legends_on = !self.legends_on;
-                self.sfx(ctx, "cursor");
+            // 1.4.1 : Defi du jour <-> son Historique (premiere ligne)
+            hub::Input::Pick(scores::HISTORY_ROW) | hub::Input::Right(scores::HISTORY_ROW) if tab == scores::DAILY => {
+                tab = scores::HISTORY;
+                sel = scores::HISTORY_ROW;
+                self.sfx(ctx, "confirm");
+            }
+            hub::Input::Pick(scores::HISTORY_ROW) | hub::Input::Left(scores::HISTORY_ROW) if tab == scores::HISTORY => {
+                tab = scores::DAILY;
+                sel = scores::HISTORY_ROW;
+                self.sfx(ctx, "confirm");
             }
             hub::Input::Left(k) | hub::Input::Right(k) => {
                 let d = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
@@ -4649,7 +4863,7 @@ impl Game {
                 } else if scores::has_mode(tab) && k == scores::MODE_ROW {
                     players = step_players(players, d);
                 } else {
-                    tab = (tab as i32 + d).rem_euclid(scores::TABS.len() as i32) as usize;
+                    tab = (scores::shown_tab(tab) as i32 + d).rem_euclid(scores::TABS.len() as i32) as usize;
                     sel = 0;
                 }
                 self.sfx(ctx, "cursor");
@@ -4674,6 +4888,82 @@ impl Game {
             hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
         }
         State::Scores { tab, sel, stage, players }
+    }
+
+    /// 1.4.1 : boss final de chaque stage (image de face, en morceaux), pour les cartes de l'onglet Monde.
+    fn world_bosses(&self, atlas: &engine::assets::Atlas) -> Vec<Vec<(engine::assets::AnimId, Vec2)>> {
+        self.stage_ids
+            .iter()
+            .map(|id| {
+                let Some(boss) = self.content.maps.get(id).and_then(|m| m.final_boss.as_ref()) else { return Vec::new() };
+                // Lanmola n'a qu'une tete : son corps sort du sable en arc jusqu'a elle
+                if boss.enemy == "lanmola" {
+                    if let (Some(body), Some(head)) = (atlas.find("lanmola_body", "0"), atlas.find("lanmola", "head")) {
+                        let arc = [(-22.0, 0.0), (-18.0, -9.0), (-12.0, -17.0), (-4.0, -22.0), (5.0, -24.0), (13.0, -21.0)];
+                        let mut parts: Vec<_> = arc.iter().map(|&(x, y)| (body, Vec2::new(x, y))).collect();
+                        parts.push((head, Vec2::new(19.0, -14.0)));
+                        return parts;
+                    }
+                }
+                let k = self.content.enemy_ids.iter().position(|e| *e == boss.enemy);
+                k.and_then(|k| self.vis.enemies.get(k)).map(|v| vec![(v.pick(sim::horde::FACE_DOWN, 0.0, false).0, Vec2::ZERO)]).unwrap_or_default()
+            })
+            .collect()
+    }
+
+    /// 1.4.1 : onglet Monde : grille des stages, ou classement du stage ouvert (podium, places).
+    fn update_world(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, mut stage: usize, mut players: usize) -> State {
+        use crate::worldboard::{self as wb, Act};
+        let ns = self.stage_ids.len().max(1);
+        let open = self.world_open.then(|| self.with_scores_view(ctx, scores::WORLD, stage, players, |v| scores::world_places(v).0.len()));
+        let mut top = self.world_top;
+        let act = wb::input(nav, ctx.view, (self.stage_ids.len(), open), scores::WORLD, &mut sel, &mut top);
+        self.world_top = top;
+        let step = |v: usize, d: i32, n: usize| (v as i32 + d).rem_euclid(n as i32) as usize;
+        match act {
+            Act::None => {}
+            Act::Moved => self.sfx(ctx, "cursor"),
+            Act::Tab(k) => {
+                self.sfx(ctx, "cursor");
+                // en revenant sur Monde : la grille
+                self.world_open = false;
+                self.world_top = 0;
+                let sel = if sel == hub::TABS_ROW || nav.click { hub::TABS_ROW } else { 0 };
+                return State::Scores { tab: k, sel, stage, players };
+            }
+            Act::Players(d) => {
+                players = step(players - 1, d, scores::MAX_PLAYERS) + 1;
+                self.world_top = 0;
+                self.sfx(ctx, "cursor");
+            }
+            Act::Open(k) => {
+                stage = k.min(ns - 1);
+                self.world_open = true;
+                self.world_top = 0;
+                sel = wb::FIRST;
+                self.sfx(ctx, "confirm");
+            }
+            Act::Close => {
+                self.world_open = false;
+                // borne par worldboard::input a la derniere page
+                self.world_top = stage / 3;
+                sel = wb::FIRST + stage;
+                self.sfx(ctx, "confirm");
+            }
+            Act::Pick(i) => {
+                let key = self.with_scores_view(ctx, scores::WORLD, stage, players, |v| scores::world_places(v).0.get(i).map(|p| p.key));
+                if let Some(v) = key.and_then(|k| self.score_view(ctx, scores::WORLD, stage, players, scores::head(scores::WORLD) + k)) {
+                    self.sfx(ctx, "dialog_open");
+                    self.build_view = Some((v, sel));
+                }
+            }
+            Act::Exit => {
+                self.world_open = false;
+                self.sfx(ctx, "confirm");
+                return State::Title { sel: TITLE_SCORES };
+            }
+        }
+        State::Scores { tab: scores::WORLD, sel, stage, players }
     }
 
     /// Replay demande au serveur : arrive, il se lance (`self.watch`).
@@ -4801,9 +5091,34 @@ impl Game {
                 let (range, title) = records::book(tab);
                 (lang.get(title), &records::TABS[range.clone()], tab - range.start, sel, r, d, None)
             }
+            // 1.4.1 : onglet Monde : le cadre (titre, onglets, Retour) puis sa grille ou son classement
+            State::Scores { tab: scores::WORLD, sel, stage, players } => {
+                hub::set_detail(false);
+                let hub_sel = match sel {
+                    hub::TABS_ROW => hub::TABS_ROW,
+                    crate::worldboard::BACK => 0,
+                    _ => hub::GO_ROW,
+                };
+                let tabs: Vec<String> = scores::TABS.iter().map(|k| lang.get(k).to_string()).collect();
+                hub::draw(list, ctx, lang.get("ui.scores"), None, &tabs, scores::WORLD, &[], hub_sel, "", lang.get("ui.back"), None, None);
+                hub::set_detail(true);
+                let mode = if players > 1 { lang.get("ui.score_coop").replace("{n}", &players.to_string()) } else { lang.get("ui.score_solo").to_string() };
+                let t = self.menu_t;
+                if self.world_open {
+                    let (places, note) = self.with_scores_view(ctx, scores::WORLD, stage, players, scores::world_places);
+                    let name = self.stage_ids.get(stage).map_or(String::new(), |id| crate::stages::stage_name(lang, id));
+                    crate::worldboard::draw_stage(list, ctx, &name, &places, note.as_deref(), sel, self.world_top, &mode, t);
+                } else {
+                    let bosses = self.world_bosses(&ctx.atlas);
+                    let tops = self.online.tops(players);
+                    let cards = self.with_scores_view(ctx, scores::WORLD, stage, players, |v| scores::world_cards(v, &self.stage_ids, &bosses, &tops));
+                    crate::worldboard::draw_grid(list, ctx, &cards, sel, self.world_top, &mode, t);
+                }
+                return;
+            }
             State::Scores { tab, sel, stage, players } => {
                 let (r, d) = self.score_rows(ctx, tab, stage, players);
-                (lang.get("ui.scores"), &scores::TABS[..], tab, sel, r, d, None)
+                (lang.get("ui.scores"), &scores::TABS[..], scores::shown_tab(tab), sel, r, d, None)
             }
             State::Controls { tab, sel, wait, .. } => {
                 let (r, d) = controls::rows(&ctx.input, lang, &self.bindings, tab, wait.map(|w| w.0));
@@ -5276,13 +5591,16 @@ impl Game {
     }
 
     fn update_menus(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32) {
+        // 1.4.1 : saut dans un replay : coffres, fusions, menus et recompenses finissent dans l'image (leurs
+        // minuteries passent d'un coup) ; seul l'affichage attendait, la partie rejouee est la meme
+        let dt = if self.seeking() { SEEK_DT } else { dt };
         hub::set_cols(self.hub_cols(ctx.view));
         let view = ctx.view;
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);
         self.online.set_me(&self.profile.name);
         let in_gallery = matches!(self.state, State::Gallery { .. }) && self.beast.is_none() && self.card.is_none();
-        let touch_pause = self.touch.update(&ctx.input, view, ctx.scale as f32, matches!(self.state, State::Playing), in_gallery);
+        let touch_pause = self.touch.update(&ctx.input, view, ctx.scale as f32, matches!(self.state, State::Playing), in_gallery, !self.world.player.auto_attack);
         let pause = ctx.input.action_pressed(&self.bindings, "pause") || touch_pause;
         self.poll_publish(ctx);
         self.poll_daily(ctx);
@@ -5306,7 +5624,9 @@ impl Game {
                     w.speed = replay::SPEEDS.len() - 1;
                     // les sauts doivent retomber sur la meme partie : en avant au 1/5, en arriere aux 3/4
                     let n = w.rep.ticks();
-                    if self.seek_test == 0 && w.tick >= n / 5 {
+                    if self.opts.verify {
+                        // --verify : la partie d'un trait, sans saut
+                    } else if self.seek_test == 0 && w.tick >= n / 5 {
                         w.seek_to(n / 2);
                         self.seek_test = 1;
                     } else if self.seek_test == 1 && w.seek.is_none() && w.tick >= n * 3 / 4 {
@@ -5314,8 +5634,18 @@ impl Game {
                         self.seek_test = 2;
                         log::info!("replay : saut en arriere du pas {} au pas {}", w.tick, n / 4);
                     }
-                    if w.ended {
-                        log::info!("replay : rejoue {} pas, ecart {:?}, empreinte {:x}, score {}", w.tick, w.desync, self.world.checksum(), self.world.player.kills);
+                    if w.ended && self.opts.verify {
+                        ctx.quit();
+                        println!("{}", self.verify_report());
+                        return;
+                    } else if w.ended {
+                        log::info!(
+                            "replay : rejoue {} pas, ecart {:?}, empreinte {:x}, score {}",
+                            w.tick,
+                            w.desync,
+                            self.world.checksum(),
+                            self.world.player.kills
+                        );
                         ctx.quit();
                     }
                 }
@@ -5344,6 +5674,9 @@ impl Game {
                     }
                 }
                 if self.watch.is_none() {
+                    // replay refuse (autre version) : --verify ne rend rien, la partie reste a verifier
+                    log::error!("replay : illisible par cette version");
+                    ctx.quit();
                     State::Title { sel }
                 } else {
                     return;
@@ -5483,7 +5816,8 @@ impl Game {
                     }
                     (pick, false, 0)
                 } else {
-                    chars::input_select(nav, view, n0, &mut sel, &mut self.char_top)
+                    let tabs = chars::tab_rects(ctx.atlas.font("main"), &self.lang, view);
+                    chars::input_select(nav, view, n0, &mut sel, &mut self.char_top, (page, &tabs))
                 };
                 if moved {
                     self.sfx(ctx, "cursor");
@@ -5889,7 +6223,32 @@ impl Game {
                         self.sfx(ctx, "error");
                         State::Paused { sel }
                     }
-                    Some(2) => {
+                    Some(k @ (2 | 3)) => {
+                        self.sfx(ctx, "dialog_open");
+                        State::QuitAsk { item: k, sel: 0 }
+                    }
+                    // bonus de niveau garde : Fee <-> Rubis
+                    Some(_) => {
+                        let o = if self.fallback == Some(Offer::Heal) { Offer::Rupees } else { Offer::Heal };
+                        self.fallback = Some(o);
+                        self.rec_act(Act::Fallback { o });
+                        self.sfx(ctx, "confirm");
+                        State::Paused { sel }
+                    }
+                    None => State::Paused { sel },
+                }
+            }
+            State::QuitAsk { item, mut sel } => {
+                let (pick, moved) = menus::input_quit_ask(nav, view, &mut sel);
+                if moved {
+                    self.sfx(ctx, "cursor");
+                }
+                match pick {
+                    _ if nav.back => {
+                        self.sfx(ctx, "confirm");
+                        State::Paused { sel: item }
+                    }
+                    Some(1) if item == 2 => {
                         // personnages debloques pendant la partie : montres avant la nouvelle partie
                         let root = ctx.root.clone();
                         self.commit_run(&root, false);
@@ -5902,22 +6261,18 @@ impl Game {
                         }
                         return;
                     }
-                    Some(3) => {
+                    Some(1) => {
                         self.sfx(ctx, "confirm");
                         // coop : quitter la partie, c'est quitter la salle
                         self.coop_close();
                         self.quit_to_title(ctx);
                         return;
                     }
-                    // bonus de niveau garde : Fee <-> Rubis
                     Some(_) => {
-                        let o = if self.fallback == Some(Offer::Heal) { Offer::Rupees } else { Offer::Heal };
-                        self.fallback = Some(o);
-                        self.rec_act(Act::Fallback { o });
                         self.sfx(ctx, "confirm");
-                        State::Paused { sel }
+                        State::Paused { sel: item }
                     }
-                    None => State::Paused { sel },
+                    None => State::QuitAsk { item, sel },
                 }
             }
             State::Options { mut sel, from_title } => {
@@ -6350,7 +6705,7 @@ impl Game {
                         fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
                         fairy_tip::Talk::Victory => State::Title { sel: 0 },
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
-                        fairy_tip::Talk::Keg => State::Title { sel: 0 },
+                        fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer => State::Title { sel: 0 },
                         fairy_tip::Talk::Intro | fairy_tip::Talk::Merchant => {
                             self.resume(ctx);
                             return;
@@ -6378,6 +6733,20 @@ impl Game {
             self.profile.keg_told = true;
             self.profile.save(&ctx.root);
             self.state = State::Fairy { talk: fairy_tip::Talk::Keg, page: 0, t: 0.0, ask: None };
+        }
+        // 7e stage gagne : la fee annonce le marchand ambulant (une fois par profil)
+        if matches!(self.state, State::Title { .. })
+            && self.menu_t > 0.8
+            && !self.profile.merchant_told
+            && self.merchant_open()
+            && !self.opts.uicheck
+            && !self.opts.demo
+            && !self.opts.scripted
+        {
+            self.sfx(ctx, "fairy");
+            self.profile.merchant_told = true;
+            self.profile.save(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Roamer, page: 0, t: 0.0, ask: None };
         }
         // apres deux defaites, une fee vient parler de la Boutique (une fois, l'ecran titre installe)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && fairy_tip::due(&self.profile) && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
@@ -6722,6 +7091,9 @@ impl Game {
             if !in_view(p) {
                 continue;
             }
+            if h.z[i] < 0.0 {
+                continue;
+            }
             let big = self.vis.shadow_size[h.kind[i] as usize];
             let es = self.vis.enemy_scale[h.kind[i] as usize];
             let prm = if big >= 2 { sh.scale(Vec2::new(2.0, 1.0) * es) } else { sh.scale(Vec2::splat(es)) };
@@ -6952,8 +7324,20 @@ impl Game {
             let i = id as usize;
             let mut p = h.prev[i].lerp(h.pos[i], alpha);
             let k = h.kind[i] as usize;
+            // 1.4.1 : boss enfoui : seul le sable qu'il souleve en filant sous terre se voit
+            if h.z[i] < 0.0 {
+                let dust = &self.vis.dust;
+                for j in 0..4 {
+                    let u = (rt * 3.0 + j as f32 * 0.25).fract();
+                    let q = p + Vec2::new(((j as f32 * 2.4 + rt * 7.0).sin() * 9.0).round(), (j as f32 - 1.5) * 3.0);
+                    list.frame(atlas.frame(*dust, u * 0.5), q, &Params::default().scale(Vec2::splat(1.5)).color([0.95, 0.85, 0.6, 1.0 - u * 0.6]));
+                }
+                continue;
+            }
             let windup = h.state[i] == ST_WINDUP;
             let (anim, flip) = self.vis.enemies[k].pick(h.face[i], h.z[i], windup);
+            // 1.4.1 : boss separe (Blind sans sa tete)
+            let anim = if w.has_split(i) { self.vis.split[k].unwrap_or(anim) } else { anim };
             let phase = (h.seed[i] & 1023) as f32 * 0.001;
             // fige pendant le gel et l'etourdissement
             let t = if h.held(i) { phase } else { wt + phase };
@@ -6970,6 +7354,13 @@ impl Game {
                 p.x += ((rt * 50.0 + phase * 10.0).sin()).round();
                 if (rt * 12.0).fract() < 0.5 {
                     prm = prm.flash([1.0, 1.0, 1.0], 0.55);
+                }
+            }
+            if w.rules_141 && h.cc_lock[i] > 0.0 && !h.held(i) {
+                // 1.4.1 : boss immunise au controle : un reflet argente passe sur lui chaque seconde
+                let u = (rt * 1.1 + phase).fract();
+                if u < 0.3 {
+                    prm = prm.flash([0.85, 0.93, 1.0], 0.6 * (u / 0.3 * std::f32::consts::PI).sin());
                 }
             }
             if h.freeze[i] > 0.0 {
@@ -7063,7 +7454,7 @@ impl Game {
                 }
             }
             if let Some(bv) = self.vis.bosses.iter().find(|b| b.kind == k) {
-                crate::bossvis::draw(bv, &mut self.boss_parts, list, atlas, f, i, p, h.z[i].round(), h.state[i], pp, rt, &prm);
+                crate::bossvis::draw(bv, &mut self.boss_parts, list, atlas, f, i, p, h.z[i].round(), h.state[i], pp, rt, &prm, w.has_split(i));
                 continue;
             }
             list.frame(f, pos, &prm);
@@ -7232,6 +7623,20 @@ impl Game {
             if !in_view(pos) {
                 continue;
             }
+            // 1.4.1 : eclair : cercle qui se resserre sur l'impact, puis la foudre tombe
+            if s.bolt {
+                let u = (s.age / s.flight.max(0.01)).min(1.0);
+                let r = s.radius * (1.6 - 0.6 * u);
+                let c = [1.0, 0.95, 0.4, 0.35 + 0.5 * u];
+                for j in 0..20 {
+                    let a = j as f32 / 20.0 * std::f32::consts::TAU + rt;
+                    list.rect(&white, (pos + Vec2::new(a.cos() * r, a.sin() * r * 0.55)).round(), Vec2::ONE, c);
+                }
+                if s.flight - s.age < 0.12 {
+                    bolt(list, &white, pos, s.start.x as i32 ^ s.start.y as i32);
+                }
+                continue;
+            }
             let Some(&(anim, orient)) = self.vis.shots.get(s.sprite as usize) else { continue };
             let mut prm = Params::default();
             if let Orient::Angle(up) = orient {
@@ -7257,6 +7662,20 @@ impl Game {
                     list.frame(f, pos + d, &edge);
                 }
                 list.frame(f, pos, &prm.flash(hue, 0.12 + 0.18 * beat));
+            }
+        }
+
+        // 1.4.1 : fleau du Chevalier : chaine de la main a la boule
+        if let Some(ball_anim) = w.shot_sprites.iter().position(|s| s == "shot_iron_ball").and_then(|k| self.vis.shots.get(k)).map(|v| v.0) {
+            for i in 0..h.len() {
+                let Some(ball) = w.flail_ball(i) else { continue };
+                let hand = h.prev[i].lerp(h.pos[i], alpha) - Vec2::new(0.0, 14.0);
+                let ball = ball + (h.pos[i] - h.prev[i]) * (alpha - 1.0);
+                for j in 1..8 {
+                    let q = hand.lerp(ball, j as f32 / 8.0);
+                    list.rect(&white, q.round() - Vec2::ONE, Vec2::splat(2.0), [0.55, 0.55, 0.6, 1.0]);
+                }
+                list.frame(atlas.frame(ball_anim, 0.0), ball.round(), &Params::default().scale(Vec2::splat(1.5)));
             }
         }
 
@@ -7601,6 +8020,7 @@ impl Game {
                 fairy_tip::draw(list, ctx, lang, *talk, &self.fairy_fill(ctx), &white, *page, *t, *ask);
             }
             State::Paused { sel } => menus::draw_pause(list, ctx, &self.vis, lang, *sel, &self.world, &self.profile.evolutions, self.fallback, &self.active_relics()),
+            State::QuitAsk { item, sel } => menus::draw_quit_ask(list, ctx, &self.vis, lang, *item, *sel),
             State::Options { sel, .. } => menus::draw_options(list, ctx, &self.vis, lang, *sel, &self.opt_values(ctx)),
             State::LevelUp { offers, sel, t } => menus::draw_levelup(list, ctx, &self.world, &self.vis, lang, offers, *sel, *t),
             State::Chest { reward, big, t } => menus::draw_chest(list, ctx, &self.world, &self.vis, lang, reward, *big, *t),
@@ -7904,24 +8324,58 @@ impl Game {
                         (_, false) => "ui.name_hint",
                         (_, true) => "ui.name_hint_pad",
                     };
-                    players::draw_name(list, ctx, &self.lang, (self.lang.get(key), hint), text, (*sel, code_len(purpose).unwrap_or(players::MAX_LEN)), Some(avatar), self.menu_t);
+                    players::draw_name(
+                        list,
+                        ctx,
+                        &self.lang,
+                        (self.lang.get(key), hint),
+                        text,
+                        (*sel, code_len(purpose).unwrap_or(players::MAX_LEN)),
+                        Some(avatar),
+                        self.menu_t,
+                    );
                 }
                 State::CharSelect { page, sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
                     let ids = chars::visible(&self.content, &self.lang, *page, &self.char_query);
                     let browse = self.skin_browse.as_ref().filter(|b| ids.get(*sel) == Some(&b.0)).map(|b| b.1);
-                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, self.char_lock), (self.menu_t, self.menu_t - self.char_turn.2), browse, &self.char_query);
+                    chars::draw_select(
+                        list,
+                        ctx,
+                        &self.lang,
+                        &self.content,
+                        &self.meta,
+                        &self.profile,
+                        (*page, *sel, self.char_top, self.char_lock),
+                        (self.menu_t, self.menu_t - self.char_turn.2),
+                        browse,
+                        &self.char_query,
+                        self.tab_keys(ctx),
+                    );
                 }
                 State::SkinBuy { page, sel, skin, ans } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    chars::draw_select(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, (*page, *sel, self.char_top, true), (self.menu_t, self.menu_t - self.char_turn.2), Some(*skin), &self.char_query);
+                    chars::draw_select(
+                        list,
+                        ctx,
+                        &self.lang,
+                        &self.content,
+                        &self.meta,
+                        &self.profile,
+                        (*page, *sel, self.char_top, true),
+                        (self.menu_t, self.menu_t - self.char_turn.2),
+                        Some(*skin),
+                        &self.char_query,
+                        self.tab_keys(ctx),
+                    );
                     let ids = chars::visible(&self.content, &self.lang, *page, &self.char_query);
                     let q = fairy_tip::question(ctx, &self.skin_question(&ids[*sel], *skin));
                     q.draw(list, ctx, &white, [self.lang.get("ui.skin_no"), self.lang.get("ui.skin_yes")], *ans);
                 }
                 State::StageSelect { sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    stages::draw_select(list, ctx, &self.lang, &self.content, &self.profile, &self.stage_ids, *sel, self.menu_t);
+                    let bosses = self.world_bosses(&ctx.atlas);
+                    stages::draw_select(list, ctx, &self.lang, &self.content, &self.profile, &self.stage_ids, &bosses, *sel, self.menu_t);
                 }
                 _ => {
                     // options ouvertes depuis le titre : le decor reste visible dessous
@@ -7972,7 +8426,7 @@ impl Game {
         self.hud.banked = (bank_amount(self.world.player.rupees, false, mult) as f32 * shown).round() as u64;
         self.hud.busy = !matches!(self.state, State::Playing | State::Dying(_));
         self.hud.replay = self.watch.is_some();
-        self.hud.paused = matches!(self.state, State::Paused { .. });
+        self.hud.paused = matches!(self.state, State::Paused { .. } | State::QuitAsk { .. });
         let hud_from = list.instances.len();
         // resume du defi du jour : pas encore de partie a suivre, son titre prend le haut de l'ecran
         if !matches!(self.state, State::DailyIntro { .. } | State::ChanceReveal { .. } | State::Chance { .. } | State::Arrival { .. }) {
@@ -7993,6 +8447,17 @@ impl Game {
 impl GameTrait for Game {
     fn frame(&mut self, ctx: &mut Ctx, dt: f32) {
         self.frame_dt = dt;
+        // web : la page ne passe pas en plein ecran au triple tape pendant qu'on joue (window.astpPlaying)
+        #[cfg(target_arch = "wasm32")]
+        {
+            thread_local!(static SENT: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) });
+            let playing = !self.state.frozen();
+            if SENT.with(|c| c.replace(Some(playing))) != Some(playing) {
+                if let Some(w) = web_sys::window() {
+                    let _ = js_sys::Reflect::set(&w, &"astpPlaying".into(), &playing.into());
+                }
+            }
+        }
         if RUN_CHECKPOINTS {
             let lost_focus = self.was_focused && !ctx.input.focused;
             self.was_focused = ctx.input.focused;
@@ -8059,7 +8524,7 @@ impl GameTrait for Game {
         }
         if let Some(fx) = &mut self.revive_fx {
             fx.0 += dt;
-            if fx.0 >= REVIVE_FX || !matches!(self.state, State::Playing | State::Paused { .. }) {
+            if fx.0 >= REVIVE_FX || !matches!(self.state, State::Playing | State::Paused { .. } | State::QuitAsk { .. }) {
                 self.revive_fx = None;
             }
         }
@@ -8299,4 +8764,21 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
     p.fairy_intro = true;
     p.fairy_tip = true;
     p.daily_told = true;
+}
+
+/// 1.4.1 : eclair qui tombe du ciel sur `at` : ligne brisee blanche et bleue (`seed` : sa forme).
+fn bolt(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, seed: i32) {
+    let mut x = 0.0f32;
+    let mut prev = at - Vec2::new(0.0, 170.0);
+    for k in 1..=10 {
+        let h = (seed.wrapping_mul(31).wrapping_add(k * 97) as u32).wrapping_mul(2_654_435_761) >> 24;
+        x = if k == 10 { 0.0 } else { (x + (h as f32 / 255.0 - 0.5) * 22.0).clamp(-18.0, 18.0) };
+        let q = at + Vec2::new(x, -170.0 + 17.0 * k as f32);
+        for j in 0..9 {
+            let p = prev.lerp(q, j as f32 / 9.0).round();
+            list.rect(white, p - Vec2::new(2.0, 0.0), Vec2::new(4.0, 2.0), [0.55, 0.75, 1.0, 0.8]);
+            list.rect(white, p - Vec2::new(1.0, 0.0), Vec2::new(2.0, 2.0), [1.0, 1.0, 1.0, 1.0]);
+        }
+        prev = q;
+    }
 }

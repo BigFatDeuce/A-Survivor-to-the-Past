@@ -8,7 +8,7 @@ use crate::lang::Lang;
 use crate::menus::NavIn;
 use engine::app::Ctx;
 use engine::assets::AnimId;
-use engine::draw::{with_alpha, Align, Params, WHITE};
+use engine::draw::{with_alpha, Align, Color, Params, WHITE};
 use engine::gfx::{Blend, DrawList, Space};
 use engine::Vec2;
 use sim::defs::Stat;
@@ -253,7 +253,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, v: &V
     // rouleaux
     for (reel, &(rp, rs)) in lay.reels.iter().enumerate() {
         let rp = rp + off;
-        let (name, color, pool) = if reel == 0 { (l.get("ui.chance_good"), GREEN, v.good) } else { (l.get("ui.chance_bad"), RED, v.bad) };
+        let (name, color, pool) = if reel == 0 { (l.get("ui.chance_good"), GREEN, v.good) } else { (l.get("ui.chance_bad"), crate::hud::MALUS, v.bad) };
         text(list, main, name, Vec2::new(rp.x + rs.x * 0.5, mid_y(main, rp.y - 14.0, 12.0, 1.0)), 1.0, color, Align::Center);
         list.rect(white, rp, rs, [0.0, 0.0, 0.0, 0.55]);
         list.probe_panel(rp, rs, "rouleau");
@@ -262,13 +262,15 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, v: &V
         let stopped = v.t >= stop_at(spin, reel);
         // rouleau qui attend son tour : un point d'interrogation immobile
         let waiting = v.t < start_at(spin, reel);
-        let item = |k: i32| -> String {
+        // texte et couleur une fois arrete : l'avantage dans la couleur de sa caracteristique (1.4.1), le defaut en rouge
+        let item = |k: i32| -> (String, Color) {
             if waiting {
-                return "?".into();
+                return ("?".into(), color);
             }
             let k = k.max(0) as u32;
             let s = if k as f32 >= total { v.draw[reel] } else { pool[(hash(k * 7 + reel as u32 * 31 + spin * 131) as usize) % pool.len()] };
-            crate::menus::stat_text(l, s.0, s.1)
+            let c = if reel == 0 { crate::hud::stat_col(crate::card::stat_code(s.0)).unwrap_or(color) } else { color };
+            (crate::menus::stat_text(l, s.0, s.1), c)
         };
         let row = 17.0;
         let base = pos.floor() as i32;
@@ -280,8 +282,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, v: &V
             if a <= 0.02 || ((stopped || waiting) && d != 0) {
                 continue;
             }
-            let c = if stopped { color } else { SOFT };
-            text(list, main, &item(base - d), Vec2::new(rp.x + rs.x * 0.5, mid_y(main, y - row * 0.5, row, 1.0)), 1.0, with_alpha(c, a * a), Align::Center);
+            let (shown, landed) = item(base - d);
+            let c = if stopped { landed } else { SOFT };
+            text(list, main, &shown, Vec2::new(rp.x + rs.x * 0.5, mid_y(main, y - row * 0.5, row, 1.0)), 1.0, with_alpha(c, a * a), Align::Center);
         }
         // vitre du rouleau : ombre en haut et en bas, filets dores autour de la case du milieu
         for k in 0..4 {

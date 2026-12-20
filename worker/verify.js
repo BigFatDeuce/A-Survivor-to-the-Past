@@ -1,0 +1,88 @@
+// 1.4.1 : verification des scores par leur replay (verificateur : .github/workflows/verify.yml).
+//
+//   GET  /api/verify/pending?version=<v>&n=<1-50>  -> parties de cette version pas encore verifiees, avec replay
+//   POST /api/verify  {table, id, ok, got}          -> resultat : ok (1) ou non (0), score retrouve
+//   GET  /api/verify/stats                          -> taille de la base (alerte de .github/workflows/verify.yml)
+//   POST /api/verify/pack                           -> compresse quelques replays gardes en texte (research/tools/pack_replays.py)
+//
+// Les deux demandent l'en-tete `Authorization: Bearer <VERIFY_KEY>` (secret du worker et de GitHub).
+// Une partie refusee quitte son classement : sa ligne entiere est gardee dans `rejected` (restaurable a la main).
+// Les replays 1.4.1 gardent difficulte et Sceaux : le jeu rejoue la partie sans autre information.
+
+import { pack, unpack } from "./replays.js";
+
+const TABLES = { scores: "id", daily: "rowid" };
+
+/// Taille de la base en octets (D1 la donne avec chaque requete ; null hors de D1).
+export async function dbSize(db) {
+  const r = await db.prepare(`SELECT 1`).run();
+  return r?.meta?.size_after ?? null;
+}
+
+/// Compare en temps constant (le secret ne fuit pas par la duree de la comparaison).
+function same(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+export function authorized(request, env) {
+  const h = request.headers.get("Authorization") || "";
+  return !!env.VERIFY_KEY && same(h, `Bearer ${env.VERIFY_KEY}`);
+}
+
+export async function verify(request, env, url, { json, refuse }) {
+  if (!authorized(request, env)) return refuse("unauthorized", 401);
+  const db = env.DB;
+  if (url.pathname === "/api/verify/pending" && request.method === "GET") {
+    const version = url.searchParams.get("version") || "";
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return refuse("bad_request");
+    const n = Math.min(50, Math.max(1, parseInt(url.searchParams.get("n") || "20", 10) || 20));
+    const rows = [];
+    for (const [table, key] of Object.entries(TABLES)) {
+      const { results } = await db
+        .prepare(
+          `SELECT '${table}' AS tbl, x.${key} AS id, x.score, ${table === "scores" ? "x.difficulty, x.seals" : "NULL AS difficulty, NULL AS seals"}, r.data FROM ${table} x JOIN replays r ON r.id = x.replay
+             WHERE x.verified IS NULL AND x.version = ?1 ORDER BY x.score DESC LIMIT ?2`
+        )
+        .bind(version, n)
+        .all();
+      for (const r of results) rows.push({ table: r.tbl, id: r.id, score: r.score, difficulty: r.difficulty, seals: r.seals, replay: await unpack(r.data) });
+    }
+    return json({ ok: true, runs: rows.slice(0, n) });
+  }
+  if (url.pathname === "/api/verify/pack" && request.method === "POST") {
+    // peu a la fois : 10 ms de calcul par requete sur l'offre gratuite
+    const { results } = await db.prepare(`SELECT id, data FROM replays WHERE typeof(data) = 'text' LIMIT 4`).all();
+    for (const r of results) await db.prepare(`UPDATE replays SET data = ?1 WHERE id = ?2`).bind(await pack(r.data), r.id).run();
+    const left = await db.prepare(`SELECT COUNT(*) AS n FROM replays WHERE typeof(data) = 'text'`).first();
+    return json({ ok: true, packed: results.length, left: left?.n ?? 0 });
+  }
+  if (url.pathname === "/api/verify/stats" && request.method === "GET") {
+    const n = await db.prepare(`SELECT COUNT(*) AS n FROM replays`).first();
+    return json({ ok: true, bytes: await dbSize(db), replays: n?.n ?? 0 });
+  }
+  if (url.pathname === "/api/verify" && request.method === "POST") {
+    let b;
+    try {
+      b = await request.json();
+    } catch {
+      return refuse("bad_request");
+    }
+    const key = TABLES[b?.table];
+    if (!key || !Number.isInteger(b.id) || typeof b.ok !== "boolean" || !(b.got === null || Number.isInteger(b.got))) return refuse("bad_request");
+    if (b.ok) {
+      await db.prepare(`UPDATE ${b.table} SET verified = 1 WHERE ${key} = ?1`).bind(b.id).run();
+      return json({ ok: true });
+    }
+    const row = await db.prepare(`SELECT * FROM ${b.table} WHERE ${key} = ?1`).bind(b.id).first();
+    if (!row) return refuse("not_found", 404);
+    await db.batch([
+      db.prepare(`INSERT INTO rejected (tbl, row, got, created) VALUES (?1, ?2, ?3, ?4)`).bind(b.table, JSON.stringify(row), b.got, Math.floor(Date.now() / 1000)),
+      db.prepare(`DELETE FROM ${b.table} WHERE ${key} = ?1`).bind(b.id),
+    ]);
+    return json({ ok: true, removed: true });
+  }
+  return refuse("not_found", 404);
+}

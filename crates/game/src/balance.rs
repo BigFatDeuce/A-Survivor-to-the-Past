@@ -786,6 +786,28 @@ fn balance_stats3() {
         v.characters.get_mut("link").unwrap().stats.push((s, x));
         rows.push((format!("{s:?} {x}"), v));
     }
+    // 1.4.1 : BALANCE_ROWS="Amount:1;Might:0.15" remplace les lignes (une ligne : stats separees par des
+    // virgules) ; BALANCE_RELICS=1 ajoute chaque relique entiere (« relic <id> »)
+    if let Ok(spec) = std::env::var("BALANCE_ROWS") {
+        rows.truncate(1);
+        for row in spec.split(';').filter(|r| !r.is_empty()) {
+            let mut v = base.clone();
+            for part in row.split(',') {
+                let (s, x) = part.split_once(':').expect("Stat:valeur");
+                let s: Stat = ron::from_str(s.trim()).expect("statistique");
+                v.characters.get_mut("link").unwrap().stats.push((s, x.trim().parse().expect("valeur")));
+            }
+            rows.push((format!("row {}", row.replace(' ', "")), v));
+        }
+    }
+    if std::env::var("BALANCE_RELICS").is_ok() {
+        let meta = crate::meta::Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        for r in meta.relics.iter().filter(|r| !r.stats.is_empty()) {
+            let mut v = base.clone();
+            v.characters.get_mut("link").unwrap().stats.extend(r.stats.iter().copied());
+            rows.push((format!("relic {}", r.id), v));
+        }
+    }
     let jobs: Vec<(usize, usize, u64)> =
         (0..rows.len()).flat_map(|r| (0..maps.len()).flat_map(move |m| (1..=runs).map(move |s| (r, m, s)))).collect();
     let res: Vec<(f64, f64, f64, f64)> = par_map(&jobs, |&(r, m, s)| {
@@ -814,5 +836,47 @@ fn balance_stats3() {
     }
     if let Ok(p) = std::env::var("BALANCE_OUT") {
         std::fs::write(p, csv).unwrap();
+    }
+}
+
+/// 1.4.1 : boss avec et sans immunite au controle (regles 1.4.0 / 1.4.1), memes parties. `cc` : le robot
+/// part aussi avec quatre armes de controle, comme les joueurs qui les empilent.
+/// `cargo test --release -p game balance_boss_cc -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn balance_boss_cc() {
+    let c = content();
+    let maps = env_list("BALANCE_MAPS", "desert,swamp,pyramid");
+    let runs: u64 = std::env::var("BALANCE_RUNS").ok().and_then(|s| s.parse().ok()).unwrap_or(12);
+    let cc: Vec<u16> =
+        ["ice_rod", "hammer", "boomerang", "hookshot"].iter().filter_map(|id| c.weapon_ids.iter().position(|w| w == id).map(|k| k as u16)).collect();
+    assert_eq!(cc.len(), 4);
+    let nm = maps.len();
+    let jobs: Vec<(bool, bool, usize, u64)> = [false, true]
+        .into_iter()
+        .flat_map(|heavy| [false, true].into_iter().flat_map(move |rules| (0..nm).flat_map(move |m| (1..=runs).map(move |s| (heavy, rules, m, s)))))
+        .collect();
+    let res: Vec<(u32, f32, f32, u32, bool)> = par_map(&jobs, |&(heavy, rules, m, s)| {
+        let r = crate::soak::play_with(&c, "link", &maps[m], s, 11.0, |w| {
+            w.mods.revives = u32::MAX;
+            w.set_rules_141(rules);
+            if heavy {
+                for &k in &cc {
+                    w.add_weapon(k);
+                }
+            }
+        });
+        (r.bosses, r.boss_time, r.boss_held, r.falls, r.won)
+    });
+    let per = maps.len() * runs as usize;
+    println!("{:22} {:>9} {:>9} {:>8} {:>8} {:>8}", "", "boss (s)", "bloque", "chutes", "boss", "gagnees");
+    for (g, name) in ["robot, 1.4.0", "robot, 1.4.1", "4 armes CC, 1.4.0", "4 armes CC, 1.4.1"].iter().enumerate() {
+        let v = &res[g * per..(g + 1) * per];
+        let bosses: u32 = v.iter().map(|r| r.0).sum();
+        let time: f32 = v.iter().map(|r| r.1).sum();
+        let held: f32 = v.iter().map(|r| r.2).sum();
+        let falls = v.iter().map(|r| r.3 as f32).sum::<f32>() / per as f32;
+        let won = v.iter().filter(|r| r.4).count();
+        println!("{name:22} {:9.1} {:8.0}% {falls:8.2} {bosses:8} {won:5}/{per}", time / bosses.max(1) as f32, 100.0 * held / time.max(1.0));
     }
 }

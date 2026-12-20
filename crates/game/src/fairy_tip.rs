@@ -23,6 +23,8 @@ pub enum Talk {
     Keg,
     /// 1.3.0 : le marchand d'armes se presente (en partie), puis sa grille d'armes.
     Merchant,
+    /// 1.4.1 : la fee annonce le marchand ambulant (7e stage gagne).
+    Roamer,
 }
 
 impl Talk {
@@ -35,6 +37,7 @@ impl Talk {
             Talk::Daily => 4,
             Talk::Keg => 3,
             Talk::Merchant => 1,
+            Talk::Roamer => 2,
         }
     }
     fn prefix(self) -> &'static str {
@@ -45,6 +48,7 @@ impl Talk {
             Talk::Daily => "daily",
             Talk::Keg => "keg",
             Talk::Merchant => "merchant",
+            Talk::Roamer => "roamer",
         }
     }
 }

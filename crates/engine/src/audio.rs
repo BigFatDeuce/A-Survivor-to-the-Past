@@ -255,6 +255,15 @@ impl Audio {
 
     /// Initialise la sortie audio ; en cas d'echec le jeu continue en silence.
     pub fn new(root: &Path) -> Audio {
+        Self::start(Some(root))
+    }
+
+    /// Sans sortie audio ni sons charges (1.4.1 : `app::run_headless`).
+    pub fn new_silent() -> Audio {
+        Self::start(None)
+    }
+
+    fn start(root: Option<&Path>) -> Audio {
         let mut a = Audio {
             manager: None,
             filters: Vec::new(),
@@ -282,6 +291,7 @@ impl Audio {
             volumes: Volumes::default(),
             log: None,
         };
+        let Some(root) = root else { return a };
         match open_manager() {
             Ok(mut m) => {
                 let lp = || FilterBuilder::new().mode(FilterMode::LowPass).cutoff(20000.0).resonance(0.05);

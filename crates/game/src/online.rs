@@ -62,6 +62,20 @@ pub struct ReplayText {
     pub data: String,
 }
 
+/// 1.4.1 : 3 premiers de chaque stage (grille de l'onglet Monde).
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Tops {
+    #[serde(default)]
+    pub stages: std::collections::HashMap<String, Vec<TopEntry>>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct TopEntry {
+    pub rank: u32,
+    pub name: String,
+    pub score: u64,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct Board {
     /// 1.3.0 : place du joueur (`me=`) s'il est classe hors de la liste.
@@ -371,6 +385,8 @@ type BoardSlot = Mutex<(BoardKey, Status<Board>)>;
 #[derive(Clone)]
 pub struct Online {
     board: Arc<BoardSlot>,
+    /// 1.4.1 : 3 premiers de chaque stage, par nombre de joueurs.
+    tops: Arc<Mutex<(usize, Status<Tops>)>>,
     submit: Arc<Mutex<Status<SubmitReply>>>,
     cloud: Arc<Mutex<(CloudOp, Status<CloudReply>)>>,
     pub daily: Slot<Daily>,
@@ -477,6 +493,7 @@ impl Default for Online {
     fn default() -> Self {
         Online {
             board: Arc::new(Mutex::new(((String::new(), 1), Status::Idle))),
+            tops: Arc::new(Mutex::new((1, Status::Idle))),
             submit: Arc::new(Mutex::new(Status::Idle)),
             cloud: Arc::new(Mutex::new((CloudOp::Fetch, Status::Idle))),
             daily: Slot::default(),
@@ -531,6 +548,38 @@ impl Online {
     /// Classement demande et son etat.
     pub fn board(&self) -> (BoardKey, Status<Board>) {
         self.board.lock().map(|g| g.clone()).unwrap_or(((String::new(), 1), Status::Idle))
+    }
+
+    /// 1.4.1 : 3 premiers de chaque stage pour ce nombre de joueurs (Idle : autre nombre demande).
+    pub fn tops(&self, players: usize) -> Status<Tops> {
+        self.tops.lock().ok().filter(|g| g.0 == players).map_or(Status::Idle, |g| g.1.clone())
+    }
+
+    /// Captures : 3 premiers d'essai.
+    pub fn set_tops(&self, players: usize, t: Tops) {
+        if let Ok(mut g) = self.tops.lock() {
+            *g = (players, Status::Done(t));
+        }
+    }
+
+    pub fn fetch_tops(&self, players: usize) {
+        if let Ok(mut g) = self.tops.lock() {
+            if g.0 == players && matches!(g.1, Status::Busy | Status::Done(_)) {
+                return;
+            }
+            *g = (players, Status::Busy);
+        }
+        let slot = self.tops.clone();
+        get_json::<Tops>(format!("{}/api/tops?players={players}", base()), move |r| {
+            if let Ok(mut g) = slot.lock() {
+                if g.0 == players {
+                    g.1 = match r {
+                        Ok(t) => Status::Done(t),
+                        Err(e) => Status::Failed(e),
+                    };
+                }
+            }
+        });
     }
 
     /// Demande le classement d'un stage (`players` : 1 solo, 2 a 4 coop).
@@ -903,7 +952,7 @@ mod tests {
             map: "lost_woods".into(),
             version: std::env::var("ASTP_VERSION").unwrap_or_else(|_| env!("CARGO_PKG_VERSION").into()),
             name: "Essai".into(),
-            score: crate::profile::score(1200, 420.25, 1, false, 1.0, Some(1.0), None, None, 1),
+            score: crate::profile::score(1200, 420.25, 1, false, 1.0, Some(1.0), None, None, 1, None),
             time: 420.25,
             kills: 1200,
             level: 30,
@@ -974,7 +1023,7 @@ mod tests {
             map: map.into(),
             version: env!("CARGO_PKG_VERSION").into(),
             name: name.into(),
-            score: crate::profile::score(kills, 300.5, 0, false, mult, Some(kw), None, None, 1),
+            score: crate::profile::score(kills, 300.5, 0, false, mult, Some(kw), None, None, 1, None),
             time: 300.5,
             kills,
             level: 25,
@@ -1090,5 +1139,41 @@ mod tests {
         let Status::Done(d) = o.daily.get() else { panic!() };
         let id = d.scores.iter().find(|e| e.name == "Tingle").and_then(|e| e.replay.clone()).expect("id du replay du defi");
         fetch_same(&o, &id, &text);
+    }
+
+    /// 1.4.1 : partie de coop a deux et son replay (heros de l'hote d'abord), relu depuis le classement :
+    /// ASTP_SERVER=http://127.0.0.1:8787 cargo test -p game coop_replay_online -- --ignored
+    #[test]
+    #[ignore]
+    fn coop_replay_online() {
+        use crate::coop::{Hero, Start};
+        let o = Online::default();
+        let hero = |slot: u8, name: &str, character: &str| Hero { slot, name: name.into(), character: character.into(), skin: String::new(), mods: Default::default() };
+        let start = Start { seed: 7, map: "lost_woods".into(), delay: 4, view: [240.0, 135.0], heroes: vec![hero(0, "Saria", "link"), hero(1, "Malon", "zelda")], difficulty: 1, seals: Vec::new() };
+        let mut r = crate::replay::Replay { format: crate::replay::FORMAT, version: env!("CARGO_PKG_VERSION").into(), seed: 7, map: "lost_woods".into(), character: "link".into(), coop: Some(start), ..Default::default() };
+        for k in 0..3600u32 {
+            r.push_input(k / 50 * 0x0101);
+            r.push_input(k / 70 * 0x0001);
+        }
+        let text = r.to_text();
+        let mut s = with_replay("lost_woods", "link,zelda", "", 1.0, 1.0, Some(text.clone()));
+        (s.players, s.team) = (2, vec!["Saria".into(), "Malon".into()]);
+        o.submit(s);
+        wait_for(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
+        assert!(matches!(o.submit_status(), Status::Done(r) if r.rank.is_some()), "{:?}", o.submit_status());
+        o.fetch("lost_woods", 2);
+        wait_for(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
+        let Status::Done(b) = o.board().1 else { panic!() };
+        let e = b.scores.iter().find(|e| e.name.contains("Saria") && e.name.contains("Malon")).expect("partie de l'equipe");
+        let id = e.replay.clone().expect("id du replay de coop");
+        fetch_same(&o, &id, &text);
+        // relu : les deux heros, l'hote d'abord
+        o.fetch_replay(&id);
+        wait_for(&|| !matches!(o.replay.get(), Status::Busy | Status::Idle));
+        let Some(Ok(got)) = o.replay.take() else { panic!() };
+        let back = crate::replay::Replay::from_text(&got.data).expect("relu");
+        assert_eq!(back.heroes(), 2);
+        assert_eq!(back.inputs, r.inputs);
+        assert_eq!(back.coop.map(|c| c.heroes[0].name.clone()).as_deref(), Some("Saria"));
     }
 }

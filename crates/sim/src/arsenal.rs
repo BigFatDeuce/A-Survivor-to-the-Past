@@ -89,7 +89,7 @@ pub struct Zone {
 }
 
 /// Projectile ennemi (pierre, fleche, lance, bombe).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct EnemyShot {
     pub pos: Vec2,
     pub prev: Vec2,
@@ -107,7 +107,21 @@ pub struct EnemyShot {
     pub start: Vec2,
     pub target: Vec2,
     pub dead: bool,
+    /// 1.4.1 : tombe du ciel sur `target` (glace) ; eclair (dessine, sans image).
+    pub fall: bool,
+    pub bolt: bool,
+    /// 1.4.1 : demi-tour a cet age (trident) ; 0 : jamais.
+    pub turn: f32,
+    /// 1.4.1 : eclate en ce nombre de petits tirs a la fin de son vol.
+    pub split: u8,
+    /// 1.4.1 : tire par un boss (mi-parcours ou final) : les tirs des personnages ne le detruisent pas.
+    pub boss: bool,
 }
+
+/// 1.4.1 : duree de chute d'un tir qui tombe du ciel (temps pour s'ecarter de son ombre).
+pub const FALL_TIME: f32 = 0.9;
+/// Vol d'un tir qui eclate, avant d'eclater.
+pub const SPLIT_TIME: f32 = 0.85;
 
 /// Angle (radians) d'un vecteur.
 #[inline]
@@ -900,7 +914,8 @@ impl World {
                 continue;
             }
             if p.kind == ProjKind::Straight && !p.beam && self.content.weapons[p.weapon as usize].parry {
-                for s in self.shots.iter_mut().filter(|s| !s.lob && !s.dead) {
+                let spare_boss = self.rules_141;
+                for s in self.shots.iter_mut().filter(|s| !s.lob && !s.dead && !(spare_boss && s.boss)) {
                     if (s.pos - p.pos).length() < s.radius + p.radius + 3.0 {
                         s.dead = true;
                         self.events.push(Event::ShotParried { pos: s.pos });
@@ -1023,6 +1038,7 @@ impl World {
             let h = &mut self.horde;
             h.freeze[i] = (h.freeze[i] - DT).max(0.0);
             h.stun[i] = (h.stun[i] - DT).max(0.0);
+            h.cc_lock[i] = (h.cc_lock[i] - DT).max(0.0);
             if h.burn[i] > 0.0 {
                 h.burn[i] -= DT;
                 if (t + h.uid[i] as u64).is_multiple_of(30) && h.hp[i] > 0.0 {

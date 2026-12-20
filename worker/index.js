@@ -12,6 +12,7 @@
 //   GET  /api/legends                                   -> 1.3.0 : Legendes d'Hyrule (medailles du top 3 de chaque classement)
 //        1.3.0 : &me=<pseudo> sur /api/scores, /api/daily, /api/daily/medals et /api/legends : `me`, la place
 //        du joueur, s'il est classe mais hors de la liste (le jeu l'affiche en tete)
+//   /api/verify[/pending]                               -> 1.4.1 : verification des scores par replay (worker/verify.js)
 //   POST /api/name  {key, name, old?}                   -> 1.1.1 : profil renomme, ses parties aussi ;
 //                                                         1.2.2 : old, cles d'autres appareils rattachees
 //
@@ -29,6 +30,8 @@
 //   npx wrangler d1 execute astp-scores --remote --command "DELETE FROM scores WHERE id = 123"
 import { coop } from "./room.js";
 import { save } from "./save.js";
+import { verify, dbSize } from "./verify.js";
+import { pack, unpack } from "./replays.js";
 import { daily, forgetDaily, hex, sha, saveTitle, ownName, KEY_RE } from "./daily.js";
 
 const JSON_HEADERS = {
@@ -176,28 +179,52 @@ function bonus133(s) {
   return s.version !== undefined && cmpVersion(s.version, BONUS2_AFTER) > 0;
 }
 
+/// 1.4.1 : points de chaque boss et de la victoire selon la difficulte (Facile a Heros) ; en Heros, chaque
+/// Sceau de Ganon en ajoute. Le jeu a le meme bareme (profile::boss_bonus).
+const BONUS3_AFTER = "1.4.0";
+export function bossBonus(difficulty, seals) {
+  if (difficulty === 0) return [2500, 15000];
+  if (difficulty === 1) return [5000, 15000];
+  if (difficulty === 2) return [10000, 30000];
+  const n = Math.min(6, Math.max(0, seals));
+  return [20000 + 5000 * n, 50000 + Math.ceil((50000 * n) / 6 / 1000) * 1000];
+}
+
+function bonusOf(s) {
+  if (s.version !== undefined && cmpVersion(s.version, BONUS3_AFTER) > 0) {
+    const n = new Set((Array.isArray(s.seals) ? s.seals : []).filter((x) => typeof x === "string" && x.startsWith("seal_"))).size;
+    return bossBonus(s.difficulty, n);
+  }
+  return bonus133(s) ? [2500, 15000] : [1000, 5000];
+}
+
 function scoreParts(s) {
+  // 1.4.1 : 20 points par ennemi (10 avant), hors du bonus de vitesse (flat)
+  const flat = s.version !== undefined && cmpVersion(s.version, BONUS3_AFTER) > 0;
   const kwc = s.kw === undefined ? 100 : Math.round(Math.max(0, s.kw) * 100);
   // 1.1.4 : boss final apparu : ennemis et temps a son apparition (bk, bt), bonus de vitesse en % (fast)
   const boss = s.bk !== undefined;
   const kills = boss ? s.bk : s.kills;
   const time = boss ? s.bt : s.time;
   return {
-    kills: Math.floor((kills * kwc) / 10),
+    kills: Math.floor((kills * kwc * (flat ? 2 : 1)) / 10),
     time: Math.floor(Math.max(0, time)) * 10,
     // 1.3.3 : boss 1000 -> 2500, victoire 5000 -> 15000 (versions precedentes : valeurs d'avant)
-    bosses: s.bosses * (bonus133(s) ? 2500 : 1000),
-    won: s.won ? (bonus133(s) ? 15000 : 5000) : 0,
+    bosses: s.bosses * bonusOf(s)[0],
+    won: s.won ? bonusOf(s)[1] : 0,
     fast: boss ? s.fast : 0,
     // 1.2.3 : victoire sans chute ou avec une seule (absent : versions precedentes, pas de bonus)
     clean: s.won && s.falls !== undefined ? CLEAN_BONUS[s.difficulty]?.[s.falls] || 0 : 0,
     mult: s.mult,
+    ...(flat ? { flat: true } : {}),
   };
 }
 
 function expectedScore(s) {
   const p = scoreParts(s);
-  const base = Math.floor(((p.kills + p.time + p.bosses + p.won) * (100 + p.fast)) / 100);
+  const base = p.flat
+    ? p.kills + Math.floor(((p.time + p.bosses + p.won) * (100 + p.fast)) / 100)
+    : Math.floor(((p.kills + p.time + p.bosses + p.won) * (100 + p.fast)) / 100);
   return Math.round(base * Math.max(0, p.mult)) + p.clean;
 }
 
@@ -287,26 +314,32 @@ export function buildOf(b) {
 // pas exportees : le Worker refuse au demarrage un export du module principal qui n'est pas un gestionnaire
 const REPLAY_MAX = 400000;
 const REPLAY_ID_RE = /^[0-9a-f]{16}$/;
-/// 1.2.1 : replay d'une partie solo (texte JSON du jeu, commandes compressees), du meme stage, personnage
-/// et version que la partie. Renvoie le texte garde, "" si absent, null si invalide.
+/// 1.2.1 : replay d'une partie (texte JSON du jeu, commandes compressees), du meme stage, personnage
+/// et version que la partie ; 1.4.1 : coop aussi (personnages de l'equipe, dans l'ordre des heros).
+/// Renvoie le texte garde, "" si absent, null si invalide.
 export function replayOf(s) {
   const r = s?.replay;
   if (r === undefined) return "";
-  if (typeof r !== "string" || r.length > REPLAY_MAX || playersOf(s) !== 1) return null;
+  if (typeof r !== "string" || r.length > REPLAY_MAX) return null;
   try {
     const v = JSON.parse(r);
     const ok = v && typeof v === "object" && Number.isInteger(v.format) && typeof v.input_z === "string" && Array.isArray(v.acts);
-    return ok && v.map === s.map && v.character === s.character && v.version === s.version ? r : null;
+    const heroes = v?.coop?.heroes;
+    const chars = playersOf(s) === 1 ? (v?.coop ? null : v?.character) : Array.isArray(heroes) && heroes.length === playersOf(s) ? heroes.map((h) => h?.character).join(",") : null;
+    return ok && v.map === s.map && chars === s.character && v.version === s.version ? r : null;
   } catch {
     return null;
   }
 }
 
 /// Replays plus attaches a aucune partie (partie sortie du classement, moins bonne au defi du jour) : effaces ;
-/// ceux du defi du jour partent au bout de 30 jours.
+/// ceux du defi du jour partent au bout de 7 jours (1.4.1 ; 30 avant), sauf ceux du podium (Historique).
 export function dropReplays(db, today) {
   return [
-    db.prepare(`UPDATE daily SET replay = NULL WHERE replay IS NOT NULL AND day < ?1`).bind(today - 30),
+    db.prepare(
+      `UPDATE daily SET replay = NULL WHERE replay IS NOT NULL AND day < ?1
+         AND (SELECT COUNT(*) FROM daily d WHERE d.day = daily.day AND (d.score > daily.score OR (d.score = daily.score AND d.created < daily.created))) >= 3`
+    ).bind(today - 7),
     db.prepare(
       `DELETE FROM replays WHERE id NOT IN (SELECT replay FROM scores WHERE replay IS NOT NULL)
          AND id NOT IN (SELECT replay FROM daily WHERE replay IS NOT NULL)`
@@ -320,7 +353,7 @@ async function replay(env, url) {
   if (!REPLAY_ID_RE.test(id)) return refuse("bad_request");
   const r = await env.DB.prepare(`SELECT data FROM replays WHERE id = ?1`).bind(id).first();
   if (!r) return refuse("not_found", 404);
-  return json({ ok: true, data: r.data }, 200, { "Cache-Control": "public, max-age=86400" });
+  return json({ ok: true, data: await unpack(r.data) }, 200, { "Cache-Control": "public, max-age=86400" });
 }
 
 /// Equipement garde en base, relu pour les classements (null : partie sans equipement, avant la 1.2.1).
@@ -394,6 +427,30 @@ function check(s, env) {
   const want = expectedScore(s);
   if (Math.abs(s.score - want) > Math.max(2, want * 1e-6)) return "implausible";
   return null;
+}
+
+/// 1.4.1 : 3 premiers de chaque stage (un par pseudo), pour la grille de l'onglet Monde du jeu.
+/// Toutes les parties de ce nombre de joueurs sont lues : reponse gardee 10 min.
+async function tops(env, url) {
+  const players = Number(url.searchParams.get("players") || "1");
+  if (!Number.isInteger(players) || players < 1 || players > MAX_PLAYERS) return refuse("bad_request");
+  const cache = caches.default;
+  const key = new Request(`https://cache.local/tops/v1?players=${players}`);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const rows = await env.DB.prepare(
+    `SELECT map, name, score, character, rk FROM (
+       SELECT map, name, score, character, ROW_NUMBER() OVER (PARTITION BY map ORDER BY score DESC, created ASC) AS rk FROM (
+         SELECT *, ROW_NUMBER() OVER (PARTITION BY map, lower(name) ORDER BY score DESC, created ASC) AS rn
+         FROM scores WHERE players = ?1
+       ) WHERE rn = 1
+     ) WHERE rk <= 3 ORDER BY map, rk`
+  ).bind(players).all();
+  const out = {};
+  for (const r of rows.results) (out[r.map] ??= []).push({ rank: r.rk, name: r.name, score: r.score, character: r.character });
+  const res = json({ players, stages: out }, 200, { "Cache-Control": "public, max-age=600" });
+  await cache.put(key, res.clone());
+  return res;
 }
 
 async function board(request, env, url) {
@@ -610,7 +667,7 @@ async function submit(request, env) {
   const writes = players === 1 && s.title > 0 ? [saveTitle(db, name, s.title)] : [];
   const rid = rep ? hex(crypto.getRandomValues(new Uint8Array(8))) : null;
   if ((kept?.n || 0) < KEEP_PER_NAME) writes.push(
-    ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, rep, now)] : []),
+    ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, await pack(rep), now)] : []),
     db
       .prepare(
         `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build, replay, falls, parts, record)
@@ -705,6 +762,14 @@ async function rename(request, env) {
 /// Menage quotidien (tache planifiee, wrangler.jsonc `triggers`) : fait a chaque envoi, il relisait des tables
 /// entieres et depassait le quota gratuit de lignes lues de D1.
 export async function cleanup(db, now) {
+  // 1.4.1 : filet de securite sous la limite gratuite de D1 (500 Mo) : au-dela de 450 Mo, les parties apres la
+  // 100e place de leur classement perdent leur replay (le score reste) ; l'alerte de 350 Mo previent avant
+  if ((await dbSize(db)) > 450e6) {
+    await db.prepare(
+      `UPDATE scores SET replay = NULL WHERE id IN (SELECT id FROM (SELECT id, replay,
+         ROW_NUMBER() OVER (PARTITION BY map, players ORDER BY score DESC) AS rk FROM scores) WHERE rk > 100 AND replay IS NOT NULL)`
+    ).run();
+  }
   await db.batch([
     db.prepare(`DELETE FROM submits WHERE created < ?1`).bind(now - 86400),
     // empreintes d'adresse effacees au bout de 30 jours
@@ -737,6 +802,14 @@ export default {
         return refuse("server", 500);
       }
     }
+    if (url.pathname === "/api/verify" || url.pathname === "/api/verify/pending" || url.pathname === "/api/verify/stats" || url.pathname === "/api/verify/pack") {
+      try {
+        return await verify(request, env, url, { json, refuse });
+      } catch (e) {
+        console.error(e);
+        return refuse("server", 500);
+      }
+    }
     if (url.pathname === "/api/name" && request.method === "POST") {
       try {
         return await rename(request, env);
@@ -748,6 +821,14 @@ export default {
     if (url.pathname === "/api/legends" && request.method === "GET") {
       try {
         return await legends(env, meOf(url));
+      } catch (e) {
+        console.error(e);
+        return refuse("server", 500);
+      }
+    }
+    if (url.pathname === "/api/tops" && request.method === "GET") {
+      try {
+        return await tops(env, url);
       } catch (e) {
         console.error(e);
         return refuse("server", 500);

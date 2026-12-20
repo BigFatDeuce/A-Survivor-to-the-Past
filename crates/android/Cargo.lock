@@ -155,7 +155,7 @@ dependencies = [
 
 [[package]]
 name = "assetkit"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "image",
  "serde",
@@ -163,7 +163,7 @@ dependencies = [
 
 [[package]]
 name = "astp-android"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "android_logger",
  "assetkit",
@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "engine"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "assetkit",
  "bytemuck",
@@ -2465,7 +2465,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sim"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "glam",
  "libm",
@@ -3642,8 +3642,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 [[package]]
 name = "winit"
 version = "0.30.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6755fa58a9f8350bd1e472d4c3fcc25f824ec358933bba33306d0b63df5978d"
 dependencies = [
  "ahash",
  "android-activity",

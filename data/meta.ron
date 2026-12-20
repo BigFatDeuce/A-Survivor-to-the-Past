@@ -5,11 +5,12 @@
 (
     // difficultes : du plus facile au plus dur (la 2e est le reglage par defaut) ;
     // score : multiplicateur du score (1.0 : plus fort que celui des rubis, pour que le defi paie au classement)
+    // boss_tempo (1.4.1) : rythme d'attaque des boss (marche entre deux attaques divisee, annonces inchangees)
     difficulties: [
-        (id: "easy",   enemy_hp: 0.7, enemy_damage: 0.6, spawn_rate: 0.8,  rupees: 0.75, score: 0.6),
+        (id: "easy",   enemy_hp: 0.7, enemy_damage: 0.6, spawn_rate: 0.8,  rupees: 0.75, score: 0.6, boss_tempo: 0.9),
         (id: "normal", enemy_hp: 1.0, enemy_damage: 1.0, spawn_rate: 1.0,  rupees: 1.0,  score: 1.0),
-        (id: "hard",   enemy_hp: 1.4, enemy_damage: 1.4, spawn_rate: 1.2,  rupees: 1.35, score: 1.6),
-        (id: "hero",   enemy_hp: 2.0, enemy_damage: 2.0, spawn_rate: 1.4,  rupees: 1.8,  score: 2.5),
+        (id: "hard",   enemy_hp: 1.4, enemy_damage: 1.4, spawn_rate: 1.2,  rupees: 1.35, score: 1.6, boss_tempo: 1.15),
+        (id: "hero",   enemy_hp: 2.0, enemy_damage: 2.0, spawn_rate: 1.4,  rupees: 1.8,  score: 2.5, boss_tempo: 1.3),
     ],
     // Boutique de Kakariko : bonus permanents par niveau
     shop: [
@@ -50,28 +51,29 @@
     relics: [
         // 0.7.1 : reliques a acheter dans la boutique (`cost`) : cinq bon marche en tete (par prix), puis le Flacon ;
         // environ 20 % des reliques, les autres se trouvent toujours dans les stages et les rencontres
-        (id: "apple",          icon: "icon_apple",          cost: 50, stats: [(MaxHp, 10.0)]),
-        (id: "fighter_shield", icon: "icon_fighter_shield", cost: 100, stats: [(Armor, 1.0)]),
+        (id: "apple",          icon: "icon_apple",          cost: 50, stats: [(MaxHp, 15.0)]),
+        (id: "fighter_shield", icon: "icon_fighter_shield", cost: 100, stats: [(Armor, 1.5)]),
         (id: "magic_jar",      icon: "icon_magic_jar",      cost: 100, stats: [(Cooldown, -0.03)]),
         // 1.1.1 : chaque icone ne sert qu'a une seule chose (test trophies::tests::icons_are_unique)
-        (id: "rupee_pouch",    icon: "icon_wallet",         cost: 150, stats: [(Magnet, 0.15)]),
-        (id: "green_tunic",    icon: "icon_green_mail",     cost: 150, stats: [(Growth, 0.05)]),
-        (id: "bottle",         icon: "icon_bottle",         cost: 400, stats: [(Regen, 0.2)]),
+        (id: "rupee_pouch",    icon: "icon_wallet",         cost: 150, stats: [(Magnet, 0.25)]),
+        (id: "green_tunic",    icon: "icon_green_mail",     cost: 150, stats: [(Growth, 0.08)]),
+        (id: "bottle",         icon: "icon_bottle",         cost: 400, stats: [(Regen, 0.3)]),
         (id: "pendant_courage", icon: "icon_pendant_courage", stage: "hyrule_field", stats: [(Amount, 1.0), (Might, 0.3)]),
-        (id: "pendant_power",   icon: "icon_pendant_power",   stage: "lost_woods",   stats: [(MaxHp, 20.0)]),
+        (id: "pendant_power",   icon: "icon_pendant_power",   stage: "lost_woods",   stats: [(MaxHp, 30.0)]),
         (id: "pendant_wisdom",  icon: "icon_pendant_wisdom",  stage: "desert",       stats: [(Cooldown, -0.08)]),
-        (id: "moon_pearl",      icon: "icon_pearl",           stage: "ice_lake",     stats: [(MoveSpeed, 0.08), (Armor, 1.0)]),
-        (id: "crystal",         icon: "icon_crystal",         stage: "pyramid",      stats: [(Amount, 1.0), (Duration, 0.15), (Luck, 0.2)]),
-        (id: "magic_mirror",    icon: "icon_magic_mirror",    stage: "death_mountain", stats: [(Area, 0.08), (Duration, 0.1)]),
+        (id: "moon_pearl",      icon: "icon_pearl",           stage: "ice_lake",     stats: [(MoveSpeed, 0.12), (Armor, 1.5)]),
+        (id: "crystal",         icon: "icon_crystal",         stage: "pyramid",      stats: [(Amount, 1.0), (Duration, 0.25), (Luck, 0.3)]),
+        (id: "magic_mirror",    icon: "icon_magic_mirror",    stage: "death_mountain", stats: [(Area, 0.12), (Duration, 0.15)]),
         // reliques des rencontres (1.3.1, demande du joueur : Gant de Titan Might 0.06 -> 0.1, Bouclier de feu
         // 1 -> 2 coeurs et Speed 0.05 -> 0.1 ; Pendentif du Courage Might 0.25 -> 0.3)
-        (id: "big_key",      icon: "icon_big_key",      encounter: true, stats: [(Luck, 0.15)]),
+        // 1.4.1 : bonus x1,5 pour les reliques sans puissance ni recharge (choix du joueur) ; Epee doree : malus 0.05 -> 0.08
+        (id: "big_key",      icon: "icon_big_key",      encounter: true, stats: [(Luck, 0.25)]),
         (id: "titan_mitt",   icon: "icon_titan_mitt",   encounter: true, stats: [(Amount, 1.0), (Might, 0.1), (Armor, 1.0)]),
-        (id: "red_mail",     icon: "icon_red_mail",     encounter: true, stats: [(Armor, 2.0), (MoveSpeed, -0.04)]),
-        (id: "shovel",       icon: "icon_shovel",       encounter: true, stats: [(Magnet, 0.3), (Growth, 0.06)]),
-        (id: "small_key",    icon: "icon_small_key",    encounter: true, stats: [(DashCooldown, -0.15), (MoveSpeed, 0.04)]),
-        (id: "golden_sword", icon: "icon_golden_sword", encounter: true, stats: [(Might, 0.12), (Cooldown, 0.05)]),
-        (id: "fire_shield",  icon: "icon_fire_shield",  encounter: true, stats: [(Amount, 1.0), (MaxHp, 20.0), (Speed, 0.1)]),
+        (id: "red_mail",     icon: "icon_red_mail",     encounter: true, stats: [(Armor, 3.0), (MoveSpeed, -0.04)]),
+        (id: "shovel",       icon: "icon_shovel",       encounter: true, stats: [(Magnet, 0.45), (Growth, 0.09)]),
+        (id: "small_key",    icon: "icon_small_key",    encounter: true, stats: [(DashCooldown, -0.25), (MoveSpeed, 0.06)]),
+        (id: "golden_sword", icon: "icon_golden_sword", encounter: true, stats: [(Might, 0.12), (Cooldown, 0.08)]),
+        (id: "fire_shield",  icon: "icon_fire_shield",  encounter: true, stats: [(Amount, 1.0), (MaxHp, 30.0), (Speed, 0.15)]),
         // 0.6.2 : une relance / une passe de plus pour toute la partie (choix de la montee de niveau)
         (id: "lens_of_truth", icon: "icon_lens_of_truth", encounter: true, stats: [], rerolls: 1),
         (id: "kinstone",      icon: "icon_kinstone",      encounter: true, stats: [], skips: 1),
@@ -79,8 +81,8 @@
         // Terre et Eau rares (encaisser, durer), Feu et Vent legendaires (frapper fort mais fragile, vitesse)
         // 1.1.0 : toutes les legendaires donnent +1 projectile, plus des bonus de meme valeur (valeurs mesurees
         // par balance_stats, research/tools/char_power.py) : aucune nettement plus forte ou plus faible
-        (id: "element_earth", icon: "icon_element_earth", encounter: true, stats: [(Armor, 1.0), (MaxHp, 15.0), (MoveSpeed, -0.05)]),
-        (id: "element_water", icon: "icon_element_water", encounter: true, stats: [(Regen, 0.2), (Duration, 0.1)]),
+        (id: "element_earth", icon: "icon_element_earth", encounter: true, stats: [(Armor, 1.5), (MaxHp, 25.0), (MoveSpeed, -0.05)]),
+        (id: "element_water", icon: "icon_element_water", encounter: true, stats: [(Regen, 0.3), (Duration, 0.15)]),
         (id: "element_fire",  icon: "icon_element_fire",  encounter: true, stats: [(Amount, 1.0), (Might, 0.25), (Area, 0.2), (MaxHp, -10.0)]),
         (id: "element_wind",  icon: "icon_element_wind",  encounter: true, stats: [(Amount, 1.0), (MoveSpeed, 0.15), (DashCooldown, -0.3), (Cooldown, -0.15)]),
         // 1.3.3 (choisies par le joueur) : Boule de cristal legendaire (magie : projectile, zone, recharge ; 3 effets, la ligne tient a 480 px),

@@ -60,10 +60,14 @@ pub enum Event {
     BossSlam { pos: Vec2, radius: f32 },
     /// Boss qui disparait puis reapparait ailleurs.
     Teleport { from: Vec2, to: Vec2, kind: u16 },
+    /// 1.4.1 : un boss s'enfouit (`down`) ou jaillit du sol.
+    Burrow { pos: Vec2, kind: u16, down: bool },
     EliteSpawned { pos: Vec2 },
     /// `last` : boss final de la carte.
     BossSpawned { pos: Vec2, kind: u16, last: bool },
     BossDied { pos: Vec2, kind: u16, last: bool },
+    /// 1.4.1 : le boss se separe (`SplitDef`) : sa tete ou ses yeux sortent.
+    BossSplit { pos: Vec2, kind: u16 },
     /// Une fee (`fairy`) ou un allie, en coop, releve le joueur.
     Revived { pos: Vec2, slot: u8, fairy: bool },
     /// La porte de sortie apparait.
@@ -333,7 +337,11 @@ pub struct World {
     pub pending_chests: Vec<bool>,
     /// Boss en vie (identifiant unique).
     pub boss_uid: Option<u32>,
+    /// 1.4.1 : boss separes (`SplitDef`) : (son identifiant, ceux qui sont sortis de lui).
+    pub splits: Vec<(u32, Vec<u32>)>,
     pub boss_defeated: bool,
+    /// Regles 1.4.1 (boss : immunite apres un controle, degats subis selon qu'il est controle) : absentes des replays 1.4.0.
+    pub rules_141: bool,
     /// Boss final (identifiant) et etat de la fin de partie.
     pub final_uid: Option<u32>,
     /// 1.1.4 : apparition du boss final (temps, ennemis vaincus par l'equipe) et instant de sa chute ;
@@ -436,7 +444,9 @@ impl World {
             mods: crate::mods::RunMods::default(),
             pending_chests: Vec::new(),
             boss_uid: None,
+            splits: Vec::new(),
             boss_defeated: false,
+            rules_141: true,
             final_uid: None,
             final_at: None,
             final_down: None,
@@ -628,7 +638,8 @@ impl World {
         }
 
         let center = self.hero_center();
-        self.grid.rebuild(center, &self.horde.pos);
+        let z = &self.horde.z;
+        self.grid.rebuild(center, &self.horde.pos, |i| z[i] < 0.0);
         let mut hits = (Vec::new(), Vec::new());
         for s in 0..n {
             self.front(s as u8);
@@ -1061,25 +1072,71 @@ impl World {
                 h.burn[i] = h.burn[i].max(time * dur);
             }
             StatusDef::Freeze { time } => {
+                if !self.boss_cc(i, boss, time * dur * resist) {
+                    return;
+                }
                 if self.horde.freeze[i] <= 0.0 {
                     self.events.push(Event::Frozen { pos: self.horde.pos[i] });
                 }
                 self.horde.freeze[i] = self.horde.freeze[i].max(time * dur * resist);
             }
             StatusDef::Stun { time } => {
+                if !self.boss_cc(i, boss, time * dur * resist) {
+                    return;
+                }
                 self.horde.stun[i] = self.horde.stun[i].max(time * dur * resist);
+            }
+        }
+    }
+
+    /// 1.4.1 : immunite d'un boss au gel et a l'etourdissement apres chacun (s), et degats qu'il subit
+    /// pendant un controle et en dehors : le controle devient une fenetre a saisir, pas une prison.
+    pub const BOSS_CC_IMMUNE: f32 = 4.0;
+    pub const BOSS_HELD_DAMAGE: f32 = 1.25;
+    pub const BOSS_FREE_DAMAGE: f32 = 0.85;
+
+    /// Un gel ou un etourdissement de `secs` peut-il prendre sur l'ennemi `i` ? Boss (regles 1.4.1) :
+    /// non pendant un controle ni pendant l'immunite qui le suit, sinon oui et l'immunite commence.
+    fn boss_cc(&mut self, i: usize, boss: bool, secs: f32) -> bool {
+        if !boss || !self.rules_141 {
+            return true;
+        }
+        if self.horde.cc_lock[i] > 0.0 {
+            return false;
+        }
+        self.horde.cc_lock[i] = secs + Self::BOSS_CC_IMMUNE;
+        true
+    }
+
+    /// Regles 1.4.1 ou d'avant (replays 1.4.0) : sans elles, les boss reprennent leur patron d'avant
+    /// (`Behavior::Boss::legacy`). A donner avant le premier pas.
+    pub fn set_rules_141(&mut self, on: bool) {
+        self.rules_141 = on;
+        if !on {
+            for e in &mut self.content.enemies {
+                if let crate::defs::Behavior::Boss { actions, legacy } = &mut e.behavior {
+                    if !legacy.is_empty() {
+                        *actions = std::mem::take(legacy);
+                    }
+                }
             }
         }
     }
 
     /// Inflige des degats ; la mort est traitee en fin de pas.
     pub fn damage_enemy(&mut self, i: usize, dmg: f32, crit: bool, dir: Vec2, knockback: f32, weapon: u16) {
-        if self.horde.hp[i] <= 0.0 {
+        // 1.4.1 : sous terre, intouchable
+        if self.horde.hp[i] <= 0.0 || self.horde.z[i] < 0.0 {
             return;
         }
         let k = self.horde.kind[i];
         let def = &self.content.enemies[k as usize];
         let boss = def.boss;
+        let dmg = if boss && self.rules_141 {
+            dmg * if self.horde.held(i) { Self::BOSS_HELD_DAMAGE } else { Self::BOSS_FREE_DAMAGE }
+        } else {
+            dmg
+        };
         self.horde.hp[i] -= dmg;
         self.horde.hurt[i] = 0.0;
         let mass = if boss { def.mass * 8.0 } else { def.mass * if self.horde.elite[i] { 2.5 } else { 1.0 } };
@@ -1088,7 +1145,40 @@ impl World {
         self.events.push(Event::EnemyHit { pos, kind: k, damage: dmg, crit, dir, weapon });
         if self.horde.hp[i] <= 0.0 {
             self.on_death(i, dir);
+        } else if self.rules_141 {
+            self.try_split(i);
         }
+    }
+
+    /// 1.4.1 : boss sous le seuil de sa `SplitDef` (une fois) : ce qui sort de lui apparait autour.
+    fn try_split(&mut self, i: usize) {
+        let k = self.horde.kind[i];
+        let Some(sp) = self.content.enemies[k as usize].split.clone() else { return };
+        let uid = self.horde.uid[i];
+        if self.horde.hp[i] > sp.at * self.horde.max_hp[i] || self.splits.iter().any(|s| s.0 == uid) {
+            return;
+        }
+        let Some(e) = self.content.enemy_index(&sp.enemy) else { return };
+        let pos = self.horde.pos[i];
+        let hp = sp.hp * self.horde.max_hp[i];
+        let a0 = self.rng.f() * std::f32::consts::TAU;
+        let mut out = Vec::new();
+        for j in 0..sp.count {
+            let a = a0 + j as f32 / sp.count as f32 * std::f32::consts::TAU;
+            let c = self.spawn_enemy(e, pos + Vec2::from_angle(a) * 24.0);
+            self.horde.hp[c] = hp;
+            self.horde.max_hp[c] = hp;
+            self.horde.power[c] = self.horde.power[i];
+            out.push(self.horde.uid[c]);
+        }
+        self.splits.push((uid, out));
+        self.events.push(Event::BossSplit { pos, kind: k });
+    }
+
+    /// Boss `i` separe (sa tete, ses yeux sont sortis) ?
+    pub fn has_split(&self, i: usize) -> bool {
+        let uid = self.horde.uid[i];
+        self.splits.iter().any(|s| s.0 == uid)
     }
 
     /// Mort d'un ennemi : butin, coffres, fin de boss, souffle de la Bob-omb.
@@ -1102,6 +1192,16 @@ impl World {
             self.player.kills += 1;
             if boss {
                 let uid = self.horde.uid[i];
+                // ce qui etait sorti de lui meurt avec lui
+                if let Some(at) = self.splits.iter().position(|s| s.0 == uid) {
+                    let kids = self.splits.remove(at).1;
+                    for c in kids {
+                        if let Some(j) = (0..self.horde.len()).find(|&j| self.horde.uid[j] == c && self.horde.hp[j] > 0.0) {
+                            self.horde.hp[j] = 0.0;
+                            self.on_death(j, dir);
+                        }
+                    }
+                }
                 let last = self.final_uid == Some(uid);
                 self.events.push(Event::BossDied { pos, kind: k, last });
                 if self.boss_uid == Some(uid) {
@@ -1152,7 +1252,7 @@ impl World {
         }
     }
 
-    /// Souffle de la Bob-omb : tous les ennemis visibles meurent (sauf les boss) ; en coop, visibles
+    /// Souffle de la Bob-omb : tous les ennemis visibles meurent (sauf les boss et, 1.4.1, le Boo voleur) ; en coop, visibles
     /// par au moins un joueur debout.
     pub fn screen_clear(&mut self, at: Vec2) {
         // toute la carte, quel que soit l'ecran
@@ -1167,7 +1267,8 @@ impl World {
                 continue;
             }
             let k = self.horde.kind[j];
-            if self.content.enemies[k as usize].boss || Some(k) == self.bomb_kind || self.is_champion(j) {
+            let thief = self.rules_141 && Some(k) == self.thief_kind;
+            if self.content.enemies[k as usize].boss || Some(k) == self.bomb_kind || thief || self.is_champion(j) {
                 continue;
             }
             let e = self.horde.pos[j];
@@ -1192,7 +1293,10 @@ impl World {
                 continue;
             }
             let boss = self.content.enemies[self.horde.kind[j] as usize].boss;
-            self.horde.freeze[j] = self.horde.freeze[j].max(if boss { 1.5 } else { 6.0 });
+            let secs = if boss { 1.5 } else { 6.0 };
+            if self.boss_cc(j, boss, secs) {
+                self.horde.freeze[j] = self.horde.freeze[j].max(secs);
+            }
         }
         self.events.push(Event::Medallion { pos: at });
     }

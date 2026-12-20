@@ -5,15 +5,16 @@ use sim::defs::Content;
 use crate::hub::{Row, LOST, PUBLISHED, WON};
 use crate::hud::GOLD;
 use crate::lang::Lang;
-use crate::online::{Board, Daily, Entry, History, Legends, Medal, Medals, Status};
+use crate::online::{Board, Daily, Entry, History, Legends, Medals, Status};
 use crate::profile::{Profile, ScoreRecord};
 use crate::stages::{fmt_time, stage_name};
 use engine::assets::{AnimId, Atlas};
 use engine::draw::{rgb, Color};
 
-pub const TABS: [&str; 5] = ["ui.scores_mine", "ui.scores_world", "ui.daily", "ui.medals", "ui.scores_history"];
+/// 1.4.1 : 4 onglets ; l'Historique est une vue du Defi du jour (`HISTORY`, sa premiere ligne y mene).
+pub const TABS: [&str; 4] = ["ui.scores_mine", "ui.scores_world", "ui.daily", "ui.medals"];
 /// Explication de chaque onglet (cadre du bas, curseur sur les onglets).
-pub const TAB_ABOUT: [&str; 5] = ["ui.scores_about_mine", "ui.scores_about_world", "ui.scores_about_daily", "ui.scores_about_medals", "ui.scores_about_history"];
+pub const TAB_ABOUT: [&str; 5] = ["ui.scores_about_mine", "ui.scores_about_world", "ui.scores_about_daily", "ui.scores_about_hall", "ui.scores_about_history"];
 pub const MINE: usize = 0;
 pub const WORLD: usize = 1;
 /// 1.1.1 : defi du jour (premiere ligne : le lancer, puis le top du jour) et palmares des medailles.
@@ -21,8 +22,17 @@ pub const DAILY: usize = 2;
 pub const MEDALS: usize = 3;
 /// 1.3.3 : podiums des 7 derniers defis du jour (un titre par jour, puis ses 3 premiers).
 pub const HISTORY: usize = 4;
-/// Onglet Defi du jour : ligne qui lance la partie.
-pub const PLAY_ROW: usize = 0;
+/// Onglet Defi du jour : premiere ligne, l'Historique (et dans l'Historique : retour au defi du jour).
+pub const HISTORY_ROW: usize = 0;
+
+/// Onglet montre : l'Historique est dans celui du Defi du jour.
+pub fn shown_tab(tab: usize) -> usize {
+    if tab == HISTORY {
+        DAILY
+    } else {
+        tab
+    }
+}
 /// Premiere ligne : choix du stage ; onglets Mes parties et Monde, deuxieme ligne : solo ou coop (un
 /// classement par nombre de joueurs) ; onglet Monde, troisieme ligne : choix de la version.
 pub const STAGE_ROW: usize = 0;
@@ -40,9 +50,9 @@ pub fn head(tab: usize) -> usize {
     match tab {
         MINE => 3,
         WORLD => 2,
-        // 1.3.0 : choix Defi du jour / Legendes d'Hyrule
-        MEDALS => 1,
-        HISTORY => 0,
+        // 1.4.1 : Hall of Fame : rien a choisir ; Historique : retour au defi du jour
+        MEDALS => 0,
+        HISTORY => 1,
         _ => 1,
     }
 }
@@ -68,9 +78,6 @@ fn team_label(name: &str) -> String {
 
 /// Separateur des pseudos d'une equipe (comme le serveur).
 pub const TEAM_SEP: &str = " + ";
-
-/// Palmares affiche et la place du joueur hors de la liste.
-type MedalList<'a> = Option<(&'a [Medal], &'a Option<Medal>)>;
 
 /// 1.3.0 : le joueur `me` est-il dans cette ligne (seul ou dans l'equipe) ?
 fn is_me(me: &str, name: &str) -> bool {
@@ -125,6 +132,11 @@ pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: u32, score
     if p.fast > 0 {
         r.push((lang.get("ui.parts_speed").to_string(), String::new(), format!("+{} %", p.fast)));
     }
+    // 1.4.1 : ennemis hors du bonus de vitesse : leur ligne apres lui
+    if p.flat {
+        let k = r.remove(0);
+        r.push(k);
+    }
     if (p.mult - 1.0).abs() > 0.001 {
         r.push((lang.get("ui.parts_mult").to_string(), String::new(), format!("x{:.2}", p.mult)));
     }
@@ -175,7 +187,8 @@ pub struct View<'a> {
     pub medals: &'a Status<Medals>,
     /// 1.3.0 : Legendes d'Hyrule, montrees a la place du palmares du defi quand `legends_on`.
     pub legends: &'a Status<Legends>,
-    pub legends_on: bool,
+    /// Cases par ligne de la liste (`hub::set_cols`) : 2, le Hall of Fame coupe en deux.
+    pub cols: usize,
     /// 1.3.3 : podiums des derniers defis du jour, et le numero du jour en cours (jours ecoules).
     pub history: &'a Status<History>,
     pub today: u32,
@@ -269,6 +282,71 @@ impl View<'_> {
     }
 }
 
+/// 1.4.1 : onglet Monde ferme : une carte par stage (`ids`, `bosses` : boss final de chacun), ses 3 premiers.
+pub fn world_cards(v: &View, ids: &[String], bosses: &[Vec<(AnimId, engine::Vec2)>], tops: &Status<crate::online::Tops>) -> Vec<crate::worldboard::Card> {
+    let l = v.lang;
+    ids.iter()
+        .enumerate()
+        .map(|(k, id)| {
+            let (top, note) = match tops {
+                Status::Done(t) => match t.stages.get(id) {
+                    Some(list) if !list.is_empty() => (
+                        list.iter()
+                            .map(|e| crate::worldboard::Place {
+                                rank: e.rank,
+                                name: team_label(&e.name),
+                                score: fmt_score(e.score),
+                                icon: None,
+                                won: true,
+                                me: is_me(&v.profile.name, &e.name),
+                                key: 0,
+                            })
+                            .collect(),
+                        None,
+                    ),
+                    _ => (Vec::new(), Some(l.get("ui.no_scores_world").to_string())),
+                },
+                Status::Failed(_) => (Vec::new(), Some(l.get("ui.online_failed").to_string())),
+                _ => (Vec::new(), Some(l.get("ui.loading").to_string())),
+            };
+            crate::worldboard::Card { name: stage_name(l, id), boss: bosses.get(k).cloned().unwrap_or_default(), top, note }
+        })
+        .collect()
+}
+
+/// 1.4.1 : onglet Monde ouvert : les places du stage (meme ordre que `build_view`), ou ce qui les remplace.
+pub fn world_places(v: &View) -> (Vec<crate::worldboard::Place>, Option<String>) {
+    let l = v.lang;
+    match v.board() {
+        Some(Status::Done(b)) if b.scores.is_empty() => (Vec::new(), Some(l.get("ui.no_scores_world").to_string())),
+        // le podium montre les 3 premiers : la place du joueur hors de la liste vient a la fin
+        // (`key` : sa ligne dans `build_view`, ou elle est la premiere)
+        Some(Status::Done(b)) => {
+            let mine = b.me.as_ref().filter(|e| is_me(&v.profile.name, &e.name));
+            (
+                b.scores
+                    .iter()
+                    .enumerate()
+                    .map(|(k, e)| (k + usize::from(mine.is_some()), e))
+                    .chain(mine.map(|e| (0, e)))
+                    .map(|(key, e)| crate::worldboard::Place {
+                        key,
+                        rank: e.rank,
+                        name: crate::shop::titled_name(e.title, &team_label(&e.name)),
+                        score: fmt_score(e.score),
+                        icon: v.char_icon(&e.character),
+                        won: e.won,
+                        me: is_me(&v.profile.name, &e.name),
+                    })
+                    .collect(),
+                None,
+            )
+        }
+        Some(Status::Failed(_)) => (Vec::new(), Some(l.get("ui.online_failed").to_string())),
+        _ => (Vec::new(), Some(l.get("ui.loading").to_string())),
+    }
+}
+
 /// Lignes et details de l'onglet.
 pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     let l = v.lang;
@@ -281,52 +359,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     match tab {
         DAILY => return daily_rows(v),
         HISTORY => return history_rows(v),
-        MEDALS => {
-            // 1.3.0 : premiere ligne : palmares du Defi du jour ou Legendes d'Hyrule (records des stages)
-            let (kind, about) = if v.legends_on { ("ui.legends", "ui.legends_about") } else { ("ui.daily", "ui.scores_about_medals") };
-            rows.push(Row {
-                label: l.get("ui.medals_show").to_string(),
-                value: format!("◀ {} ▶", l.get(kind)),
-                value_color: Some(GOLD),
-                ..Default::default()
-            });
-            details.push(l.get(about).to_string());
-            let (list, none, detail): (MedalList, &str, &str) = if v.legends_on {
-                match v.legends {
-                    Status::Done(m) => (Some((&m.legends, &m.me)), "ui.legends_none", "ui.legends_detail"),
-                    Status::Failed(_) => (None, "ui.online_failed", ""),
-                    _ => (None, "ui.loading", ""),
-                }
-            } else {
-                match v.medals {
-                    Status::Done(m) => (Some((&m.medals, &m.me)), "ui.medals_none", "ui.medals_detail"),
-                    Status::Failed(_) => (None, "ui.online_failed", ""),
-                    _ => (None, "ui.loading", ""),
-                }
-            };
-            match list {
-                Some(([], _)) | None => empty(&mut rows, &mut details, none),
-                Some((list, mine)) => {
-                    for e in with_me(&v.profile.name, mine, list, |e| &e.name) {
-                        rows.push(Row {
-                            label: format!("{}. {}", e.rank, crate::shop::titled_name(e.title, &e.name)),
-                            value: format!("{} / {} / {}", e.gold, e.silver, e.bronze),
-                            value_color: rank_color(e.rank as usize),
-                            mark: is_me(&v.profile.name, &e.name),
-                            ..Default::default()
-                        });
-                        details.push(
-                            l.get(detail)
-                                .replace("{g}", &e.gold.to_string())
-                                .replace("{s}", &e.silver.to_string())
-                                .replace("{b}", &e.bronze.to_string())
-                                .replace("{n}", &e.played.to_string()),
-                        );
-                    }
-                }
-            }
-            return (rows, details);
-        }
+        MEDALS => return hall_rows(v),
         _ => {}
     }
     rows.push(Row {
@@ -389,6 +422,59 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     (rows, details)
 }
 
+/// 1.4.1 : Hall of Fame : medailles du Defi du jour a gauche, Legendes d'Hyrule a droite (deux cases par
+/// ligne ; une seule colonne : l'une apres l'autre). Chaque liste commence par son titre.
+fn hall_rows(v: &View) -> (Vec<Row>, Vec<String>) {
+    let l = v.lang;
+    let side = |status: &Status<Medals>, title: &str, about: &str, none: &str, detail: &str| -> Vec<(Row, String)> {
+        let mut out = vec![(Row { label: l.get(title).to_string(), label_color: Some(GOLD), ..Default::default() }, l.get(about).to_string())];
+        let dim = |key: &str| (Row { label: l.get(key).to_string(), dim: true, ..Default::default() }, String::new());
+        match status {
+            Status::Done(m) if m.medals.is_empty() => out.push(dim(none)),
+            Status::Done(m) => {
+                for e in with_me(&v.profile.name, &m.me, &m.medals, |e| &e.name) {
+                    let d = l
+                        .get(detail)
+                        .replace("{g}", &e.gold.to_string())
+                        .replace("{s}", &e.silver.to_string())
+                        .replace("{b}", &e.bronze.to_string())
+                        .replace("{n}", &e.played.to_string());
+                    out.push((
+                        Row {
+                            label: format!("{}. {}", e.rank, crate::shop::titled_name(e.title, &e.name)),
+                            value: format!("{} / {} / {}", e.gold, e.silver, e.bronze),
+                            value_color: rank_color(e.rank as usize),
+                            mark: is_me(&v.profile.name, &e.name),
+                            ..Default::default()
+                        },
+                        d,
+                    ));
+                }
+            }
+            Status::Failed(_) => out.push(dim("ui.online_failed")),
+            _ => out.push(dim("ui.loading")),
+        }
+        out
+    };
+    // Legendes : meme forme que le palmares (liste `legends`)
+    let legends: Status<Medals> = match v.legends {
+        Status::Done(g) => Status::Done(Medals { medals: g.legends.clone(), me: g.me.clone() }),
+        Status::Failed(e) => Status::Failed(e.clone()),
+        Status::Busy => Status::Busy,
+        Status::Idle => Status::Idle,
+    };
+    let left = side(v.medals, "ui.daily", "ui.scores_about_medals", "ui.medals_none", "ui.medals_detail");
+    let right = side(&legends, "ui.legends", "ui.legends_about", "ui.legends_none", "ui.legends_detail");
+    if v.cols < 2 {
+        return left.into_iter().chain(right).unzip();
+    }
+    let blank = || (Row::default(), String::new());
+    let n = left.len().max(right.len());
+    let mut l_it = left.into_iter();
+    let mut r_it = right.into_iter();
+    (0..n).flat_map(|_| [l_it.next().unwrap_or_else(blank), r_it.next().unwrap_or_else(blank)]).unzip()
+}
+
 /// Onglet Defi du jour : la ligne qui lance la partie (personnage et stage du jour, regles en detail),
 /// puis le top 100 du jour.
 fn daily_rows(v: &View) -> (Vec<Row>, Vec<String>) {
@@ -402,17 +488,12 @@ fn daily_rows(v: &View) -> (Vec<Row>, Vec<String>) {
         return (rows, details);
     };
     let known = v.content.characters.contains_key(&d.character);
-    rows.push(Row {
-        icon: if known { v.char_icon(&d.character) } else { None },
-        label: l.get("ui.daily_play").to_string(),
-        value: format!("{} - {}", if known { v.char_name(&d.character) } else { "?".into() }, stage_name(l, &d.map)),
-        value_color: Some(GOLD),
-        mark: true,
-        ..Default::default()
-    });
+    // 1.4.1 : l'Historique a la place de « Jouer le defi » (deja au menu principal) ; le defi du jour en detail
+    rows.push(Row { label: l.get("ui.scores_history").to_string(), value: "▶".into(), value_color: Some(GOLD), ..Default::default() });
     let h = d.ends.div_ceil(3600).max(1);
     let rules = if known { l.get("ui.daily_rules").replace("{h}", &h.to_string()) } else { l.get("ui.daily_update").to_string() };
-    details.push(rules);
+    let today = format!("{} - {}", if known { v.char_name(&d.character) } else { "?".into() }, stage_name(l, &d.map));
+    details.push(format!("{today}\n{rules}"));
     if d.scores.is_empty() {
         rows.push(Row { label: l.get("ui.daily_none").to_string(), dim: true, ..Default::default() });
         details.push(String::new());
@@ -488,7 +569,11 @@ fn history_lines<'a>(v: &View<'a>) -> Vec<HistoryLine<'a>> {
 }
 
 fn history_rows(v: &View) -> (Vec<Row>, Vec<String>) {
-    history_lines(v).into_iter().map(|(_, r, d)| (r, d)).unzip()
+    let back = (
+        Row { label: format!("◀ {}", v.lang.get("ui.daily")), label_color: Some(GOLD), ..Default::default() },
+        v.lang.get("ui.scores_about_history").to_string(),
+    );
+    std::iter::once(back).chain(history_lines(v).into_iter().map(|(_, r, d)| (r, d))).unzip()
 }
 
 /// 1.2.1 : fenetre de la partie de la ligne `k` (Valider ou clic) ; None : ligne sans partie.
@@ -502,7 +587,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         detail: v.with_team(&r.team.join(TEAM_SEP), v.head(&r.character, r.time, r.difficulty)),
         seals: seals_text(l, r.seals.as_deref()),
         // recalcule ; seulement s'il redonne le score (parties d'anciennes formules : rien)
-        parts: Some(crate::profile::score_parts(r.kills, r.time, r.bosses, r.won, r.mult, r.kw, r.boss, r.falls, r.difficulty)).filter(|p| p.total() == r.score),
+        parts: crate::profile::parts_of(r),
         kills: r.kills,
         build: r.build.clone(),
         publish,
@@ -524,7 +609,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
             Status::Done(d) => with_me(&v.profile.name, &d.me, &d.scores, |e| &e.name).get(k.checked_sub(1)?).map(|e| of_entry(e, Some(&d.seals))),
             _ => None,
         },
-        HISTORY => history_lines(v).into_iter().nth(k)?.0.map(|(e, seals)| of_entry(e, Some(seals))),
+        HISTORY => history_lines(v).into_iter().nth(k.checked_sub(head(tab))?)?.0.map(|(e, seals)| of_entry(e, Some(seals))),
         _ => None,
     }
 }

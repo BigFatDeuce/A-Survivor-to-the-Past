@@ -296,6 +296,55 @@ pub fn run<G: Game + 'static>(cfg: Config, make: impl FnOnce(&mut Ctx) -> G + 's
     event_loop.run_app(&mut r).expect("execution");
 }
 
+/// Sans fenetre ni rendu (1.4.1, verificateur des scores) : meme boucle image + pas fixes que `run`, au plus
+/// vite et en silence, jusqu'a ce que le jeu demande a fermer (ou `max_frames` images).
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+pub fn run_headless<G: Game>(max_frames: u64, make: impl FnOnce(&mut Ctx) -> G) {
+    let root = find_root();
+    let (atlas, _) = Atlas::load(&root);
+    let mut ctx = Ctx {
+        root,
+        atlas,
+        audio: Audio::new_silent(),
+        input: Input::new(),
+        view: Vec2::new(640.0, 360.0),
+        scale: 2,
+        stats: Stats::default(),
+        time_scale: 1.0,
+        real_time: 0.0,
+        vsync: false,
+        fullscreen: false,
+        gpu: "headless".into(),
+        video: VideoFilter::default(),
+        aspect: Aspect::default(),
+        perf: 0,
+        rainbow: (0.0, 0.0),
+        req_quit: false,
+        req_video: None,
+        req_fullscreen: None,
+        req_vsync: None,
+        req_capture: None,
+    };
+    let mut game = make(&mut ctx);
+    let mut acc = 0.0;
+    for _ in 0..max_frames {
+        if ctx.req_quit {
+            break;
+        }
+        ctx.real_time += TICK_DT as f64;
+        ctx.input.set_phase_tick(false);
+        game.frame(&mut ctx, TICK_DT);
+        acc += TICK_DT * ctx.time_scale.max(0.0);
+        ctx.input.set_phase_tick(true);
+        while acc >= TICK_DT {
+            game.tick(&mut ctx);
+            ctx.input.consume_tick();
+            acc -= TICK_DT;
+        }
+        ctx.input.set_phase_tick(false);
+    }
+}
+
 /// Navigateur : la boucle rend la main a la page ; le jeu demarre quand le rendu est pret.
 #[cfg(target_arch = "wasm32")]
 pub fn run<G: Game + 'static>(cfg: Config, make: impl FnOnce(&mut Ctx) -> G + 'static) {

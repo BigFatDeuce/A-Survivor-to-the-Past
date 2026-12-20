@@ -142,3 +142,5 @@ impl Updater {
 pub fn launch_pending(_root: &Path) -> bool {
     false
 }
+
+include!("version_cmp.rs");

@@ -82,6 +82,16 @@ thread_local! {
     static COLS: std::cell::Cell<usize> = const { std::cell::Cell::new(1) };
 }
 
+thread_local! {
+    /// 1.4.1 : panneau de detail dessine (non : l'ecran dessine lui-meme sa liste, onglet Monde).
+    static DETAIL: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// Panneau de detail de `draw` (a donner avant chaque image de l'ecran, comme `set_cols`).
+pub fn set_detail(on: bool) {
+    DETAIL.with(|x| x.set(on));
+}
+
 /// Cases par ligne de la liste (`layout`, `input`, `draw`) : a donner avant chaque image de l'ecran.
 pub fn set_cols(c: usize) {
     COLS.with(|x| x.set(c.max(1)));
@@ -552,7 +562,23 @@ pub fn draw(
         }
     }
     // panneau de detail
-    let (dp, ds) = l.detail;
+    if DETAIL.with(|x| x.get()) {
+        draw_detail(list, ctx, l.detail, detail);
+    }
+    let (bp, bs) = l.back;
+    let on = sel == rows.len();
+    list.rect(white, bp, bs, with_alpha(BACK, if on { 0.95 } else { 0.75 }));
+    if on {
+        focus_frame(list, ctx, bp, bs);
+    }
+    list.probe_panel(bp, bs, "retour");
+    text(list, main, back, Vec2::new(bp.x + bs.x * 0.5, mid_y(main, bp.y, bs.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+}
+
+/// Panneau de detail (bas de l'ecran) : 1 a 3 lignes.
+fn draw_detail(list: &mut DrawList, ctx: &Ctx, (dp, ds): (Vec2, Vec2), detail: &str) {
+    let white = &ctx.atlas.white;
+    let main = ctx.atlas.font("main");
     list.rect(white, dp, ds, PANEL);
     frame_rect(list, white, dp + Vec2::splat(1.0), ds - Vec2::splat(2.0), with_alpha(GOLD, 0.5));
     list.probe_panel(dp, ds, "detail");
@@ -568,14 +594,6 @@ pub fn draw(
         text(list, main, line, Vec2::new(dp.x + 8.0, y), 1.0, SOFT, Align::Left);
         y += crate::hud::LINE + room[k] + room.get(k + 1).copied().unwrap_or(0.0);
     }
-    let (bp, bs) = l.back;
-    let on = sel == rows.len();
-    list.rect(white, bp, bs, with_alpha(BACK, if on { 0.95 } else { 0.75 }));
-    if on {
-        focus_frame(list, ctx, bp, bs);
-    }
-    list.probe_panel(bp, bs, "retour");
-    text(list, main, back, Vec2::new(bp.x + bs.x * 0.5, mid_y(main, bp.y, bs.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
 }
 
 /// Rouge du maximum (Heros et tous les Sceaux), celui de la difficulte Heros.

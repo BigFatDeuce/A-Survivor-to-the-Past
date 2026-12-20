@@ -19,7 +19,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 - **382 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges
 - **19 armes**, l'**Épée de légende** et **14 objets passifs**, avec leurs **fusions**
 - **Progression entre les parties** : boutique de Cocorico, bénédictions de la Grande Fée, reliques, 4 difficultés et sceaux de Ganon
-- **Coop en ligne de 2 à 4 joueurs** et **classement mondial**, en solo et en coop, avec le **replay** de chaque partie
+- **Coop en ligne de 2 à 4 joueurs** et **classement mondial**, en solo et en coop, avec le **replay** de chaque partie et des scores **vérifiés**
 - Un **Défi du jour** : même personnage, même stage, mêmes Sceaux et même hasard pour tous, avec des rubis rouges pour les trois premiers
 - Recueil, Galerie et 62 trophées, 5 profils locaux, sauvegarde en ligne partagée entre appareils
 - Graphismes, musiques et sons SNES d'origine, filtres vidéo rétro, 7 langues

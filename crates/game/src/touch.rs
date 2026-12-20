@@ -20,6 +20,8 @@ pub struct Layout {
     pub mode: (Vec2, f32),
     pub pause: (Vec2, f32),
     pub zoom: (Vec2, f32),
+    /// 1.4.1 : Epee (mode manuel seulement), au-dessus du bouton de mode.
+    pub sword: (Vec2, f32),
 }
 
 /// Boutons a droite, sous le pouce droit ; Pause puis Zoom sous le compteur d'ennemis (coin haut droit).
@@ -29,6 +31,7 @@ pub fn layout(view: Vec2) -> Layout {
         mode: (Vec2::new(view.x - 104.0, view.y - 26.0), 15.0),
         pause: (Vec2::new(view.x - 22.0, 78.0), 14.0),
         zoom: (Vec2::new(view.x - 22.0, 112.0), 14.0),
+        sword: (Vec2::new(view.x - 104.0, view.y - 78.0), 20.0),
     }
 }
 
@@ -39,22 +42,25 @@ pub enum Button {
     Zoom,
     Dash,
     Mode,
+    Sword,
 }
 
 impl Layout {
     /// Bouton sous le doigt (marge de 6 pixels : on vise vite avec le pouce). Les marges de Pause et de
     /// Zoom se recouvrent : le bouton le plus proche du doigt l'emporte.
     pub fn button_at(&self, p: Vec2) -> Option<Button> {
-        [(self.pause, Button::Pause), (self.zoom, Button::Zoom), (self.dash, Button::Dash), (self.mode, Button::Mode)]
+        [(self.pause, Button::Pause), (self.zoom, Button::Zoom), (self.dash, Button::Dash), (self.mode, Button::Mode), (self.sword, Button::Sword)]
             .into_iter()
             .filter(|((c, r), _)| p.distance(*c) <= r + 6.0)
             .min_by(|a, b| (p.distance(a.0 .0) - a.0 .1).total_cmp(&(p.distance(b.0 .0) - b.0 .1)))
             .map(|(_, b)| b)
     }
 
-    /// Bouton sous le doigt ; galerie : seulement Retour (place de Pause) et Esquive.
-    pub fn button_in(&self, p: Vec2, gallery: bool) -> Option<Button> {
-        self.button_at(p).filter(|b| !gallery || matches!(b, Button::Pause | Button::Dash))
+    /// Bouton sous le doigt ; galerie : seulement Retour (place de Pause) et Esquive ; Epee en mode manuel.
+    pub fn button_in(&self, p: Vec2, gallery: bool, manual: bool) -> Option<Button> {
+        self.button_at(p)
+            .filter(|b| !gallery || matches!(b, Button::Pause | Button::Dash))
+            .filter(|b| manual || *b != Button::Sword)
     }
 }
 
@@ -65,6 +71,10 @@ type Stick = Option<(u64, Vec2)>;
 pub struct Touch {
     mv: Stick,
     aim: Stick,
+    /// 1.4.1 : doigt pose sur Epee (frappe tant qu'il reste pose).
+    sword: Option<u64>,
+    /// Epee touchee depuis le dernier pas : un coup meme si le doigt est deja leve (tape breve).
+    sword_tap: bool,
     /// Appuis en attente du prochain pas de simulation.
     dash: bool,
     toggle: bool,
@@ -83,12 +93,14 @@ pub struct Sticks {
     pub aim: Option<Vec2>,
     pub dash: bool,
     pub toggle: bool,
+    /// 1.4.1 : Epee tenue (mode manuel) : frappe droit devant.
+    pub attack: bool,
 }
 
 impl Touch {
     /// Une fois par image : doigts poses -> joysticks et boutons. Renvoie vrai si Pause vient d'etre touche.
     /// `gallery` : galerie (joystick, Esquive, Retour ; un appui a droite ouvre la fiche, sans Mode ni Zoom).
-    pub fn update(&mut self, input: &Input, view: Vec2, scale: f32, playing: bool, gallery: bool) -> bool {
+    pub fn update(&mut self, input: &Input, view: Vec2, scale: f32, playing: bool, gallery: bool, manual: bool) -> bool {
         self.active = input.last_device == Device::Touch;
         if !playing && !gallery {
             *self = Touch { active: self.active, ..Touch::default() };
@@ -98,13 +110,17 @@ impl Touch {
         let mut pause = false;
         for &(id, start) in input.touch_started() {
             let p = start / scale;
-            match l.button_in(p, gallery) {
+            match l.button_in(p, gallery, manual) {
                 Some(Button::Pause) if gallery => self.back = true,
                 None if gallery && p.x >= view.x * 0.5 => self.tap = true,
                 Some(Button::Pause) => pause = true,
                 Some(Button::Zoom) => self.zoom = true,
                 Some(Button::Dash) => self.dash = true,
                 Some(Button::Mode) => self.toggle = true,
+                Some(Button::Sword) => {
+                    self.sword = Some(id);
+                    self.sword_tap = true;
+                }
                 // doigt deja leve : un joystick n'a rien a suivre
                 None if !input.touches.iter().any(|t| t.id == id) => {}
                 None if p.x < view.x * 0.5 => self.mv = self.mv.or(Some((id, p))),
@@ -117,6 +133,10 @@ impl Touch {
                 *s = None;
             }
         }
+        if self.sword.is_some_and(|id| !manual || !input.touches.iter().any(|t| t.id == id)) {
+            self.sword = None;
+        }
+        self.sword_tap &= manual;
         pause
     }
 
@@ -139,7 +159,9 @@ impl Touch {
             aim: (aim != Vec2::ZERO).then_some(aim),
             dash: self.dash,
             toggle: self.toggle,
+            attack: self.sword.is_some() || self.sword_tap,
         };
+        self.sword_tap = false;
         self.dash = false;
         self.toggle = false;
         out
@@ -187,6 +209,19 @@ impl Touch {
         ring(list, white, c, r, with_alpha(if auto { GOLD } else { WHITE }, 0.6));
         let m = if auto { "A" } else { "M" };
         text(list, main, m, Vec2::new(c.x, crate::hud::mid_y(main, c.y - r, r * 2.0, 1.0)), 1.0, with_alpha(if auto { GOLD } else { WHITE }, 0.85), Align::Center);
+        // 1.4.1 : Epee, en mode manuel (lame, garde, poignee)
+        if !auto {
+            let (c, r) = l.sword;
+            let on = self.sword.is_some();
+            disc(list, white, c, r, [0.0, 0.0, 0.0, if on { 0.5 } else { 0.3 }]);
+            ring(list, white, c, r, with_alpha(WHITE, if on { 0.9 } else { 0.55 }));
+            let col = with_alpha(WHITE, 0.85);
+            list.rect(white, (c + Vec2::new(-1.0, -10.0)).round(), Vec2::new(3.0, 13.0), col);
+            list.rect(white, (c + Vec2::new(0.0, -12.0)).round(), Vec2::new(1.0, 2.0), col);
+            list.rect(white, (c + Vec2::new(-5.0, 3.0)).round(), Vec2::new(11.0, 2.0), col);
+            list.rect(white, (c + Vec2::new(-1.0, 5.0)).round(), Vec2::new(3.0, 4.0), col);
+            list.rect(white, (c + Vec2::new(-2.0, 9.0)).round(), Vec2::new(5.0, 2.0), col);
+        }
         // Pause : deux barres
         let (c, r) = l.pause;
         disc(list, white, c, r, [0.0, 0.0, 0.0, 0.3]);
@@ -277,10 +312,38 @@ mod tests {
     fn gallery_buttons() {
         let l = layout(Vec2::new(640.0, 360.0));
         for (c, b) in [(l.pause.0, Button::Pause), (l.dash.0, Button::Dash), (l.zoom.0, Button::Zoom), (l.mode.0, Button::Mode)] {
-            assert_eq!(l.button_in(c, false), Some(b));
+            assert_eq!(l.button_in(c, false, false), Some(b));
             let shown = matches!(b, Button::Pause | Button::Dash);
-            assert_eq!(l.button_in(c, true), shown.then_some(b));
+            assert_eq!(l.button_in(c, true, false), shown.then_some(b));
         }
+    }
+
+    /// 1.4.1 : Epee seulement en mode manuel ; tenue = frappe ; doigt leve ou mode auto : plus rien.
+    #[test]
+    fn sword_button() {
+        let view = Vec2::new(640.0, 360.0);
+        let l = layout(view);
+        assert_eq!(l.button_in(l.sword.0, false, true), Some(Button::Sword));
+        assert_eq!(l.button_in(l.sword.0, false, false), None);
+        for (c, r) in [l.dash, l.mode] {
+            assert!(l.sword.0.distance(c) > l.sword.1 + r + 6.0, "Epee loin des autres boutons");
+        }
+        let mut input = Input::new();
+        input.touches.push(engine::input::TouchPt { id: 7, start: l.sword.0, pos: l.sword.0 });
+        let mut t = Touch { sword: Some(7), ..Touch::default() };
+        t.update(&input, view, 1.0, true, false, true);
+        assert!(t.read(&input, 1.0).attack);
+        t.update(&input, view, 1.0, true, false, false);
+        assert!(!t.read(&input, 1.0).attack, "mode auto : l'epee se tait");
+        let mut t = Touch { sword: Some(7), ..Touch::default() };
+        input.touches.clear();
+        t.update(&input, view, 1.0, true, false, true);
+        assert!(!t.read(&input, 1.0).attack);
+        // tape breve (doigt deja leve a l'image suivante) : un coup quand meme, un seul
+        let mut t = Touch { sword: Some(7), sword_tap: true, ..Touch::default() };
+        t.update(&input, view, 1.0, true, false, true);
+        assert!(t.read(&input, 1.0).attack);
+        assert!(!t.read(&input, 1.0).attack);
     }
 
     /// Le socle du joystick reste ou le doigt s'est pose, meme quand le doigt va plus loin que son rayon ;
@@ -292,11 +355,11 @@ mod tests {
         let mut input = Input::new();
         input.touches.push(engine::input::TouchPt { id: 1, start: o, pos: o + Vec2::new(STICK_R * 3.0, 0.0) });
         let mut t = Touch { mv: Some((1, o)), ..Touch::default() };
-        t.update(&input, view, 1.0, true, false);
+        t.update(&input, view, 1.0, true, false, false);
         assert_eq!(t.mv, Some((1, o)));
         assert_eq!(t.read(&input, 1.0).mv, Vec2::X);
         input.touches.clear();
-        t.update(&input, view, 1.0, true, false);
+        t.update(&input, view, 1.0, true, false, false);
         assert_eq!(t.mv, None);
     }
 }

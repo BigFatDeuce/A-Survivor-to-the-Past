@@ -25,6 +25,13 @@ pub struct RunMods {
     pub skips: u32,
     /// Sorciere achetee a la Grande Fee : elle passe une fois par partie.
     pub witch: bool,
+    /// 1.4.1 : rythme d'attaque des boss selon la difficulte (absent des replays d'avant : 1).
+    #[serde(default = "one")]
+    pub boss_tempo: f32,
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 impl Default for RunMods {
@@ -43,6 +50,7 @@ impl Default for RunMods {
             rerolls: 2,
             skips: 2,
             witch: false,
+            boss_tempo: 1.0,
         }
     }
 }

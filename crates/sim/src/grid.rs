@@ -35,7 +35,8 @@ impl Grid {
         ((q.x as i32).clamp(0, self.w - 1), (q.y as i32).clamp(0, self.h - 1))
     }
 
-    pub fn rebuild(&mut self, center: Vec2, pos: &[Vec2]) {
+    /// `hidden(i)` : element laisse hors de la grille (1.4.1 : boss enfoui).
+    pub fn rebuild(&mut self, center: Vec2, pos: &[Vec2], hidden: impl Fn(usize) -> bool) {
         let half = Vec2::new(self.w as f32, self.h as f32) * CELL * 0.5;
         self.origin = ((center - half) / CELL).floor() * CELL;
         let n = pos.len();
@@ -43,6 +44,10 @@ impl Grid {
         self.cell_of.resize(n, 0);
         self.count.iter_mut().for_each(|c| *c = 0);
         for (i, p) in pos.iter().enumerate() {
+            if hidden(i) {
+                self.cell_of[i] = u32::MAX;
+                continue;
+            }
             let (cx, cy) = self.coords(*p);
             let c = (cy * self.w + cx) as u32;
             self.cell_of[i] = c;
@@ -56,6 +61,9 @@ impl Grid {
         }
         self.start[self.count.len()] = acc;
         for i in 0..n {
+            if self.cell_of[i] == u32::MAX {
+                continue;
+            }
             let c = self.cell_of[i] as usize;
             self.items[(self.start[c] + self.count[c]) as usize] = i as u32;
             self.count[c] += 1;

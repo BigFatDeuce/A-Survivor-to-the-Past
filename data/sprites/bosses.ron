@@ -75,6 +75,8 @@
                     "cloud": (frames: [(152, 408, 32, 32), (192, 408, 32, 32), (232, 408, 32, 32), (272, 408, 32, 32)], fps: 6, pivot: (0, 0), align: Center),
                     "lens": (frames: [(152, 448, 16, 16), (176, 448, 16, 16), (200, 448, 16, 16), (224, 448, 16, 16), (248, 448, 16, 16), (272, 448, 16, 16), (296, 448, 16, 16), (320, 448, 16, 16)], fps: 8, pivot: (0, 0), align: Center),
                 },
+                // 1.4.1 : coque brisee, Kholdstare se divise : ses petits yeux (« Pulsating Eyeball »)
+                "kholdstare_eye": { "0": (frames: [(8, 488, 32, 32), (48, 488, 32, 32), (88, 488, 32, 32), (128, 488, 32, 32)], fps: 8, mode: PingPong, pivot: (0, -1), align: Bottom) },
             },
         ),
         (
@@ -103,6 +105,8 @@
                 },
                 "shot_fire_bat": { "0": (frames: [(297, 983, 28, 13), (331, 984, 28, 10), (367, 984, 20, 12), (331, 984, 28, 10)], fps: 10, pivot: (0, 0), align: Center) },
                 "shot_flame": { "0": (frames: [(458, 983, 15, 13), (482, 980, 14, 16)], fps: 8, pivot: (0, 0), align: Center) },
+                // 1.4.1 : trident lance qui tournoie et revient (planche « Spinning / Thrown Trident »)
+                "shot_trident": { "0": (frames: [(71, 761, 13, 44), (91, 770, 34, 34), (94, 811, 44, 13), (30, 770, 34, 34)], fps: 16, pivot: (0, 0), align: Center) },
             },
         ),
         (
@@ -125,7 +129,13 @@
             source: "Bosses - Blind.png",
             transparent: ["#11ff11"],
             sprites: {
-                "blind": { "walk": (frames: [(312, 25, 48, 39), (373, 25, 46, 39), (433, 25, 54, 39), (373, 25, 46, 39)], fps: 5, pivot: (0, -1), align: Bottom) },
+                "blind": {
+                    "walk": (frames: [(312, 25, 48, 39), (373, 25, 46, 39), (433, 25, 54, 39), (373, 25, 46, 39)], fps: 5, pivot: (0, -1), align: Bottom),
+                    // 1.4.1 : la tete envolee (SplitDef), le corps continue sans elle
+                    "split": (frames: [(712, 29, 48, 35), (773, 28, 46, 36), (833, 28, 52, 36), (773, 28, 46, 36)], fps: 5, pivot: (0, -1), align: Bottom),
+                },
+                // 1.4.1 : tete autonome qui vole et tire (« Autonomous Head firing Bullets »)
+                "blind_head": { "0": (frames: [(632, 376, 16, 16), (655, 376, 16, 16), (678, 376, 15, 16), (701, 376, 15, 16), (723, 376, 15, 16), (744, 376, 16, 16), (767, 376, 16, 16), (790, 376, 16, 16), (813, 376, 15, 16), (836, 376, 15, 16), (858, 376, 15, 16), (879, 376, 16, 16)], fps: 10, pivot: (0, -1), align: Bottom) },
             },
         ),
         (

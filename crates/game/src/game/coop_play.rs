@@ -250,14 +250,24 @@ impl Game {
         self.world = coop::build_world(&self.content, &start, me as u8);
         self.world.shot_hit = self.shot_hit.clone();
         self.world.locked_weapons = self.locked_weapons();
-        self.others_vis = start.heroes.iter().map(|h| self.ally_vis(&ctx.atlas, &h.character, &h.skin)).collect();
-        self.coop_names = start.heroes.iter().map(|h| h.name.clone()).collect();
-        self.coop_chars = start.heroes.iter().map(|h| h.character.as_str()).collect::<Vec<_>>().join(",");
-        // banque : difficulte et Sceaux de l'hote pour tous
-        let mut rules = self.profile.clone();
-        rules.difficulty = start.difficulty;
-        rules.seals = start.seals.iter().cloned().collect();
-        self.coop_rules = Some(CoopRules { difficulty: start.difficulty, bank: self.meta.bank_mult(&rules), score: self.meta.score_mult(&rules), kw: self.meta.kill_weight(&rules) });
+        self.coop_setup(ctx, &start);
+        // 1.4.1 : replay de la partie (le meme dans chaque jeu : commandes et choix de tous)
+        let o = &self.opts;
+        self.rec = (!o.uicheck && o.bench.is_none() && (!o.demo || o.replay_out.is_some())).then(|| Replay {
+            format: replay::FORMAT,
+            version: title::VERSION.to_string(),
+            seed: start.seed as u64,
+            map: start.map.clone(),
+            character: start.heroes[0].character.clone(),
+            mods: Some(start.heroes[0].mods.clone()),
+            locked: self.world.locked_weapons.clone(),
+            view: start.view,
+            rules_141: self.world.rules_141,
+            difficulty: Some(start.difficulty),
+            seals: start.seals.clone(),
+            coop: Some(start.clone()),
+            ..Default::default()
+        });
         log::info!("coop : partie lancee, {} joueurs, heros local {me}, avance {} pas", start.heroes.len(), start.delay);
         // invite : partie deja creee a la reception du lancement (avec les commandes arrivees depuis)
         if let Some(s) = &mut self.coop {
@@ -265,6 +275,66 @@ impl Game {
                 s.run = Some(coop::Run::new(start, me as u8));
             }
         }
+    }
+
+    /// Heros de la partie (dessin, noms) et regles de l'hote : partie en ligne ou son replay.
+    pub(super) fn coop_setup(&mut self, ctx: &Ctx, start: &coop::Start) {
+        self.others_vis = start.heroes.iter().map(|h| self.ally_vis(&ctx.atlas, &h.character, &h.skin)).collect();
+        self.coop_names = start.heroes.iter().map(|h| h.name.clone()).collect();
+        self.coop_chars = start.heroes.iter().map(|h| h.character.as_str()).collect::<Vec<_>>().join(",");
+        // banque : difficulte et Sceaux de l'hote pour tous
+        let mut rules = self.profile.clone();
+        rules.difficulty = start.difficulty;
+        rules.seals = start.seals.iter().cloned().collect();
+        self.coop_seals = start.seals.to_vec();
+        self.coop_rules = Some(CoopRules {
+            difficulty: start.difficulty,
+            bank: self.meta.bank_mult(&rules),
+            score: self.meta.score_mult(&rules),
+            kw: self.meta.kill_weight(&rules),
+            seals: self.meta.seal_count(&rules) as u8,
+        });
+    }
+
+    /// Replay de coop : la partie commune, vue par l'hote (heros 0), les autres a l'ecran.
+    pub(super) fn watch_coop_world(&mut self, ctx: &Ctx) {
+        let Some(rep) = self.watch.as_ref().map(|w| &w.rep) else { return };
+        let Some(start) = rep.coop.clone() else { return };
+        let (locked, rules) = (rep.locked.clone(), rep.rules_141);
+        self.world = coop::build_world(&self.content, &start, 0);
+        self.world.shot_hit = self.shot_hit.clone();
+        self.world.locked_weapons = locked;
+        self.world.set_rules_141(rules);
+        self.coop_setup(ctx, &start);
+    }
+
+    /// Un pas d'un replay de coop : departs, choix (sans menu), commandes de tous. Faux : fin du replay.
+    pub(super) fn watch_coop_step(&mut self, ctx: &mut Ctx) -> bool {
+        let t = self.world.ticks;
+        let Some(w) = self.watch.as_mut() else { return false };
+        let (gone, cmds) = w.take_team(t);
+        let Some(raw) = w.next_inputs() else {
+            w.paused = true;
+            return false;
+        };
+        for h in gone {
+            self.world.retire(h);
+        }
+        for (h, c) in &cmds {
+            coop::apply_cmd_as(&mut self.world, *h, c, true);
+        }
+        let inputs: Vec<PlayerInput> = raw.into_iter().map(coop::unpack).collect();
+        self.suppress = false;
+        self.world.tick_all(&inputs);
+        let t = self.world.ticks;
+        if t.is_multiple_of(replay::SUM_EVERY) {
+            let sum = self.world.checksum();
+            if let Some(w) = &mut self.watch {
+                w.check_sum(t, sum);
+            }
+        }
+        self.on_events(ctx);
+        true
     }
 
     /// Fin de partie de coop (ecran de defaite ou de victoire) : retour au salon, pret pour la suivante.
@@ -302,6 +372,7 @@ impl Game {
         if let Some(run) = &mut sess.run {
             for h in run.step.retire_due(self.world.ticks) {
                 self.world.retire(h);
+                self.rec_team(None, h);
             }
             if run.desync {
                 lost = Some("ui.coop.desync");
@@ -343,6 +414,7 @@ impl Game {
             // partie finie pour tous : le decor continue seul, sans synchronisation
             let n = self.world.hero_count();
             self.world.tick_all(&vec![PlayerInput::default(); n]);
+            self.rec_step(&vec![0; n]);
             self.on_events(ctx);
         } else {
             let mut stalled = true;
@@ -354,10 +426,12 @@ impl Game {
             for k in 0..2 {
                 for h in run.step.retire_due(self.world.ticks) {
                     self.world.retire(h);
+                    self.rec_team(None, h);
                 }
                 // choix (de tous, le sien compris) dont le pas est arrive
                 for (h, c) in run.due_cmds(self.world.ticks) {
                     coop::apply_cmd(&mut self.world, h, &c);
+                    self.rec_team(Some(c), h);
                 }
                 if !run.step.ready() {
                     break;
@@ -366,8 +440,10 @@ impl Game {
                 let input = PlayerInput { dash: std::mem::take(&mut self.coop_press.0), toggle_auto: std::mem::take(&mut self.coop_press.1), ..now };
                 self.suppress = false;
                 run.local_input(&input);
-                let inputs = run.step.pop();
+                let raw = run.step.pop_raw();
+                let inputs: Vec<PlayerInput> = raw.iter().map(|&v| coop::unpack(v)).collect();
                 self.world.tick_all(&inputs);
+                self.rec_step(&raw);
                 out.extend(run.sum(self.world.ticks, self.world.checksum()));
                 self.on_events(ctx);
                 if k == 1 || self.run_over() || !run.step.behind(run.me as usize) {
@@ -383,6 +459,33 @@ impl Game {
         self.coop = Some(sess);
         if matches!(self.state, State::Playing) && !self.run_over() {
             self.check_pending(ctx);
+        }
+    }
+
+    /// Replay de la coop : choix (`Some`) ou depart (`None`) d'un heros, avant le pas suivant.
+    fn rec_team(&mut self, cmd: Option<Cmd>, h: u8) {
+        let t = self.world.ticks;
+        if let Some(r) = &mut self.rec {
+            match cmd {
+                Some(c) => r.team_cmds.push((t, h, c)),
+                None => r.retired.push((t, h)),
+            }
+        }
+    }
+
+    /// Replay de la coop : commandes de tous au pas joue, empreinte ; essai --replay-out : arret au pas demande.
+    fn rec_step(&mut self, raw: &[u32]) {
+        let t = self.world.ticks;
+        let Some(r) = &mut self.rec else { return };
+        r.inputs.extend_from_slice(raw);
+        if t.is_multiple_of(replay::SUM_EVERY) {
+            r.push_sum(t, self.world.checksum());
+        }
+        if let Some((path, n)) = self.opts.replay_out.as_ref().filter(|o| t >= o.1) {
+            let text = r.to_text();
+            let ok = std::fs::write(path, &text).is_ok();
+            log::info!("replay coop : enregistre {t} pas sur {n}, {} choix, {} octets ({ok}), empreinte {:x}", r.team_cmds.len(), text.len(), self.world.checksum());
+            self.opts.replay_out = None;
         }
     }
 

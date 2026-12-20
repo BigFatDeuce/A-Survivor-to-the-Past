@@ -197,10 +197,15 @@ impl Lockstep {
         others.peek().is_some() && others.all(|h| self.q[h].len() as u64 > self.delay + 2)
     }
 
-    /// Commandes du pas `next` (neutres pour un heros parti).
-    pub fn pop(&mut self) -> Vec<PlayerInput> {
+    /// Commandes du pas `next` (neutres pour un heros parti), compactes : celles du replay (`unpack(0)` est neutre).
+    pub fn pop_raw(&mut self) -> Vec<u32> {
         self.next += 1;
-        self.q.iter_mut().map(|q| q.pop_front().map(unpack).unwrap_or_default()).collect()
+        self.q.iter_mut().map(|q| q.pop_front().unwrap_or(0)).collect()
+    }
+
+    #[cfg(test)]
+    pub fn pop(&mut self) -> Vec<PlayerInput> {
+        self.pop_raw().into_iter().map(unpack).collect()
     }
 
     pub fn leave(&mut self, h: usize) {
@@ -232,6 +237,11 @@ impl Lockstep {
 pub fn apply_cmd(world: &mut World, hero: u8, cmd: &Cmd) {
     // relances et passes : deja decomptes par le menu du joueur local
     let remote = hero != world.local;
+    apply_cmd_as(world, hero, cmd, remote);
+}
+
+/// `remote` : relances et passes decomptees ici (choix d'un autre jeu, ou rejoue par un replay sans menu).
+pub fn apply_cmd_as(world: &mut World, hero: u8, cmd: &Cmd, remote: bool) {
     world.front(hero);
     if world.player.slot == hero {
         match cmd {
@@ -711,6 +721,7 @@ impl Session {
                 }
                 Event::Text(t) => match decode(&t) {
                     Some(Incoming::Server(Server::Hello { slot, room, peers })) => {
+                        log::info!("coop : salle {room}, place {slot}");
                         self.slot = slot;
                         self.room = room;
                         self.peers = [false; MAX];
@@ -944,6 +955,99 @@ mod tests {
         }
         assert!(!w[1].player.alive, "un joueur parti ne se releve pas");
         assert_eq!(w[0].checksum(), w[1].checksum());
+    }
+
+    /// 1.4.1 : replay de coop enregistre par l'invite (heros 1) : commandes de tous, choix, depart ; relu
+    /// depuis son texte, il rejoue la meme partie vue par l'hote (heros 0), empreinte apres empreinte.
+    #[test]
+    fn coop_replay_follows_host() {
+        use crate::replay::{Player, Replay};
+        let c = content();
+        let start = two_start(&c);
+        let mut w = [build_world(&c, &start, 0), build_world(&c, &start, 1)];
+        let mut r = [Run::new(start.clone(), 0), Run::new(start.clone(), 1)];
+        for x in &mut w {
+            for slot in 0..2 {
+                x.front(slot);
+                x.pending_levels = 2;
+                x.pending_chests.push(true);
+            }
+            x.front(x.local);
+        }
+        let mut rec = Replay { format: crate::replay::FORMAT, version: "x".into(), coop: Some(start.clone()), ..Default::default() };
+        let (end, leave, mut left) = (3000u64, 2400u64, [false; 2]);
+        while w[0].ticks < end || w[1].ticks < end {
+            for g in 0..2 {
+                let mut out = Vec::new();
+                // l'invite part : retire au meme pas des deux cotes (la partie continue sans lui)
+                if w[g].ticks == leave && !left[g] {
+                    left[g] = true;
+                    w[g].retire(1);
+                    if g == 1 {
+                        rec.retired.push((w[g].ticks, 1));
+                    }
+                }
+                for (h, cmd) in r[g].due_cmds(w[g].ticks) {
+                    apply_cmd(&mut w[g], h, &cmd);
+                    if g == 1 {
+                        rec.team_cmds.push((w[g].ticks, h, cmd));
+                    }
+                }
+                if w[g].player.choosing() && !r[g].queued() && w[g].player.choose_t > 1.0 {
+                    out.push(r[g].schedule(choose(&mut w[g]).unwrap()));
+                }
+                if r[g].step.ready() && w[g].ticks < end {
+                    let t = r[g].step.tail(g) as f32;
+                    let input = PlayerInput { move_dir: Vec2::from_angle(t * 0.013 + g as f32 * 2.0), attack: true, dash: (t as u32).is_multiple_of(170), ..Default::default() };
+                    r[g].local_input(&input);
+                    let raw = r[g].step.pop_raw();
+                    w[g].tick_all(&raw.iter().map(|&v| unpack(v)).collect::<Vec<_>>());
+                    if g == 1 {
+                        rec.inputs.extend_from_slice(&raw);
+                        if w[g].ticks.is_multiple_of(crate::replay::SUM_EVERY) {
+                            rec.push_sum(w[g].ticks, w[g].checksum());
+                        }
+                    }
+                    out.extend(r[g].flush(false));
+                }
+                for m in out {
+                    r[1 - g].receive(g as u8, m);
+                }
+            }
+        }
+        assert_eq!(w[0].checksum(), w[1].checksum());
+        assert!(rec.team_cmds.len() >= 6, "choix des deux heros ({})", rec.team_cmds.len());
+        assert!(rec.team_cmds.iter().any(|c| c.1 == 0) && rec.team_cmds.iter().any(|c| c.1 == 1));
+        let back = Replay::from_text(&rec.to_text()).expect("relu");
+        assert_eq!(back.ticks(), end);
+        assert_eq!(back.inputs, rec.inputs);
+        // lecture : comme `Game::watch_coop_step`
+        let mut p = Player::new(back);
+        let mut v = build_world(&c, &start, 0);
+        for slot in [1, 0] {
+            v.front(slot);
+            v.pending_levels = 2;
+            v.pending_chests.push(true);
+        }
+        loop {
+            let (gone, cmds) = p.take_team(v.ticks);
+            let Some(raw) = p.next_inputs() else { break };
+            for h in gone {
+                v.retire(h);
+            }
+            for (h, cmd) in &cmds {
+                apply_cmd_as(&mut v, *h, cmd, true);
+            }
+            v.tick_all(&raw.into_iter().map(unpack).collect::<Vec<_>>());
+            if v.ticks.is_multiple_of(crate::replay::SUM_EVERY) {
+                p.check_sum(v.ticks, v.checksum());
+            }
+        }
+        assert!(p.ended);
+        assert_eq!(p.desync, None);
+        assert_eq!(v.ticks, end);
+        assert_eq!(v.checksum(), w[1].checksum(), "meme partie que celle enregistree");
+        assert_eq!(v.player.slot, 0, "le replay suit l'hote");
     }
 
     /// Empreinte d'une partie a deux, 4 min de commandes fixes (choix compris) : la meme sur toutes les

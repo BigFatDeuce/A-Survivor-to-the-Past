@@ -53,7 +53,7 @@ pub struct Pose {
 
 /// Cou a tendre pour l'action en cours du boss.
 fn wanted(def: &EnemyDef, step: u8, state: u8) -> Option<usize> {
-    let Behavior::Boss { actions } = &def.behavior else { return None };
+    let Behavior::Boss { actions, .. } = &def.behavior else { return None };
     match actions.get(step as usize % actions.len().max(1))? {
         BossAction::Charge { .. } if state == ST_WINDUP || state == ST_ACT => Some(STONE),
         BossAction::Throw { shot, .. } if state == ST_WINDUP && shot.muzzle.is_some() => {

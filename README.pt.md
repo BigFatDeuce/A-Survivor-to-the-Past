@@ -19,7 +19,7 @@ Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível
 - **382 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas
 - **19 armas**, a **Espada Mestra** e **14 itens passivos**, com suas **fusões**
 - **Progressão entre partidas**: loja de Kakariko, bênçãos da Grande Fada, relíquias, 4 dificuldades e os selos de Ganon
-- **Cooperativo online de 2 a 4 jogadores** e **classificação mundial**, solo e em cooperativo, com o **replay** de cada partida
+- **Cooperativo online de 2 a 4 jogadores** e **ranking mundial**, solo e em cooperativo, com o **replay** de cada partida e pontuações **verificadas**
 - Um **Desafio do dia**: mesmo personagem, fase, Selos e sorte para todos, com rupias vermelhas para os três primeiros
 - Coleção, Galeria e 62 troféus, 5 perfis locais, progresso online compartilhado entre aparelhos
 - Gráficos, músicas e sons originais do SNES, filtros de vídeo retrô, 7 idiomas

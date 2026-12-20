@@ -80,7 +80,9 @@ pub enum Act {
 }
 
 /// 1.4.0 : un replay ne se lit qu'avec la version qui l'a enregistre (les regles des versions precedentes,
-/// gardees pour leurs replays, sont retirees ; leurs scores restent dans les classements).
+/// gardees pour leurs replays, sont retirees ; leurs scores restent dans les classements), ou avec une
+/// version suivante qui garde ses regles : 1.4.1 rejoue les replays 1.4.0 sans `Replay::rules_141`.
+pub const SAME_SIM: &[&str] = &["1.4.0"];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
@@ -108,12 +110,29 @@ pub struct Replay {
     /// Bonus de niveau garde au depart (Fee / Rubis, menu Pause) : celui du joueur, pas du spectateur.
     #[serde(default)]
     pub fallback: Option<Offer>,
+    /// Regles 1.4.1 (`World::rules_141` : immunite des boss au controle, degats subis) : absentes des replays 1.4.0.
+    #[serde(default)]
+    pub rules_141: bool,
+    /// 1.4.1 : difficulte et Sceaux de la partie (score recalcule par `--verify`) ; absents avant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub difficulty: Option<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seals: Vec<String>,
     /// Essais --demo --replay-out seulement : invincible et objets donnes au depart (--god, --give).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub god: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub give: Vec<String>,
-    /// Commande compacte de chaque pas (`coop::pack`).
+    /// 1.4.1 : partie de coop (lancement : heros, graine, regles de l'hote) ; le replay suit l'hote (heros 0).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coop: Option<crate::coop::Start>,
+    /// Coop : choix des heros (pas, heros, choix), joues sans menu.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub team_cmds: Vec<(u64, u8, crate::coop::Cmd)>,
+    /// Coop : heros partis (pas, heros).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retired: Vec<(u64, u8)>,
+    /// Commande compacte de chaque pas (`coop::pack`) ; coop : celles de tous les heros, pas apres pas.
     #[serde(skip)]
     pub inputs: Vec<u32>,
     /// Les memes, compressees (deflate puis base64) pour le fichier.
@@ -129,8 +148,13 @@ impl Replay {
         self.inputs.push(v);
     }
 
+    /// Heros de la partie (1 en solo).
+    pub fn heroes(&self) -> usize {
+        self.coop.as_ref().map_or(1, |c| c.heroes.len().max(1))
+    }
+
     pub fn ticks(&self) -> u64 {
-        self.inputs.len() as u64
+        (self.inputs.len() / self.heroes()) as u64
     }
 
     pub fn push_act(&mut self, tick: u64, a: Act) {
@@ -143,7 +167,10 @@ impl Replay {
 
     pub fn to_text(&self) -> String {
         use base64::Engine;
-        let raw: Vec<u8> = self.inputs.iter().flat_map(|v| v.to_le_bytes()).collect();
+        // coop : heros apres heros (les longues suites identiques de chacun se compriment mieux)
+        let n = self.heroes();
+        let order = (0..n).flat_map(|h| self.inputs.iter().skip(h).step_by(n));
+        let raw: Vec<u8> = order.flat_map(|v| v.to_le_bytes()).collect();
         let z = miniz_oxide::deflate::compress_to_vec(&raw, 9);
         let mut out = self.clone();
         out.inputs.clear();
@@ -156,18 +183,27 @@ impl Replay {
         let mut r: Replay = serde_json::from_str(s).ok()?;
         let z = base64::engine::general_purpose::STANDARD.decode(r.input_z.as_bytes()).ok()?;
         // 2 heures de partie au plus : un fichier abime ne remplit pas la memoire
-        let raw = miniz_oxide::inflate::decompress_to_vec_with_limit(&z, 4 * 60 * 60 * 120).ok()?;
-        if raw.len() % 4 != 0 {
+        let n = r.heroes().min(crate::coop::MAX);
+        let raw = miniz_oxide::inflate::decompress_to_vec_with_limit(&z, 4 * 60 * 60 * 120 * n).ok()?;
+        if raw.len() % (4 * n) != 0 {
             return None;
         }
-        r.inputs = raw.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect();
+        let byhero: Vec<u32> = raw.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect();
+        let per = byhero.len() / n;
+        r.inputs = (0..per).flat_map(|t| (0..n).map(move |h| (t, h))).map(|(t, h)| byhero[h * per + t]).collect();
         r.input_z.clear();
         Some(r)
     }
 
     /// Lisible par ce jeu (meme format, meme version, ou une version a la simulation identique).
     pub fn playable(&self, version: &str) -> bool {
-        self.format == FORMAT && self.version == version
+        self.format == FORMAT && (self.version == version || (SAME_SIM.contains(&self.version.as_str()) && !self.relic_taken()))
+    }
+
+    /// Relique gagnee en cours de partie (champion) : enregistree par son rang, ses bonus sont lus dans les
+    /// donnees du jeu ; ceux de 1.4.1 ont change (`data/meta.ron`), le replay d'une version precedente diverge.
+    fn relic_taken(&self) -> bool {
+        self.acts.iter().any(|(_, a)| matches!(a, Act::Reward { r: Reward::Relic(_) }))
     }
 }
 
@@ -176,6 +212,9 @@ impl Replay {
 pub struct Player {
     pub rep: Replay,
     act: usize,
+    /// Coop : prochains choix et departs a jouer.
+    cmd: usize,
+    gone: usize,
     sum: usize,
     pub tick: u64,
     pub speed: usize,
@@ -190,7 +229,7 @@ pub struct Player {
 
 impl Player {
     pub fn new(rep: Replay) -> Player {
-        Player { rep, act: 0, sum: 0, tick: 0, speed: SPEED_1, paused: false, desync: None, ended: false, seek: None }
+        Player { rep, act: 0, cmd: 0, gone: 0, sum: 0, tick: 0, speed: SPEED_1, paused: false, desync: None, ended: false, seek: None }
     }
 
     /// Commande du pas suivant (None : fin de l'enregistrement).
@@ -201,6 +240,33 @@ impl Player {
             None => self.ended = true,
         }
         v
+    }
+
+    /// Coop : commandes de tous les heros au pas suivant (None : fin de l'enregistrement).
+    pub fn next_inputs(&mut self) -> Option<Vec<u32>> {
+        let n = self.rep.heroes();
+        let at = self.tick as usize * n;
+        let Some(v) = self.rep.inputs.get(at..at + n) else {
+            self.ended = true;
+            return None;
+        };
+        self.tick += 1;
+        Some(v.to_vec())
+    }
+
+    /// Coop : heros partis puis choix a jouer avant le pas suivant (etat apres le pas `tick`).
+    pub fn take_team(&mut self, tick: u64) -> (Vec<u8>, Vec<(u8, crate::coop::Cmd)>) {
+        let mut gone = Vec::new();
+        while let Some(&(_, h)) = self.rep.retired.get(self.gone).filter(|g| g.0 <= tick) {
+            gone.push(h);
+            self.gone += 1;
+        }
+        let mut cmds = Vec::new();
+        while let Some((_, h, c)) = self.rep.team_cmds.get(self.cmd).filter(|c| c.0 <= tick) {
+            cmds.push((*h, c.clone()));
+            self.cmd += 1;
+        }
+        (gone, cmds)
     }
 
     /// Prochain choix s'il a eu lieu a ce pas (ou avant : rattrape).
@@ -274,6 +340,12 @@ mod tests {
         p.check_sum(4, 0xdead_beef_0123_4567);
         assert!(p.desync.is_none());
         assert!(!r.playable("y") && r.playable("x"));
+        // 1.4.0 : lisible, sauf avec une relique gagnee en cours de partie (bonus changes en 1.4.1)
+        let mut old = Replay { format: FORMAT, version: "1.4.0".into(), ..Default::default() };
+        old.push_act(9, Act::Reward { r: Reward::Blessing(sim::defs::Stat::Might, 0.1) });
+        assert!(old.playable("1.4.1"));
+        old.push_act(20, Act::Reward { r: Reward::Relic(3) });
+        assert!(!old.playable("1.4.1"));
         // une heure de commandes au clavier : quelques Ko
         let mut big = Replay::default();
         for k in 0..216_000u32 {

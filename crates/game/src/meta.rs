@@ -15,6 +15,9 @@ pub struct Difficulty {
     pub rupees: f32,
     /// Multiplicateur du score (classement).
     pub score: f32,
+    /// 1.4.1 : rythme d'attaque des boss (pauses entre deux attaques divisees ; annonces inchangees).
+    #[serde(default = "one")]
+    pub boss_tempo: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -300,6 +303,7 @@ impl Meta {
             m.enemy_hp *= d.enemy_hp;
             m.enemy_damage *= d.enemy_damage;
             m.spawn_rate *= d.spawn_rate;
+            m.boss_tempo *= d.boss_tempo;
         }
         for s in &self.seals {
             if !profile.seals.contains(&s.id) {
@@ -331,6 +335,11 @@ impl Meta {
     pub fn kill_weight(&self, profile: &Profile) -> f32 {
         let d = self.difficulty(profile).map(|d| d.enemy_hp).unwrap_or(1.0);
         d * self.seals.iter().filter(|s| profile.seals.contains(&s.id)).map(|s| s.enemy_hp).product::<f32>()
+    }
+
+    /// 1.4.1 : Sceaux de Ganon choisis (points des boss et de la victoire en Heros, `profile::boss_bonus`).
+    pub fn seal_count(&self, profile: &Profile) -> usize {
+        self.seals.iter().filter(|s| profile.seals.contains(&s.id)).count()
     }
 
     /// Multiplicateur de score : difficulte et Sceaux de Ganon (1.0 : leur propre bareme, plus fort que
@@ -404,6 +413,9 @@ impl Meta {
 /// Force d'une relique : chaque statistique ramenee a un meme bareme (environ « % de puissance »),
 /// relances et passes comprises. Sert a trier et classer les reliques.
 pub fn relic_power(r: &Relic) -> f32 {
+    // 1.4.1 : puissance, recharge et projectiles sont les stats que tout le monde prend ; les autres comptent
+    // pour 2/3 (leurs reliques ont des bonus x1,5 au meme rang, data/meta.ron)
+    const OTHER_STATS: f32 = 2.0 / 3.0;
     use sim::defs::Stat::*;
     let stats: f32 = r
         .stats
@@ -423,7 +435,7 @@ pub fn relic_power(r: &Relic) -> f32 {
             Growth => v * 80.0,
             Luck => v * 30.0,
             DashCooldown => -v * 20.0,
-        })
+        } * if matches!(s, Might | Cooldown | Amount) { 1.0 } else { OTHER_STATS })
         .sum();
     stats + 3.0 * (r.rerolls + r.skips) as f32
 }
@@ -443,6 +455,12 @@ pub fn relic_tier(r: &Relic) -> usize {
 /// Bonus avantageux ? Une recharge plus courte (valeur negative) en est un.
 pub fn stat_good(s: Stat, v: f32) -> bool {
     if matches!(s, Stat::Cooldown | Stat::DashCooldown) { v < 0.0 } else { v > 0.0 }
+}
+
+/// 1.4.1 : un bonus dans la couleur de sa caracteristique, un malus en rouge (Sorciere, Sceau du hasard).
+pub fn stat_fx(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
+    let t = stat_text(lang, s, v);
+    if stat_good(s, v) { crate::hud::tag(crate::card::stat_code(s), &t) } else { crate::hud::hl_bad(&t) }
 }
 
 /// Effets d'une relique ; 1.3.1 : les malus en rouge (en jeu et dans les menus).

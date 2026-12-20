@@ -393,6 +393,19 @@ pub struct ShotDef {
     /// pixels vers le joueur. Doit suivre la tete dessinee par game/src/trinexx.rs.
     #[serde(default)]
     pub muzzle: Option<(f32, f32, f32)>,
+    /// 1.4.1 : tombe du ciel (glace de Kholdstare) : `count` impacts, le premier sur le joueur, les autres
+    /// a moins de `fall` pixels ; une ombre annonce chaque impact (rayon `radius`).
+    #[serde(default)]
+    pub fall: f32,
+    /// 1.4.1 : eclair (Vitreous, Agahnim) : comme `fall`, sans image (l'eclair est dessine).
+    #[serde(default)]
+    pub bolt: bool,
+    /// 1.4.1 : revient vers le lanceur apres ce temps (trident de Ganon).
+    #[serde(default)]
+    pub returns: f32,
+    /// 1.4.1 : eclate apres un court vol en `split` petits tirs tout autour (feu du Roi Helmasaure).
+    #[serde(default)]
+    pub split: u32,
 }
 
 fn shot_radius_default() -> f32 {
@@ -414,6 +427,12 @@ pub enum BossAction {
     Leap { windup: f32, time: f32, radius: f32, damage: f32 },
     /// Disparait (annonce) puis reapparait a `range` pixels du joueur.
     Teleport { windup: f32, range: f32 },
+    /// 1.4.1 : s'enfouit (annonce), file sous terre vers le joueur pendant `time` (ni touche ni touchable),
+    /// puis jaillit : ses degats de contact autour de lui (Lanmola).
+    Burrow { windup: f32, time: f32, speed: f32 },
+    /// 1.4.1 : fait tourner son fleau autour de lui pendant `time` (rayon, degats, tours par seconde en
+    /// radians, negatif : sens inverse) en avancant lentement (Chevalier au fleau).
+    Flail { windup: f32, time: f32, radius: f32, damage: f32, spin: f32 },
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -432,8 +451,13 @@ pub enum Behavior {
     Charger { range: f32, windup: f32, speed: f32, time: f32, rest: f32 },
     /// Garde ses distances et tire.
     Shooter { range: f32, keep: f32, cooldown: f32, windup: f32, shot: ShotDef },
-    /// Patron de boss : enchaine les actions en boucle.
-    Boss { actions: Vec<BossAction> },
+    /// Patron de boss : enchaine les actions en boucle. `legacy` : patron d'avant 1.4.1 (replays 1.4.0),
+    /// vide s'il n'a pas change.
+    Boss {
+        actions: Vec<BossAction>,
+        #[serde(default)]
+        legacy: Vec<BossAction>,
+    },
 }
 
 /// Facon d'animer un ennemi (rendu uniquement).
@@ -487,6 +511,19 @@ pub struct EnemyDef {
     /// Faux : absent du bestiaire tant qu'il n'a pas ete vaincu (ennemi qu'aucun stage n'utilise).
     #[serde(default = "yes")]
     pub bestiary: bool,
+    /// 1.4.1 : sous une part de sa vie, le boss se separe (tete de Blind, yeux de Kholdstare).
+    #[serde(default)]
+    pub split: Option<SplitDef>,
+}
+
+/// 1.4.1 : sous `at` (part de sa vie), `count` x `enemy` sortent du boss, chacun avec `hp` x sa vie
+/// totale ; ils meurent avec lui.
+#[derive(Clone, Debug, Deserialize)]
+pub struct SplitDef {
+    pub at: f32,
+    pub enemy: String,
+    pub count: u32,
+    pub hp: f32,
 }
 
 /// Flux continu d'apparition entre deux instants.
@@ -691,6 +728,9 @@ pub struct RulesDef {
     pub shot_speed: f32,
     #[serde(default = "one_f")]
     pub shot_hitbox: f32,
+    /// 1.4.1 : vitesse des boss de fin de stage (et de leurs morceaux : tete de Blind, yeux de Kholdstare).
+    #[serde(default = "one_f")]
+    pub final_boss_speed: f32,
     /// Pikit voleur : ennemi rare qui fuit ; vaincu, il rapporte au joueur tous les rubis au sol.
     #[serde(default)]
     pub thief: ThiefRules,

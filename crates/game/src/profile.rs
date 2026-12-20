@@ -271,6 +271,9 @@ pub struct Profile {
     /// 1.1.3 : Baril de poudre (fusion des bombes) explique par la fee.
     #[serde(default)]
     pub keg_told: bool,
+    /// 1.4.1 : marchand ambulant annonce par la fee (7e stage gagne).
+    #[serde(default)]
+    pub merchant_told: bool,
     /// 1.0 : sauvegarde en ligne liee (worker/save.js) ; absente du code d'export.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<CloudLink>,
@@ -569,6 +572,7 @@ impl Profile {
         self.ending |= o.ending;
         self.daily_told |= o.daily_told;
         self.keg_told |= o.keg_told;
+        self.merchant_told |= o.merchant_told;
         // renomme sur l'autre appareil : son nom l'emporte ; `named_online` reste celui d'ici, si bien que
         // le nom repart au serveur depuis cet appareil (ses parties jouees sous l'ancien nom le rejoignent)
         if o.named_at > self.named_at && o.name != self.name {
@@ -695,8 +699,19 @@ pub fn all_slots(root: &Path) -> Vec<Option<Profile>> {
 /// l'apparition du boss final, bonus de vitesse en %) : farmer pendant le boss ne rapporte plus rien,
 /// le vaincre vite rapporte jusqu'a +50 %.
 #[allow(clippy::too_many_arguments)]
-pub fn score(kills: u32, time: f32, bosses: u32, won: bool, mult: f32, kw: Option<f32>, boss: Option<(u32, f32, u32)>, falls: Option<u32>, difficulty: usize) -> u64 {
-    score_parts(kills, time, bosses, won, mult, kw, boss, falls, difficulty).total()
+pub fn score(
+    kills: u32,
+    time: f32,
+    bosses: u32,
+    won: bool,
+    mult: f32,
+    kw: Option<f32>,
+    boss: Option<(u32, f32, u32)>,
+    falls: Option<u32>,
+    difficulty: usize,
+    seals: Option<usize>,
+) -> u64 {
+    score_parts(kills, time, bosses, won, mult, kw, boss, falls, difficulty, seals).total()
 }
 
 /// 1.2.3 : bonus d'une victoire sans chute, puis avec une seule (fee en bouteille), par difficulte (Facile a
@@ -716,27 +731,56 @@ pub struct ScoreParts {
     /// Bonus sans chute (`CLEAN_BONUS`), ajoute apres le multiplicateur.
     pub clean: u64,
     pub mult: f32,
+    /// 1.4.1 : ennemis hors du bonus de vitesse (20 points chacun) ; absent des scores d'avant.
+    #[serde(default)]
+    pub flat: bool,
 }
 
 impl ScoreParts {
     pub fn total(&self) -> u64 {
-        let base = (self.kills + self.time + self.bosses + self.won) * (100 + self.fast as u64) / 100;
+        let base = if self.flat {
+            self.kills + (self.time + self.bosses + self.won) * (100 + self.fast as u64) / 100
+        } else {
+            (self.kills + self.time + self.bosses + self.won) * (100 + self.fast as u64) / 100
+        };
         (base as f64 * self.mult.max(0.0) as f64).round() as u64 + self.clean
     }
 }
 
+/// Detail d'un score garde, recalcule ; seulement s'il redonne le score (anciennes formules : rien).
+/// 1.4.1 : le nombre de Sceaux (points des boss en Heros) n'est pas garde : celui qui redonne le score.
+pub fn parts_of(r: &ScoreRecord) -> Option<ScoreParts> {
+    let calc = |n: Option<usize>| score_parts(r.kills, r.time, r.bosses, r.won, r.mult, r.kw, r.boss, r.falls, r.difficulty, n);
+    let tries: Vec<Option<usize>> = if crate::update::is_newer(&r.version, "1.4.0") { (0..=6).map(Some).collect() } else { vec![None] };
+    tries.into_iter().map(calc).find(|p| p.total() == r.score)
+}
+
 #[allow(clippy::too_many_arguments)]
-pub fn score_parts(kills: u32, time: f32, bosses: u32, won: bool, mult: f32, kw: Option<f32>, boss: Option<(u32, f32, u32)>, falls: Option<u32>, difficulty: usize) -> ScoreParts {
+pub fn score_parts(
+    kills: u32,
+    time: f32,
+    bosses: u32,
+    won: bool,
+    mult: f32,
+    kw: Option<f32>,
+    boss: Option<(u32, f32, u32)>,
+    falls: Option<u32>,
+    difficulty: usize,
+    seals: Option<usize>,
+) -> ScoreParts {
     let (kills, time, fast) = boss.unwrap_or((kills, time, 0));
+    let (boss_pts, win_pts) = seals.map_or((BOSS_POINTS, WIN_POINTS), |n| boss_bonus(difficulty, n));
     let kwc = kw.map_or(100, |w| (w.max(0.0) * 100.0).round() as u64);
     ScoreParts {
-        kills: kills as u64 * kwc / 10,
+        // 1.4.1 : 20 points par ennemi (10 avant), que le bonus de vitesse ne multiplie plus
+        kills: kills as u64 * kwc * if seals.is_some() { 2 } else { 1 } / 10,
         time: (time.max(0.0) as u64) * 10,
-        bosses: bosses as u64 * BOSS_POINTS,
-        won: if won { WIN_POINTS } else { 0 },
+        bosses: bosses as u64 * boss_pts,
+        won: if won { win_pts } else { 0 },
         fast,
         clean: falls.filter(|_| won).and_then(|f| CLEAN_BONUS.get(difficulty)?.get(f as usize).copied()).unwrap_or(0),
         mult,
+        flat: seals.is_some(),
     }
 }
 
@@ -744,6 +788,21 @@ pub fn score_parts(kills: u32, time: f32, bosses: u32, won: bool, mult: f32, kw:
 /// pour les versions apres 1.3.2 (worker/index.js, BONUS2_AFTER).
 pub const BOSS_POINTS: u64 = 2500;
 pub const WIN_POINTS: u64 = 15_000;
+
+/// 1.4.1 : points de chaque boss vaincu et de la victoire selon la difficulte (Facile a Heros) ; en Heros,
+/// chaque Sceau de Ganon en ajoute (6 Sceaux : 50 000 et 100 000). `seals` absent des scores d'avant :
+/// BOSS_POINTS et WIN_POINTS. Le serveur a le meme bareme (worker/index.js, bossBonus).
+pub fn boss_bonus(difficulty: usize, seals: usize) -> (u64, u64) {
+    match difficulty {
+        0 => (2_500, 15_000),
+        1 => (5_000, 15_000),
+        2 => (10_000, 30_000),
+        _ => {
+            let n = seals.min(6) as u64;
+            (20_000 + 5_000 * n, 50_000 + (50_000 * n / 6).div_ceil(1_000) * 1_000)
+        }
+    }
+}
 
 /// 1.1.4 : bonus de vitesse (%) pour un boss final vaincu `secs` secondes apres son apparition, rien apres
 /// 1 min. 1.2.3 : +100 % en moins de 5 s, 8 % de moins par tranche de 5 s (avant : +50 %, 4 % de moins).
@@ -810,6 +869,17 @@ mod b64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boss_bonus_by_difficulty_and_seals() {
+        // meme bareme que le serveur (worker/test.mjs)
+        assert_eq!([0, 1, 2].map(|d| boss_bonus(d, 6)), [(2_500, 15_000), (5_000, 15_000), (10_000, 30_000)]);
+        assert_eq!([0, 1, 3, 6].map(|n| boss_bonus(3, n)), [(20_000, 50_000), (25_000, 59_000), (35_000, 75_000), (50_000, 100_000)]);
+        assert_eq!(score(1000, 600.0, 2, true, 1.0, None, None, None, 3, Some(3)), 20_000 + 6_000 + 70_000 + 75_000);
+        // ennemis hors du bonus de vitesse (+50 %)
+        assert_eq!(score(1000, 600.0, 2, true, 1.0, None, Some((1000, 600.0, 50)), None, 1, Some(0)), 20_000 + (6_000 + 10_000 + 15_000) * 3 / 2);
+        assert_eq!(score(1000, 600.0, 2, true, 1.0, None, None, None, 3, None), 10_000 + 6_000 + 5_000 + 15_000);
+    }
 
     /// 1.2.2 : la cle de l'autre appareil (et celles qu'il gardait) reste connue apres la reunion,
     /// sans doublon ni la cle du profil lui-meme.
@@ -933,22 +1003,22 @@ mod tests {
 
     #[test]
     fn score_formula() {
-        assert_eq!(score(100, 600.9, 2, true, 1.0, None, None, None, 1), 1000 + 6000 + 5000 + 15000);
-        assert_eq!(score(100, 600.0, 2, true, 1.5, None, None, None, 1), 40500);
-        assert_eq!(score(0, 0.0, 0, false, 2.0, None, None, None, 1), 0);
+        assert_eq!(score(100, 600.9, 2, true, 1.0, None, None, None, 1, None), 1000 + 6000 + 5000 + 15000);
+        assert_eq!(score(100, 600.0, 2, true, 1.5, None, None, None, 1, None), 40500);
+        assert_eq!(score(0, 0.0, 0, false, 2.0, None, None, None, 1, None), 0);
         // poids de vie : Facile 0,7 ; Heros + Sceau de la Force 2 x 1,5 (f32 : 2,9999998)
-        assert_eq!(score(100, 0.0, 0, false, 1.0, Some(0.7), None, None, 1), 700);
-        assert_eq!(score(101, 0.0, 0, false, 1.0, Some(2.0f32 * 1.5f32), None, None, 1), 3030);
-        assert_eq!(score(3, 0.0, 0, false, 1.0, Some(1.4f32 * 1.5f32), None, None, 1), 63);
+        assert_eq!(score(100, 0.0, 0, false, 1.0, Some(0.7), None, None, 1, None), 700);
+        assert_eq!(score(101, 0.0, 0, false, 1.0, Some(2.0f32 * 1.5f32), None, None, 1, None), 3030);
+        assert_eq!(score(3, 0.0, 0, false, 1.0, Some(1.4f32 * 1.5f32), None, None, 1, None), 63);
         // 1.1.4 : boss final apparu a 540 s avec 1000 ennemis vaincus, abattu vite (+50 %) : les 400 ennemis
         // et 60 s de plus ne comptent pas
         // 1.2.3 : bonus sans chute (le serveur a les memes valeurs : worker/test.mjs)
         // ajoute apres le multiplicateur, selon la difficulte
-        let won = |f, d| score(1400, 600.0, 2, true, 2.0, None, Some((1000, 540.0, 50)), Some(f), d);
+        let won = |f, d| score(1400, 600.0, 2, true, 2.0, None, Some((1000, 540.0, 50)), Some(f), d, None);
         assert_eq!((won(0, 3), won(1, 3), won(2, 3)), (106200 + 250_000, 106200 + 100_000, 106200));
         assert_eq!((won(0, 0), won(1, 1), won(0, 2)), (106200 + 50_000, 106200 + 40_000, 106200 + 150_000));
-        assert_eq!(score(1400, 600.0, 2, false, 2.0, None, Some((1000, 540.0, 50)), Some(0), 3), (10000 + 5400 + 5000) * 3);
-        assert_eq!(score(1400, 600.0, 2, true, 2.0, None, Some((1000, 540.0, 50)), None, 3), (10000 + 5400 + 5000 + 15000) * 3);
+        assert_eq!(score(1400, 600.0, 2, false, 2.0, None, Some((1000, 540.0, 50)), Some(0), 3, None), (10000 + 5400 + 5000) * 3);
+        assert_eq!(score(1400, 600.0, 2, true, 2.0, None, Some((1000, 540.0, 50)), None, 3, None), (10000 + 5400 + 5000 + 15000) * 3);
         assert_eq!((speed_bonus(0.0), speed_bonus(4.9), speed_bonus(5.0), speed_bonus(59.9), speed_bonus(60.0)), (100, 100, 92, 12, 0));
     }
 

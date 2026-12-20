@@ -278,7 +278,8 @@ pub fn draw_chance(list: &mut DrawList, ctx: &Ctx, lang: &Lang, s: &Seal, got: [
         let val = crate::menus::stat_text(lang, st, v);
         let ty = crate::hud::mid_y(main, p.y, h, 1.0);
         if landed {
-            text(list, main, &mark(&val), Vec2::new(bc.round(), ty), 1.0, WHITE, Align::Center);
+            // 1.4.1 : l'avantage dans la couleur de sa caracteristique, le defaut en rouge
+            text(list, main, &crate::meta::stat_fx(lang, st, v), Vec2::new(bc.round(), ty), 1.0, WHITE, Align::Center);
             let flash = 1.0 - ramp(t, land, 0.35);
             if flash > 0.0 {
                 list.set(Space::Ui, Blend::Add);

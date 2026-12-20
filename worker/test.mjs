@@ -1,7 +1,7 @@
 // Essais du classement : node --test worker/test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { check, multAllowed, expectedScore, scoreParts, versionAllowed, blockedName, nameOk, tallyLegends, meOf, inTeam, withMe } from "./index.js";
+import { check, multAllowed, expectedScore, scoreParts, bossBonus, versionAllowed, blockedName, nameOk, tallyLegends, meOf, inTeam, withMe } from "./index.js";
 
 const env = { LATEST: "0.6.0", STAGES: "hyrule_field,lost_woods" };
 const base = {
@@ -452,7 +452,14 @@ test("replayOf : replay solo de la meme partie, taille bornee", () => {
   assert.equal(replayOf(s(rep({ map: "lost_woods" }))), null, "autre stage");
   assert.equal(replayOf(s(rep({ character: "zelda" }))), null, "autre personnage");
   assert.equal(replayOf(s(rep({ version: "1.2.0" }))), null, "autre version");
-  assert.equal(replayOf(s(rep(), { players: 2, team: ["A", "B"] })), null, "coop");
+  assert.equal(replayOf(s(rep(), { players: 2, team: ["A", "B"] })), null, "coop sans ses heros");
+  // 1.4.1 : coop : les personnages de l'equipe, dans l'ordre des heros (l'hote d'abord)
+  const team = rep({ coop: { heroes: [{ character: "link" }, { character: "zelda" }] } });
+  const duo = { players: 2, team: ["A", "B"], character: "link,zelda" };
+  assert.equal(replayOf(s(team, duo)), team);
+  assert.equal(replayOf(s(team, { ...duo, character: "zelda,link" })), null, "autre ordre");
+  assert.equal(replayOf(s(team, { ...duo, players: 3, team: ["A", "B", "C"], character: "link,zelda,link" })), null, "autre equipe");
+  assert.equal(replayOf(s(team)), null, "replay de coop pour une partie solo");
   assert.equal(replayOf(s("{oops")), null);
   assert.equal(replayOf(s(42)), null);
   assert.equal(replayOf(s(rep({ input_z: 3 }))), null);
@@ -465,6 +472,8 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import worker from "./index.js";
 import { sha } from "./daily.js";
+import { pack, unpack } from "./replays.js";
+import { dropReplays, cleanup } from "./index.js";
 
 function fakeD1() {
   const db = new DatabaseSync(":memory:");
@@ -477,9 +486,9 @@ function fakeD1() {
     },
     async all() { return this.exec(); },
     async first() { return this.exec().results[0] ?? null; },
-    async run() { return this.exec(); },
+    async run() { return { ...this.exec(), meta: { size_after: out.size ?? null } }; },
   });
-  return {
+  const out = {
     raw: db,
     prepare: (sql) => stmt(sql),
     async batch(list) {
@@ -494,6 +503,7 @@ function fakeD1() {
       }
     },
   };
+  return out;
 }
 
 test("renommage : les parties et le pseudo des anciennes cles rejoignent le profil", async () => {
@@ -683,4 +693,109 @@ test("recompenses du defi du jour : rang, rubis et personnage du jour", async ()
   add("Aaa", 900, "a"); add("Me", 500, kh);
   const r = await (await worker.fetch(new Request("http://x/api/daily/claim", { method: "POST", body: JSON.stringify({ key }) }), env)).json();
   assert.deepEqual(r.rewards, [{ day, rank: 2, rupees: 75000, character: "zelda" }]);
+});
+
+test("1.4.1 : points des boss et de la victoire selon la difficulte et les Sceaux (comme profile::boss_bonus)", () => {
+  assert.deepEqual([0, 1, 2].map((d) => bossBonus(d, 6)), [[2500, 15000], [5000, 15000], [10000, 30000]]);
+  assert.deepEqual([0, 1, 3, 6].map((n) => bossBonus(3, n)), [[20000, 50000], [25000, 59000], [35000, 75000], [50000, 100000]]);
+  const s = { kills: 1000, time: 600, bosses: 2, won: true, mult: 1, difficulty: 3, seals: ["seal_might", "seal_fury", "seal_swarm"] };
+  assert.equal(expectedScore({ ...s, version: "1.4.1" }), 20000 + 6000 + 70000 + 75000);
+  // ennemis hors du bonus de vitesse (+50 %), comme profile.rs
+  assert.equal(expectedScore({ ...s, difficulty: 1, seals: [], version: "1.4.1", bk: 1000, bt: 600, fast: 50 }), 20000 + ((6000 + 10000 + 15000) * 3) / 2);
+  assert.equal(expectedScore({ ...s, version: "1.4.0" }), 10000 + 6000 + 5000 + 15000);
+});
+
+
+test("1.4.1 : 3 premiers de chaque stage, un par pseudo, par nombre de joueurs", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const add = (map, name, score, players = 1) =>
+    DB.raw.prepare(`INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, players)
+      VALUES (?, '1.4.1', ?, ?, 300, 50, 10, 0, 0, 'link', 1, 1, '', 1, ?)`).run(map, name, score, players);
+  add("desert", "Aa", 500); add("desert", "aa", 900); add("desert", "Bb", 800); add("desert", "Cc", 700); add("desert", "Dd", 600);
+  add("swamp", "Ee", 100); add("swamp", "Ff", 300, 2);
+  const r = await (await worker.fetch(new Request("http://x/api/tops?players=1"), { DB })).json();
+  assert.deepEqual(r.stages.desert.map((e) => [e.rank, e.name, e.score]), [[1, "aa", 900], [2, "Bb", 800], [3, "Cc", 700]]);
+  assert.deepEqual(r.stages.swamp.map((e) => e.name), ["Ee"]);
+  const r2 = await (await worker.fetch(new Request("http://x/api/tops?players=2"), { DB })).json();
+  assert.deepEqual(Object.keys(r2.stages), ["swamp"]);
+});
+
+test("1.4.1 : verification par replay : cle exigee, parties de la version, refus garde dans rejected", async () => {
+  const DB = fakeD1();
+  const rep = (v) => JSON.stringify({ format: 1, version: v, map: "desert", character: "link", input_z: "", acts: [] });
+  // r1 compresse (1.4.1), r2 et r3 en texte (avant)
+  DB.raw.prepare(`INSERT INTO replays (id, data, created) VALUES ('00000000000000a1', ?, 1), ('r2', ?, 1), ('r3', ?, 1)`).run(await pack(rep("1.4.1")), rep("1.4.1"), rep("1.4.0"));
+  const row = (score, replay, v = "1.4.1") =>
+    DB.raw.prepare(`INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, replay)
+      VALUES ('desert', ?, 'A', ?, 300, 50, 10, 0, 0, 'link', 1, 1, 'x', 1, ?)`).run(v, score, replay);
+  row(500, "00000000000000a1");
+  row(900, "r2");
+  row(700, "r3", "1.4.0");
+  DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, replay, version) VALUES (7, 'k', 'A', 800, 200, 1, 0, 1, '00000000000000a1', '1.4.1')`).run();
+  const env = { DB, VERIFY_KEY: "s3cret" };
+  const call = (path, init = {}, key = "s3cret") =>
+    worker.fetch(new Request(`http://x${path}`, { ...init, headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) } }), env);
+  assert.equal((await call("/api/verify/pending?version=1.4.1", {}, null)).status, 401);
+  assert.equal((await call("/api/verify/pending?version=1.4.1", {}, "faux!!")).status, 401);
+  let r = await (await call("/api/verify/pending?version=1.4.1")).json();
+  assert.deepEqual(r.runs.map((x) => [x.table, x.score]).sort(), [["daily", 800], ["scores", 500], ["scores", 900]]);
+  // le verificateur recoit le texte, compresse ou non en base
+  assert.ok(r.runs.every((x) => JSON.parse(x.replay).version === "1.4.1"));
+  assert.equal((await (await call("/api/verify/stats")).json()).replays, 3);
+  // le jeu aussi (bouton Revoir)
+  assert.equal((await (await worker.fetch(new Request("http://x/api/replay?id=00000000000000a1"), env)).json()).data, rep("1.4.1"));
+  const post = (b) => call("/api/verify", { method: "POST", body: JSON.stringify(b) });
+  const id = (s) => DB.raw.prepare(`SELECT id FROM scores WHERE score = ?`).get(s).id;
+  assert.equal((await post({ table: "scores", id: id(500), ok: true, got: 500 })).status, 200);
+  assert.equal((await post({ table: "scores", id: id(900), ok: false, got: 12 })).status, 200);
+  assert.equal((await post({ table: "nope", id: 1, ok: true, got: 1 })).status, 400);
+  // verifiee : plus en attente ; refusee : hors du classement, ligne gardee
+  assert.deepEqual(DB.raw.prepare(`SELECT score, verified FROM scores ORDER BY score`).all().map((x) => [x.score, x.verified]), [[500, 1], [700, null]]);
+  const rej = DB.raw.prepare(`SELECT tbl, row, got FROM rejected`).all();
+  assert.equal(rej.length, 1);
+  assert.equal(JSON.parse(rej[0].row).score, 900);
+  assert.equal(rej[0].got, 12);
+  r = await (await call("/api/verify/pending?version=1.4.1")).json();
+  assert.deepEqual(r.runs.map((x) => x.table), ["daily"]);
+});
+
+test("1.4.1 : replays compresses (texte rendu a l'identique, plus petit) ; defi du jour : podium garde, les autres 7 jours", async () => {
+  const text = JSON.stringify({ format: 1, input_z: "eJzt".repeat(2000), sums: Array.from({ length: 800 }, (_, i) => i * 7919) });
+  const z = await pack(text);
+  assert.ok(z.length < text.length / 2);
+  assert.equal(await unpack(z), text);
+  assert.equal(await unpack(Array.from(z)), text);
+  assert.equal(await unpack(text), text);
+  const DB = fakeD1();
+  const add = (day, k, score) => {
+    DB.raw.prepare(`INSERT INTO replays (id, data, created) VALUES (?, 'x', 1)`).run(`r${day}${k}`);
+    DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, replay) VALUES (?, ?, ?, ?, 1, 1, 0, 1, ?)`).run(day, k, k, score, `r${day}${k}`);
+  };
+  for (const [k, sc] of [["a", 9], ["b", 8], ["c", 7], ["d", 6]]) {
+    add(100, k, sc);
+    add(105, k, sc);
+  }
+  await DB.batch(dropReplays(DB, 110));
+  const kept = DB.raw.prepare(`SELECT day, key_hash FROM daily WHERE replay IS NOT NULL ORDER BY day, key_hash`).all().map((x) => `${x.day}${x.key_hash}`);
+  assert.deepEqual(kept, ["100a", "100b", "100c", "105a", "105b", "105c", "105d"]);
+  assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM replays`).get().n, 7);
+});
+
+test("1.4.1 : au-dela de 450 Mo, les parties apres la 100e place perdent leur replay (pas les scores)", async () => {
+  const DB = fakeD1();
+  for (let i = 1; i <= 103; i++) {
+    DB.raw.prepare(`INSERT INTO replays (id, data, created) VALUES (?, 'x', 1)`).run(`r${i}`);
+    DB.raw.prepare(`INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, replay)
+      VALUES ('desert', '1.4.1', ?, ?, 300, 50, 10, 0, 0, 'link', 1, 1, '', 1, ?)`).run(`P${i}`, 1000 - i, `r${i}`);
+  }
+  const count = () => DB.raw.prepare(`SELECT COUNT(*) AS n FROM replays`).get().n;
+  DB.size = 300e6;
+  await cleanup(DB, 1e9);
+  assert.equal(count(), 103);
+  DB.size = 460e6;
+  await cleanup(DB, 1e9);
+  assert.equal(count(), 100);
+  assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM scores`).get().n, 103);
+  assert.equal(DB.raw.prepare(`SELECT name FROM scores WHERE replay IS NULL ORDER BY score DESC LIMIT 1`).get().name, "P101");
 });

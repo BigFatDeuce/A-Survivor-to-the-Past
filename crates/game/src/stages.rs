@@ -64,97 +64,92 @@ pub fn stage_name(lang: &Lang, id: &str) -> String {
 // Choix du stage
 
 pub struct SelectLayout {
-    /// Lignes puis « Retour ». Les lignes hors de la fenetre de defilement sont rangees hors de l'ecran
-    /// (`visible` faux) : elles ne se dessinent pas et ne captent pas la souris.
+    /// 1.4.1 : cartes des stages (3 par rangee, la derniere centree) puis « Retour ».
     pub items: Vec<(Vec2, Vec2)>,
+    /// Bandeau du stage choisi (sous la grille, a gauche de « Retour »).
     pub panel: (Vec2, Vec2),
     pub title_y: f32,
-    /// D'autres lignes au-dessus / au-dessous de la fenetre.
-    pub more: (bool, bool),
-    /// Premiere ligne visible et lignes visibles (barre de defilement).
-    pub first: usize,
-    pub fit: usize,
 }
 
-impl SelectLayout {
-    pub fn visible(&self, k: usize) -> bool {
-        self.items.get(k).is_some_and(|(p, _)| p.y >= 0.0)
-    }
-}
+const COLS: usize = 3;
+const GAP: f32 = 5.0;
+/// Bandeau du nom en haut d'une carte, puis 3 rangees de sol de 16 px.
+const BAND: f32 = 19.0;
+const CARD_H: f32 = BAND + 48.0 + 2.0;
 
-const ROW: f32 = 26.0;
-
-/// Liste a gauche (defilante quand elle est trop longue pour la vue), panneau de details a droite.
-/// Lignes de la liste visibles a la fois (place pour le bouton Retour, decale de 10, et la marge du bas).
-fn select_fit(view: Vec2) -> usize {
-    (((view.y - 50.0 - 14.0 - 32.0) / ROW).floor() as usize).max(3)
-}
-
-pub fn select_layout(view: Vec2, n: usize, sel: usize) -> SelectLayout {
+/// 1.4.1 : grille de cartes (3 par rangee), bandeau du stage choisi et « Retour » en bas.
+pub fn select_layout(view: Vec2, n: usize, _sel: usize) -> SelectLayout {
     let m = 14.0;
-    let lw = (view.x * 0.34).clamp(150.0, 210.0).round();
-    let y0 = 50.0;
-    let fit = select_fit(view);
-    let first = crate::menus::first_row(crate::menus::List::Select, n, fit, sel);
-    let shown = n.min(fit);
+    let w = view.x - 2.0 * m;
+    let cw = ((w - GAP * (COLS - 1) as f32) / COLS as f32).floor();
+    let rows = n.div_ceil(COLS);
+    // deux lignes de texte (17 px) et leur marge : rien ne touche le cadre
+    let bottom_h = 44.0;
+    // cartes : hauteur fixe si elle tient, sinon partagee
+    let room = view.y - 44.0 - bottom_h - 10.0 - GAP * (rows.max(1) - 1) as f32;
+    let ch = CARD_H.min((room / rows.max(1) as f32).floor());
+    let y0 = 44.0;
     let mut items: Vec<(Vec2, Vec2)> = (0..n)
         .map(|k| {
-            let y = if k >= first && k < first + shown { y0 + (k - first) as f32 * ROW } else { -1000.0 };
-            (Vec2::new(m, y), Vec2::new(lw, 22.0))
+            let (r, c) = (k / COLS, k % COLS);
+            // derniere rangee incomplete : centree
+            let in_row = (n - r * COLS).min(COLS);
+            let x0 = m + ((COLS - in_row) as f32 * (cw + GAP) * 0.5).round();
+            (Vec2::new(x0 + c as f32 * (cw + GAP), y0 + r as f32 * (ch + GAP)), Vec2::new(cw, ch))
         })
         .collect();
-    items.push((Vec2::new(m, y0 + shown as f32 * ROW + 10.0), Vec2::new(lw, 22.0)));
-    let px = m + lw + 10.0;
-    let panel = (Vec2::new(px, y0 - 4.0), Vec2::new(view.x - px - m, view.y - y0 - 14.0));
-    SelectLayout { items, panel, title_y: 14.0, more: (first > 0, first + shown < n), first, fit: shown }
+    let by = (y0 + rows as f32 * (ch + GAP) + 3.0).min(view.y - bottom_h - 6.0);
+    let back_w = 96.0;
+    items.push((Vec2::new(m + w - back_w, by), Vec2::new(back_w, bottom_h)));
+    SelectLayout { items, panel: (Vec2::new(m, by), Vec2::new(w - back_w - GAP, bottom_h)), title_y: 10.0 }
 }
 
-/// Barre de defilement entre la liste et le panneau : x, haut, hauteur (dessin et souris).
-fn select_bar(l: &SelectLayout, n: usize) -> Option<(f32, f32, f32)> {
-    let &(p0, s0) = l.items.iter().take(n).find(|(p, _)| p.y >= 0.0)?;
-    let last = l.items.iter().take(n).rfind(|(p, _)| p.y >= 0.0).copied().unwrap_or((p0, s0));
-    Some((p0.x + s0.x + 3.0, p0.y, last.0.y + last.1.y - p0.y))
-}
-
-/// Petits triangles au-dessus et au-dessous de la liste quand elle defile.
-pub fn draw_scroll_marks(list: &mut DrawList, white: &assetkit::meta::Frame, l: &SelectLayout, n: usize, t: f32) {
-    let Some(&(p0, s0)) = l.items.iter().take(n).find(|(p, _)| p.y >= 0.0) else { return };
-    let last = l.items.iter().take(n).rfind(|(p, _)| p.y >= 0.0).copied().unwrap_or((p0, s0));
-    let bob = ((t * 4.0).sin() * 1.5).round();
-    let cx = (p0.x + s0.x * 0.5).round();
-    let c = with_alpha(GOLD, 0.9);
-    // 1.2.1 : barre de defilement entre la liste et le panneau
-    if let Some((x, top, h)) = select_bar(l, n) {
-        crate::hub::scrollbar(list, white, x, top, h, l.first, l.fit, n);
-    }
-    if l.more.0 {
-        for k in 0..4 {
-            let w = 1.0 + 2.0 * k as f32;
-            list.rect(white, Vec2::new(cx - (w - 1.0) * 0.5, p0.y - 7.0 + k as f32 - bob), Vec2::new(w, 1.0), c);
-        }
-    }
-    if l.more.1 {
-        let y = last.0.y + last.1.y + 2.0;
-        for k in 0..4 {
-            let w = 7.0 - 2.0 * k as f32;
-            list.rect(white, Vec2::new(cx - (w - 1.0) * 0.5, y + k as f32 + bob), Vec2::new(w, 1.0), c);
-        }
-    }
-}
-
-/// Liste du choix des personnages et des stages : clavier, manette, souris (survol sans defilement) et molette.
+/// Grille du choix des stages : fleches (haut / bas : une rangee), souris, manette, tactile.
 pub fn input_select(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usize>, bool) {
-    use crate::menus::{keep_scroll, wheel_scroll, List};
-    let fit = select_fit(view);
-    let barred = crate::menus::bar_scroll(List::Select, nav, select_bar(&select_layout(view, n, *sel), n), n, fit, sel);
-    let wheeled = wheel_scroll(List::Select, nav.wheel, n, fit, sel);
-    if crate::menus::dragging() {
-        keep_scroll(List::Select, n, fit, *sel);
-        return (None, barred || wheeled);
+    let l = select_layout(view, n, *sel);
+    let before = *sel;
+    let back = n;
+    let plain = NavIn { up: false, down: false, left: false, right: false, ..*nav };
+    if *sel == back {
+        if nav.up || nav.left {
+            *sel = n.saturating_sub(1);
+        } else if nav.down || nav.right {
+            *sel = 0;
+        }
+    } else if nav.left {
+        *sel = if *sel == 0 { back } else { *sel - 1 };
+    } else if nav.right {
+        *sel += 1;
+    } else if nav.up {
+        *sel = if *sel >= COLS { *sel - COLS } else { back };
+    } else if nav.down {
+        *sel = if *sel + COLS < n {
+            *sel + COLS
+        } else if *sel / COLS < (n - 1) / COLS {
+            n - 1
+        } else {
+            back
+        };
     }
-    let (pick, moved) = input_rects(nav, &select_layout(view, n, *sel).items, sel);
-    keep_scroll(List::Select, n, fit, *sel);
-    (pick, moved || wheeled)
+    let (pick, moved) = input_rects(&plain, &l.items, sel);
+    (pick, moved || *sel != before)
+}
+
+/// Couleur propre a chaque stage (liseré et nom de sa carte).
+fn stage_color(id: &str) -> Color {
+    match id {
+        "hyrule_field" => rgb(120, 220, 110),
+        "desert" => rgb(240, 200, 110),
+        "death_mountain" => rgb(235, 120, 80),
+        "hyrule_castle" => rgb(150, 180, 240),
+        "dark_palace" => rgb(200, 120, 240),
+        "swamp" => rgb(110, 200, 170),
+        "lost_woods" => rgb(80, 200, 90),
+        "thieves_town" => rgb(210, 170, 130),
+        "ice_lake" => rgb(160, 230, 255),
+        "pyramid" => rgb(255, 210, 70),
+        _ => GOLD,
+    }
 }
 
 /// Petit cadenas (pixel art) : stage verrouille.
@@ -173,49 +168,35 @@ fn pendant(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, c: Color
     }
 }
 
-/// Apercu d'un stage : son sol et quelques elements du decor.
-#[allow(clippy::too_many_arguments)]
-fn preview(list: &mut DrawList, atlas: &Atlas, map: &MapDef, pos: Vec2, cols: i32, rows: i32, seed: i32, locked: bool) {
+/// Sol d'un stage remplissant exactement `size` (les tuiles du bord sont coupees). Pas de decor : il
+/// passerait sous l'accroche de la carte.
+fn preview(list: &mut DrawList, atlas: &Atlas, map: &MapDef, pos: Vec2, size: Vec2, seed: i32, locked: bool) {
     list.set(Space::Ui, Blend::Alpha);
     let tiles = atlas.tiles(&map.ground);
-    let tint = [1.0f32; 4];
-    let tint = if locked { [tint[0] * 0.3, tint[1] * 0.3, tint[2] * 0.35, 1.0] } else { tint };
+    let tint = if locked { [0.3, 0.3, 0.35, 1.0] } else { [1.0f32; 4] };
+    let (cols, rows) = ((size.x / 16.0).ceil() as i32, (size.y / 16.0).ceil() as i32);
     if !tiles.is_empty() {
         for ty in 0..rows {
             for tx in 0..cols {
-                let f = &tiles[ground_index(tx + seed, ty, tiles.len())];
-                list.frame(f, pos + Vec2::new(tx as f32 * 16.0, ty as f32 * 16.0), &Params::default().color(tint));
+                let mut f = tiles[ground_index(tx + seed, ty, tiles.len())];
+                let at = Vec2::new(tx as f32 * 16.0, ty as f32 * 16.0);
+                f.w = f.w.min((size.x - at.x).max(0.0) as u16);
+                f.h = f.h.min((size.y - at.y).max(0.0) as u16);
+                if f.w > 0 && f.h > 0 {
+                    list.frame(&f, pos + at, &Params::default().color(tint));
+                }
             }
         }
-    }
-    if locked {
-        return;
-    }
-    // decor : un element par colonne paire, a hauteur variable
-    let mut placed: Vec<(f32, &assetkit::meta::Frame)> = Vec::new();
-    for (k, pd) in map.props.iter().enumerate() {
-        let Some(id) = atlas.find(&pd.sprite, "0") else { continue };
-        let f = atlas.frame(id, 0.0);
-        let n = (cols as usize / 3).max(1);
-        for j in 0..n {
-            if (j + k) % map.props.len().max(1) != 0 {
-                continue;
-            }
-            let x = (j as f32 + 0.5) / n as f32 * cols as f32 * 16.0;
-            placed.push((x, f));
-        }
-    }
-    let h = rows as f32 * 16.0;
-    for (k, (x, f)) in placed.iter().enumerate() {
-        let y = h * (0.55 + 0.25 * ((k * 7 % 5) as f32 / 4.0));
-        let fh = f.h as f32;
-        if y - fh < 0.0 {
-            continue;
-        }
-        list.frame(f, (pos + Vec2::new(*x, y)).round(), &Params::default().color(tint));
     }
 }
 
+/// Premiere phrase d'un texte (accroche d'une carte).
+fn first_sentence(s: &str) -> &str {
+    s.find(". ").map_or(s, |k| &s[..=k])
+}
+
+/// 1.4.1 : choix du stage : une carte par stage, 3 par rangee. Chaque carte a son sol, son decor, sa
+/// couleur et son boss final (`bosses`, dans l'ordre de `ids`) ; en bas, le bandeau du stage choisi.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_select(
     list: &mut DrawList,
@@ -224,6 +205,7 @@ pub fn draw_select(
     content: &Content,
     profile: &Profile,
     ids: &[String],
+    bosses: &[Vec<(engine::assets::AnimId, Vec2)>],
     sel: usize,
     t: f32,
 ) {
@@ -236,108 +218,109 @@ pub fn draw_select(
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.55]);
     let l = select_layout(view, ids.len(), sel);
     text(list, main, lang.get("ui.stages"), Vec2::new(view.x * 0.5, l.title_y), 2.0, WHITE, Align::Center);
-    draw_scroll_marks(list, white, &l, ids.len(), t);
-    // liste
-    for (k, &(p, s)) in l.items.iter().enumerate() {
-        if !l.visible(k) {
-            continue;
+    for (k, &(p, s)) in l.items.iter().enumerate().take(ids.len()) {
+        let id = &ids[k];
+        let Some(map) = content.maps.get(id) else { continue };
+        let open = unlocked(ids, profile, k);
+        let won = profile.won(id);
+        let on = k == sel;
+        let c = if open { stage_color(id) } else { DIMMED };
+        list.set(Space::Ui, Blend::Alpha);
+        list.rect(white, p, s, [0.02, 0.02, 0.06, 1.0]);
+        // sol et decor du stage, sous le bandeau du nom (tuiles entieres, centrees)
+        let area = (p + Vec2::new(1.0, BAND), Vec2::new(s.x - 2.0, s.y - BAND - 1.0));
+        preview(list, atlas, map, area.0, area.1, k as i32 * 37, !open);
+        list.set(Space::Ui, Blend::Alpha);
+        if !open {
+            list.rect(white, area.0, area.1, [0.0, 0.0, 0.03, 0.55]);
         }
-        let back = k == ids.len();
-        let open = !back && unlocked(ids, profile, k);
-        let won = !back && profile.won(&ids[k]);
-        list.rect(white, p, s, with_alpha(BACK, if k == sel { 0.95 } else { 0.8 }));
-        if k == sel {
-            crate::hub::focus_frame(list, ctx, p, s);
+        // voile a gauche pour lire l'accroche
+        let veil = (s.x * 0.62).round();
+        for j in 0..8 {
+            let a = 0.62 * (1.0 - j as f32 / 8.0);
+            let x = area.0.x + veil * j as f32 / 8.0;
+            list.rect(white, Vec2::new(x, area.0.y), Vec2::new((veil / 8.0).ceil(), area.1.y), [0.0, 0.0, 0.04, a]);
         }
-        list.probe_panel(p, s, "ligne de stage");
-        let ty = crate::hud::mid_y(main, p.y, s.y, 1.0);
-        if back {
-            text(list, main, lang.get("ui.back"), Vec2::new(p.x + 22.0, ty), 1.0, if k == sel { GOLD } else { SOFT }, Align::Left);
-            continue;
+        list.probe_veil(area.0, Vec2::new(veil, area.1.y));
+        // boss final en portrait, a droite
+        if open {
+            let bw = (s.x * 0.34).round();
+            crate::worldboard::boss_sprite(list, ctx, bosses.get(k).map_or(&[][..], |b| &b[..]), Vec2::new(p.x + s.x - 4.0 - bw * 0.5, p.y + s.y - 3.0), Vec2::new(bw, area.1.y - 4.0), if on { t } else { 0.0 });
         }
+        // bandeau du nom : couleur du stage
+        list.rect(white, p, Vec2::new(s.x, BAND), with_alpha(c, if on { 0.5 } else { 0.28 }));
+        list.rect(white, p + Vec2::new(0.0, BAND - 1.0), Vec2::new(s.x, 1.0), with_alpha(c, 0.9));
         let num = format!("{}", k + 1);
-        text(list, main, &num, Vec2::new(p.x + 8.0, ty), 1.0, if open { GOLD } else { DIMMED }, Align::Left);
-        let name = if open { stage_name(lang, &ids[k]) } else { lang.get("ui.locked").to_string() };
-        let c = if !open {
-            DIMMED
-        } else if k == sel {
-            GOLD
-        } else {
-            SOFT
-        };
-        let room = s.x - 22.0 - 16.0;
-        let lines = wrap(main, &name, room, 1.0);
-        let shown = if lines.len() > 1 { format!("{}…", lines[0]) } else { name };
-        text(list, main, &shown, Vec2::new(p.x + 22.0, ty), 1.0, c, Align::Left);
-        let icon = Vec2::new(p.x + s.x - 13.0, p.y + 7.0);
+        let ty = p.y + 2.0;
+        text(list, main, &num, Vec2::new(p.x + 5.0, ty), 1.0, if open { c } else { DIMMED }, Align::Left);
+        let name = if open { stage_name(lang, id) } else { lang.get("ui.locked").to_string() };
+        let nx = p.x + 11.0 + main.measure("10") as f32;
+        let name = crate::worldboard::clip(main, &name, p.x + s.x - 14.0 - nx);
+        text(list, main, &name, Vec2::new(nx, ty), 1.0, if on { WHITE } else if open { SOFT } else { DIMMED }, Align::Left);
+        let icon = Vec2::new(p.x + s.x - 11.0, p.y + 3.0);
         if won {
             pendant(list, white, icon, WIN);
         } else if !open {
             padlock(list, white, icon, with_alpha(DIMMED, 1.0));
         }
-    }
-    // panneau du stage choisi
-    let (pp, ps) = l.panel;
-    list.rect(white, pp, ps, with_alpha(BACK, 0.92));
-    frame_rect(list, white, pp + Vec2::splat(2.0), ps - Vec2::splat(4.0), with_alpha(GOLD, 0.7));
-    list.probe_panel(pp, ps, "panneau du stage");
-    let k = sel.min(ids.len().saturating_sub(1));
-    let Some(id) = ids.get(k) else { return };
-    let Some(map) = content.maps.get(id) else { return };
-    let open = unlocked(ids, profile, k);
-    let x = pp.x + 12.0;
-    let w = ps.x - 24.0;
-    // nom remonte de 2 px : le jambage du « y » et son ombre ne touchent plus l'apercu (1.3.0)
-    let mut y = pp.y + 8.0;
-    let name = if open { stage_name(lang, id) } else { lang.get("ui.locked").to_string() };
-    let big = main.measure(&name) as f32 * 2.0 <= w;
-    text(list, main, &name, Vec2::new(x, y), if big { 2.0 } else { 1.0 }, if open { GOLD } else { DIMMED }, Align::Left);
-    y += if big { 32.0 } else { 18.0 };
-    // apercu
-    let cols = ((w / 16.0).floor() as i32).max(4);
-    let rows = if ps.y > 260.0 { 5 } else { 4 };
-    let pv = Vec2::new(x + ((w - cols as f32 * 16.0) * 0.5).round(), y);
-    preview(list, atlas, map, pv, cols, rows, k as i32 * 37, !open);
-    list.probe_block(pv, Vec2::new(cols as f32 * 16.0, rows as f32 * 16.0), "apercu");
-    if !open {
-        padlock(list, white, pv + Vec2::new(cols as f32 * 8.0 - 4.0, rows as f32 * 8.0 - 5.0), [0.9, 0.9, 1.0, 0.9]);
-    }
-    list.set(Space::Ui, Blend::Alpha);
-    y += rows as f32 * 16.0 + 8.0;
-    if !open {
-        let prev = stage_name(lang, &ids[k - 1]);
-        for line in wrap(main, &lang.get("ui.unlock_hint").replace("{s}", &prev), w, 1.0) {
-            text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
+        // accroche : premiere phrase de la description, ou comment ouvrir le stage
+        let blurb = if open {
+            first_sentence(lang.get(&format!("map.{id}.desc"))).to_string()
+        } else {
+            lang.get("ui.unlock_hint").replace("{s}", &stage_name(lang, &ids[k.saturating_sub(1)]))
+        };
+        let tw = if open { veil - 8.0 } else { s.x - 12.0 };
+        let mut y = area.0.y + 5.0;
+        let lines = wrap(main, &blurb, tw, 1.0);
+        let fit = ((area.1.y - 6.0) / crate::hud::LINE).floor().max(1.0) as usize;
+        for (j, line) in lines.iter().enumerate().take(fit) {
+            let line = if j + 1 == fit && lines.len() > fit { crate::worldboard::clip(main, &format!("{line}…"), tw) } else { line.clone() };
+            text(list, main, &line, Vec2::new(p.x + 6.0, y), 1.0, if open { SOFT } else { DIMMED }, Align::Left);
             y += crate::hud::LINE;
         }
-        return;
-    }
-    for line in wrap(main, lang.get(&format!("map.{id}.desc")), w, 1.0) {
-        text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
-        y += crate::hud::LINE;
-    }
-    y += 6.0;
-    let boss_name = |b: &Option<sim::defs::SpawnAt>| b.as_ref().map(|b| lang.get(&format!("enemy.{}", b.enemy)).to_string());
-    let rec = profile.stages.get(id.as_str());
-    let best = rec.filter(|r| r.wins > 0).map(|r| fmt_time(r.best_time)).unwrap_or_else(|| lang.get("ui.not_won").to_string());
-    let mut rows_info: Vec<(String, String)> = Vec::new();
-    if let Some(b) = boss_name(&map.boss) {
-        rows_info.push((lang.get("ui.miniboss").to_string(), b));
-    }
-    if let Some(b) = boss_name(&map.final_boss) {
-        rows_info.push((lang.get("ui.final_boss").to_string(), b));
-    }
-    rows_info.push((lang.get("ui.best_time").to_string(), best));
-    let bottom = pp.y + ps.y - 10.0;
-    for (label, value) in rows_info {
-        if y + 12.0 > bottom {
-            break;
+        frame_rect(list, white, p, s, with_alpha(c, if on { 0.0 } else { 0.55 }));
+        if on {
+            crate::hub::focus_frame(list, ctx, p, s);
         }
-        text(list, main, &label, Vec2::new(x, y), 1.0, DIMMED, Align::Left);
-        text(list, main, &value, Vec2::new(x + w, y), 1.0, WHITE, Align::Right);
-        y += crate::hud::LINE;
+        list.probe_panel(p, s, "carte de stage");
     }
-    let _ = t;
+    // bandeau du stage choisi : boss et meilleur temps
+    let (pp, ps) = l.panel;
+    list.rect(white, pp, ps, with_alpha(BACK, 0.92));
+    frame_rect(list, white, pp + Vec2::splat(1.0), ps - Vec2::splat(2.0), with_alpha(GOLD, 0.5));
+    list.probe_panel(pp, ps, "bandeau du stage");
+    if let Some(id) = ids.get(sel) {
+        let open = unlocked(ids, profile, sel);
+        let map = content.maps.get(id);
+        let boss = |b: Option<&sim::defs::SpawnAt>| b.map(|b| lang.get(&format!("enemy.{}", b.enemy)).to_string());
+        let x = pp.x + 8.0;
+        let w = ps.x - 16.0;
+        let y1 = pp.y + ((ps.y - crate::hud::LINE - 15.0) * 0.5).floor();
+        let y2 = y1 + crate::hud::LINE;
+        if open {
+            let mut line1: Vec<String> = Vec::new();
+            if let Some(b) = boss(map.and_then(|m| m.boss.as_ref())) {
+                line1.push(format!("{} : {b}", lang.get("ui.miniboss")));
+            }
+            if let Some(b) = boss(map.and_then(|m| m.final_boss.as_ref())) {
+                line1.push(format!("{} : {b}", lang.get("ui.final_boss")));
+            }
+            text(list, main, &crate::worldboard::clip(main, &line1.join("   "), w), Vec2::new(x, y1), 1.0, SOFT, Align::Left);
+            let rec = profile.stages.get(id.as_str());
+            let best = rec.filter(|r| r.wins > 0).map(|r| fmt_time(r.best_time)).unwrap_or_else(|| lang.get("ui.not_won").to_string());
+            text(list, main, &format!("{} : {best}", lang.get("ui.best_time")), Vec2::new(x, y2), 1.0, if rec.is_some_and(|r| r.wins > 0) { WIN } else { DIMMED }, Align::Left);
+        } else {
+            text(list, main, lang.get("ui.locked"), Vec2::new(x, y1), 1.0, DIMMED, Align::Left);
+        }
+    }
+    let (bp, bs) = l.items[ids.len()];
+    let on = sel == ids.len();
+    list.rect(white, bp, bs, with_alpha(BACK, if on { 0.95 } else { 0.8 }));
+    if on {
+        crate::hub::focus_frame(list, ctx, bp, bs);
+    }
+    list.probe_panel(bp, bs, "retour");
+    text(list, main, lang.get("ui.back"), Vec2::new(bp.x + bs.x * 0.5, crate::hud::mid_y(main, bp.y, bs.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -502,7 +485,7 @@ mod pad_touch_tests {
     #[test]
     fn select_and_victory() {
         for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
-            for n in 3..=select_fit(v) {
+            for n in 3..=11 {
                 let rects = select_layout(v, n, 0).items;
                 crate::menus::pad_touch::check("stages", &rects, |nav, sel| input_select(nav, v, n, sel).0);
             }
