@@ -6,10 +6,12 @@
 //   POST /api/verify/pack                           -> compresse quelques replays gardes en texte (research/tools/pack_replays.py)
 //
 // Les deux demandent l'en-tete `Authorization: Bearer <VERIFY_KEY>` (secret du worker et de GitHub).
+// Une partie arrive en attente (verified = 0), cachee des classements jusqu'a sa verification.
 // Une partie refusee quitte son classement : sa ligne entiere est gardee dans `rejected` (restaurable a la main).
 // Les replays 1.4.1 gardent difficulte et Sceaux : le jeu rejoue la partie sans autre information.
 
 import { pack, unpack } from "./replays.js";
+import { dropBoard } from "./index.js";
 
 const TABLES = { scores: "id", daily: "rowid" };
 
@@ -44,7 +46,7 @@ export async function verify(request, env, url, { json, refuse }) {
       const { results } = await db
         .prepare(
           `SELECT '${table}' AS tbl, x.${key} AS id, x.score, ${table === "scores" ? "x.difficulty, x.seals" : "NULL AS difficulty, NULL AS seals"}, r.data FROM ${table} x JOIN replays r ON r.id = x.replay
-             WHERE x.verified IS NULL AND x.version = ?1 ORDER BY x.score DESC LIMIT ?2`
+             WHERE COALESCE(x.verified, 0) = 0 AND x.version = ?1 ORDER BY x.score DESC LIMIT ?2`
         )
         .bind(version, n)
         .all();
@@ -73,7 +75,14 @@ export async function verify(request, env, url, { json, refuse }) {
     const key = TABLES[b?.table];
     if (!key || !Number.isInteger(b.id) || typeof b.ok !== "boolean" || !(b.got === null || Number.isInteger(b.got))) return refuse("bad_request");
     if (b.ok) {
-      await db.prepare(`UPDATE ${b.table} SET verified = 1 WHERE ${key} = ?1`).bind(b.id).run();
+      // classement : record du monde si elle depasse les parties deja montrees (pas celles encore en attente)
+      const rec = b.table === "scores"
+        ? `, record = score > COALESCE((SELECT MAX(o.score) FROM scores o WHERE o.map = scores.map AND o.players = scores.players
+             AND COALESCE(o.verified, 1) = 1 AND o.id != scores.id), -1)`
+        : "";
+      const row = await db.prepare(`UPDATE ${b.table} SET verified = 1${rec} WHERE ${key} = ?1 RETURNING ${b.table === "scores" ? "map, players" : "day"}`).bind(b.id).first();
+      // cache de ce centre de donnees seulement ; ailleurs, la partie apparait a la fin du cache (1 min)
+      if (row?.map) await dropBoard(row.map, row.players);
       return json({ ok: true });
     }
     const row = await db.prepare(`SELECT * FROM ${b.table} WHERE ${key} = ?1`).bind(b.id).first();

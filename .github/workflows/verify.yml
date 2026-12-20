@@ -1,11 +1,11 @@
 # 1.4.1 : verification des scores par leur replay (worker/verify.js, research/tools/verify_runs.py).
-# Toutes les 2 heures : la version Linux de la derniere sortie rejoue, sans fenetre, les parties de sa version
+# Toutes les 15 minutes (les parties attendent cachees jusque-la) : la version Linux de la derniere sortie rejoue, sans fenetre, les parties de sa version
 # encore en attente, puis previent si la base approche de la limite gratuite de D1 (500 Mo). Secret VERIFY_KEY : le meme que celui du worker (npx wrangler secret put VERIFY_KEY).
 name: Verify
 
 on:
   schedule:
-    - cron: "17 */2 * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 permissions:

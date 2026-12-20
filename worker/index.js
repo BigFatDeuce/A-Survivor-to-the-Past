@@ -131,6 +131,11 @@ function boardKey(map, players, top) {
   return new Request(`https://cache.local/scores/v1?map=${map}&players=${players}&top=${top}`);
 }
 
+/// Vide les deux pages d'un classement (100 pour le jeu, 500 pour le site) ; avant, la cle sans `top` ne vidait rien.
+export function dropBoard(map, players) {
+  return Promise.all([100, 500].map((top) => caches.default.delete(boardKey(map, players, top))));
+}
+
 function stages(env) {
   return (env.STAGES || "").split(",").map((s) => s.trim()).filter(Boolean);
 }
@@ -240,7 +245,8 @@ const FAST2_AFTER = "1.2.2";
 /// 1.3.3 : nouveaux bonus des boss et de la victoire (scoreParts).
 const BONUS2_AFTER = "1.3.2";
 /// 1.2 : duree et ennemis par seconde au plus (records reels : environ 10 min, 20 ennemis par seconde).
-/// Version minimale des parties : MIN_VERSION (wrangler.jsonc, 1.1.4 : boss final envoye).
+/// Version minimale des parties : MIN_VERSION (wrangler.jsonc ; 1.4.1 : la derniere seulement, mise par make_site.py :
+/// le verificateur ne rejoue que les parties de la derniere sortie, une autre version echapperait a la verification).
 const MAX_TIME = 1200;
 const MAX_KILL_RATE = 30;
 
@@ -316,10 +322,10 @@ const REPLAY_MAX = 400000;
 const REPLAY_ID_RE = /^[0-9a-f]{16}$/;
 /// 1.2.1 : replay d'une partie (texte JSON du jeu, commandes compressees), du meme stage, personnage
 /// et version que la partie ; 1.4.1 : coop aussi (personnages de l'equipe, dans l'ordre des heros).
-/// Renvoie le texte garde, "" si absent, null si invalide.
+/// Renvoie le texte garde, "" si absent, null si invalide. 1.4.1 : obligatoire (sans replay, pas de verification).
 export function replayOf(s) {
   const r = s?.replay;
-  if (r === undefined) return "";
+  if (r === undefined) return typeof s?.version === "string" && VERSION_RE.test(s.version) && cmpVersion(s.version, "1.4.1") >= 0 ? null : "";
   if (typeof r !== "string" || r.length > REPLAY_MAX) return null;
   try {
     const v = JSON.parse(r);
@@ -442,7 +448,7 @@ async function tops(env, url) {
     `SELECT map, name, score, character, rk FROM (
        SELECT map, name, score, character, ROW_NUMBER() OVER (PARTITION BY map ORDER BY score DESC, created ASC) AS rk FROM (
          SELECT *, ROW_NUMBER() OVER (PARTITION BY map, lower(name) ORDER BY score DESC, created ASC) AS rn
-         FROM scores WHERE players = ?1
+         FROM scores WHERE players = ?1 AND COALESCE(verified, 1) = 1
        ) WHERE rn = 1
      ) WHERE rk <= 3 ORDER BY map, rk`
   ).bind(players).all();
@@ -474,7 +480,7 @@ async function board(request, env, url) {
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
-       FROM scores WHERE map = ?1 AND players = ?2
+       FROM scores WHERE map = ?1 AND players = ?2 AND COALESCE(verified, 1) = 1
      ) x LEFT JOIN titles t ON t.name = lower(x.name)
      WHERE x.rn = 1 ORDER BY x.score DESC, x.created ASC LIMIT ?3`
   ).bind(map, players, top).all();
@@ -515,7 +521,7 @@ async function worldMe(env, map, players, me) {
     `SELECT x.name, x.score, x.created, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM scores x LEFT JOIN titles t ON t.name = lower(x.name)
-     WHERE x.map = ?1 AND x.players = ?2 AND ' + ' || lower(x.name) || ' + ' LIKE ?3
+     WHERE x.map = ?1 AND x.players = ?2 AND ' + ' || lower(x.name) || ' + ' LIKE ?3 AND COALESCE(x.verified, 1) = 1
      ORDER BY x.score DESC, x.created ASC LIMIT 1`
   ).bind(map, players, `% + ${me} + %`).first();
   if (!r) return null;
@@ -528,7 +534,7 @@ async function rankOf(db, map, players, r) {
   const above = await db.prepare(
     // `score >= ?3` en tete et l'index impose : sinon SQLite lit tout le classement du stage
     `SELECT COUNT(DISTINCT lower(name)) AS n FROM scores INDEXED BY scores_map_players
-     WHERE map = ?1 AND players = ?2 AND score >= ?3 AND (score > ?3 OR created < ?4) AND lower(name) != lower(?5)`
+     WHERE map = ?1 AND players = ?2 AND score >= ?3 AND (score > ?3 OR created < ?4) AND lower(name) != lower(?5) AND COALESCE(verified, 1) = 1`
   ).bind(map, players, r.score, r.created, r.name).first();
   return (above?.n || 0) + 1;
 }
@@ -568,7 +574,7 @@ async function legendsAll(env) {
   const rows = await env.DB.prepare(
     `SELECT map, name, rk AS rank FROM (
        SELECT map, name, ROW_NUMBER() OVER (PARTITION BY map, players ORDER BY score DESC, created ASC) AS rk FROM (
-         SELECT *, ROW_NUMBER() OVER (PARTITION BY map, players, lower(name) ORDER BY score DESC, created ASC) AS rn FROM scores
+         SELECT *, ROW_NUMBER() OVER (PARTITION BY map, players, lower(name) ORDER BY score DESC, created ASC) AS rn FROM scores WHERE COALESCE(verified, 1) = 1
        ) WHERE rn = 1
      ) WHERE rk <= 3`
   ).all();
@@ -583,7 +589,8 @@ async function legendsAll(env) {
 }
 
 /// 1.2.1 : derniers records du monde battus (ecran titre) : parties qui depassaient, a leur envoi, toutes
-/// les parties deja gardees du meme stage et du meme nombre de joueurs (`scores.record`, fixe a l'envoi).
+/// les parties deja gardees du meme stage et du meme nombre de joueurs (`scores.record`, fixe a l'envoi ;
+/// 1.4.1 : a la verification, contre les parties montrees, worker/verify.js).
 /// Lecture mise en cache une minute.
 async function records(env) {
   const cache = caches.default;
@@ -594,7 +601,7 @@ async function records(env) {
     `SELECT x.name, x.map, x.score, x.players, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
      FROM scores x LEFT JOIN titles t ON t.name = lower(x.name)
-     WHERE x.record = 1
+     WHERE x.record = 1 AND COALESCE(x.verified, 1) = 1
      ORDER BY x.created DESC, x.id DESC LIMIT 5`
   ).all();
   // 1.2.2 : la partie entiere (fenetre ouverte depuis l'ecran titre, bouton Revoir)
@@ -670,9 +677,8 @@ async function submit(request, env) {
     ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, await pack(rep), now)] : []),
     db
       .prepare(
-        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build, replay, falls, parts, record)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22,
-                 ?4 > COALESCE((SELECT MAX(score) FROM scores WHERE map = ?1 AND players = ?16), -1))`
+        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, title, players, key_hash, seals, build, replay, falls, parts, verified)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, 0)`
       )
       .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh,
         s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s)),
@@ -694,7 +700,7 @@ async function submit(request, env) {
     .bind(s.map, name, players)
     .first();
   const rank = best ? await rankOf(db, s.map, players, best) : 1;
-  await caches.default.delete(boardKey(s.map, players));
+  await dropBoard(s.map, players);
   return json({ ok: true, rank, key: key && !s.key ? key : undefined });
 }
 
@@ -754,7 +760,7 @@ async function rename(request, env) {
       .bind(kh, name),
     db.prepare(`DELETE FROM names WHERE key_hash = ?1 AND name != lower(?2)`).bind(kh, name),
   ]);
-  await Promise.all(maps.results.map((r) => caches.default.delete(boardKey(r.map, 1))));
+  await Promise.all(maps.results.map((r) => dropBoard(r.map, 1)));
   await forgetDaily(now);
   return json({ ok: true });
 }

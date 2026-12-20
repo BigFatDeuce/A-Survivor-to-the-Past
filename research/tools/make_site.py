@@ -611,12 +611,14 @@ DIFFS = re.findall(r"\(id:\s*\"(\w+)\",\s*enemy_hp:", (ROOT / "data/meta.ron").r
 
 
 def sync_worker():
-    """Classement en ligne : version du jeu (LATEST), stages (STAGES) et multiplicateur de score
+    """Classement en ligne : version du jeu (LATEST, MIN_VERSION), stages (STAGES) et multiplicateur de score
     maximal (MAX_MULT : difficulte la plus payante x tous les Sceaux) dans wrangler.jsonc."""
     stages = ",".join(stage_ids())
     cfg = ROOT / "wrangler.jsonc"
     t = cfg.read_text(encoding="utf-8")
     t = re.sub(r'"LATEST":\s*"[^"]*"', f'"LATEST": "{rd.VERSION}"', t)
+    # 1.4.1 : seules les parties de la derniere version sont acceptees (les seules que verify.yml rejoue)
+    t = re.sub(r'"MIN_VERSION":\s*"[^"]*"', f'"MIN_VERSION": "{rd.VERSION}"', t)
     t = re.sub(r'"STAGES":\s*"[^"]*"', f'"STAGES": "{stages}"', t)
     meta = (ROOT / "data/meta.ron").read_text(encoding="utf-8")
     # 1.0 : multiplicateurs de score (champ `score`), distincts de ceux des rubis

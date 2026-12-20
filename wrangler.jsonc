@@ -20,7 +20,7 @@
   ],
   "vars": {
     "LATEST": "1.4.1",
-    "MIN_VERSION": "1.1.4",
+    "MIN_VERSION": "1.4.1",
     "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid",
     "MAX_MULT": "8.75",
     "FINAL_AT": "540",

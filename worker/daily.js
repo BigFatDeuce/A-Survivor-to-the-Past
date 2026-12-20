@@ -77,7 +77,7 @@ function rankOf(db, day, me) {
   return db
     .prepare(
       `SELECT COUNT(DISTINCT CASE WHEN lower(name) != lower(?4) THEN lower(name) END) AS n, SUM(lower(name) = lower(?4)) AS dup
-       FROM daily WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND created < ?3))`
+       FROM daily WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND created < ?3)) AND COALESCE(verified, 1) = 1`
     )
     .bind(day, me.score, me.created, me.name);
 }
@@ -171,7 +171,7 @@ async function medalsAll(db, today, now) {
       `WITH b AS (
          SELECT day, lower(name) AS lname, score, created,
                 ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC) AS rn
-         FROM daily WHERE day < ?1
+         FROM daily WHERE day < ?1 AND COALESCE(verified, 1) = 1
        ), r AS (
          SELECT lname, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
        ), t AS (
@@ -208,7 +208,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       const r = await db
         .prepare(
           `SELECT d.name, d.score, d.created, d.time, d.kills, d.won, d.build, d.replay, d.falls, d.parts, COALESCE(t.title, 0) AS title
-           FROM daily d LEFT JOIN titles t ON t.name = lower(d.name) WHERE d.day = ?1 AND lower(d.name) = ?2
+           FROM daily d LEFT JOIN titles t ON t.name = lower(d.name) WHERE d.day = ?1 AND lower(d.name) = ?2 AND COALESCE(d.verified, 1) = 1
            ORDER BY d.score DESC, d.created ASC LIMIT 1`
         )
         .bind(today, me)
@@ -225,7 +225,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
         `SELECT name, score, time, kills, won, title, build, replay, falls, parts FROM (
            SELECT d.name, d.score, d.time, d.kills, d.won, d.created, d.build, d.replay, d.falls, d.parts, COALESCE(t.title, 0) AS title,
                   ROW_NUMBER() OVER (PARTITION BY lower(d.name) ORDER BY d.score DESC, d.created ASC) AS rn
-           FROM daily d LEFT JOIN titles t ON t.name = lower(d.name) WHERE d.day = ?1
+           FROM daily d LEFT JOIN titles t ON t.name = lower(d.name) WHERE d.day = ?1 AND COALESCE(d.verified, 1) = 1
          ) WHERE rn = 1 ORDER BY score DESC, created ASC LIMIT 100`
       )
       .bind(today)
@@ -260,10 +260,10 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, await pack(rep), now)] : []),
       db
         .prepare(
-          `INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, build, replay, falls, parts, version) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+          `INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, build, replay, falls, parts, version, verified) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0)
            ON CONFLICT (day, key_hash) DO UPDATE SET name = excluded.name, score = excluded.score, time = excluded.time,
              kills = excluded.kills, won = excluded.won, created = excluded.created, build = excluded.build, replay = excluded.replay,
-             falls = excluded.falls, parts = excluded.parts, version = excluded.version, verified = NULL
+             falls = excluded.falls, parts = excluded.parts, version = excluded.version, verified = 0
            WHERE excluded.score > daily.score`
         )
         .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now, buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s), s.version),
@@ -291,7 +291,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       .prepare(
         `WITH b AS (
            SELECT d.*, ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC) AS rn
-           FROM daily d WHERE day < ?1 AND day >= ?2
+           FROM daily d WHERE day < ?1 AND day >= ?2 AND COALESCE(verified, 1) = 1
          ), r AS (
            SELECT *, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
          )
@@ -327,7 +327,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const last = closed(today - 1, now) ? today : today - 1;
     // marques reclamees d'abord : deux demandes en meme temps ne paient qu'une fois
     const days = await db
-      .prepare(`UPDATE daily SET claimed = 1 WHERE key_hash = ?1 AND claimed = 0 AND day < ?2 RETURNING day, score, created, name`)
+      .prepare(`UPDATE daily SET claimed = 1 WHERE key_hash = ?1 AND claimed = 0 AND day < ?2 AND COALESCE(verified, 1) = 1 RETURNING day, score, created, name`)
       .bind(kh, last)
       .all();
     const rewards = [];

@@ -972,8 +972,10 @@ mod tests {
             key: String::new(),
             seals: None,
             build: None,
-            replay: None,
+            // 1.4.1 : replay obligatoire
+            replay: Some(replay_text("lost_woods", "link")),
         };
+        let text = s.replay.clone().unwrap_or_default();
         o.submit(s);
         let wait = |f: &dyn Fn() -> bool| {
             for _ in 0..100 {
@@ -987,6 +989,7 @@ mod tests {
         wait(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
         let st = o.submit_status();
         assert!(matches!(&st, Status::Done(r) if r.rank.is_some()), "{st:?}");
+        confirm(&text);
         o.fetch("lost_woods", 1);
         wait(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let (_, b) = o.board();
@@ -1003,6 +1006,20 @@ mod tests {
         wait(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let Status::Done(b) = o.board().1 else { panic!() };
         assert!(b.scores.iter().any(|e| e.name == "Renomme") && !b.scores.iter().any(|e| e.name == "Essai"), "{b:?}");
+    }
+
+    /// 1.4.1 : une partie envoyee reste cachee jusqu'a la verification de son replay ; l'essai la confirme
+    /// lui-meme avec la cle du verificateur (VERIFY_KEY : celle du serveur essaye).
+    fn confirm(text: &str) {
+        let key = std::env::var("VERIFY_KEY").expect("VERIFY_KEY : cle du verificateur du serveur essaye");
+        let auth = format!("Bearer {key}");
+        let url = format!("{}/api/verify/pending?version={}&n=50", base(), env!("CARGO_PKG_VERSION"));
+        let mut res = agent().get(&url).header("Authorization", &auth).call().expect("parties en attente");
+        let v: serde_json::Value = serde_json::from_str(&res.body_mut().read_to_string().unwrap()).unwrap();
+        let run = v["runs"].as_array().and_then(|l| l.iter().find(|r| r["replay"] == text)).expect("partie en attente");
+        let body = serde_json::json!({ "table": run["table"], "id": run["id"], "ok": true, "got": null }).to_string();
+        let res = agent().post(&format!("{}/api/verify", base())).header("Authorization", &auth).header("Content-Type", "application/json").send(body.as_str());
+        assert_eq!(res.map(|r| r.status().as_u16()).ok(), Some(200));
     }
 
     fn wait_for(f: &dyn Fn() -> bool) {
@@ -1106,6 +1123,7 @@ mod tests {
         o.submit(with_replay("lost_woods", "link", "Saria", 1.0, 1.0, Some(text.clone())));
         wait_for(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
         assert!(matches!(o.submit_status(), Status::Done(r) if r.rank.is_some()), "{:?}", o.submit_status());
+        confirm(&text);
         o.fetch("lost_woods", 1);
         wait_for(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let Status::Done(b) = o.board().1 else { panic!() };
@@ -1134,6 +1152,7 @@ mod tests {
         o.submit_daily(&with_replay(&d.map, &d.character, "Tingle", mult, kw, Some(text.clone())), d.day);
         wait_for(&|| !matches!(o.daily_sent.get(), Status::Busy | Status::Idle));
         assert!(matches!(o.daily_sent.get(), Status::Done(_)), "{:?}", o.daily_sent.get());
+        confirm(&text);
         o.fetch_daily(true);
         wait_for(&|| !matches!(o.daily.get(), Status::Busy | Status::Idle));
         let Status::Done(d) = o.daily.get() else { panic!() };
@@ -1161,6 +1180,7 @@ mod tests {
         o.submit(s);
         wait_for(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
         assert!(matches!(o.submit_status(), Status::Done(r) if r.rank.is_some()), "{:?}", o.submit_status());
+        confirm(&text);
         o.fetch("lost_woods", 2);
         wait_for(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let Status::Done(b) = o.board().1 else { panic!() };

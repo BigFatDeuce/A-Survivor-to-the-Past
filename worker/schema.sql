@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS scores (
   -- 1.3.2 : 1 si la partie battait, a son envoi, toutes celles du meme stage et nombre de joueurs (records du
   -- monde de l'ecran titre) ; base existante : worker/migrations/0132_records.sql
   record INTEGER NOT NULL DEFAULT 0,
-  -- 1.4.1 : 1 quand le replay redonne le score (NULL : pas encore verifiee) ; migrations/0141_verify.sql
+  -- 1.4.1 : 1 quand le replay redonne le score, 0 en attente (cachee des classements), NULL : partie d'avant (montree) ;
+  -- migrations/0141_verify.sql
   verified INTEGER
 );
 CREATE INDEX IF NOT EXISTS scores_board ON scores (map, version, score DESC);
@@ -99,6 +100,7 @@ CREATE TABLE IF NOT EXISTS daily (
   -- 1.2.3 : chutes de la partie ; base existante : migrations/0123_falls.sql
   falls INTEGER,
   parts TEXT,
+  -- 1.4.1 : comme scores.verified (0 : en attente, cachee)
   verified INTEGER,
   -- 1.4.1 : version du jeu de la partie (verification par replay)
   version TEXT,

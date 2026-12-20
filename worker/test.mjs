@@ -475,6 +475,15 @@ import { sha } from "./daily.js";
 import { pack, unpack } from "./replays.js";
 import { dropReplays, cleanup } from "./index.js";
 
+/// 1.4.1 : le verificateur confirme toutes les parties en attente (leur replay redonne le score).
+async function verifyAll(env) {
+  const auth = { Authorization: `Bearer ${env.VERIFY_KEY}`, "Content-Type": "application/json" };
+  for (const r of env.DB.raw.prepare(`SELECT id FROM scores WHERE verified = 0 ORDER BY id`).all()) {
+    const res = await worker.fetch(new Request("http://x/api/verify", { method: "POST", headers: auth, body: JSON.stringify({ table: "scores", id: r.id, ok: true, got: null }) }), env);
+    assert.equal(res.status, 200, await res.clone().text());
+  }
+}
+
 function fakeD1() {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
@@ -543,7 +552,7 @@ test("renommage : les parties et le pseudo des anciennes cles rejoignent le prof
 test("detail du score : envoye, garde, relu dans le classement", async () => {
   globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
   const DB = fakeD1();
-  const env = { DB, LATEST: "1.2.3", STAGES: "hyrule_field" };
+  const env = { DB, LATEST: "1.2.3", STAGES: "hyrule_field", VERIFY_KEY: "k" };
   const s = { ...base, version: "1.2.3", kw: 1, bk: 2000, bt: 540.2, fast: 92, falls: 0 };
   s.score = expectedScore(s);
   const p = scoreParts(s);
@@ -552,6 +561,9 @@ test("detail du score : envoye, garde, relu dans le classement", async () => {
   assert.equal(Math.round(Math.floor(((20000 + 5400 + 2000 + 5000) * 192) / 100) * 1.35) + 100000, s.score);
   const post = await worker.fetch(new Request("http://x/api/scores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) }), env);
   assert.equal(post.status, 200, await post.clone().text());
+  // 1.4.1 : cachee jusqu'a la verification de son replay
+  assert.equal((await (await worker.fetch(new Request("http://x/api/scores?map=hyrule_field"), env)).json()).scores.length, 0);
+  await verifyAll(env);
   const board = await (await worker.fetch(new Request("http://x/api/scores?map=hyrule_field"), env)).json();
   assert.equal(board.scores[0].falls, 0);
   assert.deepEqual(board.scores[0].parts, p);
@@ -587,12 +599,13 @@ test("1.3.0 : place du joueur hors de la liste (me=)", async () => {
 test("records du monde : marques a l'envoi, menage quotidien", async () => {
   globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
   const DB = fakeD1();
-  const env = { DB, LATEST: "1.2.3", STAGES: "hyrule_field" };
+  const env = { DB, LATEST: "1.2.3", STAGES: "hyrule_field", VERIFY_KEY: "k" };
   const send = async (name, kills) => {
     const s = { ...base, version: "1.2.3", name, kw: 1, bk: kills, bt: 540.2, fast: 92, falls: 0 };
     s.score = expectedScore(s);
     const r = await worker.fetch(new Request("http://x/api/scores", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": name }, body: JSON.stringify(s) }), env);
     assert.equal(r.status, 200, await r.clone().text());
+    await verifyAll(env); // 1.4.1 : record fixe a la verification
   };
   await send("Aaa", 2000); // premier du stage : record
   await send("Bbb", 1900); // moins bon
@@ -693,6 +706,44 @@ test("recompenses du defi du jour : rang, rubis et personnage du jour", async ()
   add("Aaa", 900, "a"); add("Me", 500, kh);
   const r = await (await worker.fetch(new Request("http://x/api/daily/claim", { method: "POST", body: JSON.stringify({ key }) }), env)).json();
   assert.deepEqual(r.rewards, [{ day, rank: 2, rupees: 75000, character: "zelda" }]);
+});
+
+// 1.4.1 : derniere version seulement ; partie cachee (classement, top 3, defi du jour, recompenses) jusqu'a
+// ce que le verificateur confirme son replay
+test("1.4.1 : parties en attente de verification cachees, anciennes versions refusees", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.2.3", MIN_VERSION: "1.2.3", STAGES: "hyrule_field", VERIFY_KEY: "k" };
+  const post = (s) => worker.fetch(new Request("http://x/api/scores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) }), env);
+  const old = { ...base, version: "1.2.2", kw: 1, bk: 2000, bt: 540.2, fast: 92, falls: 0 };
+  old.score = expectedScore(old);
+  assert.equal((await post(old)).status, 409);
+  const s = { ...old, version: "1.2.3" };
+  s.score = expectedScore(s);
+  assert.equal((await post(s)).status, 200);
+  const shown = async () => [
+    (await (await worker.fetch(new Request("http://x/api/scores?map=hyrule_field"), env)).json()).scores.length,
+    Object.keys((await (await worker.fetch(new Request("http://x/api/tops?players=1"), env)).json()).stages).length,
+  ];
+  assert.deepEqual(await shown(), [0, 0]);
+  await verifyAll(env);
+  assert.deepEqual(await shown(), [1, 1]);
+  // defi du jour : la partie en attente n'a ni podium ni recompense ; elle les aura une fois verifiee
+  const day = Math.floor(Date.now() / 1000 / 86400) - 3;
+  const key = "0123456789abcdef0123456789abcdef";
+  const kh = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  DB.raw.prepare(`INSERT INTO daily_days (day, map, character, seals, seed) VALUES (?, 'desert', 'zelda', '', 1)`).run(day);
+  const add = (name, score, h, v) => DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, verified) VALUES (?, ?, ?, ?, 300, 10, 1, 1, ?)`).run(day, h, name, score, v);
+  add("Cheat", 900, kh, 0); add("Old", 500, "o", null);
+  const hist = await (await worker.fetch(new Request("http://x/api/daily/history?days=all"), env)).json();
+  assert.deepEqual(hist.days.find((d) => d.day === day).scores.map((e) => e.name), ["Old"]);
+  const claim = async () => (await (await worker.fetch(new Request("http://x/api/daily/claim", { method: "POST", body: JSON.stringify({ key }) }), env)).json()).rewards;
+  assert.deepEqual(await claim(), []);
+  DB.raw.prepare(`UPDATE daily SET verified = 1 WHERE key_hash = ?`).run(kh);
+  assert.deepEqual((await claim()).map((r) => r.rank), [1]);
+  // replay obligatoire des la 1.4.1 (sans lui, pas de verification possible)
+  assert.equal(replayOf({ version: "1.4.1" }), null);
+  assert.equal(replayOf({ version: "1.4.0" }), "");
 });
 
 test("1.4.1 : points des boss et de la victoire selon la difficulte et les Sceaux (comme profile::boss_bonus)", () => {
