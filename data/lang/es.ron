@@ -43,7 +43,7 @@
     "ui.heal": "Bendición de hada",
     "ui.heal_desc": "Recupera 2 corazones.",
     "ui.rupees": "Bolsa de rupias",
-    "ui.rupees_desc": "Gana 25 rupias verdes.",
+    "ui.rupees_desc": "Gana 250 rupias verdes.",
     "ui.fallback_row": "Cada nivel: {a}",
     "ui.choose_fallback": "Se mantiene para los próximos niveles (cámbialo en pausa)",
     "ui.boss": "¡Se acerca un jefe!",

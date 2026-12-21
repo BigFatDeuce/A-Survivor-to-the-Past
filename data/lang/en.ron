@@ -43,7 +43,7 @@
     "ui.heal": "Fairy's blessing",
     "ui.heal_desc": "Recover 2 hearts.",
     "ui.rupees": "Rupee pouch",
-    "ui.rupees_desc": "Gain 25 green rupees.",
+    "ui.rupees_desc": "Gain 250 green rupees.",
     "ui.fallback_row": "Every level: {a}",
     "ui.choose_fallback": "Kept for the next levels (change it in Pause)",
     "ui.boss": "A boss approaches!",

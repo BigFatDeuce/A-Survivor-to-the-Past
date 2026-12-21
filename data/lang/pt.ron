@@ -43,7 +43,7 @@
     "ui.heal": "Bênção da fada",
     "ui.heal_desc": "Recupera 2 corações.",
     "ui.rupees": "Bolsa de rupias",
-    "ui.rupees_desc": "Ganha 25 rupias verdes.",
+    "ui.rupees_desc": "Ganha 250 rupias verdes.",
     "ui.fallback_row": "Cada nível: {a}",
     "ui.choose_fallback": "Fica para os próximos níveis (mude na pausa)",
     "ui.boss": "Um chefe se aproxima!",
