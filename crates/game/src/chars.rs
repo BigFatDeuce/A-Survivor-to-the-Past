@@ -333,6 +333,17 @@ pub fn effective(def: &CharacterDef) -> (f32, f32, f32) {
 /// coeurs ») : un role, ses deux plus grandes forces, puis son plus grand defaut, tires des statistiques
 /// (bonus, coeurs et vitesse de marche par rapport a Link). L'arme de depart est deja affichee a cote.
 pub fn auto_desc(lang: &Lang, def: &CharacterDef) -> String {
+    auto_desc_with(lang, def, 2, true)
+}
+
+/// 1.4.2 : versions de plus en plus courtes de la description, pour la fiche quand elle ne tient pas
+/// (beaucoup de bonus et malus) : complete, une seule force, le seul defaut, puis l'accroche seule.
+pub fn desc_variants(lang: &Lang, def: &CharacterDef) -> [String; 4] {
+    [auto_desc_with(lang, def, 2, true), auto_desc_with(lang, def, 1, true), auto_desc_with(lang, def, 0, true), auto_desc_with(lang, def, 0, false)]
+}
+
+/// `goods` forces au plus ; sans force ni defaut retenus, l'accroche seule.
+fn auto_desc_with(lang: &Lang, def: &CharacterDef, goods: usize, keep_bad: bool) -> String {
     // (cle, poids comparable entre statistiques) : poids positif = avantage
     let mut traits: Vec<(&str, f32)> = def
         .stats
@@ -367,8 +378,9 @@ pub fn auto_desc(lang: &Lang, def: &CharacterDef) -> String {
     }
     traits.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
     let phrase = |&(k, w): &(&str, f32)| lang.get(&format!("char.auto.{k}.{}", if w > 0.0 { "good" } else { "bad" })).replace("{n}", &hearts.to_string());
-    let goods: Vec<String> = traits.iter().filter(|t| t.1 > 0.0).take(2).map(phrase).collect();
-    let bad = traits.iter().find(|t| t.1 < 0.0).map(phrase);
+    let has_good = traits.iter().any(|t| t.1 > 0.0);
+    let goods: Vec<String> = traits.iter().filter(|t| t.1 > 0.0).take(goods).map(phrase).collect();
+    let bad = traits.iter().find(|t| t.1 < 0.0).filter(|_| keep_bad).map(phrase);
     let role = match traits.iter().find(|t| t.1 > 0.0).map(|t| t.0) {
         Some("might") => "brute",
         Some("area" | "duration") => "mage",
@@ -387,6 +399,9 @@ pub fn auto_desc(lang: &Lang, def: &CharacterDef) -> String {
     // 1.4.0 : l'accroche ecrite du personnage (son univers) remplace le role ; les stats restent calculees
     let tag = lang.get(&format!("char.{}.desc", def.id));
     let tag = if tag.is_empty() { lang.get(&format!("char.auto.role.{role}")) } else { tag };
+    if goods.is_empty() && bad.is_none() && (has_good || !keep_bad) {
+        return tag.to_string();
+    }
     lang.get(form)
         .replace("{r}", tag)
         .replace("{g}", &goods.join(lang.get("char.auto.and")))
@@ -1082,10 +1097,11 @@ pub fn draw_select(
         y += crate::hud::LINE;
     }
     y += 3.0;
-    for line in wrap(main, &desc(lang, def), w, 1.0) {
-        if y + 12.0 > bottom {
-            break;
-        }
+    // 1.4.2 : la plus longue description qui tient en entier (avant : coupee au bas du cadre)
+    let room = if y + 12.0 > bottom { 0 } else { ((bottom - 12.0 - y) / crate::hud::LINE) as usize + 1 };
+    let variants = desc_variants(lang, def);
+    let lines = variants.iter().map(|d| wrap(main, d, w, 1.0)).find(|l| l.len() <= room).unwrap_or_default();
+    for line in lines {
         text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
         y += crate::hud::LINE;
     }
