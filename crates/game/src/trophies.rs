@@ -70,7 +70,7 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
         Family::new("chests", "icon_small_chest", [25, 250, 1_000], n(t.chests as usize)),
         Family::new("captured", "icon_wanted_caught", [5, 10, 25], n(t.captured as usize)),
         Family::new("runs", "icon_compass", [10, 100, 500], n(t.runs as usize)),
-        Family { hours: true, ..Family::new("time", "icon_pocket_watch", [3_600, 36_000, 180_000], t.time as u64) },
+        Family { hours: true, ..Family::new("time", "icon_pocket_watch", [3_600, 36_000, 90_000], t.time as u64) },
     ]
 }
 
