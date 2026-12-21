@@ -28,7 +28,7 @@ MANUALS = ("A-Survivor-to-the-Past-Manual-en.pdf", "A-Survivor-to-the-Past-Manue
            "A-Survivor-to-the-Past-Manual-ja.pdf")
 EXE = "A Survivor to the Past.exe"
 REPO = "https://github.com/BigFatDeuce/A-Survivor-to-the-Past"
-DISCORD = "https://discord.gg/N8f62M2eaK"
+DISCORD = "https://discord.gg/dt4aP5VK4D"
 SITE = "https://a-survivor-to-the-past.holy-c.men/"
 
 README = """A Survivor to the Past

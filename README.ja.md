@@ -1,7 +1,7 @@
 <p align="center"><img src="media/icon.png" width="128" height="128" alt="A Survivor to the Past"></p>
 <h1 align="center">A Survivor to the Past</h1>
 <p align="center"><i><b>神々のトライフォース</b>の世界で生き残れ。ハイラルの魔物の大群に立ち向かうサバイバーライク。</i></p>
-<p align="center"><a href="https://discord.gg/N8f62M2eaK"><img alt="Discord" src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white"></a> <img alt="Windows Linux macOS Android Web" src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android%20%C2%B7%20Web-e0a030"> <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/code-GPL--3.0-3a7bd5"></a> <img alt="Rust" src="https://img.shields.io/badge/Rust-wgpu-b7410e?logo=rust&logoColor=white"></p>
+<p align="center"><a href="https://discord.gg/dt4aP5VK4D"><img alt="Discord" src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white"></a> <img alt="Windows Linux macOS Android Web" src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android%20%C2%B7%20Web-e0a030"> <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/code-GPL--3.0-3a7bd5"></a> <img alt="Rust" src="https://img.shields.io/badge/Rust-wgpu-b7410e?logo=rust&logoColor=white"></p>
 <p align="center"><a href="https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest"><b>⬇ ダウンロード</b></a> · <a href="https://a-survivor-to-the-past.holy-c.men/play/"><b>▶ ブラウザでプレイ</b></a> · <a href="https://www.youtube.com/watch?v=BZv89aNEAwU"><b>🎬 トレーラー</b></a></p>
 <p align="center"><a href="README.md">English</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt.md">Português</a> · <b>日本語</b></p>
 
@@ -73,7 +73,7 @@ Linux では ALSA と udev の開発パッケージ（`libasound2-dev`、`libude
 
 ## コミュニティ
 
-楽しみのためのプロジェクトです。ほかの作品、共有、アイデア、提案、バグ報告は **[Discord](https://discord.gg/N8f62M2eaK)** へどうぞ。
+楽しみのためのプロジェクトです。ほかの作品、共有、アイデア、提案、バグ報告は **[Discord](https://discord.gg/dt4aP5VK4D)** へどうぞ。
 
 サイト：[a-survivor-to-the-past.holy-c.men](https://a-survivor-to-the-past.holy-c.men/)
 
@@ -108,4 +108,4 @@ Linux では ALSA と udev の開発パッケージ（`libasound2-dev`、`libude
 
 Randomizer コミュニティのそのほかのキャラクター（配信者のアバター、ペット、オリジナル作品）は、**[CREDITS.md](CREDITS.md)** に記載の作者に帰属します。
 
-権利者の方へ：コンテンツの削除をご希望の場合は、Issue を作成するか [Discord](https://discord.gg/N8f62M2eaK) でご連絡ください。
+権利者の方へ：コンテンツの削除をご希望の場合は、Issue を作成するか [Discord](https://discord.gg/dt4aP5VK4D) でご連絡ください。

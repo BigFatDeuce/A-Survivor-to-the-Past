@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "https://github.com/BigFatDeuce/A-Survivor-to-the-Past"
 SITE = "https://a-survivor-to-the-past.holy-c.men/"
-DISCORD = "https://discord.gg/N8f62M2eaK"
+DISCORD = "https://discord.gg/dt4aP5VK4D"
 VERSION = re.search(r'version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(encoding="utf-8")).group(1)
 
 # arme -> (objet requis, evolution), lu dans data/weapons.ron (ordre du fichier)

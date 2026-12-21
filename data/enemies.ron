@@ -57,7 +57,8 @@
         shadow: 1,
     ),
     "crow": (
-        sprite: "crow", anims: Single("fly"),
+        // 1.4.2 : profil tourne vers la gauche, retourne quand il vole vers la droite
+        sprite: "crow", anims: Side(anim: "fly", faces_left: true),
         hp: 10.0, speed: 45.0, damage: 10.0, radius: 5.0, mass: 0.6, xp: 1,
         behavior: Charger(range: 120.0, windup: 0.5, speed: 165.0, time: 0.6, rest: 0.8), flying: true, shadow: 0,
     ),
@@ -476,7 +477,8 @@
     ),
     // Gibdo (Village des Voleurs) : momie lente et tres resistante.
     "gibdo": (
-        sprite: "gibdo", anims: Dir4(prefix: "walk", side_faces_left: true),
+        // 1.4.2 : son profil regarde a droite (avant : il marchait a reculons)
+        sprite: "gibdo", anims: Dir4(prefix: "walk", side_faces_left: false),
         hp: 90.0, speed: 18.0, damage: 20.0, radius: 7.0, mass: 2.5, xp: 5,
         behavior: Chase, shadow: 1,
     ),

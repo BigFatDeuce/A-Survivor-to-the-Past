@@ -473,6 +473,8 @@ pub enum EnemyAnims {
     },
     /// Une seule animation.
     Single(String),
+    /// 1.4.2 : une seule animation de profil (oiseau), retournee quand l'ennemi va dans l'autre sens.
+    Side { anim: String, faces_left: bool },
     /// Repos / saut.
     Hop { idle: String, jump: String },
 }
