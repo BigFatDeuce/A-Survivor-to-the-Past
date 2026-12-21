@@ -627,8 +627,9 @@ mod card_fit {
     }
 }
 
-/// Delai avant d'accepter un choix (evite de valider par erreur en attaquant).
-pub const LEVELUP_LOCK: f32 = 0.3;
+/// Delai avant d'accepter un choix ou de bouger le curseur (evite de valider par erreur en attaquant) ;
+/// 1.4.2 : 0,3 -> 0,5 s.
+pub const LEVELUP_LOCK: f32 = 0.5;
 
 /// Place reservee sous les cartes de montee de niveau pour Relancer / Passer.
 pub const LEVELUP_EXTRA: f32 = 30.0;
@@ -1017,6 +1018,10 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
 
 /// Lit le choix ; renvoie l'indice valide le cas echeant.
 pub fn input_levelup(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f32) -> (Option<usize>, bool) {
+    // 1.4.2 : pendant le delai, ni choix ni deplacement du curseur (haut/bas involontaires)
+    if t < LEVELUP_LOCK {
+        return (None, false);
+    }
     let mut moved = false;
     if nav.up && *sel > 0 {
         *sel -= 1;
@@ -1060,6 +1065,10 @@ pub fn input_levelup_ex(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f
     if *sel >= n && !avail.get(*sel - n).copied().unwrap_or(false) {
         let other = if *sel == n { n + 1 } else { n };
         *sel = if avail[other - n] { other } else { last };
+    }
+    // 1.4.2 : pendant le delai, ni choix ni deplacement du curseur (haut/bas involontaires)
+    if t < LEVELUP_LOCK {
+        return (None, false);
     }
     if nav.up {
         if *sel >= n {

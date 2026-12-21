@@ -98,6 +98,10 @@ fn chest_box(c: Vec2) -> (Vec2, Vec2) {
 
 /// Choix d'un coffre : gauche/droite, souris, chiffres 1-3.
 pub fn input_chests(nav: &NavIn, view: Vec2, sel: &mut usize, t: f32) -> (Option<usize>, bool) {
+    // 1.4.2 : pendant le delai, ni choix ni deplacement du curseur (haut/bas involontaires)
+    if t < crate::menus::LEVELUP_LOCK {
+        return (None, false);
+    }
     let mut moved = false;
     if nav.left && *sel > 0 {
         *sel -= 1;
@@ -147,6 +151,10 @@ pub fn row_rects(view: Vec2, n: usize) -> Vec<(Vec2, Vec2)> {
 
 /// Choix d'une carte : gauche/droite, souris et doigt, chiffres.
 pub fn input_row(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f32) -> (Option<usize>, bool) {
+    // 1.4.2 : pendant le delai, ni choix ni deplacement du curseur (haut/bas involontaires)
+    if t < crate::menus::LEVELUP_LOCK {
+        return (None, false);
+    }
     let before = *sel;
     if nav.left && *sel > 0 {
         *sel -= 1;
