@@ -12,6 +12,8 @@ use serde::Deserialize;
 use std::path::Path;
 
 const SOFT: Color = rgb(228, 228, 244);
+/// 1.4.2 : couleur du personnage du defi du jour dans le menu
+const DAILY_NAME: Color = rgb(190, 160, 255);
 const BG_W: f32 = 256.0;
 const BG_H: f32 = 144.0;
 /// Position voulue du centre du logo dans le decor (pixels du decor) : a droite, avant le chateau.
@@ -486,7 +488,25 @@ pub fn draw_title(
             text(list, main, "▶", Vec2::new(p.x + 4.0, ty), is, with_alpha(GOLD, if blink { 1.0 } else { 0.6 }), Align::Left);
         }
         let lx = if l.big { p.x + 28.0 } else { p.x + 18.0 };
-        text(list, main, label, Vec2::new(lx, ty), is, c, Align::Left);
+        // 1.4.2 : « Joueur : » reste blanc, le nom du joueur en or comme le titre ; idem pour le personnage du defi
+        let named = match item {
+            TitleItem::Players => Some(("ui.player_item", GOLD)),
+            TitleItem::Daily if !locked.contains(item) => Some(("ui.daily_item", DAILY_NAME)),
+            _ => None,
+        };
+        let split = named.and_then(|(key, nc)| {
+            let prefix = lang.get(key).split("{s}").next().unwrap_or("");
+            label.strip_prefix(prefix).filter(|_| !prefix.is_empty()).map(|name| (prefix, name, nc))
+        });
+        match split {
+            Some((prefix, name, nc)) => {
+                let w = text(list, main, prefix, Vec2::new(lx, ty), is, SOFT, Align::Left);
+                text(list, main, name, Vec2::new(lx + w, ty), is, nc, Align::Left);
+            }
+            None => {
+                text(list, main, label, Vec2::new(lx, ty), is, c, Align::Left);
+            }
+        }
     }
     // pied de page : « fan game », bouton Nouveautes et version sur une meme ligne
     let fy = view.y - FOOT;
@@ -539,17 +559,14 @@ fn draw_panel(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, pl:
         return;
     }
     for (i, r) in pv.rows.iter().take(PANEL_ROWS).enumerate() {
-        // arrivee : chaque ligne glisse depuis la droite en apparaissant, l'une apres l'autre
-        // 1.3.3 : plus lent (0,35 s a 0,07 s d'ecart faisait un clignotement au changement d'onglet) ; le
-        // fondu suit la glissade avec un leger retard, pour que la ligne n'apparaisse pas avant de bouger
-        let k = ((pv.age - i as f32 * 0.12) / 0.6).clamp(0.0, 1.0);
-        let ease = 1.0 - (1.0 - k).powi(3);
-        let a = ease * ease;
-        let dx = ((1.0 - ease) * 24.0).round();
+        // 1.4.2 : arrivee en simple fondu, sans glissade (la ligne sortait du cadre), plus lente et douce,
+        // les lignes l'une apres l'autre
+        let k = ((pv.age - i as f32 * 0.18) / 1.0).clamp(0.0, 1.0);
+        let a = k * k * (3.0 - 2.0 * k);
         let (p, s) = panel_row(pl, i);
         if i > 0 {
-            // separation : trait fin et transparent au milieu de l'espace, qui s'etire depuis le centre
-            let w = (s.x - 8.0) * a;
+            // separation : trait fin et transparent au milieu de l'espace, en fondu avec la ligne
+            let w = s.x - 8.0;
             list.rect(white, Vec2::new((p.x + (s.x - w) * 0.5).round(), p.y - PANEL_GAP * 0.5), Vec2::new(w.round(), 1.0), with_alpha(GOLD, 0.28 * a));
         }
         if focus == Some(2 + i) {
@@ -557,9 +574,9 @@ fn draw_panel(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, pl:
         }
         // cadre dore du nom (titres de la Grande Fee, 5 px au plus autour du texte) dans la ligne
         let y = p.y + 8.0;
-        text(list, main, &r.score, Vec2::new(p.x + s.x - 5.0 + dx, y), 1.0, with_alpha(GOLD, a), Align::Right);
-        text(list, main, &r.name, Vec2::new(p.x + 7.0 + dx, y), 1.0, with_alpha(WHITE, a), Align::Left);
-        text(list, main, &r.sub, Vec2::new(p.x + 7.0 + dx, y + 17.0), 1.0, with_alpha(rgb(175, 175, 200), a), Align::Left);
+        text(list, main, &r.score, Vec2::new(p.x + s.x - 5.0, y), 1.0, with_alpha(GOLD, a), Align::Right);
+        text(list, main, &r.name, Vec2::new(p.x + 7.0, y), 1.0, with_alpha(WHITE, a), Align::Left);
+        text(list, main, &r.sub, Vec2::new(p.x + 7.0, y + 17.0), 1.0, with_alpha(rgb(175, 175, 200), a), Align::Left);
     }
 }
 
