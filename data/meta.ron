@@ -138,9 +138,11 @@
         // 1.1.5 : cadres dores autour du pseudo (scene de l'offrande a la Grande Fee), apres le titre de Heros
         (id: "frame_1", cost: 1000000),
         (id: "frame_2", cost: 10000000),
-        (id: "frame_3", cost: 100000000),
-        (id: "frame_4", cost: 1000000000),
-        (id: "frame_5", cost: 10000000000),
+        // 1.4.2 : 30, 40 et 50 millions (avant : 100 millions, 1 et 10 milliards ; une partie Heros avec tous
+        // les Sceaux et l'Avarice au maximum met environ 200 000 rubis en banque)
+        (id: "frame_3", cost: 30000000),
+        (id: "frame_4", cost: 40000000),
+        (id: "frame_5", cost: 50000000),
     ],
     // Figurines du bestiaire : ennemi, boss, Ganon
     figurines: (150, 1000, 5000),

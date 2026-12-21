@@ -199,10 +199,14 @@ fn grid_cells(g: &Grid, x0: f32, w: f32, top: f32, bottom: f32) -> (Vec<(usize, 
 }
 
 /// Haut / bas dans la grille : la case la plus proche en x sur la ligne voisine ; gauche / droite :
-/// la case d'avant ou d'apres (d'une ligne a l'autre). `exit` : au-dessus de la premiere ligne.
+/// la case d'avant ou d'apres sur la meme ligne (1.4.2 : fait le tour de la ligne au lieu de passer a la
+/// suivante). `exit` : au-dessus de la premiere ligne.
 fn grid_step(l: &Layout, nav: &NavIn, sel: usize, nrows: usize, exit: usize) -> usize {
     if nav.left || nav.right {
-        return if sel >= nrows { sel } else if nav.left { sel.saturating_sub(1) } else { (sel + 1).min(nrows - 1) };
+        let Some(fy) = l.rows.iter().find(|c| c.0 == sel).map(|c| c.1.y) else { return sel };
+        let line: Vec<usize> = l.rows.iter().filter(|c| c.1.y == fy).map(|c| c.0).collect();
+        let i = line.iter().position(|&k| k == sel).unwrap_or(0) as i32;
+        return line[(i + if nav.left { -1 } else { 1 }).rem_euclid(line.len() as i32) as usize];
     }
     if sel >= nrows && nav.down {
         return exit;
@@ -985,6 +989,6 @@ mod tests {
         step(&mut sel, nav(|n| n.left = true));
         step(&mut sel, nav(|n| n.left = true));
         step(&mut sel, nav(|n| n.left = true));
-        assert_eq!(sel, 1, "gauche passe a la ligne du dessus");
+        assert_eq!(sel, 6, "1.4.2 : gauche fait le tour de la ligne au lieu de remonter");
     }
 }

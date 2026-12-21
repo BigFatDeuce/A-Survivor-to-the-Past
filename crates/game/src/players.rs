@@ -602,10 +602,9 @@ pub fn avatar_input(nav: &NavIn, view: Vec2, sel: &mut usize) -> AvatarAction {
         if let Some(k) = nav.hover.and_then(hit) {
             *sel = k;
         }
-        if nav.left {
-            *sel = (*sel + n - 1) % n;
-        } else if nav.right {
-            *sel = (*sel + 1) % n;
+        // 1.4.2 : gauche / droite restent sur la rangee
+        if nav.left || nav.right {
+            *sel = crate::menus::row_step(*sel, n, cols, if nav.left { -1 } else { 1 });
         } else if nav.up {
             *sel = if *sel >= cols {
                 *sel - cols

@@ -588,11 +588,9 @@ pub fn input_select(
             *sel = tabs;
         }
     } else {
-        if nav.left {
-            *sel = if *sel == 0 { n - 1 } else { *sel - 1 };
-        }
-        if nav.right {
-            *sel = if *sel + 1 >= n { 0 } else { *sel + 1 };
+        // 1.4.2 : gauche / droite restent sur la rangee
+        if nav.left || nav.right {
+            *sel = crate::menus::row_step(*sel, n, cols, if nav.left { -1 } else { 1 });
         }
         if nav.up {
             *sel = if *sel >= cols { *sel - cols } else { tabs };

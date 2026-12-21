@@ -64,7 +64,7 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
         Family::new("relics", "icon_conch_horn", [3, 8, n(meta.relics.len())], n(p.relics.len())),
         // tenues decrites dans meta.ron (pas les centaines de couleurs ajoutees en 0.7.1)
         Family::new("wardrobe", "icon_green_cap", [1, 4, n(meta.wardrobe.iter().filter(|w| !w.auto).count())], n(p.wardrobe.len())),
-        // les 3 titres en couleur ; les cadres dores (1.1.5, jusqu'a 10 milliards) ne comptent pas
+        // les 3 titres en couleur ; les cadres dores (1.1.5, jusqu'a 50 millions) ne comptent pas
         Family::new("titles", "icon_fairy_mask", [1, 2, 3], n(p.title as usize)),
         Family::new("banked", "icon_gold_bar", [5_000, 50_000, 500_000], t.banked),
         Family::new("chests", "icon_small_chest", [25, 250, 1_000], n(t.chests as usize)),

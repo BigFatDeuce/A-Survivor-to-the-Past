@@ -724,6 +724,21 @@ pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis,
     draw_cards(list, ctx, vis, lang, (lang.get("ui.evolution"), &sub, rgb(255, 160, 255)), &infos, sel, t);
 }
 
+/// Cote de la pastille « deja possede » (bord dore compris).
+const OWNED_BOX: f32 = 10.0;
+/// Coche de 6 x 4 px, centree dans l'interieur de 8 x 8 (a 1 px du haut et de la droite de la pastille, comme
+/// de la gauche et du bas).
+const OWNED_TICK: [(f32, f32); 6] = [(0.0, 1.0), (1.0, 2.0), (2.0, 3.0), (3.0, 2.0), (4.0, 1.0), (5.0, 0.0)];
+
+/// Pastille « deja possede » : fond vert, bord dore, coche blanche ; `p` : son coin haut gauche.
+fn owned_check(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, a: f32) {
+    list.rect(white, p, Vec2::splat(OWNED_BOX), with_alpha(GOLD, a));
+    list.rect(white, p + Vec2::ONE, Vec2::splat(OWNED_BOX - 2.0), with_alpha(rgb(40, 130, 60), a));
+    for (x, y) in OWNED_TICK {
+        list.rect(white, p + Vec2::new(2.0 + x, 3.0 + y), Vec2::ONE, with_alpha(WHITE, a));
+    }
+}
+
 /// Cartes de choix (montee de niveau, recompense de rencontre) : titre, sous-titre et couleur du titre.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_cards(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (&str, &str, Color), infos: &[OfferInfo], sel: usize, t: f32) {
@@ -884,6 +899,10 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
             icon_at.y -= (1.5 * (rt * 3.0).sin()).round();
         }
         list.frame(atlas.frame(info.icon, 0.0), icon_at, &Params::default().scale(Vec2::splat(2.0)).color([1.0, 1.0, 1.0, a]));
+        // 1.4.2 : deja possede (montee de niveau) : coche verte dans le coin haut droit de la case
+        if !info.is_new && info.level >= 2 {
+            owned_check(list, white, ip + Vec2::new(ib.x - 2.0 - OWNED_BOX, 2.0), a);
+        }
         // touche directe
         text(list, atlas.font("hud"), &(k + 1).to_string(), pos + Vec2::new(4.0, 4.0), 1.0, [1.0, 1.0, 1.0, 0.4 * a], Align::Left);
         let tx = ip.x + ib.x + 10.0;
@@ -1885,6 +1904,44 @@ pub fn input_menu(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, y_of: impl
 }
 
 /// Liste verticale d'elements cliquables : fleches, survol et clic de souris, validation.
+/// Case voisine dans la direction de la fleche ou du joystick (`dir` : (-1, 0) gauche, (0, -1) haut...) : parmi
+/// les cases dont le centre est dans un cone de 60 degres autour de la direction, la plus proche (l'ecart de
+/// cote compte double). Haut / bas sans case dans le cone : la plus proche plus haut / plus bas (rangee
+/// suivante decalee). Aucune : None. Pour les grilles aux rangees decalees (derniere rangee centree...).
+pub fn step_dir(rects: &[(Vec2, Vec2)], sel: usize, dir: Vec2) -> Option<usize> {
+    let c = |k: usize| rects[k].0 + rects[k].1 * 0.5;
+    let from = c(sel.min(rects.len().checked_sub(1)?));
+    let side = Vec2::new(-dir.y, dir.x);
+    let best = |cone: f32| {
+        (0..rects.len())
+            .filter(|&k| k != sel)
+            .filter_map(|k| {
+                let d = c(k) - from;
+                let (along, across) = (d.dot(dir), d.dot(side).abs());
+                (along > 0.5 && across <= along * cone).then_some((k, along + 2.0 * across))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, _)| k)
+    };
+    best(1.733).or_else(|| if dir.y != 0.0 { best(f32::MAX) } else { None })
+}
+
+/// Direction des fleches / du joystick, ou None.
+/// 1.4.2 : gauche / droite dans une grille de `cols` colonnes : reste sur la rangee (fait le tour de la rangee)
+/// au lieu de passer a la rangee d'avant ou d'apres.
+pub fn row_step(sel: usize, n: usize, cols: usize, d: i32) -> usize {
+    let start = sel / cols * cols;
+    let len = (n - start).min(cols) as i32;
+    start + ((sel - start) as i32 + d).rem_euclid(len) as usize
+}
+
+pub fn nav_dir(nav: &NavIn) -> Option<Vec2> {
+    [(nav.left, Vec2::new(-1.0, 0.0)), (nav.right, Vec2::new(1.0, 0.0)), (nav.up, Vec2::new(0.0, -1.0)), (nav.down, Vec2::new(0.0, 1.0))]
+        .into_iter()
+        .find(|x| x.0)
+        .map(|x| x.1)
+}
+
 pub fn input_rects(nav: &NavIn, rects: &[(Vec2, Vec2)], sel: &mut usize) -> (Option<usize>, bool) {
     let n = rects.len();
     let mut moved = false;

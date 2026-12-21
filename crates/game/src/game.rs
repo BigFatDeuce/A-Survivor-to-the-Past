@@ -8733,7 +8733,7 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
     t.best_level = t.best_level.max(200);
     t.chests = t.chests.max(1000);
     t.captured = t.captured.max(100);
-    // de quoi offrir les 5 cadres dores (11,1 milliards au total)
+    // de quoi offrir les 5 cadres dores (131 millions au total depuis la 1.4.2)
     p.rupees = p.rupees.max(12_000_000_000);
     p.ending = true;
     p.fairy_intro = true;

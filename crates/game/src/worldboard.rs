@@ -382,16 +382,17 @@ fn sprite(list: &mut DrawList, ctx: &Ctx, a: AnimId, foot: Vec2, max: Vec2, t: f
 
 /// Boss en morceaux (`parts` : image, decalage depuis ses pieds) centre en x sur `foot.x`, pose sur
 /// `foot.y`, a la plus grande taille qui tient dans `max` (x2 au plus ; en dessous de x1, la taille exacte).
-/// La taille vient de la plus grande image de chaque animation : elle ne bouge pas quand le boss s'anime.
+/// Chaque image est posee sur ses pieds (bas de l'image) : le pivot vertical propre a chaque image (Arrghus
+/// qui flotte 63 px plus haut, Mothula 3 px plus bas) faisait sauter le boss hors de sa carte. La boite englobe
+/// toutes les images : elle ne bouge pas quand le boss s'anime, et aucune image n'en sort.
 pub fn boss_sprite(list: &mut DrawList, ctx: &Ctx, parts: &[(AnimId, Vec2)], foot: Vec2, max: Vec2, t: f32) {
     let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
     for &(a, off) in parts {
-        let anim = ctx.atlas.anim(a);
-        let Some(f0) = anim.frames.first() else { continue };
-        let size = anim.frames.iter().fold(Vec2::ZERO, |m, f| m.max(Vec2::new(f.w as f32, f.h as f32)));
-        let tl = off - Vec2::new(f0.px as f32, f0.py as f32);
-        lo = lo.min(tl);
-        hi = hi.max(tl + size);
+        for f in &ctx.atlas.anim(a).frames {
+            let tl = off - Vec2::new(f.px as f32, f.h as f32);
+            lo = lo.min(tl);
+            hi = hi.max(tl + Vec2::new(f.w as f32, f.h as f32));
+        }
     }
     if lo.x > hi.x {
         return;
@@ -401,7 +402,9 @@ pub fn boss_sprite(list: &mut DrawList, ctx: &Ctx, parts: &[(AnimId, Vec2)], foo
     let sc = if fit >= 2.0 { 2.0 } else if fit >= 1.0 { 1.0 } else { fit };
     let origin = foot - Vec2::new((lo.x + hi.x) * 0.5, hi.y) * sc;
     for &(a, off) in parts {
-        list.frame(ctx.atlas.frame(a, t), (origin + off * sc).round(), &Params::default().scale(Vec2::splat(sc)));
+        let f = ctx.atlas.frame(a, t);
+        let feet = Vec2::new(0.0, (f.py - f.h as i16) as f32);
+        list.frame(f, (origin + (off + feet) * sc).round(), &Params::default().scale(Vec2::splat(sc)));
     }
 }
 

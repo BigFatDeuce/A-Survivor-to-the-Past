@@ -104,32 +104,14 @@ pub fn select_layout(view: Vec2, n: usize, _sel: usize) -> SelectLayout {
     SelectLayout { items, panel: (Vec2::new(m, by), Vec2::new(w - back_w - GAP, bottom_h)), title_y: 10.0 }
 }
 
-/// Grille du choix des stages : fleches (haut / bas : une rangee), souris, manette, tactile.
+/// Grille du choix des stages : fleches et joystick (la carte vraiment dans cette direction : depuis la
+/// derniere rangee centree, haut remonte sur la carte du dessus), souris, manette, tactile.
 pub fn input_select(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usize>, bool) {
     let l = select_layout(view, n, *sel);
     let before = *sel;
-    let back = n;
     let plain = NavIn { up: false, down: false, left: false, right: false, ..*nav };
-    if *sel == back {
-        if nav.up || nav.left {
-            *sel = n.saturating_sub(1);
-        } else if nav.down || nav.right {
-            *sel = 0;
-        }
-    } else if nav.left {
-        *sel = if *sel == 0 { back } else { *sel - 1 };
-    } else if nav.right {
-        *sel += 1;
-    } else if nav.up {
-        *sel = if *sel >= COLS { *sel - COLS } else { back };
-    } else if nav.down {
-        *sel = if *sel + COLS < n {
-            *sel + COLS
-        } else if *sel / COLS < (n - 1) / COLS {
-            n - 1
-        } else {
-            back
-        };
+    if let Some(k) = crate::menus::nav_dir(nav).and_then(|d| crate::menus::step_dir(&l.items, *sel, d)) {
+        *sel = k;
     }
     let (pick, moved) = input_rects(&plain, &l.items, sel);
     (pick, moved || *sel != before)
@@ -503,6 +485,28 @@ mod tests {
     use sim::pickups::PickupKind;
     use sim::{Event, PlayerInput, World};
     use std::path::Path;
+
+    /// 1.4.2 : la grille des stages suit la direction (10 stages : derniere carte seule, centree).
+    #[test]
+    fn select_follows_direction() {
+        let view = Vec2::new(640.0, 360.0);
+        let go = |sel: usize, f: fn(&mut crate::menus::NavIn)| {
+            let mut nav = crate::menus::NavIn::default();
+            f(&mut nav);
+            let mut s = sel;
+            super::input_select(&nav, view, 10, &mut s);
+            s
+        };
+        assert_eq!(go(9, |n| n.up = true), 7, "Pyramide -> Village des Voleurs, au-dessus");
+        assert_eq!(go(7, |n| n.down = true), 9);
+        assert_eq!(go(6, |n| n.down = true), 9, "en diagonale vers la carte centree");
+        assert_eq!(go(9, |n| n.down = true), 10, "Retour");
+        assert_eq!(go(4, |n| n.right = true), 5);
+        assert_eq!(go(5, |n| n.right = true), 5, "bord droit : on reste");
+        assert_eq!(go(1, |n| n.up = true), 1);
+        assert_eq!(crate::menus::row_step(2, 7, 3, 1), 0);
+        assert_eq!(crate::menus::row_step(6, 7, 3, -1), 6, "rangee d'une case");
+    }
 
     /// Voleur de rubis (Boo) : trois fois la vie d'un ennemi ordinaire ; vaincu, tous les rubis au sol
     /// reviennent au joueur.
