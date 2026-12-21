@@ -1143,8 +1143,11 @@ mod tests {
         o.fetch("lost_woods", 1);
         wait_for(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let Status::Done(b) = o.board().1 else { panic!() };
-        let id = b.scores.iter().find(|e| e.name == "Saria").and_then(|e| e.replay.clone()).expect("id du replay");
-        fetch_same(&o, &id, &text);
+        // en production, la partie d'essai n'est pas toujours dans le top 100 montre (ni sur une page en cache)
+        match b.scores.iter().find(|e| e.name == "Saria").and_then(|e| e.replay.clone()) {
+            Some(id) => fetch_same(&o, &id, &text),
+            None => assert!(!base().contains("127.0.0.1"), "id du replay"),
+        }
         // replay d'une autre partie (autre personnage) : refuse
         o.clear_submit();
         o.submit(with_replay("lost_woods", "link", "Malon", 1.0, 1.0, Some(replay_text("lost_woods", "mario"))));
