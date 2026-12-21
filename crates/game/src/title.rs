@@ -23,7 +23,7 @@ const LOGO_HALF_W: f32 = 41.0;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nom de la version, change a chaque release : PNJ important pour une grosse mise a jour (x.y.0),
 /// monstre de A Link to the Past pour une petite (x.y.z).
-pub const CODENAME: &str = "Kholdstare";
+pub const CODENAME: &str = "Moldorm";
 
 /// Entrees du menu titre ; `Update` n'apparait que lorsqu'une mise a jour est en cours ou possible.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -533,7 +533,8 @@ pub fn draw_title(
         });
         match split {
             Some((prefix, name, nc)) => {
-                let w = text(list, main, prefix, Vec2::new(lx, ty), is, SOFT, Align::Left);
+                // japonais : « ： » sans espace apres, le nom ne doit pas toucher le libelle
+                let w = text(list, main, prefix, Vec2::new(lx, ty), is, SOFT, Align::Left) + if prefix.ends_with(' ') { 0.0 } else { 2.0 * is };
                 let name = fit_name(main, name, (room - w) / is);
                 text(list, main, &name, Vec2::new(lx + w, ty), is, nc, Align::Left);
             }

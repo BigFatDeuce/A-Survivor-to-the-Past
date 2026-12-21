@@ -20,7 +20,7 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
 - **19 armas**, la **Espada Maestra** y **14 objetos pasivos**, con sus **fusiones**
 - **Progresión entre partidas**: tienda de Kakariko, bendiciones de la Gran Hada, reliquias, 4 dificultades y los sellos de Ganon
 - **Cooperativo en línea de 2 a 4 jugadores** y **clasificación mundial**, en solitario y en cooperativo, con la **repetición** de cada partida y puntuaciones **verificadas**
-- Un **Reto del día**: mismo personaje, nivel, Sellos y suerte para todos, con rupias rojas para los tres primeros
+- Un **Reto del día** en Difícil o Héroe: mismo personaje, nivel, Sellos, reliquias y suerte para todos (ninguna reliquia que ganar, todas las armas abiertas), con rupias rojas para los tres primeros
 - Colección, Galería y 62 trofeos, 5 perfiles locales, partida en línea compartida entre dispositivos
 - Gráficos, música y sonidos originales de SNES, filtros de vídeo retro, 7 idiomas
 - **Windows, Linux, macOS, Android, portátiles retro (PortMaster) y navegador**

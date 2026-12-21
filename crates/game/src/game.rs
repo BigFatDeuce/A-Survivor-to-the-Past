@@ -2428,6 +2428,10 @@ impl Game {
             self.world.view_half = Vec2::new(w.rep.view[0], w.rep.view[1]);
             self.fallback = w.rep.fallback;
             self.world.set_rules_141(w.rep.rules_141);
+            // 1.4.2 : replay d'une version precedente : ses 25 rubis du niveau maximum
+            if w.rep.version != title::VERSION {
+                self.world.content.rules.fallback_rupees = replay::LEGACY_FALLBACK_RUPEES;
+            }
             // rien de la partie regardee ne compte pour le spectateur
             self.run_open = false;
         }

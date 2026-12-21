@@ -20,7 +20,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 - **19 weapons**, the **Master Sword** and **14 passive items**, with their **fusions**
 - **Progression between runs**: Kakariko shop, Great Fairy blessings, relics, 4 difficulties and Ganon's seals
 - **Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op, with the **replay** of every run and **verified** scores
-- A **Daily Challenge**: the same character, stage, Seals and luck for everyone, with red rupee rewards for the top three
+- A **Daily Challenge** on Hard or Hero: the same character, stage, Seals, relics and luck for everyone (no relic to win, every weapon open), with red rupee rewards for the top three
 - Collection, Gallery and 62 trophies, 5 local profiles, online saves shared between devices
 - Original SNES graphics, music and sounds, retro video filters, 7 languages
 - **Windows, Linux, macOS, Android, retro handhelds (PortMaster) and the browser**

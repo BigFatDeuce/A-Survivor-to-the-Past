@@ -277,14 +277,14 @@ T = {
         ],
         boards_h="L'écran Classements",
         boards=[
-            ("ui.scores_mine", "Vos dix meilleures parties sur le stage choisi. Validez une partie pour ouvrir sa fenêtre : son équipement, Revoir (le replay) et Publier."),
+            ("ui.scores_mine", "Vos dix meilleures parties sur le stage choisi. Validez une partie pour ouvrir sa fenêtre : son équipement, Revoir (le replay) et Publier. Après les stages, l'entrée Défi du jour garde votre meilleure partie de chaque jour, avec sa date."),
             ("ui.score_mode", "Solo, ou coop à 2, 3 ou 4 joueurs : chaque nombre de joueurs a ses propres classements."),
             ("ui.scores_world", "Tous les stages d'un coup d'œil, avec leurs 3 premiers et votre place. Validez un stage pour ouvrir son top 100 mondial, en solo ou en coop : le podium, puis tous les autres. Validez une partie pour voir son équipement et revoir son replay (le replay d'une coop suit le joueur qui a créé la salle)."),
-            ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Héros, "
-                         "avec vos achats de Cocorico, les faveurs de la Grande Fée et vos armes débloquées. Essais illimités (parties d'au moins 3 minutes) : la "
+            ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Difficile ou en Héros selon le jour, "
+                         "avec vos achats de Cocorico et les faveurs de la Grande Fée. Toutes les armes à débloquer y sont ouvertes et aucune relique ne s'y gagne. Essais illimités (parties d'au moins 3 minutes) : la "
                          "meilleure du jour compte et part toute seule. Les trois premiers gagnent 150 000, 75 000 et "
                          "50 000 rubis rouges, les autres participants 20 000. Un nouveau défi chaque jour."),
-            ("ui.medals", "Deux moitiés : à gauche, vos médailles d'or, d'argent et de bronze gagnées au Défi du jour ; à droite, les **Légendes d'Hyrule**, celles des classements des stages : 1er or, 2e argent, 3e bronze."),
+            ("ui.medals", "Trois colonnes : à gauche, vos médailles d'or, d'argent et de bronze gagnées au Défi du jour ; au milieu, les **Légendes d'Hyrule**, celles des classements des stages en solo : 1er or, 2e argent, 3e bronze ; à droite, les **Chevaliers d'Hyrule**, les mêmes en coop."),
             ("ui.scores_history", "Dans l'onglet Défi du jour : le podium des 7 derniers Défis du jour, une fois chaque journée terminée. Validez une partie pour voir son équipement et revoir son replay. L'historique complet est sur le site du jeu."),
         ],
         publish_h="Publier un score",
@@ -576,14 +576,14 @@ T = {
         ],
         boards_h="The Leaderboards screen",
         boards=[
-            ("ui.scores_mine", "Your ten best runs on the chosen stage. Confirm a run to open its window: its build, Watch (the replay) and Publish."),
+            ("ui.scores_mine", "Your ten best runs on the chosen stage. Confirm a run to open its window: its build, Watch (the replay) and Publish. After the stages, the Daily Challenge entry keeps your best run of each day, with its date."),
             ("ui.score_mode", "Solo, or co-op with 2, 3 or 4 players: each number of players has its own leaderboards."),
             ("ui.scores_world", "Every stage at a glance, with its top 3 and your place. Confirm a stage to open its world top 100, solo or co-op: the podium, then everyone else. Confirm a run to see its build and watch its replay (a co-op replay follows the player who created the room)."),
-            ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hero, with your Kakariko "
-                         "upgrades, Great Fairy blessings and unlocked weapons. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
+            ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hard or Hero depending on the day, with your Kakariko "
+                         "upgrades and Great Fairy blessings. Every unlockable weapon is open and no relic can be won there. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
                          "on its own. The top three win 150,000, 75,000 and 50,000 red rupees, every other player 20,000. A new "
                          "challenge every day."),
-            ("ui.medals", "Two halves: on the left, your gold, silver and bronze medals from the Daily Challenge; on the right, the **Legends of Hyrule**, those of the stage leaderboards: 1st gold, 2nd silver, 3rd bronze."),
+            ("ui.medals", "Three columns: on the left, your gold, silver and bronze medals from the Daily Challenge; in the middle, the **Legends of Hyrule**, those of the solo stage leaderboards: 1st gold, 2nd silver, 3rd bronze; on the right, the **Knights of Hyrule**, the same in co-op."),
             ("ui.scores_history", "In the Daily Challenge tab: the podium of the last 7 Daily Challenges, once each day is over. Confirm a run to see its build and watch its replay. The full history is on the game's website."),
         ],
         publish_h="Publishing a score",

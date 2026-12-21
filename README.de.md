@@ -20,7 +20,7 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 - **19 Waffen**, das **Master-Schwert** und **14 passive Gegenstände**, mit ihren **Fusionen**
 - **Fortschritt zwischen den Läufen**: Laden in Kakariko, Segen der Großen Fee, Relikte, 4 Schwierigkeitsgrade und Ganons Siegel
 - **Online-Koop für 2 bis 4 Spieler** und eine **Weltrangliste**, solo und im Koop, mit der **Wiederholung** jeder Runde und **geprüften** Punktzahlen
-- Eine **Tagesaufgabe**: gleiche Figur, Stage, Siegel und gleiches Glück für alle, mit roten Rubinen für die ersten drei
+- Eine **Tagesaufgabe** auf Schwer oder Held: gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle (kein Relikt zu gewinnen, alle Waffen offen), mit roten Rubinen für die ersten drei
 - Sammlung, Galerie und 62 Trophäen, 5 lokale Profile, Online-Spielstand für mehrere Geräte
 - Originale SNES-Grafik, -Musik und -Sounds, Retro-Videofilter, 7 Sprachen
 - **Windows, Linux, macOS, Android, Retro-Handhelds (PortMaster) und Browser**

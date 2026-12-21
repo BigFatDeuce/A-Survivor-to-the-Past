@@ -20,7 +20,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 - **19 armi**, la **Spada Suprema** e **14 oggetti passivi**, con le loro **fusioni**
 - **Progressione tra le partite**: negozio di Calbarico, benedizioni della Grande Fata, reliquie, 4 difficoltà e i sigilli di Ganon
 - **Cooperativa online da 2 a 4 giocatori** e **classifica mondiale**, in singolo e in cooperativa, con il **replay** di ogni partita e punteggi **verificati**
-- Una **Sfida del giorno**: stesso personaggio, stage, Sigilli e fortuna per tutti, con rupie rosse per i primi tre
+- Una **Sfida del giorno** a Difficile o Eroe: stesso personaggio, stage, Sigilli, reliquie e fortuna per tutti (nessuna reliquia da vincere, tutte le armi aperte), con rupie rosse per i primi tre
 - Collezione, Galleria e 62 trofei, 5 profili locali, salvataggio online condiviso tra dispositivi
 - Grafica, musica e suoni originali SNES, filtri video retrò, 7 lingue
 - **Windows, Linux, macOS, Android, console portatili retrò (PortMaster) e browser**

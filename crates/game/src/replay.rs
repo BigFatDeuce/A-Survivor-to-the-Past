@@ -81,8 +81,12 @@ pub enum Act {
 
 /// 1.4.0 : un replay ne se lit qu'avec la version qui l'a enregistre (les regles des versions precedentes,
 /// gardees pour leurs replays, sont retirees ; leurs scores restent dans les classements), ou avec une
-/// version suivante qui garde ses regles : 1.4.1 rejoue les replays 1.4.0 sans `Replay::rules_141`.
-pub const SAME_SIM: &[&str] = &["1.4.0"];
+/// version suivante qui garde ses regles : 1.4.1 rejoue les replays 1.4.0 sans `Replay::rules_141` ; 1.4.2
+/// rejoue ceux de 1.4.0 et 1.4.1 avec leurs 25 rubis du niveau maximum (`LEGACY_FALLBACK_RUPEES`).
+pub const SAME_SIM: &[&str] = &["1.4.0", "1.4.1"];
+
+/// Rubis du choix « niveau maximum » des versions d'avant 1.4.2 (250 depuis) : rendus a leurs replays.
+pub const LEGACY_FALLBACK_RUPEES: u32 = 25;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
@@ -197,7 +201,8 @@ impl Replay {
 
     /// Lisible par ce jeu (meme format, meme version, ou une version a la simulation identique).
     pub fn playable(&self, version: &str) -> bool {
-        self.format == FORMAT && (self.version == version || (SAME_SIM.contains(&self.version.as_str()) && !self.relic_taken()))
+        // reliques changees en 1.4.1 : un replay 1.4.0 avec une relique gagnee diverge
+        self.format == FORMAT && (self.version == version || (SAME_SIM.contains(&self.version.as_str()) && !(self.version == "1.4.0" && self.relic_taken())))
     }
 
     /// Relique gagnee en cours de partie (champion) : enregistree par son rang, ses bonus sont lus dans les
@@ -346,6 +351,10 @@ mod tests {
         assert!(old.playable("1.4.1"));
         old.push_act(20, Act::Reward { r: Reward::Relic(3) });
         assert!(!old.playable("1.4.1"));
+        // 1.4.2 : 1.4.1 lisible, relique comprise (reliques inchangees depuis)
+        let mut prev = Replay { format: FORMAT, version: "1.4.1".into(), ..Default::default() };
+        prev.push_act(20, Act::Reward { r: Reward::Relic(3) });
+        assert!(prev.playable("1.4.2") && !old.playable("1.4.2"));
         // une heure de commandes au clavier : quelques Ko
         let mut big = Replay::default();
         for k in 0..216_000u32 {
