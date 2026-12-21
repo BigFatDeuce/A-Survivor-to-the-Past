@@ -434,6 +434,16 @@ impl World {
         })
     }
 
+    /// 1.4.2 (affichage seulement) : la fusion normale de l'arme `k` avec `pid` est mise de cote, car sa fusion
+    /// ultime reste possible (debloquee, objet pas encore utilise) alors que `pid` est deja pris ou garde
+    /// ailleurs (bombe + Sac de bombes : le Bouclier miroir n'est plus le sien, il va a l'epee).
+    pub fn normal_set_aside(&self, k: u16, pid: u16) -> bool {
+        let c = &self.content;
+        let Some(u) = c.weapons[k as usize].ultimate.as_ref() else { return false };
+        let Some(up) = c.passive_index(&u.passive) else { return false };
+        up != pid && self.partner_free(up) && self.recipes_of(k).iter().any(|e| e.into == u.into) && (!self.partner_free(pid) || self.fusion_waits(k, pid))
+    }
+
     /// Normale (pas ultime) fusion de l'arme `k` avec l'objet `pid` en attente : la fusion ultime passe toujours
     /// d'abord quand ses objets sont pris (celle de cette arme, ou une autre arme qui veut cet objet).
     pub fn fusion_waits(&self, k: u16, pid: u16) -> bool {

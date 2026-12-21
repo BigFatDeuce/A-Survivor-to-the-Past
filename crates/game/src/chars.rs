@@ -1304,6 +1304,45 @@ mod tests {
         let slot = w.weapons.iter().position(|x| x.id == id("sword")).unwrap();
         max(&mut w, Offer::UpgradeWeapon(id("sword")));
         assert_eq!(w.evolution_ready(), Some((slot, id("master_sword"))));
+        // 1.4.2 : le bouclier n'est plus montre pour les bombes, ni avant ni apres la Master Sword : leur
+        // fusion ultime (Sac de bombes) reste possible
+        assert!(w.normal_set_aside(id("bombs"), pid("mirror_shield")));
+        assert!(!w.normal_set_aside(id("sword"), pid("mirror_shield")), "l'ultime de l'epee reste montree");
+        assert_eq!(w.open_chest(true).evolution, Some((id("sword"), id("master_sword"))));
+        assert!(!w.partner_free(pid("mirror_shield")));
+        assert!(w.normal_set_aside(id("bombs"), pid("mirror_shield")), "pas de « Deja pris » sur les bombes");
+        // Baril pas encore debloque : la fusion normale reste la seule, le bouclier pris est bien montre
+        let keg = id("powder_keg");
+        w.locked_weapons.push(keg);
+        assert!(!w.normal_set_aside(id("bombs"), pid("mirror_shield")));
+
+        // 1.4.2, dans l'autre sens : epee, bombes, bouclier et Sac de bombes : chacune va a son ultime, sans dispute
+        let mut w = fresh();
+        for wid in ["sword", "bombs"] {
+            w.add_weapon(id(wid));
+            max(&mut w, Offer::UpgradeWeapon(id(wid)));
+        }
+        for p in ["mirror_shield", "bomb_bag"] {
+            w.apply_offer(Offer::NewPassive(pid(p)));
+            max(&mut w, Offer::UpgradePassive(pid(p)));
+        }
+        assert!(w.fusion_waits(id("bombs"), pid("mirror_shield")), "le bouclier n'est pas dispute par les bombes");
+        // l'ultime de l'epee montree ; sa fusion normale (Receptacle de coeur) attend derriere, comme celle des bombes
+        assert!(!w.normal_set_aside(id("sword"), pid("mirror_shield")) && w.normal_set_aside(id("sword"), pid("heart_container")));
+        let mut got: Vec<u16> = w.evolution_choices_all().into_iter().map(|e| e.1).collect();
+        got.sort();
+        let mut want = vec![id("master_sword"), id("powder_keg")];
+        want.sort();
+        assert_eq!(got, want);
+        // bombes fusionnees en Super bombe avant l'arrivee de l'epee : l'epee voit bien son bouclier pris
+        let mut w = fresh();
+        w.add_weapon(id("bombs"));
+        max(&mut w, Offer::UpgradeWeapon(id("bombs")));
+        w.apply_offer(Offer::NewPassive(pid("mirror_shield")));
+        max(&mut w, Offer::UpgradePassive(pid("mirror_shield")));
+        assert_eq!(w.open_chest(true).evolution, Some((id("bombs"), id("super_bomb"))));
+        w.add_weapon(id("sword"));
+        assert!(!w.partner_free(pid("mirror_shield")) && !w.normal_set_aside(id("sword"), pid("heart_container")), "l'Epee de combat reste possible");
     }
 
     #[test]

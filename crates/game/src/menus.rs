@@ -417,6 +417,10 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             let (mut evo, mut rivals, mut note) = (Vec::new(), Vec::new(), String::new());
             for pid in world.recipes_of(id).iter().filter_map(|e| c.passive_index(&e.passive)) {
                 let pmax = c.passives[pid as usize].max_level();
+                // 1.4.2 : fusion ultime encore possible : l'objet de la fusion normale, pris ou garde, n'est pas montre
+                if world.normal_set_aside(id, pid) {
+                    continue;
+                }
                 if !world.partner_free(pid) {
                     // deja pris par une autre fusion
                     note = lang.get("ui.fusion_taken").to_string();
@@ -471,6 +475,8 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 .iter()
                 .enumerate()
                 .filter(|(k, _)| world.partner_free(id) && world.recipes_of(*k as u16).iter().any(|e| &e.passive == pid))
+                // 1.4.2 : arme possedee qui ira a sa fusion ultime : cet objet n'est pas pour elle
+                .filter(|(k, _)| world.weapon_level(*k as u16).is_none() || !world.normal_set_aside(*k as u16, id))
                 .map(|(k, w)| {
                     // arme pas encore debloquee (boss intermediaire) : le joueur ne peut pas l'avoir
                     if world.locked_weapons.contains(&(k as u16)) {
@@ -1822,6 +1828,8 @@ fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, world: &
         .flat_map(|w| {
             world.recipes_of(w.id).into_iter().filter_map(move |e| Some((w.id, c.passive_index(&e.passive)?, c.weapon_index(&e.into)?)))
         })
+        // 1.4.2 : fusion normale mise de cote pour l'ultime de la meme arme : pas montree
+        .filter(|&(id, pid, _)| !world.normal_set_aside(id, pid))
         .collect();
     if cards.is_empty() {
         return None;
