@@ -1249,6 +1249,18 @@ impl Game {
                     State::Playing
                 }
             }
+            // 1.4.2 : essai de bout en bout : le defi du jour du serveur (ASTP_DAILY : reponse de /api/daily),
+            // joue par --demo --replay-out puis envoye comme une vraie partie
+            Some("daily_json") => {
+                let d: Option<online::Daily> = std::env::var("ASTP_DAILY").ok().and_then(|j| serde_json::from_str(&j).ok());
+                match d {
+                    Some(d) if g.start_daily(ctx, &d) => std::mem::replace(&mut g.state, State::Playing),
+                    _ => {
+                        log::error!("ASTP_DAILY : defi illisible ou inconnu de ce jeu");
+                        State::Playing
+                    }
+                }
+            }
             // resume du defi du jour (trois Sceaux, reliques de la graine 7), tout affiche
             Some("daily_intro") => {
                 let mut rules = Profile::new();
@@ -1302,7 +1314,8 @@ impl Game {
             g.menu_t = if g.opts.menu.is_some() { 1.0 } else { 0.0 };
             let id = g.menu_music();
             g.play_music(ctx, &id, 0.5);
-        } else {
+        } else if g.daily.is_none() {
+            // defi du jour d'essai : deja lance par `start_daily` (un second `apply_mods` decalerait le hasard du replay)
             g.start_music(ctx);
             g.run_open = true;
             g.apply_mods();
@@ -3111,7 +3124,9 @@ impl Game {
                         sim::npc::NpcKind::Merchant => ("", GOLD),
                         sim::npc::NpcKind::Witch => {
                             // potions tirees a l'arrivee : les memes jusqu'a son depart
-                            let d = self.meta.difficulty(&self.profile).map(|d| d.rupees).unwrap_or(1.0);
+                            // 1.4.2 : difficulte de la partie (defi du jour : celle du jour ; replay : la sienne), pas celle du profil
+                            let k = self.watch.as_ref().and_then(|w| w.rep.difficulty).unwrap_or(self.rules().difficulty);
+                            let d = self.meta.difficulties.get(k).map_or(1.0, |d| d.rupees);
                             self.witch_visits += 1;
                             let mut rng = Rng::new(self.opts.seed ^ 0x7c3e_5a11 ^ self.witch_visits.wrapping_mul(0x9E37_79B9_7F4A_7C15));
                             self.witch_offer = crate::witch::roll(&mut rng, self.world.map.power, d, self.world.time);
@@ -6075,7 +6090,8 @@ impl Game {
                     sel = if nav.left { sel + n - 1 } else { sel + 1 } % n;
                     held = 0.0;
                 }
-                if !(nav.confirm || nav.click) {
+                // essai des replays (--demo) : le resume se ferme seul
+                if !(nav.confirm || nav.click || (self.opts.demo && t > 1.0)) {
                     State::DailyIntro { t, sel, held }
                 } else if t < daily_intro::SHOWN {
                     // premier appui : tout s'affiche d'un coup
