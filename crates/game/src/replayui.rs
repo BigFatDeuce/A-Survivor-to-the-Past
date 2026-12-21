@@ -72,10 +72,11 @@ pub fn input(nav: &NavIn, view: Vec2, pause_key: bool, w: &mut Player) -> Action
         return Action::Quit;
     }
     let before = (w.speed, w.paused, w.seek);
-    if nav.tab_prev || click == Some(3) {
+    // 1.4.2 : L2 / R2 (Page prec. / suiv.) seulement : Q / E et L / R zooment
+    if nav.jump_back || click == Some(3) {
         w.jump(-JUMP);
     }
-    if nav.tab_next || click == Some(4) {
+    if nav.jump_fwd || click == Some(4) {
         w.jump(JUMP);
     }
     let (bp, bs) = bar(&b);
@@ -232,15 +233,17 @@ mod tests {
         input(&at(4), view, false, &mut w);
         assert_eq!(w.seek, Some(1800));
         input(&key(|n| n.tab_next = true), view, false, &mut w);
+        assert_eq!(w.seek, Some(1800), "1.4.2 : Q / E et L / R zooment, sans avancer");
+        input(&key(|n| n.jump_fwd = true), view, false, &mut w);
         assert_eq!(w.seek, Some(3600));
-        input(&key(|n| n.tab_next = true), view, false, &mut w);
-        input(&key(|n| n.tab_next = true), view, false, &mut w);
+        input(&key(|n| n.jump_fwd = true), view, false, &mut w);
+        input(&key(|n| n.jump_fwd = true), view, false, &mut w);
         assert_eq!(w.seek, Some(6000));
         w.tick = 3000;
         w.seek = None;
         input(&at(3), view, false, &mut w);
         assert_eq!(w.seek, Some(1200));
-        input(&key(|n| n.tab_prev = true), view, false, &mut w);
+        input(&key(|n| n.jump_back = true), view, false, &mut w);
         assert_eq!(w.seek, Some(0), "borne au debut");
         let (bp, bs) = bar(&b);
         input(&NavIn { click: true, mouse: bp + Vec2::new(bs.x * 0.25, 2.0), ..NavIn::default() }, view, false, &mut w);

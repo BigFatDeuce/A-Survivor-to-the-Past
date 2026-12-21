@@ -596,6 +596,27 @@ test("1.3.0 : place du joueur hors de la liste (me=)", async () => {
   assert.equal((await (await withMe(res(), "scores", "holy c", async () => null)).json()).me, undefined);
 });
 
+// 1.4.2 : Hall of Fame : Legendes (solo) et coop (2 a 4 joueurs) a part ; `legends` garde les deux pour la 1.4.1
+test("legendes : listes solo et coop separees, liste commune gardee", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.4.1", STAGES: "hyrule_field" };
+  const add = (name, players, score) =>
+    DB.raw
+      .prepare(
+        `INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, players, verified)
+         VALUES ('hyrule_field', '1.4.1', ?, ?, 600, 1, 1, 1, 1, 'link', 0, 1, '', 1, ?, 1)`
+      )
+      .run(name, score, players);
+  add("Solo", 1, 100);
+  add("Ana + Bob", 2, 300);
+  add("Ana + Bob + Cid", 3, 200);
+  const r = await (await worker.fetch(new Request("http://x/api/legends"), env)).json();
+  assert.deepEqual(r.solo.map((e) => [e.name, e.gold]), [["Solo", 1]]);
+  assert.deepEqual(r.coop.map((e) => [e.name, e.gold]), [["Ana", 2], ["Bob", 2], ["Cid", 1]]);
+  assert.equal(r.legends.length, 4);
+});
+
 // 1.3.2 : records marques a l'envoi (lecture de quelques lignes) ; menage dans la tache quotidienne
 test("records du monde : marques a l'envoi, menage quotidien", async () => {
   globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };

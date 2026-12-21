@@ -184,7 +184,7 @@ impl Game {
             .collect();
         let me = Some(online::Medal { rank: 99_999, name: self.profile.name.clone(), ..medals[0].clone() });
         self.online.medals.set(NetStatus::Done(online::Medals { medals: medals.clone(), me: me.clone() }));
-        self.online.legends.set(NetStatus::Done(online::Legends { legends: medals, me }));
+        self.online.legends.set(NetStatus::Done(online::Legends { solo: medals.clone(), solo_me: me.clone(), coop: medals, coop_me: me }));
         // 1.3.3 : historique des podiums : 7 jours (le plus ancien : « il y a 7 jours »), stages differents
         let today = crate::profile::today();
         let days = (1..=7u32)

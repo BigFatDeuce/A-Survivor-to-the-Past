@@ -462,7 +462,8 @@ pub fn draw_grid(list: &mut DrawList, ctx: &Ctx, cards: &[Card], sel: usize, top
         text(list, main, &name, Vec2::new(x, p.y + 2.0), 1.0, if on { GOLD } else { WHITE }, Align::Left);
         let (lx, lw) = (p.x + bw + 8.0, s.x - bw - 14.0);
         if let Some(n) = &c.note {
-            text(list, main, n, Vec2::new(lx, p.y + 18.0), 1.0, DIMMED, Align::Left);
+            // 1.4.2 : texte court (« Aucun score ») ; coupe s'il depasse encore de la carte
+            text(list, main, &clip(main, n, lw), Vec2::new(lx, p.y + 18.0), 1.0, DIMMED, Align::Left);
         }
         for (j, e) in c.top.iter().enumerate() {
             place_line(list, ctx, e, Vec2::new(lx, p.y + 17.0 + 14.0 * j as f32), lw, false);

@@ -5,7 +5,7 @@ use sim::defs::Content;
 use crate::hub::{Row, LOST, PUBLISHED, WON};
 use crate::hud::GOLD;
 use crate::lang::Lang;
-use crate::online::{Board, Daily, Entry, History, Legends, Medals, Status};
+use crate::online::{Board, Daily, Entry, History, Legends, Medal, Medals, Status};
 use crate::profile::{Profile, ScoreRecord};
 use crate::stages::{fmt_time, stage_name};
 use engine::assets::{AnimId, Atlas};
@@ -187,7 +187,7 @@ pub struct View<'a> {
     pub medals: &'a Status<Medals>,
     /// 1.3.0 : Legendes d'Hyrule, montrees a la place du palmares du defi quand `legends_on`.
     pub legends: &'a Status<Legends>,
-    /// Cases par ligne de la liste (`hub::set_cols`) : 2, le Hall of Fame coupe en deux.
+    /// Cases par ligne de la liste (`hub::set_cols`) : 3, le Hall of Fame en colonnes (1.4.2).
     pub cols: usize,
     /// 1.3.3 : podiums des derniers defis du jour, et le numero du jour en cours (jours ecoules).
     pub history: &'a Status<History>,
@@ -304,9 +304,9 @@ pub fn world_cards(v: &View, ids: &[String], bosses: &[Vec<(AnimId, engine::Vec2
                             .collect(),
                         None,
                     ),
-                    _ => (Vec::new(), Some(l.get("ui.no_scores_world").to_string())),
+                    _ => (Vec::new(), Some(l.get("ui.no_scores_card").to_string())),
                 },
-                Status::Failed(_) => (Vec::new(), Some(l.get("ui.online_failed").to_string())),
+                Status::Failed(_) => (Vec::new(), Some(l.get("ui.offline_card").to_string())),
                 _ => (Vec::new(), Some(l.get("ui.loading").to_string())),
             };
             crate::worldboard::Card { name: stage_name(l, id), boss: bosses.get(k).cloned().unwrap_or_default(), top, note }
@@ -422,8 +422,9 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     (rows, details)
 }
 
-/// 1.4.1 : Hall of Fame : medailles du Defi du jour a gauche, Legendes d'Hyrule a droite (deux cases par
-/// ligne ; une seule colonne : l'une apres l'autre). Chaque liste commence par son titre.
+/// 1.4.1 : Hall of Fame : medailles du Defi du jour a gauche, Legendes d'Hyrule (solo) au centre ; 1.4.2 :
+/// Chevaliers d'Hyrule (coop a 2, 3 ou 4) a droite (trois cases par ligne ; une seule colonne : l'une apres
+/// l'autre). Chaque liste commence par son titre.
 fn hall_rows(v: &View) -> (Vec<Row>, Vec<String>) {
     let l = v.lang;
     let side = |status: &Status<Medals>, title: &str, about: &str, none: &str, detail: &str| -> Vec<(Row, String)> {
@@ -456,23 +457,31 @@ fn hall_rows(v: &View) -> (Vec<Row>, Vec<String>) {
         }
         out
     };
-    // Legendes : meme forme que le palmares (liste `legends`)
-    let legends: Status<Medals> = match v.legends {
-        Status::Done(g) => Status::Done(Medals { medals: g.legends.clone(), me: g.me.clone() }),
-        Status::Failed(e) => Status::Failed(e.clone()),
-        Status::Busy => Status::Busy,
-        Status::Idle => Status::Idle,
+    // Legendes et Chevaliers : meme forme que le palmares (listes `solo` et `coop`)
+    let pick = |f: fn(&Legends) -> (Vec<Medal>, Option<Medal>)| -> Status<Medals> {
+        match v.legends {
+            Status::Done(g) => {
+                let (medals, me) = f(g);
+                Status::Done(Medals { medals, me })
+            }
+            Status::Failed(e) => Status::Failed(e.clone()),
+            Status::Busy => Status::Busy,
+            Status::Idle => Status::Idle,
+        }
     };
-    let left = side(v.medals, "ui.daily", "ui.scores_about_medals", "ui.medals_none", "ui.medals_detail");
-    let right = side(&legends, "ui.legends", "ui.legends_about", "ui.legends_none", "ui.legends_detail");
-    if v.cols < 2 {
-        return left.into_iter().chain(right).unzip();
+    let solo = pick(|g| (g.solo.clone(), g.solo_me.clone()));
+    let coop = pick(|g| (g.coop.clone(), g.coop_me.clone()));
+    let cols = [
+        side(v.medals, "ui.daily", "ui.scores_about_medals", "ui.medals_none", "ui.medals_detail"),
+        side(&solo, "ui.legends", "ui.legends_about", "ui.legends_none", "ui.legends_detail"),
+        side(&coop, "ui.coop_legends", "ui.coop_legends_about", "ui.coop_legends_none", "ui.legends_detail"),
+    ];
+    if v.cols < 3 {
+        return cols.into_iter().flatten().unzip();
     }
-    let blank = || (Row::default(), String::new());
-    let n = left.len().max(right.len());
-    let mut l_it = left.into_iter();
-    let mut r_it = right.into_iter();
-    (0..n).flat_map(|_| [l_it.next().unwrap_or_else(blank), r_it.next().unwrap_or_else(blank)]).unzip()
+    let n = cols.iter().map(|c| c.len()).max().unwrap_or(0);
+    let mut its = cols.map(|c| c.into_iter());
+    (0..n).flat_map(|_| its.iter_mut().map(|it| it.next().unwrap_or_default()).collect::<Vec<_>>()).unzip()
 }
 
 /// Onglet Defi du jour : la ligne qui lance la partie (personnage et stage du jour, regles en detail),

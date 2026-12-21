@@ -1230,9 +1230,11 @@ impl Game {
             // 1.3.0 : Legendes d'essai, le joueur classe 140e (hors de la liste) : sa ligne en tete
             Some("legends_me") => {
                 let medal = |rank: u32, name: &str, gold| online::Medal { rank, name: name.into(), gold, silver: 1, bronze: 2, played: 0, title: 0 };
-                let legends = (1..=8u32).map(|k| medal(k, &format!("Hylia{k}"), 20 - k)).collect();
+                let legends: Vec<_> = (1..=8u32).map(|k| medal(k, &format!("Hylia{k}"), 20 - k)).collect();
+                let coop: Vec<_> = (1..=5u32).map(|k| medal(k, &format!("Knight{k}"), 9 - k)).collect();
                 let me = Some(medal(140, &g.profile.name, 0));
-                g.online.legends.set(online::Status::Done(online::Legends { legends, me }));
+                let l = online::Legends { solo: legends, solo_me: me, coop, coop_me: None };
+                g.online.legends.set(online::Status::Done(l));
                 State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 }
             }
             // depart reel d'un defi du jour d'essai : arrivee du heros, puis le resume qui s'ouvre (1.3.0)
@@ -3572,8 +3574,8 @@ impl Game {
         }
         match self.state {
             State::Records { tab, .. } if tab <= records::TAB_GALLERY => 3,
-            // 1.4.1 : Hall of Fame coupe en deux (Defi du jour, Legendes d'Hyrule)
-            State::Scores { tab: scores::MEDALS, .. } => 2,
+            // 1.4.1 : Hall of Fame en colonnes ; 1.4.2 : trois (Defi du jour, Legendes d'Hyrule, Chevaliers d'Hyrule)
+            State::Scores { tab: scores::MEDALS, .. } => 3,
             State::Shop { tab, .. } if shop::SHOP.contains(&tab) => 2,
             _ => 1,
         }

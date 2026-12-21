@@ -51,6 +51,9 @@ pub struct NavIn {
     /// Onglet precedent / suivant (gachettes, Q / E).
     pub tab_prev: bool,
     pub tab_next: bool,
+    /// 1.4.2 : replays : recule / avance (L2 / R2, Page prec. / suiv. ; pas les touches du zoom).
+    pub jump_back: bool,
+    pub jump_fwd: bool,
     /// Couleur suivante du personnage (R, Y).
     pub skin: bool,
     /// Recherche (F, X).
@@ -168,6 +171,8 @@ impl Nav {
             digit: digits.iter().position(|&k| i.key_pressed(k)),
             tab_prev: i.action_pressed(b, "tab_prev"),
             tab_next: i.action_pressed(b, "tab_next"),
+            jump_back: i.action_pressed(b, "replay_back"),
+            jump_fwd: i.action_pressed(b, "replay_fwd"),
             skin: i.action_pressed(b, "skin"),
             search: i.action_pressed(b, "search"),
             unowned: i.action_pressed(b, "unowned"),

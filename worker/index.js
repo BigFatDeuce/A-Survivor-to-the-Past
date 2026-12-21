@@ -559,30 +559,42 @@ export function tallyLegends(rows, titles = new Map()) {
 }
 
 /// Top 500 des Legendes ; 1.3.0 : `me` hors du top, cherche dans la liste entiere (gardee en cache 5 min).
+/// 1.4.2 : en plus, les listes solo (`solo`, `solo_me`) et coop a 2, 3 ou 4 (`coop`, `coop_me`) ; `legends`
+/// (solo et coop ensemble) reste pour les jeux 1.4.1.
 async function legends(env, me) {
-  const all = await (await legendsAll(env)).json();
-  const mine = me && all.findIndex((e) => inTeam(e.name, me)) >= 500 ? all.find((e) => inTeam(e.name, me)) : undefined;
-  return json({ ok: true, legends: all.slice(0, 500), me: mine }, 200, { "Cache-Control": mine ? "no-store" : "public, max-age=300" });
+  const lists = await (await legendsAll(env)).json();
+  const out = { ok: true };
+  let own = false;
+  for (const [field, meField, all] of [["legends", "me", lists.all], ["solo", "solo_me", lists.solo], ["coop", "coop_me", lists.coop]]) {
+    const mine = me && all.findIndex((e) => inTeam(e.name, me)) >= 500 ? all.find((e) => inTeam(e.name, me)) : undefined;
+    out[field] = all.slice(0, 500);
+    out[meField] = mine;
+    own ||= !!mine;
+  }
+  return json(out, 200, { "Cache-Control": own ? "no-store" : "public, max-age=300" });
 }
 
 async function legendsAll(env) {
   const cache = caches.default;
-  const key = new Request("https://legends.local/v2");
+  const key = new Request("https://legends.local/v3");
   const hit = await cache.match(key);
   if (hit) return hit;
   const known = stages(env);
   const rows = await env.DB.prepare(
-    `SELECT map, name, rk AS rank FROM (
-       SELECT map, name, ROW_NUMBER() OVER (PARTITION BY map, players ORDER BY score DESC, created ASC) AS rk FROM (
+    `SELECT map, players, name, rk AS rank FROM (
+       SELECT map, players, name, ROW_NUMBER() OVER (PARTITION BY map, players ORDER BY score DESC, created ASC) AS rk FROM (
          SELECT *, ROW_NUMBER() OVER (PARTITION BY map, players, lower(name) ORDER BY score DESC, created ASC) AS rn FROM scores WHERE COALESCE(verified, 1) = 1
        ) WHERE rn = 1
      ) WHERE rk <= 3`
   ).all();
   const titles = await env.DB.prepare("SELECT name, title FROM titles").all();
-  const list = tallyLegends(
-    rows.results.filter((r) => !known.length || known.includes(r.map)),
-    new Map(titles.results.map((t) => [t.name, t.title]))
-  );
+  const kept = rows.results.filter((r) => !known.length || known.includes(r.map));
+  const names = new Map(titles.results.map((t) => [t.name, t.title]));
+  const list = {
+    all: tallyLegends(kept, names),
+    solo: tallyLegends(kept.filter((r) => r.players === 1), names),
+    coop: tallyLegends(kept.filter((r) => r.players > 1), names),
+  };
   const res = json(list, 200, { "Cache-Control": "public, max-age=300" });
   await cache.put(key, res.clone());
   return res;

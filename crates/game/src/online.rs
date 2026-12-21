@@ -294,12 +294,18 @@ pub struct History {
 }
 
 /// 1.3.0 : Legendes d'Hyrule : medailles du top 3 de chaque classement du monde (stage x solo / coop).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct Legends {
+    /// 1.4.2 : solo seulement (Legendes d'Hyrule) et coop a 2, 3 ou 4 (Chevaliers d'Hyrule) ; la liste commune
+    /// `legends` / `me` du serveur (jeux 1.4.1) n'est plus lue
     #[serde(default)]
-    pub legends: Vec<Medal>,
+    pub solo: Vec<Medal>,
     #[serde(default)]
-    pub me: Option<Medal>,
+    pub solo_me: Option<Medal>,
+    #[serde(default)]
+    pub coop: Vec<Medal>,
+    #[serde(default)]
+    pub coop_me: Option<Medal>,
 }
 
 /// Reponse a une partie du defi : place du jour, et la cle de joueur creee au premier envoi.

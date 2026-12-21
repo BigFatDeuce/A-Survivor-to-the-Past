@@ -34,5 +34,9 @@
         // tranche gauche (L) eloigne
         "zoom":        [Key(KeyE), Pad(RightTrigger)],
         "zoom_out":    [Key(KeyQ), Pad(LeftTrigger)],
+        // 1.4.2 : replays : recule / avance de quelques secondes : gachettes (L2 / R2) ou Page prec. / suiv.
+        // (Q / E et L / R ne font plus que le zoom)
+        "replay_back": [Key(PageUp), Pad(LeftTrigger2)],
+        "replay_fwd":  [Key(PageDown), Pad(RightTrigger2)],
     },
 )
