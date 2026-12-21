@@ -203,7 +203,8 @@ enum State {
     /// Saisie d'un nom (nouveau joueur, renommage, code de salle ou de liaison).
     NameEntry { purpose: NamePurpose, text: String, sel: usize },
     /// Choix du portrait ; `setup` : creation du profil au premier lancement (rien d'enregistre avant).
-    Avatars { sel: usize, setup: bool },
+    /// `from_title` (1.4.2) : ouvert depuis le portrait de l'ecran titre, on y revient.
+    Avatars { sel: usize, setup: bool, from_title: bool },
     /// Galerie (salle dans `Game::gallery`) ; `wing` : ligne de l'onglet au retour ; `from_title` : ouverte
     /// depuis l'ecran titre (retour au titre).
     Gallery { wing: usize, from_title: bool },
@@ -823,7 +824,9 @@ impl Game {
         g.state = match g.opts.menu.as_deref() {
             None if first_run => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
             Some("setup") => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
-            Some("avatars") => State::Avatars { sel: g.profile.avatar, setup: false },
+            // 1.4.2 : curseur sur le portrait de l'ecran titre
+            Some("title_avatar") => State::Title { sel: title::AVATAR },
+            Some("avatars") => State::Avatars { sel: g.profile.avatar, setup: false, from_title: false },
             // essais avec --demo : --menu coop_auto cree une salle, coop_auto_<CODE> la rejoint (pret d'office)
             Some(m) if m.starts_with("coop_auto") => {
                 let room = m.strip_prefix("coop_auto_").unwrap_or("new").to_owned();
@@ -4284,12 +4287,16 @@ impl Game {
     }
 
     /// Choix du portrait : A l'enregistre (creation du profil : le profil n'existe qu'a partir de la).
-    fn update_avatars(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, setup: bool) -> State {
+    fn update_avatars(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, setup: bool, from_title: bool) -> State {
         match players::avatar_input(nav, ctx.view, &mut sel) {
             players::AvatarAction::Moved => self.sfx(ctx, "cursor"),
             players::AvatarAction::Back if setup => {
                 self.sfx(ctx, "confirm");
                 return State::NameEntry { purpose: NamePurpose::Setup, text: self.profile.name.clone(), sel: players::DONE };
+            }
+            players::AvatarAction::Back if from_title => {
+                self.sfx(ctx, "confirm");
+                return State::Title { sel: title::AVATAR };
             }
             players::AvatarAction::Back => {
                 self.sfx(ctx, "confirm");
@@ -4307,11 +4314,14 @@ impl Game {
                     return State::Title { sel: 0 };
                 }
                 self.sfx(ctx, "equip");
+                if from_title {
+                    return State::Title { sel: title::AVATAR };
+                }
                 return State::Players { sel: self.profile.slot, armed: false };
             }
             players::AvatarAction::None => {}
         }
-        State::Avatars { sel, setup }
+        State::Avatars { sel, setup, from_title }
     }
 
     /// Affiche seulement les resultats : personnages de toutes les pages, articles de l'onglet (un onglet sans
@@ -4377,12 +4387,12 @@ impl Game {
                 self.profile.save(&root);
                 self.slots = profiles::all_slots(&root);
                 self.sfx(ctx, "equip");
-                State::Avatars { sel: self.profile.avatar, setup: false }
+                State::Avatars { sel: self.profile.avatar, setup: false, from_title: false }
             }
             NamePurpose::Setup => {
                 self.profile.name = name;
                 self.sfx(ctx, "confirm");
-                State::Avatars { sel: self.profile.avatar, setup: true }
+                State::Avatars { sel: self.profile.avatar, setup: true, from_title: false }
             }
             NamePurpose::Room => {
                 self.sfx(ctx, "confirm");
@@ -5778,7 +5788,8 @@ impl Game {
                     }
                     rows.len()
                 };
-                let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, self.title_panel, shown);
+                let avatar = title::avatar_rect(view, ctx.atlas.font("main"), items.len());
+                let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, avatar, self.title_panel, shown);
                 // fleches sur un onglet : il s'ouvre ; un survol (souris, doigt pose) ne change rien : sinon l'appui
                 // qui suit voyait son onglet deja ouvert et repliait le panneau (deux appuis au tactile, 1.3.0)
                 let arrows = nav.up || nav.down || nav.left || nav.right;
@@ -5797,6 +5808,11 @@ impl Game {
                 }
                 let n_items = items.len();
                 match pick.map(|k| items.get(k).map(|i| i.0)) {
+                    // 1.4.2 : portrait du joueur : son choix, retour ici ensuite
+                    Some(None) if pick == Some(title::AVATAR) => {
+                        self.sfx(ctx, "confirm");
+                        State::Avatars { sel: self.profile.avatar, setup: false, from_title: true }
+                    }
                     Some(None) if pick == Some(n_items) => {
                         self.sfx(ctx, "confirm");
                         State::Changelog { scroll: 0 }
@@ -6209,7 +6225,7 @@ impl Game {
             State::Records { tab, sel, armed } => self.update_records(ctx, nav, tab, sel, armed),
             State::Players { sel, armed } => self.update_players(ctx, nav, sel, armed),
             State::NameEntry { purpose, text, sel } => self.update_name(ctx, nav, purpose, text, sel),
-            State::Avatars { sel, setup } => self.update_avatars(ctx, nav, sel, setup),
+            State::Avatars { sel, setup, from_title } => self.update_avatars(ctx, nav, sel, setup, from_title),
             State::Gallery { wing, from_title } => self.update_gallery(ctx, nav, wing, from_title, dt),
             State::Coop { sel } => self.update_coop_menu(ctx, nav, sel),
             State::Lobby { sel } => self.update_lobby(ctx, nav, sel),

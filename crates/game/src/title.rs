@@ -423,6 +423,26 @@ pub fn draw_backdrop(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, t: f32) {
     draw_scene(list, ctx, v, &layout(ctx.view, 4), t);
 }
 
+/// 1.4.2 : choix « portrait du joueur » de l'ecran titre (au-dessus de la premiere entree) : ouvre le choix du portrait.
+pub const AVATAR: usize = 1000;
+
+/// Cadre du portrait du joueur, a droite du nom du jeu ; `n` : nombre d'entrees du menu.
+pub fn avatar_rect(view: Vec2, font: &assetkit::meta::Font, n: usize) -> (Vec2, Vec2) {
+    let l = layout(view, n);
+    let ts = if l.big { 3.0 } else { 2.0 };
+    let lh = font.line_height as f32 * ts;
+    let tw = font.measure("to the Past") as f32 * ts;
+    let (p0, _) = l.items[0];
+    let (_, sn) = *l.items.last().unwrap();
+    let right = p0.x - 10.0 + sn.x + 20.0;
+    // 1.3.3 : centre sur les deux lignes du nom et entre la fin du nom et le bord droit du cadre du menu
+    let ph: f32 = if l.big { 66.0 } else { 44.0 };
+    let side = crate::players::avatar_px(ph) + Vec2::splat(4.0);
+    let name_end = l.left + 10.0 * ts + tw;
+    let cx = ((name_end + right) * 0.5).min(right - side.x * 0.5).max(name_end + 6.0 + side.x * 0.5);
+    (Vec2::new(cx - side.x * 0.5, l.title_y + lh - side.y * 0.5 + 2.0).round(), side)
+}
+
 /// `items` : entrees et libelles deja traduits.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_title(
@@ -446,24 +466,23 @@ pub fn draw_title(
     let ts = if l.big { 3.0 } else { 2.0 };
     let lh = main.line_height as f32 * ts;
     text(list, main, "A Survivor", Vec2::new(l.left, l.title_y), ts, GOLD, Align::Left);
-    let tw = text(list, main, "to the Past", Vec2::new(l.left + 10.0 * ts, l.title_y + lh), ts, GOLD, Align::Left);
+    text(list, main, "to the Past", Vec2::new(l.left + 10.0 * ts, l.title_y + lh), ts, GOLD, Align::Left);
     // cadre du menu facon ALttP
     let (p0, _) = l.items[0];
     let (pn, sn) = *l.items.last().unwrap();
     let box_pos = p0 - Vec2::new(10.0, 8.0);
     let box_size = Vec2::new(sn.x + 20.0, pn.y + sn.y - p0.y + 16.0);
     list.rect(white, box_pos, box_size, with_alpha(BACK, 0.82));
-    // 1.3.3 : portrait du joueur a droite du nom du jeu (avant : une miniature sur la ligne Joueur), centre
-    // sur les deux lignes du nom et entre la fin du nom et le bord droit du cadre du menu
+    // 1.3.3 : portrait du joueur a droite du nom du jeu ; 1.4.2 : le curseur s'y pose (choix du portrait)
     let ph: f32 = if l.big { 66.0 } else { 44.0 };
-    let side = crate::players::avatar_px(ph) + Vec2::splat(4.0);
-    let name_end = l.left + 10.0 * ts + tw;
-    let right = box_pos.x + box_size.x;
-    let cx = ((name_end + right) * 0.5).min(right - side.x * 0.5).max(name_end + 6.0 + side.x * 0.5);
-    let pp = Vec2::new(cx - side.x * 0.5, l.title_y + lh - side.y * 0.5 + 2.0).round();
+    let (pp, side) = avatar_rect(view, main, items.len());
     list.rect(white, pp, side, with_alpha(BACK, 0.95));
     crate::players::draw_avatar(list, &ctx.atlas, avatar, pp + side * 0.5, ph, t, WHITE);
     frame_rect(list, white, pp, side, with_alpha(GOLD, 0.9));
+    list.probe_panel(pp, side, "portrait du joueur");
+    if sel == AVATAR {
+        crate::hub::focus_frame(list, ctx, pp, side);
+    }
     frame_rect(list, white, box_pos + Vec2::splat(2.0), box_size - Vec2::splat(4.0), with_alpha(GOLD, 0.8));
     let is = if l.big { 2.0 } else { 1.0 };
     for (k, (item, label)) in items.iter().enumerate() {
@@ -523,7 +542,7 @@ pub fn draw_title(
     list.probe_panel(bp, bs, "bouton nouveautes");
     text(list, main, label, Vec2::new(bp.x + bs.x * 0.5, crate::hud::mid_y(main, bp.y, bs.y, 1.0) - 1.0), 1.0, if on { GOLD } else { SOFT }, Align::Center);
     if let Some((pl, pv)) = panel.and_then(|pv| Some((panel_layout(view, pv.rows.len())?, pv))) {
-        draw_panel(list, ctx, white, &pl, pv, sel.checked_sub(items.len() + 1));
+        draw_panel(list, ctx, white, &pl, pv, sel.checked_sub(items.len() + 1).filter(|_| sel != AVATAR));
     }
     // ouverture en fondu
     if t < 0.6 {
@@ -598,7 +617,8 @@ pub fn draw_note(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, 
 /// panneau (`tab` : celui affiche), puis ses `rows` lignes (1.2.2). Haut / bas : menu et bouton, ou onglet et
 /// lignes ; droite : vers les onglets ; gauche : retour au menu. Souris : survol et clic partout.
 #[allow(clippy::too_many_arguments)]
-pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (Vec2, Vec2), tab: usize, rows: usize) -> (Option<usize>, bool) {
+/// 1.4.2 : `AVATAR` : le portrait (`avatar` : son cadre), au-dessus de la premiere entree (haut depuis elle).
+pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (Vec2, Vec2), avatar: (Vec2, Vec2), tab: usize, rows: usize) -> (Option<usize>, bool) {
     let mut rects = layout(view, n).items;
     rects.push(button);
     let panel = panel_layout(view, rows);
@@ -606,6 +626,29 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (
     if let Some(p) = &panel {
         rects.extend(p.tabs);
         rects.extend((0..rows).map(|i| panel_row(p, i)));
+    }
+    let before = *sel;
+    let inside = |(p, s): (Vec2, Vec2), m: Vec2| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y;
+    if *sel == AVATAR {
+        // portrait : bas vers la premiere entree, haut vers le bouton Nouveautes (la boucle du menu)
+        if nav.down {
+            *sel = 0;
+        } else if nav.up {
+            *sel = n;
+        }
+    } else if (nav.up && *sel == 0) || (nav.down && *sel == n) {
+        *sel = AVATAR;
+    }
+    if *sel != before || before == AVATAR {
+        let mut moved = *sel != before;
+        if let Some(m) = nav.hover {
+            if let Some(k) = rects.iter().position(|&r| inside(r, m)) {
+                moved |= *sel != k;
+                *sel = k;
+            }
+        }
+        let pick = if nav.click { rects.iter().position(|&r| inside(r, nav.mouse)).or(inside(avatar, nav.mouse).then_some(AVATAR)) } else { None };
+        return (pick.or((nav.confirm && *sel == AVATAR).then_some(AVATAR)), moved);
     }
     *sel = (*sel).min(rects.len() - 1);
     let before = *sel;
@@ -640,13 +683,13 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (
     let mut moved = *sel != before;
     let mut pick = None;
     if let Some(m) = nav.hover {
-        if let Some(k) = rects.iter().position(|&(p, s)| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y) {
+        if let Some(k) = rects.iter().position(|&r| inside(r, m)).or(inside(avatar, m).then_some(AVATAR)) {
             moved |= *sel != k;
             *sel = k;
         }
     }
     if nav.click {
-        pick = rects.iter().position(|&(p, s)| nav.mouse.x >= p.x && nav.mouse.y >= p.y && nav.mouse.x < p.x + s.x && nav.mouse.y < p.y + s.y);
+        pick = rects.iter().position(|&r| inside(r, nav.mouse)).or(inside(avatar, nav.mouse).then_some(AVATAR));
     }
     (pick.or(nav.confirm.then_some(*sel)), moved)
 }
@@ -785,7 +828,17 @@ mod tests {
                     rects.extend(p.tabs);
                     rects.extend((0..rows.min(PANEL_ROWS)).map(|i| panel_row(&p, i)));
                 }
-                crate::menus::pad_touch::check("titre", &rects, |nav, sel| input_title(nav, view, n, sel, button, 0, rows).0);
+                // 1.4.2 : le portrait (AVATAR) en dernier rectangle de l'essai
+                let avatar = (Vec2::new(view.x * 0.5, 6.0), Vec2::new(40.0, 40.0));
+                rects.push(avatar);
+                let last = rects.len() - 1;
+                let to = |k: usize| if k == AVATAR { last } else { k };
+                crate::menus::pad_touch::check("titre", &rects, |nav, sel| {
+                    let mut s = if *sel == last { AVATAR } else { *sel };
+                    let pick = input_title(nav, view, n, &mut s, button, avatar, 0, rows).0;
+                    *sel = to(s);
+                    pick.map(to)
+                });
             }
         }
     }
@@ -810,20 +863,43 @@ mod tests {
                     if sel <= n {
                         break;
                     }
-                    input_title(&press(|k| k.down = true), view, n, &mut sel, button, tab, rows);
+                    input_title(&press(|k| k.down = true), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), tab, rows);
                 }
                 assert_eq!(sel, n, "{rows} ligne(s), onglet {tab}");
             }
         }
         let mut sel = n + 3;
-        input_title(&press(|k| k.left = true), view, n, &mut sel, button, 0, 3);
+        input_title(&press(|k| k.left = true), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 0, 3);
         assert_eq!(sel, 0);
         let mut sel = 0;
-        input_title(&press(|k| k.right = true), view, n, &mut sel, button, 1, 3);
+        input_title(&press(|k| k.right = true), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 1, 3);
         assert_eq!(sel, n + 2);
         let mut sel = n + 3;
-        input_title(&press(|k| k.up = true), view, n, &mut sel, button, 1, 3);
+        input_title(&press(|k| k.up = true), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 1, 3);
         assert_eq!(sel, n + 2);
+    }
+
+    /// 1.4.2 : le portrait au-dessus de la premiere entree : haut l'atteint, A et le clic l'ouvrent.
+    #[test]
+    fn avatar_above_first_item() {
+        let view = Vec2::new(640.0, 360.0);
+        let (n, button, av) = (8, (Vec2::new(400.0, 330.0), Vec2::new(90.0, 20.0)), (Vec2::new(300.0, 20.0), Vec2::new(40.0, 40.0)));
+        let go = |f: &dyn Fn(&mut NavIn), sel: &mut usize| input_title(&press(f), view, n, sel, button, av, 0, 3);
+        let mut sel = 0;
+        assert_eq!(go(&|k| k.up = true, &mut sel), (None, true));
+        assert_eq!(sel, AVATAR);
+        assert_eq!(go(&|k| k.confirm = true, &mut sel).0, Some(AVATAR));
+        go(&|k| k.down = true, &mut sel);
+        assert_eq!(sel, 0);
+        let mut sel = AVATAR;
+        go(&|k| k.up = true, &mut sel);
+        assert_eq!(sel, n);
+        go(&|k| k.down = true, &mut sel);
+        assert_eq!(sel, AVATAR);
+        let at = Vec2::new(320.0, 40.0);
+        let mut sel = 3;
+        assert_eq!(go(&|k| (k.hover, k.click, k.mouse) = (Some(at), true, at), &mut sel), (Some(AVATAR), true));
+        assert_eq!(sel, AVATAR);
     }
 
     // 1.3.0 : tactile : le doigt pose (survol) puis leve (clic) sur un onglet donne un seul choix, cet onglet
@@ -835,9 +911,9 @@ mod tests {
         for (k, &(tp, ts)) in p.tabs.iter().enumerate() {
             let at = tp + ts * 0.5;
             let mut sel = 0;
-            let (pick, _) = input_title(&press(|i| i.hover = Some(at)), view, n, &mut sel, button, 1 - k, 3);
+            let (pick, _) = input_title(&press(|i| i.hover = Some(at)), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 1 - k, 3);
             assert_eq!((pick, sel), (None, n + 1 + k));
-            let (pick, _) = input_title(&press(|i| (i.hover, i.click, i.mouse) = (Some(at), true, at)), view, n, &mut sel, button, 1 - k, 3);
+            let (pick, _) = input_title(&press(|i| (i.hover, i.click, i.mouse) = (Some(at), true, at)), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 1 - k, 3);
             assert_eq!(pick, Some(n + 1 + k));
         }
     }

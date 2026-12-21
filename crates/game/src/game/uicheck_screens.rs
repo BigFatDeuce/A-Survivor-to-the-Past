@@ -355,7 +355,7 @@ impl Game {
                     screens.push((format!("galerie_{wing}"), State::Gallery { wing, from_title: false }));
                 }
                 for sel in [0, 9, players::AVATAR_COUNT - 1] {
-                    screens.push((format!("portraits_{sel}"), State::Avatars { sel, setup: true }));
+                    screens.push((format!("portraits_{sel}"), State::Avatars { sel, setup: true, from_title: false }));
                 }
                 for tab in 0..scores::TABS.len() {
                     screens.push((format!("classement_{tab}"), State::Scores { tab, sel: 1, stage: 0, players: 1 }));
