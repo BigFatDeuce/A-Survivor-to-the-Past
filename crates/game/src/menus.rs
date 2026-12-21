@@ -736,18 +736,22 @@ pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis,
     draw_cards(list, ctx, vis, lang, (lang.get("ui.evolution"), &sub, rgb(255, 160, 255)), &infos, sel, t);
 }
 
-/// Cote de la pastille « deja possede » (bord dore compris).
-const OWNED_BOX: f32 = 10.0;
-/// Coche de 6 x 4 px, centree dans l'interieur de 8 x 8 (a 1 px du haut et de la droite de la pastille, comme
-/// de la gauche et du bas).
-const OWNED_TICK: [(f32, f32); 6] = [(0.0, 1.0), (1.0, 2.0), (2.0, 3.0), (3.0, 2.0), (4.0, 1.0), (5.0, 0.0)];
+/// Cote de la pastille « deja possede » (bord dore compris) ; 1.4.2 : 8 (etait 10, jugee trop grosse).
+const OWNED_BOX: f32 = 8.0;
+/// Coche de 4 x 3 px (branche courte a gauche) dans l'interieur de 6 x 6, a 1 px des bords gauche, droit et haut.
+const OWNED_TICK: [(f32, f32); 4] = [(0.0, 1.0), (1.0, 2.0), (2.0, 1.0), (3.0, 0.0)];
 
 /// Pastille « deja possede » : fond vert, bord dore, coche blanche ; `p` : son coin haut gauche.
+/// 1.4.2 : un peu transparente (ressortait trop) : bord et fond a 55 %, coche a 80 %.
 fn owned_check(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, a: f32) {
-    list.rect(white, p, Vec2::splat(OWNED_BOX), with_alpha(GOLD, a));
-    list.rect(white, p + Vec2::ONE, Vec2::splat(OWNED_BOX - 2.0), with_alpha(rgb(40, 130, 60), a));
+    // bord en quatre traits (pas sous le fond : les deux transparents se melangeraient)
+    let (n, gold) = (OWNED_BOX, with_alpha(GOLD, 0.55 * a));
+    for (at, size) in [(Vec2::ZERO, Vec2::new(n, 1.0)), (Vec2::new(0.0, n - 1.0), Vec2::new(n, 1.0)), (Vec2::Y, Vec2::new(1.0, n - 2.0)), (Vec2::new(n - 1.0, 1.0), Vec2::new(1.0, n - 2.0))] {
+        list.rect(white, p + at, size, gold);
+    }
+    list.rect(white, p + Vec2::ONE, Vec2::splat(n - 2.0), with_alpha(rgb(40, 130, 60), 0.55 * a));
     for (x, y) in OWNED_TICK {
-        list.rect(white, p + Vec2::new(2.0 + x, 3.0 + y), Vec2::ONE, with_alpha(WHITE, a));
+        list.rect(white, p + Vec2::new(2.0 + x, 2.0 + y), Vec2::ONE, with_alpha(WHITE, 0.8 * a));
     }
 }
 

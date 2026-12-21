@@ -443,6 +443,19 @@ pub fn avatar_rect(view: Vec2, font: &assetkit::meta::Font, n: usize) -> (Vec2, 
     (Vec2::new(cx - side.x * 0.5, l.title_y + lh - side.y * 0.5 + 2.0).round(), side)
 }
 
+/// 1.4.2 : nom coupe (avec « ... ») pour tenir dans `room` px a l'echelle 1 ; entier s'il tient.
+fn fit_name(font: &assetkit::meta::Font, name: &str, room: f32) -> String {
+    if font.measure(name) as f32 <= room {
+        return name.to_string();
+    }
+    let chars: Vec<char> = name.chars().collect();
+    (1..chars.len())
+        .rev()
+        .map(|n| format!("{}...", chars[..n].iter().collect::<String>().trim_end()))
+        .find(|s| font.measure(s) as f32 <= room)
+        .unwrap_or_else(|| "...".into())
+}
+
 /// `items` : entrees et libelles deja traduits.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_title(
@@ -497,9 +510,10 @@ pub fn draw_title(
         } else {
             SOFT
         };
-        // libelle trop long pour le cadre : plus petit
+        // libelle trop long pour le cadre : plus petit (1.4.2 : sauf joueur et defi du jour, dont le nom est coupe)
         let room = s.x - 12.0 - 10.0 * is;
-        let is = if main.measure(label) as f32 * is > room { 1.0 } else { is };
+        let cut = matches!(item, TitleItem::Players | TitleItem::Daily);
+        let is = if !cut && main.measure(label) as f32 * is > room { 1.0 } else { is };
         let ty = crate::hud::mid_y(main, p.y, s.y, is);
         if k == sel {
             crate::hub::focus_frame(list, ctx, p, s);
@@ -520,7 +534,8 @@ pub fn draw_title(
         match split {
             Some((prefix, name, nc)) => {
                 let w = text(list, main, prefix, Vec2::new(lx, ty), is, SOFT, Align::Left);
-                text(list, main, name, Vec2::new(lx + w, ty), is, nc, Align::Left);
+                let name = fit_name(main, name, (room - w) / is);
+                text(list, main, &name, Vec2::new(lx + w, ty), is, nc, Align::Left);
             }
             None => {
                 text(list, main, label, Vec2::new(lx, ty), is, c, Align::Left);
