@@ -1071,7 +1071,7 @@ impl Game {
             }
             // butin de champion avec au moins une relique (captures)
             Some("reward" | "reward_malus") => {
-                let mut offers = reward::roll(&g.world, &g.meta, &g.profile, &[], &mut Rng::new(99));
+                let mut offers = reward::roll(&g.world, &g.meta, &g.profile, &[], true, &mut Rng::new(99));
                 if !offers.iter().any(|o| matches!(o, Reward::Relic(_))) && !g.meta.relics.is_empty() {
                     offers[0] = Reward::Relic(0);
                 }
@@ -1762,7 +1762,8 @@ impl Game {
         self.last_banked = banked;
         self.last_unlocked = None;
         self.last_relics.clear();
-        if won {
+        // 1.4.2 : le defi du jour ne debloque aucune relique (ni celle du stage, ni celles trouvees en partie)
+        if won && self.daily.is_none() {
             let mut ids: Vec<String> = self.meta.relic_of(&w.map_id).map(|r| r.id.clone()).into_iter().collect();
             ids.extend(self.run_relics.iter().cloned());
             for id in ids {
@@ -3225,7 +3226,7 @@ impl Game {
             }
             while self.world.pending_rewards > 0 {
                 self.world.pending_rewards -= 1;
-                let o = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, &mut self.run_rng);
+                let o = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.daily.is_none(), &mut self.run_rng);
                 if let Some(id) = reward::apply(&mut self.world, &self.meta, o[0]) {
                     self.run_relics.push(id);
                     self.hud.relics = self.relic_icons(&ctx.atlas);
@@ -3258,7 +3259,8 @@ impl Game {
         }
         // champion vaincu : le menu attend la fin du ralenti (pas en coop : le temps n'y ralentit pas)
         if self.world.pending_rewards > 0 && self.reward_fx.is_none_or(|f| self.world.ticks >= f.2) {
-            let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, &mut self.run_rng);
+            // 1.4.2 : defi du jour : aucune relique proposee (les memes chances pour tous)
+            let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.daily.is_none(), &mut self.run_rng);
             self.state = State::Reward { offers, sel: 0, t: 0.0 };
             ctx.audio.duck_music(0.45, 0.2);
             return true;
@@ -4403,17 +4405,21 @@ impl Game {
         if !self.content.characters.contains_key(&d.character) || !self.content.maps.contains_key(&d.map) {
             return false;
         }
+        // 1.4.2 : difficulte du jour (Difficile ou Heros), inconnue de ce jeu : pas de defi
+        if d.difficulty >= self.meta.difficulties.len() {
+            return false;
+        }
         let mut rules = Profile::new();
-        rules.difficulty = DAILY_DIFFICULTY;
+        rules.difficulty = d.difficulty;
         // le serveur ne tire jamais le Sceau du hasard ; un Sceau inconnu de ce jeu ferait refuser l'envoi
         rules.seals = d.seals.iter().filter(|id| self.meta.seals.iter().any(|s| s.id == **id && s.good.is_empty())).cloned().collect();
         rules.equipped = self.meta.daily_relics(d.seed);
         rules.relics = rules.equipped.iter().cloned().collect();
-        // 1.1.2 : achats de Kakariko, faveurs de la Grande Fee et armes debloquees du joueur comptent
-        // (sans eux, trop dur)
+        // 1.1.2 : achats de Kakariko et faveurs de la Grande Fee du joueur comptent (sans eux, trop dur) ;
+        // 1.4.2 : seuls les achats font une difference : toutes les armes a debloquer le sont, pour tous
         rules.shop = self.profile.shop.clone();
         rules.blessings = self.profile.blessings.clone();
-        rules.weapons = self.profile.weapons.clone();
+        rules.weapons = self.content.weapon_ids.iter().zip(&self.content.weapons).filter(|(_, w)| w.unlock.is_some()).map(|(id, _)| id.clone()).collect();
         self.opts.character = d.character.clone();
         self.set_map(ctx, &d.map);
         self.opts.seed = d.seed;

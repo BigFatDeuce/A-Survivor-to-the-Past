@@ -324,6 +324,9 @@ test("defi du jour : meme defi pour un jour, autre le lendemain, personnage publ
   assert.ok(picked.every((p) => p.length >= 1 && p.length <= 5 && new Set(p).size === p.length && p.every((s) => seals.includes(s))));
   assert.deepEqual([...new Set(picked.map((p) => p.length))].sort(), [1, 2, 3, 4, 5]);
   assert.deepEqual([...new Set(picked.flat())].sort(), [...seals].sort());
+  // 1.4.2 : Difficile ou Heros, les deux sortent
+  const diffs = Array.from({ length: 60 }, (_, k) => pick(20000 + k, st).difficulty);
+  assert.deepEqual([...new Set(diffs)].sort(), [2, 3]);
 });
 test("defi du jour : recompenses (podium ou participation) et jour fige apres la grace", () => {
   assert.deepEqual([1, 2, 3, 4, 90].map(reward), [150000, 75000, 50000, 20000, 20000]);
@@ -348,6 +351,11 @@ test("defi du jour : partie valable seulement pour le defi, en Heros avec le Sce
   assert.equal(dailyCheck({ ...ok, kw: 2 }, { ...def, seals: "seal_fury" }, now, e), null);
   // deux Sceaux : bonus additionnes, vies multipliees
   assert.equal(dailyCheck({ ...ok, mult: 5, kw: 3 }, { ...def, seals: "seal_might,seal_fury" }, now, e), null);
+  // 1.4.2 : jour en Difficile : la partie doit l'etre aussi, avec ses multiplicateurs (jour sans difficulte : Heros)
+  const hard = { ...def, difficulty: 2 };
+  assert.equal(dailyCheck({ ...ok, difficulty: 2, mult: 1.6 * 1.5, kw: 1.4 * 1.5 }, hard, now, e), null);
+  assert.equal(dailyCheck(ok, hard, now, e), "implausible");
+  assert.equal(dailyCheck(ok, { ...def, difficulty: null }, now, e), null);
   assert.equal(dailyCheck(ok, { ...def, seals: "seal_might,seal_fury" }, now, e), "implausible");
   // la veille : acceptee pendant la grace seulement
   assert.equal(dailyCheck({ ...ok, day: 99 }, def, now, e), null);

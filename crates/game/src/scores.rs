@@ -533,14 +533,15 @@ fn daily_rows(v: &View) -> (Vec<Row>, Vec<String>) {
     let Status::Done(d) = v.daily else {
         let key = if matches!(v.daily, Status::Failed(_)) { "ui.online_failed" } else { "ui.loading" };
         rows.push(Row { label: l.get(key).to_string(), dim: true, ..Default::default() });
-        details.push(l.get("ui.daily_rules").replace("{h}", "-"));
+        details.push(l.get("ui.daily_rules").replace("{h}", "-").replace("{d}", "-"));
         return (rows, details);
     };
     let known = v.content.characters.contains_key(&d.character);
     // 1.4.1 : l'Historique a la place de « Jouer le defi » (deja au menu principal) ; le defi du jour en detail
     rows.push(Row { label: l.get("ui.scores_history").to_string(), value: "▶".into(), value_color: Some(GOLD), ..Default::default() });
     let h = d.ends.div_ceil(3600).max(1);
-    let rules = if known { l.get("ui.daily_rules").replace("{h}", &h.to_string()) } else { l.get("ui.daily_update").to_string() };
+    let diff = v.difficulties.get(d.difficulty).cloned().unwrap_or_else(|| "?".into());
+    let rules = if known { l.get("ui.daily_rules").replace("{h}", &h.to_string()).replace("{d}", &diff) } else { l.get("ui.daily_update").to_string() };
     let today = format!("{} - {}", if known { v.char_name(&d.character) } else { "?".into() }, stage_name(l, &d.map));
     details.push(format!("{today}\n{rules}"));
     if d.scores.is_empty() {

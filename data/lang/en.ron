@@ -221,7 +221,7 @@
     "ui.medals_show": "Show",
     "ui.daily_play": "Play the challenge",
     "ui.daily_seal": "Seals of the day",
-    "ui.daily_rules": "Same character, stage, Seals, relics and luck for everyone, on Hero, with your Kakariko upgrades, Great Fairy blessings and unlocked weapons. Runs of at least 3 min, unlimited tries: your best of the day counts. Rewards: 150,000, 75,000 and 50,000 red rupees for the top three, 20,000 for every other participant. New challenge in {h} h.",
+    "ui.daily_rules": "Same character, stage, Seals, relics and luck for everyone, on {d}, with your Kakariko upgrades and Great Fairy blessings. All weapons unlocked, no relics to win. Runs of at least 3 min, unlimited tries: your best of the day counts. Rewards: 150,000, 75,000 and 50,000 red rupees for the top three, 20,000 for every other participant. New challenge in {h} h.",
     "ui.daily_update": "This challenge needs a newer version of the game.",
     "ui.daily_none": "Nobody has taken the challenge yet today.",
     "ui.daily_rank": "Daily Challenge: run sent, rank {n}.",

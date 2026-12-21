@@ -51,7 +51,8 @@ fn roll_boost(world: &World, slot: usize, rng: &mut Rng) -> WeaponBoost {
 }
 
 /// Trois cartes : une amelioration d'arme, une relique de rencontre pas encore trouvee, des benedictions.
-pub fn roll(world: &World, meta: &Meta, profile: &Profile, taken: &[String], rng: &mut Rng) -> Vec<Reward> {
+/// `relics` : faux au defi du jour (1.4.2 : aucune relique trouvee sur les champions, tous a egalite).
+pub fn roll(world: &World, meta: &Meta, profile: &Profile, taken: &[String], relics: bool, rng: &mut Rng) -> Vec<Reward> {
     let mut out = Vec::new();
     if !world.weapons.is_empty() {
         let slot = rng.below(world.weapons.len() as u32) as usize;
@@ -61,7 +62,7 @@ pub fn roll(world: &World, meta: &Meta, profile: &Profile, taken: &[String], rng
         .relics
         .iter()
         .enumerate()
-        .filter(|(_, r)| r.encounter && !profile.relics.contains(&r.id) && !taken.contains(&r.id))
+        .filter(|(_, r)| relics && r.encounter && !profile.relics.contains(&r.id) && !taken.contains(&r.id))
         .map(|(k, _)| k)
         .collect();
     if !free.is_empty() {

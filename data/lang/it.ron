@@ -221,7 +221,7 @@
     "ui.medals_show": "Mostra",
     "ui.daily_play": "Gioca la sfida",
     "ui.daily_seal": "Sigilli del giorno",
-    "ui.daily_rules": "Stesso personaggio, livello, Sigilli, reliquie e fortuna per tutti, a Eroe, con i tuoi acquisti a Calbarico, le benedizioni della Grande Fata e le armi sbloccate. Partite di almeno 3 min, tentativi illimitati: conta la migliore del giorno. Premi: 150.000, 75.000 e 50.000 rupie rosse ai primi tre, 20.000 a ogni altro partecipante. Nuova sfida tra {h} h.",
+    "ui.daily_rules": "Stesso personaggio, livello, Sigilli, reliquie e fortuna per tutti, a {d}, con i tuoi acquisti a Calbarico e le benedizioni della Grande Fata. Tutte le armi sbloccate, nessuna reliquia da vincere. Partite di almeno 3 min, tentativi illimitati: conta la migliore del giorno. Premi: 150.000, 75.000 e 50.000 rupie rosse ai primi tre, 20.000 a ogni altro partecipante. Nuova sfida tra {h} h.",
     "ui.daily_update": "Questa sfida richiede una versione più recente del gioco.",
     "ui.daily_none": "Nessuno ha ancora accettato la sfida oggi.",
     "ui.daily_rank": "Sfida del giorno: partita inviata, posizione {n}.",

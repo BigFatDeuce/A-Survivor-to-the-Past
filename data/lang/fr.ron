@@ -221,7 +221,7 @@
     "ui.medals_show": "Afficher",
     "ui.daily_play": "Jouer le défi",
     "ui.daily_seal": "Sceaux du jour",
-    "ui.daily_rules": "Même personnage, stage, Sceaux, reliques et hasard pour tous, en Héros, avec vos achats de Cocorico, les faveurs de la Grande Fée et vos armes débloquées. Parties d'au moins 3 min, essais illimités : la meilleure du jour compte. Prix : 150 000, 75 000 et 50 000 rubis rouges aux trois premiers, 20 000 aux autres. Nouveau défi dans {h} h.",
+    "ui.daily_rules": "Même personnage, stage, Sceaux, reliques et hasard pour tous, en {d}, avec vos achats de Cocorico et les faveurs de la Grande Fée. Toutes les armes sont débloquées, aucune relique ne se gagne. Parties d'au moins 3 min, essais illimités : la meilleure du jour compte. Prix : 150 000, 75 000 et 50 000 rubis rouges aux trois premiers, 20 000 aux autres. Nouveau défi dans {h} h.",
     "ui.daily_update": "Ce défi demande une version plus récente du jeu.",
     "ui.daily_none": "Personne n'a encore relevé le défi aujourd'hui.",
     "ui.daily_rank": "Défi du jour : partie envoyée, rang {n}.",

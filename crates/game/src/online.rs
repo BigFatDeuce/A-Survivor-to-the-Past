@@ -237,6 +237,9 @@ pub struct Daily {
     #[serde(default)]
     pub seals: Vec<String>,
     pub seed: u64,
+    /// 1.4.2 : difficulte du jour (indice de meta.ron : 2 Difficile ou 3 Heros ; avant : toujours Heros).
+    #[serde(default = "hero")]
+    pub difficulty: usize,
     /// Secondes avant le defi suivant (a la lecture).
     #[serde(default)]
     pub ends: u32,
@@ -245,6 +248,10 @@ pub struct Daily {
     /// 1.3.0 : place du joueur hors du top 100.
     #[serde(default)]
     pub me: Option<Entry>,
+}
+
+fn hero() -> usize {
+    3
 }
 
 /// Palmares du defi du jour : medailles par joueur.

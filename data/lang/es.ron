@@ -221,7 +221,7 @@
     "ui.medals_show": "Mostrar",
     "ui.daily_play": "Jugar el reto",
     "ui.daily_seal": "Sellos del día",
-    "ui.daily_rules": "Mismo personaje, fase, Sellos, reliquias y azar para todos, en Héroe, con tus compras de Kakariko, las bendiciones de la Gran Hada y tus armas desbloqueadas. Partidas de al menos 3 min, intentos ilimitados: cuenta la mejor del día. Premios: 150 000, 75 000 y 50 000 rupias rojas para los tres primeros, 20 000 para los demás. Nuevo reto en {h} h.",
+    "ui.daily_rules": "Mismo personaje, fase, Sellos, reliquias y azar para todos, en {d}, con tus compras de Kakariko y las bendiciones de la Gran Hada. Todas las armas desbloqueadas, sin reliquias que ganar. Partidas de al menos 3 min, intentos ilimitados: cuenta la mejor del día. Premios: 150 000, 75 000 y 50 000 rupias rojas para los tres primeros, 20 000 para los demás. Nuevo reto en {h} h.",
     "ui.daily_update": "Este reto necesita una versión más reciente del juego.",
     "ui.daily_none": "Nadie ha aceptado el reto todavía hoy.",
     "ui.daily_rank": "Reto del día: partida enviada, puesto {n}.",

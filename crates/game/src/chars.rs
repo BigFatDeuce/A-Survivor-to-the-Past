@@ -1628,7 +1628,7 @@ mod tests {
         // recompenses : une amelioration d'arme, une relique de rencontre, une benediction
         let mut rng = sim::rng::Rng::new(3);
         let p = Profile::new();
-        let offers = reward::roll(&w, &meta, &p, &[], &mut rng);
+        let offers = reward::roll(&w, &meta, &p, &[], true, &mut rng);
         assert_eq!(offers.len(), 3);
         assert!(matches!(offers[0], Reward::Boost { .. }));
         let Reward::Relic(k) = offers[1] else { panic!("{offers:?}") };
@@ -1643,8 +1643,11 @@ mod tests {
         // deja choisie pendant la partie : plus proposee
         let taken = vec![meta.relics[k].id.clone()];
         for _ in 0..30 {
-            let o = reward::roll(&w, &meta, &p, &taken, &mut rng);
+            let o = reward::roll(&w, &meta, &p, &taken, true, &mut rng);
             assert!(!o.contains(&Reward::Relic(k)));
+            // 1.4.2 : defi du jour : jamais de relique, toujours trois choix
+            let o = reward::roll(&w, &meta, &p, &[], false, &mut rng);
+            assert!(o.len() == 3 && !o.iter().any(|r| matches!(r, Reward::Relic(_))), "{o:?}");
         }
     }
 

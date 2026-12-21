@@ -22,6 +22,8 @@ export const GRACE = 7200;
 export const MIN_TIME = 180;
 // difficulte Heros (4e de meta.ron) et des Sceaux qui rapportent (jamais le Sceau du hasard, sans bonus de score)
 export const DIFFICULTY = 3;
+// 1.4.2 : difficulte tiree chaque jour, Difficile (3e) ou Heros ; les jours d'avant (NULL) restent en Heros
+export const DIFFICULTIES = [2, 3];
 // 1.3.1 : 150 000 / 75 000 / 50 000, et 20 000 pour chaque autre participant (avant : 50 000 / 25 000 / 10 000, 2 500)
 export const PRIZES = [150000, 75000, 50000];
 export const PARTICIPATION = 20000;
@@ -62,7 +64,8 @@ export function pick(day, stages, roster = ROSTER, seals = []) {
     chosen.add(pool.splice(x % pool.length, 1)[0]);
   }
   const picked = seals.filter((s) => chosen.has(s)).join(",");
-  return { day, map: stages[h % stages.length], character: roster[mix(h) % roster.length], seals: picked, seed: mix(h ^ 0x9e3779b9) };
+  const difficulty = DIFFICULTIES[mix(h ^ 0xd1ff) % DIFFICULTIES.length];
+  return { day, map: stages[h % stages.length], character: roster[mix(h) % roster.length], seals: picked, seed: mix(h ^ 0x9e3779b9), difficulty };
 }
 
 /// Classement du jour fige (recompenses, palmares) ?
@@ -93,13 +96,14 @@ export function dailyCheck(s, def, now, env) {
   if (!Number.isInteger(s.day) || (s.day !== today && !(s.day === today - 1 && !closed(s.day, now)))) return "daily_over";
   if (!def || s.map !== def.map || s.character !== def.character) return "daily_over";
   if (s.players !== undefined && s.players !== 1) return "bad_request";
-  if (s.difficulty !== DIFFICULTY) return "implausible";
+  const diff = def.difficulty ?? DIFFICULTY;
+  if (s.difficulty !== diff) return "implausible";
   // multiplicateurs du jeu (score_mult, kill_weight) : difficulte x Sceau du jour
   const ids = list(env.SEAL_IDS);
   const ks = list(def.seals).map((s) => ids.indexOf(s)).filter((k) => k >= 0);
   const bonus = ks.reduce((a, k) => a + (Number(list(env.SEAL_BONUSES)[k]) || 0), 0);
-  const mult = (Number(list(env.DIFF_MULTS)[DIFFICULTY]) || 1) * (1 + bonus);
-  const hp = ks.reduce((a, k) => a * (Number(list(env.SEAL_HP)[k]) || 1), Number(list(env.DIFF_HP)[DIFFICULTY]) || 1);
+  const mult = (Number(list(env.DIFF_MULTS)[diff]) || 1) * (1 + bonus);
+  const hp = ks.reduce((a, k) => a * (Number(list(env.SEAL_HP)[k]) || 1), Number(list(env.DIFF_HP)[diff]) || 1);
   if (Math.abs(s.mult - mult) > 1e-4 || (s.kw !== undefined && Math.abs(s.kw - hp) > 1e-4)) return "implausible";
   if (!(s.time >= MIN_TIME)) return "too_short";
   if (s.key !== undefined && (typeof s.key !== "string" || !KEY_RE.test(s.key))) return "bad_request";
@@ -112,10 +116,11 @@ async function challenge(env, day) {
   const stages = (env.STAGES || "").split(",").map((s) => s.trim()).filter(Boolean);
   const p = pick(day, stages.length ? stages : ["hyrule_field"], ROSTER, dailySeals(env));
   await db
-    .prepare(`INSERT OR IGNORE INTO daily_days (day, map, character, seals, seed) VALUES (?1, ?2, ?3, ?4, ?5)`)
-    .bind(day, p.map, p.character, p.seals, p.seed)
+    .prepare(`INSERT OR IGNORE INTO daily_days (day, map, character, seals, seed, difficulty) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
+    .bind(day, p.map, p.character, p.seals, p.seed, p.difficulty)
     .run();
-  return db.prepare(`SELECT day, map, character, seals, seed FROM daily_days WHERE day = ?1`).bind(day).first();
+  const d = await db.prepare(`SELECT day, map, character, seals, seed, difficulty FROM daily_days WHERE day = ?1`).bind(day).first();
+  return d && { ...d, difficulty: d.difficulty ?? DIFFICULTY };
 }
 
 function boardKey(day) {
@@ -202,7 +207,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
   if (path === "/api/daily" && m === "GET") {
     const cache = caches.default;
     const me = meOf(url);
-    const dailyEntry = (r, character) => ({ name: r.name, score: r.score, character, time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY, title: r.title, build: readBuild(r.build) ?? undefined, replay: r.replay ?? undefined, falls: r.falls ?? undefined, parts: readBuild(r.parts) ?? undefined });
+    const dailyEntry = (r, character, difficulty) => ({ name: r.name, score: r.score, character, time: r.time, kills: r.kills, won: !!r.won, difficulty: difficulty ?? DIFFICULTY, title: r.title, build: readBuild(r.build) ?? undefined, replay: r.replay ?? undefined, falls: r.falls ?? undefined, parts: readBuild(r.parts) ?? undefined });
     // 1.3.0 : place du joueur hors du top 100 (sa meilleure partie du jour)
     const look = async (body) => {
       const r = await db
@@ -215,7 +220,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
         .first();
       if (!r) return null;
       const better = await rankOf(db, today, r).first();
-      return { rank: (better?.n || 0) + 1, ...dailyEntry(r, body.character) };
+      return { rank: (better?.n || 0) + 1, ...dailyEntry(r, body.character, body.difficulty) };
     };
     const hit = await cache.match(boardKey(today));
     if (hit) return withMe(hit, "scores", me, look);
@@ -230,7 +235,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       )
       .bind(today)
       .all();
-    const scores = rows.results.map((r, i) => ({ rank: i + 1, ...dailyEntry(r, def.character) }));
+    const scores = rows.results.map((r, i) => ({ rank: i + 1, ...dailyEntry(r, def.character, def.difficulty) }));
     const res = json({ ok: true, ...def, seals: list(def.seals), ends: (today + 1) * DAY - now, prizes: PRIZES, participation: PARTICIPATION, scores }, 200, { "Cache-Control": "public, max-age=60" });
     await cache.put(boardKey(today), res.clone());
     return withMe(res, "scores", me, look);
@@ -245,7 +250,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     } catch {
       return refuse("bad_request");
     }
-    const err = check(s, env) || dailyCheck(s, await db.prepare(`SELECT map, character, seals FROM daily_days WHERE day = ?1`).bind(s?.day ?? -1).first(), now, env);
+    const err = check(s, env) || dailyCheck(s, await db.prepare(`SELECT map, character, seals, difficulty FROM daily_days WHERE day = ?1`).bind(s?.day ?? -1).first(), now, env);
     if (err) return refuse(err, err === "old_version" ? 409 : 400);
     const rep = replayOf(s);
     if (rep === null) return refuse("bad_request");
@@ -296,7 +301,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
            SELECT *, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
          )
          SELECT r.day, r.rk, r.name, r.score, r.time, r.kills, r.won, r.build, r.replay, r.falls, r.parts,
-                COALESCE(t.title, 0) AS title, dd.map, dd.character, dd.seals
+                COALESCE(t.title, 0) AS title, dd.map, dd.character, dd.seals, dd.difficulty
          FROM r LEFT JOIN titles t ON t.name = lower(r.name) LEFT JOIN daily_days dd ON dd.day = r.day
          WHERE r.rk <= 3 ORDER BY r.day DESC, r.rk`
       )
@@ -304,9 +309,10 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       .all();
     const days = [];
     for (const r of rows.results) {
-      if (days.at(-1)?.day !== r.day) days.push({ day: r.day, map: r.map || "", character: r.character || "", seals: list(r.seals), scores: [] });
+      const difficulty = r.difficulty ?? DIFFICULTY;
+      if (days.at(-1)?.day !== r.day) days.push({ day: r.day, map: r.map || "", character: r.character || "", seals: list(r.seals), difficulty, scores: [] });
       days.at(-1).scores.push({
-        rank: r.rk, name: r.name, score: r.score, character: r.character || "", time: r.time, kills: r.kills, won: !!r.won, difficulty: DIFFICULTY,
+        rank: r.rk, name: r.name, score: r.score, character: r.character || "", time: r.time, kills: r.kills, won: !!r.won, difficulty,
         title: r.title, build: readBuild(r.build) ?? undefined, replay: r.replay ?? undefined, falls: r.falls ?? undefined, parts: readBuild(r.parts) ?? undefined,
       });
     }

@@ -221,7 +221,7 @@
     "ui.medals_show": "Anzeigen",
     "ui.daily_play": "Tagesaufgabe spielen",
     "ui.daily_seal": "Siegel des Tages",
-    "ui.daily_rules": "Gleiche Figur, Stage, Siegel, Relikte und gleicher Zufall für alle, auf Held, mit deinen Käufen in Kakariko, dem Segen der Großen Fee und deinen freigeschalteten Waffen. Läufe ab 3 Min., unbegrenzte Versuche: der beste des Tages zählt. Preise: 150.000, 75.000 und 50.000 rote Rubine für die ersten drei, 20.000 für alle anderen. Neue Aufgabe in {h} Std.",
+    "ui.daily_rules": "Gleiche Figur, Stage, Siegel, Relikte und gleicher Zufall für alle, auf {d}, mit deinen Käufen in Kakariko und dem Segen der Großen Fee. Alle Waffen freigeschaltet, keine Relikte zu gewinnen. Läufe ab 3 Min., unbegrenzte Versuche: der beste des Tages zählt. Preise: 150.000, 75.000 und 50.000 rote Rubine für die ersten drei, 20.000 für alle anderen. Neue Aufgabe in {h} Std.",
     "ui.daily_update": "Diese Tagesaufgabe braucht eine neuere Version des Spiels.",
     "ui.daily_none": "Heute hat sich noch niemand der Tagesaufgabe gestellt.",
     "ui.daily_rank": "Tagesaufgabe: Lauf gesendet, Rang {n}.",

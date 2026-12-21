@@ -221,7 +221,7 @@
     "ui.medals_show": "Mostrar",
     "ui.daily_play": "Jogar o desafio",
     "ui.daily_seal": "Selos do dia",
-    "ui.daily_rules": "Mesmo personagem, fase, Selos, relíquias e sorte para todos, no Herói, com suas compras em Kakariko, as bênçãos da Grande Fada e suas armas desbloqueadas. Partidas de pelo menos 3 min, tentativas ilimitadas: vale a melhor do dia. Prêmios: 150.000, 75.000 e 50.000 rupias vermelhas para os três primeiros, 20.000 para os outros. Novo desafio em {h} h.",
+    "ui.daily_rules": "Mesmo personagem, fase, Selos, relíquias e sorte para todos, no modo {d}, com suas compras em Kakariko e as bênçãos da Grande Fada. Todas as armas desbloqueadas, nenhuma relíquia a ganhar. Partidas de pelo menos 3 min, tentativas ilimitadas: vale a melhor do dia. Prêmios: 150.000, 75.000 e 50.000 rupias vermelhas para os três primeiros, 20.000 para os outros. Novo desafio em {h} h.",
     "ui.daily_update": "Este desafio precisa de uma versão mais recente do jogo.",
     "ui.daily_none": "Ninguém aceitou o desafio ainda hoje.",
     "ui.daily_rank": "Desafio do dia: partida enviada, posição {n}.",

@@ -81,7 +81,9 @@ CREATE TABLE IF NOT EXISTS daily_days (
   character TEXT NOT NULL,
   -- Sceaux du jour, separes par des virgules
   seals TEXT NOT NULL DEFAULT '',
-  seed INTEGER NOT NULL
+  seed INTEGER NOT NULL,
+  -- 1.4.2 : difficulte du jour (2 Difficile, 3 Heros ; NULL : jour d'avant, Heros) ; base existante : migrations/0142_daily_difficulty.sql
+  difficulty INTEGER
 );
 -- meilleure partie du jour par joueur (empreinte SHA-256 de sa cle) ; claimed : recompense versee
 CREATE TABLE IF NOT EXISTS daily (
