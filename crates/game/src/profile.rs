@@ -15,6 +15,8 @@ const VERSION: u32 = 5;
 pub const SLOTS: usize = 5;
 /// Meilleures parties gardees par stage (1.2.1 : 10, 5 avant).
 pub const KEEP_SCORES: usize = 10;
+/// 1.4.2 : defis du jour gardes dans « Mes parties » (les plus recents).
+pub const KEEP_DAILY: usize = 30;
 /// « Mes parties » : une partie plus courte n'est pas gardee (retour 0.6.1).
 pub const MIN_RUN_TIME: f32 = 30.0;
 /// Nom par defaut (celui du heros d'A Link to the Past).
@@ -75,6 +77,16 @@ pub struct ScoreRecord {
     /// 1.2.1, solo : replay de la partie (cle de son fichier, `replay::file`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replay: Option<String>,
+    /// 1.4.2 : partie du defi du jour : son jour (jours depuis le 1er janvier 1970) et son stage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daily: Option<(u32, String)>,
+}
+
+impl ScoreRecord {
+    /// Jour du defi du jour de la partie (0 : partie d'un stage).
+    pub fn day(&self) -> u32 {
+        self.daily.as_ref().map_or(0, |d| d.0)
+    }
 }
 
 /// 1.2.1 : equipement en fin de partie, montre dans les classements : armes (fusions comprises) et objets
@@ -241,6 +253,10 @@ pub struct Profile {
     /// 0.9 : meilleures parties de coop, par stage et par nombre de joueurs (`coop_key`).
     #[serde(default)]
     pub coop_scores: BTreeMap<String, Vec<ScoreRecord>>,
+    /// 1.4.2 : meilleure partie de chaque defi du jour joue (du plus recent au plus ancien), a part des
+    /// meilleures parties des stages.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub daily_runs: Vec<ScoreRecord>,
     /// 0.6.3 : tenues achetees (sprites), musiques du juke-box et celle de l'ecran titre (vide : par
     /// defaut), offrandes a la Grande Fee (nombre de titres), figurines du bestiaire (ennemis).
     #[serde(default)]
@@ -461,6 +477,22 @@ impl Profile {
         Some(k)
     }
 
+    /// 1.4.2 : partie du defi du jour `rec.daily` : gardee si c'est la meilleure de ce jour. Renvoie si elle
+    /// est gardee, et le replay a effacer (partie remplacee, ou la plus ancienne sortie de la liste).
+    pub fn add_daily(&mut self, rec: ScoreRecord) -> (bool, Option<String>) {
+        let day = rec.day();
+        if let Some(k) = self.daily_runs.iter().position(|r| r.day() == day) {
+            if rec.score <= self.daily_runs[k].score {
+                return (false, None);
+            }
+            return (true, std::mem::replace(&mut self.daily_runs[k], rec).replay);
+        }
+        let k = self.daily_runs.iter().position(|r| r.day() < day).unwrap_or(self.daily_runs.len());
+        self.daily_runs.insert(k, rec);
+        let out = if self.daily_runs.len() > KEEP_DAILY { self.daily_runs.pop() } else { None };
+        (k < KEEP_DAILY, out.and_then(|r| r.replay))
+    }
+
     /// Meilleures parties d'un stage : solo (`players` 1) ou coop a `players`.
     pub fn score_list(&self, map: &str, players: usize) -> &[ScoreRecord] {
         let l = if players > 1 { self.coop_scores.get(&coop_key(map, players)) } else { self.scores.get(map) };
@@ -566,6 +598,9 @@ impl Profile {
         t.captured = t.captured.max(u.captured);
         scores(&mut self.scores, &o.scores);
         scores(&mut self.coop_scores, &o.coop_scores);
+        for r in &o.daily_runs {
+            self.add_daily(r.clone());
+        }
         self.title = self.title.max(o.title);
         self.fairy_tip |= o.fairy_tip;
         self.fairy_intro |= o.fairy_intro;
@@ -1035,6 +1070,26 @@ mod tests {
         assert_eq!(p.add_score("a", rec(1)), None);
         let l: Vec<u64> = p.scores["a"].iter().map(|r| r.score).collect();
         assert_eq!(l, vec![30, 20, 13, 12, 11, 10, 9, 8, 7, 6]);
+    }
+
+    #[test]
+    fn daily_runs_best_per_day_newest_first() {
+        let mut p = Profile::new();
+        let rec = |s, day| ScoreRecord { score: s, daily: Some((day, "desert".into())), replay: Some(format!("r{s}")), ..Default::default() };
+        assert_eq!(p.add_daily(rec(10, 5)), (true, None));
+        assert_eq!(p.add_daily(rec(5, 5)), (false, None));
+        assert_eq!(p.add_daily(rec(20, 5)), (true, Some("r10".into())));
+        assert_eq!(p.add_daily(rec(7, 6)), (true, None));
+        assert_eq!(p.add_daily(rec(3, 4)), (true, None));
+        let l: Vec<(u32, u64)> = p.daily_runs.iter().map(|r| (r.day(), r.score)).collect();
+        assert_eq!(l, vec![(6, 7), (5, 20), (4, 3)]);
+        assert!(p.scores.is_empty());
+        for d in 100..100 + KEEP_DAILY as u32 {
+            p.add_daily(rec(1, d));
+        }
+        assert_eq!(p.daily_runs.len(), KEEP_DAILY);
+        // trop ancien pour la liste pleine : pas garde
+        assert_eq!(p.add_daily(rec(9, 1)), (false, Some("r9".into())));
     }
 
     #[test]

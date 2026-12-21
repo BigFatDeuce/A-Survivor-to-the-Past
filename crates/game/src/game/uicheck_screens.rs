@@ -122,6 +122,7 @@ impl Game {
                 seals: Some(all_seals.clone()),
                 build: Some(full.clone()),
                 replay: Some("x".into()),
+                daily: None,
             };
             self.profile.add_score(&first, rec);
         }
@@ -198,7 +199,7 @@ impl Game {
             .collect();
         self.online.history.set(NetStatus::Done(online::History { days }));
         for k in 0..profiles::KEEP_SCORES {
-            let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, falls: None, version: "10.20.30".into(), published: k == 1, team: team.clone(), seals: None, build: None, replay: None };
+            let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, falls: None, version: "10.20.30".into(), published: k == 1, team: team.clone(), seals: None, build: None, replay: None, daily: None };
             self.profile.add_score(&first, rec);
         }
         // encre exacte des lettres : pixels de l'atlas

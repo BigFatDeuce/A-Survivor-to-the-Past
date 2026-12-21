@@ -39,6 +39,24 @@ pub const STAGE_ROW: usize = 0;
 pub const MODE_ROW: usize = 1;
 /// Onglet Mes scores : publication automatique des victoires (oui / non).
 pub const AUTO_ROW: usize = 2;
+/// 1.4.2 : « Mes parties » : apres le dernier stage, les defis du jour (la meilleure partie de chacun).
+pub const DAILY_STAGE: &str = "@daily";
+
+/// Date d'un jour (jours depuis le 1er janvier 1970) au format de la langue (`ui.date`).
+pub fn day_date(l: &Lang, day: u32) -> String {
+    // conversion jours -> date civile (algorithme de Howard Hinnant)
+    let z = day as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    l.get("ui.date").replace("{d}", &format!("{d:02}")).replace("{m}", &format!("{m:02}")).replace("{y}", &y.to_string())
+}
+
 /// Joueurs par partie : 1 (solo) a 4 (coop).
 pub const MAX_PLAYERS: usize = 4;
 
@@ -364,7 +382,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     }
     rows.push(Row {
         label: l.get("ui.stage").to_string(),
-        value: format!("◀ {} ▶", stage_name(l, v.stage)),
+        value: format!("◀ {} ▶", if v.stage == DAILY_STAGE { l.get("ui.daily").to_string() } else { stage_name(l, v.stage) }),
         value_color: Some(GOLD),
         ..Default::default()
     });
@@ -379,6 +397,25 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
             let on = if v.profile.auto_publish_off { l.get("ui.off") } else { l.get("ui.on") };
             rows.push(Row { label: l.get("ui.auto_publish").to_string(), value: format!("◀ {on} ▶"), value_color: Some(GOLD), ..Default::default() });
             details.push(l.get("ui.auto_publish_hint").to_string());
+            if v.stage == DAILY_STAGE {
+                if v.profile.daily_runs.is_empty() {
+                    empty(&mut rows, &mut details, "ui.no_daily_runs");
+                }
+                for r in &v.profile.daily_runs {
+                    let (day, map) = r.daily.clone().unwrap_or_default();
+                    let when = if day == v.today { l.get("ui.today").to_string() } else { day_date(l, day) };
+                    rows.push(Row {
+                        icon: v.char_icon(&r.character),
+                        label: format!("{when} - {}", fmt_score(r.score)),
+                        value: stage_name(l, &map),
+                        value_color: Some(rgb(228, 228, 244)),
+                        label_color: Some(if r.won { WON } else { LOST }),
+                        ..Default::default()
+                    });
+                    details.push(format!("{} - {}\n{}", day_date(l, day), stage_name(l, &map), v.record_detail(r)));
+                }
+                return (rows, details);
+            }
             let list = v.profile.score_list(v.stage, v.players);
             if list.is_empty() {
                 empty(&mut rows, &mut details, "ui.no_scores");
@@ -605,6 +642,11 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
     };
     let of_entry = |e: &Entry, seals: Option<&[String]>| entry_view(v, e, seals);
     match tab {
+        MINE if v.stage == DAILY_STAGE => {
+            // deja envoyee au defi du jour : rien a publier
+            let r = v.profile.daily_runs.get(k.checked_sub(head(tab))?)?;
+            Some(of_record(r, crate::shop::titled_name(v.profile.title, &v.profile.name), false))
+        }
         MINE => {
             let r = v.profile.score_list(v.stage, v.players).get(k.checked_sub(head(tab))?)?;
             let name = r.team.first().cloned().unwrap_or_else(|| crate::shop::titled_name(v.profile.title, &v.profile.name));
@@ -650,6 +692,19 @@ fn old_version(e: &Entry) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn daily_dates() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let fr = crate::lang::Lang::load(&root, "fr");
+        let en = crate::lang::Lang::load(&root, "en");
+        // jour 20808 du defi : 21 decembre 2026
+        assert_eq!(super::day_date(&fr, 20808), "21/12/2026");
+        assert_eq!(super::day_date(&en, 20808), "12/21/2026");
+        assert_eq!(super::day_date(&fr, 0), "01/01/1970");
+        assert_eq!(super::day_date(&fr, 19_417), "01/03/2023");
+        assert_eq!(super::day_date(&fr, 19_782), "29/02/2024");
+    }
+
     #[test]
     fn own_place_first_only_when_ranked_elsewhere() {
         let list = ["MM".to_string(), "Zelda + Holy C".to_string()];

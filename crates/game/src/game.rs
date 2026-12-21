@@ -1126,6 +1126,8 @@ impl Game {
             Some("players") => State::Players { sel: 0, armed: false },
             Some("name") => State::NameEntry { purpose: NamePurpose::Rename, text: "DooS".into(), sel: 19 },
             Some("scores") => State::Scores { tab: 0, sel: 0, stage: 0, players: 1 },
+            // 1.4.2 : « Mes parties », entree des defis du jour (apres le dernier stage)
+            Some("scores_daily") => State::Scores { tab: scores::MINE, sel: 0, stage: g.stage_ids.len(), players: 1 },
             // explication de l'onglet N (curseur sur les onglets)
             Some(m) if m.starts_with("scores_tab") => State::Scores { tab: m[10..].parse().unwrap_or(0), sel: hub::TABS_ROW, stage: 0, players: 1 },
             Some("scores_world") => State::Scores { tab: scores::WORLD, sel: 0, stage: 0, players: 1 },
@@ -1828,6 +1830,7 @@ impl Game {
                     seals: Some(rules.seals.iter().cloned().collect()),
                     build: Some(self.run_build(rules)),
                     replay: None,
+                    daily: None,
                 }
             }
             // coop : ennemis vaincus par toute l'equipe, regles de l'hote ; la meme partie dans chaque jeu
@@ -1868,6 +1871,7 @@ impl Game {
                     seals: Some(self.coop_seals.clone()),
                     build: None,
                     replay: None,
+                    daily: None,
                 }
             }
         };
@@ -1886,23 +1890,39 @@ impl Game {
             let name = rec.team.first().cloned().unwrap_or_else(|| self.profile.name.clone());
             self.auto_publish = Some((w.map_id.clone(), rec.clone(), name));
         }
-        let players = rec.team.len().max(1);
-        let had = !self.profile.score_list(&w.map_id, players).is_empty();
-        let keys = |p: &Profile| p.score_list(&w.map_id, players).iter().filter_map(|r| r.replay.clone()).collect::<Vec<_>>();
-        let before_keys = keys(&self.profile);
-        let place = self.profile.add_score(&w.map_id, rec);
-        // fichiers des replays : celui de la partie si elle est gardee, plus celui de la partie sortie de la liste
-        // shortcut: navigateur (localStorage ~5 Mo) : un replay qui ne tient plus n'est pas garde (erreur ignoree)
-        let after_keys = keys(&self.profile);
-        if let (Some(t), Some(k)) = (&replay_text, after_keys.iter().find(|k| !before_keys.contains(k))) {
-            if let Err(e) = storage::write(root, &replay::file(k), t) {
-                log::warn!("replay non garde : {e}");
+        // 1.4.2 : partie du defi du jour : a part, la meilleure de chaque jour (pas dans les meilleures du stage)
+        if let Some(day) = self.daily.as_ref().map(|d| d.day) {
+            rec.daily = Some((day, w.map_id.clone()));
+            let key = rec.replay.clone();
+            let (kept, drop) = self.profile.add_daily(rec);
+            if let (true, Some(t), Some(k)) = (kept, &replay_text, &key) {
+                if let Err(e) = storage::write(root, &replay::file(k), t) {
+                    log::warn!("replay non garde : {e}");
+                }
             }
+            if let Some(k) = drop {
+                storage::remove(root, &replay::file(&k));
+            }
+            self.last_score = Some((score, false));
+        } else {
+            let players = rec.team.len().max(1);
+            let had = !self.profile.score_list(&w.map_id, players).is_empty();
+            let keys = |p: &Profile| p.score_list(&w.map_id, players).iter().filter_map(|r| r.replay.clone()).collect::<Vec<_>>();
+            let before_keys = keys(&self.profile);
+            let place = self.profile.add_score(&w.map_id, rec);
+            // fichiers des replays : celui de la partie si elle est gardee, plus celui de la partie sortie de la liste
+            // shortcut: navigateur (localStorage ~5 Mo) : un replay qui ne tient plus n'est pas garde (erreur ignoree)
+            let after_keys = keys(&self.profile);
+            if let (Some(t), Some(k)) = (&replay_text, after_keys.iter().find(|k| !before_keys.contains(k))) {
+                if let Err(e) = storage::write(root, &replay::file(k), t) {
+                    log::warn!("replay non garde : {e}");
+                }
+            }
+            for k in before_keys.iter().filter(|k| !after_keys.contains(k)) {
+                storage::remove(root, &replay::file(k));
+            }
+            self.last_score = Some((score, had && place == Some(0)));
         }
-        for k in before_keys.iter().filter(|k| !after_keys.contains(k)) {
-            storage::remove(root, &replay::file(k));
-        }
-        self.last_score = Some((score, had && place == Some(0)));
         self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);
         let new = self.reveal_secrets();
         self.last_chars.extend(new);
@@ -4666,7 +4686,11 @@ impl Game {
     /// Vue des Classements (stage, joueurs, listes locales et en ligne) passee a `f`.
     fn with_scores_view<R>(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize, f: impl FnOnce(&scores::View) -> R) -> R {
         let lang = &self.lang;
-        let stage_id = self.stage_ids.get(stage).map(|s| s.as_str()).unwrap_or("");
+        let stage_id = match self.stage_ids.get(stage) {
+            Some(s) => s.as_str(),
+            None if tab == scores::MINE => scores::DAILY_STAGE,
+            None => "",
+        };
         let board = self.online.board();
         let diffs: Vec<String> = self.meta.difficulties.iter().map(|d| lang.get(&format!("difficulty.{}.name", d.id)).to_string()).collect();
         let titles: Vec<String> = self.meta.titles.iter().map(|t| lang.get(&format!("title.{}", t.id)).to_string()).collect();
@@ -4755,6 +4779,8 @@ impl Game {
     #[allow(clippy::too_many_arguments)]
     fn update_scores(&mut self, ctx: &mut Ctx, nav: &NavIn, (mut tab, mut sel, mut stage): (usize, usize, usize), mut players: usize) -> State {
         let ns = self.stage_ids.len().max(1);
+        // 1.4.2 : « Mes parties » a une entree de plus apres les stages : les defis du jour
+        let ns = if tab == scores::MINE { ns + 1 } else { ns };
         stage = stage.min(ns - 1);
         let stage_id = self.stage_ids.get(stage).cloned().unwrap_or_default();
         match tab {
