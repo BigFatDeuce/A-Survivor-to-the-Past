@@ -1774,6 +1774,7 @@ impl Game {
         // Sceau du hasard : nouveau tirage apres 3 min jouees avec lui (abandon compris), jamais avant
         if self.daily.is_none() && w.time >= crate::meta::CHANCE_RUN_TIME && self.meta.seals.iter().any(|s| !s.good.is_empty() && p.seals.contains(&s.id)) {
             p.chance_seed = p.chance_seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(w.time.to_bits() as u64 ^ p.totals.kills);
+            p.chance_spins = 0;
         }
         self.last_banked = banked;
         self.last_unlocked = None;
@@ -2448,7 +2449,8 @@ impl Game {
             // chaque depart ; une relance relance la partie et garde la roulette en cours)
             self.state = match self.chance() {
                 Some((_, d)) if self.daily.is_none() => {
-                    self.chance_roll.get_or_insert_with(|| crate::chance_roll::Roll::new(d));
+                    let paid = self.profile.chance_spins;
+                    self.chance_roll.get_or_insert_with(|| crate::chance_roll::Roll { paid, ..crate::chance_roll::Roll::new(d) });
                     State::Chance { t: 0.0, sel: crate::chance_roll::PLAY }
                 }
                 _ => State::ChanceReveal { t: 0.0 },
@@ -4796,6 +4798,7 @@ impl Game {
                 self.profile.chance_seed = cr::reroll(&seal, self.profile.chance_seed, &roll.seen);
                 roll.seen.extend(crate::meta::chance_draw(&seal, self.profile.chance_seed));
                 roll.spins += 1;
+                self.profile.chance_spins = roll.paid + roll.spins;
                 self.profile.save(&ctx.root);
                 self.sfx(ctx, "buy");
                 // partie pas encore commencee : refaite avec le nouveau tirage, sans compter comme jouee
