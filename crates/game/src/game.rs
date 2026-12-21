@@ -1879,6 +1879,8 @@ impl Game {
         self.last_parts = profiles::parts_of(&rec);
         let mut rec = rec;
         rec.replay = replay_text.as_deref().map(replay::key_of);
+        // 1.4.2 : partie du defi du jour : son jour et son stage (avant la publication automatique, qui la marque)
+        rec.daily = self.daily.as_ref().map(|d| (d.day, w.map_id.clone()));
         // defi du jour : chaque partie d'au moins 3 min (mort ou victoire) est envoyee, la meilleure compte
         if let Some(d) = self.daily.as_ref().filter(|_| w.time >= crate::meta::DAILY_RUN_TIME) {
             if !self.checkpointing {
@@ -1891,8 +1893,7 @@ impl Game {
             self.auto_publish = Some((w.map_id.clone(), rec.clone(), name));
         }
         // 1.4.2 : partie du defi du jour : a part, la meilleure de chaque jour (pas dans les meilleures du stage)
-        if let Some(day) = self.daily.as_ref().map(|d| d.day) {
-            rec.daily = Some((day, w.map_id.clone()));
+        if rec.daily.is_some() {
             let key = rec.replay.clone();
             let (kept, drop) = self.profile.add_daily(rec);
             if let (true, Some(t), Some(k)) = (kept, &replay_text, &key) {
@@ -4648,7 +4649,11 @@ impl Game {
         };
         if let Some((map, rec)) = self.publishing.take() {
             if ok {
-                let found = self.profile.score_list_mut(&map, rec.team.len().max(1)).and_then(|l| l.iter_mut().find(|r| r.score == rec.score && r.time == rec.time && r.kills == rec.kills));
+                let same = |r: &&mut ScoreRecord| r.score == rec.score && r.time == rec.time && r.kills == rec.kills;
+                let found = match rec.daily {
+                    Some(_) => self.profile.daily_runs.iter_mut().find(same),
+                    None => self.profile.score_list_mut(&map, rec.team.len().max(1)).and_then(|l| l.iter_mut().find(same)),
+                };
                 if let Some(r) = found {
                     r.published = true;
                 }
@@ -4802,6 +4807,12 @@ impl Game {
                     self.replay_wait = None;
                     self.hub_toast.1 = 0.0;
                     self.sfx(ctx, "confirm");
+                }
+                crate::buildview::Action::Publish if stage_id == scores::DAILY_STAGE => {
+                    // 1.4.2 : partie d'un defi du jour, publiee dans le classement de son stage
+                    let rec = self.profile.daily_runs.get(k.wrapping_sub(scores::head(tab))).cloned();
+                    let map = rec.as_ref().and_then(|r| r.daily.as_ref()).map(|d| d.1.clone()).unwrap_or_default();
+                    self.publish_record(ctx, &map, rec);
                 }
                 crate::buildview::Action::Publish => {
                     let rec = self.profile.score_list(&stage_id, players).get(k.wrapping_sub(scores::head(tab))).cloned();

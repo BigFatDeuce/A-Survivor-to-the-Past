@@ -404,15 +404,18 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                 for r in &v.profile.daily_runs {
                     let (day, map) = r.daily.clone().unwrap_or_default();
                     let when = if day == v.today { l.get("ui.today").to_string() } else { day_date(l, day) };
+                    // comme les autres parties : date, stage et score a gauche, temps (ou Publiee) a droite
                     rows.push(Row {
                         icon: v.char_icon(&r.character),
-                        label: format!("{when} - {}", fmt_score(r.score)),
-                        value: stage_name(l, &map),
-                        value_color: Some(rgb(228, 228, 244)),
+                        label: format!("{when} - {} - {}", stage_name(l, &map), fmt_score(r.score)),
+                        value: if r.published { l.get("ui.published").to_string() } else { fmt_time(r.time) },
+                        value_color: Some(if r.published { PUBLISHED } else { rgb(228, 228, 244) }),
                         label_color: Some(if r.won { WON } else { LOST }),
+                        mark: r.published,
                         ..Default::default()
                     });
-                    details.push(format!("{} - {}\n{}", day_date(l, day), stage_name(l, &map), v.record_detail(r)));
+                    let hint = if r.published { l.get("ui.published_hint") } else { l.get("ui.publish_hint") };
+                    details.push(format!("{} - {}\n{}\n{hint}", day_date(l, day), stage_name(l, &map), v.record_detail(r)));
                 }
                 return (rows, details);
             }
@@ -643,9 +646,8 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
     let of_entry = |e: &Entry, seals: Option<&[String]>| entry_view(v, e, seals);
     match tab {
         MINE if v.stage == DAILY_STAGE => {
-            // deja envoyee au defi du jour : rien a publier
             let r = v.profile.daily_runs.get(k.checked_sub(head(tab))?)?;
-            Some(of_record(r, crate::shop::titled_name(v.profile.title, &v.profile.name), false))
+            Some(of_record(r, crate::shop::titled_name(v.profile.title, &v.profile.name), !r.published))
         }
         MINE => {
             let r = v.profile.score_list(v.stage, v.players).get(k.checked_sub(head(tab))?)?;
