@@ -2,7 +2,7 @@
 //! et la jauge de vie en cases sous Link.
 use crate::lang::Lang;
 use crate::visuals::Vis;
-use assetkit::meta::Font;
+use assetkit::meta::{Font, PRESTIGE, PRESTIGE_GAP, PRESTIGE_W};
 use engine::app::Ctx;
 use engine::draw::{rgb, with_alpha, Align, Color, Params, WHITE};
 use engine::gfx::{Blend, DrawList, Space};
@@ -91,7 +91,105 @@ pub fn tag(c: char, s: &str) -> String {
 
 /// Mise en valeur sans reflet ni etincelles.
 fn calm(st: char) -> bool {
-    matches!(st, HL_GOOD | HL_BAD | HL_WON) || stat_col(st).is_some()
+    matches!(st, HL_GOOD | HL_BAD | HL_WON | HL_GLITCH) || stat_col(st).is_some()
+}
+
+/// 1.5.0 : voix de la Triforce qui s'eveille : des lettres remplacees par d'autres, qui changent sans cesse, le tout lisible.
+pub const HL_GLITCH: char = '\u{8}';
+
+/// Une lettre de la voix : place et avance de la vraie lettre (rien ne bouge autour), mais parfois un autre signe.
+#[allow(clippy::too_many_arguments)]
+fn glitch_letter(list: &mut DrawList, font: &Font, c: char, i: u32, at: Vec2, scale: f32, t: f32, alpha: f32) -> f32 {
+    const ODD: [char; 14] = ['#', '%', '&', '?', '!', '*', '+', '=', '/', '0', '7', '3', '$', '@'];
+    let adv = font.measure(&c.to_string()) as f32 * scale;
+    if c == ' ' {
+        return adv;
+    }
+    let roll = |salt: u32, step: f32| crate::worldrec::hash(i.wrapping_mul(7919) ^ (step as u32).wrapping_mul(104_729) ^ salt);
+    // quelques signes restent longtemps faux, d'autres clignotent un instant
+    let odd = roll(3, (t * 0.7 + i as f32 * 0.37).floor()) < 0.06 || roll(5, (t * 9.0).floor()) < 0.025;
+    let pick = ODD[(roll(11, (t * 6.0).floor()) * ODD.len() as f32) as usize % ODD.len()];
+    let shown = if odd && font.glyph(pick).is_some() { pick } else { c };
+    let s = shown.to_string();
+    let dx = ((adv - font.measure(&s) as f32 * scale) * 0.5).round();
+    let dy = if roll(17, (t * 8.0).floor()) < 0.05 { scale } else { 0.0 };
+    let k = 0.5 + 0.5 * (t * 1.7 - i as f32 * 0.12).sin();
+    let mut col = if odd { rgb(255, 120, 150) } else { mix(rgb(176, 160, 214), rgb(236, 226, 255), k) };
+    col[3] = alpha;
+    // image fantome a cote, comme une page mal recopiee
+    if roll(23, (t * 5.0).floor()) < 0.08 {
+        list.text_ex(font, &s, at + Vec2::new(dx + 2.0 * scale, dy), scale, [0.3, 0.9, 0.9, alpha * 0.35], Align::Left, None);
+    }
+    list.text_ex(font, &s, at + Vec2::new(dx, dy), scale, col, Align::Left, Some([0.0, 0.0, 0.0, alpha * 0.75]));
+    adv
+}
+
+/// 1.5.0 : pseudo suivi de la Triforce de prestige (`level` 0 : rien).
+pub fn with_prestige(name: &str, level: u32) -> String {
+    match level {
+        0 => name.to_string(),
+        n => format!("{name}{}", PRESTIGE[n.min(3) as usize - 1]),
+    }
+}
+
+/// Texte et signe de prestige final (vide s'il n'y en a pas) : un pseudo coupe garde sa Triforce.
+pub fn split_prestige(s: &str) -> (&str, &str) {
+    match s.char_indices().last() {
+        Some((k, c)) if PRESTIGE.contains(&c) => s.split_at(k),
+        _ => (s, ""),
+    }
+}
+
+/// Premiere ligne d'un libelle trop large, avec « … » ; entier s'il tient.
+pub fn one_line(font: &Font, s: &str, w: f32) -> String {
+    if wrap(font, s, w, 1.0).len() < 2 {
+        return s.to_string();
+    }
+    let (name, mark) = split_prestige(s);
+    let lines = wrap(font, name, (w - font.measure(mark) as f32).max(20.0), 1.0);
+    format!("{}{}{mark}", lines[0], if lines.len() > 1 { "…" } else { "" })
+}
+
+/// Triforce de 13 x 12 px, contour compris : les triangles gagnes en or (en bas a gauche, en bas a droite, en haut), les
+/// autres eteints ; au troisieme prestige, un reflet passe dessus de temps en temps.
+fn prestige_mark(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, level: u32, k: f32, t: f32, alpha: f32) {
+    const ROWS: [f32; 5] = [1.0, 1.0, 3.0, 3.0, 5.0];
+    let at = at.round();
+    let mut px = |x: f32, y: f32, w: f32, h: f32, c: Color| list.rect(white, at + Vec2::new(x, y) * k, Vec2::new(w, h) * k, with_alpha(c, c[3] * alpha));
+    // contour sombre, creux du milieu compris
+    for r in 0..10 {
+        let w = if r < 5 { ROWS[r] } else { 6.0 + ROWS[r - 5] };
+        px(6.0 - (w - 1.0) * 0.5 - 1.0, r as f32, w + 2.0, 3.0, [0.012, 0.008, 0.02, 1.0]);
+    }
+    let sweep = (t % 4.5) * 34.0 - 3.0;
+    for (n, (cx, y0)) in [(3.0, 6.0), (9.0, 6.0), (6.0, 1.0)].into_iter().enumerate() {
+        let on = level > n as u32;
+        for (r, w) in ROWS.into_iter().enumerate() {
+            let (x, y) = (cx - (w - 1.0) * 0.5, y0 + r as f32);
+            px(x, y, w, 1.0, if on { rgb(250, 208, 32) } else { rgb(92, 88, 104) });
+            if on {
+                // arete claire a gauche, ombre en bas
+                px(x, y, 1.0, 1.0, rgb(255, 240, 150));
+                if r == 4 {
+                    px(x + 1.0, y, w - 1.0, 1.0, rgb(214, 158, 16));
+                }
+            }
+            if level >= 3 {
+                let g = sweep - y;
+                if g >= x - 1.0 && g < x + w {
+                    let a = g.max(x);
+                    px(a, y, (g + 2.0).min(x + w) - a, 1.0, [1.0, 1.0, 1.0, 0.85]);
+                }
+            }
+        }
+    }
+    // petite etoile a la pointe quand le reflet a fini de passer
+    let s = (t % 4.5 - 0.55) / 0.5;
+    if level >= 3 && (0.0..1.0).contains(&s) {
+        let a = (s * std::f32::consts::PI).sin();
+        px(4.0, 1.0, 5.0, 1.0, [1.0, 1.0, 0.85, a]);
+        px(6.0, -1.0, 1.0, 5.0, [1.0, 1.0, 0.85, a]);
+    }
 }
 
 pub fn hl_good(s: &str) -> String {
@@ -285,11 +383,20 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
     };
     for ch in s.chars() {
         match ch {
-            HL | HL_FUSION | HL_NEW | HL_GOOD | HL_BAD | HL_WON => {
+            HL | HL_FUSION | HL_NEW | HL_GOOD | HL_BAD | HL_WON | HL_GLITCH => {
                 flush(list, &mut buf, &mut x, &mut first);
                 style = Some(ch);
                 word_start = x + if first { 0.0 } else { sp };
                 idx = 0;
+            }
+            c if PRESTIGE.contains(&c) => {
+                flush(list, &mut buf, &mut x, &mut first);
+                if let Some(white) = TEXT_WHITE.with(|c| c.get()) {
+                    let level = PRESTIGE.iter().position(|&m| m == c).map_or(0, |k| k as u32 + 1);
+                    let at = Vec2::new(x + PRESTIGE_GAP as f32 * scale, pos.y + ((font.line_height as f32 - 12.0) * 0.5).floor() * scale);
+                    prestige_mark(list, &white, at, level, scale, t, color[3]);
+                }
+                x += PRESTIGE_W as f32 * scale;
             }
             FRAME_1..=FRAME_5 => {
                 flush(list, &mut buf, &mut x, &mut first);
@@ -324,6 +431,10 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
                     first = false;
                     let i = idx as f32;
                     idx += 1;
+                    if st == HL_GLITCH {
+                        x += glitch_letter(list, font, c, idx as u32, Vec2::new(x, pos.y), scale, t, color[3]);
+                        continue;
+                    }
                     // reflet blanc qui balaie le mot
                     let glint = if calm(st) { 0.0 } else { ((t * 3.2 - i * 0.45).sin().max(0.0)).powi(6) };
                     let (base, bob) = match st {
@@ -418,7 +529,7 @@ pub fn wrap(font: &Font, s: &str, width: f32, scale: f32) -> Vec<String> {
             }
             for c in l.chars() {
                 match c {
-                    HL | HL_FUSION | HL_NEW | HL_GOOD | HL_BAD | HL_WON => open = Some(c),
+                    HL | HL_FUSION | HL_NEW | HL_GOOD | HL_BAD | HL_WON | HL_GLITCH => open = Some(c),
                     c if stat_col(c).is_some() => open = Some(c),
                     HL_END => open = None,
                     _ => {}

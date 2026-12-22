@@ -62,7 +62,7 @@ pub struct SlotView {
 impl SlotView {
     pub fn of(p: &Profile) -> SlotView {
         SlotView {
-            name: p.name.clone(),
+            name: p.shown_name(),
             avatar: p.avatar,
             won: crate::stages::journey(p),
             time: p.totals.time,

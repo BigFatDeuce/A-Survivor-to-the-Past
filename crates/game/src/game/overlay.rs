@@ -272,7 +272,7 @@ impl Game {
                 let at = self.to_ui(*pos - Vec2::new(0.0, 16.0), cam, ctx.view);
                 ending::draw_death(list, ctx, lang, &self.vis.white, at, *t, self.world.map.cast);
             }
-            State::Credits { .. } | State::Offering { .. } | State::Carp { .. } | State::WorldRec { .. } => {}
+            State::Credits { .. } | State::Offering { .. } | State::Carp { .. } | State::WorldRec { .. } | State::Prestige { .. } => {}
             State::Arrival { t } => {
                 let cam = self.cam.unwrap_or(self.world.player.pos);
                 let at = self.to_ui(self.world.player.pos, cam, ctx.view);
@@ -399,6 +399,7 @@ impl Game {
             | State::Players { .. }
             | State::NameEntry { .. }
             | State::Avatars { .. }
+            | State::PrestigeAsk { .. }
             | State::Gallery { .. }
             | State::Coop { .. }
             | State::Lobby { .. }
@@ -497,13 +498,22 @@ impl Game {
     pub(super) fn draw_scene(&mut self, ctx: &Ctx, alpha: f32, list: &mut DrawList) -> Frame {
         if let State::Offering { tier, t, before, price, .. } = self.state {
             let title = self.meta.titles.get(tier as usize + 2).map(|x| self.lang.get(&format!("title.{}", x.id)).to_string()).unwrap_or_default();
-            let name = shop::titled_name(tier + 3, &self.profile.name);
+            let name = shop::titled_name(tier + 3 + (self.profile.prestige << 4), &self.profile.name);
             offering::draw(list, ctx, &self.lang, &self.vis.white, &name, &title, tier, t, before, price);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
         if let (State::WorldRec { t }, Some(r)) = (&self.state, &self.world_rec) {
             let hero = self.content.characters.get(&self.opts.character).and_then(|d| ctx.atlas.find(&d.sprite, "walk_down"));
             crate::worldrec::draw(list, ctx, &self.lang, r, hero, *t);
+            return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
+        }
+        if let (State::Prestige { t }, Some(lost)) = (&self.state, &self.prestige_fx) {
+            let (back, logo) = prestige::clock(*t);
+            if prestige::backdrop(*t) {
+                (self.title_vis.intro, self.title_vis.champion) = (logo, None);
+                title::draw_backdrop(list, ctx, &self.title_vis, back);
+            }
+            prestige::draw(list, ctx, &self.lang, &self.vis.white, lost, &self.profile.shown_name(), title::logo_at(ctx.view), *t);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
         if let State::Carp { t, shop } = self.state {
@@ -544,7 +554,7 @@ impl Game {
                     let labels = [self.lang.get("ui.title_tab_daily"), self.lang.get("ui.title_tab_records")];
                     let age = (ctx.real_time - self.panel_anim.1) as f32;
                     let pv = title::PanelView { tab: self.title_panel, open: !self.settings.title_panel_closed, labels, rows: &rows, msg: &msg, age };
-                    title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, self.profile.avatar, self.menu_t, locked, Some(&pv));
+                    title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, (self.profile.prestige, self.prestige_ready()), self.menu_t, locked, Some(&pv));
                     if self.title_note.1 > 0.0 {
                         title::draw_note(list, ctx, &white, &self.title_note.0, self.title_note.1);
                     }
@@ -563,6 +573,14 @@ impl Game {
                             crate::buildview::draw_note(list, ctx, &white, v, &self.hub_toast.0);
                         }
                     }
+                }
+                State::PrestigeAsk { sel, t, sure } => {
+                    // decor seul : la fenetre a avale le menu
+                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    let stake = sure.then(|| self.prestige_stake());
+                    let w = prestige::window(ctx, &self.lang, self.profile.prestige, stake.as_ref());
+                    let (p, s) = title::triforce_rect(ctx.view, ctx.atlas.font("main"), self.title_items().len());
+                    prestige::draw_window(list, ctx, &self.lang, &white, &w, p + s * 0.5, self.profile.prestige, *sel, *t);
                 }
                 State::Fairy { talk, page, t, ask } => {
                     // decor seul : le menu revient a la fin
@@ -619,7 +637,7 @@ impl Game {
                 }
                 State::Avatars { sel, .. } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    players::draw_avatars(list, ctx, &self.lang, &self.profile.name, *sel, self.profile.avatars(), self.menu_t);
+                    players::draw_avatars(list, ctx, &self.lang, &self.profile.shown_name(), *sel, self.profile.avatars(), self.menu_t);
                 }
                 State::NameEntry { purpose, text, sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);

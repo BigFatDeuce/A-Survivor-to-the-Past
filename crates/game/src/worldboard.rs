@@ -417,9 +417,10 @@ pub fn clip(font: &assetkit::meta::Font, s: &str, w: f32) -> String {
     if font.measure(s) as f32 <= w {
         return s.to_string();
     }
-    let mut cut: String = s.to_string();
+    let (name, mark) = crate::hud::split_prestige(s);
+    let mut cut: String = name.to_string();
     while cut.pop().is_some() {
-        let c = format!("{}…", cut.trim_end());
+        let c = format!("{}…{mark}", cut.trim_end());
         if font.measure(&c) as f32 <= w {
             return c;
         }

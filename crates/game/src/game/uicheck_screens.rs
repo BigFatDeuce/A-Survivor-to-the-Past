@@ -379,7 +379,7 @@ impl Game {
                     screens.push((format!("galerie_{wing}"), State::Gallery { wing, from_title: false }));
                 }
                 for sel in [0, 9, players::AVATAR_COUNT - 1] {
-                    screens.push((format!("portraits_{sel}"), State::Avatars { sel, setup: true, from_title: false }));
+                    screens.push((format!("portraits_{sel}"), State::Avatars { sel, setup: true }));
                 }
                 for tab in 0..scores::TABS.len() {
                     screens.push((format!("classement_{tab}"), State::Scores { tab, sel: 1, stage: 0, players: 1 }));
@@ -424,6 +424,14 @@ impl Game {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }
+                }
+                screens.push(("prestige_menu".into(), State::Title { sel: title::TRIFORCE }));
+                for t in [0.6, 9.0] {
+                    screens.push((format!("prestige_voix_{t}"), State::PrestigeAsk { sel: 1, t, sure: false }));
+                }
+                screens.push(("prestige_sur".into(), State::PrestigeAsk { sel: 1, t: 9.0, sure: true }));
+                for t in [2.0, 5.0, 14.2] {
+                    screens.push((format!("prestige_temps_{t}"), State::Prestige { t }));
                 }
                 screens.push(("magikarp_offert".into(), State::Carp { t: 10.1, shop: None }));
                 screens.push(("magikarp_achete".into(), State::Carp { t: 10.1, shop: Some(0) }));
@@ -597,7 +605,7 @@ impl Game {
         let heroes: Vec<crate::coop::Hero> = players
             .iter()
             .enumerate()
-            .map(|(k, p)| crate::coop::Hero { slot: k as u8, name: p.0.into(), character: p.1.into(), skin: String::new(), aura: String::new(), mods: sim::mods::RunMods::default() })
+            .map(|(k, p)| crate::coop::Hero { slot: k as u8, name: p.0.into(), character: p.1.into(), prestige: 3, skin: String::new(), aura: String::new(), mods: sim::mods::RunMods::default() })
             .collect();
         let start = crate::coop::Start { seed: 3, map: self.world.map_id.clone(), delay: 4, view: [240.0, 135.0], heroes, difficulty: 1, seals: Vec::new() };
         let mut w = crate::coop::build_world(&self.content, &start, 0);

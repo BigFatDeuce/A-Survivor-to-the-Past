@@ -93,6 +93,11 @@ test("titre de la Grande Fee", () => {
   assert.equal(check(run({ title: 3 }), env), null);
   assert.equal(check(run({ title: 8 }), env), null);
   assert.equal(check(run({ title: 9 }), env), "bad_request");
+  // 1.5.0 : prestige, 16 par triangle
+  assert.equal(check(run({ title: 48 }), env), null);
+  assert.equal(check(run({ title: 56 }), env), null);
+  assert.equal(check(run({ title: 57 }), env), "bad_request");
+  assert.equal(check(run({ title: 64 }), env), "bad_request");
   assert.equal(check(run({ title: "or" }), env), "bad_request");
 });
 test("stage inconnu refuse", () => assert.equal(check(run({ map: "arena_test" }), env), "bad_request"));

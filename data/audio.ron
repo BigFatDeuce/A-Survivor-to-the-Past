@@ -119,6 +119,8 @@
         "boss_dies":         (max_voices: 1, min_interval: 0.5, volume: 0.7, pitch_jitter: 0.0),
         "large_beam":        (max_voices: 1, min_interval: 0.3, volume: 0.45, pitch_jitter: 0.0),
         // presentation parlee de Magikarp (1.5.0), jouee par `carp`
+        // 1.5.0 : le temps repart en arriere (prestige) : prologue rembobine (research/tools/gen_time_rewind.py)
+        "time_rewind":       (max_voices: 1, min_interval: 0.0, volume: 0.9, pitch_jitter: 0.0),
         "magikarp":          (max_voices: 1, min_interval: 0.0, volume: 1.0, pitch_jitter: 0.0),
         "secret":            (max_voices: 1, min_interval: 0.5, volume: 0.5, pitch_jitter: 0.0),
         "tink":              (max_voices: 2, min_interval: 0.05, volume: 0.32, pitch_jitter: 0.06),

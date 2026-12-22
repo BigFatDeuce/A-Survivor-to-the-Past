@@ -14,7 +14,7 @@ impl Game {
                 _ => l.get("ui.daily").to_string(),
             }),
             (TitleItem::Coop, l.get("ui.coop").to_string()),
-            (TitleItem::Players, l.get("ui.player_item").replace("{s}", &self.profile.name)),
+            (TitleItem::Players, l.get("ui.player_item").replace("{s}", &self.profile.shown_name())),
             (TitleItem::Shop, l.get("ui.shop").to_string()),
             (TitleItem::Collection, l.get("ui.collection").to_string()),
             (TitleItem::Gallery, l.get("ui.gallery").to_string()),
@@ -63,7 +63,7 @@ impl Game {
             }
         }
         // la voix de Magikarp passe par le meme lecteur
-        if star <= 0.0 && !self.star_fx && !matches!(self.state, State::Carp { .. } | State::WorldRec { .. }) {
+        if star <= 0.0 && !self.star_fx && !matches!(self.state, State::Carp { .. } | State::WorldRec { .. } | State::Prestige { .. }) {
             ctx.audio.stop_jingle(0.2);
         }
         if on {

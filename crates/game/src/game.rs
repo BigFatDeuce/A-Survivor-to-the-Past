@@ -15,6 +15,7 @@ use crate::menus::{self, Nav, NavIn, Opt, OptAction, OptValues};
 use crate::meta::Meta;
 use crate::online::{self, CloudOp, CloudReply, Online, Status as NetStatus, Submission};
 use crate::players;
+use crate::prestige;
 use crate::profile::{self as profiles, Profile, ScoreRecord};
 use crate::scores;
 use crate::settings::Settings;
@@ -184,6 +185,11 @@ enum State {
     Offering { tier: u32, t: f32, before: u64, price: u64, sel: usize },
     /// 1.5.0 : Magikarp debloque (`carp`) ; `shop` : achete, ligne de la boutique au retour (None : offert, retour au titre).
     Carp { t: f32, shop: Option<usize> },
+    /// 1.5.0 : la Triforce du menu demande au joueur s'il veut tout recommencer (prestige).
+    /// `sure` : dernier avertissement, apres un premier « oui ».
+    PrestigeAsk { sel: usize, t: f32, sure: bool },
+    /// 1.5.0 : elle eblouit, le temps repart en arriere, un triangle devient d'or (`Game::prestige_fx`).
+    Prestige { t: f32 },
     /// 1.5.0 : record du monde battu (`Game::world_rec`) ; l'ecran d'avant attend dans `after_talk`.
     WorldRec { t: f32 },
     /// 1.5.0 : choix de l'aura, ouvert depuis les personnages (`page`, `back` : y revenir) ; `party` : la surprise joue.
@@ -224,8 +230,7 @@ enum State {
     /// Saisie d'un nom (nouveau joueur, renommage, code de salle ou de liaison).
     NameEntry { purpose: NamePurpose, text: String, sel: usize },
     /// Choix du portrait ; `setup` : creation du profil au premier lancement (rien d'enregistre avant).
-    /// `from_title` (1.4.2) : ouvert depuis le portrait de l'ecran titre, on y revient.
-    Avatars { sel: usize, setup: bool, from_title: bool },
+    Avatars { sel: usize, setup: bool },
     /// Galerie (salle dans `Game::gallery`) ; `wing` : ligne de l'onglet au retour ; `from_title` : ouverte
     /// depuis l'ecran titre (retour au titre).
     Gallery { wing: usize, from_title: bool },
@@ -280,6 +285,7 @@ impl State {
         matches!(
             self,
             State::Title { .. }
+                | State::PrestigeAsk { .. }
                 | State::About { .. }
                 | State::Changelog { .. }
                 | State::CharSelect { .. }
@@ -298,7 +304,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain, .. }
         )
     }
 }
@@ -413,6 +419,8 @@ pub struct Game {
     title_vis: TitleVis,
     /// 1.5.0 : debut de l'introduction du logo, et depuis quand Ganon est vaincu (temps reel)
     title_since: Option<f64>,
+    /// 1.5.0 : ce que la remise a zero du temps emporte (scene du prestige).
+    prestige_fx: Option<prestige::Lost>,
     champion_since: Option<f64>,
     links: Links,
     /// Temps des animations de l'ecran titre (s).
@@ -567,6 +575,8 @@ pub struct Game {
     /// Allies : visuels (par heros) et noms.
     others_vis: Vec<crate::visuals::CharVis>,
     coop_names: Vec<String>,
+    /// 1.5.0 : prestiges des memes joueurs (affichage).
+    coop_prestige: Vec<u32>,
     /// 1.5.0 : aura de chaque heros (`aura::find`).
     coop_auras: Vec<Option<usize>>,
     /// Coop : personnages des heros, separes par des virgules (score de l'equipe).
@@ -968,6 +978,15 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
     p.fairy_intro = true;
     p.fairy_tip = true;
     p.daily_told = true;
+    // joueur pour revoir le prestige : la fee en reparle a chaque chargement, et apres le troisieme il revient au premier
+    if p.name == PRESTIGE_PLAYER.1 {
+        if p.prestige >= profiles::PRESTIGE_MAX {
+            p.prestige = 0;
+        }
+        p.prestige_told = false;
+        p.keg_told = true;
+        p.merchant_told = true;
+    }
     // joueurs pour revoir Magikarp : remis a neuf a chaque choix du joueur et a chaque chargement
     if CARP_PLAYERS.iter().any(|c| c.1 == p.name) {
         p.chars_bought.remove(crate::carp::ID);
@@ -986,10 +1005,13 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
 #[cfg(feature = "test_unlock")]
 pub(crate) const CARP_PLAYERS: [(usize, &str); 2] = [(3, "CADEAU"), (4, "BOUTIQUE")];
 
+#[cfg(feature = "test_unlock")]
+const PRESTIGE_PLAYER: (usize, &str) = (2, "PRESTIGE");
+
 /// Copie de test : cree ces joueurs dans leurs emplacements, s'ils sont libres.
 #[cfg(feature = "test_unlock")]
 fn seed_carp_players(root: &std::path::Path) {
-    for (slot, name) in CARP_PLAYERS {
+    for (slot, name) in CARP_PLAYERS.into_iter().chain([PRESTIGE_PLAYER]) {
         if Profile::load_slot(root, slot).is_none() {
             Profile::fresh(slot, name, slot).save(root);
         }

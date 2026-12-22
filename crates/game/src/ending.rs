@@ -104,7 +104,8 @@ pub fn draw_death(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, at
     // titre
     let ta = smooth(WHITE_AT + 0.4, WHITE_AT + 0.8, t) * (1.0 - smooth(DEATH - 0.5, DEATH, t));
     if ta > 0.0 {
-        let y = (view.y * 0.3).round();
+        // sous la rangee des reliques du HUD, meme en 4:3
+        let y = (view.y * 0.34).round();
         if wtf {
             crate::worldrec::rainbow_text(list, main, lang.get("ending.ganon_down"), Vec2::new((view.x * 0.5).round(), y), 3.0, t, ta);
         } else {

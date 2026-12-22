@@ -417,8 +417,8 @@ function check(s, env) {
   if (typeof s.won !== "boolean") return "bad_request";
   if (s.key !== undefined && (typeof s.key !== "string" || !KEY_RE.test(s.key))) return "bad_request";
   // 0.6.3 : titre offert a la Grande Fee (absent des versions precedentes)
-  // titres 1 a 3 (pseudo en couleur), 4 a 8 : cadres dores (jeu 1.1.5)
-  if (s.title !== undefined && (!int(s.title) || s.title < 0 || s.title > 8)) return "bad_request";
+  // titres 1 a 3 (pseudo en couleur), 4 a 8 : cadres dores (jeu 1.1.5) ; + 16 par prestige, 3 au plus (jeu 1.5.0)
+  if (s.title !== undefined && (!int(s.title) || s.title < 0 || (s.title & 15) > 8 || s.title >> 4 > 3)) return "bad_request";
   if (s.kw !== undefined && !num(s.kw)) return "bad_request";
   if (s.falls !== undefined && (!int(s.falls) || s.falls < 0 || s.falls > 99)) return "bad_request";
   if (s.kw === undefined && s.map !== RUSH && cmpVersion(s.version, KW_AFTER) > 0) return "bad_request";
@@ -461,19 +461,19 @@ async function tops(env, url) {
   const players = Number(url.searchParams.get("players") || "1");
   if (!Number.isInteger(players) || players < 1 || players > MAX_PLAYERS) return refuse("bad_request");
   const cache = caches.default;
-  const key = new Request(`https://cache.local/tops/v1?players=${players}`);
+  const key = new Request(`https://cache.local/tops/v2?players=${players}`);
   const hit = await cache.match(key);
   if (hit) return hit;
   const rows = await env.DB.prepare(
-    `SELECT map, name, score, character, rk FROM (
+    `SELECT w.map, w.name, w.score, w.character, w.rk, CASE WHEN ?1 = 1 THEN COALESCE(t.title, 0) ELSE 0 END AS title FROM (
        SELECT map, name, score, character, ROW_NUMBER() OVER (PARTITION BY map ORDER BY score DESC, created ASC) AS rk FROM (
          SELECT *, ROW_NUMBER() OVER (PARTITION BY map, lower(name) ORDER BY score DESC, created ASC) AS rn
          FROM scores WHERE players = ?1 AND COALESCE(verified, 1) = 1
        ) WHERE rn = 1
-     ) WHERE rk <= 3 ORDER BY map, rk`
+     ) w LEFT JOIN titles t ON t.name = lower(w.name) WHERE w.rk <= 3 ORDER BY w.map, w.rk`
   ).bind(players).all();
   const out = {};
-  for (const r of rows.results) (out[r.map] ??= []).push({ rank: r.rk, name: r.name, score: r.score, character: r.character });
+  for (const r of rows.results) (out[r.map] ??= []).push({ rank: r.rk, name: r.name, score: r.score, character: r.character, title: r.title });
   const res = json({ players, stages: out }, 200, { "Cache-Control": "public, max-age=600" });
   await cache.put(key, res.clone());
   return res;

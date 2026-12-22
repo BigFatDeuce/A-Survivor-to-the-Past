@@ -161,7 +161,7 @@ impl Game {
             State::Records { tab, sel, armed } => self.update_records(ctx, nav, tab, sel, armed),
             State::Players { sel, armed } => self.update_players(ctx, nav, sel, armed),
             State::NameEntry { purpose, text, sel } => self.update_name(ctx, nav, purpose, text, sel),
-            State::Avatars { sel, setup, from_title } => self.update_avatars(ctx, nav, sel, setup, from_title),
+            State::Avatars { sel, setup } => self.update_avatars(ctx, nav, sel, setup),
             State::Gallery { wing, from_title } => self.update_gallery(ctx, nav, wing, from_title, dt),
             State::Coop { sel } => self.update_coop_menu(ctx, nav, sel),
             State::Lobby { sel } => self.update_lobby(ctx, nav, sel),
@@ -297,6 +297,8 @@ impl Game {
                     State::WorldRec { t: t + dt }
                 }
             }
+            State::PrestigeAsk { sel, t, sure } => self.update_prestige_ask(ctx, nav, dt, sel, t, sure),
+            State::Prestige { t } => self.update_prestige(ctx, nav, dt, t),
             State::Carp { t, shop } => {
                 let t2 = t + dt;
                 if t == 0.0 {
@@ -334,6 +336,7 @@ impl Game {
                         fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
                         fairy_tip::Talk::Victory => State::Title { sel: 0 },
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
+                        fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain => State::Title { sel: title::TRIFORCE },
                         fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer => State::Title { sel: 0 },
                         // lu ou passe : Magikarp est a lui (jeu quitte avant : la fee reviendra)
                         fairy_tip::Talk::News => {
@@ -411,6 +414,14 @@ impl Game {
             self.profile.merchant_told = true;
             self.profile.save(&ctx.root);
             self.state = State::Fairy { talk: fairy_tip::Talk::Roamer, page: 0, t: 0.0, ask: None };
+        }
+        // les douze stages gagnes : la fee annonce que la Triforce s'eveille (une fois par prestige)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.prestige_told && self.prestige_ready() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.profile.prestige_told = true;
+            self.profile.save(&ctx.root);
+            let talk = if self.profile.prestige == 0 { fairy_tip::Talk::Prestige } else { fairy_tip::Talk::PrestigeAgain };
+            self.state = State::Fairy { talk, page: 0, t: 0.0, ask: None };
         }
         // apres deux defaites, une fee vient parler de la Boutique (une fois, l'ecran titre installe)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && fairy_tip::due(&self.profile) && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {

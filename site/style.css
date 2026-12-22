@@ -87,6 +87,10 @@ code { background: #000; padding: 1px 6px; border-radius: 4px; font-size: 14px; 
 .board td.run-won { color: #58a562; }
 .board tr.lost td:nth-child(4) { color: #ff8a80; }
 .board .t1 { color: #80e890; } .board .t2 { color: var(--gold); } .board .t3 { color: #ff9ad8; }
+/* prestige : petite Triforce a droite du pseudo */
+.board .tri { display: inline-block; margin-left: 9px; vertical-align: -2px; line-height: 0; filter: drop-shadow(0 0 1px #000); }
+.board .tri.full { animation: trishine 4s ease-in-out infinite; }
+@keyframes trishine { 0%, 80%, 100% { filter: drop-shadow(0 0 1px #000); } 90% { filter: brightness(1.5) drop-shadow(0 0 5px #ffe680); } }
 /* cadres dores (offrandes 4 a 8) */
 .board .frame { display: inline-block; padding: 0 5px; border: 2px solid #f5c23a; box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06; }
 .board .f2, .board .f3, .board .f4, .board .f5 { border-width: 0 6px 0 6px; border-style: double; border-top: 2px solid #f5c23a; border-bottom: 2px solid #f5c23a; }

@@ -61,6 +61,7 @@ mod offering;
 mod online;
 mod players;
 mod powers;
+mod prestige;
 mod profile;
 mod records;
 mod replay;

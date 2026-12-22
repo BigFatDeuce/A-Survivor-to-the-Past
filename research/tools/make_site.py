@@ -336,6 +336,10 @@ code { background: #000; padding: 1px 6px; border-radius: 4px; font-size: 14px; 
 .board td.run-won { color: #58a562; }
 .board tr.lost td:nth-child(4) { color: #ff8a80; }
 .board .t1 { color: #80e890; } .board .t2 { color: var(--gold); } .board .t3 { color: #ff9ad8; }
+/* prestige : petite Triforce a droite du pseudo */
+.board .tri { display: inline-block; margin-left: 9px; vertical-align: -2px; line-height: 0; filter: drop-shadow(0 0 1px #000); }
+.board .tri.full { animation: trishine 4s ease-in-out infinite; }
+@keyframes trishine { 0%, 80%, 100% { filter: drop-shadow(0 0 1px #000); } 90% { filter: brightness(1.5) drop-shadow(0 0 5px #ffe680); } }
 /* cadres dores (offrandes 4 a 8) */
 .board .frame { display: inline-block; padding: 0 5px; border: 2px solid #f5c23a; box-shadow: 0 0 0 1px #7a4c06, inset 0 0 0 1px #7a4c06; }
 .board .f2, .board .f3, .board .f4, .board .f5 { border-width: 0 6px 0 6px; border-style: double; border-top: 2px solid #f5c23a; border-bottom: 2px solid #f5c23a; }
@@ -395,9 +399,18 @@ APP = """(function () {
   // Classement mondial (/api/scores du worker), charge quand la section devient visible
   // pseudo avec la couleur de son titre ; titres 4 a 8 : cadre dore autour du pseudo (offrandes du jeu 1.1.5)
   function nameCell(tr, e) {
-    var who = tr.insertCell();
-    if (e.title > 3) { var f = document.createElement('span'); f.className = 'frame f' + Math.min(e.title - 3, 5); f.textContent = e.name; who.appendChild(f); }
-    else { who.textContent = e.name; if (e.title) who.className = 't' + Math.min(e.title, 3); }
+    var who = tr.insertCell(), title = e.title & 15, p = Math.min(e.title >> 4, 3), f = document.createElement('span');
+    f.textContent = e.name;
+    f.className = title > 3 ? 'frame f' + Math.min(title - 3, 5) : title ? 't' + title : '';
+    who.appendChild(f);
+    // 1.5.0 : prestige (16 par triangle) : Triforce, en bas a gauche, en bas a droite, puis en haut
+    if (p > 0) {
+      var tri = function (x, y, on) { return '<path d="M' + x + ' ' + y + 'l4 7h-8z" fill="' + (on ? '#ffd23c' : '#5c5868') + '"/>'; };
+      f = document.createElement('span');
+      f.className = 'tri' + (p > 2 ? ' full' : '');
+      f.innerHTML = '<svg width="17" height="15" viewBox="0 0 17 15" role="img" aria-label="Prestige ' + p + '">' + tri(8.5, 0, p > 2) + tri(4, 8, true) + tri(13, 8, p > 1) + '</svg>';
+      who.appendChild(f);
+    }
   }
 
   // 1.2.3 : palmares du defi du jour (/api/daily/medals) ; 1.3.0 : Legendes d'Hyrule (/api/legends, medailles

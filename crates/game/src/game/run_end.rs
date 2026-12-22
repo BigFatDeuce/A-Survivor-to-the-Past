@@ -310,6 +310,9 @@ impl Game {
             rec = ScoreRecord { score: crate::rush::score(time), time, mult: 1.0, kw: None, boss: None, ..rec };
         }
         let score = rec.score;
+        if !rush && rec.team.is_empty() {
+            self.profile.totals.best_score = self.profile.totals.best_score.max(score);
+        }
         self.last_parts = if rush { None } else { profiles::parts_of(&rec) };
         rec.replay = replay_text.as_deref().map(replay::key_of);
         // 1.4.2 : partie du defi du jour : son jour et son stage (avant la publication automatique, qui la marque)

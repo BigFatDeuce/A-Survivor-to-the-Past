@@ -48,7 +48,8 @@ impl Game {
 
     /// 1.1.2 : le defi du jour s'ouvre une fois le 5e stage gagne.
     pub(super) fn daily_open(&self) -> bool {
-        self.stage_ids.get(DAILY_UNLOCK_STAGE).and_then(|id| self.profile.stages.get(id)).is_some_and(|r| r.wins > 0)
+        // un prestige ne le referme pas : il fait partie de ce que le joueur garde
+        self.profile.prestige > 0 || self.stage_ids.get(DAILY_UNLOCK_STAGE).is_some_and(|id| self.profile.won(id))
     }
 
     /// Nom du stage qui ouvre le defi du jour.
@@ -143,7 +144,7 @@ impl Game {
             let msg = match r {
                 Ok(rep) => {
                     if let (Some((map, score)), true) = (self.daily_run.take(), rep.record) {
-                        self.world_rec = Some(self.world_record(&map, score, self.profile.name.clone(), true));
+                        self.world_rec = Some(self.world_record(&map, score, self.profile.shown_name(), true));
                     }
                     if let (Some(k), true) = (rep.key, self.profile.player_key.is_empty()) {
                         self.adopt_key(&ctx.root, k);
@@ -223,7 +224,7 @@ impl Game {
             bt: rec.boss.map(|b| b.1),
             fast: rec.boss.map(|b| b.2),
             falls: rec.falls,
-            title: if rec.team.is_empty() { self.profile.title } else { 0 },
+            title: if rec.team.is_empty() { self.profile.badge() } else { 0 },
             players: rec.team.len().max(1),
             team: rec.team.clone(),
             key: if rec.team.is_empty() { self.profile.player_key.clone() } else { String::new() },
@@ -255,7 +256,7 @@ impl Game {
         let (ok, msg) = match self.online.submit_status() {
             NetStatus::Done(rep) => {
                 if let (Some((map, r)), true) = (&self.publishing, rep.record) {
-                    let who = if r.team.is_empty() { self.profile.name.clone() } else { r.team.join(", ") };
+                    let who = if r.team.is_empty() { self.profile.shown_name() } else { r.team.join(", ") };
                     self.world_rec = Some(self.world_record(map, r.score, who, false));
                 }
                 if let (Some(k), true) = (rep.key.clone(), self.profile.player_key.is_empty()) {

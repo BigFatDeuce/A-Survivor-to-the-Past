@@ -722,6 +722,19 @@ pub fn skin_button(ctx: &Ctx, content: &Content, profile: &Profile, ids: &[Strin
     Some((Vec2::new(bp.x, bp.y + bs.y + 4.0), Vec2::new(bs.x, 18.0)))
 }
 
+/// 1.5.0 : petit rubis rouge de 5 x 9 px (personnage recherche) : sa pointe et son bord gauche sont a la meme distance du cadre.
+fn small_rupee(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, a: f32) {
+    for (r, w) in [1.0f32, 3.0, 5.0, 5.0, 5.0, 5.0, 5.0, 3.0, 1.0].into_iter().enumerate() {
+        let p = at + Vec2::new((5.0 - w) * 0.5, r as f32);
+        list.rect(white, p, Vec2::new(w, 1.0), with_alpha(rgb(226, 44, 48), a));
+        if w > 1.0 {
+            // facettes : claire a gauche, sombre a droite
+            list.rect(white, p, Vec2::new(1.0, 1.0), with_alpha(rgb(255, 150, 140), a));
+            list.rect(white, p + Vec2::new(w - 1.0, 0.0), Vec2::new(1.0, 1.0), with_alpha(rgb(140, 16, 32), a));
+        }
+    }
+}
+
 /// Petit triangle plein (fleche du bouton des couleurs), pointe vers `dir` (-1 gauche, 1 droite).
 fn arrow(list: &mut DrawList, white: &assetkit::meta::Frame, tip: Vec2, dir: f32, c: Color) {
     for k in 0..4 {
@@ -876,10 +889,7 @@ pub fn draw_select(
         }
         if open && def.wanted {
             // recherche : rubis rouge qui pulse dans le coin oppose
-            if let Some(a) = atlas.find("icon_rupees", "0") {
-                let a2 = 0.7 + 0.3 * (rt * 3.0 + k as f32).sin();
-                list.frame(atlas.frame(a, 0.0), p + Vec2::new(8.0, 8.0), &Params::default().color([1.0, 1.0, 1.0, a2]));
-            }
+            small_rupee(list, white, p + Vec2::splat(4.0), 0.75 + 0.25 * (rt * 3.0 + k as f32).sin());
         }
         if open && profile.new_chars.contains(id) {
             // pas encore joue : etincelle verte dans le coin

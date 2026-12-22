@@ -53,6 +53,7 @@ impl Game {
             ("pause", first("pause")),
             ("zoom", first("zoom")),
             ("zoom_out", first("zoom_out")),
+            ("name", self.profile.name.clone()),
             ("stage", self.daily_stage_name()),
             // marchand : l'arme de depart et son prix
             ("w", self.start_weapon_name()),
@@ -848,16 +849,12 @@ impl Game {
     }
 
     /// Choix du portrait : A l'enregistre (creation du profil : le profil n'existe qu'a partir de la).
-    pub(super) fn update_avatars(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, setup: bool, from_title: bool) -> State {
+    pub(super) fn update_avatars(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, setup: bool) -> State {
         match players::avatar_input(nav, ctx.view, &mut sel, self.profile.avatars()) {
             players::AvatarAction::Moved => self.sfx(ctx, "cursor"),
             players::AvatarAction::Back if setup => {
                 self.sfx(ctx, "confirm");
                 return State::NameEntry { purpose: NamePurpose::Setup, text: self.profile.name.clone(), sel: players::DONE };
-            }
-            players::AvatarAction::Back if from_title => {
-                self.sfx(ctx, "confirm");
-                return State::Title { sel: title::AVATAR };
             }
             players::AvatarAction::Back => {
                 self.sfx(ctx, "confirm");
@@ -875,14 +872,11 @@ impl Game {
                     return State::Title { sel: 0 };
                 }
                 self.sfx(ctx, "equip");
-                if from_title {
-                    return State::Title { sel: title::AVATAR };
-                }
                 return State::Players { sel: self.profile.slot, armed: false };
             }
             players::AvatarAction::None => {}
         }
-        State::Avatars { sel, setup, from_title }
+        State::Avatars { sel, setup }
     }
 
     /// Affiche seulement les resultats : personnages de toutes les pages, articles de l'onglet (un onglet sans
@@ -948,12 +942,12 @@ impl Game {
                 self.profile.save(&root);
                 self.slots = profiles::all_slots(&root);
                 self.sfx(ctx, "equip");
-                State::Avatars { sel: self.profile.avatar, setup: false, from_title: false }
+                State::Avatars { sel: self.profile.avatar, setup: false }
             }
             NamePurpose::Setup => {
                 self.profile.name = name;
                 self.sfx(ctx, "confirm");
-                State::Avatars { sel: self.profile.avatar, setup: true, from_title: false }
+                State::Avatars { sel: self.profile.avatar, setup: true }
             }
             NamePurpose::Room => {
                 self.sfx(ctx, "confirm");

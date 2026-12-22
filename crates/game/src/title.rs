@@ -411,14 +411,19 @@ fn draw_crystals(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec
     }
 }
 
+/// Couleurs d'un triangle, en lumiere lineaire : face, contour.
+type Pal = ([f32; 3], [f32; 3]);
+/// Or (248, 208, 0) et brun (104, 80, 0) de la planche.
+const GOLDEN: Pal = ([0.941, 0.639, 0.0], [0.139, 0.078, 0.0]);
+/// Triangle eteint (prestige pas encore gagne).
+const ASLEEP: Pal = ([0.105, 0.1, 0.13], [0.022, 0.02, 0.03]);
+
 /// 1.5.0 : triangle d'or dessine pixel par pixel, miroir exact autour de `axis` (celui de la planche ne l'est pas : ses bords
 /// alternent d'un cote a l'autre, et l'agrandir ou le reduire perd des pixels). `n` : demi-base, soit 2n + 1 lignes et 2n + 1
 /// pixels de large ; `even` : un de plus, pour un axe entre deux pixels. `k` : taille du pixel, meme pas entiere (chaque bord
 /// est arrondi a l'ecran, pareil des deux cotes) ; `turn` : angle du tour sur place.
 #[allow(clippy::too_many_arguments)]
-fn gold_triangle(list: &mut DrawList, white: &assetkit::meta::Frame, axis: f32, top: f32, (n, even): (i32, bool), k: f32, turn: f32, alpha: f32) {
-    // or (248, 208, 0) et brun (104, 80, 0) de la planche, en lumiere lineaire
-    let (gold, dark) = ([0.941, 0.639, 0.0], [0.139, 0.078, 0.0]);
+fn gold_triangle(list: &mut DrawList, white: &assetkit::meta::Frame, axis: f32, top: f32, (n, even): (i32, bool), k: f32, turn: f32, alpha: f32, (gold, dark): Pal) {
     let (sin, cos) = turn.sin_cos();
     let edge = if n >= 16 { 2 } else { 1 };
     // tranche visible pendant le tour, d'un cote puis de l'autre
@@ -478,7 +483,73 @@ pub fn triforce(list: &mut DrawList, ctx: &Ctx, c: Vec2, n: i32, t: f32, fly: Op
             0.0
         };
         let at = home + (from * n as f32 * far).round();
-        gold_triangle(list, &ctx.atlas.white, cx + at.x, top + at.y, (n, even), 1.0, turn, alpha);
+        gold_triangle(list, &ctx.atlas.white, cx + at.x, top + at.y, (n, even), 1.0, turn, alpha, GOLDEN);
+    }
+}
+
+/// 1.5.0 : Triforce du prestige (`prestige_triforce`).
+pub struct Tri {
+    /// Demi-base d'un triangle, en pixels, et agrandissement.
+    pub n: i32,
+    pub k: f32,
+    /// Triangles gagnes, de 0 (eteint) a 1 (or) : haut, gauche, droite.
+    pub lit: [f32; 3],
+    /// Elle cherche a s'eveiller : elle respire (temps), toujours grise.
+    pub breath: Option<f32>,
+    /// Vers le blanc, 0 a 1.
+    pub glow: f32,
+    /// Tour sur place des trois triangles.
+    pub turn: f32,
+    pub alpha: f32,
+}
+
+impl Default for Tri {
+    fn default() -> Tri {
+        Tri { n: 10, k: 1.0, lit: [0.0; 3], breath: None, glow: 0.0, turn: 0.0, alpha: 1.0 }
+    }
+}
+
+/// Souffle de la Triforce qui cherche a s'eveiller (0 a 1) : inspire lentement, retient, puis relache.
+fn breath(t: f32) -> f32 {
+    let u = (t / 3.2).fract();
+    let s = |x: f32| x * x * (3.0 - 2.0 * x);
+    if u < 0.45 {
+        s(u / 0.45)
+    } else if u < 0.58 {
+        1.0
+    } else {
+        s(1.0 - (u - 0.58) / 0.42)
+    }
+}
+
+/// Triforce du prestige, centree en `c` : triangles gagnes en or, les autres eteints.
+pub fn prestige_triforce(list: &mut DrawList, ctx: &Ctx, c: Vec2, v: &Tri) {
+    let white = &ctx.atlas.white;
+    let b = v.breath.map_or(0.0, breath);
+    let k = v.k * (1.0 + 0.05 * b);
+    let cx = (c.x * 2.0).round() * 0.5;
+    let even = cx.fract() == 0.0;
+    let (rows, off) = (((2 * v.n + 1) as f32 * k).round(), ((v.n + even as i32) as f32 * k).round());
+    let top = (c.y - rows).round();
+    let mix = |a: [f32; 3], b: [f32; 3], u: f32| -> [f32; 3] { std::array::from_fn(|i| a[i] + (b[i] - a[i]) * u) };
+    if b > 0.0 {
+        // halo pale autour d'elle, qui enfle avec le souffle
+        list.set(Space::Ui, Blend::Add);
+        for r in 1..=5 {
+            let n = 2 * v.n + 1 + r * 2;
+            let h = (2 * n + 1) as f32 * k;
+            let tint = [0.5, 0.45, 0.75];
+            gold_triangle(list, white, cx, (top + 2.0 * rows - h + 2.0 * r as f32 * k).round(), (n, even), k, 0.0, 0.05 * b * v.alpha, (tint, tint));
+        }
+        list.set(Space::Ui, Blend::Alpha);
+    }
+    for (j, at) in [Vec2::ZERO, Vec2::new(-off, rows), Vec2::new(off, rows)].into_iter().enumerate() {
+        // eteint : gris, un peu plus clair a chaque souffle, comme une braise qui ne prend pas
+        let wake = 0.75 * b * (0.85 + 0.15 * (v.breath.unwrap_or(0.0) * 9.0 + j as f32 * 2.0).sin());
+        let grey = (mix(ASLEEP.0, [0.42, 0.4, 0.5], wake), mix(ASLEEP.1, [0.1, 0.09, 0.14], wake));
+        let l = v.lit[j].clamp(0.0, 1.0);
+        let pal = (mix(mix(grey.0, GOLDEN.0, l), [1.0; 3], v.glow), mix(mix(grey.1, GOLDEN.1, l), [1.0, 0.9, 0.6], v.glow));
+        gold_triangle(list, white, cx + at.x, top + at.y, (v.n, even), k, v.turn, v.alpha, pal);
     }
 }
 
@@ -615,11 +686,16 @@ pub fn draw_backdrop(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, t: f32) {
     draw_scene(list, ctx, v, &layout(ctx.view, 4), t);
 }
 
-/// 1.4.2 : choix « portrait du joueur » de l'ecran titre (au-dessus de la premiere entree) : ouvre le choix du portrait.
-pub const AVATAR: usize = 1000;
+/// Centre du logo du decor seul (`draw_backdrop`).
+pub fn logo_at(view: Vec2) -> Vec2 {
+    layout(view, 4).logo
+}
 
-/// Cadre du portrait du joueur, a droite du nom du jeu ; `n` : nombre d'entrees du menu.
-pub fn avatar_rect(view: Vec2, font: &assetkit::meta::Font, n: usize) -> (Vec2, Vec2) {
+/// 1.5.0 : choix « Triforce » de l'ecran titre (au-dessus de la premiere entree, a la place du portrait de la 1.4.2) : le prestige.
+pub const TRIFORCE: usize = 1000;
+
+/// Place de la Triforce, a droite du nom du jeu ; `n` : nombre d'entrees du menu.
+pub fn triforce_rect(view: Vec2, font: &assetkit::meta::Font, n: usize) -> (Vec2, Vec2) {
     let l = layout(view, n);
     let ts = if l.big { 3.0 } else { 2.0 };
     let lh = font.line_height as f32 * ts;
@@ -640,12 +716,26 @@ fn fit_name(font: &assetkit::meta::Font, name: &str, room: f32) -> String {
     if font.measure(name) as f32 <= room {
         return name.to_string();
     }
+    let (name, mark) = crate::hud::split_prestige(name);
     let chars: Vec<char> = name.chars().collect();
     (1..chars.len())
         .rev()
-        .map(|n| format!("{}...", chars[..n].iter().collect::<String>().trim_end()))
+        .map(|n| format!("{}...{mark}", chars[..n].iter().collect::<String>().trim_end()))
         .find(|s| font.measure(s) as f32 <= room)
         .unwrap_or_else(|| "...".into())
+}
+
+/// Triforce entiere (centre `c`, demi-base `n`) : de petites etoiles s'allument tour a tour sur ses pointes.
+fn glitter(list: &mut DrawList, white: &assetkit::meta::Frame, c: Vec2, n: f32, t: f32) {
+    let spots = [Vec2::new(0.0, -2.0), Vec2::new(-2.0, 1.9), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.9), Vec2::new(-1.0, 0.0), Vec2::new(2.0, 1.9)];
+    let step = t / 0.8;
+    let at = (c + n * spots[step as usize % spots.len()]).round();
+    let a = (step.fract() * std::f32::consts::PI).sin();
+    let r = (a * 4.0).round();
+    list.set(Space::Ui, Blend::Add);
+    list.rect(white, at - Vec2::new(r, 0.0), Vec2::new(2.0 * r + 1.0, 1.0), [1.0, 1.0, 0.8, a]);
+    list.rect(white, at - Vec2::new(0.0, r), Vec2::new(1.0, 2.0 * r + 1.0), [1.0, 1.0, 0.8, a]);
+    list.set(Space::Ui, Blend::Alpha);
 }
 
 /// `items` : entrees et libelles deja traduits.
@@ -658,7 +748,7 @@ pub fn draw_title(
     white: &assetkit::meta::Frame,
     items: &[(TitleItem, String)],
     sel: usize,
-    avatar: usize,
+    (prestige, awake): (u32, bool),
     t: f32,
     locked: &[TitleItem],
     panel: Option<&PanelView>,
@@ -678,14 +768,15 @@ pub fn draw_title(
     let box_pos = p0 - Vec2::new(10.0, 8.0);
     let box_size = Vec2::new(sn.x + 20.0, pn.y + sn.y - p0.y + 16.0);
     list.rect(white, box_pos, box_size, with_alpha(BACK, 0.82));
-    // 1.3.3 : portrait du joueur a droite du nom du jeu ; 1.4.2 : le curseur s'y pose (choix du portrait)
-    let ph: f32 = if l.big { 66.0 } else { 44.0 };
-    let (pp, side) = avatar_rect(view, main, items.len());
-    list.rect(white, pp, side, with_alpha(BACK, 0.95));
-    crate::players::draw_avatar(list, &ctx.atlas, avatar, pp + side * 0.5, ph, t, WHITE);
-    frame_rect(list, white, pp, side, with_alpha(GOLD, 0.9));
-    list.probe_panel(pp, side, "portrait du joueur");
-    if sel == AVATAR {
+    // 1.5.0 : Triforce du prestige a droite du nom du jeu : eteinte, elle s'eveille une fois le jeu termine
+    let (pp, side) = triforce_rect(view, main, items.len());
+    let tri = Tri { n: if l.big { 14 } else { 9 }, lit: crate::prestige::lit_of(prestige), breath: awake.then_some(t), ..Default::default() };
+    prestige_triforce(list, ctx, pp + side * 0.5, &tri);
+    if prestige >= 3 {
+        glitter(list, white, pp + side * 0.5, tri.n as f32, t);
+    }
+    list.probe_panel(pp, side, "triforce du prestige");
+    if sel == TRIFORCE {
         crate::hub::focus_frame(list, ctx, pp, side);
     }
     frame_rect(list, white, box_pos + Vec2::splat(2.0), box_size - Vec2::splat(4.0), with_alpha(GOLD, 0.8));
@@ -750,7 +841,7 @@ pub fn draw_title(
     list.probe_panel(bp, bs, "bouton nouveautes");
     text(list, main, label, Vec2::new(bp.x + bs.x * 0.5, crate::hud::mid_y(main, bp.y, bs.y, 1.0) - 1.0), 1.0, if on { GOLD } else { SOFT }, Align::Center);
     if let Some((pl, pv)) = panel.and_then(|pv| Some((panel_layout(view, pv.rows.len())?, pv))) {
-        draw_panel(list, ctx, white, &pl, pv, sel.checked_sub(items.len() + 1).filter(|_| sel != AVATAR));
+        draw_panel(list, ctx, white, &pl, pv, sel.checked_sub(items.len() + 1).filter(|_| sel != TRIFORCE));
     }
     // ouverture en fondu
     if t < 0.6 {
@@ -825,8 +916,8 @@ pub fn draw_note(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, 
 /// panneau (`tab` : celui affiche), puis ses `rows` lignes (1.2.2). Haut / bas : menu et bouton, ou onglet et
 /// lignes ; droite : vers les onglets ; gauche : retour au menu. Souris : survol et clic partout.
 #[allow(clippy::too_many_arguments)]
-/// 1.4.2 : `AVATAR` : le portrait (`avatar` : son cadre), au-dessus de la premiere entree (haut depuis elle).
-pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (Vec2, Vec2), avatar: (Vec2, Vec2), tab: usize, rows: usize) -> (Option<usize>, bool) {
+/// `TRIFORCE` : la Triforce (`tri` : sa place), au-dessus de la premiere entree (haut depuis elle).
+pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (Vec2, Vec2), tri: (Vec2, Vec2), tab: usize, rows: usize) -> (Option<usize>, bool) {
     let mut rects = layout(view, n).items;
     rects.push(button);
     let panel = panel_layout(view, rows);
@@ -837,7 +928,7 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (
     }
     let before = *sel;
     let inside = |(p, s): (Vec2, Vec2), m: Vec2| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y;
-    if *sel == AVATAR {
+    if *sel == TRIFORCE {
         // portrait : bas vers la premiere entree, haut vers le bouton Nouveautes (la boucle du menu)
         if nav.down {
             *sel = 0;
@@ -845,9 +936,9 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (
             *sel = n;
         }
     } else if (nav.up && *sel == 0) || (nav.down && *sel == n) {
-        *sel = AVATAR;
+        *sel = TRIFORCE;
     }
-    if *sel != before || before == AVATAR {
+    if *sel != before || before == TRIFORCE {
         let mut moved = *sel != before;
         if let Some(m) = nav.hover {
             if let Some(k) = rects.iter().position(|&r| inside(r, m)) {
@@ -855,8 +946,8 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (
                 *sel = k;
             }
         }
-        let pick = if nav.click { rects.iter().position(|&r| inside(r, nav.mouse)).or(inside(avatar, nav.mouse).then_some(AVATAR)) } else { None };
-        return (pick.or((nav.confirm && *sel == AVATAR).then_some(AVATAR)), moved);
+        let pick = if nav.click { rects.iter().position(|&r| inside(r, nav.mouse)).or(inside(tri, nav.mouse).then_some(TRIFORCE)) } else { None };
+        return (pick.or((nav.confirm && *sel == TRIFORCE).then_some(TRIFORCE)), moved);
     }
     *sel = (*sel).min(rects.len() - 1);
     let before = *sel;
@@ -891,13 +982,13 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (
     let mut moved = *sel != before;
     let mut pick = None;
     if let Some(m) = nav.hover {
-        if let Some(k) = rects.iter().position(|&r| inside(r, m)).or(inside(avatar, m).then_some(AVATAR)) {
+        if let Some(k) = rects.iter().position(|&r| inside(r, m)).or(inside(tri, m).then_some(TRIFORCE)) {
             moved |= *sel != k;
             *sel = k;
         }
     }
     if nav.click {
-        pick = rects.iter().position(|&r| inside(r, nav.mouse)).or(inside(avatar, nav.mouse).then_some(AVATAR));
+        pick = rects.iter().position(|&r| inside(r, nav.mouse)).or(inside(tri, nav.mouse).then_some(TRIFORCE));
     }
     (pick.or(nav.confirm.then_some(*sel)), moved)
 }
@@ -1036,13 +1127,13 @@ mod tests {
                     rects.extend(p.tabs);
                     rects.extend((0..rows.min(PANEL_ROWS)).map(|i| panel_row(&p, i)));
                 }
-                // 1.4.2 : le portrait (AVATAR) en dernier rectangle de l'essai
+                // 1.4.2 : le portrait (TRIFORCE) en dernier rectangle de l'essai
                 let avatar = (Vec2::new(view.x * 0.5, 6.0), Vec2::new(40.0, 40.0));
                 rects.push(avatar);
                 let last = rects.len() - 1;
-                let to = |k: usize| if k == AVATAR { last } else { k };
+                let to = |k: usize| if k == TRIFORCE { last } else { k };
                 crate::menus::pad_touch::check("titre", &rects, |nav, sel| {
-                    let mut s = if *sel == last { AVATAR } else { *sel };
+                    let mut s = if *sel == last { TRIFORCE } else { *sel };
                     let pick = input_title(nav, view, n, &mut s, button, avatar, 0, rows).0;
                     *sel = to(s);
                     pick.map(to)
@@ -1089,25 +1180,25 @@ mod tests {
 
     /// 1.4.2 : le portrait au-dessus de la premiere entree : haut l'atteint, A et le clic l'ouvrent.
     #[test]
-    fn avatar_above_first_item() {
+    fn triforce_above_first_item() {
         let view = Vec2::new(640.0, 360.0);
         let (n, button, av) = (8, (Vec2::new(400.0, 330.0), Vec2::new(90.0, 20.0)), (Vec2::new(300.0, 20.0), Vec2::new(40.0, 40.0)));
         let go = |f: &dyn Fn(&mut NavIn), sel: &mut usize| input_title(&press(f), view, n, sel, button, av, 0, 3);
         let mut sel = 0;
         assert_eq!(go(&|k| k.up = true, &mut sel), (None, true));
-        assert_eq!(sel, AVATAR);
-        assert_eq!(go(&|k| k.confirm = true, &mut sel).0, Some(AVATAR));
+        assert_eq!(sel, TRIFORCE);
+        assert_eq!(go(&|k| k.confirm = true, &mut sel).0, Some(TRIFORCE));
         go(&|k| k.down = true, &mut sel);
         assert_eq!(sel, 0);
-        let mut sel = AVATAR;
+        let mut sel = TRIFORCE;
         go(&|k| k.up = true, &mut sel);
         assert_eq!(sel, n);
         go(&|k| k.down = true, &mut sel);
-        assert_eq!(sel, AVATAR);
+        assert_eq!(sel, TRIFORCE);
         let at = Vec2::new(320.0, 40.0);
         let mut sel = 3;
-        assert_eq!(go(&|k| (k.hover, k.click, k.mouse) = (Some(at), true, at), &mut sel), (Some(AVATAR), true));
-        assert_eq!(sel, AVATAR);
+        assert_eq!(go(&|k| (k.hover, k.click, k.mouse) = (Some(at), true, at), &mut sel), (Some(TRIFORCE), true));
+        assert_eq!(sel, TRIFORCE);
     }
 
     // 1.3.0 : tactile : le doigt pose (survol) puis leve (clic) sur un onglet donne un seul choix, cet onglet

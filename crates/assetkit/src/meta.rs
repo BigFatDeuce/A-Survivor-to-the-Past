@@ -86,13 +86,25 @@ pub struct Font {
     pub nudge: i16,
 }
 
+/// 1.5.0 : signes de prestige (1 a 3) a la suite d'un pseudo : une petite Triforce dessinee par le jeu (`hud`), la seule
+/// balise qui prend de la place : `PRESTIGE_GAP` pixels d'ecart, puis 13 de dessin.
+pub const PRESTIGE: [char; 3] = ['\u{e}', '\u{f}', '\u{1e}'];
+pub const PRESTIGE_GAP: i32 = 5;
+pub const PRESTIGE_W: i32 = PRESTIGE_GAP + 13;
+
 impl Font {
     /// Largeur en pixels d'un texte sur une ligne. Les caracteres de controle (balises de mise en
     /// valeur du jeu) n'occupent aucune place.
     pub fn measure(&self, text: &str) -> i32 {
         let mut w = 0i32;
         let mut first = true;
-        for c in text.chars().filter(|c| !c.is_control()) {
+        for c in text.chars() {
+            if PRESTIGE.contains(&c) {
+                w += PRESTIGE_W;
+            }
+            if c.is_control() {
+                continue;
+            }
             if !first {
                 w += self.spacing as i32;
             }

@@ -36,9 +36,18 @@
   // Classement mondial (/api/scores du worker), charge quand la section devient visible
   // pseudo avec la couleur de son titre ; titres 4 a 8 : cadre dore autour du pseudo (offrandes du jeu 1.1.5)
   function nameCell(tr, e) {
-    var who = tr.insertCell();
-    if (e.title > 3) { var f = document.createElement('span'); f.className = 'frame f' + Math.min(e.title - 3, 5); f.textContent = e.name; who.appendChild(f); }
-    else { who.textContent = e.name; if (e.title) who.className = 't' + Math.min(e.title, 3); }
+    var who = tr.insertCell(), title = e.title & 15, p = Math.min(e.title >> 4, 3), f = document.createElement('span');
+    f.textContent = e.name;
+    f.className = title > 3 ? 'frame f' + Math.min(title - 3, 5) : title ? 't' + title : '';
+    who.appendChild(f);
+    // 1.5.0 : prestige (16 par triangle) : Triforce, en bas a gauche, en bas a droite, puis en haut
+    if (p > 0) {
+      var tri = function (x, y, on) { return '<path d="M' + x + ' ' + y + 'l4 7h-8z" fill="' + (on ? '#ffd23c' : '#5c5868') + '"/>'; };
+      f = document.createElement('span');
+      f.className = 'tri' + (p > 2 ? ' full' : '');
+      f.innerHTML = '<svg width="17" height="15" viewBox="0 0 17 15" role="img" aria-label="Prestige ' + p + '">' + tri(8.5, 0, p > 2) + tri(4, 8, true) + tri(13, 8, p > 1) + '</svg>';
+      who.appendChild(f);
+    }
   }
 
   // 1.2.3 : palmares du defi du jour (/api/daily/medals) ; 1.3.0 : Legendes d'Hyrule (/api/legends, medailles

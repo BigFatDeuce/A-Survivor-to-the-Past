@@ -29,8 +29,8 @@ impl Game {
             }
             rows.len()
         };
-        let avatar = title::avatar_rect(view, ctx.atlas.font("main"), items.len());
-        let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, avatar, self.title_panel, shown);
+        let tri = title::triforce_rect(view, ctx.atlas.font("main"), items.len());
+        let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, tri, self.title_panel, shown);
         // fleches sur un onglet : il s'ouvre ; un survol (souris, doigt pose) ne change rien : sinon l'appui
         // qui suit voyait son onglet deja ouvert et repliait le panneau (deux appuis au tactile, 1.3.0)
         let arrows = nav.up || nav.down || nav.left || nav.right;
@@ -49,10 +49,16 @@ impl Game {
         }
         let n_items = items.len();
         match pick.map(|k| items.get(k).map(|i| i.0)) {
-            // 1.4.2 : portrait du joueur : son choix, retour ici ensuite
-            Some(None) if pick == Some(title::AVATAR) => {
-                self.sfx(ctx, "confirm");
-                State::Avatars { sel: self.profile.avatar, setup: false, from_title: true }
+            // 1.5.0 : Triforce : elle parle une fois le jeu termine ; avant, elle dort ; apres trois prestiges, elle scintille
+            Some(None) if pick == Some(title::TRIFORCE) => {
+                if self.prestige_ready() {
+                    self.sfx(ctx, "arrive_burst");
+                    self.play_music(ctx, prestige::VOICE_MUSIC, 0.5);
+                    State::PrestigeAsk { sel: 0, t: 0.0, sure: false }
+                } else {
+                    self.sfx(ctx, if self.profile.prestige >= profiles::PRESTIGE_MAX { "arrive_twinkle" } else { "error" });
+                    State::Title { sel }
+                }
             }
             Some(None) if pick == Some(n_items) => {
                 self.sfx(ctx, "confirm");
@@ -81,6 +87,125 @@ impl Game {
             Some(Some(item)) => self.title_pick(ctx, item, sel),
             None => State::Title { sel },
         }
+    }
+
+    /// Jeu termine (les douze stages gagnes) et encore un triangle a allumer.
+    pub(super) fn prestige_ready(&self) -> bool {
+        self.profile.prestige < profiles::PRESTIGE_MAX && !self.stage_ids.is_empty() && self.stage_ids.iter().all(|s| self.profile.won(s))
+    }
+
+    /// Ce que le joueur perdrait, compte pour le dernier avertissement.
+    pub(super) fn prestige_stake(&self) -> prestige::Stake {
+        prestige::Stake {
+            rupees: self.profile.rupees,
+            heroes: self.content.characters.values().filter(|d| chars::unlocked(&self.content, d, &self.profile)).count(),
+            stages: self.stage_ids.iter().filter(|s| self.profile.won(s)).count(),
+            trophies: crate::trophies::count(&crate::trophies::families(&self.content, &self.meta, &self.profile)).0.iter().sum(),
+        }
+    }
+
+    /// La Triforce demande au joueur s'il veut tout recommencer, puis (`sure`) s'il en est vraiment certain.
+    pub(super) fn update_prestige_ask(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, mut sel: usize, t: f32, sure: bool) -> State {
+        let stake = sure.then(|| self.prestige_stake());
+        let w = prestige::window(ctx, &self.lang, self.profile.prestige, stake.as_ref());
+        let t2 = t + dt;
+        if t2 < w.ready() {
+            if nav.back {
+                return self.leave_prestige_ask(ctx);
+            }
+            // appui pendant qu'elle parle : tout d'un coup
+            if (nav.confirm || nav.click) && t2 > 0.5 && !sure {
+                return State::PrestigeAsk { sel, t: w.ready(), sure };
+            }
+            if !sure && w.said(t) / 3 != w.said(t2) / 3 {
+                // voix grave et incertaine
+                let pitch = 0.45 + 0.25 * crate::worldrec::hash(w.said(t2) as u32);
+                self.sfx_p(ctx, "text", 0.8, pitch);
+            }
+            return State::PrestigeAsk { sel, t: t2, sure };
+        }
+        let (pick, moved) = w.input(nav, &mut sel);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        match pick {
+            // premier « oui » : dernier avertissement, le curseur revient sur « non »
+            Some(1) if !sure => {
+                self.sfx(ctx, "low_hp");
+                State::PrestigeAsk { sel: 0, t: 0.0, sure: true }
+            }
+            Some(1) => {
+                self.begin_prestige(ctx, true);
+                State::Prestige { t: 0.0 }
+            }
+            Some(_) => self.leave_prestige_ask(ctx),
+            None => State::PrestigeAsk { sel, t: t2, sure },
+        }
+    }
+
+    fn leave_prestige_ask(&mut self, ctx: &mut Ctx) -> State {
+        self.sfx(ctx, "dialog_close");
+        let id = self.menu_music();
+        self.play_music(ctx, &id, 0.8);
+        State::Title { sel: title::TRIFORCE }
+    }
+
+    /// Tout recommence des maintenant, avant la scene : le jeu ferme en plein milieu ne laisse rien a moitie fait.
+    /// `save` : faux pour les captures.
+    pub(super) fn begin_prestige(&mut self, ctx: &mut Ctx, save: bool) {
+        let (p, s) = title::triforce_rect(ctx.view, ctx.atlas.font("main"), self.title_items().len());
+        let mut heroes: Vec<_> = chars::roster(&self.content)
+            .iter()
+            .filter_map(|id| self.content.characters.get(id))
+            .filter(|d| chars::unlocked(&self.content, d, &self.profile))
+            .filter_map(|d| ctx.atlas.find(&d.sprite, "walk_down"))
+            .collect();
+        // une cinquantaine au plus, pris dans tout le roster
+        let step = heroes.len().div_ceil(50).max(1);
+        heroes = heroes.into_iter().step_by(step).collect();
+        let level = (self.profile.prestige + 1).min(profiles::PRESTIGE_MAX);
+        let stages = self.stage_ids.iter().filter(|s| self.profile.won(s)).count() as u32;
+        self.prestige_fx = Some(prestige::Lost { level, rupees: self.profile.rupees, stages, heroes, from: p + s * 0.5 });
+        if save {
+            self.profile.backup_prestige(&ctx.root);
+        }
+        self.profile.ascend(level);
+        if save {
+            self.profile.save(&ctx.root);
+        }
+        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+        self.slots = profiles::all_slots(&ctx.root);
+        self.char_query.clear();
+        self.shop_query.clear();
+        ctx.audio.stop_music(0.6);
+    }
+
+    /// Scene de la remise a zero du temps ; a la fin, l'ecran titre se rejoue depuis son introduction.
+    pub(super) fn update_prestige(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, t: f32) -> State {
+        let t2 = t + dt;
+        for (s, gain, pitch) in prestige::sounds(t, t2) {
+            self.sfx_p(ctx, s, gain, pitch);
+        }
+        let cross = |at: f32| t < at && t2 >= at;
+        if cross(prestige::REWIND - 0.3) {
+            ctx.audio.play_jingle("time_rewind");
+        }
+        if cross(prestige::MUSIC) {
+            self.play_music(ctx, prestige::LIGHT_MUSIC, 0.0);
+        }
+        if t2 < prestige::END && !(t2 > prestige::READY && (nav.confirm || nav.click || nav.back)) {
+            return State::Prestige { t: t2 };
+        }
+        self.prestige_fx = None;
+        // le monde repart du debut : introduction du logo, orage et musique
+        self.title_since = None;
+        self.champion_since = None;
+        self.menu_t = 0.0;
+        self.thunder = None;
+        ctx.audio.stop_music(0.4);
+        let id = self.menu_music();
+        self.play_music(ctx, &id, 0.5);
+        State::Title { sel: 0 }
     }
 
     /// Choix du personnage et de sa couleur.

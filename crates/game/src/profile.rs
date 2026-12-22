@@ -162,6 +162,9 @@ pub struct Totals {
     /// 1.4.0 : personnages recherches captures (victoire avec eux, co-op comprise)
     #[serde(default)]
     pub captured: u32,
+    /// 1.5.0 : meilleur score depuis le dernier prestige (trophee), hors Boss Rush ; les meilleures parties, elles, restent.
+    #[serde(default)]
+    pub best_score: u64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -315,6 +318,12 @@ pub struct Profile {
     /// 1.5.0 : la fee a presente la mise a jour et offert Magikarp (joueurs d'avant la 1.5.0, `carp_due`).
     #[serde(default)]
     pub carp_given: bool,
+    /// 1.5.0 : prestiges (0 a `PRESTIGE_MAX`) : le jeu entier termine puis recommence de zero (`ascend`).
+    #[serde(default)]
+    pub prestige: u32,
+    /// La fee a annonce que la Triforce s'eveille, depuis le dernier prestige.
+    #[serde(default)]
+    pub prestige_told: bool,
     /// 1.0 : sauvegarde en ligne liee (worker/save.js) ; absente du code d'export.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<CloudLink>,
@@ -352,6 +361,9 @@ pub fn code_hash(code: &str) -> u64 {
 pub fn today() -> u32 {
     web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as u32)
 }
+
+/// 1.5.0 : trois triangles, trois prestiges.
+pub const PRESTIGE_MAX: u32 = 3;
 
 fn d_difficulty() -> usize {
     1
@@ -499,6 +511,48 @@ impl Profile {
         self.born == 0 && !self.carp_given && self.totals.runs > 0
     }
 
+    /// Titre envoye au classement : celui de la Grande Fee (0 a 8), et le prestige au-dessus (x16).
+    pub fn badge(&self) -> u32 {
+        self.title | self.prestige.min(PRESTIGE_MAX) << 4
+    }
+
+    /// Pseudo tel qu'il s'affiche partout : suivi de la Triforce de prestige.
+    pub fn shown_name(&self) -> String {
+        crate::hud::with_prestige(&self.name, self.prestige)
+    }
+
+    /// Prestige : tout recommence de zero (stages, personnages, boutique, reliques, rubis, trophees...). Restent le joueur
+    /// (nom, portrait, cles et sauvegarde en ligne), le titre offert a la Grande Fee avec son cadre, les meilleures
+    /// parties, les recompenses du defi pas encore reclamees, et ce que la fee a deja explique.
+    pub fn ascend(&mut self, level: u32) {
+        let old = std::mem::replace(self, Profile::new());
+        self.prestige = level.min(PRESTIGE_MAX);
+        self.slot = old.slot;
+        // portrait de Magikarp : il part avec le personnage
+        self.avatar = if old.avatar < crate::players::CARP_AVATAR { old.avatar } else { 0 };
+        self.name = old.name;
+        self.named_at = old.named_at;
+        self.named_online = old.named_online;
+        self.player_key = old.player_key;
+        self.old_keys = old.old_keys;
+        self.cloud = old.cloud;
+        self.auto_publish_off = old.auto_publish_off;
+        self.title = old.title;
+        self.scores = old.scores;
+        self.coop_scores = old.coop_scores;
+        self.daily_runs = old.daily_runs;
+        self.daily_days = old.daily_days;
+        self.born = old.born;
+        self.carp_given = old.carp_given;
+        self.gift = old.gift;
+        self.fairy_tip = old.fairy_tip;
+        self.fairy_intro = old.fairy_intro;
+        self.daily_told = old.daily_told;
+        self.keg_told = old.keg_told;
+        self.merchant_told = old.merchant_told;
+        self.seed_chance();
+    }
+
     pub fn take_carp(&mut self) {
         self.carp_given = true;
         self.chars_bought.insert(crate::carp::ID.to_string());
@@ -576,6 +630,20 @@ impl Profile {
     }
 
     pub fn merge(&mut self, o: &Profile) {
+        // 1.5.0 : prestige pris sur un seul des deux appareils : la progression d'avant ne revient pas
+        let crossed = o.prestige != self.prestige;
+        let reset;
+        let o = if o.prestige < self.prestige {
+            let mut p = o.clone();
+            p.ascend(self.prestige);
+            reset = p;
+            &reset
+        } else {
+            o
+        };
+        if self.prestige != o.prestige {
+            self.ascend(o.prestige);
+        }
         fn top<K: Ord + Clone, V: Ord + Copy>(a: &mut BTreeMap<K, V>, b: &BTreeMap<K, V>) {
             for (k, &v) in b {
                 let e = a.entry(k.clone()).or_insert(v);
@@ -606,7 +674,7 @@ impl Profile {
             }
             m.best_difficulty = m.best_difficulty.max(s.best_difficulty);
         }
-        self.rupees = match self.cloud.as_ref().and_then(|c| c.rupees) {
+        self.rupees = match self.cloud.as_ref().and_then(|c| c.rupees).filter(|_| !crossed) {
             Some(base) => (self.rupees as i128 + o.rupees as i128 - base as i128).max(0) as u64,
             None => self.rupees.max(o.rupees),
         };
@@ -646,6 +714,7 @@ impl Profile {
         t.best_level = t.best_level.max(u.best_level);
         t.chests = t.chests.max(u.chests);
         t.captured = t.captured.max(u.captured);
+        t.best_score = t.best_score.max(u.best_score);
         scores(&mut self.scores, &o.scores);
         scores(&mut self.coop_scores, &o.coop_scores);
         for r in &o.daily_runs {
@@ -661,6 +730,7 @@ impl Profile {
         self.gift |= o.gift;
         self.born = self.born.min(o.born);
         self.carp_given |= o.carp_given;
+        self.prestige_told |= o.prestige_told;
         // renomme sur l'autre appareil : son nom l'emporte ; `named_online` reste celui d'ici, si bien que
         // le nom repart au serveur depuis cet appareil (ses parties jouees sous l'ancien nom le rejoignent)
         if o.named_at > self.named_at && o.name != self.name {
@@ -733,6 +803,13 @@ impl Profile {
 
     pub fn shop_level(&self, id: &str) -> u32 {
         self.shop.get(id).copied().unwrap_or(0)
+    }
+
+    /// Copie de securite avant un prestige (`profile_1.prestige1.ron`) : rien ne la relit, elle sert en cas de regret.
+    pub fn backup_prestige(&self, root: &Path) {
+        if let Err(e) = storage::write(root, &format!("profile_{}.prestige{}.ron", self.slot + 1, self.prestige + 1), &self.to_text()) {
+            log::warn!("copie d'avant le prestige impossible : {e}");
+        }
     }
 
     /// Code d'export : le profil entier, en texte copiable (base64).
@@ -1087,6 +1164,41 @@ mod tests {
         assert!(a.ending);
         // reglages : ceux de l'appareil qui reunit
         assert_eq!(a.difficulty, 1);
+    }
+
+    #[test]
+    fn prestige_restarts_all_but_the_player() {
+        let mut p = Profile::fresh(2, "ZELDA", crate::players::CARP_AVATAR);
+        p.stages.insert("desert".into(), StageRecord { wins: 3, ..Default::default() });
+        p.shop.insert("attack".into(), 5);
+        p.rupees = 9000;
+        p.chars_bought.insert(crate::carp::ID.into());
+        p.relics.insert("r".into());
+        p.figurines.insert("ganon".into());
+        p.totals.kills = 10;
+        p.ending = true;
+        p.title = 8;
+        p.scores.insert("desert".into(), vec![ScoreRecord { score: 500, ..Default::default() }]);
+        p.player_key = "cle".into();
+        p.cloud = Some(CloudLink { rupees: Some(9000), ..Default::default() });
+        let before = p.clone();
+        p.ascend(1);
+        assert_eq!((p.prestige, p.rupees, p.totals.kills, p.slot, p.title), (1, 0, 0, 2, 8));
+        assert!(p.stages.is_empty() && p.shop.is_empty() && p.chars_bought.is_empty() && p.relics.is_empty() && p.figurines.is_empty() && !p.ending);
+        assert_eq!((p.name.as_str(), p.player_key.as_str(), p.avatar, p.scores["desert"][0].score), ("ZELDA", "cle", 0, 500));
+        assert_eq!(p.badge(), 8 + 16);
+        // l'autre appareil, reste au jeu d'avant : sa progression ne revient pas, dans un sens comme dans l'autre
+        p.rupees = 40;
+        let mut a = p.clone();
+        a.merge(&before);
+        let mut b = before.clone();
+        b.merge(&p);
+        for m in [a, b] {
+            assert_eq!((m.prestige, m.rupees, m.title), (1, 40, 8));
+            assert!(m.stages.is_empty() && m.shop.is_empty() && m.chars_bought.is_empty());
+        }
+        p.ascend(9);
+        assert_eq!(p.prestige, PRESTIGE_MAX);
     }
 
     #[test]

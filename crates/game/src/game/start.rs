@@ -85,6 +85,7 @@ impl Game {
             after_talk: None,
             title_vis: TitleVis::new(ctx),
             title_since: None,
+            prestige_fx: None,
             champion_since: None,
             weather_vis: WeatherVis::new(&ctx.atlas),
             prop_buf: Vec::new(),
@@ -171,6 +172,7 @@ impl Game {
             coop_rerolls: 0,
             others_vis: Vec::new(),
             coop_names: Vec::new(),
+            coop_prestige: Vec::new(),
             coop_auras: Vec::new(),
             coop_chars: String::new(),
             proj_ends: Vec::new(),
@@ -243,8 +245,8 @@ impl Game {
             None if first_run => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
             Some("setup") => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
             // 1.4.2 : curseur sur le portrait de l'ecran titre
-            Some("title_avatar") => State::Title { sel: title::AVATAR },
-            Some("avatars") => State::Avatars { sel: g.profile.avatar, setup: false, from_title: false },
+            Some("title_avatar") => State::Title { sel: title::TRIFORCE },
+            Some("avatars") => State::Avatars { sel: g.profile.avatar, setup: false },
             // essais avec --demo : --menu coop_auto cree une salle, coop_auto_<CODE> la rejoint (pret d'office)
             Some(m) if m.starts_with("coop_auto") => {
                 let room = m.strip_prefix("coop_auto_").unwrap_or("new").to_owned();
@@ -457,6 +459,8 @@ impl Game {
                     "daily" => fairy_tip::Talk::Daily,
                     "keg" => fairy_tip::Talk::Keg,
                     "roamer" => fairy_tip::Talk::Roamer,
+                    "prestige" => fairy_tip::Talk::Prestige,
+                    "prestige_again" => fairy_tip::Talk::PrestigeAgain,
                     "helper" => fairy_tip::Talk::Helper,
                     "gift" => fairy_tip::Talk::Gift,
                     "news" => fairy_tip::Talk::News,
@@ -477,6 +481,19 @@ impl Game {
                 g.world_rec = Some(g.world_record(map, score, "Ravio".into(), m.ends_with("daily")));
                 g.after_talk = Some(State::Title { sel: 0 });
                 State::WorldRec { t: 0.0 }
+            }
+            // Triforce du menu : eteinte, qui respire, un, deux ou trois triangles ; sa fenetre ; la remise a zero
+            Some(m) if m.starts_with("prestige") => {
+                g.profile.prestige = m[m.len() - 1..].parse().unwrap_or(0u32).min(3);
+                g.profile.prestige_told = true;
+                if m.starts_with("prestige_scene") {
+                    g.begin_prestige(ctx, false);
+                    State::Prestige { t: 0.0 }
+                } else if m.starts_with("prestige_ask") || m.starts_with("prestige_sure") {
+                    State::PrestigeAsk { sel: 0, t: 0.0, sure: m.starts_with("prestige_sure") }
+                } else {
+                    State::Title { sel: title::TRIFORCE }
+                }
             }
             Some("carp") => State::Carp { t: 0.0, shop: None },
             Some("carp_shop") => State::Carp { t: 0.0, shop: Some(0) },
@@ -626,6 +643,7 @@ impl Game {
                         let list = (0..3)
                             .filter(|j| k + j < 13)
                             .map(|j| online::TopEntry {
+                                title: ((j as u32) % 4) << 4,
                                 rank: j as u32 + 1,
                                 name: names[(k + j) % names.len()].into(),
                                 score: 4_277_258 / (j as u64 + 1) / (k as u64 + 1),

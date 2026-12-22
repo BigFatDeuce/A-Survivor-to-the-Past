@@ -42,7 +42,9 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let chars = open.iter().filter(|d| crate::chars::unlocked(content, d, p)).count() as u64;
     let fusions = content.weapons.iter().filter(|w| w.evolved).count() as u64;
     let bestiary = crate::records::bestiary_order(content, p).len() as u64;
-    let best_score = p.scores.iter().filter(|(m, _)| *m != crate::stages::RUSH).flat_map(|(_, l)| l).map(|r| r.score).max().unwrap_or(0);
+    // depuis un prestige : celui d'apres seulement, les meilleures parties restent au joueur
+    let kept = p.scores.iter().filter(|(m, _)| *m != crate::stages::RUSH).flat_map(|(_, l)| l).map(|r| r.score).max().unwrap_or(0);
+    let best_score = if p.prestige == 0 { kept } else { p.totals.best_score };
     let best_diff = p.stages.values().filter(|r| r.wins > 0).map(|r| r.best_difficulty.max(0) as u64).max().unwrap_or(0);
     let top_diff = meta.difficulties.len().saturating_sub(1) as u64;
     let n = |v: usize| v as u64;

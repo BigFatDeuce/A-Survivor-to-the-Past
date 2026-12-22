@@ -591,8 +591,7 @@ pub fn draw(
         }
         let vw = if r.value.is_empty() { 0.0 } else { main.measure(&r.value) as f32 + 12.0 };
         let room = p.x + s.x - vw - x - 4.0;
-        let lines = wrap(main, &r.label, room.max(20.0), 1.0);
-        let shown = if lines.len() > 1 { format!("{}…", lines[0]) } else { r.label.clone() };
+        let shown = crate::hud::one_line(main, &r.label, room.max(20.0));
         let c = if r.dim {
             DIMMED
         } else if let Some(lc) = r.label_color {
@@ -784,8 +783,7 @@ fn draw_cell(list: &mut DrawList, ctx: &Ctx, r: &Row, on: bool, p: Vec2, s: Vec2
         y += room;
     }
     if label {
-        let lines = wrap(main, &r.label, s.x - 6.0, 1.0);
-        let shown = if lines.len() > 1 { format!("{}…", lines[0]) } else { r.label.clone() };
+        let shown = crate::hud::one_line(main, &r.label, s.x - 6.0);
         let c = if r.dim { DIMMED } else if on { GOLD } else { SOFT };
         text(list, main, &shown, Vec2::new(cx, mid_y(main, y, line, 1.0)), 1.0, c, Align::Center);
         y += line;

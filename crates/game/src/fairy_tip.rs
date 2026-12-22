@@ -31,6 +31,9 @@ pub enum Talk {
     Gift,
     /// 1.5.0 : joueurs d'avant : ce que change la mise a jour, puis Magikarp en cadeau (`carp`).
     News,
+    /// 1.5.0 : les douze stages gagnes : la Triforce du menu cherche a s'eveiller (`prestige`) ; `Again` : les fois suivantes.
+    Prestige,
+    PrestigeAgain,
 }
 
 /// 1.5.0 : rubis offerts a la premiere defaite ou victoire d'un nouveau joueur sur le premier stage.
@@ -50,6 +53,8 @@ impl Talk {
             Talk::Helper => 1,
             Talk::Gift => 3,
             Talk::News => 6,
+            Talk::Prestige => 5,
+            Talk::PrestigeAgain => 2,
         }
     }
     fn prefix(self) -> &'static str {
@@ -64,6 +69,16 @@ impl Talk {
             Talk::Helper => "helper",
             Talk::Gift => "gift",
             Talk::News => "news",
+            Talk::Prestige => "prestige",
+            Talk::PrestigeAgain => "prestige_again",
+        }
+    }
+    /// Premiere page ou la fee montre le plus beau cadre et la Triforce entiere, avec le pseudo du joueur.
+    fn demo_from(self) -> usize {
+        match self {
+            Talk::Prestige => 3,
+            Talk::PrestigeAgain => 1,
+            _ => usize::MAX,
         }
     }
 }
@@ -111,12 +126,12 @@ fn shown(t: f32, page: usize) -> usize {
     ((t - start(page)).max(0.0) * CPS) as usize
 }
 
-fn letters(s: &str) -> usize {
+pub fn letters(s: &str) -> usize {
     s.chars().filter(|c| !c.is_control()).count()
 }
 
 /// Debut des lignes deja ecrites : `n` lettres en tout, les codes de couleur suivent.
-fn reveal(lines: &[String], mut n: usize) -> Vec<String> {
+pub fn reveal(lines: &[String], mut n: usize) -> Vec<String> {
     let mut out = Vec::new();
     for l in lines {
         let mut s = String::new();
@@ -238,6 +253,11 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, talk: Talk, fill: &Fill
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.05, 0.5 * fade]);
     // fee : vol en courbe depuis le coin haut droit, puis elle flotte
     let rest = Vec2::new(l.pos.x + 30.0, l.pos.y - 26.0);
+    if page >= talk.demo_from() {
+        let name = fill.keys.iter().find(|k| k.0 == "name").map_or("", |k| &k.1);
+        let a = if page == talk.demo_from() { (t / 0.4).min(1.0) } else { 1.0 };
+        crate::prestige::demo(list, ctx, white, l.pos.y - 44.0, name, a);
+    }
     let k = if page == 0 { (t / 0.8).min(1.0) } else { 1.0 };
     let e = 1.0 - (1.0 - k).powi(3);
     let from = Vec2::new(view.x + 20.0, -20.0);
@@ -375,7 +395,7 @@ impl Question {
     }
 }
 
-fn arrow_right(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, c: engine::draw::Color) {
+pub fn arrow_right(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, c: engine::draw::Color) {
     for (k, hh) in [7.0f32, 5.0, 3.0, 1.0].iter().enumerate() {
         list.rect(white, Vec2::new(p.x + k as f32, p.y + (7.0 - hh) * 0.5), Vec2::new(1.0, *hh), c);
     }

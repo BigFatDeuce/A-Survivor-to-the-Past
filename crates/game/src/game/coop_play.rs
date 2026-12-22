@@ -49,7 +49,8 @@ impl Game {
 
     /// Nom d'un heros de la partie de coop.
     pub(super) fn hero_name(&self, hero: u8) -> String {
-        self.coop_names.get(hero as usize).cloned().unwrap_or_default()
+        let name = self.coop_names.get(hero as usize).map_or("", |n| n);
+        crate::hud::with_prestige(name, self.coop_prestige.get(hero as usize).copied().unwrap_or(0))
     }
 
     /// Fiche du joueur pour le salon : ses modificateurs une fois son personnage et ses preparatifs choisis.
@@ -60,6 +61,7 @@ impl Game {
             // couleur du profil (deja appliquee au contenu, voir `chars::apply_skins`)
             skin: self.content.characters.get(&self.opts.character).map(|d| d.sprite.clone()).unwrap_or_default(),
             aura: self.profile.aura.clone(),
+            prestige: self.profile.prestige,
             mods: self.coop_ready.then(|| self.meta.run_mods(&self.rules())),
             view: super::SIM_HALF.into(),
             version: title::VERSION.to_string(),
@@ -284,6 +286,7 @@ impl Game {
     pub(super) fn coop_setup(&mut self, ctx: &Ctx, start: &coop::Start) {
         self.others_vis = start.heroes.iter().map(|h| self.ally_vis(&ctx.atlas, &h.character, &h.skin)).collect();
         self.coop_auras = start.heroes.iter().map(|h| crate::aura::find(&h.aura)).collect();
+        self.coop_prestige = start.heroes.iter().map(|h| h.prestige).collect();
         self.coop_names = start.heroes.iter().map(|h| h.name.clone()).collect();
         self.coop_chars = start.heroes.iter().map(|h| h.character.as_str()).collect::<Vec<_>>().join(",");
         // banque : difficulte et Sceaux de l'hote pour tous
@@ -642,7 +645,7 @@ impl Game {
                 list.rect(white, Vec2::new(x0, y), Vec2::new(w, 22.0), with_alpha([0.08, 0.08, 0.14, 1.0], 0.85));
                 crate::hud::frame_rect(list, white, Vec2::new(x0, y), Vec2::new(w, 22.0), if me { with_alpha(GOLD, 0.7) } else { [0.4, 0.4, 0.5, 0.6] });
                 let info = s.infos[slot as usize].as_ref();
-                let name = info.map_or("…".to_string(), |i| i.name.clone());
+                let name = info.map_or("…".to_string(), |i| crate::hud::with_prestige(&i.name, i.prestige));
                 if let Some(i) = info.filter(|i| self.content.characters.contains_key(&i.character)) {
                     let (anim, _) = self.ally_vis(atlas, &i.character, &i.skin).pick(FACE_DOWN, false);
                     list.frame(atlas.frame(anim, 0.0), Vec2::new(x0 + 14.0, y + 20.0), &Params::default());

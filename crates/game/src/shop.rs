@@ -72,7 +72,11 @@ pub fn track_owned(t: &crate::meta::Track, p: &Profile) -> bool {
 }
 
 /// Pseudo au classement selon le titre offert (1 a 3) : vert, or, rose chatoyant ; 4 a 8 : rose dans un cadre dore.
+/// 1.5.0 : au-dela de 15 (`Profile::badge`) : prestige, une Triforce a la suite du pseudo.
 pub fn titled_name(title: u32, name: &str) -> String {
+    if title > 15 {
+        return crate::hud::with_prestige(&titled_name(title & 15, name), title >> 4);
+    }
     match title {
         0 => name.to_string(),
         1 => crate::hud::hl_new(name),
@@ -207,7 +211,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 rows.push(Row {
                     icon: icon(atlas, OFFERING_ICON),
                     icon_dim: !open && !owned,
-                    label: format!("{} {}", lang.get("ui.offering"), titled_name(j as u32 + 1, name)),
+                    label: format!("{} {}", lang.get("ui.offering"), titled_name(j as u32 + 1 + (p.prestige << 4), name)),
                     value: if owned { lang.get("ui.owned").to_string() } else { t.cost.to_string() },
                     value_color: Some(if owned {
                         GREEN
@@ -220,7 +224,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     mark: owned,
                     ..Default::default()
                 });
-                let mut d = lang.get("ui.offering_desc").replace("{s}", &titled_name(j as u32 + 1, name));
+                let mut d = lang.get("ui.offering_desc").replace("{s}", &titled_name(j as u32 + 1 + (p.prestige << 4), name));
                 if j > 0 && !open {
                     d = format!("{d} {}", lang.get("ui.requires").replace("{s}", lang.get(&format!("title.{}", meta.titles[j - 1].id))));
                 }

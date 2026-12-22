@@ -103,7 +103,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, e: &End, bosses: &[Vec<
     let big = |s: &str, max: f32| (1..=max as u32).rev().map(|k| k as f32).find(|k| main.measure(s) as f32 * k <= view.x - 24.0).unwrap_or(1.0);
     let pop = if shown { 1.0 - (1.0 - (after / 0.18).min(1.0)) * 0.3 } else { 1.0 };
     // entre les compteurs du HUD, qui se devinent sous le voile
-    let ts = (1..=if view.y >= 330.0 { 3 } else { 2 }).rev().map(|k| k as f32).find(|k| main.measure(&title) as f32 * k <= view.x - 290.0).unwrap_or(1.0);
+    let ts = (1..=if view.y >= 330.0 { 3 } else { 2 }).rev().map(|k| k as f32).find(|k| main.measure(&title) as f32 * k <= view.x - 320.0).unwrap_or(1.0);
     let ty = ((timer_y - 17.0 * ts) * 0.5).max(2.0).round();
     let c = if personal { GOLD } else { rgb(210, 210, 236) };
     text(list, main, &title, Vec2::new(cx, ty), ts, with_alpha(c, fade * pop), Align::Center);

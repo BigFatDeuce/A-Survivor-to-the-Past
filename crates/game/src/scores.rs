@@ -289,8 +289,8 @@ impl View<'_> {
     /// `seals` : ceux de la partie, ou ceux du defi du jour (les memes pour tous).
     fn entry_detail(&self, e: &Entry, seals: Option<&[String]>) -> String {
         let d = self.with_team(&e.name, self.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, seals.or(e.seals.as_deref()), e.falls));
-        match self.titles.get((e.title as usize).wrapping_sub(1)) {
-            Some(t) => format!("{} - {d}", crate::shop::titled_name(e.title, t)),
+        match self.titles.get(((e.title & 15) as usize).wrapping_sub(1)) {
+            Some(t) => format!("{} - {d}", crate::shop::titled_name(e.title & 15, t)),
             None => d,
         }
     }
@@ -321,7 +321,7 @@ pub fn world_cards(v: &View, ids: &[String], bosses: &[Vec<(AnimId, engine::Vec2
                         list.iter()
                             .map(|e| crate::worldboard::Place {
                                 rank: e.rank,
-                                name: team_label(&e.name),
+                                name: crate::hud::with_prestige(&team_label(&e.name), e.title >> 4),
                                 score: points(id, e.score),
                                 icon: None,
                                 won: true,
@@ -662,11 +662,11 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
     match tab {
         MINE if v.stage == DAILY_STAGE => {
             let r = v.profile.daily_runs.get(k.checked_sub(head(tab))?)?;
-            Some(of_record(r, crate::shop::titled_name(v.profile.title, &v.profile.name), !r.published))
+            Some(of_record(r, crate::shop::titled_name(v.profile.badge(), &v.profile.name), !r.published))
         }
         MINE => {
             let r = v.profile.score_list(v.stage, v.players).get(k.checked_sub(head(tab))?)?;
-            let name = r.team.first().cloned().unwrap_or_else(|| crate::shop::titled_name(v.profile.title, &v.profile.name));
+            let name = r.team.first().cloned().unwrap_or_else(|| crate::shop::titled_name(v.profile.badge(), &v.profile.name));
             Some(of_record(r, name, !r.published))
         }
         WORLD => match v.board() {
