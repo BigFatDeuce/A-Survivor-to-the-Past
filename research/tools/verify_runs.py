@@ -4,9 +4,9 @@ le resultat au serveur (worker/verify.js). Lance par .github/workflows/verify.ym
     VERIFY_KEY=... python research/tools/verify_runs.py <jeu> <version> [serveur] [minutes]
 
 Une partie n'est refusee que si le jeu l'a rejouee jusqu'au bout et ne retrouve pas son score (ou s'ecarte
-de la partie enregistree). Un plantage ou un depassement de temps ne refuse rien : la partie reste en attente.
+de la partie enregistree), ou si le replay est triche (--god, --give, regles changees). Un plantage ou un depassement de temps ne refuse rien : la partie reste en attente.
 """
-import json, os, subprocess, sys, tempfile, time, urllib.request
+import json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 def call(server, key, path, body=None):
     req = urllib.request.Request(server + path, data=None if body is None else json.dumps(body).encode(),
@@ -27,6 +27,12 @@ def replay(game, run, tmp):
     except (subprocess.TimeoutExpired, json.JSONDecodeError):
         return None
 
+def fair(run, rep):
+    """Replay d'une vraie partie : ni invincible ni objets donnes, ennemis de sa difficulte et de ses Sceaux."""
+    v = json.loads(run["replay"])
+    # `fair` : jeu 1.4.3 et suivants (progression et choix possibles)
+    return not v.get("god") and not v.get("give") and rep.get("mods_ok") is True and rep.get("fair", True) is True
+
 def main():
     game, version = sys.argv[1], sys.argv[2]
     server = sys.argv[3] if len(sys.argv) > 3 else "https://a-survivor-to-the-past.holy-c.men"
@@ -36,20 +42,26 @@ def main():
     seen = set()
     with tempfile.TemporaryDirectory() as tmp:
         while time.time() < stop:
-            runs = [r for r in call(server, key, f"/api/verify/pending?version={version}&n=20")["runs"] if (r["table"], r["id"]) not in seen]
+            runs = [r for r in call(server, key, f"/api/verify/pending?version={version}&n=20")["runs"] if (r["table"], r["id"], r["score"]) not in seen]
             if not runs:
                 break  # shortcut: plus de 20 parties sans bilan en tete bloquent la suite, a revoir si cela arrive
             for run in runs:
                 if time.time() >= stop:
                     break
-                seen.add((run["table"], run["id"]))
+                seen.add((run["table"], run["id"], run["score"]))
                 rep = replay(game, run, tmp)
                 if rep is None:
                     done["skipped"] += 1
                     print(f"{run['table']} {run['id']}: pas de bilan (plantage ou trop long), laissee en attente")
                     continue
-                ok = rep.get("score") == run["score"] and not rep.get("desync")
-                call(server, key, "/api/verify", {"table": run["table"], "id": run["id"], "ok": ok, "got": rep.get("score")})
+                ok = rep.get("score") == run["score"] and not rep.get("desync") and fair(run, rep)
+                try:
+                    call(server, key, "/api/verify", {"table": run["table"], "id": run["id"], "ok": ok, "got": rep.get("score"), "score": run["score"]})
+                except urllib.error.HTTPError as e:
+                    if e.code != 404:
+                        raise
+                    done["skipped"] += 1  # remplacee pendant la verification par une meilleure partie : a la prochaine passe
+                    continue
                 done["ok" if ok else "refused"] += 1
                 print(f"{run['table']} {run['id']}: {'ok' if ok else 'REFUSEE'} (score {run['score']}, rejoue {rep.get('score')}, ecart {rep.get('desync')})")
     print(json.dumps(done))

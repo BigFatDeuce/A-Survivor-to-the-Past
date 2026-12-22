@@ -205,6 +205,7 @@ impl Game {
                 pick = Some(match self.watch_act() {
                     Some(Act::Witch { p: Some(p) }) => self.witch_offer.iter().position(|x| *x == p).unwrap_or_else(|| {
                         self.witch_offer.insert(0, p);
+                        self.forged("potion", true);
                         0
                     }),
                     _ => n - 1,
@@ -284,6 +285,7 @@ impl Game {
                 pick = Some(LEAVE);
                 if let Some(Act::Merchant { w: Some(id) }) = self.watch_act() {
                     bought = self.content.weapon_index(&id);
+                    self.forged("marchand", !bought.is_some_and(|w| self.merchant_offer.contains(&w)));
                 }
             }
         }

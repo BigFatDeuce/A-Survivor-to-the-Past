@@ -83,10 +83,11 @@ pub enum Act {
 /// gardees pour leurs replays, sont retirees ; leurs scores restent dans les classements), ou avec une
 /// version suivante qui garde ses regles : 1.4.1 rejoue les replays 1.4.0 sans `Replay::rules_141` ; 1.4.2
 /// rejoue ceux de 1.4.0 et 1.4.1 avec leurs 25 rubis du niveau maximum (`LEGACY_FALLBACK_RUPEES`).
-pub const SAME_SIM: &[&str] = &["1.4.0", "1.4.1"];
+pub const SAME_SIM: &[&str] = &["1.4.0", "1.4.1", "1.4.2"];
 
 /// Rubis du choix « niveau maximum » des versions d'avant 1.4.2 (250 depuis) : rendus a leurs replays.
 pub const LEGACY_FALLBACK_RUPEES: u32 = 25;
+pub const LEGACY_FALLBACK: &[&str] = &["1.4.0", "1.4.1"];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
@@ -226,6 +227,8 @@ pub struct Player {
     pub paused: bool,
     /// Premier pas ou l'etat differe de l'enregistrement.
     pub desync: Option<u64>,
+    /// Choix que le jeu n'aurait pas propose a ce pas (replay ecrit a la main) : `--verify` le refuse.
+    pub forged: bool,
     /// Plus de commande : la partie enregistree s'arrete ici.
     pub ended: bool,
     /// Saut demande (+/- 30 s, clic sur la barre) : pas a atteindre, joues sans attendre.
@@ -234,7 +237,7 @@ pub struct Player {
 
 impl Player {
     pub fn new(rep: Replay) -> Player {
-        Player { rep, act: 0, cmd: 0, gone: 0, sum: 0, tick: 0, speed: SPEED_1, paused: false, desync: None, ended: false, seek: None }
+        Player { rep, act: 0, cmd: 0, gone: 0, sum: 0, tick: 0, speed: SPEED_1, paused: false, desync: None, forged: false, ended: false, seek: None }
     }
 
     /// Commande du pas suivant (None : fin de l'enregistrement).

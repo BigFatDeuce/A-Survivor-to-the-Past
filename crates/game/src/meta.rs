@@ -319,6 +319,48 @@ impl Meta {
         m
     }
 
+    /// Modificateurs qu'un joueur peut avoir (`--verify`) : pas mieux que toute la boutique et toutes les
+    /// benedictions, avec les reliques `relics` ; None (coop : reliques inconnues) : les six meilleures par stat.
+    /// Les ennemis se comparent a part (`Game::verify_report`).
+    pub fn mods_possible(&self, m: &RunMods, seals: &std::collections::BTreeSet<String>, relics: Option<&[String]>) -> bool {
+        let chance = |s: &&Seal| !s.good.is_empty();
+        let mut best = Profile {
+            shop: self.shop.iter().map(|i| (i.id.clone(), i.max)).collect(),
+            blessings: self.blessings.iter().map(|b| b.id.clone()).collect(),
+            ..Default::default()
+        };
+        if let Some(r) = relics {
+            best.equipped = r.to_vec();
+            best.relics = r.iter().cloned().collect();
+            best.seals = seals.iter().filter(|id| !self.seals.iter().any(|s| s.id == **id && !s.good.is_empty())).cloned().collect();
+        }
+        let top = self.run_mods(&best);
+        let sum = |v: &[(Stat, f32)], s: Stat| v.iter().filter(|x| x.0 == s).map(|x| x.1).sum::<f32>();
+        // recharges : plus bas est mieux
+        let sign = |s: Stat| if stat_good(s, 1.0) { 1.0 } else { -1.0 };
+        let stats_ok = m.stats.iter().all(|&(s, v)| {
+            let mut cap = sum(&top.stats, s) * sign(s);
+            // en coop chacun apporte ses Sceaux
+            if let Some(c) = self.seals.iter().filter(chance).find(|c| relics.is_none() || seals.contains(&c.id)) {
+                cap += c.good.iter().filter(|g| g.0 == s).map(|g| g.1 * sign(s)).fold(0.0, f32::max);
+            }
+            if relics.is_none() {
+                let mut all: Vec<f32> = self.relics.iter().map(|r| sum(&r.stats, s) * sign(s)).filter(|&x| x > 0.0).collect();
+                all.sort_by(|a, b| b.total_cmp(a));
+                cap += all.iter().take(self.relic_slots(&best)).sum::<f32>();
+            }
+            v.is_finite() && sum(&m.stats, s) * sign(s) <= cap + 1e-3
+        });
+        let extra = |f: fn(&Relic) -> u32| if relics.is_none() { self.relics.iter().map(f).sum::<u32>() } else { 0 };
+        stats_ok
+            && m.boss_hp == 1.0
+            && m.heal <= top.heal + 1e-3
+            && m.xp <= top.xp + 1e-3
+            && m.revives <= top.revives
+            && m.rerolls <= top.rerolls + extra(|r| r.rerolls)
+            && m.skips <= top.skips + extra(|r| r.skips)
+    }
+
     /// Multiplicateur des rubis mis en banque (difficulte, Sceaux, Avarice), et poids de vie des ennemis
     /// (les rubis viennent des ennemis tues : voir `kill_weight`).
     pub fn bank_mult(&self, profile: &Profile) -> f32 {
@@ -517,6 +559,48 @@ pub fn stat_text(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `--verify` : la progression la plus complete passe (chaque relique, chaque tirage du Sceau du hasard) ; un
+    /// bonus de trop est refuse.
+    #[test]
+    fn only_reachable_mods_are_possible() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = Meta::load(&root);
+        let mut p = Profile {
+            shop: meta.shop.iter().map(|i| (i.id.clone(), i.max)).collect(),
+            blessings: meta.blessings.iter().map(|b| b.id.clone()).collect(),
+            relics: meta.relics.iter().map(|r| r.id.clone()).collect(),
+            seals: meta.seals.iter().map(|s| s.id.clone()).collect(),
+            ..Default::default()
+        };
+        let mut rng = sim::rng::Rng::new(5);
+        for k in 0..3000 {
+            p.chance_seed = k;
+            if k % 2 == 0 {
+                p.shop.values_mut().for_each(|v| *v = rng.below(*v + 1));
+            } else {
+                p.shop = meta.shop.iter().map(|i| (i.id.clone(), i.max)).collect();
+            }
+            p.equipped = (0..6).map(|_| meta.relics[rng.below(meta.relics.len() as u32) as usize].id.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+            let active: Vec<String> = meta.active_relics(&p).into_iter().map(|r| meta.relics[r].id.clone()).collect();
+            let m = meta.run_mods(&p);
+            assert!(meta.mods_possible(&m, &p.seals, Some(&active)), "{m:?}");
+            assert!(meta.mods_possible(&m, &Default::default(), None), "coop {m:?}");
+        }
+        let m = meta.run_mods(&p);
+        let bad = |f: fn(&mut RunMods)| {
+            let mut x = m.clone();
+            f(&mut x);
+            assert!(!meta.mods_possible(&x, &p.seals, Some(&p.equipped)) && !meta.mods_possible(&x, &p.seals, None), "{x:?}");
+        };
+        bad(|x| x.stats.push((Stat::Might, 5.0)));
+        bad(|x| x.stats.push((Stat::Cooldown, -2.0)));
+        bad(|x| x.stats.push((Stat::MaxHp, f32::NAN)));
+        bad(|x| x.boss_hp = 0.1);
+        bad(|x| x.rerolls = 99);
+        bad(|x| x.revives = 9);
+        bad(|x| x.xp = 3.0);
+    }
 
     /// Sceau du hasard : deux profils neufs n'ont pas la meme graine, et les tirages couvrent tous les
     /// avantages et defauts (aucun ne sort plus de deux fois sa part).

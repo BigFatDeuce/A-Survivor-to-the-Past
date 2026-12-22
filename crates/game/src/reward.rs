@@ -50,6 +50,19 @@ fn roll_boost(world: &World, slot: usize, rng: &mut Rng) -> WeaponBoost {
     }
 }
 
+/// Recompense que `roll` peut proposer ici ? (`--verify` ; la relique depend du profil du joueur, pas rejoue).
+pub fn possible(world: &World, meta: &Meta, taken: &[String], r: Reward) -> bool {
+    match r {
+        Reward::Blessing(s, v) => BLESSINGS.contains(&(s, v)),
+        Reward::Boost { slot, boost } => {
+            let d = WeaponBoost::default;
+            slot < world.weapons.len()
+                && [WeaponBoost { damage: 0.3, ..d() }, WeaponBoost { area: 0.2, ..d() }, WeaponBoost { cooldown: 0.15, ..d() }, WeaponBoost { amount: 1, ..d() }].contains(&boost)
+        }
+        Reward::Relic(k) => meta.relics.get(k).is_some_and(|x| x.encounter && !taken.contains(&x.id)),
+    }
+}
+
 /// Trois cartes : une amelioration d'arme, une relique de rencontre pas encore trouvee, des benedictions.
 /// `relics` : faux au defi du jour (1.4.2 : aucune relique trouvee sur les champions, tous a egalite).
 pub fn roll(world: &World, meta: &Meta, profile: &Profile, taken: &[String], relics: bool, rng: &mut Rng) -> Vec<Reward> {

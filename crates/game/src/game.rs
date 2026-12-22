@@ -1444,7 +1444,7 @@ impl Game {
     /// Reliques actives de la partie : celles equipees, puis celles gagnees en cours de partie (actives
     /// tout de suite). Essais et captures : seulement celles de la partie, pas celles du profil.
     fn active_relics(&self) -> Vec<&crate::meta::Relic> {
-        let profile = !(self.opts.demo || self.opts.bench.is_some());
+        let profile = !((self.opts.demo && self.opts.replay_out.is_none()) || self.opts.bench.is_some());
         let p = self.rules();
         let active: Vec<&String> = if profile { self.meta.active_relics(p).into_iter().map(|k| &self.meta.relics[k].id).collect() } else { vec![] };
         let equipped = |id: &String| active.contains(&id);
@@ -1677,6 +1677,18 @@ impl Game {
                 && same(m.spawn_rate, want.spawn_rate)
                 && (!rep.rules_141 || same(m.boss_tempo, want.boss_tempo))
         });
+        // 1.4.3 : partie qu'un joueur a pu faire : ni essai (--god, --give), ni progression ou choix ecrits a la main
+        // shortcut: en coop, les choix (`team_cmds`) ne sont pas compares aux tirages ; a faire si des equipes trichent
+        let progress = match &rep.coop {
+            Some(c) => c.heroes.iter().all(|h| self.meta.mods_possible(&h.mods, &rules.seals, None)) && c.heroes.first().map(|h| &h.mods) == rep.mods.as_ref(),
+            None => {
+                rep.mods.as_ref().is_some_and(|m| self.meta.mods_possible(m, &rules.seals, Some(&rep.relics)))
+                    && rep.reward_wait == REWARD_TICKS
+                    && Vec2::from(rep.view) == SIM_HALF
+                    && rep.fallback.is_none()
+            }
+        };
+        let fair = !rep.god && rep.give.is_empty() && !p.forged && rep.rules_141 && progress;
         // bareme 1.4.1 (`boss_bonus`, ennemis a 20 points) seulement pour les parties qui l'ont eu : leurs replays
         // gardent la difficulte (pas ceux de 1.4.0), meme avant que le numero de version change
         let seal_n = rep.difficulty.is_some().then(|| self.meta.seal_count(&rules));
@@ -1688,7 +1700,7 @@ impl Game {
         let score = profiles::score(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seal_n);
         serde_json::json!({
             "version": rep.version, "map": rep.map, "character": rep.character, "difficulty": rules.difficulty, "seals": rules.seals,
-            "ticks": p.tick, "desync": p.desync, "mods_ok": mods_ok, "score": score, "kills": kills, "players": rep.heroes(), "time": w.time,
+            "ticks": p.tick, "desync": p.desync, "mods_ok": mods_ok, "fair": fair, "score": score, "kills": kills, "players": rep.heroes(), "time": w.time,
             "bosses": self.run_bosses, "won": w.won, "falls": falls, "mult": mult, "checksum": format!("{:x}", w.checksum()),
         })
         .to_string()
@@ -1906,7 +1918,8 @@ impl Game {
             }
             self.profile.daily_days.insert(d.day);
         }
-        if won && !self.profile.auto_publish_off {
+        // essai --demo : jamais sur le vrai classement, seulement sur un serveur d'essai
+        if won && !self.profile.auto_publish_off && (!self.opts.demo || std::env::var_os("ASTP_SERVER").is_some()) {
             let name = rec.team.first().cloned().unwrap_or_else(|| self.profile.name.clone());
             self.auto_publish = Some((w.map_id.clone(), rec.clone(), name));
         }
@@ -1977,12 +1990,11 @@ impl Game {
                 }
             }
         } else {
-            // essai des replays : bonus garde change (menu Pause) et ecran redimensionne de temps en temps
+            // essai des replays : bonus garde change (menu Pause) de temps en temps
             if self.chaos(1).is_some() && self.world.ticks % 1500 == 700 {
                 let o = if self.fallback == Some(Offer::Heal) { Offer::Rupees } else { Offer::Heal };
                 self.fallback = Some(o);
                 self.rec_act(Act::Fallback { o });
-                self.world.view_half.x += 16.0;
             }
             // et les sauvegardes de la partie en cours du navigateur et d'Android (toutes les 10 s)
             if self.chaos(1).is_some() && self.world.ticks % 600 == 300 {
@@ -2042,10 +2054,12 @@ impl Game {
                 Some(Act::View { x, y }) => {
                     w.take_act(t);
                     self.world.view_half = Vec2::new(x, y);
+                    self.forged("ecran", Vec2::new(x, y) != SIM_HALF);
                 }
                 Some(Act::Fallback { o }) => {
                     w.take_act(t);
                     self.fallback = Some(o);
+                    self.forged("bonus garde", !matches!(o, Offer::Heal | Offer::Rupees));
                 }
                 // choix d'un menu qui ne s'est pas ouvert : la partie a diverge
                 Some(_) if w.rep.acts.iter().any(|(at, _)| *at < t) && w.desync.is_none() => {
@@ -2078,6 +2092,14 @@ impl Game {
             w.desync = Some(t);
         }
         a
+    }
+
+    /// Replay : note un choix que le jeu n'aurait pas propose (`Player::forged`).
+    fn forged(&mut self, what: &str, yes: bool) {
+        if let Some(w) = self.watch.as_mut().filter(|_| yes) {
+            log::warn!("replay : choix impossible au pas {} ({what})", w.tick);
+            w.forged = true;
+        }
     }
 
     /// Replay : saut en cours (+/- 30 s, clic sur la barre).
@@ -2430,7 +2452,7 @@ impl Game {
             self.fallback = w.rep.fallback;
             self.world.set_rules_141(w.rep.rules_141);
             // 1.4.2 : replay d'une version precedente : ses 25 rubis du niveau maximum
-            if w.rep.version != title::VERSION {
+            if replay::LEGACY_FALLBACK.contains(&w.rep.version.as_str()) {
                 self.world.content.rules.fallback_rupees = replay::LEGACY_FALLBACK_RUPEES;
             }
             // rien de la partie regardee ne compte pour le spectateur
@@ -6423,9 +6445,16 @@ impl Game {
                     pick = None;
                     if t > WATCH_MENU || self.seeking() {
                         pick = match self.watch_act() {
-                            Some(Act::Level { a: LevelAct::Reroll }) => Some(menus::LevelPick::Reroll),
-                            Some(Act::Level { a: LevelAct::Skip }) => Some(menus::LevelPick::Skip),
+                            Some(Act::Level { a: LevelAct::Reroll }) => {
+                                self.forged("relance", !avail[0]);
+                                Some(menus::LevelPick::Reroll)
+                            }
+                            Some(Act::Level { a: LevelAct::Skip }) => {
+                                self.forged("passe", !avail[1]);
+                                Some(menus::LevelPick::Skip)
+                            }
                             Some(Act::Level { a: LevelAct::Card(o) }) => {
+                                self.forged("carte", !offers.contains(&o));
                                 let k = offers.iter().position(|&x| x == o).unwrap_or_else(|| {
                                     offers[0] = o;
                                     0
@@ -6441,7 +6470,7 @@ impl Game {
                     // Relancer : de nouveaux choix (les cartes rentrent a nouveau)
                     Some(menus::LevelPick::Reroll) => {
                         self.rec_act(Act::Level { a: LevelAct::Reroll });
-                        self.world.mods.rerolls -= 1;
+                        self.world.mods.rerolls = self.world.mods.rerolls.saturating_sub(1);
                         self.coop_rerolls += 1;
                         self.sfx(ctx, "reroll");
                         let offers = self.levelup_offers(ctx);
@@ -6451,7 +6480,7 @@ impl Game {
                     // Passer : le niveau est consomme, sans rien en echange
                     Some(menus::LevelPick::Skip) => {
                         self.rec_act(Act::Level { a: LevelAct::Skip });
-                        self.world.mods.skips -= 1;
+                        self.world.mods.skips = self.world.mods.skips.saturating_sub(1);
                         self.take_level(None);
                         self.sfx(ctx, "skip");
                         self.resume(ctx);
@@ -6508,6 +6537,7 @@ impl Game {
                             Some(Act::Reward { r }) => r,
                             _ => offers[0],
                         };
+                        self.forged("recompense", !reward::possible(&self.world, &self.meta, &self.run_relics, r));
                         let k = offers.iter().position(|&x| x == r).unwrap_or_else(|| {
                             offers[0] = r;
                             0
