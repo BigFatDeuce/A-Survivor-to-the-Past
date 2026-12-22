@@ -262,8 +262,11 @@ impl Player {
     }
 
     /// Recharge effective du dash.
+    /// 1.5.0 : chaque reduction compte un peu moins que la precedente (-40 % : x0,71 ; -95 % : x0,51), sinon
+    /// les cumuls donnaient un dash permanent, donc un joueur toujours intouchable.
     pub fn dash_cooldown(&self) -> f32 {
-        self.dash.cooldown * self.stats.dash_cd
+        let m = self.stats.dash_cd;
+        self.dash.cooldown * if m < 1.0 { 1.0 / (2.0 - m) } else { m }
     }
 }
 
@@ -1072,7 +1075,7 @@ impl World {
                 h.burn[i] = h.burn[i].max(time * dur);
             }
             StatusDef::Freeze { time } => {
-                if !self.boss_cc(i, boss, time * dur * resist) {
+                if !self.can_control(i, boss, time * dur * resist) {
                     return;
                 }
                 if self.horde.freeze[i] <= 0.0 {
@@ -1081,7 +1084,7 @@ impl World {
                 self.horde.freeze[i] = self.horde.freeze[i].max(time * dur * resist);
             }
             StatusDef::Stun { time } => {
-                if !self.boss_cc(i, boss, time * dur * resist) {
+                if !self.can_control(i, boss, time * dur * resist) {
                     return;
                 }
                 self.horde.stun[i] = self.horde.stun[i].max(time * dur * resist);
@@ -1095,16 +1098,14 @@ impl World {
     pub const BOSS_HELD_DAMAGE: f32 = 1.25;
     pub const BOSS_FREE_DAMAGE: f32 = 0.85;
 
-    /// Un gel ou un etourdissement de `secs` peut-il prendre sur l'ennemi `i` ? Boss (regles 1.4.1) :
-    /// non pendant un controle ni pendant l'immunite qui le suit, sinon oui et l'immunite commence.
-    fn boss_cc(&mut self, i: usize, boss: bool, secs: f32) -> bool {
-        if !boss || !self.rules_141 {
-            return true;
-        }
+    /// Un gel ou un etourdissement de `secs` peut-il prendre sur l'ennemi `i` ? Non pendant un controle ni
+    /// pendant l'immunite qui le suit : fixe pour un boss, moitie du controle pour les autres (1.5.0 : sinon
+    /// Ether et Seisme figeaient toute la horde en permanence).
+    fn can_control(&mut self, i: usize, boss: bool, secs: f32) -> bool {
         if self.horde.cc_lock[i] > 0.0 {
             return false;
         }
-        self.horde.cc_lock[i] = secs + Self::BOSS_CC_IMMUNE;
+        self.horde.cc_lock[i] = secs + if boss { Self::BOSS_CC_IMMUNE } else { secs * 0.5 };
         true
     }
 
@@ -1212,6 +1213,10 @@ impl World {
                     // boss final : la diseuse de bonne aventure remplace le grand coffre ; elle se tient
                     // devant (plus bas a l'ecran), la porte s'ouvre derriere elle quelques secondes apres
                     self.final_uid = None;
+                    // 1.5.0 : plus de voleur apres le boss final : il rend ce qu'il a pris
+                    if let Some(th) = self.thief.as_mut() {
+                        self.player.rupees += std::mem::take(&mut th.stolen);
+                    }
                     self.final_down = Some(self.time);
                     self.spawning = false;
                     self.add_npc(crate::npc::NpcKind::Fortune, pos + Vec2::new(0.0, 12.0));
@@ -1294,7 +1299,7 @@ impl World {
             }
             let boss = self.content.enemies[self.horde.kind[j] as usize].boss;
             let secs = if boss { 1.5 } else { 6.0 };
-            if self.boss_cc(j, boss, secs) {
+            if self.can_control(j, boss, secs) {
                 self.horde.freeze[j] = self.horde.freeze[j].max(secs);
             }
         }
@@ -1689,7 +1694,7 @@ impl World {
                 self.horde.elite[i] = true;
                 self.horde.hp[i] *= r.elite_hp;
                 self.horde.max_hp[i] = self.horde.hp[i];
-                self.horde.power[i] = r.elite_damage * self.mods.enemy_damage * self.map.power;
+                self.horde.power[i] = r.elite_damage * self.mods.enemy_damage * stage_damage(self.map.power);
                 self.events.push(Event::EliteSpawned { pos: p });
             }
         }

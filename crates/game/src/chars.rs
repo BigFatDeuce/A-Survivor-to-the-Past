@@ -1519,7 +1519,7 @@ mod tests {
     #[test]
     fn boss_cc_immunity_and_damage_windows() {
         // 1.4.1 : un boss controle ne peut plus l'etre avant la fin de son immunite ; il prend plus de
-        // degats pendant le controle, moins en dehors. Regles 1.4.0 (replays) : controle en boucle, degats nets.
+        // degats pendant le controle, moins en dehors (degats nets sans les regles 1.4.1). 1.5.0 : l'immunite vaut toujours.
         for rules in [true, false] {
             let mut w = World::new(content(), "link", "hyrule_field", 7);
             w.player.god = true;
@@ -1548,7 +1548,7 @@ mod tests {
             }
             assert!(!w.horde.held(i));
             w.apply_status(i, sim::defs::StatusDef::Freeze { time: 2.0 });
-            assert_eq!(w.horde.held(i), !rules);
+            assert!(!w.horde.held(i), "immunite apres un controle");
             if rules {
                 for _ in 0..(60.0 * World::BOSS_CC_IMMUNE) as usize {
                     w.tick(&sim::PlayerInput::default());

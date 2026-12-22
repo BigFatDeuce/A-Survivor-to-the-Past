@@ -276,7 +276,7 @@ impl World {
                                         }
                                         _ => {
                                             if h.timer[i] <= 0.0 {
-                                                shots.push(ShotRequest { from: x, at: pp, kind, boss_step: Some(step as u8), power: 1.0 });
+                                                shots.push(ShotRequest { from: x, at: pp, kind, boss_step: Some(step as u8), power: h.power[i] });
                                                 next = true;
                                             }
                                             Vec2::ZERO

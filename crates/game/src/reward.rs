@@ -43,6 +43,8 @@ fn roll_boost(world: &World, slot: usize, rng: &mut Rng) -> WeaponBoost {
     let shoots = matches!(kind, WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Lob | WeaponKind::Orbit | WeaponKind::Pillars | WeaponKind::Bees | WeaponKind::Tornado | WeaponKind::Flyby);
     let n = if shoots { 4 } else { 3 };
     match rng.below(n) {
+        // 1.5.0 : la zone ne change rien a une tempete (tout l'ecran) : des degats a la place
+        1 if kind == WeaponKind::Storm => WeaponBoost { damage: 0.3, ..Default::default() },
         0 => WeaponBoost { damage: 0.3, ..Default::default() },
         1 => WeaponBoost { area: 0.2, ..Default::default() },
         2 => WeaponBoost { cooldown: 0.15, ..Default::default() },

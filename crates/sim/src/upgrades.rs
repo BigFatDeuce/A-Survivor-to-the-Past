@@ -1,6 +1,6 @@
 //! Progression d'une partie : statistiques du joueur, armes et objets passifs possedes,
 //! choix de niveau (1 parmi 3) et coffres (evolutions).
-use crate::defs::{Mod, Stat, WeaponDef, WeaponStats};
+use crate::defs::{Mod, Stat, WeaponDef, WeaponKind, WeaponStats};
 use crate::world::World;
 
 /// Statistiques du joueur (somme des objets passifs).
@@ -168,6 +168,14 @@ pub fn resolve(def: &WeaponDef, level: u32, st: &Stats) -> WeaponStats {
                 Mod::Crit(c) => w.crit_chance += c,
             }
         }
+    }
+    // 1.5.0 : fees et tornades touchent plus souvent quand elles vont plus vite ou sont plus nombreuses (sinon
+    // ces bonus ne changeaient rien, ou les affaiblissaient)
+    if matches!(def.kind, WeaponKind::Orbit | WeaponKind::Tornado) {
+        w.hit_interval /= st.speed.max(0.5);
+    }
+    if def.kind == WeaponKind::Orbit {
+        w.hit_interval *= w.amount as f32 / (w.amount + st.amount).max(1) as f32;
     }
     w.damage *= st.might;
     w.cooldown *= cdm.max(0.2) * st.cooldown.max(0.35);

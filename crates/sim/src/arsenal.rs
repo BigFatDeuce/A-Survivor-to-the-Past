@@ -243,6 +243,10 @@ impl World {
             };
             if fired {
                 self.weapons[slot].cd = w.stats.cooldown;
+                if kind == WeaponKind::Jump {
+                    // 1.5.0 : jamais plus de la moitie du temps en l'air (intouchable)
+                    self.weapons[slot].cd = w.stats.cooldown.max(self.player.jump_dur * 2.0);
+                }
                 if kind != WeaponKind::Swing {
                     self.events.push(Event::Fire { pos: self.player.pos, weapon: w.id });
                 }
@@ -279,6 +283,8 @@ impl World {
         let w = self.weapons[slot];
         let def = &self.content.weapons[w.id as usize];
         let dir = Vec2::from_angle(angle);
+        // 1.5.0 : la Duree prolonge le faisceau, pas le geste, et la suite de coups tient dans la recharge
+        let dur = (w.stats.duration / self.player.stats.duration.max(0.1)).min(w.stats.cooldown / w.stats.amount.max(1) as f32);
         let p = &mut self.player;
         p.facing = dir;
         p.face = crate::horde::face_from(dir, p.face);
@@ -287,7 +293,7 @@ impl World {
             slot: slot as u8,
             weapon: w.id,
             t: 0.0,
-            dur: w.stats.duration.max(0.06),
+            dur: dur.max(0.06),
             dir: angle,
             arc: def.arc.to_radians(),
             radius: w.stats.area,
@@ -707,9 +713,11 @@ impl World {
         let w = self.weapons[slot];
         let pp = self.player.pos - Vec2::new(0.0, 4.0);
         let status = self.content.weapons[w.id as usize].status;
+        // 1.5.0 : la recharge fait le rythme ; un delai de touche plus long qu'elle perdait un coup sur deux
+        let interval = w.stats.hit_interval.min(w.stats.cooldown * 0.9);
         for i in self.enemies_in(pp, w.stats.area) {
             let dir = (self.horde.pos[i] - pp).normalize_or(Vec2::Y);
-            self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, w.stats.hit_interval, status);
+            self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, interval, status);
         }
         true
     }

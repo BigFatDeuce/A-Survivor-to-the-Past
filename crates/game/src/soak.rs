@@ -28,6 +28,8 @@ pub struct Run {
     pub damage: Vec<(String, f64)>,
     /// Pics observes : ennemis, projectiles, zones, objets au sol.
     pub peaks: [usize; 4],
+    /// 1.5.0 : instant de chaque fusion (s), et premier instant ou chaque arme atteint son dernier niveau.
+    pub fusions: Vec<f32>,
 }
 
 /// Joue `minutes` de partie avec un robot qui fuit la horde, ramasse les coffres et choisit ses
@@ -38,6 +40,26 @@ pub fn play(content: &sim::defs::Content, character: &str, map: &str, seed: u64,
 
 /// `play`, avec une preparation du monde avant la partie.
 pub fn play_with(content: &sim::defs::Content, character: &str, map: &str, seed: u64, minutes: f32, prep: impl FnOnce(&mut World)) -> Run {
+    play_as(content, character, map, seed, minutes, false, prep)
+}
+
+/// Note d'un choix pour un joueur qui vise ses fusions : fusion, arme bientot au maximum, objet partenaire
+/// d'une arme possedee, puis le reste.
+fn wish(w: &World, o: Offer) -> u32 {
+    let partner = |id: u16| w.weapons.iter().any(|s| w.recipes_of(s.id).iter().any(|e| w.content.passive_index(&e.passive) == Some(id)));
+    match o {
+        Offer::Evolve(_) => 100,
+        Offer::UpgradeWeapon(id) => 20 + w.weapon_level(id).unwrap_or(0) * 5,
+        Offer::NewPassive(id) if partner(id) => 30,
+        Offer::NewWeapon(_) => if w.weapons.len() < 3 { 28 } else { 12 },
+        Offer::UpgradePassive(id) if partner(id) => 22 + w.passive_level(id).unwrap_or(0) * 5,
+        Offer::UpgradePassive(_) => 10,
+        _ => 5,
+    }
+}
+
+/// `play_with` ; `smart` : choix d'un joueur qui vise ses fusions (`wish`) au lieu du hasard.
+pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u64, minutes: f32, smart: bool, prep: impl FnOnce(&mut World)) -> Run {
     let mut w = World::new(content.clone(), character, map, seed);
     prep(&mut w);
     let mut run = Run::default();
@@ -82,13 +104,21 @@ pub fn play_with(content: &sim::defs::Content, character: &str, map: &str, seed:
             w.pending_levels -= 1;
             let offers = w.roll_offers();
             assert!(!offers.is_empty(), "aucun choix de niveau");
-            let pick = offers.iter().copied().find(|o| matches!(o, Offer::Evolve(_))).unwrap_or(offers[rng.below(offers.len() as u32) as usize]);
+            let pick = if smart {
+                offers.iter().copied().max_by_key(|&o| wish(&w, o)).unwrap()
+            } else {
+                offers.iter().copied().find(|o| matches!(o, Offer::Evolve(_))).unwrap_or(offers[rng.below(offers.len() as u32) as usize])
+            };
             w.apply_offer(pick);
         }
         while let Some(big) = w.pending_chests.pop() {
             w.open_chest(big);
         }
         w.pending_rewards = 0;
+        let fused = w.weapons.iter().filter(|s| content.weapons[s.id as usize].evolved).count();
+        while run.fusions.len() < fused {
+            run.fusions.push(w.time);
+        }
         if t % 30 == 0 {
             check(&w, &mut run.peaks);
         }
@@ -162,7 +192,8 @@ fn check(w: &World, peaks: &mut [usize; 4]) {
     for v in [p.speed, p.magnet, p.vel.x, p.vel.y, p.invuln, p.dash_cd, p.xp, st.dash_cd, st.armor] {
         assert!(v.is_finite(), "joueur invalide a {:.1} s : {st:?}", w.time);
     }
-    assert!(p.speed > 0.0 && p.invuln < 60.0, "vitesse {} ou invincibilite {} a {:.1} s", p.speed, p.invuln, w.time);
+    // (f32::MAX : intouchable une fois le stage gagne)
+    assert!(p.speed > 0.0 && (p.invuln < 60.0 || p.invuln == f32::MAX), "vitesse {} ou invincibilite {} a {:.1} s", p.speed, p.invuln, w.time);
     for i in 0..w.horde.len() {
         assert!(w.horde.pos[i].is_finite() && !w.horde.hp[i].is_nan() && w.horde.power[i].is_finite() && w.horde.power[i] >= 0.0, "ennemi {} invalide a {:.1} s", w.horde.kind[i], w.time);
     }
@@ -321,6 +352,76 @@ mod tests {
     }
 
     /// Outil d'equilibrage : tous les stages, joueur mortel, quatre personnages differents.
+    #[test]
+    #[ignore]
+    fn soak_pace() {
+        // 1.5.0 : rythme d'une partie (fusions, chutes, victoires) selon des reglages essayes :
+        // `PACE="niveaux,apparitions,fusions,stages"` ; niveaux : 0 actuels, 1 un de moins ; apparitions, degats des
+        // fusions et part gardee de la puissance des stages : facteurs
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = crate::meta::Meta::load(&root);
+        let maps = ["hyrule_field", "desert", "dark_palace", "pyramid"];
+        for set in std::env::var("PACE").unwrap_or("0,1,1,1".into()).split(' ') {
+            let v: Vec<f32> = set.split(',').map(|x| x.parse().unwrap()).collect();
+            let mut c = content();
+            if v[0] > 0.0 {
+                for w in c.weapons.iter_mut().filter(|w| w.levels.len() == 4) {
+                    let l = w.levels.remove(2);
+                    w.levels[1].extend(l);
+                }
+                for p in c.passives.iter_mut().filter(|p| p.levels.len() == 4) {
+                    let l = p.levels.remove(2);
+                    p.levels[1].extend(l);
+                }
+            }
+            for w in c.weapons.iter_mut().filter(|w| w.evolved) {
+                w.base.damage *= v[2];
+            }
+            for m in c.maps.values_mut() {
+                m.power = 1.0 + (m.power - 1.0) * v[3];
+            }
+            // profil neuf en Normal ; profil au maximum, Heros et cinq Sceaux
+            for (name, full) in [("neuf, Normal", false), ("maximum, Heros + Sceaux", true)] {
+                let mut p = crate::profile::Profile { difficulty: 1, ..Default::default() };
+                if full {
+                    p.difficulty = 3;
+                    for s in &meta.shop {
+                        p.shop.insert(s.id.clone(), s.max);
+                    }
+                    p.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
+                    p.seals.extend(meta.seals.iter().filter(|s| s.id != "seal_chance").map(|s| s.id.clone()));
+                }
+                let mut mods = meta.run_mods(&p);
+                mods.spawn_rate *= v[1];
+                mods.revives = u32::MAX;
+                let locked: Vec<u16> = if full { vec![] } else { (0..c.weapons.len() as u16).filter(|&k| c.weapons[k as usize].unlock.is_some()).collect() };
+                for m in maps {
+                    let runs: Vec<Run> = std::thread::scope(|sc| {
+                        let hs: Vec<_> = (0..8u64)
+                            .map(|s| {
+                                let (c, mods, locked) = (&c, mods.clone(), locked.clone());
+                                let ch = ["link", "zelda", "sonic", "ganondorf"][s as usize % 4];
+                                sc.spawn(move || {
+                                    play_as(c, ch, m, 50 + s, 11.0, true, |w| {
+                                        w.set_mods(mods);
+                                        w.locked_weapons = locked;
+                                    })
+                                })
+                            })
+                            .collect();
+                        hs.into_iter().map(|h| h.join().unwrap()).collect()
+                    });
+                    let n = runs.len() as f32;
+                    let first: Vec<f32> = runs.iter().filter_map(|r| r.fusions.first().copied()).collect();
+                    println!("{set:12} {name:24} {m:13} fusions {:3.1}  premiere {:3.0} s ({}/8)  chutes {:5.1}  boss {:3.1}  victoires {}/8  niveau {:2.0}",
+                        runs.iter().map(|r| r.fusions.len()).sum::<usize>() as f32 / n, first.iter().sum::<f32>() / first.len().max(1) as f32, first.len(),
+                        runs.iter().map(|r| r.falls).sum::<u32>() as f32 / n, runs.iter().map(|r| r.bosses).sum::<u32>() as f32 / n, runs.iter().filter(|r| r.won).count(),
+                        runs.iter().map(|r| r.level).sum::<u32>() as f32 / n);
+                }
+            }
+        }
+    }
+
     #[test]
     #[ignore]
     fn soak_report() {

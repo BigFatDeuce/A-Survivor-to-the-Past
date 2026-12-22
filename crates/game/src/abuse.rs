@@ -5,6 +5,7 @@
 //! - `abuse_stats` : une caracteristique amelioree ne doit jamais affaiblir une arme (recharge, duree, zone,
 //!   vitesse, quantite, a plusieurs valeurs) ; signale les cas ou les degats baissent de plus de 5 %.
 //! - `abuse_levels` : un niveau d'arme de plus ne doit jamais l'affaiblir.
+//! - `abuse_fusions` : chaque fusion doit battre l'arme au maximum dont elle vient, dans la foule et sur une cible seule.
 //! - `abuse_invincible` : part du temps ou le joueur est intouchable, avec les meilleurs cumuls qu'un profil
 //!   permet (personnage, objets, reliques) : dash et Plume de Roc.
 //! - `abuse_difficulty` : degats de chaque boss en Normal et en Heros ; signale ceux que la difficulte oublie.
@@ -28,7 +29,10 @@ fn max_weapon(w: &mut World, k: u16, top: u32) {
     }
 }
 
-/// Joueur immobile au milieu de 60 ennemis immobiles et presque immortels, sans apparitions : la mesure ne depend
+/// Ennemis de la cible : 260 px de rayon, meme densite partout (une arme qui porte loin n'en sort pas).
+const RING: usize = 400;
+
+/// Joueur immobile au milieu d'ennemis immobiles et presque immortels, sans apparitions : la mesure ne depend
 /// que de l'arme.
 fn ring(c: &Content, seed: u64, weapons: &[u16], stats: &[(Stat, f32)], top: u32) -> World {
     let mut w = World::new(c.clone(), "link", "hyrule_field", seed);
@@ -42,8 +46,8 @@ fn ring(c: &Content, seed: u64, weapons: &[u16], stats: &[(Stat, f32)], top: u32
     }
     w.recompute_stats();
     let kind = c.enemy_index("soldier_green").expect("ennemi");
-    for j in 0..60 {
-        let at = Vec2::from_angle(j as f32 * 2.399_963) * (14.0 + j as f32 * 1.6);
+    for j in 0..RING {
+        let at = Vec2::from_angle(j as f32 * 2.399_963) * (14.0 + (j as f32 / RING as f32).sqrt() * 246.0);
         let i = w.spawn_enemy(kind, at);
         w.horde.hp[i] = 1e9;
         w.horde.max_hp[i] = 1e9;
@@ -126,6 +130,41 @@ fn abuse_levels() {
             let bad = v.windows(2).any(|p| p[1] < p[0] * 0.97);
             println!("{:18} {name:15} {}{}", c.weapon_ids[*k as usize], v.iter().map(|x| format!("{x:6.0}")).collect::<Vec<_>>().join(" "), if bad { "  << un niveau affaiblit l'arme" } else { "" });
         }
+    }
+}
+
+#[test]
+#[ignore]
+fn abuse_fusions() {
+    let c = content();
+    let pairs: Vec<(u16, u16)> = (0..c.weapons.len() as u16)
+        .flat_map(|k| c.weapons[k as usize].recipes().filter_map(|e| c.weapon_index(&e.into)).map(|i| (k, i)).collect::<Vec<_>>())
+        .collect();
+    // cible seule : un ennemi a 26 px (portee de toutes les armes)
+    let single = |k: u16| {
+        let mut w = ring(&c, 1, &[k], &[], u32::MAX);
+        while w.horde.len() > 1 {
+            let last = w.horde.len() - 1;
+            w.horde.remove(last);
+        }
+        let mut sum = 0.0;
+        for _ in 0..3600 {
+            w.horde.pos[0] = w.player.pos + Vec2::new(26.0, 0.0);
+            w.horde.knock[0] = Vec2::ZERO;
+            w.tick(&PlayerInput::default());
+            for e in w.events.drain(..) {
+                if let Event::EnemyHit { damage, .. } = e {
+                    sum += damage as f64 / 60.0;
+                }
+            }
+        }
+        sum
+    };
+    let rows = par(&pairs, |&(a, b)| [dps(&c, &[a], &[])[0], dps(&c, &[b], &[])[0], single(a), single(b)]);
+    println!("{:18} {:18} {:>22} {:>22}", "arme au maximum", "fusion", "foule", "cible seule");
+    for ((a, b), r) in pairs.iter().zip(rows) {
+        let weak = r[1] < r[0] || r[3] < r[2];
+        println!("{:18} {:18} {:6.0} {:6.0}  x{:4.2}  {:6.0} {:6.0}  x{:4.2}{}", c.weapon_ids[*a as usize], c.weapon_ids[*b as usize], r[0], r[1], r[1] / r[0], r[2], r[3], r[3] / r[2], if weak { "  << fusion plus faible" } else { "" });
     }
 }
 
@@ -350,4 +389,32 @@ fn every_kind_is_covered() {
         // un delai de touche se compte en pas sur un octet : 4,25 s au plus
         assert!(w.base.hit_interval < 4.25, "delai de touche trop long");
     }
+}
+
+/// 1.5.0 : abus et bugs corriges, a ne pas revoir : dash permanent, aura affaiblie par sa propre recharge,
+/// ennemi ordinaire fige en permanence.
+#[test]
+fn known_abuses_stay_fixed() {
+    let c = content();
+    let mut w = World::new(c.clone(), "link", "hyrule_field", 1);
+    for cut in [0.0, -0.4, -0.95, -1.5] {
+        w.player.stats.dash_cd = 1.0 + cut;
+        let safe = (w.player.dash.duration + 0.06) / w.player.dash_cooldown();
+        assert!(safe < 0.35, "dash : intouchable {safe:.2} du temps avec {cut}");
+    }
+    let powder = c.weapon_index("magic_powder").expect("poudre");
+    let (base, fast) = (dps(&c, &[powder], &[])[0], dps(&c, &[powder], &[(Stat::Cooldown, -0.2)])[0]);
+    assert!(fast > base * 1.1, "recharge -20 % : {base:.0} -> {fast:.0}");
+    let kind = c.enemy_index("soldier_green").expect("ennemi");
+    w.spawning = false;
+    w.weapons.clear();
+    w.player.god = true;
+    let i = w.spawn_enemy(kind, Vec2::new(150.0, 0.0));
+    let mut held = 0;
+    for _ in 0..1200 {
+        w.apply_status(i, sim::defs::StatusDef::Freeze { time: 2.0 });
+        w.tick(&PlayerInput::default());
+        held += w.horde.held(i) as u32;
+    }
+    assert!(held < 900, "fige {held} pas sur 1200");
 }

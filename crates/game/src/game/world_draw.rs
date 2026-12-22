@@ -580,7 +580,7 @@ impl Game {
                     prm = prm.flash([1.0, 1.0, 1.0], 0.55);
                 }
             }
-            if w.rules_141 && h.cc_lock[i] > 0.0 && !h.held(i) {
+            if self.content.enemies[h.kind[i] as usize].boss && h.cc_lock[i] > 0.0 && !h.held(i) {
                 // 1.4.1 : boss immunise au controle : un reflet argente passe sur lui chaque seconde
                 let u = (rt * 1.1 + phase).fract();
                 if u < 0.3 {

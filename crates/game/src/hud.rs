@@ -776,7 +776,7 @@ impl Hud {
             // 1.4.1 : immunite au gel et a l'etourdissement : bouclier argente a gauche de la barre et trait
             // argente dessous, qui se vide jusqu'a la fin de l'immunite
             let h = &world.horde;
-            let immune = world.rules_141 && h.cc_lock[i] > 0.0 && !h.held(i);
+            let immune = h.cc_lock[i] > 0.0 && !h.held(i);
             if immune {
                 let left = (h.cc_lock[i] / sim::World::BOSS_CC_IMMUNE).clamp(0.0, 1.0);
                 let sy = pos.y + 9.0;
