@@ -39,12 +39,13 @@ pub const BLESSINGS: [(Stat, f32); 11] = [
 
 /// Ameliorations speciales : degats, zone, recharge ; un projectile de plus pour les armes qui tirent.
 fn roll_boost(world: &World, slot: usize, rng: &mut Rng) -> WeaponBoost {
-    let kind = world.content.weapons[world.weapons[slot].id as usize].kind;
-    let shoots = matches!(kind, WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Lob | WeaponKind::Orbit | WeaponKind::Pillars | WeaponKind::Bees | WeaponKind::Tornado | WeaponKind::Flyby);
+    let def = &world.content.weapons[world.weapons[slot].id as usize];
+    // epee : un coup de plus n'est pas propose (la suite de coups remplit deja sa recharge)
+    let shoots = def.share(Stat::Amount) > 0.0 && def.kind != WeaponKind::Swing;
     let n = if shoots { 4 } else { 3 };
     match rng.below(n) {
-        // 1.5.0 : la zone ne change rien a une tempete (tout l'ecran) : des degats a la place
-        1 if kind == WeaponKind::Storm => WeaponBoost { damage: 0.3, ..Default::default() },
+        // 1.5.0 : la zone ne change rien a cette arme (tempete, fleches...) : des degats a la place
+        1 if def.share(Stat::Area) == 0.0 => WeaponBoost { damage: 0.3, ..Default::default() },
         0 => WeaponBoost { damage: 0.3, ..Default::default() },
         1 => WeaponBoost { area: 0.2, ..Default::default() },
         2 => WeaponBoost { cooldown: 0.15, ..Default::default() },
@@ -156,6 +157,7 @@ pub fn info(world: &World, vis: &Vis, atlas: &Atlas, lang: &Lang, meta: &Meta, r
         clash: String::new(),
         note: String::new(),
         prio: false,
+        boosts: Vec::new(),
     };
     match r {
         Reward::Blessing(s, v) => blank(blessing_icon(world, vis, s), stat_text(lang, s, v), lang.get("ui.reward.blessing"), lang.get("ui.reward.blessing_desc").to_string()),

@@ -7,6 +7,8 @@
 //! - `abuse_levels` : un niveau d'arme de plus ne doit jamais l'affaiblir.
 //! - `abuse_matrix` : ce que chaque bonus apporte a chaque arme avec une boutique au maximum ; signale les bonus sans effet.
 //! - `abuse_matrix_real` : la recharge et la quantite en vraie partie (horde mortelle, robot qui bouge).
+//! - `abuse_invest` : gain de chaque arme quand tout est au maximum (boutique, objets, relique et personnage) ; signale celles
+//!   qui s'emballent ou qui n'en profitent pas.
 //! - `abuse_fusions` : chaque fusion doit battre l'arme au maximum dont elle vient, dans la foule et sur une cible seule.
 //! - `abuse_invincible` : part du temps ou le joueur est intouchable, avec les meilleurs cumuls qu'un profil
 //!   permet (personnage, objets, reliques) : dash et Plume de Roc.
@@ -104,7 +106,7 @@ fn lone(c: &Content, k: u16, stats: &[(Stat, f32)]) -> f64 {
             }
         }
     }
-    sum
+    sum * c.weapons[k as usize].boss as f64
 }
 
 /// Bonus permanents d'un profil au maximum (boutique de Cocorico et Grande Fee).
@@ -234,6 +236,32 @@ fn abuse_matrix_real() {
     println!("vraie partie : degats/s avec la boutique au maximum, puis gain de la Demi-magie (x1,98 attendu) et du Carquois");
     for (k, (a, b, q)) in ids.iter().zip(rows) {
         println!("{:18} {a:6.0}   x{:4.2}   x{:4.2}", c.weapon_ids[*k as usize], b / a, q / a);
+    }
+}
+
+#[test]
+#[ignore]
+fn abuse_invest() {
+    let c = content();
+    let shop = full_shop();
+    // six objets d'attaque au maximum, puis le meilleur cumul d'un personnage et de reliques
+    let items = [(Stat::Might, 0.5), (Stat::Cooldown, -0.3), (Stat::Area, 0.5), (Stat::Amount, 2.0), (Stat::Duration, 0.5), (Stat::Speed, 0.5)];
+    let more = [(Stat::Might, 0.3), (Stat::Cooldown, -0.3), (Stat::Area, 0.3), (Stat::Amount, 1.0), (Stat::Duration, 0.3), (Stat::Speed, 0.3), (Stat::Luck, 1.0)];
+    let sets = [vec![], shop.clone(), [&shop[..], &items].concat(), [&shop[..], &items, &more].concat()];
+    let ids: Vec<u16> = (0..c.weapons.len() as u16).collect();
+    let rows = par(&ids, |&k| sets.iter().map(|s| (dps(&c, &[k], s)[0], lone(&c, k, s))).collect::<Vec<_>>());
+    let gain = |r: &[(f64, f64)], i: usize| (r[i].0 / r[0].0, r[i].1 / r[0].1);
+    let mid = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    let med = (mid(rows.iter().map(|r| gain(r, 3).0).collect()), mid(rows.iter().map(|r| gain(r, 3).1).collect()));
+    println!("gain foule | cible seule : boutique, + six objets, + personnage et reliques (medianes de la fin : x{:.1} | x{:.1})", med.0, med.1);
+    for (k, r) in ids.iter().zip(&rows) {
+        let g: Vec<String> = (1..4).map(|i| gain(r, i)).map(|(a, b)| format!("x{a:5.1} |x{b:5.1}")).collect();
+        let (a, b) = gain(r, 3);
+        let odd = |x: f64, m: f64| x > 2.0 * m || x < 0.5 * m;
+        println!("{:18} {}   {:7.0} | {:5.0}{}", c.weapon_ids[*k as usize], g.join("   "), r[3].0, r[3].1, if odd(a, med.0) || odd(b, med.1) { "  <<" } else { "" });
     }
 }
 
@@ -502,4 +530,18 @@ fn known_abuses_stay_fixed() {
         held += w.horde.held(i) as u32;
     }
     assert!(held < 900, "fige {held} pas sur 1200");
+}
+
+/// 1.5.0 : aucun bonus n'affaiblit une arme (cible seule, la mesure rapide ; la foule : `abuse_matrix`).
+#[test]
+fn no_bonus_is_a_malus() {
+    let c = content();
+    let adds = [(Stat::Cooldown, -0.3), (Stat::Area, 0.5), (Stat::Amount, 2.0), (Stat::Duration, 0.5), (Stat::Speed, 0.5), (Stat::Might, 0.5)];
+    let ids: Vec<u16> = (0..c.weapons.len() as u16).collect();
+    let bad: Vec<String> = par(&ids, |&k| {
+        let base = lone(&c, k, &[]);
+        adds.iter().map(|&a| (a, lone(&c, k, &[a]) / base)).filter(|x| x.1 < 0.9).map(|(a, g)| format!("{} {:?} x{g:.2}", c.weapon_ids[k as usize], a.0)).collect::<Vec<_>>()
+    })
+    .concat();
+    assert!(bad.is_empty(), "bonus qui affaiblissent : {bad:?}");
 }

@@ -346,6 +346,9 @@ pub struct WeaponDef {
     /// Projectile qui detruit les tirs ennemis qu'il croise (fleches, graines).
     #[serde(default)]
     pub parry: bool,
+    /// Multiplicateur de degats contre les boss (1.5.0) : les armes de foule restent utiles face a un boss seul.
+    #[serde(default = "one")]
+    pub boss: f32,
     /// Agrandissement du projectile a l'ecran (boomerang).
     #[serde(default = "one")]
     pub scale: f32,
@@ -362,6 +365,30 @@ fn range_default() -> f32 {
 impl WeaponDef {
     pub fn max_level(&self) -> u32 {
         self.levels.len() as u32 + 1
+    }
+
+    /// Part du bonus de cette statistique que l'arme utilise vraiment, de 0 a 1 (1.5.0). Le reste devient de la
+    /// puissance (`upgrades::idle_power`) : aucun objet n'est inutile. Verifie par `abuse_matrix`.
+    pub fn share(&self, s: Stat) -> f32 {
+        use WeaponKind::*;
+        let k = self.kind;
+        let yes = |b: bool| if b { 1.0 } else { 0.0 };
+        match s {
+            // Ether frappe tout l'ecran ; fleches, boules et abeilles sont trop fines pour que leur taille compte
+            Stat::Area => yes(!matches!(k, Storm | Bees) && !(k == Projectile && self.base.pierce != 0)),
+            // epee : seulement son faisceau
+            Stat::Duration | Stat::Speed if k == Swing => yes(self.beam.is_some()),
+            // rayons plus rapides : moins longtemps sur l'ennemi
+            Stat::Speed if k == Somaria => 0.5,
+            // bombes : la meche ; boomerangs : ils reviendraient plus tard (deux malus) ; Plume : le saut (intouchable)
+            Stat::Duration => yes(matches!(k, Orbit | Pillars | Somaria | Bees | Tornado)),
+            Stat::Speed => yes(matches!(k, Boomerang | Orbit | Bees | Tornado)),
+            // Baril de poudre : un seul enorme baril, chacun de plus en vaut beaucoup
+            Stat::Amount if k == Lob && self.evolved && self.base.amount == 1 => 0.5,
+            Stat::Amount => yes(!matches!(k, Slam | Aura | Jump)),
+            Stat::Might | Stat::Cooldown => 1.0,
+            _ => 0.0,
+        }
     }
 
     /// Toutes les fusions de cette arme : la normale puis l'ultime.
@@ -691,6 +718,9 @@ pub struct RulesDef {
     pub heart_heal: f32,
     /// Au-dela, les nouveaux rubis s'ajoutent aux anciens (perf).
     pub max_pickups: u32,
+    /// Apparitions (vagues et groupes) : multiplicateur commun a tous les stages (1.5.0).
+    #[serde(default = "one")]
+    pub spawn_rate: f32,
     /// Vie des ennemis : +x par minute de partie.
     #[serde(default)]
     pub hp_growth: f32,

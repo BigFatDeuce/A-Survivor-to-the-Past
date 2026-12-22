@@ -1,7 +1,7 @@
 //! Les armes du joueur : declenchement selon la famille, projectiles, zones au sol,
 //! orbites, explosions. Toutes les touches passent par `World::strike`.
-use crate::defs::{StatusDef, WeaponKind};
-use crate::horde::{SLOT_MISC, SLOT_ZONE};
+use crate::defs::{Stat, StatusDef, WeaponKind};
+use crate::horde::{HitBy, SLOT_MISC, SLOT_ZONE};
 use crate::pickups::PickupKind;
 use crate::world::{Event, PlayerInput, Swing, World, DT};
 use glam::Vec2;
@@ -39,8 +39,9 @@ pub struct Projectile {
     pub vel: Vec2,
     pub kind: ProjKind,
     pub weapon: u16,
-    /// Emplacement de degats (intervalle entre deux touches).
+    /// Emplacement de degats (intervalle entre deux touches), et numero du projectile dans son arme (`HitBy::Shot`).
     pub slot: u8,
+    pub key: u8,
     pub damage: f32,
     pub crit: (f32, f32),
     pub knockback: f32,
@@ -82,6 +83,8 @@ pub struct Zone {
     pub knockback: f32,
     pub weapon: u16,
     pub slot: u8,
+    /// Numero de la colonne (`HitBy::Shot`).
+    pub key: u8,
     pub status: Option<StatusDef>,
     pub fired: bool,
     /// Colonne (Bombos) plutot que flamme au sol.
@@ -243,10 +246,6 @@ impl World {
             };
             if fired {
                 self.weapons[slot].cd = w.stats.cooldown;
-                if kind == WeaponKind::Jump {
-                    // 1.5.0 : jamais plus de la moitie du temps en l'air (intouchable)
-                    self.weapons[slot].cd = w.stats.cooldown.max(self.player.jump_dur * 2.0);
-                }
                 if kind != WeaponKind::Swing {
                     self.events.push(Event::Fire { pos: self.player.pos, weapon: w.id });
                 }
@@ -314,6 +313,7 @@ impl World {
                 kind: ProjKind::Straight,
                 weapon: w.id,
                 slot: SLOT_MISC as u8,
+                key: self.player.next_swing as u8,
                 damage: w.stats.damage * b.damage,
                 crit: (w.stats.crit_chance, w.stats.crit_mult),
                 knockback: w.stats.knockback * 0.5,
@@ -389,7 +389,7 @@ impl World {
             let d = self.horde.pos[i] - pp;
             let dir = if d.length_squared() > 1e-6 { d.normalize() } else { Vec2::from_angle(sw.dir) };
             let status = self.content.weapons[w.id as usize].status;
-            if self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, interval, status) {
+            if self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, interval, status, HitBy::Blow(sw.id as u8)) {
                 sw.hits += 1;
             }
         }
@@ -405,7 +405,9 @@ impl World {
         }
     }
 
-    fn base_projectile(&self, slot: usize, pos: Vec2, vel: Vec2, kind: ProjKind) -> Projectile {
+    fn base_projectile(&mut self, slot: usize, pos: Vec2, vel: Vec2, kind: ProjKind) -> Projectile {
+        let key = self.weapons[slot].shots;
+        self.weapons[slot].shots = key.wrapping_add(1);
         let w = self.weapons[slot];
         Projectile {
             pos,
@@ -414,6 +416,7 @@ impl World {
             kind,
             weapon: w.id,
             slot: slot as u8,
+            key,
             damage: w.stats.damage,
             crit: (w.stats.crit_chance, w.stats.crit_mult),
             knockback: w.stats.knockback,
@@ -549,7 +552,7 @@ impl World {
             let d = self.horde.pos[i] - pp;
             let dir = d.normalize_or(Vec2::Y);
             let f = 1.0 - 0.4 * (d.length() / r).min(1.0);
-            if self.strike(i, slot, w.id, w.stats.damage * f, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback * f, 0.1, status) {
+            if self.strike(i, slot, w.id, w.stats.damage * f, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback * f, 0.1, status, HitBy::Weapon) {
                 // au plus 8 flammes par frappe (la foule en laisserait des dizaines)
                 if let Some(z) = zone.filter(|_| flames < 8) {
                     flames += 1;
@@ -640,10 +643,11 @@ impl World {
         let side = if self.rng.f() < 0.5 { -1.0 } else { 1.0 };
         let half = self.view_half.x + 24.0;
         let (px, hurt) = (self.player.pos.x, self.player.hp < self.player.max_hp);
-        let birds = if fan { n } else { targets.len() };
-        for k in 0..birds {
+        for k in 0..n {
             // centre de touche (pos + 6) sur les pieds de l'ennemi vise
-            let t = self.horde.pos[targets[if fan { 0 } else { k }]] - Vec2::new(0.0, 6.0);
+            // plus d'oiseaux que d'ennemis (boss seul) : les autres volent a cote
+            let wing = if fan { 0.0 } else { (k / targets.len()) as f32 * 7.0 * if k % 2 == 0 { 1.0 } else { -1.0 } };
+            let t = self.horde.pos[targets[if fan { 0 } else { k % targets.len() }]] - Vec2::new(0.0, 6.0 + wing);
             let a = if fan { (k as f32 - (n - 1) as f32 * 0.5) * spread } else { 0.0 };
             let dir = Vec2::from_angle(a).rotate(Vec2::new(side, 0.0));
             let start = t - dir * ((t.x - (px - side * half)) / dir.x);
@@ -669,8 +673,10 @@ impl World {
         if targets.is_empty() {
             return false;
         }
-        for (k, &i) in targets.iter().enumerate() {
-            let pos = self.horde.pos[i];
+        for k in 0..n {
+            // moins d'ennemis que de colonnes (boss seul) : les autres tombent tout pres
+            let near = if k < targets.len() { Vec2::ZERO } else { self.rng.dir() * self.rng.range(4.0, 12.0) };
+            let pos = self.horde.pos[targets[k % targets.len()]] + near;
             self.zones.push(Zone {
                 pos,
                 radius: w.stats.area,
@@ -682,6 +688,7 @@ impl World {
                 knockback: w.stats.knockback,
                 weapon: w.id,
                 slot: slot as u8,
+                key: k as u8,
                 status,
                 fired: false,
                 pillar: true,
@@ -689,6 +696,9 @@ impl World {
         }
         true
     }
+
+    /// Baguette du blizzard : force d'un eclat, par rapport a la frappe de tout l'ecran.
+    const SHARD: f32 = 2.5;
 
     /// Ether : tout l'ecran est frappe et gele.
     fn fire_storm(&mut self, slot: usize) -> bool {
@@ -700,9 +710,16 @@ impl World {
         if hit.is_empty() {
             return false;
         }
+        // 1.5.0 : eclats sur les plus proches, boss d'abord (seul en face, il les prend tous)
+        let near = self.nearest_boss_first(pp, range, w.stats.amount as usize);
         for i in hit {
+            let shards = match near.iter().position(|&k| k == i) {
+                Some(k) => (w.stats.amount as usize - k).div_ceil(near.len()) as f32,
+                None => 0.0,
+            };
+            let damage = w.stats.damage * (1.0 + Self::SHARD * shards);
             let dir = (self.horde.pos[i] - pp).normalize_or(Vec2::Y);
-            self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, 0.1, status);
+            self.strike(i, slot, w.id, damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, 0.1, status, HitBy::Weapon);
         }
         self.events.push(Event::Storm { pos: pp, radius: range, weapon: w.id });
         true
@@ -717,7 +734,7 @@ impl World {
         let interval = w.stats.hit_interval.min(w.stats.cooldown * 0.9);
         for i in self.enemies_in(pp, w.stats.area) {
             let dir = (self.horde.pos[i] - pp).normalize_or(Vec2::Y);
-            self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, interval, status);
+            self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, interval, status, HitBy::Weapon);
         }
         true
     }
@@ -757,10 +774,11 @@ impl World {
             self.projectiles.push(Projectile {
                 pos: p.pos + dir * 4.0,
                 prev: p.pos,
-                vel: dir * b.speed * st.speed,
+                vel: dir * b.speed * (1.0 + (st.speed - 1.0) * def.share(Stat::Speed)),
                 kind: ProjKind::Straight,
                 weapon: p.weapon,
                 slot: p.slot,
+                key: p.key,
                 damage: p.damage * b.damage,
                 crit: p.crit,
                 knockback: p.knockback * 0.6,
@@ -813,11 +831,11 @@ impl World {
             let status = def.status;
             let center = self.player.pos - Vec2::new(0.0, 6.0);
             let pts = w.orbit_points(center, w.phase);
-            let hit_r = 7.0 * self.player.stats.area.sqrt();
-            for pt in pts {
+            let hit_r = 7.0 * self.player.stats.area;
+            for (k, pt) in pts.into_iter().enumerate() {
                 for i in self.enemies_in(pt, hit_r) {
                     let dir = (self.horde.pos[i] - center).normalize_or(Vec2::Y);
-                    self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, w.stats.hit_interval, status);
+                    self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, w.stats.hit_interval, status, HitBy::Shot(k as u8));
                 }
             }
         }
@@ -869,7 +887,7 @@ impl World {
                         if p.age >= p.flight + p.life {
                             p.dead = true;
                             let (pos, r, dmg, kb, w, slot) = (p.pos, p.blast, p.damage, p.knockback, p.weapon, p.slot);
-                            self.explode(pos, r, dmg, kb, w, slot as usize, p.crit);
+                            self.explode(pos, r, dmg, kb, w, slot as usize, p.crit, HitBy::Shot(p.key));
                         }
                     }
                     continue;
@@ -903,7 +921,8 @@ impl World {
                     }
                 }
                 ProjKind::Homing => {
-                    let near = self.nearest_boss_first(p.pos, 150.0, 1);
+                    // 1.5.0 : une abeille sur deux vise le boss, les autres la horde
+                    let near = if p.key & 1 == 0 { self.nearest_boss_first(p.pos, 150.0, 1) } else { self.nearest_enemies(p.pos, 150.0, 1) };
                     let fwd = p.vel.normalize_or(Vec2::X);
                     let want = match near.first() {
                         Some(&i) => (self.horde.pos[i] - Vec2::new(0.0, 6.0) - p.pos).normalize_or(fwd),
@@ -947,7 +966,7 @@ impl World {
             };
             for i in hits {
                 let dir = p.vel.normalize_or(Vec2::Y);
-                if self.strike(i, p.slot as usize, p.weapon, p.damage, p.crit, dir, p.knockback, p.interval, status) {
+                if self.strike(i, p.slot as usize, p.weapon, p.damage, p.crit, dir, p.knockback, p.interval, status, HitBy::Shot(p.key)) {
                     if let Some(z) = zone {
                         self.add_flame(self.horde.pos[i], z.radius, z.time, z.dps, p.weapon);
                     }
@@ -994,6 +1013,7 @@ impl World {
             knockback: 0.0,
             weapon,
             slot: SLOT_ZONE as u8,
+            key: 0,
             status: None,
             fired: true,
             pillar: false,
@@ -1002,13 +1022,13 @@ impl World {
 
     /// Explosion : degats et recul dans un rayon.
     #[allow(clippy::too_many_arguments)]
-    fn explode(&mut self, pos: Vec2, r: f32, dmg: f32, kb: f32, weapon: u16, slot: usize, crit: (f32, f32)) {
+    fn explode(&mut self, pos: Vec2, r: f32, dmg: f32, kb: f32, weapon: u16, slot: usize, crit: (f32, f32), by: HitBy) {
         let status = self.content.weapons[weapon as usize].status;
         for i in self.enemies_in(pos, r) {
             let d = self.horde.pos[i] - pos;
             let dir = d.normalize_or(Vec2::Y);
             let f = 1.0 - 0.35 * (d.length() / r).min(1.0);
-            self.strike(i, slot, weapon, dmg * f, crit, dir, kb * f, 0.05, status);
+            self.strike(i, slot, weapon, dmg * f, crit, dir, kb * f, 0.05, status, by);
         }
         self.events.push(Event::Explosion { pos, radius: r, weapon });
     }
@@ -1023,14 +1043,14 @@ impl World {
                 if z.blast > 0.0 {
                     for i in self.enemies_in(z.pos, z.radius) {
                         let dir = (self.horde.pos[i] - z.pos).normalize_or(Vec2::Y);
-                        self.strike(i, z.slot as usize, z.weapon, z.blast, (0.0, 1.0), dir, z.knockback, 0.05, z.status);
+                        self.strike(i, z.slot as usize, z.weapon, z.blast, (0.0, 1.0), dir, z.knockback, 0.3, z.status, HitBy::Shot(z.key));
                     }
                     self.events.push(Event::Pillar { pos: z.pos, radius: z.radius, weapon: z.weapon });
                 }
             }
             if z.fired && z.dps > 0.0 && tick_burn {
                 for i in self.enemies_in(z.pos, z.radius * 0.8) {
-                    self.strike(i, SLOT_ZONE, z.weapon, z.dps * 0.25, (0.0, 1.0), Vec2::ZERO, 0.0, 0.24, None);
+                    self.strike(i, SLOT_ZONE, z.weapon, z.dps * 0.25, (0.0, 1.0), Vec2::ZERO, 0.0, 0.24, None, HitBy::Weapon);
                 }
             }
         }

@@ -4,7 +4,7 @@
 use crate::arsenal::{EnemyShot, Projectile, Zone};
 use crate::defs::{CharacterDef, Content, DashDef, DropDef, MapDef, Pattern, Stat, StatusDef, WeaponKind};
 use crate::grid::Grid;
-use crate::horde::{face_from, Horde, FACE_DOWN, HIT_SLOTS, MAX_HEROES};
+use crate::horde::{face_from, HitBy, Horde, FACE_DOWN, HIT_SLOTS, MAX_HEROES, SAME_TARGET};
 use crate::pickups::{PickupKind, Pickups};
 use crate::rng::Rng;
 use crate::upgrades::{PassiveSlot, Stats, WeaponSlot};
@@ -954,7 +954,7 @@ impl World {
             let d = self.horde.pos[i] - pp;
             if self.horde.hp[i] > 0.0 && d.length() < r + self.horde.radius[i] {
                 let dir = d.normalize_or_zero();
-                self.strike(i, HIT_SLOTS - 1, u16::MAX, Self::STAR_DAMAGE, (0.0, 1.0), dir, 140.0, Self::STAR_INTERVAL, None);
+                self.strike(i, HIT_SLOTS - 1, u16::MAX, Self::STAR_DAMAGE, (0.0, 1.0), dir, 140.0, Self::STAR_INTERVAL, None, HitBy::Weapon);
             }
         }
     }
@@ -1036,13 +1036,40 @@ impl World {
         knockback: f32,
         interval: f32,
         status: Option<StatusDef>,
+        by: HitBy,
     ) -> bool {
         // chaque joueur a ses propres delais de touche (sinon les armes d'un allie bloqueraient les siennes)
         let cd = slot.min(HIT_SLOTS - 1) + (self.player.slot as usize % MAX_HEROES) * HIT_SLOTS;
-        if self.horde.hp[i] <= 0.0 || self.horde.hit_cd[i][cd] > 0 {
+        if self.horde.hp[i] <= 0.0 {
             return false;
         }
-        self.horde.hit_cd[i][cd] = (interval / DT).round().clamp(1.0, 255.0) as u8;
+        let first = self.horde.hit_cd[i][cd] == 0;
+        let seen = &mut self.horde.hit_by[i][cd];
+        let mut damage = damage;
+        match by {
+            HitBy::Weapon if !first => return false,
+            HitBy::Weapon => {}
+            HitBy::Shot(k) => {
+                let bit = 1 << (k & 31);
+                if first {
+                    *seen = 0;
+                } else if *seen & bit != 0 {
+                    return false;
+                } else {
+                    damage *= SAME_TARGET;
+                }
+                *seen |= bit;
+            }
+            HitBy::Blow(k) => {
+                if !first && *seen == k as u32 {
+                    return false;
+                }
+                *seen = k as u32;
+            }
+        }
+        if first || matches!(by, HitBy::Blow(_)) {
+            self.horde.hit_cd[i][cd] = (interval / DT).round().clamp(1.0, 255.0) as u8;
+        }
         // la chance ajoute des points de critique aux armes qui peuvent en faire
         let luck = ((self.player.stats.luck - 1.0) * self.content.rules.luck_crit).max(0.0);
         let chance = if crit.1 > 1.0 { crit.0 + luck } else { 0.0 };
@@ -1138,6 +1165,7 @@ impl World {
         } else {
             dmg
         };
+        let dmg = dmg * self.content.weapons.get(weapon as usize).map_or(1.0, |w| if boss { w.boss } else { 1.0 });
         self.horde.hp[i] -= dmg;
         self.horde.hurt[i] = 0.0;
         let mass = if boss { def.mass * 8.0 } else { def.mass * if self.horde.elite[i] { 2.5 } else { 1.0 } };
@@ -1328,7 +1356,7 @@ impl World {
             match self.content.weapons[w.id as usize].kind {
                 WeaponKind::Orbit if w.active > 0.0 => {
                     for pt in w.orbit_points(pp - Vec2::new(0.0, 6.0), w.phase) {
-                        hits.1.push((pt, 8.0));
+                        hits.1.push((pt, 8.0 * self.player.stats.area));
                     }
                 }
                 WeaponKind::Aura => hits.1.push((pp, w.stats.area * 0.8)),
@@ -1643,7 +1671,7 @@ impl World {
                 continue;
             }
             let u = ((t - from) / (to - from).max(0.001)).clamp(0.0, 1.0);
-            self.wave_acc[w] += (rate.0 + (rate.1 - rate.0) * u) * DT * calm * self.mods.spawn_rate;
+            self.wave_acc[w] += (rate.0 + (rate.1 - rate.0) * u) * DT * calm * self.mods.spawn_rate * self.content.rules.spawn_rate;
             while self.wave_acc[w] >= 1.0 {
                 self.wave_acc[w] -= 1.0;
                 if self.horde.alive[kind as usize] < cap && self.horde.len() < max {
@@ -1677,7 +1705,7 @@ impl World {
                 (bd.enemy.clone(), bd.count, bd.pattern)
             };
             if let Some(k) = self.content.enemy_index(&enemy) {
-                let n = (count as f32 * self.mods.spawn_rate).round() as u32;
+                let n = (count as f32 * self.mods.spawn_rate * self.content.rules.spawn_rate).round() as u32;
                 self.spawn_burst(k, n, pattern);
             }
         }

@@ -16,7 +16,7 @@
     max_enemies: 4800,
     duration: 540.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
-    power: 1.25,
+    power: 1.2,
     waves: [
         (enemy: "tektite", from: 0.0, to: 900.0, rate: (1.0, 5.5), cap: 450),
         (enemy: "keese", from: 10.0, to: 900.0, rate: (0.5, 4.0), cap: 300),

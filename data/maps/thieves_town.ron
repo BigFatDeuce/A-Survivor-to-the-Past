@@ -15,7 +15,7 @@
     max_enemies: 4800,
     duration: 540.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
-    power: 2.0,
+    power: 1.8,
     waves: [
         (enemy: "stalfos", from: 0.0, to: 900.0, rate: (1.0, 5.0), cap: 400),
         (enemy: "crow", from: 15.0, to: 900.0, rate: (0.4, 3.5), cap: 250),

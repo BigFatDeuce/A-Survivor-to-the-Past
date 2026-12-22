@@ -82,7 +82,7 @@ pub fn weapon(content: &Content, lang: &Lang, p: &Profile, k: usize) -> Card {
     let w = &content.weapons[k];
     let st = Stats { might: 1.0 + content.rules.damage_bonus, ..Stats::default() };
     let max = w.levels.len() as u32 + 1;
-    let (a, b) = (resolve(w, 1, &st), resolve(w, max, &st));
+    let (a, b) = (resolve(w, 1, &st, &Default::default()), resolve(w, max, &st, &Default::default()));
     let mut lines = vec![Line::Text(lang.get("card.kind").to_string(), lang.get(kind_key(w.kind)).to_string())];
     // fusion sans amelioration : une seule colonne
     let single = max == 1;
@@ -132,6 +132,9 @@ pub fn weapon(content: &Content, lang: &Lang, p: &Profile, k: usize) -> Card {
     if let Some(bm) = &w.beam {
         notes.push(lang.get("card.beam").replace("{p}", &tag(C_DAMAGE, &num(bm.damage * 100.0))));
     }
+    if w.boss > 1.02 {
+        notes.push(lang.get("card.boss").replace("{p}", &tag(C_DAMAGE, &num(((w.boss - 1.0) * 100.0).round()))));
+    }
     if w.kind == WeaponKind::Somaria {
         notes.push(lang.get("card.rays").replace("{n}", &tag(C_COUNT, &w.rays.to_string())));
     }
@@ -165,6 +168,11 @@ pub fn passive(content: &Content, lang: &Lang, p: &Profile, k: usize) -> Card {
         lines.push(Line::Text(lang.get("card.total").to_string(), join(&total)));
     }
     let mut notes = Vec::new();
+    // 1.5.0 : bonus que certaines armes ne peuvent pas utiliser (`WeaponDef::share`)
+    use sim::defs::Stat;
+    if total.iter().any(|t| matches!(t.0, Stat::Area | Stat::Duration | Stat::Speed | Stat::Amount)) {
+        notes.push(lang.get("card.idle").to_string());
+    }
     for (wk, w) in content.weapons.iter().enumerate() {
         for e in w.evolution.iter().chain(w.ultimate.iter()).filter(|e| e.passive == *id) {
             let a = crate::hud::hl(lang.get(&format!("weapon.{}.name", content.weapon_ids[wk])));
@@ -192,7 +200,7 @@ pub fn character(content: &Content, lang: &Lang, id: &str) -> Card {
     if let Some(k) = content.weapon_index(&def.weapon) {
         let bonus: f32 = def.stats.iter().filter(|s| s.0 == sim::defs::Stat::Might).map(|s| s.1).sum();
         let st = Stats { might: 1.0 + content.rules.damage_bonus + bonus, ..Stats::default() };
-        lines.push(Line::Text(tag(C_DAMAGE, lang.get("stat.damage")), tag(C_DAMAGE, &num(resolve(&content.weapons[k as usize], 1, &st).damage))));
+        lines.push(Line::Text(tag(C_DAMAGE, lang.get("stat.damage")), tag(C_DAMAGE, &num(resolve(&content.weapons[k as usize], 1, &st, &Default::default()).damage))));
     }
     let notes = def.stats.iter().map(|&(s, v)| crate::chars::stat_colored(lang, s, v)).collect();
     Card { title: crate::chars::name(lang, id), fusion: false, desc: crate::chars::desc(lang, def), lines, notes }

@@ -44,6 +44,8 @@ struct Setup {
     boss: Option<bool>,
     /// Faux : tout ce qui n'est pas le boss est retire a chaque pas (boss seul).
     horde: bool,
+    /// Vie de la horde (x) : au-dela de 1, l'arme ne manque jamais de cibles, meme une fusion.
+    hp: f32,
 }
 
 #[derive(Clone, Copy, Default, Debug)]
@@ -120,6 +122,8 @@ fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
     let mut w = World::new(c.clone(), "link", s.map, seed);
     // le robot subit les coups (recul, invulnerabilite) pour mesurer les degats encaisses ; sans mourir
     w.player.god = s.stance != Stance::Flee;
+    w.mods.enemy_hp *= s.hp;
+    w.mods.boss_hp /= s.hp;
     (w.player.base_hp, w.player.hp) = (1e9, 1e9);
     equip(&mut w, weapons, passives);
     if level > 0 {
@@ -253,14 +257,14 @@ fn horde_cols() -> Vec<Setup> {
     STAGES
         .iter()
         .flat_map(|&(_, map, start)| {
-            [Stance::Flee, Stance::Still].map(|stance| Setup { map, start, secs: 90.0, stance, boss: None, horde: true })
+            [Stance::Flee, Stance::Still].map(|stance| Setup { map, start, secs: 90.0, stance, boss: None, horde: true, hp: 1.0 })
         })
         .collect()
 }
 
 fn boss_cols(map: &'static str, last: bool) -> Vec<Setup> {
     [(true, 30.0), (true, 60.0), (false, 30.0), (false, 60.0)]
-        .map(|(horde, d)| Setup { map, start: 0.0, secs: 60.0, stance: Stance::Hug(d), boss: Some(last), horde })
+        .map(|(horde, d)| Setup { map, start: 0.0, secs: 60.0, stance: Stance::Hug(d), boss: Some(last), horde, hp: 1.0 })
         .to_vec()
 }
 
@@ -327,7 +331,7 @@ fn balance_builds() {
     for (map, last) in [("hyrule_field", false), ("swamp", false), ("ice_lake", false), ("pyramid", true)] {
         let hp = boss_hp(&c, map, last);
         let mut cols = boss_cols(map, last);
-        cols.push(Setup { map, start: 0.0, secs: 60.0, stance: Stance::Flee, boss: Some(last), horde: true });
+        cols.push(Setup { map, start: 0.0, secs: 60.0, stance: Stance::Flee, boss: Some(last), horde: true, hp: 1.0 });
         let res = table(&c, &rows, &cols, 0, &passives);
         println!("\n{map}, boss {} ({hp:.0} PV), objets moyens : degats/s au boss -> temps pour l'abattre", if last { "final" } else { "du milieu" });
         println!("{:16} {:>13} {:>13} {:>13} {:>13} {:>13}", "", "horde 30", "horde 60", "seul 30", "seul 60", "robot");
@@ -375,11 +379,11 @@ fn balance_sword() {
     .into_iter()
     .map(|(n, b, lv, cd)| (n.to_string(), sword_variant(&c, b, lv, cd)))
     .collect();
-    let early = Setup { map: "hyrule_field", start: 30.0, secs: 90.0, stance: Stance::Still, boss: None, horde: true };
+    let early = Setup { map: "hyrule_field", start: 30.0, secs: 90.0, stance: Stance::Still, boss: None, horde: true, hp: 1.0 };
     let early_flee = Setup { stance: Stance::Flee, ..early };
     let mut cols = horde_cols();
-    cols.push(Setup { map: "hyrule_field", start: 0.0, secs: 60.0, stance: Stance::Hug(30.0), boss: Some(false), horde: true });
-    cols.push(Setup { map: "swamp", start: 0.0, secs: 60.0, stance: Stance::Hug(30.0), boss: Some(false), horde: true });
+    cols.push(Setup { map: "hyrule_field", start: 0.0, secs: 60.0, stance: Stance::Hug(30.0), boss: Some(false), horde: true, hp: 1.0 });
+    cols.push(Setup { map: "swamp", start: 0.0, secs: 60.0, stance: Stance::Hug(30.0), boss: Some(false), horde: true, hp: 1.0 });
     // reference : les autres armes de base, memes situations
     let refs = ["bow", "boomerang", "fire_rod", "ice_rod", "hammer", "magic_powder", "hookshot", "bombs", "slingshot", "flute"];
     let ref_rows: Vec<(String, Vec<u16>)> = refs.iter().map(|w| (w.to_string(), vec![id(&c, w)])).collect();
@@ -469,11 +473,11 @@ fn balance_boomerang() {
             .map(|(n, d, a, t, arc)| (n.to_string(), variant(d, a, t, arc))),
     );
     let cols = [
-        Setup { map: "swamp", start: 330.0, secs: 90.0, stance: Stance::Flee, boss: None, horde: true },
-        Setup { map: "swamp", start: 330.0, secs: 90.0, stance: Stance::Still, boss: None, horde: true },
-        Setup { map: "pyramid", start: 360.0, secs: 90.0, stance: Stance::Flee, boss: None, horde: true },
-        Setup { map: "pyramid", start: 360.0, secs: 90.0, stance: Stance::Still, boss: None, horde: true },
-        Setup { map: "swamp", start: 0.0, secs: 60.0, stance: Stance::Hug(30.0), boss: Some(false), horde: true },
+        Setup { map: "swamp", start: 330.0, secs: 90.0, stance: Stance::Flee, boss: None, horde: true, hp: 1.0 },
+        Setup { map: "swamp", start: 330.0, secs: 90.0, stance: Stance::Still, boss: None, horde: true, hp: 1.0 },
+        Setup { map: "pyramid", start: 360.0, secs: 90.0, stance: Stance::Flee, boss: None, horde: true, hp: 1.0 },
+        Setup { map: "pyramid", start: 360.0, secs: 90.0, stance: Stance::Still, boss: None, horde: true, hp: 1.0 },
+        Setup { map: "swamp", start: 0.0, secs: 60.0, stance: Stance::Hug(30.0), boss: Some(false), horde: true, hp: 1.0 },
     ];
     let jobs: Vec<(usize, usize)> = (0..variants.len()).flat_map(|v| (0..2).map(move |w| (v, w))).collect();
     let res = par_map(&jobs, |&(v, w)| cols.iter().map(|s| average(&variants[v].1, *s, &[ids[w]], 0, &[])).collect::<Vec<_>>());
@@ -504,26 +508,26 @@ fn scale_damage(c: &mut Content, k: usize, m: f32) {
     }
 }
 
-/// Puissance d'une arme : au-dessus de 1, degats seuls ; en dessous, degats x racine(m) et recharge
-/// / racine(m) (les armes de zone tuent la horde meme avec peu de degats : il faut aussi tirer moins).
+/// Puissance d'une arme : au-dessus de 1, degats seuls ; en dessous, degats x m^0,75 et recharge
+/// / m^0,25 (les armes de zone tuent la horde meme avec peu de degats : il faut aussi tirer un peu moins).
 fn scale_power(c: &mut Content, k: usize, m: f32) {
     if m >= 1.0 {
         scale_damage(c, k, m);
     } else {
-        scale_damage(c, k, m.sqrt());
-        c.weapons[k].base.cooldown /= m.sqrt();
+        scale_damage(c, k, m.powf(0.75));
+        c.weapons[k].base.cooldown /= m.powf(0.25);
     }
 }
 
 /// Situations du bilan d'une arme, toutes jouees par le robot qui fuit (mortel, PV sans fin) :
 /// debut (niveau 1, sans objet), milieu et fin (niveau max, objets moyens), boss du marais et boss final.
 fn arena_cols() -> [(Setup, u32, bool); 5] {
-    let h = |map, start| Setup { map, start, secs: 90.0, stance: Stance::Flee, boss: None, horde: true };
-    let b = |map, last, secs| Setup { map, start: 0.0, secs, stance: Stance::Flee, boss: Some(last), horde: true };
+    let h = |map, start, hp| Setup { map, start, secs: 90.0, stance: Stance::Flee, boss: None, horde: true, hp };
+    let b = |map, last, secs| Setup { map, start: 0.0, secs, stance: Stance::Flee, boss: Some(last), horde: true, hp: 1.0 };
     [
-        (h("hyrule_field", 30.0), 1, false),
-        (h("swamp", 330.0), 0, true),
-        (h("pyramid", 360.0), 0, true),
+        (h("hyrule_field", 30.0, 1.0), 1, false),
+        (h("swamp", 330.0, 2.0), 0, true),
+        (h("pyramid", 360.0, 2.0), 0, true),
         (b("swamp", false, 60.0), 0, true),
         (b("pyramid", true, 90.0), 0, true),
     ]
@@ -550,10 +554,11 @@ fn median(mut v: Vec<f64>) -> f64 {
     if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 }
 }
 
-/// Bilan complet de chaque arme, puis calibrage : un multiplicateur de degats par arme, cherche passe
-/// apres passe (secante en log), pour que chaque arme de base vaille la mediane des armes de base, chaque
-/// fusion la mediane des fusions, et l'Epee de legende le double. `BALANCE_PASSES` (4 par defaut).
-/// Affiche a la fin une ligne `MULT arme x` par arme.
+/// Bilan complet de chaque arme, puis calibrage (1.5.0 : deux reglages par arme, passe apres passe, secante en
+/// log). Puissance : chaque arme de base vaut la mediane des armes de base, chaque fusion `BALANCE_FUSION` fois
+/// (1,6 par defaut) et l'Epee de legende une fois et demie une fusion. Boss (`WeaponDef::boss`, jamais sous 1) :
+/// au moins la moitie de la mediane des armes de base, et une fusion bat toujours nettement son arme d'origine.
+/// `BALANCE_PASSES` (4 par defaut), `BALANCE_START` (reprise). A la fin : lignes `MULT arme x` et `BOSS arme x`.
 #[test]
 #[ignore]
 fn balance_arena() {
@@ -562,25 +567,31 @@ fn balance_arena() {
     let cols = arena_cols();
     let passives = mid_passives(&c);
     let master = id(&c, "master_sword") as usize;
-    let passes: usize = std::env::var("BALANCE_PASSES").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
+    let env = |k: &str, d: f64| std::env::var(k).ok().and_then(|s| s.parse().ok()).unwrap_or(d);
+    let passes = env("BALANCE_PASSES", 4.0) as usize;
+    let fusion_target = env("BALANCE_FUSION", 1.6);
+    // arme d'origine de chaque fusion
+    let from: Vec<Option<usize>> = (0..n).map(|k| (0..n).find(|&b| c.weapons[b].recipes().any(|e| e.into == c.weapon_ids[k]))).collect();
     let mut mult = vec![1.0f64; n];
-    // reprise : lignes `MULT arme x` d'un calibrage precedent
+    let mut boss = vec![1.0f64; n];
+    // reprise : lignes d'un calibrage precedent
     if let Ok(f) = std::env::var("BALANCE_START") {
         for l in std::fs::read_to_string(f).unwrap().lines() {
-            if let [_, w, x] = l.split_whitespace().collect::<Vec<_>>()[..] {
-                if l.starts_with("MULT ") {
-                    mult[id(&c, w) as usize] = x.parse().unwrap();
-                }
+            match l.split_whitespace().collect::<Vec<_>>()[..] {
+                ["MULT", w, x] => mult[id(&c, w) as usize] = x.parse().unwrap(),
+                ["BOSS", w, x] => boss[id(&c, w) as usize] = x.parse().unwrap(),
+                _ => {}
             }
         }
     }
     let mut last: Vec<Option<(f64, f64)>> = vec![None; n];
     let mut elast = vec![0.6f64; n];
-    let (mut med, mut fusion_target) = ([1.0f64; 8], 1.0);
+    let mut med = [1.0f64; 8];
     for pass in 0..passes {
         let mut cc = c.clone();
-        for (k, &m) in mult.iter().enumerate() {
-            scale_power(&mut cc, k, m as f32);
+        for k in 0..n {
+            scale_power(&mut cc, k, mult[k] as f32);
+            cc.weapons[k].boss *= boss[k] as f32;
         }
         let jobs: Vec<(usize, usize)> = (0..n).flat_map(|k| (0..cols.len()).map(move |j| (k, j))).collect();
         let res = par_map(&jobs, |&(k, j)| {
@@ -597,12 +608,10 @@ fn balance_arena() {
             }
         }
         let score: Vec<f64> = (0..n).map(|k| arena_score(&metrics[k], &med, c.weapons[k].evolved)).collect();
-        if pass == 0 {
-            fusion_target = median((0..n).filter(|&k| c.weapons[k].evolved && k != master).map(|k| score[k]).collect());
-        }
-        let target = |k: usize| if k == master { 2.0 * fusion_target } else if c.weapons[k].evolved { fusion_target } else { 1.0 };
-        println!("\npasse {} : vaincus et degats subis/s (debut, milieu, fin), secondes pour abattre les boss, note / cible", pass + 1);
-        println!("{:18} {:>5} {:>17} {:>17} {:>17} {:>11} {:>11}", "", "mult", "debut", "milieu", "fin", "boss marais", "boss final");
+        let on_boss: Vec<f64> = metrics.iter().map(|m| (m[6].max(1e-6) / med[6] * m[7].max(1e-6) / med[7]).sqrt()).collect();
+        let target = |k: usize| if k == master { 1.5 * fusion_target } else if c.weapons[k].evolved { fusion_target } else { 1.0 };
+        println!("\npasse {} : vaincus et degats subis/s (debut, milieu, fin), secondes pour abattre les boss, boss / arme de base, note / cible", pass + 1);
+        println!("{:18} {:>5} {:>5} {:>17} {:>17} {:>17} {:>8} {:>11} {:>11}", "", "mult", "boss", "debut", "milieu", "fin", "deg./s", "boss marais", "boss final");
         let mut order: Vec<usize> = (0..n).collect();
         order.sort_by(|&a, &b| (c.weapons[a].evolved, -score[a]).partial_cmp(&(c.weapons[b].evolved, -score[b])).unwrap());
         let hp = [boss_hp(&c, "swamp", false) as f64, boss_hp(&c, "pyramid", true) as f64];
@@ -610,24 +619,30 @@ fn balance_arena() {
             let o = &res[k * cols.len()..(k + 1) * cols.len()];
             let cell = |o: &Out| format!("{:5.0} {:5.1}/s", o.kills, o.taken);
             println!(
-                "{:18} {:5.2} {:>17} {:>17} {:>17} {:>10.0}s {:>10.0}s  {:5.2} / {:.2}",
-                c.weapon_ids[k], mult[k], if c.weapons[k].evolved { "-".into() } else { cell(&o[0]) }, cell(&o[1]), cell(&o[2]),
-                hp[0] / o[3].boss_dps.max(1.0), hp[1] / o[4].boss_dps.max(1.0), score[k], target(k)
+                "{:18} {:5.2} {:5.2} {:>17} {:>17} {:>17} {:8.0} {:>10.0}s {:>10.0}s {:5.2}  {:5.2} / {:.2}",
+                c.weapon_ids[k], mult[k], boss[k], if c.weapons[k].evolved { "-".into() } else { cell(&o[0]) }, cell(&o[1]), cell(&o[2]), o[2].dps,
+                hp[0] / o[3].boss_dps.max(1.0), hp[1] / o[4].boss_dps.max(1.0), on_boss[k], score[k], target(k)
             );
         }
         if pass + 1 == passes {
             break;
         }
         for k in 0..n {
+            let floor = from[k].map_or(0.5, |b| (on_boss[b] * 1.4).max(1.1)) * if k == master { 1.5 } else { 1.0 };
+            let up = (floor / on_boss[k]).powf(0.8).clamp(0.6, 1.8);
+            let old = boss[k];
+            boss[k] = (boss[k] * up).clamp(1.0, 3.0);
+            // la note bouge avec ce reglage (2 mesures sur 8, ou sur 6) : compte dans l'erreur
+            let shift = (boss[k] / old).ln() * if c.weapons[k].evolved { 2.0 / 6.0 } else { 2.0 / 8.0 };
             let (m, s) = (mult[k], score[k]);
             if let Some((m0, s0)) = last[k] {
                 let dm = (m / m0).ln();
-                if dm.abs() > 0.02 {
-                    elast[k] = ((s / s0).ln() / dm).clamp(0.15, 1.5);
+                if dm.abs() > 0.05 {
+                    elast[k] = ((s / s0).ln() / dm).clamp(0.25, 1.2);
                 }
             }
-            last[k] = Some((m, s));
-            let err = (target(k) / s).ln();
+            last[k] = Some((m, s * shift.exp()));
+            let err = (target(k) / s).ln() - shift;
             if err.abs() > 0.03 {
                 mult[k] = (m * (err / elast[k]).clamp(-0.5, 0.5).exp()).clamp(0.15, 4.0);
             }
@@ -635,7 +650,7 @@ fn balance_arena() {
     }
     println!();
     for k in 0..n {
-        println!("MULT {} {:.3}", c.weapon_ids[k], mult[k]);
+        println!("MULT {} {:.3}\nBOSS {} {:.3}", c.weapon_ids[k], mult[k], c.weapon_ids[k], boss[k]);
     }
 }
 

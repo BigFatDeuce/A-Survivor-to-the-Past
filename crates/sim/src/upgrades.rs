@@ -107,6 +107,8 @@ pub struct WeaponSlot {
     /// Orbite : temps actif restant et angle. Flute : `phase` = secondes avant la prochaine petite fee.
     pub active: f32,
     pub phase: f32,
+    /// Projectiles tires (numero du prochain).
+    pub shots: u8,
 }
 
 impl WeaponSlot {
@@ -124,9 +126,6 @@ pub struct PassiveSlot {
     pub level: u32,
 }
 
-/// Poids d'une fusion parmi les choix de niveau (x poids de l'arme) : plus rare qu'une amelioration.
-pub const EVOLVE_WEIGHT: f32 = 0.35;
-
 /// Une proposition de niveau.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Offer {
@@ -138,7 +137,7 @@ pub enum Offer {
     Heal,
     /// Tout est au maximum : rubis.
     Rupees,
-    /// Fusion prete (arme et objet partenaire au maximum) : l'arme evoluee (proposee plus rarement).
+    /// Fusion prete (arme et objet partenaire au maximum) : l'arme evoluee (toujours proposee).
     Evolve(u16),
 }
 
@@ -150,8 +149,31 @@ pub struct ChestReward {
     pub upgrades: Vec<Offer>,
 }
 
-/// Caracteristiques d'une arme a un niveau donne, avec les statistiques du joueur.
-pub fn resolve(def: &WeaponDef, level: u32, st: &Stats) -> WeaponStats {
+/// Puissance donnee par un bonus que l'arme ne peut pas utiliser (`WeaponDef::share`) : la moitie de sa valeur
+/// pour la zone, la duree et la vitesse, `IDLE_AMOUNT` par projectile en plus.
+pub const IDLE_SHARE: f32 = 0.5;
+pub const IDLE_AMOUNT: f32 = 0.15;
+/// Recharge la plus courte (part de celle de l'arme), tous bonus du joueur compris.
+pub const MIN_COOLDOWN: f32 = 0.35;
+
+/// Projectiles que l'arme gagne vraiment avec la quantite du joueur.
+fn extra_shots(def: &WeaponDef, st: &Stats) -> u32 {
+    (st.amount as f32 * def.share(Stat::Amount)) as u32
+}
+
+fn idle_power(def: &WeaponDef, st: &Stats) -> f32 {
+    let mut p = 0.0;
+    for (s, v) in [(Stat::Area, st.area), (Stat::Duration, st.duration), (Stat::Speed, st.speed)] {
+        p += (v - 1.0) * IDLE_SHARE * (1.0 - def.share(s));
+    }
+    p += (st.amount - extra_shots(def, st)) as f32 * IDLE_AMOUNT;
+    // recharge au-dela du plafond : pas perdue non plus
+    p += (MIN_COOLDOWN - st.cooldown).max(0.0) * IDLE_SHARE;
+    p
+}
+
+/// Caracteristiques d'une arme a un niveau donne, avec les statistiques du joueur et les ameliorations speciales.
+pub fn resolve(def: &WeaponDef, level: u32, st: &Stats, boost: &WeaponBoost) -> WeaponStats {
     let mut w = def.base;
     let (mut cdm, mut aream, mut spm, mut durm, mut kbm) = (1.0f32, 1.0f32, 1.0f32, 1.0f32, 1.0f32);
     for lv in def.levels.iter().take(level.saturating_sub(1) as usize) {
@@ -169,20 +191,33 @@ pub fn resolve(def: &WeaponDef, level: u32, st: &Stats) -> WeaponStats {
             }
         }
     }
-    // 1.5.0 : fees et tornades touchent plus souvent quand elles vont plus vite ou sont plus nombreuses (sinon
-    // ces bonus ne changeaient rien, ou les affaiblissaient)
+    // 1.5.0 : fees et tornades touchent plus souvent quand elles vont plus vite (sinon elles s'affaiblissaient)
     if matches!(def.kind, WeaponKind::Orbit | WeaponKind::Tornado) {
         w.hit_interval /= st.speed.max(0.5);
     }
-    if def.kind == WeaponKind::Orbit {
-        w.hit_interval *= w.amount as f32 / (w.amount + st.amount).max(1) as f32;
-    }
-    w.damage *= st.might;
-    w.cooldown *= cdm.max(0.2) * st.cooldown.max(0.35);
-    w.amount += st.amount;
-    w.area *= aream * st.area;
+    // et un bonus que l'arme ne peut pas utiliser devient de la puissance
+    w.damage *= (st.might + idle_power(def, st)).max(0.1);
+    w.cooldown *= cdm.max(0.2) * st.cooldown.max(MIN_COOLDOWN);
+    w.amount += extra_shots(def, st);
+    // orbite : le bonus grossit les objets (`update_orbits`) et les eloigne un peu ; tout en distance, un ennemi
+    // colle au joueur passait dessous
+    w.area *= aream * if def.kind == WeaponKind::Orbit { st.area.sqrt().sqrt() } else { st.area };
     w.speed *= spm * st.speed;
-    w.duration *= durm * st.duration;
+    w.duration *= durm * (1.0 + (st.duration - 1.0) * def.share(Stat::Duration));
+    boost.apply(&mut w);
+    // Plume : jamais plus de la moitie du temps en l'air (intouchable) ; la recharge en trop fait frapper plus fort
+    if def.kind == WeaponKind::Jump && w.cooldown < w.duration * 2.0 {
+        w.damage *= w.duration * 2.0 / w.cooldown.max(0.05);
+        w.cooldown = w.duration * 2.0;
+    }
+    // 1.5.0 : orbite permanente (duree au-dela de la recharge) : le surplus la fait tourner et toucher plus vite
+    if def.kind == WeaponKind::Orbit {
+        // puissance 3/4 : recharge, duree, vitesse et quantite se multipliaient toutes
+        let root = (w.duration / w.cooldown.max(0.05)).max(1.0).sqrt();
+        let spare = root * root.sqrt();
+        w.speed *= spare;
+        w.hit_interval /= spare;
+    }
     w.knockback *= kbm;
     w
 }
@@ -190,16 +225,16 @@ pub fn resolve(def: &WeaponDef, level: u32, st: &Stats) -> WeaponStats {
 impl World {
     pub fn add_weapon(&mut self, id: u16) {
         let def = &self.content.weapons[id as usize];
-        let stats = resolve(def, 1, &self.player.stats);
-        self.weapons.push(WeaponSlot { id, boost: WeaponBoost::default(), level: 1, cd: 0.4, stats, active: 0.0, phase: 0.0 });
+        let stats = resolve(def, 1, &self.player.stats, &WeaponBoost::default());
+        self.weapons.push(WeaponSlot { id, boost: WeaponBoost::default(), level: 1, cd: 0.4, stats, active: 0.0, phase: 0.0, shots: 0 });
     }
 
     /// Marchand (1.3.0) : l'arme `slot` remplacee par `id`, au meme niveau (borne au dernier de la nouvelle).
     pub fn swap_weapon(&mut self, slot: usize, id: u16) {
         let def = &self.content.weapons[id as usize];
         let level = self.weapons[slot].level.min(def.levels.len() as u32 + 1);
-        let stats = resolve(def, level, &self.player.stats);
-        self.weapons[slot] = WeaponSlot { id, boost: WeaponBoost::default(), level, cd: 0.4, stats, active: 0.0, phase: 0.0 };
+        let stats = resolve(def, level, &self.player.stats, &WeaponBoost::default());
+        self.weapons[slot] = WeaponSlot { id, boost: WeaponBoost::default(), level, cd: 0.4, stats, active: 0.0, phase: 0.0, shots: 0 };
     }
 
     fn add_passive(&mut self, id: u16) {
@@ -236,8 +271,7 @@ impl World {
         pl.speed = pl.base_speed * st.move_speed;
         pl.magnet = pl.base_magnet * st.magnet;
         for w in &mut self.weapons {
-            w.stats = resolve(&self.content.weapons[w.id as usize], w.level, &st);
-            w.boost.apply(&mut w.stats);
+            w.stats = resolve(&self.content.weapons[w.id as usize], w.level, &st, &w.boost);
         }
     }
 
@@ -300,11 +334,10 @@ impl World {
                 }
             }
         }
-        // fusions pretes : plus rares qu'une amelioration ; seules en lice quand tout est au maximum
-        // (elles passent donc avant les soins et les rubis)
+        // fusions pretes (une est toujours proposee, voir `draw_offers`)
         for (slot, into, _) in self.evolutions_ready() {
             if !out.iter().any(|(o, _)| *o == Offer::Evolve(into)) {
-                out.push((Offer::Evolve(into), c.weapons[self.weapons[slot].id as usize].weight * EVOLVE_WEIGHT));
+                out.push((Offer::Evolve(into), c.weapons[self.weapons[slot].id as usize].weight));
             }
         }
         out
@@ -317,6 +350,10 @@ impl World {
             pool.retain(|(o, _)| matches!(o, Offer::UpgradeWeapon(_) | Offer::UpgradePassive(_)));
         }
         let mut out = Vec::new();
+        // 1.5.0 : une fusion prete est toujours proposee, en premier (avant : une chance sur plusieurs niveaux)
+        if let Some(k) = pool.iter().position(|(o, _)| matches!(o, Offer::Evolve(_))) {
+            out.push(pool.swap_remove(k).0);
+        }
         while out.len() < n && !pool.is_empty() {
             let total: f32 = pool.iter().map(|p| p.1).sum();
             let mut r = self.menu_rng().f() * total;
@@ -333,7 +370,6 @@ impl World {
         out
     }
 
-    /// Propositions pour un niveau gagne.
     /// Hasard des choix (niveaux, coffres) : celui de la partie en solo, celui du joueur en coop (rejoue
     /// a l'identique dans chaque jeu sans toucher au hasard commun).
     pub fn menu_rng(&mut self) -> &mut crate::rng::Rng {
@@ -344,6 +380,7 @@ impl World {
         }
     }
 
+    /// Propositions pour un niveau gagne.
     pub fn roll_offers(&mut self) -> Vec<Offer> {
         let n = self.content.rules.choices;
         let mut out = self.draw_offers(n, false);
@@ -395,9 +432,8 @@ impl World {
         let from = self.weapons[slot].id;
         let boost = self.weapons[slot].boost;
         let def = &self.content.weapons[into as usize];
-        let mut stats = resolve(def, 1, &self.player.stats);
-        boost.apply(&mut stats);
-        self.weapons[slot] = WeaponSlot { id: into, boost, level: 1, cd: 0.2, stats, active: 0.0, phase: 0.0 };
+        let stats = resolve(def, 1, &self.player.stats, &boost);
+        self.weapons[slot] = WeaponSlot { id: into, boost, level: 1, cd: 0.2, stats, active: 0.0, phase: 0.0, shots: 0 };
         let into_id = &self.content.weapon_ids[into as usize];
         let recipe = self.content.weapons[from as usize].recipes().find(|e| &e.into == into_id);
         if let Some(pid) = recipe.and_then(|e| self.content.passive_index(&e.passive)) {

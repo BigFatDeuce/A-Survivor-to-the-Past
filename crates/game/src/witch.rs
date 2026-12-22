@@ -116,6 +116,7 @@ pub fn info(vis: &Vis, lang: &Lang, p: &Potion, rupees: u32) -> OfferInfo {
         clash: String::new(),
         note: String::new(),
         prio: false,
+        boosts: Vec::new(),
     }
 }
 

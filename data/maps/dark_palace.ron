@@ -15,7 +15,7 @@
     max_enemies: 4800,
     duration: 540.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
-    power: 1.55,
+    power: 1.44,
     waves: [
         (enemy: "keese", from: 0.0, to: 900.0, rate: (0.9, 5.0), cap: 400),
         (enemy: "stalfos", from: 15.0, to: 900.0, rate: (0.6, 4.0), cap: 350),

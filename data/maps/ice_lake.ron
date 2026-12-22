@@ -15,7 +15,7 @@
     max_enemies: 4000,
     duration: 540.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
-    power: 2.15,
+    power: 1.92,
     waves: [
         (enemy: "pengator", from: 60.0, to: 900.0, rate: (0.2, 2.2), cap: 150),
         (enemy: "popo", from: 0.0, to: 900.0, rate: (0.9, 5.0), cap: 400),

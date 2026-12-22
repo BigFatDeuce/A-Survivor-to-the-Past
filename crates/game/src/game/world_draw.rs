@@ -51,7 +51,7 @@ impl Game {
     /// Objets en orbite autour d'un joueur (Canne de Byrna, fees) : ceux du haut de l'orbite sont au
     /// second plan (`under` : dessines sous les personnages), les autres par-dessus.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn draw_orbit(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, wt: f32, alpha: f32, ws: &sim::upgrades::WeaponSlot, pp: Vec2, under: bool) {
+    pub(super) fn draw_orbit(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, wt: f32, alpha: f32, ws: &sim::upgrades::WeaponSlot, (pp, size): (Vec2, f32), under: bool) {
         let def = &self.content.weapons[ws.id as usize];
         if def.kind != WeaponKind::Orbit || ws.active <= 0.0 {
             return;
@@ -66,7 +66,7 @@ impl Game {
                 continue;
             }
             let f = atlas.frame(anim, wt + k as f32 * 0.13);
-            list.frame(f, q, &Params::default().color([1.0, 1.0, 1.0, a]));
+            list.frame(f, q, &Params::default().scale(Vec2::splat(size)).color([1.0, 1.0, 1.0, a]));
         }
     }
 
@@ -134,7 +134,7 @@ impl Game {
                 WeaponKind::Aura => circle(list, pp - Vec2::new(0.0, 4.0), ws.stats.area, red),
                 WeaponKind::Orbit if ws.active > 0.0 => {
                     for q in ws.orbit_points(pp - Vec2::new(0.0, 6.0), ws.phase) {
-                        circle(list, q, 7.0 * w.player.stats.area.sqrt(), red);
+                        circle(list, q, 7.0 * w.player.stats.area, red);
                     }
                 }
                 _ => {}
@@ -482,10 +482,11 @@ impl Game {
             list.frame(f, c.pos - Vec2::new(0.0, lift), &Params::default().flip(c.flip));
         }
         // sorts de zone : moitie arriere sous les personnages, autour de chaque joueur (allies compris)
-        for (weapons, pp) in std::iter::once((&w.weapons[..], w.player.prev.lerp(w.player.pos, alpha))).chain(w.others.iter().map(|h| (&h.weapons[..], h.player.prev.lerp(h.player.pos, alpha)))) {
+        for (weapons, pl) in std::iter::once((&w.weapons[..], &w.player)).chain(w.others.iter().map(|h| (&h.weapons[..], &h.player))) {
+            let at = pl.prev.lerp(pl.pos, alpha);
             for ws in weapons {
-                self.draw_aura(list, atlas, &white, rt, ws, pp, true);
-                self.draw_orbit(list, atlas, wt, alpha, ws, pp, true);
+                self.draw_aura(list, atlas, &white, rt, ws, at, true);
+                self.draw_orbit(list, atlas, wt, alpha, ws, (at, pl.stats.area), true);
             }
         }
         list.set(Space::World, Blend::Alpha);
@@ -825,11 +826,12 @@ impl Game {
         }
 
         // objets en orbite (Canne de Byrna, fees) et poudre magique, autour de chaque joueur (allies compris)
-        let carriers: Vec<(&[sim::upgrades::WeaponSlot], Vec2)> =
-            std::iter::once((&w.weapons[..], pp)).chain(w.others.iter().map(|h| (&h.weapons[..], h.player.prev.lerp(h.player.pos, alpha)))).collect();
-        for &(weapons, pp) in &carriers {
+        let carriers: Vec<(&[sim::upgrades::WeaponSlot], Vec2, f32)> = std::iter::once((&w.weapons[..], pp, w.player.stats.area))
+            .chain(w.others.iter().map(|h| (&h.weapons[..], h.player.prev.lerp(h.player.pos, alpha), h.player.stats.area)))
+            .collect();
+        for &(weapons, pp, size) in &carriers {
             for ws in weapons {
-                self.draw_orbit(list, atlas, wt, alpha, ws, pp, false);
+                self.draw_orbit(list, atlas, wt, alpha, ws, (pp, size), false);
             }
 
             // poudre magique : nuage scintillant autour de Link (fanal et jarre : moitie avant)

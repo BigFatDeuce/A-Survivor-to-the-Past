@@ -15,7 +15,7 @@
     max_enemies: 4000,
     duration: 540.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
-    power: 1.12,
+    power: 1.1,
     waves: [
         (enemy: "vulture", from: 0.0, to: 900.0, rate: (0.6, 4.0), cap: 250),
         (enemy: "tektite", from: 20.0, to: 900.0, rate: (0.4, 3.5), cap: 200),

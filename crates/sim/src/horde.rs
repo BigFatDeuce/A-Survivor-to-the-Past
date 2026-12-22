@@ -18,6 +18,21 @@ pub const SLOT_ZONE: usize = 6;
 /// Emplacement des degats divers (faisceaux, onde).
 pub const SLOT_MISC: usize = 7;
 
+/// Ce qui touche, pour une meme source (1.5.0) : avant, tous les projectiles d'une arme partageaient un seul
+/// delai, et ceux en plus ne faisaient rien sur une cible seule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HitBy {
+    /// L'arme entiere (nuage, onde, flammes) : une touche par delai.
+    Weapon,
+    /// Projectile ou objet en orbite : chacun une touche par delai, a `SAME_TARGET` apres la premiere.
+    Shot(u8),
+    /// Coup d'epee : chaque coup touche une fois, a pleine force.
+    Blow(u8),
+}
+
+/// Part des degats d'un projectile qui touche une cible deja touchee par un autre de la meme arme.
+pub const SAME_TARGET: f32 = 0.5;
+
 /// Etat d'un comportement (charge, tir, boss).
 pub const ST_MOVE: u8 = 0;
 pub const ST_WINDUP: u8 = 1;
@@ -41,6 +56,8 @@ pub struct Horde {
     pub uid: Vec<u32>,
     /// Pas restants avant qu'une source puisse toucher de nouveau.
     pub hit_cd: Vec<[u8; HIT_CD]>,
+    /// 1.5.0 : projectiles de la source qui ont deja touche pendant ce delai (un bit chacun, voir `HitBy`).
+    pub hit_by: Vec<[u32; HIT_CD]>,
     /// Temps depuis le dernier degat recu (s).
     pub hurt: Vec<f32>,
     pub face: Vec<u8>,
@@ -98,6 +115,7 @@ impl Horde {
         self.uid.push(self.next_uid);
         self.next_uid = self.next_uid.wrapping_add(1);
         self.hit_cd.push([0; HIT_CD]);
+        self.hit_by.push([0; HIT_CD]);
         self.hurt.push(99.0);
         self.face.push(FACE_DOWN);
         self.seed.push(seed);
@@ -130,6 +148,7 @@ impl Horde {
         self.radius.swap_remove(i);
         self.uid.swap_remove(i);
         self.hit_cd.swap_remove(i);
+        self.hit_by.swap_remove(i);
         self.hurt.swap_remove(i);
         self.face.swap_remove(i);
         self.seed.swap_remove(i);

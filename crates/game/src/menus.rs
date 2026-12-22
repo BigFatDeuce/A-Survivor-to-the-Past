@@ -330,6 +330,8 @@ pub struct OfferInfo {
     pub note: String,
     /// Bandeau dore : la fusion ultime passe avant la fusion normale (son objet est en main).
     pub prio: bool,
+    /// 1.5.0 : armes possedees qui se servent vraiment des bonus de cet objet (`WeaponDef::share`).
+    pub boosts: Vec<AnimId>,
 }
 
 pub const EVO_OK: u8 = 0;
@@ -452,6 +454,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 clash,
                 note,
                 prio,
+                boosts: Vec::new(),
             }
         }
         Offer::NewPassive(id) | Offer::UpgradePassive(id) => {
@@ -488,6 +491,13 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                     (vis.weapons[k].icon, (lv.unwrap_or(0), w.max_level()), lv.is_some(), if wait { EVO_WAIT } else { EVO_OK })
                 })
                 .collect();
+            let boosts = world
+                .weapons
+                .iter()
+                .map(|w| (w.id as usize, &c.weapons[w.id as usize]))
+                .filter(|(_, w)| def.levels.iter().flatten().any(|&(s, _)| w.share(s) >= 0.3))
+                .map(|(k, _)| vis.weapons[k].icon)
+                .collect();
             // deux armes possedees visent cet objet : une seule fusionnera
             let mut evo: Vec<(AnimId, (u32, u32), bool, u8)> = evo;
             let prio = evo.iter().any(|e| e.3 == EVO_WAIT);
@@ -516,6 +526,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 clash,
                 note: String::new(),
                 prio,
+                boosts,
             }
         }
         Offer::Heal => OfferInfo {
@@ -533,6 +544,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             clash: String::new(),
             note: String::new(),
             prio: false,
+            boosts: Vec::new(),
         },
         Offer::Rupees => OfferInfo {
             icon: vis.icon_rupees,
@@ -549,6 +561,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             clash: String::new(),
             note: String::new(),
             prio: false,
+            boosts: Vec::new(),
         },
         Offer::Evolve(into) => {
             let id = &c.weapon_ids[into as usize];
@@ -584,6 +597,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 clash: String::new(),
                 note: String::new(),
                 prio: false,
+                boosts: Vec::new(),
             }
         }
     }
@@ -729,6 +743,7 @@ pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis,
                 clash: String::new(),
                 note: String::new(),
                 prio: false,
+                boosts: Vec::new(),
             }
         })
         .collect();
@@ -1021,6 +1036,20 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
                     x += *max as f32 * 4.0 + 2.0;
                 }
                 x += 4.0;
+            }
+            // a droite : les armes que l'objet renforce (rien si une pastille ou les partenaires prennent la place)
+            let lbl = lang.get("ui.boosts");
+            let icons = info.boosts.len() as f32 * 14.0;
+            let left = pos.x + size.x - 10.0 - icons;
+            if !info.boosts.is_empty() && info.clash.is_empty() && !info.prio && left > x {
+                let lw = main.measure(lbl) as f32 + 6.0;
+                if left - lw > x {
+                    text(list, main, lbl, Vec2::new(left - lw, y), 1.0, with_alpha(NEW_GREEN, a), Align::Left);
+                }
+                for (k, icon) in info.boosts.iter().enumerate() {
+                    let at = Vec2::new(left + k as f32 * 14.0 + 7.0, y + 6.0);
+                    list.frame(atlas.frame(*icon, 0.0), at, &Params::default().scale(Vec2::splat(0.75)).color([1.0, 1.0, 1.0, a]));
+                }
             }
         }
     }
@@ -1456,8 +1485,7 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
         let ws = &world.weapons[slot];
         let new = ws.stats;
         let fd = &c.weapons[from as usize];
-        let mut old = sim::upgrades::resolve(fd, fd.max_level(), &world.player.stats);
-        ws.boost.apply(&mut old);
+        let old = sim::upgrades::resolve(fd, fd.max_level(), &world.player.stats, &ws.boost);
         let mut lines: Vec<(String, String, String)> = Vec::new();
         if (new.damage - old.damage).abs() >= 0.5 {
             lines.push((lang.get("stat.damage").to_string(), format!("{:.0}", old.damage), format!("{:.0}", new.damage)));
