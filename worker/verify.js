@@ -12,8 +12,10 @@
 
 import { pack, unpack } from "./replays.js";
 import { dropBoard, keepBest } from "./index.js";
+import { confirmDaily } from "./daily.js";
 
-const TABLES = { scores: "id", daily: "rowid" };
+// daily : parties envoyees avant la 1.4.5, en attente dans le classement meme
+const TABLES = { scores: "id", daily_wait: "id", daily: "rowid" };
 
 /// Le cron de GitHub ne part pas toujours (aucun passage le 2026-12-20) : toutes les 15 min, le cron du worker
 /// lance verify.yml s'il reste des parties en attente. Secret GH_DISPATCH_TOKEN : jeton GitHub a grain fin, ce
@@ -21,9 +23,9 @@ const TABLES = { scores: "id", daily: "rowid" };
 export async function dispatchVerify(env, f = fetch) {
   if (!env.GH_DISPATCH_TOKEN) return null;
   const db = env.DB;
-  // 1.4.3 : verify.yml ne rejoue que la derniere version ; une partie en attente d'avant le relancait sans fin
+  // 1.4.5 : verify.yml ne rejoue que la derniere version ; une partie en attente d'avant le relancait sans fin
   const has = (table) => db.prepare(`SELECT 1 FROM ${table} WHERE verified = 0 AND (?1 IS NULL OR version = ?1) LIMIT 1`).bind(env.LATEST ?? null).first();
-  const waiting = (await has("scores")) || (await has("daily"));
+  const waiting = (await has("scores")) || (await has("daily_wait")) || (await has("daily"));
   if (!waiting) return null;
   const res = await f("https://api.github.com/repos/BigFatDeuce/A-Survivor-to-the-Past/actions/workflows/verify.yml/dispatches", {
     method: "POST",
@@ -97,6 +99,11 @@ export async function verify(request, env, url, { json, refuse }) {
     // defi du jour : la ligne a pu recevoir une meilleure partie pendant la verification, qui reste a verifier
     const mine = `${key} = ?1 AND (?2 IS NULL OR score = ?2)`;
     const args = [b.id, b.score ?? null];
+    if (b.ok && b.table === "daily_wait") {
+      const w = await db.prepare(`SELECT id, day, key_hash, score FROM daily_wait WHERE ${mine}`).bind(...args).first();
+      if (w) await confirmDaily(db, w);
+      return json({ ok: true });
+    }
     if (b.ok) {
       // classement : record du monde si elle depasse les parties deja montrees (pas celles encore en attente)
       const rec = b.table === "scores"

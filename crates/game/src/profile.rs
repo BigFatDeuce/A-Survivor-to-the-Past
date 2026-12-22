@@ -223,7 +223,7 @@ pub struct Profile {
     /// 1.1.1 : graine du Sceau du hasard, changee a la fin d'une partie d'au moins 3 min jouee avec lui.
     #[serde(default)]
     pub chance_seed: u64,
-    /// 1.4.3 : relances payees pour le tirage en cours (le prix double encore apres avoir quitte) ; remis a 0
+    /// 1.4.5 : relances payees pour le tirage en cours (le prix double encore apres avoir quitte) ; remis a 0
     /// quand le tirage change de lui-meme (partie de 3 min).
     #[serde(default)]
     pub chance_spins: u32,

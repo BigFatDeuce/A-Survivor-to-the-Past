@@ -332,7 +332,7 @@ export function replayOf(s) {
     const ok = v && typeof v === "object" && Number.isInteger(v.format) && typeof v.input_z === "string" && Array.isArray(v.acts);
     const heroes = v?.coop?.heroes;
     const chars = playersOf(s) === 1 ? (v?.coop ? null : v?.character) : Array.isArray(heroes) && heroes.length === playersOf(s) ? heroes.map((h) => h?.character).join(",") : null;
-    // 1.4.3 : essais du jeu (--god, --give) : le verificateur les rejouerait tels quels et les confirmerait
+    // 1.4.5 : essais du jeu (--god, --give) : le verificateur les rejouerait tels quels et les confirmerait
     const cheat = v?.god || (v?.give !== undefined && !(Array.isArray(v.give) && v.give.length === 0));
     return ok && !cheat && v.map === s.map && chars === s.character && v.version === s.version ? r : null;
   } catch {
@@ -350,7 +350,8 @@ export function dropReplays(db, today) {
     ).bind(today - 7),
     db.prepare(
       `DELETE FROM replays WHERE id NOT IN (SELECT replay FROM scores WHERE replay IS NOT NULL)
-         AND id NOT IN (SELECT replay FROM daily WHERE replay IS NOT NULL)`
+         AND id NOT IN (SELECT replay FROM daily WHERE replay IS NOT NULL)
+         AND id NOT IN (SELECT replay FROM daily_wait WHERE replay IS NOT NULL)`
     ),
   ];
 }
@@ -694,7 +695,7 @@ async function submit(request, env) {
   // Partie qui ne resterait pas (le pseudo a deja KEEP_PER_NAME parties au moins aussi bonnes) :
   // rien n'est ecrit. Avant, elle etait inseree puis effacee aussitot, donc jamais comptee par la
   // limite d'envois : des envois sans fin de parties faibles faisaient autant d'ecritures en base.
-  // 1.4.3 : seules les parties verifiees comptent (de faux scores en attente au nom d'une equipe, sans cle,
+  // 1.4.5 : seules les parties verifiees comptent (de faux scores en attente au nom d'une equipe, sans cle,
   // effacaient ses vraies parties) ; le tri se fait a la verification (`keepBest`).
   const kept = await db
     .prepare(`SELECT COUNT(*) AS n FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score >= ?3 AND players = ?4 AND COALESCE(verified, 1) = 1`)
@@ -761,7 +762,8 @@ async function rename(request, env) {
     bind(
       `INSERT INTO titles (name, title)
        SELECT lower(?2), max(title) FROM titles
-       WHERE name IN (SELECT lower(name) FROM scores WHERE key_hash IN (${all}) UNION SELECT lower(name) FROM daily WHERE key_hash IN (${all}))
+       WHERE name IN (SELECT lower(name) FROM scores WHERE key_hash IN (${all}) UNION SELECT lower(name) FROM daily WHERE key_hash IN (${all})
+         UNION SELECT lower(name) FROM daily_wait WHERE key_hash IN (${all}))
        HAVING max(title) IS NOT NULL
        ON CONFLICT (name) DO UPDATE SET title = max(title, excluded.title)`
     ),
@@ -769,6 +771,7 @@ async function rename(request, env) {
     // meme jour joue sur deux appareils : la ligne de l'autre cle reste a elle (cle primaire jour + cle)
     bind(`UPDATE OR IGNORE daily SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all})`),
     bind(`UPDATE daily SET name = ?2 WHERE key_hash IN (${all})`),
+    bind(`UPDATE daily_wait SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all})`),
     // l'ancien pseudo est libere (les autres appareils non lies qui le portent le gardent), son offrande
     // avec lui : celui qui le reprendrait n'en herite pas
     db

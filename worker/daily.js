@@ -110,7 +110,7 @@ export function dailyCheck(s, def, now, env) {
   return null;
 }
 
-/// 1.4.3 : replay joue avec la graine, la difficulte et les Sceaux du jour ? (le verificateur rejoue le replay
+/// 1.4.5 : replay joue avec la graine, la difficulte et les Sceaux du jour ? (le verificateur rejoue le replay
 /// tel quel : sans ce controle, une partie sur une graine choisie passait). `rep` : texte accepte par `replayOf`.
 export function dailyReplayOk(rep, def) {
   const v = JSON.parse(rep);
@@ -118,6 +118,24 @@ export function dailyReplayOk(rep, def) {
   if (v.acts.some((a) => a?.[1]?.t === "merchant" || a?.[1]?.r?.Relic !== undefined)) return false;
   const ids = (a) => JSON.stringify([...a].sort());
   return v.seed === def.seed && v.difficulty === (def.difficulty ?? DIFFICULTY) && ids(Array.isArray(v.seals) ? v.seals : []) === ids(list(def.seals));
+}
+
+/// 1.4.5 : partie `w` (ligne de `daily_wait`) confirmee : elle remplace la meilleure du jour du joueur si elle fait
+/// mieux ; ses autres parties en attente qui ne font pas mieux partent avec elle.
+export function confirmDaily(db, w) {
+  return db.batch([
+    db
+      .prepare(
+        `INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, build, replay, falls, parts, version, verified)
+         SELECT day, key_hash, name, score, time, kills, won, created, build, replay, falls, parts, version, 1 FROM daily_wait WHERE id = ?1
+         ON CONFLICT (day, key_hash) DO UPDATE SET name = excluded.name, score = excluded.score, time = excluded.time,
+           kills = excluded.kills, won = excluded.won, created = excluded.created, build = excluded.build, replay = excluded.replay,
+           falls = excluded.falls, parts = excluded.parts, version = excluded.version, verified = 1
+         WHERE excluded.score > daily.score`
+      )
+      .bind(w.id),
+    db.prepare(`DELETE FROM daily_wait WHERE day = ?1 AND key_hash = ?2 AND score <= ?3`).bind(w.day, w.key_hash, w.score),
+  ]);
 }
 
 /// Defi du jour, fixe une fois pour toutes a sa premiere demande (une mise a jour du jeu ne le change pas).
@@ -267,23 +285,33 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const key = s.key || hex(crypto.getRandomValues(new Uint8Array(16)));
     const kh = await sha(key);
     if (!(await ownName(db, shownName(s), kh))) return refuse("name_taken", 409);
-    // meilleure partie du jour par joueur ; a egalite, la premiere envoyee reste devant (le replay d'une
-    // partie moins bonne, inutile, part aussitot)
+    // meilleure partie du jour par joueur : la partie attend a part (`daily_wait`) et ne remplace la precedente
+    // qu'une fois verifiee (`confirmDaily`) ; pas mieux que la partie verifiee, ou deja envoyee : rien n'est garde
     const rid = rep ? hex(crypto.getRandomValues(new Uint8Array(8))) : null;
-    await db.batch([
+    const known = await db
+      .prepare(
+        `SELECT 1 FROM daily WHERE day = ?1 AND key_hash = ?2 AND score >= ?3 AND COALESCE(verified, 1) = 1
+         UNION ALL SELECT 1 FROM daily_wait WHERE day = ?1 AND key_hash = ?2 AND score = ?3 LIMIT 1`
+      )
+      .bind(s.day, kh, s.score)
+      .first();
+    if (!known) await db.batch([
       ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, await pack(rep), now)] : []),
       db
         .prepare(
-          `INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, build, replay, falls, parts, version, verified) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0)
-           ON CONFLICT (day, key_hash) DO UPDATE SET name = excluded.name, score = excluded.score, time = excluded.time,
-             kills = excluded.kills, won = excluded.won, created = excluded.created, build = excluded.build, replay = excluded.replay,
-             falls = excluded.falls, parts = excluded.parts, version = excluded.version, verified = 0
-           WHERE excluded.score > daily.score`
+          `INSERT INTO daily_wait (day, key_hash, name, score, time, kills, won, created, build, replay, falls, parts, version)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`
         )
         .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now, buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s), s.version),
     ]);
     if (s.title > 0) await saveTitle(db, shownName(s), s.title).run();
-    const me = await db.prepare(`SELECT score, created, name FROM daily WHERE day = ?1 AND key_hash = ?2`).bind(s.day, kh).first();
+    const me = await db
+      .prepare(
+        `SELECT score, created, name FROM daily WHERE day = ?1 AND key_hash = ?2
+         UNION ALL SELECT score, created, name FROM daily_wait WHERE day = ?1 AND key_hash = ?2 ORDER BY score DESC, created LIMIT 1`
+      )
+      .bind(s.day, kh)
+      .first();
     const better = await rankOf(db, s.day, me).first();
     await caches.default.delete(boardKey(s.day));
     return json({ ok: true, rank: (better?.n || 0) + 1, best: me.score, key: s.key ? undefined : key });
@@ -340,10 +368,13 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     if (typeof b?.key !== "string" || !KEY_RE.test(b.key)) return refuse("bad_request");
     const kh = await sha(b.key);
     const last = closed(today - 1, now) ? today : today - 1;
-    // marques reclamees d'abord : deux demandes en meme temps ne paient qu'une fois
+    // marques reclamees d'abord : deux demandes en meme temps ne paient qu'une fois ; un jour dont une partie attend
+    // encore sa verification est paye ensuite, au bon rang (au bout d'un jour, sans elle)
     const days = await db
-      .prepare(`UPDATE daily SET claimed = 1 WHERE key_hash = ?1 AND claimed = 0 AND day < ?2 AND COALESCE(verified, 1) = 1 RETURNING day, score, created, name`)
-      .bind(kh, last)
+      .prepare(`UPDATE daily SET claimed = 1 WHERE key_hash = ?1 AND claimed = 0 AND day < ?2 AND COALESCE(verified, 1) = 1
+           AND NOT EXISTS (SELECT 1 FROM daily_wait w WHERE w.key_hash = ?1 AND w.day = daily.day AND w.score > daily.score AND w.created > ?3)
+         RETURNING day, score, created, name`)
+      .bind(kh, last, now - DAY)
       .all();
     const rewards = [];
     for (const d of days.results) {

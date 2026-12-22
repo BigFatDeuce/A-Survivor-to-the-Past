@@ -25,7 +25,7 @@ pub const SPIN: usize = 1;
 /// Une visite de l'ecran (un depart) : relances payees, tirages deja sortis, tirage d'avant (rouleaux).
 pub struct Roll {
     pub spins: u32,
-    /// 1.4.3 : relances payees avant cette visite pour le meme tirage (`Profile::chance_spins`).
+    /// 1.4.5 : relances payees avant cette visite pour le meme tirage (`Profile::chance_spins`).
     pub paid: u32,
     pub seen: Vec<Draw>,
     /// Pas assez de rubis : message (temps restant).
@@ -390,7 +390,7 @@ mod tests {
             })
             .collect();
         assert_eq!(prices, [5_000, 10_000, 20_000, 40_000]);
-        // 1.4.3 : quitter et revenir ne remet pas le prix a 5 000 (relances deja payees gardees dans le profil)
+        // 1.4.5 : quitter et revenir ne remet pas le prix a 5 000 (relances deja payees gardees dans le profil)
         let back = Roll { paid: 2, ..Roll::new([(Stat::Might, 0.1), (Stat::Armor, -1.0)]) };
         assert_eq!(back.price(), 20_000);
     }

@@ -30,7 +30,7 @@ def replay(game, run, tmp):
 def fair(run, rep):
     """Replay d'une vraie partie : ni invincible ni objets donnes, ennemis de sa difficulte et de ses Sceaux."""
     v = json.loads(run["replay"])
-    # `fair` : jeu 1.4.3 et suivants (progression et choix possibles)
+    # `fair` : jeu 1.4.5 et suivants (progression et choix possibles)
     return not v.get("god") and not v.get("give") and rep.get("mods_ok") is True and rep.get("fair", True) is True
 
 def main():

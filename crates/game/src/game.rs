@@ -1677,7 +1677,7 @@ impl Game {
                 && same(m.spawn_rate, want.spawn_rate)
                 && (!rep.rules_141 || same(m.boss_tempo, want.boss_tempo))
         });
-        // 1.4.3 : partie qu'un joueur a pu faire : ni essai (--god, --give), ni progression ou choix ecrits a la main
+        // 1.4.5 : partie qu'un joueur a pu faire : ni essai (--god, --give), ni progression ou choix ecrits a la main
         // shortcut: en coop, les choix (`team_cmds`) ne sont pas compares aux tirages ; a faire si des equipes trichent
         let progress = match &rep.coop {
             Some(c) => c.heroes.iter().all(|h| self.meta.mods_possible(&h.mods, &rules.seals, None)) && c.heroes.first().map(|h| &h.mods) == rep.mods.as_ref(),

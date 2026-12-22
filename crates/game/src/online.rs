@@ -1170,7 +1170,7 @@ mod tests {
         let (dm, dh) = ([0.6, 1.0, 1.6, 2.5][d.difficulty], [0.7, 1.0, 1.4, 2.0][d.difficulty]);
         let mult = dm * (1.0 + on().map(|s| s.1).sum::<f32>());
         let kw = dh * on().map(|s| s.2).product::<f32>();
-        // 1.4.3 : le serveur compare la graine, la difficulte et les Sceaux du replay a ceux du jour
+        // 1.4.5 : le serveur compare la graine, la difficulte et les Sceaux du replay a ceux du jour
         let mut r = crate::replay::Replay::from_text(&replay_text(&d.map, &d.character)).unwrap();
         (r.seed, r.difficulty, r.seals) = (d.seed, Some(d.difficulty), d.seals.clone());
         let text = r.to_text();

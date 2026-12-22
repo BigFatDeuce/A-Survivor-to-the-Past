@@ -48,7 +48,7 @@ CREATE INDEX IF NOT EXISTS scores_key ON scores (key_hash);
 CREATE INDEX IF NOT EXISTS scores_record ON scores (record, created DESC, id DESC);
 -- 1.3.2 : parties d'un pseudo (place, doublons, parties gardees) ; base existante : worker/migrations/0133_name_index.sql
 CREATE INDEX IF NOT EXISTS scores_lname ON scores (map, players, lower(name), score DESC, created);
--- 1.4.3 : parties en attente (relues toutes les 15 min) ; base existante : worker/migrations/0143_pending_index.sql
+-- 1.4.5 : parties en attente (relues toutes les 15 min) ; base existante : worker/migrations/0145_pending.sql
 CREATE INDEX IF NOT EXISTS scores_pending ON scores (version) WHERE verified = 0;
 -- 0.8.1 : journal des envois (limite par heure et par jour), purge au bout d'un jour ;
 -- base existante : worker/migrations/0081_submits.sql
@@ -118,6 +118,26 @@ CREATE TABLE IF NOT EXISTS replays (id TEXT PRIMARY KEY, data TEXT NOT NULL, cre
 CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, score DESC, created ASC);
 CREATE INDEX IF NOT EXISTS daily_key ON daily (key_hash, claimed);
 CREATE INDEX IF NOT EXISTS daily_pending ON daily (version) WHERE verified = 0;
+-- 1.4.5 : defi du jour : parties en attente de verification, a part ; la meilleure partie verifiee du joueur
+-- (daily) reste montree tant que la nouvelle n'est pas confirmee. Une ligne par partie envoyee.
+CREATE TABLE IF NOT EXISTS daily_wait (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  day INTEGER NOT NULL,
+  key_hash TEXT NOT NULL,
+  name TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  time REAL NOT NULL,
+  kills INTEGER NOT NULL,
+  won INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  build TEXT,
+  replay TEXT,
+  falls INTEGER,
+  parts TEXT,
+  version TEXT,
+  verified INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS daily_wait_key ON daily_wait (key_hash, day);
 -- 1.1.3 : offrande (titre) de chaque pseudo, gardee pour tous ses scores (migrations/0113_titles.sql)
 CREATE TABLE IF NOT EXISTS titles (name TEXT PRIMARY KEY, title INTEGER NOT NULL);
 -- 1.1.4 : proprietaires des pseudos (migrations/0114_names.sql)
