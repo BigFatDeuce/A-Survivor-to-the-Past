@@ -56,23 +56,24 @@
         beam: Some((sprite: "beam_master", damage: 0.5, speed: 300.0, life: 0.75)),
     ),
     "bow": (
-        // parry : les fleches et les graines detruisent les tirs ennemis qu'elles croisent
-        kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow", parry: true,
-        base: (damage: 16.0, cooldown: 1.25, amount: 1, area: 4.0, speed: 260.0, duration: 1.2,
+        // parry : les fleches et les graines detruisent les tirs ennemis qu'elles croisent. fan (1.5.0) : toute la
+        // volee vers l'ennemi le plus proche ; arc = ouverture. L'arc est plus large que le lance-pierre et transperce.
+        kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow", fan: true, parry: true,
+        base: (damage: 16.0, cooldown: 1.25, amount: 1, area: 5.0, speed: 260.0, duration: 1.2,
                pierce: 1, knockback: 40.0, hit_interval: 0.5),
-        arc: 10.0, range: 190.0,
+        arc: 36.0, range: 190.0,
         levels: [
-            [Amount(1), Damage(8.0)],
-            [Pierce(1), Cooldown(-0.1)],
-            [Amount(1), Damage(10.0), Pierce(2)],
+            [Amount(1), Damage(7.0)],
+            [Pierce(2), Cooldown(-0.1)],
+            [Amount(1), Damage(8.0), Pierce(3)],
         ],
         evolution: Some((passive: "quiver", into: "silver_bow")),
     ),
     "silver_bow": (
-        kind: Projectile, icon: "icon_silver_bow", sprite: "proj_arrow", sfx: "bow", evolved: true, parry: true, boss: 1.1,
-        base: (damage: 30.0, cooldown: 1.43, amount: 4, area: 5.0, speed: 340.0, duration: 1.4,
+        kind: Projectile, icon: "icon_silver_bow", sprite: "proj_arrow", sfx: "bow", fan: true, evolved: true, parry: true,
+        base: (damage: 36.0, cooldown: 1.43, amount: 4, area: 5.0, speed: 340.0, duration: 1.4,
                pierce: 10, knockback: 80.0, crit_chance: 0.2, crit_mult: 2.0, hit_interval: 0.4),
-        arc: 8.0, range: 220.0,
+        arc: 40.0, range: 220.0,
     ),
     "boomerang": (
         // forward : lance dans la direction de marche (les bonus de quantite du joueur gardent leur cible)
@@ -280,23 +281,23 @@
     // (4:30) a vaincre une premiere fois pour que l'arme puisse etre proposee, dans toutes les parties.
     "slingshot": (
         unlock: Some("hinox"),
-        kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, parry: true,
-        // fan : toutes les graines en eventail vers l'ennemi le plus proche ; arc = ecart entre deux graines
-        base: (damage: 15.0, cooldown: 1.4, amount: 3, area: 4.0, speed: 230.0, duration: 0.7,
+        kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, parry: true,
+        // 1.5.0 : volee serree, chaque graine eclate a l'impact (burst) ; area = rayon de l'eclat
+        base: (damage: 10.0, cooldown: 1.4, amount: 3, area: 21.0, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
         arc: 16.0, range: 150.0, spin: 12.0,
         levels: [
-            [Amount(1), Damage(7.5)],
-            [Cooldown(-0.12)],
-            [Amount(1), Damage(7.5), Pierce(2)],
+            [Amount(1), Damage(7.0)],
+            [Cooldown(-0.12), Area(0.1)],
+            [Amount(1), Damage(7.0), Area(0.15)],
         ],
         evolution: Some((passive: "quiver", into: "hyper_slingshot")),
     ),
     "hyper_slingshot": (
-        kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, evolved: true, parry: true,
-        base: (damage: 23.0, cooldown: 1.30, amount: 7, area: 5.0, speed: 280.0, duration: 0.8,
-               pierce: 9, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
-        arc: 13.0, range: 170.0, spin: 14.0,
+        kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, evolved: true, parry: true,
+        base: (damage: 28.0, cooldown: 1.30, amount: 7, area: 31.0, speed: 280.0, duration: 0.8,
+               pierce: 1, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
+        arc: 20.0, range: 170.0, spin: 14.0,
     ),
     "roc_feather": (
         unlock: Some("lanmola"),

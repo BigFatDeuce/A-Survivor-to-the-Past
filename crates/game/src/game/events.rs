@@ -253,6 +253,12 @@ impl Game {
                     self.juice.add_trauma(0.12 + radius * 0.002, 0.5);
                     self.sfx(ctx, "explosion");
                 }
+                // graine de lance-pierre : discret, il y en a beaucoup
+                Event::Pop { pos, radius } => {
+                    self.juice.anim_ex(self.vis.explosion, pos - Vec2::new(0.0, 6.0), 0.24, 0.0, 1.0, WHITE, false);
+                    self.juice.ring(pos - Vec2::new(0.0, 6.0), 4.0, radius, 0.24, FIRE);
+                    self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, 3, FIRE, 70.0, true);
+                }
                 Event::Slam { pos, radius, weapon } => {
                     let def = &self.content.weapons[weapon as usize];
                     let fire = matches!(def.status, Some(sim::defs::StatusDef::Burn { .. }));

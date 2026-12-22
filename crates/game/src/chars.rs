@@ -1975,7 +1975,7 @@ mod tests {
     }
 
     /// Boomerang lance dans la direction de marche (le bonus de quantite du carquois garde sa cible, le
-    /// grappin aussi) ; arc et epee visent le boss avant la horde ; une fleche detruit un tir ennemi croise.
+    /// grappin aussi) ; l'epee vise le boss avant la horde, l'arc le plus proche (1.5.0) ; une fleche detruit un tir ennemi croise.
     #[test]
     fn boomerang_forward_boss_first_and_parry() {
         use sim::arsenal::{EnemyShot, ProjKind};
@@ -2013,7 +2013,7 @@ mod tests {
         let v = thrown("hookshot", None);
         assert!(v.len() == 1 && v[0].x < 0.0, "le grappin vise toujours l'ennemi : {v:?}");
 
-        // boss a gauche, soldat plus pres a droite : la fleche et le coup d'epee vont au boss
+        // boss a gauche, soldat plus pres a droite : le coup d'epee va au boss, la fleche au soldat
         let boss = c.enemy_index("hinox").unwrap();
         for weapon in ["bow", "sword"] {
             let mut w = world(weapon, None);
@@ -2030,7 +2030,7 @@ mod tests {
                     break;
                 }
             }
-            assert!(dir.expect("aucune attaque") < 0.0, "{weapon} : vers le boss");
+            assert_eq!(dir.expect("aucune attaque") < 0.0, weapon == "sword", "{weapon} : mauvaise cible");
         }
 
         // tir ennemi entre le joueur et sa cible : la fleche le detruit
@@ -2048,6 +2048,59 @@ mod tests {
             parried |= w.events.drain(..).any(|e| matches!(e, Event::ShotParried { .. }));
         }
         assert!(parried && w.shots.is_empty(), "tir detruit par la fleche");
+    }
+
+    /// 1.5.0 : arcs et lance-pierre tirent toute la volee d'un seul cote, vers le plus proche, meme avec beaucoup de
+    /// projectiles ; l'arc est plus large. La graine eclate sur le premier touche et blesse ses voisins.
+    #[test]
+    fn volleys_stay_grouped_and_seeds_burst() {
+        use sim::defs::Stat;
+        let c = content();
+        let soldier = c.enemy_index("soldier_green").unwrap();
+        let world = |weapon: &str| {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+            w.spawning = false;
+            w.player.god = true;
+            w.weapons.clear();
+            w.char_stats.push((Stat::Amount, 6.0));
+            w.add_weapon(c.weapon_index(weapon).unwrap());
+            w.recompute_stats();
+            w
+        };
+        let mut open = Vec::new();
+        for weapon in ["slingshot", "hyper_slingshot", "bow", "silver_bow"] {
+            let mut w = world(weapon);
+            let pp = w.player.pos;
+            w.spawn_enemy(soldier, pp + Vec2::new(80.0, 0.0));
+            w.spawn_enemy(soldier, pp - Vec2::new(110.0, 0.0));
+            while w.projectiles.is_empty() {
+                w.tick(&sim::PlayerInput::default());
+            }
+            assert!(w.projectiles.len() >= 7, "{weapon} : {}", w.projectiles.len());
+            let widest = w.projectiles.iter().map(|p| p.vel.y.atan2(p.vel.x).abs()).fold(0.0, f32::max);
+            assert!(widest.to_degrees() < 30.0, "{weapon} : tire de tous les cotes ({} degres)", widest.to_degrees());
+            open.push(widest);
+        }
+        assert!(open[0] < open[2] && open[1] < open[3], "l'arc est plus large que le lance-pierre : {open:?}");
+
+        // trois ennemis cote a cote : une graine blesse les voisins et s'arrete la, le soldat loin derriere est epargne
+        let mut w = world("slingshot");
+        let pp = w.player.pos;
+        for at in [Vec2::new(60.0, 0.0), Vec2::new(62.0, 16.0), Vec2::new(62.0, -16.0), Vec2::new(125.0, 0.0)] {
+            let i = w.spawn_enemy(soldier, pp + at);
+            (w.horde.hp[i], w.horde.max_hp[i]) = (1e6, 1e6);
+        }
+        while w.projectiles.is_empty() {
+            w.tick(&sim::PlayerInput::default());
+        }
+        w.projectiles.truncate(1);
+        let mut pops = 0;
+        while !w.projectiles.is_empty() {
+            w.tick(&sim::PlayerInput::default());
+            pops += w.events.drain(..).filter(|e| matches!(e, Event::Pop { .. })).count();
+        }
+        let hurt: Vec<bool> = w.horde.hp.iter().map(|&h| h < 1e6).collect();
+        assert_eq!((pops, hurt), (1, vec![true, true, true, false]));
     }
     #[cfg(feature = "test_unlock")]
     #[test]

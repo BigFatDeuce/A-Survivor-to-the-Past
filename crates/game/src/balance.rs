@@ -55,6 +55,10 @@ struct Out {
     kills: f64,
     /// Degats subis par seconde (robot qui fuit seulement : il est mortel, avec des PV sans fin).
     taken: f64,
+    /// Tirs ennemis detruits, tirs recus, et degats de ces tirs par seconde.
+    parried: f64,
+    shot_hits: f64,
+    shot_taken: f64,
 }
 
 /// Le boss apparait apres ce temps : la horde a eu le temps de se former autour du joueur.
@@ -147,6 +151,7 @@ fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
     w.skip_to(start);
     let (mut dmg, mut boss_dmg, mut spawn_t, mut died) = (0.0f64, 0.0f64, None::<f32>, None::<f32>);
     let mut taken = 0.0f64;
+    let mut shots = (0.0f64, 0.0f64, 0.0f64);
     let mut kills = 0u32;
     let mut t = 0u32;
     loop {
@@ -157,6 +162,9 @@ fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
             _ => PlayerInput::default(),
         };
         let k0 = w.player.kills;
+        // tir assez pres pour toucher a ce pas : la blessure vient de lui
+        let at = w.player.pos - Vec2::new(0.0, 6.0);
+        let near = w.shots.iter().any(|s| (s.pos - at).length() < s.radius + w.player.radius + 6.0);
         w.tick(&input);
         let counting = s.boss.is_none() || spawn_t.is_some();
         for e in w.events.drain(..) {
@@ -169,7 +177,14 @@ fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
                         boss_dmg += damage as f64;
                     }
                 }
-                Event::PlayerHurt { damage, .. } if counting => taken += damage as f64,
+                Event::PlayerHurt { damage, .. } if counting => {
+                    taken += damage as f64;
+                    if near {
+                        shots.1 += 1.0;
+                        shots.2 += damage as f64;
+                    }
+                }
+                Event::ShotParried { .. } if counting => shots.0 += 1.0,
                 Event::BossSpawned { .. } if s.boss.is_some() && spawn_t.is_none() => spawn_t = Some(w.time),
                 Event::BossDied { .. } if spawn_t.is_some() => died = Some(w.time),
                 _ => {}
@@ -204,7 +219,7 @@ fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
         };
         if died.is_some() || w.time >= t0 + s.secs {
             let span = (died.unwrap_or(w.time) - t0).max(DT_MIN) as f64;
-            return Out { dps: dmg / span, boss_dps: boss_dmg / span, kills: kills as f64, taken: taken / span };
+            return Out { dps: dmg / span, boss_dps: boss_dmg / span, kills: kills as f64, taken: taken / span, parried: shots.0, shot_hits: shots.1, shot_taken: shots.2 / span };
         }
     }
 }
@@ -219,9 +234,20 @@ fn average(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
         sum.boss_dps += o.boss_dps;
         sum.kills += o.kills;
         sum.taken += o.taken;
+        sum.parried += o.parried;
+        sum.shot_hits += o.shot_hits;
+        sum.shot_taken += o.shot_taken;
     }
     let n = seeds() as f64;
-    Out { dps: sum.dps / n, boss_dps: sum.boss_dps / n, kills: sum.kills / n, taken: sum.taken / n }
+    Out {
+        dps: sum.dps / n,
+        boss_dps: sum.boss_dps / n,
+        kills: sum.kills / n,
+        taken: sum.taken / n,
+        parried: sum.parried / n,
+        shot_hits: sum.shot_hits / n,
+        shot_taken: sum.shot_taken / n,
+    }
 }
 
 /// `f` sur chaque element, en parallele (une file de travail partagee par tous les coeurs).
@@ -651,6 +677,53 @@ fn balance_arena() {
     println!();
     for k in 0..n {
         println!("MULT {} {:.3}\nBOSS {} {:.3}", c.weapon_ids[k], mult[k], c.weapon_ids[k], boss[k]);
+    }
+}
+
+/// 1.5.0 : tirs ennemis detruits et recus avec chaque arme seule (max, objets moyens), sur les stages a tireurs.
+#[test]
+#[ignore]
+fn balance_shots() {
+    let c = content();
+    let maps = [("hyrule_field", 330.0), ("hyrule_castle", 330.0), ("death_mountain", 330.0), ("swamp", 330.0), ("pyramid", 360.0)];
+    let cols: Vec<Setup> = maps.iter().map(|&(map, start)| Setup { map, start, secs: 90.0, stance: Stance::Flee, boss: None, horde: true, hp: 1.0 }).collect();
+    let rows: Vec<(String, Vec<u16>)> =
+        ["bow", "silver_bow", "slingshot", "hyper_slingshot", "sword", "fire_rod", "hammer", "magic_powder"].iter().map(|w| (w.to_string(), vec![id(&c, w)])).collect();
+    let res = table(&c, &rows, &cols, 0, &mid_passives(&c));
+    println!("par minute : tirs detruits, tirs recus ; degats subis/s : tirs, total");
+    for (r, o) in rows.iter().zip(&res) {
+        let m = |f: fn(&Out) -> f64| o.iter().map(f).sum::<f64>() / o.len() as f64;
+        println!("{:18} {:6.1} {:6.2}   {:5.2} {:5.2}", r.0, m(|o| o.parried) / 1.5, m(|o| o.shot_hits) / 1.5, m(|o| o.shot_taken), m(|o| o.taken));
+    }
+}
+
+/// 1.5.0 : classement des armes (max, objets moyens, robot qui fuit) : degats/s dans la foule (marais et pyramide) et
+/// au boss (du marais et final), en pourcentage de l'arme de base mediane. `BALANCE_SEEDS=8` conseille.
+#[test]
+#[ignore]
+fn balance_ranking() {
+    let c = content();
+    let n = c.weapons.len();
+    let rows: Vec<(String, Vec<u16>)> = c.weapon_ids.iter().enumerate().map(|(k, w)| (w.clone(), vec![k as u16])).collect();
+    let cols: Vec<Setup> = arena_cols()[1..].iter().map(|x| x.0).collect();
+    let res = table(&c, &rows, &cols, 0, &mid_passives(&c));
+    // moyenne geometrique des deux stages : aucun ne pese plus que l'autre
+    let mean = |a: f64, b: f64| (a.max(1.0) * b.max(1.0)).sqrt();
+    let v: Vec<[f64; 4]> = res
+        .iter()
+        .map(|o| [mean(o[0].dps, o[1].dps), mean(o[0].kills, o[1].kills) / 1.5, mean(o[2].boss_dps, o[3].boss_dps), (o[0].taken + o[1].taken) / 2.0])
+        .collect();
+    let med: Vec<f64> = (0..4).map(|j| median((0..n).filter(|&k| !c.weapons[k].evolved).map(|k| v[k][j]).collect())).collect();
+    for fusion in [false, true] {
+        println!("\n{}", if fusion { "fusions" } else { "armes de base" });
+        println!("{:18} {:>14} {:>16} {:>14} {:>10} {:>8}", "", "foule deg./s", "vaincus/min", "boss deg./s", "subis/s", "global");
+        let global = |k: usize| (v[k][1] / med[1] * v[k][2] / med[2]).sqrt();
+        let mut order: Vec<usize> = (0..n).filter(|&k| c.weapons[k].evolved == fusion).collect();
+        order.sort_by(|&a, &b| global(b).total_cmp(&global(a)));
+        for k in order {
+            let p = |j: usize| format!("{:.0} {:4.0} %", v[k][j], 100.0 * v[k][j] / med[j]);
+            println!("{:18} {:>14} {:>16} {:>14} {:>10.1} {:>6.0} %", c.weapon_ids[k], p(0), p(1), p(2), v[k][3], 100.0 * global(k));
+        }
     }
 }
 

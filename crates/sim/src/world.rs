@@ -47,6 +47,8 @@ pub enum Event {
     LevelUp { level: u32, pos: Vec2, slot: u8 },
     AutoToggled { auto: bool },
     Explosion { pos: Vec2, radius: f32, weapon: u16 },
+    /// Petit eclat d'une graine de lance-pierre (1.5.0).
+    Pop { pos: Vec2, radius: f32 },
     Slam { pos: Vec2, radius: f32, weapon: u16 },
     Storm { pos: Vec2, radius: f32, weapon: u16 },
     Pillar { pos: Vec2, radius: f32, weapon: u16 },

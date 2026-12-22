@@ -333,9 +333,13 @@ pub struct WeaponDef {
     /// Canne de Somaria : nombre de rayons a l'eclatement du bloc.
     #[serde(default = "rays_default")]
     pub rays: u32,
-    /// Projectiles : tous en eventail vers la cible la plus proche (lance-pierre), ecart = `arc`.
+    /// Projectiles : toute la volee vers la cible la plus proche (lance-pierre, arcs), dans une ouverture de `arc`
+    /// degres au plus (1.5.0 : jamais plus large, meme avec beaucoup de projectiles).
     #[serde(default)]
     pub fan: bool,
+    /// Projectile qui eclate a l'impact au lieu de traverser (1.5.0, lance-pierre) : `area` = rayon de l'eclat.
+    #[serde(default)]
+    pub burst: bool,
     /// Teinte de l'effet (nuage des armes Aura : grains et bord), RVB 0..1.
     #[serde(default)]
     pub tint: Option<(f32, f32, f32)>,
@@ -375,7 +379,7 @@ impl WeaponDef {
         let yes = |b: bool| if b { 1.0 } else { 0.0 };
         match s {
             // Ether frappe tout l'ecran ; fleches, boules et abeilles sont trop fines pour que leur taille compte
-            Stat::Area => yes(!matches!(k, Storm | Bees) && !(k == Projectile && self.base.pierce != 0)),
+            Stat::Area => yes(!matches!(k, Storm | Bees) && !(k == Projectile && self.base.pierce != 0 && !self.burst)),
             // epee : seulement son faisceau
             Stat::Duration | Stat::Speed if k == Swing => yes(self.beam.is_some()),
             // rayons plus rapides : moins longtemps sur l'ennemi
@@ -721,6 +725,9 @@ pub struct RulesDef {
     /// Apparitions (vagues et groupes) : multiplicateur commun a tous les stages (1.5.0).
     #[serde(default = "one")]
     pub spawn_rate: f32,
+    /// Attente entre deux tirs des tireurs ordinaires (pas les boss) : multiplicateur commun (1.5.0).
+    #[serde(default = "one")]
+    pub shooter_cooldown: f32,
     /// Vie des ennemis : +x par minute de partie.
     #[serde(default)]
     pub hp_growth: f32,

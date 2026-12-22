@@ -1056,10 +1056,13 @@ mod tests {
     /// Regles ou contenu changes volontairement : recopier la nouvelle valeur affichee.
     #[test]
     fn cross_platform_fingerprint() {
-        const GOLDEN: u64 = 0x7673_988d_cb4d_9a35;
+        const GOLDEN: u64 = 0x7dcb_0da5_ead2_f01e;
         let c = content();
         let start = two_start(&c);
         let mut w = build_world(&c, &start, 0);
+        // intouchables : sinon les deux tombent en debut de partie et le reste ne controle rien
+        w.player.god = true;
+        w.others.iter_mut().for_each(|h| h.player.god = true);
         for t in 0..14_400u32 {
             if let Some(cmd) = choose(&mut w) {
                 apply_cmd(&mut w, 0, &cmd);
@@ -1068,7 +1071,7 @@ mod tests {
             let i = |g: f32| unpack(pack(&PlayerInput { move_dir: Vec2::from_angle(t as f32 * 0.01 + g), aim: Some(Vec2::from_angle(t as f32 * 0.03)), attack: true, dash: t % 200 == 0, ..Default::default() }));
             w.tick_all(&[i(0.0), i(2.0)]);
         }
-        assert!(w.horde.len() > 5 && w.player.level > 1);
+        assert!(w.any_alive() && w.horde.len() > 5 && w.player.level > 5, "niveau {}", w.player.level);
         let h = w.checksum();
         assert_eq!(h, GOLDEN, "empreinte {h:#018x}");
     }

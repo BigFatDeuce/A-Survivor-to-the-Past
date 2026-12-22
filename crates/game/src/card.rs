@@ -108,7 +108,7 @@ pub fn weapon(content: &Content, lang: &Lang, p: &Profile, k: usize) -> Card {
     if a.duration > 0.0 {
         stat(C_TIME, "stat.duration", secs(a.duration), secs(b.duration));
     }
-    if matches!(w.kind, WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Swing | WeaponKind::Bees | WeaponKind::Tornado) {
+    if matches!(w.kind, WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Swing | WeaponKind::Bees | WeaponKind::Tornado) && !w.burst {
         let pierce = |n: u32| if n == 0 { lang.get("card.unlimited").to_string() } else { n.to_string() };
         stat(C_COUNT, "stat.pierce", pierce(a.pierce), pierce(b.pierce));
     }

@@ -75,6 +75,7 @@ impl World {
         self.accel.resize(n, Vec2::ZERO);
         // joueurs : chaque ennemi poursuit le plus proche des joueurs debout (solo : le joueur)
         let targets = self.targets();
+        let slower = self.content.rules.shooter_cooldown;
         let t = self.time;
         let mut contact: Vec<Option<f32>> = vec![None; targets.len()];
         let mut shots: Vec<ShotRequest> = Vec::new();
@@ -202,7 +203,8 @@ impl World {
                                 ST_WINDUP => {
                                     if h.timer[i] <= 0.0 {
                                         h.state[i] = ST_MOVE;
-                                        h.timer[i] = cooldown * (0.8 + (h.seed[i] % 41) as f32 / 100.0);
+                                        let slow = if def.boss { 1.0 } else { slower };
+                                        h.timer[i] = cooldown * slow * (0.8 + (h.seed[i] % 41) as f32 / 100.0);
                                         shots.push(ShotRequest { from: x, at: pp, kind, boss_step: None, power: h.power[i] });
                                     }
                                     Vec2::ZERO

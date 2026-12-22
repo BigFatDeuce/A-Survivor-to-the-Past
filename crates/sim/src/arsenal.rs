@@ -32,6 +32,10 @@ pub enum ProjKind {
 pub const FAIRY_EVERY: f32 = 25.0;
 pub const FAIRY_HEAL: f32 = 10.0;
 
+/// Volee (`WeaponDef::fan`) : nombre de projectiles qui remplit son ouverture. Graine : rayon de contact.
+const FAN_FULL: usize = 5;
+const SEED_RADIUS: f32 = 4.0;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Projectile {
     pub pos: Vec2,
@@ -437,21 +441,25 @@ impl World {
         }
     }
 
-    /// Arc, baguettes : un projectile par cible proche, les surplus en eventail.
+    /// Arcs, lance-pierre (`fan`) : toute la volee vers la cible la plus proche. Baguettes : un projectile par cible
+    /// proche, les surplus en eventail.
     fn fire_projectiles(&mut self, slot: usize) -> bool {
         let w = self.weapons[slot];
         let def = &self.content.weapons[w.id as usize];
         let (range, spread) = (def.range, def.arc.to_radians());
         let origin = self.player.pos - Vec2::new(0.0, 8.0);
         let n = w.stats.amount.max(1) as usize;
-        let targets = self.nearest_boss_first(self.player.pos, range, n);
+        let (fan, burst) = (def.fan, def.burst);
+        // volee : le plus proche, meme avec un boss (toute partie au boss, elle laisserait la horde au contact)
+        let targets = if fan { self.nearest_enemies(self.player.pos, range, 1) } else { self.nearest_boss_first(self.player.pos, range, n) };
         let Some(&first) = targets.first() else { return false };
-        let base_dir = (self.horde.pos[first] - origin).normalize_or(self.player.facing);
-        let fan = def.fan;
+        let base_dir = (self.horde.pos[first] - Vec2::new(0.0, 4.0) - origin).normalize_or(self.player.facing);
+        // cinq projectiles remplissent l'ouverture, les suivants se serrent
+        let step = spread / (n.max(FAN_FULL) - 1) as f32;
         for k in 0..n {
-            // lance-pierre : tout l'eventail vers la cible la plus proche
-            let fan_dir = Vec2::from_angle(ang(base_dir) + (k as f32 - (n as f32 - 1.0) * 0.5) * spread);
-            let dir = if fan { Some(fan_dir) } else { None };
+            // le premier droit sur la cible, les autres de part et d'autre
+            let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+            let dir = fan.then(|| Vec2::from_angle(ang(base_dir) + side * k.div_ceil(2) as f32 * step));
             let dir = dir.unwrap_or_else(|| match targets.get(k) {
                 Some(&i) => (self.horde.pos[i] - Vec2::new(0.0, 4.0) - origin).normalize_or(base_dir),
                 None => {
@@ -460,7 +468,10 @@ impl World {
                     Vec2::from_angle(ang(base_dir) + side * step * spread.max(0.15))
                 }
             });
-            let p = self.base_projectile(slot, origin + dir * 6.0, dir * w.stats.speed, ProjKind::Straight);
+            let mut p = self.base_projectile(slot, origin + dir * 6.0, dir * w.stats.speed, ProjKind::Straight);
+            if burst {
+                (p.radius, p.blast) = (SEED_RADIUS, p.radius);
+            }
             self.projectiles.push(p);
         }
         true
@@ -959,6 +970,19 @@ impl World {
                         hits.push(i);
                     }
                 });
+            }
+            // graine : eclate sur le premier ennemi touche (lui compris), au lieu de traverser
+            if p.kind == ProjKind::Straight && p.blast > 0.0 {
+                if !hits.is_empty() {
+                    p.dead = true;
+                    let at = p.pos + Vec2::new(0.0, 6.0);
+                    for i in self.enemies_in(at, p.blast) {
+                        let dir = (self.horde.pos[i] - at).normalize_or(Vec2::Y);
+                        self.strike(i, p.slot as usize, p.weapon, p.damage, p.crit, dir, p.knockback, p.interval, None, HitBy::Shot(p.key));
+                    }
+                    self.events.push(Event::Pop { pos: at, radius: p.blast });
+                }
+                continue;
             }
             let (status, zone) = {
                 let def = &self.content.weapons[p.weapon as usize];
