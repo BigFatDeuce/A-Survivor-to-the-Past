@@ -61,13 +61,16 @@ fn smooth(a: f32, b: f32, x: f32) -> f32 {
 }
 
 /// Plein ecran pendant la mort de Ganon (`at` : Ganon, en pixels d'interface) : voile rouge sombre,
-/// rayons de lumiere qui tournent et grandissent, blanc total, puis « Ganon est vaincu ! ».
-pub fn draw_death(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, at: Vec2, t: f32) {
+/// rayons de lumiere qui tournent et grandissent, blanc total, puis « Ganon est vaincu ! ». `wtf` (Pyramid of WTF?) :
+/// la meme scene, de toutes les couleurs.
+pub fn draw_death(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, at: Vec2, t: f32, wtf: bool) {
+    use crate::worldrec::rainbow;
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     list.set(Space::Ui, Blend::Alpha);
     let veil = smooth(0.0, 1.0, t) * (1.0 - smooth(WHITE_AT, WHITE_AT + 0.4, t));
-    list.rect(white, Vec2::ZERO, view, [0.22, 0.0, 0.06, 0.5 * veil]);
+    let dark = if wtf { with_alpha(rainbow(t * 0.4), 0.3 * veil) } else { [0.22, 0.0, 0.06, 0.5 * veil] };
+    list.rect(white, Vec2::ZERO, view, dark);
     // rayons de lumiere depuis Ganon (additifs), de plus en plus longs, qui tournent
     list.set(Space::Ui, Blend::Add);
     let grow = smooth(0.2, 3.2, t);
@@ -77,7 +80,9 @@ pub fn draw_death(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, at
         let a = k as f32 / 20.0 * TAU + t * (0.5 + 0.4 * grow) + hash(k) * 0.2;
         let flick = 0.6 + 0.4 * (t * 23.0 + k as f32 * 1.7).sin().abs();
         let w = (2.0 + 6.0 * grow * hash(k + 40)).round();
-        let c: Color = if k % 2 == 0 { GOLD } else { rgb(255, 250, 235) };
+        let c: Color = if wtf {
+            rainbow(k as f32 / 20.0 + t * 0.3)
+        } else if k % 2 == 0 { GOLD } else { rgb(255, 250, 235) };
         list.frame(white, at, &Params::default().scale(Vec2::new(len, w)).rot(a).color(with_alpha(c, 0.32 * flick * fade * smooth(0.05, 0.4, t))));
     }
     list.set(Space::Ui, Blend::Alpha);
@@ -85,14 +90,26 @@ pub fn draw_death(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, at
     let first = 1.0 - smooth(0.0, 0.25, t);
     let out = smooth(WHITE_AT - 0.3, WHITE_AT, t) * (1.0 - smooth(WHITE_AT + 0.5, DEATH - 0.3, t));
     let a = first.max(out);
-    if a > 0.0 {
+    if a > 0.0 && wtf {
+        // bandes de l'arc-en-ciel qui defilent en biais, a la place du blanc
+        let w = (view.x / 64.0).ceil();
+        for k in 0..64 {
+            let c = rainbow(k as f32 / 64.0 - t * 0.5);
+            let c = [0.25 + 0.75 * c[0], 0.25 + 0.75 * c[1], 0.25 + 0.75 * c[2], a];
+            list.rect(white, Vec2::new(k as f32 * w, 0.0), Vec2::new(w, view.y), c);
+        }
+    } else if a > 0.0 {
         list.rect(white, Vec2::ZERO, view, [1.0, 1.0, 1.0, a]);
     }
     // titre
     let ta = smooth(WHITE_AT + 0.4, WHITE_AT + 0.8, t) * (1.0 - smooth(DEATH - 0.5, DEATH, t));
     if ta > 0.0 {
         let y = (view.y * 0.3).round();
-        text(list, main, lang.get("ending.ganon_down"), Vec2::new((view.x * 0.5).round(), y), 3.0, with_alpha(GOLD, ta), Align::Center);
+        if wtf {
+            crate::worldrec::rainbow_text(list, main, lang.get("ending.ganon_down"), Vec2::new((view.x * 0.5).round(), y), 3.0, t, ta);
+        } else {
+            text(list, main, lang.get("ending.ganon_down"), Vec2::new((view.x * 0.5).round(), y), 3.0, with_alpha(GOLD, ta), Align::Center);
+        }
     }
 }
 

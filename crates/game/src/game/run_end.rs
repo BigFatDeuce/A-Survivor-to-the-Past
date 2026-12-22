@@ -77,10 +77,17 @@ impl Game {
         // coop : ennemis de toute l'equipe, regles de l'hote (comme `commit_run`)
         let kills: u32 = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.kills).sum();
         let (mult, kw) = (self.meta.score_mult(&rules), self.meta.kill_weight(&rules));
-        let score = profiles::score(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seal_n);
+        // Boss Rush : un temps (mort de Ganon), seulement pour une victoire
+        let rush = rep.map == stages::RUSH;
+        let time = if rush { w.final_down.unwrap_or(w.time) } else { w.time };
+        let score = match rush {
+            true if w.won => crate::rush::score(time),
+            true => 0,
+            false => profiles::score(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seal_n),
+        };
         serde_json::json!({
             "version": rep.version, "map": rep.map, "character": rep.character, "difficulty": rules.difficulty, "seals": rules.seals,
-            "ticks": p.tick, "desync": p.desync, "mods_ok": mods_ok, "fair": fair, "score": score, "kills": kills, "players": rep.heroes(), "time": w.time,
+            "ticks": p.tick, "desync": p.desync, "mods_ok": mods_ok, "fair": fair, "score": score, "kills": kills, "players": rep.heroes(), "time": time,
             "bosses": self.run_bosses, "won": w.won, "falls": falls, "mult": mult, "checksum": format!("{:x}", w.checksum()),
         })
         .to_string()
@@ -99,7 +106,7 @@ impl Game {
         // replay de la partie : garde avec elle s'il entre dans les meilleures, envoye avec elle
         // sauvegarde en cours de partie : le replay continue et n'est pas garde (sinon un fichier toutes les 10 s)
         let rec = if self.checkpointing { None } else { self.rec.take() };
-        let replay_text = rec.map(|r| r.to_text()).filter(|t| t.len() <= replay::MAX_BYTES);
+        let replay_text = rec.map(|r| r.to_text()).filter(|t| t.len() <= replay::max_bytes(&self.world.map_id));
         if let (Some((path, _)), Some(t)) = (self.opts.replay_out.take_if(|_| !self.checkpointing), &replay_text) {
             let ok = std::fs::write(&path, t).is_ok();
             log::info!("replay : enregistre a la fin de la partie ({ok}), {} octets, empreinte {:x}, score {}", t.len(), self.world.checksum(), self.world.player.kills);
@@ -113,9 +120,14 @@ impl Game {
             c.dirty = true;
         }
         // regles de la partie : celles du defi du jour, de l'hote (coop) ou du joueur
-        let rules = self.daily.as_ref().map_or(&self.profile, |d| &d.rules);
-        let mult = self.coop_rules.map_or_else(|| self.meta.bank_mult(rules), |r| r.bank);
+        let rules = self.rules().into_owned();
+        let mult = self.coop_rules.map_or_else(|| self.meta.bank_mult(&rules), |r| r.bank);
         let difficulty = self.coop_rules.map_or(rules.difficulty, |r| r.difficulty);
+        // Boss Rush : le temps s'arrete a la mort de Ganon
+        let rush = self.world.map_id == stages::RUSH;
+        let time = if rush { self.world.final_down.unwrap_or(self.world.time) } else { self.world.time };
+        self.curtains_up = false;
+        self.last_aura = None;
         let w = &self.world;
         let p = &mut self.profile;
         let rec = p.stages.entry(w.map_id.clone()).or_default();
@@ -123,8 +135,8 @@ impl Game {
         let first_win = won && rec.wins == 0;
         if won {
             rec.wins += 1;
-            if rec.best_time <= 0.0 || w.time < rec.best_time {
-                rec.best_time = w.time;
+            if rec.best_time <= 0.0 || time < rec.best_time {
+                rec.best_time = time;
             }
             rec.best_difficulty = rec.best_difficulty.max(difficulty as i32);
         }
@@ -171,7 +183,7 @@ impl Game {
             chars::wanted_won(&self.content, p, &self.opts.character);
         }
         // Sceau du hasard : nouveau tirage apres 3 min jouees avec lui (abandon compris), jamais avant
-        if self.daily.is_none() && w.time >= crate::meta::CHANCE_RUN_TIME && self.meta.luck_on(p).is_some() {
+        if self.daily.is_none() && !rush && w.time >= crate::meta::CHANCE_RUN_TIME && self.meta.luck_on(p).is_some() {
             p.chance_seed = p.chance_seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(w.time.to_bits() as u64 ^ p.totals.kills);
             p.chance_spins = 0;
         }
@@ -193,14 +205,16 @@ impl Game {
             }
         }
         if first_win {
+            self.last_aura = crate::aura::of_stage(&w.map_id, &self.stage_ids);
             if let Some(k) = self.stage_ids.iter().position(|s| *s == w.map_id) {
-                self.last_unlocked = self.stage_ids.get(k + 1).cloned();
+                self.last_unlocked = self.stage_ids.get(k + 1).filter(|_| k < stages::LAST).cloned();
+                self.curtains_up = k == stages::LAST;
             }
         }
         // meilleurs scores du stage : ni les parties quittees (le joueur est encore en vie), ni
         // celles de moins de 30 s (retour 0.6.1) ; coop : score de l'equipe, a part
         let w = &self.world;
-        if (!won && w.player.alive) || w.time < crate::profile::MIN_RUN_TIME {
+        if (!won && (rush || w.player.alive)) || w.time < crate::profile::MIN_RUN_TIME {
             self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);
             let new = self.reveal_secrets();
             self.last_chars.extend(new);
@@ -214,9 +228,8 @@ impl Game {
         let run_falls: u32 = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.falls).sum();
         let rec = match self.coop_rules {
             None => {
-                let rules = self.daily.as_ref().map_or(&self.profile, |d| &d.rules);
-                let mult = self.meta.score_mult(rules);
-                let kw = Some(self.meta.kill_weight(rules));
+                let mult = self.meta.score_mult(&rules);
+                let kw = Some(self.meta.kill_weight(&rules));
                 ScoreRecord {
                     score: profiles::score(
                         w.player.kills,
@@ -228,7 +241,7 @@ impl Game {
                         boss,
                         Some(run_falls),
                         rules.difficulty,
-                        Some(self.meta.seal_count(rules)),
+                        Some(self.meta.seal_count(&rules)),
                     ),
                     time: w.time,
                     kills: w.player.kills,
@@ -245,7 +258,7 @@ impl Game {
                     published: false,
                     team: Vec::new(),
                     seals: Some(rules.seals.iter().cloned().collect()),
-                    build: Some(self.run_build(rules)),
+                    build: Some(self.run_build(&rules)),
                     replay: None,
                     daily: None,
                 }
@@ -292,15 +305,19 @@ impl Game {
                 }
             }
         };
-        let score = rec.score;
-        self.last_parts = profiles::parts_of(&rec);
         let mut rec = rec;
+        if rush {
+            rec = ScoreRecord { score: crate::rush::score(time), time, mult: 1.0, kw: None, boss: None, ..rec };
+        }
+        let score = rec.score;
+        self.last_parts = if rush { None } else { profiles::parts_of(&rec) };
         rec.replay = replay_text.as_deref().map(replay::key_of);
         // 1.4.2 : partie du defi du jour : son jour et son stage (avant la publication automatique, qui la marque)
         rec.daily = self.daily.as_ref().map(|d| (d.day, w.map_id.clone()));
         // defi du jour : chaque partie d'au moins 3 min (mort ou victoire) est envoyee, la meilleure compte
         if let Some(d) = self.daily.as_ref().filter(|_| w.time >= crate::meta::DAILY_RUN_TIME) {
             if !self.checkpointing {
+                self.daily_run = Some((w.map_id.clone(), score));
                 self.online.submit_daily(&self.submission(w.map_id.clone(), &rec, self.profile.name.clone(), replay_text.clone()), d.day);
             }
             self.profile.daily_days.insert(d.day);
@@ -325,7 +342,13 @@ impl Game {
             self.last_score = Some((score, false));
         } else {
             let players = rec.team.len().max(1);
-            let had = !self.profile.score_list(&w.map_id, players).is_empty();
+            let first = self.profile.score_list(&w.map_id, players).first().map(|r| r.score);
+            let had = first.is_some();
+            self.rush_end = rush.then(|| crate::rush::End {
+                score,
+                before: first,
+                marks: self.run_marks.clone(),
+            });
             let keys = |p: &Profile| p.score_list(&w.map_id, players).iter().filter_map(|r| r.replay.clone()).collect::<Vec<_>>();
             let before_keys = keys(&self.profile);
             let place = self.profile.add_score(&w.map_id, rec);

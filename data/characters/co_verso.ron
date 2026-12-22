@@ -11,7 +11,7 @@
     weapon_sprite: "sword1",
     side_faces_left: true,
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.1), (Luck, 0.4), (DashCooldown, 0.35), (MaxHp, -5.0)],
+    stats: [(Might, 0.15), (Luck, 0.35), (DashCooldown, 0.25), (MaxHp, -10.0)],
     order: 1000,
     group: "rpg",
     unlock: Some(Shop(6500)),

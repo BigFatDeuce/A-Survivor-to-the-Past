@@ -287,7 +287,10 @@ mod tests {
         }
         for id in c.maps.iter().filter(|(_, m)| m.order > 0).map(|(id, _)| id) {
             need(format!("map.{id}.name"));
-            need(format!("map.{id}.desc"));
+            // 1.5.0 : les deux stages caches n'ont pas de description
+            if ![crate::stages::RUSH, crate::stages::WTF].contains(&id.as_str()) {
+                need(format!("map.{id}.desc"));
+            }
         }
         assert!(bad.is_empty(), "{} probleme(s) :\n{}", bad.len(), bad.join("\n"));
     }

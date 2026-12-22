@@ -470,6 +470,8 @@ pub struct Banner {
     pub color: Color,
     pub t: f32,
     pub life: f32,
+    /// Lettres aux couleurs de l'arc-en-ciel, qui ondulent.
+    pub rainbow: bool,
 }
 
 pub struct Hud {
@@ -536,7 +538,11 @@ impl Hud {
     }
 
     pub fn banner(&mut self, text: &str, color: Color, life: f32) {
-        self.banner = Some(Banner { text: text.to_string(), color, t: 0.0, life });
+        self.banner = Some(Banner { text: text.to_string(), color, t: 0.0, life, rainbow: false });
+    }
+
+    pub fn rainbow_banner(&mut self, text: &str, life: f32) {
+        self.banner = Some(Banner { text: text.to_string(), color: WHITE, t: 0.0, life, rainbow: true });
     }
 
     pub fn update(&mut self, dt: f32, world: &World) {
@@ -822,6 +828,12 @@ impl Hud {
             }
         }
 
+        // Boss Rush : le prochain boss, entre deux combats
+        if let (None, false, false) = (world.boss_index(), self.busy, world.map.rush.is_empty()) {
+            let s = lang.get("ui.rush_count").replace("{n}", &(world.step + 1).to_string()).replace("{m}", &world.map.rush.len().to_string());
+            text(list, main, &s, Vec2::new(view.x * 0.5, 38.0), 1.0, with_alpha(rgb(255, 200, 200), 0.85), Align::Center);
+        }
+
         // mode d'attaque et raccourcis (pas en replay : le bandeau du lecteur prend le bas de l'ecran)
         if !self.replay {
             // mode d'attaque
@@ -930,7 +942,12 @@ impl Hud {
             list.rect(white, bp, Vec2::new(bw, 1.0), with_alpha(b.color, 0.8 * a));
             list.rect(white, bp + Vec2::new(0.0, th - 1.0), Vec2::new(bw, 1.0), with_alpha(b.color, 0.8 * a));
             let dy = ((1.0 - open) * 6.0 - out * 6.0).round();
-            text(list, main, &b.text, Vec2::new(view.x * 0.5, cy + dy), sc, with_alpha(b.color, a), Align::Center);
+            let at = Vec2::new(view.x * 0.5, cy + dy);
+            if b.rainbow {
+                crate::worldrec::rainbow_text(list, main, &b.text, at, sc, b.t, a);
+            } else {
+                text(list, main, &b.text, at, sc, with_alpha(b.color, a), Align::Center);
+            }
         }
     }
 }

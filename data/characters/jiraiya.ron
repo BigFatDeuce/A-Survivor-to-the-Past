@@ -11,7 +11,7 @@
     weapon: "ocarina",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Magnet, 0.5), (Area, 0.05), (MoveSpeed, -0.15), (MaxHp, -5.0)],
+    stats: [(Magnet, 0.4), (Area, 0.1), (MoveSpeed, -0.15), (MaxHp, -5.0)],
     order: 34,
     group: "screen",
     unlock: Some(Shop(4500)),

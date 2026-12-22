@@ -62,7 +62,8 @@ pub enum Event {
     Fire { pos: Vec2, weapon: u16 },
     Dash { pos: Vec2, dir: Vec2 },
     EnemyHit { pos: Vec2, kind: u16, damage: f32, crit: bool, dir: Vec2, weapon: u16 },
-    EnemyKilled { pos: Vec2, kind: u16, dir: Vec2, elite: bool },
+    /// `seed` : celle de l'ennemi (son apparence, dessin seulement).
+    EnemyKilled { pos: Vec2, kind: u16, dir: Vec2, elite: bool, seed: u32 },
     PlayerHurt { pos: Vec2, damage: f32, slot: u8 },
     PlayerDied { pos: Vec2, slot: u8 },
     Pickup { pos: Vec2, kind: PickupKind, value: u32 },
@@ -117,8 +118,10 @@ pub enum Event {
     Burst { pos: Vec2, weapon: u16 },
     /// Medaillon ramasse : ennemis a l'ecran geles.
     Medallion { pos: Vec2 },
-    /// Etoile ramassee par le joueur `slot` (invincible `STAR_TIME` s).
+    /// Etoile ramassee par le joueur `slot` (invincible `star_time` s).
     Star { pos: Vec2, slot: u8 },
+    /// 1.5.0 : Boss Rush : nouvelle etape (decor, monstres et musique changent).
+    Warped { step: usize },
     /// Pikit voleur : arrive (annonce et fleche), repart sans etre vaincu, ou vaincu (rubis rendus).
     ThiefSpawned { pos: Vec2 },
     ThiefFled { pos: Vec2 },
@@ -401,6 +404,10 @@ pub struct World {
     pub portal_pending: Option<(Vec2, f32)>,
     /// Stage gagne (porte franchie).
     pub won: bool,
+    /// 1.5.0 : Boss Rush : etape en cours, heure de son debut (0 ailleurs), secondes avant de partir a la suivante.
+    pub step: usize,
+    pub step_t0: f32,
+    pub warp: Option<f32>,
     /// Graine du decor (placement des arbres, rochers...).
     pub prop_seed: u32,
     /// Cases du decor dont l'element a ete casse.
@@ -513,6 +520,9 @@ impl World {
             portal_t: 0.0,
             portal_pending: None,
             won: false,
+            step: 0,
+            step_t0: 0.0,
+            warp: None,
             prop_seed: (seed as u32) ^ ((seed >> 32) as u32).wrapping_mul(0x9e37_79b9) ^ 0x2545_f491,
             broken: HashSet::new(),
             breakables: false,
@@ -563,16 +573,116 @@ impl World {
         w.hyu_kind = w.content.enemy_index(&w.content.rules.hyu.enemy);
         w.recompute_stats();
         w.player.hp = w.player.max_hp;
-        match w.content.weapon_index(&c.weapon) {
-            Some(id) => w.add_weapon(id),
-            None => eprintln!("arme de depart inconnue : {}", c.weapon),
+        w.arm(&c.weapon);
+        if !w.map.rush.is_empty() {
+            w.enter_step(0);
         }
         w
+    }
+
+    /// Armes de depart du joueur au premier plan : la sienne, ou celles de la carte.
+    fn arm(&mut self, own: &str) {
+        let ids = if self.map.start.is_empty() { vec![own.to_string()] } else { self.map.start.clone() };
+        for id in ids {
+            match self.content.weapon_index(&id) {
+                Some(k) => self.add_weapon(k),
+                None => eprintln!("arme de depart inconnue : {id}"),
+            }
+        }
+    }
+
+    /// 1.5.0 : Boss Rush : debut de l'etape `k` : decor de son stage, ses monstres, son boss. Le joueur garde sa place, ce
+    /// qui est au sol aussi.
+    pub fn enter_step(&mut self, k: usize) {
+        let rush = self.map.rush.clone();
+        let (Some(s), Some(own)) = (rush.get(k).cloned(), self.content.maps.get(&self.map_id).cloned()) else { return };
+        let Some(look) = self.content.maps.get(&s.map).cloned() else { return };
+        let parts: f32 = s.mobs.iter().map(|m| m.1).sum();
+        let wave = |(e, w): &(String, f32)| crate::defs::WaveDef { enemy: e.clone(), from: 0.0, to: f32::MAX, rate: (s.rate * w / parts, s.rate * w / parts), cap: 300 };
+        let ring = crate::defs::BurstDef { at: s.boss.at * 0.6, enemy: s.mobs[0].0.clone(), count: (s.rate * 6.0) as u32, pattern: Pattern::Ring };
+        let last = k + 1 == rush.len();
+        self.map = MapDef {
+            waves: s.mobs.iter().map(wave).collect(),
+            bursts: vec![ring],
+            elites: vec![crate::defs::SpawnAt { at: s.boss.at * 0.35, enemy: s.elite.clone(), hp: None, power: 1.0 }],
+            boss: (!last).then(|| s.boss.clone()),
+            final_boss: last.then(|| s.boss.clone()),
+            power: s.power,
+            enemy_hp: s.enemy_hp,
+            name: own.name,
+            order: own.order,
+            duration: own.duration,
+            max_enemies: own.max_enemies,
+            rush,
+            start: own.start,
+            xp: own.xp,
+            cast: own.cast,
+            ..look
+        };
+        self.step = k;
+        self.step_t0 = self.time;
+        self.warp = None;
+        self.wave_kind = self.map.waves.iter().map(|w| self.content.enemy_index(&w.enemy)).collect();
+        self.wave_acc = vec![0.0; self.map.waves.len()];
+        self.wave_pack = vec![1; self.map.waves.len()];
+        self.bursts_done = vec![false; 1];
+        self.elites_done = vec![false; 1];
+        self.boss_done = false;
+        self.final_done = false;
+        self.spawning = true;
+        // Hyu vient trois fois : 3e, 7e et 11e etapes
+        self.hyu_done = k % 4 != 2;
+        self.broken.clear();
+        self.shots.clear();
+        self.breakables = self.map.props.iter().any(|p| p.breakable);
+        // rien ne reste coince dans un arbre du nouveau decor
+        for i in (0..self.pickups.len()).filter(|&i| self.pickups.kind[i].is_chest()) {
+            self.pickups.pos[i] = crate::props::resolve(&self.map.props, self.prop_seed, self.pickups.pos[i], 8.0, Vec2::ZERO, 1.0);
+        }
+        for s in 0..self.hero_count() {
+            self.front(s as u8);
+            let p = crate::props::resolve(&self.map.props, self.prop_seed, self.player.pos, self.player.radius, Vec2::ZERO, 1.0);
+            self.player.pos = p;
+            self.player.prev = p;
+        }
+        self.front(self.local);
+    }
+
+    /// Heure du stage pour ce qui y vient a heure fixe. Boss Rush : `at` tombe 10 s apres le debut des etapes `on`.
+    pub(crate) fn clock(&self, at: f32, on: impl Fn(usize) -> bool) -> f32 {
+        if self.map.rush.is_empty() {
+            self.time
+        } else if on(self.step) && self.warp.is_none() {
+            self.time - self.step_t0 + at - 10.0
+        } else {
+            0.0
+        }
+    }
+
+    /// Boss Rush : quelques secondes apres la mort d'un boss, le temps de ramasser ses rubis, l'etape suivante.
+    fn update_warp(&mut self) {
+        let Some(t) = self.warp else { return };
+        self.vacuum();
+        let t = t - DT;
+        self.warp = Some(t);
+        if t <= 0.0 {
+            self.enter_step(self.step + 1);
+            let step = self.step;
+            self.events.push(Event::Warped { step });
+        }
     }
 
     /// Avance l'horloge de partie sans simuler (essais : commencer a une minute donnee).
     pub fn skip_to(&mut self, t: f32) {
         self.time = t;
+        if !self.map.rush.is_empty() {
+            // une etape toutes les 100 s environ
+            let k = ((t / 100.0) as usize).min(self.map.rush.len() - 1);
+            self.time = k as f32 * 100.0;
+            self.enter_step(k);
+            self.time = t;
+            return;
+        }
         for (i, b) in self.map.bursts.iter().enumerate() {
             self.bursts_done[i] = b.at < t;
         }
@@ -607,6 +717,7 @@ impl World {
     /// Boss du stage : vie de base fixee par la carte (sinon celle de la fiche).
     fn spawn_boss(&mut self, b: &crate::defs::SpawnAt, kind: u16, pos: Vec2) -> usize {
         let i = self.spawn_enemy(kind, pos);
+        self.horde.power[i] *= b.power;
         if let Some(hp) = b.hp {
             self.horde.hp[i] = hp * self.mods.boss_hp * self.mods.enemy_hp;
             self.horde.max_hp[i] = self.horde.hp[i];
@@ -776,6 +887,7 @@ impl World {
             self.update_revives();
             self.front(0);
         }
+        self.update_warp();
         self.update_portal();
         self.recycle_far();
         self.remove_dead();
@@ -876,9 +988,7 @@ impl World {
         self.front(slot);
         self.recompute_stats();
         self.player.hp = self.player.max_hp;
-        if let Some(id) = self.content.weapon_index(&c.weapon) {
-            self.add_weapon(id);
-        }
+        self.arm(&c.weapon);
         self.front(back);
     }
 
@@ -1031,6 +1141,10 @@ impl World {
     pub const POWER_TIME: f32 = 5.0;
     /// Etoile : duree, degats et intervalle entre deux touches du meme ennemi.
     pub const STAR_TIME: f32 = 10.0;
+    /// Duree d'une etoile sur ce stage : le double dans la Pyramide de WTF ? (1.5.0).
+    pub fn star_time(&self) -> f32 {
+        if self.map.cast { 2.0 * Self::STAR_TIME } else { Self::STAR_TIME }
+    }
     /// Etoile : vitesse de deplacement x1.25 (regles 1.3.2).
     pub const STAR_SPEED: f32 = 1.25;
     pub const STAR_DAMAGE: f32 = 100.0;
@@ -1054,6 +1168,8 @@ impl World {
         }
     }
 
+    /// Boss Rush : secondes entre la mort d'un boss et le stage suivant.
+    pub const WARP_DELAY: f32 = 3.0;
     /// Secondes entre la chute du boss final et l'ouverture de la porte de sortie.
     pub const PORTAL_DELAY: f32 = 5.0;
     /// Secondes avant l'ouverture de la porte ou les derniers rubis sont aspires.
@@ -1319,7 +1435,7 @@ impl World {
         let boss = self.content.enemies[k as usize].boss;
         {
             let elite = self.horde.elite[i];
-            self.events.push(Event::EnemyKilled { pos, kind: k, dir, elite });
+            self.events.push(Event::EnemyKilled { pos, kind: k, dir, elite, seed: self.horde.seed[i] });
             self.player.kills += 1;
             if boss {
                 let uid = self.horde.uid[i];
@@ -1359,6 +1475,12 @@ impl World {
                 for _ in 0..12 {
                     let v = self.rng.dir() * self.rng.range(40.0, 110.0);
                     self.pickups.spawn(PickupKind::RupeeRed, 20, pos, v, self.rng.range(80.0, 140.0));
+                }
+                // Boss Rush : ses monstres meurent avec lui, puis on change de stage
+                if !self.map.rush.is_empty() && self.boss_uid.is_none() {
+                    self.spawning = false;
+                    self.warp = (!last).then_some(Self::WARP_DELAY);
+                    self.screen_clear(pos);
                 }
             } else if self.is_champion(i) {
                 self.encounter = None;
@@ -1751,7 +1873,7 @@ impl World {
             }
             PickupKind::Shield => self.player.guard = Self::POWER_TIME,
             PickupKind::Star => {
-                self.player.star = Self::STAR_TIME;
+                self.player.star = self.star_time();
                 let slot = self.player.slot;
                 self.events.push(Event::Star { pos, slot });
             }
@@ -1763,7 +1885,7 @@ impl World {
 
     pub(crate) fn gain_xp(&mut self, value: u32) {
         self.player.rupees += value;
-        self.player.xp += value as f32 * self.mods.xp * self.mods.xp_rate * self.player.stats.growth;
+        self.player.xp += value as f32 * self.mods.xp * self.mods.xp_rate * self.map.xp * self.player.stats.growth;
         while self.player.xp >= self.player.xp_next {
             self.player.xp -= self.player.xp_next;
             self.player.level += 1;
@@ -1793,12 +1915,12 @@ impl World {
     }
 
     fn update_spawner(&mut self) {
-        let t = self.time;
+        let t = self.time - self.step_t0;
         let max = self.map.max_enemies as usize;
         // pendant le boss, la horde se calme
         let calm = if self.boss_uid.is_some() { 0.35 } else { 1.0 };
         // 1.5.0 : en Difficile et en Heros, la horde grossit un peu plus chaque minute
-        let flow = self.mods.spawn_rate * (1.0 + self.mods.spawn_ramp * t / 60.0) * self.content.rules.spawn_rate;
+        let flow = self.mods.spawn_rate * (1.0 + self.mods.spawn_ramp * self.time / 60.0) * self.content.rules.spawn_rate;
         for w in 0..self.map.waves.len() {
             let (from, to, rate, cap) = {
                 let wv = &self.map.waves[w];

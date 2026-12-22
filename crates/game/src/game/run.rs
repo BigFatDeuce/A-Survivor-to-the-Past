@@ -30,7 +30,7 @@ impl Game {
         if (self.opts.demo && self.opts.replay_out.is_none()) || self.opts.bench.is_some() || self.opts.uicheck {
             return;
         }
-        let mut m = self.meta.run_mods(self.rules());
+        let mut m = self.meta.run_mods(&self.rules());
         // essai des replays : sorciere ; invincible, assez de force pour les boss (coffres, reliques, diseuse)
         if self.chaos(1).is_some() {
             m.witch = true;
@@ -100,7 +100,7 @@ impl Game {
     pub(super) fn active_relics(&self) -> Vec<&crate::meta::Relic> {
         let profile = !((self.opts.demo && self.opts.replay_out.is_none()) || self.opts.bench.is_some());
         let p = self.rules();
-        let active: Vec<&String> = if profile { self.meta.active_relics(p).into_iter().map(|k| &self.meta.relics[k].id).collect() } else { vec![] };
+        let active: Vec<&String> = if profile { self.meta.active_relics(&p).into_iter().map(|k| &self.meta.relics[k].id).collect() } else { vec![] };
         let equipped = |id: &String| active.contains(&id);
         let won = self.meta.relics.iter().filter(|r| !equipped(&r.id) && self.run_relics.contains(&r.id));
         self.meta.relics.iter().filter(|r| equipped(&r.id)).chain(won).collect()
@@ -109,7 +109,7 @@ impl Game {
     /// « Tentez votre chance » pour cette partie, et son tirage.
     pub(super) fn chance(&self) -> Option<(&crate::meta::Seal, [(sim::defs::Stat, f32); 2])> {
         let p = self.rules();
-        let s = self.meta.luck_on(p)?;
+        let s = self.meta.luck_on(&p)?;
         Some((s, crate::meta::chance_draw(s, p.chance_seed)?))
     }
 
@@ -131,6 +131,13 @@ impl Game {
         let ch = self.content.characters.get(&self.opts.character).cloned();
         if let (Some(ch), Some(map)) = (ch, self.content.maps.get(id)) {
             self.vis = Vis::new(&ctx.atlas, &self.content, &ch, map);
+        }
+    }
+
+    /// Images du decor de la partie en cours (Boss Rush : il change a chaque etape).
+    pub(super) fn step_vis(&mut self, ctx: &Ctx) {
+        if let Some(ch) = self.content.characters.get(&self.opts.character) {
+            self.vis = Vis::new(&ctx.atlas, &self.content, ch, &self.world.map);
         }
     }
 
@@ -313,7 +320,7 @@ impl Game {
                 // captures : reliques du HUD (voir Game::new)
             } else if id == "star" {
                 // essais : etoile active des le depart
-                w.player.star = World::STAR_TIME;
+                w.player.star = w.star_time();
             } else if id == "star_drop" {
                 // essais : une etoile a ramasser juste a cote (jingle et volume)
                 w.pickups.spawn(PickupKind::Star, 0, w.player.pos + Vec2::new(0.0, -20.0), Vec2::ZERO, 0.0);
@@ -380,11 +387,17 @@ impl Game {
         self.pending_unlocks.clear();
         self.run_kills.iter_mut().for_each(|k| *k = 0);
         self.run_bosses = 0;
+        self.run_marks.clear();
+        self.rush_end = None;
         self.run_elites = 0;
         self.run_chests = 0;
         self.thunder = None;
         ctx.audio.stop_ambience(0.5);
         self.world = Self::make_world(&self.content, &self.opts);
+        // Boss Rush : retour au decor de la premiere etape (celui de l'etape quittee restait)
+        if !self.world.map.rush.is_empty() {
+            self.step_vis(ctx);
+        }
         self.fallback = None;
         // nouvelle partie : directement au zoom choisi
         self.zoom = ZOOMS[self.settings.zoom as usize % ZOOMS.len()];
@@ -413,7 +426,7 @@ impl Game {
         // 1.3.0 : le marchand d'armes attend pres du depart, une fois le 7e stage gagne (1.4.1) ; replay :
         // seulement si le joueur lui a parle
         let watched_merchant = self.watch.as_ref().map(|w| w.rep.acts.iter().any(|(_, a)| matches!(a, Act::Merchant { .. })));
-        if self.coop.is_none() && self.daily.is_none() && !self.opts.demo && self.opts.bench.is_none() && watched_merchant.unwrap_or_else(|| self.merchant_open()) {
+        if self.coop.is_none() && self.daily.is_none() && self.world.map.start.is_empty() && !self.opts.demo && self.opts.bench.is_none() && watched_merchant.unwrap_or_else(|| self.merchant_open()) {
             self.world.add_npc(sim::npc::NpcKind::Merchant, self.world.player.pos + npcs::MERCHANT_AT);
         }
         // Sceau du hasard : le joueur voit d'abord ce qu'il a tire (tournages scriptes compris : leur profil n'a pas de sceau)
@@ -707,9 +720,15 @@ impl Game {
         }
     }
 
-    /// Regles de la partie : celles du defi du jour, sinon le profil du joueur.
-    pub(super) fn rules(&self) -> &Profile {
-        self.daily.as_ref().map_or(&self.profile, |d| &d.rules)
+    /// Regles de la partie : celles du defi du jour, sinon le profil du joueur ; Boss Rush : les memes pour tous
+    /// (difficulte Normal, aucun Sceau, pas de tirage), les temps se comparent.
+    pub(super) fn rules(&self) -> std::borrow::Cow<'_, Profile> {
+        use std::borrow::Cow;
+        match &self.daily {
+            Some(d) => Cow::Borrowed(&d.rules),
+            None if self.opts.map == stages::RUSH => Cow::Owned(Profile { difficulty: 1, seals: Default::default(), ..self.profile.clone() }),
+            None => Cow::Borrowed(&self.profile),
+        }
     }
 
     /// Ecran des personnages, sur le personnage du profil (sa page) s'il est disponible.
@@ -726,7 +745,7 @@ impl Game {
         if self.coop.is_some() {
             return None;
         }
-        let k = self.stage_ids.iter().position(|s| *s == self.world.map_id)?;
+        let k = self.stage_ids.iter().position(|s| *s == self.world.map_id).filter(|&k| k < stages::LAST)?;
         let id = self.stage_ids.get(k + 1)?;
         stages::unlocked(&self.stage_ids, &self.profile, k + 1).then(|| id.clone())
     }

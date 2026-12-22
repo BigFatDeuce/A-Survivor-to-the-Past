@@ -55,7 +55,9 @@ window.I18N = {
 "lost_woods": "Lost Woods",
 "thieves_town": "Thieves' Town",
 "ice_lake": "Frozen Lake",
-"pyramid": "Pyramid of Power"
+"pyramid": "Pyramid of Power",
+"pyramid_wtf": "Pyramid of WTF?",
+"boss_rush": "Boss Rush"
 },
 "diffs": [
 "Easy",
@@ -90,6 +92,7 @@ window.I18N = {
 "shaco": "Shaco",
 "stormtrooper": "Stormtrooper",
 "luxo": "Luxo Jr.",
+"asmongold": "Asmongold",
 "magikarp": "Magikarp",
 "blue_falcon": "Blue Falcon",
 "kirby_falcon": "Kirby Falcon",
@@ -508,7 +511,9 @@ window.I18N = {
 "lost_woods": "Bois Perdus",
 "thieves_town": "Village des Voleurs",
 "ice_lake": "Lac gelé",
-"pyramid": "Pyramide de la Puissance"
+"pyramid": "Pyramide de la Puissance",
+"pyramid_wtf": "Pyramide de WTF ?",
+"boss_rush": "Boss Rush"
 },
 "diffs": [
 "Facile",
@@ -590,7 +595,9 @@ window.I18N = {
 "lost_woods": "Verlorene Wälder",
 "thieves_town": "Diebesdorf",
 "ice_lake": "Gefrorener See",
-"pyramid": "Pyramide der Macht"
+"pyramid": "Pyramide der Macht",
+"pyramid_wtf": "Pyramide des WTF?",
+"boss_rush": "Boss Rush"
 },
 "diffs": [
 "Leicht",
@@ -675,7 +682,9 @@ window.I18N = {
 "lost_woods": "Bosque Perdido",
 "thieves_town": "Pueblo de los Ladrones",
 "ice_lake": "Lago helado",
-"pyramid": "Pirámide del Poder"
+"pyramid": "Pirámide del Poder",
+"pyramid_wtf": "Pirámide del WTF?",
+"boss_rush": "Boss Rush"
 },
 "diffs": [
 "Fácil",
@@ -756,7 +765,9 @@ window.I18N = {
 "lost_woods": "Boschi Perduti",
 "thieves_town": "Villaggio dei Ladri",
 "ice_lake": "Lago ghiacciato",
-"pyramid": "Piramide del Potere"
+"pyramid": "Piramide del Potere",
+"pyramid_wtf": "Piramide del WTF?",
+"boss_rush": "Boss Rush"
 },
 "diffs": [
 "Facile",
@@ -838,7 +849,9 @@ window.I18N = {
 "lost_woods": "Bosque Perdido",
 "thieves_town": "Vila dos Ladrões",
 "ice_lake": "Lago congelado",
-"pyramid": "Pirâmide do Poder"
+"pyramid": "Pirâmide do Poder",
+"pyramid_wtf": "Pirâmide do WTF?",
+"boss_rush": "Boss Rush"
 },
 "diffs": [
 "Fácil",
@@ -918,7 +931,9 @@ window.I18N = {
 "lost_woods": "まよいの もり",
 "thieves_town": "どろぼうの むら",
 "ice_lake": "こおった みずうみ",
-"pyramid": "ちからの ピラミッド"
+"pyramid": "ちからの ピラミッド",
+"pyramid_wtf": "WTF?の ピラミッド",
+"boss_rush": "ボスラッシュ"
 },
 "diffs": [
 "やさしい",

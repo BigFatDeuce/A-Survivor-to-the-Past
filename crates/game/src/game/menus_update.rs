@@ -83,6 +83,7 @@ impl Game {
                 }
             }
             State::CharSelect { page, sel } => self.update_char_select(ctx, nav, page, sel),
+            State::Auras { page, sel, party } => self.update_auras(ctx, nav, dt, page, sel, party),
             State::SkinBuy { page, sel, skin, ans } => self.update_skin_buy(ctx, nav, page, sel, skin, ans),
             State::StageSelect { sel } => self.update_stage_select(ctx, nav, sel),
             State::DailyIntro { t, mut sel, mut held } => {
@@ -240,17 +241,25 @@ impl Game {
                         self.sfx_p(ctx, s, g, r);
                     }
                 }
+                // Pyramid of WTF? : les memes effets, de toutes les couleurs
+                let wtf = self.world.map.cast;
                 let (k0, k1) = ((t * ending::BLASTS) as u32, (t2 * ending::BLASTS) as u32);
                 if k1 != k0 && t2 < 3.7 {
                     let at = pos + ending::blast_offset(k1);
                     self.juice.anim(self.vis.explosion, at, 0.5);
-                    self.juice.debris(at, Vec2::ZERO, 10, if k1 % 2 == 0 { GOLD } else { WHITE }, 140.0, true);
+                    if wtf {
+                        for j in 0..5 {
+                            self.juice.debris(at, Vec2::ZERO, 2, crate::worldrec::rainbow(k1 as f32 * 0.13 + j as f32 * 0.2), 140.0, false);
+                        }
+                    } else {
+                        self.juice.debris(at, Vec2::ZERO, 10, if k1 % 2 == 0 { GOLD } else { WHITE }, 140.0, true);
+                    }
                     self.juice.add_trauma(0.35, 1.0);
                 }
                 if t < 3.7 && t2 >= 3.7 {
                     self.juice.add_trauma(1.0, 1.0);
                     for k in 0..4 {
-                        self.juice.ring(pos - Vec2::new(0.0, 16.0), 6.0 + k as f32 * 12.0, 120.0 + k as f32 * 70.0, 0.7 + k as f32 * 0.2, if k % 2 == 0 { GOLD } else { WHITE });
+                        self.juice.ring(pos - Vec2::new(0.0, 16.0), 6.0 + k as f32 * 12.0, 120.0 + k as f32 * 70.0, 0.7 + k as f32 * 0.2, if wtf { crate::worldrec::rainbow(k as f32 * 0.25) } else if k % 2 == 0 { GOLD } else { WHITE });
                     }
                 }
                 if t2 >= ending::DEATH {
@@ -273,6 +282,19 @@ impl Game {
                     State::Shop { tab: shop::TAB_FAIRY, sel }
                 } else {
                     State::Offering { tier, t: t2, before, price, sel }
+                }
+            }
+            State::WorldRec { t } => {
+                for (s, g, r) in crate::worldrec::sounds(t, t + dt) {
+                    self.sfx_p(ctx, s, g, r);
+                }
+                if t > crate::worldrec::READY && (nav.confirm || nav.click || nav.back) {
+                    self.world_rec = None;
+                    self.sfx(ctx, "confirm");
+                    ctx.audio.duck_music(1.0, 0.6);
+                    self.after_talk.take().unwrap_or(State::Title { sel: 0 })
+                } else {
+                    State::WorldRec { t: t + dt }
                 }
             }
             State::Carp { t, shop } => {
@@ -336,6 +358,20 @@ impl Game {
             self.sfx(ctx, "fairy");
             let end = std::mem::replace(&mut self.state, State::Fairy { talk: fairy_tip::Talk::Gift, page: 0, t: 0.0, ask: None });
             self.after_talk = Some(end);
+        }
+        // 1.5.0 : la partie envoyee est un record du monde : sa scene, puis l'ecran revient (le chrono du Boss Rush d'abord)
+        if self.world_rec.is_some() && self.watch.is_none() && self.daily_party.is_none() && self.build_view.is_none() {
+            let wait = if self.rush_end.is_some() { crate::rush::LOCK + 0.8 } else { 0.8 };
+            let quiet = match self.state {
+                State::Victory { t, .. } => t > wait,
+                State::Dead { t, .. } => t > 0.8,
+                State::Title { .. } | State::StageSelect { .. } | State::Scores { .. } => true,
+                _ => false,
+            };
+            if quiet {
+                ctx.audio.duck_music(0.25, 0.3);
+                self.after_talk = Some(std::mem::replace(&mut self.state, State::WorldRec { t: 0.0 }));
+            }
         }
         // generique vu : la fee felicite le joueur sur l'ecran titre
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.congrats {

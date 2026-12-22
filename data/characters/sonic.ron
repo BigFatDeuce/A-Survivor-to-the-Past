@@ -10,7 +10,7 @@
     weapon: "roc_feather",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(MoveSpeed, 0.15), (DashCooldown, -0.2), (MaxHp, -10.0)],
+    stats: [(MoveSpeed, 0.2), (DashCooldown, -0.25), (MaxHp, -15.0)],
     order: 3,
 
     group: "games",

@@ -146,6 +146,9 @@ pub struct SubmitReply {
     pub ok: bool,
     #[serde(default)]
     pub rank: Option<u32>,
+    /// 1.5.0 : la partie bat toutes celles du classement (`worldrec`).
+    #[serde(default)]
+    pub record: bool,
     #[serde(default)]
     pub error: Option<String>,
     /// 1.1.1 : cle creee pour un premier envoi solo.
@@ -328,6 +331,9 @@ pub struct DailyReply {
     pub ok: bool,
     #[serde(default)]
     pub rank: Option<u32>,
+    /// 1.5.0 : la partie bat toutes celles des autres joueurs, ce jour-la.
+    #[serde(default)]
+    pub record: bool,
     #[serde(default)]
     pub key: Option<String>,
     #[serde(default)]
@@ -1244,7 +1250,7 @@ mod tests {
     fn coop_replay_online() {
         use crate::coop::{Hero, Start};
         let o = Online::default();
-        let hero = |slot: u8, name: &str, character: &str| Hero { slot, name: name.into(), character: character.into(), skin: String::new(), mods: Default::default() };
+        let hero = |slot: u8, name: &str, character: &str| Hero { slot, name: name.into(), character: character.into(), skin: String::new(), aura: String::new(), mods: Default::default() };
         let start = Start { seed: 7, map: "lost_woods".into(), delay: 4, view: [240.0, 135.0], heroes: vec![hero(0, "Saria", "link"), hero(1, "Malon", "zelda")], difficulty: 1, seals: Vec::new() };
         let mut r = crate::replay::Replay { format: crate::replay::FORMAT, version: env!("CARGO_PKG_VERSION").into(), seed: 7, map: "lost_woods".into(), character: "link".into(), coop: Some(start), ..Default::default() };
         for k in 0..3600u32 {

@@ -11,7 +11,7 @@
     weapon: "sword",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.1), (MaxHp, 5.0), (Cooldown, 0.14)],
+    stats: [(Might, 0.05), (MaxHp, 10.0), (Cooldown, 0.14)],
     order: 33,
     group: "screen",
     unlock: Some(Shop(3500)),

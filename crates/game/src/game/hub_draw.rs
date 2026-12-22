@@ -4,6 +4,7 @@ use super::*;
 impl Game {
     pub(super) fn draw_hub(&self, ctx: &Ctx, list: &mut DrawList) {
         let lang = &self.lang;
+        hub::set_luck(self.opts.map != stages::RUSH);
         let (title, tabs, tab, sel, rows, details, corner) = match self.state {
             State::Shop { tab, sel } => {
                 let (r, mut d, map) = self.shop_rows(ctx, tab, &self.shop_query);
@@ -79,7 +80,7 @@ impl Game {
         } else {
             details.get(sel).map(|s| s.as_str()).unwrap_or("")
         };
-        let max = self.meta.is_max(&self.profile);
+        let max = self.meta.is_max(&self.rules());
         let luck = (lang.get("seal.luck.name"), self.meta.luck_on(&self.profile).is_some());
         let go_btn = go.as_ref().map(|g| hub::Go { label: &g.0, value: &g.1, max, luck });
         let title = if matches!(self.state, State::Shop { .. }) && !self.shop_query.is_empty() {
@@ -94,7 +95,7 @@ impl Game {
         hub::draw(list, ctx, &title, corner, &tabs, tab, &rows, sel, detail, lang.get("ui.back"), go_btn, grid.as_ref());
         if matches!(self.state, State::Shop { .. }) {
             let back = hub::layout(ctx.view, tabs.len(), rows.len(), sel, false, None).back;
-            hub::draw_search(list, ctx, lang.get("ui.search"), back, sel == hub::SEARCH_ROW);
+            hub::draw_search(list, ctx, lang.get("ui.search"), hub::search_button(back), sel == hub::SEARCH_ROW);
             if let State::Shop { tab, .. } = self.state {
                 if shop::has_unowned_filter(tab) {
                     hub::draw_filter(list, ctx, lang.get("ui.unowned_only"), back, self.shop_unowned);

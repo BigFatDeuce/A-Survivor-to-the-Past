@@ -21,7 +21,7 @@
   "vars": {
     "LATEST": "1.4.2",
     "MIN_VERSION": "1.4.2",
-    "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid",
+    "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid,pyramid_wtf,boss_rush",
     "MAX_MULT": "10.0",
     "FINAL_AT": "570",
     "SEAL_IDS": "seal_might,seal_swarm,seal_fury,seal_haste,seal_famine,seal_negativity,luck",

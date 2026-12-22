@@ -10,7 +10,7 @@
     weapon: "sword",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.1), (Armor, 2.0), (Luck, -0.25), (MaxHp, -10.0)],
+    stats: [(Might, 0.1), (Armor, 3.0), (Luck, -0.3), (MaxHp, -10.0)],
     order: 0,
     // 0.6.3 : cottes de mailles bleue et rouge, achetees a la garde-robe (boutique)
     // 0.6.4 : Link lapin (Monde des Tenebres)

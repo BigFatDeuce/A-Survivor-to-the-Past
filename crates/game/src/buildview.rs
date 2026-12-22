@@ -20,7 +20,8 @@ type Slot = (String, Option<u32>, bool);
 pub struct BuildView {
     /// Nom deja mis en forme (titre de la Grande Fee) et score.
     pub name: String,
-    pub score: u64,
+    pub score: String,
+    pub points: u64,
     /// Personnage(s) (coop : separes par des virgules) et detail deja ecrit (temps, ennemis, difficulte...).
     pub character: String,
     pub detail: String,
@@ -155,7 +156,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
     list.probe_panel(pp, ps, "fenetre du joueur");
     // en-tete : nom (avec son cadre) et score
     text(list, main, &v.name, Vec2::new(pp.x + 14.0, pp.y + 10.0), 1.0, WHITE, Align::Left);
-    text(list, main, &crate::scores::fmt_score(v.score), Vec2::new(pp.x + ps.x - 14.0, pp.y + 10.0), 1.0, GOLD, Align::Right);
+    text(list, main, &v.score, Vec2::new(pp.x + ps.x - 14.0, pp.y + 10.0), 1.0, GOLD, Align::Right);
     // personnage (coop : le premier), dans sa couleur, qui marche sur place
     let card = (Vec2::new(pp.x + 12.0, pp.y + 30.0), Vec2::new(76.0, 80.0));
     list.rect(white, card.0, card.1, [0.0, 0.0, 0.0, 0.3]);
@@ -196,7 +197,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
     y += 6.0;
     let y0 = (card.0.y + card.1.y + 18.0).max(y);
     if let (true, Some(p)) = (table, &v.parts) {
-        draw_table(list, main, white, &crate::scores::parts_rows(lang, p, v.kills, v.score), tx, pp.x + ps.x - 14.0, card.0.y + 4.0);
+        draw_table(list, main, white, &crate::scores::parts_rows(lang, p, v.kills, v.points), tx, pp.x + ps.x - 14.0, card.0.y + 4.0);
     }
     let Some(b) = &v.build else {
         // les parties en coop n'ont jamais d'equipement (pas une question de version)

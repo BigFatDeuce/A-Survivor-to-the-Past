@@ -119,6 +119,9 @@ pub struct Vis {
     pub player: CharVis,
     pub enemies: Vec<EnemyVis>,
     pub shadow_size: Vec<u8>,
+    /// Pyramid of WTF? : tous les personnages jouables, d'abord ceux qui tirent a l'arc (leur nombre).
+    pub cast: Vec<CharVis>,
+    cast_bows: usize,
     /// Agrandissement d'affichage par type d'ennemi.
     pub enemy_scale: Vec<f32>,
     pub weapons: Vec<WeaponVis>,
@@ -182,6 +185,12 @@ pub struct Vis {
 }
 
 impl Vis {
+    /// Pyramid of WTF? : le personnage que prend un ennemi ordinaire (`shoots` : un archer), d'apres sa graine.
+    pub fn cast_of(&self, seed: u32, shoots: bool) -> Option<&CharVis> {
+        let n = if shoots { self.cast_bows } else { self.cast.len() };
+        self.cast.get((seed.wrapping_mul(2_654_435_761) >> 8) as usize % n.max(1))
+    }
+
     pub fn new(atlas: &Atlas, content: &Content, ch: &CharacterDef, map: &MapDef) -> Vis {
         let player = CharVis::new(atlas, ch);
         let enemies = content
@@ -232,10 +241,16 @@ impl Vis {
             })
             .collect();
         let shots = content_shots(atlas, content);
+        // personnages secrets a part : la surprise reste entiere
+        let (mut cast, others): (Vec<_>, Vec<_>) = content.characters.values().filter(|c| map.cast && !c.hidden).partition(|c| c.weapon == "bow");
+        let cast_bows = cast.len();
+        cast.extend(others);
         Vis {
             player,
             enemies,
             shadow_size: content.enemies.iter().map(|e| e.shadow).collect(),
+            cast: cast.iter().map(|c| CharVis::new(atlas, c)).collect(),
+            cast_bows,
             enemy_scale: content.enemies.iter().map(|e| e.scale.max(1.0).round()).collect(),
             weapons,
             passives: content.passives.iter().map(|p| atlas.get(&p.icon, "0")).collect(),

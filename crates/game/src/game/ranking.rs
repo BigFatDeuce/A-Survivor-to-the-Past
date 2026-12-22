@@ -142,6 +142,9 @@ impl Game {
         if let Some(r) = self.online.daily_sent.take() {
             let msg = match r {
                 Ok(rep) => {
+                    if let (Some((map, score)), true) = (self.daily_run.take(), rep.record) {
+                        self.world_rec = Some(self.world_record(&map, score, self.profile.name.clone(), true));
+                    }
                     if let (Some(k), true) = (rep.key, self.profile.player_key.is_empty()) {
                         self.adopt_key(&ctx.root, k);
                     }
@@ -230,6 +233,17 @@ impl Game {
         }
     }
 
+    /// Textes de la scene d'un record du monde.
+    pub(super) fn world_record(&self, map: &str, score: u64, who: String, daily: bool) -> crate::worldrec::Rec {
+        let stage = stages::stage_name(&self.lang, map);
+        crate::worldrec::Rec {
+            value: crate::rush::points(map, score),
+            place: if daily { format!("{} - {stage}", self.lang.get("ui.daily")) } else { stage },
+            who,
+            wtf: map == stages::WTF,
+        }
+    }
+
     /// Reponse du serveur a une publication.
     pub(super) fn poll_publish(&mut self, ctx: &mut Ctx) {
         if self.publishing.is_none() {
@@ -240,6 +254,10 @@ impl Game {
         }
         let (ok, msg) = match self.online.submit_status() {
             NetStatus::Done(rep) => {
+                if let (Some((map, r)), true) = (&self.publishing, rep.record) {
+                    let who = if r.team.is_empty() { self.profile.name.clone() } else { r.team.join(", ") };
+                    self.world_rec = Some(self.world_record(map, r.score, who, false));
+                }
                 if let (Some(k), true) = (rep.key.clone(), self.profile.player_key.is_empty()) {
                     self.adopt_key(&ctx.root, k);
                 }
@@ -533,23 +551,31 @@ impl Game {
 
     /// 1.4.1 : boss final de chaque stage (image de face, en morceaux), pour les cartes de l'onglet Monde.
     pub(super) fn world_bosses(&self, atlas: &engine::assets::Atlas) -> Vec<Vec<(engine::assets::AnimId, Vec2)>> {
+        let one = |sprite: &str, clip: &str| atlas.find(sprite, clip).map(|a| vec![(a, Vec2::ZERO)]).unwrap_or_default();
         self.stage_ids
             .iter()
-            .map(|id| {
-                let Some(boss) = self.content.maps.get(id).and_then(|m| m.final_boss.as_ref()) else { return Vec::new() };
-                // Lanmola n'a qu'une tete : son corps sort du sable en arc jusqu'a elle
-                if boss.enemy == "lanmola" {
-                    if let (Some(body), Some(head)) = (atlas.find("lanmola_body", "0"), atlas.find("lanmola", "head")) {
-                        let arc = [(-22.0, 0.0), (-18.0, -9.0), (-12.0, -17.0), (-4.0, -22.0), (5.0, -24.0), (13.0, -21.0)];
-                        let mut parts: Vec<_> = arc.iter().map(|&(x, y)| (body, Vec2::new(x, y))).collect();
-                        parts.push((head, Vec2::new(19.0, -14.0)));
-                        return parts;
-                    }
-                }
-                let k = self.content.enemy_ids.iter().position(|e| *e == boss.enemy);
-                k.and_then(|k| self.vis.enemies.get(k)).map(|v| vec![(v.pick(sim::horde::FACE_DOWN, 0.0, false).0, Vec2::ZERO)]).unwrap_or_default()
+            .map(|id| match id.as_str() {
+                // 1.5.0 : stages caches : Gay Link, la Triforce
+                stages::WTF => one("zspr_pridelink", "walk_down"),
+                stages::RUSH => one("icon_triforce_full", "0"),
+                _ => self.content.maps.get(id).and_then(|m| m.final_boss.as_ref()).map(|b| self.boss_parts(atlas, &b.enemy)).unwrap_or_default(),
             })
             .collect()
+    }
+
+    /// Image de face d'un boss, en morceaux.
+    pub(super) fn boss_parts(&self, atlas: &engine::assets::Atlas, boss: &str) -> Vec<(engine::assets::AnimId, Vec2)> {
+        // Lanmola n'a qu'une tete : son corps sort du sable en arc jusqu'a elle
+        if boss == "lanmola" {
+            if let (Some(body), Some(head)) = (atlas.find("lanmola_body", "0"), atlas.find("lanmola", "head")) {
+                let arc = [(-22.0, 0.0), (-18.0, -9.0), (-12.0, -17.0), (-4.0, -22.0), (5.0, -24.0), (13.0, -21.0)];
+                let mut parts: Vec<_> = arc.iter().map(|&(x, y)| (body, Vec2::new(x, y))).collect();
+                parts.push((head, Vec2::new(19.0, -14.0)));
+                return parts;
+            }
+        }
+        let k = self.content.enemy_ids.iter().position(|e| e == boss);
+        k.and_then(|k| self.vis.enemies.get(k)).map(|v| vec![(v.pick(sim::horde::FACE_DOWN, 0.0, false).0, Vec2::ZERO)]).unwrap_or_default()
     }
 
     /// 1.4.1 : onglet Monde : grille des stages, ou classement du stage ouvert (podium, places).

@@ -59,7 +59,8 @@ impl Game {
             character: self.opts.character.clone(),
             // couleur du profil (deja appliquee au contenu, voir `chars::apply_skins`)
             skin: self.content.characters.get(&self.opts.character).map(|d| d.sprite.clone()).unwrap_or_default(),
-            mods: self.coop_ready.then(|| self.meta.run_mods(&self.profile)),
+            aura: self.profile.aura.clone(),
+            mods: self.coop_ready.then(|| self.meta.run_mods(&self.rules())),
             view: super::SIM_HALF.into(),
             version: title::VERSION.to_string(),
         }
@@ -214,8 +215,10 @@ impl Game {
     /// Hote : lance la partie avec les joueurs du salon (son stage, sa difficulte, ses Sceaux).
     fn coop_launch(&mut self, ctx: &mut Ctx) -> bool {
         let seed = self.rng.next_u32();
-        let seals: Vec<String> = self.profile.seals.iter().cloned().collect();
-        let Some(st) = self.coop.as_ref().and_then(|s| s.make_start(&self.opts.map, seed, self.profile.difficulty, seals)) else { return false };
+        let rules = self.rules();
+        let seals: Vec<String> = rules.seals.iter().cloned().collect();
+        let difficulty = rules.difficulty;
+        let Some(st) = self.coop.as_ref().and_then(|s| s.make_start(&self.opts.map, seed, difficulty, seals)) else { return false };
         if let Some(s) = &self.coop {
             s.send(&Msg::Start(st.clone()));
         }
@@ -280,6 +283,7 @@ impl Game {
     /// Heros de la partie (dessin, noms) et regles de l'hote : partie en ligne ou son replay.
     pub(super) fn coop_setup(&mut self, ctx: &Ctx, start: &coop::Start) {
         self.others_vis = start.heroes.iter().map(|h| self.ally_vis(&ctx.atlas, &h.character, &h.skin)).collect();
+        self.coop_auras = start.heroes.iter().map(|h| crate::aura::find(&h.aura)).collect();
         self.coop_names = start.heroes.iter().map(|h| h.name.clone()).collect();
         self.coop_chars = start.heroes.iter().map(|h| h.character.as_str()).collect::<Vec<_>>().join(",");
         // banque : difficulte et Sceaux de l'hote pour tous
@@ -578,9 +582,18 @@ impl Game {
             prm = prm.color(if p.gone { [0.4, 0.4, 0.45, 0.5] } else { [1.0, 0.6, 0.6, 0.9] });
         }
         let rt = self.world.time;
+        let aura = self.coop_auras.get(p.slot as usize).copied().flatten().filter(|_| p.alive);
+        let dash = p.dashing().then_some(p.dash_dir);
+        let halo = |list: &mut DrawList, front| {
+            if let Some(a) = aura {
+                crate::aura::draw_hero(list, Space::World, &self.vis.white, f, pos, flip, a, rt, dash, 1.0, front);
+            }
+        };
+        halo(list, false);
         crate::powers::draw(list, atlas, &self.vis, p, pos, rt, false);
         list.frame(f, pos, &prm);
         crate::powers::draw(list, atlas, &self.vis, p, pos, rt, true);
+        halo(list, true);
         if let Some(sw) = p.swing {
             self.draw_swing(list, atlas, cv, &sw, pos - Vec2::new(0.0, 9.0), alpha);
         }

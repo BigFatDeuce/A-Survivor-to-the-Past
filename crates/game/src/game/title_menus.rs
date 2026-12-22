@@ -89,7 +89,20 @@ impl Game {
         let next = 'cs: {
             if !self.char_lock {
                 let n = chars::visible(&self.content, &self.lang, page, &self.char_query).len();
-                match hub::search_nav(nav, chars::grid_layout(view, n, self.char_top).back, &mut sel, n) {
+                let l = chars::grid_layout(view, n, self.char_top);
+                match crate::aura::nav(nav, l.aura, &mut sel, n) {
+                    Some(hub::Search::Open) => {
+                        self.sfx(ctx, "dialog_open");
+                        break 'cs self.open_auras(ctx, page);
+                    }
+                    Some(hub::Search::Moved) => {
+                        self.sfx(ctx, "cursor");
+                        break 'cs State::CharSelect { page, sel };
+                    }
+                    Some(hub::Search::Stay) => break 'cs State::CharSelect { page, sel },
+                    None => {}
+                }
+                match hub::search_nav(nav, l.search, &mut sel, n) {
                     Some(hub::Search::Open) => {
                         self.sfx(ctx, "confirm");
                         break 'cs State::NameEntry { purpose: NamePurpose::Search(SearchIn::Chars { page, sel }), text: String::new(), sel: 0 };
@@ -265,6 +278,53 @@ impl Game {
         next
     }
 
+    /// Menu des auras ; tous les stages gagnes : la surprise de Gay Link d'abord, une seule fois.
+    fn open_auras(&mut self, ctx: &mut Ctx, page: usize) -> State {
+        let party = crate::aura::party_due(&self.profile, &self.stage_ids).then_some(0.0);
+        if party.is_some() {
+            self.profile.aura_party = true;
+            ctx.audio.duck_music(0.25, 0.3);
+        }
+        self.profile.auras_seen = crate::aura::owned(&self.profile, &self.stage_ids);
+        self.profile.save(&ctx.root);
+        State::Auras { page, sel: crate::aura::find(&self.profile.aura).map_or(0, |k| k + 1), party }
+    }
+
+    /// Choix de l'aura (`party` : la surprise joue).
+    pub(super) fn update_auras(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, page: usize, mut sel: usize, party: Option<f32>) -> State {
+        use crate::aura;
+        if let Some(t) = party {
+            for (s, g, r) in aura::party_sounds(t, t + dt) {
+                self.sfx_p(ctx, s, g, r);
+            }
+            if t > aura::PARTY_READY && (nav.confirm || nav.click || nav.back) {
+                self.sfx(ctx, "confirm");
+                ctx.audio.duck_music(1.0, 0.6);
+                return State::Auras { page, sel, party: None };
+            }
+            return State::Auras { page, sel, party: Some(t + dt) };
+        }
+        let n = aura::count(&self.profile);
+        let (pick, moved) = aura::input(nav, ctx.view, n, &mut sel);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        if nav.back || pick.is_some_and(|k| k >= n) {
+            self.sfx(ctx, "dialog_close");
+            return State::CharSelect { page, sel: hub::AURA_ROW };
+        }
+        match pick.map(|k| k.checked_sub(1)) {
+            Some(Some(k)) if !aura::open(k, &self.profile, &self.stage_ids) => self.sfx(ctx, "error"),
+            Some(k) => {
+                self.profile.aura = k.map(|k| aura::id(k).to_string()).unwrap_or_default();
+                self.profile.save(&ctx.root);
+                self.sfx(ctx, if k.is_some() { "equip" } else { "confirm" });
+            }
+            None => {}
+        }
+        State::Auras { page, sel, party: None }
+    }
+
     /// Achat d'une couleur : question « Tu la prends ? ».
     pub(super) fn update_skin_buy(&mut self, ctx: &mut Ctx, nav: &NavIn, page: usize, sel: usize, skin: usize, mut ans: usize) -> State {
         let ids = chars::visible(&self.content, &self.lang, page, &self.char_query);
@@ -303,6 +363,16 @@ impl Game {
     pub(super) fn update_stage_select(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize) -> State {
         let view = ctx.view;
         let n = self.stage_ids.len();
+        // premiere visite apres la Pyramide : les rideaux s'ouvrent ; ensuite ils sont deja leves
+        let open = self.stage_ids.get(stages::LAST).is_some_and(|s| self.profile.won(s));
+        if open && self.curtains_at.is_none() {
+            let seen = std::mem::replace(&mut self.profile.curtains, true);
+            self.curtains_at = Some(ctx.real_time - if seen { 60.0 } else { 0.0 });
+            if !seen {
+                self.sfx(ctx, "fortune_secret");
+                self.profile.save(&ctx.root);
+            }
+        }
         let (pick, moved) = stages::input_select(nav, view, n, &mut sel);
         if moved {
             self.sfx(ctx, "cursor");

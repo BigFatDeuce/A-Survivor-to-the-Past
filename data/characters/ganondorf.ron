@@ -10,7 +10,7 @@
     weapon: "sword",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.05), (Armor, 1.0), (MaxHp, 5.0), (MoveSpeed, -0.15), (DashCooldown, 0.3)],
+    stats: [(Might, 0.1), (Armor, 1.0), (MaxHp, 5.0), (MoveSpeed, -0.1), (DashCooldown, 0.3), (Cooldown, 0.04)],
     order: 99,
     unlock: Some(AllOthers),
     // 0.6.5 : sprite du Randomizer (Ganondorf), couleurs de ses palettes : gen_zspr_chars.py

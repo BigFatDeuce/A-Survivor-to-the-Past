@@ -26,8 +26,8 @@ impl Game {
         let lang_names = LANGS.iter().map(|c| Lang::name_of(&ctx.root, c)).collect();
         let ch = content.characters.get(&opts.character).unwrap_or_else(|| panic!("personnage {}", opts.character));
         let map = content.maps.get(&opts.map).unwrap_or_else(|| panic!("carte {}", opts.map));
-        let vis = Vis::new(&ctx.atlas, &content, ch, map);
         let world = Self::make_world(&content, &opts);
+        let vis = Vis::new(&ctx.atlas, &content, ch, map);
         let mut g = Game {
             debug: opts.bench.is_some(),
             opts,
@@ -142,6 +142,13 @@ impl Game {
             cloud_retry: 0.0,
             cloud_sent: None,
             last_score: None,
+            run_marks: Vec::new(),
+            rush_end: None,
+            daily_run: None,
+            world_rec: None,
+            curtains_up: false,
+            last_aura: None,
+            curtains_at: None,
             last_parts: None,
             slots: Vec::new(),
             publishing: None,
@@ -164,6 +171,7 @@ impl Game {
             coop_rerolls: 0,
             others_vis: Vec::new(),
             coop_names: Vec::new(),
+            coop_auras: Vec::new(),
             coop_chars: String::new(),
             proj_ends: Vec::new(),
             char_top: 0,
@@ -215,6 +223,7 @@ impl Game {
         chars::apply_skins(&mut g.content, &skins, &g.meta);
         let map = g.opts.map.clone();
         g.set_map(ctx, &map);
+        g.step_vis(ctx);
         g.hud.relics = g.relic_icons(&ctx.atlas);
         if g.opts.give.iter().any(|i| i == "relics") {
             // captures : trois reliques dans le HUD, sans toucher au profil
@@ -291,6 +300,38 @@ impl Game {
             Some("title_options") => State::Options { sel: 1, from_title: true },
             Some("gameover") => State::Dead { t: 1.0, sel: 0 },
             Some("stages") => State::StageSelect { sel: 0 },
+            // captures : stages_<k> (stages caches fermes), stages_open_<k> (leves), stages_lift_<k> (ils se levent)
+            Some(m) if m.starts_with("stages_") => {
+                let k = m.rsplit('_').next().and_then(|k| k.parse().ok()).unwrap_or(0);
+                if !m.starts_with("stages_open") && !m.starts_with("stages_lift") {
+                    g.profile.stages.remove(&g.stage_ids[stages::LAST]);
+                } else {
+                    g.profile.stages.entry(g.stage_ids[stages::LAST].clone()).or_default().wins = 1;
+                    g.profile.curtains = m.starts_with("stages_open");
+                }
+                State::StageSelect { sel: k }
+            }
+            // captures : auras (debut), auras_<k> (tout gagne, curseur sur k, portee), auras_party (la surprise)
+            Some("auras") => {
+                for s in g.stage_ids.iter().take(4) {
+                    g.profile.stages.entry(s.clone()).or_default().wins = 1;
+                }
+                for s in g.stage_ids.iter().skip(4) {
+                    g.profile.stages.remove(s);
+                }
+                g.profile.aura = "red".into();
+                State::Auras { page: 0, sel: 3, party: None }
+            }
+            Some(m) if m.starts_with("auras_") => {
+                for s in &g.stage_ids {
+                    g.profile.stages.entry(s.clone()).or_default().wins = 1;
+                }
+                let k = m[6..].parse().ok();
+                g.profile.aura_party = true;
+                g.profile.aura = k.and_then(|k: usize| k.checked_sub(1)).map(|k| crate::aura::id(k).to_string()).unwrap_or_default();
+                State::Auras { page: 0, sel: k.unwrap_or(0), party: k.is_none().then_some(0.0) }
+            }
+            Some("ganon_wtf") => State::GanonDeath { t: 0.0, pos: g.world.player.pos + Vec2::new(0.0, -40.0) },
             Some("chars") => g.char_select(),
             // 1.4.0 : page des personnages recherches, avec l'affiche (captures)
             Some("chars_wanted") => State::CharSelect { page: chars::WANTED_PAGE, sel: 0 },
@@ -304,6 +345,16 @@ impl Game {
             Some(m) if m.starts_with("capture_") => {
                 g.caught = Some(m["capture_".len()..].to_string());
                 State::Victory { t: -chars::CAPTURE_LEN, sel: 0 }
+            }
+            // Boss Rush : rush_end (sans record), rush_record
+            Some(m @ ("rush_end" | "rush_record")) => {
+                let end = crate::rush::score(1267.46);
+                let before = match m {
+                    "rush_end" => crate::rush::score(1251.0),
+                    _ => crate::rush::score(1302.5),
+                };
+                g.rush_end = Some(crate::rush::End { score: end, before: Some(before), marks: (0..12).map(|k| 104.0 + 105.7 * k as f32).collect() });
+                State::Victory { t: 0.0, sel: 0 }
             }
             Some("victory") => {
                 g.world.final_at = Some((570.0, 0));
@@ -410,6 +461,18 @@ impl Game {
                 State::Fairy { talk, page, t: 30.0, ask: None }
             }
             // Magikarp offert ou achete (captures)
+            // record du monde : worldrec, worldrec_wtf, worldrec_rush
+            Some(m) if m.starts_with("worldrec") => {
+                let map = match m {
+                    "worldrec_wtf" => stages::WTF,
+                    "worldrec_rush" => stages::RUSH,
+                    _ => "lost_woods",
+                };
+                let score = if map == stages::RUSH { crate::rush::score(1267.46) } else { 3_749_288 };
+                g.world_rec = Some(g.world_record(map, score, "Ravio".into(), m.ends_with("daily")));
+                g.after_talk = Some(State::Title { sel: 0 });
+                State::WorldRec { t: 0.0 }
+            }
             Some("carp") => State::Carp { t: 0.0, shop: None },
             Some("carp_shop") => State::Carp { t: 0.0, shop: Some(0) },
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
@@ -607,7 +670,8 @@ impl Game {
                 g.build_view = Some((
                     crate::buildview::BuildView {
                         name: shop::titled_name(4, "Ravio"),
-                        score: 3_749_288,
+                        score: "3 749 288".into(),
+                        points: 3_749_288,
                         character: "skull_kid".into(),
                         detail: "Skull Kid - 9:07 - Héros".into(),
                         seals: crate::buildview::seals_text(&g.lang, Some(&seals)),

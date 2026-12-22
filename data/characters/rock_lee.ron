@@ -11,7 +11,7 @@
     weapon: "roc_feather",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(MoveSpeed, 0.15), (DashCooldown, -0.25), (Area, -0.2)],
+    stats: [(MoveSpeed, 0.2), (DashCooldown, -0.25), (Area, -0.2)],
     order: 31,
     group: "screen",
     unlock: Some(Shop(3000)),

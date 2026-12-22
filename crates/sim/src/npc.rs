@@ -51,7 +51,7 @@ impl World {
     }
 
     pub(crate) fn update_npcs(&mut self) {
-        if self.witch_at.is_some_and(|t| self.time >= t) && self.player.alive {
+        if self.witch_at.is_some_and(|t| self.time >= t) && self.player.alive && self.boss_uid.is_none() {
             self.witch_at = None;
             let at = self.player.pos + self.rng.dir() * self.rng.range(70.0, 100.0);
             self.add_npc(NpcKind::Witch, at);

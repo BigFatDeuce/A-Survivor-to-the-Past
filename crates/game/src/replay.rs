@@ -15,8 +15,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub const FORMAT: u32 = 1;
 /// Pas entre deux empreintes.
 pub const SUM_EVERY: u64 = 120;
-/// Taille maximale d'un replay envoye (le serveur refuse au-dela).
-pub const MAX_BYTES: usize = 400_000;
+/// Taille maximale d'un replay envoye (le serveur refuse au-dela) ; Boss Rush : partie deux a trois fois plus longue.
+pub fn max_bytes(map: &str) -> usize {
+    if map == crate::stages::RUSH { 1_000_000 } else { 400_000 }
+}
 /// Vitesses du lecteur.
 pub const SPEEDS: [f32; 6] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0];
 pub const SPEED_1: usize = 2;
@@ -99,6 +101,9 @@ pub struct Replay {
     /// Couleur du personnage (indice dans ses couleurs).
     #[serde(default)]
     pub skin: Option<usize>,
+    /// 1.5.0 : aura portee (visuelle).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub aura: String,
     pub mods: Option<RunMods>,
     pub locked: Vec<u16>,
     pub view: [f32; 2],

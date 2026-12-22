@@ -225,7 +225,20 @@ function scoreParts(s) {
   };
 }
 
+/// 1.5.0 : Boss Rush : pas de score, un temps (mort de Ganon) : points = une heure moins le temps, en centiemes de
+/// seconde (crates/game/src/rush.rs, meme calcul). Seules les victoires comptent, regles fixes (Normal, sans Sceau).
+const RUSH = "boss_rush";
+const RUSH_TOP = 360000;
+/// Douze boss, le premier a 90 s, les autres 78 s au plus tot apres le precedent (data/maps/boss_rush.ron).
+const RUSH_MIN = 90 + 11 * 78;
+
+function rushOk(s) {
+  return s.won && s.bosses >= 12 && s.time >= RUSH_MIN && s.time < RUSH_TOP / 100 && s.difficulty === 1 && s.mult === 1 &&
+    s.bk === undefined && !(s.seals || []).length;
+}
+
 function expectedScore(s) {
+  if (s.map === RUSH) return Math.max(1, RUSH_TOP - Math.round(s.time * 100));
   const p = scoreParts(s);
   const base = p.flat
     ? p.kills + Math.floor(((p.time + p.bosses + p.won) * (100 + p.fast)) / 100)
@@ -235,7 +248,7 @@ function expectedScore(s) {
 
 /// Detail du score garde en base (JSON).
 export function partsOf(s) {
-  return JSON.stringify(scoreParts(s));
+  return s.map === RUSH ? null : JSON.stringify(scoreParts(s));
 }
 
 /// Poids de vie (0.9) obligatoire apres cette version : avant, les parties n'en avaient pas.
@@ -318,7 +331,9 @@ export function buildOf(b) {
 }
 
 // pas exportees : le Worker refuse au demarrage un export du module principal qui n'est pas un gestionnaire
-const REPLAY_MAX = 400000;
+/// Taille maximale : 400 000 pour une partie de dix minutes ; Boss Rush, plus long (1.5.0) : 1 000 000.
+const REPLAY_MAX = 1000000;
+const REPLAY_RUN = 400000;
 const REPLAY_ID_RE = /^[0-9a-f]{16}$/;
 /// 1.2.1 : replay d'une partie (texte JSON du jeu, commandes compressees), du meme stage, personnage
 /// et version que la partie ; 1.4.1 : coop aussi (personnages de l'equipe, dans l'ordre des heros).
@@ -326,7 +341,7 @@ const REPLAY_ID_RE = /^[0-9a-f]{16}$/;
 export function replayOf(s) {
   const r = s?.replay;
   if (r === undefined) return typeof s?.version === "string" && VERSION_RE.test(s.version) && cmpVersion(s.version, "1.4.1") >= 0 ? null : "";
-  if (typeof r !== "string" || r.length > REPLAY_MAX) return null;
+  if (typeof r !== "string" || r.length > (s.map === RUSH ? REPLAY_MAX : REPLAY_RUN)) return null;
   try {
     const v = JSON.parse(r);
     const ok = v && typeof v === "object" && Number.isInteger(v.format) && typeof v.input_z === "string" && Array.isArray(v.acts);
@@ -406,7 +421,7 @@ function check(s, env) {
   if (s.title !== undefined && (!int(s.title) || s.title < 0 || s.title > 8)) return "bad_request";
   if (s.kw !== undefined && !num(s.kw)) return "bad_request";
   if (s.falls !== undefined && (!int(s.falls) || s.falls < 0 || s.falls > 99)) return "bad_request";
-  if (s.kw === undefined && cmpVersion(s.version, KW_AFTER) > 0) return "bad_request";
+  if (s.kw === undefined && s.map !== RUSH && cmpVersion(s.version, KW_AFTER) > 0) return "bad_request";
   // 1.1.4 : boss final (bk, bt, fast) : les trois ensemble ; bonus de 50 % a 6 %, de 4 en 4, ou 0 ;
   // 1.2.3 : de 100 % a 12 %, de 8 en 8
   const bossKeys = [s.bk, s.bt, s.fast].filter((v) => v !== undefined).length;
@@ -420,9 +435,11 @@ function check(s, env) {
   // boss final apparu (FINAL_AT, depuis data/maps par make_site.py) : ses champs sont obligatoires,
   // et le score s'arrete a son apparition
   const finalAt = Number(env.FINAL_AT) || 0;
-  if (finalAt > 0 && s.time > finalAt + 1 && bossKeys !== 3) return "implausible";
+  const rush = s.map === RUSH;
+  if (rush && !rushOk(s)) return "implausible";
+  if (finalAt > 0 && !rush && s.time > finalAt + 1 && bossKeys !== 3) return "implausible";
   if (finalAt > 0 && bossKeys === 3 && s.bt > finalAt + 1) return "implausible";
-  if (s.time < 1 || s.time > MAX_TIME) return "implausible";
+  if (s.time < 1 || s.time > (rush ? RUSH_TOP / 100 : MAX_TIME)) return "implausible";
   if (s.kills < 0 || s.kills > s.time * MAX_KILL_RATE * players) return "implausible";
   if (s.level < 1 || s.level > 5 + s.time / 2) return "implausible";
   if (s.bosses < 0 || s.bosses > 20 || s.bosses > 1 + s.time / 60) return "implausible";
@@ -713,6 +730,12 @@ async function submit(request, env) {
       .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh,
         s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s)),
   );
+  // 1.5.0 : record du monde ? (`record` : le jeu joue alors sa scene) La partie elle-meme attend sa verification
+  const top = await db
+    .prepare(`SELECT score FROM scores WHERE map = ?1 AND players = ?2 AND COALESCE(verified, 1) = 1 ORDER BY score DESC LIMIT 1`)
+    .bind(s.map, players)
+    .first();
+  const record = !top || s.score > top.score;
   if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
   const best = await db
@@ -721,7 +744,7 @@ async function submit(request, env) {
     .first();
   const rank = best ? await rankOf(db, s.map, players, best) : 1;
   await dropBoard(s.map, players);
-  return json({ ok: true, rank, key: key && !s.key ? key : undefined });
+  return json({ ok: true, rank, record, key: key && !s.key ? key : undefined });
 }
 
 /// Nom valable pour les classements ? (memes regles que les parties envoyees)

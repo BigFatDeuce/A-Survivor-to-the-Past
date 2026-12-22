@@ -11,7 +11,7 @@
     weapon: "bombs",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.05), (Area, 0.05), (Armor, 2.0), (Cooldown, 0.08), (MoveSpeed, -0.1)],
+    stats: [(Might, 0.1), (Area, 0.05), (Armor, 1.0), (Cooldown, 0.09), (MoveSpeed, -0.1)],
     order: 2,
     unlock: Some(Kills(3000)),
 )

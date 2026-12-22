@@ -344,25 +344,25 @@ pub fn desc_variants(lang: &Lang, def: &CharacterDef) -> [String; 4] {
 
 /// `goods` forces au plus ; sans force ni defaut retenus, l'accroche seule.
 fn auto_desc_with(lang: &Lang, def: &CharacterDef, goods: usize, keep_bad: bool) -> String {
-    // (cle, poids comparable entre statistiques) : poids positif = avantage
+    // (cle, points de research/tools/char_dna.py) : positif = avantage
     let mut traits: Vec<(&str, f32)> = def
         .stats
         .iter()
         .map(|&(s, v)| match s {
-            Stat::Might => ("might", v),
-            Stat::Area => ("area", v),
-            Stat::Cooldown => ("cooldown", -v),
-            Stat::Amount => ("amount", v * 0.2),
-            Stat::Duration => ("duration", v),
-            Stat::Speed => ("speed", v),
-            Stat::MoveSpeed => ("move_speed", v),
-            Stat::MaxHp => ("max_hp", v / 10.0 * 0.15),
-            Stat::Armor => ("armor", v * 0.15),
-            Stat::Magnet => ("magnet", v),
-            Stat::DashCooldown => ("dash_cd", -v),
-            Stat::Regen => ("regen", v),
+            Stat::Might => ("might", v * 6.0),
+            Stat::Area => ("area", v * 6.5),
+            Stat::Cooldown => ("cooldown", -v * 8.0),
+            Stat::Amount => ("amount", v * 1.9),
+            Stat::Duration => ("duration", v * 2.5),
+            Stat::Speed => ("speed", v * 1.2),
+            Stat::MoveSpeed => ("move_speed", v * 4.5),
+            Stat::MaxHp => ("max_hp", v * 0.085),
+            Stat::Armor => ("armor", v * 0.2),
+            Stat::Magnet => ("magnet", v * 1.2),
+            Stat::DashCooldown => ("dash_cd", -v * 1.5),
+            Stat::Regen => ("regen", v * 2.0),
             Stat::Luck => ("luck", v),
-            Stat::Growth => ("growth", v),
+            Stat::Growth => ("growth", v * 5.0),
         })
         .collect();
     let hearts = (def.max_hp / 10.0).round();
@@ -448,7 +448,10 @@ pub struct GridLayout {
     /// Cases visibles : la case `k` est le personnage `first + k`.
     pub cells: Vec<(Vec2, Vec2)>,
     pub first: usize,
+    /// Rangee du bas : Aura, Retour au centre, Rechercher (Aura et Rechercher de meme largeur).
     pub back: (Vec2, Vec2),
+    pub aura: (Vec2, Vec2),
+    pub search: (Vec2, Vec2),
     pub tabs: (Vec2, Vec2),
     pub panel: (Vec2, Vec2),
     pub cols: usize,
@@ -523,14 +526,17 @@ pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
         })
         .collect();
     let by = GRID_TOP + fit as f32 * (cell.y + gap) + 6.0;
-    let bw = used.clamp(100.0, 160.0).min(gw - crate::hub::SEARCH_W - 6.0);
-    // a droite : le bouton Rechercher (hub::search_button)
-    let back = (Vec2::new((m + (gw - bw - crate::hub::SEARCH_W - 6.0) * 0.5).round(), by), Vec2::new(bw, 20.0));
+    // Aura, Retour, Rechercher : Retour au centre de la grille
+    let side = ((gw - 12.0 - 52.0) * 0.5).floor().min(96.0);
+    let bw = (gw - 12.0 - 2.0 * side).min(120.0);
+    let bx = (m + (gw - bw) * 0.5).round();
+    let back = (Vec2::new(bx, by), Vec2::new(bw, 20.0));
+    let (aura, search) = ((Vec2::new(bx - 6.0 - side, by), Vec2::new(side, 20.0)), (Vec2::new(bx + bw + 6.0, by), Vec2::new(side, 20.0)));
     // toute la rangee des onglets (recherche : une seule barre)
     let tabs = (Vec2::new(m, TABS_Y), Vec2::new(view.x - 2.0 * m, TABS_H));
     let px = m + gw + 10.0;
     let panel = (Vec2::new(px, GRID_TOP - 6.0), Vec2::new(view.x - px - m, view.y - GRID_TOP - 4.0));
-    GridLayout { cells, first, back, tabs, panel, cols, fit, scale }
+    GridLayout { cells, first, back, aura, search, tabs, panel, cols, fit, scale }
 }
 
 /// Premiere ligne visible : celle d'avant, decalee juste assez pour montrer le personnage choisi
@@ -804,6 +810,7 @@ pub fn draw_select(
     browse: Option<usize>,
     query: &str,
     keys: Option<(String, String)>,
+    new_aura: bool,
 ) {
     let ids = &visible(content, lang, page, query);
     let view = ctx.view;
@@ -894,7 +901,8 @@ pub fn draw_select(
     list.probe_panel(bp, bs, "retour");
     let ty = crate::hud::mid_y(main, bp.y, bs.y, 1.0);
     text(list, main, lang.get("ui.back"), Vec2::new(bp.x + bs.x * 0.5, ty), 1.0, if on { GOLD } else { SOFT }, Align::Center);
-    crate::hub::draw_search(list, ctx, lang.get("ui.search"), l.back, sel == crate::hub::SEARCH_ROW);
+    crate::hub::draw_search(list, ctx, lang.get("ui.search"), l.search, sel == crate::hub::SEARCH_ROW);
+    crate::aura::draw_button(list, ctx, lang, l.aura, sel == crate::hub::AURA_ROW, new_aura);
     if page == WANTED_PAGE && query.is_empty() {
         // la page ne remplit jamais l'ecran : la regle s'affiche sous les boutons
         let (x0, x1) = (12.0, l.panel.0.x - 12.0);

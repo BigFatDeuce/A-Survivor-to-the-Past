@@ -104,10 +104,12 @@ impl World {
     pub(crate) fn update_cave(&mut self) {
         let r = &self.content.rules.cave;
         let (open, close, hp) = (r.open, r.close, r.hp);
+        // Boss Rush : a la 4e etape
+        let now = self.clock(open, |k| k == 3);
         match self.cave.as_mut() {
-            None if self.mods.cave && !self.cave_done && self.time >= open => {
+            None if self.mods.cave && !self.cave_done && now >= open => {
                 self.cave_done = true;
-                if self.time < close && self.player.alive {
+                if now < close && self.player.alive {
                     let at = self.player.pos + self.rng.dir() * self.rng.range(90.0, 130.0);
                     let pos = crate::props::resolve(&self.map.props, self.prop_seed, at, 22.0, Vec2::ZERO, 1.0);
                     self.cave = Some(Cave { pos, step: CaveStep::Open, t: 0.0, hero: DOOR, prev: DOOR, face: FACE_UP, walk_t: 0.0, moving: false, gift: None });
@@ -117,7 +119,7 @@ impl World {
             Some(c) if c.step == CaveStep::Open => {
                 c.t += DT;
                 let pos = c.pos;
-                if self.time >= close {
+                if now >= close {
                     self.cave = None;
                     self.events.push(Event::CaveClosed { pos });
                     if let Some(k) = self.chomp_kind {

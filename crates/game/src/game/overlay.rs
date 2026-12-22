@@ -267,9 +267,9 @@ impl Game {
             State::GanonDeath { t, pos } => {
                 let cam = self.cam.unwrap_or(self.world.player.pos);
                 let at = self.to_ui(*pos - Vec2::new(0.0, 16.0), cam, ctx.view);
-                ending::draw_death(list, ctx, lang, &self.vis.white, at, *t);
+                ending::draw_death(list, ctx, lang, &self.vis.white, at, *t, self.world.map.cast);
             }
-            State::Credits { .. } | State::Offering { .. } | State::Carp { .. } => {}
+            State::Credits { .. } | State::Offering { .. } | State::Carp { .. } | State::WorldRec { .. } => {}
             State::Arrival { t } => {
                 let cam = self.cam.unwrap_or(self.world.player.pos);
                 let at = self.to_ui(self.world.player.pos, cam, ctx.view);
@@ -356,8 +356,14 @@ impl Game {
             State::Victory { t, sel } => {
                 let items = stages::victory_items(self.next_stage().is_some());
                 let mut notes = Vec::new();
+                if self.curtains_up {
+                    notes.push(lang.get("ui.curtains").to_string());
+                }
                 if let Some(id) = &self.last_unlocked {
                     notes.push(lang.get("ui.new_stage").replace("{s}", &crate::hud::hl_new(&stages::stage_name(lang, id))));
+                }
+                if let Some(k) = self.last_aura {
+                    notes.push(lang.get("ui.new_aura").replace("{s}", &crate::hud::hl_new(&crate::aura::name(lang, k))));
                 }
                 // une ligne par sorte de deblocage : la liste reste courte meme apres une grosse partie
                 let relics: Vec<String> = self.last_relics.iter().map(|id| crate::hud::hl(lang.get(&format!("relic.{id}.name")))).collect();
@@ -373,9 +379,15 @@ impl Game {
                     let key = if new_chars.len() > 1 { "ui.new_characters" } else { "ui.new_character" };
                     notes.push(lang.get(key).replace("{s}", &new_chars.join(", ")));
                 }
+                if let Some(e) = &self.rush_end {
+                    let bosses: Vec<_> = self.content.maps[stages::RUSH].rush.iter().map(|s| self.boss_parts(&ctx.atlas, &s.boss.enemy)).collect();
+                    crate::rush::draw(list, ctx, lang, e, &bosses, *t, *sel, &items, &notes);
+                    return;
+                }
                 stages::draw_victory(list, ctx, &self.world, lang, *t, *sel, &items, self.last_banked, self.last_score, self.last_parts.as_ref(), &notes);
             }
             State::CharSelect { .. }
+            | State::Auras { .. }
             | State::SkinBuy { .. }
             | State::StageSelect { .. }
             | State::Shop { .. }
@@ -486,6 +498,11 @@ impl Game {
             offering::draw(list, ctx, &self.lang, &self.vis.white, &name, &title, tier, t, before, price);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
+        if let (State::WorldRec { t }, Some(r)) = (&self.state, &self.world_rec) {
+            let hero = self.content.characters.get(&self.opts.character).and_then(|d| ctx.atlas.find(&d.sprite, "walk_down"));
+            crate::worldrec::draw(list, ctx, &self.lang, r, hero, *t);
+            return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
+        }
         if let State::Carp { t, shop } = self.state {
             let price = chars::for_sale(&self.content, true).into_iter().find(|c| c.0 == crate::carp::ID).map_or(0, |c| c.1);
             let stats = self.content.characters.get(crate::carp::ID).map(|d| chars::stats_line(&self.lang, d)).unwrap_or_default();
@@ -504,7 +521,7 @@ impl Game {
             }
             self.title_vis.intro = self.title_since.map_or(title::DONE, |s| (ctx.real_time - s) as f32);
             // dernier stage (Ganon) gagne par ce joueur : les sept cristaux tournent autour
-            let last = self.stage_ids.last().and_then(|id| self.profile.stages.get(id));
+            let last = self.stage_ids.get(stages::LAST).and_then(|id| self.profile.stages.get(id));
             let champion = last.is_some_and(|r| r.wins > 0) || self.opts.menu.as_deref() == Some("champion");
             self.champion_since = champion.then(|| self.champion_since.unwrap_or(ctx.real_time));
             self.title_vis.champion = self.champion_since.map(|s| (ctx.real_time - s) as f32);
@@ -571,7 +588,7 @@ impl Game {
                         })
                         .collect();
                     let toast = if self.hub_toast.1 > 0.0 { self.hub_toast.0.as_str() } else { "" };
-                    players::draw(list, ctx, &self.lang, &views, self.profile.slot, *sel, *armed, self.stage_ids.len(), toast, self.menu_t);
+                    players::draw(list, ctx, &self.lang, &views, self.profile.slot, *sel, *armed, stages::LAST + 1, toast, self.menu_t);
                 }
                 State::Gallery { .. } => {
                     if let Some(room) = &self.gallery {
@@ -651,7 +668,15 @@ impl Game {
                         browse,
                         &self.char_query,
                         self.tab_keys(ctx),
+                        crate::aura::news(&self.profile, &self.stage_ids),
                     );
+                }
+                State::Auras { party: Some(t), .. } => crate::aura::draw_party(list, ctx, &self.lang, *t),
+                State::Auras { sel, .. } => {
+                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    let hero = self.ally_vis(&ctx.atlas, "link", "");
+                    let shadow = *ctx.atlas.frame(self.vis.shadow, 0.0);
+                    crate::aura::draw(list, ctx, &self.lang, &self.profile, &self.stage_ids, &hero, &shadow, *sel, self.menu_t);
                 }
                 State::SkinBuy { page, sel, skin, ans } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
@@ -667,6 +692,7 @@ impl Game {
                         Some(*skin),
                         &self.char_query,
                         self.tab_keys(ctx),
+                        crate::aura::news(&self.profile, &self.stage_ids),
                     );
                     let ids = chars::visible(&self.content, &self.lang, *page, &self.char_query);
                     let q = fairy_tip::question(ctx, &self.skin_question(&ids[*sel], *skin));
@@ -675,7 +701,7 @@ impl Game {
                 State::StageSelect { sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
                     let bosses = self.world_bosses(&ctx.atlas);
-                    stages::draw_select(list, ctx, &self.lang, &self.content, &self.profile, &self.stage_ids, &bosses, *sel, self.menu_t);
+                    stages::draw_select(list, ctx, &self.lang, &self.content, &self.profile, &self.stage_ids, &bosses, *sel, self.menu_t, self.curtains_at.map_or(0.0, |s| (ctx.real_time - s) as f32));
                 }
                 _ => {
                     // options ouvertes depuis le titre : le decor reste visible dessous
@@ -723,7 +749,7 @@ impl Game {
             let hero = self.to_ui(self.world.player.pos, cam_shaken, ctx.view);
             crate::cave::draw(list, ctx, &self.vis, &self.lang, c, alpha, hero);
         }
-        let mult = self.coop_rules.map_or_else(|| self.meta.bank_mult(self.rules()), |r| r.bank);
+        let mult = self.coop_rules.map_or_else(|| self.meta.bank_mult(&self.rules()), |r| r.bank);
         // quitte ou double : le compteur garde l'ancienne banque jusqu'au resultat (surprise)
         let shown = match self.state {
             State::Fortune { phase: crate::fortune::Phase::Double { win }, t, .. } if t < crate::fortune::DOUBLE_GAZE => self.run_bank_mult / if win { 2.0 } else { 0.5 },

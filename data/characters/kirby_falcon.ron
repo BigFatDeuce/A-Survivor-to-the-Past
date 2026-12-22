@@ -12,7 +12,7 @@
     weapon: "din_fire",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.15), (MoveSpeed, -0.15), (MaxHp, -5.0)],
+    stats: [(Might, 0.2), (MoveSpeed, -0.15), (MaxHp, -5.0)],
     order: 37,
     group: "nintendo",
     unlock: Some(Slain("flail_knight")),

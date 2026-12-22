@@ -302,6 +302,13 @@ impl View<'_> {
     }
 }
 
+use crate::rush::points;
+
+/// Stage encore derriere son rideau pour ce joueur (choix du stage).
+fn hidden(p: &crate::profile::Profile, id: &str) -> bool {
+    [crate::stages::WTF, crate::stages::RUSH].contains(&id) && !p.won("pyramid")
+}
+
 /// 1.4.1 : onglet Monde ferme : une carte par stage (`ids`, `bosses` : boss final de chacun), ses 3 premiers.
 pub fn world_cards(v: &View, ids: &[String], bosses: &[Vec<(AnimId, engine::Vec2)>], tops: &Status<crate::online::Tops>) -> Vec<crate::worldboard::Card> {
     let l = v.lang;
@@ -315,7 +322,7 @@ pub fn world_cards(v: &View, ids: &[String], bosses: &[Vec<(AnimId, engine::Vec2
                             .map(|e| crate::worldboard::Place {
                                 rank: e.rank,
                                 name: team_label(&e.name),
-                                score: fmt_score(e.score),
+                                score: points(id, e.score),
                                 icon: None,
                                 won: true,
                                 me: is_me(&v.profile.name, &e.name),
@@ -329,6 +336,10 @@ pub fn world_cards(v: &View, ids: &[String], bosses: &[Vec<(AnimId, engine::Vec2
                 Status::Failed(_) => (Vec::new(), Some(l.get("ui.offline_card").to_string())),
                 _ => (Vec::new(), Some(l.get("ui.loading").to_string())),
             };
+            // stage cache derriere son rideau : ni nom ni image
+            if hidden(v.profile, id) {
+                return crate::worldboard::Card { name: "? ? ?".into(), boss: Vec::new(), top: Vec::new(), note: Some(l.get("ui.locked").to_string()) };
+            }
             crate::worldboard::Card { name: stage_name(l, id), boss: bosses.get(k).cloned().unwrap_or_default(), top, note }
         })
         .collect()
@@ -353,7 +364,7 @@ pub fn world_places(v: &View) -> (Vec<crate::worldboard::Place>, Option<String>)
                         key,
                         rank: e.rank,
                         name: crate::shop::titled_name(e.title, &team_label(&e.name)),
-                        score: fmt_score(e.score),
+                        score: points(v.stage, e.score),
                         icon: v.char_icon(&e.character),
                         won: e.won,
                         me: is_me(&v.profile.name, &e.name),
@@ -384,7 +395,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     }
     rows.push(Row {
         label: l.get("ui.stage").to_string(),
-        value: format!("◀ {} ▶", if v.stage == DAILY_STAGE { l.get("ui.daily").to_string() } else { stage_name(l, v.stage) }),
+        value: format!("◀ {} ▶", if v.stage == DAILY_STAGE { l.get("ui.daily").to_string() } else if hidden(v.profile, v.stage) { "? ? ?".into() } else { stage_name(l, v.stage) }),
         value_color: Some(GOLD),
         ..Default::default()
     });
@@ -428,7 +439,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
             for (k, r) in list.iter().enumerate() {
                 rows.push(Row {
                     icon: v.char_icon(&r.character),
-                    label: format!("{}. {}", k + 1, fmt_score(r.score)),
+                    label: format!("{}. {}", k + 1, points(v.stage, r.score)),
                     value: if r.published { l.get("ui.published").to_string() } else { run_time(l, r.time, r.won) },
                     value_color: Some(if r.published { PUBLISHED } else { rgb(228, 228, 244) }),
                     label_color: Some(if r.won { WON } else { LOST }),
@@ -447,7 +458,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                         rows.push(Row {
                             icon: v.char_icon(&e.character),
                             label: format!("{}. {}", e.rank, crate::shop::titled_name(e.title, &team_label(&e.name))),
-                            value: fmt_score(e.score),
+                            value: points(v.stage, e.score),
                             value_color: rank_color(e.rank as usize),
                             label_color: Some(if e.won { WON } else { LOST }),
                             mark: is_me(&v.profile.name, &e.name),
@@ -634,7 +645,8 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
     let l = v.lang;
     let of_record = |r: &ScoreRecord, name: String, publish: bool| BuildView {
         name,
-        score: r.score,
+        score: points(v.stage, r.score),
+        points: r.score,
         character: r.character.clone(),
         detail: v.with_team(&r.team.join(TEAM_SEP), v.head(&r.character, r.time, r.won, r.difficulty)),
         seals: seals_text(l, r.seals.as_deref()),
@@ -674,7 +686,8 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
 pub fn entry_view(v: &View, e: &Entry, seals: Option<&[String]>) -> crate::buildview::BuildView {
     crate::buildview::BuildView {
         name: crate::shop::titled_name(e.title, &team_label(&e.name)),
-        score: e.score,
+        score: points(if seals.is_none() { v.stage } else { "" }, e.score),
+        points: e.score,
         character: e.character.clone(),
         detail: {
             let d = v.with_team(&e.name, v.head(&e.character, e.time, e.won, e.difficulty));

@@ -422,6 +422,68 @@ mod tests {
         }
     }
 
+    /// Essai (`PACE_SEEDS`) : rythme du Boss Rush : arrivee et duree de chaque boss, niveau, chutes, ennemis en vie.
+    #[test]
+    #[ignore]
+    fn rush_pace() {
+        let seeds: u64 = std::env::var("PACE_SEEDS").map_or(4, |s| s.parse().unwrap());
+        let c = content();
+        let meta = crate::meta::Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        for full in [false, true] {
+            let runs: Vec<Vec<String>> = std::thread::scope(|sc| {
+                let one = |s: u64| {
+                    let mut p = crate::profile::Profile { difficulty: 1, ..Default::default() };
+                    if full {
+                        p.shop.extend(meta.shop.iter().map(|s| (s.id.clone(), s.max)));
+                        p.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
+                        p.equipped = ["crystal_ball", "pendant_wisdom", "emerald", "green_tunic", "magic_jar"].map(String::from).to_vec();
+                        p.relics = p.equipped.iter().cloned().collect();
+                    }
+                    let mut w = World::new(c.clone(), "link", "boss_rush", 70 + s);
+                    w.set_mods(sim::mods::RunMods { revives: u32::MAX, ..meta.run_mods(&p) });
+                    let (mut out, mut from, mut falls) = (vec![], 0.0, 0);
+                    for t in 0..45 * 3600 {
+                        w.tick(&bot_input(&w, t));
+                        for e in std::mem::take(&mut w.events) {
+                            match e {
+                                Event::BossSpawned { .. } => from = w.time,
+                                Event::BossDied { .. } => {
+                                    out.push(format!("{}+{:.0}s n{} c{falls} v{}", crate::stages::fmt_time(from), w.time - from, w.player.level, w.horde.len()));
+                                    falls = 0;
+                                }
+                                Event::Revived { fairy: true, .. } => falls += 1,
+                                _ => {}
+                            }
+                        }
+                        while w.pending_levels > 0 {
+                            w.pending_levels -= 1;
+                            let o = w.roll_offers();
+                            let pick = o.iter().copied().max_by_key(|&o| wish(&w, o)).unwrap();
+                            if o.iter().all(|o| matches!(o, Offer::Heal | Offer::Rupees)) && !out.iter().any(|l: &String| l.starts_with("tout")) {
+                                out.push(format!("tout au max {}", crate::stages::fmt_time(w.time)));
+                            }
+                            w.apply_offer(pick);
+                        }
+                        while let Some(big) = w.pending_chests.pop() {
+                            w.open_chest(big);
+                        }
+                        w.pending_rewards = 0;
+                        if w.won || w.portal.is_some() {
+                            break;
+                        }
+                    }
+                    out
+                };
+                let hs: Vec<_> = (0..seeds).map(|s| sc.spawn(move || one(s))).collect();
+                hs.into_iter().map(|h| h.join().unwrap()).collect()
+            });
+            println!("--- profil {}", if full { "au maximum" } else { "neuf" });
+            for k in 0..runs.iter().map(Vec::len).max().unwrap_or(0) {
+                println!("{}", runs.iter().map(|r| format!("{:26}", r.get(k).map_or("", |s| s))).collect::<Vec<_>>().join(" | "));
+            }
+        }
+    }
+
     #[test]
     #[ignore]
     fn soak_report() {

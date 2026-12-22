@@ -24,8 +24,27 @@ pub fn stage_ids(content: &Content) -> Vec<String> {
     v.into_iter().map(|(_, id)| id.clone()).collect()
 }
 
-/// Un stage est ouvert si c'est le premier ou si le precedent a ete gagne.
+/// 1.5.0 : la Pyramide, derniere du voyage ; la gagner leve le rideau des deux stages caches qui la suivent.
+pub const LAST: usize = 9;
+pub const WTF: &str = "pyramid_wtf";
+/// Boss Rush : pas de score, un temps.
+pub const RUSH: &str = "boss_rush";
+
+/// Stage cache derriere un rideau tant que la Pyramide n'est pas gagnee.
+pub fn curtain(ids: &[String], k: usize) -> bool {
+    k > LAST && k < ids.len()
+}
+
+/// Stages du voyage (sans les deux caches) deja gagnes.
+pub fn journey(p: &Profile) -> usize {
+    p.stages.iter().filter(|(id, r)| r.wins > 0 && ![WTF, RUSH].contains(&id.as_str())).count()
+}
+
+/// Un stage est ouvert si c'est le premier ou si le precedent a ete gagne (stages caches : la Pyramide).
 pub fn unlocked(ids: &[String], profile: &Profile, k: usize) -> bool {
+    if curtain(ids, k) {
+        return profile.won(&ids[LAST]);
+    }
     // un stage deja gagne reste ouvert (l'ordre des stages a change en 0.6.3)
     k == 0 || ids.get(k - 1).is_some_and(|p| profile.won(p)) || ids.get(k).is_some_and(|s| profile.won(s))
 }
@@ -103,7 +122,8 @@ pub fn select_layout(view: Vec2, n: usize, _sel: usize) -> SelectLayout {
     let y0 = 44.0;
     let mut items: Vec<(Vec2, Vec2)> = (0..n)
         .map(|k| {
-            let (r, c) = (k / COLS, k % COLS);
+            // 1.5.0 : les deux stages caches de part et d'autre de la Pyramide
+            let (r, c) = (k / COLS, if n == LAST + 3 && k >= LAST { [1, 0, 2][k - LAST] } else { k % COLS });
             // derniere rangee incomplete : centree
             let in_row = (n - r * COLS).min(COLS);
             let x0 = m + ((COLS - in_row) as f32 * (cw + GAP) * 0.5).round();
@@ -142,6 +162,7 @@ fn stage_color(id: &str) -> Color {
         "thieves_town" => rgb(210, 170, 130),
         "ice_lake" => rgb(160, 230, 255),
         "pyramid" => rgb(255, 210, 70),
+        RUSH => rgb(255, 120, 90),
         _ => GOLD,
     }
 }
@@ -184,6 +205,121 @@ fn preview(list: &mut DrawList, atlas: &Atlas, map: &MapDef, pos: Vec2, size: Ve
     }
 }
 
+fn smooth(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+/// Cadre arc-en-ciel qui tourne autour d'une carte (`w` pixels d'epaisseur).
+fn rainbow_frame(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, s: Vec2, w: f32, t: f32) {
+    const SEG: f32 = 4.0;
+    let around = 2.0 * (s.x + s.y);
+    let mut seg = |at: Vec2, size: Vec2, d: f32| list.rect(white, at, size, crate::worldrec::rainbow(d / around * 2.0 - t * 0.25));
+    let (nx, ny) = ((s.x / SEG).ceil() as i32, (s.y / SEG).ceil() as i32);
+    for k in 0..nx {
+        let x = k as f32 * SEG;
+        let l = SEG.min(s.x - x);
+        seg(p + Vec2::new(x, 0.0), Vec2::new(l, w), x);
+        seg(p + Vec2::new(x, s.y - w), Vec2::new(l, w), 2.0 * s.x + s.y - x);
+    }
+    for k in 0..ny {
+        let y = k as f32 * SEG;
+        let l = SEG.min(s.y - y);
+        seg(p + Vec2::new(0.0, y), Vec2::new(w, l), around - y);
+        seg(p + Vec2::new(s.x - w, y), Vec2::new(w, l), s.x + y);
+    }
+}
+
+/// Carte d'un stage cache, rideau leve : son nom, et au milieu Gay Link dans un cadre de toutes les couleurs (Pyramid of
+/// WTF?) ou une Triforce qui tourne (Boss Rush). Pas de description.
+#[allow(clippy::too_many_arguments)]
+fn secret_card(list: &mut DrawList, ctx: &Ctx, lang: &Lang, map: &MapDef, id: &str, (p, s): (Vec2, Vec2), won: bool, on: bool, t: f32) {
+    let atlas = &ctx.atlas;
+    let white = &atlas.white;
+    let main = atlas.font("main");
+    let wtf = id == WTF;
+    let c = if wtf { crate::worldrec::rainbow(t * 0.12) } else { stage_color(id) };
+    let area = (p + Vec2::new(1.0, BAND), Vec2::new(s.x - 2.0, s.y - BAND - 1.0));
+    list.rect(white, p, s, [0.02, 0.02, 0.06, 1.0]);
+    preview(list, atlas, map, area.0, area.1, if wtf { 5 } else { 11 }, false);
+    list.set(Space::Ui, Blend::Alpha);
+    list.rect(white, area.0, area.1, [0.0, 0.0, 0.04, if wtf { 0.12 } else { 0.4 }]);
+    let mid = area.0 + area.1 * 0.5;
+    // halo derriere l'image, plus vif quand la carte est choisie
+    list.set(Space::Ui, Blend::Add);
+    for r in 0..5 {
+        // largeur impaire si le milieu de la carte tombe au milieu d'un pixel : halo symetrique
+        let w = Vec2::new(66.0 - r as f32 * 12.0 + mid.x.fract() * 2.0, area.1.y);
+        let col = if wtf { crate::worldrec::rainbow(t * 0.2 + r as f32 * 0.17) } else { rgb(255, 200, 80) };
+        list.rect(white, Vec2::new(mid.x - w.x * 0.5, area.0.y), w, with_alpha(col, if on { 0.1 } else { 0.06 }));
+    }
+    list.set(Space::Ui, Blend::Alpha);
+    if wtf {
+        if let Some(a) = atlas.find("zspr_pridelink", "walk_down") {
+            // en buste, deux fois plus grand (jamais une taille intermediaire : des pixels se perdraient)
+            let f = atlas.frame(a, t);
+            let show = ((area.1.y - 3.0) / 2.0).floor().min(f.h as f32) as u16;
+            let bust = assetkit::meta::Frame { h: show, py: 0, ..*f };
+            list.frame(&bust, Vec2::new(mid.x.floor(), area.0.y + area.1.y - show as f32 * 2.0), &Params::default().scale(Vec2::splat(2.0)));
+        }
+    } else {
+        crate::title::triforce(list, ctx, mid, ((area.1.y - 2.0) / 4.0 - 0.5).floor() as i32, t, None, 1.0);
+    }
+    list.rect(white, p, Vec2::new(s.x, BAND), with_alpha([c[0] * 0.55, c[1] * 0.55, c[2] * 0.55, 1.0], if on { 1.0 } else { 0.85 }));
+    list.rect(white, p + Vec2::new(0.0, BAND - 1.0), Vec2::new(s.x, 1.0), with_alpha(c, 0.9));
+    let name = crate::worldboard::clip(main, &stage_name(lang, id), s.x - 36.0);
+    text(list, main, &name, Vec2::new(p.x + s.x * 0.5, p.y + 2.0), 1.0, if on { WHITE } else { rgb(236, 236, 250) }, Align::Center);
+    if won {
+        pendant(list, white, Vec2::new(p.x + s.x - 12.0, p.y + 4.0), WIN);
+    }
+    if !wtf {
+        frame_rect(list, white, p, s, with_alpha(c, 0.8));
+    }
+}
+
+/// Rideau de theatre rouge : deux pans plisses qui s'ecartent (`lift` : 0 ferme, 1 ouvert), lambrequin a franges d'or.
+fn draw_curtain(list: &mut DrawList, white: &assetkit::meta::Frame, (p, s): (Vec2, Vec2), lift: f32, t: f32, on: bool) {
+    const W: f32 = 2.0;
+    list.set(Space::Ui, Blend::Alpha);
+    let half = s.x * 0.5;
+    let n = (half / W).ceil() as i32;
+    let glow = if on { 1.12 } else { 0.92 };
+    let sway = if on { 1.6 } else { 0.8 };
+    for side in 0..2 {
+        for k in 0..n {
+            // position dans le tissu (0 : au mur, 1 : au milieu) ; en s'ouvrant, les plis se resserrent vers le mur
+            let u = k as f32 / n as f32;
+            let w = half * (1.0 - lift);
+            let x = if side == 0 { p.x + u * w } else { p.x + s.x - u * w - (w / n as f32).max(1.0) };
+            let fold = (u * 34.0 + (t * 1.3 + u * 4.0).sin() * 0.35 * sway + side as f32 * 0.9).sin();
+            let l = (0.62 + 0.38 * fold) * glow;
+            let hem = ((u * 34.0).sin() * 1.5).round();
+            let c: Color = [0.78 * l, 0.06 * l + 0.01, 0.09 * l + 0.01, 1.0];
+            let cw = (w / n as f32).ceil().max(1.0);
+            list.rect(white, Vec2::new(x, p.y), Vec2::new(cw, s.y - 3.0 + hem.min(0.0)), c);
+            // galon dore en bas
+            list.rect(white, Vec2::new(x, p.y + s.y - 5.0 + hem.min(0.0)), Vec2::new(cw, 2.0), [0.95 * l.min(1.0), 0.72 * l.min(1.0), 0.2, 1.0]);
+        }
+    }
+    // lambrequin : festons, bord dore, glands
+    let up = (lift * 16.0).round();
+    let scallops = 6.0;
+    let m = (s.x / W).ceil() as i32;
+    for k in 0..m {
+        let u = k as f32 / m as f32 * scallops;
+        let h = 8.0 + 6.0 * (u.fract() * std::f32::consts::PI).sin() - up;
+        if h <= 0.0 {
+            continue;
+        }
+        let l = (0.55 + 0.25 * (u.fract() * std::f32::consts::PI).sin()) * glow;
+        let x = p.x + k as f32 * W;
+        let w = W.min(p.x + s.x - x);
+        list.rect(white, Vec2::new(x, p.y), Vec2::new(w, h.round()), [0.62 * l, 0.03, 0.06, 1.0]);
+        list.rect(white, Vec2::new(x, p.y + h.round()), Vec2::new(w, 1.0), rgb(236, 190, 70));
+    }
+    frame_rect(list, white, p, s, with_alpha(rgb(236, 190, 70), if on { 0.9 } else { 0.55 }));
+}
+
 /// Premiere phrase d'un texte (accroche d'une carte).
 fn first_sentence(s: &str) -> &str {
     s.find(". ").map_or(s, |k| &s[..=k])
@@ -202,6 +338,7 @@ pub fn draw_select(
     bosses: &[Vec<(engine::assets::AnimId, Vec2)>],
     sel: usize,
     t: f32,
+    curtain_t: f32,
 ) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
@@ -218,6 +355,30 @@ pub fn draw_select(
         let open = unlocked(ids, profile, k);
         let won = profile.won(id);
         let on = k == sel;
+        if curtain(ids, k) {
+            // ouverture des rideaux : la premiere fois que le joueur les voit leves
+            let lift = if open { smooth((curtain_t - 0.7) / 1.5) } else { 0.0 };
+            if lift > 0.0 {
+                secret_card(list, ctx, lang, map, id, (p, s), won, on, t);
+            } else {
+                list.rect(white, p, s, [0.1, 0.0, 0.02, 1.0]);
+            }
+            if lift < 1.0 {
+                draw_curtain(list, white, (p, s), lift, t + k as f32 * 1.7, on);
+                if lift == 0.0 {
+                    text(list, main, "?", Vec2::new(p.x + s.x * 0.5, crate::hud::mid_y(main, p.y, s.y, 2.0) + 2.0), 2.0, with_alpha(GOLD, if on { 1.0 } else { 0.8 }), Align::Center);
+                }
+            }
+            list.set(Space::Ui, Blend::Alpha);
+            if on {
+                crate::hub::focus_frame(list, ctx, p, s);
+            }
+            if id == WTF && lift >= 1.0 {
+                rainbow_frame(list, white, p, s, if on { 3.0 } else { 2.0 }, t);
+            }
+            list.probe_panel(p, s, "carte de stage");
+            continue;
+        }
         let c = if open { stage_color(id) } else { DIMMED };
         list.set(Space::Ui, Blend::Alpha);
         list.rect(white, p, s, [0.02, 0.02, 0.06, 1.0]);
@@ -291,7 +452,15 @@ pub fn draw_select(
         let w = ps.x - 16.0;
         let y1 = pp.y + ((ps.y - crate::hud::LINE - 15.0) * 0.5).floor();
         let y2 = y1 + crate::hud::LINE;
-        if open {
+        let secret = curtain(ids, sel);
+        if open && secret {
+            // stages caches : pas de description, seulement le meilleur temps
+            let rec = profile.stages.get(id.as_str()).filter(|r| r.wins > 0);
+            let time = |s: f32| if id == RUSH { crate::rush::clock((s as f64 * 100.0).round() as u64) } else { fmt_time(s) };
+            let best = rec.map(|r| time(r.best_time)).unwrap_or_else(|| lang.get("ui.not_won").to_string());
+            let y = crate::hud::mid_y(main, pp.y, ps.y, 1.0);
+            text(list, main, &format!("{} : {best}", lang.get("ui.best_time")), Vec2::new(x, y), 1.0, if rec.is_some() { WIN } else { DIMMED }, Align::Left);
+        } else if open {
             let mut line1: Vec<String> = Vec::new();
             if let Some(b) = boss(map.and_then(|m| m.boss.as_ref())) {
                 line1.push(format!("{} : {b}", lang.get("ui.miniboss")));
@@ -303,6 +472,11 @@ pub fn draw_select(
             let rec = profile.stages.get(id.as_str());
             let best = rec.filter(|r| r.wins > 0).map(|r| fmt_time(r.best_time)).unwrap_or_else(|| lang.get("ui.not_won").to_string());
             text(list, main, &format!("{} : {best}", lang.get("ui.best_time")), Vec2::new(x, y2), 1.0, if rec.is_some_and(|r| r.wins > 0) { WIN } else { DIMMED }, Align::Left);
+        } else if secret {
+            let hint = lang.get("ui.unlock_hint").replace("{s}", &stage_name(lang, &ids[LAST]));
+            for (k, line) in wrap(main, &hint, w, 1.0).iter().take(2).enumerate() {
+                text(list, main, line, Vec2::new(x, y1 + k as f32 * crate::hud::LINE), 1.0, DIMMED, Align::Left);
+            }
         } else {
             text(list, main, lang.get("ui.locked"), Vec2::new(x, y1), 1.0, DIMMED, Align::Left);
         }
@@ -333,7 +507,7 @@ pub fn victory_items(has_next: bool) -> Vec<&'static str> {
     v
 }
 
-fn victory_y(view: Vec2, n: usize, k: usize) -> f32 {
+pub fn victory_y(view: Vec2, n: usize, k: usize) -> f32 {
     (view.y - 18.0 - n as f32 * 20.0).round() + k as f32 * 20.0
 }
 
@@ -460,13 +634,20 @@ pub fn draw_victory(
         }
     }
     if t > VICTORY_LOCK {
-        for (k, key) in items.iter().enumerate() {
-            let y = victory_y(view, items.len(), k);
-            let c = if k == sel { GOLD } else { SOFT };
-            let tw = text(list, main, lang.get(key), Vec2::new(view.x * 0.5, y), 1.0, c, Align::Center);
-            if k == sel {
-                text(list, main, "▶", Vec2::new(((view.x - tw) * 0.5 - 14.0).round(), y), 1.0, GOLD, Align::Left);
-            }
+        victory_menu(list, ctx, lang, sel, items);
+    }
+}
+
+/// Menu de fin d'une partie gagnee.
+pub fn victory_menu(list: &mut DrawList, ctx: &Ctx, lang: &Lang, sel: usize, items: &[&str]) {
+    let view = ctx.view;
+    let main = ctx.atlas.font("main");
+    for (k, key) in items.iter().enumerate() {
+        let y = victory_y(view, items.len(), k);
+        let c = if k == sel { GOLD } else { SOFT };
+        let tw = text(list, main, lang.get(key), Vec2::new(view.x * 0.5, y), 1.0, c, Align::Center);
+        if k == sel {
+            text(list, main, "▶", Vec2::new(((view.x - tw) * 0.5 - 14.0).round(), y), 1.0, GOLD, Align::Left);
         }
     }
 }
@@ -479,7 +660,7 @@ mod pad_touch_tests {
     #[test]
     fn select_and_victory() {
         for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
-            for n in 3..=11 {
+            for n in 3..=12 {
                 let rects = select_layout(v, n, 0).items;
                 crate::menus::pad_touch::check("stages", &rects, |nav, sel| input_select(nav, v, n, sel).0);
             }
@@ -593,7 +774,9 @@ mod tests {
     fn every_stage_can_be_won() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let content = crate::content::load_content(&root);
-        let ids = super::stage_ids(&content);
+        let all = super::stage_ids(&content);
+        assert_eq!(all[super::LAST + 1..], [super::WTF, super::RUSH], "les deux stages caches a la fin");
+        let ids = all[..=super::LAST].to_vec();
         assert_eq!(ids.len(), 10, "10 stages attendus : {ids:?}");
         assert_eq!(ids.last().map(|s| s.as_str()), Some("pyramid"), "la Pyramide est le dernier stage");
         let last = &content.maps["pyramid"];
@@ -601,7 +784,7 @@ mod tests {
         // Ganon est le boss le plus fort : plus de vie que tout autre boss de stage
         let hp = |b: &sim::defs::SpawnAt| b.hp.unwrap_or_else(|| content.enemies[content.enemy_index(&b.enemy).unwrap() as usize].hp);
         let ganon = hp(last.final_boss.as_ref().unwrap());
-        for m in content.maps.values().filter(|m| m.order > 0) {
+        for m in ids.iter().map(|id| &content.maps[id]) {
             for b in m.boss.iter().chain(m.final_boss.iter()) {
                 assert!(b.enemy == "ganon" || hp(b) < ganon, "{} plus fort que Ganon", b.enemy);
             }
@@ -624,7 +807,7 @@ mod tests {
         };
         let lives: Vec<f32> = ids.iter().map(life).collect();
         assert!(lives.windows(2).all(|p| p[0] < p[1]), "{lives:?}");
-        for id in &ids {
+        for id in &all[..=super::LAST + 1] {
             let mut w = World::new(content.clone(), "link", id, 7);
             w.player.god = true;
             w.skip_to(w.map.final_boss.as_ref().unwrap().at - 1.0);
@@ -660,6 +843,49 @@ mod tests {
             assert!(boss.is_some(), "{id} : boss final absent");
             assert!(portal.is_some(), "{id} : porte jamais ouverte");
             assert!(won, "{id} : pas de victoire");
+        }
+    }
+
+    /// Boss Rush : chaque boss tombe, le suivant vient sur son stage, Ganon en dernier, puis la victoire ; armes de depart
+    /// communes a tous, pas de marchand.
+    #[test]
+    fn boss_rush_can_be_won() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let content = crate::content::load_content(&root);
+        let map = &content.maps[super::RUSH];
+        assert_eq!(map.rush.last().map(|s| s.boss.enemy.as_str()), Some("ganon"));
+        for hero in ["link", "magikarp", "asmongold"] {
+            let mut w = World::new(content.clone(), hero, super::RUSH, 7);
+            w.player.god = true;
+            let mut started: Vec<_> = w.weapons.iter().map(|x| content.weapon_ids[x.id as usize].clone()).collect();
+            started.sort();
+            assert_eq!(started, ["bombs", "bow", "sword"], "{hero}");
+            let (mut bosses, mut steps, mut portal, mut won) = (0, Vec::new(), None, false);
+            for _ in 0..60 * 60 * 30 {
+                w.tick(&PlayerInput::default());
+                for e in w.events.drain(..) {
+                    match e {
+                        Event::BossSpawned { .. } => bosses += 1,
+                        Event::Warped { step } => steps.push(step),
+                        Event::PortalOpened { pos } => portal = Some(pos),
+                        Event::Victory { .. } => won = true,
+                        _ => {}
+                    }
+                }
+                w.pending_rewards = 0;
+                w.pending_levels = 0;
+                if let Some(p) = portal {
+                    w.player.pos = p;
+                }
+                if let Some(i) = (0..w.horde.len()).find(|&i| content.enemies[w.horde.kind[i] as usize].boss && w.horde.hp[i] > 0.0) {
+                    w.damage_enemy(i, 1.0e9, false, engine::Vec2::X, 0.0, 0);
+                }
+                if won {
+                    break;
+                }
+            }
+            assert!(won, "{hero} : pas de victoire ({bosses} boss, etapes {steps:?})");
+            assert_eq!(steps, (1..map.rush.len()).collect::<Vec<_>>(), "{hero}");
         }
     }
 }

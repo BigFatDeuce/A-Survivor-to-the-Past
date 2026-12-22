@@ -64,7 +64,7 @@ impl SlotView {
         SlotView {
             name: p.name.clone(),
             avatar: p.avatar,
-            won: p.stages.values().filter(|r| r.wins > 0).count(),
+            won: crate::stages::journey(p),
             time: p.totals.time,
             kills: p.totals.kills,
         }

@@ -11,7 +11,7 @@
     weapon: "hammer",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.15), (Regen, 0.2), (DashCooldown, 0.35), (MaxHp, -5.0)],
+    stats: [(Might, 0.2), (Regen, 0.2), (DashCooldown, 0.3), (MaxHp, -10.0)],
     order: 28,
     group: "screen",
     unlock: Some(Shop(2500)),

@@ -29,7 +29,7 @@ impl World {
                 return;
             };
             let pos = self.horde.pos[i];
-            if self.time >= leave {
+            if self.clock(at, |_| true) >= leave {
                 self.horde.remove(i);
                 self.hyu = None;
                 self.events.push(Event::HyuLeft { pos });
@@ -42,9 +42,9 @@ impl World {
             }
             return;
         }
-        let Some(kind) = self.hyu_kind.filter(|_| !self.hyu_done && self.time >= at) else { return };
+        let Some(kind) = self.hyu_kind.filter(|_| !self.hyu_done && self.clock(at, |_| true) >= at) else { return };
         self.hyu_done = true;
-        if self.time < leave {
+        if self.clock(at, |_| true) < leave {
             let pos = self.offscreen_point(None);
             let i = self.spawn_enemy(kind, pos);
             self.toughen_encounter(i, hp);

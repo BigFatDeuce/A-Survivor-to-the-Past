@@ -82,7 +82,16 @@ impl Game {
             }
             let next = self.next_stage();
             let items = stages::victory_items(next.is_some());
-            if t <= stages::VICTORY_LOCK {
+            // Boss Rush : le chrono defile d'abord (un appui va droit au temps)
+            if let Some(e) = self.rush_end.clone().filter(|_| t >= 0.0) {
+                if t < crate::rush::SET - 0.05 && t > 0.5 && (nav.confirm || nav.click) {
+                    t = crate::rush::SET - 0.01;
+                }
+                for (s, g, r) in crate::rush::sounds(&e, t - dt, t) {
+                    self.sfx_p(ctx, s, g, r);
+                }
+            }
+            if t <= if self.rush_end.is_some() { crate::rush::LOCK } else { stages::VICTORY_LOCK } {
                 State::Victory { t, sel }
             } else {
                 let (pick, moved) = stages::input_victory(nav, view, items.len(), &mut sel);

@@ -12,7 +12,7 @@
     weapon: "bow",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Speed, 0.35), (Cooldown, -0.04), (MoveSpeed, 0.05), (MaxHp, -10.0)],
+    stats: [(Speed, 0.4), (Cooldown, -0.04), (MoveSpeed, 0.1), (MaxHp, -15.0)],
     order: 38,
     group: "nintendo",
     unlock: Some(Kills(25000)),

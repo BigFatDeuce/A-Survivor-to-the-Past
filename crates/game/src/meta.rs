@@ -495,31 +495,29 @@ impl Meta {
 /// Force d'une relique : chaque statistique ramenee a un meme bareme (environ « % de puissance »),
 /// relances et passes comprises. Sert a trier et classer les reliques.
 pub fn relic_power(r: &Relic) -> f32 {
-    // 1.4.1 : puissance, recharge et projectiles sont les stats que tout le monde prend ; les autres comptent
-    // pour 2/3 (leurs reliques ont des bonus x1,5 au meme rang, data/meta.ron)
-    const OTHER_STATS: f32 = 2.0 / 3.0;
     use sim::defs::Stat::*;
+    // 1.5.0 : poids mesures en jeu (`POINTS` de research/tools/char_dna.py, x 10) ; la regeneration, que le robot sous-estime, x 4
     let stats: f32 = r
         .stats
         .iter()
         .map(|&(s, v)| match s {
-            Might => v * 100.0,
-            Cooldown => -v * 120.0,
-            Amount => v * 15.0,
-            Area => v * 60.0,
-            Duration => v * 40.0,
-            Speed => v * 30.0,
-            MaxHp => v * 0.4,
-            Armor => v * 5.0,
-            MoveSpeed => v * 60.0,
-            Regen => v * 25.0,
-            Magnet => v * 15.0,
-            Growth => v * 80.0,
-            Luck => v * 30.0,
-            DashCooldown => -v * 20.0,
-        } * if matches!(s, Might | Cooldown | Amount) { 1.0 } else { OTHER_STATS })
+            Might => v * 60.0,
+            Cooldown => -v * 80.0,
+            Amount => v * 19.0,
+            Area => v * 65.0,
+            Duration => v * 25.0,
+            Speed => v * 12.0,
+            MaxHp => v * 0.85,
+            Armor => v * 2.0,
+            MoveSpeed => v * 45.0,
+            Regen => v * 20.0,
+            Magnet => v * 12.0,
+            Growth => v * 50.0,
+            Luck => v * 10.0,
+            DashCooldown => -v * 15.0,
+        })
         .sum();
-    stats + 3.0 * (r.rerolls + r.skips) as f32
+    stats + 5.0 * (r.rerolls + r.skips) as f32
 }
 
 /// Reliques equipees a la fois, au plus, par rang : une legendaire, deux rares (communes : sans limite).
@@ -528,8 +526,8 @@ pub const TIER_MAX: [usize; 2] = [1, 2];
 /// Rang d'une relique : 0 legendaire, 1 rare, 2 commune.
 pub fn relic_tier(r: &Relic) -> usize {
     match relic_power(r) {
-        p if p >= 10.0 => 0,
-        p if p >= 7.0 => 1,
+        p if p >= 25.0 => 0,
+        p if p >= 10.0 => 1,
         _ => 2,
     }
 }
@@ -707,7 +705,7 @@ mod tests {
         game.sort();
         assert_eq!(stages, game, "{msg}");
         // score arrete a l'apparition du boss final : le serveur refuse au-dela
-        for (id, m) in content.maps.iter().filter(|(_, m)| m.order > 0) {
+        for (id, m) in content.maps.iter().filter(|(_, m)| m.order > 0 && m.rush.is_empty()) {
             assert_eq!(m.final_boss.as_ref().map(|b| b.at), Some(nums("FINAL_AT")[0]), "{id} : {msg}");
         }
         let daily = std::fs::read_to_string(root.join("worker/daily.js")).unwrap();

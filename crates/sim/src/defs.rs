@@ -605,6 +605,26 @@ pub struct SpawnAt {
     /// fort dans un stage plus avance).
     #[serde(default)]
     pub hp: Option<f32>,
+    /// Boss : degats sur ce stage (1.5.0 : Hinox de la Pyramid of WTF?).
+    #[serde(default = "one")]
+    pub power: f32,
+}
+
+/// 1.5.0 : etape du Boss Rush : le decor d'un stage, ses monstres, puis un boss ; sa mort emmene a la suivante.
+#[derive(Clone, Debug, Deserialize)]
+pub struct RushStep {
+    /// Stage dont viennent le sol, le decor, la meteo et la musique.
+    pub map: String,
+    /// Le boss arrive `at` secondes apres le debut de l'etape.
+    pub boss: SpawnAt,
+    /// Ennemis par seconde, partages entre `mobs` : (ennemi, part).
+    pub rate: f32,
+    pub mobs: Vec<(String, f32)>,
+    /// Chevalier d'elite de l'etape.
+    pub elite: String,
+    /// Degats et vie des ennemis ordinaires (comme `MapDef`).
+    pub power: f32,
+    pub enemy_hp: f32,
 }
 
 /// Element de decor place au hasard (voir `props.rs`).
@@ -705,6 +725,18 @@ pub struct MapDef {
     /// 1.5.0 : vie des ennemis ordinaires (multiplie celle de leur fiche).
     #[serde(default = "one")]
     pub enemy_hp: f32,
+    /// 1.5.0 : Boss Rush : ses etapes (`World::enter_step`) ; vide : stage normal.
+    #[serde(default)]
+    pub rush: Vec<RushStep>,
+    /// 1.5.0 : armes de depart de tous les personnages (vide : la leur) ; il n'y a alors pas de marchand.
+    #[serde(default)]
+    pub start: Vec<String>,
+    /// 1.5.0 : experience gagnee.
+    #[serde(default = "one")]
+    pub xp: f32,
+    /// 1.5.0 : les ennemis ordinaires prennent l'apparence des personnages jouables (affichage seulement).
+    #[serde(default)]
+    pub cast: bool,
 }
 
 fn default_duration() -> f32 {

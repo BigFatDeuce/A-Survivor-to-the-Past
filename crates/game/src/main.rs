@@ -26,6 +26,7 @@
 #[cfg(test)]
 mod abuse;
 mod arrival;
+mod aura;
 #[cfg(test)]
 mod balance;
 mod bossvis;
@@ -65,6 +66,7 @@ mod records;
 mod replay;
 mod replayui;
 mod reward;
+mod rush;
 mod scores;
 mod settings;
 mod shop;
@@ -79,6 +81,7 @@ mod trophies;
 mod uicheck;
 mod weather;
 mod worldboard;
+mod worldrec;
 // version web : rien a mettre a jour (le site sert la derniere version) ; Android : la nouvelle version est
 // signalee, son APK s'ouvre dans le navigateur
 #[cfg_attr(target_arch = "wasm32", path = "update_web.rs")]
@@ -200,6 +203,7 @@ fn main() {
     cfg.icon = Some(include_bytes!("../../../assets/icons/icon_64.png"));
     cfg.aspect = set.aspect;
     let mut opts = default_options();
+    let mut headless = false;
     let mut i = 0;
     let num = |s: Option<&String>| -> f32 { s.and_then(|v| v.parse().ok()).unwrap_or(0.0) };
     while i < args.len() {
@@ -207,6 +211,8 @@ fn main() {
             "--fullscreen" => cfg.fullscreen = true,
             "--novsync" => cfg.vsync = false,
             "--demo" => opts.demo = true,
+            // essai de bout en bout : partie du robot sans fenetre, aussi vite que possible (avec --demo --replay-out)
+            "--headless" => headless = true,
             "--update-source" => {
                 opts.update_source = args.get(i + 1).map(PathBuf::from);
                 i += 1;
@@ -344,7 +350,12 @@ fn main() {
         }
         i += 1;
     }
-    if opts.verify {
+    // robot qui enregistre et publie ses parties : essais seulement, sur un serveur local (jamais le vrai classement)
+    if opts.demo && opts.replay_out.is_some() && !online::base().contains("127.0.0.1") {
+        log::error!("--demo --replay-out : ASTP_SERVER local seulement");
+        return;
+    }
+    if opts.verify || headless {
         // verificateur : sans fenetre ; 2 h de jeu au plus
         engine::app::run_headless(60 * 60 * 120, move |ctx| game::Game::new(ctx, opts));
         return;

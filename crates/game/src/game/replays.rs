@@ -105,6 +105,7 @@ impl Game {
             map: o.map.clone(),
             character: o.character.clone(),
             skin: self.profile.skins.get(&o.character).copied(),
+            aura: self.profile.aura.clone(),
             // demo : aucun modificateur applique (voir `apply_mods`)
             mods: (!o.demo || o.replay_out.is_some()).then(|| self.world.mods.clone()),
             locked: self.world.locked_weapons.clone(),
@@ -114,8 +115,8 @@ impl Game {
             relics: self.active_relics().iter().map(|r| r.id.clone()).collect(),
             fallback: self.fallback,
             rules_141: self.world.rules_141,
-            difficulty: Some(self.daily.as_ref().map_or(&self.profile, |d| &d.rules).difficulty),
-            seals: self.daily.as_ref().map_or(&self.profile, |d| &d.rules).seals.iter().cloned().collect(),
+            difficulty: Some(self.rules().difficulty),
+            seals: self.rules().seals.iter().cloned().collect(),
             god: self.opts.god,
             give: self.opts.give.clone(),
             ..Default::default()
@@ -134,6 +135,8 @@ impl Game {
         if let Some(k) = rep.skin {
             copy.skins.insert(rep.character.clone(), k);
         }
+        // et l'aura de celui qui jouait
+        copy.aura = rep.coop.as_ref().and_then(|c| c.heroes.first()).map_or(&rep.aura, |h| &h.aura).clone();
         self.watch_back = Some(WatchBack {
             profile: std::mem::replace(&mut self.profile, copy),
             opts: self.opts.clone(),
@@ -188,6 +191,7 @@ impl Game {
         self.coop_rules = None;
         self.others_vis.clear();
         self.coop_names.clear();
+        self.coop_auras.clear();
         self.coop_seals.clear();
         self.coop_chars.clear();
         self.profile = b.profile;

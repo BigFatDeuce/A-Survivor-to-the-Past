@@ -121,7 +121,7 @@ pub struct TitleVis {
     drop: AnimId,
     splash: AnimId,
     /// 1.5.0 : introduction d'ALttP sur le logo : triangle, Z, epee, Z et epee, reflet, eclats (+, x)
-    tri: AnimId,
+    pub tri: AnimId,
     z: AnimId,
     sword: AnimId,
     front: AnimId,
@@ -359,9 +359,10 @@ const GLEAM_AT: f32 = 4.0;
 const TURN_AT: f32 = 10.0;
 /// Images du dernier quart de tour (tranche -> face) : jouees a l'envers puis a l'endroit, un tour sur place.
 const TURN: usize = 13;
-/// Triangles (centre, pixels du logo) : haut, gauche, droite (retourne), et d'ou ils arrivent.
+/// Triangles (centre, pixels du logo) : haut, gauche, droite (retourne), et d'ou ils arrivent. Centres sur l'axe de l'epee,
+/// un pixel a gauche du milieu du logo.
 const TRIANGLES: [(Vec2, Vec2); 3] =
-    [(Vec2::new(0.0, -22.0), Vec2::new(0.0, -80.0)), (Vec2::new(-20.0, 19.0), Vec2::new(-175.0, 40.0)), (Vec2::new(20.0, 19.0), Vec2::new(100.0, 70.0))];
+    [(Vec2::new(-1.0, -22.0), Vec2::new(0.0, -80.0)), (Vec2::new(-21.0, 19.0), Vec2::new(-175.0, 40.0)), (Vec2::new(19.0, 19.0), Vec2::new(100.0, 70.0))];
 /// Points du logo ou un eclat peut naitre (pommeau, garde, coins du Z, pointes des triangles, pointe de l'epee).
 const GLINTS: [Vec2; 10] = [
     Vec2::new(-1.0, -59.0),
@@ -407,6 +408,77 @@ fn draw_crystals(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec
         if g >= 0.0 && g * glint.fps < glint.frames.len() as f32 {
             list.frame(ctx.atlas.frame(v.glints[n % 2], g), p, &one);
         }
+    }
+}
+
+/// 1.5.0 : triangle d'or dessine pixel par pixel, miroir exact autour de `axis` (celui de la planche ne l'est pas : ses bords
+/// alternent d'un cote a l'autre, et l'agrandir ou le reduire perd des pixels). `n` : demi-base, soit 2n + 1 lignes et 2n + 1
+/// pixels de large ; `even` : un de plus, pour un axe entre deux pixels. `k` : taille du pixel, meme pas entiere (chaque bord
+/// est arrondi a l'ecran, pareil des deux cotes) ; `turn` : angle du tour sur place.
+#[allow(clippy::too_many_arguments)]
+fn gold_triangle(list: &mut DrawList, white: &assetkit::meta::Frame, axis: f32, top: f32, (n, even): (i32, bool), k: f32, turn: f32, alpha: f32) {
+    // or (248, 208, 0) et brun (104, 80, 0) de la planche, en lumiere lineaire
+    let (gold, dark) = ([0.941, 0.639, 0.0], [0.139, 0.078, 0.0]);
+    let (sin, cos) = turn.sin_cos();
+    let edge = if n >= 16 { 2 } else { 1 };
+    // tranche visible pendant le tour, d'un cote puis de l'autre
+    let side = (n as f32 * 0.35 * sin.abs()).round();
+    let half = axis.rem_euclid(1.0);
+    // demi-largeur a l'ecran de `w` pixels
+    let ext = |w: f32| ((w * 0.5 * k - half).round() + half).max(0.0);
+    for r in 0..=2 * n {
+        let w = (2 * (r / 2) + 1 + even as i32) as f32;
+        let (y0, y1) = (top + (r as f32 * k).round(), top + ((r + 1) as f32 * k).round());
+        let mut bar = |x0: f32, x1: f32, c: [f32; 3]| {
+            if x1 > x0 {
+                list.rect(white, Vec2::new(x0, y0), Vec2::new(x1 - x0, y1 - y0), [c[0], c[1], c[2], alpha]);
+            }
+        };
+        let face = r <= 2 * n - edge;
+        if side == 0.0 {
+            let e = ext(w);
+            bar(axis - e, axis + e, dark);
+            let inner = w - 2.0 * edge as f32;
+            if face && inner > 0.0 {
+                let e = ext(inner);
+                bar(axis - e, axis + e, gold);
+            }
+        } else {
+            let fw = (w * cos.abs()).round().max(1.0);
+            let x = (axis - (fw + side) * 0.5 * k).round();
+            let at = |q: f32| x + (q * k).round();
+            bar(at(0.0), at(fw + side), dark);
+            if face {
+                let from = if sin * cos > 0.0 { 1.0 } else { side };
+                let light = 0.6 + 0.4 * cos.abs();
+                bar(at(from), at(from + fw - 1.0), gold.map(|v| v * light));
+            }
+        }
+    }
+}
+
+/// 1.5.0 : Triforce animee, seule (choix du stage, record du monde), centree en `c` : ses triangles font un tour l'un
+/// apres l'autre toutes les 3 s ; `fly` (0 a 1) : ils arrivent d'abord en tournant. `n` : demi-base d'un triangle, en
+/// pixels ; la Triforce fait 4n + 2 de haut. Les pointes tombent exactement sur les coins, des deux cotes pareil.
+pub fn triforce(list: &mut DrawList, ctx: &Ctx, c: Vec2, n: i32, t: f32, fly: Option<f32>, alpha: f32) {
+    // au demi-pixel : un centre entre deux pixels prend un axe de deux pixels
+    let cx = (c.x * 2.0).round() * 0.5;
+    let even = cx.fract() == 0.0;
+    let (rows, off) = ((2 * n + 1) as f32, (n + even as i32) as f32);
+    let top = (c.y - rows).round();
+    let e = fly.unwrap_or(1.0).clamp(0.0, 1.0);
+    let far = (1.0 - e) * (1.0 - e);
+    for (j, (home, from)) in [(Vec2::ZERO, Vec2::new(0.0, -3.0)), (Vec2::new(-off, rows), Vec2::new(-8.0, 1.0)), (Vec2::new(off, rows), Vec2::new(8.0, 1.0))].into_iter().enumerate() {
+        let u = t.rem_euclid(3.0) - 0.8 - j as f32 * 0.15;
+        let turn = if e < 1.0 {
+            far * 5.0 * std::f32::consts::TAU
+        } else if (0.0..1.0).contains(&u) {
+            u * u * (3.0 - 2.0 * u) * std::f32::consts::TAU
+        } else {
+            0.0
+        };
+        let at = home + (from * n as f32 * far).round();
+        gold_triangle(list, &ctx.atlas.white, cx + at.x, top + at.y, (n, even), 1.0, turn, alpha);
     }
 }
 

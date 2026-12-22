@@ -126,7 +126,7 @@ impl Game {
                         self.sfx(ctx, "enemy_hit");
                     }
                 }
-                Event::EnemyKilled { pos, dir, elite, kind } => {
+                Event::EnemyKilled { pos, dir, elite, kind, seed } => {
                     if let Some(n) = self.run_kills.get_mut(kind as usize) {
                         *n += 1;
                     }
@@ -134,14 +134,19 @@ impl Game {
                     // le corps est projete en tournoyant (dans le sens du coup)
                     let k = kind as usize;
                     if !self.content.enemies[k].boss {
-                        let (anim, flip) = self.vis.enemies[k].pick(FACE_DOWN, 0.0, false);
+                        let (anim, flip) = match self.vis.cast_of(seed, self.content.enemies[k].shoots()) {
+                            Some(c) if !self.world.is_visitor(kind) => c.pick(FACE_DOWN, true),
+                            _ => self.vis.enemies[k].pick(FACE_DOWN, 0.0, false),
+                        };
                         let f = *ctx.atlas.frame(anim, 0.0);
                         let d = if dir == Vec2::ZERO { self.rng.dir() } else { dir };
                         self.juice.corpse(f, pos, d, flip, self.vis.enemy_scale[k], if clearing { 1.6 } else { 1.0 });
                     }
-                    self.juice.debris(pos - Vec2::new(0.0, 5.0), dir, 3, DUST, 110.0, false);
+                    // Pyramide de WTF ? : poussiere et nuage de toutes les couleurs
+                    let gay = self.world.map.cast.then(|| crate::worldrec::rainbow(seed as f32 * 0.137));
+                    self.juice.debris(pos - Vec2::new(0.0, 5.0), dir, 3, gay.unwrap_or(DUST), 110.0, false);
                     if !clearing {
-                        self.juice.anim(self.vis.poof, pos - Vec2::new(0.0, 7.0), 0.31);
+                        self.juice.anim_ex(self.vis.poof, pos - Vec2::new(0.0, 7.0), 0.31, 0.0, 1.0, gay.unwrap_or(WHITE), false);
                         self.sfx(ctx, "enemy_die");
                         self.juice.add_trauma(0.02, 0.2);
                     }
@@ -401,10 +406,14 @@ impl Game {
                 }
                 Event::BossDied { pos, last, kind } => {
                     self.run_bosses += 1;
+                    if !self.world.map.rush.is_empty() && self.run_marks.len() <= self.world.step {
+                        self.run_marks.push(self.world.time);
+                    }
                     // premiere victoire sur Ganon (seul) : mort epique, puis generique au portail
                     let ganon = self.content.enemy_ids.get(kind as usize).is_some_and(|id| id == "ganon");
-                    if last && ganon && !self.profile.ending && self.coop.is_none() {
-                        self.ending_run = true;
+                    let wtf = self.world.map.cast && self.watch.is_none();
+                    if last && ganon && (wtf || !self.profile.ending) && self.coop.is_none() {
+                        self.ending_run = !self.profile.ending;
                         log::info!("fin du jeu : Ganon vaincu une premiere fois ({:.1} s de jeu reel)", ctx.real_time);
                         self.state = State::GanonDeath { t: 0.0, pos };
                     }
@@ -550,7 +559,13 @@ impl Game {
                         self.juice.anim_ex(a, pos - Vec2::new(0.0, 10.0), 0.44, 0.0, 1.0, tint, false);
                     }
                     let leaf = if pot { [0.9, 0.85, 0.75, 1.0] } else { [0.3 * tint[0], 0.65 * tint[1], 0.25 * tint[2], 1.0] };
-                    self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, 5, leaf, 70.0, false);
+                    if self.world.map.cast {
+                        for k in 0..5 {
+                            self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, 1, crate::worldrec::rainbow(k as f32 * 0.2 + pos.x * 0.01), 70.0, false);
+                        }
+                    } else {
+                        self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, 5, leaf, 70.0, false);
+                    }
                     self.sfx(ctx, if pot { "pot_break" } else { "bush_break" });
                     self.juice.add_trauma(0.03, 0.2);
                 }
@@ -626,13 +641,36 @@ impl Game {
                 Event::Star { pos, slot } => {
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 70.0, 0.5, GOLD);
                     if slot == self.world.local {
-                        ctx.audio.play_jingle("star");
-                        let s = self.lang.get("ui.pickup_star").to_string();
-                        self.hud.banner(&s, GOLD, 2.2);
+                        ctx.audio.play_jingle(if self.world.map.cast { "star_long" } else { "star" });
+                        if self.world.map.cast {
+                            self.hud.rainbow_banner(self.lang.get("ui.pickup_gay_star"), 3.0);
+                            for k in 0..6 {
+                                let c = crate::worldrec::rainbow(k as f32 / 6.0);
+                                self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0 + k as f32 * 4.0, 60.0 + k as f32 * 22.0, 0.45 + k as f32 * 0.08, c);
+                                self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 4, c, 130.0, true);
+                            }
+                        } else {
+                            let s = self.lang.get("ui.pickup_star").to_string();
+                            self.hud.banner(&s, GOLD, 2.2);
+                        }
                         self.juice.flash([1.0, 0.95, 0.6, 0.4], 0.35);
                     }
                 }
                 // caverne du Mad Batter
+                Event::Warped { step } => {
+                    // Boss Rush : un autre stage : sol, decor, meteo et musique
+                    self.step_vis(ctx);
+                    self.start_music(ctx);
+                    self.sfx(ctx, "arrive_burst");
+                    self.juice.flash([1.0, 1.0, 1.0, 1.0], 0.9);
+                    let pos = self.world.player.pos - Vec2::new(0.0, 8.0);
+                    for (k, r) in [50.0, 110.0, 190.0].iter().enumerate() {
+                        self.juice.ring(pos, 4.0 + k as f32 * 8.0, *r, 0.5 + k as f32 * 0.15, if k == 1 { rgb(140, 200, 255) } else { WHITE });
+                    }
+                    let rush = &self.world.map.rush;
+                    let place = rush.get(step).map_or(String::new(), |s| stages::stage_name(&self.lang, &s.map));
+                    self.hud.banner(&format!("{place}  {}/{}", step + 1, rush.len()), rgb(140, 200, 255), 2.8);
+                }
                 Event::CaveOpened { pos } => {
                     self.sfx(ctx, "cave_open");
                     let s = self.lang.get("ui.cave.opened").to_string();

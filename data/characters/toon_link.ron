@@ -11,7 +11,7 @@
     weapon: "hookshot",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(MoveSpeed, 0.15), (DashCooldown, -0.2), (MaxHp, -10.0)],
+    stats: [(MoveSpeed, 0.2), (DashCooldown, -0.25), (MaxHp, -15.0)],
     order: 13,
     unlock: Some(Slain("blind")),
     // 0.6.4 : tenues de la garde-robe (boutique), recolorations : research/tools/gen_wardrobe_v064.py

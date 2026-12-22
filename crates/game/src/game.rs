@@ -184,6 +184,10 @@ enum State {
     Offering { tier: u32, t: f32, before: u64, price: u64, sel: usize },
     /// 1.5.0 : Magikarp debloque (`carp`) ; `shop` : achete, ligne de la boutique au retour (None : offert, retour au titre).
     Carp { t: f32, shop: Option<usize> },
+    /// 1.5.0 : record du monde battu (`Game::world_rec`) ; l'ecran d'avant attend dans `after_talk`.
+    WorldRec { t: f32 },
+    /// 1.5.0 : choix de l'aura, ouvert depuis les personnages (`page`, `back` : y revenir) ; `party` : la surprise joue.
+    Auras { page: usize, sel: usize, party: Option<f32> },
     /// 1.3.0 : roulette du Sceau du hasard avant une partie (`chance_roll`) ; `t` : temps depuis le debut du
     /// tour en cours, `sel` : bouton (chance_roll::PLAY, SPIN, BACK).
     Chance { t: f32, sel: usize },
@@ -279,6 +283,7 @@ impl State {
                 | State::About { .. }
                 | State::Changelog { .. }
                 | State::CharSelect { .. }
+                | State::Auras { .. }
                 | State::SkinBuy { .. }
                 | State::StageSelect { .. }
                 | State::Shop { .. }
@@ -508,6 +513,18 @@ pub struct Game {
     cloud_sent: Option<(String, u64)>,
     /// Score de la derniere partie et record du stage battu.
     last_score: Option<(u64, bool)>,
+    /// Boss Rush : instant de la mort de chaque boss, et fin de la partie gagnee (`rush::draw`).
+    run_marks: Vec<f32>,
+    rush_end: Option<crate::rush::End>,
+    /// Partie du defi du jour qui vient d'etre envoyee (stage, points), et le record du monde a feter.
+    daily_run: Option<(String, u64)>,
+    world_rec: Option<crate::worldrec::Rec>,
+    /// La Pyramide vient d'etre gagnee une premiere fois : les deux rideaux se levent.
+    curtains_up: bool,
+    /// 1.5.0 : aura gagnee avec cette victoire.
+    last_aura: Option<usize>,
+    /// Choix du stage : les rideaux s'ouvrent depuis cet instant.
+    curtains_at: Option<f64>,
     /// Detail du dernier score (bilan de fin de partie).
     last_parts: Option<profiles::ScoreParts>,
     /// Les 5 emplacements de joueurs (relus a l'ouverture des ecrans Joueurs et Classements).
@@ -550,6 +567,8 @@ pub struct Game {
     /// Allies : visuels (par heros) et noms.
     others_vis: Vec<crate::visuals::CharVis>,
     coop_names: Vec<String>,
+    /// 1.5.0 : aura de chaque heros (`aura::find`).
+    coop_auras: Vec<Option<usize>>,
     /// Coop : personnages des heros, separes par des virgules (score de l'equipe).
     coop_chars: String,
     /// Pendant le dessin, `world.projectiles` contient ceux du joueur local puis ceux de chaque allie : fin
@@ -699,7 +718,7 @@ impl GameTrait for Game {
         let nav = self.nav.read(ctx, &self.bindings, dt);
         self.menu_t += dt;
         // tous les Sceaux choisis : la pluie des Preparatifs double, et revient, en 2,5 s
-        let storm = matches!(self.state, State::Prep { .. }) && self.meta.all_seals(&self.profile);
+        let storm = matches!(self.state, State::Prep { .. }) && self.meta.all_seals(&self.rules());
         self.title_vis.rain = (self.title_vis.rain + (if storm { dt } else { -dt }) / 2.5).clamp(0.0, 1.0);
         if let State::CharSelect { page, sel } | State::SkinBuy { page, sel, .. } = self.state {
             if (page, sel) != (self.char_turn.0, self.char_turn.1) {

@@ -53,6 +53,9 @@ export function dailySeals(env) {
   return list(env.SEAL_IDS).filter((_, k) => bonus[k] > 0);
 }
 
+/// Stages derriere un rideau tant que la Pyramide n'est pas gagnee (crates/game/src/stages.rs).
+const HIDDEN = ["pyramid_wtf", "boss_rush"];
+
 /// Defi d'un jour d'apres son numero : stage, personnage, Sceaux (de 1 a tous, dans l'ordre de `seals`), graine.
 export function pick(day, stages, roster = ROSTER, seals = []) {
   const h = mix(day ^ 0x5eed);
@@ -141,7 +144,8 @@ export function confirmDaily(db, w) {
 /// Defi du jour, fixe une fois pour toutes a sa premiere demande (une mise a jour du jeu ne le change pas).
 async function challenge(env, day) {
   const db = env.DB;
-  const stages = (env.STAGES || "").split(",").map((s) => s.trim()).filter(Boolean);
+  // jamais les deux stages caches (1.5.0) : ils se gagnent, et le Boss Rush n'a pas de score
+  const stages = (env.STAGES || "").split(",").map((s) => s.trim()).filter((s) => s && !HIDDEN.includes(s));
   const p = pick(day, stages.length ? stages : ["hyrule_field"], ROSTER, dailySeals(env));
   await db
     .prepare(`INSERT OR IGNORE INTO daily_days (day, map, character, seals, seed, difficulty) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
@@ -313,8 +317,11 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       .bind(s.day, kh)
       .first();
     const better = await rankOf(db, s.day, me).first();
+    // 1.5.0 : record du jour : mieux que toutes les parties des autres joueurs (il en faut au moins une)
+    const top = await db.prepare(`SELECT MAX(score) AS top FROM daily WHERE day = ?1 AND key_hash != ?2 AND COALESCE(verified, 1) = 1`).bind(s.day, kh).first();
+    const record = top?.top != null && s.score > top.top && !known && s.score >= me.score;
     await caches.default.delete(boardKey(s.day));
-    return json({ ok: true, rank: (better?.n || 0) + 1, best: me.score, key: s.key ? undefined : key });
+    return json({ ok: true, rank: (better?.n || 0) + 1, best: me.score, record, key: s.key ? undefined : key });
   }
   if (path === "/api/daily/medals" && m === "GET") {
     const all = await (await medalsAll(db, today, now)).json();

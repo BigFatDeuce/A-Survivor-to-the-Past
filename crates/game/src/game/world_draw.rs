@@ -514,7 +514,8 @@ impl Game {
             }
             if id != u32::MAX && id & PROP_BIT != 0 {
                 let p = &self.prop_buf[(id & !PROP_BIT) as usize];
-                let f = atlas.frame(self.vis.props[p.kind as usize], 0.0);
+                // feuillages arc-en-ciel de la Pyramide de WTF ? : les couleurs defilent
+                let f = atlas.frame(self.vis.props[p.kind as usize], if w.map.cast { rt } else { 0.0 });
                 let mut prm = Params::default();
                 if let Some((r, g, b, a)) = w.map.props[p.kind as usize].tint {
                     prm = prm.flash([r, g, b], a);
@@ -569,9 +570,20 @@ impl Game {
                         prm.scale *= Vec2::new(1.0 + 0.45 * u, 1.0 - 0.4 * u);
                     }
                     let at = pp - Vec2::new(0.0, jump_h.round() + lift);
+                    // 1.5.0 : l'aura arrive avec le heros, et s'eteint avec lui
+                    let gay_star = w.map.cast && player.star > 0.0;
+                    let aura = if gay_star { crate::aura::find("rainbow") } else { crate::aura::find(&self.profile.aura) }.filter(|_| player.alive && fa >= 1.0);
+                    let halo = |list: &mut DrawList, front| {
+                        if let Some(a) = aura {
+                            let dash = player.dashing().then_some(player.dash_dir);
+                            crate::aura::draw_hero(list, Space::World, &white, &pframe, at, pflip, a, rt, dash, 1.0, front);
+                        }
+                    };
+                    halo(list, false);
                     crate::powers::draw(list, atlas, &self.vis, player, at, rt, false);
                     list.frame(&pframe, at, &prm);
                     crate::powers::draw(list, atlas, &self.vis, player, at, rt, true);
+                    halo(list, true);
                 }
                 continue;
             }
@@ -600,6 +612,19 @@ impl Game {
                 FACE_UP => 2,
                 _ => 1,
             }]);
+            // Pyramid of WTF? : un personnage jouable a la place du monstre
+            let role = if self.vis.cast.is_empty() || self.content.enemies[k].boss || w.is_visitor(k as u16) || w.is_champion(i) {
+                None
+            } else {
+                self.vis.cast_of(h.seed[i], self.content.enemies[k].shoots())
+            };
+            let (anim, flip, strike) = match role {
+                Some(c) => {
+                    let (a, f) = c.pick(h.face[i], true);
+                    (a, f, None)
+                }
+                None => (anim, flip, strike),
+            };
             // fige pendant le gel et l'etourdissement
             let t = match (&self.content.enemies[k].behavior, strike) {
                 (Behavior::Charger { time, .. }, Some(_)) => time - h.timer[i],
@@ -1025,12 +1050,30 @@ impl Game {
                 self.juice.ghost(pframe, pp, pflip, 0.25, crate::powers::ARROWS);
             }
         }
+        // « Gay Star ! » : traine de silhouettes de toutes les couleurs et etincelles
+        if w.map.cast && player.star > 0.0 && !player.dashing() {
+            self.ghost_t -= self.frame_dt;
+            if self.ghost_t <= 0.0 {
+                self.ghost_t = 0.05;
+                let c = crate::worldrec::rainbow(rt * 1.3);
+                self.juice.ghost(pframe, pp, pflip, 0.35, c);
+                self.juice.debris(pp - Vec2::new(0.0, 10.0), Vec2::ZERO, 1, crate::worldrec::rainbow(rt * 3.1), 70.0, true);
+            }
+        }
         // nouvelles images remanentes pendant le dash
         if player.dashing() {
             self.ghost_t -= self.frame_dt;
             if self.ghost_t <= 0.0 {
                 self.ghost_t = 0.025;
-                self.juice.ghost(pframe, pp, pflip, 0.22, [0.45, 0.75, 1.0, 1.0]);
+                // aura : trainee plus longue a sa couleur, et des etincelles laissees sur le chemin
+                let gay_star = w.map.cast && player.star > 0.0;
+                match if gay_star { crate::aura::find("rainbow") } else { crate::aura::find(&self.profile.aura) } {
+                    Some(a) => {
+                        self.juice.ghost(pframe, pp, pflip, 0.45, crate::aura::tone(a, 0.4, rt * 2.5));
+                        self.juice.debris(pp - Vec2::new(0.0, 8.0), Vec2::ZERO, 2, crate::aura::tone(a, 0.5, rt * 2.5 + 0.3), 45.0, false);
+                    }
+                    None => self.juice.ghost(pframe, pp, pflip, 0.22, [0.45, 0.75, 1.0, 1.0]),
+                }
             }
         }
     }

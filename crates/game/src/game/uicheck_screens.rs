@@ -294,6 +294,26 @@ impl Game {
                         screens.push((format!("persos_couleur_souris_{page}"), State::CharSelect { page, sel: k }));
                     }
                 }
+                // 1.5.0 : stages caches (rideaux fermes puis leves), fin du Boss Rush, records du monde
+                for k in [stages::LAST + 1, stages::LAST + 2] {
+                    screens.push((format!("stages_ferme_{k}"), State::StageSelect { sel: k }));
+                    screens.push((format!("stages_leve_{k}"), State::StageSelect { sel: k }));
+                }
+                for name in ["rush_fin", "rush_record"] {
+                    screens.push((name.into(), State::Victory { t: 12.0, sel: 0 }));
+                }
+                for map in ["lost_woods", stages::WTF, stages::RUSH] {
+                    screens.push((format!("record_monde_{map}"), State::WorldRec { t: 5.0 }));
+                }
+                // 1.5.0 : auras : au debut, puis tout gagne, et la surprise
+                for (k, name) in [(0usize, "auras_aucune"), (4, "auras_ouverte"), (11, "auras_verrou"), (12, "auras_retour")] {
+                    screens.push((name.into(), State::Auras { page: 0, sel: k, party: None }));
+                }
+                for k in [0usize, 13, 49, 50] {
+                    screens.push((format!("auras_toutes_{k}"), State::Auras { page: 0, sel: k, party: None }));
+                }
+                screens.push(("auras_surprise".into(), State::Auras { page: 0, sel: 0, party: Some(9.0) }));
+                screens.push(("persos_bouton_aura".into(), State::CharSelect { page: 0, sel: hub::AURA_ROW }));
                 // bilan complet : boss final vaincu vite (ligne du bonus de vitesse)
                 self.world.final_at = Some((570.0, 0));
                 self.world.final_down = Some(572.0);
@@ -478,6 +498,20 @@ impl Game {
                         _ => None,
                     };
                     let solo_world = self.coop_screen(ctx, &name);
+                    self.profile.aura_party = name.starts_with("auras_toutes");
+                    self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;
+                    self.profile.curtains = true;
+                    self.last_aura = (name == "victoire").then_some(8);
+                    let time = |t: f32| crate::rush::score(t);
+                    self.rush_end = name.starts_with("rush_").then(|| crate::rush::End {
+                        score: time(1267.46),
+                        before: Some(time(if name == "rush_fin" { 1251.0 } else { 1302.5 })),
+                        marks: (0..12).map(|k| 104.0 + 105.7 * k as f32).collect(),
+                    });
+                    self.world_rec = name.strip_prefix("record_monde_").map(|map| {
+                        let score = if map == stages::RUSH { time(1267.46) } else { 3_749_288 };
+                        self.world_record(map, score, shop::titled_name(4, "WWWWWWWWWWWW"), false)
+                    });
                     // personnage encore verrouille : texte d'indice et avancement
                     let kills = self.profile.totals.kills;
                     if name == "persos_verrouille" {
@@ -558,7 +592,7 @@ impl Game {
         let heroes: Vec<crate::coop::Hero> = players
             .iter()
             .enumerate()
-            .map(|(k, p)| crate::coop::Hero { slot: k as u8, name: p.0.into(), character: p.1.into(), skin: String::new(), mods: sim::mods::RunMods::default() })
+            .map(|(k, p)| crate::coop::Hero { slot: k as u8, name: p.0.into(), character: p.1.into(), skin: String::new(), aura: String::new(), mods: sim::mods::RunMods::default() })
             .collect();
         let start = crate::coop::Start { seed: 3, map: self.world.map_id.clone(), delay: 4, view: [240.0, 135.0], heroes, difficulty: 1, seals: Vec::new() };
         let mut w = crate::coop::build_world(&self.content, &start, 0);

@@ -11,7 +11,7 @@
     weapon: "ocarina",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Luck, 0.35), (Duration, 0.3), (MaxHp, -10.0)],
+    stats: [(Luck, 0.4), (Duration, 0.35), (MaxHp, -15.0)],
     order: 19,
     unlock: Some(Slain("mothula")),
 )

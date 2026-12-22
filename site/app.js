@@ -134,6 +134,8 @@
     function chars(id) {
       return String(id).split(',').map(function (c) { return T().chars[c] || L.en.board.chars[c] || c; }).join(' + ');
     }
+    // 1.5.0 : Boss Rush : pas de score, un temps (une heure moins les points, en centiemes)
+    function rushTime(s) { var c = 360000 - s; return Math.floor(c / 6000) + ':' + ('0' + Math.floor(c / 100) % 60).slice(-2) + '.' + ('0' + c % 100).slice(-2); }
     function time(t) { t = Math.floor(t); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
     function cell(tr, text, cls) { var td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; return td; }
     function options(s, items, keep) {
@@ -146,6 +148,7 @@
       var t = T();
       $('lb-l-stage').textContent = t.stage; $('lb-l-mode').textContent = t.mode;
       ['player', 'char', 'score', 'time', 'kills', 'diff'].forEach(function (k) { $('lb-h-' + k).textContent = t[k]; });
+      if (map.value === 'boss_rush') $('lb-h-score').textContent = t.time;
       $('lb-legend').textContent = t.legend;
       options(map, Object.keys(t.maps).map(function (k) { return [k, t.maps[k]]; }), true);
       var modes = [['1', t.solo]];
@@ -176,7 +179,7 @@
         cell(tr, e.rank);
         nameCell(tr, e);
         cell(tr, chars(e.character));
-        cell(tr, e.score.toLocaleString(sel.value), 'num');
+        cell(tr, diff && map.value === 'boss_rush' ? rushTime(e.score) : e.score.toLocaleString(sel.value), 'num');
         cell(tr, e.won ? t.won : time(e.time), e.won ? 'num run-won' : 'num');
         cell(tr, e.kills.toLocaleString(sel.value), 'num');
         if (diff) cell(tr, t.diffs[e.difficulty] || '');

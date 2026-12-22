@@ -63,13 +63,15 @@ impl Game {
             }
         }
         // la voix de Magikarp passe par le meme lecteur
-        if star <= 0.0 && !self.star_fx && !matches!(self.state, State::Carp { .. }) {
+        if star <= 0.0 && !self.star_fx && !matches!(self.state, State::Carp { .. } | State::WorldRec { .. }) {
             ctx.audio.stop_jingle(0.2);
         }
         if on {
             self.star_hue = (self.star_hue + dt * std::f32::consts::TAU * 0.6) % std::f32::consts::TAU;
-            let fade_in = ((sim::world::World::STAR_TIME - star) / 0.3).min(1.0);
-            ctx.rainbow = (self.star_hue, 0.65 * fade_in * (star / 1.5).min(1.0));
+            // « Gay Star ! » : deux fois plus longue, aux couleurs plus vives
+            let (time, gay) = (self.world.star_time(), self.world.map.cast);
+            let fade_in = ((time - star) / 0.3).clamp(0.0, 1.0);
+            ctx.rainbow = (self.star_hue, if gay { 0.9 } else { 0.65 } * fade_in * (star / 1.5).min(1.0));
         } else {
             ctx.rainbow = (0.0, 0.0);
         }
@@ -212,7 +214,7 @@ impl Game {
                             if e.players > 1 {
                                 sub = format!("{sub} - {}", l.get("ui.score_coop").replace("{n}", &e.players.to_string()));
                             }
-                            title::PanelRow { name: shop::titled_name(e.title, &e.name), score: scores::fmt_score(e.score), sub }
+                            title::PanelRow { name: shop::titled_name(e.title, &e.name), score: crate::rush::points(&e.map, e.score), sub }
                         })
                         .collect();
                     (rows, status(false, false))

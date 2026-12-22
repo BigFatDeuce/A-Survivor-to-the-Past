@@ -107,6 +107,8 @@
         "thunder":           (max_voices: 1, min_interval: 0.3, volume: 0.5, pitch_jitter: 0.0),
         // etoile (1.1.5) : jingle de 10 s, fondu de sortie inclus dans le fichier
         "star":              (max_voices: 1, min_interval: 0.0, volume: 1.0, pitch_jitter: 0.0),
+        // etoile double de la Pyramide de WTF ? (gen_star_long.py : la phrase rejouee, le fondu a la fin)
+        "star_long":         (max_voices: 1, min_interval: 0.0, volume: 1.0, pitch_jitter: 0.0),
         "shock":             (max_voices: 2, min_interval: 0.1, volume: 0.3, pitch_jitter: 0.05),
         "throw":             (max_voices: 3, min_interval: 0.08, volume: 0.3, pitch_jitter: 0.08),
         "soldier":           (max_voices: 2, min_interval: 0.25, volume: 0.28, pitch_jitter: 0.05),

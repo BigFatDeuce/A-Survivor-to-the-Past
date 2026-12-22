@@ -19,8 +19,9 @@ LOW = {"CD", "DCD"}  # plus bas = mieux
 # 1.5.0 : bonus de recharge plafonne a 4 % (0.2 avant) : trop forte cumulee avec les objets et la boutique
 STEP = dict(MIG=0.05, ARE=0.05, CD=0.01, DUR=0.05, PSP=0.05, MOV=0.05, HP=5.0, ARM=1.0, MAG=0.1, DCD=0.05,
             REG=0.05, LCK=0.05, XP=0.05)
+# et ceux de l'attraction et de la recharge du dash baisses un peu (demande du joueur)
 CAP = dict(MIG=(0.3, 0.25), ARE=(0.3, 0.25), CD=(0.04, 0.15), DUR=(0.4, 0.3), PSP=(0.4, 0.3), MOV=(0.2, 0.15),
-           HP=(30.0, 20.0), ARM=(4.0, 3.0), MAG=(0.6, 0.4), DCD=(0.4, 0.35), REG=(0.3, 0.0), LCK=(0.4, 0.3),
+           HP=(30.0, 20.0), ARM=(4.0, 3.0), MAG=(0.5, 0.4), DCD=(0.3, 0.3), REG=(0.3, 0.0), LCK=(0.4, 0.3),
            XP=(0.25, 0.2))
 # points par unite (bonus, malus) : balance_stats3 du 2026-12-19 (40 graines x 3 stages, Link neutre).
 # Mesure de survie (chutes, en log) sur toute la partie, qui compte aussi la vitesse a vider la horde, plus
@@ -29,9 +30,10 @@ CAP = dict(MIG=(0.3, 0.25), ARE=(0.3, 0.25), CD=(0.04, 0.15), DUR=(0.4, 0.3), PS
 # dash et vitesse des projectiles sont estimes pour un joueur : 10 % de marche = 5 % de degats, 10 % de
 # recharge du dash = 2,5 %, 10 % de vitesse des projectiles = 1,5 %. Vie, armure et regeneration ne jouent
 # que sur la survie : leur mesure compte pour moitie (la survie fait la moitie du bareme).
-POINTS = dict(MIG=(7.89, 8.22), ARE=(5.41, 5.61), CD=(10.06, 9.3), DUR=(2.09, 2.14), PSP=(1.2, 1.2),
-              MOV=(4.0, 4.0), HP=(0.1, 0.1), ARM=(0.25, 0.24), MAG=(1.69, 2.51), DCD=(2.0, 2.0), REG=(0.6, 0.0),
-              LCK=(1.05, 1.14), XP=(3.74, 4.9))
+# 1.5.0 : poids recalcules avec la nouvelle recharge des armes (additionnee, plafonnee), les paquets de monstres et leur vie :
+# nouvelle mesure (2026-12-21) moyennee avec l'ancienne, meme poids des deux cotes. Reliques : `meta::relic_power`, x 10.
+_P = dict(MIG=6.0, ARE=6.5, CD=8.0, DUR=2.5, PSP=1.2, MOV=4.5, HP=0.085, ARM=0.2, MAG=1.2, DCD=1.5, REG=0.5, LCK=1.0, XP=5.0)
+POINTS = {k: (v, v) for k, v in _P.items()}
 # points de chaque cote (bonus = malus = TARGET) et repartition entre les lignes
 TARGET = 1.2
 # cote trop faible au plafond (stats peu cheres) : ligne ajoutee, la premiere qui manque au personnage
@@ -43,6 +45,7 @@ SHARE = {1: [1.0], 2: [0.6, 0.4], 3: [0.45, 0.3, 0.25]}
 DNA = {
     "adolf": ("bow", "CD", "LCK"),  # (inconnu : sens gardes)
     "arwing": ("bow", "PSP CD MOV", "HP"),
+    "asmongold": ("hammer", "XP MIG", "MOV"),
     "ashe": ("bow", "CD PSP", "HP ARM"),
     "blue_falcon": ("fire_rod", "MOV DCD", "HP"),
     "co_esquie": ("magic_powder", "HP ARE", "MOV"),

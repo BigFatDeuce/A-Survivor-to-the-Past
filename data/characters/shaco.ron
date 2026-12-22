@@ -13,7 +13,7 @@
     weapon: "cane_of_somaria",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Luck, 0.4), (DashCooldown, -0.3), (MaxHp, -10.0)],
+    stats: [(Luck, 0.35), (DashCooldown, -0.2), (Might, 0.1), (MaxHp, -15.0)],
     order: 22,
     group: "games",
     unlock: Some(Shop(3500)),

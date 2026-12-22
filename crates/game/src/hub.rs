@@ -87,6 +87,12 @@ thread_local! {
 thread_local! {
     /// 1.4.1 : panneau de detail dessine (non : l'ecran dessine lui-meme sa liste, onglet Monde).
     static DETAIL: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    static LUCK: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// Case « Tentez votre chance » des Preparatifs (non : Boss Rush, memes regles pour tous) ; comme `set_cols`.
+pub fn set_luck(on: bool) {
+    LUCK.with(|x| x.set(on));
 }
 
 /// Panneau de detail de `draw` (a donner avant chaque image de l'ecran, comme `set_cols`).
@@ -153,7 +159,7 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let title_y = 3.0;
     // de la place a droite pour les rubis, a gauche pour « Tentez votre chance »
     let gw = (view.x - 2.0 * (x0 + LUCK_W + 6.0)).min(300.0).round();
-    let luck = go.then(|| (Vec2::new(x0, 8.0), Vec2::new(LUCK_W, 22.0)));
+    let luck = (go && LUCK.with(|x| x.get())).then(|| (Vec2::new(x0, 8.0), Vec2::new(LUCK_W, 22.0)));
     let go = go.then(|| (Vec2::new(((view.x - gw) * 0.5).round(), 4.0), Vec2::new(gw, 30.0)));
     let tab_y = 40.0;
     let tw = (w / ntabs.max(1) as f32).floor();
@@ -451,7 +457,7 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
     Input::None
 }
 
-fn inside(m: Vec2, p: Vec2, s: Vec2) -> bool {
+pub fn inside(m: Vec2, p: Vec2, s: Vec2) -> bool {
     m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y
 }
 
@@ -818,14 +824,16 @@ fn draw_head(list: &mut DrawList, ctx: &Ctx, g: &Grid, p: Vec2, s: Vec2) {
     }
 }
 
-/// Bouton Rechercher, a droite de Retour (choix du personnage, Boutique).
+/// Bouton Rechercher de la Boutique, a droite de Retour (choix du personnage : `chars::GridLayout::search`).
 pub fn search_button(back: (Vec2, Vec2)) -> (Vec2, Vec2) {
-    (Vec2::new(back.0.x + back.1.x + 6.0, back.0.y), Vec2::new(SEARCH_W, back.1.y))
+    (Vec2::new(back.0.x + back.1.x + 6.0, back.0.y), Vec2::new(96.0, back.1.y))
 }
-pub const SEARCH_W: f32 = 96.0;
 
 /// Valeur de `sel` sur le bouton Rechercher (voisin de droite de Retour).
 pub const SEARCH_ROW: usize = usize::MAX - 2;
+
+/// Meme chose pour le bouton Aura (voisin de gauche, choix du personnage).
+pub const AURA_ROW: usize = usize::MAX - 3;
 
 pub enum Search {
     Open,
@@ -837,8 +845,7 @@ pub enum Search {
 /// Bouton Rechercher : souris (survol, clic), clavier et manette (droite depuis Retour, `back_sel`).
 /// None : au reste du menu de traiter l'entree ; si le choix etait sur Rechercher, il passe sur Retour,
 /// d'ou haut / bas / survol continuent comme d'habitude.
-pub fn search_nav(nav: &NavIn, back: (Vec2, Vec2), sel: &mut usize, back_sel: usize) -> Option<Search> {
-    let (p, s) = search_button(back);
+pub fn search_nav(nav: &NavIn, (p, s): (Vec2, Vec2), sel: &mut usize, back_sel: usize) -> Option<Search> {
     if nav.search || (nav.click && inside(nav.mouse, p, s)) {
         return Some(Search::Open);
     }
@@ -894,7 +901,7 @@ const CHECK_ROOM: f32 = 14.0;
 
 pub fn filter_width(font: &assetkit::meta::Font, label: &str) -> f32 {
     // 1.3.3 : place de la coche (14 px a gauche), qu'elle soit la ou non : le bouton ne change pas de taille
-    SEARCH_W.max(font.measure(label) as f32 + 16.0 + CHECK_ROOM).round()
+    96.0f32.max(font.measure(label) as f32 + 16.0 + CHECK_ROOM).round()
 }
 
 /// Libelle du filtre avec sa touche (N au clavier, Y a la manette).
@@ -919,8 +926,7 @@ pub fn draw_filter(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec
     text(list, main, &label, Vec2::new(cx, mid_y(main, p.y, s.y, 1.0)), 1.0, if active { GREEN } else { SOFT }, Align::Center);
 }
 
-pub fn draw_search(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec2), on: bool) {
-    let (p, s) = search_button(back);
+pub fn draw_search(list: &mut DrawList, ctx: &Ctx, label: &str, (p, s): (Vec2, Vec2), on: bool) {
     let main = ctx.atlas.font("main");
     let key = if ctx.input.last_device == engine::input::Device::Gamepad { "X" } else { "F" };
     list.rect(&ctx.atlas.white, p, s, with_alpha(BACK, if on { 0.95 } else { 0.75 }));
@@ -993,27 +999,28 @@ mod tests {
     #[test]
     fn search_button_reachable() {
         let back = (Vec2::new(100.0, 200.0), Vec2::new(140.0, 20.0));
-        let (bp, _) = search_button(back);
+        let btn = search_button(back);
+        let bp = btn.0;
         let nav = |f: fn(&mut NavIn)| {
             let mut n = NavIn::default();
             f(&mut n);
             n
         };
         let mut sel = 5;
-        assert!(search_nav(&nav(|n| n.right = true), back, &mut sel, 5).is_some() && sel == SEARCH_ROW);
-        assert!(matches!(search_nav(&NavIn::default(), back, &mut sel, 5), Some(Search::Stay)));
-        assert!(matches!(search_nav(&nav(|n| n.confirm = true), back, &mut sel, 5), Some(Search::Open)));
-        assert!(matches!(search_nav(&nav(|n| n.left = true), back, &mut sel, 5), Some(Search::Moved)) && sel == 5);
+        assert!(search_nav(&nav(|n| n.right = true), btn, &mut sel, 5).is_some() && sel == SEARCH_ROW);
+        assert!(matches!(search_nav(&NavIn::default(), btn, &mut sel, 5), Some(Search::Stay)));
+        assert!(matches!(search_nav(&nav(|n| n.confirm = true), btn, &mut sel, 5), Some(Search::Open)));
+        assert!(matches!(search_nav(&nav(|n| n.left = true), btn, &mut sel, 5), Some(Search::Moved)) && sel == 5);
         sel = SEARCH_ROW;
-        assert!(search_nav(&nav(|n| n.up = true), back, &mut sel, 5).is_none() && sel == 5);
+        assert!(search_nav(&nav(|n| n.up = true), btn, &mut sel, 5).is_none() && sel == 5);
         sel = 2;
         let over = NavIn { hover: Some(bp + Vec2::ONE), ..NavIn::default() };
-        assert!(matches!(search_nav(&over, back, &mut sel, 5), Some(Search::Moved)) && sel == SEARCH_ROW);
+        assert!(matches!(search_nav(&over, btn, &mut sel, 5), Some(Search::Moved)) && sel == SEARCH_ROW);
         let click = NavIn { click: true, mouse: bp + Vec2::ONE, ..NavIn::default() };
-        assert!(matches!(search_nav(&click, back, &mut 0, 5), Some(Search::Open)));
+        assert!(matches!(search_nav(&click, btn, &mut 0, 5), Some(Search::Open)));
         // ailleurs dans la liste, droite ne va pas sur Rechercher
         sel = 2;
-        assert!(search_nav(&nav(|n| n.right = true), back, &mut sel, 5).is_none() && sel == 2);
+        assert!(search_nav(&nav(|n| n.right = true), btn, &mut sel, 5).is_none() && sel == 2);
     }
 
     /// Grand bouton du haut : dans la boucle clavier / manette (haut de la liste, sous Retour), et A le valide.

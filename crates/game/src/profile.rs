@@ -220,6 +220,18 @@ pub struct Profile {
     /// Parties gagnees publiees d'office dans le classement mondial, sauf si le joueur l'a coupe (1.1.0).
     #[serde(default)]
     pub auto_publish_off: bool,
+    /// 1.5.0 : rideaux des deux stages caches deja leves sous ses yeux.
+    #[serde(default)]
+    pub curtains: bool,
+    /// 1.5.0 : aura portee (`aura::find`), vide : aucune.
+    #[serde(default)]
+    pub aura: String,
+    /// Surprise de Gay Link vue : les 38 couleurs de plus sont ouvertes.
+    #[serde(default)]
+    pub aura_party: bool,
+    /// Auras gagnees a la derniere visite du menu (le bouton brille quand il y en a de nouvelles).
+    #[serde(default)]
+    pub auras_seen: u32,
     /// 1.1.1 : graine du Sceau du hasard, changee a la fin d'une partie d'au moins 3 min jouee avec lui.
     #[serde(default)]
     pub chance_seed: u64,

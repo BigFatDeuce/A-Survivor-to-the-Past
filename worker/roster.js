@@ -3,6 +3,7 @@ export const ROSTER = [
   "adolf",
   "arwing",
   "ashe",
+  "asmongold",
   "blue_falcon",
   "co_esquie",
   "co_gustave",

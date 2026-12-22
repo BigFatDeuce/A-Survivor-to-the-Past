@@ -11,7 +11,7 @@
     weapon: "bees",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Cooldown, -0.04), (Regen, 0.3), (MaxHp, 5.0), (Might, -0.15)],
+    stats: [(Cooldown, -0.03), (Regen, 0.2), (MaxHp, 10.0), (Might, -0.2)],
     order: 26,
     group: "screen",
     unlock: Some(Shop(2500)),

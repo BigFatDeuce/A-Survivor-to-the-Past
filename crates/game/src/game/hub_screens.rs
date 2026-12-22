@@ -126,7 +126,8 @@ impl Game {
 
     /// Onglets des Preparatifs ; en coop, un invite n'a que les reliques (l'hote regle stage et defis).
     pub(super) fn prep_book(&self) -> std::ops::Range<usize> {
-        if self.coop.as_ref().is_some_and(|s| !s.is_host()) {
+        // Boss Rush : memes regles pour tous, seulement les reliques
+        if self.coop.as_ref().is_some_and(|s| !s.is_host()) || self.opts.map == stages::RUSH {
             shop::TAB_RELICS..shop::TAB_RELICS + 1
         } else {
             shop::PREP
@@ -166,6 +167,7 @@ impl Game {
     /// Boutique, ou Preparatifs (`prep`) : memes onglets ; les Preparatifs ont en plus le grand bouton
     /// « Partir ! » en haut (`hub::GO_ROW`). None : la partie vient d'etre lancee.
     pub(super) fn update_shop(&mut self, ctx: &mut Ctx, nav: &NavIn, tab: usize, mut sel: usize, prep: bool) -> Option<State> {
+        hub::set_luck(self.opts.map != stages::RUSH);
         let book = if prep { self.prep_book() } else { shop::SHOP };
         let mut tab = if book.contains(&tab) { tab } else { book.start };
         let ntabs = book.len();
@@ -188,7 +190,7 @@ impl Game {
                 return Some(make(tab, 0));
             }
         }
-        let search = if prep { None } else { hub::search_nav(nav, hub::layout(ctx.view, ntabs, n, sel, false, None).back, &mut sel, n) };
+        let search = if prep { None } else { hub::search_nav(nav, hub::search_button(hub::layout(ctx.view, ntabs, n, sel, false, None).back), &mut sel, n) };
         match search {
             Some(hub::Search::Open) => {
                 self.sfx(ctx, "confirm");

@@ -257,11 +257,14 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
         }
         TAB_STATS => {
             let t = &p.totals;
-            let won = p.stages.values().filter(|r| r.wins > 0).count();
+            // les deux stages caches comptent une fois leur rideau leve
+            let all = p.won("pyramid");
+            let won = if all { p.stages.values().filter(|r| r.wins > 0).count() } else { crate::stages::journey(p) };
+            let stages = content.maps.values().filter(|m| m.order > 0 && (all || m.order as usize <= crate::stages::LAST + 1)).count();
             let stats: [(&str, String); 13] = [
                 ("ui.st.runs", t.runs.to_string()),
                 ("ui.st.wins", t.wins.to_string()),
-                ("ui.st.stages", format!("{won} / {}", content.maps.values().filter(|m| m.order > 0).count())),
+                ("ui.st.stages", format!("{won} / {stages}")),
                 ("ui.st.deaths", t.deaths.to_string()),
                 ("ui.st.time", fmt_hours(t.time)),
                 ("ui.st.kills", t.kills.to_string()),

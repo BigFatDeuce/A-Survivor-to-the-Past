@@ -121,6 +121,19 @@ test("1.2 : duree, ennemis par seconde, boss final obligatoire, versions d'avant
   assert.equal(check(run({ ...boss, bt: 600 }), e), "implausible");
 });
 
+// 1.5.0 : Boss Rush : un temps, seulement pour une victoire, regles fixes
+test("Boss Rush : temps, victoire et regles fixes", () => {
+  const e = { LATEST: "1.5.0", STAGES: "hyrule_field,boss_rush", FINAL_AT: "570", MAX_MULT: "4.05", DIFF_MULTS: "0.6,1,1.6,2.5", DIFF_HP: "0.7,1,1.4,2", SEAL_BONUSES: "0.5", SEAL_HP: "1", SEAL_IDS: "seal_might" };
+  const rush = (o = {}) => run({ map: "boss_rush", version: "1.5.0", time: 1267.46, bosses: 12, mult: 1, difficulty: 1, seals: [], kills: 6000, level: 60, ...o });
+  assert.equal(expectedScore(rush()), 360000 - 126746);
+  assert.equal(check(rush(), e), null);
+  assert.equal(check(rush({ score: 360000 - 100000 }), e), "implausible");
+  for (const o of [{ won: false }, { bosses: 11 }, { time: 600 }, { difficulty: 3 }, { mult: 2.5, difficulty: 3 }, { mult: 1.5, seals: ["seal_might"] }, { time: 3700 }])
+    assert.equal(check(rush(o), e), "implausible", JSON.stringify(o));
+  // les autres stages gardent leurs regles
+  assert.equal(check(run({ version: "1.5.0", mult: 1, kw: 1, time: 1300 }), e), "implausible");
+});
+
 // 0.9 : chaque ennemi vaut 10 x son poids de vie (difficulte, Sceau de la Force)
 const env9 = {
   LATEST: "0.9.0", STAGES: "hyrule_field,lost_woods", MAX_MULT: "4.05", DIFF_MULTS: "0.75,1,1.35,1.8",

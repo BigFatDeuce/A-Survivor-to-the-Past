@@ -64,6 +64,9 @@ pub struct Info {
     /// Couleur choisie (sprite) : les autres le voient avec.
     #[serde(default)]
     pub skin: String,
+    /// 1.5.0 : aura portee, purement visuelle.
+    #[serde(default)]
+    pub aura: String,
     /// Personnage et preparatifs choisis : les modificateurs de sa progression.
     pub mods: Option<RunMods>,
     /// Demi-taille de son ecran (la partie prend la plus grande : les ennemis apparaissent hors de tous les ecrans).
@@ -79,6 +82,9 @@ pub struct Hero {
     pub character: String,
     #[serde(default)]
     pub skin: String,
+    /// 1.5.0 : aura portee, purement visuelle.
+    #[serde(default)]
+    pub aura: String,
     pub mods: RunMods,
 }
 
@@ -641,7 +647,7 @@ impl Session {
         for (k, &(name, character, ready)) in players.iter().enumerate().take(MAX) {
             s.peers[k] = true;
             let mods = ready.then(RunMods::default);
-            s.infos[k] = Some(Info { name: name.into(), character: character.into(), skin: String::new(), mods, view: [240.0, 135.0], version: String::new() });
+            s.infos[k] = Some(Info { name: name.into(), character: character.into(), skin: String::new(), aura: String::new(), mods, view: [240.0, 135.0], version: String::new() });
         }
         s
     }
@@ -802,7 +808,7 @@ impl Session {
         let mut view = [0.0f32; 2];
         for s in self.players() {
             let i = self.infos[s as usize].as_ref()?;
-            heroes.push(Hero { slot: s, name: i.name.clone(), character: i.character.clone(), skin: i.skin.clone(), mods: i.mods.clone()? });
+            heroes.push(Hero { slot: s, name: i.name.clone(), character: i.character.clone(), skin: i.skin.clone(), aura: i.aura.clone(), mods: i.mods.clone()? });
             view = [view[0].max(i.view[0]), view[1].max(i.view[1])];
         }
         Some(Start { seed, map: map.to_string(), delay: delay_for(self.rtt), view, heroes, difficulty, seals })
@@ -871,8 +877,8 @@ mod tests {
             delay: 4,
             view: [240.0, 135.0],
             heroes: vec![
-                Hero { slot: 0, name: "a".into(), character: "link".into(), skin: String::new(), mods: mods.clone() },
-                Hero { slot: 2, name: "b".into(), character: "link".into(), skin: String::new(), mods },
+                Hero { slot: 0, name: "a".into(), character: "link".into(), skin: String::new(), aura: String::new(), mods: mods.clone() },
+                Hero { slot: 2, name: "b".into(), character: "link".into(), skin: String::new(), aura: String::new(), mods },
             ],
             difficulty: 1,
             seals: Vec::new(),
@@ -1115,7 +1121,7 @@ mod tests {
     #[ignore]
     fn coop_server_round_trip() {
         let c = content();
-        let info = |name: &str| Info { name: name.into(), character: "link".into(), skin: String::new(), mods: Some(RunMods::default()), view: [240.0, 135.0], version: crate::title::VERSION.into() };
+        let info = |name: &str| Info { name: name.into(), character: "link".into(), skin: String::new(), aura: String::new(), mods: Some(RunMods::default()), view: [240.0, 135.0], version: crate::title::VERSION.into() };
         let (ia, ib) = (info("hote"), info("invite"));
         let t0 = std::time::Instant::now();
         let now = || t0.elapsed().as_secs_f64();

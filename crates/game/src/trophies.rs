@@ -33,8 +33,8 @@ impl Family {
 
 pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let t = &p.totals;
-    let stages = content.maps.values().filter(|m| m.order > 0).count() as u64;
-    let won = p.stages.values().filter(|r| r.wins > 0).count() as u64;
+    let stages = crate::stages::LAST as u64 + 1;
+    let won = crate::stages::journey(p) as u64;
     let seen = |id: &str| p.bestiary.get(id).copied().unwrap_or(0) > 0;
     let bosses: Vec<&String> = content.enemy_ids.iter().zip(&content.enemies).filter(|(_, e)| e.boss && e.bestiary).map(|(id, _)| id).collect();
     // sans les personnages secrets (ils viennent apres tous les trophees) ni Magikarp (un million de rubis pour rire)
@@ -42,7 +42,7 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let chars = open.iter().filter(|d| crate::chars::unlocked(content, d, p)).count() as u64;
     let fusions = content.weapons.iter().filter(|w| w.evolved).count() as u64;
     let bestiary = crate::records::bestiary_order(content, p).len() as u64;
-    let best_score = p.scores.values().flatten().map(|r| r.score).max().unwrap_or(0);
+    let best_score = p.scores.iter().filter(|(m, _)| *m != crate::stages::RUSH).flat_map(|(_, l)| l).map(|r| r.score).max().unwrap_or(0);
     let best_diff = p.stages.values().filter(|r| r.wins > 0).map(|r| r.best_difficulty.max(0) as u64).max().unwrap_or(0);
     let top_diff = meta.difficulties.len().saturating_sub(1) as u64;
     let n = |v: usize| v as u64;
