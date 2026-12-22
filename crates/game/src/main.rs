@@ -23,6 +23,8 @@
 // pas de console derriere la fenetre en version publiee
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(test)]
+mod abuse;
 mod arrival;
 #[cfg(test)]
 mod balance;

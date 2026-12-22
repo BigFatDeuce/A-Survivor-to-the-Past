@@ -1,0 +1,353 @@
+//! Recherche d'abus et d'incoherences de gameplay (1.4.5) : ce que `soak` (plantages, valeurs invalides) et
+//! `balance` (puissance des armes) ne voient pas. A relancer a chaque nouvel objet, arme, relique ou personnage :
+//! `cargo test --release -p game abuse -- --ignored --nocapture --test-threads 1`
+//!
+//! - `abuse_stats` : une caracteristique amelioree ne doit jamais affaiblir une arme (recharge, duree, zone,
+//!   vitesse, quantite, a plusieurs valeurs) ; signale les cas ou les degats baissent de plus de 5 %.
+//! - `abuse_levels` : un niveau d'arme de plus ne doit jamais l'affaiblir.
+//! - `abuse_invincible` : part du temps ou le joueur est intouchable, avec les meilleurs cumuls qu'un profil
+//!   permet (personnage, objets, reliques) : dash et Plume de Roc.
+//! - `abuse_difficulty` : degats de chaque boss en Normal et en Heros ; signale ceux que la difficulte oublie.
+//! - `abuse_control` : part du temps ou un ennemi ordinaire et un boss sont immobilises, par arme.
+//! - `abuse_pairs` : chaque arme a cote de chaque autre ; signale celle qui perd des degats a cause de l'autre.
+//! - `abuse_collisions` : joueur et ennemis pris dans le decor, ennemis traverses, boss hors d'atteinte.
+use engine::Vec2;
+use sim::defs::{Content, Stat, WeaponKind};
+use sim::upgrades::Offer;
+use sim::{Event, PlayerInput, World, DT};
+
+fn content() -> Content {
+    crate::content::load_content(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+}
+
+fn max_weapon(w: &mut World, k: u16, top: u32) {
+    w.add_weapon(k);
+    let top = w.content.weapons[k as usize].max_level().min(top);
+    while w.weapon_level(k).is_some_and(|l| l < top) {
+        w.apply_offer(Offer::UpgradeWeapon(k));
+    }
+}
+
+/// Joueur immobile au milieu de 60 ennemis immobiles et presque immortels, sans apparitions : la mesure ne depend
+/// que de l'arme.
+fn ring(c: &Content, seed: u64, weapons: &[u16], stats: &[(Stat, f32)], top: u32) -> World {
+    let mut w = World::new(c.clone(), "link", "hyrule_field", seed);
+    w.player.god = true;
+    w.spawning = false;
+    w.char_stats.clear();
+    w.char_stats.extend_from_slice(stats);
+    w.weapons.clear();
+    for &k in weapons {
+        max_weapon(&mut w, k, top);
+    }
+    w.recompute_stats();
+    let kind = c.enemy_index("soldier_green").expect("ennemi");
+    for j in 0..60 {
+        let at = Vec2::from_angle(j as f32 * 2.399_963) * (14.0 + j as f32 * 1.6);
+        let i = w.spawn_enemy(kind, at);
+        w.horde.hp[i] = 1e9;
+        w.horde.max_hp[i] = 1e9;
+    }
+    w
+}
+
+/// Degats par seconde de chaque arme (indice de `weapons`), ennemis remis a leur place a chaque pas.
+fn dps(c: &Content, weapons: &[u16], stats: &[(Stat, f32)]) -> Vec<f64> {
+    dps_at(c, weapons, stats, u32::MAX)
+}
+
+fn dps_at(c: &Content, weapons: &[u16], stats: &[(Stat, f32)], top: u32) -> Vec<f64> {
+    let mut out = vec![0.0; weapons.len()];
+    const SECS: usize = 30;
+    for seed in 1..=2 {
+        let mut w = ring(c, seed, weapons, stats, top);
+        let home = w.horde.pos.clone();
+        for _ in 0..SECS * 60 {
+            w.tick(&PlayerInput::default());
+            for e in w.events.drain(..) {
+                if let Event::EnemyHit { damage, weapon, .. } = e {
+                    if let Some(k) = weapons.iter().position(|&k| k == weapon) {
+                        out[k] += damage as f64 / (2 * SECS) as f64;
+                    }
+                }
+            }
+            for (i, &p) in home.iter().enumerate() {
+                w.horde.pos[i] = p;
+                w.horde.knock[i] = Vec2::ZERO;
+            }
+        }
+    }
+    out
+}
+
+fn par<I: Sync, T: Send>(items: &[I], f: impl Fn(&I) -> T + Sync) -> Vec<T> {
+    let n = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2));
+    let size = items.len().div_ceil(n).max(1);
+    std::thread::scope(|s| {
+        let hs: Vec<_> = items.chunks(size).map(|ch| s.spawn(|| ch.iter().map(&f).collect::<Vec<T>>())).collect();
+        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    })
+}
+
+#[test]
+#[ignore]
+fn abuse_stats() {
+    let c = content();
+    let steps: [(Stat, &[f32]); 5] = [
+        (Stat::Cooldown, &[-0.1, -0.2, -0.3, -0.4, -0.5, -0.65]),
+        (Stat::Duration, &[0.25, 0.5, 1.0]),
+        (Stat::Area, &[0.25, 0.5, 1.0]),
+        (Stat::Speed, &[0.25, 0.5, 1.0]),
+        (Stat::Amount, &[1.0, 2.0, 4.0]),
+    ];
+    let jobs: Vec<(u16, Stat, &[f32])> = (0..c.weapons.len() as u16).flat_map(|k| steps.iter().map(move |&(s, v)| (k, s, v))).collect();
+    let rows = par(&jobs, |&(k, s, vals)| {
+        let base = dps(&c, &[k], &[])[0];
+        (base, vals.iter().map(|&v| (v, dps(&c, &[k], &[(s, v)])[0] / base.max(0.01))).collect::<Vec<_>>())
+    });
+    println!("degats par seconde quand une caracteristique s'ameliore (1,00 : sans bonus) ; << : baisse de plus de 5 %");
+    for ((k, s, _), (base, r)) in jobs.iter().zip(rows) {
+        if r.iter().any(|x| x.1 < 0.95) {
+            let txt: Vec<String> = r.iter().map(|(v, x)| format!("{v:+.2}: {x:.2}{}", if *x < 0.95 { "<<" } else { "" })).collect();
+            println!("{:18} {:9} base {base:6.0}  {}", c.weapon_ids[*k as usize], format!("{s:?}"), txt.join("  "));
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn abuse_levels() {
+    let c = content();
+    let ids: Vec<u16> = (0..c.weapons.len() as u16).filter(|&k| c.weapons[k as usize].max_level() > 1).collect();
+    // sans bonus, et avec la recharge de la boutique et de la Grande Fee (-19 %), que tout joueur avance possede
+    let rows = par(&ids, |&k| [0.0, -0.19].map(|cd| (1..=c.weapons[k as usize].max_level()).map(|l| dps_at(&c, &[k], &[(Stat::Cooldown, cd)], l)[0]).collect::<Vec<_>>()));
+    for (k, r) in ids.iter().zip(rows) {
+        for (name, v) in ["sans bonus", "recharge -19 %"].iter().zip(r) {
+            let bad = v.windows(2).any(|p| p[1] < p[0] * 0.97);
+            println!("{:18} {name:15} {}{}", c.weapon_ids[*k as usize], v.iter().map(|x| format!("{x:6.0}")).collect::<Vec<_>>().join(" "), if bad { "  << un niveau affaiblit l'arme" } else { "" });
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn abuse_invincible() {
+    let c = content();
+    let meta = crate::meta::Meta::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let relic = |id: &str| meta.relics.iter().find(|r| r.id == id).map(|r| r.stats.clone()).unwrap_or_default();
+    let boots = c.passive_index("pegasus_boots").expect("bottes");
+    // dash des qu'il est pret : part du temps ou `invuln` protege le joueur
+    let dash = |ch: &str, extra: &[(Stat, f32)], boots_on: bool| {
+        let mut w = World::new(c.clone(), ch, "hyrule_field", 1);
+        w.spawning = false;
+        w.weapons.clear();
+        if boots_on {
+            w.apply_offer(Offer::NewPassive(boots));
+            (0..3).for_each(|_| w.apply_offer(Offer::UpgradePassive(boots)));
+        }
+        w.add_run_stats(extra);
+        let mut safe = 0;
+        for t in 0..3600 {
+            let a = t as f32 / 200.0;
+            w.tick(&PlayerInput { move_dir: Vec2::from_angle(a), dash: true, ..Default::default() });
+            w.events.clear();
+            safe += (w.player.invuln > 0.0) as u32;
+        }
+        (w.player.stats.dash_cd, safe as f32 / 36.0)
+    };
+    let (key, wind) = (relic("small_key"), relic("element_wind"));
+    let both = [key.clone(), wind.clone()].concat();
+    let mut rows = Vec::new();
+    for ch in c.characters.keys() {
+        rows.push(([dash(ch, &[], false), dash(ch, &[], true), dash(ch, &key, true), dash(ch, &wind, true), dash(ch, &both, true)], ch.clone()));
+    }
+    rows.sort_by(|a, b| b.0[4].1.total_cmp(&a.0[4].1).then(a.0[4].0.total_cmp(&b.0[4].0)));
+    println!("dash : recharge (x) et part du temps intouchable, dash des qu'il est pret");
+    println!("{:18} {:>14} {:>14} {:>14} {:>14} {:>14}", "personnage", "seul", "+ Bottes", "Bottes + Cle", "Bottes + Vent", "les trois");
+    let f = |x: (f32, f32)| format!("x{:.2} {:3.0} %", x.0, x.1);
+    for r in rows.iter().take(8).chain(rows.iter().filter(|r| r.1 == "link")) {
+        println!("{:18} {:>14} {:>14} {:>14} {:>14} {:>14}", r.1, f(r.0[0]), f(r.0[1]), f(r.0[2]), f(r.0[3]), f(r.0[4]));
+    }
+    for (k, name) in ["seul", "Bottes", "Bottes + Petite cle", "Bottes + Vent", "les trois"].iter().enumerate() {
+        println!("{name:20} : {} personnages sur {} intouchables plus de 95 % du temps", rows.iter().filter(|r| r.0[k].1 > 95.0).count(), rows.len());
+    }
+    println!("\nPlume de Roc : part du temps intouchable au milieu des ennemis");
+    for id in ["roc_feather", "roc_cape"] {
+        let k = c.weapon_index(id).expect("plume");
+        for (cd, dur) in [(0.0, 0.0), (-0.4, 0.0), (0.0, 0.5), (-0.4, 0.5), (-0.65, 0.5), (-0.65, 1.0)] {
+            let mut w = ring(&c, 1, &[k], &[(Stat::Cooldown, cd), (Stat::Duration, dur)], u32::MAX);
+            let home = w.horde.pos.clone();
+            let mut safe = 0;
+            for _ in 0..3600 {
+                w.tick(&PlayerInput::default());
+                w.events.clear();
+                safe += (w.player.invuln > 0.0) as u32;
+                w.horde.pos.copy_from_slice(&home);
+            }
+            println!("{id:12} recharge {cd:+.2} duree {dur:+.2} : {:3.0} %", safe as f32 / 36.0);
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn abuse_difficulty() {
+    let c = content();
+    let bosses: Vec<u16> = (0..c.enemies.len() as u16).filter(|&k| c.enemies[k as usize].boss).collect();
+    let rows = par(&bosses, |&k| {
+        [1.0, 2.0].map(|power| {
+            // coups recus (valeur, nombre) en 90 s a 70 px du boss, sans autre ennemi
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 5);
+            w.spawning = false;
+            w.weapons.clear();
+            w.mods.enemy_damage = power;
+            let b = w.spawn_enemy(k, Vec2::new(70.0, 0.0));
+            w.horde.hp[b] = 1e9;
+            w.horde.max_hp[b] = 1e9;
+            let mut hits = std::collections::BTreeMap::<u32, u32>::new();
+            for t in 0..90 * 60 {
+                w.player.max_hp = 1e6;
+                w.player.hp = 1e6;
+                w.tick(&PlayerInput { move_dir: Vec2::from_angle(t as f32 / 60.0), ..Default::default() });
+                for e in w.events.drain(..) {
+                    if let Event::PlayerHurt { damage, .. } = e {
+                        *hits.entry((damage * 10.0).round() as u32).or_default() += 1;
+                    }
+                }
+            }
+            hits
+        })
+    });
+    println!("coups des boss, Normal puis Heros (x2 attendu) : valeur x nombre");
+    for (k, r) in bosses.iter().zip(rows) {
+        let txt = r.map(|h| h.iter().map(|(v, n)| format!("{:.0}x{n}", *v as f32 / 10.0)).collect::<Vec<_>>().join(" "));
+        println!("{:22} {:36} | {}", c.enemy_ids[*k as usize], txt[0], txt[1]);
+    }
+}
+
+#[test]
+#[ignore]
+fn abuse_control() {
+    let c = content();
+    let boss = c.enemies.iter().position(|e| e.boss).expect("boss") as u16;
+    println!("part du temps immobilise (gel ou etourdi) : ennemi ordinaire / boss, arme au maximum");
+    let ids: Vec<u16> = (0..c.weapons.len() as u16).filter(|&k| c.weapons[k as usize].status.is_some()).collect();
+    let builds: [&[(Stat, f32)]; 3] = [&[], &[(Stat::Cooldown, -0.4), (Stat::Duration, 0.5)], &[(Stat::Cooldown, -0.65), (Stat::Duration, 1.0), (Stat::Amount, 4.0)]];
+    let rows = par(&ids, |&k| {
+        builds.map(|stats| {
+            let mut w = ring(&c, 1, &[k], stats, u32::MAX);
+            let b = w.spawn_enemy(boss, Vec2::new(40.0, 0.0));
+            w.horde.hp[b] = 1e9;
+            w.horde.max_hp[b] = 1e9;
+            let home = w.horde.pos.clone();
+            let (mut mob, mut big) = (0u32, 0u32);
+            for _ in 0..3600 {
+                w.tick(&PlayerInput::default());
+                w.events.clear();
+                mob += (0..b).filter(|&i| w.horde.held(i)).count() as u32;
+                big += w.horde.held(b) as u32;
+                w.horde.pos[..home.len()].copy_from_slice(&home);
+            }
+            (mob as f32 / b as f32 / 36.0, big as f32 / 36.0)
+        })
+    });
+    println!("{:18} {:>13} {:>22} {:>22}", "arme", "sans bonus", "recharge-40 duree+50", "cumul extreme");
+    for (k, r) in ids.iter().zip(rows) {
+        if r[2].0 > 1.0 {
+            println!("{:18} {}", c.weapon_ids[*k as usize], r.map(|(m, b)| format!("{m:3.0} % / {b:3.0} %      ")).join("  "));
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn abuse_pairs() {
+    let c = content();
+    let n = c.weapons.len() as u16;
+    let ids: Vec<u16> = (0..n).collect();
+    let alone = par(&ids, |&k| dps(&c, &[k], &[])[0]);
+    // controle (gel, etourdissement) sans effet ici : les ennemis ne bougent pas ; toute perte vient des regles
+    let pairs: Vec<(u16, u16)> = (0..n).flat_map(|a| (a + 1..n).map(move |b| (a, b))).collect();
+    let rows = par(&pairs, |&(a, b)| [dps(&c, &[a, b], &[]), dps(&c, &[b, a], &[])]);
+    let mut bad = 0;
+    for (&(a, b), r) in pairs.iter().zip(&rows) {
+        for (first, second, d) in [(a, b, &r[0]), (b, a, &r[1])] {
+            for (k, x) in [(first, d[0]), (second, d[1])] {
+                let part = x / alone[k as usize].max(0.01);
+                if part < 0.9 {
+                    bad += 1;
+                    println!("{} puis {} : {} ne fait que {:.0} % de ses degats", c.weapon_ids[first as usize], c.weapon_ids[second as usize], c.weapon_ids[k as usize], part * 100.0);
+                }
+            }
+        }
+    }
+    println!("{} paires essayees dans les deux ordres, {bad} perte(s) de plus de 10 %", pairs.len());
+}
+
+#[test]
+#[ignore]
+fn abuse_collisions() {
+    let c = content();
+    let maps: Vec<String> = crate::stages::stage_ids(&c);
+    let rows = par(&maps, |map| {
+        let mut w = World::new(c.clone(), "link", map, 11);
+        w.player.god = true;
+        w.weapons.clear();
+        let props = w.map.props.clone();
+        let (mut player_in, mut deepest, mut mobs_in, mut mobs, mut stuck, mut far_boss) = (0u32, 0.0f32, 0u64, 0u64, 0u32, 0u32);
+        let ticks = 60 * 60 * 10u32;
+        for t in 0..ticks {
+            let before = w.player.pos;
+            // marche tout droit (change de cap toutes les 4 s) et dashe souvent : pire cas pour le decor
+            let dir = Vec2::from_angle((t / 240) as f32 * 2.4);
+            w.tick(&PlayerInput { move_dir: dir, dash: t.is_multiple_of(150), ..Default::default() });
+            w.events.clear();
+            w.pending_levels = 0;
+            w.pending_chests.clear();
+            w.pending_rewards = 0;
+            stuck += ((w.player.pos - before).length() < w.player.speed * DT * 0.2) as u32;
+            let inside = |p: Vec2, r: f32| {
+                let mut deep = 0.0f32;
+                sim::props::for_each(&props, w.prop_seed, p - Vec2::splat(48.0), p + Vec2::splat(48.0), |o| {
+                    if o.radius > 0.0 {
+                        deep = deep.max(o.radius + r - (p - o.pos).length());
+                    }
+                });
+                deep
+            };
+            let d = inside(w.player.pos, w.player.radius);
+            player_in += (d > 1.0) as u32;
+            deepest = deepest.max(d);
+            if t % 60 == 0 {
+                for i in 0..w.horde.len() {
+                    let def = &c.enemies[w.horde.kind[i] as usize];
+                    if !def.flying && !def.boss {
+                        mobs += 1;
+                        mobs_in += (inside(w.horde.pos[i], w.horde.radius[i] * 0.8) > 2.0) as u64;
+                    }
+                }
+            }
+            if let Some(b) = w.boss_index() {
+                far_boss += ((w.horde.pos[b] - w.player.pos).length() > 400.0) as u32;
+            }
+        }
+        (player_in, deepest, mobs_in as f64 * 100.0 / mobs.max(1) as f64, stuck, far_boss)
+    });
+    println!("{:16} {:>22} {:>14} {:>16} {:>14} {:>18}", "stage", "joueur dans le decor", "au plus (px)", "ennemis dedans", "joueur bloque", "boss a + de 400 px");
+    for (m, r) in maps.iter().zip(rows) {
+        println!("{m:16} {:>18} pas {:>14.1} {:>14.2} % {:>10} pas {:>14} pas", r.0, r.1, r.2, r.3, r.4);
+    }
+}
+
+/// Recharge et duree s'appliquent a chaque famille d'arme connue : une famille ajoutee doit etre examinee ici.
+#[test]
+fn every_kind_is_covered() {
+    for w in &content().weapons {
+        match w.kind {
+            WeaponKind::Swing | WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Lob | WeaponKind::Slam | WeaponKind::Orbit | WeaponKind::Pillars => {}
+            WeaponKind::Storm | WeaponKind::Aura | WeaponKind::Somaria | WeaponKind::Bees | WeaponKind::Jump | WeaponKind::Tornado | WeaponKind::Flyby => {}
+        }
+        // un delai de touche se compte en pas sur un octet : 4,25 s au plus
+        assert!(w.base.hit_interval < 4.25, "delai de touche trop long");
+    }
+}
