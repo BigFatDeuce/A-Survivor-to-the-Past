@@ -1,0 +1,638 @@
+//! Evenements de la simulation : sons, effets, annonces et musique.
+use super::*;
+
+impl Game {
+    /// Musique de l'ecran titre : celle choisie au juke-box, sinon celle par defaut.
+    pub(super) fn menu_music(&self) -> String {
+        shop::title_music(&self.meta, &self.profile).map(str::to_string).unwrap_or_else(|| self.audio_cfg.menu_music.clone())
+    }
+
+    pub(super) fn play_music(&mut self, ctx: &mut Ctx, id: &str, fade: f32) {
+        if let Some(def) = self.audio_cfg.music_def(id) {
+            let root = ctx.root.clone();
+            ctx.audio.play_music(id, &def, &root, fade);
+        } else {
+            log::warn!("musique inconnue : {id}");
+        }
+    }
+
+    pub(super) fn start_music(&mut self, ctx: &mut Ctx) {
+        let id = self.world.map.music.clone();
+        self.play_music(ctx, &id, 1.0);
+        ctx.audio.duck_music(1.0, 0.2);
+        self.boss_music = false;
+        // navigateur : les musiques des boss sont telechargees et decodees des maintenant
+        for id in [self.world.map.boss_music.clone(), self.world.map.final_music.clone()] {
+            if let Some(def) = self.audio_cfg.music_def(&id) {
+                ctx.audio.prefetch(&def);
+            }
+        }
+    }
+
+    pub(super) fn sfx(&mut self, ctx: &mut Ctx, event: &str) {
+        self.sfx_p(ctx, event, 1.0, 1.0);
+    }
+
+    /// Son propre a un ennemi (« shot.agahnim »...), sinon le son commun de l'evenement.
+    pub(super) fn sfx_enemy(&mut self, ctx: &mut Ctx, event: &str, kind: u16) {
+        let prefix = if event == "enemy_shot" { "shot" } else { event };
+        let key = format!("{prefix}.{}", self.content.enemy_ids[kind as usize]);
+        if self.audio_cfg.events.contains_key(&key) {
+            self.sfx(ctx, &key);
+        } else {
+            self.sfx(ctx, event);
+        }
+    }
+
+    pub(super) fn sfx_p(&mut self, ctx: &mut Ctx, event: &str, gain: f32, pitch: f32) {
+        if self.seeking() {
+            return;
+        }
+        let Some(list) = self.audio_cfg.events.get(event) else { return };
+        if list.is_empty() {
+            return;
+        }
+        let name = &list[self.rng.below(list.len() as u32) as usize];
+        ctx.audio.play(name, gain, pitch);
+    }
+
+    pub(super) fn weapon_sfx(&mut self, ctx: &mut Ctx, weapon: u16) {
+        if let Some(d) = self.content.weapons.get(weapon as usize) {
+            let key = d.sfx.clone();
+            if !key.is_empty() {
+                self.sfx(ctx, &key);
+            }
+        }
+    }
+
+    pub(super) fn on_events(&mut self, ctx: &mut Ctx) {
+        let mut evs = std::mem::take(&mut self.events);
+        evs.clear();
+        evs.append(&mut self.world.events);
+        self.tick_area_hits = 0;
+        // souffle de Bob-omb : les morts en masse restent sobres, le souffle fait le spectacle
+        let clearing = evs.iter().any(|e| matches!(e, Event::ScreenClear { .. }));
+        for ev in evs.iter().copied() {
+            match ev {
+                Event::Swing { weapon, .. } => {
+                    self.weapon_sfx(ctx, weapon);
+                    if self.content.weapons[weapon as usize].beam.is_some() {
+                        self.sfx(ctx, "beam");
+                    }
+                }
+                Event::Fire { weapon, .. } => self.weapon_sfx(ctx, weapon),
+                Event::Dash { pos, dir } => {
+                    self.sfx(ctx, "dash");
+                    self.juice.anim(self.vis.dust, pos - dir * 4.0, 0.3);
+                    self.juice.debris(pos, -dir, 5, [0.85, 0.8, 0.6, 1.0], 50.0, false);
+                    self.juice.add_trauma(0.08, 0.3);
+                }
+                Event::EnemyHit { pos, kind, damage, crit, dir, weapon } => {
+                    let boss = self.content.enemies[kind as usize].boss;
+                    // brulure et flammes au sol : discret, sans etincelle ni son
+                    if weapon == u16::MAX || dir == Vec2::ZERO {
+                        self.juice.number(pos - Vec2::new(0.0, 14.0), damage, NumKind::Dot);
+                        continue;
+                    }
+                    // nuage de poudre : touches continues, discretes (petits chiffres, sans son)
+                    if self.content.weapons[weapon as usize].kind == WeaponKind::Aura && !crit {
+                        self.juice.number(pos - Vec2::new(0.0, 14.0), damage, NumKind::Dot);
+                        continue;
+                    }
+                    if matches!(
+                        self.content.weapons[weapon as usize].kind,
+                        WeaponKind::Lob | WeaponKind::Slam | WeaponKind::Storm | WeaponKind::Pillars
+                    ) {
+                        self.tick_area_hits += 1;
+                    }
+                    let nk = if boss {
+                        NumKind::Boss
+                    } else if crit {
+                        NumKind::Crit
+                    } else {
+                        NumKind::Normal
+                    };
+                    let top = if boss { 58.0 } else { 14.0 };
+                    self.juice.number(pos - Vec2::new(0.0, top), damage, nk);
+                    let rot = dir.y.atan2(dir.x) + FRAC_PI_4;
+                    self.juice.anim_rot(self.vis.spark, pos - Vec2::new(0.0, 9.0) - dir * 3.0, 0.1, rot);
+                    self.juice.debris(pos - Vec2::new(0.0, 6.0), dir, 1, [1.0, 1.0, 0.8, 1.0], 90.0, true);
+                    if boss {
+                        self.sfx(ctx, "boss_hit");
+                    } else if crit {
+                        self.sfx(ctx, "enemy_crit");
+                        self.juice.add_trauma(0.1, 0.3);
+                    } else {
+                        self.sfx(ctx, "enemy_hit");
+                    }
+                }
+                Event::EnemyKilled { pos, dir, elite, kind } => {
+                    if let Some(n) = self.run_kills.get_mut(kind as usize) {
+                        *n += 1;
+                    }
+                    self.run_elites += elite as u32;
+                    // le corps est projete en tournoyant (dans le sens du coup)
+                    let k = kind as usize;
+                    if !self.content.enemies[k].boss {
+                        let (anim, flip) = self.vis.enemies[k].pick(FACE_DOWN, 0.0, false);
+                        let f = *ctx.atlas.frame(anim, 0.0);
+                        let d = if dir == Vec2::ZERO { self.rng.dir() } else { dir };
+                        self.juice.corpse(f, pos, d, flip, self.vis.enemy_scale[k], if clearing { 1.6 } else { 1.0 });
+                    }
+                    self.juice.debris(pos - Vec2::new(0.0, 5.0), dir, 3, DUST, 110.0, false);
+                    if !clearing {
+                        self.juice.anim(self.vis.poof, pos - Vec2::new(0.0, 7.0), 0.31);
+                        self.sfx(ctx, "enemy_die");
+                        self.juice.add_trauma(0.02, 0.2);
+                    }
+                    if elite {
+                        self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 40.0, 0.4, GOLD);
+                        self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 14, GOLD, 120.0, true);
+                        self.juice.add_trauma(0.25, 0.5);
+                    }
+                    if self.director.kill(self.world.time) {
+                        self.mass_kill(ctx);
+                    }
+                }
+                // coop : un allie touche, seulement les eclats
+                Event::PlayerHurt { pos, slot, .. } if slot != self.world.local => {
+                    self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 6, rgb(230, 40, 40), 80.0, false);
+                }
+                Event::PlayerHurt { pos, .. } => {
+                    self.sfx(ctx, "hurt");
+                    self.juice.add_trauma(0.5, 0.75);
+                    self.juice.hitstop(0.07);
+                    self.juice.flash([0.9, 0.1, 0.1, 0.3], 0.25);
+                    self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 8, rgb(230, 40, 40), 100.0, false);
+                    self.hud.heart_shake = 1.0;
+                }
+                // coop : a terre tant qu'un allie tient debout (un allie proche le releve)
+                Event::PlayerDied { pos, slot } if self.world.coop() && (self.world.any_alive() || !self.run_open) => {
+                    if self.run_open {
+                        let me = slot == self.world.local;
+                        let s = if me { self.lang.get("ui.coop.down").to_string() } else { self.lang.get("ui.coop.ally_down").replace("{s}", &self.hero_name(slot)) };
+                        self.hud.banner(&s, rgb(255, 120, 110), 2.5);
+                        self.sfx(ctx, if me { "die" } else { "hurt" });
+                    }
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 40.0, 0.5, WHITE);
+                }
+                Event::PlayerDied { pos, .. } => {
+                    let root = ctx.root.clone();
+                    self.commit_run(&root, false);
+                    self.collect_unlocks();
+                    self.sfx(ctx, "die");
+                    self.state = State::Dying(0.0);
+                    ctx.audio.stop_music(2.0);
+                    self.juice.flash([1.0, 1.0, 1.0, 0.6], 0.5);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 60.0, 0.6, WHITE);
+                }
+                Event::Pickup { pos, kind, value } => match kind {
+                    PickupKind::Heart => {
+                        self.sfx(ctx, "heart");
+                        self.juice.ring(pos - Vec2::new(0.0, 6.0), 2.0, 16.0, 0.3, rgb(255, 120, 140));
+                    }
+                    PickupKind::Chest | PickupKind::BigChest => {}
+                    PickupKind::Magnet => {
+                        self.sfx(ctx, "net_pickup");
+                        let s = self.lang.get("ui.pickup_net").to_string();
+                        self.hud.banner(&s, rgb(150, 230, 150), 2.0);
+                        self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 120.0, 0.5, rgb(150, 230, 150));
+                    }
+                    // petite fee du Grand Envol : un coeur, sans bandeau ni eclair
+                    PickupKind::Fairy if value > 0 => {
+                        self.sfx(ctx, "heart");
+                        self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 22.0, 0.35, rgb(255, 170, 230));
+                    }
+                    PickupKind::Fairy => {
+                        self.sfx(ctx, "fairy_pickup");
+                        self.sfx(ctx, "fairy");
+                        let s = self.lang.get("ui.pickup_fairy").to_string();
+                        self.hud.banner(&s, rgb(255, 170, 230), 2.0);
+                        self.juice.flash([1.0, 0.8, 0.95, 0.35], 0.4);
+                        self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 50.0, 0.5, rgb(255, 170, 230));
+                        self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 16, rgb(255, 200, 240), 90.0, true);
+                    }
+                    PickupKind::Medallion | PickupKind::Star => {}
+                    _ => {
+                        // les rubis ramasses en chaine montent la gamme
+                        self.rupee_chain = (self.rupee_chain + 1).min(16);
+                        self.rupee_chain_t = 0.7;
+                        let pitch = 1.0 + 0.045 * (self.rupee_chain - 1) as f32;
+                        self.sfx_p(ctx, "rupee", 1.0, pitch);
+                        self.hud.rupee_pop = 1.0;
+                        let c = match kind {
+                            PickupKind::RupeeBlue => rgb(120, 160, 255),
+                            PickupKind::RupeeRed => rgb(255, 110, 110),
+                            _ => rgb(140, 255, 140),
+                        };
+                        self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, if value >= 5 { 6 } else { 2 }, c, 60.0, true);
+                    }
+                },
+                // coop : le niveau d'un allie, seulement l'onde
+                Event::LevelUp { pos, slot, .. } if slot != self.world.local => {
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, self.content.rules.levelup_wave_radius, 0.45, WHITE);
+                }
+                Event::LevelUp { pos, .. } => {
+                    self.sfx(ctx, "level_up");
+                    self.sfx(ctx, "level_wave");
+                    let r = self.content.rules.levelup_wave_radius;
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, r, 0.45, WHITE);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, r * 0.6, 0.35, GOLD);
+                    self.juice.flash([1.0, 1.0, 0.85, 0.2], 0.18);
+                    self.juice.add_trauma(0.3, 0.5);
+                }
+                Event::AutoToggled { .. } => {
+                    self.sfx(ctx, "toggle_auto");
+                    self.hud.mode_banner = 1.5;
+                }
+                Event::Explosion { pos, radius, .. } => {
+                    let sc = (radius / 20.0).clamp(1.0, 4.0).round();
+                    self.juice.anim_ex(self.vis.explosion, pos - Vec2::new(0.0, 4.0), 0.36, 0.0, sc, WHITE, false);
+                    self.juice.ring(pos - Vec2::new(0.0, 4.0), 4.0, radius, 0.3, FIRE);
+                    self.juice.debris(pos - Vec2::new(0.0, 4.0), Vec2::ZERO, 8, FIRE, 130.0, true);
+                    self.juice.add_trauma(0.12 + radius * 0.002, 0.5);
+                    self.sfx(ctx, "explosion");
+                }
+                Event::Slam { pos, radius, weapon } => {
+                    let def = &self.content.weapons[weapon as usize];
+                    let fire = matches!(def.status, Some(sim::defs::StatusDef::Burn { .. }));
+                    if def.kind == WeaponKind::Jump {
+                        self.sfx(ctx, "land");
+                    }
+                    let n = (radius / 8.0) as u32;
+                    if fire {
+                        self.juice.ring(pos - Vec2::new(0.0, 2.0), 6.0, radius, 0.4, FIRE);
+                        for k in 0..n {
+                            let a = k as f32 / n as f32 * TAU;
+                            let p = pos + Vec2::from_angle(a) * radius * 0.75;
+                            self.juice.anim_zone(self.vis.flame, p, pos, 0.4, true);
+                        }
+                        self.juice.debris(pos, Vec2::ZERO, 12, FIRE, 160.0, true);
+                        self.sfx(ctx, "explosion");
+                    } else {
+                        self.juice.ring(pos - Vec2::new(0.0, 2.0), 6.0, radius, 0.35, rgb(240, 220, 160));
+                        for k in 0..n {
+                            let a = k as f32 / n as f32 * TAU;
+                            let p = pos + Vec2::from_angle(a) * radius * 0.7;
+                            self.juice.anim_zone(self.vis.dust, p, pos, 0.25, false);
+                        }
+                        self.juice.debris(pos, Vec2::ZERO, 10, DUST, 140.0, false);
+                    }
+                    self.juice.add_trauma(if radius > 90.0 { 0.55 } else { 0.25 }, 0.7);
+                    if radius > 90.0 {
+                        self.juice.flash([1.0, 0.95, 0.8, 0.22], 0.2);
+                    }
+                }
+                Event::Storm { pos, radius, .. } => {
+                    self.juice.flash([0.7, 0.85, 1.0, 0.35], 0.3);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 8.0, radius, 0.45, ICE);
+                    self.juice.add_trauma(0.35, 0.6);
+                }
+                Event::Pillar { pos, radius, .. } => {
+                    let sc = (radius / 10.0).clamp(1.0, 3.0).round();
+                    self.juice.anim_ex(self.vis.flame, pos, 0.4, 0.0, sc, WHITE, true);
+                    self.juice.ring(pos - Vec2::new(0.0, 4.0), 3.0, radius, 0.25, FIRE);
+                    self.juice.add_trauma(0.06, 0.4);
+                    self.sfx(ctx, "explosion");
+                }
+                Event::Windup { pos, kind } => {
+                    if self.content.enemies[kind as usize].boss {
+                        self.juice.anim_ex(self.vis.spark, pos - Vec2::new(0.0, 66.0), 0.2, 0.0, 2.0, WHITE, true);
+                    }
+                    self.sfx_enemy(ctx, "windup", kind);
+                }
+                Event::EnemyShot { kind, .. } => self.sfx_enemy(ctx, "enemy_shot", kind),
+                Event::ShotBlast { pos, radius } => {
+                    let sc = (radius / 18.0).clamp(1.0, 3.0).round();
+                    self.juice.anim_ex(self.vis.explosion, pos - Vec2::new(0.0, 4.0), 0.36, 0.0, sc, WHITE, false);
+                    self.juice.ring(pos - Vec2::new(0.0, 4.0), 4.0, radius, 0.3, rgb(255, 90, 60));
+                    self.juice.add_trauma(0.2, 0.5);
+                    self.sfx(ctx, "shot_blast");
+                }
+                Event::Revived { pos, slot, fairy } => {
+                    self.sfx(ctx, "fairy");
+                    self.sfx(ctx, "fairy_pickup");
+                    let s = match self.world.coop() {
+                        true if slot == self.world.local => self.lang.get("ui.coop.revived_me").to_string(),
+                        true => self.lang.get("ui.coop.revived").replace("{s}", &self.hero_name(slot)),
+                        false => self.lang.get("ui.fairy_revive").to_string(),
+                    };
+                    // ecran plein : la partie s'arrete 2 s (sauf en coop, ou le temps est commun)
+                    self.revive_fx = Some((0.0, fairy, s));
+                    self.juice.hitstop(REVIVE_FX);
+                    self.juice.flash([1.0, 0.8, 0.95, 0.6], 0.6);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 90.0, 0.6, rgb(255, 170, 230));
+                }
+                Event::BossSlam { pos, radius } => {
+                    self.juice.ring(pos - Vec2::new(0.0, 2.0), 6.0, radius, 0.4, rgb(230, 200, 150));
+                    self.juice.ring(pos - Vec2::new(0.0, 2.0), 2.0, radius * 0.6, 0.3, rgb(255, 255, 220));
+                    self.juice.add_trauma(0.45, 0.6);
+                    self.sfx(ctx, "boss_slam");
+                }
+                // 1.4.1 : Lanmola plonge dans le sable ou en jaillit
+                Event::Burrow { pos, down, .. } => {
+                    let sand = rgb(220, 190, 120);
+                    self.juice.ring(pos - Vec2::new(0.0, 2.0), 4.0, if down { 22.0 } else { 34.0 }, 0.4, sand);
+                    self.juice.debris(pos - Vec2::new(0.0, 4.0), Vec2::new(0.0, -1.0), if down { 10 } else { 22 }, sand, if down { 70.0 } else { 130.0 }, false);
+                    self.juice.add_trauma(if down { 0.2 } else { 0.45 }, 0.4);
+                    self.sfx(ctx, if down { "quake_1" } else { "bombable_wall" });
+                }
+                Event::Teleport { from, to, .. } => {
+                    self.juice.ring(from - Vec2::new(0.0, 12.0), 20.0, 2.0, 0.35, rgb(200, 140, 255));
+                    self.juice.ring(to - Vec2::new(0.0, 12.0), 2.0, 26.0, 0.4, rgb(200, 140, 255));
+                    self.sfx(ctx, "teleport");
+                }
+                Event::EliteSpawned { pos } => {
+                    self.sfx(ctx, "elite");
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 30.0, 0.5, GOLD);
+                }
+                Event::BossSpawned { pos, last, .. } => {
+                    self.sfx(ctx, "boss_spawn");
+                    let s = self.lang.get(if last { "ui.final_boss_banner" } else { "ui.boss" }).to_string();
+                    self.hud.banner(&s, rgb(255, 110, 110), 2.8);
+                    self.juice.add_trauma(0.6, 0.8);
+                    self.juice.flash([0.4, 0.0, 0.0, 0.3], 0.5);
+                    self.juice.ring(pos - Vec2::new(0.0, 16.0), 6.0, 80.0, 0.6, rgb(255, 80, 80));
+                    let m = &self.world.map;
+                    let id = if last && !m.final_music.is_empty() { m.final_music.clone() } else { m.boss_music.clone() };
+                    if !id.is_empty() {
+                        self.play_music(ctx, &id, 1.0);
+                        self.boss_music = true;
+                    }
+                }
+                Event::BossSplit { pos, .. } => {
+                    // 1.4.1 : la tete s'envole, la coque vole en eclats
+                    self.sfx(ctx, "pot_break");
+                    self.sfx(ctx, "boss_hit");
+                    self.juice.flash([1.0, 1.0, 1.0, 0.5], 0.3);
+                    self.juice.ring(pos - Vec2::new(0.0, 20.0), 4.0, 90.0, 0.45, WHITE);
+                    self.juice.debris(pos - Vec2::new(0.0, 20.0), Vec2::ZERO, 30, rgb(190, 230, 255), 160.0, true);
+                    self.juice.add_trauma(0.5, 0.6);
+                }
+                Event::BossDied { pos, last, kind } => {
+                    self.run_bosses += 1;
+                    // premiere victoire sur Ganon (seul) : mort epique, puis generique au portail
+                    let ganon = self.content.enemy_ids.get(kind as usize).is_some_and(|id| id == "ganon");
+                    if last && ganon && !self.profile.ending && self.coop.is_none() {
+                        self.ending_run = true;
+                        log::info!("fin du jeu : Ganon vaincu une premiere fois ({:.1} s de jeu reel)", ctx.real_time);
+                        self.state = State::GanonDeath { t: 0.0, pos };
+                    }
+                    self.unlock_weapons_from(ctx, kind);
+                    if last {
+                        ctx.audio.stop_music(1.5);
+                        self.boss_music = false;
+                    }
+                    self.director.request(Moment::Boss);
+                    self.sfx(ctx, "boss_die");
+                    self.juice.flash([1.0, 1.0, 1.0, 0.7], 0.6);
+                    for (k, r) in [60.0, 110.0, 170.0].iter().enumerate() {
+                        self.juice.ring(pos - Vec2::new(0.0, 16.0), 4.0 + k as f32 * 10.0, *r, 0.5 + k as f32 * 0.15, if k == 1 { GOLD } else { WHITE });
+                    }
+                    self.juice.debris(pos - Vec2::new(0.0, 16.0), Vec2::ZERO, 40, GOLD, 180.0, true);
+                    self.juice.add_trauma(0.8, 1.0);
+                    let s = self.lang.get("ui.boss_down").to_string();
+                    self.hud.banner(&s, GOLD, 3.0);
+                    if self.boss_music {
+                        let id = self.world.map.music.clone();
+                        self.play_music(ctx, &id, 2.0);
+                        self.boss_music = false;
+                    }
+                }
+                Event::PortalOpened { pos } => {
+                    self.sfx(ctx, "portal_open");
+                    let s = self.lang.get("ui.portal").to_string();
+                    self.hud.banner(&s, rgb(150, 240, 150), 3.5);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 70.0, 0.8, rgb(180, 255, 180));
+                    self.world.vacuum();
+                }
+                Event::Victory { pos } => {
+                    self.sfx(ctx, "victory");
+                    self.juice.flash([1.0, 1.0, 1.0, 0.8], 0.8);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 6.0, 120.0, 0.8, GOLD);
+                    let root = ctx.root.clone();
+                    self.commit_run(&root, true);
+                    self.collect_unlocks();
+                    ctx.audio.stop_music(0.3);
+                    if self.ending_run {
+                        self.ending_run = false;
+                        self.profile.ending = true;
+                        self.profile.save(&root);
+                        self.credits = None;
+                        log::info!("fin du jeu : generique ({:.1} s de jeu reel)", ctx.real_time);
+                        self.play_music(ctx, "staff_roll", 0.0);
+                        self.state = State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 };
+                        continue;
+                    }
+                    self.play_music(ctx, "great_victory", 0.0);
+                    self.state = if self.pending_unlocks.is_empty() {
+                        State::Victory { t: self.victory_t0(), sel: 0 }
+                    } else {
+                        State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: menus::AfterUnlock::Victory }
+                    };
+                }
+                Event::ChestDropped { pos, big } => {
+                    self.sfx(ctx, "chest_drop");
+                    if self.world.evolution_ready().is_some() {
+                        for k in 0..3 {
+                            self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0 + k as f32 * 6.0, 40.0 + k as f32 * 18.0, 0.6 + k as f32 * 0.15, rgb(255, 130, 240));
+                        }
+                    }
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, if big { 50.0 } else { 30.0 }, 0.5, GOLD);
+                }
+                Event::Frozen { pos } => {
+                    self.juice.anim_ex(self.vis.ice_shatter, pos - Vec2::new(0.0, 8.0), 0.18, 0.0, 1.0, ICE, true);
+                    self.sfx(ctx, "frozen");
+                }
+                Event::ShotParried { pos } => {
+                    // tir ennemi detruit en vol : etincelle, petit eclat et "tink"
+                    self.juice.anim_ex(self.vis.spark, pos, 0.22, 0.0, 1.0, WHITE, true);
+                    self.juice.ring(pos, 2.0, 12.0, 0.22, rgb(255, 240, 180));
+                    self.juice.debris(pos, Vec2::ZERO, 5, rgb(255, 230, 160), 80.0, true);
+                    self.sfx(ctx, "shot_parry");
+                }
+                Event::EncounterSpawned { .. } => {
+                    self.sfx(ctx, "encounter");
+                    let s = self.lang.get("ui.encounter_spawned").to_string();
+                    self.hud.banner(&s, CHAMPION, 3.5);
+                }
+                Event::EncounterFled { pos } => {
+                    self.sfx(ctx, "encounter_fled");
+                    let s = self.lang.get("ui.encounter_fled").to_string();
+                    self.hud.banner(&s, rgb(190, 180, 210), 2.4);
+                    self.juice.ring(pos - Vec2::new(0.0, 10.0), 26.0, 2.0, 0.45, CHAMPION);
+                }
+                Event::EncounterWon { pos } => {
+                    self.sfx(ctx, "encounter_won");
+                    // menu au pas ou il s'ouvrait a l'enregistrement (replay) ; coop : aussitot (pas de ralenti)
+                    let wait = match &self.watch {
+                        Some(w) => w.rep.reward_wait,
+                        None if self.coop_run() => 0,
+                        None => REWARD_TICKS,
+                    };
+                    self.reward_fx = Some((pos, 0.0, self.world.ticks + wait));
+                    self.sfx_p(ctx, "reward_rise", 0.45, 1.0);
+                    self.director.request(Moment::Reward);
+                    let s = self.lang.get("ui.encounter_won").to_string();
+                    self.hud.banner(&s, CHAMPION, 2.6);
+                    self.juice.ring(pos - Vec2::new(0.0, 10.0), 4.0, 70.0, 0.55, CHAMPION);
+                    self.juice.ring(pos - Vec2::new(0.0, 10.0), 2.0, 40.0, 0.4, WHITE);
+                    self.juice.flash([0.9, 0.7, 1.0, 0.25], 0.3);
+                    self.juice.add_trauma(0.35, 0.5);
+                }
+                Event::BombSpawned { .. } => {
+                    self.sfx(ctx, "bomb_spawn");
+                    let s = self.lang.get("ui.bomb_spawned").to_string();
+                    self.hud.banner(&s, rgb(255, 150, 80), 2.2);
+                }
+                Event::ScreenClear { pos, count } => {
+                    self.sfx(ctx, "screen_clear");
+                    self.sfx(ctx, "screen_rumble");
+                    self.sfx(ctx, "explosion");
+                    self.juice.flash([1.0, 0.97, 0.85, 0.85], 0.5);
+                    self.juice.hitstop(0.12);
+                    self.juice.add_trauma(0.95, 1.0);
+                    let c = pos - Vec2::new(0.0, 8.0);
+                    for (k, r) in [40.0, 130.0, 260.0, 420.0].iter().enumerate() {
+                        self.juice.ring(c, 4.0 + k as f32 * 10.0, *r, 0.45 + k as f32 * 0.12, if k % 2 == 0 { FIRE } else { WHITE });
+                    }
+                    self.juice.anim_ex(self.vis.explosion, c, 0.36, 0.0, 4.0, WHITE, false);
+                    // explosions en cascade sur tout l'ecran
+                    let half = self.world.view_half * 0.85;
+                    let center = self.world.player.pos;
+                    for _ in 0..16 {
+                        let q = center + Vec2::new(self.rng.range(-half.x, half.x), self.rng.range(-half.y, half.y));
+                        let sc = if self.rng.chance(0.4) { 2.0 } else { 1.0 };
+                        self.juice.anim_ex(self.vis.explosion, q, 0.36, 0.0, sc, WHITE, false);
+                    }
+                    self.juice.debris(c, Vec2::ZERO, 40, FIRE, 220.0, true);
+                    self.director.request(Moment::Boss);
+                    if count > 0 {
+                        let s = self.lang.get("ui.screen_clear").replace("{n}", &count.to_string());
+                        self.hud.banner(&s, rgb(255, 150, 80), 3.0);
+                    }
+                }
+                Event::PropBroken { pos, kind } => {
+                    let pd = &self.world.map.props[kind as usize];
+                    let tint = pd.tint.map(|(r, g, b, a)| [1.0 + (r - 1.0) * a, 1.0 + (g - 1.0) * a, 1.0 + (b - 1.0) * a, 1.0]).unwrap_or(WHITE);
+                    let pot = pd.break_fx.contains("pot");
+                    if let Some(a) = self.vis.prop_break.get(kind as usize).copied().flatten() {
+                        self.juice.anim_ex(a, pos - Vec2::new(0.0, 10.0), 0.44, 0.0, 1.0, tint, false);
+                    }
+                    let leaf = if pot { [0.9, 0.85, 0.75, 1.0] } else { [0.3 * tint[0], 0.65 * tint[1], 0.25 * tint[2], 1.0] };
+                    self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, 5, leaf, 70.0, false);
+                    self.sfx(ctx, if pot { "pot_break" } else { "bush_break" });
+                    self.juice.add_trauma(0.03, 0.2);
+                }
+                Event::Burst { pos, .. } => {
+                    self.sfx(ctx, "somaria_burst");
+                    self.juice.ring(pos, 3.0, 34.0, 0.3, FIRE);
+                    self.juice.anim_ex(self.vis.explosion, pos, 0.3, 0.0, 1.0, WHITE, false);
+                    self.juice.add_trauma(0.06, 0.4);
+                }
+                Event::ThiefSpawned { .. } => {
+                    self.sfx(ctx, "thief_spawn");
+                    let s = self.lang.get("ui.thief_spawned").to_string();
+                    self.hud.banner(&s, THIEF, 3.0);
+                }
+                Event::ThiefFled { pos } => {
+                    self.sfx(ctx, "encounter_fled");
+                    let s = self.lang.get("ui.thief_fled").to_string();
+                    self.hud.banner(&s, rgb(190, 210, 190), 2.2);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 22.0, 2.0, 0.4, THIEF);
+                }
+                Event::ThiefLooted { pos, count } => {
+                    self.sfx(ctx, "thief_loot");
+                    let s = self.lang.get("ui.thief_looted").replace("{n}", &count.to_string());
+                    self.hud.banner(&s, THIEF, 2.6);
+                    self.juice.flash([0.7, 1.0, 0.8, 0.25], 0.3);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 90.0, 0.5, THIEF);
+                    self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 18, rgb(140, 255, 140), 120.0, true);
+                    self.juice.add_trauma(0.3, 0.5);
+                }
+                Event::NpcArrived { kind, pos } => {
+                    self.sfx(ctx, "npc_arrive");
+                    let (key, col) = match kind {
+                        sim::npc::NpcKind::Fortune => ("ui.fortune.arrived", crate::fortune::PURPLE),
+                        // le marchand se presente lui-meme quand on le touche : pas d'annonce
+                        sim::npc::NpcKind::Merchant => ("", GOLD),
+                        sim::npc::NpcKind::Witch => {
+                            // potions tirees a l'arrivee : les memes jusqu'a son depart
+                            // 1.4.2 : difficulte de la partie (defi du jour : celle du jour ; replay : la sienne), pas celle du profil
+                            let k = self.watch.as_ref().and_then(|w| w.rep.difficulty).unwrap_or(self.rules().difficulty);
+                            let d = self.meta.difficulties.get(k).map_or(1.0, |d| d.rupees);
+                            self.witch_visits += 1;
+                            let mut rng = Rng::new(self.opts.seed ^ 0x7c3e_5a11 ^ self.witch_visits.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+                            self.witch_offer = crate::witch::roll(&mut rng, self.world.map.power, d, self.world.time);
+                            ("ui.witch.arrived", npcs::WITCH)
+                        }
+                    };
+                    if !key.is_empty() {
+                        let s = self.lang.get(key).to_string();
+                        self.hud.banner(&s, col, 3.0);
+                    }
+                    // apparition : eclair violet, anneaux et etincelles
+                    self.juice.flash([0.8, 0.5, 1.0, 0.35], 0.4);
+                    for (k, r) in [40.0, 80.0].iter().enumerate() {
+                        self.juice.ring(pos - Vec2::new(0.0, 12.0), 4.0, *r, 0.5 + k as f32 * 0.2, col);
+                    }
+                    self.juice.debris(pos - Vec2::new(0.0, 12.0), Vec2::ZERO, 24, col, 110.0, true);
+                }
+                Event::NpcMet { kind } => self.npc_met = Some(kind),
+                Event::NpcLeft { kind, pos } => {
+                    self.sfx(ctx, "npc_leave");
+                    self.juice.debris(pos - Vec2::new(0.0, 12.0), Vec2::ZERO, 16, rgb(200, 180, 255), 90.0, true);
+                    // partie sans achat : la sorciere s'en va
+                    if kind == sim::npc::NpcKind::Merchant && !matches!(self.state, State::Swap { .. }) {
+                        let s = self.lang.get("ui.merchant.left").to_string();
+                        self.hud.banner(&s, GOLD, 2.0);
+                    }
+                    if kind == sim::npc::NpcKind::Witch && !self.witch_offer.is_empty() {
+                        self.witch_offer.clear();
+                        let s = self.lang.get("ui.witch.left").to_string();
+                        self.hud.banner(&s, npcs::WITCH, 2.0);
+                    }
+                }
+                Event::Star { pos, slot } => {
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 70.0, 0.5, GOLD);
+                    if slot == self.world.local {
+                        ctx.audio.play_jingle("star");
+                        let s = self.lang.get("ui.pickup_star").to_string();
+                        self.hud.banner(&s, GOLD, 2.2);
+                        self.juice.flash([1.0, 0.95, 0.6, 0.4], 0.35);
+                    }
+                }
+                Event::Medallion { pos } => {
+                    self.sfx(ctx, "ice_rod");
+                    let s = self.lang.get("ui.pickup_medallion").to_string();
+                    self.hud.banner(&s, ICE, 2.2);
+                    self.juice.flash([0.7, 0.85, 1.0, 0.5], 0.45);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 8.0, 380.0, 0.6, ICE);
+                    self.juice.add_trauma(0.35, 0.6);
+                }
+            }
+        }
+        // un gros impact (explosion, seisme...) qui touche beaucoup d'ennemis : ralenti tres court
+        if self.tick_area_hits >= 18 && self.director.request(Moment::Impact) {
+            self.juice.flash([1.0, 1.0, 0.9, 0.12], 0.12);
+        }
+        self.events = evs;
+    }
+
+    /// Grosse vague vaincue : effets (toujours) et ralenti (si le directeur l'accorde).
+    pub(super) fn mass_kill(&mut self, ctx: &mut Ctx) {
+        if self.mass_fx_cd > 0.0 {
+            return;
+        }
+        self.mass_fx_cd = 2.5;
+        let pos = self.world.player.pos - Vec2::new(0.0, 8.0);
+        let slowed = self.director.request(Moment::MassKill);
+        self.sfx(ctx, "mass_kill");
+        self.juice.ring(pos, 10.0, 200.0, 0.5, with_alpha(GOLD, 0.8));
+        self.juice.add_trauma(0.2, 0.5);
+        if slowed {
+            self.juice.flash([1.0, 1.0, 0.85, 0.16], 0.25);
+            self.juice.ring(pos, 4.0, 120.0, 0.4, WHITE);
+        }
+    }
+}

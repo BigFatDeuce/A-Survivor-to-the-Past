@@ -1,0 +1,347 @@
+//! Menus : passage d'un ecran a l'autre et choix du joueur, image par image.
+use super::*;
+
+impl Game {
+    /// Logique des menus (temps reel).
+    pub(super) fn update_menus(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32) {
+        // 1.4.1 : saut dans un replay : coffres, fusions, menus et recompenses finissent dans l'image (leurs
+        // minuteries passent d'un coup) ; seul l'affichage attendait, la partie rejouee est la meme
+        let dt = if self.seeking() { SEEK_DT } else { dt };
+        hub::set_cols(self.hub_cols(ctx.view));
+        let view = ctx.view;
+        self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
+        self.title_note.1 = (self.title_note.1 - dt).max(0.0);
+        self.online.set_me(&self.profile.name);
+        let in_gallery = matches!(self.state, State::Gallery { .. }) && self.beast.is_none() && self.card.is_none();
+        let touch_pause = self.touch.update(&ctx.input, view, ctx.scale as f32, matches!(self.state, State::Playing), in_gallery, !self.world.player.auto_attack);
+        let pause = ctx.input.action_pressed(&self.bindings, "pause") || touch_pause;
+        self.poll_publish(ctx);
+        self.poll_daily(ctx);
+        self.sync_name(ctx, dt);
+        self.tick_preview(ctx);
+        // replay : la partie regardee est finie (mort, victoire) : derniere image figee, avec le lecteur
+        // (fin du replay ; Quitter ramene aux Classements)
+        if let Some(w) = self.watch.as_mut().filter(|_| matches!(self.state, State::Dead { .. } | State::Victory { .. } | State::Unlocks { .. })) {
+            w.ended = true;
+            self.state = State::Playing;
+        }
+        if self.watch.is_some() && matches!(self.state, State::Credits { .. } | State::Title { .. }) {
+            self.exit_replay(ctx);
+            return;
+        }
+        let state = std::mem::replace(&mut self.state, State::Playing);
+        self.state = match state {
+            State::Playing if self.watch.is_some() => match self.update_watch(ctx, nav, pause) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Title { sel } if self.opts.replay_in.is_some() && self.watch.is_none() => {
+                let rep = self.opts.replay_in.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| Replay::from_text(&t));
+                match rep {
+                    Some(rep) => {
+                        // nom affiche : celui du fichier (captures)
+                        let name = self.opts.replay_in.as_ref().and_then(|p| p.file_stem()).map_or("essai".into(), |s| s.to_string_lossy().into_owned());
+                        self.start_replay(ctx, rep, name, (scores::WORLD, 0, 0, 1))
+                    }
+                    None => {
+                        log::error!("replay : fichier illisible");
+                        ctx.quit();
+                    }
+                }
+                if self.watch.is_none() {
+                    // replay refuse (autre version) : --verify ne rend rien, la partie reste a verifier
+                    log::error!("replay : illisible par cette version");
+                    ctx.quit();
+                    State::Title { sel }
+                } else {
+                    return;
+                }
+            }
+            // 1.2.2 : fenetre d'une partie ouverte depuis le panneau
+            State::Title { sel } if self.build_view.is_some() => self.title_window(ctx, nav, sel),
+            // 1.3.3 : recompenses du defi affichees : A, Retour ou un clic les ferment (seules au bout de SHOW s)
+            State::Title { sel } if self.daily_party.is_some() => {
+                let t = self.daily_party.as_ref().map_or(0.0, |p| (ctx.real_time - p.1) as f32);
+                if (t > 0.4 && (nav.confirm || nav.back || nav.click)) || t > crate::dailyparty::SHOW {
+                    self.daily_party = None;
+                    self.sfx(ctx, "confirm");
+                }
+                State::Title { sel }
+            }
+            State::Title { sel } => self.update_title(ctx, nav, sel),
+            State::Changelog { mut scroll } => {
+                let before = scroll;
+                let done = crate::changelog::input(nav, view, &self.lang, ctx.atlas.font("main"), &mut scroll);
+                if done {
+                    self.sfx(ctx, "confirm");
+                    State::Title { sel: self.title_items().len() }
+                } else {
+                    if scroll != before {
+                        self.sfx(ctx, "cursor");
+                    }
+                    State::Changelog { scroll }
+                }
+            }
+            State::CharSelect { page, sel } => self.update_char_select(ctx, nav, page, sel),
+            State::SkinBuy { page, sel, skin, ans } => self.update_skin_buy(ctx, nav, page, sel, skin, ans),
+            State::StageSelect { sel } => self.update_stage_select(ctx, nav, sel),
+            State::DailyIntro { t, mut sel, mut held } => {
+                if t == 0.0 {
+                    self.sfx(ctx, "daily_open");
+                }
+                let t = t + dt;
+                // detail des reliques : l'une apres l'autre, ou au choix (gauche / droite)
+                let n = self.daily.as_ref().map_or(0, |d| d.rules.equipped.len()).max(1);
+                if t >= daily_intro::SHOWN {
+                    held += dt;
+                }
+                if nav.left || nav.right || held >= daily_intro::RELIC_HOLD {
+                    sel = if nav.left { sel + n - 1 } else { sel + 1 } % n;
+                    held = 0.0;
+                }
+                // essai des replays (--demo) : le resume se ferme seul
+                if !(nav.confirm || nav.click || (self.opts.demo && t > 1.0)) {
+                    State::DailyIntro { t, sel, held }
+                } else if t < daily_intro::SHOWN {
+                    // premier appui : tout s'affiche d'un coup
+                    State::DailyIntro { t: daily_intro::SHOWN, sel, held }
+                } else {
+                    self.sfx(ctx, "confirm");
+                    State::Playing
+                }
+            }
+            State::Arrival { t } => {
+                let t2 = t + dt;
+                for s in crate::arrival::sounds(t, t2) {
+                    self.sfx(ctx, s);
+                }
+                if t2 >= crate::arrival::END || (t2 > crate::arrival::SKIP_AFTER && (nav.confirm || nav.click)) {
+                    self.after_arrival.take().unwrap_or(State::Playing)
+                } else {
+                    State::Arrival { t: t2 }
+                }
+            }
+            State::ChanceReveal { t } => {
+                let t2 = t + dt;
+                // tic du rouleau qui ralentit, puis chaque arret
+                let (lands, tick) = self.chance().map_or(([false; 2], false), |(s, got)| {
+                    let reels = daily_intro::chance_reels(s, got);
+                    let at = [daily_intro::GOOD_LAND, daily_intro::BAD_LAND];
+                    let lands = at.map(|l| t < l && t2 >= l);
+                    let tick = reels.iter().zip(at).any(|((v, k), l)| t2 < l && t2 > l * 0.5 && daily_intro::reel(t, l, v.len(), *k) != daily_intro::reel(t2, l, v.len(), *k));
+                    (lands, tick)
+                });
+                if lands[0] {
+                    self.sfx(ctx, "relic");
+                } else if lands[1] {
+                    self.sfx(ctx, "equip");
+                } else if tick {
+                    self.sfx(ctx, "cursor");
+                }
+                if !(nav.confirm || nav.click) {
+                    State::ChanceReveal { t: t2 }
+                } else if t2 < daily_intro::CHANCE_SHOWN {
+                    State::ChanceReveal { t: daily_intro::CHANCE_SHOWN }
+                } else {
+                    self.sfx(ctx, "confirm");
+                    State::Playing
+                }
+            }
+            State::Victory { t, sel } => match self.update_victory(ctx, nav, dt, t, sel) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Shop { tab, sel } => self.update_shop(ctx, nav, tab, sel, false).unwrap_or(State::Title { sel: TITLE_SHOP }),
+            State::Prep { tab, sel } => match self.update_shop(ctx, nav, tab, sel, true) {
+                Some(s) => s,
+                // partie lancee : l'etat est deja celui de la partie
+                None => return,
+            },
+            State::Records { tab, sel, armed } => self.update_records(ctx, nav, tab, sel, armed),
+            State::Players { sel, armed } => self.update_players(ctx, nav, sel, armed),
+            State::NameEntry { purpose, text, sel } => self.update_name(ctx, nav, purpose, text, sel),
+            State::Avatars { sel, setup, from_title } => self.update_avatars(ctx, nav, sel, setup, from_title),
+            State::Gallery { wing, from_title } => self.update_gallery(ctx, nav, wing, from_title, dt),
+            State::Coop { sel } => self.update_coop_menu(ctx, nav, sel),
+            State::Lobby { sel } => self.update_lobby(ctx, nav, sel),
+            State::Scores { tab, sel, stage, players } => self.update_scores(ctx, nav, (tab, sel, stage), players),
+            State::Controls { tab, sel, wait, from_title } => self.update_controls(ctx, nav, tab, sel, wait, from_title, dt),
+            State::About { sel, toast } => self.update_about(ctx, nav, dt, sel, toast),
+            State::Playing => {
+                let lost_focus = !ctx.input.focused && self.opts.bench.is_none() && !self.opts.demo;
+                if pause || lost_focus {
+                    self.sfx(ctx, "pause");
+                    ctx.audio.duck_music(0.35, 0.25);
+                    State::Paused { sel: 0 }
+                } else {
+                    State::Playing
+                }
+            }
+            State::Paused { sel } => match self.update_paused(ctx, nav, sel) {
+                Some(s) => s,
+                None => return,
+            },
+            State::QuitAsk { item, sel } => match self.update_quit_ask(ctx, nav, item, sel) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Options { sel, from_title } => self.update_options(ctx, nav, sel, from_title),
+            State::LevelUp { offers, sel, t } => match self.update_level_up(ctx, nav, dt, offers, sel, t) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Reward { offers, sel, t } => match self.update_reward(ctx, nav, dt, offers, sel, t) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Fortune { phase, sel, t } => match self.update_fortune(ctx, nav, phase, sel, t + dt, dt) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Witch { sel, t } => match self.update_witch(ctx, nav, sel, t + dt) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Merchant { sel, t, warn } => match self.update_merchant(ctx, nav, sel, t + dt, (warn - dt).max(0.0)) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Swap { t, slot, old, new } => match self.update_swap(ctx, t, t + dt, slot, old, new) {
+                Some(s) => s,
+                None => return,
+            },
+            State::EvoChoice { options, big, sel, t } => self.update_evo_choice(ctx, nav, dt, options, big, sel, t),
+            State::Unlocks { items, t, next } => match self.update_unlocks(ctx, nav, dt, items, t, next) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Chest { reward, big, t } => match self.update_chest(ctx, nav, dt, reward, big, t) {
+                Some(s) => s,
+                None => return,
+            },
+            State::Dying(t) => {
+                let t = t + dt;
+                if t > 1.8 && !self.pending_unlocks.is_empty() {
+                    State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: menus::AfterUnlock::Dead }
+                } else if t > 1.8 {
+                    State::Dead { t: 0.0, sel: 0 }
+                } else {
+                    State::Dying(t)
+                }
+            }
+            State::Dead { t, sel } => match self.update_dead(ctx, nav, dt, t, sel) {
+                Some(s) => s,
+                None => return,
+            },
+            State::GanonDeath { t, pos } => {
+                let t2 = t + dt;
+                for &(at, s, g, r) in &ending::DEATH_SFX {
+                    if t < at && t2 >= at {
+                        self.sfx_p(ctx, s, g, r);
+                    }
+                }
+                let (k0, k1) = ((t * ending::BLASTS) as u32, (t2 * ending::BLASTS) as u32);
+                if k1 != k0 && t2 < 3.7 {
+                    let at = pos + ending::blast_offset(k1);
+                    self.juice.anim(self.vis.explosion, at, 0.5);
+                    self.juice.debris(at, Vec2::ZERO, 10, if k1 % 2 == 0 { GOLD } else { WHITE }, 140.0, true);
+                    self.juice.add_trauma(0.35, 1.0);
+                }
+                if t < 3.7 && t2 >= 3.7 {
+                    self.juice.add_trauma(1.0, 1.0);
+                    for k in 0..4 {
+                        self.juice.ring(pos - Vec2::new(0.0, 16.0), 6.0 + k as f32 * 12.0, 120.0 + k as f32 * 70.0, 0.7 + k as f32 * 0.2, if k % 2 == 0 { GOLD } else { WHITE });
+                    }
+                }
+                if t2 >= ending::DEATH {
+                    self.resume(ctx);
+                    return;
+                }
+                State::GanonDeath { t: t2, pos }
+            }
+            State::Chance { t, sel } => self.update_chance(ctx, nav, t, sel, dt),
+            State::Offering { tier, t, before, price, sel } => {
+                let t2 = t + dt;
+                for (s, pitch) in offering::sounds(t, t2) {
+                    self.sfx_p(ctx, s, 1.0, pitch);
+                }
+                // pas de passage : un appui seulement une fois la scene finie
+                if t2 > offering::READY && (nav.confirm || nav.click || nav.back) {
+                    self.sfx(ctx, "confirm");
+                    let m = self.menu_music();
+                    self.play_music(ctx, &m, 0.8);
+                    State::Shop { tab: shop::TAB_FAIRY, sel }
+                } else {
+                    State::Offering { tier, t: t2, before, price, sel }
+                }
+            }
+            State::Credits { t, scroll, wait } => self.update_credits(ctx, nav, dt, t, scroll, wait),
+            State::Fairy { talk, page, t, ask } => match fairy_tip::update(ctx, &self.lang, talk, &self.fairy_fill(ctx), nav, dt, page, t, ask) {
+                fairy_tip::Step::Stay { page, t, ask } => State::Fairy { talk, page, t, ask },
+                fairy_tip::Step::Sfx(s, page, t, ask) => {
+                    self.sfx(ctx, s);
+                    State::Fairy { talk, page, t, ask }
+                }
+                fairy_tip::Step::Done if talk == fairy_tip::Talk::Merchant => {
+                    self.sfx(ctx, "confirm");
+                    State::Merchant { sel: 0, t: 0.0, warn: 0.0 }
+                }
+                fairy_tip::Step::Done => {
+                    self.sfx(ctx, "fairy");
+                    match talk {
+                        fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
+                        fairy_tip::Talk::Victory => State::Title { sel: 0 },
+                        fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
+                        fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer => State::Title { sel: 0 },
+                        fairy_tip::Talk::Intro | fairy_tip::Talk::Merchant => {
+                            self.resume(ctx);
+                            return;
+                        }
+                    }
+                }
+            },
+        };
+        // generique vu : la fee felicite le joueur sur l'ecran titre
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.congrats {
+            self.congrats = false;
+            self.sfx(ctx, "fairy");
+            self.state = State::Fairy { talk: fairy_tip::Talk::Victory, page: 0, t: 0.0, ask: None };
+        }
+        // 5e stage gagne : la fee annonce le defi du jour (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.daily_told && self.daily_open() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.profile.daily_told = true;
+            self.profile.save(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 0.0, ask: None };
+        }
+        // Arrghus vaincu : la fee explique la nouvelle fusion des bombes (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.keg_told && self.profile.weapons.contains("powder_keg") && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.profile.keg_told = true;
+            self.profile.save(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Keg, page: 0, t: 0.0, ask: None };
+        }
+        // 7e stage gagne : la fee annonce le marchand ambulant (une fois par profil)
+        if matches!(self.state, State::Title { .. })
+            && self.menu_t > 0.8
+            && !self.profile.merchant_told
+            && self.merchant_open()
+            && !self.opts.uicheck
+            && !self.opts.demo
+            && !self.opts.scripted
+        {
+            self.sfx(ctx, "fairy");
+            self.profile.merchant_told = true;
+            self.profile.save(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Roamer, page: 0, t: 0.0, ask: None };
+        }
+        // apres deux defaites, une fee vient parler de la Boutique (une fois, l'ecran titre installe)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && fairy_tip::due(&self.profile) && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            // une seule fois par profil, meme si le jeu est quitte pendant qu'elle parle
+            self.profile.fairy_tip = true;
+            self.profile.save(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Shop, page: 0, t: 0.0, ask: None };
+        }
+    }
+}

@@ -1,0 +1,728 @@
+//! Lancement du jeu : chargement, options de la ligne de commande et ecrans demandes par `--menu` (essais, captures).
+use super::*;
+
+impl Game {
+    pub fn new(ctx: &mut Ctx, opts: Options) -> Game {
+        let content = load_content(&ctx.root);
+        let audio_cfg = AudioConfig::load(&ctx.root);
+        for (name, r) in &audio_cfg.sfx {
+            ctx.audio.set_rule(
+                name,
+                engine::audio::SfxRule {
+                    max_voices: r.max_voices,
+                    min_interval: r.min_interval,
+                    volume: r.volume,
+                    pitch_jitter: r.pitch_jitter,
+                },
+            );
+        }
+        let settings = Settings::load(&ctx.root);
+        let updater = Updater::new(&ctx.root, opts.update_source.clone());
+        settings.apply_audio(&mut ctx.audio);
+        ctx.perf = settings.perf;
+        let base_bindings = load_bindings(&ctx.root);
+        let bindings = settings.bindings(&base_bindings);
+        let lang = Lang::load(&ctx.root, opts.lang.as_deref().unwrap_or(&settings.lang));
+        let lang_names = LANGS.iter().map(|c| Lang::name_of(&ctx.root, c)).collect();
+        let ch = content.characters.get(&opts.character).unwrap_or_else(|| panic!("personnage {}", opts.character));
+        let map = content.maps.get(&opts.map).unwrap_or_else(|| panic!("carte {}", opts.map));
+        let vis = Vis::new(&ctx.atlas, &content, ch, map);
+        let world = Self::make_world(&content, &opts);
+        let mut g = Game {
+            debug: opts.bench.is_some(),
+            opts,
+            content,
+            audio_cfg,
+            world,
+            vis,
+            juice: Juice::new(),
+            hud: Hud::new(),
+            director: Director::new(),
+            state: State::Playing,
+            settings,
+            base_bindings,
+            bindings,
+            lang,
+            lang_names,
+            nav: Nav::new(),
+            cam: None,
+            frame_dt: 0.0,
+            rupee_chain: 0,
+            star_fx: false,
+            star_hue: 0.0,
+            rupee_chain_t: 0.0,
+            cucco: Vec::new(),
+            low_hp_t: 0.0,
+            ghost_t: 0.0,
+            dust_t: 0.0,
+            // 1.4.0 : graine d'horloge (fixe, elle donnait les memes tirages a chaque lancement du jeu)
+            rng: Rng::new(web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(99, |d| d.as_nanos() as u64)),
+            sort: Vec::with_capacity(8192),
+            bench_angle: 0.0,
+            demo_mv: Vec2::ZERO,
+            coop_press: (false, false),
+            report_t: 0.0,
+            events: Vec::with_capacity(1024),
+            tick_area_hits: 0,
+            mass_fx_cd: 0.0,
+            suppress: false,
+            touch: crate::touch::Touch::default(),
+            zoom: 1.0,
+            skin_browse: None,
+            fallback: None,
+            view_zoom: 1.0,
+            zoom_wheel: 0.0,
+            boss_music: false,
+            ending_run: false,
+            congrats: false,
+            credits: None,
+            credits_replay: false,
+            offering_next: None,
+            chance_roll: None,
+            after_arrival: None,
+            title_vis: TitleVis::new(ctx),
+            weather_vis: WeatherVis::new(&ctx.atlas),
+            prop_buf: Vec::new(),
+            links: Links::load(&ctx.root),
+            menu_t: 0.0,
+            hide_cursor: false,
+            char_turn: (0, 0, 0.0),
+            updater,
+            update_started: false,
+            thunder: None,
+            profile: Profile::load(&ctx.root),
+            stage_ids: Vec::new(),
+            world_open: false,
+            world_top: 0,
+            run_open: false,
+            run_kills: Vec::new(),
+            run_bosses: 0,
+            run_elites: 0,
+            run_chests: 0,
+            last_banked: 0,
+            caught: None,
+            last_unlocked: None,
+            last_relics: Vec::new(),
+            run_relics: Vec::new(),
+            last_chars: Vec::new(),
+            run_new_weapons: Vec::new(),
+            witch_offer: Vec::new(),
+            merchant_offer: Vec::new(),
+            fortune_played: [false; 2],
+            run_bank_mult: 1.0,
+            npc_met: None,
+            drink: None,
+            checkpoint_at: 0.0,
+            checkpointing: false,
+            was_focused: true,
+            pending_unlocks: Vec::new(),
+            meta: Meta::load(&ctx.root),
+            hub_toast: (String::new(), 0.0),
+            beast: None,
+            trinexx: Default::default(),
+            boss_parts: Default::default(),
+            beast_bought: f64::MIN,
+            fig_ask: None,
+            revive_fx: None,
+            reward_fx: None,
+            merchant_salt: 0,
+            witch_visits: 0,
+            shot_hit: Vec::new(),
+            online: Online::default(),
+            cloud_code: None,
+            cloud_checked: None,
+            cloud_id: String::new(),
+            cloud_retry: 0.0,
+            cloud_sent: None,
+            last_score: None,
+            last_parts: None,
+            slots: Vec::new(),
+            publishing: None,
+            auto_publish: None,
+            jukebox_try: None,
+            jukebox_playing: false,
+            card: None,
+            gallery: None,
+            coop: None,
+            coop_ready: false,
+            coop_rules: None,
+            coop_seals: Vec::new(),
+            daily: None,
+            title_note: (String::new(), 0.0),
+            daily_party: None,
+            rename_wait: 0.0,
+            rename_name: String::new(),
+            rename_old: Vec::new(),
+            daily_claimed: false,
+            coop_rerolls: 0,
+            others_vis: Vec::new(),
+            coop_names: Vec::new(),
+            coop_chars: String::new(),
+            proj_ends: Vec::new(),
+            char_top: 0,
+            char_query: String::new(),
+            shop_query: String::new(),
+            shop_unowned: false,
+            char_lock: false,
+            title_panel: 0,
+            panel_anim: (0, 0.0),
+            title_net: true,
+            build_view: None,
+            rec: None,
+            rec_view: Vec2::ZERO,
+            run_rng: Rng::new(1),
+            watch: None,
+            watch_back: None,
+            replay_wait: None,
+            seek_test: 0,
+        };
+        #[cfg(feature = "test_unlock")]
+        unlock_everything(&mut g.profile, &g.content, &g.meta);
+        g.shot_hit = g
+            .vis
+            .shots
+            .iter()
+            .map(|&(a, _)| {
+                let f = ctx.atlas.frame(a, 0.0);
+                0.5 * f.w.min(f.h) as f32
+            })
+            .collect();
+        g.world.shot_hit = g.shot_hit.clone();
+        g.stage_ids = stages::stage_ids(&g.content);
+        g.meta.complete_wardrobe(&g.content);
+        g.slots = profiles::all_slots(&ctx.root);
+        g.run_kills = vec![0; g.content.enemies.len()];
+        if let Some(v) = g.opts.video {
+            g.settings.video = v;
+        }
+        // essais (demo, charge, depart avance) : directement en partie, sinon ecran titre
+        // couleurs choisies (profil, ou --skin pour les essais) : sprite du personnage
+        let mut skins = g.profile.clone();
+        if let Some(k) = g.opts.skin {
+            skins.skins.insert(g.opts.character.clone(), k);
+            // essai d'une couleur : portee meme sans l'avoir achetee (profil copie, pas enregistre)
+            if let Some(s) = g.content.characters.get(&g.opts.character).and_then(|d| d.skins.get(k)) {
+                skins.wardrobe.insert(s.0.clone());
+            }
+        }
+        chars::apply_skins(&mut g.content, &skins, &g.meta);
+        let map = g.opts.map.clone();
+        g.set_map(ctx, &map);
+        g.hud.relics = g.relic_icons(&ctx.atlas);
+        if g.opts.give.iter().any(|i| i == "relics") {
+            // captures : trois reliques dans le HUD, sans toucher au profil
+            g.hud.relics = g.meta.relics.iter().take(3).filter_map(|r| ctx.atlas.find(&r.icon, "0")).collect();
+        }
+        let o = &g.opts;
+        // essai --replay-in : par l'ecran titre (le replay s'y lance), meme avec --give
+        let direct = (o.play || o.demo || o.bench.is_some() || o.start_time > 0.0 || !o.give.is_empty()) && o.replay_in.is_none();
+        // premier lancement (aucun joueur enregistre) : nom et portrait avant tout le reste
+        let first_run = !direct && g.opts.menu.is_none() && !g.opts.uicheck && !g.opts.scripted && g.opts.replay_in.is_none() && profiles::all_slots(&ctx.root).iter().all(Option::is_none);
+        g.state = match g.opts.menu.as_deref() {
+            None if first_run => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
+            Some("setup") => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
+            // 1.4.2 : curseur sur le portrait de l'ecran titre
+            Some("title_avatar") => State::Title { sel: title::AVATAR },
+            Some("avatars") => State::Avatars { sel: g.profile.avatar, setup: false, from_title: false },
+            // essais avec --demo : --menu coop_auto cree une salle, coop_auto_<CODE> la rejoint (pret d'office)
+            Some(m) if m.starts_with("coop_auto") => {
+                let room = m.strip_prefix("coop_auto_").unwrap_or("new").to_owned();
+                g.coop_open(&room);
+                g.coop_ready = true;
+                State::Lobby { sel: 0 }
+            }
+            // --menu coop_menu, coop_salon, coop_partie... : ecrans de la coop avec une salle factice
+            Some(m) if m.starts_with("coop_") => {
+                let m = m.to_owned();
+                let st = match m.as_str() {
+                    "coop_menu" => State::Coop { sel: 0 },
+                    m if m.starts_with("coop_partie") => State::Playing,
+                    _ => State::Lobby { sel: 1 },
+                };
+                let _ = g.coop_screen(ctx, &m);
+                st
+            }
+            // --menu gallery (aile des armes), gallery_<aile>, gallery_trophy_<n> (fiche du trophee n) ou
+            // gallery_char_<id> (fiche d'un personnage)
+            Some(m) if m.starts_with("gallery") => {
+                let trophy = m.strip_prefix("gallery_trophy_").and_then(|k| k.parse().ok()).map(|k| (records::TAB_TROPHIES, k));
+                let ch = m.strip_prefix("gallery_char_").and_then(|id| chars::roster(&g.content).iter().position(|r| r == id)).map(|k| (records::CARD_CHARS, k));
+                let card = trophy.or(ch);
+                let wing = if card.is_some() { 0 } else { m.strip_prefix("gallery_").and_then(|k| k.parse().ok()).unwrap_or(1) };
+                g.card = card.map(|(t, k)| (t, k, ctx.real_time - 10.0));
+                g.gallery = Some(gallery::Room::new(&g.content, &g.meta, &g.profile, wing));
+                State::Gallery { wing, from_title: false }
+            }
+            Some("title") => State::Title { sel: 0 },
+            // logo du champion (captures)
+            Some("champion") => State::Title { sel: 0 },
+            Some("about") => State::About { sel: 0, toast: 0.0 },
+            Some("pause") => State::Paused { sel: 1 },
+            Some("quit_restart") => State::QuitAsk { item: 2, sel: 0 },
+            Some("quit_title") => State::QuitAsk { item: 3, sel: 0 },
+            // tirage du Sceau du hasard : arrete, ou en train de tourner
+            Some(m @ ("chance_reveal" | "chance_reveal_spin")) => {
+                g.profile.seals.insert("seal_chance".into());
+                State::ChanceReveal { t: if m == "chance_reveal" { 9.0 } else { 0.9 } }
+            }
+            // 1.3.0 : roulette du Sceau du hasard (profil en memoire) : chance_roll:<relances deja faites>
+            Some(m) if m.starts_with("chance_roll") => {
+                g.profile.seals.insert("seal_chance".into());
+                let draw = g.chance().map(|c| c.1);
+                let mut roll = crate::chance_roll::Roll::new(draw.expect("tirage"));
+                roll.spins = m[11..].trim_start_matches(':').parse().unwrap_or(0);
+                g.chance_roll = Some(roll);
+                State::Chance { t: 0.0, sel: crate::chance_roll::PLAY }
+            }
+            // reliques gagnees en partie, montrees dans la pause
+            Some("pause_relics") => {
+                // deux reliques a malus (en rouge) parmi elles
+                g.run_relics = g.meta.relics.iter().take(4).map(|r| r.id.clone()).chain(["red_mail".into(), "golden_sword".into()]).collect();
+                State::Paused { sel: 1 }
+            }
+            Some("options") => State::Options { sel: 1, from_title: false },
+            Some("title_options") => State::Options { sel: 1, from_title: true },
+            Some("gameover") => State::Dead { t: 1.0, sel: 0 },
+            Some("stages") => State::StageSelect { sel: 0 },
+            Some("chars") => g.char_select(),
+            // 1.4.0 : page des personnages recherches, avec l'affiche (captures)
+            Some("chars_wanted") => State::CharSelect { page: chars::WANTED_PAGE, sel: 0 },
+            // couleurs toutes achetees (profil en memoire seulement, pas enregistre) : bouton des couleurs
+            Some("chars_skins") => {
+                let all: Vec<String> = g.meta.wardrobe.iter().map(|w| w.sprite.clone()).collect();
+                g.profile.wardrobe.extend(all);
+                g.char_select()
+            }
+            // 1.4.0 : scene du tampon « Capture » (capture_<personnage>), figee 1 s apres le coup de tampon
+            Some(m) if m.starts_with("capture_") => {
+                g.caught = Some(m["capture_".len()..].to_string());
+                State::Victory { t: -chars::CAPTURE_LEN, sel: 0 }
+            }
+            Some("victory") => {
+                g.world.final_at = Some((540.0, 0));
+                g.world.final_down = Some(572.0);
+                State::Victory { t: 3.0, sel: 0 }
+            }
+            // fiche de la Collection (captures) : card_<arme ou objet>, beast_<ennemi>, buy_<ennemi> (question
+            // d'achat de sa figurine)
+            Some(m) if m.starts_with("card_") || m.starts_with("beast_") || m.starts_with("buy_") => {
+                let (kind, id) = m.split_once('_').unwrap_or_default();
+                let c = &g.content;
+                let at = ctx.real_time - 10.0;
+                g.fig_ask = (kind == "buy").then_some(0);
+                let tab = if kind == "beast" || kind == "buy" {
+                    g.beast = c.enemy_index(id).map(|k| (k as usize, at));
+                    records::TAB_BESTIARY
+                } else if let Some(k) = c.weapon_index(id) {
+                    let tab = if c.weapons[k as usize].evolved { records::TAB_FUSIONS } else { records::TAB_WEAPONS };
+                    g.card = Some((tab, k as usize, at));
+                    tab
+                } else {
+                    g.card = c.passive_index(id).map(|k| (records::TAB_ITEMS, k as usize, at));
+                    records::TAB_ITEMS
+                };
+                State::Records { tab, sel: 1, armed: false }
+            }
+            Some("levelup") => State::LevelUp { offers: g.world.roll_offers(), sel: 0, t: 1.0 },
+            // fusion proposee (et fusion ultime) au milieu de choix ordinaires (captures)
+            Some(m @ ("levelup_fusion" | "levelup_ultimate" | "levelup_keg")) => {
+                let c = g.world.content.clone();
+                let into = match m {
+                    "levelup_ultimate" => "master_sword",
+                    "levelup_keg" => "powder_keg",
+                    _ => "combat_sword",
+                };
+                let mut offers: Vec<Offer> = c.weapon_index(into).map(Offer::Evolve).into_iter().collect();
+                let extra: &[&str] = if m == "levelup_keg" { &["bomb_bag", "lamp"] } else { &["quiver", "lamp"] };
+                offers.extend(extra.iter().filter_map(|id| c.passive_index(id)).map(Offer::NewPassive));
+                State::LevelUp { offers, sel: 1, t: 1.0 }
+            }
+            // 1.1.4, captures : objet de fusion vise par deux armes possedees (epee et bombes), puis deja pris
+            Some(m @ ("levelup_share" | "levelup_taken" | "levelup_prio")) => {
+                let c = g.world.content.clone();
+                g.world.locked_weapons.clear();
+                g.profile.weapons.extend(c.weapon_ids.iter().cloned());
+                let mut offers = Vec::new();
+                let own = |g: &mut Game, id: &str| {
+                    if let Some(k) = c.weapon_index(id) {
+                        if g.world.weapon_level(k).is_none() {
+                            g.world.add_weapon(k);
+                        }
+                        g.world.apply_offer(Offer::UpgradeWeapon(k));
+                    }
+                };
+                if m == "levelup_prio" {
+                    // epee et Bouclier miroir en main : la Master Sword passe avant l'Epee du chevalier
+                    own(&mut g, "sword");
+                    if let Some(p) = c.passive_index("mirror_shield") {
+                        g.world.apply_offer(Offer::NewPassive(p));
+                    }
+                    offers.extend(c.passive_index("heart_container").map(Offer::NewPassive));
+                    offers.extend(c.weapon_index("sword").map(Offer::UpgradeWeapon));
+                    offers.extend(c.passive_index("lamp").map(Offer::NewPassive));
+                } else if m == "levelup_share" {
+                    own(&mut g, "sword");
+                    own(&mut g, "bombs");
+                    offers.extend(c.passive_index("mirror_shield").map(Offer::NewPassive));
+                    offers.extend(["bombs", "sword"].iter().filter_map(|id| c.weapon_index(id)).map(Offer::UpgradeWeapon));
+                } else {
+                    own(&mut g, "sword");
+                    own(&mut g, "super_bomb");
+                    own(&mut g, "slingshot");
+                    g.world.used_partners.extend(c.passive_index("mirror_shield"));
+                    offers.extend(c.weapon_index("sword").map(Offer::UpgradeWeapon));
+                    offers.extend(c.weapon_index("bow").map(Offer::NewWeapon));
+                    offers.extend(c.passive_index("heart_container").map(Offer::NewPassive));
+                }
+                State::LevelUp { offers, sel: 0, t: 1.0 }
+            }
+            // objets dont un partenaire de fusion n'est pas encore debloque : « ??? » (captures)
+            Some("levelup_locked") => {
+                let c = g.world.content.clone();
+                let offers = ["quiver", "lamp", "pegasus_boots"].iter().filter_map(|id| c.passive_index(id)).map(Offer::NewPassive).collect();
+                State::LevelUp { offers, sel: 0, t: 1.0 }
+            }
+            // deblocages de fin de partie : 3 personnages et 2 armes (captures)
+            Some("fairy") => State::Fairy { talk: fairy_tip::Talk::Shop, page: 0, t: 3.0, ask: None },
+            Some("fairy_skip") => State::Fairy { talk: fairy_tip::Talk::Shop, page: 1, t: 3.0, ask: Some(0) },
+            // fairy_<discours>[:page], page comptee a partir de 1 (captures)
+            Some(m) if m.starts_with("fairy_") && m != "fairy_skip" => {
+                let (name, page) = m[6..].split_once(':').unwrap_or((&m[6..], "1"));
+                let talk = match name {
+                    "win" => fairy_tip::Talk::Victory,
+                    "intro" => fairy_tip::Talk::Intro,
+                    "daily" => fairy_tip::Talk::Daily,
+                    "keg" => fairy_tip::Talk::Keg,
+                    "roamer" => fairy_tip::Talk::Roamer,
+                    _ => fairy_tip::Talk::Shop,
+                };
+                let page = page.parse::<usize>().unwrap_or(1).clamp(1, talk.pages()) - 1;
+                State::Fairy { talk, page, t: 30.0, ask: None }
+            }
+            Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
+            // scene de l'offrande d'un cadre dore, palier 1 a 5 (captures)
+            Some(m) if m.starts_with("offering") => {
+                let tier = m[8..].parse().unwrap_or(1u32).clamp(1, 5);
+                let price = g.meta.titles.get(tier as usize + 2).map_or(0, |t| t.cost);
+                g.profile.title = tier + 3;
+                State::Offering { tier, t: 0.0, before: price + 284_350, price, sel: 0 }
+            }
+            // les cinq cadres a la boutique de la Grande Fee (captures ; profil en memoire seulement)
+            Some("frames") => {
+                g.profile.title = 3 + 5;
+                State::Shop { tab: shop::TAB_FAIRY, sel: g.meta.blessings.len() + 7 }
+            }
+            Some("shop_search") => State::Shop { tab: shop::TAB_FAIRY, sel: hub::SEARCH_ROW },
+            // tout le roster d'un coup : plusieurs pages (captures)
+            Some("unlocks_all") => State::Unlocks { items: chars::roster(&g.content).into_iter().map(menus::Unlock::Char).collect(), t: 0.0, next: menus::AfterUnlock::Title },
+            Some(m @ ("unlocks" | "unlocks_keg")) => {
+                let mut items: Vec<menus::Unlock> = ["sheik", "mario", "vivi"].iter().map(|s| menus::Unlock::Char(s.to_string())).collect();
+                let weapons: &[&str] = if m == "unlocks_keg" { &["slingshot", "powder_keg"] } else { &["slingshot", "ocarina"] };
+                items.extend(weapons.iter().filter_map(|id| g.content.weapon_index(id)).map(menus::Unlock::Weapon));
+                State::Unlocks { items, t: 0.0, next: menus::AfterUnlock::Title }
+            }
+            // fusion : arc et carquois au maximum, le coffre fait evoluer l'arc (captures)
+            Some("evolution") => {
+                let c = g.world.content.clone();
+                if let (Some(bow), Some(q)) = (c.weapon_index("bow"), c.passive_index("quiver")) {
+                    g.world.add_weapon(bow);
+                    while g.world.weapon_level(bow).unwrap_or(99) < c.weapons[bow as usize].max_level() {
+                        g.world.apply_offer(Offer::UpgradeWeapon(bow));
+                    }
+                    g.world.apply_offer(Offer::NewPassive(q));
+                    while g.world.passive_level(q).unwrap_or(99) < c.passives[q as usize].max_level() {
+                        g.world.apply_offer(Offer::UpgradePassive(q));
+                    }
+                }
+                let reward = g.world.open_chest(false);
+                State::Chest { reward, big: false, t: 0.0 }
+            }
+            // choix d'evolution : arc et lance-pierre partagent le carquois (captures)
+            Some("evochoice") => {
+                let pairs: Vec<(u16, u16)> = [("bow", "silver_bow"), ("slingshot", "hyper_slingshot")]
+                    .iter()
+                    .filter_map(|(a, b)| Some((g.world.content.weapon_index(a)?, g.world.content.weapon_index(b)?)))
+                    .collect();
+                let mut options = Vec::new();
+                for (from, into) in pairs {
+                    g.world.add_weapon(from);
+                    options.push((g.world.weapons.len() - 1, into));
+                }
+                State::EvoChoice { options, big: false, sel: 0, t: 1.0 }
+            }
+            // PNJ de passage (captures) : diseuse, ses coffres, son quitte ou double, sorciere
+            Some("fortune") => State::Fortune { phase: crate::fortune::Phase::Menu, sel: 0, t: 0.0 },
+            Some("chests") => State::Fortune { phase: crate::fortune::Phase::Opened { stake: 500, mults: [1, 3, 0], pick: 1 }, sel: 1, t: 0.0 },
+            Some("double") => State::Fortune { phase: crate::fortune::Phase::Double { win: true }, sel: 0, t: 0.0 },
+            // 1.3.1 : perte aux coffres et au quitte ou double, choix de la mise (captures)
+            Some("chests_lose") => State::Fortune { phase: crate::fortune::Phase::Opened { stake: 500, mults: [1, 3, 0], pick: 2 }, sel: 2, t: 0.0 },
+            Some("double_lose") => State::Fortune { phase: crate::fortune::Phase::Double { win: false }, sel: 0, t: 0.0 },
+            Some("stake") => State::Fortune { phase: crate::fortune::Phase::Stake, sel: 1, t: 0.0 },
+            Some("witch") => {
+                g.world.player.rupees = 260;
+                g.witch_offer = crate::witch::roll(&mut Rng::new(99), 1.0, 1.0, 200.0);
+                g.world.add_npc(sim::npc::NpcKind::Witch, g.world.player.pos + Vec2::new(40.0, 0.0));
+                State::Witch { sel: 0, t: 0.0 }
+            }
+            Some("npcs") => {
+                g.world.add_npc(sim::npc::NpcKind::Witch, g.world.player.pos + Vec2::new(-50.0, -10.0));
+                g.world.add_npc(sim::npc::NpcKind::Fortune, g.world.player.pos + Vec2::new(50.0, -10.0));
+                State::Playing
+            }
+            // butin de champion avec au moins une relique (captures)
+            Some("reward" | "reward_malus") => {
+                let mut offers = reward::roll(&g.world, &g.meta, &g.profile, &[], true, &mut Rng::new(99));
+                if !offers.iter().any(|o| matches!(o, Reward::Relic(_))) && !g.meta.relics.is_empty() {
+                    offers[0] = Reward::Relic(0);
+                }
+                // --menu reward_malus : une relique a malus (en rouge)
+                if let (Some("reward_malus"), Some(k)) = (g.opts.menu.as_deref(), g.meta.relics.iter().position(|r| r.id == "golden_sword")) {
+                    offers[0] = Reward::Relic(k);
+                }
+                State::Reward { offers, sel: 1, t: 1.0 }
+            }
+            Some("shop") => State::Shop { tab: 0, sel: 0 },
+            // onglets de la boutique et fiche du bestiaire (captures)
+            Some("prep") => State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW },
+            // 1.3.3 : recompenses du defi du jour (captures) : podium (2e) ou participation (daily_party_0)
+            Some(m) if m.starts_with("daily_party") => {
+                let podium = if m.ends_with("_0") { None } else { Some(2) };
+                let who = g.content.characters.keys().find(|k| k.as_str() == "zelda").cloned().unwrap_or_else(|| g.opts.character.clone());
+                let p = g.party(ctx, if podium.is_some() { 75_000 } else { 20_000 }, podium, &who);
+                g.daily_party = Some((p, ctx.real_time));
+                State::Title { sel: 0 }
+            }
+            Some("prep_seals") => State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() },
+            // 1.3.3 : effet du maximum (Heros et tous les Sceaux) sur « Partir ! » (captures)
+            Some("prep_max") => {
+                g.profile.difficulty = g.meta.difficulties.len() - 1;
+                g.profile.seals = g.meta.seals.iter().map(|s| s.id.clone()).collect();
+                State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() - 1 }
+            }
+            // Sceau du hasard selectionne, page de l'Avis de recherche (captures)
+            Some("chance") => State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() + g.meta.seals.iter().position(|s| !s.good.is_empty()).unwrap_or(0) },
+            Some("wanted") => {
+                chars::refresh_wanted(&g.content, &mut g.profile, crate::profile::today());
+                chars::apply_skins(&mut g.content, &g.profile, &g.meta);
+                State::CharSelect { page: chars::WANTED_PAGE, sel: 0 }
+            }
+            Some(m) if m.starts_with("prep") => State::Prep { tab: shop::PREP.start + m[4..].parse::<usize>().unwrap_or(0).min(shop::PREP.len() - 1), sel: 0 },
+            Some(m) if m.starts_with("shop") => State::Shop { tab: m[4..].parse::<usize>().unwrap_or(0).min(shop::SHOP.len() - 1), sel: 1 },
+            Some(m) if m.starts_with("beast") => {
+                let k = m[5..].parse().unwrap_or(0);
+                g.beast = Some((k, 0.0));
+                State::Records { tab: 0, sel: 0, armed: false }
+            }
+            Some("profile") => State::Records { tab: 0, sel: 0, armed: false },
+            Some("trophies") => State::Records { tab: records::TAB_TROPHIES, sel: 0, armed: false },
+            // trophees_<rang> : liste descendue jusqu'a ce trophee (captures)
+            Some(m) if m.starts_with("trophies_") => State::Records { tab: records::TAB_TROPHIES, sel: m["trophies_".len()..].parse().unwrap_or(0), armed: false },
+            Some("save") => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_CLOUD, armed: false },
+            // fiche du bestiaire ouverte (captures) : le plus grand boss, pour tester le cadre
+            Some("beast") => {
+                g.beast = g.content.enemy_ids.iter().position(|e| e == "trinexx").map(|k| (k, 0.0));
+                State::Records { tab: 0, sel: 0, armed: false }
+            }
+            Some("players") => State::Players { sel: 0, armed: false },
+            Some("name") => State::NameEntry { purpose: NamePurpose::Rename, text: "DooS".into(), sel: 19 },
+            Some("scores") => State::Scores { tab: 0, sel: 0, stage: 0, players: 1 },
+            // 1.4.2 : « Mes parties », entree des defis du jour (apres le dernier stage)
+            Some("scores_daily") => State::Scores { tab: scores::MINE, sel: 0, stage: g.stage_ids.len(), players: 1 },
+            // explication de l'onglet N (curseur sur les onglets)
+            Some(m) if m.starts_with("scores_tab") => State::Scores { tab: m[10..].parse().unwrap_or(0), sel: hub::TABS_ROW, stage: 0, players: 1 },
+            Some("scores_world") => State::Scores { tab: scores::WORLD, sel: 0, stage: 0, players: 1 },
+            // 1.4.1 : grille des stages (3 premiers d'essai), puis le classement ouvert du 2e stage (en ligne)
+            Some("world_grid") => {
+                let names = ["Azukari", "Holy C", "JEREY34", "Zelda + Link", "Ganondorf123"];
+                let stages = g
+                    .stage_ids
+                    .iter()
+                    .enumerate()
+                    .map(|(k, id)| {
+                        let list = (0..3)
+                            .filter(|j| k + j < 13)
+                            .map(|j| online::TopEntry {
+                                rank: j as u32 + 1,
+                                name: names[(k + j) % names.len()].into(),
+                                score: 4_277_258 / (j as u64 + 1) / (k as u64 + 1),
+                            })
+                            .collect();
+                        (id.clone(), list)
+                    })
+                    .collect();
+                g.online.set_tops(1, online::Tops { stages });
+                State::Scores { tab: scores::WORLD, sel: crate::worldboard::FIRST + 4, stage: 0, players: 1 }
+            }
+            Some("world_stage") => {
+                g.world_open = true;
+                State::Scores { tab: scores::WORLD, sel: crate::worldboard::FIRST, stage: 1, players: 1 }
+            }
+            // 1.2.1 : Nouveautes, et fenetre d'une partie avec un equipement d'exemple (captures)
+            Some("changelog") => State::Changelog { scroll: 0 },
+            // panneau du titre rempli : top 5 du jour, puis derniers records (captures)
+            Some("title_daily") | Some("title_records") => {
+                g.title_net = false;
+                let daily = serde_json::json!({"day": 1, "map": "hyrule_castle", "character": "link", "seed": 1, "scores": [
+                    {"rank": 1, "name": "Ravio", "score": 3749288, "time": 547.0, "title": 8},
+                    {"rank": 2, "name": "Tingle", "score": 2105440, "time": 600.0, "title": 6},
+                    {"rank": 3, "name": "Saria", "score": 982310, "time": 498.0, "title": 4},
+                    {"rank": 4, "name": "Kokiri_Forever", "score": 455020, "time": 311.0},
+                    {"rank": 5, "name": "Malon", "score": 200460, "time": 195.0}]});
+                let rec = serde_json::json!({"records": [
+                    {"name": "Ravio", "map": "pyramid", "score": 3749288, "title": 8},
+                    {"name": "Tingle", "map": "thieves_town", "score": 2105440, "title": 6},
+                    {"name": "LINK + ZELDA", "map": "lost_woods", "score": 1544000, "players": 2},
+                    {"name": "Saria", "map": "death_mountain", "score": 982310, "title": 4},
+                    {"name": "Kokiri_Forever", "map": "hyrule_castle", "score": 455020}]});
+                g.online.daily.set(online::Status::Done(serde_json::from_value(daily).expect("defi d'essai")));
+                g.online.records.set(online::Status::Done(serde_json::from_value(rec).expect("records d'essai")));
+                g.title_panel = (g.opts.menu.as_deref() == Some("title_records")) as usize;
+                State::Title { sel: 0 }
+            }
+            Some("build") => {
+                let c = &g.content;
+                let build = crate::profile::Build {
+                    weapons: ["sword", "bombs", "great_flight", "boomerang", "powder_keg", "flute"].iter().filter(|id| c.weapon_index(id).is_some()).map(|id| (id.to_string(), 8)).collect(),
+                    items: c.passive_ids.iter().take(6).map(|id| (id.clone(), 5)).collect(),
+                    relics: g.meta.relics.iter().take(5).map(|r| r.id.clone()).collect(),
+                    skin: String::new(),
+                };
+                let seals: Vec<String> = g.meta.seals.iter().map(|s| s.id.clone()).collect();
+                g.build_view = Some((
+                    crate::buildview::BuildView {
+                        name: shop::titled_name(4, "Ravio"),
+                        score: 3_749_288,
+                        character: "skull_kid".into(),
+                        detail: "Skull Kid - 9:07 - Héros".into(),
+                        seals: crate::buildview::seals_text(&g.lang, Some(&seals)),
+                        parts: Some(crate::profile::ScoreParts {
+                            kills: 105_650,
+                            time: 5_400,
+                            bosses: 5_000,
+                            won: 15_000,
+                            fast: 46,
+                            clean: 250_000,
+                            mult: 8.75,
+                            flat: false,
+                        }),
+                        kills: 10_565,
+                        build: Some(build),
+                        publish: true,
+                        replay: Some(replay::Source::Local(String::new())),
+                        sel: 0,
+                    },
+                    0,
+                ));
+                State::Scores { tab: scores::MINE, sel: 3, stage: 0, players: 1 }
+            }
+            Some("daily") => State::Scores { tab: scores::DAILY, sel: 0, stage: 0, players: 1 },
+            // classement du jour d'essai : sans cadre puis cadres I a V, ligne N choisie (captures du detail)
+            Some(m) if m.starts_with("daily_board") => {
+                let scores: Vec<_> = (0..6u32)
+                    .map(|k| serde_json::json!({"rank": k + 1, "name": format!("Hylia{k}"), "score": 900000 - k * 1000, "time": 540.0, "kills": 9000, "character": "skull_kid", "difficulty": 3, "won": true, "title": if k == 0 { 0 } else { k + 3 }}))
+                    .collect();
+                let daily = serde_json::json!({"day": 1, "map": "hyrule_castle", "character": "skull_kid", "seed": 1, "ends": 3600, "seals": ["seal_might", "seal_swarm", "seal_fury", "seal_haste", "seal_famine"], "scores": scores});
+                g.online.daily.set(online::Status::Done(serde_json::from_value(daily).expect("defi d'essai")));
+                State::Scores { tab: scores::DAILY, sel: m[11..].trim_start_matches(':').parse().unwrap_or(1), stage: 0, players: 1 }
+            }
+            Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
+            // 1.3.3 : historique des podiums du defi du jour (lu sur le serveur, ASTP_SERVER pour un serveur local)
+            Some("history") => State::Scores { tab: scores::HISTORY, sel: 1, stage: 0, players: 1 },
+            Some("legends") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
+            // 1.3.0 : Legendes d'essai, le joueur classe 140e (hors de la liste) : sa ligne en tete
+            Some("legends_me") => {
+                let medal = |rank: u32, name: &str, gold| online::Medal { rank, name: name.into(), gold, silver: 1, bronze: 2, played: 0, title: 0 };
+                let legends: Vec<_> = (1..=8u32).map(|k| medal(k, &format!("Hylia{k}"), 20 - k)).collect();
+                let coop: Vec<_> = (1..=5u32).map(|k| medal(k, &format!("Knight{k}"), 9 - k)).collect();
+                let me = Some(medal(140, &g.profile.name, 0));
+                let l = online::Legends { solo: legends, solo_me: me, coop, coop_me: None };
+                g.online.legends.set(online::Status::Done(l));
+                State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 }
+            }
+            // depart reel d'un defi du jour d'essai : arrivee du heros, puis le resume qui s'ouvre (1.3.0)
+            Some("daily_start") => {
+                let daily = serde_json::json!({"day": 1, "map": "hyrule_field", "character": "link", "seed": 7, "ends": 3600, "seals": ["seal_might", "seal_fury", "seal_famine"], "scores": []});
+                let d: online::Daily = serde_json::from_value(daily).expect("defi d'essai");
+                if g.start_daily(ctx, &d) {
+                    std::mem::replace(&mut g.state, State::Playing)
+                } else {
+                    State::Playing
+                }
+            }
+            // 1.4.2 : essai de bout en bout : le defi du jour du serveur (ASTP_DAILY : reponse de /api/daily),
+            // joue par --demo --replay-out puis envoye comme une vraie partie
+            Some("daily_json") => {
+                let d: Option<online::Daily> = std::env::var("ASTP_DAILY").ok().and_then(|j| serde_json::from_str(&j).ok());
+                match d {
+                    Some(d) if g.start_daily(ctx, &d) => std::mem::replace(&mut g.state, State::Playing),
+                    _ => {
+                        log::error!("ASTP_DAILY : defi illisible ou inconnu de ce jeu");
+                        State::Playing
+                    }
+                }
+            }
+            // resume du defi du jour (trois Sceaux, reliques de la graine 7), tout affiche
+            Some("daily_intro") => {
+                let mut rules = Profile::new();
+                rules.difficulty = DAILY_DIFFICULTY;
+                rules.seals = ["seal_might", "seal_fury", "seal_famine"].map(String::from).into();
+                rules.equipped = g.meta.daily_relics(7);
+                g.daily = Some(DailyRun { day: 0, rules });
+                State::DailyIntro { t: 9.0, sel: 0, held: 0.0 }
+            }
+            Some("controls") => State::Controls { tab: 0, sel: 0, wait: None, from_title: true },
+            // annonce d'arme debloquee et case d'arme evoluee qui brille, en jeu (captures)
+            Some(m @ ("toast" | "toast_keg")) => {
+                let wid = if m == "toast_keg" { "powder_keg" } else { "slingshot" };
+                if let Some(k) = g.content.weapon_index(wid) {
+                    let (title, sub) = if m == "toast_keg" { ("ui.ultimate_unlocked", menus::ultimate_sub_key(&g.lang, wid)) } else { ("ui.weapon_unlocked", "ui.weapon_unlocked_sub".to_string()) };
+                    g.hud.toasts.push(crate::hud::Toast {
+                        icon: g.vis.weapons[k as usize].icon,
+                        title: g.lang.get(title).to_string(),
+                        name: g.lang.get(&format!("weapon.{wid}.name")).to_string(),
+                        sub: g.lang.get(&sub).to_string(),
+                        t: 0.0,
+                        life: 60.0,
+                    });
+                }
+                g.hud.evo_flash = g.world.weapons.first().map(|w| (w.id, 60.0));
+                State::Playing
+            }
+            // annonce en jeu (captures : centrage selon la taille de l'ecran)
+            Some("banner") => {
+                let s = g.lang.get("ui.thief_spawned").to_string();
+                g.hud.banner(&s, THIEF, 60.0);
+                State::Playing
+            }
+            // ecran de resurrection (fee, ou allie en coop)
+            Some(m @ ("revive" | "revive_ally")) => {
+                let fairy = m == "revive";
+                let s = g.lang.get(if fairy { "ui.fairy_revive" } else { "ui.coop.revived_me" }).to_string();
+                g.revive_fx = Some((0.0, fairy, s));
+                State::Playing
+            }
+            // recueil, onglet des armes, sur le lance-pierre (indice du mini-boss s'il est verrouille)
+            Some("armory") => State::Records { tab: records::TAB_WEAPONS, sel: 0, armed: false },
+            Some(m) if m.starts_with("fusions") => State::Records { tab: records::TAB_FUSIONS, sel: m[7..].trim_start_matches(':').parse().unwrap_or(0), armed: false },
+            _ if direct => State::Playing,
+            _ => State::Title { sel: 0 },
+        };
+        if g.state.in_title() && !g.opts.uicheck && g.settings.updates != UpdateMode::Off {
+            g.updater.check();
+        }
+        if g.state.in_title() {
+            g.menu_t = if g.opts.menu.is_some() { 1.0 } else { 0.0 };
+            let id = g.menu_music();
+            g.play_music(ctx, &id, 0.5);
+        } else if g.daily.is_none() {
+            // defi du jour d'essai : deja lance par `start_daily` (un second `apply_mods` decalerait le hasard du replay)
+            g.start_music(ctx);
+            g.run_open = true;
+            g.apply_mods();
+            g.test_mods();
+            g.run_rng = Rng::new(g.opts.seed ^ 0x5eed_7a11);
+            g.start_recording();
+        }
+        g
+    }
+}

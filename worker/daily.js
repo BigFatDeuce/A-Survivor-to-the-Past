@@ -73,7 +73,6 @@ export function closed(day, now) {
   return now >= (day + 1) * DAY + GRACE;
 }
 
-/// Recompense d'une place (1 = premier) : prix du podium et participation.
 /// Rang d'une partie du jour parmi les pseudos (un pseudo joue sur plusieurs appareils compte une fois) ;
 /// `dup` : le meme pseudo a mieux fait ce jour-la depuis un autre appareil.
 function rankOf(db, day, me) {
@@ -85,6 +84,7 @@ function rankOf(db, day, me) {
     .bind(day, me.score, me.created, me.name);
 }
 
+/// Recompense d'une place (1 = premier) : prix du podium et participation.
 export function reward(rank) {
   // podium : le prix seul ; les autres : la participation
   return PRIZES[rank - 1] || PARTICIPATION;
@@ -163,9 +163,6 @@ function historyKey(all, last) {
   return new Request(`https://cache.local/daily/history/v1?all=${all ? 1 : 0}&last=${last}`);
 }
 
-/// Joueur renomme (worker/index.js) : classements du jour et palmares relus.
-/// 1.1.3 : offrande de la Grande Fee (titre 1 a 3) gardee par pseudo : jamais diminuee, elle s'affiche
-/// sur toutes les parties du joueur (classements des stages, defi du jour, palmares).
 /// 1.1.4 : le pseudo est-il a ce joueur ? Libre : il le devient (en une requete, deux nouveaux joueurs
 /// ne peuvent pas le prendre ensemble). Pris par une autre cle : faux.
 export async function ownName(db, name, kh) {
@@ -178,12 +175,15 @@ export async function ownName(db, name, kh) {
   return mine.results.length > 0;
 }
 
+/// 1.1.3 : offrande de la Grande Fee (titre 1 a 3) gardee par pseudo : jamais diminuee, elle s'affiche
+/// sur toutes les parties du joueur (classements des stages, defi du jour, palmares).
 export function saveTitle(db, name, title) {
   return db
     .prepare(`INSERT INTO titles (name, title) VALUES (lower(?1), ?2) ON CONFLICT (name) DO UPDATE SET title = max(title, excluded.title)`)
     .bind(name, title);
 }
 
+/// Joueur renomme (worker/index.js) : classements du jour et palmares relus.
 export async function forgetDaily(now) {
   const today = Math.floor(now / DAY);
   const last = closed(today - 1, now) ? today : today - 1;

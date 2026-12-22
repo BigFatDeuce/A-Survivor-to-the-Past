@@ -1,0 +1,454 @@
+//! Menus de l'ecran titre : choix d'une ligne, personnages, stages, options, a propos, generique.
+use super::*;
+
+impl Game {
+    /// Ecran titre.
+    pub(super) fn update_title(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize) -> State {
+        let view = ctx.view;
+        let items = self.title_items();
+        // panneau du haut a droite : defi du jour et records du monde, relus toutes les 5 minutes (les parties
+        // sont verifiees tous les quarts d'heure), jamais pendant que le jeu est en arriere-plan
+        if self.title_net && ctx.input.focused {
+            self.online.refresh_daily(ctx.real_time);
+        }
+        let button = title::changelog_button(view, ctx.atlas.font("main"), self.lang.get("ui.changelog"));
+        let shown = if self.settings.title_panel_closed {
+            0
+        } else {
+            // lignes nouvelles (arrivee, autre onglet, record battu) : elles entrent en glissant
+            let rows = self.title_panel_rows().0;
+            let h = {
+                use std::hash::{Hash, Hasher};
+                let mut s = std::hash::DefaultHasher::new();
+                self.title_panel.hash(&mut s);
+                rows.iter().for_each(|r| (&r.name, &r.score, &r.sub).hash(&mut s));
+                s.finish()
+            };
+            if h != self.panel_anim.0 {
+                self.panel_anim = (h, ctx.real_time);
+            }
+            rows.len()
+        };
+        let avatar = title::avatar_rect(view, ctx.atlas.font("main"), items.len());
+        let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, avatar, self.title_panel, shown);
+        // fleches sur un onglet : il s'ouvre ; un survol (souris, doigt pose) ne change rien : sinon l'appui
+        // qui suit voyait son onglet deja ouvert et repliait le panneau (deux appuis au tactile, 1.3.0)
+        let arrows = nav.up || nav.down || nav.left || nav.right;
+        if arrows && (sel == items.len() + 1 || sel == items.len() + 2) {
+            self.title_panel = sel - items.len() - 1;
+        }
+        if self.menu_t < 0.5 {
+            // pendant le fondu d'ouverture : pas de choix par un appui reste enfonce
+            pick = None;
+        }
+        if pick.is_some() {
+            log::info!("ecran titre : choix {:?} (confirmer {}, clic {})", pick, nav.confirm, nav.click);
+        }
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        let n_items = items.len();
+        match pick.map(|k| items.get(k).map(|i| i.0)) {
+            // 1.4.2 : portrait du joueur : son choix, retour ici ensuite
+            Some(None) if pick == Some(title::AVATAR) => {
+                self.sfx(ctx, "confirm");
+                State::Avatars { sel: self.profile.avatar, setup: false, from_title: true }
+            }
+            Some(None) if pick == Some(n_items) => {
+                self.sfx(ctx, "confirm");
+                State::Changelog { scroll: 0 }
+            }
+            // 1.2.2 : ligne du panneau : la fenetre de la partie (Revoir)
+            Some(None) if pick.unwrap_or(0) >= n_items + 3 => {
+                let i = pick.unwrap_or(0) - n_items - 3;
+                if let Some(v) = self.title_row_view(ctx, i) {
+                    self.sfx(ctx, "dialog_open");
+                    self.build_view = Some((v, i));
+                }
+                State::Title { sel }
+            }
+            // onglet du panneau : l'onglet deja ouvert replie le panneau, l'autre l'ouvre sur lui
+            Some(None) => {
+                self.sfx(ctx, "cursor");
+                let k = pick.unwrap_or(0).saturating_sub(n_items + 1);
+                let close = !self.settings.title_panel_closed && k == self.title_panel;
+                self.title_panel = k;
+                self.settings.title_panel_closed = close;
+                self.panel_anim.0 = 0;
+                self.settings.save(&ctx.root);
+                State::Title { sel }
+            }
+            Some(Some(item)) => self.title_pick(ctx, item, sel),
+            None => State::Title { sel },
+        }
+    }
+
+    /// Choix du personnage et de sa couleur.
+    pub(super) fn update_char_select(&mut self, ctx: &mut Ctx, nav: &NavIn, mut page: usize, mut sel: usize) -> State {
+        let view = ctx.view;
+        let next = 'cs: {
+            if !self.char_lock {
+                let n = chars::visible(&self.content, &self.lang, page, &self.char_query).len();
+                match hub::search_nav(nav, chars::grid_layout(view, n, self.char_top).back, &mut sel, n) {
+                    Some(hub::Search::Open) => {
+                        self.sfx(ctx, "confirm");
+                        break 'cs State::NameEntry { purpose: NamePurpose::Search(SearchIn::Chars { page, sel }), text: String::new(), sel: 0 };
+                    }
+                    Some(hub::Search::Moved) => {
+                        self.sfx(ctx, "cursor");
+                        break 'cs State::CharSelect { page, sel };
+                    }
+                    Some(hub::Search::Stay) => break 'cs State::CharSelect { page, sel },
+                    None => {}
+                }
+            }
+            if chars::refresh_wanted(&self.content, &mut self.profile, crate::profile::today()) {
+                chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+                self.profile.save(&ctx.root);
+            }
+            let n0 = chars::visible(&self.content, &self.lang, page, &self.char_query).len();
+            let was_tabs = sel == n0 + 1;
+            let (pick, moved, turn) = if self.char_lock {
+                // choix de la couleur : la grille ne suit plus la souris ; clic sur le personnage ou le
+                // portrait = valider, sur un autre personnage = le choisir
+                let mut pick = nav.confirm.then_some(sel);
+                if nav.click {
+                    if let Some(k) = chars::lock_click(view, n0, self.char_top, sel, nav.mouse) {
+                        if k != sel {
+                            self.char_lock = false;
+                            self.skin_browse = None;
+                            sel = k;
+                        }
+                        pick = Some(k);
+                    }
+                }
+                (pick, false, 0)
+            } else {
+                let tabs = chars::tab_rects(ctx.atlas.font("main"), &self.lang, view);
+                chars::input_select(nav, view, n0, &mut sel, &mut self.char_top, (page, &tabs))
+            };
+            if moved {
+                self.sfx(ctx, "cursor");
+            }
+            // gachettes, Q / E : univers precedent / suivant, comme les onglets des autres menus
+            let trigger = if nav.tab_next { 1 } else if nav.tab_prev { -1 } else { 0 };
+            let turn = if trigger != 0 { trigger } else { turn };
+            if turn != 0 {
+                // autre univers : le curseur reste sur le choix de l'univers, ou revient au premier personnage
+                // une recherche en cours est quittee
+                if self.char_query.is_empty() {
+                    page = (page as i32 + turn).rem_euclid(chars::WANTED_PAGE as i32 + 1) as usize;
+                }
+                self.char_query.clear();
+                let n = chars::page_roster(&self.content, page).len();
+                sel = if trigger != 0 && !was_tabs && n > 0 { 0 } else { n + 1 };
+                self.char_top = 0;
+                self.char_lock = false;
+                self.sfx(ctx, "cursor");
+            }
+            let ids = chars::visible(&self.content, &self.lang, page, &self.char_query);
+            let n = ids.len();
+            // autre personnage : la couleur regardee (pas achetee) est oubliee
+            if moved || turn != 0 {
+                self.skin_browse = None;
+            }
+            // R, Y (ou clic sur une fleche du bouton des couleurs) : couleur du personnage ; pendant le
+            // choix de la couleur, aussi gauche / droite
+            let mut side = if nav.skin { 1 } else { 0 };
+            if self.char_lock {
+                side = if nav.left { -1 } else if nav.right { 1 } else { side };
+            }
+            if nav.click {
+                if let Some((bp, bs)) = chars::skin_button(ctx, &self.content, &self.profile, &ids, sel) {
+                    let m = nav.mouse;
+                    if m.x >= bp.x && m.y >= bp.y && m.x < bp.x + bs.x && m.y < bp.y + bs.y {
+                        side = if m.x < bp.x + bs.x * 0.5 { -1 } else { 1 };
+                    }
+                }
+            }
+            if side != 0 && sel < n {
+                let id = ids[sel].clone();
+                let def = &self.content.characters[&id];
+                // toutes les couleurs defilent ; une couleur achetee est portee aussitot, une autre
+                // est seulement montree (grisee, avec son prix : A l'achete)
+                let m = def.skins.len();
+                if m > 1 && chars::unlocked(&self.content, def, &self.profile) {
+                    let browse = self.skin_browse.as_ref().filter(|b| b.0 == id).map(|b| b.1);
+                    let cur = chars::shown_skin(def, &self.profile, &id, &self.meta, browse);
+                    let k = if side > 0 { (cur + 1) % m } else { (cur + m - 1) % m };
+                    if chars::skin_price(&self.meta, &self.profile, &def.skins[k].0).is_some() {
+                        self.skin_browse = Some((id, k));
+                    } else {
+                        self.skin_browse = None;
+                        self.profile.skins.insert(id, k);
+                        self.profile.save(&ctx.root);
+                        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+                    }
+                    self.sfx(ctx, "cursor");
+                }
+            }
+            if nav.back && self.char_lock {
+                // retour a la grille
+                self.sfx(ctx, "confirm");
+                self.char_lock = false;
+                self.skin_browse = None;
+                State::CharSelect { page, sel }
+            } else if !self.char_query.is_empty() && (nav.back || matches!(pick, Some(k) if k == n)) {
+                // Retour pendant une recherche : la page du personnage choisi
+                self.sfx(ctx, "confirm");
+                let (page, sel) = ids.get(sel).and_then(|id| chars::locate(&self.content, id)).unwrap_or((page, 0));
+                self.char_query.clear();
+                self.char_top = 0;
+                State::CharSelect { page, sel }
+            } else if nav.back || matches!(pick, Some(k) if k >= n) {
+                self.sfx(ctx, "confirm");
+                self.char_lock = false;
+                if self.coop.is_some() {
+                    State::Lobby { sel: 0 }
+                } else {
+                    State::Title { sel: 0 }
+                }
+            } else {
+                match pick {
+                    // couleur regardee pas encore achetee : A propose de l'acheter (ou le dit trop chere)
+                    Some(k) if self.skin_browse.as_ref().is_some_and(|b| b.0 == ids[k]) && (!nav.click || self.char_lock) => {
+                        let skin = self.skin_browse.as_ref().map_or(0, |b| b.1);
+                        let def = &self.content.characters[&ids[k]];
+                        match chars::skin_price(&self.meta, &self.profile, &def.skins[skin].0) {
+                            Some(p) if p > self.profile.rupees => {
+                                self.sfx(ctx, "error");
+                                State::CharSelect { page, sel }
+                            }
+                            Some(_) => {
+                                self.sfx(ctx, "dialog_open");
+                                State::SkinBuy { page, sel, skin, ans: 0 }
+                            }
+                            None => {
+                                self.skin_browse = None;
+                                State::CharSelect { page, sel }
+                            }
+                        }
+                    }
+                    // personnage a plusieurs couleurs, valide une premiere fois : choix de la couleur
+                    Some(k) if !self.char_lock && self.content.characters[&ids[k]].skins.len() > 1 && chars::unlocked(&self.content, &self.content.characters[&ids[k]], &self.profile) => {
+                        self.sfx(ctx, "confirm");
+                        self.char_lock = true;
+                        State::CharSelect { page, sel: k }
+                    }
+                    Some(k) if chars::unlocked(&self.content, &self.content.characters[&ids[k]], &self.profile) => {
+                        self.sfx(ctx, "confirm");
+                        self.char_lock = false;
+                        self.skin_browse = None;
+                        self.char_query.clear();
+                        self.opts.character = ids[k].clone();
+                        if self.profile.character != ids[k] {
+                            self.profile.character = ids[k].clone();
+                            self.profile.save(&ctx.root);
+                        }
+                        let map = self.opts.map.clone();
+                        self.set_map(ctx, &map);
+                        if self.coop.as_ref().is_some_and(|s| !s.is_host()) {
+                            // coop : le stage est choisi par l'hote
+                            State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW }
+                        } else {
+                            State::StageSelect { sel: stages::suggested(&self.stage_ids, &self.profile) }
+                        }
+                    }
+                    Some(_) => {
+                        self.sfx(ctx, "error");
+                        State::CharSelect { page, sel }
+                    }
+                    None => State::CharSelect { page, sel },
+                }
+            }
+        };
+        next
+    }
+
+    /// Achat d'une couleur : question « Tu la prends ? ».
+    pub(super) fn update_skin_buy(&mut self, ctx: &mut Ctx, nav: &NavIn, page: usize, sel: usize, skin: usize, mut ans: usize) -> State {
+        let ids = chars::visible(&self.content, &self.lang, page, &self.char_query);
+        let q = fairy_tip::question(ctx, &self.skin_question(&ids[sel], skin));
+        let (pick, moved) = q.input(nav, &mut ans);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        match pick {
+            Some(1) => {
+                let id = ids[sel].clone();
+                let sprite = self.content.characters[&id].skins[skin].0.clone();
+                match chars::skin_price(&self.meta, &self.profile, &sprite) {
+                    Some(p) if p <= self.profile.rupees => {
+                        self.profile.rupees -= p;
+                        self.profile.wardrobe.insert(sprite);
+                        self.profile.skins.insert(id, skin);
+                        self.profile.save(&ctx.root);
+                        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+                        self.skin_browse = None;
+                        self.sfx(ctx, "buy");
+                    }
+                    _ => self.sfx(ctx, "error"),
+                }
+                State::CharSelect { page, sel }
+            }
+            Some(_) => {
+                self.sfx(ctx, "dialog_close");
+                State::CharSelect { page, sel }
+            }
+            None => State::SkinBuy { page, sel, skin, ans },
+        }
+    }
+
+    /// Choix du stage.
+    pub(super) fn update_stage_select(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize) -> State {
+        let view = ctx.view;
+        let n = self.stage_ids.len();
+        let (pick, moved) = stages::input_select(nav, view, n, &mut sel);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        if nav.back {
+            self.sfx(ctx, "confirm");
+            self.char_select()
+        } else {
+            match pick {
+                Some(k) if k >= n => {
+                    self.sfx(ctx, "confirm");
+                    self.char_select()
+                }
+                Some(k) if stages::unlocked(&self.stage_ids, &self.profile, k) => {
+                    // Preparatifs : reliques et defis, « Partir ! » deja selectionne
+                    self.sfx(ctx, "confirm");
+                    let id = self.stage_ids[k].clone();
+                    self.set_map(ctx, &id);
+                    State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW }
+                }
+                Some(_) => {
+                    self.sfx(ctx, "error");
+                    State::StageSelect { sel }
+                }
+                None => State::StageSelect { sel },
+            }
+        }
+    }
+
+    /// Ecran « A propos ».
+    pub(super) fn update_about(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, mut sel: usize, toast: f32) -> State {
+        let view = ctx.view;
+        let toast = (toast - dt).max(0.0);
+        let font = ctx.atlas.font("main");
+        let (pick, moved) = title::input_about(nav, view, &self.lang, font, &mut sel);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        if nav.back {
+            self.sfx(ctx, "confirm");
+            State::Title { sel: TITLE_ABOUT }
+        } else {
+            match pick.map(|k| (k, title::about_url(&self.links, k))) {
+                Some((title::ABOUT_CREDITS, _)) => {
+                    self.sfx(ctx, "confirm");
+                    self.credits = None;
+                    self.credits_replay = true;
+                    ctx.audio.stop_music(0.3);
+                    self.play_music(ctx, "staff_roll", 0.0);
+                    State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 }
+                }
+                Some((_, None)) => {
+                    self.sfx(ctx, "confirm");
+                    State::Title { sel: TITLE_ABOUT }
+                }
+                Some((_, Some(url))) => {
+                    let ok = Links::open(url);
+                    self.sfx(ctx, if ok { "confirm" } else { "error" });
+                    State::About { sel, toast: if ok { 2.0 } else { 0.0 } }
+                }
+                None => State::About { sel, toast },
+            }
+        }
+    }
+
+    /// Options.
+    pub(super) fn update_options(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, from_title: bool) -> State {
+        let view = ctx.view;
+        let main = ctx.atlas.font("main");
+        let v = self.opt_values(ctx);
+        let widths: Vec<Option<f32>> = menus::OPTIONS.iter().map(|&o| menus::opt_value(&self.lang, o, &v).map(|t| main.measure(&format!("◀ {t} ▶")) as f32)).collect();
+        let (act, moved) = menus::input_options(nav, view, &mut sel, |o| menus::OPTIONS.iter().position(|&x| x == o).and_then(|k| widths[k]));
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        match act {
+            OptAction::Back => {
+                self.settings.save(&ctx.root);
+                self.sfx(ctx, "confirm");
+                if from_title {
+                    State::Title { sel: TITLE_OPTIONS }
+                } else {
+                    State::Paused { sel: 1 }
+                }
+            }
+            OptAction::Step(Opt::Controls, _) => {
+                self.sfx(ctx, "confirm");
+                let tab = (ctx.input.last_device == Device::Gamepad) as usize;
+                State::Controls { tab, sel: hub::TABS_ROW, wait: None, from_title }
+            }
+            // sauvegarde (export / import) : depuis l'ecran titre seulement (pas en pleine partie)
+            OptAction::Step(Opt::Save, _) if from_title => {
+                self.sfx(ctx, "confirm");
+                self.hub_toast.1 = 0.0;
+                State::Records { tab: records::TAB_SAVE, sel: hub::TABS_ROW, armed: false }
+            }
+            OptAction::Step(Opt::Save, _) => {
+                self.sfx(ctx, "error");
+                State::Options { sel, from_title }
+            }
+            OptAction::Step(o, d) => {
+                self.change_option(ctx, o, d, None);
+                State::Options { sel, from_title }
+            }
+            OptAction::Set(o, v) => {
+                self.change_option(ctx, o, 0, Some(v));
+                State::Options { sel, from_title }
+            }
+            OptAction::None => State::Options { sel, from_title },
+        }
+    }
+
+    /// Generique de fin.
+    pub(super) fn update_credits(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, t: f32, scroll: f32, wait: f32) -> State {
+        if self.credits.as_ref().is_none_or(|c| c.0.stale(ctx)) {
+            self.credits = Some((ending::Credits::new(ctx, &self.lang), chars::roster(&self.content)));
+        }
+        let stop = self.credits.as_ref().map_or(0.0, |c| c.0.stop);
+        let t2 = t + dt;
+        let fast = if ctx.input.action(&self.bindings, "confirm") { 5.0 } else { 1.0 };
+        let mut scroll = (scroll + dt * ending::SPEED * fast).min(stop);
+        if nav.back && t > 1.0 {
+            scroll = stop;
+        }
+        let wait = if scroll >= stop { wait + dt } else { 0.0 };
+        if wait > 1.5 && (nav.confirm || nav.click || nav.back) && self.credits_replay {
+            self.sfx(ctx, "confirm");
+            self.credits_replay = false;
+            self.credits = None;
+            ctx.audio.stop_music(0.5);
+            let m = self.menu_music();
+            self.play_music(ctx, &m, 0.0);
+            State::About { sel: title::ABOUT_CREDITS, toast: 0.0 }
+        } else if wait > 1.5 && (nav.confirm || nav.click || nav.back) {
+            self.sfx(ctx, "confirm");
+            self.congrats = true;
+            self.credits = None;
+            ctx.audio.stop_music(0.5);
+            self.play_music(ctx, "great_victory", 0.0);
+            if self.pending_unlocks.is_empty() {
+                State::Victory { t: self.victory_t0(), sel: 0 }
+            } else {
+                State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: menus::AfterUnlock::Victory }
+            }
+        } else {
+            State::Credits { t: t2, scroll, wait }
+        }
+    }
+}

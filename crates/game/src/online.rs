@@ -2,6 +2,7 @@
 //! Le jeu ne contacte le serveur que quand le joueur ouvre l'onglet Monde ou publie un score.
 //! Sur ordinateur : requetes HTTPS en arriere-plan ; dans le navigateur : `fetch` sur le meme domaine.
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// Adresse du service (le site du jeu) ; `ASTP_SERVER` la remplace pour les essais (serveur local).
@@ -250,6 +251,9 @@ pub struct Daily {
     /// 1.3.0 : place du joueur hors du top 100.
     #[serde(default)]
     pub me: Option<Entry>,
+    /// 1.4.5 : derniers records du monde (`records=1`).
+    #[serde(default)]
+    pub records: Option<Vec<Record>>,
 }
 
 fn hero() -> usize {
@@ -394,14 +398,49 @@ pub enum Status<T> {
 
 /// Classement demande : stage, joueurs (1 : solo, 2 a 4 : coop). Toutes versions confondues depuis la 1.0.
 pub type BoardKey = (String, usize);
-/// Dernier classement demande et son etat.
-type BoardSlot = Mutex<(BoardKey, Status<Board>)>;
+/// 1.4.5 : une reponse sert ce temps (s) avant d'etre redemandee, et seulement si son ecran est ouvert.
+const FRESH: f64 = 300.0;
+/// 1.4.5 : attente (s) avant de redemander apres un echec (serveur injoignable, quota atteint).
+const RETRY: f64 = 30.0;
+
+/// Etat d'une requete et heure (s) de la derniere demande.
+type Timed<T> = (f64, Status<T>);
+
+/// Faut-il demander maintenant ? La reponse deja la reste montree pendant la relecture.
+fn due<T>(g: &mut Timed<T>, now: f64) -> bool {
+    let wait = match g.1 {
+        Status::Busy => return false,
+        Status::Done(_) => FRESH,
+        Status::Failed(_) => RETRY,
+        Status::Idle => 0.0,
+    };
+    if !matches!(g.1, Status::Idle) && now - g.0 < wait {
+        return false;
+    }
+    g.0 = now;
+    if !matches!(g.1, Status::Done(_)) {
+        g.1 = Status::Busy;
+    }
+    true
+}
+
+/// Reponse arrivee ; une relecture manquee laisse la reponse precedente.
+fn settle<T>(g: &mut Status<T>, r: Result<T, String>) {
+    match r {
+        Ok(v) => *g = Status::Done(v),
+        Err(_) if matches!(g, Status::Done(_)) => {}
+        Err(e) => *g = Status::Failed(e),
+    }
+}
+
+/// Classement affiche, et ceux deja lus (changer de stage et revenir ne redemande rien).
+type Boards = Mutex<(BoardKey, HashMap<BoardKey, Timed<Board>>)>;
 
 #[derive(Clone)]
 pub struct Online {
-    board: Arc<BoardSlot>,
+    board: Arc<Boards>,
     /// 1.4.1 : 3 premiers de chaque stage, par nombre de joueurs.
-    tops: Arc<Mutex<(usize, Status<Tops>)>>,
+    tops: Arc<Mutex<HashMap<usize, Timed<Tops>>>>,
     submit: Arc<Mutex<Status<SubmitReply>>>,
     cloud: Arc<Mutex<(CloudOp, Status<CloudReply>)>>,
     pub daily: Slot<Daily>,
@@ -423,24 +462,25 @@ pub struct Online {
 
 /// Une requete du defi du jour et son etat.
 #[derive(Clone)]
-pub struct Slot<T>(Arc<Mutex<Status<T>>>);
+pub struct Slot<T>(Arc<Mutex<Timed<T>>>);
 
 impl<T: Clone> Slot<T> {
     pub fn get(&self) -> Status<T> {
-        self.0.lock().map(|g| g.clone()).unwrap_or(Status::Idle)
+        self.0.lock().map(|g| g.1.clone()).unwrap_or(Status::Idle)
     }
 
     pub fn set(&self, s: Status<T>) {
         if let Ok(mut g) = self.0.lock() {
-            *g = s;
+            // jamais perime : reponse d'essai des captures (--menu)
+            *g = (f64::INFINITY, s);
         }
     }
 
     /// A relire (sauf lecture en cours).
     fn reset(&self) {
         if let Ok(mut g) = self.0.lock() {
-            if !matches!(*g, Status::Busy) {
-                *g = Status::Idle;
+            if !matches!(g.1, Status::Busy) {
+                g.1 = Status::Idle;
             }
         }
     }
@@ -448,11 +488,11 @@ impl<T: Clone> Slot<T> {
     /// Reponse arrivee (rendue une seule fois, l'etat revient a Idle).
     pub fn take(&self) -> Option<Result<T, String>> {
         let mut g = self.0.lock().ok()?;
-        match std::mem::replace(&mut *g, Status::Idle) {
+        match std::mem::replace(&mut g.1, Status::Idle) {
             Status::Done(v) => Some(Ok(v)),
             Status::Failed(e) => Some(Err(e)),
             other => {
-                *g = other;
+                g.1 = other;
                 None
             }
         }
@@ -461,25 +501,16 @@ impl<T: Clone> Slot<T> {
     /// Lance la requete sauf si une est deja en cours ou arrivee (`force` : relit quand meme).
     fn start(&self, force: bool) -> bool {
         let Ok(mut g) = self.0.lock() else { return false };
-        if matches!(*g, Status::Busy) || (!force && matches!(*g, Status::Done(_))) {
+        if matches!(g.1, Status::Busy) || (!force && matches!(g.1, Status::Done(_))) {
             return false;
         }
-        *g = Status::Busy;
+        g.1 = Status::Busy;
         true
     }
 
-    /// 1.2.2 : relecture qui garde la reponse precedente jusqu'a l'arrivee de la nouvelle (ecran titre : pas de
-    /// « Chargement » toutes les 2 minutes). Rien si une lecture est deja en cours.
-    fn refresh(&self) -> bool {
-        let Ok(mut g) = self.0.lock() else { return false };
-        match *g {
-            Status::Busy => false,
-            Status::Done(_) => true,
-            _ => {
-                *g = Status::Busy;
-                true
-            }
-        }
+    /// 1.4.5 : a demander maintenant (`now` en s) ? Appele a chaque image tant que l'ecran est ouvert.
+    fn due(&self, now: f64) -> bool {
+        self.0.lock().is_ok_and(|mut g| due(&mut g, now))
     }
 
     fn done(&self) -> impl FnOnce(Result<T, String>) + Send + 'static
@@ -489,10 +520,7 @@ impl<T: Clone> Slot<T> {
         let slot = self.0.clone();
         move |r| {
             if let Ok(mut g) = slot.lock() {
-                *g = match r {
-                    Ok(v) => Status::Done(v),
-                    Err(e) => Status::Failed(e),
-                };
+                settle(&mut g.1, r);
             }
         }
     }
@@ -500,15 +528,15 @@ impl<T: Clone> Slot<T> {
 
 impl<T> Default for Slot<T> {
     fn default() -> Self {
-        Slot(Arc::new(Mutex::new(Status::Idle)))
+        Slot(Arc::new(Mutex::new((0.0, Status::Idle))))
     }
 }
 
 impl Default for Online {
     fn default() -> Self {
         Online {
-            board: Arc::new(Mutex::new(((String::new(), 1), Status::Idle))),
-            tops: Arc::new(Mutex::new((1, Status::Idle))),
+            board: Arc::new(Mutex::new(((String::new(), 1), HashMap::new()))),
+            tops: Arc::default(),
             submit: Arc::new(Mutex::new(Status::Idle)),
             cloud: Arc::new(Mutex::new((CloudOp::Fetch, Status::Idle))),
             daily: Slot::default(),
@@ -546,7 +574,7 @@ impl Online {
             return;
         }
         if let Ok(mut b) = self.board.lock() {
-            *b = ((String::new(), 1), Status::Idle);
+            *b = ((String::new(), 1), HashMap::new());
         }
         // une lecture en cours arrive quand meme (sans la place) : sans gravite, le jeu verifie le pseudo
         self.daily.reset();
@@ -562,60 +590,51 @@ impl Online {
 
     /// Classement demande et son etat.
     pub fn board(&self) -> (BoardKey, Status<Board>) {
-        self.board.lock().map(|g| g.clone()).unwrap_or(((String::new(), 1), Status::Idle))
+        self.board.lock().map_or(((String::new(), 1), Status::Idle), |g| (g.0.clone(), g.1.get(&g.0).map_or(Status::Idle, |b| b.1.clone())))
     }
 
     /// 1.4.1 : 3 premiers de chaque stage pour ce nombre de joueurs (Idle : autre nombre demande).
     pub fn tops(&self, players: usize) -> Status<Tops> {
-        self.tops.lock().ok().filter(|g| g.0 == players).map_or(Status::Idle, |g| g.1.clone())
+        self.tops.lock().ok().and_then(|g| g.get(&players).map(|t| t.1.clone())).unwrap_or(Status::Idle)
     }
 
     /// Captures : 3 premiers d'essai.
     pub fn set_tops(&self, players: usize, t: Tops) {
         if let Ok(mut g) = self.tops.lock() {
-            *g = (players, Status::Done(t));
+            g.insert(players, (f64::INFINITY, Status::Done(t)));
         }
     }
 
-    pub fn fetch_tops(&self, players: usize) {
-        if let Ok(mut g) = self.tops.lock() {
-            if g.0 == players && matches!(g.1, Status::Busy | Status::Done(_)) {
-                return;
-            }
-            *g = (players, Status::Busy);
+    pub fn fetch_tops(&self, players: usize, now: f64) {
+        if !self.tops.lock().is_ok_and(|mut g| due(g.entry(players).or_insert((0.0, Status::Idle)), now)) {
+            return;
         }
         let slot = self.tops.clone();
         get_json::<Tops>(format!("{}/api/tops?players={players}", base()), move |r| {
-            if let Ok(mut g) = slot.lock() {
-                if g.0 == players {
-                    g.1 = match r {
-                        Ok(t) => Status::Done(t),
-                        Err(e) => Status::Failed(e),
-                    };
-                }
+            if let Some(t) = slot.lock().ok().as_mut().and_then(|g| g.get_mut(&players)) {
+                settle(&mut t.1, r);
             }
         });
     }
 
     /// Demande le classement d'un stage (`players` : 1 solo, 2 a 4 coop).
-    pub fn fetch(&self, map: &str, players: usize) {
+    pub fn fetch(&self, map: &str, players: usize, now: f64) {
         let key = (map.to_string(), players);
-        if let Ok(mut g) = self.board.lock() {
-            if g.0 == key && matches!(g.1, Status::Busy | Status::Done(_)) {
-                return;
+        let ask = self.board.lock().is_ok_and(|mut g| {
+            if g.0 != key {
+                g.0 = key.clone();
             }
-            *g = (key.clone(), Status::Busy);
+            due(g.1.entry(key.clone()).or_insert((0.0, Status::Idle)), now)
+        });
+        if !ask {
+            return;
         }
         let url = format!("{}/api/scores?map={}&players={players}{}", base(), enc(map), self.me_q());
         let slot = self.board.clone();
         get_json::<Board>(url, move |r| {
-            if let Ok(mut g) = slot.lock() {
-                if g.0 == key {
-                    g.1 = match r {
-                        Ok(b) => Status::Done(b),
-                        Err(e) => Status::Failed(e),
-                    };
-                }
+            // joueur change entre-temps : plus attendu, oublie
+            if let Some(b) = slot.lock().ok().as_mut().and_then(|g| g.1.get_mut(&key)) {
+                settle(&mut b.1, r);
             }
         });
     }
@@ -623,14 +642,16 @@ impl Online {
     /// Essais de l'interface : classement fictif.
     pub fn force(&self, map: &str, players: usize, status: Status<Board>) {
         if let Ok(mut g) = self.board.lock() {
-            *g = ((map.to_string(), players), status);
+            let key = (map.to_string(), players);
+            g.0 = key.clone();
+            g.1.insert(key, (f64::INFINITY, status));
         }
     }
 
     /// Oublie le classement en memoire (nouvelle lecture au prochain affichage).
     pub fn refresh(&self) {
         if let Ok(mut g) = self.board.lock() {
-            g.1 = Status::Idle;
+            g.1.retain(|_, b| matches!(b.1, Status::Busy));
         }
     }
 
@@ -702,18 +723,32 @@ impl Online {
     /// Defi du jour et son top 100 (`force` : relu meme s'il est deja la).
     pub fn fetch_daily(&self, force: bool) {
         if self.daily.start(force) {
-            get_json::<Daily>(format!("{}/api/daily?{}", base(), self.me_q()), self.daily.done());
+            self.get_daily();
         }
     }
 
-    /// Ecran titre : relecture du defi du jour et des records sans effacer ce qui est affiche.
-    pub fn refresh_title(&self) {
-        if self.daily.refresh() {
-            get_json::<Daily>(format!("{}/api/daily?{}", base(), self.me_q()), self.daily.done());
+    /// 1.4.5 : defi du jour et records du monde (panneau du titre) relus s'ils ont vieilli, sans effacer ce qui
+    /// est affiche.
+    pub fn refresh_daily(&self, now: f64) {
+        if self.daily.due(now) {
+            self.get_daily();
         }
-        if self.records.refresh() {
-            get_json::<Records>(format!("{}/api/records", base()), self.records.done());
-        }
+    }
+
+    /// Defi du jour ; 1.4.5 : les derniers records du monde viennent dans la meme reponse.
+    fn get_daily(&self) {
+        let (daily, records) = (self.daily.0.clone(), self.records.clone());
+        get_json::<Daily>(format!("{}/api/daily?records=1{}", base(), self.me_q()), move |mut r| {
+            match r.as_mut().map(|d| d.records.take()) {
+                Ok(Some(list)) => records.done()(Ok(Records { records: list })),
+                // serveur d'avant la 1.4.5
+                Ok(None) => get_json::<Records>(format!("{}/api/records", base()), records.done()),
+                Err(e) => records.done()(Err(e.clone())),
+            }
+            if let Ok(mut g) = daily.lock() {
+                settle(&mut g.1, r);
+            }
+        });
     }
 
     pub fn fetch_replay(&self, id: &str) {
@@ -722,20 +757,20 @@ impl Online {
         }
     }
 
-    pub fn fetch_medals(&self) {
-        if self.medals.start(false) {
+    pub fn fetch_medals(&self, now: f64) {
+        if self.medals.due(now) {
             get_json::<Medals>(format!("{}/api/daily/medals?{}", base(), self.me_q()), self.medals.done());
         }
     }
 
-    pub fn fetch_history(&self) {
-        if self.history.start(false) {
+    pub fn fetch_history(&self, now: f64) {
+        if self.history.due(now) {
             get_json::<History>(format!("{}/api/daily/history", base()), self.history.done());
         }
     }
 
-    pub fn fetch_legends(&self) {
-        if self.legends.start(false) {
+    pub fn fetch_legends(&self, now: f64) {
+        if self.legends.due(now) {
             get_json::<Legends>(format!("{}/api/legends?{}", base(), self.me_q()), self.legends.done());
         }
     }
@@ -917,6 +952,21 @@ fn request_json<T: for<'de> Deserialize<'de> + 'static>(method: &'static str, ur
 mod tests {
     use super::*;
 
+    #[test]
+    fn requests_are_spaced() {
+        // appele a chaque image : une seule demande tant que la reponse n'a pas vieilli, ni juste apres un echec
+        let mut g: Timed<u32> = (0.0, Status::Idle);
+        assert!(due(&mut g, 1.0));
+        assert!(!due(&mut g, 2.0), "deja en cours");
+        settle(&mut g.1, Err("HTTP 429".into()));
+        assert!(!due(&mut g, RETRY) && due(&mut g, 1.0 + RETRY));
+        settle(&mut g.1, Ok(7));
+        assert!(!due(&mut g, FRESH) && due(&mut g, FRESH + 100.0));
+        assert!(matches!(g.1, Status::Done(7)), "l'ancienne reponse reste montree");
+        settle(&mut g.1, Err("HTTP 500".into()));
+        assert!(matches!(g.1, Status::Done(7)));
+    }
+
     /// Sauvegarde en ligne contre un serveur local (meme commande que submit_then_read) : creation, code de
     /// liaison, liaison d'un « autre appareil », envoi, relecture, effacement.
     #[test]
@@ -1005,7 +1055,7 @@ mod tests {
         let st = o.submit_status();
         assert!(matches!(&st, Status::Done(r) if r.rank.is_some()), "{st:?}");
         confirm(&text);
-        o.fetch("lost_woods", 1);
+        o.fetch("lost_woods", 1, 0.0);
         wait(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let (_, b) = o.board();
         let Status::Done(b) = b else { panic!("{b:?}") };
@@ -1017,7 +1067,7 @@ mod tests {
         wait(&|| !matches!(o.renamed.get(), Status::Busy | Status::Idle));
         assert!(matches!(o.renamed.get(), Status::Done(r) if r.ok));
         o.refresh();
-        o.fetch("lost_woods", 1);
+        o.fetch("lost_woods", 1, 0.0);
         wait(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let Status::Done(b) = o.board().1 else { panic!() };
         assert!(b.scores.iter().any(|e| e.name == "Renomme") && !b.scores.iter().any(|e| e.name == "Essai"), "{b:?}");
@@ -1101,7 +1151,7 @@ mod tests {
         assert!(matches!(o.renamed.get(), Status::Done(r) if r.ok), "{:?}", o.renamed.get());
         for map in ["lost_woods", "desert"] {
             o.refresh();
-            o.fetch(map, 1);
+            o.fetch(map, 1, 0.0);
             wait_for(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
             let Status::Done(b) = o.board().1 else { panic!() };
             assert!(b.scores.iter().any(|e| e.name == "Profil uni"), "{map} {b:?}");
@@ -1142,7 +1192,7 @@ mod tests {
         wait_for(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
         assert!(matches!(o.submit_status(), Status::Done(r) if r.rank.is_some()), "{:?}", o.submit_status());
         confirm(&text);
-        o.fetch("lost_woods", 1);
+        o.fetch("lost_woods", 1, 0.0);
         wait_for(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let Status::Done(b) = o.board().1 else { panic!() };
         // en production, la partie d'essai n'est pas toujours dans le top 100 montre (ni sur une page en cache)
@@ -1208,7 +1258,7 @@ mod tests {
         wait_for(&|| !matches!(o.submit_status(), Status::Busy | Status::Idle));
         assert!(matches!(o.submit_status(), Status::Done(r) if r.rank.is_some()), "{:?}", o.submit_status());
         confirm(&text);
-        o.fetch("lost_woods", 2);
+        o.fetch("lost_woods", 2, 0.0);
         wait_for(&|| !matches!(o.board().1, Status::Busy | Status::Idle));
         let Status::Done(b) = o.board().1 else { panic!() };
         let e = b.scores.iter().find(|e| e.name.contains("Saria") && e.name.contains("Malon")).expect("partie de l'equipe");

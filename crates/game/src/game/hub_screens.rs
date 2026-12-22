@@ -1,0 +1,969 @@
+//! Ecrans hors partie : boutiques, records, commandes, joueurs, noms, galerie, options.
+use super::*;
+
+impl Game {
+    /// « Le Link bleu, ca te fera 500 rubis rouges. Tu le prends ? » (question d'achat d'une couleur).
+    pub(super) fn skin_question(&self, id: &str, skin: usize) -> String {
+        let def = &self.content.characters[id];
+        let price = chars::skin_price(&self.meta, &self.profile, &def.skins[skin].0).unwrap_or(0);
+        self.lang
+            .get("ui.skin_ask")
+            .replace("{c}", &crate::hud::hl(self.lang.get(&format!("skin.{}", def.skins[skin].1))))
+            .replace("{n}", &crate::hud::hl(&chars::name(&self.lang, id)))
+            .replace("{p}", &crate::hud::hl(&price.to_string()))
+    }
+
+    /// 1.4.1 : touches onglet precedent / suivant de l'appareil utilise (rien au tactile).
+    pub(super) fn tab_keys(&self, ctx: &Ctx) -> Option<(String, String)> {
+        let pad = ctx.input.last_device == Device::Gamepad;
+        let first = |act: &str| {
+            self.bindings
+                .actions
+                .get(act)?
+                .iter()
+                .find(|b| matches!(b, engine::input::Binding::Pad(_)) == pad)
+                .map(|b| crate::controls::binding_name(&ctx.input, &self.lang, b))
+        };
+        if ctx.input.last_device == Device::Touch {
+            return None;
+        }
+        Some((first("tab_prev")?, first("tab_next")?))
+    }
+
+    /// Touches citees par la fee : la premiere liee a chaque action, pour l'appareil utilise.
+    pub(super) fn fairy_fill(&self, ctx: &Ctx) -> fairy_tip::Fill {
+        let dev = ctx.input.last_device;
+        let pad = dev == Device::Gamepad;
+        let first = |act: &str| {
+            self.bindings.actions.get(act).and_then(|v| v.iter().find(|b| matches!(b, engine::input::Binding::Pad(_)) == pad)).map(|b| crate::controls::binding_name(&ctx.input, &self.lang, b)).unwrap_or_else(|| "-".into())
+        };
+        let moves: Vec<String> = ["up", "left", "down", "right"].iter().map(|a| first(a)).collect();
+        let mv = if pad {
+            self.lang.get("fairy.move_pad").to_string()
+        } else if moves.iter().all(|m| m.chars().count() == 1) {
+            moves.concat()
+        } else {
+            moves.join("/")
+        };
+        let keys = vec![
+            ("move", mv),
+            ("attack", first("attack")),
+            ("dash", first("dash")),
+            ("auto", first("toggle_auto")),
+            ("pause", first("pause")),
+            ("zoom", first("zoom")),
+            ("zoom_out", first("zoom_out")),
+            ("stage", self.daily_stage_name()),
+            // marchand : l'arme de depart et son prix
+            ("w", self.start_weapon_name()),
+            ("n", crate::scores::fmt_score(crate::merchant::PRICE)),
+        ];
+        fairy_tip::Fill { touch: dev == Device::Touch, keys }
+    }
+
+    /// Applique un changement d'option.
+    pub(super) fn change_option(&mut self, ctx: &mut Ctx, o: Opt, step: i32, set: Option<f32>) {
+        let s = &mut self.settings;
+        match o {
+            Opt::Language => {
+                let cur = LANGS.iter().position(|&c| c == s.lang).unwrap_or(0) as i32;
+                let next = (cur + step).rem_euclid(LANGS.len() as i32) as usize;
+                s.lang = LANGS[next].to_string();
+                self.lang = Lang::load(&ctx.root, &s.lang);
+            }
+            Opt::Video => {
+                let all = VideoFilter::ALL;
+                let cur = all.iter().position(|&f| f == s.video).unwrap_or(0) as i32;
+                s.video = all[(cur + step).rem_euclid(all.len() as i32) as usize];
+                ctx.set_video(s.video, s.aspect);
+            }
+            Opt::Aspect => {
+                s.aspect = if s.aspect == Aspect::Wide { Aspect::Classic } else { Aspect::Wide };
+                ctx.set_video(s.video, s.aspect);
+            }
+            Opt::Filter => {
+                let all = AudioFilter::ALL;
+                let cur = all.iter().position(|&f| f == s.filter).unwrap_or(0) as i32;
+                s.filter = all[(cur + step).rem_euclid(all.len() as i32) as usize];
+                s.apply_audio(&mut ctx.audio);
+            }
+            Opt::Master | Opt::Music | Opt::Sfx => {
+                let v = match o {
+                    Opt::Master => &mut s.master,
+                    Opt::Music => &mut s.music,
+                    _ => &mut s.sfx,
+                };
+                *v = match set {
+                    Some(x) => x,
+                    None => ((*v * 10.0).round() + step as f32).clamp(0.0, 10.0) / 10.0,
+                };
+                s.apply_audio(&mut ctx.audio);
+                ctx.audio.duck_music(0.35, 0.05);
+            }
+            Opt::Fullscreen => {
+                s.fullscreen = !ctx.fullscreen;
+                ctx.set_fullscreen(s.fullscreen);
+            }
+            Opt::Perf => {
+                let order = crate::settings::PERF_ORDER;
+                let k = order.iter().position(|&v| v == s.perf).unwrap_or(0) as i32;
+                s.perf = order[(k + step).rem_euclid(order.len() as i32) as usize];
+                ctx.perf = s.perf;
+            }
+            Opt::Updates => {
+                let all = UpdateMode::ALL;
+                let cur = all.iter().position(|&m| m == s.updates).unwrap_or(0) as i32;
+                s.updates = all[(cur + step).rem_euclid(all.len() as i32) as usize];
+                if s.updates != UpdateMode::Off {
+                    self.updater.check();
+                }
+            }
+            Opt::Controls | Opt::Save | Opt::Back => {}
+        }
+        self.sfx(ctx, "cursor");
+    }
+
+    /// Onglets des Preparatifs ; en coop, un invite n'a que les reliques (l'hote regle stage et defis).
+    pub(super) fn prep_book(&self) -> std::ops::Range<usize> {
+        if self.coop.as_ref().is_some_and(|s| !s.is_host()) {
+            shop::TAB_RELICS..shop::TAB_RELICS + 1
+        } else {
+            shop::PREP
+        }
+    }
+
+    /// Grand bouton des Preparatifs : libelle, valeur (le stage) et texte d'aide. En coop, il met le
+    /// joueur pret dans le salon ; l'invite ne connait pas le stage (choisi par l'hote).
+    pub(super) fn prep_go(&self) -> (String, String, String) {
+        let lang = &self.lang;
+        let stage = stages::stage_name(lang, &self.opts.map);
+        let who = chars::name(lang, &self.opts.character);
+        let desc = lang.get("ui.prep_go_desc").replace("{c}", &crate::hud::hl(&who)).replace("{s}", &crate::hud::hl(&stage));
+        match &self.coop {
+            Some(s) if !s.is_host() => (lang.get("ui.coop.ready").to_string(), String::new(), lang.get("ui.coop.wait_host").to_string()),
+            Some(_) => (lang.get("ui.coop.ready").to_string(), stage, desc),
+            None => (lang.get("ui.prep_go").to_string(), stage, desc),
+        }
+    }
+
+    /// 1.3.3 : cases par ligne des listes du hub : 3 dans le Recueil (bestiaire, armes, objets, fusions,
+    /// galerie), 2 dans la Boutique, 1 ailleurs (classements, options, Preparatifs...).
+    /// Petits ecrans (liste de moins de 540 px) : une seule colonne, les noms y tiennent a peine deja.
+    pub(super) fn hub_cols(&self, view: Vec2) -> usize {
+        if view.x - 32.0 < 540.0 {
+            return 1;
+        }
+        match self.state {
+            State::Records { tab, .. } if tab <= records::TAB_GALLERY => 3,
+            // 1.4.1 : Hall of Fame en colonnes ; 1.4.2 : trois (Defi du jour, Legendes d'Hyrule, Chevaliers d'Hyrule)
+            State::Scores { tab: scores::MEDALS, .. } => 3,
+            State::Shop { tab, .. } if shop::SHOP.contains(&tab) => 2,
+            _ => 1,
+        }
+    }
+
+    /// Boutique, ou Preparatifs (`prep`) : memes onglets ; les Preparatifs ont en plus le grand bouton
+    /// « Partir ! » en haut (`hub::GO_ROW`). None : la partie vient d'etre lancee.
+    pub(super) fn update_shop(&mut self, ctx: &mut Ctx, nav: &NavIn, tab: usize, mut sel: usize, prep: bool) -> Option<State> {
+        let book = if prep { self.prep_book() } else { shop::SHOP };
+        let mut tab = if book.contains(&tab) { tab } else { book.start };
+        let ntabs = book.len();
+        let make = |tab, sel| if prep { State::Prep { tab, sel } } else { State::Shop { tab, sel } };
+        let q = if prep { String::new() } else { self.shop_query.clone() };
+        let (rows, _, map) = self.shop_rows(ctx, tab, &q);
+        let n = rows.len();
+        // indice dans la liste complete de l'onglet
+        let full = |k: usize| map.get(k).copied().unwrap_or(usize::MAX);
+        let mut rel = tab - book.start;
+        // filtre « pas encore achetes » : sa touche ou un clic sur son bouton (a gauche de Retour)
+        if !prep && shop::has_unowned_filter(tab) {
+            let main = ctx.atlas.font("main");
+            let label = hub::filter_label(ctx, self.lang.get("ui.unowned_only"));
+            let (fp, fs) = hub::filter_button(hub::layout(ctx.view, ntabs, n, sel, false, None).back, hub::filter_width(main, &label));
+            let m = nav.mouse;
+            if nav.unowned || (nav.click && m.x >= fp.x && m.y >= fp.y && m.x < fp.x + fs.x && m.y < fp.y + fs.y) {
+                self.shop_unowned = !self.shop_unowned;
+                self.sfx(ctx, "confirm");
+                return Some(make(tab, 0));
+            }
+        }
+        let search = if prep { None } else { hub::search_nav(nav, hub::layout(ctx.view, ntabs, n, sel, false, None).back, &mut sel, n) };
+        match search {
+            Some(hub::Search::Open) => {
+                self.sfx(ctx, "confirm");
+                return Some(State::NameEntry { purpose: NamePurpose::Search(SearchIn::Shop { tab, sel }), text: String::new(), sel: 0 });
+            }
+            Some(hub::Search::Moved) => {
+                self.sfx(ctx, "cursor");
+                return Some(make(tab, sel));
+            }
+            Some(hub::Search::Stay) => return Some(make(tab, sel)),
+            None => {}
+        }
+        let grid = shop::grid(&self.meta, &self.profile, &self.lang, &ctx.atlas, tab);
+        let input = hub::input(nav, ctx.view, ntabs, rel, n, &mut sel, prep, grid.as_ref());
+        if let hub::Input::Left(_) | hub::Input::Right(_) = input {
+            let dir = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
+            rel = (rel as i32 + dir).rem_euclid(ntabs as i32) as usize;
+            tab = book.start + rel;
+            sel = 0;
+            self.sfx(ctx, "cursor");
+            return Some(make(tab, sel));
+        }
+        match input {
+            // recherche en cours : Retour la quitte
+            hub::Input::Back if !self.shop_query.is_empty() && !prep => {
+                self.sfx(ctx, "confirm");
+                self.shop_query.clear();
+                return Some(make(tab, 0));
+            }
+            hub::Input::Back => {
+                self.sfx(ctx, "confirm");
+                return Some(if prep && self.coop.as_ref().is_some_and(|s| !s.is_host()) {
+                    self.char_select()
+                } else if prep {
+                    State::StageSelect { sel: self.stage_ids.iter().position(|s| *s == self.opts.map).unwrap_or(0) }
+                } else {
+                    State::Title { sel: TITLE_SHOP }
+                });
+            }
+            hub::Input::Moved => self.sfx(ctx, "cursor"),
+            hub::Input::Tab(k) => {
+                if k != rel {
+                    tab = book.start + k;
+                    if sel != hub::TABS_ROW && sel != hub::GO_ROW {
+                        sel = 0;
+                    }
+                    self.sfx(ctx, "cursor");
+                }
+            }
+            hub::Input::Go if self.coop.is_some() => {
+                self.sfx(ctx, "confirm");
+                self.coop_set_ready();
+                return Some(State::Lobby { sel: 0 });
+            }
+            hub::Input::Go => {
+                self.sfx(ctx, "confirm");
+                ctx.audio.stop_music(0.6);
+                self.restart(ctx);
+                return None;
+            }
+            // juke-box : une musique pas encore achetee s'ecoute d'abord en extrait ; un second appui l'achete
+            hub::Input::Pick(k)
+                if tab == shop::TAB_JUKEBOX
+                    && self.meta.jukebox.get(full(k)).is_some_and(|t| !shop::track_owned(t, &self.profile))
+                    && self.jukebox_try.map(|t| t.0) != Some(full(k)) =>
+            {
+                self.preview_track(ctx, full(k));
+            }
+            hub::Input::Pick(k) if k < n => self.shop_act(ctx, tab, full(k), 0),
+            _ => {}
+        }
+        if let Some((tier, before, price)) = self.offering_next.take() {
+            self.play_music(ctx, "great_fairys_fountain", 0.4);
+            return Some(State::Offering { tier, t: 0.0, before, price, sel });
+        }
+        Some(make(tab, sel))
+    }
+
+    /// Extrait d'une musique du juke-box (la musique du menu reprend ensuite, voir `tick_preview`).
+    pub(super) fn preview_track(&mut self, ctx: &mut Ctx, k: usize) {
+        let id = self.meta.jukebox[k].id.clone();
+        if let Some(def) = self.audio_cfg.music_def(&id) {
+            let root = ctx.root.clone();
+            ctx.audio.preview_music(&id, &def, &root);
+        }
+        self.jukebox_try = Some((k, ctx.real_time));
+        self.jukebox_playing = true;
+        self.sfx(ctx, "cursor");
+    }
+
+    /// Fin de l'extrait (duree ecoulee ou juke-box quitte) : la musique du menu revient en fondu.
+    pub(super) fn tick_preview(&mut self, ctx: &mut Ctx) {
+        let Some((_, t0)) = self.jukebox_try else { return };
+        let here = matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX, .. });
+        if self.jukebox_playing && (!here || ctx.real_time - t0 >= JUKEBOX_PREVIEW) {
+            self.jukebox_playing = false;
+            let id = self.menu_music();
+            self.play_music(ctx, &id, if here { 1.2 } else { 0.5 });
+        }
+        if !here {
+            self.jukebox_try = None;
+        }
+    }
+
+    pub(super) fn shop_act(&mut self, ctx: &mut Ctx, tab: usize, k: usize, dir: i32) {
+        let (before, title) = (self.profile.rupees, self.profile.title);
+        let outcome = shop::act(&self.meta, &self.content, &self.lang, &mut self.profile, tab, k, dir);
+        // cadre dore achete : la scene de l'offrande (la sauvegarde est faite plus bas, comme tout achat)
+        if matches!(outcome, shop::Outcome::Done) && tab == shop::TAB_FAIRY && self.profile.title > title && self.profile.title > 3 {
+            self.offering_next = Some((self.profile.title - 3, before, before - self.profile.rupees));
+        }
+        if matches!(outcome, shop::Outcome::Done) {
+            // un achat peut finir les trophees (garde-robe, figurines, personnages)
+            let new = self.reveal_secrets();
+            self.profile.new_chars.extend(new);
+        }
+        if matches!(outcome, shop::Outcome::Done | shop::Outcome::Selected) {
+            match tab {
+                // garde-robe : la tenue achetee (ou choisie) est portee tout de suite
+                shop::TAB_WARDROBE => {
+                    let w = shop::wardrobe_items(&self.meta, &self.content, &self.profile, &self.lang).get(k).map(|w| (w.character.clone(), w.sprite.clone()));
+                    if let Some((ch, sprite)) = w {
+                        if let Some(i) = self.content.characters.get(&ch).and_then(|d| d.skins.iter().position(|s| s.0 == sprite)) {
+                            self.profile.skins.insert(ch, i);
+                            chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+                        }
+                    }
+                }
+                // juke-box : la musique choisie passe aussitot (et devient celle de l'ecran titre) ;
+                // achetee pendant son extrait, elle continue sans repartir du debut
+                shop::TAB_JUKEBOX => {
+                    self.jukebox_try = None;
+                    self.jukebox_playing = false;
+                    let id = self.menu_music();
+                    self.play_music(ctx, &id, 0.4);
+                }
+                _ => {}
+            }
+        }
+        match outcome {
+            shop::Outcome::Done => {
+                self.sfx(ctx, "buy");
+                self.hub_toast.1 = 0.0;
+                self.profile.save(&ctx.root);
+            }
+            shop::Outcome::Selected => {
+                self.sfx(ctx, "equip");
+                self.hub_toast.1 = 0.0;
+                self.profile.save(&ctx.root);
+            }
+            shop::Outcome::Refused(key) => {
+                self.sfx(ctx, "error");
+                self.toast(key);
+            }
+            shop::Outcome::Nothing => {}
+        }
+    }
+
+    pub(super) fn update_records(&mut self, ctx: &mut Ctx, nav: &NavIn, mut tab: usize, mut sel: usize, mut armed: bool) -> State {
+        // fiche d'un ennemi ouverte : gauche / droite (ou haut / bas) pour passer au suivant,
+        // A, Echap ou un clic pour fermer
+        if let Some((k, _)) = self.beast {
+            let id = self.content.enemy_ids[k].clone();
+            let owned = self.profile.figurines.contains(&id);
+            let cost = self.meta.figurine_cost(&self.content.enemies[k], &id);
+            // achat toujours confirme (prix en rouge) ; « non » est choisi d'avance
+            if let Some(mut ans) = self.fig_ask {
+                let (pick, moved) = crate::figbuy::layout(ctx.view).input(nav, &mut ans);
+                if moved {
+                    self.sfx(ctx, "cursor");
+                }
+                self.fig_ask = pick.is_none().then_some(ans);
+                match pick {
+                    Some(1) if self.profile.rupees >= cost => {
+                        self.profile.rupees -= cost;
+                        self.profile.figurines.insert(id);
+                        let new = self.reveal_secrets();
+                        self.profile.new_chars.extend(new);
+                        self.profile.save(&ctx.root);
+                        self.sfx(ctx, "buy");
+                        self.beast = Some((k, ctx.real_time - 0.5));
+                        self.beast_bought = ctx.real_time;
+                    }
+                    Some(1) => {
+                        self.sfx(ctx, "error");
+                        self.toast("ui.not_enough");
+                    }
+                    Some(_) => self.sfx(ctx, "dialog_close"),
+                    None => {}
+                }
+                return State::Records { tab, sel, armed };
+            }
+            if (nav.confirm || nav.click) && !owned {
+                // figurine : A (ou un clic) propose l'achat, Echap ferme la fiche
+                if self.profile.rupees >= cost {
+                    self.fig_ask = Some(0);
+                    self.sfx(ctx, "dialog_open");
+                } else {
+                    self.sfx(ctx, "error");
+                    self.toast("ui.not_enough");
+                }
+            } else if nav.back || nav.confirm || nav.click {
+                self.beast = None;
+                self.sfx(ctx, "confirm");
+            } else if nav.left || nav.right || nav.up || nav.down {
+                let known = records::bestiary_known(&self.content, &self.profile);
+                if let Some(i) = known.iter().position(|&e| e == k) {
+                    let d = if nav.left || nav.up { -1 } else { 1 };
+                    let e = known[(i as i32 + d).rem_euclid(known.len() as i32) as usize];
+                    self.beast = Some((e, ctx.real_time));
+                    sel = records::bestiary_order(&self.content, &self.profile).iter().position(|&o| o == e).unwrap_or(sel);
+                    self.sfx(ctx, "cursor");
+                }
+            }
+            return State::Records { tab, sel, armed };
+        }
+        // fiche d'une arme, d'une fusion ou d'un objet : gauche / droite pour le suivant, A, Echap ou un clic ferme
+        if let Some((ct, k, _)) = self.card {
+            if nav.back || nav.confirm || nav.click {
+                self.card = None;
+                self.sfx(ctx, "confirm");
+            } else if nav.left || nav.right || nav.up || nav.down {
+                let (all, known) = records::card_items(&self.content, &self.meta, &self.profile, ct);
+                if let Some(i) = known.iter().position(|&e| e == k) {
+                    let d = if nav.left || nav.up { -1 } else { 1 };
+                    let e = known[(i as i32 + d).rem_euclid(known.len() as i32) as usize];
+                    self.card = Some((ct, e, ctx.real_time));
+                    sel = all.iter().position(|&o| o == e).unwrap_or(sel);
+                    self.sfx(ctx, "cursor");
+                }
+            }
+            return State::Records { tab, sel, armed };
+        }
+        // Recueil, Exploits ou Sauvegarde : seulement les onglets de cet ecran
+        let (range, _) = records::book(tab);
+        let ntabs = range.len();
+        let code = self.cloud_code.as_ref().filter(|c| ctx.real_time < c.1).map(|c| c.0.clone());
+        let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), code.as_deref());
+        let n = rows.len();
+        let input = hub::input(nav, ctx.view, ntabs, tab - range.start, n, &mut sel, false, None);
+        if !matches!(input, hub::Input::None | hub::Input::Pick(_)) {
+            armed = false;
+        }
+        match input {
+            hub::Input::Back => {
+                self.sfx(ctx, "confirm");
+                return match tab {
+                    records::TAB_SAVE => State::Options { sel: menus::OPTIONS.iter().position(|o| *o == Opt::Save).unwrap_or(0), from_title: true },
+                    t if t >= records::TAB_TROPHIES => State::Title { sel: TITLE_EXPLOITS },
+                    _ => State::Title { sel: TITLE_COLLECTION },
+                };
+            }
+            hub::Input::Moved => self.sfx(ctx, "cursor"),
+            hub::Input::Tab(k) => {
+                let k = range.start + k;
+                if k != tab {
+                    tab = k;
+                    if sel != hub::TABS_ROW {
+                        sel = 0;
+                    }
+                    self.sfx(ctx, "cursor");
+                }
+            }
+            hub::Input::Left(_) | hub::Input::Right(_) => {
+                let dir = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
+                tab = range.start + ((tab - range.start) as i32 + dir).rem_euclid(ntabs as i32) as usize;
+                sel = 0;
+                self.sfx(ctx, "cursor");
+            }
+            hub::Input::Pick(k) if tab == 0 => {
+                let e = records::bestiary_order(&self.content, &self.profile).get(k).copied();
+                if let Some(e) = e.filter(|&e| self.profile.bestiary.get(&self.content.enemy_ids[e]).copied().unwrap_or(0) > 0) {
+                    self.beast = Some((e, ctx.real_time));
+                    self.sfx(ctx, "confirm");
+                } else {
+                    self.sfx(ctx, "error");
+                }
+            }
+            hub::Input::Pick(k) if tab == records::TAB_GALLERY => {
+                self.gallery = Some(gallery::Room::new(&self.content, &self.meta, &self.profile, k));
+                self.sfx(ctx, "confirm");
+                self.play_music(ctx, GALLERY_MUSIC, 0.6);
+                return State::Gallery { wing: k, from_title: false };
+            }
+            hub::Input::Pick(k) if matches!(tab, records::TAB_WEAPONS | records::TAB_FUSIONS | records::TAB_ITEMS) => {
+                let (all, known) = records::card_items(&self.content, &self.meta, &self.profile, tab);
+                match all.get(k).filter(|e| known.contains(e)) {
+                    Some(&e) => {
+                        self.card = Some((tab, e, ctx.real_time));
+                        self.sfx(ctx, "confirm");
+                    }
+                    None => self.sfx(ctx, "error"),
+                }
+            }
+            hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_EXPORT => {
+                armed = false;
+                let code = self.profile.export_code();
+                if clipboard::set(&code) {
+                    self.sfx(ctx, "save_code");
+                    self.toast("ui.exported");
+                } else if storage::write(&ctx.root, CODE_FILE, &code).is_ok() {
+                    self.sfx(ctx, "save_code");
+                    self.toast("ui.exported_file");
+                } else {
+                    self.sfx(ctx, "error");
+                    self.toast("ui.export_failed");
+                }
+            }
+            hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_IMPORT => {
+                if !armed {
+                    armed = true;
+                    self.sfx(ctx, "cursor");
+                    self.toast("ui.import_warn");
+                } else {
+                    armed = false;
+                    let pasted = clipboard::get();
+                    // navigateur : boite de saisie ; Annuler n'importe rien (pas de repli sur un ancien code)
+                    let web = cfg!(target_arch = "wasm32");
+                    let cancelled = web && pasted.is_none();
+                    let text = if web { pasted } else { pasted.filter(|t| t.trim().starts_with("ASTP")).or_else(|| storage::read(&ctx.root, CODE_FILE)) };
+                    match text.and_then(|t| Profile::import_code(&t)) {
+                        _ if cancelled => {}
+                        Some(mut p) => {
+                            // le code importe remplace le joueur actif (meme emplacement, meme lien en ligne :
+                            // envoye au retour aux menus)
+                            p.cloud = self.profile.cloud.clone().map(|c| profiles::CloudLink { dirty: true, ..c });
+                            if self.adopt_profile(ctx, p) {
+                                self.sfx(ctx, "relic");
+                                self.toast("ui.imported");
+                            }
+                        }
+                        None => {
+                            self.sfx(ctx, "error");
+                            self.toast("ui.import_failed");
+                        }
+                    }
+                }
+            }
+            hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_CLOUD => match self.profile.cloud.clone() {
+                None => {
+                    if self.cloud_send(CloudOp::Create, "", "", Some(self.profile.export_code())) {
+                        self.sfx(ctx, "confirm");
+                        self.toast("ui.cloud.busy");
+                    } else {
+                        self.sfx(ctx, "error");
+                    }
+                }
+                Some(_) if !armed => {
+                    armed = true;
+                    self.sfx(ctx, "cursor");
+                    self.toast("ui.cloud.off_warn");
+                }
+                Some(c) => {
+                    armed = false;
+                    if self.cloud_send(CloudOp::Delete, &c.id, &c.key, None) {
+                        self.toast("ui.cloud.busy");
+                    } else {
+                        self.sfx(ctx, "error");
+                    }
+                }
+            },
+            hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_LINK => match self.profile.cloud.clone() {
+                Some(c) if self.cloud_send(CloudOp::Code, &c.id, &c.key, None) => {
+                    self.sfx(ctx, "confirm");
+                    self.toast("ui.cloud.busy");
+                }
+                Some(_) => self.sfx(ctx, "error"),
+                None => {
+                    self.sfx(ctx, "error");
+                    self.toast("ui.cloud.need_on");
+                }
+            },
+            hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_JOIN => {
+                self.sfx(ctx, "confirm");
+                return State::NameEntry { purpose: NamePurpose::Link, text: String::new(), sel: 0 };
+            }
+            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
+        }
+        State::Records { tab, sel, armed }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn update_controls(
+        &mut self,
+        ctx: &mut Ctx,
+        nav: &NavIn,
+        mut tab: usize,
+        mut sel: usize,
+        wait: Option<(usize, f32)>,
+        from_title: bool,
+        dt: f32,
+    ) -> State {
+        if let Some((k, t)) = wait {
+            let t = t - dt;
+            let wait = match controls::read_new(&ctx.input, tab) {
+                Some(Some(b)) => {
+                    for (a, list) in controls::rebind(&self.bindings, controls::ACTIONS[k], tab, b) {
+                        self.settings.bindings.insert(a, list);
+                    }
+                    self.bindings = self.settings.bindings(&self.base_bindings);
+                    self.settings.save(&ctx.root);
+                    self.sfx(ctx, "equip");
+                    None
+                }
+                Some(None) => {
+                    self.sfx(ctx, "cursor");
+                    None
+                }
+                None if t <= 0.0 => None,
+                None => Some((k, t)),
+            };
+            return State::Controls { tab, sel, wait, from_title };
+        }
+        let n = controls::RESET + 1;
+        let mut wait = None;
+        match hub::input(nav, ctx.view, controls::TABS.len(), tab, n, &mut sel, false, None) {
+            hub::Input::Back => {
+                self.sfx(ctx, "confirm");
+                let sel = menus::OPTIONS.iter().position(|o| *o == Opt::Controls).unwrap_or(0);
+                return State::Options { sel, from_title };
+            }
+            hub::Input::Moved => self.sfx(ctx, "cursor"),
+            hub::Input::Tab(k) => {
+                if k != tab {
+                    tab = k;
+                    if sel != hub::TABS_ROW {
+                        sel = 0;
+                    }
+                    self.sfx(ctx, "cursor");
+                }
+            }
+            hub::Input::Left(_) | hub::Input::Right(_) => {
+                tab = 1 - tab.min(1);
+                sel = 0;
+                self.sfx(ctx, "cursor");
+            }
+            hub::Input::Pick(k) if k == controls::RESET => {
+                for a in controls::ACTIONS {
+                    self.settings.bindings.remove(a);
+                }
+                self.bindings = self.settings.bindings(&self.base_bindings);
+                self.settings.save(&ctx.root);
+                self.sfx(ctx, "equip");
+                self.toast("ui.keys_reset");
+            }
+            hub::Input::Pick(k) => {
+                self.sfx(ctx, "confirm");
+                self.hub_toast.1 = 0.0;
+                wait = Some((k, controls::WAIT));
+            }
+            hub::Input::None | hub::Input::Go => {}
+        }
+        State::Controls { tab, sel, wait, from_title }
+    }
+
+    /// Avatar propose a un nouveau joueur : le premier que personne n'a pris.
+    pub(super) fn free_avatar(&self, slot: usize) -> usize {
+        let n = players::AVATAR_COUNT;
+        let used: Vec<usize> = self.slots.iter().flatten().filter(|p| p.slot != slot).map(|p| p.avatar).collect();
+        (0..n).map(|a| (a + slot * 4) % n).find(|a| !used.contains(a)).unwrap_or(0)
+    }
+
+    /// Change de joueur actif (le profil courant est enregistre d'abord).
+    pub(super) fn switch_profile(&mut self, root: &std::path::Path, slot: usize) {
+        self.profile.save(root);
+        self.profile = Profile::load_slot(root, slot).unwrap_or_else(|| Profile::fresh(slot, profiles::DEFAULT_NAME, 0));
+        #[cfg(feature = "test_unlock")]
+        unlock_everything(&mut self.profile, &self.content, &self.meta);
+        profiles::set_active(root, slot);
+        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+        self.slots = profiles::all_slots(root);
+    }
+
+    pub(super) fn update_players(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, mut armed: bool) -> State {
+        let root = ctx.root.clone();
+        let active = self.profile.slot;
+        let act = players::input(nav, ctx.view, active, &mut sel);
+        if !matches!(act, players::Action::None | players::Action::Delete) {
+            armed = false;
+        }
+        match act {
+            players::Action::Back => {
+                self.sfx(ctx, "confirm");
+                return State::Title { sel: TITLE_PLAYERS };
+            }
+            players::Action::Moved => self.sfx(ctx, "cursor"),
+            players::Action::Avatar(d) => {
+                let n = players::AVATAR_COUNT as i32;
+                self.profile.avatar = (self.profile.avatar as i32 + d).rem_euclid(n) as usize;
+                self.profile.save(&root);
+                self.sfx(ctx, "cursor");
+            }
+            players::Action::Pick(k) if k == active => {
+                self.sfx(ctx, "confirm");
+                return State::NameEntry { purpose: NamePurpose::Rename, text: self.profile.name.clone(), sel: players::DONE };
+            }
+            players::Action::Pick(k) if self.slots.get(k).is_some_and(|s| s.is_some()) => {
+                self.switch_profile(&root, k);
+                self.sfx(ctx, "equip");
+                let s = self.lang.get("ui.player_switched").replace("{s}", &self.profile.name);
+                self.hub_toast = (s, 2.5);
+            }
+            players::Action::Pick(k) => {
+                self.sfx(ctx, "confirm");
+                return State::NameEntry { purpose: NamePurpose::Create(k), text: String::new(), sel: 0 };
+            }
+            players::Action::Delete if !armed => {
+                armed = true;
+                sel = players::DELETE;
+                self.sfx(ctx, "cursor");
+            }
+            players::Action::Delete => {
+                // le joueur actif est efface ; on passe au premier autre joueur (ou a un nouveau LINK)
+                armed = false;
+                profiles::delete_slot(&root, active);
+                let next = (0..profiles::SLOTS).find(|&k| k != active && self.slots.get(k).is_some_and(|s| s.is_some()));
+                self.profile = match next.and_then(|k| Profile::load_slot(&root, k)) {
+                    Some(p) => p,
+                    None => {
+                        let p = Profile::fresh(active, profiles::DEFAULT_NAME, 0);
+                        p.save_synced(&root);
+                        p
+                    }
+                };
+                profiles::set_active(&root, self.profile.slot);
+                chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+                self.slots = profiles::all_slots(&root);
+                sel = self.profile.slot;
+                self.sfx(ctx, "confirm");
+                self.toast("ui.player_deleted");
+            }
+            players::Action::None => {}
+        }
+        State::Players { sel, armed }
+    }
+
+    pub(super) fn update_name(&mut self, ctx: &mut Ctx, nav: &NavIn, purpose: NamePurpose, mut text: String, mut sel: usize) -> State {
+        let act = players::name_input(ctx, nav, &mut text, &mut sel);
+        if let Some(len) = code_len(&purpose) {
+            // code de salle (4 lettres) ou de liaison (6) : lettres sans ambiguite, en majuscules
+            text = text.to_uppercase().chars().filter(|c| crate::coop::CODE_CHARS.contains(*c)).take(len).collect();
+        }
+        match act {
+            players::NameAction::Moved | players::NameAction::Typed => self.sfx(ctx, "cursor"),
+            players::NameAction::Cancel => {
+                self.sfx(ctx, "confirm");
+                return match purpose {
+                    NamePurpose::Create(k) => State::Players { sel: k, armed: false },
+                    NamePurpose::Rename => State::Players { sel: self.profile.slot, armed: false },
+                    NamePurpose::Room => State::Coop { sel: 1 },
+                    NamePurpose::Link => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false },
+                    NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharSelect { page, sel },
+                    NamePurpose::Search(SearchIn::Shop { tab, sel }) => State::Shop { tab, sel },
+                    // creation du profil : obligatoire
+                    NamePurpose::Setup => {
+                        self.sfx(ctx, "error");
+                        State::NameEntry { purpose, text, sel }
+                    }
+                };
+            }
+            players::NameAction::Done => {
+                let name = text.trim().to_string();
+                if name.is_empty() || code_len(&purpose).is_some_and(|n| name.chars().count() != n) {
+                    self.sfx(ctx, "error");
+                } else if let NamePurpose::Search(from) = purpose {
+                    if let Some(s) = self.search(ctx, from, &name) {
+                        self.sfx(ctx, "confirm");
+                        return s;
+                    }
+                    self.sfx(ctx, "error");
+                    self.toast("ui.search_none");
+                } else {
+                    return self.name_done(ctx, purpose, name);
+                }
+            }
+            players::NameAction::None => {}
+        }
+        State::NameEntry { purpose, text, sel }
+    }
+
+    /// Galerie : Link se promene ; A devant un socle ouvre sa fiche (celles de la Collection), Echap sort.
+    pub(super) fn update_gallery(&mut self, ctx: &mut Ctx, nav: &NavIn, wing: usize, from_title: bool, dt: f32) -> State {
+        if self.beast.is_some() || self.card.is_some() {
+            // fiche ouverte : memes commandes que dans la Collection (achat de figurine compris)
+            let _ = self.update_records(ctx, nav, records::TAB_GALLERY, wing, false);
+            return State::Gallery { wing, from_title };
+        }
+        let touch_back = std::mem::take(&mut self.touch.back);
+        let tap = std::mem::take(&mut self.touch.tap);
+        if nav.back || touch_back || self.gallery.is_none() {
+            self.gallery = None;
+            self.sfx(ctx, "confirm");
+            let id = self.menu_music();
+            self.play_music(ctx, &id, 0.6);
+            if from_title {
+                return State::Title { sel: TITLE_GALLERY };
+            }
+            return State::Records { tab: records::TAB_GALLERY, sel: wing, armed: false };
+        }
+        let input = self.read_input(ctx);
+        let Some(room) = self.gallery.as_mut() else {
+            return State::Gallery { wing, from_title };
+        };
+        // 1.4.1 : devant un socle, Espace (dash), le clic et l'attaque manuelle ouvrent sa fiche, sans dash
+        let facing = room.near().is_some();
+        let attack = input.attack && !std::mem::replace(&mut room.attack_held, input.attack);
+        if room.step(input.move_dir, dt, input.dash && !facing) {
+            self.sfx(ctx, "dash");
+        }
+        let Some(room) = self.gallery.as_mut() else {
+            return State::Gallery { wing, from_title };
+        };
+        let cry = gallery::cry(&self.content, &self.profile, room);
+        let near = room.near();
+        // tactile : un appui sur la moitie droite vaut A
+        let confirm = nav.confirm || tap || (facing && (input.dash || attack || nav.click));
+        let card = if confirm { near.and_then(|e| gallery::card_of(&self.content, &self.profile, room, e)) } else { None };
+        if let Some(s) = cry {
+            self.sfx_p(ctx, s, 0.5, 1.0);
+        }
+        if confirm {
+            match card {
+                Some((records::TAB_BESTIARY, k)) => {
+                    self.beast = Some((k, ctx.real_time));
+                    self.sfx(ctx, "confirm");
+                }
+                Some((tab, k)) => {
+                    self.card = Some((tab, k, ctx.real_time));
+                    self.sfx(ctx, "confirm");
+                }
+                None if near.is_some_and(|e| !matches!(e, gallery::Exhibit::Fairy)) => self.sfx(ctx, "error"),
+                None => {}
+            }
+        }
+        State::Gallery { wing, from_title }
+    }
+
+    /// Choix du portrait : A l'enregistre (creation du profil : le profil n'existe qu'a partir de la).
+    pub(super) fn update_avatars(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, setup: bool, from_title: bool) -> State {
+        match players::avatar_input(nav, ctx.view, &mut sel) {
+            players::AvatarAction::Moved => self.sfx(ctx, "cursor"),
+            players::AvatarAction::Back if setup => {
+                self.sfx(ctx, "confirm");
+                return State::NameEntry { purpose: NamePurpose::Setup, text: self.profile.name.clone(), sel: players::DONE };
+            }
+            players::AvatarAction::Back if from_title => {
+                self.sfx(ctx, "confirm");
+                return State::Title { sel: title::AVATAR };
+            }
+            players::AvatarAction::Back => {
+                self.sfx(ctx, "confirm");
+                return State::Players { sel: self.profile.slot, armed: false };
+            }
+            players::AvatarAction::Pick => {
+                self.profile.avatar = sel;
+                self.profile.save(&ctx.root);
+                profiles::set_active(&ctx.root, self.profile.slot);
+                self.slots = profiles::all_slots(&ctx.root);
+                if setup {
+                    self.sfx(ctx, "relic");
+                    let s = self.lang.get("ui.player_created").replace("{s}", &self.profile.name);
+                    self.hub_toast = (s, 2.5);
+                    return State::Title { sel: 0 };
+                }
+                self.sfx(ctx, "equip");
+                if from_title {
+                    return State::Title { sel: title::AVATAR };
+                }
+                return State::Players { sel: self.profile.slot, armed: false };
+            }
+            players::AvatarAction::None => {}
+        }
+        State::Avatars { sel, setup, from_title }
+    }
+
+    /// Affiche seulement les resultats : personnages de toutes les pages, articles de l'onglet (un onglet sans
+    /// resultat cede la place au premier qui en a). None : aucun resultat.
+    pub(super) fn search(&mut self, ctx: &Ctx, from: SearchIn, q: &str) -> Option<State> {
+        match from {
+            SearchIn::Chars { page, .. } => {
+                if chars::visible(&self.content, &self.lang, page, q).is_empty() {
+                    return None;
+                }
+                self.char_query = q.to_string();
+                self.char_top = 0;
+                self.char_lock = false;
+                self.skin_browse = None;
+                Some(State::CharSelect { page, sel: 0 })
+            }
+            SearchIn::Shop { tab, .. } => {
+                let mut tabs = std::iter::once(tab).chain(shop::SHOP.filter(|&t| t != tab));
+                let t = tabs.find(|&t| !self.shop_rows(ctx, t, q).2.is_empty())?;
+                self.shop_query = q.to_string();
+                Some(State::Shop { tab: t, sel: 0 })
+            }
+        }
+    }
+
+    /// Lignes d'un onglet de la Boutique, filtrees par la recherche, et leur indice dans la liste complete.
+    pub(super) fn shop_rows(&self, ctx: &Ctx, tab: usize, q: &str) -> (Vec<hub::Row>, Vec<String>, Vec<usize>) {
+        let (rows, details) = shop::rows(&self.meta, &self.content, &self.profile, &self.lang, &ctx.atlas, tab);
+        let hide_owned = self.shop_unowned && shop::has_unowned_filter(tab);
+        let map: Vec<usize> = (0..rows.len())
+            .filter(|&k| q.is_empty() || crate::menus::hit(&format!("{} {}", rows[k].label, rows[k].key), q))
+            .filter(|&k| !hide_owned || !shop::owned_row(&rows[k]))
+            .collect();
+        let rows = rows.into_iter().enumerate().filter(|(k, _)| map.contains(k)).map(|(_, r)| r).collect();
+        let details = details.into_iter().enumerate().filter(|(k, _)| map.contains(k)).map(|(_, d)| d).collect();
+        (rows, details, map)
+    }
+
+    pub(super) fn name_done(&mut self, ctx: &mut Ctx, purpose: NamePurpose, name: String) -> State {
+        let root = ctx.root.clone();
+        match purpose {
+            // traitee par update_name
+            NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharSelect { page, sel },
+            NamePurpose::Search(SearchIn::Shop { tab, sel }) => State::Shop { tab, sel },
+            NamePurpose::Create(k) => {
+                self.profile.save(&root);
+                let p = Profile::fresh(k, &name, self.free_avatar(k));
+                p.save_synced(&root);
+                self.profile = p;
+                profiles::set_active(&root, k);
+                chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+                self.slots = profiles::all_slots(&root);
+                self.sfx(ctx, "relic");
+                let s = self.lang.get("ui.player_created").replace("{s}", &name);
+                self.hub_toast = (s, 2.5);
+                State::Players { sel: k, armed: false }
+            }
+            NamePurpose::Rename => {
+                let old = std::mem::replace(&mut self.profile.name, name.clone());
+                self.profile.renamed(&old);
+                // classements en ligne : le nouveau nom part au prochain ecran titre
+                self.rename_wait = 0.0;
+                self.profile.save(&root);
+                self.slots = profiles::all_slots(&root);
+                self.sfx(ctx, "equip");
+                State::Avatars { sel: self.profile.avatar, setup: false, from_title: false }
+            }
+            NamePurpose::Setup => {
+                self.profile.name = name;
+                self.sfx(ctx, "confirm");
+                State::Avatars { sel: self.profile.avatar, setup: true, from_title: false }
+            }
+            NamePurpose::Room => {
+                self.sfx(ctx, "confirm");
+                self.coop_open(&name);
+                State::Lobby { sel: 0 }
+            }
+            NamePurpose::Link => {
+                if self.cloud_send(CloudOp::Join, &name, "", None) {
+                    self.sfx(ctx, "confirm");
+                    self.toast("ui.cloud.busy");
+                } else {
+                    self.sfx(ctx, "error");
+                }
+                State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false }
+            }
+        }
+    }
+
+    /// Valeurs affichees dans les Options.
+    pub(super) fn opt_values(&self, ctx: &Ctx) -> OptValues<'_> {
+        let code_idx = LANGS.iter().position(|&c| c == self.settings.lang).unwrap_or(0);
+        OptValues {
+            lang_name: &self.lang_names[code_idx],
+            video: ctx.video,
+            aspect: ctx.aspect,
+            filter: self.settings.filter,
+            master: self.settings.master,
+            music: self.settings.music,
+            sfx: self.settings.sfx,
+            fullscreen: ctx.fullscreen,
+            perf: self.settings.perf,
+            updates: self.settings.updates,
+        }
+    }
+}

@@ -787,11 +787,11 @@ async function rename(request, env) {
   return json({ ok: true });
 }
 
-/// Menage quotidien (tache planifiee, wrangler.jsonc `triggers`) : fait a chaque envoi, il relisait des tables
-/// entieres et depassait le quota gratuit de lignes lues de D1.
 /// Cron des verifications (wrangler.jsonc), distinct de celui du menage quotidien.
 const VERIFY_CRON = "*/15 * * * *";
 
+/// Menage quotidien (tache planifiee, wrangler.jsonc `triggers`) : fait a chaque envoi, il relisait des tables
+/// entieres et depassait le quota gratuit de lignes lues de D1.
 export async function cleanup(db, now) {
   // 1.4.1 : filet de securite sous la limite gratuite de D1 (500 Mo) : au-dela de 450 Mo, les parties apres la
   // 100e place de leur classement perdent leur replay (le score reste) ; l'alerte de 350 Mo previent avant
@@ -831,7 +831,11 @@ export default {
     }
     if (url.pathname === "/api/daily" || url.pathname.startsWith("/api/daily/")) {
       try {
-        return await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, REPLAY_MAX, meOf, inTeam, withMe });
+        const res = await daily(request, env, url, { json, refuse, ipHash, check, shownName, limit, buildOf, readBuild, partsOf, replayOf, REPLAY_MAX, meOf, inTeam, withMe });
+        // 1.4.5 : defi et records du monde en une requete (ecran titre du jeu)
+        if (!res.ok || url.pathname !== "/api/daily" || request.method !== "GET" || url.searchParams.get("records") !== "1") return res;
+        const { records: list } = await (await records(env)).json();
+        return json({ ...(await res.json()), records: list }, 200, { "Cache-Control": res.headers.get("Cache-Control") });
       } catch (e) {
         console.error(e);
         return refuse("server", 500);

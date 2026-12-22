@@ -645,6 +645,10 @@ test("records du monde : marques a l'envoi, menage quotidien", async () => {
   await send("Ccc", 2100); // record battu
   const rec = await (await worker.fetch(new Request("http://x/api/records"), env)).json();
   assert.deepEqual(rec.records.map((r) => r.name), ["Ccc", "Aaa"]);
+  // 1.4.5 : les memes dans la reponse du defi du jour, seulement si le jeu les demande
+  const both = await (await worker.fetch(new Request("http://x/api/daily?records=1"), env)).json();
+  assert.deepEqual([both.ok, both.records], [true, rec.records]);
+  assert.equal("records" in (await (await worker.fetch(new Request("http://x/api/daily"), env)).json()), false);
   // menage : journal d'envois de plus d'un jour, empreintes de plus de 30 jours, replays orphelins
   const now = Math.floor(Date.now() / 1000);
   DB.raw.prepare(`INSERT INTO submits (ip, created) VALUES ('old', ?)`).run(now - 2 * 86400);

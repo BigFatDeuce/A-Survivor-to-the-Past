@@ -1,0 +1,644 @@
+//! Classements, defi du jour et publication des parties.
+use super::*;
+
+impl Game {
+    /// Publie une partie (`name` : pseudo ; coop : les pseudos de l'equipe sont dans la partie).
+    pub(super) fn publish(&mut self, ctx: &mut Ctx, map: String, rec: ScoreRecord, name: String) {
+        let text = rec.replay.as_ref().and_then(|k| storage::read(&ctx.root, &replay::file(k)));
+        self.online.submit(self.submission(map.clone(), &rec, name, text));
+        self.publishing = Some((map, rec));
+        self.sfx(ctx, "confirm");
+        self.hub_toast = (self.lang.get("ui.publishing").to_string(), 30.0);
+    }
+
+    /// Lance le defi du jour (personnage, stage et graine du serveur) ; faux si ce jeu ne les connait pas.
+    pub(super) fn start_daily(&mut self, ctx: &mut Ctx, d: &online::Daily) -> bool {
+        if !self.content.characters.contains_key(&d.character) || !self.content.maps.contains_key(&d.map) {
+            return false;
+        }
+        // 1.4.2 : difficulte du jour (Difficile ou Heros), inconnue de ce jeu : pas de defi
+        if d.difficulty >= self.meta.difficulties.len() {
+            return false;
+        }
+        let mut rules = Profile::new();
+        rules.difficulty = d.difficulty;
+        // le serveur ne tire jamais le Sceau du hasard ; un Sceau inconnu de ce jeu ferait refuser l'envoi
+        rules.seals = d.seals.iter().filter(|id| self.meta.seals.iter().any(|s| s.id == **id && s.good.is_empty())).cloned().collect();
+        rules.equipped = self.meta.daily_relics(d.seed);
+        rules.relics = rules.equipped.iter().cloned().collect();
+        // 1.1.2 : achats de Kakariko et faveurs de la Grande Fee du joueur comptent (sans eux, trop dur) ;
+        // 1.4.2 : seuls les achats font une difference : toutes les armes a debloquer le sont, pour tous
+        rules.shop = self.profile.shop.clone();
+        rules.blessings = self.profile.blessings.clone();
+        rules.weapons = self.content.weapon_ids.iter().zip(&self.content.weapons).filter(|(_, w)| w.unlock.is_some()).map(|(id, _)| id.clone()).collect();
+        self.opts.character = d.character.clone();
+        self.set_map(ctx, &d.map);
+        self.opts.seed = d.seed;
+        self.daily = Some(DailyRun { day: d.day, rules });
+        self.restart(ctx);
+        // partie prete et figee derriere le resume des regles ; 1.3.0 : apres l'arrivee du heros
+        let intro = State::DailyIntro { t: 0.0, sel: 0, held: 0.0 };
+        if matches!(self.state, State::Arrival { .. }) {
+            self.after_arrival = Some(intro);
+        } else {
+            self.state = intro;
+        }
+        true
+    }
+
+    /// 1.1.2 : le defi du jour s'ouvre une fois le 5e stage gagne.
+    pub(super) fn daily_open(&self) -> bool {
+        self.stage_ids.get(DAILY_UNLOCK_STAGE).and_then(|id| self.profile.stages.get(id)).is_some_and(|r| r.wins > 0)
+    }
+
+    /// Nom du stage qui ouvre le defi du jour.
+    pub(super) fn daily_stage_name(&self) -> String {
+        self.stage_ids.get(DAILY_UNLOCK_STAGE).map_or_else(String::new, |id| self.lang.get(&format!("map.{id}.name")).to_string())
+    }
+
+    /// Lance le defi du jour lu sur le serveur ; sinon le texte a afficher (aucun : lecture en cours).
+    pub(super) fn play_daily(&mut self, ctx: &mut Ctx) -> Result<(), Option<&'static str>> {
+        if !self.daily_open() {
+            self.sfx(ctx, "error");
+            return Err(Some("ui.daily_locked"));
+        }
+        let d = match self.online.daily.get() {
+            NetStatus::Done(d) => d,
+            NetStatus::Failed(_) => {
+                // nouvel essai de lecture
+                self.online.fetch_daily(true);
+                self.sfx(ctx, "error");
+                return Err(Some("ui.daily_offline"));
+            }
+            _ => return Err(None),
+        };
+        // defi ferme depuis la lecture : relu d'abord
+        let err = if d.day != crate::profile::today() {
+            self.online.fetch_daily(true);
+            "ui.daily_over"
+        } else if self.start_daily(ctx, &d) {
+            self.sfx(ctx, "confirm");
+            return Ok(());
+        } else {
+            "ui.daily_update"
+        };
+        self.sfx(ctx, "error");
+        Err(Some(err))
+    }
+
+    /// Cle du joueur creee par le serveur a son premier envoi (fait sous le nom du profil).
+    pub(super) fn adopt_key(&mut self, root: &std::path::Path, key: String) {
+        self.profile.player_key = key;
+        self.profile.named_online = self.profile.name.clone();
+        self.profile.save(root);
+    }
+
+    /// Profil renomme depuis son dernier envoi, ou cles d'autres appareils a rattacher : ses parties en
+    /// ligne prennent le nom du profil. Refus (hors ligne, trop d'envois) : nouvel essai une minute apres.
+    pub(super) fn sync_name(&mut self, ctx: &Ctx, dt: f32) {
+        self.rename_wait -= dt;
+        let p = &self.profile;
+        let due = p.named_online != p.name || !p.old_keys.is_empty();
+        if self.rename_wait <= 0.0 && matches!(self.state, State::Title { .. }) && !p.player_key.is_empty() && due {
+            self.rename_wait = f32::INFINITY;
+            self.online.rename(&p.player_key, &p.name, &p.old_keys);
+            self.rename_name = p.name.clone();
+            self.rename_old = p.old_keys.clone();
+        }
+        if let Some(r) = self.online.renamed.take() {
+            match r {
+                // le profil a pu changer entre-temps : seuls le nom et les cles envoyes sont confirmes
+                Ok(rep) if rep.ok => {
+                    self.profile.named_online = std::mem::take(&mut self.rename_name);
+                    let sent = std::mem::take(&mut self.rename_old);
+                    self.profile.old_keys.retain(|k| !sent.contains(k));
+                    self.profile.save(&ctx.root);
+                    self.rename_wait = 0.0;
+                }
+                other => {
+                    log::info!("renommage en ligne refuse : {other:?}");
+                    if matches!(&other, Ok(rep) if rep.error.as_deref() == Some("name_taken")) {
+                        self.title_note = (self.lang.get("ui.net.name_taken").to_string(), 8.0);
+                    } else {
+                        self.rename_wait = 60.0;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Reponses du serveur du defi du jour : place d'une partie envoyee, recompenses reclamees. Au premier
+    /// passage, demande les recompenses des defis termines auxquels ce joueur a participe.
+    pub(super) fn poll_daily(&mut self, ctx: &mut Ctx) {
+        let today = crate::profile::today();
+        // le menu titre affiche le personnage du defi (relu seulement a la demande apres un echec)
+        if matches!(self.state, State::Title { .. }) && matches!(self.online.daily.get(), NetStatus::Idle) {
+            self.online.fetch_daily(false);
+        }
+        if !self.daily_claimed && !self.profile.player_key.is_empty() && self.profile.daily_days.iter().any(|&d| d < today) {
+            self.daily_claimed = true;
+            self.online.claim_daily(&self.profile.player_key);
+        }
+        if let Some(r) = self.online.daily_sent.take() {
+            let msg = match r {
+                Ok(rep) => {
+                    if let (Some(k), true) = (rep.key, self.profile.player_key.is_empty()) {
+                        self.adopt_key(&ctx.root, k);
+                    }
+                    self.online.fetch_daily(true);
+                    self.lang.get("ui.daily_rank").replace("{n}", &rep.rank.unwrap_or(0).to_string())
+                }
+                Err(e) => {
+                    log::info!("defi du jour refuse : {e}");
+                    let key = match e.as_str() {
+                        "daily_over" => "ui.daily_over",
+                        "bad_name" => "ui.net.bad_name",
+                        "name_taken" => "ui.net.name_taken",
+                        "rate_limited" => "ui.net.rate_limited",
+                        "old_version" => "ui.net.old_version",
+                        _ => "ui.daily_failed",
+                    };
+                    self.lang.get(key).to_string()
+                }
+            };
+            self.title_note = (msg.clone(), 8.0);
+            self.hub_toast = (msg, 5.0);
+        }
+        // shortcut: les rubis vont au joueur actif a l'arrivee de la reponse (une fraction de seconde
+        // apres l'ecran titre) ; a revoir si la demande part un jour en plein changement de joueur
+        if let Some(Ok(c)) = self.online.claim.take().filter(|r| r.as_ref().is_ok_and(|c| c.ok)) {
+            let total: u64 = c.rewards.iter().map(|r| r.rupees).sum();
+            for r in &c.rewards {
+                self.profile.daily_days.remove(&r.day);
+            }
+            // jours plus anciens sans reponse : jamais comptes par le serveur (envoi perdu), oublies
+            self.profile.daily_days.retain(|&d| d + 1 >= today);
+            if total > 0 {
+                self.profile.rupees += total;
+                // podium : jours payes plus que la participation
+                let podium = c.rewards.iter().filter(|r| r.rupees > crate::online::PARTICIPATION).map(|r| r.rank).min();
+                let who = c.rewards.iter().rev().find_map(|r| r.character.clone()).unwrap_or_else(|| self.opts.character.clone());
+                let party = self.party(ctx, total, podium, &who);
+                self.daily_party = Some((party, ctx.real_time));
+                self.sfx(ctx, "reward");
+            }
+            self.profile.save(&ctx.root);
+        }
+    }
+
+    /// Ecran des recompenses du defi : le personnage `who` court, trois ennemis volants (pas des boss) au
+    /// hasard le poursuivent.
+    pub(super) fn party(&self, ctx: &Ctx, rupees: u64, podium: Option<u32>, who: &str) -> crate::dailyparty::Party {
+        use sim::horde::FACE_RIGHT;
+        let runner = self.content.characters.get(who).map(|d| crate::visuals::CharVis::new(&ctx.atlas, d).pick(FACE_RIGHT, true));
+        let fliers: Vec<usize> = (0..self.content.enemies.len()).filter(|&k| self.content.enemies[k].flying && !self.content.enemies[k].boss).collect();
+        let seed = (ctx.real_time * 1000.0) as u32 ^ rupees as u32;
+        let chasers = (0..3usize.min(fliers.len()))
+            .map(|i| fliers[(seed.wrapping_mul(2654435761).wrapping_add(i as u32 * 7919) >> 8) as usize % fliers.len()])
+            .map(|k| self.vis.enemies[k].pick(FACE_RIGHT, 0.0, false))
+            .collect();
+        crate::dailyparty::Party { rupees, podium, runner, chasers, seed }
+    }
+
+    /// Partie telle qu'envoyee au classement (`name` : pseudo ; coop : les pseudos sont dans la partie).
+    pub(super) fn submission(&self, map: String, rec: &ScoreRecord, name: String, replay: Option<String>) -> Submission {
+        Submission {
+            map,
+            version: rec.version.clone(),
+            name,
+            score: rec.score,
+            time: rec.time,
+            kills: rec.kills,
+            level: rec.level,
+            bosses: rec.bosses,
+            won: rec.won,
+            character: rec.character.clone(),
+            difficulty: rec.difficulty,
+            mult: rec.mult,
+            kw: rec.kw,
+            bk: rec.boss.map(|b| b.0),
+            bt: rec.boss.map(|b| b.1),
+            fast: rec.boss.map(|b| b.2),
+            falls: rec.falls,
+            title: if rec.team.is_empty() { self.profile.title } else { 0 },
+            players: rec.team.len().max(1),
+            team: rec.team.clone(),
+            key: if rec.team.is_empty() { self.profile.player_key.clone() } else { String::new() },
+            seals: rec.seals.clone(),
+            build: rec.build.clone(),
+            replay,
+        }
+    }
+
+    /// Reponse du serveur a une publication.
+    pub(super) fn poll_publish(&mut self, ctx: &mut Ctx) {
+        if self.publishing.is_none() {
+            if let Some((map, rec, name)) = self.auto_publish.take() {
+                self.publish(ctx, map, rec, name);
+            }
+            return;
+        }
+        let (ok, msg) = match self.online.submit_status() {
+            NetStatus::Done(rep) => {
+                if let (Some(k), true) = (rep.key.clone(), self.profile.player_key.is_empty()) {
+                    self.adopt_key(&ctx.root, k);
+                }
+                let msg = match rep.rank {
+                    Some(n) => self.lang.get("ui.published_rank").replace("{n}", &n.to_string()),
+                    None => self.lang.get("ui.published_ok").to_string(),
+                };
+                (true, msg)
+            }
+            NetStatus::Failed(e) => {
+                let key = match e.as_str() {
+                    "bad_name" => "ui.net.bad_name",
+                    "name_taken" => "ui.net.name_taken",
+                    "implausible" => "ui.net.implausible",
+                    "rate_limited" => "ui.net.rate_limited",
+                    "duplicate" => "ui.already_published",
+                    "old_version" => "ui.net.old_version",
+                    _ => "ui.net.offline",
+                };
+                log::info!("publication refusee : {e}");
+                (e == "duplicate", self.lang.get(key).to_string())
+            }
+            _ => return,
+        };
+        if let Some((map, rec)) = self.publishing.take() {
+            if ok {
+                let same = |r: &&mut ScoreRecord| r.score == rec.score && r.time == rec.time && r.kills == rec.kills;
+                let found = match rec.daily {
+                    Some(_) => self.profile.daily_runs.iter_mut().find(same),
+                    None => self.profile.score_list_mut(&map, rec.team.len().max(1)).and_then(|l| l.iter_mut().find(same)),
+                };
+                if let Some(r) = found {
+                    r.published = true;
+                }
+                self.profile.save(&ctx.root);
+                self.online.refresh();
+            }
+        }
+        self.online.clear_submit();
+        self.sfx(ctx, if ok { "reward" } else { "error" });
+        self.hub_toast = (msg, 4.0);
+    }
+
+    /// Lignes de l'ecran Classements.
+    pub(super) fn score_rows(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize) -> (Vec<hub::Row>, Vec<String>) {
+        self.with_scores_view(ctx, tab, stage, players, |v| scores::rows(v, tab))
+    }
+
+    /// Vue des Classements (stage, joueurs, listes locales et en ligne) passee a `f`.
+    pub(super) fn with_scores_view<R>(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize, f: impl FnOnce(&scores::View) -> R) -> R {
+        let lang = &self.lang;
+        let stage_id = match self.stage_ids.get(stage) {
+            Some(s) => s.as_str(),
+            None if tab == scores::MINE => scores::DAILY_STAGE,
+            None => "",
+        };
+        let board = self.online.board();
+        let diffs: Vec<String> = self.meta.difficulties.iter().map(|d| lang.get(&format!("difficulty.{}.name", d.id)).to_string()).collect();
+        let titles: Vec<String> = self.meta.titles.iter().map(|t| lang.get(&format!("title.{}", t.id)).to_string()).collect();
+        let v = scores::View {
+            lang,
+            content: &self.content,
+            atlas: &ctx.atlas,
+            stage: stage_id,
+            profile: &self.profile,
+            difficulties: &diffs,
+            titles: &titles,
+            board: &board,
+            players: if scores::has_mode(tab) { players } else { 1 },
+            daily: &self.online.daily.get(),
+            medals: &self.online.medals.get(),
+            legends: &self.online.legends.get(),
+            cols: self.hub_cols(ctx.view),
+            history: &self.online.history.get(),
+            today: crate::profile::today(),
+        };
+        f(&v)
+    }
+
+    /// Clic sur les fleches « ◀ x ▶ » d'une ligne des classements : -1 (gauche) ou 1 (droite).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn score_click_side(&self, ctx: &Ctx, nav: &NavIn, tab: usize, sel: usize, stage: usize, players: usize, k: usize) -> i32 {
+        let rows = self.score_rows(ctx, tab, stage, players).0;
+        let l = hub::layout(ctx.view, scores::TABS.len(), rows.len(), sel, false, None);
+        rows.get(k).map_or(1, |r| hub::value_side(&l, k, &r.value, ctx.atlas.font("main"), nav.mouse))
+    }
+
+    /// 1.3.0 : roulette du Sceau du hasard (partie prete, figee) : jouer avec ce tirage ou le relancer (prix
+    /// double a chaque fois).
+    pub(super) fn update_chance(&mut self, ctx: &mut Ctx, nav: &NavIn, t: f32, mut sel: usize, dt: f32) -> State {
+        use crate::chance_roll as cr;
+        let Some(roll) = self.chance_roll.as_mut() else { return State::Playing };
+        roll.poor = (roll.poor - dt).max(0.0);
+        let (spin, price) = (roll.spins, roll.price());
+        let t2 = t + dt;
+        // le prix de la relance en cours (deja payee) pour le drame
+        for (s, pitch) in cr::sounds(spin, if spin == 0 { 0 } else { price / 2 }, t, t2) {
+            self.sfx_p(ctx, s, 1.0, pitch);
+        }
+        if !cr::ready(spin, t2) {
+            return State::Chance { t: t2, sel };
+        }
+        let (pick, moved) = cr::input(nav, ctx.view, &mut sel);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        match pick {
+            Some(cr::PLAY) => {
+                self.chance_roll = None;
+                self.sfx(ctx, "confirm");
+                return State::Playing;
+            }
+            Some(cr::SPIN) if self.profile.rupees >= price => {
+                let Some((seal, _)) = self.chance() else { return State::Chance { t: t2, sel } };
+                let seal = seal.clone();
+                let roll = self.chance_roll.as_mut().expect("roulette");
+                self.profile.rupees -= price;
+                self.profile.chance_seed = cr::reroll(&seal, self.profile.chance_seed, &roll.seen);
+                roll.seen.extend(crate::meta::chance_draw(&seal, self.profile.chance_seed));
+                roll.spins += 1;
+                self.profile.chance_spins = roll.paid + roll.spins;
+                self.profile.save(&ctx.root);
+                self.sfx(ctx, "buy");
+                // partie pas encore commencee : refaite avec le nouveau tirage, sans compter comme jouee
+                self.run_open = false;
+                self.restart(ctx);
+                // de retour sur la roulette (restart ne la montre pas dans les tournages scriptes)
+                self.state = State::Playing;
+                return State::Chance { t: 0.0, sel };
+            }
+            Some(cr::SPIN) => {
+                self.sfx(ctx, "error");
+                if let Some(r) = self.chance_roll.as_mut() {
+                    r.poor = 2.5;
+                }
+            }
+            _ => {}
+        }
+        State::Chance { t: t2, sel }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn update_scores(&mut self, ctx: &mut Ctx, nav: &NavIn, (mut tab, mut sel, mut stage): (usize, usize, usize), mut players: usize) -> State {
+        let ns = self.stage_ids.len().max(1);
+        // 1.4.2 : « Mes parties » a une entree de plus apres les stages : les defis du jour
+        let ns = if tab == scores::MINE { ns + 1 } else { ns };
+        stage = stage.min(ns - 1);
+        let stage_id = self.stage_ids.get(stage).cloned().unwrap_or_default();
+        // appele a chaque image : la requete ne part que si la reponse manque ou a vieilli
+        let now = ctx.real_time;
+        match tab {
+            scores::WORLD if !self.world_open => self.online.fetch_tops(players, now),
+            scores::WORLD => self.online.fetch(&stage_id, players, now),
+            scores::DAILY => self.online.refresh_daily(now),
+            scores::MEDALS => {
+                self.online.fetch_medals(now);
+                self.online.fetch_legends(now);
+            }
+            scores::HISTORY => self.online.fetch_history(now),
+            _ => {}
+        }
+        // fenetre d'une partie ouverte : elle prend toutes les commandes
+        if let Some((mut v, k)) = self.build_view.take() {
+            match crate::buildview::input(nav, ctx.view, &mut v) {
+                crate::buildview::Action::Close => {
+                    // replay demande au serveur : abandonne avec la fenetre
+                    self.replay_wait = None;
+                    self.hub_toast.1 = 0.0;
+                    self.sfx(ctx, "confirm");
+                }
+                crate::buildview::Action::Publish if stage_id == scores::DAILY_STAGE => {
+                    // 1.4.2 : partie d'un defi du jour, publiee dans le classement de son stage
+                    let rec = self.profile.daily_runs.get(k.wrapping_sub(scores::head(tab))).cloned();
+                    let map = rec.as_ref().and_then(|r| r.daily.as_ref()).map(|d| d.1.clone()).unwrap_or_default();
+                    self.publish_record(ctx, &map, rec);
+                }
+                crate::buildview::Action::Publish => {
+                    let rec = self.profile.score_list(&stage_id, players).get(k.wrapping_sub(scores::head(tab))).cloned();
+                    self.publish_record(ctx, &stage_id, rec);
+                }
+                crate::buildview::Action::Moved => {
+                    self.sfx(ctx, "cursor");
+                    self.build_view = Some((v, k));
+                }
+                crate::buildview::Action::Replay => {
+                    let back = (tab, sel, stage, players);
+                    match v.replay.clone() {
+                        Some(replay::Source::Local(key)) => {
+                            match storage::read(&ctx.root, &replay::file(&key)).and_then(|t| Replay::from_text(&t)) {
+                                Some(rep) => self.start_replay(ctx, rep, v.name.clone(), back),
+                                None => {
+                                    self.sfx(ctx, "error");
+                                    self.toast("ui.replay_missing");
+                                    self.build_view = Some((v, k));
+                                }
+                            }
+                        }
+                        Some(replay::Source::Online(id)) => {
+                            self.sfx(ctx, "confirm");
+                            self.online.fetch_replay(&id);
+                            self.replay_wait = Some((v.name.clone(), back));
+                            self.toast("ui.replay_loading");
+                            self.build_view = Some((v, k));
+                        }
+                        None => self.build_view = Some((v, k)),
+                    }
+                    if self.watch.is_some() {
+                        return State::Playing;
+                    }
+                }
+                crate::buildview::Action::None => self.build_view = Some((v, k)),
+            }
+            self.poll_replay(ctx);
+            if self.watch.is_some() {
+                return State::Playing;
+            }
+            return State::Scores { tab, sel, stage, players };
+        }
+        if tab == scores::WORLD {
+            return self.update_world(ctx, nav, sel, stage, players);
+        }
+        let n = self.score_rows(ctx, tab, stage, players).0.len();
+        // solo, puis coop a 2, 3 ou 4
+        let step_players = |p: usize, d: i32| (p as i32 - 1 + d).rem_euclid(scores::MAX_PLAYERS as i32) as usize + 1;
+        let input = hub::input(nav, ctx.view, scores::TABS.len(), scores::shown_tab(tab), n, &mut sel, false, None);
+        let head = scores::head(tab);
+        match input {
+            hub::Input::Back => {
+                self.sfx(ctx, "confirm");
+                return State::Title { sel: if tab >= scores::DAILY { TITLE_DAILY } else { TITLE_SCORES } };
+            }
+            hub::Input::Moved => self.sfx(ctx, "cursor"),
+            hub::Input::Tab(k) => {
+                if k != scores::shown_tab(tab) {
+                    tab = k;
+                    if sel != hub::TABS_ROW {
+                        sel = 0;
+                    }
+                    self.sfx(ctx, "cursor");
+                }
+            }
+            hub::Input::Left(k) | hub::Input::Right(k) | hub::Input::Pick(k) if tab == scores::MINE && k == scores::AUTO_ROW => {
+                self.profile.auto_publish_off = !self.profile.auto_publish_off;
+                self.profile.save(&ctx.root);
+                self.sfx(ctx, "cursor");
+            }
+            // 1.4.1 : Defi du jour <-> son Historique (premiere ligne)
+            hub::Input::Pick(scores::HISTORY_ROW) | hub::Input::Right(scores::HISTORY_ROW) if tab == scores::DAILY => {
+                tab = scores::HISTORY;
+                sel = scores::HISTORY_ROW;
+                self.sfx(ctx, "confirm");
+            }
+            hub::Input::Pick(scores::HISTORY_ROW) | hub::Input::Left(scores::HISTORY_ROW) if tab == scores::HISTORY => {
+                tab = scores::DAILY;
+                sel = scores::HISTORY_ROW;
+                self.sfx(ctx, "confirm");
+            }
+            hub::Input::Left(k) | hub::Input::Right(k) => {
+                let d = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
+                if scores::has_stage(tab) && k == scores::STAGE_ROW {
+                    stage = (stage as i32 + d).rem_euclid(ns as i32) as usize;
+                } else if scores::has_mode(tab) && k == scores::MODE_ROW {
+                    players = step_players(players, d);
+                } else {
+                    tab = (scores::shown_tab(tab) as i32 + d).rem_euclid(scores::TABS.len() as i32) as usize;
+                    sel = 0;
+                }
+                self.sfx(ctx, "cursor");
+            }
+            hub::Input::Pick(k) if scores::has_stage(tab) && k == scores::STAGE_ROW => {
+                let d = self.score_click_side(ctx, nav, tab, sel, stage, players, k);
+                stage = (stage as i32 + d).rem_euclid(ns as i32) as usize;
+                self.sfx(ctx, "cursor");
+            }
+            hub::Input::Pick(k) if scores::has_mode(tab) && k == scores::MODE_ROW => {
+                let d = self.score_click_side(ctx, nav, tab, sel, stage, players, k);
+                players = step_players(players, d);
+                self.sfx(ctx, "cursor");
+            }
+            // 1.2.1 : une partie (toutes les listes) : sa fenetre ; « Mes parties » : Publier y est propose
+            hub::Input::Pick(k) if k >= head && tab != scores::MEDALS => {
+                if let Some(v) = self.score_view(ctx, tab, stage, players, k) {
+                    self.sfx(ctx, "dialog_open");
+                    self.build_view = Some((v, k));
+                }
+            }
+            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
+        }
+        State::Scores { tab, sel, stage, players }
+    }
+
+    /// 1.4.1 : boss final de chaque stage (image de face, en morceaux), pour les cartes de l'onglet Monde.
+    pub(super) fn world_bosses(&self, atlas: &engine::assets::Atlas) -> Vec<Vec<(engine::assets::AnimId, Vec2)>> {
+        self.stage_ids
+            .iter()
+            .map(|id| {
+                let Some(boss) = self.content.maps.get(id).and_then(|m| m.final_boss.as_ref()) else { return Vec::new() };
+                // Lanmola n'a qu'une tete : son corps sort du sable en arc jusqu'a elle
+                if boss.enemy == "lanmola" {
+                    if let (Some(body), Some(head)) = (atlas.find("lanmola_body", "0"), atlas.find("lanmola", "head")) {
+                        let arc = [(-22.0, 0.0), (-18.0, -9.0), (-12.0, -17.0), (-4.0, -22.0), (5.0, -24.0), (13.0, -21.0)];
+                        let mut parts: Vec<_> = arc.iter().map(|&(x, y)| (body, Vec2::new(x, y))).collect();
+                        parts.push((head, Vec2::new(19.0, -14.0)));
+                        return parts;
+                    }
+                }
+                let k = self.content.enemy_ids.iter().position(|e| *e == boss.enemy);
+                k.and_then(|k| self.vis.enemies.get(k)).map(|v| vec![(v.pick(sim::horde::FACE_DOWN, 0.0, false).0, Vec2::ZERO)]).unwrap_or_default()
+            })
+            .collect()
+    }
+
+    /// 1.4.1 : onglet Monde : grille des stages, ou classement du stage ouvert (podium, places).
+    pub(super) fn update_world(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, mut stage: usize, mut players: usize) -> State {
+        use crate::worldboard::{self as wb, Act};
+        let ns = self.stage_ids.len().max(1);
+        let open = self.world_open.then(|| self.with_scores_view(ctx, scores::WORLD, stage, players, |v| scores::world_places(v).0.len()));
+        let mut top = self.world_top;
+        let act = wb::input(nav, ctx.view, (self.stage_ids.len(), open), scores::WORLD, &mut sel, &mut top);
+        self.world_top = top;
+        let step = |v: usize, d: i32, n: usize| (v as i32 + d).rem_euclid(n as i32) as usize;
+        match act {
+            Act::None => {}
+            Act::Moved => self.sfx(ctx, "cursor"),
+            Act::Tab(k) => {
+                self.sfx(ctx, "cursor");
+                // en revenant sur Monde : la grille
+                self.world_open = false;
+                self.world_top = 0;
+                let sel = if sel == hub::TABS_ROW || nav.click { hub::TABS_ROW } else { 0 };
+                return State::Scores { tab: k, sel, stage, players };
+            }
+            Act::Players(d) => {
+                players = step(players - 1, d, scores::MAX_PLAYERS) + 1;
+                self.world_top = 0;
+                self.sfx(ctx, "cursor");
+            }
+            Act::Open(k) => {
+                stage = k.min(ns - 1);
+                self.world_open = true;
+                self.world_top = 0;
+                sel = wb::FIRST;
+                self.sfx(ctx, "confirm");
+            }
+            Act::Close => {
+                self.world_open = false;
+                // borne par worldboard::input a la derniere page
+                self.world_top = stage / 3;
+                sel = wb::FIRST + stage;
+                self.sfx(ctx, "confirm");
+            }
+            Act::Pick(i) => {
+                let key = self.with_scores_view(ctx, scores::WORLD, stage, players, |v| scores::world_places(v).0.get(i).map(|p| p.key));
+                if let Some(v) = key.and_then(|k| self.score_view(ctx, scores::WORLD, stage, players, scores::head(scores::WORLD) + k)) {
+                    self.sfx(ctx, "dialog_open");
+                    self.build_view = Some((v, sel));
+                }
+            }
+            Act::Exit => {
+                self.world_open = false;
+                self.sfx(ctx, "confirm");
+                return State::Title { sel: TITLE_SCORES };
+            }
+        }
+        State::Scores { tab: scores::WORLD, sel, stage, players }
+    }
+
+    /// Publication d'une de « Mes parties » (deja publiee, envoi en cours : refus).
+    pub(super) fn publish_record(&mut self, ctx: &mut Ctx, stage_id: &str, rec: Option<ScoreRecord>) {
+        let stage_id = stage_id.to_string();
+        {
+            {
+                match rec {
+                    Some(r) if r.published => {
+                        self.sfx(ctx, "error");
+                        self.toast("ui.already_published");
+                    }
+                    Some(_) if self.publishing.is_some() => {
+                        self.sfx(ctx, "error");
+                        self.toast("ui.publishing");
+                    }
+                    // coop : publiee sous les pseudos de l'equipe (ceux de la partie)
+                    Some(r) if !r.team.is_empty() => {
+                        let name = r.team[0].clone();
+                        self.publish(ctx, stage_id.clone(), r, name);
+                    }
+                    // solo : sous le nom du profil
+                    Some(r) => {
+                        let name = self.profile.name.clone();
+                        self.publish(ctx, stage_id.clone(), r, name);
+                    }
+                    None => {}
+                }
+            }
+        }
+    }
+
+    /// Fenetre de la partie de la ligne `k` des Classements.
+    pub(super) fn score_view(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize, k: usize) -> Option<crate::buildview::BuildView> {
+        self.with_scores_view(ctx, tab, stage, players, |v| scores::build_view(v, tab, k))
+    }
+}
