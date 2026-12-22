@@ -31,6 +31,7 @@
     board.lang();
     hall.lang();
     history.lang();
+    archiveTitle();
   });
 
   // Classement mondial (/api/scores du worker), charge quand la section devient visible
@@ -50,15 +51,23 @@
     }
   }
 
+  // 1.5.0 : archive.html (data-archive) : classements d'avant la 1.5.0, figes dans archive.json (make_archive.py)
+  var old = document.getElementById('archive'), oldData = null;
+  function archiveTitle() {
+    var h = old || document.getElementById('archive-link');
+    if (h) h.textContent = (L[sel.value] || L.en).board.archive;
+  }
+
   // 1.2.3 : palmares du defi du jour (/api/daily/medals) ; 1.3.0 : Legendes d'Hyrule (/api/legends, medailles
   // des classements des stages) ; top 10 ici, top 500 sur hall.html (data-all)
   function hallTable(id, url, field, title, about, none, detail) {
     var tb = document.getElementById(id);
     if (!tb) return { lang: function () {} };
     var all = tb.hasAttribute('data-all'), data = null, st = 'idle';
+    if (old) url = 'archive.json';
     function render() {
       var t = (L[sel.value] || L.en).board, b = tb.tBodies[0];
-      document.getElementById(id + '-h').textContent = title(t) + (all ? ' — Top 500' : '');
+      document.getElementById(id + '-h').textContent = title(t) + (all && !old ? ' — Top 500' : '');
       document.getElementById(id + '-h-player').textContent = t.player;
       document.getElementById(id + '-msg').textContent = st === 'loading' ? t.loading : st === 'failed' ? t.failed
         : data && !data[field].length ? t[none] : about ? t[about] : '';
@@ -159,13 +168,13 @@
       ['player', 'char', 'score', 'time', 'kills', 'diff'].forEach(function (k) { $('lb-h-' + k).textContent = t[k]; });
       if (map.value === 'boss_rush') $('lb-h-score').textContent = t.time;
       $('lb-legend').textContent = t.legend;
-      options(map, Object.keys(t.maps).map(function (k) { return [k, t.maps[k]]; }), true);
+      options(map, Object.keys(t.maps).filter(function (k) { return !old || !oldData || oldData.boards[k + '|1']; }).map(function (k) { return [k, t.maps[k]]; }), true);
       var modes = [['1', t.solo]];
       for (var n = 2; n <= 4; n++) modes.push([String(n), t.coop.replace('{n}', n)]);
       options(mode, modes, true);
       body.textContent = '';
       msg.textContent = status === 'loading' ? t.loading : status === 'failed' ? t.failed : '';
-      if (all) $('world').textContent = (L[sel.value] || L.en).ui_scores_h + ' — Top 500';
+      if (all) $('world').textContent = (L[sel.value] || L.en).ui_scores_h + (old ? '' : ' — Top 500');
       var sep = sel.value === 'fr' ? ' : ' : ': ';
       if (dbody) {
       $('dl-h').textContent = t.daily;
@@ -196,6 +205,12 @@
     }
     function load() {
       status = 'loading'; data = null; render();
+      if (old) {
+        (oldData ? Promise.resolve(oldData) : fetch('archive.json').then(function (r) { if (!r.ok) throw r; return r.json(); }))
+          .then(function (d) { oldData = d; data = { scores: d.boards[map.value + '|' + mode.value] || [] }; status = 'done'; render(); })
+          .catch(function () { status = 'failed'; render(); });
+        return;
+      }
       var q = 'map=' + encodeURIComponent(map.value) + '&players=' + mode.value;
       fetch('/api/scores?' + q + (all ? '&top=500' : '')).then(function (r) { if (!r.ok) throw r; return r.json(); })
         .then(function (d) { data = d; status = 'done'; render(); })
@@ -223,4 +238,5 @@
   board.lang();
   hall.lang();
   history.lang();
+  archiveTitle();
 })();
