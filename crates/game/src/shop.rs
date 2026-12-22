@@ -234,7 +234,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 rows.push(Row {
                     icon: atlas.find(&def.sprite, "idle_down"),
                     label: crate::chars::name(lang, &id),
-                    value: if owned { lang.get("ui.owned").to_string() } else { cost.to_string() },
+                    value: if owned { lang.get("ui.owned").to_string() } else { crate::scores::fmt_score(cost) },
                     value_color: Some(if owned {
                         GREEN
                     } else if cost <= p.rupees {

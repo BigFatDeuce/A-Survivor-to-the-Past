@@ -211,6 +211,7 @@ impl Game {
             self.sfx(ctx, "cursor");
             return Some(make(tab, sel));
         }
+        let carp = self.profile.chars_bought.contains(crate::carp::ID);
         match input {
             // recherche en cours : Retour la quitte
             hub::Input::Back if !self.shop_query.is_empty() && !prep => {
@@ -259,6 +260,9 @@ impl Game {
             }
             hub::Input::Pick(k) if k < n => self.shop_act(ctx, tab, full(k), 0),
             _ => {}
+        }
+        if !carp && self.profile.chars_bought.contains(crate::carp::ID) {
+            return Some(State::Carp { t: 0.0, shop: Some(sel) });
         }
         if let Some((tier, before, price)) = self.offering_next.take() {
             self.play_music(ctx, "great_fairys_fountain", 0.4);

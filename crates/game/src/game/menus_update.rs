@@ -275,6 +275,26 @@ impl Game {
                     State::Offering { tier, t: t2, before, price, sel }
                 }
             }
+            State::Carp { t, shop } => {
+                let t2 = t + dt;
+                if t == 0.0 {
+                    ctx.audio.duck_music(0.12, 0.3);
+                }
+                for s in crate::carp::sounds(t, t2) {
+                    self.sfx(ctx, s);
+                }
+                if t < crate::carp::VOICE && t2 >= crate::carp::VOICE {
+                    ctx.audio.play_jingle("magikarp");
+                }
+                if t2 > crate::carp::READY && (nav.confirm || nav.click || nav.back) {
+                    ctx.audio.stop_jingle(0.3);
+                    ctx.audio.duck_music(1.0, 0.6);
+                    self.sfx(ctx, "confirm");
+                    shop.map_or(State::Title { sel: 0 }, |sel| State::Shop { tab: shop::TAB_CHARS, sel })
+                } else {
+                    State::Carp { t: t2, shop }
+                }
+            }
             State::Credits { t, scroll, wait } => self.update_credits(ctx, nav, dt, t, scroll, wait),
             State::Fairy { talk, page, t, ask } => match fairy_tip::update(ctx, &self.lang, talk, &self.fairy_fill(ctx), nav, dt, page, t, ask) {
                 fairy_tip::Step::Stay { page, t, ask } => State::Fairy { talk, page, t, ask },
@@ -293,6 +313,14 @@ impl Game {
                         fairy_tip::Talk::Victory => State::Title { sel: 0 },
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer => State::Title { sel: 0 },
+                        // lu ou passe : Magikarp est a lui (jeu quitte avant : la fee reviendra)
+                        fairy_tip::Talk::News => {
+                            self.profile.take_carp();
+                            let new = self.reveal_secrets();
+                            self.profile.new_chars.extend(new);
+                            self.profile.save(&ctx.root);
+                            State::Carp { t: 0.0, shop: None }
+                        }
                         fairy_tip::Talk::Gift => self.after_talk.take().unwrap_or(State::Title { sel: TITLE_SHOP }),
                         fairy_tip::Talk::Intro | fairy_tip::Talk::Merchant | fairy_tip::Talk::Helper => {
                             self.resume(ctx);
@@ -314,6 +342,11 @@ impl Game {
             self.congrats = false;
             self.sfx(ctx, "fairy");
             self.state = State::Fairy { talk: fairy_tip::Talk::Victory, page: 0, t: 0.0, ask: None };
+        }
+        // sauvegarde d'avant la 1.5.0 : la fee raconte la mise a jour, puis son cadeau (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.carp_due() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.state = State::Fairy { talk: fairy_tip::Talk::News, page: 0, t: 0.0, ask: None };
         }
         // 5e stage gagne : la fee annonce le defi du jour (une fois par profil)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.daily_told && self.daily_open() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {

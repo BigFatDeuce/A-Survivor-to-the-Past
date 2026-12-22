@@ -82,6 +82,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Arwing, 16 directions (blue and orange) | Arwing and its colors (1.3.3; doubled by `research/tools/gen_nintendo_v133.py`) | not stated |
 | Mr. Game & Watch (black silhouette sheet) | Mr. Game & Watch (1.3.3; reduced to 65 % by `research/tools/gen_nintendo_v133.py`) | Tanman |
 | Luxo Jr. (Pixar, frames supplied by the game's author) | Luxo Jr. (north run animated and frames fixed by `research/tools/gen_luxo.py`) | not stated |
+| Magikarp (Pokémon Mystery Dungeon: Rescue Team, sheet and voice clip supplied by the game's author) | Magikarp, its portrait and its unlock scene (1.5.0; arranged by `research/tools/gen_magikarp.py`) | not stated |
 | Skull Kid (A Link to the Past-style) | Skull Kid | Bad Ass Bill |
 | Ganondorf (Wind Waker costume, Minish Cap-style) | Ganondorf | bucketboy (edited from his *King of Hyrule* rip) |
 | Boo Buddy (A Link to the Past-style) | Boo, the rupee thief | JulioTanaka |

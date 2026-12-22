@@ -403,11 +403,15 @@ impl Game {
                     "roamer" => fairy_tip::Talk::Roamer,
                     "helper" => fairy_tip::Talk::Helper,
                     "gift" => fairy_tip::Talk::Gift,
+                    "news" => fairy_tip::Talk::News,
                     _ => fairy_tip::Talk::Shop,
                 };
                 let page = page.parse::<usize>().unwrap_or(1).clamp(1, talk.pages()) - 1;
                 State::Fairy { talk, page, t: 30.0, ask: None }
             }
+            // Magikarp offert ou achete (captures)
+            Some("carp") => State::Carp { t: 0.0, shop: None },
+            Some("carp_shop") => State::Carp { t: 0.0, shop: Some(0) },
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
             // scene de l'offrande d'un cadre dore, palier 1 a 5 (captures)
             Some(m) if m.starts_with("offering") => {

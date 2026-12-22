@@ -29,6 +29,8 @@ pub enum Talk {
     Helper,
     /// 1.5.0 : la Grande Fee offre `GIFT` rubis apres le premier combat (sur l'ecran de fin).
     Gift,
+    /// 1.5.0 : joueurs d'avant : ce que change la mise a jour, puis Magikarp en cadeau (`carp`).
+    News,
 }
 
 /// 1.5.0 : rubis offerts a la premiere defaite ou victoire d'un nouveau joueur sur le premier stage.
@@ -47,6 +49,7 @@ impl Talk {
             Talk::Roamer => 2,
             Talk::Helper => 1,
             Talk::Gift => 3,
+            Talk::News => 6,
         }
     }
     fn prefix(self) -> &'static str {
@@ -60,6 +63,7 @@ impl Talk {
             Talk::Roamer => "roamer",
             Talk::Helper => "helper",
             Talk::Gift => "gift",
+            Talk::News => "news",
         }
     }
 }

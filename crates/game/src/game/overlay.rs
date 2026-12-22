@@ -269,7 +269,7 @@ impl Game {
                 let at = self.to_ui(*pos - Vec2::new(0.0, 16.0), cam, ctx.view);
                 ending::draw_death(list, ctx, lang, &self.vis.white, at, *t);
             }
-            State::Credits { .. } | State::Offering { .. } => {}
+            State::Credits { .. } | State::Offering { .. } | State::Carp { .. } => {}
             State::Arrival { t } => {
                 let cam = self.cam.unwrap_or(self.world.player.pos);
                 let at = self.to_ui(self.world.player.pos, cam, ctx.view);
@@ -484,6 +484,12 @@ impl Game {
             let title = self.meta.titles.get(tier as usize + 2).map(|x| self.lang.get(&format!("title.{}", x.id)).to_string()).unwrap_or_default();
             let name = shop::titled_name(tier + 3, &self.profile.name);
             offering::draw(list, ctx, &self.lang, &self.vis.white, &name, &title, tier, t, before, price);
+            return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
+        }
+        if let State::Carp { t, shop } = self.state {
+            let price = chars::for_sale(&self.content, true).into_iter().find(|c| c.0 == crate::carp::ID).map_or(0, |c| c.1);
+            let stats = self.content.characters.get(crate::carp::ID).map(|d| chars::stats_line(&self.lang, d)).unwrap_or_default();
+            crate::carp::draw(list, ctx, &self.lang, &self.vis.white, t, shop.is_none(), price, &stats);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
         if let (State::Credits { t, scroll, wait }, Some((c, roster))) = (&self.state, &self.credits) {

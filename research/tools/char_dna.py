@@ -74,6 +74,7 @@ DNA = {
     "link_ooa": ("fire_rod", "ARE DUR", "PSP"),
     "link_oot": ("sword", "MIG HP", "MOV"),
     "luxo": ("lantern", "ARE MOV", "MIG"),
+    "magikarp": ("roc_feather", "LCK MAG", "MOV MIG"),
     "mario": ("roc_feather", "DCD LCK", "ARM"),
     "might_guy": ("din_fire", "MIG MOV", "LCK"),
     "naruto": ("bees", "CD REG", "MIG"),

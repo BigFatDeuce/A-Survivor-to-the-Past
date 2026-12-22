@@ -312,8 +312,8 @@ pub fn hint(lang: &Lang, def: &CharacterDef) -> String {
         Some(UnlockDef::AllOthers) => lang.get("ui.unlock_all_others").to_string(),
         // jamais annonce
         Some(UnlockDef::AllTrophies) => String::new(),
-        Some(UnlockDef::Shop(n)) if def.after_ending => lang.get("ui.unlock_shop_ending").replace("{n}", &crate::hud::hl(&n.to_string())),
-        Some(UnlockDef::Shop(n)) => lang.get("ui.unlock_shop").replace("{n}", &crate::hud::hl(&n.to_string())),
+        Some(UnlockDef::Shop(n)) if def.after_ending => lang.get("ui.unlock_shop_ending").replace("{n}", &crate::hud::hl(&crate::scores::fmt_score(*n))),
+        Some(UnlockDef::Shop(n)) => lang.get("ui.unlock_shop").replace("{n}", &crate::hud::hl(&crate::scores::fmt_score(*n))),
     }
 }
 

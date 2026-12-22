@@ -37,8 +37,8 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let won = p.stages.values().filter(|r| r.wins > 0).count() as u64;
     let seen = |id: &str| p.bestiary.get(id).copied().unwrap_or(0) > 0;
     let bosses: Vec<&String> = content.enemy_ids.iter().zip(&content.enemies).filter(|(_, e)| e.boss && e.bestiary).map(|(id, _)| id).collect();
-    // sans les personnages secrets : ils viennent apres tous les trophees
-    let open: Vec<&sim::defs::CharacterDef> = content.characters.values().filter(|d| d.unlock != Some(sim::defs::UnlockDef::AllTrophies)).collect();
+    // sans les personnages secrets (ils viennent apres tous les trophees) ni Magikarp (un million de rubis pour rire)
+    let open: Vec<&sim::defs::CharacterDef> = content.characters.values().filter(|d| d.unlock != Some(sim::defs::UnlockDef::AllTrophies) && d.id != crate::carp::ID).collect();
     let chars = open.iter().filter(|d| crate::chars::unlocked(content, d, p)).count() as u64;
     let fusions = content.weapons.iter().filter(|w| w.evolved).count() as u64;
     let bestiary = crate::records::bestiary_order(content, p).len() as u64;

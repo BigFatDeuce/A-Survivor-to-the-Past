@@ -182,6 +182,8 @@ enum State {
     /// 1.1.5 : offrande a la Grande Fee pour un cadre dore (`tier` 1 a 5) ; `before` : rubis rouges avant
     /// l'achat, `price` : son prix ; `sel` : ligne de la boutique au retour.
     Offering { tier: u32, t: f32, before: u64, price: u64, sel: usize },
+    /// 1.5.0 : Magikarp debloque (`carp`) ; `shop` : achete, ligne de la boutique au retour (None : offert, retour au titre).
+    Carp { t: f32, shop: Option<usize> },
     /// 1.3.0 : roulette du Sceau du hasard avant une partie (`chance_roll`) ; `t` : temps depuis le debut du
     /// tour en cours, `sel` : bouton (chance_roll::PLAY, SPIN, BACK).
     Chance { t: f32, sel: usize },
@@ -291,7 +293,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News, .. }
         )
     }
 }
@@ -923,7 +925,8 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
         }
     }
     for (id, d) in &c.characters {
-        if matches!(d.unlock, Some(sim::defs::UnlockDef::Shop(_))) {
+        // sauf Magikarp : sa scene se joue au cadeau ou a l'achat
+        if matches!(d.unlock, Some(sim::defs::UnlockDef::Shop(_))) && id != crate::carp::ID {
             p.chars_bought.insert(id.clone());
         }
     }

@@ -396,11 +396,13 @@ impl Game {
                 // page suivante : tous les personnages d'un coup (bien plus qu'une page)
                 let all: Vec<menus::Unlock> = chars::roster(&c).into_iter().map(menus::Unlock::Char).collect();
                 screens.push(("deblocages_pages".into(), State::Unlocks { items: all, t: 20.0, next: menus::AfterUnlock::Victory }));
-                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift)] {
+                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_mise_a_jour", fairy_tip::Talk::News)] {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }
                 }
+                screens.push(("magikarp_offert".into(), State::Carp { t: 10.1, shop: None }));
+                screens.push(("magikarp_achete".into(), State::Carp { t: 10.1, shop: Some(0) }));
                 screens.push(("fin_ganon".into(), State::GanonDeath { t: 5.0, pos: Vec2::ZERO }));
                 screens.push(("fee_passer".into(), State::Fairy { talk: fairy_tip::Talk::Shop, page: 2, t: 30.0, ask: Some(1) }));
                 // choix entre deux armes qui partagent un objet partenaire (arc et lance-pierre : carquois)

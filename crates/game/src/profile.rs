@@ -297,6 +297,12 @@ pub struct Profile {
     /// 1.5.0 : cadeau de la Grande Fee au nouveau joueur deja recu (`fairy_tip::GIFT`).
     #[serde(default)]
     pub gift: bool,
+    /// 1.5.0 : format du profil a sa creation ; 0 : cree avant la 1.5.0.
+    #[serde(default)]
+    pub born: u32,
+    /// 1.5.0 : la fee a presente la mise a jour et offert Magikarp (joueurs d'avant la 1.5.0, `carp_due`).
+    #[serde(default)]
+    pub carp_given: bool,
     /// 1.0 : sauvegarde en ligne liee (worker/save.js) ; absente du code d'export.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<CloudLink>,
@@ -469,7 +475,18 @@ impl Profile {
     }
 
     pub fn new() -> Profile {
-        Profile { version: VERSION, difficulty: d_difficulty(), ..Default::default() }
+        Profile { version: VERSION, born: VERSION, difficulty: d_difficulty(), ..Default::default() }
+    }
+
+    /// Joueur d'avant la 1.5.0 qui n'a pas encore vu le message de la fee ni recu Magikarp.
+    pub fn carp_due(&self) -> bool {
+        self.born == 0 && !self.carp_given && self.totals.runs > 0
+    }
+
+    pub fn take_carp(&mut self) {
+        self.carp_given = true;
+        self.chars_bought.insert(crate::carp::ID.to_string());
+        self.new_chars.insert(crate::carp::ID.to_string());
     }
 
     /// Ajoute une partie aux meilleurs scores du stage (coop : a ceux de son nombre de joueurs) ; renvoie
@@ -620,6 +637,8 @@ impl Profile {
         self.keg_told |= o.keg_told;
         self.merchant_told |= o.merchant_told;
         self.gift |= o.gift;
+        self.born = self.born.min(o.born);
+        self.carp_given |= o.carp_given;
         // renomme sur l'autre appareil : son nom l'emporte ; `named_online` reste celui d'ici, si bien que
         // le nom repart au serveur depuis cet appareil (ses parties jouees sous l'ancien nom le rejoignent)
         if o.named_at > self.named_at && o.name != self.name {

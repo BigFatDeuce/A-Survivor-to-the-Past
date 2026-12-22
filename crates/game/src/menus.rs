@@ -1300,13 +1300,13 @@ pub const EVO_DONE: f32 = 3.2;
 const FUSION_PINK: Color = rgb(255, 130, 240);
 
 /// Point de couleur additif (etincelles, trainees).
-fn spark(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, size: f32, c: Color) {
+pub(crate) fn spark(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, size: f32, c: Color) {
     list.rect(white, (p - Vec2::splat(size * 0.5)).round(), Vec2::splat(size), c);
 }
 
 /// Rayons de lumiere tournants autour d'un point.
 #[allow(clippy::too_many_arguments)]
-fn rays(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, len: f32, n: usize, rot: f32, a: f32, c1: Color, c2: Color) {
+pub(crate) fn rays(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, len: f32, n: usize, rot: f32, a: f32, c1: Color, c2: Color) {
     list.set(Space::Ui, Blend::Add);
     for r in 0..n {
         let ang = r as f32 / n as f32 * std::f32::consts::TAU + rot;

@@ -14,14 +14,14 @@ impl Game {
                         *line = lang.get("ui.jukebox_confirm").replace("{n}", &t.cost.to_string());
                     }
                 }
-                let corner = Some((self.vis.icon_rupees, self.profile.rupees.to_string()));
+                let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
                 (lang.get("ui.shop"), &shop::TABS[shop::SHOP], tab - shop::SHOP.start, sel, r, d, corner)
             }
             State::Prep { tab, sel } => {
                 let book = self.prep_book();
                 let tab = if book.contains(&tab) { tab } else { book.start };
                 let (r, d) = shop::rows(&self.meta, &self.content, &self.profile, lang, &ctx.atlas, tab);
-                let corner = Some((self.vis.icon_rupees, self.profile.rupees.to_string()));
+                let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
                 (lang.get("ui.prep"), &shop::TABS[book.clone()], tab - book.start, sel, r, d, corner)
             }
             State::Records { tab, sel, armed } => {

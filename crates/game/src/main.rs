@@ -31,6 +31,7 @@ mod balance;
 mod bossvis;
 mod buildview;
 mod card;
+mod carp;
 mod cave;
 mod chance_roll;
 mod changelog;
