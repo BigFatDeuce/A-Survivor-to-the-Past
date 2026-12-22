@@ -67,17 +67,21 @@ impl Game {
         };
         let tabs: Vec<String> = tabs.iter().map(|k| lang.get(k).to_string()).collect();
         let go = matches!(self.state, State::Prep { .. }).then(|| self.prep_go());
+        let luck_detail = shop::luck_detail(&self.meta, &self.profile, lang);
         let detail = if self.hub_toast.1 > 0.0 {
             self.hub_toast.0.as_str()
         } else if let (hub::GO_ROW, Some(g)) = (sel, &go) {
             g.2.as_str()
+        } else if let (hub::LUCK_ROW, State::Prep { .. }) = (sel, &self.state) {
+            luck_detail.as_str()
         } else if let (hub::TABS_ROW, State::Scores { tab, .. }) = (sel, &self.state) {
             scores::TAB_ABOUT.get(*tab).map_or("", |k| lang.get(k))
         } else {
             details.get(sel).map(|s| s.as_str()).unwrap_or("")
         };
         let max = self.meta.is_max(&self.profile);
-        let go_btn = go.as_ref().map(|g| (g.0.as_str(), g.1.as_str(), max));
+        let luck = (lang.get("seal.luck.name"), self.meta.luck_on(&self.profile).is_some());
+        let go_btn = go.as_ref().map(|g| hub::Go { label: &g.0, value: &g.1, max, luck });
         let title = if matches!(self.state, State::Shop { .. }) && !self.shop_query.is_empty() {
             format!("{title} : {}", self.shop_query)
         } else {

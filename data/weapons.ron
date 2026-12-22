@@ -308,7 +308,7 @@
         kind: Jump, icon: "icon_roc_feather", sfx: "roc_feather",
         // duration = duree du saut (invincible) ; range = distance d'un ennemi qui declenche le saut ;
         // area = rayon de l'onde de choc a l'atterrissage
-        base: (damage: 37.0, cooldown: 2.94, area: 48.0, duration: 0.45, knockback: 220.0),
+        base: (damage: 37.0, cooldown: 2.94, area: 48.0, duration: 0.315, knockback: 220.0),
         range: 70.0,
         status: Some(Stun(time: 0.6)),
         levels: [
@@ -320,7 +320,7 @@
     ),
     "roc_cape": (
         kind: Jump, icon: "icon_roc_cape", sfx: "roc_feather", evolved: true, boss: 1.1,
-        base: (damage: 49.0, cooldown: 2.30, area: 82.0, duration: 0.55, knockback: 320.0,
+        base: (damage: 44.0, cooldown: 2.30, area: 82.0, duration: 0.385, knockback: 320.0,
                crit_chance: 0.1, crit_mult: 2.0),
         range: 90.0,
         status: Some(Stun(time: 1.2)),

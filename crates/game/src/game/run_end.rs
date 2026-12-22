@@ -51,6 +51,7 @@ impl Game {
                 && same(m.spawn_rate, want.spawn_rate)
                 && same(m.spawn_ramp, want.spawn_ramp)
                 && same(m.xp_rate, want.xp_rate)
+                && m.slots_off == want.slots_off
                 && (!rep.rules_141 || same(m.boss_tempo, want.boss_tempo))
         });
         // 1.4.5 : partie qu'un joueur a pu faire : ni essai (--god, --give), ni progression ou choix ecrits a la main
@@ -170,7 +171,7 @@ impl Game {
             chars::wanted_won(&self.content, p, &self.opts.character);
         }
         // Sceau du hasard : nouveau tirage apres 3 min jouees avec lui (abandon compris), jamais avant
-        if self.daily.is_none() && w.time >= crate::meta::CHANCE_RUN_TIME && self.meta.seals.iter().any(|s| !s.good.is_empty() && p.seals.contains(&s.id)) {
+        if self.daily.is_none() && w.time >= crate::meta::CHANCE_RUN_TIME && self.meta.luck_on(p).is_some() {
             p.chance_seed = p.chance_seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(w.time.to_bits() as u64 ^ p.totals.kills);
             p.chance_spins = 0;
         }

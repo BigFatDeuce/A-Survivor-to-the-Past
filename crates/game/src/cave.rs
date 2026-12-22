@@ -373,7 +373,7 @@ mod tests {
             let i = (0..w.horde.len()).find(|&i| w.horde.kind[i] == kind).expect("Chain Chomp sorti");
             let mobs: Vec<f32> = w.map.waves.iter().filter_map(|v| w.content.enemy_index(&v.enemy)).map(|k| w.content.enemies[k as usize].hp).collect();
             let grow = 1.0 + w.time / 60.0 * w.content.rules.hp_growth;
-            let bomb = 3.0 * mobs.iter().sum::<f32>() / mobs.len() as f32 * w.map.power * grow;
+            let bomb = 3.0 * mobs.iter().sum::<f32>() / mobs.len() as f32 * w.map.enemy_hp * grow;
             assert!((w.horde.max_hp[i] / (2.0 * bomb) - 1.0).abs() < 0.05, "vie {} pour {}", w.horde.max_hp[i], 2.0 * bomb);
             // un voisin costaud perd 250 points de vie
             let at = w.horde.pos[i];

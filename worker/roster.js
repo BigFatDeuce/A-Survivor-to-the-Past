@@ -33,6 +33,7 @@ export const ROSTER = [
   "link_ooa",
   "link_oot",
   "luxo",
+  "magikarp",
   "mario",
   "might_guy",
   "naruto",

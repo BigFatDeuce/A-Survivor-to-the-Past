@@ -240,7 +240,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, v: &V
     frame_rect(list, white, pp, ps, GOLD);
     list.probe_panel(pp, ps, "roulette");
     // titre : icone du sceau et nom
-    let title = l.get("seal.seal_chance.name");
+    let title = l.get("seal.luck.name");
     let tw = main.measure(title) as f32 * 2.0;
     let cx = pp.x + ps.x * 0.5;
     if let Some(i) = v.icon {
@@ -249,7 +249,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, v: &V
         let at = Vec2::new(cx - tw * 0.5 - 16.0, pp.y + 22.0) + Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * k;
         list.frame(f, at.round(), &Params::default().scale(Vec2::splat(k)));
     }
-    text(list, main, title, Vec2::new(cx + 8.0, mid_y(main, pp.y + 10.0, 24.0, 2.0)), 2.0, GOLD, Align::Center);
+    text(list, main, title, Vec2::new(cx + if v.icon.is_some() { 8.0 } else { 0.0 }, mid_y(main, pp.y + 10.0, 24.0, 2.0)), 2.0, GOLD, Align::Center);
     let ask = if ready(spin, v.t) { l.get("ui.chance_ask") } else { l.get("ui.chance_spinning") };
     text(list, main, ask, Vec2::new(cx, mid_y(main, pp.y + 40.0, 14.0, 1.0)), 1.0, WHITE, Align::Center);
     // rouleaux
@@ -399,7 +399,7 @@ mod tests {
     fn reroll_never_repeats() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let meta = crate::meta::Meta::load(&root);
-        let s = meta.seals.iter().find(|s| s.id == "seal_chance").expect("seal_chance");
+        let s = meta.luck.as_ref().expect("chance");
         let mut seed = 7;
         let mut seen = vec![crate::meta::chance_draw(s, seed).unwrap()];
         // tant qu'il reste des avantages et des defauts jamais sortis : tous nouveaux

@@ -14,8 +14,9 @@
     tint: Some((0.4, 0.6, 1.0, 0.08)),
     max_enemies: 4000,
     duration: 570.0,
-    // difficulte du stage : vie et degats des ennemis ordinaires
+    // degats des ennemis ordinaires (`power` : moitie de l'ecart a 1), et leur vie (1.5.0 : croissante de stage en stage)
     power: 1.92,
+    enemy_hp: 2.25,
     waves: [
         (enemy: "pengator", from: 60.0, to: 900.0, rate: (0.2, 2.2), cap: 150),
         (enemy: "popo", from: 0.0, to: 900.0, rate: (0.9, 5.0), cap: 400),

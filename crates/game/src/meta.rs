@@ -103,6 +103,8 @@ fn one() -> f32 {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Seal {
     pub id: String,
+    /// Vide : « Tentez votre chance », une case a cocher.
+    #[serde(default)]
     pub icon: String,
     #[serde(default = "one")]
     pub enemy_hp: f32,
@@ -117,23 +119,26 @@ pub struct Seal {
     /// 1.5.0 : experience (Sceau de la horde : plus d'ennemis, moins par ennemi).
     #[serde(default = "one")]
     pub xp: f32,
+    /// 1.5.0 : armes et objets en moins (Sceau de la negativite).
+    #[serde(default)]
+    pub slots: u32,
     /// Rubis en banque en plus (+0.25 = +25 %).
     pub bonus: f32,
     /// Score en plus (+0.5 = +50 %).
     pub score: f32,
-    /// Sceau du hasard (1.1.1) : avantages et defauts possibles, un de chaque tire par `chance_draw`.
+    /// « Tentez votre chance » (`Meta::luck`) : avantages et defauts possibles, un de chaque tire par `chance_draw`.
     #[serde(default)]
     pub good: Vec<(Stat, f32)>,
     #[serde(default)]
     pub bad: Vec<(Stat, f32)>,
 }
 
-/// Duree de jeu avec le Sceau du hasard avant un nouveau tirage (secondes).
+/// Duree de jeu avec « Tentez votre chance » avant un nouveau tirage (secondes).
 pub const CHANCE_RUN_TIME: f32 = 90.0;
 /// Duree minimale d'une partie du Defi du jour envoyee au serveur (secondes, = MIN_TIME de worker/daily.js).
 pub const DAILY_RUN_TIME: f32 = 180.0;
 
-/// Tirage du Sceau du hasard pour cette graine du profil : un avantage, puis un defaut sur une autre stat.
+/// Tirage de « Tentez votre chance » pour cette graine du profil : un avantage, puis un defaut sur une autre stat.
 pub fn chance_draw(s: &Seal, seed: u64) -> Option<[(Stat, f32); 2]> {
     let mut r = sim::rng::Rng::new(seed);
     let good = *s.good.get(r.below(s.good.len() as u32) as usize)?;
@@ -180,6 +185,9 @@ pub struct Meta {
     pub max_relics: usize,
     pub relics: Vec<Relic>,
     pub seals: Vec<Seal>,
+    /// 1.5.0 : « Tentez votre chance » (Sceau du hasard avant) : a cocher a gauche de « Partir ! ». Range dans
+    /// `Profile::seals` comme un Sceau, mais n'en est pas un : ni score, ni rubis, pas compte.
+    pub luck: Option<Seal>,
     #[serde(default)]
     pub wardrobe: Vec<WardrobeItem>,
     #[serde(default)]
@@ -245,7 +253,17 @@ impl Meta {
 
     /// 1.3.3 : la plus dure des difficultes et tous les Sceaux : le maximum (effet sur « Partir ! »).
     pub fn is_max(&self, profile: &Profile) -> bool {
-        profile.difficulty + 1 >= self.difficulties.len() && self.seals.iter().all(|s| profile.seals.contains(&s.id))
+        profile.difficulty + 1 >= self.difficulties.len() && self.all_seals(profile)
+    }
+
+    /// Tous les Sceaux choisis (1.5.0 : la pluie des Preparatifs double).
+    pub fn all_seals(&self, profile: &Profile) -> bool {
+        self.seals.iter().all(|s| profile.seals.contains(&s.id))
+    }
+
+    /// « Tentez votre chance » s'il est coche.
+    pub fn luck_on(&self, profile: &Profile) -> Option<&Seal> {
+        self.luck.as_ref().filter(|l| profile.seals.contains(&l.id))
     }
 
     pub fn difficulty(&self, profile: &Profile) -> Option<&Difficulty> {
@@ -328,7 +346,10 @@ impl Meta {
             m.spawn_rate *= s.spawn_rate;
             m.heal *= s.heal;
             m.xp_rate *= s.xp;
-            m.stats.extend(chance_draw(s, profile.chance_seed).into_iter().flatten());
+            m.slots_off += s.slots;
+        }
+        if let Some(l) = self.luck_on(profile) {
+            m.stats.extend(chance_draw(l, profile.chance_seed).into_iter().flatten());
         }
         m
     }
@@ -337,7 +358,6 @@ impl Meta {
     /// benedictions, avec les reliques `relics` ; None (coop : reliques inconnues) : les six meilleures par stat.
     /// Les ennemis se comparent a part (`Game::verify_report`).
     pub fn mods_possible(&self, m: &RunMods, seals: &std::collections::BTreeSet<String>, relics: Option<&[String]>) -> bool {
-        let chance = |s: &&Seal| !s.good.is_empty();
         let mut best = Profile {
             shop: self.shop.iter().map(|i| (i.id.clone(), i.max)).collect(),
             blessings: self.blessings.iter().map(|b| b.id.clone()).collect(),
@@ -346,7 +366,7 @@ impl Meta {
         if let Some(r) = relics {
             best.equipped = r.to_vec();
             best.relics = r.iter().cloned().collect();
-            best.seals = seals.iter().filter(|id| !self.seals.iter().any(|s| s.id == **id && !s.good.is_empty())).cloned().collect();
+            best.seals = seals.iter().filter(|id| self.luck.as_ref().is_none_or(|l| l.id != **id)).cloned().collect();
         }
         let top = self.run_mods(&best);
         let sum = |v: &[(Stat, f32)], s: Stat| v.iter().filter(|x| x.0 == s).map(|x| x.1).sum::<f32>();
@@ -354,8 +374,8 @@ impl Meta {
         let sign = |s: Stat| if stat_good(s, 1.0) { 1.0 } else { -1.0 };
         let stats_ok = m.stats.iter().all(|&(s, v)| {
             let mut cap = sum(&top.stats, s) * sign(s);
-            // en coop chacun apporte ses Sceaux
-            if let Some(c) = self.seals.iter().filter(chance).find(|c| relics.is_none() || seals.contains(&c.id)) {
+            // en coop chacun coche ou non « Tentez votre chance »
+            if let Some(c) = self.luck.as_ref().filter(|c| relics.is_none() || seals.contains(&c.id)) {
                 cap += c.good.iter().filter(|g| g.0 == s).map(|g| g.1 * sign(s)).fold(0.0, f32::max);
             }
             if relics.is_none() {
@@ -375,19 +395,25 @@ impl Meta {
             && m.skips <= top.skips + extra(|r| r.skips)
     }
 
-    /// Multiplicateur des rubis mis en banque (difficulte, Sceaux, Avarice), et poids de vie des ennemis
-    /// (les rubis viennent des ennemis tues : voir `kill_weight`).
+    /// Multiplicateur des rubis mis en banque (difficulte, Sceaux, Avarice).
     pub fn bank_mult(&self, profile: &Profile) -> f32 {
-        let d = self.difficulty(profile).map(|d| d.rupees).unwrap_or(1.0);
-        let seals: f32 = self.seals.iter().filter(|s| profile.seals.contains(&s.id)).map(|s| s.bonus).sum();
-        let greed: f32 = self.shop.iter().filter(|i| i.stat.is_none() && i.perk.is_none()).map(|i| i.per_level * profile.shop_level(&i.id) as f32).sum();
-        d * (1.0 + seals) * (1.0 + greed) * self.kill_weight(profile)
+        self.rupee_mult(profile) * (1.0 + self.greed(profile))
     }
 
-    /// Poids d'un ennemi tue : sa vie par rapport au Normal (difficulte, Sceau de la Force). Quand les
+    /// 1.5.0 : part de la difficulte et des Sceaux, montree dans les Preparatifs (x20 au maximum).
+    pub fn rupee_mult(&self, profile: &Profile) -> f32 {
+        let d = self.difficulty(profile).map(|d| d.rupees).unwrap_or(1.0);
+        d * (1.0 + self.seals.iter().filter(|s| profile.seals.contains(&s.id)).map(|s| s.bonus).sum::<f32>())
+    }
+
+    /// Medaille des rubis de Kakariko (0.5 : +50 % de rubis en banque).
+    pub fn greed(&self, profile: &Profile) -> f32 {
+        self.shop.iter().filter(|i| i.stat.is_none() && i.perk.is_none()).map(|i| i.per_level * profile.shop_level(&i.id) as f32).sum()
+    }
+
+    /// Poids d'un ennemi tue dans le score : sa vie par rapport au Normal (difficulte, Sceau de la Force). Quand les
     /// degats du joueur limitent le nombre d'ennemis tues, ce nombre est divise par la vie des ennemis ;
-    /// le poids l'annule : le gain suit alors exactement le multiplicateur (Facile ne paie jamais plus que
-    /// Normal, un Sceau paie toujours plus).
+    /// le poids l'annule : les points suivent alors exactement le multiplicateur.
     pub fn kill_weight(&self, profile: &Profile) -> f32 {
         let d = self.difficulty(profile).map(|d| d.enemy_hp).unwrap_or(1.0);
         d * self.seals.iter().filter(|s| profile.seals.contains(&s.id)).map(|s| s.enemy_hp).product::<f32>()
@@ -594,7 +620,7 @@ mod tests {
             shop: meta.shop.iter().map(|i| (i.id.clone(), i.max)).collect(),
             blessings: meta.blessings.iter().map(|b| b.id.clone()).collect(),
             relics: meta.relics.iter().map(|r| r.id.clone()).collect(),
-            seals: meta.seals.iter().map(|s| s.id.clone()).collect(),
+            seals: meta.seals.iter().chain(&meta.luck).map(|s| s.id.clone()).collect(),
             ..Default::default()
         };
         let mut rng = sim::rng::Rng::new(5);
@@ -632,7 +658,7 @@ mod tests {
     fn chance_draws_are_random() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let meta = Meta::load(&root);
-        let s = meta.seals.iter().find(|s| !s.good.is_empty()).expect("sceau du hasard");
+        let s = meta.luck.as_ref().expect("chance");
         let a = crate::profile::Profile::fresh(0, "a", 0);
         std::thread::sleep(std::time::Duration::from_millis(2));
         let b = crate::profile::Profile::fresh(1, "b", 0);
@@ -668,9 +694,9 @@ mod tests {
         let msg = "relancer research/tools/make_site.py puis deployer le Worker";
         assert_eq!(nums("DIFF_MULTS"), meta.difficulties.iter().map(|d| d.score).collect::<Vec<_>>(), "{msg}");
         assert_eq!(nums("DIFF_HP"), meta.difficulties.iter().map(|d| d.enemy_hp).collect::<Vec<_>>(), "{msg}");
-        assert_eq!(var("SEAL_IDS"), meta.seals.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(","), "{msg}");
-        assert_eq!(nums("SEAL_BONUSES"), meta.seals.iter().map(|s| s.score).collect::<Vec<_>>(), "{msg}");
-        assert_eq!(nums("SEAL_HP"), meta.seals.iter().map(|s| s.enemy_hp).collect::<Vec<_>>(), "{msg}");
+        assert_eq!(var("SEAL_IDS"), meta.seals.iter().chain(&meta.luck).map(|s| s.id.as_str()).collect::<Vec<_>>().join(","), "{msg}");
+        assert_eq!(nums("SEAL_BONUSES"), meta.seals.iter().chain(&meta.luck).map(|s| s.score).collect::<Vec<_>>(), "{msg}");
+        assert_eq!(nums("SEAL_HP"), meta.seals.iter().chain(&meta.luck).map(|s| s.enemy_hp).collect::<Vec<_>>(), "{msg}");
         let best = meta.difficulties.iter().map(|d| d.score).fold(0.0, f32::max);
         let max = best * (1.0 + meta.seals.iter().map(|s| s.score).sum::<f32>());
         assert!((nums("MAX_MULT")[0] - max).abs() < 1e-3, "{msg}");
@@ -765,17 +791,27 @@ mod tests {
         }
         p.blessings.retain(|b| b == "fairy");
         // Sceau du hasard : un avantage et un defaut sur deux stats differentes, sans score
-        let chance = meta.seals.iter().find(|s| s.id == "seal_chance").expect("seal_chance");
-        assert_eq!(chance.score, 0.0);
+        let chance = meta.luck.as_ref().expect("chance");
+        assert!(chance.good.iter().chain(&chance.bad).all(|x| x.0 != Stat::Amount), "pas de projectile au hasard");
         for seed in 0..200 {
             let [g, b] = chance_draw(chance, seed).expect("tirage");
             assert!(g.0 != b.0 && chance.good.contains(&g) && chance.bad.contains(&b));
         }
         let mut q = p.clone();
-        q.seals.insert("seal_chance".into());
+        q.seals.insert("luck".into());
         q.chance_seed = 7;
         assert_eq!(meta.run_mods(&q).stats.len(), m.stats.len() + 2);
-        assert_eq!(meta.score_mult(&q), meta.score_mult(&p));
+        assert_eq!((meta.score_mult(&q), meta.bank_mult(&q), meta.seal_count(&q)), (meta.score_mult(&p), meta.bank_mult(&p), 1));
+        // Heros et les six Sceaux : score x10, rubis x20 ; chaque Sceau ajoute un nombre entier ; 5 armes, 5 objets
+        let mut all = Profile { difficulty: 3, ..Profile::new() };
+        assert_eq!((meta.score_mult(&all), meta.rupee_mult(&all)), (4.0, 4.0));
+        for s in &meta.seals {
+            all.seals.insert(s.id.clone());
+            assert_eq!((meta.score_mult(&all).fract(), meta.rupee_mult(&all).fract()), (0.0, 0.0), "{}", s.id);
+        }
+        assert_eq!((meta.score_mult(&all), meta.rupee_mult(&all), meta.bank_mult(&all)), (10.0, 20.0, 20.0));
+        assert_eq!(meta.run_mods(&all).slots_off, 1);
+        assert!(meta.is_max(&all));
         assert!(m.stats.iter().any(|&(s, v)| s == Stat::MaxHp && v == 20.0));
         assert!((m.enemy_hp - 2.6).abs() < 1e-4);
         assert!(meta.bank_mult(&p) > 2.0);

@@ -561,7 +561,7 @@ mod tests {
         let pos = w.thief_pos().expect("voleur apparu");
         let i = w.horde.pos.iter().position(|&p| p == pos).unwrap();
         let mobs: Vec<f32> = w.map.waves.iter().filter_map(|v| w.content.enemy_index(&v.enemy)).map(|k| w.content.enemies[k as usize].hp).collect();
-        let want = 3.0 * mobs.iter().sum::<f32>() / mobs.len() as f32 * w.map.power;
+        let want = 3.0 * mobs.iter().sum::<f32>() / mobs.len() as f32 * w.map.enemy_hp;
         assert!((w.horde.max_hp[i] / want - 1.0).abs() < 0.05, "vie du voleur {} pour {want}", w.horde.max_hp[i]);
         // il vole les rubis de la partie tant qu'il est la
         w.player.rupees = 1000;
@@ -609,6 +609,21 @@ mod tests {
         // difficulte croissante d'un stage a l'autre
         let powers: Vec<f32> = ids.iter().map(|id| content.maps[id].power).collect();
         assert!(powers.windows(2).all(|p| p[0] < p[1]), "{powers:?}");
+        // 1.5.0 : vie moyenne des ennemis qui apparaissent (minutes 1 a 9) : croissante de stage en stage
+        let life = |id: &String| {
+            let m = &content.maps[id];
+            let at = |t: f32| {
+                let on = m.waves.iter().filter(|w| w.from <= t && t < w.to);
+                let (n, hp) = on.fold((0.0, 0.0), |(n, hp), w| {
+                    let r = w.rate.0 + (w.rate.1 - w.rate.0) * (t - w.from) / (w.to - w.from);
+                    (n + r, hp + r * content.enemies[content.enemy_index(&w.enemy).unwrap() as usize].hp)
+                });
+                hp / n * m.enemy_hp * (1.0 + t / 60.0 * content.rules.hp_growth)
+            };
+            [60.0, 180.0, 300.0, 420.0, 540.0].into_iter().map(at).sum::<f32>() / 5.0
+        };
+        let lives: Vec<f32> = ids.iter().map(life).collect();
+        assert!(lives.windows(2).all(|p| p[0] < p[1]), "{lives:?}");
         for id in &ids {
             let mut w = World::new(content.clone(), "link", id, 7);
             w.player.god = true;

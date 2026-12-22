@@ -698,6 +698,9 @@ impl GameTrait for Game {
         }
         let nav = self.nav.read(ctx, &self.bindings, dt);
         self.menu_t += dt;
+        // tous les Sceaux choisis : la pluie des Preparatifs double, et revient, en 2,5 s
+        let storm = matches!(self.state, State::Prep { .. }) && self.meta.all_seals(&self.profile);
+        self.title_vis.rain = (self.title_vis.rain + (if storm { dt } else { -dt }) / 2.5).clamp(0.0, 1.0);
         if let State::CharSelect { page, sel } | State::SkinBuy { page, sel, .. } = self.state {
             if (page, sel) != (self.char_turn.0, self.char_turn.1) {
                 self.char_turn = (page, sel, self.menu_t);

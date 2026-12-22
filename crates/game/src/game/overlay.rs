@@ -599,7 +599,7 @@ impl Game {
                 }
                 State::Avatars { sel, .. } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    players::draw_avatars(list, ctx, &self.lang, &self.profile.name, *sel, self.menu_t);
+                    players::draw_avatars(list, ctx, &self.lang, &self.profile.name, *sel, self.profile.avatars(), self.menu_t);
                 }
                 State::NameEntry { purpose, text, sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);

@@ -75,7 +75,7 @@ impl Game {
             self.profile.seals.insert(s.id.clone());
         }
         // Sceau du hasard actif (son tirage dans le detail) et Avis de recherche du jour (page a part)
-        if let Some(s) = self.meta.seals.iter().find(|s| !s.good.is_empty()) {
+        if let Some(s) = &self.meta.luck {
             self.profile.seals.insert(s.id.clone());
         }
         chars::refresh_wanted(&self.content, &mut self.profile, 1);
@@ -101,7 +101,7 @@ impl Game {
             relics: self.meta.relics.iter().take(5).map(|r| r.id.clone()).collect(),
             skin: String::new(),
         };
-        let all_seals: Vec<String> = self.meta.seals.iter().map(|s| s.id.clone()).collect();
+        let all_seals: Vec<String> = self.meta.seals.iter().chain(&self.meta.luck).map(|s| s.id.clone()).collect();
         for k in 0..profiles::KEEP_SCORES {
             let rec = ScoreRecord {
                 score: 9_876_543 - k as u64 * 1000,
@@ -114,7 +114,7 @@ impl Game {
                 difficulty: 3,
                 mult: 2.5,
                 kw: Some(3.0),
-                boss: Some((99_999, 540.0, 50)),
+                boss: Some((99_999, 570.0, 50)),
                 falls: Some(0),
                 version: "10.20.30".into(),
                 published: k == 1,
@@ -295,7 +295,7 @@ impl Game {
                     }
                 }
                 // bilan complet : boss final vaincu vite (ligne du bonus de vitesse)
-                self.world.final_at = Some((540.0, 0));
+                self.world.final_at = Some((570.0, 0));
                 self.world.final_down = Some(572.0);
                 screens.push(("victoire".into(), State::Victory { t: 3.0, sel: 0 }));
                 // tirage du Sceau du hasard : plusieurs tirages arretes, et un rouleau qui tourne
@@ -316,7 +316,7 @@ impl Game {
                     screens.push((format!("pause_reliques_{n}"), State::Paused { sel: 0 }));
                 }
                 // resume du defi du jour : de 1 a tous les Sceaux possibles, d'autres reliques a chaque fois
-                let seals: Vec<&str> = self.meta.seals.iter().filter(|s| s.good.is_empty()).map(|s| s.id.as_str()).collect();
+                let seals: Vec<&str> = self.meta.seals.iter().map(|s| s.id.as_str()).collect();
                 for k in 1..=seals.len() {
                     screens.push((format!("defi_{k}_{}", seals[..k].join(",")), State::DailyIntro { t: 9.0, sel: k % 5, held: 0.0 }));
                 }
@@ -326,6 +326,7 @@ impl Game {
                 for tab in shop::PREP {
                     screens.push((format!("preparatifs_{tab}"), State::Prep { tab, sel: hub::GO_ROW }));
                     screens.push((format!("preparatifs_{tab}_ligne"), State::Prep { tab, sel: 1 }));
+                    screens.push((format!("preparatifs_{tab}_chance"), State::Prep { tab, sel: hub::LUCK_ROW }));
                 }
                 screens.push(("boutique_retour".into(), State::Shop { tab: 0, sel: 99 }));
                 for tab in 0..records::TABS.len() {
@@ -498,7 +499,7 @@ impl Game {
                         self.merchant_offer = base.chunks(n).nth(k).unwrap_or(&base[..n]).to_vec();
                     }
                     if name.starts_with("hasard") {
-                        self.profile.seals.insert("seal_chance".into());
+                        self.profile.seals.insert("luck".into());
                         let k: Option<u64> = name.rsplit('_').next().and_then(|k| k.parse().ok());
                         self.profile.chance_seed = k.unwrap_or(3);
                         // roulette : relances deja faites (prix jusqu'a 20 480 000)

@@ -1215,9 +1215,9 @@ mod tests {
         o.fetch_daily(true);
         wait_for(&|| !matches!(o.daily.get(), Status::Busy | Status::Idle));
         let Status::Done(d) = o.daily.get() else { panic!() };
-        let seals = [("seal_might", 0.5, 1.3), ("seal_swarm", 0.5, 1.0), ("seal_fury", 0.5, 1.0), ("seal_haste", 0.4, 1.0), ("seal_famine", 0.6, 1.0), ("seal_chance", 0.0, 1.0)];
+        let seals = [("seal_might", 0.25, 1.3), ("seal_swarm", 0.25, 1.0), ("seal_fury", 0.25, 1.0), ("seal_haste", 0.25, 1.0), ("seal_famine", 0.25, 1.0), ("seal_negativity", 0.25, 1.0)];
         let on = || seals.iter().filter(|s| d.seals.iter().any(|x| x == s.0));
-        let (dm, dh) = ([0.6, 1.0, 1.6, 2.5][d.difficulty], [0.7, 1.0, 1.4, 2.0][d.difficulty]);
+        let (dm, dh) = ([0.5, 1.0, 2.0, 4.0][d.difficulty], [0.7, 1.0, 1.4, 2.0][d.difficulty]);
         let mult = dm * (1.0 + on().map(|s| s.1).sum::<f32>());
         let kw = dh * on().map(|s| s.2).product::<f32>();
         // 1.4.5 : le serveur compare la graine, la difficulte et les Sceaux du replay a ceux du jour

@@ -133,13 +133,18 @@ pub fn parts_line(lang: &Lang, p: &crate::profile::ScoreParts) -> String {
     s
 }
 
+/// 1.5.0 : duree d'une partie dans les menus : « Gagné » (vert discret) si elle est gagnee, son temps sinon.
+pub fn run_time(lang: &Lang, time: f32, won: bool) -> String {
+    if won { format!("{}{}{}", crate::hud::HL_WON, lang.get("ui.score_won"), crate::hud::HL_END) } else { fmt_time(time) }
+}
+
 /// 1.3.3 : detail du score en tableau (libelle, detail, points), la derniere ligne etant le score.
 /// Les lignes qui ne comptent pas (pas de boss, defaite, pas de bonus) sont omises.
 pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: u32, score: u64) -> Vec<(String, String, String)> {
     let plus = |n: u64| format!("+{}", fmt_score(n));
     let mut r = vec![
         (lang.get("ui.enemies_defeated").to_string(), fmt_score(kills as u64), plus(p.kills)),
-        (lang.get("ui.time_survived").to_string(), fmt_time((p.time / 10) as f32), plus(p.time)),
+        (lang.get("ui.time_survived").to_string(), run_time(lang, (p.time / 10) as f32, p.won > 0), plus(p.time)),
     ];
     if p.bosses > 0 {
         r.push((lang.get("ui.parts_bosses").to_string(), String::new(), plus(p.bosses)));
@@ -239,8 +244,8 @@ impl View<'_> {
 
     /// 1.3.3 : premiere ligne de la fenetre d'une partie : personnage, temps et difficulte (le reste est
     /// dans le tableau du score).
-    fn head(&self, character: &str, time: f32, difficulty: usize) -> String {
-        format!("{} - {} - {}", self.char_name(character), fmt_time(time), self.difficulty(difficulty))
+    fn head(&self, character: &str, time: f32, won: bool, difficulty: usize) -> String {
+        format!("{} - {} - {}", self.char_name(character), run_time(self.lang, time, won), self.difficulty(difficulty))
     }
 
     fn difficulty(&self, k: usize) -> String {
@@ -253,7 +258,7 @@ impl View<'_> {
             .lang
             .get("ui.score_detail")
             .replace("{c}", &self.char_name(character))
-            .replace("{t}", &fmt_time(time))
+            .replace("{t}", &run_time(self.lang, time, won))
             .replace("{k}", &kills.to_string())
             .replace("{d}", &self.difficulty(difficulty));
         if let Some(l) = level {
@@ -263,9 +268,6 @@ impl View<'_> {
         let st = crate::buildview::seals_text(self.lang, seals);
         if !st.is_empty() {
             s.push_str(&format!(" - {st}"));
-        }
-        if won {
-            s.push_str(&format!(" - {}", self.lang.get("ui.score_won")));
         }
         // 1.2.3 : chutes (inconnues avant : rien)
         if let Some(f) = falls {
@@ -408,7 +410,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                     rows.push(Row {
                         icon: v.char_icon(&r.character),
                         label: format!("{when} - {} - {}", stage_name(l, &map), fmt_score(r.score)),
-                        value: if r.published { l.get("ui.published").to_string() } else { fmt_time(r.time) },
+                        value: if r.published { l.get("ui.published").to_string() } else { run_time(l, r.time, r.won) },
                         value_color: Some(if r.published { PUBLISHED } else { rgb(228, 228, 244) }),
                         label_color: Some(if r.won { WON } else { LOST }),
                         mark: r.published,
@@ -427,7 +429,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
                 rows.push(Row {
                     icon: v.char_icon(&r.character),
                     label: format!("{}. {}", k + 1, fmt_score(r.score)),
-                    value: if r.published { l.get("ui.published").to_string() } else { fmt_time(r.time) },
+                    value: if r.published { l.get("ui.published").to_string() } else { run_time(l, r.time, r.won) },
                     value_color: Some(if r.published { PUBLISHED } else { rgb(228, 228, 244) }),
                     label_color: Some(if r.won { WON } else { LOST }),
                     mark: r.published,
@@ -634,7 +636,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         name,
         score: r.score,
         character: r.character.clone(),
-        detail: v.with_team(&r.team.join(TEAM_SEP), v.head(&r.character, r.time, r.difficulty)),
+        detail: v.with_team(&r.team.join(TEAM_SEP), v.head(&r.character, r.time, r.won, r.difficulty)),
         seals: seals_text(l, r.seals.as_deref()),
         // recalcule ; seulement s'il redonne le score (parties d'anciennes formules : rien)
         parts: crate::profile::parts_of(r),
@@ -675,7 +677,7 @@ pub fn entry_view(v: &View, e: &Entry, seals: Option<&[String]>) -> crate::build
         score: e.score,
         character: e.character.clone(),
         detail: {
-            let d = v.with_team(&e.name, v.head(&e.character, e.time, e.difficulty));
+            let d = v.with_team(&e.name, v.head(&e.character, e.time, e.won, e.difficulty));
             if old_version(e) { format!("{d}\n{}", v.lang.get("ui.replay_old").replace("{v}", &e.version)) } else { d }
         },
         seals: crate::buildview::seals_text(v.lang, seals.or(e.seals.as_deref())),
@@ -730,6 +732,18 @@ mod tests {
     fn team_label_is_short() {
         assert_eq!(super::team_label("Zelda"), "Zelda");
         assert_eq!(super::team_label("Zelda + Link + Impa"), "Zelda +2");
+    }
+
+    /// 1.5.0 : le temps compte jusqu'au boss final (9:30) ; une partie gagnee montre « Gagné » a la place.
+    #[test]
+    fn won_runs_show_no_time() {
+        let l = crate::lang::Lang::load(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")), "fr");
+        let p = |won, boss| crate::profile::score_parts(900, if won { 640.0 } else { 501.0 }, 2, won, 1.0, None, boss, None, 1, Some(0));
+        let (won, lost) = (p(true, Some((800, 570.0, 0))), p(false, None));
+        assert_eq!((won.time, lost.time), (5700, 5010));
+        let cell = |p| super::parts_rows(&l, &p, 900, p.total()).into_iter().find(|r| r.0 == l.get("ui.time_survived")).unwrap().1;
+        assert!(cell(won).contains(l.get("ui.score_won")));
+        assert_eq!(cell(lost), "08:21");
     }
 
     #[test]

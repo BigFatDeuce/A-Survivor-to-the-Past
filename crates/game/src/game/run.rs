@@ -106,10 +106,10 @@ impl Game {
         self.meta.relics.iter().filter(|r| equipped(&r.id)).chain(won).collect()
     }
 
-    /// Sceau du hasard porte pour cette partie, et son tirage.
+    /// « Tentez votre chance » pour cette partie, et son tirage.
     pub(super) fn chance(&self) -> Option<(&crate::meta::Seal, [(sim::defs::Stat, f32); 2])> {
         let p = self.rules();
-        let s = self.meta.seals.iter().find(|s| !s.good.is_empty() && p.seals.contains(&s.id))?;
+        let s = self.meta.luck_on(p)?;
         Some((s, crate::meta::chance_draw(s, p.chance_seed)?))
     }
 

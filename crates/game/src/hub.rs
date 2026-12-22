@@ -55,6 +55,8 @@ pub struct Layout {
     pub title_y: f32,
     /// Grand bouton en haut, a la place du titre (« Partir ! » des Preparatifs).
     pub go: Option<(Vec2, Vec2)>,
+    /// 1.5.0 : case « Tentez votre chance », a gauche du grand bouton.
+    pub luck: Option<(Vec2, Vec2)>,
     pub tabs: Vec<(Vec2, Vec2)>,
     /// Lignes visibles : (indice, position, taille).
     pub rows: Vec<(usize, Vec2, Vec2)>,
@@ -129,6 +131,9 @@ pub const ROW_H: f32 = 26.0;
 pub const TABS_ROW: usize = usize::MAX;
 /// Valeur de `sel` quand le curseur est sur le grand bouton du haut (`Layout::go`).
 pub const GO_ROW: usize = usize::MAX - 1;
+/// Valeur de `sel` quand le curseur est sur « Tentez votre chance » (`Layout::luck`).
+pub const LUCK_ROW: usize = usize::MAX - 3;
+const LUCK_W: f32 = 118.0;
 
 /// Lignes visibles a la fois.
 /// panneau de detail : trois lignes de texte avec une marge egale en haut et en bas, cadre dore compris
@@ -146,8 +151,9 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let x0 = ((view.x - w) * 0.5).round();
     // 1.3.3 : 3 comme le choix du personnage (a 10, le titre en double taille touchait les onglets)
     let title_y = 3.0;
-    // de la place a droite pour les rubis
-    let gw = (w - 120.0).min(300.0).round();
+    // de la place a droite pour les rubis, a gauche pour « Tentez votre chance »
+    let gw = (view.x - 2.0 * (x0 + LUCK_W + 6.0)).min(300.0).round();
+    let luck = go.then(|| (Vec2::new(x0, 8.0), Vec2::new(LUCK_W, 22.0)));
     let go = go.then(|| (Vec2::new(((view.x - gw) * 0.5).round(), 4.0), Vec2::new(gw, 30.0)));
     let tab_y = 40.0;
     let tw = (w / ntabs.max(1) as f32).floor();
@@ -173,7 +179,7 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let detail = (Vec2::new(x0, list_bottom + 4.0), Vec2::new(w, detail_h));
     let bw = 140.0;
     let back = (Vec2::new(((view.x - bw) * 0.5).round(), view.y - back_h - 8.0), Vec2::new(bw, back_h));
-    Layout { title_y, go, tabs, rows, back, detail, head }
+    Layout { title_y, go, luck, tabs, rows, back, detail, head }
 }
 
 /// Cases de la grille, chaque ligne centree. shortcut: une ligne trop longue retrecit ses cases au lieu
@@ -230,13 +236,15 @@ pub enum Input {
     Pick(usize),
     /// Grand bouton du haut valide.
     Go,
+    /// « Tentez votre chance » coche ou decoche.
+    Luck,
     Left(usize),
     Right(usize),
     Back,
 }
 
 /// `sel` va de 0 a `nrows` (la derniere valeur est le bouton Retour), ou vaut `TABS_ROW` (onglets :
-/// gauche / droite changent d'onglet) ou `GO_ROW` (grand bouton du haut, avec `go`). Les gachettes
+/// gauche / droite changent d'onglet), `GO_ROW` (grand bouton du haut, avec `go`) ou `LUCK_ROW` (a sa gauche). Les gachettes
 /// (Q / E) changent d'onglet de partout.
 #[allow(clippy::too_many_arguments)]
 pub fn input(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, sel: &mut usize, go: bool, grid: Option<&Grid>) -> Input {
@@ -281,7 +289,16 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
             return Input::Moved;
         }
     }
-    if *sel == GO_ROW {
+    if let Some((p, s)) = l.luck {
+        if nav.click && inside(nav.mouse, p, s) {
+            return Input::Luck;
+        }
+        if nav.hover.is_some_and(|m| inside(m, p, s)) && *sel != LUCK_ROW {
+            *sel = LUCK_ROW;
+            return Input::Moved;
+        }
+    }
+    if *sel == GO_ROW || *sel == LUCK_ROW {
         if let Some(m) = nav.hover {
             let back = inside(m, l.back.0, l.back.1).then_some(nrows);
             if let Some(k) = l.rows.iter().find(|r| inside(m, r.1, r.2)).map(|r| r.0).or(back) {
@@ -300,7 +317,11 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
             }
         }
         if nav.confirm {
-            return Input::Go;
+            return if *sel == GO_ROW { Input::Go } else { Input::Luck };
+        }
+        if nav.left || nav.right {
+            *sel = if *sel == GO_ROW { LUCK_ROW } else { GO_ROW };
+            return Input::Moved;
         }
         if nav.up || nav.down {
             *sel = if nav.up { nrows } else if ntabs > 1 { TABS_ROW } else { 0 };
@@ -434,6 +455,15 @@ fn inside(m: Vec2, p: Vec2, s: Vec2) -> bool {
     m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y
 }
 
+/// Haut des Preparatifs : libelle du grand bouton, sa valeur (le stage), au maximum de la difficulte ou non ;
+/// « Tentez votre chance », coche ou non.
+pub struct Go<'a> {
+    pub label: &'a str,
+    pub value: &'a str,
+    pub max: bool,
+    pub luck: (&'a str, bool),
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn draw(
     list: &mut DrawList,
@@ -446,7 +476,7 @@ pub fn draw(
     sel: usize,
     detail: &str,
     back: &str,
-    go: Option<(&str, &str, bool)>,
+    go: Option<Go>,
     grid: Option<&Grid>,
 ) {
     let view = ctx.view;
@@ -459,13 +489,16 @@ pub fn draw(
     let l = layout(view, tabs.len(), rows.len(), sel, go.is_some(), grid);
     match (l.go, go) {
         // grand bouton vert a la place du titre : libelle en grand, puis la valeur (le stage)
-        (Some((p, s)), Some((label, value, max))) => {
+        (Some((p, s)), Some(Go { label, value, max, luck })) => {
+            if let Some(r) = l.luck {
+                draw_luck(list, ctx, r, luck, sel == LUCK_ROW);
+            }
             let on = sel == GO_ROW;
             let t = ctx.real_time as f32;
             let pulse = 0.75 + 0.25 * (t * 4.0).sin();
             let ink = if max { MAX_RED } else { GREEN };
             if max {
-                draw_max(list, white, view, p, s, t);
+                draw_max(list, white, p, s, t);
             } else {
                 list.rect(white, p, s, [0.06, 0.24 * if on { pulse } else { 0.8 }, 0.1, 0.97]);
             }
@@ -479,6 +512,9 @@ pub fn draw(
             let vw = if value.is_empty() { 0.0 } else { main.measure(value) as f32 + 10.0 };
             let vw = if lw + vw > s.x - 16.0 { 0.0 } else { vw };
             let x = (p.x + (s.x - lw - vw) * 0.5).round();
+            if max {
+                draw_eyes(list, white, p, s, x - p.x, t);
+            }
             // police doublee : un pixel plus haut pour centrer l'encre des lettres (controle des ecrans)
             text(list, main, label, Vec2::new(x, mid_y(main, p.y, s.y, 2.0) - 1.0), 2.0, if on || max { GOLD } else { ink }, Align::Left);
             if vw > 0.0 {
@@ -600,33 +636,91 @@ fn draw_detail(list: &mut DrawList, ctx: &Ctx, (dp, ds): (Vec2, Vec2), detail: &
     }
 }
 
-/// Rouge du maximum (Heros et tous les Sceaux), celui de la difficulte Heros.
-const MAX_RED: Color = rgb(255, 95, 95);
+/// Bord du bouton au maximum (Heros et tous les Sceaux) : le violet du Monde des Tenebres.
+const MAX_RED: Color = rgb(205, 90, 225);
 
-/// 1.3.3 : « Partir ! » au maximum de la difficulte : fond pourpre qui bat lentement, braises qui montent
-/// du bouton, bords de l'ecran un peu rougis au meme rythme.
-fn draw_max(list: &mut DrawList, white: &assetkit::meta::Frame, view: Vec2, p: Vec2, s: Vec2, t: f32) {
-    let beat = 0.5 + 0.5 * (t * 2.2).sin();
-    for k in 0..6 {
-        let (w, a) = (2.0 * (k + 1) as f32, (0.045 - 0.006 * k as f32) * (0.5 + 0.5 * beat));
-        let c = [0.7, 0.02, 0.03, a];
-        list.rect(white, Vec2::ZERO, Vec2::new(view.x, w), c);
-        list.rect(white, Vec2::new(0.0, view.y - w), Vec2::new(view.x, w), c);
-        list.rect(white, Vec2::ZERO, Vec2::new(w, view.y), c);
-        list.rect(white, Vec2::new(view.x - w, 0.0), Vec2::new(w, view.y), c);
+/// « Partir ! » au maximum de la difficulte (1.5.0 : plus de bords rouges autour de l'ecran, la pluie double) : brume
+/// du Monde des Tenebres, pourpre au centre et violette aux bords, qui respire lentement ; quelques braises.
+fn draw_max(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, s: Vec2, t: f32) {
+    let beat = 0.5 + 0.5 * (t * 1.6).sin();
+    list.rect(white, p, s, [0.02, 0.0, 0.035, 0.97]);
+    // brume : colonnes de 6 px dont la hauteur et la teinte ondulent
+    let n = (s.x / 6.0).ceil() as u32;
+    for k in 0..n {
+        let u = k as f32 / (n - 1).max(1) as f32;
+        let edge = (u * 2.0 - 1.0).abs();
+        let wave = 0.5 + 0.25 * (u * 17.0 + t * 1.1).sin() + 0.25 * (u * 31.0 - t * 0.7).sin();
+        let x = p.x + k as f32 * 6.0;
+        let w = (s.x - k as f32 * 6.0).min(6.0);
+        let c = [0.26 - 0.17 * edge, 0.012, 0.05 + 0.14 * edge];
+        list.rect(white, Vec2::new(x, p.y), Vec2::new(w, s.y), [c[0], c[1], c[2], 0.45 + 0.25 * beat]);
+        let h = (s.y * (0.25 + 0.5 * wave)).round();
+        list.rect(white, Vec2::new(x, p.y + s.y - h), Vec2::new(w, h), [c[0] * 1.5, c[1], c[2] * 1.5, 0.4]);
     }
-    list.rect(white, p, s, [0.10 + 0.05 * beat, 0.006, 0.012, 0.97]);
-    // lueur au pied du bouton
-    list.rect(white, Vec2::new(p.x, p.y + s.y - 6.0), Vec2::new(s.x, 6.0), [0.9, 0.12, 0.02, 0.12 + 0.10 * beat]);
-    for k in 0..28 {
+    for k in 0..12 {
         let f = k as f32;
-        let phase = (t * (0.25 + 0.03 * (f * 1.7).sin().abs()) + f * 0.618).fract();
-        let x = p.x + 4.0 + ((f * 0.381 + 0.13).fract() * (s.x - 8.0)) + (t * 1.5 + f).sin() * 3.0;
-        let y = p.y + s.y - 2.0 - phase * (s.y + 6.0);
-        let a = (1.0 - phase) * 0.9;
-        let c = if k % 3 == 0 { [1.0, 0.85, 0.4, a] } else { [1.0, 0.35, 0.15, a] };
-        list.rect(white, Vec2::new(x.round(), y.round()), Vec2::splat(if k % 3 == 0 { 3.0 } else { 2.0 }), c);
+        let phase = (t * (0.16 + 0.03 * (f * 1.7).sin().abs()) + f * 0.618).fract();
+        let at = Vec2::new(p.x + 4.0 + (f * 0.381 + 0.13).fract() * (s.x - 8.0) + (t * 1.2 + f).sin() * 3.0, p.y + s.y - 3.0 - phase * (s.y - 5.0));
+        list.rect(white, at.round(), Vec2::splat(if k % 4 == 0 { 2.0 } else { 1.0 }), [0.85, 0.25, 0.9, (1.0 - phase) * 0.8]);
     }
+}
+
+/// Regards dans la brume, de chaque cote du libelle (`room` : place libre) : ils s'ouvrent, suivent, clignent et
+/// disparaissent chacun a son rythme.
+fn draw_eyes(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, s: Vec2, room: f32, t: f32) {
+    const EYES: [(f32, f32, f32, f32); 4] = [(16.0, 0.42, 5.3, 0.0), (42.0, 0.68, 7.1, 2.6), (16.0, 0.66, 6.1, 3.4), (42.0, 0.36, 8.3, 1.2)];
+    for (k, &(dx, dy, period, lag)) in EYES.iter().enumerate() {
+        // une paire large de 13 px, jamais sous les lettres
+        if dx + 10.0 > room {
+            continue;
+        }
+        let u = ((t + lag) / period).fract() * period;
+        let open = (u / 0.35).min(1.0) * ((period - 1.2 - u) / 0.35).clamp(0.0, 1.0);
+        let blink = (u - period * 0.45).abs() < 0.07;
+        let h = if blink { 1.0 } else { (open * 3.0).round() };
+        if h < 1.0 {
+            continue;
+        }
+        let look = if (t * 0.5 + lag).sin() > 0.0 { 1.0 } else { 0.0 };
+        let c = Vec2::new(if k < 2 { p.x + dx } else { p.x + s.x - dx }, p.y + s.y * dy).round();
+        for side in [-1.0f32, 1.0] {
+            // oeil en amande, le coin interieur plus bas : regard mauvais
+            let x = if side < 0.0 { c.x - 6.0 } else { c.x + 2.0 };
+            let outer = if side < 0.0 { x } else { x + 2.0 };
+            let inner = if side < 0.0 { x + 2.0 } else { x };
+            let y = c.y - (h * 0.5).floor();
+            list.rect(white, Vec2::new(outer, y - 1.0), Vec2::new(2.0, h), [1.0, 0.55, 0.05, 0.95]);
+            list.rect(white, Vec2::new(inner, y), Vec2::new(2.0, h), [1.0, 0.72, 0.1, 0.95]);
+            if h > 1.0 {
+                list.rect(white, Vec2::new(x + 1.0 + look, y), Vec2::new(1.0, h - 1.0), [0.25, 0.0, 0.02, 1.0]);
+            }
+        }
+    }
+}
+
+/// « Tentez votre chance » : une case a cocher et son nom.
+fn draw_luck(list: &mut DrawList, ctx: &Ctx, (p, s): (Vec2, Vec2), (label, on): (&str, bool), sel: bool) {
+    let white = &ctx.atlas.white;
+    let main = ctx.atlas.font("main");
+    list.rect(white, p, s, with_alpha(PANEL, 0.94));
+    if on {
+        list.rect(white, p, s, with_alpha(GREEN, 0.12));
+    }
+    if sel {
+        focus_frame(list, ctx, p, s);
+    } else {
+        frame_rect(list, white, p, s, with_alpha(if on { GREEN } else { SOFT }, if on { 0.9 } else { 0.55 }));
+    }
+    list.probe_panel(p, s, "chance");
+    // case creuse des menus d'ALttP : bord clair, fond noir
+    let b = p + Vec2::new(5.0, 5.0);
+    list.rect(white, b, Vec2::splat(12.0), [0.0, 0.0, 0.0, 0.8]);
+    frame_rect(list, white, b, Vec2::splat(12.0), if on || sel { GOLD } else { SOFT });
+    if on {
+        check(list, white, b + Vec2::new(1.0, 1.0), GREEN);
+    }
+    let x = b.x + 12.0;
+    text(list, main, label, Vec2::new((x + (p.x + s.x - x) * 0.5).round(), mid_y(main, p.y, s.y, 1.0)), 1.0, if on || sel { GOLD } else { SOFT }, Align::Center);
 }
 
 fn check(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, c: Color) {

@@ -471,6 +471,10 @@ impl Profile {
         if self.blessings.remove("haste") {
             self.blessings.insert("batter".to_string());
         }
+        // 1.5.0 : le Sceau du hasard devient « Tentez votre chance »
+        if self.seals.remove("seal_chance") {
+            self.seals.insert("luck".to_string());
+        }
         self.version = VERSION;
     }
 
@@ -487,6 +491,12 @@ impl Profile {
         self.carp_given = true;
         self.chars_bought.insert(crate::carp::ID.to_string());
         self.new_chars.insert(crate::carp::ID.to_string());
+        self.avatar = crate::players::CARP_AVATAR;
+    }
+
+    /// Portraits que ce joueur peut choisir : tous, celui de Magikarp seulement avec le personnage.
+    pub fn avatars(&self) -> usize {
+        if self.chars_bought.contains(crate::carp::ID) { crate::players::AVATAR_COUNT } else { crate::players::CARP_AVATAR }
     }
 
     /// Ajoute une partie aux meilleurs scores du stage (coop : a ceux de son nombre de joueurs) ; renvoie

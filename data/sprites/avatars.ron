@@ -90,6 +90,7 @@
                 "avatar_83": { "big": (frames: [(4731, 0, 56, 66)], pivot: (0, 33), align: Top), "mid": (frames: [(3237, 67, 38, 44)], pivot: (0, 22), align: Top), "card": (frames: [(2407, 112, 28, 34)], pivot: (0, 17), align: Top), "small": (frames: [(1577, 147, 18, 22)], pivot: (0, 11), align: Top) },
                 "avatar_84": { "big": (frames: [(4788, 0, 56, 66)], pivot: (0, 33), align: Top), "mid": (frames: [(3276, 67, 38, 44)], pivot: (0, 22), align: Top), "card": (frames: [(2436, 112, 28, 34)], pivot: (0, 17), align: Top), "small": (frames: [(1596, 147, 18, 22)], pivot: (0, 11), align: Top) },
                 "avatar_85": { "big": (frames: [(4845, 0, 56, 66)], pivot: (0, 33), align: Top), "mid": (frames: [(3315, 67, 38, 44)], pivot: (0, 22), align: Top), "card": (frames: [(2465, 112, 28, 34)], pivot: (0, 17), align: Top), "small": (frames: [(1615, 147, 18, 22)], pivot: (0, 11), align: Top) },
+                "avatar_86": { "big": (frames: [(4902, 0, 56, 66)], pivot: (0, 33), align: Top), "mid": (frames: [(3354, 67, 38, 44)], pivot: (0, 22), align: Top), "card": (frames: [(2494, 112, 28, 34)], pivot: (0, 17), align: Top), "small": (frames: [(1634, 147, 18, 22)], pivot: (0, 11), align: Top) },
             },
         ),
     ],

@@ -1,6 +1,7 @@
 // Progression entre les parties.
 // Rubis en banque : a la fin d'une partie, rubis ramasses / 4, x1.5 en cas de victoire,
 // x difficulte, x (1 + bonus des Sceaux), x (1 + Avarice).
+// 1.5.0 : Heros et les six Sceaux : score x10 (4, +1 par Sceau), rubis x20 (4, +2 ou +3 par Sceau), sans autre facteur.
 // Couts de la boutique : cost x growth^niveau (arrondi a 10).
 (
     // difficultes : du plus facile au plus dur (la 2e est le reglage par defaut) ;
@@ -9,10 +10,10 @@
     // xp (1.5.0) : experience gagnee ; spawn_ramp : apparitions en plus chaque minute (0.02 = +2 %). Regles avec
     // `soak_pace` : la montee en niveau reste proche de celle d'un profil neuf en Normal, quel que soit le defi
     difficulties: [
-        (id: "easy",   enemy_hp: 0.7, enemy_damage: 0.6, spawn_rate: 0.8,  rupees: 0.75, score: 0.6, boss_tempo: 0.9, xp: 1.2),
+        (id: "easy",   enemy_hp: 0.7, enemy_damage: 0.6, spawn_rate: 0.8,  rupees: 0.5, score: 0.5, boss_tempo: 0.9, xp: 1.2),
         (id: "normal", enemy_hp: 1.0, enemy_damage: 1.0, spawn_rate: 1.0,  rupees: 1.0,  score: 1.0),
-        (id: "hard",   enemy_hp: 1.4, enemy_damage: 1.4, spawn_rate: 1.2,  rupees: 1.35, score: 1.6, boss_tempo: 1.15, xp: 0.75, spawn_ramp: 0.01),
-        (id: "hero",   enemy_hp: 2.0, enemy_damage: 2.0, spawn_rate: 1.4,  rupees: 1.8,  score: 2.5, boss_tempo: 1.3, xp: 0.6, spawn_ramp: 0.02),
+        (id: "hard",   enemy_hp: 1.4, enemy_damage: 1.4, spawn_rate: 1.2,  rupees: 2.0,  score: 2.0, boss_tempo: 1.15, xp: 0.75, spawn_ramp: 0.01),
+        (id: "hero",   enemy_hp: 2.0, enemy_damage: 2.0, spawn_rate: 1.4,  rupees: 4.0,  score: 4.0, boss_tempo: 1.3, xp: 0.6, spawn_ramp: 0.02),
     ],
     // Boutique de Kakariko : bonus permanents par niveau
     shop: [
@@ -155,17 +156,19 @@
     skin_cost: 500,
     // Sceaux de Ganon : defis optionnels, chacun augmente les rubis mis en banque (bonus) et le score (score)
     seals: [
-        (id: "seal_might",  icon: "icon_sage_spirit",     enemy_hp: 1.3,     bonus: 0.25, score: 0.5),
-        (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  xp: 0.7, bonus: 0.25, score: 0.5),
-        (id: "seal_fury",   icon: "icon_sage_fire",       enemy_damage: 1.5, bonus: 0.25, score: 0.5),
-        (id: "seal_haste",  icon: "icon_sage_water",      enemy_speed: 1.2,  bonus: 0.2,  score: 0.4),
-        (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.25,        bonus: 0.3,  score: 0.6),
-        // Sceau du hasard (1.1.1) : un avantage et un defaut tires au sort (stats du personnage), sans effet
-        // sur le score ; nouveau tirage seulement apres une partie d'au moins 3 min jouee avec ce sceau.
-        (id: "seal_chance", icon: "icon_sage_light", bonus: 0.1, score: 0.0,
-            good: [(Might, 0.15), (Cooldown, -0.05), (Area, 0.2), (Amount, 1.0), (MoveSpeed, 0.12), (MaxHp, 20.0),
-                   (Armor, 1.0), (Luck, 0.25), (Growth, 0.2), (Magnet, 0.5), (Regen, 0.3), (Duration, 0.2)],
-            bad:  [(Might, -0.12), (Cooldown, 0.08), (Area, -0.15), (MoveSpeed, -0.1), (MaxHp, -20.0), (Armor, -1.0),
-                   (Luck, -0.2), (Growth, -0.15), (Magnet, -0.3), (Speed, -0.2), (Duration, -0.2)]),
+        (id: "seal_might",  icon: "icon_sage_spirit",     enemy_hp: 1.3,     bonus: 0.75, score: 0.25),
+        (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  xp: 0.7, bonus: 0.5, score: 0.25),
+        (id: "seal_fury",   icon: "icon_sage_fire",       enemy_damage: 1.5, bonus: 0.75, score: 0.25),
+        (id: "seal_haste",  icon: "icon_sage_water",      enemy_speed: 1.2,  bonus: 0.5, score: 0.25),
+        (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.25,        bonus: 0.75, score: 0.25),
+        // 1.5.0 : une arme et un objet de moins (`slots`)
+        (id: "seal_negativity", icon: "icon_sage_light", slots: 1, xp: 0.9, bonus: 0.75, score: 0.25),
     ],
+    // « Tentez votre chance » (Sceau du hasard avant la 1.5.0) : un avantage et un defaut tires au sort (stats du
+    // personnage), sans effet sur le score ni les rubis ; nouveau tirage apres une partie d'au moins 1 min 30 avec lui.
+    luck: Some((id: "luck", bonus: 0.0, score: 0.0,
+        good: [(Might, 0.15), (Cooldown, -0.05), (Area, 0.2), (MoveSpeed, 0.12), (MaxHp, 20.0),
+               (Armor, 1.0), (Luck, 0.25), (Growth, 0.2), (Magnet, 0.5), (Regen, 0.3), (Duration, 0.2)],
+        bad:  [(Might, -0.12), (Cooldown, 0.08), (Area, -0.15), (MoveSpeed, -0.1), (MaxHp, -20.0), (Armor, -1.0),
+               (Luck, -0.2), (Growth, -0.15), (Magnet, -0.3), (Speed, -0.2), (Duration, -0.2)])),
 )

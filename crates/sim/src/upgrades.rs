@@ -159,7 +159,7 @@ pub const IDLE_AMOUNT: f32 = 0.15;
 /// Recharge la plus courte (part de celle de l'arme), tous bonus du joueur compris.
 pub const MIN_COOLDOWN: f32 = 0.55;
 /// 1.5.0 : pause minimale entre deux lancers (s) des armes qui protegent ou entourent le joueur (orbites, saut).
-pub const MIN_PAUSE: f32 = 0.5;
+pub const MIN_PAUSE: f32 = 0.25;
 
 /// Projectiles que l'arme gagne vraiment avec la quantite du joueur.
 fn extra_shots(def: &WeaponDef, st: &Stats) -> u32 {
@@ -217,11 +217,10 @@ pub fn resolve(def: &WeaponDef, level: u32, st: &Stats, boost: &WeaponBoost) -> 
             w.amount *= 2;
         }
     }
-    // 1.5.0 : ni saut ni orbite permanents : la recharge laisse toujours `MIN_PAUSE` apres la fin de l'effet, et le saut
-    // (intouchable) jamais plus de la moitie du temps ; la recharge en trop fait frapper plus fort
+    // 1.5.0 : ni saut ni orbite permanents : la recharge laisse toujours `MIN_PAUSE` apres la fin de l'effet ; la recharge
+    // en trop fait frapper plus fort
     let floor = match def.kind {
-        WeaponKind::Jump => (w.duration * 2.0).max(w.duration + MIN_PAUSE),
-        WeaponKind::Orbit => w.duration + MIN_PAUSE,
+        WeaponKind::Jump | WeaponKind::Orbit => w.duration + MIN_PAUSE,
         _ => 0.0,
     };
     if w.cooldown < floor {
@@ -302,6 +301,15 @@ impl World {
         self.recompute_stats();
     }
 
+    /// Armes et objets portes au plus (Sceau de la negativite : un de moins).
+    pub fn weapon_slots(&self) -> usize {
+        self.content.rules.max_weapons - self.mods.slots_off as usize
+    }
+
+    pub fn passive_slots(&self) -> usize {
+        self.content.rules.max_passives - self.mods.slots_off as usize
+    }
+
     pub fn weapon_level(&self, id: u16) -> Option<u32> {
         self.weapons.iter().find(|w| w.id == id).map(|w| w.level)
     }
@@ -320,7 +328,7 @@ impl World {
                 out.push((Offer::UpgradeWeapon(w.id), def.weight * 1.3));
             }
         }
-        if self.weapons.len() < c.rules.max_weapons {
+        if self.weapons.len() < self.weapon_slots() {
             for (i, def) in c.weapons.iter().enumerate() {
                 let id = i as u16;
                 if def.evolved || self.locked_weapons.contains(&id) || self.weapons.iter().any(|w| w.id == id) {
@@ -339,7 +347,7 @@ impl World {
                 out.push((Offer::UpgradePassive(p.id), def.weight * 1.1));
             }
         }
-        if self.passives.len() < c.rules.max_passives {
+        if self.passives.len() < self.passive_slots() {
             for (i, def) in c.passives.iter().enumerate() {
                 let id = i as u16;
                 if !self.passives.iter().any(|p| p.id == id) {
@@ -406,7 +414,7 @@ impl World {
     pub fn apply_offer(&mut self, o: Offer) {
         match o {
             Offer::NewWeapon(id) => {
-                if self.weapons.len() < self.content.rules.max_weapons {
+                if self.weapons.len() < self.weapon_slots() {
                     self.add_weapon(id);
                 }
             }

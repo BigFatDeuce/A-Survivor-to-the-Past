@@ -62,7 +62,8 @@ impl Game {
                 ctx.audio.duck_music(1.0, 0.6);
             }
         }
-        if star <= 0.0 && !self.star_fx {
+        // la voix de Magikarp passe par le meme lecteur
+        if star <= 0.0 && !self.star_fx && !matches!(self.state, State::Carp { .. }) {
             ctx.audio.stop_jingle(0.2);
         }
         if on {
@@ -192,7 +193,7 @@ impl Game {
                         .map(|e| title::PanelRow {
                             name: format!("{}. {}", e.rank, shop::titled_name(e.title, &e.name)),
                             score: scores::fmt_score(e.score),
-                            sub: crate::stages::fmt_time(e.time),
+                            sub: scores::run_time(&self.lang, e.time, e.won),
                         })
                         .collect();
                     (rows, status(false, false))

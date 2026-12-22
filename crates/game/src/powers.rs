@@ -136,7 +136,7 @@ mod tests {
                             visits += 1;
                             let i = w.horde.uid.iter().position(|&u| u == w.hyu.unwrap().uid).unwrap();
                             let hps: Vec<f32> = w.map.waves.iter().filter_map(|v| w.content.enemy_index(&v.enemy)).map(|k| w.content.enemies[k as usize].hp).collect();
-                            let want = 4.0 * hps.iter().sum::<f32>() / hps.len() as f32 * w.map.power * (1.0 + w.time / 60.0 * w.content.rules.hp_growth);
+                            let want = 4.0 * hps.iter().sum::<f32>() / hps.len() as f32 * w.map.enemy_hp * (1.0 + w.time / 60.0 * w.content.rules.hp_growth);
                             assert!((w.horde.max_hp[i] / want - 1.0).abs() < 0.05, "vie {} pour {want}", w.horde.max_hp[i]);
                         }
                         Event::HyuGift { pos } => {

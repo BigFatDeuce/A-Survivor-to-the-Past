@@ -491,6 +491,13 @@ pub enum Behavior {
     },
 }
 
+impl EnemyDef {
+    /// Ennemi ordinaire qui attaque a distance : toujours seul, jamais dans un gros groupe.
+    pub fn shoots(&self) -> bool {
+        matches!(self.behavior, Behavior::Shooter { .. })
+    }
+}
+
 /// Facon d'animer un ennemi (rendu uniquement).
 #[derive(Clone, Debug, Deserialize)]
 pub enum EnemyAnims {
@@ -692,9 +699,12 @@ pub struct MapDef {
     /// Duree de la partie (s).
     #[serde(default = "default_duration")]
     pub duration: f32,
-    /// Difficulte du stage : vie et degats des ennemis ordinaires (x1 au premier stage).
+    /// Difficulte du stage : degats des ennemis ordinaires (`stage_damage` ; x1 au premier stage).
     #[serde(default = "one")]
     pub power: f32,
+    /// 1.5.0 : vie des ennemis ordinaires (multiplie celle de leur fiche).
+    #[serde(default = "one")]
+    pub enemy_hp: f32,
 }
 
 fn default_duration() -> f32 {

@@ -269,12 +269,12 @@ impl Game {
             Some("quit_title") => State::QuitAsk { item: 3, sel: 0 },
             // tirage du Sceau du hasard : arrete, ou en train de tourner
             Some(m @ ("chance_reveal" | "chance_reveal_spin")) => {
-                g.profile.seals.insert("seal_chance".into());
+                g.profile.seals.insert("luck".into());
                 State::ChanceReveal { t: if m == "chance_reveal" { 9.0 } else { 0.9 } }
             }
             // 1.3.0 : roulette du Sceau du hasard (profil en memoire) : chance_roll:<relances deja faites>
             Some(m) if m.starts_with("chance_roll") => {
-                g.profile.seals.insert("seal_chance".into());
+                g.profile.seals.insert("luck".into());
                 let draw = g.chance().map(|c| c.1);
                 let mut roll = crate::chance_roll::Roll::new(draw.expect("tirage"));
                 roll.spins = m[11..].trim_start_matches(':').parse().unwrap_or(0);
@@ -306,7 +306,7 @@ impl Game {
                 State::Victory { t: -chars::CAPTURE_LEN, sel: 0 }
             }
             Some("victory") => {
-                g.world.final_at = Some((540.0, 0));
+                g.world.final_at = Some((570.0, 0));
                 g.world.final_down = Some(572.0);
                 State::Victory { t: 3.0, sel: 0 }
             }
@@ -513,7 +513,10 @@ impl Game {
                 State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() - 1 }
             }
             // Sceau du hasard selectionne, page de l'Avis de recherche (captures)
-            Some("chance") => State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() + g.meta.seals.iter().position(|s| !s.good.is_empty()).unwrap_or(0) },
+            Some("chance") => {
+                g.profile.seals.insert("luck".into());
+                State::Prep { tab: shop::TAB_CHALLENGES, sel: hub::LUCK_ROW }
+            }
             Some("wanted") => {
                 chars::refresh_wanted(&g.content, &mut g.profile, crate::profile::today());
                 chars::apply_skins(&mut g.content, &g.profile, &g.meta);

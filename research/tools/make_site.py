@@ -78,7 +78,7 @@ def paras(s):
 # Classement : textes repris du jeu (data/lang), sans les marques de couleur du texte riche.
 BOARD_KEYS = dict(stage="ui.stage", mode="ui.score_mode", solo="ui.score_solo",
                   coop="ui.score_coop", score="ui.score", player="ui.scores_players", char="ui.unlock_kind_char",
-                  time="ui.time_win", kills="ui.enemies_defeated", diff="ui.difficulty", loading="ui.loading",
+                  time="ui.time_win", won="ui.score_won", kills="ui.enemies_defeated", diff="ui.difficulty", loading="ui.loading",
                   failed="ui.online_failed", empty="ui.no_scores_world", legend="ui.scores_legend", daily="ui.daily",
                   medals="ui.medals", medals_detail="ui.medals_detail", medals_none="ui.medals_none",
                   legends="ui.legends", legends_detail="ui.legends_detail", legends_none="ui.legends_none",
@@ -333,6 +333,7 @@ code { background: #000; padding: 1px 6px; border-radius: 4px; font-size: 14px; 
 .board td.num, .board th.num { text-align: right; white-space: nowrap; }
 .board td { font-size: 14px; }
 .board tr.won td:nth-child(4) { color: #80e890; }
+.board td.run-won { color: #58a562; }
 .board tr.lost td:nth-child(4) { color: #ff8a80; }
 .board .t1 { color: #80e890; } .board .t2 { color: var(--gold); } .board .t3 { color: #ff9ad8; }
 /* cadres dores (offrandes 4 a 8) */
@@ -535,7 +536,7 @@ APP = """(function () {
         nameCell(tr, e);
         cell(tr, chars(e.character));
         cell(tr, e.score.toLocaleString(sel.value), 'num');
-        cell(tr, time(e.time), 'num');
+        cell(tr, e.won ? t.won : time(e.time), e.won ? 'num run-won' : 'num');
         cell(tr, e.kills.toLocaleString(sel.value), 'num');
         if (diff) cell(tr, t.diffs[e.difficulty] || '');
       }
@@ -627,13 +628,13 @@ def sync_worker():
     t = re.sub(r'"MAX_MULT":\s*"[^"]*"', f'"MAX_MULT": "{round(diff * (1 + seals), 4)}"', t)
     # multiplicateurs par difficulte (ordre de meta.ron = index envoye par le jeu) et bonus des Sceaux
     diffs = ",".join(re.findall(r"\(id:\s*\"\w+\",\s*enemy_hp:[^)]*\bscore:\s*([\d.]+)", meta))
-    bonuses = ",".join(re.findall(r"\(id:\s*\"seal_\w+\"[^)]*\bscore:\s*([\d.]+)", meta))
+    bonuses = ",".join(re.findall(r"\(id:\s*\"(?:seal_\w+|luck)\"[^)]*\bscore:\s*([\d.]+)", meta))
     # 0.9 : vie des ennemis par difficulte et par Sceau (1 si absente), pour le poids de vie (kill_weight)
     diff_hp = ",".join(re.findall(r"\(id:\s*\"\w+\",\s*enemy_hp:\s*([\d.]+)[^)]*\brupees:", meta))
     hp = lambda s: (lambda m: m.group(1) if m else "1")(re.search(r"\benemy_hp:\s*([\d.]+)", s))
-    seal_hp = ",".join(hp(s) for s in re.findall(r"\(id:\s*\"seal_\w+\"[^)]*\bbonus:[^)]*\)", meta))
+    seal_hp = ",".join(hp(s) for s in re.findall(r"\(id:\s*\"(?:seal_\w+|luck)\"[^)]*\bbonus:[^)]*\)", meta))
     # 1.1.1 : noms des Sceaux dans le meme ordre (Sceau du defi du jour, worker/daily.js)
-    seal_ids = ",".join(re.findall(r"\(id:\s*\"(seal_\w+)\"[^)]*\bbonus:", meta))
+    seal_ids = ",".join(re.findall(r"\(id:\s*\"(seal_\w+|luck)\"[^)]*\bbonus:", meta))
     # 1.2 : apparition du boss final (la meme sur chaque stage) : le score s'arrete la (worker/index.js)
     final_at = {re.search(r"final_boss:\s*Some\(\(at:\s*([\d.]+)", (ROOT / f"data/maps/{s}.ron").read_text(encoding="utf-8")).group(1)
                 for s in stage_ids()}

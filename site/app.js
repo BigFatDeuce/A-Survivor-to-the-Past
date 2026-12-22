@@ -177,7 +177,7 @@
         nameCell(tr, e);
         cell(tr, chars(e.character));
         cell(tr, e.score.toLocaleString(sel.value), 'num');
-        cell(tr, time(e.time), 'num');
+        cell(tr, e.won ? t.won : time(e.time), e.won ? 'num run-won' : 'num');
         cell(tr, e.kills.toLocaleString(sel.value), 'num');
         if (diff) cell(tr, t.diffs[e.difficulty] || '');
       }

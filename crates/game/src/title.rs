@@ -131,6 +131,8 @@ pub struct TitleVis {
     /// Temps ecoule depuis le debut de l'introduction : une fois par lancement, au premier ecran titre (`DONE` avant :
     /// logo complet). Les retours au titre ne la recommencent pas.
     pub intro: f32,
+    /// 1.5.0 : pluie en plus (0 a 1 : jusqu'au double), quand tous les Sceaux sont choisis.
+    pub rain: f32,
     /// Ganon vaincu (dernier stage gagne par ce joueur) : temps depuis lequel le titre le sait.
     pub champion: Option<f32>,
 }
@@ -150,6 +152,7 @@ impl TitleVis {
             glints: [a.get("title_glint", "0"), a.get("title_glint_x", "0")],
             crystal: a.get("icon_crystal", "0"),
             intro: DONE,
+            rain: 0.0,
             champion: None,
         }
     }
@@ -358,7 +361,7 @@ const TURN_AT: f32 = 10.0;
 const TURN: usize = 13;
 /// Triangles (centre, pixels du logo) : haut, gauche, droite (retourne), et d'ou ils arrivent.
 const TRIANGLES: [(Vec2, Vec2); 3] =
-    [(Vec2::new(0.0, -22.0), Vec2::new(0.0, -80.0)), (Vec2::new(-20.5, 18.5), Vec2::new(-175.0, 40.0)), (Vec2::new(20.5, 18.5), Vec2::new(100.0, 70.0))];
+    [(Vec2::new(0.0, -22.0), Vec2::new(0.0, -80.0)), (Vec2::new(-20.0, 19.0), Vec2::new(-175.0, 40.0)), (Vec2::new(20.0, 19.0), Vec2::new(100.0, 70.0))];
 /// Points du logo ou un eclat peut naitre (pommeau, garde, coins du Z, pointes des triangles, pointe de l'epee).
 const GLINTS: [Vec2; 10] = [
     Vec2::new(-1.0, -59.0),
@@ -429,7 +432,9 @@ fn draw_logo(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec2, t
         } else {
             (last, *home, false)
         };
-        list.frame(&steps[step.min(last)], at(pos), &one.flip((n == 2) != back));
+        // image de largeur impaire retournee : un pixel de decalage, a rattraper (les pointes tombent sur les coins)
+        let (f, flip) = (&steps[step.min(last)], (n == 2) != back);
+        list.frame(f, at(pos + Vec2::new(if flip { (f.w % 2) as f32 } else { 0.0 }, 0.0)), &one.flip(flip));
     }
     let shine = |list: &mut DrawList, id: AnimId, p: Vec2, a: f32| {
         list.set(Space::Ui, Blend::Add);
@@ -503,11 +508,14 @@ fn draw_rain(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, t: f32) {
     let atlas = &ctx.atlas;
     let vw = ctx.view / k;
     let lake = (l.bg_pos.y / k + LAKE.0, (l.bg_pos.y / k + LAKE.1).min(vw.y));
-    let n = (vw.x * vw.y / 210.0) as u32;
+    let base = (vw.x * vw.y / 210.0) as u32;
+    let n = base + (base as f32 * v.rain).ceil() as u32;
     let drop = atlas.frame(v.drop, 0.0);
     let ps = Params::default().scale(Vec2::splat(k));
     list.set(Space::Ui, Blend::Add);
     for i in 0..n {
+        // gouttes en plus : les dernieres venues apparaissent en fondu
+        let a = if i < base { 1.0 } else { ((v.rain - (i - base) as f32 / base as f32) * 8.0).clamp(0.0, 1.0) };
         let cycle = 0.7 + (hash(i, 7) % 500) as f32 / 1000.0;
         let tt = t + (hash(i, 3) % 1000) as f32 / 1000.0 * cycle;
         let c = (tt / cycle).floor() as u32;
@@ -521,10 +529,10 @@ fn draw_rain(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, t: f32) {
         if local < fall {
             let d = (fall - local) * SPEED;
             let p = Vec2::new(gx + d * SLOPE, gy - d) * k;
-            list.frame(drop, p.round(), &ps.color([0.9, 0.97, 1.0, 0.8]));
+            list.frame(drop, p.round(), &ps.color([0.9, 0.97, 1.0, 0.8 * a]));
         } else if local < fall + SPLASH && gy >= lake.0 && gy <= lake.1 {
             let f = atlas.frame(v.splash, local - fall);
-            list.frame(f, (Vec2::new(gx, gy) * k).round(), &ps.color([0.9, 0.97, 1.0, 0.7]));
+            list.frame(f, (Vec2::new(gx, gy) * k).round(), &ps.color([0.9, 0.97, 1.0, 0.7 * a]));
         }
     }
     list.set(Space::Ui, Blend::Alpha);

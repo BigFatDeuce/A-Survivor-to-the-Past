@@ -37,6 +37,11 @@ pub const HL_NEW: char = '\u{4}';
 /// 0.7.1 : avantage (vert) et defaut (rouge) d'un personnage, sans reflet ni etincelles.
 pub const HL_GOOD: char = '\u{5}';
 pub const HL_BAD: char = '\u{6}';
+/// 1.5.0 : partie gagnee, a la place du temps : vert discret.
+pub const HL_WON: char = '\u{7}';
+/// Croix d'une case d'arme ou d'objet fermee.
+const SLOT_OFF: Color = rgb(190, 50, 50);
+pub const RUN_WON: Color = rgb(88, 165, 98);
 
 /// 1.1.5 : cadre dore autour du mot mis en valeur qui suit (paliers 1 a 5 : offrandes a la Grande Fee).
 pub const FRAME_1: char = '\u{10}';
@@ -86,7 +91,7 @@ pub fn tag(c: char, s: &str) -> String {
 
 /// Mise en valeur sans reflet ni etincelles.
 fn calm(st: char) -> bool {
-    matches!(st, HL_GOOD | HL_BAD) || stat_col(st).is_some()
+    matches!(st, HL_GOOD | HL_BAD | HL_WON) || stat_col(st).is_some()
 }
 
 pub fn hl_good(s: &str) -> String {
@@ -280,7 +285,7 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
     };
     for ch in s.chars() {
         match ch {
-            HL | HL_FUSION | HL_NEW | HL_GOOD | HL_BAD => {
+            HL | HL_FUSION | HL_NEW | HL_GOOD | HL_BAD | HL_WON => {
                 flush(list, &mut buf, &mut x, &mut first);
                 style = Some(ch);
                 word_start = x + if first { 0.0 } else { sp };
@@ -331,6 +336,7 @@ fn rich_text(list: &mut DrawList, font: &Font, s: &str, pos: Vec2, scale: f32, c
                         HL_NEW => (rgb(120, 255, 150), 0.0),
                         HL_GOOD => (rgb(90, 220, 90), 0.0),
                         HL_BAD => (MALUS, 0.0),
+                        HL_WON => (RUN_WON, 0.0),
                         _ => (stat_col(st).unwrap_or(GOLD), 0.0),
                     };
                     let mut col = mix(base, WHITE, glint * 0.85);
@@ -412,7 +418,7 @@ pub fn wrap(font: &Font, s: &str, width: f32, scale: f32) -> Vec<String> {
             }
             for c in l.chars() {
                 match c {
-                    HL | HL_FUSION | HL_NEW | HL_GOOD | HL_BAD => open = Some(c),
+                    HL | HL_FUSION | HL_NEW | HL_GOOD | HL_BAD | HL_WON => open = Some(c),
                     c if stat_col(c).is_some() => open = Some(c),
                     HL_END => open = None,
                     _ => {}
@@ -613,14 +619,14 @@ impl Hud {
                 list.rect(white, Vec2::new(x, y0), Vec2::new((bw * fill).round().max(1.0), 1.0), [1.0, 0.6, 0.6, 1.0]);
             }
         }
-        // recharge du dash : fine ligne visible seulement pendant la recharge, eclat quand prete
+        // recharge du dash : fine ligne visible seulement pendant la recharge, eclat quand prete (jamais pleine avant)
         let cd = p.dash_cooldown().max(0.01);
         let frac = 1.0 - (p.dash_cd / cd).clamp(0.0, 1.0);
         if frac < 1.0 || self.dash_ready > 0.0 {
             let y = y0 + 4.0;
             list.rect(white, Vec2::new(x0 - 1.0, y), Vec2::new(total + 2.0, 2.0), [0.0, 0.0, 0.0, 0.6]);
             let c = if frac >= 1.0 { with_alpha(WHITE, self.dash_ready) } else { with_alpha(DASH_BLUE, 0.9) };
-            list.rect(white, Vec2::new(x0, y), Vec2::new((total * frac).round(), 1.0), c);
+            list.rect(white, Vec2::new(x0, y), Vec2::new((total * frac).floor(), 1.0), c);
         }
     }
 
@@ -686,10 +692,21 @@ impl Hud {
         let rules = &world.content.rules;
         let slot = 20.0;
         for row in 0..2 {
-            let n = if row == 0 { rules.max_weapons } else { rules.max_passives };
+            let (n, open) = if row == 0 { (rules.max_weapons, world.weapon_slots()) } else { (rules.max_passives, world.passive_slots()) };
             for k in 0..n {
                 let pos = Vec2::new(8.0 + k as f32 * (slot + 2.0), y);
                 list.rect(white, pos, Vec2::splat(slot), [0.0, 0.0, 0.0, 0.45]);
+                // Sceau de la negativite : derniere case barree
+                if k >= open {
+                    frame_rect(list, white, pos, Vec2::splat(slot), with_alpha(SLOT_OFF, 0.7));
+                    for d in 0..13 {
+                        let d = d as f32;
+                        for (x, w) in [(3.0 + d, 2.0), (15.0 - d, 2.0)] {
+                            list.rect(white, pos + Vec2::new(x, 3.0 + d), Vec2::new(w, 2.0), SLOT_OFF);
+                        }
+                    }
+                    continue;
+                }
                 let (icon, level, max, evolved) = if row == 0 {
                     match world.weapons.get(k) {
                         Some(w) => {

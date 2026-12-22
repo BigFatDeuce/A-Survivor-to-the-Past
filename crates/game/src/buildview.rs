@@ -287,7 +287,7 @@ fn draw_buttons(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &assetkit::m
 /// hasard (sans effet sur le score) est compte a part. Vide : Sceaux inconnus (avant la 1.2.1).
 pub fn seals_text(lang: &Lang, seals: Option<&[String]>) -> String {
     let Some(seals) = seals else { return String::new() };
-    let chance = seals.iter().any(|s| s == "seal_chance");
+    let chance = seals.iter().any(|s| s == "luck");
     let n = seals.len() - chance as usize;
     let key = match (n, chance) {
         (0, false) => "ui.seals_none",
@@ -311,12 +311,12 @@ mod tests {
         let s = |v: &[&str]| seals_text(&l, Some(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>()));
         assert_eq!(seals_text(&l, None), "");
         assert_eq!(s(&[]), "Aucun Sceau");
-        assert_eq!(s(&["seal_chance"]), "Sceau du hasard");
+        assert_eq!(s(&["luck"]), "Chance tentée");
         assert_eq!(s(&["seal_might"]), "1 Sceau");
-        assert_eq!(s(&["seal_might", "seal_chance"]), "1 Sceau + hasard");
+        assert_eq!(s(&["seal_might", "luck"]), "1 Sceau + chance");
         assert_eq!(s(&["seal_might", "seal_swarm", "seal_fury", "seal_haste", "seal_famine"]), "5 Sceaux");
-        assert_eq!(s(&["seal_might", "seal_swarm", "seal_fury", "seal_haste", "seal_famine", "seal_chance"]), "5 Sceaux + hasard");
-        assert_eq!(s(&["seal_fury", "seal_haste", "seal_chance"]), "2 Sceaux + hasard");
+        assert_eq!(s(&["seal_might", "seal_swarm", "seal_fury", "seal_haste", "seal_famine", "luck"]), "5 Sceaux + chance");
+        assert_eq!(s(&["seal_fury", "seal_haste", "luck"]), "2 Sceaux + chance");
     }
 
     #[test]

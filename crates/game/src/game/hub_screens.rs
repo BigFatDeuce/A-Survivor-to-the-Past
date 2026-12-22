@@ -233,11 +233,22 @@ impl Game {
             hub::Input::Tab(k) => {
                 if k != rel {
                     tab = book.start + k;
-                    if sel != hub::TABS_ROW && sel != hub::GO_ROW {
+                    if ![hub::TABS_ROW, hub::GO_ROW, hub::LUCK_ROW].contains(&sel) {
                         sel = 0;
                     }
                     self.sfx(ctx, "cursor");
                 }
+            }
+            hub::Input::Luck => {
+                if let Some(l) = &self.meta.luck {
+                    if !self.profile.seals.remove(&l.id) {
+                        self.profile.seals.insert(l.id.clone());
+                    }
+                    self.sfx(ctx, "equip");
+                    self.hub_toast.1 = 0.0;
+                    self.profile.save(&ctx.root);
+                }
+                sel = hub::LUCK_ROW;
             }
             hub::Input::Go if self.coop.is_some() => {
                 self.sfx(ctx, "confirm");
@@ -262,6 +273,9 @@ impl Game {
             _ => {}
         }
         if !carp && self.profile.chars_bought.contains(crate::carp::ID) {
+            // son portrait devient celui du joueur, qui peut en changer ensuite
+            self.profile.avatar = players::CARP_AVATAR;
+            self.profile.save(&ctx.root);
             return Some(State::Carp { t: 0.0, shop: Some(sel) });
         }
         if let Some((tier, before, price)) = self.offering_next.take() {
@@ -569,7 +583,7 @@ impl Game {
                 self.sfx(ctx, "confirm");
                 return State::NameEntry { purpose: NamePurpose::Link, text: String::new(), sel: 0 };
             }
-            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
+            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go | hub::Input::Luck => {}
         }
         State::Records { tab, sel, armed }
     }
@@ -643,14 +657,15 @@ impl Game {
                 self.hub_toast.1 = 0.0;
                 wait = Some((k, controls::WAIT));
             }
-            hub::Input::None | hub::Input::Go => {}
+            hub::Input::None | hub::Input::Go | hub::Input::Luck => {}
         }
         State::Controls { tab, sel, wait, from_title }
     }
 
     /// Avatar propose a un nouveau joueur : le premier que personne n'a pris.
     pub(super) fn free_avatar(&self, slot: usize) -> usize {
-        let n = players::AVATAR_COUNT;
+        // sans Magikarp, qui se merite
+        let n = players::CARP_AVATAR;
         let used: Vec<usize> = self.slots.iter().flatten().filter(|p| p.slot != slot).map(|p| p.avatar).collect();
         (0..n).map(|a| (a + slot * 4) % n).find(|a| !used.contains(a)).unwrap_or(0)
     }
@@ -680,7 +695,7 @@ impl Game {
             }
             players::Action::Moved => self.sfx(ctx, "cursor"),
             players::Action::Avatar(d) => {
-                let n = players::AVATAR_COUNT as i32;
+                let n = self.profile.avatars() as i32;
                 self.profile.avatar = (self.profile.avatar as i32 + d).rem_euclid(n) as usize;
                 self.profile.save(&root);
                 self.sfx(ctx, "cursor");
@@ -832,7 +847,7 @@ impl Game {
 
     /// Choix du portrait : A l'enregistre (creation du profil : le profil n'existe qu'a partir de la).
     pub(super) fn update_avatars(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, setup: bool, from_title: bool) -> State {
-        match players::avatar_input(nav, ctx.view, &mut sel) {
+        match players::avatar_input(nav, ctx.view, &mut sel, self.profile.avatars()) {
             players::AvatarAction::Moved => self.sfx(ctx, "cursor"),
             players::AvatarAction::Back if setup => {
                 self.sfx(ctx, "confirm");

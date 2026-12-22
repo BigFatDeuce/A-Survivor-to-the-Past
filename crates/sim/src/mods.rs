@@ -37,6 +37,9 @@ pub struct RunMods {
     /// 1.5.0 : la caverne du Mad Batter s'ouvre une fois par partie (benediction de la Grande Fee).
     #[serde(default)]
     pub cave: bool,
+    /// 1.5.0 : armes et objets en moins (Sceau de la negativite), les memes pour toute l'equipe.
+    #[serde(default)]
+    pub slots_off: u32,
 }
 
 fn one() -> f32 {
@@ -63,6 +66,7 @@ impl Default for RunMods {
             xp_rate: 1.0,
             spawn_ramp: 0.0,
             cave: false,
+            slots_off: 0,
         }
     }
 }

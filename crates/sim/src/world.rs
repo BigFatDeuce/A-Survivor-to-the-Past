@@ -10,9 +10,31 @@ use crate::rng::Rng;
 use crate::upgrades::{PassiveSlot, Stats, WeaponSlot};
 use glam::Vec2;
 
-/// Au-dela de cet ecart au joueur (axe par axe), un ennemi est replace devant lui : l'ecran de
-/// reference 640x360 + 140, comme avant sur un ecran 1080p.
-pub const RECYCLE_HALF: Vec2 = Vec2::new(460.0, 320.0);
+/// Au-dela de cet ecart au joueur (axe par axe), un ennemi est replace devant lui (ecran de reference : 320 x 180).
+/// 1.5.0 : 1024 x 720 au total (920 x 640 avant), les ennemis semes reviennent moins souvent.
+pub const RECYCLE_HALF: Vec2 = Vec2::new(512.0, 360.0);
+/// 1.5.0 : recharge du dash la plus courte (s), quels que soient les bonus.
+pub const MIN_DASH: f32 = 1.0;
+
+/// Temps entre deux dashs (s) : `m`, recharge du dash du joueur (1 : sans bonus). La jauge sous le heros et les fiches
+/// montrent ce nombre.
+pub fn dash_delay(base: f32, m: f32) -> f32 {
+    (base * if m < 1.0 { 1.0 / (2.0 - m) } else { m }).max(MIN_DASH)
+}
+/// 1.5.0 : part des apparitions en petit groupe (`PACK` ennemis), et ecart entre voisins (pixels).
+const PACK_CHANCE: f32 = 0.75;
+const PACK: (u32, u32) = (3, 6);
+const PACK_GAP: f32 = 15.0;
+
+/// Groupe d'ennemis semes en train de revenir : ecart au joueur `slot`, places prises, taille, pas du premier.
+#[derive(Clone, Copy, Default)]
+struct Returning {
+    slot: u8,
+    off: Vec2,
+    taken: u32,
+    size: u32,
+    at: u64,
+}
 use std::collections::HashSet;
 
 pub const DT: f32 = 1.0 / 60.0;
@@ -286,8 +308,7 @@ impl Player {
     /// 1.5.0 : chaque reduction compte un peu moins que la precedente (-40 % : x0,71 ; -95 % : x0,51), sinon
     /// les cumuls donnaient un dash permanent, donc un joueur toujours intouchable.
     pub fn dash_cooldown(&self) -> f32 {
-        let m = self.stats.dash_cd;
-        self.dash.cooldown * if m < 1.0 { 1.0 / (2.0 - m) } else { m }
+        dash_delay(self.dash.cooldown, self.stats.dash_cd)
     }
 }
 
@@ -414,6 +435,9 @@ pub struct World {
     /// Premier evenement du pas en cours.
     ev0: usize,
     wave_acc: Vec<f32>,
+    /// Taille du prochain groupe de chaque vague.
+    wave_pack: Vec<u32>,
+    recycled: Returning,
     wave_kind: Vec<Option<u16>>,
     bursts_done: Vec<bool>,
     elites_done: Vec<bool>,
@@ -447,6 +471,8 @@ impl World {
         let shot_sprites = crate::enemies::collect_shot_sprites(&content);
         let mut w = World {
             wave_acc: vec![0.0; map.waves.len()],
+            wave_pack: vec![1; map.waves.len()],
+            recycled: Returning::default(),
             wave_kind,
             bursts_done: vec![false; map.bursts.len()],
             elites_done: vec![false; map.elites.len()],
@@ -568,11 +594,11 @@ impl World {
         let def = &self.content.enemies[kind as usize];
         let grow = if def.boss { self.mods.boss_hp } else { 1.0 + self.time / 60.0 * self.content.rules.hp_growth };
         let seed = self.rng.next_u32();
-        // difficulte du stage : ennemis ordinaires plus resistants (puissance entiere) et plus dangereux
-        // (1.1.4 : moitie de la puissance pour les degats ; en Heros avec tous les Sceaux, les derniers
+        // difficulte du stage : ennemis ordinaires plus resistants (`enemy_hp`) et plus dangereux (`power` ;
+        // 1.1.4 : moitie de la puissance pour les degats ; en Heros avec tous les Sceaux, les derniers
         // stages frappaient 7 fois plus fort qu'en Normal)
-        let stage = if def.boss { 1.0 } else { self.map.power };
-        let i = self.horde.spawn(kind, pos, def.hp * grow * self.mods.enemy_hp * stage, def.radius, seed);
+        let (stage, life) = if def.boss { (1.0, 1.0) } else { (self.map.power, self.map.enemy_hp) };
+        let i = self.horde.spawn(kind, pos, def.hp * grow * self.mods.enemy_hp * life, def.radius, seed);
         self.horde.power[i] = self.mods.enemy_damage * stage_damage(stage);
         self.horde.born[i] = self.ticks;
         i
@@ -599,6 +625,11 @@ impl World {
 
     /// Point aleatoire juste hors de l'ecran (dans la direction `bias` si fournie).
     pub(crate) fn offscreen_point(&mut self, bias: Option<Vec2>) -> Vec2 {
+        let center = self.spawn_center();
+        self.offscreen_from(center, bias)
+    }
+
+    fn offscreen_from(&mut self, center: Vec2, bias: Option<Vec2>) -> Vec2 {
         let h = self.view_half + Vec2::splat(24.0);
         let d = match bias {
             Some(b) if b.length_squared() > 0.01 && self.rng.chance(0.7) => {
@@ -610,7 +641,22 @@ impl World {
         // projection du rayon sur le bord du rectangle
         let tx = if d.x.abs() > 1e-4 { h.x / d.x.abs() } else { f32::MAX };
         let ty = if d.y.abs() > 1e-4 { h.y / d.y.abs() } else { f32::MAX };
-        self.spawn_center() + d * tx.min(ty) + self.rng.dir() * self.rng.range(0.0, 12.0)
+        center + d * tx.min(ty) + self.rng.dir() * self.rng.range(0.0, 12.0)
+    }
+
+    /// Place `k` d'un groupe autour de `c` (point hors de l'ecran, a `off` du joueur) : en spirale, espaces, jamais
+    /// a l'ecran (une place qui y tomberait passe de l'autre cote de `c`).
+    fn pack_place(&self, c: Vec2, off: Vec2, k: u32) -> Vec2 {
+        let a = k as f32 * 2.4;
+        let d = Vec2::new(libm::cosf(a), libm::sinf(a)) * PACK_GAP * (k as f32).sqrt();
+        let (q, h) = ((off + d).abs(), self.view_half + Vec2::splat(14.0));
+        if q.x < h.x && q.y < h.y { c - d } else { c + d }
+    }
+
+    /// Taille du prochain groupe d'une espece : les tireurs viennent toujours seuls.
+    fn next_pack(&mut self, kind: u16) -> u32 {
+        let alone = self.content.enemies[kind as usize].shoots();
+        if self.rng.chance(PACK_CHANCE) && !alone { PACK.0 + self.rng.below(PACK.1 - PACK.0 + 1) } else { 1 }
     }
 
     /// Centre des apparitions : le joueur (solo) ou un joueur debout tire au sort (coop).
@@ -810,6 +856,7 @@ impl World {
         m.spawn_rate = self.mods.spawn_rate;
         m.spawn_ramp = self.mods.spawn_ramp;
         m.xp_rate = self.mods.xp_rate;
+        m.slots_off = self.mods.slots_off;
         m.heal = self.mods.heal;
         m.witch = false;
         self.others.push(Hero {
@@ -1763,12 +1810,17 @@ impl World {
             }
             let u = ((t - from) / (to - from).max(0.001)).clamp(0.0, 1.0);
             self.wave_acc[w] += (rate.0 + (rate.1 - rate.0) * u) * DT * calm * flow;
-            while self.wave_acc[w] >= 1.0 {
-                self.wave_acc[w] -= 1.0;
-                if self.horde.alive[kind as usize] < cap && self.horde.len() < max {
-                    let bias = Some(self.player.vel);
-                    let p = self.offscreen_point(bias);
-                    self.spawn_enemy(kind, p);
+            while self.wave_acc[w] >= self.wave_pack[w] as f32 {
+                let n = self.wave_pack[w];
+                self.wave_acc[w] -= n as f32;
+                self.wave_pack[w] = self.next_pack(kind);
+                let center = self.spawn_center();
+                let c = self.offscreen_from(center, Some(self.player.vel));
+                for k in 0..n {
+                    if self.horde.alive[kind as usize] < cap && self.horde.len() < max {
+                        let p = self.pack_place(c, c - center, k);
+                        self.spawn_enemy(kind, p);
+                    }
                 }
             }
         }
@@ -1865,17 +1917,29 @@ impl World {
     fn recycle_far(&mut self) {
         let lim = RECYCLE_HALF;
         let pp = self.player.pos;
-        let heroes: Vec<Vec2> = self.heroes().into_iter().map(|h| h.1).collect();
+        let heroes: Vec<(u8, Vec2)> = self.heroes().into_iter().map(|h| (h.0, h.1)).collect();
         // ecart au joueur le plus proche, axe par axe (solo : au joueur)
-        let gap = |p: Vec2| heroes.iter().map(|&h| (p - h).abs()).fold(Vec2::splat(f32::MAX), |m, d| if d.x.max(d.y) < m.x.max(m.y) { d } else { m });
+        let gap = |p: Vec2| heroes.iter().map(|h| (p - h.1).abs()).fold(Vec2::splat(f32::MAX), |m, d| if d.x.max(d.y) < m.x.max(m.y) { d } else { m });
         for i in 0..self.horde.len() {
             let d = gap(self.horde.pos[i]);
             if d.x > lim.x || d.y > lim.y {
                 if self.content.enemies[self.horde.kind[i] as usize].boss || self.is_champion(i) || [self.thief_kind, self.hyu_kind].contains(&Some(self.horde.kind[i])) {
                     continue;
                 }
-                let bias = Some(self.player.vel);
-                let p = self.offscreen_point(bias);
+                // 1.5.0 : ils reviennent aussi par petits groupes
+                let r = self.recycled;
+                let now = heroes.iter().find(|h| h.0 == r.slot).map(|h| h.1);
+                if r.taken >= r.size || self.ticks > r.at + 60 || now.is_none() {
+                    let center = self.spawn_center();
+                    let off = self.offscreen_from(center, Some(self.player.vel)) - center;
+                    let slot = heroes.iter().find(|h| h.1 == center).map_or(self.player.slot, |h| h.0);
+                    let size = self.next_pack(self.horde.kind[i]);
+                    self.recycled = Returning { slot, off, taken: 0, size, at: self.ticks };
+                }
+                let r = self.recycled;
+                self.recycled.taken += 1;
+                let from = heroes.iter().find(|h| h.0 == r.slot).map_or(pp, |h| h.1);
+                let p = self.pack_place(from + r.off, r.off, r.taken);
                 self.horde.pos[i] = p;
                 self.horde.prev[i] = p;
                 self.horde.knock[i] = Vec2::ZERO;
@@ -1885,7 +1949,6 @@ impl World {
         // objets trop loin : oublies (sauf coffres)
         let lim2 = lim * 2.5;
         let mut i = 0;
-        let _ = pp;
         while i < self.pickups.len() {
             let d = gap(self.pickups.pos[i]);
             if (d.x > lim2.x || d.y > lim2.y) && !self.pickups.kind[i].is_chest() && !self.pickups.kind[i].is_special() {

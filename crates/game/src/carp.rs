@@ -14,7 +14,7 @@ use std::f32::consts::{PI, TAU};
 /// Fichier du personnage (`data/characters/magikarp.ron`).
 pub const ID: &str = "magikarp";
 
-/// Il tombe du ciel, touche le sol, puis la voix le presente (11,2 s).
+/// Il tombe du ciel, touche le sol, puis la voix le presente (11,8 s).
 const FALL: f32 = 0.7;
 const LAND: f32 = 1.25;
 pub const VOICE: f32 = 1.7;
@@ -56,7 +56,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, t: f32, 
     // bandeau du bas, comme une boite de dialogue : portrait, nom, valeur, description
     let w = (view.x - 24.0).min(460.0).round();
     let tw = w - 72.0;
-    let about = format!("{}\n{stats}", lang.get(&format!("char.{ID}.desc")));
+    let about = format!("{}\n{stats}\n{}", lang.get(&format!("char.{ID}.desc")), lang.get("ui.carp.portrait"));
     let lines: Vec<String> = about.lines().flat_map(|l| wrap(main, l, tw, 1.0)).collect();
     let bh = (14.0 + crate::hud::LINE * (lines.len() + 2) as f32).max(60.0);
     let bp = Vec2::new(((view.x - w) * 0.5).round(), (view.y - bh - 28.0).round());
@@ -174,7 +174,9 @@ mod tests {
         assert!(!old.carp_due(), "jamais joue");
         old.totals.runs = 1;
         assert!(old.carp_due());
+        assert_eq!(old.avatars(), crate::players::CARP_AVATAR);
         old.take_carp();
+        assert!(old.avatar == crate::players::CARP_AVATAR && old.avatars() == crate::players::AVATAR_COUNT);
         assert!(!old.carp_due() && old.chars_bought.contains(ID) && old.new_chars.contains(ID));
         // un code d'export relu garde la trace du cadeau
         assert!(!Profile::import_code(&old.export_code()).unwrap().carp_due());

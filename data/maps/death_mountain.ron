@@ -15,8 +15,9 @@
     tint: Some((0.9, 0.7, 0.5, 0.05)),
     max_enemies: 4800,
     duration: 570.0,
-    // difficulte du stage : vie et degats des ennemis ordinaires
+    // degats des ennemis ordinaires (`power` : moitie de l'ecart a 1), et leur vie (1.5.0 : croissante de stage en stage)
     power: 1.2,
+    enemy_hp: 1.44,
     waves: [
         (enemy: "tektite", from: 0.0, to: 900.0, rate: (1.0, 5.5), cap: 450),
         (enemy: "keese", from: 10.0, to: 900.0, rate: (0.5, 4.0), cap: 300),
@@ -32,11 +33,11 @@
     bursts: [
         (at: 30.0, enemy: "tektite", count: 90, pattern: Ring),
         (at: 75.0, enemy: "keese", count: 100, pattern: Pack),
-        (at: 130.0, enemy: "lynel", count: 12, pattern: Ring),
+        (at: 130.0, enemy: "hardhat", count: 17, pattern: Ring),
         (at: 190.0, enemy: "stalfos", count: 140, pattern: Ring),
         (at: 250.0, enemy: "crow", count: 120, pattern: Pack),
         (at: 340.0, enemy: "tektite", count: 200, pattern: Ring),
-        (at: 420.0, enemy: "lynel", count: 24, pattern: Ring),
+        (at: 420.0, enemy: "hardhat", count: 34, pattern: Ring),
         (at: 495.0, enemy: "soldier_blue", count: 240, pattern: Ring),
     ],
     elites: [

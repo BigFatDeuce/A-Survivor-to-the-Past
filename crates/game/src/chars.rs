@@ -326,7 +326,7 @@ pub fn desc(lang: &Lang, def: &CharacterDef) -> String {
 /// (vie, vitesse de marche, recharge du dash) au depart, bonus et malus du personnage compris.
 pub fn effective(def: &CharacterDef) -> (f32, f32, f32) {
     let sum = |s: Stat| def.stats.iter().filter(|x| x.0 == s).map(|x| x.1).sum::<f32>();
-    (def.max_hp + sum(Stat::MaxHp), def.speed * (1.0 + sum(Stat::MoveSpeed)), def.dash.cooldown * (1.0 + sum(Stat::DashCooldown)))
+    (def.max_hp + sum(Stat::MaxHp), def.speed * (1.0 + sum(Stat::MoveSpeed)), sim::world::dash_delay(def.dash.cooldown, 1.0 + sum(Stat::DashCooldown)))
 }
 
 /// Description dans le style des fiches ecrites (« Mage noir : sorts plus larges..., mais seulement 4
@@ -1380,6 +1380,34 @@ mod tests {
     }
 
     /// 1.4.1 : les fleches detruisent les tirs ennemis, mais plus ceux des boss.
+    /// 1.5.0 : la jauge du dash (`dash_cd` sur `dash_cooldown`) est pleine quand un dash redevient possible, jamais avant,
+    /// meme avec assez de bonus pour passer sous la seconde.
+    #[test]
+    fn dash_gauge_tells_the_truth() {
+        let c = content();
+        for bonus in [0.0, -0.4, -3.0, 0.3] {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+            w.spawning = false;
+            w.char_stats.push((sim::defs::Stat::DashCooldown, bonus));
+            w.recompute_stats();
+            let go = sim::PlayerInput { move_dir: engine::Vec2::X, dash: true, ..Default::default() };
+            w.tick(&go);
+            assert!(w.player.dash_t > 0.0);
+            let (mut n, mut full) = (0, 0);
+            loop {
+                n += 1;
+                full += (w.player.dash_cd <= 0.0) as u32;
+                let before = w.player.dash_t;
+                w.tick(&go);
+                if w.player.dash_t > before {
+                    break;
+                }
+            }
+            assert!(n >= 59 && full <= 1, "bonus {bonus} : {n} pas entre deux dashs, pleine depuis {full}");
+            assert!((n as f32 / 60.0 - w.player.dash_cooldown()).abs() < 0.04, "bonus {bonus} : {n} pas, affiche {}", w.player.dash_cooldown());
+        }
+    }
+
     #[test]
     fn arrows_spare_boss_shots() {
         let c = content();

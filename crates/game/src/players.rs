@@ -18,7 +18,9 @@ const RED: Color = rgb(255, 120, 110);
 /// 1.3.3 : portraits de la planche de OMEGA, chacun en quatre tailles nettes (research/tools/gen_avatars.py) :
 /// `big` 56 x 66, `mid` 38 x 44, `card` 28 x 34, `small` 18 x 22 (paires : centrees au pixel pres), cadre compris. L'indice est enregistre dans le profil (les 30 premiers
 /// remplacent sur place les PNJ d'avant).
-pub const AVATAR_COUNT: usize = 86;
+pub const AVATAR_COUNT: usize = 87;
+/// 1.5.0 : le dernier est celui de Magikarp, propose a ceux qui ont le personnage (`Profile::avatars`).
+pub const CARP_AVATAR: usize = AVATAR_COUNT - 1;
 const AVATAR_SIZES: [(&str, f32, f32); 4] = [("big", 56.0, 66.0), ("mid", 38.0, 44.0), ("card", 28.0, 34.0), ("small", 18.0, 22.0)];
 
 /// Taille a dessiner pour une case de `side` pixels de haut : la plus grande qui y tient, a x1 (x2 pour
@@ -538,13 +540,14 @@ pub struct AvatarLayout {
     pub hint_y: f32,
 }
 
-pub fn avatar_layout(view: Vec2, sel: usize) -> AvatarLayout {
+/// `n` : portraits proposes a ce joueur.
+pub fn avatar_layout(view: Vec2, sel: usize, n: usize) -> AvatarLayout {
     // titre en double taille tout en haut (comme les ecrans du hub), aide en bas
     let top = 34.0;
     let hint_y = view.y - 18.0;
     let side = PREVIEW.x + 14.0;
     let cols = (((view.x - 24.0 - side - 10.0 + 2.0) / PITCH.x).floor() as usize).clamp(4, MAX_COLS);
-    let rows = AVATAR_COUNT.div_ceil(cols);
+    let rows = n.div_ceil(cols);
     let fit = (((hint_y - 6.0 - top + 2.0) / PITCH.y).floor() as usize).clamp(1, rows);
     let gw = cols as f32 * PITCH.x - 2.0;
     let gh = fit as f32 * PITCH.y - 2.0;
@@ -553,7 +556,7 @@ pub fn avatar_layout(view: Vec2, sel: usize) -> AvatarLayout {
     let y0 = (top + ((hint_y - 6.0 - top - gh) * 0.5).max(0.0)).round();
     let gx = x0 + side;
     let first = crate::menus::first_row(crate::menus::List::Avatars, rows, fit, sel / cols);
-    let cells = (first * cols..AVATAR_COUNT.min((first + fit) * cols))
+    let cells = (first * cols..n.min((first + fit) * cols))
         .map(|k| (k, Vec2::new(gx + (k % cols) as f32 * PITCH.x, y0 + (k / cols - first) as f32 * PITCH.y), CELL))
         .collect();
     let preview = (Vec2::new(x0, (y0 + (gh - PREVIEW.y - 16.0) * 0.5).max(y0).round()), PREVIEW);
@@ -568,10 +571,10 @@ pub enum AvatarAction {
 }
 
 /// Grille des portraits : fleches (ou stick), molette, A / clic pour choisir, Echap pour revenir.
-pub fn avatar_input(nav: &NavIn, view: Vec2, sel: &mut usize) -> AvatarAction {
+pub fn avatar_input(nav: &NavIn, view: Vec2, sel: &mut usize, n: usize) -> AvatarAction {
     use crate::menus::List;
-    let l = avatar_layout(view, *sel);
-    let (n, cols) = (AVATAR_COUNT, l.cols);
+    let l = avatar_layout(view, *sel, n);
+    let cols = l.cols;
     let rows = n.div_ceil(cols);
     let hit = |m: Vec2| l.cells.iter().find(|&&(_, p, s)| inside(m, (p, s))).map(|c| c.0);
     let r = if nav.back {
@@ -623,7 +626,7 @@ pub fn avatar_input(nav: &NavIn, view: Vec2, sel: &mut usize) -> AvatarAction {
 }
 
 /// Ecran du choix du portrait (creation du profil, puis depuis l'ecran Joueurs).
-pub fn draw_avatars(list: &mut DrawList, ctx: &Ctx, lang: &Lang, name: &str, sel: usize, t: f32) {
+pub fn draw_avatars(list: &mut DrawList, ctx: &Ctx, lang: &Lang, name: &str, sel: usize, n: usize, t: f32) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -631,7 +634,7 @@ pub fn draw_avatars(list: &mut DrawList, ctx: &Ctx, lang: &Lang, name: &str, sel
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.82]);
-    let l = avatar_layout(view, sel);
+    let l = avatar_layout(view, sel, n);
     text(list, main, lang.get("ui.avatars"), Vec2::new(view.x * 0.5, l.title_y), 2.0, WHITE, Align::Center);
     // apercu : le portrait choisi en grand dans un cadre dore, le nom du joueur dessous
     let (pp, ps) = l.preview;
@@ -647,7 +650,7 @@ pub fn draw_avatars(list: &mut DrawList, ctx: &Ctx, lang: &Lang, name: &str, sel
             crate::hub::focus_frame(list, ctx, p, s);
         }
     }
-    let rows = AVATAR_COUNT.div_ceil(l.cols);
+    let rows = n.div_ceil(l.cols);
     crate::hub::scrollbar(list, white, l.bar.0, l.bar.1, l.bar.2, l.first, l.fit, rows);
     text(list, main, lang.get("ui.avatars_hint"), Vec2::new(view.x * 0.5, l.hint_y), 1.0, SOFT, Align::Center);
 }
@@ -675,16 +678,16 @@ mod tests {
         let step = |sel: usize, up: bool| {
             let mut s = sel;
             let nav = NavIn { up, down: !up, ..Default::default() };
-            avatar_input(&nav, view, &mut s);
+            avatar_input(&nav, view, &mut s, AVATAR_COUNT);
             s
         };
         let n = AVATAR_COUNT;
-        let cols = avatar_layout(view, 3).cols;
+        let cols = avatar_layout(view, 3, n).cols;
         // derniere rangee incomplete : une rangee plus haut
         let last = 3 + (n - 1) / cols * cols;
         assert_eq!(step(3, true), if last < n { last } else { last - cols });
         assert_eq!(step(step(3, true), false), 3);
-        for &(_, p, s) in &avatar_layout(view, n - 1).cells {
+        for &(_, p, s) in &avatar_layout(view, n - 1, n).cells {
             assert!(p.x >= 0.0 && p.y >= 0.0 && p.x + s.x <= view.x && p.y + s.y <= view.y);
         }
     }

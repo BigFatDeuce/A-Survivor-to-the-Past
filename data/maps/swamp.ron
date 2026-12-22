@@ -14,8 +14,9 @@
     tint: Some((0.1, 0.2, 0.15, 0.08)),
     max_enemies: 4800,
     duration: 570.0,
-    // difficulte du stage : vie et degats des ennemis ordinaires
+    // degats des ennemis ordinaires (`power` : moitie de l'ecart a 1), et leur vie (1.5.0 : croissante de stage en stage)
     power: 1.56,
+    enemy_hp: 2.17,
     waves: [
         (enemy: "zol", from: 0.0, to: 900.0, rate: (1.0, 5.5), cap: 450),
         (enemy: "bari", from: 15.0, to: 900.0, rate: (0.4, 3.5), cap: 250),
@@ -30,11 +31,11 @@
         (at: 30.0, enemy: "zol", count: 140, pattern: Ring),
         (at: 75.0, enemy: "bari", count: 80, pattern: Pack),
         (at: 130.0, enemy: "ropa", count: 100, pattern: Ring),
-        (at: 190.0, enemy: "zora", count: 24, pattern: Ring),
+        (at: 190.0, enemy: "tektite", count: 32, pattern: Ring),
         (at: 250.0, enemy: "popo", count: 160, pattern: Pack),
         (at: 330.0, enemy: "zol", count: 240, pattern: Ring),
         (at: 410.0, enemy: "bari", count: 160, pattern: Pack),
-        (at: 490.0, enemy: "zora", count: 40, pattern: Ring),
+        (at: 490.0, enemy: "stalfos", count: 40, pattern: Ring),
     ],
     elites: [
         (at: 60.0, enemy: "hyrulean_knight_blue"),

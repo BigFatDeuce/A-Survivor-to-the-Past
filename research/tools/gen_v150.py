@@ -50,6 +50,24 @@ def flood(c, bg):
     return c
 
 
+def fill_holes(c, col):
+    """Trous fermes (relies a aucun bord) peints : `grab` prend un long trait blanc pour un cadre de la planche."""
+    px = c.load()
+    todo = [(x, y) for x in range(c.width) for y in (0, c.height - 1)] + [(x, y) for y in range(c.height) for x in (0, c.width - 1)]
+    out = set()
+    while todo:
+        x, y = todo.pop()
+        if (x, y) in out or not (0 <= x < c.width and 0 <= y < c.height) or px[x, y][3]:
+            continue
+        out.add((x, y))
+        todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    for y in range(c.height):
+        for x in range(c.width):
+            if not px[x, y][3] and (x, y) not in out:
+                px[x, y] = col
+    return c
+
+
 def main():
     hud = sheet(LTTP + 'Miscellaneous - HUD.png')
     items = sheet(SHEET)
@@ -67,7 +85,7 @@ def main():
     parts = [('hud_rupee_green', green, 'TL'), ('hud_rupee_red', red, 'TL'), ('icon_stopwatch', grab(items, 24, 6), 'C'),
              ('icon_mad_batter', batter, 'C'), ('cave_hole', hole, 'C'),
              ('pickup_hammer', grab(items, 22, 134), 'B'), ('pickup_net', grab(items, 11, 120), 'B'),
-             ('pickup_arrows', grab(items, 25, 110), 'B'), ('pickup_shield', grab(items, 1, 73), 'B')]
+             ('pickup_arrows', grab(items, 25, 110), 'B'), ('pickup_shield', fill_holes(grab(items, 1, 73), (248, 248, 248, 255)), 'B')]
     parts = [(n, c.crop(c.getbbox()), a) for n, c, a in parts]
     out = Image.new('RGBA', (sum(c.width + 1 for _, c, _ in parts), max(c.height for _, c, _ in parts)), (0, 0, 0, 0))
     lines, x = [], 0

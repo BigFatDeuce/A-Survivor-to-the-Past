@@ -14,8 +14,9 @@
     tint: Some((0.25, 0.05, 0.3, 0.12)),
     max_enemies: 4800,
     duration: 570.0,
-    // difficulte du stage : vie et degats des ennemis ordinaires
+    // degats des ennemis ordinaires (`power` : moitie de l'ecart a 1), et leur vie (1.5.0 : croissante de stage en stage)
     power: 1.44,
+    enemy_hp: 1.50,
     waves: [
         (enemy: "keese", from: 0.0, to: 900.0, rate: (0.9, 5.0), cap: 400),
         (enemy: "stalfos", from: 15.0, to: 900.0, rate: (0.6, 4.0), cap: 350),
@@ -29,12 +30,12 @@
     bursts: [
         (at: 30.0, enemy: "keese", count: 120, pattern: Pack),
         (at: 75.0, enemy: "stalfos", count: 100, pattern: Ring),
-        (at: 130.0, enemy: "kodongo", count: 40, pattern: Pack),
+        (at: 130.0, enemy: "buzz_blob", count: 60, pattern: Pack),
         (at: 200.0, enemy: "hardhat", count: 80, pattern: Ring),
         (at: 260.0, enemy: "eyegore", count: 10, pattern: Ring),
         (at: 330.0, enemy: "stalfos", count: 200, pattern: Ring),
         (at: 410.0, enemy: "keese", count: 220, pattern: Pack),
-        (at: 490.0, enemy: "kodongo", count: 80, pattern: Ring),
+        (at: 490.0, enemy: "hardhat", count: 56, pattern: Ring),
     ],
     elites: [
         (at: 60.0, enemy: "hyrulean_knight_blue"),

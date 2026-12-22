@@ -14,8 +14,9 @@
     tint: Some((0.0, 0.06, 0.02, 0.12)),
     max_enemies: 3500,
     duration: 570.0,
-    // difficulte du stage : vie et degats des ennemis ordinaires
+    // degats des ennemis ordinaires (`power` : moitie de l'ecart a 1), et leur vie (1.5.0 : croissante de stage en stage)
     power: 1.68,
+    enemy_hp: 3.01,
     waves: [
         (enemy: "ropa", from: 40.0, to: 900.0, rate: (0.25, 2.5), cap: 150),
         (enemy: "gibdo", from: 200.0, to: 900.0, rate: (0.12, 1.2), cap: 60),
@@ -35,7 +36,7 @@
         (at: 80.0, enemy: "keese", count: 60, pattern: Pack),
         (at: 140.0, enemy: "rat", count: 80, pattern: Ring),
         (at: 200.0, enemy: "crow", count: 60, pattern: Ring),
-        (at: 260.0, enemy: "moblin", count: 30, pattern: Pack),
+        (at: 260.0, enemy: "soldier_blue", count: 34, pattern: Pack),
         (at: 350.0, enemy: "popo", count: 100, pattern: Ring),
         (at: 430.0, enemy: "stalfos", count: 80, pattern: Ring),
         (at: 500.0, enemy: "keese", count: 120, pattern: Pack),

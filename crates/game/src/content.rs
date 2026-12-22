@@ -186,6 +186,17 @@ mod tests {
     /// Tout ce que les donnees nomment existe : evolutions, ennemis, sprites et icones de l'atlas, sons,
     /// textes dans les 7 langues (une reference cassee donnait un carre blanc, un son muet ou un texte
     /// anglais au milieu d'une autre langue, sans faire echouer aucun test).
+    /// 1.5.0 : un gros groupe colle ne tire jamais : que des ennemis au corps a corps.
+    #[test]
+    fn bursts_never_shoot() {
+        let c = super::load_content(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        for (id, m) in &c.maps {
+            for b in &m.bursts {
+                assert!(!c.enemies[c.enemy_index(&b.enemy).unwrap() as usize].shoots(), "{id} : {} a {} s", b.enemy, b.at);
+            }
+        }
+    }
+
     #[test]
     fn data_references_resolve() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

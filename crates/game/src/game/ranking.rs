@@ -23,7 +23,7 @@ impl Game {
         let mut rules = Profile::new();
         rules.difficulty = d.difficulty;
         // le serveur ne tire jamais le Sceau du hasard ; un Sceau inconnu de ce jeu ferait refuser l'envoi
-        rules.seals = d.seals.iter().filter(|id| self.meta.seals.iter().any(|s| s.id == **id && s.good.is_empty())).cloned().collect();
+        rules.seals = d.seals.iter().filter(|id| self.meta.seals.iter().any(|s| s.id == **id)).cloned().collect();
         rules.equipped = self.meta.daily_relics(d.seed);
         rules.relics = rules.equipped.iter().cloned().collect();
         // 1.1.2 : achats de Kakariko et faveurs de la Grande Fee du joueur comptent (sans eux, trop dur) ;
@@ -526,7 +526,7 @@ impl Game {
                     self.build_view = Some((v, k));
                 }
             }
-            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go => {}
+            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go | hub::Input::Luck => {}
         }
         State::Scores { tab, sel, stage, players }
     }

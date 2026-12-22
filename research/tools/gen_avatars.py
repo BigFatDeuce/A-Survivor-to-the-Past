@@ -4,6 +4,7 @@ rangee). Chaque portrait est reduit une fois pour toutes en quatre tailles nette
 floue en jeu) : `big` 56 x 66, `mid` 38 x 44, `card` 28 x 34 (cartes de joueur)
 et `small` 18 x 22.
 L'ordre est celui de la planche ; l'indice est garde dans le profil (les 30 premiers remplacent les PNJ d'avant).
+Le 87e est Magikarp (1.5.0, planche de Pokemon Donjon Mystere) : son portrait de 40 x 40, a sa taille, au centre.
 Usage : python -I research/tools/gen_avatars.py .  ->  Derived - avatars.png + data/sprites/avatars.ron
 """
 import sys
@@ -23,7 +24,10 @@ SIZES = [("big", 56, 66), ("mid", 38, 44), ("card", 28, 34), ("small", 18, 22)]
 # cadre d'origine de chaque case (1 px noir + 2 px blancs, absent sur quelques-unes) : retire, puis un cadre
 # net de 1 px, le meme partout, est redessine autour de l'image reduite
 INSET = 3
-EDGE = (16, 14, 28, 255)
+# (assez clair pour que la forge ne le prenne pas pour un contour a harmoniser : il changeait d'un portrait a l'autre)
+EDGE = (54, 54, 58, 255)
+CARP = ROOT / "assets/source/Custom - Magikarp (Pokemon Mystery Dungeon).png"
+CARP_BOX, CARP_BG = (4, 4, 44, 44), (122, 191, 216)
 # fond uni de chaque portrait : semi-transparent (le decor se voit au travers, le personnage reste opaque)
 BG_ALPHA = 0.4
 
@@ -52,6 +56,21 @@ def see_through(tile):
     return im
 
 
+def carp(w, h):
+    """Magikarp : jamais agrandi ni reduit tant que la case le permet (rogne de 2 px au plus), centre sur un fond uni."""
+    face = Image.open(CARP).convert("RGB").crop(CARP_BOX)
+    room = w - 2
+    if room < 36:
+        face = face.resize((room, room), Image.LANCZOS)
+    elif room < face.width:
+        cut = (face.width - room) // 2
+        face = face.crop((cut, 0, cut + room, face.height))
+    out = Image.new("RGBA", (w, h), EDGE)
+    out.paste((*CARP_BG, round(255 * BG_ALPHA)), (1, 1, w - 1, h - 1))
+    out.paste(face, ((w - face.width) // 2, (h - face.height) // 2))
+    return out
+
+
 def main():
     sheet = Image.open(SRC).convert("RGB")
     assert sheet.size == (1044, 1361), sheet.size
@@ -59,8 +78,8 @@ def main():
     for k in range(COUNT):
         x, y = X0 + (k % COLS) * DX, Y0 + (k // COLS) * DY
         tiles.append(see_through(sheet.crop((x + INSET, y + INSET, x + W - INSET, y + H - INSET))))
-    rows = [(name, w, h, [framed(t, w, h) for t in tiles]) for name, w, h in SIZES]
-    out = Image.new("RGBA", (COUNT * (56 + 1), sum(h + 1 for _, _, h, _ in rows)), (0, 0, 0, 0))
+    rows = [(name, w, h, [framed(t, w, h) for t in tiles] + [carp(w, h)]) for name, w, h in SIZES]
+    out = Image.new("RGBA", ((COUNT + 1) * (56 + 1), sum(h + 1 for _, _, h, _ in rows)), (0, 0, 0, 0))
     lines = ["// Portraits des profils (planche de OMEGA). Genere par research/tools/gen_avatars.py, ne pas modifier.",
              "(", "    sheets: [", "        (", '            source: "Derived - avatars.png",', "            sprites: {"]
     y, rects = 0, {}
@@ -70,7 +89,7 @@ def main():
             rects.setdefault(k, []).append((name, k * (w + 1), y, w, h))
         y += h + 1
     out.save(OUT, optimize=True)
-    for k in range(COUNT):
+    for k in range(COUNT + 1):
         anims = ", ".join(f'"{n}": (frames: [({x}, {y}, {w}, {h})], pivot: (0, {h // 2}), align: Top)' for n, x, y, w, h in rects[k])
         lines.append(f'                "avatar_{k:02}": {{ {anims} }},')
     lines += ["            },", "        ),", "    ],", ")", ""]

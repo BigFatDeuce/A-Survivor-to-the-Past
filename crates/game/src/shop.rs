@@ -245,7 +245,10 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     mark: owned,
                     ..Default::default()
                 });
-                let d = crate::chars::desc(lang, def);
+                let mut d = crate::chars::desc(lang, def);
+                if id == crate::carp::ID {
+                    d = format!("{d} {}", lang.get("ui.carp.with_portrait"));
+                }
                 // ce que le joueur achete : coeurs, vitesse, avantages et defauts, puis la description
                 details.push(format!("{}\n{d} {}", crate::chars::stats_line(lang, def), lang.get(if owned { "ui.char_bought" } else { "ui.char_buy" })));
             }
@@ -359,7 +362,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 let c = DIFFICULTY_COLORS[k.min(DIFFICULTY_COLORS.len() - 1)];
                 rows.push(Row {
                     label: lang.get(&format!("difficulty.{}.name", d.id)).to_string(),
-                    value: lang.get("ui.score_mult").replace("{m}", &format!("{:.1}", d.score)).trim_end_matches(['.', '。']).to_string(),
+                    value: lang.get("ui.score_mult").replace("{m}", &mult_text(d.score)).trim_end_matches(['.', '。']).to_string(),
                     value_color: Some(if on { c } else { DIMMED }),
                     label_color: Some(c),
                     mark: on,
@@ -377,25 +380,31 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 rows.push(Row {
                     icon: icon(atlas, &s.icon),
                     label: lang.get(&format!("seal.{}.name", s.id)).to_string(),
-                    // Sceau du hasard : sans score, seulement le bonus de rubis
-                    value: if s.score > 0.0 { lang.get("ui.score_bonus").replace("{n}", &(s.score * 100.0).round().to_string()) } else { lang.get("ui.rupee_bonus").replace("{n}", &(s.bonus * 100.0).round().to_string()) },
+                    value: lang.get("ui.score_bonus").replace("{n}", &(s.score * 100.0).round().to_string()),
                     value_color: Some(if on { GREEN } else { DIMMED }),
                     mark: on,
                     ..Default::default()
                 });
-                let mut detail = lang.get(&format!("seal.{}.desc", s.id)).to_string();
-                if let Some([g, b]) = crate::meta::chance_draw(s, p.chance_seed) {
-                    let draw = lang.get("ui.chance_draw").replace("{a}", &crate::menus::stat_text(lang, g.0, g.1)).replace("{b}", &crate::menus::stat_text(lang, b.0, b.1));
-                    let renew = lang.get("ui.chance_renew").replace("{n}", &crate::stages::fmt_time(crate::meta::CHANCE_RUN_TIME));
-                    detail = format!("{detail}
-{draw}
-{renew}");
-                }
+                let pct = |key: &str, v: f32| lang.get(key).replace("{n}", &(v * 100.0).round().to_string());
+                let detail = format!("{}\n{}, {}", lang.get(&format!("seal.{}.desc", s.id)), pct("ui.score_bonus", s.score), pct("ui.rupee_bonus", s.bonus));
                 details.push(detail);
             }
         }
     }
     (rows, details)
+}
+
+/// Multiplicateur sans zeros inutiles : x10, x7.5, x1.25.
+fn mult_text(m: f32) -> String {
+    format!("{m:.2}").trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// « Tentez votre chance » (panneau de detail des Preparatifs) : la regle, le tirage en cours, quand il change.
+pub fn luck_detail(meta: &Meta, p: &Profile, lang: &Lang) -> String {
+    let Some([g, b]) = meta.luck.as_ref().and_then(|l| crate::meta::chance_draw(l, p.chance_seed)) else { return String::new() };
+    let draw = lang.get("ui.chance_draw").replace("{a}", &crate::menus::stat_text(lang, g.0, g.1)).replace("{b}", &crate::menus::stat_text(lang, b.0, b.1));
+    let renew = lang.get("ui.chance_renew").replace("{n}", &crate::stages::fmt_time(crate::meta::CHANCE_RUN_TIME));
+    format!("{}\n{draw}\n{renew}", lang.get("seal.luck.desc"))
 }
 
 pub enum Outcome {
@@ -562,10 +571,13 @@ pub fn grid(meta: &Meta, p: &Profile, lang: &Lang, atlas: &Atlas, tab: usize) ->
             Some(crate::hub::Grid { lines: lines.into_iter().filter(|&n| n > 0).collect(), cell: Vec2::new(40.0, 44.0), slots, head: format!("{count}\n{}", tiers.join("   ")) })
         }
         TAB_CHALLENGES => {
+            // Medaille des rubis a part : le reste est la difficulte et les Sceaux (x20 au maximum)
+            let greed = (meta.greed(p) * 100.0).round();
+            let greed = if greed > 0.0 { format!("   {} +{greed} %", lang.get("shop.greed.name")) } else { String::new() };
             let head = format!(
-                "{}\n{}",
-                lang.get("ui.bank_mult").replace("{m}", &format!("{:.2}", meta.bank_mult(p))),
-                lang.get("ui.score_mult").replace("{m}", &format!("{:.2}", meta.score_mult(p)))
+                "{}{greed}\n{}",
+                lang.get("ui.bank_mult").replace("{m}", &mult_text(meta.rupee_mult(p))),
+                lang.get("ui.score_mult").replace("{m}", &mult_text(meta.score_mult(p)))
             );
             // 1.4.1 : points des boss et de la victoire avec la difficulte et les Sceaux choisis
             let (bp, vp) = crate::profile::boss_bonus(p.difficulty, meta.seal_count(p));

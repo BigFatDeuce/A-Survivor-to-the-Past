@@ -220,7 +220,7 @@ fn check(w: &World, peaks: &mut [usize; 4]) {
         let s = &ws.stats;
         assert!(s.cooldown > 0.0 && s.cooldown.is_finite() && s.damage.is_finite() && s.damage >= 0.0 && s.area.is_finite() && s.area > 0.0 && s.duration >= 0.0 && s.speed.is_finite(), "arme {} : {s:?}", ws.id);
     }
-    assert!(w.weapons.len() <= w.content.rules.max_weapons && w.passives.len() <= w.content.rules.max_passives);
+    assert!(w.weapons.len() <= w.weapon_slots() && w.passives.len() <= w.passive_slots());
     let now = [w.horde.len(), w.projectiles.len(), w.zones.len(), w.pickups.len()];
     for (pk, n) in peaks.iter_mut().zip(now) {
         *pk = (*pk).max(n);
@@ -395,7 +395,7 @@ mod tests {
                         p.relics = p.equipped.iter().cloned().collect();
                     }
                     if seals {
-                        p.seals.extend(meta.seals.iter().filter(|s| s.id != "seal_chance").map(|s| s.id.clone()));
+                        p.seals.extend(meta.seals.iter().map(|s| s.id.clone()));
                     }
                     let mods = sim::mods::RunMods { revives: u32::MAX, ..meta.run_mods(&p) };
                     let locked: Vec<u16> = if full { vec![] } else { (0..c.weapons.len() as u16).filter(|&k| c.weapons[k as usize].unlock.is_some()).collect() };
@@ -460,7 +460,7 @@ mod tests {
         }
         p.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
         p.difficulty = std::env::var("SOAK_DIFF").ok().and_then(|s| s.parse().ok()).unwrap_or(3);
-        p.seals.extend(meta.seals.iter().filter(|s| s.id != "seal_chance").map(|s| s.id.clone()));
+        p.seals.extend(meta.seals.iter().map(|s| s.id.clone()));
         let mods = meta.run_mods(&p);
         let jobs: Vec<(String, &str, u64)> = ["thieves_town", "ice_lake", "pyramid"]
             .iter()
