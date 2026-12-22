@@ -65,7 +65,6 @@ fn kind_key(k: WeaponKind) -> &'static str {
         WeaponKind::Slam => "card.kind.slam",
         WeaponKind::Orbit => "card.kind.orbit",
         WeaponKind::Pillars => "card.kind.pillars",
-        WeaponKind::Storm => "card.kind.storm",
         WeaponKind::Aura => "card.kind.aura",
         WeaponKind::Somaria => "card.kind.somaria",
         WeaponKind::Bees => "card.kind.bees",

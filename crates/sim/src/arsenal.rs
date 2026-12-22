@@ -240,7 +240,6 @@ impl World {
                     true
                 }
                 WeaponKind::Pillars => self.fire_pillars(slot),
-                WeaponKind::Storm => self.fire_storm(slot),
                 WeaponKind::Aura => self.fire_aura(slot),
                 WeaponKind::Somaria => self.fire_somaria(slot),
                 WeaponKind::Bees => self.fire_bees(slot),
@@ -708,34 +707,6 @@ impl World {
         true
     }
 
-    /// Baguette du blizzard : force d'un eclat, par rapport a la frappe de tout l'ecran.
-    const SHARD: f32 = 2.5;
-
-    /// Ether : tout l'ecran est frappe et gele.
-    fn fire_storm(&mut self, slot: usize) -> bool {
-        let w = self.weapons[slot];
-        let def = &self.content.weapons[w.id as usize];
-        let (range, status) = (def.range, def.status);
-        let pp = self.player.pos;
-        let hit = self.enemies_in(pp, range);
-        if hit.is_empty() {
-            return false;
-        }
-        // 1.5.0 : eclats sur les plus proches, boss d'abord (seul en face, il les prend tous)
-        let near = self.nearest_boss_first(pp, range, w.stats.amount as usize);
-        for i in hit {
-            let shards = match near.iter().position(|&k| k == i) {
-                Some(k) => (w.stats.amount as usize - k).div_ceil(near.len()) as f32,
-                None => 0.0,
-            };
-            let damage = w.stats.damage * (1.0 + Self::SHARD * shards);
-            let dir = (self.horde.pos[i] - pp).normalize_or(Vec2::Y);
-            self.strike(i, slot, w.id, damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, 0.1, status, HitBy::Weapon);
-        }
-        self.events.push(Event::Storm { pos: pp, radius: range, weapon: w.id });
-        true
-    }
-
     /// Poudre magique : blesse tout ce qui est dans le nuage autour du joueur.
     fn fire_aura(&mut self, slot: usize) -> bool {
         let w = self.weapons[slot];
@@ -971,16 +942,17 @@ impl World {
                     }
                 });
             }
-            // graine : eclate sur le premier ennemi touche (lui compris), au lieu de traverser
+            // graine, eclat du blizzard : eclate sur le premier ennemi touche (lui compris), au lieu de traverser
             if p.kind == ProjKind::Straight && p.blast > 0.0 {
                 if !hits.is_empty() {
                     p.dead = true;
                     let at = p.pos + Vec2::new(0.0, 6.0);
+                    let status = self.content.weapons[p.weapon as usize].status;
                     for i in self.enemies_in(at, p.blast) {
                         let dir = (self.horde.pos[i] - at).normalize_or(Vec2::Y);
-                        self.strike(i, p.slot as usize, p.weapon, p.damage, p.crit, dir, p.knockback, p.interval, None, HitBy::Shot(p.key));
+                        self.strike(i, p.slot as usize, p.weapon, p.damage, p.crit, dir, p.knockback, p.interval, status, HitBy::Shot(p.key));
                     }
-                    self.events.push(Event::Pop { pos: at, radius: p.blast });
+                    self.events.push(Event::Pop { pos: at, radius: p.blast, weapon: p.weapon });
                 }
                 continue;
             }

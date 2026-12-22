@@ -358,7 +358,7 @@ const TURN_AT: f32 = 10.0;
 const TURN: usize = 13;
 /// Triangles (centre, pixels du logo) : haut, gauche, droite (retourne), et d'ou ils arrivent.
 const TRIANGLES: [(Vec2, Vec2); 3] =
-    [(Vec2::new(0.0, -22.0), Vec2::new(0.0, -80.0)), (Vec2::new(-20.5, 18.5), Vec2::new(-150.0, 70.0)), (Vec2::new(20.5, 18.5), Vec2::new(100.0, 70.0))];
+    [(Vec2::new(0.0, -22.0), Vec2::new(0.0, -80.0)), (Vec2::new(-20.5, 18.5), Vec2::new(-175.0, 40.0)), (Vec2::new(20.5, 18.5), Vec2::new(100.0, 70.0))];
 /// Points du logo ou un eclat peut naitre (pommeau, garde, coins du Z, pointes des triangles, pointe de l'epee).
 const GLINTS: [Vec2; 10] = [
     Vec2::new(-1.0, -59.0),

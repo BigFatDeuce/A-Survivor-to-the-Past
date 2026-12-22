@@ -2101,6 +2101,23 @@ mod tests {
         }
         let hurt: Vec<bool> = w.horde.hp.iter().map(|&h| h < 1e6).collect();
         assert_eq!((pops, hurt), (1, vec![true, true, true, false]));
+
+        // Baguette du blizzard : l'eclat explose et gele la cible et ses voisins, pas tout l'ecran ; un boss s'en defait
+        let mut w = world("ether");
+        let pp = w.player.pos;
+        for at in [Vec2::new(60.0, 0.0), Vec2::new(62.0, 25.0), Vec2::new(62.0, -25.0), Vec2::new(-150.0, 0.0)] {
+            let i = w.spawn_enemy(soldier, pp + at);
+            (w.horde.hp[i], w.horde.max_hp[i]) = (1e6, 1e6);
+        }
+        while w.projectiles.is_empty() {
+            w.tick(&sim::PlayerInput::default());
+        }
+        w.projectiles.truncate(1);
+        while !w.projectiles.is_empty() {
+            w.tick(&sim::PlayerInput::default());
+        }
+        let frozen: Vec<bool> = w.horde.freeze.iter().map(|&f| f > 0.0).collect();
+        assert_eq!(frozen, [true, true, true, false]);
     }
     #[cfg(feature = "test_unlock")]
     #[test]

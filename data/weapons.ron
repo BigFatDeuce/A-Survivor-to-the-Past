@@ -121,24 +121,26 @@
         zone: Some((radius: 16.0, time: 1.2, dps: 13.0)),
     ),
     "ice_rod": (
-        kind: Projectile, icon: "icon_ice_rod", sprite: "proj_ice", sfx: "ice_rod",
-        base: (damage: 25.0, cooldown: 1.7, amount: 1, area: 6.0, speed: 200.0, duration: 1.0,
+        kind: Projectile, icon: "icon_ice_rod", sprite: "proj_ice", sfx: "ice_rod", boss: 0.5,
+        base: (damage: 17.0, cooldown: 1.7, amount: 1, area: 6.0, speed: 200.0, duration: 1.0,
                pierce: 2, knockback: 20.0),
         arc: 12.0, range: 170.0, spin: 9.0,
         status: Some(Freeze(time: 1.2)),
         levels: [
             [Pierce(1), Amount(1)],
-            [Damage(14.0)],
+            [Damage(9.0)],
             [Pierce(1), Speed(0.2), Amount(1), Cooldown(-0.15)],
         ],
         evolution: Some((passive: "half_magic", into: "ether")),
     ),
     "ether": (
-        kind: Storm, icon: "icon_blizzard_rod", sfx: "ether", evolved: true, boss: 3.3,
-        // amount = eclats sur les plus proches (boss d'abord), en plus de la frappe sur tout l'ecran
-        base: (damage: 12.0, cooldown: 6.28, area: 1.0, amount: 5, knockback: 0.0),
-        range: 330.0,
-        status: Some(Freeze(time: 2.5)),
+        kind: Projectile, icon: "icon_blizzard_rod", sprite: "proj_ice", sfx: "ice_rod", burst: true, evolved: true, boss: 0.8,
+        // 1.5.0 : chaque eclat explose en glace sur sa cible et gele ses voisins ; area = rayon de l'explosion. Le gel
+        // vaut des degats : les deux baguettes de glace sont celles qui blessent le moins, surtout les boss
+        base: (damage: 30.0, cooldown: 2.4, amount: 3, area: 44.0, speed: 220.0, duration: 1.0,
+               pierce: 1, knockback: 0.0),
+        arc: 5.0, range: 190.0, spin: 9.0,
+        status: Some(Freeze(time: 1.8)),
     ),
     "hammer": (
         kind: Slam, icon: "icon_hammer", sfx: "hammer",

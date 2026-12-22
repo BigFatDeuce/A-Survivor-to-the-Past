@@ -497,7 +497,7 @@ fn every_kind_is_covered() {
     for w in &content().weapons {
         match w.kind {
             WeaponKind::Swing | WeaponKind::Projectile | WeaponKind::Boomerang | WeaponKind::Lob | WeaponKind::Slam | WeaponKind::Orbit | WeaponKind::Pillars => {}
-            WeaponKind::Storm | WeaponKind::Aura | WeaponKind::Somaria | WeaponKind::Bees | WeaponKind::Jump | WeaponKind::Tornado | WeaponKind::Flyby => {}
+            WeaponKind::Aura | WeaponKind::Somaria | WeaponKind::Bees | WeaponKind::Jump | WeaponKind::Tornado | WeaponKind::Flyby => {}
         }
         // un delai de touche se compte en pas sur un octet : 4,25 s au plus
         assert!(w.base.hit_interval < 4.25, "delai de touche trop long");

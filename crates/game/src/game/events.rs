@@ -101,7 +101,7 @@ impl Game {
                     }
                     if matches!(
                         self.content.weapons[weapon as usize].kind,
-                        WeaponKind::Lob | WeaponKind::Slam | WeaponKind::Storm | WeaponKind::Pillars
+                        WeaponKind::Lob | WeaponKind::Slam | WeaponKind::Pillars
                     ) {
                         self.tick_area_hits += 1;
                     }
@@ -254,7 +254,20 @@ impl Game {
                     self.sfx(ctx, "explosion");
                 }
                 // graine de lance-pierre : discret, il y en a beaucoup
-                Event::Pop { pos, radius } => {
+                Event::Pop { pos, radius, weapon } if matches!(self.content.weapons[weapon as usize].status, Some(sim::defs::StatusDef::Freeze { .. })) => {
+                    // explosion de glace : eclats de cristal en couronne, onde bleue
+                    let at = pos - Vec2::new(0.0, 6.0);
+                    self.juice.anim_ex(self.vis.ice_shatter, at, 0.3, 0.0, 1.0, WHITE, false);
+                    for k in 0..6 {
+                        let d = Vec2::from_angle(k as f32 / 6.0 * std::f32::consts::TAU + 0.2);
+                        self.juice.anim_ex(self.vis.ice_shatter, at + d * radius * 0.7, 0.26, 0.0, 1.0, WHITE, false);
+                    }
+                    self.juice.ring(at, 4.0, radius, 0.3, ICE);
+                    self.juice.debris(at, Vec2::ZERO, 8, ICE, 120.0, true);
+                    self.juice.add_trauma(0.05, 0.3);
+                    self.sfx(ctx, "frozen");
+                }
+                Event::Pop { pos, radius, .. } => {
                     self.juice.anim_ex(self.vis.explosion, pos - Vec2::new(0.0, 6.0), 0.24, 0.0, 1.0, WHITE, false);
                     self.juice.ring(pos - Vec2::new(0.0, 6.0), 4.0, radius, 0.24, FIRE);
                     self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, 3, FIRE, 70.0, true);
@@ -288,11 +301,6 @@ impl Game {
                     if radius > 90.0 {
                         self.juice.flash([1.0, 0.95, 0.8, 0.22], 0.2);
                     }
-                }
-                Event::Storm { pos, radius, .. } => {
-                    self.juice.flash([0.7, 0.85, 1.0, 0.35], 0.3);
-                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 8.0, radius, 0.45, ICE);
-                    self.juice.add_trauma(0.35, 0.6);
                 }
                 Event::Pillar { pos, radius, .. } => {
                     let sc = (radius / 10.0).clamp(1.0, 3.0).round();

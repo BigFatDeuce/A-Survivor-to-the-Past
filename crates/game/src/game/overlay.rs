@@ -466,7 +466,7 @@ impl Game {
         }
         if self.state.in_title() {
             // introduction d'ALttP sur le logo : une fois par lancement, des que l'ecran titre est la
-            if matches!(self.state, State::Title { .. }) {
+            if matches!(self.state, State::Title { .. }) && !self.opts.uicheck {
                 self.title_since.get_or_insert(ctx.real_time);
             }
             self.title_vis.intro = self.title_since.map_or(title::DONE, |s| (ctx.real_time - s) as f32);

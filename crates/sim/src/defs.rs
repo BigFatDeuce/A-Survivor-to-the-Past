@@ -170,8 +170,6 @@ pub enum WeaponKind {
     Orbit,
     /// Colonnes qui frappent des ennemis a l'ecran (Bombos).
     Pillars,
-    /// Frappe tout l'ecran (Ether).
-    Storm,
     /// Nuage autour du joueur qui blesse en continu (Poudre magique).
     Aura,
     /// Bloc pose au sol qui eclate en rayons (Canne de Somaria).
@@ -337,7 +335,8 @@ pub struct WeaponDef {
     /// degres au plus (1.5.0 : jamais plus large, meme avec beaucoup de projectiles).
     #[serde(default)]
     pub fan: bool,
-    /// Projectile qui eclate a l'impact au lieu de traverser (1.5.0, lance-pierre) : `area` = rayon de l'eclat.
+    /// Projectile qui eclate a l'impact au lieu de traverser (1.5.0, lance-pierre, blizzard) : `area` = rayon de l'eclat,
+    /// `status` pour tous ceux qu'il touche.
     #[serde(default)]
     pub burst: bool,
     /// Teinte de l'effet (nuage des armes Aura : grains et bord), RVB 0..1.
@@ -379,8 +378,8 @@ impl WeaponDef {
         let k = self.kind;
         let yes = |b: bool| if b { 1.0 } else { 0.0 };
         match s {
-            // Ether frappe tout l'ecran ; fleches, boules et abeilles sont trop fines pour que leur taille compte
-            Stat::Area => yes(!matches!(k, Storm | Bees) && !(k == Projectile && self.base.pierce != 0 && !self.burst)),
+            // fleches, boules et abeilles sont trop fines pour que leur taille compte
+            Stat::Area => yes(k != Bees && !(k == Projectile && self.base.pierce != 0 && !self.burst)),
             // epee : seulement son faisceau
             Stat::Duration | Stat::Speed if k == Swing => yes(self.beam.is_some()),
             // rayons plus rapides : moins longtemps sur l'ennemi

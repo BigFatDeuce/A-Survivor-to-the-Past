@@ -47,10 +47,9 @@ pub enum Event {
     LevelUp { level: u32, pos: Vec2, slot: u8 },
     AutoToggled { auto: bool },
     Explosion { pos: Vec2, radius: f32, weapon: u16 },
-    /// Petit eclat d'une graine de lance-pierre (1.5.0).
-    Pop { pos: Vec2, radius: f32 },
+    /// Eclat d'un projectile a l'impact (`burst`, 1.5.0) : graine de lance-pierre, glace du blizzard.
+    Pop { pos: Vec2, radius: f32, weapon: u16 },
     Slam { pos: Vec2, radius: f32, weapon: u16 },
-    Storm { pos: Vec2, radius: f32, weapon: u16 },
     Pillar { pos: Vec2, radius: f32, weapon: u16 },
     /// Un ennemi se prepare (annonce visuelle et sonore).
     Windup { pos: Vec2, kind: u16 },
@@ -1129,7 +1128,7 @@ impl World {
 
     /// Un gel ou un etourdissement de `secs` peut-il prendre sur l'ennemi `i` ? Non pendant un controle ni
     /// pendant l'immunite qui le suit : fixe pour un boss, moitie du controle pour les autres (1.5.0 : sinon
-    /// Ether et Seisme figeaient toute la horde en permanence).
+    /// le Blizzard et le Seisme figeaient toute la horde en permanence).
     fn can_control(&mut self, i: usize, boss: bool, secs: f32) -> bool {
         if self.horde.cc_lock[i] > 0.0 {
             return false;
