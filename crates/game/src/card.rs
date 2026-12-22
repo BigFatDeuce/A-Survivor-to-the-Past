@@ -132,8 +132,10 @@ pub fn weapon(content: &Content, lang: &Lang, p: &Profile, k: usize) -> Card {
     if let Some(bm) = &w.beam {
         notes.push(lang.get("card.beam").replace("{p}", &tag(C_DAMAGE, &num(bm.damage * 100.0))));
     }
-    if w.boss > 1.02 {
-        notes.push(lang.get("card.boss").replace("{p}", &tag(C_DAMAGE, &num(((w.boss - 1.0) * 100.0).round()))));
+    if (w.boss - 1.0).abs() > 0.02 {
+        let p = ((w.boss - 1.0) * 100.0).round();
+        let sign = if p < 0.0 { "-" } else { "+" };
+        notes.push(lang.get("card.boss").replace("+{p}", &format!("{sign}{}", tag(C_DAMAGE, &num(p.abs())))));
     }
     if w.kind == WeaponKind::Somaria {
         notes.push(lang.get("card.rays").replace("{n}", &tag(C_COUNT, &w.rays.to_string())));

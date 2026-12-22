@@ -58,20 +58,20 @@
     "bow": (
         // parry : les fleches et les graines detruisent les tirs ennemis qu'elles croisent. fan (1.5.0) : toute la
         // volee vers l'ennemi le plus proche ; arc = ouverture. L'arc est plus large que le lance-pierre et transperce.
-        kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow", fan: true, parry: true,
-        base: (damage: 16.0, cooldown: 1.25, amount: 1, area: 5.0, speed: 260.0, duration: 1.2,
+        kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow", fan: true, parry: true, boss: 0.85,
+        base: (damage: 18.0, cooldown: 1.25, amount: 1, area: 7.0, speed: 260.0, duration: 1.2,
                pierce: 1, knockback: 40.0, hit_interval: 0.5),
         arc: 36.0, range: 190.0,
         levels: [
-            [Amount(1), Damage(7.0)],
+            [Amount(1), Damage(8.0)],
             [Pierce(2), Cooldown(-0.1)],
-            [Amount(1), Damage(8.0), Pierce(3)],
+            [Amount(1), Damage(9.0), Pierce(4)],
         ],
         evolution: Some((passive: "quiver", into: "silver_bow")),
     ),
     "silver_bow": (
         kind: Projectile, icon: "icon_silver_bow", sprite: "proj_arrow", sfx: "bow", fan: true, evolved: true, parry: true,
-        base: (damage: 36.0, cooldown: 1.43, amount: 4, area: 5.0, speed: 340.0, duration: 1.4,
+        base: (damage: 39.0, cooldown: 1.43, amount: 4, area: 5.0, speed: 340.0, duration: 1.4,
                pierce: 10, knockback: 80.0, crit_chance: 0.2, crit_mult: 2.0, hit_interval: 0.4),
         arc: 40.0, range: 220.0,
     ),
@@ -239,16 +239,16 @@
         status: Some(Burn(dps: 5.5, time: 1.5)),
     ),
     "cane_of_somaria": (
-        kind: Somaria, icon: "icon_somaria", sprite: "proj_somaria_block", sfx: "somaria", boss: 2.7,
+        kind: Somaria, icon: "icon_somaria", sprite: "proj_somaria_block", sfx: "somaria", boss: 1.9,
         // duration = temps avant l'eclatement ; rays = rayons (beam : part des degats, vitesse, vie)
-        base: (damage: 6.0, cooldown: 4.49, amount: 1, area: 9.0, duration: 0.9, knockback: 60.0,
+        base: (damage: 8.0, cooldown: 4.49, amount: 1, area: 9.0, duration: 0.9, knockback: 60.0,
                hit_interval: 0.5),
         range: 150.0, rays: 4,
         beam: Some((sprite: "fx_somaria_ray", damage: 0.8, speed: 190.0, life: 0.4)),
         levels: [
-            [Damage(2.0), Amount(1)],
+            [Damage(2.5), Amount(1)],
             [Cooldown(-0.15)],
-            [Amount(1), Damage(3.0)],
+            [Amount(1), Damage(4.5)],
         ],
         evolution: Some((passive: "book_of_mudora", into: "great_somaria")),
     ),
@@ -281,21 +281,21 @@
     // (4:30) a vaincre une premiere fois pour que l'arme puisse etre proposee, dans toutes les parties.
     "slingshot": (
         unlock: Some("hinox"),
-        kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, parry: true,
+        kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, parry: true, boss: 0.8,
         // 1.5.0 : volee serree, chaque graine eclate a l'impact (burst) ; area = rayon de l'eclat
-        base: (damage: 10.0, cooldown: 1.4, amount: 3, area: 21.0, speed: 230.0, duration: 0.7,
+        base: (damage: 10.5, cooldown: 1.4, amount: 3, area: 25.0, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
         arc: 16.0, range: 150.0, spin: 12.0,
         levels: [
-            [Amount(1), Damage(7.0)],
+            [Amount(1), Damage(5.5)],
             [Cooldown(-0.12), Area(0.1)],
-            [Amount(1), Damage(7.0), Area(0.15)],
+            [Amount(1), Damage(7.5), Area(0.2)],
         ],
         evolution: Some((passive: "quiver", into: "hyper_slingshot")),
     ),
     "hyper_slingshot": (
         kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, evolved: true, parry: true,
-        base: (damage: 28.0, cooldown: 1.30, amount: 7, area: 31.0, speed: 280.0, duration: 0.8,
+        base: (damage: 28.0, cooldown: 1.30, amount: 7, area: 35.0, speed: 280.0, duration: 0.8,
                pierce: 1, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
         arc: 20.0, range: 170.0, spin: 14.0,
     ),
@@ -382,18 +382,18 @@
         unlock: Some("agahnim"),
         kind: Slam, icon: "icon_din_fire", sfx: "din_fire", boss: 1.1,
         // explosion de feu autour du joueur (meme declenchement que le marteau)
-        base: (damage: 17.0, cooldown: 4.19, area: 60.0, knockback: 120.0),
+        base: (damage: 20.0, cooldown: 4.19, area: 60.0, knockback: 120.0),
         status: Some(Burn(dps: 6.5, time: 2.0)),
         levels: [
-            [Area(0.15), Damage(6.5)],
+            [Area(0.2), Damage(8.0)],
             [Cooldown(-0.12)],
-            [Area(0.2), Damage(11.0)],
+            [Area(0.25), Damage(13.0)],
         ],
         evolution: Some((passive: "lamp", into: "din_wrath")),
     ),
     "din_wrath": (
         kind: Slam, icon: "icon_din_wrath", sfx: "din_fire", evolved: true, boss: 2.2,
-        base: (damage: 39.0, cooldown: 3.80, area: 102.0, knockback: 200.0, crit_chance: 0.1, crit_mult: 2.0),
+        base: (damage: 43.0, cooldown: 3.80, area: 102.0, knockback: 200.0, crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Burn(dps: 9.0, time: 3.0)),
         zone: Some((radius: 14.0, time: 1.5, dps: 7.0)),
     ),

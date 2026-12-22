@@ -699,12 +699,16 @@ fn balance_shots() {
 
 /// 1.5.0 : classement des armes (max, objets moyens, robot qui fuit) : degats/s dans la foule (marais et pyramide) et
 /// au boss (du marais et final), en pourcentage de l'arme de base mediane. `BALANCE_SEEDS=8` conseille.
+/// `BALANCE_ONLY=bow,din_fire` : ces armes seulement (pourcentages alors sans objet, lire les valeurs).
 #[test]
 #[ignore]
 fn balance_ranking() {
     let c = content();
-    let n = c.weapons.len();
-    let rows: Vec<(String, Vec<u16>)> = c.weapon_ids.iter().enumerate().map(|(k, w)| (w.clone(), vec![k as u16])).collect();
+    let only = std::env::var("BALANCE_ONLY").unwrap_or_default();
+    let rows: Vec<(String, Vec<u16>)> =
+        c.weapon_ids.iter().enumerate().filter(|(_, w)| only.is_empty() || only.split(',').any(|o| o == *w)).map(|(k, w)| (w.clone(), vec![k as u16])).collect();
+    let n = rows.len();
+    let evolved = |r: usize| c.weapons[rows[r].1[0] as usize].evolved;
     let cols: Vec<Setup> = arena_cols()[1..].iter().map(|x| x.0).collect();
     let res = table(&c, &rows, &cols, 0, &mid_passives(&c));
     // moyenne geometrique des deux stages : aucun ne pese plus que l'autre
@@ -713,16 +717,16 @@ fn balance_ranking() {
         .iter()
         .map(|o| [mean(o[0].dps, o[1].dps), mean(o[0].kills, o[1].kills) / 1.5, mean(o[2].boss_dps, o[3].boss_dps), (o[0].taken + o[1].taken) / 2.0])
         .collect();
-    let med: Vec<f64> = (0..4).map(|j| median((0..n).filter(|&k| !c.weapons[k].evolved).map(|k| v[k][j]).collect())).collect();
+    let med: Vec<f64> = (0..4).map(|j| median((0..n).filter(|&k| !evolved(k)).map(|k| v[k][j]).collect())).collect();
     for fusion in [false, true] {
         println!("\n{}", if fusion { "fusions" } else { "armes de base" });
         println!("{:18} {:>14} {:>16} {:>14} {:>10} {:>8}", "", "foule deg./s", "vaincus/min", "boss deg./s", "subis/s", "global");
         let global = |k: usize| (v[k][1] / med[1] * v[k][2] / med[2]).sqrt();
-        let mut order: Vec<usize> = (0..n).filter(|&k| c.weapons[k].evolved == fusion).collect();
+        let mut order: Vec<usize> = (0..n).filter(|&k| evolved(k) == fusion).collect();
         order.sort_by(|&a, &b| global(b).total_cmp(&global(a)));
         for k in order {
             let p = |j: usize| format!("{:.0} {:4.0} %", v[k][j], 100.0 * v[k][j] / med[j]);
-            println!("{:18} {:>14} {:>16} {:>14} {:>10.1} {:>6.0} %", c.weapon_ids[k], p(0), p(1), p(2), v[k][3], 100.0 * global(k));
+            println!("{:18} {:>14} {:>16} {:>14} {:>10.1} {:>6.0} %", rows[k].0, p(0), p(1), p(2), v[k][3], 100.0 * global(k));
         }
     }
 }

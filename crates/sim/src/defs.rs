@@ -350,7 +350,8 @@ pub struct WeaponDef {
     /// Projectile qui detruit les tirs ennemis qu'il croise (fleches, graines).
     #[serde(default)]
     pub parry: bool,
-    /// Multiplicateur de degats contre les boss (1.5.0) : les armes de foule restent utiles face a un boss seul.
+    /// Multiplicateur de degats contre les boss (1.5.0) : les armes de foule restent utiles face a un boss seul
+    /// (au-dessus de 1), les volees groupees n'y excellent pas (en dessous).
     #[serde(default = "one")]
     pub boss: f32,
     /// Agrandissement du projectile a l'ecran (boomerang).
