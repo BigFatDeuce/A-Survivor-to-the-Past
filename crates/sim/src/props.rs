@@ -82,8 +82,15 @@ pub fn resolve(defs: &[PropDef], seed: u32, pos: Vec2, r: f32, toward: Vec2, sid
     }
     let (cx, cy) = ((pos.x / CELL).floor() as i32, (pos.y / CELL).floor() as i32);
     let mut p = pos;
+    // un element reste dans sa case, a `min(rayon, CELL * 0.4)` du bord : une case plus loin que `reach` ne peut pas
+    // toucher le cercle (marge pour les arrondis). Meme resultat, sans calculer les 9 cases pour chaque ennemi.
+    let reach = r + defs.iter().map(|d| d.radius - CELL * 0.4).fold(0.0, f32::max) + 0.5;
     for oy in -1..=1 {
         for ox in -1..=1 {
+            let lo = Vec2::new((cx + ox) as f32, (cy + oy) as f32) * CELL;
+            if (lo - p).max(p - lo - CELL).max_element() > reach {
+                continue;
+            }
             let Some(o) = prop_at(defs, seed, cx + ox, cy + oy) else { continue };
             if o.radius <= 0.0 {
                 continue;
@@ -110,4 +117,45 @@ pub fn resolve(defs: &[PropDef], seed: u32, pos: Vec2, r: f32, toward: Vec2, sid
 /// Vrai si le point est libre (hors des elements solides), avec une marge.
 pub fn is_free(defs: &[PropDef], seed: u32, pos: Vec2, r: f32) -> bool {
     resolve(defs, seed, pos, r, Vec2::ZERO, 1.0).distance_squared(pos) < 0.01
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `resolve` saute les cases trop loin : au bit pres le meme resultat que les 9 cases (replays, coop).
+    #[test]
+    fn resolve_skips_only_far_cells() {
+        let all = |defs: &[PropDef], seed: u32, pos: Vec2, r: f32, toward: Vec2, side: f32| {
+            let (cx, cy) = ((pos.x / CELL).floor() as i32, (pos.y / CELL).floor() as i32);
+            let mut p = pos;
+            for (ox, oy) in (-1..=1).flat_map(|oy| (-1..=1).map(move |ox| (ox, oy))) {
+                let Some(o) = prop_at(defs, seed, cx + ox, cy + oy).filter(|o| o.radius > 0.0) else { continue };
+                let d = p - o.pos;
+                let min = o.radius + r;
+                if d.length_squared() >= min * min {
+                    continue;
+                }
+                let n = d / d.length_squared().sqrt().max(0.001);
+                let t = n.perp();
+                let along = toward.dot(t);
+                p = o.pos + n * min;
+                p += t * if along.abs() < 0.2 { side } else { along.signum() } * 0.6;
+            }
+            p
+        };
+        let def = |density: f32, radius: f32| PropDef { sprite: String::new(), variants: 1, density, radius, solid: true, tint: None, breakable: false, break_fx: String::new() };
+        let defs = [def(0.3, 7.0), def(0.3, 14.0), def(0.2, 30.0)];
+        let mut rng = crate::rng::Rng::new(3);
+        let mut moved = 0;
+        for k in 0..200_000 {
+            let far = if k % 2 == 0 { 600.0 } else { 60_000.0 };
+            let pos = rng.dir() * rng.range(0.0, far);
+            let (r, toward, side) = (rng.range(2.0, 24.0), rng.dir() * 50.0, if k % 3 == 0 { 1.0 } else { -1.0 });
+            let got = resolve(&defs, 9, pos, r, toward, side);
+            assert_eq!(got, all(&defs, 9, pos, r, toward, side), "{pos} rayon {r}");
+            moved += (got != pos) as u32;
+        }
+        assert!(moved > 20_000, "{moved}");
+    }
 }

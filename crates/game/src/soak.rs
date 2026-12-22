@@ -346,5 +346,31 @@ mod tests {
             println!("{m:14} chutes moyennes {falls:5.1}   niveau {lvl:4.1}   victoires {won}/{}", r.len());
         }
     }
+
+    /// Cout d'un pas de simulation avec une grande horde qui suit le joueur, et empreinte finale (une optimisation ne doit
+    /// pas la changer) : `cargo test --release -p game sim_cost -- --ignored --nocapture --test-threads 1`.
+    #[test]
+    #[ignore]
+    fn sim_cost() {
+        let c = content();
+        for (map, n) in [("hyrule_field", 2000), ("hyrule_field", 4800), ("pyramid", 4800)] {
+            let mut w = World::new(c.clone(), "link", map, 7);
+            w.player.god = true;
+            w.spawning = false;
+            for k in 0..n {
+                let kind = c.enemy_index(["soldier_green", "soldier_blue", "rat", "rope", "keese"][k % 5]).expect("ennemi");
+                let p = w.rng.dir() * w.rng.range(40.0, 370.0);
+                let i = w.spawn_enemy(kind, p);
+                w.horde.hp[i] = 1e9;
+            }
+            let t0 = std::time::Instant::now();
+            for t in 0..1200 {
+                let a = t as f32 / 200.0;
+                w.tick(&PlayerInput { move_dir: Vec2::new((a % 2.0) - 1.0, (a * 0.7 % 2.0) - 1.0), ..Default::default() });
+                w.events.clear();
+            }
+            println!("{map} {n} : {:.3} ms/pas, empreinte {:x}", t0.elapsed().as_secs_f64() * 1000.0 / 1200.0, w.checksum());
+        }
+    }
 }
 
