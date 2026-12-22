@@ -30,6 +30,11 @@ pub const WTF: &str = "pyramid_wtf";
 /// Boss Rush : pas de score, un temps.
 pub const RUSH: &str = "boss_rush";
 
+/// Case (ou stage) `k` d'une grille des `n` stages : les deux caches de part et d'autre de la Pyramide. Echange : sert dans les deux sens.
+pub fn grid_slot(k: usize, n: usize) -> usize {
+    if n == LAST + 3 && k >= LAST && k < n { [LAST + 1, LAST, LAST + 2][k - LAST] } else { k }
+}
+
 /// Stage cache derriere un rideau tant que la Pyramide n'est pas gagnee.
 pub fn curtain(ids: &[String], k: usize) -> bool {
     k > LAST && k < ids.len()
@@ -122,8 +127,7 @@ pub fn select_layout(view: Vec2, n: usize, _sel: usize) -> SelectLayout {
     let y0 = 44.0;
     let mut items: Vec<(Vec2, Vec2)> = (0..n)
         .map(|k| {
-            // 1.5.0 : les deux stages caches de part et d'autre de la Pyramide
-            let (r, c) = (k / COLS, if n == LAST + 3 && k >= LAST { [1, 0, 2][k - LAST] } else { k % COLS });
+            let (r, c) = (k / COLS, grid_slot(k, n) % COLS);
             // derniere rangee incomplete : centree
             let in_row = (n - r * COLS).min(COLS);
             let x0 = m + ((COLS - in_row) as f32 * (cw + GAP) * 0.5).round();
@@ -162,7 +166,7 @@ fn stage_color(id: &str) -> Color {
         "thieves_town" => rgb(210, 170, 130),
         "ice_lake" => rgb(160, 230, 255),
         "pyramid" => rgb(255, 210, 70),
-        RUSH => rgb(255, 120, 90),
+        RUSH => rgb(200, 28, 36),
         _ => GOLD,
     }
 }
@@ -230,8 +234,72 @@ fn rainbow_frame(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, s:
     }
 }
 
+/// Battement de coeur (deux coups puis un silence), de 0 a 1.
+fn heartbeat(t: f32) -> f32 {
+    let u = (t * 0.8).fract();
+    let hit = |at: f32, len: f32| if u < at { 0.0 } else { (1.0 - (u - at) / len).max(0.0) };
+    hit(0.0, 0.22).max(0.7 * hit(0.24, 0.4))
+}
+
+/// Cadre du Boss Rush, l'inverse de l'arc-en-ciel : presque noir, deux lueurs de sang y rampent en sens contraire et
+/// il bat comme un coeur.
+fn dread_frame(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, s: Vec2, w: f32, t: f32) {
+    const SEG: f32 = 2.0;
+    let around = 2.0 * (s.x + s.y);
+    let beat = heartbeat(t);
+    let mut seg = |at: Vec2, size: Vec2, d: f32| {
+        // distance derriere la tete de la lueur : vive devant, longue traine
+        let u = ((d / around) * 2.0 + t * 0.16).fract();
+        let k = ((1.0 - u * 1.7).max(0.0).powi(2) + 0.1 * beat).min(1.0);
+        list.rect(white, at, size, [0.012 + 0.6 * k, 0.012 * k * k, 0.002 + 0.006 * k, 1.0]);
+    };
+    let (nx, ny) = ((s.x / SEG).ceil() as i32, (s.y / SEG).ceil() as i32);
+    for k in 0..nx {
+        let x = k as f32 * SEG;
+        let l = SEG.min(s.x - x);
+        seg(p + Vec2::new(x, 0.0), Vec2::new(l, w), x);
+        seg(p + Vec2::new(x, s.y - w), Vec2::new(l, w), 2.0 * s.x + s.y - x);
+    }
+    for k in 0..ny {
+        let y = k as f32 * SEG;
+        let l = SEG.min(s.y - y);
+        seg(p + Vec2::new(0.0, y), Vec2::new(w, l), around - y);
+        seg(p + Vec2::new(s.x - w, y), Vec2::new(w, l), s.x + y);
+    }
+}
+
+/// Fond de la carte du Boss Rush : flammes sombres, noires au coeur, qui lechent la carte depuis le bas ; braises.
+fn dread_fire(list: &mut DrawList, white: &assetkit::meta::Frame, (p, s): (Vec2, Vec2), t: f32, on: bool) {
+    const W: f32 = 2.0;
+    let beat = heartbeat(t);
+    let hot = (if on { 1.25 } else { 0.8 }) * (1.0 + 0.5 * beat);
+    for k in 0..(s.x / W).ceil() as i32 {
+        let x = k as f32 * W;
+        // plus hautes vers les bords : le milieu reste a la Triforce
+        let side = ((x / s.x - 0.5).abs() * 2.0).powi(2);
+        // langues pointues (deux rangs qui se croisent), chacune grandit et retombe a son rythme
+        let tongue = |step: f32, drift: f32, speed: f32| {
+            let u = x / step + (t * drift).sin() * 0.35;
+            let tall = 0.6 + 0.4 * (u.floor() * 2.4 + t * speed).sin();
+            (1.0 - (u.fract() * 2.0 - 1.0).abs()).powf(1.6) * tall
+        };
+        let h = s.y * (0.1 + 0.18 * side) + s.y * (0.3 + 0.35 * side) * tongue(15.0, 0.7, 2.6).max(0.8 * tongue(9.0, -1.1, 3.7));
+        let w = W.min(s.x - x);
+        for (part, c) in [(1.0, [0.2, 0.004, 0.003]), (0.74, [0.07, 0.001, 0.002]), (0.46, [0.008, 0.0, 0.001])] {
+            let h = (h * part).round().min(s.y);
+            list.rect(white, p + Vec2::new(x, s.y - h), Vec2::new(w, h), [c[0] * hot, c[1] * hot, c[2], 1.0]);
+        }
+    }
+    for k in 0..if on { 14 } else { 9 } {
+        let seed = k as f32 * 0.618;
+        let u = (t * (0.22 + 0.13 * (seed * 7.0).fract()) + seed).fract();
+        let x = ((seed * 5.3).fract() * (s.x - 6.0) + 3.0 + (t * 1.7 + k as f32).sin() * 2.0).round();
+        list.rect(white, p + Vec2::new(x, ((1.0 - u) * (s.y - 3.0)).round()), Vec2::ONE, with_alpha(rgb(255, 70, 40), 1.0 - u));
+    }
+}
+
 /// Carte d'un stage cache, rideau leve : son nom, et au milieu Gay Link dans un cadre de toutes les couleurs (Pyramid of
-/// WTF?) ou une Triforce qui tourne (Boss Rush). Pas de description.
+/// WTF?) ou une Triforce qui tourne dans des flammes d'ombre (Boss Rush). Pas de description.
 #[allow(clippy::too_many_arguments)]
 fn secret_card(list: &mut DrawList, ctx: &Ctx, lang: &Lang, map: &MapDef, id: &str, (p, s): (Vec2, Vec2), won: bool, on: bool, t: f32) {
     let atlas = &ctx.atlas;
@@ -243,15 +311,19 @@ fn secret_card(list: &mut DrawList, ctx: &Ctx, lang: &Lang, map: &MapDef, id: &s
     list.rect(white, p, s, [0.02, 0.02, 0.06, 1.0]);
     preview(list, atlas, map, area.0, area.1, if wtf { 5 } else { 11 }, false);
     list.set(Space::Ui, Blend::Alpha);
-    list.rect(white, area.0, area.1, [0.0, 0.0, 0.04, if wtf { 0.12 } else { 0.4 }]);
+    list.rect(white, area.0, area.1, if wtf { [0.0, 0.0, 0.04, 0.12] } else { [0.012, 0.0, 0.005, 0.95] });
+    if !wtf {
+        dread_fire(list, white, area, t, on);
+    }
     let mid = area.0 + area.1 * 0.5;
     // halo derriere l'image, plus vif quand la carte est choisie
     list.set(Space::Ui, Blend::Add);
     for r in 0..5 {
         // largeur impaire si le milieu de la carte tombe au milieu d'un pixel : halo symetrique
         let w = Vec2::new(66.0 - r as f32 * 12.0 + mid.x.fract() * 2.0, area.1.y);
-        let col = if wtf { crate::worldrec::rainbow(t * 0.2 + r as f32 * 0.17) } else { rgb(255, 200, 80) };
-        list.rect(white, Vec2::new(mid.x - w.x * 0.5, area.0.y), w, with_alpha(col, if on { 0.1 } else { 0.06 }));
+        let col = if wtf { crate::worldrec::rainbow(t * 0.2 + r as f32 * 0.17) } else { [0.25, 0.004, 0.004, 1.0] };
+        let a = if wtf { 0.0 } else { 0.08 * heartbeat(t) };
+        list.rect(white, Vec2::new(mid.x - w.x * 0.5, area.0.y), w, with_alpha(col, a + if on { 0.1 } else { 0.06 }));
     }
     list.set(Space::Ui, Blend::Alpha);
     if wtf {
@@ -265,15 +337,13 @@ fn secret_card(list: &mut DrawList, ctx: &Ctx, lang: &Lang, map: &MapDef, id: &s
     } else {
         crate::title::triforce(list, ctx, mid, ((area.1.y - 2.0) / 4.0 - 0.5).floor() as i32, t, None, 1.0);
     }
-    list.rect(white, p, Vec2::new(s.x, BAND), with_alpha([c[0] * 0.55, c[1] * 0.55, c[2] * 0.55, 1.0], if on { 1.0 } else { 0.85 }));
+    let dim = if wtf { 0.55 } else { 0.13 };
+    list.rect(white, p, Vec2::new(s.x, BAND), with_alpha([c[0] * dim, c[1] * dim, c[2] * dim, 1.0], if on || !wtf { 1.0 } else { 0.85 }));
     list.rect(white, p + Vec2::new(0.0, BAND - 1.0), Vec2::new(s.x, 1.0), with_alpha(c, 0.9));
     let name = crate::worldboard::clip(main, &stage_name(lang, id), s.x - 36.0);
     text(list, main, &name, Vec2::new(p.x + s.x * 0.5, p.y + 2.0), 1.0, if on { WHITE } else { rgb(236, 236, 250) }, Align::Center);
     if won {
         pendant(list, white, Vec2::new(p.x + s.x - 12.0, p.y + 4.0), WIN);
-    }
-    if !wtf {
-        frame_rect(list, white, p, s, with_alpha(c, 0.8));
     }
 }
 
@@ -358,6 +428,11 @@ pub fn draw_select(
         if curtain(ids, k) {
             // ouverture des rideaux : la premiere fois que le joueur les voit leves
             let lift = if open { smooth((curtain_t - 0.7) / 1.5) } else { 0.0 };
+            // Boss Rush ouvert : le voile dore du choix passe dessous, la carte reste noire
+            let under = on && id == RUSH && lift >= 1.0;
+            if under {
+                crate::hub::focus_frame(list, ctx, p, s);
+            }
             if lift > 0.0 {
                 secret_card(list, ctx, lang, map, id, (p, s), won, on, t);
             } else {
@@ -370,11 +445,12 @@ pub fn draw_select(
                 }
             }
             list.set(Space::Ui, Blend::Alpha);
-            if on {
+            if on && !under {
                 crate::hub::focus_frame(list, ctx, p, s);
             }
-            if id == WTF && lift >= 1.0 {
-                rainbow_frame(list, white, p, s, if on { 3.0 } else { 2.0 }, t);
+            if lift >= 1.0 {
+                let frame = if id == WTF { rainbow_frame } else { dread_frame };
+                frame(list, white, p, s, if on { 3.0 } else { 2.0 }, t);
             }
             list.probe_panel(p, s, "carte de stage");
             continue;

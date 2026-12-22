@@ -950,16 +950,15 @@ pub fn focus_frame(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: Vec2) {
     frame_rect(list, white, p - Vec2::ONE, s + Vec2::splat(2.0), [1.0, 0.85, 0.35, 0.35 * pulse]);
     frame_rect(list, white, p - Vec2::splat(2.0), s + Vec2::splat(4.0), [1.0, 0.85, 0.35, 0.15 * pulse]);
     list.set(Space::Ui, Blend::Alpha);
-    // coins en equerre, a l'exterieur
-    let c = with_alpha(WHITE, 0.9);
-    let (a, b) = (p - Vec2::splat(3.0), p + s + Vec2::splat(3.0));
-    for (x, y, dx, dy) in [(a.x, a.y, 1.0, 1.0), (b.x, a.y, -1.0, 1.0), (a.x, b.y, 1.0, -1.0), (b.x, b.y, -1.0, -1.0)] {
-        let x0 = if dx > 0.0 { x } else { x - 5.0 };
-        let y0 = if dy > 0.0 { y } else { y - 1.0 };
-        list.rect(white, Vec2::new(x0, y0), Vec2::new(5.0, 1.0), c);
-        let x1 = if dx > 0.0 { x } else { x - 1.0 };
-        let y1 = if dy > 0.0 { y } else { y - 5.0 };
-        list.rect(white, Vec2::new(x1, y1), Vec2::new(1.0, 5.0), c);
+    // coins en equerre, a l'exterieur ; 1.5.0 : plus longs, deux pixels d'epaisseur, ils se resserrent d'un pixel et
+    // reviennent (jamais plus loin que 3 px du cadre : les cases voisines sont a 4)
+    let out = 2.5 + 0.5 * (ctx.real_time as f32 * 4.0).sin();
+    let (a, b) = (p - Vec2::splat(out), p + s + Vec2::splat(out));
+    let (w, h) = (((b.x - a.x) * 0.3).round().min(9.0), ((b.y - a.y) * 0.3).round().min(9.0));
+    for (right, low) in [(false, false), (true, false), (false, true), (true, true)] {
+        let at = |w: f32, h: f32| Vec2::new(if right { b.x - w } else { a.x }, if low { b.y - h } else { a.y });
+        list.rect(white, at(w, 2.0), Vec2::new(w, 2.0), WHITE);
+        list.rect(white, at(2.0, h), Vec2::new(2.0, h), WHITE);
     }
 }
 

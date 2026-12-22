@@ -968,6 +968,32 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
     p.fairy_intro = true;
     p.fairy_tip = true;
     p.daily_told = true;
+    // joueurs pour revoir Magikarp : remis a neuf a chaque choix du joueur et a chaque chargement
+    if CARP_PLAYERS.iter().any(|c| c.1 == p.name) {
+        p.chars_bought.remove(crate::carp::ID);
+        p.new_chars.remove(crate::carp::ID);
+        p.avatar = p.avatar.min(crate::players::CARP_AVATAR - 1);
+        p.totals.runs = p.totals.runs.max(1);
+        p.keg_told = true;
+        p.merchant_told = true;
+        let gift = p.name == CARP_PLAYERS[0].1;
+        p.born = if gift { 0 } else { Profile::new().born };
+        p.carp_given = !gift;
+    }
+}
+
+/// Copie de test : emplacement et nom des joueurs qui revoient Magikarp : offert par la fee, achete a la boutique.
+#[cfg(feature = "test_unlock")]
+pub(crate) const CARP_PLAYERS: [(usize, &str); 2] = [(3, "CADEAU"), (4, "BOUTIQUE")];
+
+/// Copie de test : cree ces joueurs dans leurs emplacements, s'ils sont libres.
+#[cfg(feature = "test_unlock")]
+fn seed_carp_players(root: &std::path::Path) {
+    for (slot, name) in CARP_PLAYERS {
+        if Profile::load_slot(root, slot).is_none() {
+            Profile::fresh(slot, name, slot).save(root);
+        }
+    }
 }
 
 /// 1.4.1 : eclair qui tombe du ciel sur `at` : ligne brisee blanche et bleue (`seed` : sa forme).

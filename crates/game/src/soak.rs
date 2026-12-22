@@ -444,7 +444,7 @@ mod tests {
                 s.power *= 1.0 + (v[5] - 1.0) * u;
             }
             for (name, full) in [("neuf", 0), ("moyen", 1), ("au maximum", 2)] {
-                let runs: Vec<Vec<[f32; 6]>> = std::thread::scope(|sc| {
+                let runs: Vec<Vec<[f32; 7]>> = std::thread::scope(|sc| {
                     let one = |s: u64| {
                         let mut p = crate::profile::Profile { difficulty: 1, ..Default::default() };
                         if full > 0 {
@@ -462,7 +462,7 @@ mod tests {
                                 match e {
                                     Event::BossSpawned { .. } => (from, alive) = (w.time, w.horde.len()),
                                     Event::BossDied { .. } => {
-                                        out.push([from, w.time - from, w.player.level as f32, falls as f32, alive as f32, w.player.kills as f32]);
+                                        out.push([from, w.time - from, w.player.level as f32, falls as f32, alive as f32, w.player.kills as f32, w.player.rupees as f32]);
                                         falls = 0;
                                     }
                                     Event::Revived { fairy: true, .. } => falls += 1,
@@ -490,7 +490,7 @@ mod tests {
                 });
                 println!("--- {set} | profil {name}");
                 let col = |k: usize, f: usize| runs.iter().filter_map(|r| r.get(k)).map(|r| r[f]).sum::<f32>() / runs.iter().filter(|r| r.len() > k).count().max(1) as f32;
-                for (label, f) in [("arrivee", 0), ("combat s", 1), ("niveau", 2), ("chutes", 3), ("en vie", 4), ("vaincus", 5)] {
+                for (label, f) in [("arrivee", 0), ("combat s", 1), ("niveau", 2), ("chutes", 3), ("en vie", 4), ("vaincus", 5), ("rubis", 6)] {
                     let row: String = (0..12).map(|k| if f == 0 { format!("{:>7}", crate::stages::fmt_time(col(k, f))) } else if f == 3 { format!("{:7.1}", col(k, f)) } else { format!("{:7.0}", col(k, f)) }).collect();
                     println!("{label:9}{row}");
                 }

@@ -1,8 +1,8 @@
 // Boss Rush (1.5.0), cache jusqu'a la victoire sur la Pyramide : les douze boss d'A Link to the Past, du plus simple au plus
 // dur, Ganon au bout. Le premier arrive a 1:30, chaque suivant 75 s apres la fin du voyage (3 s) qui suit la mort du
-// precedent : a 20 s par boss, Ganon est la vers 20 min. Pas de score : le temps compte (`rush::score`).
-// Chaque etape (`rush`) prend le decor de son stage ; vie des monstres, nombre et vie des boss montent d'environ 20 %, 20 %
-// et 45 % a chaque etape, jusqu'a depasser un peu la fin de la Pyramide.
+// precedent : Ganon arrive entre 21 min (profil au maximum) et 31 min (profil moyen). Pas de score : le temps compte (`rush::score`).
+// Chaque etape (`rush`) prend le decor de son stage ; vie des monstres, nombre et vie des boss montent a chaque etape,
+// jusqu'a depasser la fin de la Pyramide ; l'experience par monstre est basse pour que le niveau suive la duree, pas la foule.
 (
     name: "Boss Rush",
     order: 12,
@@ -14,33 +14,33 @@
     // les visiteurs (voleur, champion) viennent jusqu'au bout
     duration: 7200.0,
     start: ["sword", "bow", "bombs"],
-    // partie deux fois plus longue : meme equipement complet, plus tard
-    xp: 0.37,
+    // partie plus longue et plus de monstres : meme equipement complet, plus tard
+    xp: 0.185,
     rush: [
-        (map: "hyrule_field", boss: (at: 90.0, enemy: "armos_knight", hp: Some(600.0)),
-         rate: 2.6, mobs: [("soldier_green", 4), ("rat", 3), ("rope", 2), ("octorok", 0.6)], elite: "hyrulean_knight_green", power: 1.00, enemy_hp: 2.04),
-        (map: "desert", boss: (at: 75.0, enemy: "lanmola", hp: Some(1000.0)),
-         rate: 3.1, mobs: [("popo", 4), ("vulture", 3), ("tektite", 2), ("archer", 0.6)], elite: "hyrulean_knight_green", power: 1.12, enemy_hp: 1.78),
-        (map: "swamp", boss: (at: 75.0, enemy: "arrghus", hp: Some(1500.0)),
-         rate: 3.8, mobs: [("zol", 4), ("bari", 3), ("popo", 2), ("zora", 0.8)], elite: "hyrulean_knight_green", power: 1.24, enemy_hp: 1.39),
-        (map: "hyrule_castle", boss: (at: 75.0, enemy: "agahnim", hp: Some(2300.0)),
-         rate: 4.6, mobs: [("soldier_green", 4), ("keese", 3), ("soldier_blue", 3), ("soldier_red", 0.8)], elite: "hyrulean_knight_green", power: 1.35, enemy_hp: 1.30),
-        (map: "dark_palace", boss: (at: 75.0, enemy: "helmasaur_king", hp: Some(3300.0)),
-         rate: 5.6, mobs: [("stalfos", 4), ("keese", 3), ("hardhat", 2), ("kodongo", 0.9)], elite: "hyrulean_knight_blue", power: 1.47, enemy_hp: 1.00),
-        (map: "ice_lake", boss: (at: 75.0, enemy: "kholdstare", hp: Some(4700.0)),
-         rate: 6.7, mobs: [("popo", 4), ("pengator", 3), ("crow", 2), ("soldier_blue", 2)], elite: "hyrulean_knight_blue", power: 1.59, enemy_hp: 1.55),
-        (map: "swamp", boss: (at: 75.0, enemy: "vitreous", hp: Some(6700.0)),
-         rate: 8.1, mobs: [("ropa", 4), ("bari", 3), ("buzz_blob", 2), ("zora", 1)], elite: "hyrulean_knight_blue", power: 1.71, enemy_hp: 1.40),
-        (map: "death_mountain", boss: (at: 75.0, enemy: "moldorm", hp: Some(9400.0)),
-         rate: 9.8, mobs: [("tektite", 4), ("vulture", 3), ("hardhat", 2), ("lynel", 0.8)], elite: "hyrulean_knight_blue", power: 1.83, enemy_hp: 1.28),
-        (map: "thieves_town", boss: (at: 75.0, enemy: "blind", hp: Some(13100.0)),
-         rate: 11.9, mobs: [("stalfos", 4), ("snapdragon", 3), ("gibdo", 2), ("zazak", 1)], elite: "hyrulean_knight_red", power: 1.95, enemy_hp: 1.05),
-        (map: "lost_woods", boss: (at: 75.0, enemy: "mothula", hp: Some(18100.0)),
-         rate: 14.4, mobs: [("ropa", 4), ("rat", 3), ("gibdo", 2), ("moblin", 1)], elite: "hyrulean_knight_red", power: 2.06, enemy_hp: 1.58),
-        (map: "death_mountain", boss: (at: 75.0, enemy: "trinexx", hp: Some(24800.0)),
-         rate: 17.4, mobs: [("hardhat", 4), ("snapdragon", 3), ("eyegore", 1.5), ("kodongo", 1.2)], elite: "hyrulean_knight_red", power: 2.18, enemy_hp: 1.08),
-        (map: "pyramid", boss: (at: 75.0, enemy: "ganon", hp: Some(34000.0)),
-         rate: 21.0, mobs: [("stalfos", 4), ("keese", 3), ("soldier_blue", 3), ("eyegore", 2), ("moblin", 1)], elite: "hyrulean_knight_red", power: 2.30, enemy_hp: 1.80),
+        (map: "hyrule_field", boss: (at: 90.0, enemy: "armos_knight", hp: Some(1200.0)),
+         rate: 3.4, mobs: [("soldier_green", 4), ("rat", 3), ("rope", 2), ("octorok", 0.6)], elite: "hyrulean_knight_green", power: 1.00, enemy_hp: 2.04),
+        (map: "desert", boss: (at: 75.0, enemy: "lanmola", hp: Some(2400.0)),
+         rate: 4.3, mobs: [("popo", 4), ("vulture", 3), ("tektite", 2), ("archer", 0.6)], elite: "hyrulean_knight_green", power: 1.13, enemy_hp: 1.78),
+        (map: "swamp", boss: (at: 75.0, enemy: "arrghus", hp: Some(5100.0)),
+         rate: 5.6, mobs: [("zol", 4), ("bari", 3), ("popo", 2), ("zora", 0.8)], elite: "hyrulean_knight_green", power: 1.26, enemy_hp: 1.39),
+        (map: "hyrule_castle", boss: (at: 75.0, enemy: "agahnim", hp: Some(8700.0)),
+         rate: 7.2, mobs: [("soldier_green", 4), ("keese", 3), ("soldier_blue", 3), ("soldier_red", 0.8)], elite: "hyrulean_knight_green", power: 1.39, enemy_hp: 1.30),
+        (map: "dark_palace", boss: (at: 75.0, enemy: "helmasaur_king", hp: Some(15200.0)),
+         rate: 9.3, mobs: [("stalfos", 4), ("keese", 3), ("hardhat", 2), ("kodongo", 0.9)], elite: "hyrulean_knight_blue", power: 1.52, enemy_hp: 1.00),
+        (map: "ice_lake", boss: (at: 75.0, enemy: "kholdstare", hp: Some(24400.0)),
+         rate: 11.8, mobs: [("popo", 4), ("pengator", 3), ("crow", 2), ("soldier_blue", 2)], elite: "hyrulean_knight_blue", power: 1.66, enemy_hp: 1.55),
+        (map: "swamp", boss: (at: 75.0, enemy: "vitreous", hp: Some(33500.0)),
+         rate: 14.9, mobs: [("ropa", 4), ("bari", 3), ("buzz_blob", 2), ("zora", 1)], elite: "hyrulean_knight_blue", power: 1.80, enemy_hp: 1.40),
+        (map: "death_mountain", boss: (at: 75.0, enemy: "moldorm", hp: Some(43200.0)),
+         rate: 19.0, mobs: [("tektite", 4), ("vulture", 3), ("hardhat", 2), ("lynel", 0.8)], elite: "hyrulean_knight_blue", power: 1.95, enemy_hp: 1.28),
+        (map: "thieves_town", boss: (at: 75.0, enemy: "blind", hp: Some(52400.0)),
+         rate: 24.1, mobs: [("stalfos", 4), ("snapdragon", 3), ("gibdo", 2), ("zazak", 1)], elite: "hyrulean_knight_red", power: 2.09, enemy_hp: 1.05),
+        (map: "lost_woods", boss: (at: 75.0, enemy: "mothula", hp: Some(59700.0)),
+         rate: 30.5, mobs: [("ropa", 4), ("rat", 3), ("gibdo", 2), ("moblin", 1)], elite: "hyrulean_knight_red", power: 2.23, enemy_hp: 1.58),
+        (map: "death_mountain", boss: (at: 75.0, enemy: "trinexx", hp: Some(71900.0)),
+         rate: 38.4, mobs: [("hardhat", 4), ("snapdragon", 3), ("eyegore", 1.5), ("kodongo", 1.2)], elite: "hyrulean_knight_red", power: 2.38, enemy_hp: 1.08),
+        (map: "pyramid", boss: (at: 75.0, enemy: "ganon", hp: Some(85000.0)),
+         rate: 48.3, mobs: [("stalfos", 4), ("keese", 3), ("soldier_blue", 3), ("eyegore", 2), ("moblin", 1)], elite: "hyrulean_knight_red", power: 2.53, enemy_hp: 1.80),
     ],
     props: [
         (sprite: "prop_tree", density: 0.07, radius: 13.0, solid: true),

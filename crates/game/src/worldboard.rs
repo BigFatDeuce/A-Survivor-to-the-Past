@@ -4,6 +4,7 @@
 use crate::hub::{focus_frame, DIMMED, LOST, SOFT, TABS_ROW, WON};
 use crate::hud::{frame_rect, mid_y, text, BACK as BACK_BG, GOLD};
 use crate::menus::NavIn;
+use crate::stages::grid_slot;
 use engine::app::Ctx;
 use engine::assets::AnimId;
 use engine::draw::{rgb, with_alpha, Align, Color, Params, WHITE};
@@ -96,7 +97,7 @@ pub fn card_rects(view: Vec2, n: usize, top: usize) -> Vec<(usize, (Vec2, Vec2))
             // derniere rangee incomplete : centree (comme le choix des stages)
             let in_row = (n - k / 3 * 3).min(3);
             let shift = ((3 - in_row) as f32 * (cw + GAP) * 0.5).round();
-            (k, (Vec2::new(x0 + shift + c * (cw + GAP), y0 + r * (ch + GAP)), Vec2::new(cw, ch)))
+            (grid_slot(k, n), (Vec2::new(x0 + shift + c * (cw + GAP), y0 + r * (ch + GAP)), Vec2::new(cw, ch)))
         })
         .collect()
 }
@@ -205,9 +206,10 @@ pub fn input(nav: &NavIn, view: Vec2, (cards, open): (usize, Option<usize>), tab
             Some(n) => (FIRST + 3, n.saturating_sub(3), cell_fit(view)),
         };
         if *sel >= base && *sel < base + n {
-            let (row, col) = ((*sel - base) / 3, (*sel - base) % 3);
-            let row = row.clamp(*top, *top + fit.max(1) - 1);
-            *sel = base + (row * 3 + col).min(n - 1);
+            let slot = |k| if open.is_none() { grid_slot(k, n) } else { k };
+            let j = slot(*sel - base);
+            let row = (j / 3).clamp(*top, *top + fit.max(1) - 1);
+            *sel = base + slot((row * 3 + j % 3).min(n - 1));
         }
         return Act::Moved;
     }
@@ -265,20 +267,22 @@ pub fn input(nav: &NavIn, view: Vec2, (cards, open): (usize, Option<usize>), tab
             }
         }
         (s, None) if s >= FIRST && s < FIRST + cards => {
-            let j = s - FIRST;
+            // case de la grille : la rangee du bas n'est pas dans l'ordre des stages
+            let j = grid_slot(s - FIRST, cards);
+            let at = |j: usize| FIRST + grid_slot(j, cards);
             if l {
-                *sel = FIRST + if j == 0 { cards - 1 } else { j - 1 };
+                *sel = at(if j == 0 { cards - 1 } else { j - 1 });
             } else if r {
-                *sel = FIRST + (j + 1) % cards;
+                *sel = at((j + 1) % cards);
             } else if u {
                 // carte seule centree en bas : remonte sur celle du milieu
                 let shift = (3 - (cards - j / 3 * 3).min(3)) / 2;
-                *sel = if j >= 3 { s - 3 + shift } else { TABS_ROW };
+                *sel = if j >= 3 { at(j - 3 + shift) } else { TABS_ROW };
             } else if d {
                 *sel = if j + 3 < cards {
-                    s + 3
+                    at(j + 3)
                 } else if j / 3 < (cards - 1) / 3 {
-                    FIRST + cards - 1
+                    at(cards - 1)
                 } else {
                     BACK
                 };
@@ -576,6 +580,14 @@ mod tests {
         let r = card_rects(view, 10, 0);
         let (a, b) = (r[7].1, r[9].1);
         assert!((a.0.x - b.0.x).abs() < 1.0, "derniere carte sous celle du milieu");
+        // les 12 stages : la rangee du bas comme au choix des stages (Pyramide au centre, WTF a gauche, Boss Rush a droite)
+        let xs: Vec<f32> = [10, 9, 11].map(|k| card_rects(view, 12, 1).into_iter().find(|c| c.0 == k).unwrap().1 .0.x).to_vec();
+        assert!(xs[0] < xs[1] && xs[1] < xs[2]);
+        let mut sel = FIRST + 7;
+        for (nav, want) in [(NavIn { down: true, ..Default::default() }, 9), (NavIn { left: true, ..Default::default() }, 10), (NavIn { up: true, ..Default::default() }, 6), (NavIn { left: true, ..Default::default() }, 5)] {
+            input(&nav, view, (12, None), 1, &mut sel, &mut top);
+            assert_eq!(sel, FIRST + want);
+        }
         // podium : 2e, 1er, 3e de gauche a droite
         let mut sel = FIRST;
         go(NavIn { left: true, ..Default::default() }, Some(10), &mut sel);

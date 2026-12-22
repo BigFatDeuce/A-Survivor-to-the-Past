@@ -234,6 +234,11 @@ impl Game {
         let direct = (o.play || o.demo || o.bench.is_some() || o.start_time > 0.0 || !o.give.is_empty()) && o.replay_in.is_none();
         // premier lancement (aucun joueur enregistre) : nom et portrait avant tout le reste
         let first_run = !direct && g.opts.menu.is_none() && !g.opts.uicheck && !g.opts.scripted && g.opts.replay_in.is_none() && profiles::all_slots(&ctx.root).iter().all(Option::is_none);
+        #[cfg(feature = "test_unlock")]
+        {
+            seed_carp_players(&ctx.root);
+            g.slots = profiles::all_slots(&ctx.root);
+        }
         g.state = match g.opts.menu.as_deref() {
             None if first_run => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
             Some("setup") => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
