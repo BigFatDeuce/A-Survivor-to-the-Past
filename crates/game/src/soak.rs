@@ -157,8 +157,14 @@ fn check(w: &World, peaks: &mut [usize; 4]) {
     assert!(p.pos.is_finite(), "position du joueur invalide a {:.1} s", w.time);
     assert!(p.hp.is_finite() && p.hp <= p.max_hp + 0.01, "vie du joueur {} / {} a {:.1} s", p.hp, p.max_hp, w.time);
     assert!(p.max_hp > 0.0);
+    // cumuls d'objets, de reliques et de fontaines : la vitesse ne s'inverse pas, rien ne devient infini
+    let st = &p.stats;
+    for v in [p.speed, p.magnet, p.vel.x, p.vel.y, p.invuln, p.dash_cd, p.xp, st.dash_cd, st.armor] {
+        assert!(v.is_finite(), "joueur invalide a {:.1} s : {st:?}", w.time);
+    }
+    assert!(p.speed > 0.0 && p.invuln < 60.0, "vitesse {} ou invincibilite {} a {:.1} s", p.speed, p.invuln, w.time);
     for i in 0..w.horde.len() {
-        assert!(w.horde.pos[i].is_finite() && !w.horde.hp[i].is_nan(), "ennemi {} invalide a {:.1} s", w.horde.kind[i], w.time);
+        assert!(w.horde.pos[i].is_finite() && !w.horde.hp[i].is_nan() && w.horde.power[i].is_finite() && w.horde.power[i] >= 0.0, "ennemi {} invalide a {:.1} s", w.horde.kind[i], w.time);
     }
     for pr in &w.projectiles {
         assert!(pr.pos.is_finite() && pr.vel.is_finite(), "projectile invalide (arme {}) a {:.1} s", pr.weapon, w.time);
@@ -168,7 +174,7 @@ fn check(w: &World, peaks: &mut [usize; 4]) {
     }
     for ws in &w.weapons {
         let s = &ws.stats;
-        assert!(s.cooldown > 0.0 && s.cooldown.is_finite() && s.damage.is_finite() && s.area.is_finite(), "arme {} : {s:?}", ws.id);
+        assert!(s.cooldown > 0.0 && s.cooldown.is_finite() && s.damage.is_finite() && s.damage >= 0.0 && s.area.is_finite() && s.area > 0.0 && s.duration >= 0.0 && s.speed.is_finite(), "arme {} : {s:?}", ws.id);
     }
     assert!(w.weapons.len() <= w.content.rules.max_weapons && w.passives.len() <= w.content.rules.max_passives);
     let now = [w.horde.len(), w.projectiles.len(), w.zones.len(), w.pickups.len()];
@@ -199,6 +205,39 @@ mod tests {
             println!("{ch} / {map} : {r:?}");
             assert!(r.level > 10 && r.kills > 300 && r.spawned >= 2, "{ch} / {map} : {r:?}");
         }
+    }
+
+    /// 1.4.5 : parties entieres au hasard (personnage, stage, choix du robot), Mode Infini compris, a la
+    /// recherche d'une combinaison qui casse le jeu : `SOAK_RUNS=200 cargo test --release -p game soak_random -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn soak_random() {
+        let c = content();
+        let runs: u64 = std::env::var("SOAK_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(48);
+        let mut chars: Vec<&String> = c.characters.keys().collect();
+        chars.sort();
+        let maps = crate::stages::stage_ids(&c);
+        let next = std::sync::atomic::AtomicU64::new(0);
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2));
+        let bad = std::sync::Mutex::new(Vec::new());
+        std::thread::scope(|s| {
+            for _ in 0..threads {
+                s.spawn(|| loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if k >= runs {
+                        break;
+                    }
+                    let mut r = sim::rng::Rng::new(k ^ 0xab5e);
+                    let (ch, map) = (chars[r.below(chars.len() as u32) as usize], &maps[r.below(maps.len() as u32) as usize]);
+                    if std::panic::catch_unwind(|| play(&c, ch, map, k, 14.0, true)).is_err() {
+                        bad.lock().unwrap().push(format!("{ch} / {map} graine {k}"));
+                    }
+                });
+            }
+        });
+        let bad = bad.into_inner().unwrap();
+        println!("{runs} parties, {} en erreur", bad.len());
+        assert!(bad.is_empty(), "{bad:#?}");
     }
 
     /// Fin de stage avec une arme forte (l'issue ne depend pas du tirage) : boss final vaincu, porte de
