@@ -5,6 +5,8 @@
 //! - `abuse_stats` : une caracteristique amelioree ne doit jamais affaiblir une arme (recharge, duree, zone,
 //!   vitesse, quantite, a plusieurs valeurs) ; signale les cas ou les degats baissent de plus de 5 %.
 //! - `abuse_levels` : un niveau d'arme de plus ne doit jamais l'affaiblir.
+//! - `abuse_matrix` : ce que chaque bonus apporte a chaque arme avec une boutique au maximum ; signale les bonus sans effet.
+//! - `abuse_matrix_real` : la recharge et la quantite en vraie partie (horde mortelle, robot qui bouge).
 //! - `abuse_fusions` : chaque fusion doit battre l'arme au maximum dont elle vient, dans la foule et sur une cible seule.
 //! - `abuse_invincible` : part du temps ou le joueur est intouchable, avec les meilleurs cumuls qu'un profil
 //!   permet (personnage, objets, reliques) : dash et Plume de Roc.
@@ -84,6 +86,36 @@ fn dps_at(c: &Content, weapons: &[u16], stats: &[(Stat, f32)], top: u32) -> Vec<
     out
 }
 
+/// Degats par seconde sur une cible seule (comme un boss), a 26 px : a portee de toutes les armes.
+fn lone(c: &Content, k: u16, stats: &[(Stat, f32)]) -> f64 {
+    let mut w = ring(c, 1, &[k], stats, u32::MAX);
+    while w.horde.len() > 1 {
+        let last = w.horde.len() - 1;
+        w.horde.remove(last);
+    }
+    let mut sum = 0.0;
+    for _ in 0..3600 {
+        w.horde.pos[0] = w.player.pos + Vec2::new(26.0, 0.0);
+        w.horde.knock[0] = Vec2::ZERO;
+        w.tick(&PlayerInput::default());
+        for e in w.events.drain(..) {
+            if let Event::EnemyHit { damage, .. } = e {
+                sum += damage as f64 / 60.0;
+            }
+        }
+    }
+    sum
+}
+
+/// Bonus permanents d'un profil au maximum (boutique de Cocorico et Grande Fee).
+fn full_shop() -> Vec<(Stat, f32)> {
+    let meta = crate::meta::Meta::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let mut p = crate::profile::Profile::default();
+    p.shop.extend(meta.shop.iter().map(|s| (s.id.clone(), s.max)));
+    p.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
+    meta.run_mods(&p).stats
+}
+
 fn par<I: Sync, T: Send>(items: &[I], f: impl Fn(&I) -> T + Sync) -> Vec<T> {
     let n = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2));
     let size = items.len().div_ceil(n).max(1);
@@ -135,31 +167,84 @@ fn abuse_levels() {
 
 #[test]
 #[ignore]
+fn abuse_matrix() {
+    let c = content();
+    let shop = full_shop();
+    let sum = |s: Stat| shop.iter().filter(|x| x.0 == s).map(|x| x.1).sum::<f32>();
+    println!("boutique au maximum : recharge {:+.2}, puissance {:+.2}, zone {:+.2}, quantite {:+.0}", sum(Stat::Cooldown), sum(Stat::Might), sum(Stat::Area), sum(Stat::Amount));
+    // un objet au maximum de plus : Demi-magie, Lampe, Carquois, Cape magique, Palmes, Gant
+    let adds = [(Stat::Cooldown, -0.4), (Stat::Area, 0.5), (Stat::Amount, 2.0), (Stat::Duration, 0.5), (Stat::Speed, 0.5), (Stat::Might, 0.5)];
+    // recharge de la boutique seule (premiere colonne) : profil au maximum compare au meme sans sa recharge
+    let no_cd: Vec<(Stat, f32)> = shop.iter().copied().filter(|x| x.0 != Stat::Cooldown).collect();
+    let ids: Vec<u16> = (0..c.weapons.len() as u16).collect();
+    let rows = par(&ids, |&k| {
+        let base = (dps(&c, &[k], &shop)[0], lone(&c, k, &shop));
+        let mut out = vec![(base.0 / dps(&c, &[k], &no_cd)[0], base.1 / lone(&c, k, &no_cd))];
+        for a in adds {
+            let st = [shop.as_slice(), &[a]].concat();
+            out.push((dps(&c, &[k], &st)[0] / base.0, lone(&c, k, &st) / base.1));
+        }
+        out
+    });
+    println!("gain en degats, foule / cible seule ; -- : moins de 3 %. Recharge attendue : boutique x1,23, Demi-magie x1,98");
+    println!("{:18} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13}", "arme", "rech.boutique", "Demi-magie", "Lampe", "Carquois", "Cape", "Palmes", "Gant");
+    for (k, r) in ids.iter().zip(rows) {
+        let f = |x: f64| if (x - 1.0).abs() < 0.03 { "  -- ".into() } else { format!("{x:5.2}") };
+        println!("{:18} {}", c.weapon_ids[*k as usize], r.iter().map(|(a, b)| format!("{} /{}", f(*a), f(*b))).collect::<Vec<_>>().join("  "));
+    }
+}
+
+#[test]
+#[ignore]
+fn abuse_matrix_real() {
+    let c = content();
+    let shop = full_shop();
+    // Pyramide en Heros, minutes 5 et 6 : assez de vie en face pour que l'arme ne manque jamais de cibles
+    let run = |k: u16, extra: &[(Stat, f32)]| -> f64 {
+        (1..=8u64)
+            .map(|seed| {
+                let mut w = World::new(c.clone(), "link", "pyramid", seed);
+                w.mods.enemy_hp = 2.0;
+                w.mods.spawn_rate = 1.4;
+                w.player.god = true;
+                w.char_stats = [shop.as_slice(), extra].concat();
+                w.weapons.clear();
+                max_weapon(&mut w, k, u32::MAX);
+                w.recompute_stats();
+                w.skip_to(300.0);
+                let mut sum = 0.0;
+                for t in 0..90 * 60 {
+                    w.tick(&crate::soak::bot_input(&w, t));
+                    w.pending_levels = 0;
+                    w.pending_chests.clear();
+                    w.pending_rewards = 0;
+                    for e in w.events.drain(..) {
+                        if let Event::EnemyHit { damage, weapon, .. } = e {
+                            sum += if weapon == k && t > 30 * 60 { damage as f64 / 60.0 } else { 0.0 };
+                        }
+                    }
+                }
+                sum
+            })
+            .sum::<f64>()
+            / 8.0
+    };
+    let ids: Vec<u16> = (0..c.weapons.len() as u16).collect();
+    let rows = par(&ids, |&k| (run(k, &[]), run(k, &[(Stat::Cooldown, -0.4)]), run(k, &[(Stat::Amount, 2.0)])));
+    println!("vraie partie : degats/s avec la boutique au maximum, puis gain de la Demi-magie (x1,98 attendu) et du Carquois");
+    for (k, (a, b, q)) in ids.iter().zip(rows) {
+        println!("{:18} {a:6.0}   x{:4.2}   x{:4.2}", c.weapon_ids[*k as usize], b / a, q / a);
+    }
+}
+
+#[test]
+#[ignore]
 fn abuse_fusions() {
     let c = content();
     let pairs: Vec<(u16, u16)> = (0..c.weapons.len() as u16)
         .flat_map(|k| c.weapons[k as usize].recipes().filter_map(|e| c.weapon_index(&e.into)).map(|i| (k, i)).collect::<Vec<_>>())
         .collect();
-    // cible seule : un ennemi a 26 px (portee de toutes les armes)
-    let single = |k: u16| {
-        let mut w = ring(&c, 1, &[k], &[], u32::MAX);
-        while w.horde.len() > 1 {
-            let last = w.horde.len() - 1;
-            w.horde.remove(last);
-        }
-        let mut sum = 0.0;
-        for _ in 0..3600 {
-            w.horde.pos[0] = w.player.pos + Vec2::new(26.0, 0.0);
-            w.horde.knock[0] = Vec2::ZERO;
-            w.tick(&PlayerInput::default());
-            for e in w.events.drain(..) {
-                if let Event::EnemyHit { damage, .. } = e {
-                    sum += damage as f64 / 60.0;
-                }
-            }
-        }
-        sum
-    };
+    let single = |k: u16| lone(&c, k, &[]);
     let rows = par(&pairs, |&(a, b)| [dps(&c, &[a], &[])[0], dps(&c, &[b], &[])[0], single(a), single(b)]);
     println!("{:18} {:18} {:>22} {:>22}", "arme au maximum", "fusion", "foule", "cible seule");
     for ((a, b), r) in pairs.iter().zip(rows) {
