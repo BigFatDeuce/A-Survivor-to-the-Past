@@ -509,9 +509,11 @@ impl Game {
         }
         if let (State::Prestige { t }, Some(lost)) = (&self.state, &self.prestige_fx) {
             let (back, logo) = prestige::clock(*t);
-            if prestige::backdrop(*t) {
+            if prestige::backdrop(lost.level, *t) {
                 (self.title_vis.intro, self.title_vis.champion) = (logo, None);
+                self.title_vis.sun = prestige::party(lost.level, *t).then_some(*t - prestige::PARTY);
                 title::draw_backdrop(list, ctx, &self.title_vis, back);
+                self.title_vis.sun = None;
             }
             prestige::draw(list, ctx, &self.lang, &self.vis.white, lost, &self.profile.shown_name(), title::logo_at(ctx.view), *t);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };

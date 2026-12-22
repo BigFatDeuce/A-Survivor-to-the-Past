@@ -430,7 +430,7 @@ impl Game {
                     screens.push((format!("prestige_voix_{t}"), State::PrestigeAsk { sel: 1, t, sure: false }));
                 }
                 screens.push(("prestige_sur".into(), State::PrestigeAsk { sel: 1, t: 9.0, sure: true }));
-                for t in [2.0, 5.0, 14.2] {
+                for t in [2.0, 5.0, 13.0, 21.0] {
                     screens.push((format!("prestige_temps_{t}"), State::Prestige { t }));
                 }
                 screens.push(("magikarp_offert".into(), State::Carp { t: 10.1, shop: None }));

@@ -53,7 +53,7 @@ impl Game {
             Some(None) if pick == Some(title::TRIFORCE) => {
                 if self.prestige_ready() {
                     self.sfx(ctx, "arrive_burst");
-                    self.play_music(ctx, prestige::VOICE_MUSIC, 0.5);
+                    self.play_music(ctx, prestige::voice_music(self.profile.prestige), 0.5);
                     State::PrestigeAsk { sel: 0, t: 0.0, sure: false }
                 } else {
                     self.sfx(ctx, if self.profile.prestige >= profiles::PRESTIGE_MAX { "arrive_twinkle" } else { "error" });
@@ -183,7 +183,8 @@ impl Game {
     /// Scene de la remise a zero du temps ; a la fin, l'ecran titre se rejoue depuis son introduction.
     pub(super) fn update_prestige(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, t: f32) -> State {
         let t2 = t + dt;
-        for (s, gain, pitch) in prestige::sounds(t, t2) {
+        let level = self.prestige_fx.as_ref().map_or(1, |l| l.level);
+        for (s, gain, pitch) in prestige::sounds(level, t, t2) {
             self.sfx_p(ctx, s, gain, pitch);
         }
         let cross = |at: f32| t < at && t2 >= at;
@@ -193,7 +194,10 @@ impl Game {
         if cross(prestige::MUSIC) {
             self.play_music(ctx, prestige::LIGHT_MUSIC, 0.0);
         }
-        if t2 < prestige::END && !(t2 > prestige::READY && (nav.confirm || nav.click || nav.back)) {
+        if level >= 3 && cross(prestige::PARTY) {
+            self.play_music(ctx, prestige::PARTY_MUSIC, 0.1);
+        }
+        if t2 < prestige::end(level) && !(t2 > prestige::ready(level) && (nav.confirm || nav.click || nav.back)) {
             return State::Prestige { t: t2 };
         }
         self.prestige_fx = None;

@@ -69,6 +69,17 @@ pub fn sounds(t0: f32, t1: f32) -> Vec<(&'static str, f32, f32)> {
     v
 }
 
+/// Fusee eclatee depuis `age` s (0 a `ROCKET`) en `c`.
+pub const ROCKET: f32 = 1.1;
+pub fn rocket(list: &mut DrawList, white: &assetkit::meta::Frame, c: Vec2, seed: u32, age: f32, col: Color) {
+    for j in 0..34 {
+        let dir = Vec2::from_angle(j as f32 / 34.0 * TAU + hash(seed) * 3.0);
+        let far = (1.0 - (1.0 - age / ROCKET).powi(3)) * (34.0 + 36.0 * hash(seed * 31 + j));
+        let p = c + dir * far + Vec2::new(0.0, age * age * 22.0);
+        list.rect(white, p.round(), Vec2::splat(if age < 0.5 { 3.0 } else { 2.0 }), with_alpha(if j % 4 == 0 { WHITE } else { col }, 1.0 - age / ROCKET));
+    }
+}
+
 /// Papillotes qui tombent en tournant (`n` par ecran).
 pub fn confetti(list: &mut DrawList, white: &assetkit::meta::Frame, view: Vec2, t: f32, n: u32, color: impl Fn(u32) -> Color) {
     for k in 0..n {
@@ -218,18 +229,13 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, r: &Rec, hero: Option<A
     // fusees de part et d'autre
     for n in burst_index(t).saturating_sub(4)..burst_index(t) {
         let age = after - (n + 1) as f32 / BURSTS;
-        if !(0.0..1.1).contains(&age) {
+        if !(0.0..ROCKET).contains(&age) {
             continue;
         }
         let side = if n % 2 == 0 { hash(n * 7) * 0.26 } else { 0.74 + hash(n * 7) * 0.26 };
         let c = Vec2::new(side * view.x, (0.14 + 0.5 * hash(n * 7 + 1)) * view.y);
         let col = if r.wtf { rainbow(hash(n * 7 + 2)) } else { HYRULE[n as usize % 4] };
-        for j in 0..34 {
-            let dir = Vec2::from_angle(j as f32 / 34.0 * TAU + hash(n) * 3.0);
-            let far = (1.0 - (1.0 - age / 1.1).powi(3)) * (34.0 + 36.0 * hash(n * 31 + j));
-            let p = c + dir * far + Vec2::new(0.0, age * age * 22.0);
-            list.rect(white, p.round(), Vec2::splat(if age < 0.5 { 3.0 } else { 2.0 }), with_alpha(if j % 4 == 0 { WHITE } else { col }, 1.0 - age / 1.1));
-        }
+        rocket(list, white, c, n, age, col);
     }
     if set && r.wtf {
         confetti(list, white, view, after, 60, |k| color(true, k));

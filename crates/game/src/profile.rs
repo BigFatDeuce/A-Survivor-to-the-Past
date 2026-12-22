@@ -364,6 +364,8 @@ pub fn today() -> u32 {
 
 /// 1.5.0 : trois triangles, trois prestiges.
 pub const PRESTIGE_MAX: u32 = 3;
+/// Musique cachee du juke-box, offerte au dernier prestige.
+pub const PRESTIGE_MUSIC: &str = "gerudo_valley";
 
 fn d_difficulty() -> usize {
     1
@@ -550,6 +552,10 @@ impl Profile {
         self.daily_told = old.daily_told;
         self.keg_told = old.keg_told;
         self.merchant_told = old.merchant_told;
+        // Triforce entiere : la musique cachee du juke-box devient celle de l'ecran titre (il peut en changer)
+        if self.prestige >= PRESTIGE_MAX {
+            self.title_music = PRESTIGE_MUSIC.into();
+        }
         self.seed_chance();
     }
 
@@ -1187,6 +1193,7 @@ mod tests {
         assert!(p.stages.is_empty() && p.shop.is_empty() && p.chars_bought.is_empty() && p.relics.is_empty() && p.figurines.is_empty() && !p.ending);
         assert_eq!((p.name.as_str(), p.player_key.as_str(), p.avatar, p.scores["desert"][0].score), ("ZELDA", "cle", 0, 500));
         assert_eq!(p.badge(), 8 + 16);
+        assert!(p.title_music.is_empty());
         // l'autre appareil, reste au jeu d'avant : sa progression ne revient pas, dans un sens comme dans l'autre
         p.rupees = 40;
         let mut a = p.clone();
@@ -1198,7 +1205,7 @@ mod tests {
             assert!(m.stages.is_empty() && m.shop.is_empty() && m.chars_bought.is_empty());
         }
         p.ascend(9);
-        assert_eq!(p.prestige, PRESTIGE_MAX);
+        assert_eq!((p.prestige, p.title_music.as_str()), (PRESTIGE_MAX, PRESTIGE_MUSIC));
     }
 
     #[test]

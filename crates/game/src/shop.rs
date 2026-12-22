@@ -68,7 +68,7 @@ pub fn title_music<'a>(meta: &'a Meta, p: &Profile) -> Option<&'a str> {
 }
 
 pub fn track_owned(t: &crate::meta::Track, p: &Profile) -> bool {
-    t.cost == 0 || p.jukebox.contains(&t.id)
+    if t.prestige > 0 { p.prestige >= t.prestige } else { t.cost == 0 || p.jukebox.contains(&t.id) }
 }
 
 /// Pseudo au classement selon le titre offert (1 a 3) : vert, or, rose chatoyant ; 4 a 8 : rose dans un cadre dore.
@@ -290,7 +290,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
         }
         TAB_JUKEBOX => {
             let current = title_music(meta, p);
-            for (j, t) in meta.jukebox.iter().enumerate() {
+            for (j, t) in meta.jukebox.iter().enumerate().filter(|(_, t)| p.prestige >= t.prestige) {
                 let owned = track_owned(t, p);
                 // sans choix : la premiere (offerte) est celle de l'ecran titre
                 let on = current.map_or(j == 0, |c| c == t.id);
@@ -315,7 +315,14 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     mark: on,
                     ..Default::default()
                 });
-                details.push(lang.get(if owned { "ui.jukebox_play" } else { "ui.jukebox_buy" }).to_string());
+                let help = if t.prestige > 0 {
+                    "ui.jukebox_secret"
+                } else if owned {
+                    "ui.jukebox_play"
+                } else {
+                    "ui.jukebox_buy"
+                };
+                details.push(lang.get(help).to_string());
             }
         }
         TAB_RELICS => {
@@ -525,7 +532,12 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
             Outcome::Done
         }
         TAB_JUKEBOX if dir == 0 => {
-            let Some(t) = meta.jukebox.get(k) else { return Outcome::Nothing };
+            let Some(t) = meta.jukebox.get(k).filter(|t| p.prestige >= t.prestige) else { return Outcome::Nothing };
+            // la musique cachee se met et s'enleve
+            if t.prestige > 0 && p.title_music == t.id {
+                p.title_music.clear();
+                return Outcome::Selected;
+            }
             let bought = !track_owned(t, p);
             if bought {
                 if t.cost > p.rupees {
@@ -652,5 +664,15 @@ mod tests {
         p.rupees = 0;
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 4, 0), Outcome::Refused("ui.not_enough")));
         assert!(!p.jukebox.contains(&meta.jukebox[4].id));
+        // musique cachee : absente avant le troisieme prestige, puis offerte, a mettre et a enlever
+        let last = meta.jukebox.len() - 1;
+        assert!(meta.jukebox[..last].iter().all(|t| t.prestige == 0) && meta.jukebox[last].id == crate::profile::PRESTIGE_MUSIC);
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last, 0), Outcome::Nothing));
+        p.ascend(3);
+        assert_eq!(title_music(&meta, &p), Some(crate::profile::PRESTIGE_MUSIC));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last, 0), Outcome::Selected));
+        assert_eq!(title_music(&meta, &p), None);
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last, 0), Outcome::Selected));
+        assert_eq!(title_music(&meta, &p), Some(crate::profile::PRESTIGE_MUSIC));
     }
 }

@@ -167,6 +167,9 @@ pub struct WardrobeItem {
 pub struct Track {
     pub id: String,
     pub cost: u64,
+    /// 1.5.0 : musique cachee, offerte a ce prestige ; elle n'apparait pas avant. En fin de liste.
+    #[serde(default)]
+    pub prestige: u32,
 }
 
 /// Offrande a la Grande Fee (0.6.3) : titre affiche au classement en ligne (pseudo en couleur).

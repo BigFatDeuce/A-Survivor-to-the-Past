@@ -83,6 +83,13 @@ impl Game {
             ctx.audio.stop_ambience(1.2);
             return;
         }
+        // troisieme prestige : l'orage s'en va
+        if let (State::Prestige { t }, Some(l)) = (&self.state, &self.prestige_fx) {
+            if prestige::party(l.level, *t) {
+                ctx.audio.stop_ambience(0.8);
+                return;
+            }
+        }
         let scene = self.state.in_title();
         if scene {
             if let (Some(id), false) = (self.audio_cfg.menu_ambience.clone(), self.opts.uicheck) {

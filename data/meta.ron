@@ -136,6 +136,8 @@
         (id: "power_of_the_gods", cost: 2000),
         (id: "epilogue_beautiful_hyrule", cost: 3000),
         (id: "staff_roll", cost: 3000),
+        // 1.5.0 : cachee, offerte au troisieme prestige ; toujours en dernier
+        (id: "gerudo_valley", cost: 0, prestige: 3),
     ],
     // Offrandes a la Grande Fee : titre au classement en ligne (pseudo en couleur, puis cadre dore), dans l'ordre.
     titles: [

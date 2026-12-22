@@ -135,6 +135,8 @@ pub struct TitleVis {
     pub rain: f32,
     /// Ganon vaincu (dernier stage gagne par ce joueur) : temps depuis lequel le titre le sait.
     pub champion: Option<f32>,
+    /// 1.5.0 : troisieme prestige : l'orage est fini depuis ce temps (soleil et arc-en-ciel), le decor est seul, sans logo.
+    pub sun: Option<f32>,
 }
 
 impl TitleVis {
@@ -154,6 +156,7 @@ impl TitleVis {
             intro: DONE,
             rain: 0.0,
             champion: None,
+            sun: None,
         }
     }
 }
@@ -326,13 +329,21 @@ fn draw_scene(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, t: f32) 
     list.frame(atlas.frame(v.bg, 0.0), l.bg_pos, &Params::default().scale(Vec2::splat(l.k)));
     // ciel d'orage : decor assombri et bleui, eclaire par les eclairs
     let white = &atlas.white;
-    let f = flash(t);
-    list.rect(white, Vec2::ZERO, ctx.view, [0.03, 0.05, 0.14, 0.42 * (1.0 - f * 0.8)]);
+    let calm = v.sun.map_or(0.0, |s| (s / 1.2).clamp(0.0, 1.0));
+    let f = flash(t) * (1.0 - calm);
+    list.rect(white, Vec2::ZERO, ctx.view, [0.03, 0.05, 0.14, 0.42 * (1.0 - f * 0.8) * (1.0 - calm)]);
     if f > 0.0 {
         // l'eclair illumine le decor (le logo reste net)
         list.set(Space::Ui, Blend::Add);
         list.rect(white, Vec2::ZERO, ctx.view, [0.7, 0.75, 1.0, 0.22 * f]);
         list.set(Space::Ui, Blend::Alpha);
+    }
+    if let Some(s) = v.sun {
+        draw_sun(list, ctx, l, calm, ((s - 0.6) / 1.8).clamp(0.0, 1.0));
+        if calm < 1.0 {
+            draw_rain(list, ctx, v, l, t);
+        }
+        return;
     }
     let bob = ((t * 1.4).sin() * 1.5).round();
     let logo_pos = l.logo + Vec2::new(0.0, bob);
@@ -342,6 +353,27 @@ fn draw_scene(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, t: f32) 
     draw_logo(list, ctx, v, l.k, logo_pos, v.intro);
     draw_crystals(list, ctx, v, l.k, logo_pos, won, true);
     draw_rain(list, ctx, v, l, t);
+}
+
+/// Lumiere chaude, et l'arc-en-ciel qui se dessine de gauche a droite (`sweep` : 0 a 1) au-dessus du lac.
+fn draw_sun(list: &mut DrawList, ctx: &Ctx, l: &Layout, calm: f32, sweep: f32) {
+    let white = &ctx.atlas.white;
+    list.set(Space::Ui, Blend::Add);
+    list.rect(white, Vec2::ZERO, ctx.view, [0.30, 0.22, 0.08, 0.35 * calm]);
+    // un peu a gauche : son pied droit tombe avant le mur du chateau
+    let c = Vec2::new(ctx.view.x * 0.43, l.bg_pos.y + LAKE.0 * l.k);
+    let r0 = (ctx.view.x * 0.38).min(c.y - 14.0);
+    const BANDS: usize = 7;
+    let steps = (r0 * 1.6) as usize;
+    for i in 0..=(steps as f32 * sweep) as usize {
+        let d = Vec2::from_angle(std::f32::consts::PI * (1.0 + i as f32 / steps as f32));
+        for b in 0..BANDS {
+            let col = crate::worldrec::rainbow(b as f32 / BANDS as f32 * 0.8);
+            let p = (c + d * Vec2::new(ctx.view.x * 0.38 / r0, 1.0) * (r0 - b as f32 * 3.0)).round();
+            list.rect(white, p, Vec2::new(4.0, 3.0), with_alpha(col, 0.16));
+        }
+    }
+    list.set(Space::Ui, Blend::Alpha);
 }
 
 /// Images par seconde du triangle qui approche ; les trois se posent, le Z apparait, l'epee tombe.
@@ -653,6 +685,7 @@ fn draw_rain(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, t: f32) {
     let lake = (l.bg_pos.y / k + LAKE.0, (l.bg_pos.y / k + LAKE.1).min(vw.y));
     let base = (vw.x * vw.y / 210.0) as u32;
     let n = base + (base as f32 * v.rain).ceil() as u32;
+    let n = v.sun.map_or(n, |s| (n as f32 * (1.0 - s / 1.2).max(0.0)) as u32);
     let drop = atlas.frame(v.drop, 0.0);
     let ps = Params::default().scale(Vec2::splat(k));
     list.set(Space::Ui, Blend::Add);
