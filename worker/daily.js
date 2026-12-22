@@ -110,6 +110,16 @@ export function dailyCheck(s, def, now, env) {
   return null;
 }
 
+/// 1.4.3 : replay joue avec la graine, la difficulte et les Sceaux du jour ? (le verificateur rejoue le replay
+/// tel quel : sans ce controle, une partie sur une graine choisie passait). `rep` : texte accepte par `replayOf`.
+export function dailyReplayOk(rep, def) {
+  const v = JSON.parse(rep);
+  // au defi du jour, ni marchand d'armes ni relique de champion
+  if (v.acts.some((a) => a?.[1]?.t === "merchant" || a?.[1]?.r?.Relic !== undefined)) return false;
+  const ids = (a) => JSON.stringify([...a].sort());
+  return v.seed === def.seed && v.difficulty === (def.difficulty ?? DIFFICULTY) && ids(Array.isArray(v.seals) ? v.seals : []) === ids(list(def.seals));
+}
+
 /// Defi du jour, fixe une fois pour toutes a sa premiere demande (une mise a jour du jeu ne le change pas).
 async function challenge(env, day) {
   const db = env.DB;
@@ -174,20 +184,18 @@ async function medalsAll(db, today, now) {
   const rows = await db
     .prepare(
       `WITH b AS (
-         SELECT day, lower(name) AS lname, score, created,
+         SELECT day, name, lower(name) AS lname, score, created,
                 ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC) AS rn
          FROM daily WHERE day < ?1 AND COALESCE(verified, 1) = 1
        ), r AS (
-         SELECT lname, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
-       ), t AS (
-         SELECT lname, SUM(rk = 1) AS gold, SUM(rk = 2) AS silver, SUM(rk = 3) AS bronze, COUNT(*) AS played
-         FROM r GROUP BY lname
+         SELECT day, name, lname, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
        ), n AS (
-         SELECT (SELECT name FROM daily d WHERE lower(d.name) = t.lname ORDER BY day DESC, created DESC LIMIT 1) AS name,
-                gold, silver, bronze, played
-         FROM t WHERE gold + silver + bronze > 0
+         -- SQLite : \`name\` vient de la ligne du MAX(day), la derniere journee jouee
+         SELECT lname, name, MAX(day) AS day, SUM(rk = 1) AS gold, SUM(rk = 2) AS silver, SUM(rk = 3) AS bronze, COUNT(*) AS played
+         FROM r GROUP BY lname
        )
-       SELECT n.*, COALESCE(tt.title, 0) AS title FROM n LEFT JOIN titles tt ON tt.name = lower(n.name)
+       SELECT n.name, gold, silver, bronze, played, COALESCE(tt.title, 0) AS title FROM n LEFT JOIN titles tt ON tt.name = n.lname
+       WHERE gold + silver + bronze > 0
        ORDER BY gold DESC, silver DESC, bronze DESC, played DESC`
     )
     .bind(last)
@@ -250,10 +258,11 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     } catch {
       return refuse("bad_request");
     }
-    const err = check(s, env) || dailyCheck(s, await db.prepare(`SELECT map, character, seals, difficulty FROM daily_days WHERE day = ?1`).bind(s?.day ?? -1).first(), now, env);
+    const def = await db.prepare(`SELECT map, character, seals, seed, difficulty FROM daily_days WHERE day = ?1`).bind(s?.day ?? -1).first();
+    const err = check(s, env) || dailyCheck(s, def, now, env);
     if (err) return refuse(err, err === "old_version" ? 409 : 400);
     const rep = replayOf(s);
-    if (rep === null) return refuse("bad_request");
+    if (rep === null || (rep && !dailyReplayOk(rep, def))) return refuse("bad_request");
     if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
     const key = s.key || hex(crypto.getRandomValues(new Uint8Array(16)));
     const kh = await sha(key);

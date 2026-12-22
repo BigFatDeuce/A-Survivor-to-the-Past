@@ -31,9 +31,13 @@ export class Room {
     }
   }
 
-  /// Joueurs presents (sans la socket qui se ferme).
+  /// Joueurs presents (sans la socket qui se ferme) : ni arrivant refuse (sans place), ni joueur parti, dont
+  /// la socket peut rester un moment en fermeture.
   present(except) {
-    return this.ctx.getWebSockets().filter((ws) => ws !== except && ws.readyState !== 3);
+    return this.ctx.getWebSockets().filter((ws) => {
+      const a = ws.deserializeAttachment();
+      return ws !== except && ws.readyState !== 3 && a && !a.gone;
+    });
   }
 
   async fetch(request) {
@@ -47,7 +51,7 @@ export class Room {
     const pair = new WebSocketPair();
     const [client, sock] = Object.values(pair);
     this.ctx.acceptWebSocket(sock);
-    const used = socks.map((ws) => ws.deserializeAttachment() || {});
+    const used = socks.map((ws) => ws.deserializeAttachment());
     let error = null;
     if (!create && socks.length === 0) error = "no_room";
     else if (used.length >= MAX) error = "full";
@@ -70,7 +74,7 @@ export class Room {
 
   async webSocketMessage(ws, msg) {
     const me = ws.deserializeAttachment();
-    if (!me || typeof msg !== "string") return;
+    if (!me || me.gone || typeof msg !== "string") return;
     const now = Math.floor(Date.now() / 1000);
     const r = this.rate.get(me.slot);
     const n = r && r.t === now ? r.n + 1 : 1;
@@ -110,7 +114,7 @@ export class Room {
     const me = ws.deserializeAttachment();
     if (!me || me.gone) return;
     ws.serializeAttachment({ ...me, gone: true });
-    const rest = this.present(ws).filter((o) => !(o.deserializeAttachment() || {}).gone);
+    const rest = this.present(ws);
     for (const other of rest) server(other, { t: "leave", s: me.slot });
     if (rest.length === 0) await this.ctx.storage.deleteAll();
   }

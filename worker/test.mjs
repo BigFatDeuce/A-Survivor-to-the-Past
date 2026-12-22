@@ -472,6 +472,9 @@ test("replayOf : replay solo de la meme partie, taille bornee", () => {
   assert.equal(replayOf(s("{oops")), null);
   assert.equal(replayOf(s(42)), null);
   assert.equal(replayOf(s(rep({ input_z: 3 }))), null);
+  assert.equal(replayOf(s(rep({ god: true }))), null, "invincible");
+  assert.equal(replayOf(s(rep({ give: ["bow"] }))), null, "objets donnes");
+  assert.equal(replayOf(s(rep({ god: false, give: [] }))), rep({ god: false, give: [] }));
   assert.equal(replayOf(s(rep({ pad: "x".repeat(400000) }))), null, "trop gros");
 });
 
@@ -854,6 +857,81 @@ test("1.4.1 : verification par replay : cle exigee, parties de la version, refus
   assert.deepEqual(r.runs.map((x) => x.table), ["daily"]);
 });
 
+// 1.4.3 : corrections de l'audit
+import { dailyReplayOk } from "./daily.js";
+test("1.4.3 : replay du defi du jour : graine, difficulte et Sceaux du jour, ni marchand ni relique", () => {
+  const def = { seed: 42, difficulty: 2, seals: "seal_a,seal_b" };
+  const rep = (o = {}) => JSON.stringify({ seed: 42, difficulty: 2, seals: ["seal_b", "seal_a"], acts: [[5, { t: "reward", r: { Blessing: ["Might", 0.12] } }]], ...o });
+  assert.ok(dailyReplayOk(rep(), def));
+  assert.ok(dailyReplayOk(rep({ seals: undefined }), { ...def, seals: "" }));
+  assert.ok(!dailyReplayOk(rep({ seed: 43 }), def));
+  assert.ok(!dailyReplayOk(rep({ difficulty: 0 }), def));
+  assert.ok(!dailyReplayOk(rep({ seals: [] }), def));
+  assert.ok(!dailyReplayOk(rep({ acts: [[5, { t: "reward", r: { Relic: 3 } }]] }), def));
+  assert.ok(!dailyReplayOk(rep({ acts: [[5, { t: "merchant", w: "bow" }]] }), def));
+});
+
+test("1.4.3 : resultat pour un score remplace entre-temps : la nouvelle partie reste en attente", async () => {
+  const DB = fakeD1();
+  const env = { DB, VERIFY_KEY: "k" };
+  const post = (b) => worker.fetch(new Request("http://x/api/verify", { method: "POST", headers: { Authorization: "Bearer k" }, body: JSON.stringify(b) }), env);
+  DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, verified) VALUES (7, 'k', 'A', 900, 200, 1, 0, 1, 0)`).run();
+  const id = DB.raw.prepare(`SELECT rowid AS id FROM daily`).get().id;
+  const row = () => DB.raw.prepare(`SELECT score, verified FROM daily`).all().map((r) => [r.score, r.verified]);
+  assert.equal((await post({ table: "daily", id, ok: true, got: 500, score: 500 })).status, 200);
+  assert.deepEqual(row(), [[900, 0]]);
+  assert.equal((await post({ table: "daily", id, ok: false, got: 1, score: 500 })).status, 404);
+  assert.deepEqual(row(), [[900, 0]]);
+  assert.equal((await post({ table: "daily", id, ok: true, got: 900, score: 900 })).status, 200);
+  assert.deepEqual(row(), [[900, 1]]);
+});
+
+test("1.4.3 : de faux scores en attente au nom d'une equipe n'effacent pas ses vraies parties ; 3 gardees a la verification", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.2.3", STAGES: "hyrule_field", VERIFY_KEY: "k" };
+  const send = async (kills) => {
+    const s = { ...base, version: "1.2.3", players: 2, team: ["Ana", "Bob"], character: "link,zelda", kw: 1, kills, bk: kills, bt: 540.2, fast: 92, falls: 0 };
+    s.score = expectedScore(s);
+    const r = await worker.fetch(new Request("http://x/api/scores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) }), env);
+    assert.equal(r.status, 200, await r.clone().text());
+  };
+  const kept = (v) => DB.raw.prepare(`SELECT kills FROM scores WHERE verified = ? ORDER BY kills`).all(v).map((r) => r.kills);
+  await send(1000);
+  await verifyAll(env);
+  for (const k of [2000, 2001, 2002]) await send(k); // faux, en attente
+  assert.deepEqual(kept(1), [1000]);
+  await verifyAll(env); // confirmes : la plus faible part
+  assert.deepEqual(kept(1), [2000, 2001, 2002]);
+  await send(900); // moins bonne que les 3 gardees : rien n'est ecrit
+  assert.deepEqual(kept(0), []);
+});
+
+test("1.4.3 : le cron ignore les parties en attente d'une ancienne version ; codes de liaison perimes effaces", async () => {
+  const DB = fakeD1();
+  const f = async () => ({ status: 204 });
+  const env = { DB, GH_DISPATCH_TOKEN: "t", LATEST: "1.4.3" };
+  const add = (v) => DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, verified, version) VALUES (1, ?1, 'A', 1, 1, 1, 0, 1, 0, ?1)`).run(v);
+  add("1.4.2");
+  assert.equal(await dispatchVerify(env, f), null);
+  add("1.4.3");
+  assert.equal(await dispatchVerify(env, f), 204);
+  DB.raw.prepare(`INSERT INTO links (code, id, key, expires) VALUES ('OLD', 'a', 'k', 10), ('NEW', 'b', 'k', 2000)`).run();
+  await cleanup(DB, 1000);
+  assert.deepEqual(DB.raw.prepare(`SELECT code FROM links`).all().map((r) => r.code), ["NEW"]);
+});
+
+test("1.4.3 : palmares : pseudo de la derniere journee jouee, medailles cumulees sans tenir compte de la casse", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const add = (day, kh, name, score) => DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created) VALUES (?, ?, ?, ?, 300, 1, 0, 1)`).run(day, kh, name, score);
+  add(1, "a", "AAA", 9); add(1, "b", "Bbb", 5); add(2, "a", "Aaa", 4); add(2, "b", "Bbb", 7);
+  add(3, "c", "Ccc", 9); add(3, "b", "Bbb", 8); add(3, "d", "Ddd", 7); add(3, "e", "Eee", 6);
+  DB.raw.prepare(`INSERT INTO titles (name, title) VALUES ('aaa', 2)`).run();
+  const r = await (await worker.fetch(new Request("http://x/api/daily/medals"), { DB })).json();
+  assert.deepEqual(r.medals.map((m) => [m.name, m.gold, m.silver, m.bronze, m.played, m.title]), [["Bbb", 1, 2, 0, 3, 0], ["Aaa", 1, 1, 0, 2, 2], ["Ccc", 1, 0, 0, 1, 0], ["Ddd", 0, 0, 1, 1, 0]]);
+});
+
 test("1.4.1 : replays compresses (texte rendu a l'identique, plus petit) ; defi du jour : podium garde, les autres 7 jours", async () => {
   const text = JSON.stringify({ format: 1, input_z: "eJzt".repeat(2000), sums: Array.from({ length: 800 }, (_, i) => i * 7919) });
   const z = await pack(text);
@@ -892,4 +970,20 @@ test("1.4.1 : au-dela de 450 Mo, les parties apres la 100e place perdent leur re
   assert.equal(count(), 100);
   assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM scores`).get().n, 103);
   assert.equal(DB.raw.prepare(`SELECT name FROM scores WHERE replay IS NULL ORDER BY score DESC LIMIT 1`).get().name, "P101");
+});
+
+test("1.4.3 : salle : ni refuse ni joueur parti ne comptent, meme si leur socket tarde a se fermer", async () => {
+  const { room, join } = fakeRoom();
+  const a = await join(true);
+  const other = await join(false, "0.8.0");
+  other.readyState = 2; // refuse, fermeture en cours
+  const b = await join(false);
+  assert.equal(parse(b.sent[0])[1].t, "hello");
+  for (let k = 0; k < 130; k++) await room.webSocketMessage(b, '{"t":"in","k":1,"i":[0]}');
+  b.readyState = 2;
+  const n = a.sent.length;
+  await room.webSocketMessage(b, '{"t":"in","k":1,"i":[0]}');
+  assert.equal(a.sent.length, n, "plus rien d'un joueur deconnecte");
+  const c = await join(false);
+  assert.deepEqual(parse(c.sent[0])[1].peers, [0]);
 });

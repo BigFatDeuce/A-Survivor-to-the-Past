@@ -1,7 +1,7 @@
 // 1.4.1 : verification des scores par leur replay (verificateur : .github/workflows/verify.yml).
 //
 //   GET  /api/verify/pending?version=<v>&n=<1-50>  -> parties de cette version pas encore verifiees, avec replay
-//   POST /api/verify  {table, id, ok, got}          -> resultat : ok (1) ou non (0), score retrouve
+//   POST /api/verify  {table, id, ok, got, score?}  -> resultat : ok (1) ou non (0), score retrouve, score de la partie rejouee
 //   GET  /api/verify/stats                          -> taille de la base (alerte de .github/workflows/verify.yml)
 //   POST /api/verify/pack                           -> compresse quelques replays gardes en texte (research/tools/pack_replays.py)
 //
@@ -11,7 +11,7 @@
 // Les replays 1.4.1 gardent difficulte et Sceaux : le jeu rejoue la partie sans autre information.
 
 import { pack, unpack } from "./replays.js";
-import { dropBoard } from "./index.js";
+import { dropBoard, keepBest } from "./index.js";
 
 const TABLES = { scores: "id", daily: "rowid" };
 
@@ -21,7 +21,9 @@ const TABLES = { scores: "id", daily: "rowid" };
 export async function dispatchVerify(env, f = fetch) {
   if (!env.GH_DISPATCH_TOKEN) return null;
   const db = env.DB;
-  const waiting = (await db.prepare(`SELECT 1 FROM scores WHERE verified = 0 LIMIT 1`).first()) || (await db.prepare(`SELECT 1 FROM daily WHERE verified = 0 LIMIT 1`).first());
+  // 1.4.3 : verify.yml ne rejoue que la derniere version ; une partie en attente d'avant le relancait sans fin
+  const has = (table) => db.prepare(`SELECT 1 FROM ${table} WHERE verified = 0 AND (?1 IS NULL OR version = ?1) LIMIT 1`).bind(env.LATEST ?? null).first();
+  const waiting = (await has("scores")) || (await has("daily"));
   if (!waiting) return null;
   const res = await f("https://api.github.com/repos/BigFatDeuce/A-Survivor-to-the-Past/actions/workflows/verify.yml/dispatches", {
     method: "POST",
@@ -91,22 +93,27 @@ export async function verify(request, env, url, { json, refuse }) {
     }
     const key = TABLES[b?.table];
     if (!key || !Number.isInteger(b.id) || typeof b.ok !== "boolean" || !(b.got === null || Number.isInteger(b.got))) return refuse("bad_request");
+    if (b.score !== undefined && !Number.isInteger(b.score)) return refuse("bad_request");
+    // defi du jour : la ligne a pu recevoir une meilleure partie pendant la verification, qui reste a verifier
+    const mine = `${key} = ?1 AND (?2 IS NULL OR score = ?2)`;
+    const args = [b.id, b.score ?? null];
     if (b.ok) {
       // classement : record du monde si elle depasse les parties deja montrees (pas celles encore en attente)
       const rec = b.table === "scores"
         ? `, record = score > COALESCE((SELECT MAX(o.score) FROM scores o WHERE o.map = scores.map AND o.players = scores.players
              AND COALESCE(o.verified, 1) = 1 AND o.id != scores.id), -1)`
         : "";
-      const row = await db.prepare(`UPDATE ${b.table} SET verified = 1${rec} WHERE ${key} = ?1 RETURNING ${b.table === "scores" ? "map, players" : "day"}`).bind(b.id).first();
+      const row = await db.prepare(`UPDATE ${b.table} SET verified = 1${rec} WHERE ${mine} RETURNING ${b.table === "scores" ? "map, name, players" : "day"}`).bind(...args).first();
+      if (row?.map) await keepBest(db, row.map, row.name, row.players).run();
       // cache de ce centre de donnees seulement ; ailleurs, la partie apparait a la fin du cache (1 min)
       if (row?.map) await dropBoard(row.map, row.players);
       return json({ ok: true });
     }
-    const row = await db.prepare(`SELECT * FROM ${b.table} WHERE ${key} = ?1`).bind(b.id).first();
+    const row = await db.prepare(`SELECT * FROM ${b.table} WHERE ${mine}`).bind(...args).first();
     if (!row) return refuse("not_found", 404);
     await db.batch([
       db.prepare(`INSERT INTO rejected (tbl, row, got, created) VALUES (?1, ?2, ?3, ?4)`).bind(b.table, JSON.stringify(row), b.got, Math.floor(Date.now() / 1000)),
-      db.prepare(`DELETE FROM ${b.table} WHERE ${key} = ?1`).bind(b.id),
+      db.prepare(`DELETE FROM ${b.table} WHERE ${mine}`).bind(...args),
     ]);
     return json({ ok: true, removed: true });
   }

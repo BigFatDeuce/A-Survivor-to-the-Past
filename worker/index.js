@@ -332,7 +332,9 @@ export function replayOf(s) {
     const ok = v && typeof v === "object" && Number.isInteger(v.format) && typeof v.input_z === "string" && Array.isArray(v.acts);
     const heroes = v?.coop?.heroes;
     const chars = playersOf(s) === 1 ? (v?.coop ? null : v?.character) : Array.isArray(heroes) && heroes.length === playersOf(s) ? heroes.map((h) => h?.character).join(",") : null;
-    return ok && v.map === s.map && chars === s.character && v.version === s.version ? r : null;
+    // 1.4.3 : essais du jeu (--god, --give) : le verificateur les rejouerait tels quels et les confirmerait
+    const cheat = v?.god || (v?.give !== undefined && !(Array.isArray(v.give) && v.give.length === 0));
+    return ok && !cheat && v.map === s.map && chars === s.character && v.version === s.version ? r : null;
   } catch {
     return null;
   }
@@ -646,6 +648,19 @@ async function limit(request, env, db, now) {
   return true;
 }
 
+/// Seules les meilleures parties verifiees de chaque pseudo (ou equipe) restent.
+export function keepBest(db, map, name, players) {
+  return db
+    .prepare(
+      `DELETE FROM scores WHERE id IN (
+         SELECT id FROM (
+           SELECT id, ROW_NUMBER() OVER (ORDER BY score DESC, created ASC) AS rn
+           FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND players = ?4 AND COALESCE(verified, 1) = 1
+         ) WHERE rn > ?3)`
+    )
+    .bind(map, name, KEEP_PER_NAME, players);
+}
+
 async function submit(request, env) {
   if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return refuse("bad_request", 415);
   const text = await request.text();
@@ -679,8 +694,10 @@ async function submit(request, env) {
   // Partie qui ne resterait pas (le pseudo a deja KEEP_PER_NAME parties au moins aussi bonnes) :
   // rien n'est ecrit. Avant, elle etait inseree puis effacee aussitot, donc jamais comptee par la
   // limite d'envois : des envois sans fin de parties faibles faisaient autant d'ecritures en base.
+  // 1.4.3 : seules les parties verifiees comptent (de faux scores en attente au nom d'une equipe, sans cle,
+  // effacaient ses vraies parties) ; le tri se fait a la verification (`keepBest`).
   const kept = await db
-    .prepare(`SELECT COUNT(*) AS n FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score >= ?3 AND players = ?4`)
+    .prepare(`SELECT COUNT(*) AS n FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score >= ?3 AND players = ?4 AND COALESCE(verified, 1) = 1`)
     .bind(s.map, name, s.score, players)
     .first();
   const writes = players === 1 && s.title > 0 ? [saveTitle(db, name, s.title)] : [];
@@ -694,16 +711,6 @@ async function submit(request, env) {
       )
       .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh,
         s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s)),
-    // seules les meilleures parties de chaque pseudo restent
-    db
-      .prepare(
-        `DELETE FROM scores WHERE id IN (
-           SELECT id FROM (
-             SELECT id, ROW_NUMBER() OVER (ORDER BY score DESC, created ASC) AS rn
-             FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND players = ?4
-           ) WHERE rn > ?3)`
-      )
-      .bind(s.map, name, KEEP_PER_NAME, players),
   );
   if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
@@ -793,6 +800,8 @@ export async function cleanup(db, now) {
   }
   await db.batch([
     db.prepare(`DELETE FROM submits WHERE created < ?1`).bind(now - 86400),
+    // codes de liaison perimes : ils gardent la cle de la sauvegarde en clair
+    db.prepare(`DELETE FROM links WHERE expires < ?1`).bind(now),
     // empreintes d'adresse effacees au bout de 30 jours
     db.prepare(`UPDATE scores SET ip = '' WHERE ip != '' AND created < ?1`).bind(now - 30 * 86400),
     ...dropReplays(db, Math.floor(now / 86400)),
