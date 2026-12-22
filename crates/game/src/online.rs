@@ -189,6 +189,8 @@ pub struct Record {
     #[serde(default)]
     pub replay: Option<String>,
     #[serde(default)]
+    pub version: String,
+    #[serde(default)]
     pub falls: Option<u32>,
     #[serde(default)]
     pub parts: Option<crate::profile::ScoreParts>,
@@ -210,7 +212,7 @@ impl Record {
             seals: self.seals.clone(),
             build: self.build.clone(),
             replay: self.replay.clone(),
-            version: String::new(),
+            version: self.version.clone(),
             falls: self.falls,
             parts: self.parts,
         }
