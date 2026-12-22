@@ -82,6 +82,12 @@ fn on_floor(p: Vec2) -> bool {
 }
 
 impl World {
+    /// Secondes avant la fermeture de la caverne (Boss Rush : comptees dans son etape).
+    pub fn cave_left(&self) -> f32 {
+        let r = &self.content.rules.cave;
+        r.close - self.clock(r.open, |k| k == 3)
+    }
+
     /// La partie est figee par la visite de la caverne.
     pub fn in_cave(&self) -> bool {
         self.cave.is_some_and(|c| c.step != CaveStep::Open)

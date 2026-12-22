@@ -1,6 +1,7 @@
 //! 1.5.0 : Hyu (A Link to the Past, Monde des Tenebres), a chaque partie, seul ou a plusieurs. Il arrive a 8:30, hors de
 //! l'ecran, et trottine vers le joueur. Des qu'il est a une demi-largeur d'ecran, il laisse tomber un objet (filet, fleche de
-//! glace ou marteau). Vaincu avant 9:00, il laisse une etoile ; sinon il s'en va.
+//! glace ou marteau). Vaincu avant 9:00, il laisse une etoile ; sinon il s'en va. Boss Rush : il vient trois fois et reste
+//! jusqu'a ce qu'on le batte : toujours une etoile.
 use crate::pickups::PickupKind;
 use crate::world::{Event, World};
 use glam::Vec2;
@@ -20,16 +21,22 @@ impl World {
         self.horde.uid.iter().position(|&u| u == uid).map(|i| self.horde.pos[i])
     }
 
+    /// Secondes avant son depart ; None : il ne part pas (Boss Rush).
+    pub fn hyu_left(&self) -> Option<f32> {
+        self.map.rush.is_empty().then_some(self.content.rules.hyu.leave - self.time)
+    }
+
     pub(crate) fn update_hyu(&mut self) {
         let r = &self.content.rules.hyu;
-        let (at, leave, hp) = (r.at, r.leave, r.hp);
+        let (at, hp) = (r.at, r.hp);
+        let gone = self.hyu_left().is_some_and(|t| t <= 0.0);
         if let Some(h) = self.hyu {
             let Some(i) = self.horde.uid.iter().position(|&u| u == h.uid) else {
                 self.hyu = None;
                 return;
             };
             let pos = self.horde.pos[i];
-            if self.clock(at, |_| true) >= leave {
+            if gone {
                 self.horde.remove(i);
                 self.hyu = None;
                 self.events.push(Event::HyuLeft { pos });
@@ -44,7 +51,7 @@ impl World {
         }
         let Some(kind) = self.hyu_kind.filter(|_| !self.hyu_done && self.clock(at, |_| true) >= at) else { return };
         self.hyu_done = true;
-        if self.clock(at, |_| true) < leave {
+        if !gone {
             let pos = self.offscreen_point(None);
             let i = self.spawn_enemy(kind, pos);
             self.toughen_encounter(i, hp);

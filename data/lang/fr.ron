@@ -431,6 +431,7 @@
     "ui.pickup_arrows": "Flèches doubles : tirs x2, vitesse x2 !",
     "ui.pickup_shield": "Bouclier : aucun dégât !",
     "ui.hyu.arrived": "Hyu arrive : battez-le avant 9:00 !",
+    "ui.hyu.arrived_rush": "Hyu arrive : il a une étoile !",
     "ui.hyu.left": "Hyu est reparti...",
     "ui.hyu.down": "Hyu vaincu : une étoile !",
     "stat.luck": "Chance",

@@ -431,6 +431,7 @@
     "ui.pickup_arrows": "Frecce doppie: colpi x2, ritmo x2!",
     "ui.pickup_shield": "Scudo: nessun danno!",
     "ui.hyu.arrived": "Arriva Hyu: battilo prima delle 9:00!",
+    "ui.hyu.arrived_rush": "Arriva Hyu: ha una stella!",
     "ui.hyu.left": "Hyu se n'è andato...",
     "ui.hyu.down": "Hyu sconfitto: una stella!",
     "stat.luck": "Fortuna",

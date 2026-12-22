@@ -431,6 +431,7 @@
     "ui.pickup_arrows": "ダブルアロー: たまx2 はやさx2!",
     "ui.pickup_shield": "たて: ダメージなし!",
     "ui.hyu.arrived": "ヒューが きた! 9:00までに たおせ!",
+    "ui.hyu.arrived_rush": "ヒューが きた! たおせば スターだ!",
     "ui.hyu.left": "ヒューは さった...",
     "ui.hyu.down": "ヒューを たおした! スター!",
     "stat.luck": "ラッキー",

@@ -499,13 +499,13 @@
     ),
     // Eyegore (Palais des Tenebres) : colosse a l'oeil unique, charge quand il vous voit.
     "eyegore": (
-        sprite: "eyegore", anims: Dir4(prefix: "walk", side_faces_left: true),
+        sprite: "eyegore", anims: Dir4(prefix: "walk", side_faces_left: false),
         hp: 110.0, speed: 26.0, damage: 20.0, radius: 9.0, mass: 3.5, xp: 8,
         behavior: Charger(range: 110.0, windup: 0.6, speed: 150.0, time: 0.6, rest: 1.0), shadow: 2,
     ),
     // Zazak (Village des Voleurs) : lezard qui crache des boules de feu.
     "zazak": (
-        sprite: "zazak", anims: Dir4(prefix: "walk", side_faces_left: true),
+        sprite: "zazak", anims: Dir4(prefix: "walk", side_faces_left: false),
         hp: 50.0, speed: 30.0, damage: 15.0, radius: 7.0, mass: 1.8, xp: 5,
         behavior: Shooter(range: 150.0, keep: 100.0, cooldown: 3.2, windup: 0.45,
                           shot: (sprite: "shot_lynel_fire", speed: 140.0, damage: 15.0, radius: 5.0)),
@@ -552,7 +552,7 @@
     ),
     // Pengator (Lac gele) : pingouin qui glisse sur le ventre.
     "pengator": (
-        sprite: "pengator", anims: Dir4(prefix: "walk", side_faces_left: true),
+        sprite: "pengator", anims: Dir4(prefix: "walk", side_faces_left: false),
         hp: 40.0, speed: 30.0, damage: 15.0, radius: 7.0, mass: 1.4, xp: 3,
         behavior: Charger(range: 130.0, windup: 0.35, speed: 175.0, time: 0.6, rest: 0.6), shadow: 1,
     ),

@@ -422,64 +422,79 @@ mod tests {
         }
     }
 
-    /// Essai (`PACE_SEEDS`) : rythme du Boss Rush : arrivee et duree de chaque boss, niveau, chutes, ennemis en vie.
+    /// Essai : rythme du Boss Rush, moyenne de `PACE_SEEDS` graines par etape : arrivee du boss, duree du combat, niveau, chutes
+    /// (robot aux vies infinies), ennemis en vie a l'arrivee du boss, vaincus. `PACE_RUSH` : reglages a essayer, separes par « ; » :
+    /// monstres (premiere, derniere etape), vie des boss (premiere, derniere), experience, puissance a la fin, puis
+    /// (facultatif) la vie de chacun des douze boss ; 1,1,1,1,1,1 : comme dans le jeu.
     #[test]
     #[ignore]
     fn rush_pace() {
         let seeds: u64 = std::env::var("PACE_SEEDS").map_or(4, |s| s.parse().unwrap());
-        let c = content();
         let meta = crate::meta::Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
-        for full in [false, true] {
-            let runs: Vec<Vec<String>> = std::thread::scope(|sc| {
-                let one = |s: u64| {
-                    let mut p = crate::profile::Profile { difficulty: 1, ..Default::default() };
-                    if full {
-                        p.shop.extend(meta.shop.iter().map(|s| (s.id.clone(), s.max)));
-                        p.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
-                        p.equipped = ["crystal_ball", "pendant_wisdom", "emerald", "green_tunic", "magic_jar"].map(String::from).to_vec();
-                        p.relics = p.equipped.iter().cloned().collect();
-                    }
-                    let mut w = World::new(c.clone(), "link", "boss_rush", 70 + s);
-                    w.set_mods(sim::mods::RunMods { revives: u32::MAX, ..meta.run_mods(&p) });
-                    let (mut out, mut from, mut falls) = (vec![], 0.0, 0);
-                    for t in 0..45 * 3600 {
-                        w.tick(&bot_input(&w, t));
-                        for e in std::mem::take(&mut w.events) {
-                            match e {
-                                Event::BossSpawned { .. } => from = w.time,
-                                Event::BossDied { .. } => {
-                                    out.push(format!("{}+{:.0}s n{} c{falls} v{}", crate::stages::fmt_time(from), w.time - from, w.player.level, w.horde.len()));
-                                    falls = 0;
+        let sets = std::env::var("PACE_RUSH").unwrap_or("1,1,1,1,1,1".into());
+        for set in sets.split(';') {
+            let v: Vec<f32> = set.split(',').map(|x| x.trim().parse().unwrap()).collect();
+            let mut c = content();
+            let map = c.maps.get_mut("boss_rush").unwrap();
+            map.xp *= v[4];
+            for (k, s) in map.rush.iter_mut().enumerate() {
+                let u = k as f32 / 11.0;
+                s.rate *= v[0] + (v[1] - v[0]) * u;
+                s.boss.hp = s.boss.hp.map(|h| h * v.get(6 + k).copied().unwrap_or(v[2] + (v[3] - v[2]) * u));
+                s.power *= 1.0 + (v[5] - 1.0) * u;
+            }
+            for (name, full) in [("neuf", 0), ("moyen", 1), ("au maximum", 2)] {
+                let runs: Vec<Vec<[f32; 6]>> = std::thread::scope(|sc| {
+                    let one = |s: u64| {
+                        let mut p = crate::profile::Profile { difficulty: 1, ..Default::default() };
+                        if full > 0 {
+                            p.shop.extend(meta.shop.iter().map(|s| (s.id.clone(), if full == 2 { s.max } else { s.max / 2 })));
+                            p.blessings.extend(meta.blessings.iter().take(if full == 2 { 99 } else { 4 }).map(|b| b.id.clone()));
+                            p.equipped = ["crystal_ball", "pendant_wisdom", "emerald", "green_tunic", "magic_jar"][if full == 2 { 0 } else { 2 }..].iter().map(|s| s.to_string()).collect();
+                            p.relics = p.equipped.iter().cloned().collect();
+                        }
+                        let mut w = World::new(c.clone(), "link", "boss_rush", 70 + s);
+                        w.set_mods(sim::mods::RunMods { revives: u32::MAX, ..meta.run_mods(&p) });
+                        let (mut out, mut from, mut falls, mut alive) = (vec![], 0.0, 0, 0);
+                        for t in 0..60 * 3600 {
+                            w.tick(&bot_input(&w, t));
+                            for e in std::mem::take(&mut w.events) {
+                                match e {
+                                    Event::BossSpawned { .. } => (from, alive) = (w.time, w.horde.len()),
+                                    Event::BossDied { .. } => {
+                                        out.push([from, w.time - from, w.player.level as f32, falls as f32, alive as f32, w.player.kills as f32]);
+                                        falls = 0;
+                                    }
+                                    Event::Revived { fairy: true, .. } => falls += 1,
+                                    _ => {}
                                 }
-                                Event::Revived { fairy: true, .. } => falls += 1,
-                                _ => {}
+                            }
+                            while w.pending_levels > 0 {
+                                w.pending_levels -= 1;
+                                let o = w.roll_offers();
+                                let pick = o.iter().copied().max_by_key(|&o| wish(&w, o)).unwrap();
+                                w.apply_offer(pick);
+                            }
+                            while let Some(big) = w.pending_chests.pop() {
+                                w.open_chest(big);
+                            }
+                            w.pending_rewards = 0;
+                            if w.won || w.portal.is_some() {
+                                break;
                             }
                         }
-                        while w.pending_levels > 0 {
-                            w.pending_levels -= 1;
-                            let o = w.roll_offers();
-                            let pick = o.iter().copied().max_by_key(|&o| wish(&w, o)).unwrap();
-                            if o.iter().all(|o| matches!(o, Offer::Heal | Offer::Rupees)) && !out.iter().any(|l: &String| l.starts_with("tout")) {
-                                out.push(format!("tout au max {}", crate::stages::fmt_time(w.time)));
-                            }
-                            w.apply_offer(pick);
-                        }
-                        while let Some(big) = w.pending_chests.pop() {
-                            w.open_chest(big);
-                        }
-                        w.pending_rewards = 0;
-                        if w.won || w.portal.is_some() {
-                            break;
-                        }
-                    }
-                    out
-                };
-                let hs: Vec<_> = (0..seeds).map(|s| sc.spawn(move || one(s))).collect();
-                hs.into_iter().map(|h| h.join().unwrap()).collect()
-            });
-            println!("--- profil {}", if full { "au maximum" } else { "neuf" });
-            for k in 0..runs.iter().map(Vec::len).max().unwrap_or(0) {
-                println!("{}", runs.iter().map(|r| format!("{:26}", r.get(k).map_or("", |s| s))).collect::<Vec<_>>().join(" | "));
+                        out
+                    };
+                    let hs: Vec<_> = (0..seeds).map(|s| sc.spawn(move || one(s))).collect();
+                    hs.into_iter().map(|h| h.join().unwrap()).collect()
+                });
+                println!("--- {set} | profil {name}");
+                let col = |k: usize, f: usize| runs.iter().filter_map(|r| r.get(k)).map(|r| r[f]).sum::<f32>() / runs.iter().filter(|r| r.len() > k).count().max(1) as f32;
+                for (label, f) in [("arrivee", 0), ("combat s", 1), ("niveau", 2), ("chutes", 3), ("en vie", 4), ("vaincus", 5)] {
+                    let row: String = (0..12).map(|k| if f == 0 { format!("{:>7}", crate::stages::fmt_time(col(k, f))) } else if f == 3 { format!("{:7.1}", col(k, f)) } else { format!("{:7.0}", col(k, f)) }).collect();
+                    println!("{label:9}{row}");
+                }
+                println!("fin {} | chutes {:.1}", crate::stages::fmt_time(col(11, 0) + col(11, 1)), (0..12).map(|k| col(k, 3)).sum::<f32>());
             }
         }
     }

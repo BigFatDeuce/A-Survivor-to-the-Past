@@ -431,6 +431,7 @@
     "ui.pickup_arrows": "Doppelpfeile: Schüsse x2, Tempo x2!",
     "ui.pickup_shield": "Schild: kein Schaden!",
     "ui.hyu.arrived": "Hyu ist da: Besiege ihn vor 9:00!",
+    "ui.hyu.arrived_rush": "Hyu ist da: Er hat einen Stern!",
     "ui.hyu.left": "Hyu ist fort...",
     "ui.hyu.down": "Hyu besiegt: ein Stern!",
     "stat.luck": "Glück",

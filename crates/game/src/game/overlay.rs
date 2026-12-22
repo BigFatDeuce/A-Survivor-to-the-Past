@@ -161,7 +161,7 @@ impl Game {
             match Self::edge_point(view, ui) {
                 Some((p, d)) => self.edge_arrow(ctx, list, over, p, d, crate::cave::BATTER, true),
                 None => {
-                    let s = format!("{}s", (self.world.content.rules.cave.close - self.world.time).ceil() as i32);
+                    let s = format!("{}s", self.world.cave_left().ceil() as i32);
                     let off = Vec2::new(0.0, 18.0 * self.view_zoom);
                     crate::hud::text(list, font, &s, ui + off, 1.0, with_alpha(crate::cave::BATTER, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
                 }
@@ -176,9 +176,12 @@ impl Game {
             match Self::edge_point(view, ui) {
                 Some((c, d)) => self.edge_arrow(ctx, list, over, c, d, HYU, true),
                 None => {
-                    let s = format!("{}s", (self.world.content.rules.hyu.leave - self.world.time).ceil() as i32);
-                    let off = Vec2::new(0.0, 12.0 * self.view_zoom - 3.0);
-                    crate::hud::text(list, font, &s, ui + off, 1.0, with_alpha(HYU, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
+                    // Boss Rush : il ne part pas, pas de compte a rebours
+                    if let Some(left) = self.world.hyu_left() {
+                        let s = format!("{}s", left.ceil() as i32);
+                        let off = Vec2::new(0.0, 12.0 * self.view_zoom - 3.0);
+                        crate::hud::text(list, font, &s, ui + off, 1.0, with_alpha(HYU, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
+                    }
                 }
             }
         }

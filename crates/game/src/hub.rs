@@ -163,10 +163,12 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let go = go.then(|| (Vec2::new(((view.x - gw) * 0.5).round(), 4.0), Vec2::new(gw, 30.0)));
     let tab_y = 40.0;
     let tw = (w / ntabs.max(1) as f32).floor();
-    let tabs = (0..ntabs).map(|k| (Vec2::new(x0 + k as f32 * tw, tab_y), Vec2::new(tw - 4.0, 20.0))).collect();
+    // Preparatifs avec un seul onglet (Boss Rush, invite de coop) : rien a choisir, pas de bandeau d'onglet
+    let bare = go.is_some() && ntabs <= 1;
+    let tabs = (0..if bare { 0 } else { ntabs }).map(|k| (Vec2::new(x0 + k as f32 * tw, tab_y), Vec2::new(tw - 4.0, 20.0))).collect();
     let back_h = 20.0;
     let detail_h = DETAIL_H;
-    let list_top = tab_y + 28.0;
+    let list_top = if bare { tab_y + 14.0 } else { tab_y + 28.0 };
     let list_bottom = view.y - back_h - detail_h - 18.0;
     let fit = fit(view);
     // onglets (TABS_ROW) ou bouton Retour : la liste ne bouge pas. 1.3.3 : `cols` cases par ligne (Recueil,
@@ -532,7 +534,7 @@ pub fn draw(
         }
     }
     if let Some((icon, s)) = corner {
-        let x = l.tabs.last().map(|t| t.0.x + t.1.x).unwrap_or(view.x - 16.0);
+        let x = l.tabs.last().map_or(l.detail.0.x + l.detail.1.x - 4.0, |t| t.0.x + t.1.x);
         let y = l.title_y + 8.0;
         let w = text(list, main, &s, Vec2::new(x, y), 1.0, GOLD, Align::Right);
         // rubis (centre) a la hauteur du milieu des chiffres

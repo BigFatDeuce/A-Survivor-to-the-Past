@@ -448,7 +448,7 @@ impl Game {
         }
 
         if let Some(c) = &w.cave {
-            crate::cave::draw_hole(list, ctx, &self.vis, c, w.content.rules.cave.close - w.time);
+            crate::cave::draw_hole(list, ctx, &self.vis, c, w.cave_left());
         }
         self.draw_npcs(ctx, list, lo, hi);
 

@@ -431,6 +431,7 @@
     "ui.pickup_arrows": "Twin arrows: shots x2, speed x2!",
     "ui.pickup_shield": "Shield: no damage!",
     "ui.hyu.arrived": "Hyu is here: beat it before 9:00!",
+    "ui.hyu.arrived_rush": "Hyu is here: it has a star!",
     "ui.hyu.left": "Hyu has left...",
     "ui.hyu.down": "Hyu defeated: a star!",
     "stat.luck": "Luck",

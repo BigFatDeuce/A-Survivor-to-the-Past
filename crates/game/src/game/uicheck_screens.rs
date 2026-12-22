@@ -299,6 +299,9 @@ impl Game {
                     screens.push((format!("stages_ferme_{k}"), State::StageSelect { sel: k }));
                     screens.push((format!("stages_leve_{k}"), State::StageSelect { sel: k }));
                 }
+                for sel in [hub::GO_ROW, 1] {
+                    screens.push((format!("boss_rush_preparatifs_{}", if sel == 1 { "ligne" } else { "partir" }), State::Prep { tab: shop::TAB_RELICS, sel }));
+                }
                 for name in ["rush_fin", "rush_record"] {
                     screens.push((name.into(), State::Victory { t: 12.0, sel: 0 }));
                 }
@@ -497,6 +500,8 @@ impl Game {
                         State::Gallery { wing, .. } => Some(gallery::Room::new(&self.content, &self.meta, &self.profile, wing)),
                         _ => None,
                     };
+                    let map = if name.starts_with("boss_rush") { stages::RUSH } else { "hyrule_field" };
+                    self.opts.map = map.into();
                     let solo_world = self.coop_screen(ctx, &name);
                     self.profile.aura_party = name.starts_with("auras_toutes");
                     self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;

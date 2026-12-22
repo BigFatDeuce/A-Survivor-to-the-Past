@@ -164,6 +164,38 @@ mod tests {
         assert_eq!(gifts.len(), 3, "les trois objets sortent : {gifts:?}");
     }
 
+    /// Boss Rush : Hyu vient a trois etapes et ne repart jamais de lui-meme : vaincu, meme tard, il laisse son etoile.
+    #[test]
+    fn hyu_never_leaves_the_boss_rush() {
+        let c = world(1).content.clone();
+        for wait in [1.0, 60.0] {
+            let mut w = World::new(c.clone(), "link", crate::stages::RUSH, 5);
+            w.skip_to(200.0);
+            w.player.god = true;
+            w.weapons.clear();
+            let (mut came, mut down) = (None, 0);
+            for _ in 0..60 * 80 {
+                w.tick(&PlayerInput::default());
+                for e in std::mem::take(&mut w.events) {
+                    match e {
+                        Event::HyuSpawned { .. } => came = Some(w.time),
+                        Event::HyuLeft { .. } => panic!("Hyu est parti"),
+                        Event::HyuDefeated { .. } => down += 1,
+                        _ => {}
+                    }
+                }
+                if let (Some(t), Some(uid)) = (came, w.hyu.map(|h| h.uid)) {
+                    if w.time > t + wait {
+                        let i = w.horde.uid.iter().position(|&u| u == uid).unwrap();
+                        w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
+                        assert!(w.pickups.kind.contains(&PickupKind::Star));
+                    }
+                }
+            }
+            assert!(came.is_some() && down == 1, "attente {wait} : {came:?} {down}");
+        }
+    }
+
     /// Marteau : moitie de la vie et deux secondes d'etourdissement, pour les ennemis ordinaires a l'ecran seulement.
     #[test]
     fn hammer_halves_common_enemies() {

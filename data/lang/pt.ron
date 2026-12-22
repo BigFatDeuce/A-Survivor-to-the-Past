@@ -431,6 +431,7 @@
     "ui.pickup_arrows": "Flechas duplas: tiros x2, ritmo x2!",
     "ui.pickup_shield": "Escudo: nenhum dano!",
     "ui.hyu.arrived": "Hyu chegou: vença-o antes de 9:00!",
+    "ui.hyu.arrived_rush": "Hyu chegou: ele tem uma estrela!",
     "ui.hyu.left": "Hyu foi embora...",
     "ui.hyu.down": "Hyu derrotado: uma estrela!",
     "stat.luck": "Sorte",

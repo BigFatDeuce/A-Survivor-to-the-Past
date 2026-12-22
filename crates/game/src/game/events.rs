@@ -728,7 +728,8 @@ impl Game {
                 // Hyu : arrivee, objet laisse, depart, etoile
                 Event::HyuSpawned { .. } => {
                     self.sfx(ctx, "hyu_spawn");
-                    let s = self.lang.get("ui.hyu.arrived").to_string();
+                    let key = if self.world.hyu_left().is_some() { "ui.hyu.arrived" } else { "ui.hyu.arrived_rush" };
+                    let s = self.lang.get(key).to_string();
                     self.hud.banner(&s, HYU, 3.0);
                 }
                 Event::HyuGift { pos } => {
