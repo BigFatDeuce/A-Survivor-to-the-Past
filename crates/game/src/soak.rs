@@ -9,7 +9,7 @@ use engine::Vec2;
 use sim::{Event, PlayerInput, World};
 
 /// Bilan d'une partie.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Run {
     pub survived: f32,
     pub won: bool,
@@ -30,6 +30,9 @@ pub struct Run {
     pub peaks: [usize; 4],
     /// 1.5.0 : instant de chaque fusion (s), et premier instant ou chaque arme atteint son dernier niveau.
     pub fusions: Vec<f32>,
+    /// 1.5.0 : niveau a la fin de chaque minute, et instant ou plus rien n'est a ameliorer (s).
+    pub pace: Vec<u32>,
+    pub full: Option<f32>,
 }
 
 /// Joue `minutes` de partie avec un robot qui fuit la horde, ramasse les coffres et choisit ses
@@ -104,6 +107,9 @@ pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u
             w.pending_levels -= 1;
             let offers = w.roll_offers();
             assert!(!offers.is_empty(), "aucun choix de niveau");
+            if run.full.is_none() && offers.iter().all(|o| matches!(o, Offer::Heal | Offer::Rupees)) {
+                run.full = Some(w.time);
+            }
             let pick = if smart {
                 offers.iter().copied().max_by_key(|&o| wish(&w, o)).unwrap()
             } else {
@@ -121,6 +127,9 @@ pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u
         }
         if t % 30 == 0 {
             check(&w, &mut run.peaks);
+        }
+        if t % 3600 == 3599 {
+            run.pace.push(w.player.level);
         }
         if run.won || !w.any_alive() {
             break;
@@ -155,6 +164,10 @@ pub(crate) fn bot_input(w: &World, t: u32) -> PlayerInput {
             away += d / l2.max(1.0);
             close |= l2 < 22.0 * 22.0;
         }
+    }
+    // caverne du Mad Batter : une graine sur deux y entre ; dedans, droit vers la dalle
+    if let Some(move_dir) = w.cave_guide().filter(|_| w.in_cave() || w.prop_seed.is_multiple_of(2)) {
+        return PlayerInput { move_dir, ..Default::default() };
     }
     // objet le plus proche (les coffres et objets rares comptent pour plus pres qu'ils ne sont)
     let loot = (0..w.pickups.len())
@@ -351,74 +364,61 @@ mod tests {
         }
     }
 
-    /// Outil d'equilibrage : tous les stages, joueur mortel, quatre personnages differents.
+    /// 1.5.0 : rythme d'une partie : niveau a chaque minute, fusions, moment ou tout est au maximum, chutes, par
+    /// profil, difficulte et stage. Premiere ligne : la partie d'un vrai joueur (profil neuf, Normal), a retrouver
+    /// partout. Les reglages se lisent dans data/ : rien a recompiler entre deux essais (une minute environ).
+    /// `PACE_SEEDS=8 PACE_MAPS=pyramid PACE_ONLY=Heros cargo test --release -p game soak_pace -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn soak_pace() {
-        // 1.5.0 : rythme d'une partie (fusions, chutes, victoires) selon des reglages essayes :
-        // `PACE="niveaux,apparitions,fusions,stages"` ; niveaux : 0 actuels, 1 un de moins ; apparitions, degats des
-        // fusions et part gardee de la puissance des stages : facteurs
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let meta = crate::meta::Meta::load(&root);
-        let maps = ["hyrule_field", "desert", "dark_palace", "pyramid"];
-        for set in std::env::var("PACE").unwrap_or("0,1,1,1".into()).split(' ') {
-            let v: Vec<f32> = set.split(',').map(|x| x.parse().unwrap()).collect();
-            let mut c = content();
-            if v[0] > 0.0 {
-                for w in c.weapons.iter_mut().filter(|w| w.levels.len() == 4) {
-                    let l = w.levels.remove(2);
-                    w.levels[1].extend(l);
-                }
-                for p in c.passives.iter_mut().filter(|p| p.levels.len() == 4) {
-                    let l = p.levels.remove(2);
-                    p.levels[1].extend(l);
-                }
-            }
-            for w in c.weapons.iter_mut().filter(|w| w.evolved) {
-                w.base.damage *= v[2];
-            }
-            for m in c.maps.values_mut() {
-                m.power = 1.0 + (m.power - 1.0) * v[3];
-            }
-            // profil neuf en Normal ; profil au maximum, Heros et cinq Sceaux
-            for (name, full) in [("neuf, Normal", false), ("maximum, Heros + Sceaux", true)] {
-                let mut p = crate::profile::Profile { difficulty: 1, ..Default::default() };
-                if full {
-                    p.difficulty = 3;
-                    for s in &meta.shop {
-                        p.shop.insert(s.id.clone(), s.max);
+        let env = |k: &str, d: &str| std::env::var(k).unwrap_or(d.into());
+        let seeds: u64 = env("PACE_SEEDS", "6").parse().unwrap();
+        let (maps, only) = (env("PACE_MAPS", "hyrule_field,desert,dark_palace,pyramid"), env("PACE_ONLY", ""));
+        let c = content();
+        let meta = crate::meta::Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        // (nom, difficulte, profil au maximum, Sceaux)
+        let cases = [("neuf, Facile", 0, false, false), ("neuf, Normal", 1, false, false), ("maximum, Normal", 1, true, false), ("maximum, Difficile", 2, true, false), ("maximum, Heros", 3, true, false), ("maximum, Heros + Sceaux", 3, true, true)];
+        let jobs: Vec<(usize, &str, u64)> = (0..cases.len()).filter(|&k| cases[k].0.contains(&only)).flat_map(|k| maps.split(',').flat_map(move |m| (0..seeds).map(move |s| (k, m, s)))).collect();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let out = std::sync::Mutex::new(vec![None; jobs.len()]);
+        std::thread::scope(|sc| {
+            for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
+                sc.spawn(|| loop {
+                    let j = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(&(k, m, s)) = jobs.get(j) else { break };
+                    let (_, diff, full, seals) = cases[k];
+                    let mut p = crate::profile::Profile { difficulty: diff, ..Default::default() };
+                    if full {
+                        p.shop.extend(meta.shop.iter().map(|s| (s.id.clone(), s.max)));
+                        p.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
+                        p.equipped = ["crystal_ball", "pendant_wisdom", "emerald", "green_tunic", "magic_jar", "big_key"].map(String::from).to_vec();
+                        p.relics = p.equipped.iter().cloned().collect();
                     }
-                    p.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
-                    p.seals.extend(meta.seals.iter().filter(|s| s.id != "seal_chance").map(|s| s.id.clone()));
-                }
-                let mut mods = meta.run_mods(&p);
-                mods.spawn_rate *= v[1];
-                mods.revives = u32::MAX;
-                let locked: Vec<u16> = if full { vec![] } else { (0..c.weapons.len() as u16).filter(|&k| c.weapons[k as usize].unlock.is_some()).collect() };
-                for m in maps {
-                    let runs: Vec<Run> = std::thread::scope(|sc| {
-                        let hs: Vec<_> = (0..8u64)
-                            .map(|s| {
-                                let (c, mods, locked) = (&c, mods.clone(), locked.clone());
-                                let ch = ["link", "zelda", "sonic", "ganondorf"][s as usize % 4];
-                                sc.spawn(move || {
-                                    play_as(c, ch, m, 50 + s, 11.0, true, |w| {
-                                        w.set_mods(mods);
-                                        w.locked_weapons = locked;
-                                    })
-                                })
-                            })
-                            .collect();
-                        hs.into_iter().map(|h| h.join().unwrap()).collect()
+                    if seals {
+                        p.seals.extend(meta.seals.iter().filter(|s| s.id != "seal_chance").map(|s| s.id.clone()));
+                    }
+                    let mods = sim::mods::RunMods { revives: u32::MAX, ..meta.run_mods(&p) };
+                    let locked: Vec<u16> = if full { vec![] } else { (0..c.weapons.len() as u16).filter(|&k| c.weapons[k as usize].unlock.is_some()).collect() };
+                    let r = play_as(&c, "link", m, 50 + s, 11.0, true, |w| {
+                        w.set_mods(mods);
+                        w.locked_weapons = locked;
                     });
-                    let n = runs.len() as f32;
-                    let first: Vec<f32> = runs.iter().filter_map(|r| r.fusions.first().copied()).collect();
-                    println!("{set:12} {name:24} {m:13} fusions {:3.1}  premiere {:3.0} s ({}/8)  chutes {:5.1}  boss {:3.1}  victoires {}/8  niveau {:2.0}",
-                        runs.iter().map(|r| r.fusions.len()).sum::<usize>() as f32 / n, first.iter().sum::<f32>() / first.len().max(1) as f32, first.len(),
-                        runs.iter().map(|r| r.falls).sum::<u32>() as f32 / n, runs.iter().map(|r| r.bosses).sum::<u32>() as f32 / n, runs.iter().filter(|r| r.won).count(),
-                        runs.iter().map(|r| r.level).sum::<u32>() as f32 / n);
-                }
+                    out.lock().unwrap()[j] = Some(r);
+                });
             }
+        });
+        let runs: Vec<Run> = out.into_inner().unwrap().into_iter().map(Option::unwrap).collect();
+        println!("{:24} {:13} {:>36}   tout au max   fusions (premiere)  chutes  victoires  tues", "", "", "niveau aux minutes 1 a 9");
+        println!("{:24} {:13}   4   5  10  13  17  20  25  27  32   jamais       3 (330 s)", "UN VRAI JOUEUR (neuf)", "hyrule_field");
+        for (rows, js) in runs.chunks(seeds as usize).zip(jobs.chunks(seeds as usize)) {
+            let n = rows.len() as f32;
+            let mean = |f: &dyn Fn(&Run) -> f32| rows.iter().map(f).sum::<f32>() / n;
+            let pace: String = (0..9).map(|i| format!("{:4.0}", mean(&|r| r.pace.get(i).copied().unwrap_or(r.level) as f32))).collect();
+            let full: Vec<f32> = rows.iter().filter_map(|r| r.full).collect();
+            let first: Vec<f32> = rows.iter().filter_map(|r| r.fusions.first().copied()).collect();
+            let avg = |v: &[f32]| if v.is_empty() { "-".into() } else { format!("{:.0} s", v.iter().sum::<f32>() / v.len() as f32) };
+            println!("{:24} {:13}{pace}   {:>7} {}/{}   {:3.1} ({:>5})  {:5.1}   {}/{}  {:6.0}", cases[js[0].0].0, js[0].1, avg(&full), full.len(), rows.len(),
+                mean(&|r| r.fusions.len() as f32), avg(&first), mean(&|r| r.falls as f32), rows.iter().filter(|r| r.won).count(), rows.len(), mean(&|r| r.kills as f32));
         }
     }
 

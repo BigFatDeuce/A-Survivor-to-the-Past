@@ -105,6 +105,21 @@ pub enum Event {
     NpcArrived { kind: crate::npc::NpcKind, pos: Vec2 },
     NpcMet { kind: crate::npc::NpcKind },
     NpcLeft { kind: crate::npc::NpcKind, pos: Vec2 },
+    /// Caverne du Mad Batter : entree ouverte, refermee (le Chain Chomp en sort), etape de la visite, retour sur le stage.
+    CaveOpened { pos: Vec2 },
+    CaveClosed { pos: Vec2 },
+    CaveStep { step: crate::cave::CaveStep, pos: Vec2 },
+    CaveLanded { pos: Vec2, radius: f32 },
+    /// Chain Chomp vaincu, et marteau ramasse.
+    ChompBlast { pos: Vec2, radius: f32 },
+    HammerBlow { pos: Vec2 },
+    /// Hyu : arrive, laisse un objet, s'en va, ou vaincu (etoile).
+    HyuSpawned { pos: Vec2 },
+    HyuGift { pos: Vec2 },
+    HyuLeft { pos: Vec2 },
+    HyuDefeated { pos: Vec2 },
+    /// Coup arrete par le bouclier ramasse.
+    Blocked { pos: Vec2 },
 }
 
 /// Coup d'epee en cours.
@@ -159,6 +174,9 @@ pub struct Player {
     pub invuln: f32,
     /// Etoile : secondes d'invincibilite restantes (degats aux ennemis touches).
     pub star: f32,
+    /// Deux fleches et bouclier : secondes restantes.
+    pub rapid: f32,
+    pub guard: f32,
     /// Temps depuis le dernier coup recu.
     pub hurt_t: f32,
     pub auto_attack: bool,
@@ -220,6 +238,8 @@ impl Player {
             dash_dir: Vec2::Y,
             invuln: 0.0,
             star: 0.0,
+            rapid: 0.0,
+            guard: 0.0,
             hurt_t: 99.0,
             auto_attack: true,
             swing: None,
@@ -383,6 +403,14 @@ pub struct World {
     /// PNJ presents, et heure d'arrivee de la sorciere (si elle doit passer).
     pub npcs: Vec<crate::npc::Npc>,
     pub witch_at: Option<f32>,
+    /// Caverne du Mad Batter en cours, deja venue ; type du Chain Chomp qui en sort si on l'ignore.
+    pub cave: Option<crate::cave::Cave>,
+    pub(crate) cave_done: bool,
+    pub chomp_kind: Option<u16>,
+    /// Hyu : type d'ennemi, Hyu en cours, deja venu.
+    pub hyu_kind: Option<u16>,
+    pub hyu: Option<crate::hyu::Hyu>,
+    pub(crate) hyu_done: bool,
     /// Premier evenement du pas en cours.
     ev0: usize,
     wave_acc: Vec<f32>,
@@ -473,6 +501,12 @@ impl World {
             thief_t: 0.0,
             npcs: Vec::new(),
             witch_at: None,
+            cave: None,
+            cave_done: false,
+            chomp_kind: None,
+            hyu_kind: None,
+            hyu: None,
+            hyu_done: false,
             ev0: 0,
             accel: Vec::new(),
             others: Vec::new(),
@@ -499,6 +533,8 @@ impl World {
             }
         }
         w.thief_t = w.content.rules.thief.first;
+        w.chomp_kind = w.content.enemy_index(&w.content.rules.cave.enemy);
+        w.hyu_kind = w.content.enemy_index(&w.content.rules.hyu.enemy);
         w.recompute_stats();
         w.player.hp = w.player.max_hp;
         match w.content.weapon_index(&c.weapon) {
@@ -619,9 +655,14 @@ impl World {
     /// Pas de simulation de tous les joueurs : `inputs[place]` (coop : memes commandes dans tous les jeux).
     pub fn tick_all(&mut self, inputs: &[PlayerInput]) {
         let n = self.hero_count();
+        self.ev0 = self.events.len();
+        // visite de la caverne : la partie et son horloge attendent
+        if self.tick_cave(&inputs.first().copied().unwrap_or_default()) {
+            self.ticks += 1;
+            return;
+        }
         self.time += DT;
         self.ticks += 1;
-        self.ev0 = self.events.len();
         for s in 0..n {
             self.front(s as u8);
             self.player.prev = self.player.pos;
@@ -673,10 +714,12 @@ impl World {
         let coop = n > 1;
         if self.spawning && self.any_alive() {
             self.update_spawner();
+            self.update_hyu();
             // rencontres, voleur et visiteurs ouvrent des menus : solo seulement
             if !coop {
                 self.update_encounter();
                 self.update_thief();
+                self.update_cave();
             }
         }
         if !coop {
@@ -765,6 +808,8 @@ impl World {
         m.enemy_speed = self.mods.enemy_speed;
         m.boss_hp = self.mods.boss_hp;
         m.spawn_rate = self.mods.spawn_rate;
+        m.spawn_ramp = self.mods.spawn_ramp;
+        m.xp_rate = self.mods.xp_rate;
         m.heal = self.mods.heal;
         m.witch = false;
         self.others.push(Hero {
@@ -935,6 +980,8 @@ impl World {
         }
     }
 
+    /// Deux fleches et bouclier : duree de l'effet.
+    pub const POWER_TIME: f32 = 5.0;
     /// Etoile : duree, degats et intervalle entre deux touches du meme ennemi.
     pub const STAR_TIME: f32 = 10.0;
     /// Etoile : vitesse de deplacement x1.25 (regles 1.3.2).
@@ -976,10 +1023,17 @@ impl World {
 
     fn update_player(&mut self, input: &PlayerInput) {
         let dash_cd = self.player.dash_cooldown();
+        if self.player.rapid > 0.0 {
+            self.player.rapid = (self.player.rapid - DT).max(0.0);
+            if self.player.rapid <= 0.0 {
+                self.recompute_stats();
+            }
+        }
         let star_boost = if self.player.star > 0.0 { Self::STAR_SPEED } else { 1.0 };
         let p = &mut self.player;
         p.invuln = (p.invuln - DT).max(0.0);
         p.star = (p.star - DT).max(0.0);
+        p.guard = (p.guard - DT).max(0.0);
         p.hurt_t += DT;
         p.dash_cd = (p.dash_cd - DT).max(0.0);
         if !p.alive {
@@ -1280,13 +1334,24 @@ impl World {
             } else if Some(k) == self.thief_kind {
                 self.drop_loot(k, pos, dir);
                 self.thief_defeated(pos);
+            } else if Some(k) == self.chomp_kind {
+                self.drop_loot(k, pos, dir);
+                self.chomp_defeated(pos);
+            } else if Some(k) == self.hyu_kind {
+                self.drop_loot(k, pos, dir);
+                self.hyu_defeated(pos);
             } else {
                 self.drop_loot(k, pos, dir);
             }
         }
     }
 
-    /// Souffle de la Bob-omb : tous les ennemis visibles meurent (sauf les boss et, 1.4.1, le Boo voleur) ; en coop, visibles
+    /// Ennemi de passage, annonce a l'ecran : voleur, Bob-omb, Chain Chomp ou Hyu.
+    pub fn is_visitor(&self, kind: u16) -> bool {
+        [self.thief_kind, self.bomb_kind, self.chomp_kind, self.hyu_kind].contains(&Some(kind))
+    }
+
+    /// Souffle de la Bob-omb : tous les ennemis visibles meurent (sauf les boss, champions et visiteurs) ; en coop, visibles
     /// par au moins un joueur debout.
     pub fn screen_clear(&mut self, at: Vec2) {
         // toute la carte, quel que soit l'ecran
@@ -1301,8 +1366,7 @@ impl World {
                 continue;
             }
             let k = self.horde.kind[j];
-            let thief = self.rules_141 && Some(k) == self.thief_kind;
-            if self.content.enemies[k as usize].boss || Some(k) == self.bomb_kind || thief || self.is_champion(j) {
+            if self.content.enemies[k as usize].boss || self.is_visitor(k) || self.is_champion(j) {
                 continue;
             }
             let e = self.horde.pos[j];
@@ -1438,6 +1502,9 @@ impl World {
             DropDef::Fairy => (PickupKind::Fairy, 0),
             DropDef::Medallion => (PickupKind::Medallion, 0),
             DropDef::Star => (PickupKind::Star, 0),
+            DropDef::Hammer => (PickupKind::Hammer, 0),
+            DropDef::Arrows => (PickupKind::Arrows, 0),
+            DropDef::Shield => (PickupKind::Shield, 0),
         };
         let v = self.rng.dir() * 14.0;
         self.pickups.spawn(kind, value, pos, v, 95.0);
@@ -1471,10 +1538,29 @@ impl World {
     /// Avant : un nombre fixe de points de degats en moins, beaucoup au debut, presque rien contre les gros coups.
     pub const ARMOR_K: f32 = 15.0;
 
+    /// Repousse les ennemis autour de `at`, de moins en moins fort jusqu'a `radius`.
+    fn push_back(&mut self, at: Vec2, radius: f32, force: f32) {
+        for i in 0..self.horde.len() {
+            let d = self.horde.pos[i] - at;
+            let l = d.length();
+            if l < radius && l > 0.01 {
+                self.horde.knock[i] += d / l * force * (1.0 - l / radius);
+            }
+        }
+    }
+
     /// Degats subis par le joueur (armure deduite).
     pub(crate) fn hurt_player(&mut self, dmg: f32) {
         let p = &mut self.player;
         if !p.alive || p.invuln > 0.0 || p.god || p.star > 0.0 {
+            return;
+        }
+        // bouclier ramasse : le coup rebondit, l'attaquant recule
+        if p.guard > 0.0 {
+            p.invuln = 0.3;
+            let pos = p.pos;
+            self.push_back(pos, 60.0, 220.0);
+            self.events.push(Event::Blocked { pos });
             return;
         }
         // armure negative (Sceau du hasard) : degats en plus, bornes a x2
@@ -1489,13 +1575,8 @@ impl World {
         let slot = p.slot;
         self.events.push(Event::PlayerHurt { pos, damage: dmg, slot });
         // repousse les ennemis proches pour laisser respirer
-        for i in 0..self.horde.len() {
-            let d = self.horde.pos[i] - pos;
-            let l = d.length();
-            if l < 40.0 && l > 0.01 {
-                self.horde.knock[i] += d / l * 160.0 * (1.0 - l / 40.0);
-            }
-        }
+        self.push_back(pos, 40.0, 160.0);
+        let p = &mut self.player;
         if p.hp <= 0.0 && self.mods.revives > 0 {
             // fee en bouteille : Link se releve
             self.mods.revives -= 1;
@@ -1615,6 +1696,13 @@ impl World {
                 p.hp = if value > 0 { (p.hp + heal).min(p.max_hp) } else { p.max_hp };
             }
             PickupKind::Medallion => self.medallion(pos),
+            PickupKind::Hammer => self.hammer_blow(),
+            PickupKind::Arrows => {
+                self.player.rapid = Self::POWER_TIME;
+                self.weapons.iter_mut().for_each(|w| w.cd *= 0.5);
+                self.recompute_stats();
+            }
+            PickupKind::Shield => self.player.guard = Self::POWER_TIME,
             PickupKind::Star => {
                 self.player.star = Self::STAR_TIME;
                 let slot = self.player.slot;
@@ -1628,7 +1716,7 @@ impl World {
 
     pub(crate) fn gain_xp(&mut self, value: u32) {
         self.player.rupees += value;
-        self.player.xp += value as f32 * self.mods.xp * self.player.stats.growth;
+        self.player.xp += value as f32 * self.mods.xp * self.mods.xp_rate * self.player.stats.growth;
         while self.player.xp >= self.player.xp_next {
             self.player.xp -= self.player.xp_next;
             self.player.level += 1;
@@ -1662,6 +1750,8 @@ impl World {
         let max = self.map.max_enemies as usize;
         // pendant le boss, la horde se calme
         let calm = if self.boss_uid.is_some() { 0.35 } else { 1.0 };
+        // 1.5.0 : en Difficile et en Heros, la horde grossit un peu plus chaque minute
+        let flow = self.mods.spawn_rate * (1.0 + self.mods.spawn_ramp * t / 60.0) * self.content.rules.spawn_rate;
         for w in 0..self.map.waves.len() {
             let (from, to, rate, cap) = {
                 let wv = &self.map.waves[w];
@@ -1672,7 +1762,7 @@ impl World {
                 continue;
             }
             let u = ((t - from) / (to - from).max(0.001)).clamp(0.0, 1.0);
-            self.wave_acc[w] += (rate.0 + (rate.1 - rate.0) * u) * DT * calm * self.mods.spawn_rate * self.content.rules.spawn_rate;
+            self.wave_acc[w] += (rate.0 + (rate.1 - rate.0) * u) * DT * calm * flow;
             while self.wave_acc[w] >= 1.0 {
                 self.wave_acc[w] -= 1.0;
                 if self.horde.alive[kind as usize] < cap && self.horde.len() < max {
@@ -1691,7 +1781,7 @@ impl World {
                     let bias = Some(self.player.vel);
                     let p = self.offscreen_point(bias);
                     let i = self.spawn_enemy(bk, p);
-                    self.toughen_encounter(i);
+                    self.toughen_encounter(i, 3.0);
                     self.events.push(Event::BombSpawned { pos: p });
                 }
             }
@@ -1706,7 +1796,7 @@ impl World {
                 (bd.enemy.clone(), bd.count, bd.pattern)
             };
             if let Some(k) = self.content.enemy_index(&enemy) {
-                let n = (count as f32 * self.mods.spawn_rate * self.content.rules.spawn_rate).round() as u32;
+                let n = (count as f32 * flow).round() as u32;
                 self.spawn_burst(k, n, pattern);
             }
         }
@@ -1761,13 +1851,13 @@ impl World {
         }
     }
 
-    /// Rencontre (Bob-omb, voleur) : trois fois la vie d'un ennemi ordinaire du stage (moyenne des
+    /// Visiteurs (Bob-omb, voleur, Chain Chomp, Hyu) : `times` fois la vie d'un ennemi ordinaire du stage (moyenne des
     /// vagues), avec la meme progression (temps, difficulte, puissance du stage).
-    pub(crate) fn toughen_encounter(&mut self, i: usize) {
+    pub(crate) fn toughen_encounter(&mut self, i: usize, times: f32) {
         let base = self.content.enemies[self.horde.kind[i] as usize].hp;
         let hps: Vec<f32> = self.map.waves.iter().filter_map(|w| self.content.enemy_index(&w.enemy)).map(|k| self.content.enemies[k as usize].hp).collect();
         let mob = if hps.is_empty() { base } else { hps.iter().sum::<f32>() / hps.len() as f32 };
-        self.horde.hp[i] *= 3.0 * mob / base.max(0.1);
+        self.horde.hp[i] *= times * mob / base.max(0.1);
         self.horde.max_hp[i] = self.horde.hp[i];
     }
 
@@ -1781,7 +1871,7 @@ impl World {
         for i in 0..self.horde.len() {
             let d = gap(self.horde.pos[i]);
             if d.x > lim.x || d.y > lim.y {
-                if self.content.enemies[self.horde.kind[i] as usize].boss || self.is_champion(i) || Some(self.horde.kind[i]) == self.thief_kind {
+                if self.content.enemies[self.horde.kind[i] as usize].boss || self.is_champion(i) || [self.thief_kind, self.hyu_kind].contains(&Some(self.horde.kind[i])) {
                     continue;
                 }
                 let bias = Some(self.player.vel);

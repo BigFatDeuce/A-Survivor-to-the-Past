@@ -212,14 +212,28 @@ impl Game {
                         self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 50.0, 0.5, rgb(255, 170, 230));
                         self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 16, rgb(255, 200, 240), 90.0, true);
                     }
-                    PickupKind::Medallion | PickupKind::Star => {}
+                    PickupKind::Medallion | PickupKind::Star | PickupKind::Hammer => {}
+                    PickupKind::Arrows | PickupKind::Shield => {
+                        let (snd, key, col) = if kind == PickupKind::Arrows {
+                            ("arrows_pickup", "ui.pickup_arrows", crate::powers::ARROWS)
+                        } else {
+                            ("shield_pickup", "ui.pickup_shield", crate::powers::SHIELD)
+                        };
+                        self.sfx(ctx, snd);
+                        let s = self.lang.get(key).to_string();
+                        self.hud.banner(&s, col, 2.2);
+                        let at = pos - Vec2::new(0.0, 8.0);
+                        self.juice.ring(at, 60.0, 6.0, 0.3, col);
+                        self.juice.ring(at, 4.0, 80.0, 0.5, col);
+                        self.juice.debris(at, Vec2::ZERO, 18, col, 140.0, true);
+                        self.juice.flash([col[0], col[1], col[2], 0.3], 0.3);
+                    }
                     _ => {
                         // les rubis ramasses en chaine montent la gamme
                         self.rupee_chain = (self.rupee_chain + 1).min(16);
                         self.rupee_chain_t = 0.7;
                         let pitch = 1.0 + 0.045 * (self.rupee_chain - 1) as f32;
                         self.sfx_p(ctx, "rupee", 1.0, pitch);
-                        self.hud.rupee_pop = 1.0;
                         let c = match kind {
                             PickupKind::RupeeBlue => rgb(120, 160, 255),
                             PickupKind::RupeeRed => rgb(255, 110, 110),
@@ -617,6 +631,114 @@ impl Game {
                         self.hud.banner(&s, GOLD, 2.2);
                         self.juice.flash([1.0, 0.95, 0.6, 0.4], 0.35);
                     }
+                }
+                // caverne du Mad Batter
+                Event::CaveOpened { pos } => {
+                    self.sfx(ctx, "cave_open");
+                    let s = self.lang.get("ui.cave.opened").to_string();
+                    self.hud.banner(&s, crate::cave::BATTER, 3.0);
+                    self.juice.ring(pos, 4.0, 60.0, 0.6, crate::cave::BATTER);
+                    self.juice.debris(pos, Vec2::ZERO, 16, DUST, 110.0, false);
+                }
+                Event::CaveClosed { pos } => {
+                    self.sfx(ctx, "cave_chomp");
+                    let s = self.lang.get("ui.cave.chomp").to_string();
+                    self.hud.banner(&s, crate::cave::CHOMP, 3.0);
+                    self.juice.anim_ex(self.vis.fx_appear, pos - Vec2::new(0.0, 8.0), 0.29, 0.0, 1.0, WHITE, false);
+                    self.juice.ring(pos, 4.0, 50.0, 0.5, crate::cave::CHOMP);
+                    self.juice.debris(pos, Vec2::ZERO, 18, DUST, 130.0, false);
+                    self.juice.add_trauma(0.3, 0.5);
+                }
+                Event::CaveStep { step, .. } => {
+                    use sim::cave::CaveStep as C;
+                    self.hud.banner = None;
+                    let s = match step {
+                        C::Fall | C::Land => "cave_fall",
+                        C::Scare => "cave_scare",
+                        C::Light => "cave_light",
+                        C::Gift => "cave_gift",
+                        C::Rise => "cave_rise",
+                        C::Open | C::Room => continue,
+                    };
+                    self.sfx(ctx, s);
+                }
+                Event::CaveLanded { pos, radius } => {
+                    self.sfx(ctx, "cave_land");
+                    self.land_squash = LAND_SQUASH;
+                    self.juice.ring(pos, 6.0, radius, 0.4, rgb(240, 220, 160));
+                    self.juice.ring(pos, 4.0, radius * 0.55, 0.3, WHITE);
+                    for k in 0..12 {
+                        let p = pos + Vec2::from_angle(k as f32 / 12.0 * TAU) * 22.0;
+                        self.juice.anim_zone(self.vis.dust, p, pos, 0.3, false);
+                    }
+                    self.juice.debris(pos, Vec2::ZERO, 16, DUST, 150.0, false);
+                    self.juice.add_trauma(0.45, 0.7);
+                }
+                Event::ChompBlast { pos, radius } => {
+                    self.sfx(ctx, "explosion");
+                    self.sfx(ctx, "screen_rumble");
+                    for k in 0..7 {
+                        let d = if k == 0 { Vec2::ZERO } else { Vec2::from_angle(k as f32 / 6.0 * TAU) * radius * 0.6 };
+                        self.juice.anim_ex(self.vis.explosion, pos + d - Vec2::new(0.0, 8.0), 0.4, 0.0, if k == 0 { 4.0 } else { 2.0 }, WHITE, false);
+                    }
+                    self.juice.ring(pos, 8.0, radius, 0.45, FIRE);
+                    self.juice.ring(pos, 4.0, radius * 0.6, 0.35, crate::cave::CHOMP);
+                    self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 24, FIRE, 190.0, true);
+                    self.juice.flash([1.0, 0.8, 0.5, 0.25], 0.3);
+                    self.juice.add_trauma(0.6, 0.8);
+                }
+                // Hyu : arrivee, objet laisse, depart, etoile
+                Event::HyuSpawned { .. } => {
+                    self.sfx(ctx, "hyu_spawn");
+                    let s = self.lang.get("ui.hyu.arrived").to_string();
+                    self.hud.banner(&s, HYU, 3.0);
+                }
+                Event::HyuGift { pos } => {
+                    self.sfx(ctx, "hyu_gift");
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 30.0, 0.35, HYU);
+                    self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 10, HYU, 90.0, true);
+                }
+                Event::HyuLeft { pos } => {
+                    self.sfx(ctx, "encounter_fled");
+                    let s = self.lang.get("ui.hyu.left").to_string();
+                    self.hud.banner(&s, HYU, 2.2);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 22.0, 2.0, 0.4, HYU);
+                    self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 14, HYU, 80.0, true);
+                }
+                Event::HyuDefeated { pos } => {
+                    self.sfx(ctx, "hyu_down");
+                    let s = self.lang.get("ui.hyu.down").to_string();
+                    self.hud.banner(&s, GOLD, 2.6);
+                    self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 90.0, 0.5, HYU);
+                    self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 22, HYU, 150.0, true);
+                    self.juice.flash([1.0, 0.9, 0.5, 0.25], 0.3);
+                    self.juice.add_trauma(0.3, 0.5);
+                }
+                Event::Blocked { pos } => {
+                    self.sfx(ctx, "blocked");
+                    let c = crate::powers::SHIELD;
+                    self.juice.ring(pos - Vec2::new(0.0, 9.0), 14.0, 34.0, 0.25, c);
+                    self.juice.debris(pos - Vec2::new(0.0, 9.0), Vec2::ZERO, 8, c, 130.0, true);
+                    self.juice.add_trauma(0.12, 0.3);
+                }
+                Event::HammerBlow { pos } => {
+                    self.sfx(ctx, "hammer");
+                    self.sfx(ctx, "screen_rumble");
+                    let s = self.lang.get("ui.pickup_hammer").to_string();
+                    self.hud.banner(&s, GOLD, 2.2);
+                    // le maillet, enorme, s'abat devant le heros (`powers::draw_hammer`) ; l'onde traverse tout l'ecran
+                    let side = if self.world.player.facing.x < 0.0 { -1.0 } else { 1.0 };
+                    self.hammer_fx = Some((pos + Vec2::new(62.0 * side, 6.0), side, 0.0));
+                    for (k, r) in [380.0, 260.0, 140.0].iter().enumerate() {
+                        self.juice.ring(pos, 6.0, *r, 0.5 - k as f32 * 0.08, rgb(240, 220, 160));
+                    }
+                    for k in 0..24 {
+                        let p = pos + Vec2::from_angle(k as f32 / 24.0 * TAU) * if k % 2 == 0 { 150.0 } else { 75.0 };
+                        self.juice.anim_zone(self.vis.dust, p, pos, 0.35, false);
+                    }
+                    self.juice.debris(pos, Vec2::ZERO, 20, DUST, 180.0, false);
+                    self.juice.flash([1.0, 0.95, 0.7, 0.4], 0.3);
+                    self.juice.add_trauma(0.7, 0.8);
                 }
                 Event::Medallion { pos } => {
                     self.sfx(ctx, "ice_rod");

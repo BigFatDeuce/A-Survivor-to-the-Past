@@ -285,6 +285,25 @@ impl Game {
                     let at = w.player.pos + Vec2::new(70.0, 20.0);
                     w.spawn_enemy(k, at);
                 }
+            } else if id == "arrows_drop" || id == "shield_drop" || id == "hammer_drop" {
+                // essais : cet objet a ramasser juste a cote
+                let kind = match id.as_str() {
+                    "arrows_drop" => PickupKind::Arrows,
+                    "shield_drop" => PickupKind::Shield,
+                    _ => PickupKind::Hammer,
+                };
+                w.pickups.spawn(kind, 0, w.player.pos + Vec2::new(0.0, -20.0), Vec2::ZERO, 0.0);
+            } else if id == "cave" {
+                // essais : la caverne du Mad Batter s'ouvrira (avec `--time 209`)
+                w.mods.cave = true;
+            } else if id == "knights" {
+                // essais : les trois Chevaliers d'Hyrule, le champion et le Chain Chomp autour du joueur
+                for (k, e) in ["hyrulean_knight_green", "hyrulean_knight_blue", "hyrulean_knight_red", "force_gem_knight", "chain_chomp"].iter().enumerate() {
+                    if let Some(kind) = content.enemy_index(e) {
+                        let at = w.player.pos + Vec2::from_angle(k as f32 * 1.26) * 95.0;
+                        w.spawn_enemy(kind, at);
+                    }
+                }
             } else if id == "encounter" {
                 // essais : un champion errant tout de suite
                 w.encounter_t = 0.0;
@@ -300,8 +319,8 @@ impl Game {
                 w.pickups.spawn(PickupKind::Star, 0, w.player.pos + Vec2::new(0.0, -20.0), Vec2::ZERO, 0.0);
             } else if id == "drops" {
                 // essais : les objets rares du decor au sol
-                for (k, kind) in [PickupKind::Magnet, PickupKind::Fairy, PickupKind::Medallion, PickupKind::Star].into_iter().enumerate() {
-                    let at = w.player.pos + Vec2::new(-30.0 + k as f32 * 30.0, -40.0);
+                for (k, kind) in [PickupKind::Magnet, PickupKind::Fairy, PickupKind::Medallion, PickupKind::Star, PickupKind::Hammer, PickupKind::Arrows, PickupKind::Shield].into_iter().enumerate() {
+                    let at = w.player.pos + Vec2::new(-90.0 + k as f32 * 30.0, -40.0);
                     w.pickups.spawn(kind, 0, at, Vec2::ZERO, 0.0);
                 }
             } else {
@@ -488,6 +507,9 @@ impl Game {
     /// Sert aux captures et a juger l'equilibrage sans joueur.
     pub(super) fn demo_input(&mut self) -> PlayerInput {
         let w = &self.world;
+        if let Some(move_dir) = w.cave_guide() {
+            return PlayerInput { move_dir, ..Default::default() };
+        }
         let me = w.player.pos;
         let mut flee = Vec2::ZERO;
         let mut close = 0;

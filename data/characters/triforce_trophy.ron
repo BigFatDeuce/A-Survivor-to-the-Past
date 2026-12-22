@@ -12,7 +12,7 @@
     weapon_sprite: "sword1",
     // la Force, la Sagesse et le Courage ; lourd a porter (note char_power.py : -0,080, cible -0,068)
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.05), (Cooldown, -0.05), (Armor, 1.0), (MoveSpeed, -0.15), (MaxHp, -5.0)],
+    stats: [(Might, 0.05), (Cooldown, -0.02), (Armor, 2.0), (MoveSpeed, -0.15), (MaxHp, -5.0)],
     order: 9999,
     unlock: Some(AllTrophies),
 )

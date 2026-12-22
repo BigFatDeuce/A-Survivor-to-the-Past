@@ -1,0 +1,45 @@
+// Version 1.5.0 : rubis de l'interface d'A Link to the Past, caverne du Mad Batter et son Chain Chomp, Chronometre, Hyu,
+// objets a ramasser (marteau, filet, deux fleches, bouclier).
+// « Derived - v150.png » : research/tools/gen_v150.py. Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - v150.png",
+            sprites: {
+                "hud_rupee": { "green": (frames: [(0, 0, 8, 8)], pivot: (0, 0), center_x: false), "red": (frames: [(9, 0, 8, 8)], pivot: (0, 0), center_x: false) },
+                "icon_stopwatch": { "0": (frames: [(18, 0, 14, 16)], pivot: (0, 0), align: Center) },
+                "icon_mad_batter": { "0": (frames: [(33, 0, 16, 16)], pivot: (0, 0), align: Center) },
+                "cave_hole": { "0": (frames: [(50, 0, 30, 32)], pivot: (0, 0), align: Center) },
+                "pickup_hammer": { "0": (frames: [(81, 0, 14, 16)], pivot: (0, -1), align: Bottom) },
+                "pickup_net": { "0": (frames: [(96, 0, 13, 16)], pivot: (0, -1), align: Bottom) },
+                "pickup_arrows": { "0": (frames: [(110, 0, 8, 14)], pivot: (0, -1), align: Bottom) },
+                "pickup_shield": { "0": (frames: [(119, 0, 12, 14)], pivot: (0, -1), align: Bottom) },
+            },
+        ),
+        (
+            source: "SNES - The Legend of Zelda_ A Link to the Past - Caves - Mad Batter's Cave.png",
+            transparent: [],
+            sprites: {
+                "cave_room": { "0": (frames: [(312, 40, 160, 208)], pivot: (0, 0), center_x: false) },
+            },
+        ),
+        (
+            source: "SNES - The Legend of Zelda_ A Link to the Past - Enemies - Minor Dark World Enemies.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                "chain_chomp": {
+                    "walk_down": (frames: [(322, 173, 16, 16), (341, 173, 16, 16), (322, 173, 16, 16), (455, 173, 16, 16)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(341, 173, 16, 16), (360, 173, 16, 16)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(379, 173, 16, 16), (398, 173, 16, 16), (417, 173, 16, 16), (398, 173, 16, 16)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "spin": (frames: [(322, 173, 16, 16), (341, 173, 16, 16), (360, 173, 16, 16), (379, 173, 16, 16), (398, 173, 16, 16), (417, 173, 16, 16), (436, 173, 16, 16), (455, 173, 16, 16)], fps: 16, pivot: (0, -1), align: Bottom),
+                },
+                // Hyu : aller-retour des trois images de la planche, et ses deux etincelles
+                "hyu": {
+                    "walk": (frames: [(8, 269, 17, 17), (31, 269, 17, 17), (55, 269, 17, 17), (31, 269, 17, 17)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "spark": (frames: [(25, 722, 5, 5), (8, 721, 7, 7), (25, 722, 5, 5)], fps: 9, looped: false, pivot: (0, 0), align: Center),
+                },
+                "chain_link": { "0": (frames: [(484, 178, 6, 8)], pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

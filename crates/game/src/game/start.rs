@@ -130,6 +130,8 @@ impl Game {
             fig_ask: None,
             revive_fx: None,
             reward_fx: None,
+            land_squash: 0.0,
+            hammer_fx: None,
             merchant_salt: 0,
             witch_visits: 0,
             shot_hit: Vec::new(),

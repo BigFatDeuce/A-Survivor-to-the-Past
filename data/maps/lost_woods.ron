@@ -1,6 +1,6 @@
 // Bois Perdus
 // Stage 7 (Monde des Tenebres, Bois des Cranes) : Moldorm revient, Mothula au bout
-// Le boss final apparait a 9:00 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
+// Le boss final apparait a 9:30 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
 // props : decor procedural (density = chance par case de 48 px, solid = bloque Link et la horde).
 (
     name: "Bois Perdus",
@@ -13,7 +13,7 @@
     ambience: None,
     tint: Some((0.0, 0.06, 0.02, 0.12)),
     max_enemies: 3500,
-    duration: 540.0,
+    duration: 570.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
     power: 1.68,
     waves: [
@@ -41,16 +41,16 @@
         (at: 500.0, enemy: "keese", count: 120, pattern: Pack),
     ],
     elites: [
-        (at: 80.0, enemy: "moblin"),
-        (at: 170.0, enemy: "stalfos"),
-        (at: 320.0, enemy: "moblin"),
-        (at: 430.0, enemy: "buzz_blob"),
+        (at: 80.0, enemy: "hyrulean_knight_red"),
+        (at: 170.0, enemy: "hyrulean_knight_red"),
+        (at: 320.0, enemy: "hyrulean_knight_red"),
+        (at: 430.0, enemy: "hyrulean_knight_red"),
     ],
     boss: Some((at: 270.0, enemy: "moldorm", hp: Some(7500.0))),
-    final_boss: Some((at: 540.0, enemy: "mothula", hp: Some(13500.0))),
+    final_boss: Some((at: 570.0, enemy: "mothula", hp: Some(13500.0))),
     props: [
         (sprite: "prop_tree", density: 0.16, radius: 13.0, solid: true),
         (sprite: "prop_stump", density: 0.04, radius: 9.0, solid: true),
-        (sprite: "prop_bush", density: 0.05, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
+        (sprite: "prop_bush", density: 0.0565, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
     ],
 )

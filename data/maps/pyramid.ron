@@ -1,6 +1,6 @@
 // Pyramide de la Puissance
 // Stage 10 (dernier) : Trinexx (Tour de la Tortue), puis Ganon, le boss le plus fort du jeu
-// Le boss final apparait a 9:00 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
+// Le boss final apparait a 9:30 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
 // props : decor procedural (density = chance par case de 48 px, solid = bloque Link et la horde).
 (
     name: "Pyramide de la Puissance",
@@ -13,7 +13,7 @@
     ambience: None,
     tint: Some((0.2, 0.0, 0.25, 0.10)),
     max_enemies: 4500,
-    duration: 540.0,
+    duration: 570.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
     power: 2.08,
     waves: [
@@ -39,18 +39,18 @@
         (at: 490.0, enemy: "soldier_blue", count: 220, pattern: Ring),
     ],
     elites: [
-        (at: 60.0, enemy: "moblin"),
-        (at: 150.0, enemy: "stalfos"),
-        (at: 240.0, enemy: "archer"),
-        (at: 360.0, enemy: "moblin"),
-        (at: 450.0, enemy: "hardhat"),
+        (at: 60.0, enemy: "hyrulean_knight_red"),
+        (at: 150.0, enemy: "hyrulean_knight_red"),
+        (at: 240.0, enemy: "hyrulean_knight_red"),
+        (at: 360.0, enemy: "hyrulean_knight_red"),
+        (at: 450.0, enemy: "hyrulean_knight_red"),
     ],
     boss: Some((at: 270.0, enemy: "trinexx", hp: Some(13000.0))),
-    final_boss: Some((at: 540.0, enemy: "ganon", hp: Some(26000.0))),
+    final_boss: Some((at: 570.0, enemy: "ganon", hp: Some(26000.0))),
     props: [
         (sprite: "prop_tree_dark", density: 0.06, radius: 13.0, solid: true),
         (sprite: "prop_stump_dark", density: 0.03, radius: 9.0, solid: true),
         (sprite: "prop_boulder", density: 0.02, radius: 12.0, solid: true, tint: Some((0.35, 0.2, 0.4, 0.45))),
-        (sprite: "prop_bush", density: 0.04, radius: 6.0, solid: false, tint: Some((0.45, 0.3, 0.55, 0.4)), breakable: true, break_fx: "fx_bush_break"),
+        (sprite: "prop_bush", density: 0.044, radius: 6.0, solid: false, tint: Some((0.45, 0.3, 0.55, 0.4)), breakable: true, break_fx: "fx_bush_break"),
     ],
 )

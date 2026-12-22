@@ -1,6 +1,6 @@
 // Lac gele
 // Stage 9 : Vitreous (Palais des Marais de la Desolation) puis Kholdstare du Palais de Glace
-// Le boss final apparait a 9:00 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
+// Le boss final apparait a 9:30 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
 // props : decor procedural (density = chance par case de 48 px, solid = bloque Link et la horde).
 (
     name: "Lac gele",
@@ -13,7 +13,7 @@
     ambience: Some("howling_wind"),
     tint: Some((0.4, 0.6, 1.0, 0.08)),
     max_enemies: 4000,
-    duration: 540.0,
+    duration: 570.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
     power: 1.92,
     waves: [
@@ -41,13 +41,13 @@
         (at: 500.0, enemy: "keese", count: 200, pattern: Pack),
     ],
     elites: [
-        (at: 70.0, enemy: "stalfos"),
-        (at: 160.0, enemy: "moblin"),
-        (at: 300.0, enemy: "hardhat"),
-        (at: 420.0, enemy: "soldier_blue"),
+        (at: 70.0, enemy: "hyrulean_knight_red"),
+        (at: 160.0, enemy: "hyrulean_knight_red"),
+        (at: 300.0, enemy: "hyrulean_knight_red"),
+        (at: 420.0, enemy: "hyrulean_knight_red"),
     ],
     boss: Some((at: 270.0, enemy: "vitreous", hp: Some(10000.0))),
-    final_boss: Some((at: 540.0, enemy: "kholdstare", hp: Some(18000.0))),
+    final_boss: Some((at: 570.0, enemy: "kholdstare", hp: Some(18000.0))),
     // 0.6.2 : decor du vrai Lac de Glace (blocs de glace flottants, pieux, blocs du Palais de Glace)
     // a la place des arbres, souches et buissons, qui n'avaient rien a faire sur un lac gele
     props: [
@@ -56,6 +56,6 @@
         (sprite: "prop_ice_floe_big", density: 0.012, radius: 19.0, solid: true),
         (sprite: "prop_ice_floe_small", density: 0.02, radius: 11.0, solid: true),
         (sprite: "prop_stake", density: 0.03, radius: 5.0, solid: true),
-        (sprite: "prop_ice_block", density: 0.04, radius: 6.0, solid: false, breakable: true, break_fx: "fx_ice_shatter"),
+        (sprite: "prop_ice_block", density: 0.0444, radius: 6.0, solid: false, breakable: true, break_fx: "fx_ice_shatter"),
     ],
 )

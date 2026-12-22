@@ -49,6 +49,8 @@ impl Game {
                 && same(m.enemy_damage, want.enemy_damage)
                 && same(m.enemy_speed, want.enemy_speed)
                 && same(m.spawn_rate, want.spawn_rate)
+                && same(m.spawn_ramp, want.spawn_ramp)
+                && same(m.xp_rate, want.xp_rate)
                 && (!rep.rules_141 || same(m.boss_tempo, want.boss_tempo))
         });
         // 1.4.5 : partie qu'un joueur a pu faire : ni essai (--god, --give), ni progression ou choix ecrits a la main

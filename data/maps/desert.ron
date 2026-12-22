@@ -1,6 +1,6 @@
 // Desert du Mystere
 // Stage 2 : Stalfos Knight a mi-parcours, les Lanmolas du Palais du Desert au bout
-// Le boss final apparait a 9:00 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
+// Le boss final apparait a 9:30 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
 // props : decor procedural (density = chance par case de 48 px, solid = bloque Link et la horde).
 (
     name: "Desert du Mystere",
@@ -13,7 +13,7 @@
     ambience: Some("howling_wind"),
     tint: Some((0.25, 0.15, 0.0, 0.10)),
     max_enemies: 4000,
-    duration: 540.0,
+    duration: 570.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
     power: 1.1,
     waves: [
@@ -39,18 +39,18 @@
         (at: 500.0, enemy: "vulture", count: 150, pattern: Ring),
     ],
     elites: [
-        (at: 70.0, enemy: "hardhat"),
-        (at: 160.0, enemy: "stalfos"),
-        (at: 300.0, enemy: "archer"),
-        (at: 420.0, enemy: "moblin"),
+        (at: 70.0, enemy: "hyrulean_knight_green"),
+        (at: 160.0, enemy: "hyrulean_knight_green"),
+        (at: 300.0, enemy: "hyrulean_knight_green"),
+        (at: 420.0, enemy: "hyrulean_knight_blue"),
     ],
     boss: Some((at: 270.0, enemy: "stalfos_knight", hp: Some(3000.0))),
-    final_boss: Some((at: 540.0, enemy: "lanmola", hp: Some(6000.0))),
+    final_boss: Some((at: 570.0, enemy: "lanmola", hp: Some(6000.0))),
     props: [
         (sprite: "prop_skull", density: 0.03, radius: 10.0, solid: true),
         // les deux cactus (presque identiques) se cassent : pas de jumeau indestructible
-        (sprite: "prop_cactus", density: 0.06, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
-        (sprite: "prop_desert_plant", density: 0.05, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
+        (sprite: "prop_cactus", density: 0.0714, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
+        (sprite: "prop_desert_plant", density: 0.0595, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
         (sprite: "prop_boulder", density: 0.025, radius: 12.0, solid: true),
     ],
 )

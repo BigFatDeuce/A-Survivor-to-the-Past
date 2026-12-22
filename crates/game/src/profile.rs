@@ -461,6 +461,10 @@ impl Profile {
         if self.title_music == "time_of_the_falling_rain" {
             self.title_music.clear();
         }
+        // 1.5.0 : la Benediction de celerite est remplacee par la caverne du Mad Batter, offerte a ses proprietaires
+        if self.blessings.remove("haste") {
+            self.blessings.insert("batter".to_string());
+        }
         self.version = VERSION;
     }
 

@@ -1,0 +1,267 @@
+//! Caverne du Mad Batter (1.5.0, benediction de la Grande Fee) : une fois par partie, son entree s'ouvre pres du
+//! joueur. Il y tombe : la partie se fige pendant la visite, l'horloge aussi. Au fond, un Chain Chomp prend peur
+//! et laisse un halo de lumiere : un bonus pour le reste de la partie ; puis le heros est aspire et retombe la ou il
+//! etait. Entree ignoree : elle se referme et le Chain Chomp en sort. Solo seulement, comme les autres visites.
+use crate::defs::Stat;
+use crate::pickups::PickupKind;
+use crate::horde::{face_from, FACE_UP};
+use crate::world::{Event, PlayerInput, World, DT};
+use glam::Vec2;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaveStep {
+    /// Entree ouverte sur le stage ; la partie continue.
+    Open,
+    /// Le heros tombe dans le trou (a partir d'ici, la partie est figee).
+    Fall,
+    /// Il marche dans la salle ; le Chain Chomp s'agite sur sa dalle.
+    Room,
+    /// Le Chain Chomp prend peur et disparait.
+    Scare,
+    /// Un halo de lumiere monte a sa place : marcher dessus.
+    Light,
+    /// Le bonus est donne ; son message s'affiche.
+    Gift,
+    /// Le heros est aspire par le haut...
+    Rise,
+    /// ... et retombe la ou il etait.
+    Land,
+}
+
+impl CaveStep {
+    /// Duree (s) des etapes minutees ; `Room` et `Light` attendent le joueur, au plus ce temps.
+    pub fn time(self) -> f32 {
+        match self {
+            CaveStep::Open => f32::INFINITY,
+            CaveStep::Fall => 0.9,
+            CaveStep::Room => 20.0,
+            CaveStep::Scare => 1.1,
+            CaveStep::Light => 10.0,
+            CaveStep::Gift => 3.2,
+            CaveStep::Rise => 1.3,
+            CaveStep::Land => 0.6,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Cave {
+    /// Entree, sur le stage.
+    pub pos: Vec2,
+    pub step: CaveStep,
+    /// Temps dans l'etape.
+    pub t: f32,
+    /// Heros dans la salle (pixels depuis son coin haut gauche) et son animation.
+    pub hero: Vec2,
+    pub prev: Vec2,
+    pub face: u8,
+    pub walk_t: f32,
+    pub moving: bool,
+    pub gift: Option<(Stat, f32)>,
+}
+
+/// Salle (pixels du dessin, 160 x 208) : ou le heros apparait, dalle du Chain Chomp.
+pub const ROOM: Vec2 = Vec2::new(160.0, 208.0);
+pub const DOOR: Vec2 = Vec2::new(80.0, 150.0);
+pub const SLAB: Vec2 = Vec2::new(80.0, 95.0);
+/// Sol ou marcher (pieds du heros) : la salle, puis l'allee dallee entre les colonnes.
+const FLOOR: [(Vec2, Vec2); 2] = [(Vec2::new(62.0, 106.0), Vec2::new(98.0, 150.0)), (Vec2::new(70.0, 88.0), Vec2::new(90.0, 106.0))];
+/// Le heros fait peur au Chain Chomp a cette distance, et prend le halo a celle-ci.
+const SCARE: f32 = 30.0;
+const TAKE: f32 = 9.0;
+/// Le heros apparait en fondu avant de pouvoir marcher.
+pub const FADE_IN: f32 = 0.5;
+/// Rayon du trou, et souffle de l'atterrissage (rayon, duree de l'etourdissement).
+const HOLE: f32 = 9.0;
+pub const LAND_STUN: (f32, f32) = (170.0, 1.0);
+/// Marteau ramasse : part de la vie enlevee, etourdissement.
+const HAMMER: (f32, f32) = (0.5, 2.0);
+
+fn on_floor(p: Vec2) -> bool {
+    FLOOR.iter().any(|(a, b)| p.cmpge(*a).all() && p.cmple(*b).all())
+}
+
+impl World {
+    /// La partie est figee par la visite de la caverne.
+    pub fn in_cave(&self) -> bool {
+        self.cave.is_some_and(|c| c.step != CaveStep::Open)
+    }
+
+    /// Position du Chain Chomp sorti de la caverne (pour la fleche).
+    pub fn chomp_pos(&self) -> Option<Vec2> {
+        let k = self.chomp_kind?;
+        (self.horde.alive[k as usize] > 0).then(|| (0..self.horde.len()).find(|&i| self.horde.kind[i] == k).map(|i| self.horde.pos[i]))?
+    }
+
+    /// Direction a suivre pour visiter la caverne (essais, demonstration).
+    pub fn cave_guide(&self) -> Option<Vec2> {
+        let c = self.cave.as_ref()?;
+        let to = if self.in_cave() { SLAB - c.hero } else { c.pos - self.player.pos };
+        Some(if to.length() < 1.0 { to } else { to.normalize_or_zero() })
+    }
+
+    /// Ouverture, entree du joueur et fermeture (partie en cours).
+    pub(crate) fn update_cave(&mut self) {
+        let r = &self.content.rules.cave;
+        let (open, close, hp) = (r.open, r.close, r.hp);
+        match self.cave.as_mut() {
+            None if self.mods.cave && !self.cave_done && self.time >= open => {
+                self.cave_done = true;
+                if self.time < close && self.player.alive {
+                    let at = self.player.pos + self.rng.dir() * self.rng.range(90.0, 130.0);
+                    let pos = crate::props::resolve(&self.map.props, self.prop_seed, at, 22.0, Vec2::ZERO, 1.0);
+                    self.cave = Some(Cave { pos, step: CaveStep::Open, t: 0.0, hero: DOOR, prev: DOOR, face: FACE_UP, walk_t: 0.0, moving: false, gift: None });
+                    self.events.push(Event::CaveOpened { pos });
+                }
+            }
+            Some(c) if c.step == CaveStep::Open => {
+                c.t += DT;
+                let pos = c.pos;
+                if self.time >= close {
+                    self.cave = None;
+                    self.events.push(Event::CaveClosed { pos });
+                    if let Some(k) = self.chomp_kind {
+                        let i = self.spawn_enemy(k, pos);
+                        self.toughen_encounter(i, hp);
+                    }
+                } else if c.t > 0.6 && self.player.alive && self.player.jump <= 0.0 && (self.player.pos - pos).length() < HOLE {
+                    self.cave_step(CaveStep::Fall);
+                    self.still();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Tout s'arrete net : l'affichage ne balance plus entre deux positions.
+    fn still(&mut self) {
+        self.player.vel = Vec2::ZERO;
+        self.player.moving = false;
+        self.player.prev = self.player.pos;
+        self.horde.prev.copy_from_slice(&self.horde.pos);
+        self.pickups.prev.copy_from_slice(&self.pickups.pos);
+        self.shots.iter_mut().for_each(|s| s.prev = s.pos);
+        self.projectiles.iter_mut().for_each(|p| p.prev = p.pos);
+    }
+
+    fn cave_step(&mut self, step: CaveStep) {
+        if let Some(c) = self.cave.as_mut() {
+            (c.step, c.t) = (step, 0.0);
+            self.events.push(Event::CaveStep { step, pos: c.pos });
+        }
+    }
+
+    /// Un pas de la visite : seule la salle vit. Renvoie faux quand la partie suit son cours.
+    pub(crate) fn tick_cave(&mut self, input: &PlayerInput) -> bool {
+        if !self.in_cave() {
+            return false;
+        }
+        let speed = self.player.speed.clamp(70.0, 120.0);
+        let Some(c) = self.cave.as_mut() else { return false };
+        c.t += DT;
+        c.prev = c.hero;
+        c.moving = false;
+        let over = c.t >= c.step.time();
+        if matches!(c.step, CaveStep::Room | CaveStep::Light) && c.t > if c.step == CaveStep::Room { FADE_IN } else { 0.0 } {
+            let mv = input.move_dir.clamp_length_max(1.0);
+            if mv.length_squared() > 0.01 {
+                // un axe apres l'autre : on glisse le long des murs
+                for d in [Vec2::new(mv.x, 0.0), Vec2::new(0.0, mv.y)] {
+                    let to = c.hero + d * speed * DT;
+                    if on_floor(to) {
+                        c.hero = to;
+                    }
+                }
+                c.moving = true;
+                c.walk_t += DT;
+                c.face = face_from(mv, c.face);
+            }
+        }
+        if !c.moving {
+            c.walk_t = 0.0;
+        }
+        let gap = (c.hero - SLAB).length();
+        match c.step {
+            CaveStep::Open => {}
+            CaveStep::Fall if over => self.cave_step(CaveStep::Room),
+            CaveStep::Room if over || gap < SCARE => self.cave_step(CaveStep::Scare),
+            CaveStep::Scare if over => self.cave_step(CaveStep::Light),
+            CaveStep::Light if over || (gap < TAKE && c.t > 0.4) => {
+                let gifts = &self.content.rules.cave.gifts;
+                if !gifts.is_empty() {
+                    let g = gifts[self.rng.below(gifts.len() as u32) as usize];
+                    c.gift = Some(g);
+                    self.add_run_stats(&[g]);
+                }
+                self.cave_step(CaveStep::Gift);
+            }
+            CaveStep::Gift if over => self.cave_step(CaveStep::Rise),
+            CaveStep::Rise if over => self.cave_step(CaveStep::Land),
+            CaveStep::Land if over => self.land(),
+            _ => {}
+        }
+        true
+    }
+
+    /// Retour sur le stage : les ennemis autour sont etourdis un instant, la partie reprend.
+    fn land(&mut self) {
+        self.cave = None;
+        let at = self.player.pos;
+        let (radius, secs) = LAND_STUN;
+        self.player.invuln = self.player.invuln.max(secs);
+        self.stun_around(at, radius, secs);
+        self.events.push(Event::CaveLanded { pos: at, radius });
+    }
+
+    /// Etourdit tous les ennemis autour de `at` (les boss : quatre fois moins longtemps).
+    fn stun_around(&mut self, at: Vec2, radius: f32, secs: f32) {
+        for i in 0..self.horde.len() {
+            if self.horde.hp[i] > 0.0 && (self.horde.pos[i] - at).length() < radius {
+                let boss = self.content.enemies[self.horde.kind[i] as usize].boss;
+                self.horde.stun[i] = self.horde.stun[i].max(if boss { secs * 0.25 } else { secs });
+            }
+        }
+    }
+
+    /// Chain Chomp vaincu : cinq coeurs disperses, une explosion et un objet au hasard.
+    pub(crate) fn chomp_defeated(&mut self, pos: Vec2) {
+        let r = &self.content.rules.cave;
+        let (radius, damage, star, hearts) = (r.blast.0, r.blast.1, r.star, r.hearts);
+        self.events.push(Event::ChompBlast { pos, radius });
+        for k in 0..hearts {
+            let a = (k as f32 + self.rng.f() * 0.6) / hearts as f32 * std::f32::consts::TAU;
+            let v = Vec2::from_angle(a) * self.rng.range(70.0, 120.0);
+            self.pickups.spawn(PickupKind::Heart, 1, pos, v, self.rng.range(90.0, 130.0));
+        }
+        let gift = if self.rng.chance(star) { PickupKind::Star } else { self.random_gift() };
+        self.pickups.spawn(gift, 0, pos, Vec2::ZERO, 120.0);
+        for i in 0..self.horde.len() {
+            let d = self.horde.pos[i] - pos;
+            if self.horde.hp[i] > 0.0 && d.length() < radius + self.horde.radius[i] {
+                self.damage_enemy(i, damage, false, d.normalize_or_zero(), 260.0, u16::MAX);
+            }
+        }
+    }
+
+    /// Filet, fleche de glace ou marteau, a chances egales.
+    pub(crate) fn random_gift(&mut self) -> PickupKind {
+        [PickupKind::Magnet, PickupKind::Medallion, PickupKind::Hammer][self.rng.below(3) as usize]
+    }
+
+    /// Marteau ramasse : les ennemis ordinaires a l'ecran perdent la moitie de leur vie et restent etourdis. Rien pour les
+    /// boss, les elites, les champions et les visiteurs (voleur, Bob-omb, Chain Chomp, Hyu).
+    pub(crate) fn hammer_blow(&mut self) {
+        let (share, secs) = HAMMER;
+        let at = self.player.pos;
+        self.events.push(Event::HammerBlow { pos: at });
+        for i in 0..self.horde.len() {
+            let d = self.horde.pos[i] - at;
+            let k = self.horde.kind[i];
+            let common = !self.horde.elite[i] && !self.content.enemies[k as usize].boss && !self.is_visitor(k);
+            if common && self.horde.hp[i] > 0.0 && d.abs().cmple(self.view_half).all() {
+                self.horde.stun[i] = self.horde.stun[i].max(secs);
+                self.damage_enemy(i, self.horde.max_hp[i] * share, false, d.normalize_or_zero(), 0.0, u16::MAX);
+            }
+        }
+    }
+}

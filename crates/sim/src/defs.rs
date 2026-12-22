@@ -773,6 +773,42 @@ pub struct RulesDef {
     /// Pikit voleur : ennemi rare qui fuit ; vaincu, il rapporte au joueur tous les rubis au sol.
     #[serde(default)]
     pub thief: ThiefRules,
+    /// 1.5.0 : caverne du Mad Batter (benediction de la Grande Fee).
+    #[serde(default)]
+    pub cave: CaveRules,
+    /// 1.5.0 : Hyu, le visiteur de la fin de partie.
+    #[serde(default)]
+    pub hyu: HyuRules,
+}
+
+/// Reglages de Hyu (sim/hyu.rs).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct HyuRules {
+    pub enemy: String,
+    /// Il est la entre ces deux instants (s de partie).
+    pub at: f32,
+    pub leave: f32,
+    /// Vie, en ennemis ordinaires du stage.
+    pub hp: f32,
+}
+
+/// Reglages de la caverne du Mad Batter (sim/cave.rs).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct CaveRules {
+    /// Entree ouverte entre ces deux instants (s de partie).
+    pub open: f32,
+    pub close: f32,
+    /// Bonus possibles (un au hasard, pour le reste de la partie).
+    pub gifts: Vec<(Stat, f32)>,
+    /// Entree ignoree : l'ennemi qui en sort, sa vie (en ennemis ordinaires du stage), les coeurs qu'il lache,
+    /// son explosion (rayon, degats) et la chance qu'il laisse une etoile (sinon filet, fleche de glace ou marteau).
+    pub enemy: String,
+    pub hp: f32,
+    pub hearts: u32,
+    pub blast: (f32, f32),
+    pub star: f32,
 }
 
 fn one_f() -> f32 {
@@ -790,7 +826,7 @@ pub struct ThiefRules {
     pub every: (f32, f32),
     /// Temps avant qu'il ne reparte s'il n'est pas vaincu (s).
     pub life: f32,
-    /// Vie : multiplie la vie de enemies.ron (qui grandit deja avec le temps).
+    /// Vie, en ennemis ordinaires du stage.
     pub hp: f32,
     /// Il s'enfuit quand le joueur est plus pres que cette distance (pixels).
     pub flee: f32,
@@ -800,7 +836,7 @@ pub struct ThiefRules {
 
 impl Default for ThiefRules {
     fn default() -> Self {
-        ThiefRules { enemy: String::new(), first: 120.0, every: (150.0, 200.0), life: 45.0, hp: 1.0, flee: 110.0, steal: 0.3 }
+        ThiefRules { enemy: String::new(), first: 120.0, every: (150.0, 200.0), life: 45.0, hp: 3.0, flee: 110.0, steal: 0.3 }
     }
 }
 
@@ -808,6 +844,8 @@ impl Default for ThiefRules {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
 pub struct EncounterRules {
+    /// Le champion : toujours le meme (1.5.0).
+    pub enemy: String,
     /// Premiere rencontre (s de partie).
     pub first: f32,
     /// Delai entre deux rencontres (s, minimum et maximum), compte apres la fin de la precedente.
@@ -828,6 +866,7 @@ pub struct EncounterRules {
 impl Default for EncounterRules {
     fn default() -> Self {
         EncounterRules {
+            enemy: "force_gem_knight".into(),
             first: 75.0,
             every: (100.0, 150.0),
             life: 70.0,
@@ -864,6 +903,10 @@ pub enum DropDef {
     Medallion,
     /// Etoile : invincibilite et degats au contact.
     Star,
+    /// Marteau, deux fleches, bouclier (voir `PickupKind`).
+    Hammer,
+    Arrows,
+    Shield,
 }
 
 /// Tout le contenu charge, indexe pour la simulation.

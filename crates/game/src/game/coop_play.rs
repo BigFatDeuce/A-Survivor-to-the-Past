@@ -577,7 +577,10 @@ impl Game {
         if !p.alive {
             prm = prm.color(if p.gone { [0.4, 0.4, 0.45, 0.5] } else { [1.0, 0.6, 0.6, 0.9] });
         }
+        let rt = self.world.time;
+        crate::powers::draw(list, atlas, &self.vis, p, pos, rt, false);
         list.frame(f, pos, &prm);
+        crate::powers::draw(list, atlas, &self.vis, p, pos, rt, true);
         if let Some(sw) = p.swing {
             self.draw_swing(list, atlas, cv, &sw, pos - Vec2::new(0.0, 9.0), alpha);
         }

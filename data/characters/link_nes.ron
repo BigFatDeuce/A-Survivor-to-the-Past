@@ -10,7 +10,7 @@
     weapon: "bow",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Cooldown, -0.1), (Speed, 0.35), (Might, -0.1), (Area, -0.1)],
+    stats: [(Cooldown, -0.03), (Speed, 0.3), (MaxHp, 5.0), (Might, -0.1), (Area, -0.05)],
     order: 5,
     unlock: Some(Level(25)),
     // 0.6.5 : sprite du Randomizer (NES Link), couleurs de ses palettes : gen_zspr_chars.py

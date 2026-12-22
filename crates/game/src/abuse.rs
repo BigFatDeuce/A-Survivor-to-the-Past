@@ -90,7 +90,12 @@ fn dps_at(c: &Content, weapons: &[u16], stats: &[(Stat, f32)], top: u32) -> Vec<
 
 /// Degats par seconde sur une cible seule (comme un boss), a 26 px : a portee de toutes les armes.
 fn lone(c: &Content, k: u16, stats: &[(Stat, f32)]) -> f64 {
-    let mut w = ring(c, 1, &[k], stats, u32::MAX);
+    // deux graines : les tornades et les fees errent au hasard, une seule partie mesure surtout la chance
+    (1..=2).map(|seed| lone_run(c, seed, k, stats)).sum::<f64>() * 0.5
+}
+
+fn lone_run(c: &Content, seed: u64, k: u16, stats: &[(Stat, f32)]) -> f64 {
+    let mut w = ring(c, seed, &[k], stats, u32::MAX);
     while w.horde.len() > 1 {
         let last = w.horde.len() - 1;
         w.horde.remove(last);
@@ -245,8 +250,8 @@ fn abuse_invest() {
     let c = content();
     let shop = full_shop();
     // six objets d'attaque au maximum, puis le meilleur cumul d'un personnage et de reliques
-    let items = [(Stat::Might, 0.5), (Stat::Cooldown, -0.3), (Stat::Area, 0.5), (Stat::Amount, 2.0), (Stat::Duration, 0.5), (Stat::Speed, 0.5)];
-    let more = [(Stat::Might, 0.3), (Stat::Cooldown, -0.3), (Stat::Area, 0.3), (Stat::Amount, 1.0), (Stat::Duration, 0.3), (Stat::Speed, 0.3), (Stat::Luck, 1.0)];
+    let items = [(Stat::Might, 0.5), (Stat::Cooldown, -0.18), (Stat::Area, 0.5), (Stat::Amount, 2.0), (Stat::Duration, 0.5), (Stat::Speed, 0.5)];
+    let more = [(Stat::Might, 0.3), (Stat::Cooldown, -0.15), (Stat::Area, 0.3), (Stat::Amount, 1.0), (Stat::Duration, 0.3), (Stat::Speed, 0.3), (Stat::Luck, 1.0)];
     let sets = [vec![], shop.clone(), [&shop[..], &items].concat(), [&shop[..], &items, &more].concat()];
     let ids: Vec<u16> = (0..c.weapons.len() as u16).collect();
     let rows = par(&ids, |&k| sets.iter().map(|s| (dps(&c, &[k], s)[0], lone(&c, k, s))).collect::<Vec<_>>());
@@ -530,6 +535,15 @@ fn known_abuses_stay_fixed() {
         held += w.horde.held(i) as u32;
     }
     assert!(held < 900, "fige {held} pas sur 1200");
+    // orbites et sauts : jamais permanents, une pause d'une demi-seconde quel que soit l'investissement
+    let boost = sim::upgrades::WeaponBoost { cooldown: 0.4, ..Default::default() };
+    for (def, id) in c.weapons.iter().zip(&c.weapon_ids).filter(|(d, _)| matches!(d.kind, WeaponKind::Orbit | WeaponKind::Jump)) {
+        for (cd, dur) in [(1.0, 1.0), (0.8, 1.5), (0.2, 3.0)] {
+            let st = sim::upgrades::Stats { cooldown: cd, duration: dur, ..Default::default() };
+            let s = sim::upgrades::resolve(def, def.max_level(), &st, &boost);
+            assert!(s.cooldown >= s.duration + sim::upgrades::MIN_PAUSE - 1e-4, "{id} : {:.2} s pour un effet de {:.2} s", s.cooldown, s.duration);
+        }
+    }
 }
 
 /// 1.5.0 : aucun bonus n'affaiblit une arme (cible seule, la mesure rapide ; la foule : `abuse_matrix`).

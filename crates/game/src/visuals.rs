@@ -138,7 +138,7 @@ pub struct Vis {
     pub flame_fade: AnimId,
     pub ice_shatter: AnimId,
     /// Objets rares du decor : filet, fee, medaillon.
-    pub specials: [AnimId; 4],
+    pub specials: [AnimId; 7],
     /// Cocotte qui suit le joueur : marche, vol (quand elle rattrape son retard).
     pub cucco: [AnimId; 2],
     /// Animation de casse de chaque element du decor (meme ordre que `MapDef::props`).
@@ -146,6 +146,8 @@ pub struct Vis {
     pub bomb_red: Option<AnimId>,
     /// 1.4.1 : image d'un boss separe (`SplitDef`), par ennemi : anim « split » de son sprite.
     pub split: Vec<Option<AnimId>>,
+    /// 1.5.0 : coup porte pendant la charge (bas, cote, haut), si le sprite en a un.
+    pub strike: Vec<Option<[AnimId; 3]>>,
     /// Fleche d'indication (police d'A Link to the Past, pointe a droite).
     pub ui_arrow: AnimId,
     /// PNJ de passage (0.6.3) : diseuse, sorciere, coffres du jeu (ferme, ouvert), potions (rouge,
@@ -160,6 +162,15 @@ pub struct Vis {
     pub icon_heart: AnimId,
     pub icon_rupees: AnimId,
     pub hud_heart: [AnimId; 3],
+    /// Caverne du Mad Batter : entree, salle, Chain Chomp (assis, qui tournoie), maillon et eclat magique.
+    pub cave_hole: AnimId,
+    pub cave_room: AnimId,
+    pub chomp: [AnimId; 2],
+    pub hyu_spark: AnimId,
+    pub chain_link: AnimId,
+    pub fx_appear: AnimId,
+    /// Rubis de l'interface (vert : partie, rouge : boutique).
+    pub hud_rupee: [AnimId; 2],
     pub ground: Vec<Frame>,
     /// Decor de la carte (meme ordre que `MapDef::props`).
     pub props: Vec<AnimId>,
@@ -241,10 +252,12 @@ impl Vis {
             flame: atlas.get("fx_flame", "0"),
             flame_fade: atlas.get("fx_flame_fade", "0"),
             ice_shatter: atlas.get("fx_ice_shatter", "0"),
-            specials: [atlas.get("pickup_net", "0"), atlas.get("fairy", "0"), atlas.get("pickup_ice_arrow", "0"), atlas.get("pickup_star", "0")],
+            specials: [atlas.get("pickup_net", "0"), atlas.get("fairy", "0"), atlas.get("pickup_ice_arrow", "0"), atlas.get("pickup_star", "0"), atlas.get("pickup_hammer", "0"), atlas.get("pickup_arrows", "0"), atlas.get("pickup_shield", "0")],
+            hyu_spark: atlas.get("hyu", "spark"),
             cucco: [atlas.get("fx_cucco", "0"), atlas.get("fx_cucco_fly", "0")],
             prop_break: map.props.iter().map(|p| (!p.break_fx.is_empty()).then(|| atlas.get(&p.break_fx, "0"))).collect(),
             bomb_red: atlas.find("bobomb", "red"),
+            strike: content.enemies.iter().map(|e| Some([atlas.find(&e.sprite, "strike_down")?, atlas.find(&e.sprite, "strike_side")?, atlas.find(&e.sprite, "strike_up")?])).collect(),
             split: content.enemies.iter().map(|e| atlas.find(&e.sprite, "split")).collect(),
             ui_arrow: atlas.get("ui_arrow", "0"),
             npc_fortune: atlas.get("npc_fortune", "0"),
@@ -256,6 +269,12 @@ impl Vis {
             icon_heart: atlas.get("icon_heart", "0"),
             icon_rupees: atlas.get("icon_rupees", "0"),
             hud_heart: [atlas.get("hud_heart", "full"), atlas.get("hud_heart", "half"), atlas.get("hud_heart", "empty")],
+            cave_hole: atlas.get("cave_hole", "0"),
+            cave_room: atlas.get("cave_room", "0"),
+            chomp: [atlas.get("chain_chomp", "walk_down"), atlas.get("chain_chomp", "spin")],
+            chain_link: atlas.get("chain_link", "0"),
+            fx_appear: atlas.get("fx_appear", "0"),
+            hud_rupee: [atlas.get("hud_rupee", "green"), atlas.get("hud_rupee", "red")],
             ground: atlas.tiles(&map.ground).to_vec(),
             props: map.props.iter().map(|p| atlas.get(&p.sprite, "0")).collect(),
             white: atlas.white,

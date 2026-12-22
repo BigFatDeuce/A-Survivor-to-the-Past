@@ -1,0 +1,250 @@
+//! Effets des objets ramasses de cinq secondes, autour du heros : deux fleches (projectiles et vitesse d'attaque doubles) et
+//! bouclier (aucun degat). Regles : `World::POWER_TIME`, `World::collect`, `World::hurt_player`.
+use crate::visuals::Vis;
+use engine::assets::Atlas;
+use engine::draw::{with_alpha, Color, Params};
+use engine::gfx::{Blend, DrawList, Space};
+use engine::Vec2;
+use sim::world::{Player, World};
+use std::f32::consts::TAU;
+
+pub const ARROWS: Color = [1.0, 0.85, 0.35, 1.0];
+pub const SHIELD: Color = [0.5, 0.82, 1.0, 1.0];
+/// Rayon de la bulle du bouclier.
+const DOME: f32 = 17.0;
+
+/// `front` : ce qui passe devant le heros (sinon derriere lui). `feet` : ses pieds.
+pub fn draw(list: &mut DrawList, atlas: &Atlas, vis: &Vis, p: &Player, feet: Vec2, rt: f32, front: bool) {
+    let mut row = 0.0;
+    for (left, col, icon) in [(p.rapid, ARROWS, vis.specials[5]), (p.guard, SHIELD, vis.specials[6])] {
+        if left <= 0.0 || !p.alive {
+            continue;
+        }
+        let shield = col == SHIELD;
+        // apparait d'un coup en grandissant, clignote avant de finir
+        let born = ((World::POWER_TIME - left) / 0.2).min(1.0);
+        let a = if left < 1.2 && (left * 8.0).fract() < 0.4 { 0.35 } else { 1.0 };
+        let mid = feet - Vec2::new(0.0, 9.0);
+        list.set(Space::World, Blend::Add);
+        if shield && front {
+            let r = DOME * (1.6 - 0.6 * born) + (rt * 5.0).sin() * 0.7;
+            let n = r.ceil() as i32;
+            for dy in -n..n {
+                let y = dy as f32 + 0.5;
+                let hw = (r * r - y * y).max(0.0).sqrt().round();
+                if hw > 0.0 {
+                    // plus clair en haut, comme une bulle de verre
+                    let v = 0.1 + 0.12 * (0.5 - y / r * 0.5);
+                    list.rect(&vis.white, Vec2::new((mid.x - hw).round(), (mid.y + y).round()), Vec2::new(hw * 2.0, 1.0), with_alpha(col, v * a));
+                }
+            }
+            for s in 0..40 {
+                let ang = s as f32 / 40.0 * TAU;
+                // un reflet fait le tour
+                let shine = (ang - rt * 3.0).cos().max(0.0).powi(6);
+                list.rect(&vis.white, (mid + Vec2::from_angle(ang) * r).round() - Vec2::ONE, Vec2::splat(2.0), with_alpha(col, (0.35 + 0.65 * shine) * a));
+            }
+        }
+        if !shield && !front {
+            // traits de vitesse qui montent
+            for s in 0..8 {
+                let u = (rt * 2.2 + s as f32 * 0.37).fract();
+                let x = ((s as f32 * 2.4).sin() * 11.0).round();
+                list.rect(&vis.white, (feet + Vec2::new(x, 2.0 - 30.0 * u)).round(), Vec2::new(1.0, 7.0), with_alpha(col, (1.0 - u) * 0.8 * a));
+            }
+        }
+        // deux petits objets tournent autour de lui : derriere, puis devant
+        list.set(Space::World, Blend::Alpha);
+        let f = atlas.frame(icon, 0.0);
+        for s in 0..2 {
+            let ang = rt * if shield { 2.6 } else { -5.0 } + s as f32 * TAU * 0.5;
+            if (ang.sin() > 0.0) == front {
+                let r = if shield { DOME + 3.0 } else { 15.0 } * born;
+                list.frame(f, (mid + Vec2::new(ang.cos() * r, ang.sin() * r * 0.4 + 7.0)).round(), &Params::default().color([1.0, 1.0, 1.0, a]));
+            }
+        }
+        if front {
+            // temps restant, au-dessus de la tete
+            let at = (feet - Vec2::new(9.0, 34.0 + row * 5.0)).round();
+            list.rect(&vis.white, at - Vec2::ONE, Vec2::new(20.0, 4.0), [0.0, 0.0, 0.0, 0.7]);
+            list.rect(&vis.white, at, Vec2::new((18.0 * left / World::POWER_TIME).ceil(), 2.0), col);
+            row += 1.0;
+        }
+    }
+}
+
+/// Duree du coup de maillet.
+pub const HAMMER_TIME: f32 = 0.55;
+
+/// Maillet geant ramasse : il bascule du haut, s'ecrase au sol en `at`, rebondit un peu et s'efface. `side` : cote du heros.
+pub fn draw_hammer(list: &mut DrawList, atlas: &Atlas, vis: &Vis, (at, side, t): (Vec2, f32, f32)) {
+    let fall = (t / 0.1).min(1.0);
+    let bounce = if t > 0.1 { ((t - 0.1) * 26.0).sin().abs() * (1.0 - (t - 0.1) / 0.3).max(0.0) } else { 0.0 };
+    let a = 1.0 - ((t - 0.35) / (HAMMER_TIME - 0.35)).clamp(0.0, 1.0);
+    let squash = (1.0 - ((t - 0.1) / 0.12).abs()).max(0.0) * 0.25;
+    let rot = side * (2.0 - 1.9 * (1.0 - fall * fall) - 0.3 * bounce);
+    let hand = at - Vec2::new(side * 46.0, 21.0);
+    list.set(Space::World, Blend::Alpha);
+    let prm = Params { rot, ..Params::default().scale(Vec2::new(4.0 * (1.0 + squash), 4.0 * (1.0 - squash))).color([1.0, 1.0, 1.0, a]).flash([1.0, 1.0, 1.0], (1.0 - t / 0.15).max(0.0) * 0.7) };
+    list.frame(atlas.frame(vis.specials[4], 0.0), hand, &prm);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::pickups::PickupKind;
+    use sim::{Event, PlayerInput, DT};
+    use std::path::Path;
+
+    fn world(seed: u64) -> World {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut w = World::new(crate::content::load_content(&root), "link", "hyrule_field", seed);
+        w.encounter_t = f32::INFINITY;
+        w.thief_t = f32::INFINITY;
+        w
+    }
+
+    fn give(w: &mut World, kind: PickupKind) {
+        w.pickups.spawn(kind, 0, w.player.pos, Vec2::ZERO, 0.0);
+        for _ in 0..60 {
+            if !w.pickups.kind.contains(&kind) {
+                return;
+            }
+            w.tick(&PlayerInput::default());
+        }
+        panic!("{kind:?} pas ramasse");
+    }
+
+    /// Hyu : a 8:30, quatre fois la vie d'un ennemi ordinaire, un objet quand il approche, une etoile s'il est vaincu, sinon
+    /// il part a 9:00 ; une seule fois, seul ou a plusieurs.
+    #[test]
+    fn hyu_visits_every_run() {
+        let mut gifts = std::collections::BTreeSet::new();
+        for seed in 0..20 {
+            let mut w = world(seed);
+            w.player.god = true;
+            w.weapons.clear();
+            let r = w.content.rules.hyu.clone();
+            w.skip_to(r.at - 0.1);
+            let kill = seed % 2 == 0;
+            let (mut gave, mut left, mut down, mut visits) = (0, 0, 0, 0);
+            while w.time < r.leave + 5.0 {
+                w.tick(&PlayerInput::default());
+                for e in std::mem::take(&mut w.events) {
+                    match e {
+                        Event::HyuSpawned { .. } => {
+                            visits += 1;
+                            let i = w.horde.uid.iter().position(|&u| u == w.hyu.unwrap().uid).unwrap();
+                            let hps: Vec<f32> = w.map.waves.iter().filter_map(|v| w.content.enemy_index(&v.enemy)).map(|k| w.content.enemies[k as usize].hp).collect();
+                            let want = 4.0 * hps.iter().sum::<f32>() / hps.len() as f32 * w.map.power * (1.0 + w.time / 60.0 * w.content.rules.hp_growth);
+                            assert!((w.horde.max_hp[i] / want - 1.0).abs() < 0.05, "vie {} pour {want}", w.horde.max_hp[i]);
+                        }
+                        Event::HyuGift { pos } => {
+                            gave += 1;
+                            assert!((pos - w.player.pos).length() < w.view_half.x + 1.0);
+                            gifts.insert(*w.pickups.kind.last().unwrap() as u8);
+                            // le souffle d'une Bob-omb l'epargne
+                            w.screen_clear(pos);
+                            assert!(w.hyu_pos().is_some());
+                            if kill {
+                                let i = w.horde.uid.iter().position(|&u| u == w.hyu.unwrap().uid).unwrap();
+                                w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
+                                assert_eq!(w.pickups.kind.last(), Some(&PickupKind::Star));
+                                down += 1;
+                            }
+                        }
+                        Event::HyuLeft { .. } => left += 1,
+                        _ => {}
+                    }
+                }
+            }
+            assert_eq!((visits, gave, left, down), (1, 1, !kill as u32, kill as u32), "graine {seed}");
+            assert!(w.hyu.is_none());
+        }
+        assert_eq!(gifts.len(), 3, "les trois objets sortent : {gifts:?}");
+    }
+
+    /// Marteau : moitie de la vie et deux secondes d'etourdissement, pour les ennemis ordinaires a l'ecran seulement.
+    #[test]
+    fn hammer_halves_common_enemies() {
+        let mut w = world(3);
+        w.spawning = false;
+        w.weapons.clear();
+        w.player.god = true;
+        let at = |w: &mut World, id: &str, x: f32| {
+            let k = w.content.enemy_index(id).unwrap();
+            let i = w.spawn_enemy(k, Vec2::new(x, 60.0));
+            (w.horde.uid[i], w.horde.max_hp[i])
+        };
+        let near = at(&mut w, "soldier_green", 90.0);
+        let far = at(&mut w, "soldier_green", 700.0);
+        let safe = [at(&mut w, "ganon", -120.0), at(&mut w, "bobomb", -60.0), at(&mut w, "hyu", 150.0), at(&mut w, "chain_chomp", 40.0)];
+        let elite = at(&mut w, "hyrulean_knight_green", 120.0);
+        let e = w.horde.uid.iter().position(|&u| u == elite.0).unwrap();
+        w.horde.elite[e] = true;
+        give(&mut w, PickupKind::Hammer);
+        let get = |w: &World, uid: u32| (0..w.horde.len()).find(|&i| w.horde.uid[i] == uid).map(|i| (w.horde.hp[i], w.horde.stun[i])).unwrap();
+        let (hp, stun) = get(&w, near.0);
+        assert!((hp - near.1 * 0.5).abs() < 0.01 && stun > 1.9, "{hp} {stun}");
+        for u in safe.iter().chain([&far, &elite]) {
+            assert_eq!(get(&w, u.0), (u.1, 0.0));
+        }
+    }
+
+    /// Deux fleches : deux fois plus de projectiles, deux fois plus vite, cinq secondes, puis tout redevient comme avant.
+    #[test]
+    fn arrows_double_the_attack() {
+        for id in ["bow", "boomerang", "byrna", "roc_feather", "sword", "lantern"] {
+            let mut w = world(4);
+            w.spawning = false;
+            w.player.god = true;
+            w.weapons.clear();
+            let k = w.content.weapon_index(id).unwrap_or_else(|| panic!("{id}"));
+            w.add_weapon(k);
+            let before = w.weapons[0].stats;
+            give(&mut w, PickupKind::Arrows);
+            let s = w.weapons[0].stats;
+            let def = &w.content.weapons[k as usize];
+            use sim::defs::WeaponKind as K;
+            if matches!(def.kind, K::Orbit | K::Jump) {
+                // jamais permanents : la recharge en trop devient de la puissance
+                assert!(s.cooldown >= s.duration + sim::upgrades::MIN_PAUSE - 1e-4 && (s.damage > before.damage || (s.cooldown - before.cooldown * 0.5).abs() < 1e-4), "{id}");
+            } else {
+                assert!((s.cooldown - before.cooldown * 0.5).abs() < 1e-4, "{id}");
+            }
+            let more = def.share(sim::defs::Stat::Amount) > 0.0;
+            assert_eq!(s.amount, before.amount * if more { 2 } else { 1 }, "{id}");
+            for _ in 0..(World::POWER_TIME / DT) as u32 + 2 {
+                w.tick(&PlayerInput::default());
+            }
+            let a = w.weapons[0].stats;
+            assert_eq!((a.cooldown, a.amount, a.damage), (before.cooldown, before.amount, before.damage), "{id}");
+        }
+    }
+
+    /// Bouclier : aucun degat pendant cinq secondes, les coups rebondissent ; ensuite on est de nouveau blesse.
+    #[test]
+    fn shield_blocks_everything() {
+        let mut w = world(5);
+        w.spawning = false;
+        w.weapons.clear();
+        give(&mut w, PickupKind::Shield);
+        let k = w.content.enemy_index("soldier_green").unwrap();
+        let hp = w.player.hp;
+        let (mut blocked, mut held) = (0, 0.0);
+        while w.player.guard > 0.0 {
+            if w.horde.len() < 6 {
+                w.spawn_enemy(k, w.player.pos + Vec2::new(12.0, 0.0));
+            }
+            w.tick(&PlayerInput::default());
+            blocked += w.events.drain(..).filter(|e| matches!(e, Event::Blocked { .. })).count();
+            held += DT;
+        }
+        assert!((4.8..5.1).contains(&held), "{held}");
+        assert!(blocked >= 3 && w.player.hp == hp, "{blocked} coups arretes");
+        for _ in 0..300 {
+            w.tick(&PlayerInput::default());
+        }
+        assert!(w.player.hp < hp);
+    }
+}

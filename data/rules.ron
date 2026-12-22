@@ -40,7 +40,7 @@
     // decor cassable : butin (objet, poids) ; la Chance rend le « rien » plus rare.
     // 1.1.5 : total 100, chaque poids est le pourcentage par objet casse (Chance normale)
     prop_drops: [
-        (Nothing, 55.4),
+        (Nothing, 51.8),
         (RupeeGreen, 25.0),
         (RupeeBlue, 6.0),
         (RupeeRed, 1.5),
@@ -49,6 +49,9 @@
         (Fairy, 1.1),
         (Medallion, 1.2),
         (Star, 1.0),
+        (Hammer, 1.2),
+        (Arrows, 1.2),
+        (Shield, 1.2),
     ],
     // Chance : +10 % de chance = +3 points de critique
     luck_crit: 0.3,
@@ -59,5 +62,11 @@
     final_boss_speed: 1.2,
     // 0.6 : voleur de rubis (Boo depuis la 0.6.4), 2 a 3 fois par partie ; vaincu, tous les rubis au sol viennent au joueur.
     // Il repart au bout de `life` secondes ; pas pendant un boss (il attend la fin).
-    thief: (enemy: "boo", first: 110.0, every: (150.0, 190.0), life: 45.0, hp: 1.0, flee: 130.0, steal: 0.3),
+    thief: (enemy: "boo", first: 110.0, every: (150.0, 190.0), life: 45.0, hp: 3.0, flee: 130.0, steal: 0.3),
+    // 1.5.0 : caverne du Mad Batter (benediction de la Grande Fee) : ouverte de 3:30 a 4:00. Dedans, un bonus pour le reste
+    // de la partie ; ignoree, un Chain Chomp en sort (vie : 6 ennemis ordinaires, deux Bob-ombs) : coeurs, explosion, un objet
+    cave: (open: 210.0, close: 240.0, gifts: [(Growth, 0.05), (Cooldown, -0.025), (Might, 0.025), (Area, 0.1)],
+           enemy: "chain_chomp", hp: 6.0, hearts: 5, blast: (110.0, 250.0), star: 0.03),
+    // 1.5.0 : Hyu, a chaque partie : de 8:30 a 9:00 ; vie de 4 ennemis ordinaires. Approche, il laisse un objet ; vaincu, une etoile
+    hyu: (enemy: "hyu", at: 510.0, leave: 540.0, hp: 4.0),
 )

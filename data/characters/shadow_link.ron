@@ -10,7 +10,7 @@
     weapon: "sword",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.1), (Cooldown, -0.05), (Luck, -0.25), (Growth, -0.2)],
+    stats: [(Might, 0.1), (Cooldown, -0.04), (Luck, -0.2), (Growth, -0.2)],
     order: 12,
     unlock: Some(Slain("ganon")),
     // 0.6.5 : sprite du Randomizer (Dark Link), couleurs de ses palettes : gen_zspr_chars.py

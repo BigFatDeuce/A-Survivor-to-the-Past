@@ -20,6 +20,8 @@ pub struct Stats {
     pub regen: f32,
     pub luck: f32,
     pub growth: f32,
+    /// Deux fleches ramassees : projectiles et vitesse d'attaque doubles.
+    pub rapid: bool,
 }
 
 impl Default for Stats {
@@ -39,6 +41,7 @@ impl Default for Stats {
             regen: 0.0,
             luck: 1.0,
             growth: 1.0,
+            rapid: false,
         }
     }
 }
@@ -154,7 +157,9 @@ pub struct ChestReward {
 pub const IDLE_SHARE: f32 = 0.5;
 pub const IDLE_AMOUNT: f32 = 0.15;
 /// Recharge la plus courte (part de celle de l'arme), tous bonus du joueur compris.
-pub const MIN_COOLDOWN: f32 = 0.35;
+pub const MIN_COOLDOWN: f32 = 0.55;
+/// 1.5.0 : pause minimale entre deux lancers (s) des armes qui protegent ou entourent le joueur (orbites, saut).
+pub const MIN_PAUSE: f32 = 0.5;
 
 /// Projectiles que l'arme gagne vraiment avec la quantite du joueur.
 fn extra_shots(def: &WeaponDef, st: &Stats) -> u32 {
@@ -202,21 +207,28 @@ pub fn resolve(def: &WeaponDef, level: u32, st: &Stats, boost: &WeaponBoost) -> 
     // orbite : le bonus grossit les objets (`update_orbits`) et les eloigne un peu ; tout en distance, un ennemi
     // colle au joueur passait dessous
     w.area *= aream * if def.kind == WeaponKind::Orbit { st.area.sqrt().sqrt() } else { st.area };
-    w.speed *= spm * st.speed;
+    // tornade : la moitie du bonus seulement en deplacement, sinon elle s'eloigne de sa cible plus vite qu'elle ne la touche
+    w.speed *= spm * if def.kind == WeaponKind::Tornado { st.speed.sqrt() } else { st.speed };
     w.duration *= durm * (1.0 + (st.duration - 1.0) * def.share(Stat::Duration));
     boost.apply(&mut w);
-    // Plume : jamais plus de la moitie du temps en l'air (intouchable) ; la recharge en trop fait frapper plus fort
-    if def.kind == WeaponKind::Jump && w.cooldown < w.duration * 2.0 {
-        w.damage *= w.duration * 2.0 / w.cooldown.max(0.05);
-        w.cooldown = w.duration * 2.0;
+    if st.rapid {
+        w.cooldown *= 0.5;
+        if def.share(Stat::Amount) > 0.0 {
+            w.amount *= 2;
+        }
     }
-    // 1.5.0 : orbite permanente (duree au-dela de la recharge) : le surplus la fait tourner et toucher plus vite
-    if def.kind == WeaponKind::Orbit {
-        // puissance 3/4 : recharge, duree, vitesse et quantite se multipliaient toutes
-        let root = (w.duration / w.cooldown.max(0.05)).max(1.0).sqrt();
-        let spare = root * root.sqrt();
-        w.speed *= spare;
-        w.hit_interval /= spare;
+    // 1.5.0 : ni saut ni orbite permanents : la recharge laisse toujours `MIN_PAUSE` apres la fin de l'effet, et le saut
+    // (intouchable) jamais plus de la moitie du temps ; la recharge en trop fait frapper plus fort
+    let floor = match def.kind {
+        WeaponKind::Jump => (w.duration * 2.0).max(w.duration + MIN_PAUSE),
+        WeaponKind::Orbit => w.duration + MIN_PAUSE,
+        _ => 0.0,
+    };
+    if w.cooldown < floor {
+        let spare = floor / w.cooldown.max(0.05);
+        // orbite : puissance 3/4 (recharge, duree, vitesse et quantite se multipliaient toutes)
+        w.damage *= if def.kind == WeaponKind::Orbit { spare.sqrt() * spare.sqrt().sqrt() } else { spare };
+        w.cooldown = floor;
     }
     w.knockback *= kbm;
     w
@@ -246,6 +258,7 @@ impl World {
     pub fn recompute_stats(&mut self) {
         let mut st = Stats::default();
         st.might += self.content.rules.damage_bonus;
+        st.rapid = self.player.rapid > 0.0;
         for &(s, v) in &self.char_stats {
             st.add(s, v);
         }

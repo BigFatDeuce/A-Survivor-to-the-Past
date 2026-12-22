@@ -129,6 +129,7 @@
         "grass_destroyed":   (max_voices: 3, min_interval: 0.05, volume: 0.34, pitch_jitter: 0.1),
         "break":             (max_voices: 3, min_interval: 0.05, volume: 0.34, pitch_jitter: 0.1),
         "bombable_wall":     (max_voices: 1, min_interval: 0.5, volume: 0.6, pitch_jitter: 0.0),
+        "fall":              (max_voices: 1, min_interval: 0.3, volume: 0.5, pitch_jitter: 0.0),
         "quake_2":           (max_voices: 1, min_interval: 0.3, volume: 0.55, pitch_jitter: 0.0),
         "bug_net":           (max_voices: 1, min_interval: 0.2, volume: 0.45, pitch_jitter: 0.0),
         "life_refill":       (max_voices: 1, min_interval: 0.3, volume: 0.45, pitch_jitter: 0.0),
@@ -298,5 +299,21 @@
         // voleur de rubis (Boo) : arrivee, rubis rendus
         "thief_spawn":   ["wallet_1"],
         "thief_loot":    ["secret"],
+        // 1.5.0 : caverne du Mad Batter
+        "cave_open":     ["secret"],
+        "cave_chomp":    ["quake_2"],
+        "cave_fall":     ["fall"],
+        "cave_scare":    ["throw"],
+        "cave_light":    ["magic_powder_1"],
+        "cave_gift":     ["item_get_4"],
+        "cave_rise":     ["whirpool"],
+        "cave_land":     ["hammer_pound"],
+        // 1.5.0 : Hyu, deux fleches et bouclier ramasses, coup arrete par le bouclier
+        "hyu_spawn":     ["item_get_1"],
+        "hyu_gift":      ["throw"],
+        "hyu_down":      ["secret"],
+        "arrows_pickup": ["spin_attack"],
+        "shield_pickup": ["crystal"],
+        "blocked":       ["tink"],
     },
 )

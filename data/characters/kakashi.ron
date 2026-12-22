@@ -11,7 +11,7 @@
     weapon: "hookshot",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Cooldown, -0.1), (Duration, 0.15), (Might, -0.15)],
+    stats: [(Cooldown, -0.04), (Duration, 0.4), (Might, -0.15)],
     order: 29,
     group: "screen",
     unlock: Some(Shop(4000)),

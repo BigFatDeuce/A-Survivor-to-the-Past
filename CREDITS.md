@@ -16,15 +16,16 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Enemies - Hinox, Eyegore, Zazak, Lynel & Goriya | Enemies, mid-bosses | Barack Obama |
 | Enemies - Hylian Knights | Enemies | Barack Obama (with ZSNES, vSNES) |
 | Enemies - Minor Light World Enemies | Enemies | Barack Obama (with ZSNES, vSNES) |
-| Enemies - Minor Dark World Enemies | Enemies | Barack Obama (with ZSNES, vSNES, Recolor) |
+| Enemies - Minor Dark World Enemies | Enemies, Chain Chomp, Hyu | Barack Obama (with ZSNES, vSNES, Recolor) |
 | Enemies - Pengator, Gibdo, Zora & Stalfos Knight | Enemies, Stalfos Knight mid-boss | Barack Obama (with ZSNES, vSNES) |
 | Non-Playable Characters - Other Light World NPCs | Fortune Teller (pieces put together), her chest game, the Witch | Barack Obama (with ZSNES, vSNES) |
 | Enemies - Object Enemies & Traps | Enemies, Medusa statue, Ice Palace block (Frozen Lake) | Barack Obama (with ZSNES, vSNES, Recolor) |
 | Enemies - Pikit, Buzz Blob, Cukeman & Golden Bee | Enemies, Pikit avatar | Barack Obama (with ZSNES, vSNES) |
-| Non-Playable Characters - Light World Animals, King Zora & Mad Batter | Flute bird (Link removed), Cucco, magic appearing effect of the run start | Barack Obama |
+| Non-Playable Characters - Light World Animals, King Zora & Mad Batter | Flute bird (Link removed), Cucco, magic appearing effect of the run start, Mad Batter icon | Barack Obama |
 | Non-Playable Characters - Princess Zelda, Maidens & Fairies | Great Fairy of the offering scene, fairy sparkles of the run start | Barack Obama (with ZSNES, vSNES) |
 | Non-Playable Characters - Dark World NPCs | Weapon merchant of the run start | Barack Obama (with ZSNES, vSNES) |
 | Caves - Waterfall of Wishing / Storytelling Insect's Cave | Fountain room of the offering scene (sprites cut by `research/tools/gen_offering.py`) | not stated |
+| Caves - Mad Batter's Cave | Room of the Mad Batter's cave event | not stated |
 | Miscellaneous - Status Screen (JPN / USA) | Flute icon | Deathbringer |
 | Enemies - Stalfos | Enemies | Barack Obama (with ZSNES, vSNES) |
 | Enemies - Taros & Moblin | Enemies | not stated |
@@ -46,7 +47,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | The Minish Cap (GBA) - Bob-omb | Bob-omb | Robbydude |
 | Four Swords (GBA) - Princess Zelda | Zelda | Deathbringer |
 | Four Swords Adventures (GameCube) - Link (Green, Red, Blue, Purple), Shadow Link (itemless) | Four Swords Link and its colors, Shadow Link | Vaati |
-| Four Swords Adventures (GameCube) - Enemies (GBA Palette) | Archer arrows, Stalfos Knight bones, Flail Knight iron balls | Vaati and Someone |
+| Four Swords Adventures (GameCube) - Enemies (GBA Palette) | Archer arrows, Stalfos Knight bones, Flail Knight iron balls, Hyrulean Knights, Force Gem Knight (`research/tools/gen_knights_v150.py`) | Vaati and Someone |
 | Oracle of Ages (Game Boy Color) - Link | Oracle of Ages Link | Mister Mike |
 
 ## Other games: rips
@@ -95,7 +96,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Naruto walk sheets | Naruto, Sasuke and his black outfit, Kakashi, Gaara, Rock Lee, Might Guy, Zabuza, Jiraiya, Konohamaru | not stated (sheets supplied by the game's author, scaled to the anime heights by `research/tools/gen_naruto.py`) |
 | Adolf, Joseph, Emperor (frames) | Adolf, Joseph, Emperor | pixel-art frames supplied by the game's author, outlines softened (Emperor recolored to Hirohito's dress uniform) and scaled down by `research/tools/gen_leaders.py` |
 | Clair Obscur: Expedition 33 party (pixel art sheets) | Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie (reduced to the game's size) | the game's author |
-| Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone, Bomb Bag, Flame Rod, Blizzard Rod, Megaton Hammer, Ice Arrow (freeze pickup), Crystal Ball and Emerald relics (1.3.3); slingshot seed; Powder Keg (barrel ripped by A.J. Nitro) | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
+| Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone, Bomb Bag, Flame Rod, Blizzard Rod, Megaton Hammer, Ice Arrow (freeze pickup), Crystal Ball and Emerald relics (1.3.3), Stopwatch relic and hammer, net, twin arrows and shield pickups (1.5.0); slingshot seed; Powder Keg (barrel ripped by A.J. Nitro) | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
 | Super Smash Bros. portraits | Player portraits (1.3.3; each reduced and reframed by `research/tools/gen_avatars.py`). The characters belong to their owners (Nintendo, SEGA, Capcom, Konami, Square Enix, Bandai Namco, SNK, Microsoft and others) | OMEGA |
 
 ## Project files

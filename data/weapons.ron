@@ -19,12 +19,14 @@
 // 1.1.0 : degats et recharges calibres par `balance_arena` (crates/game/src/balance.rs) : ennemis vaincus,
 // degats encaisses et boss abattus au debut, au milieu et a la fin. Les armes de base se valent, les fusions
 // aussi (environ deux fois une arme de base), la Master Sword vaut deux fusions. Report : apply_weapon_mult.py.
+// 1.5.0 : toutes les recharges +5 % (epee et ses fusions +10 %) ; orbites et sauts : toujours une pause d'une demi-seconde
+// au moins entre deux lancers (`MIN_PAUSE`, sim/upgrades.rs).
 // 1.1.0 : tous les degats +12 % (degats de base, bonus des niveaux, flammes, brulures) apres les baisses du calibrage.
 {
     "sword": (
         kind: Swing, icon: "icon_sword", sfx: "swing",
         // l'epee seule ne doit pas suffire. Portee courte, 3 cibles par coup.
-        base: (damage: 18.0, cooldown: 0.65, area: 24.0, duration: 0.16, pierce: 3,
+        base: (damage: 19.0, cooldown: 0.72, area: 24.0, duration: 0.16, pierce: 3,
                knockback: 100.0, crit_chance: 0.08, crit_mult: 1.75),
         // range = distance de declenchement auto : a peine plus que la lame (area + corps ennemi)
         arc: 120.0, range: 32.0,
@@ -40,7 +42,7 @@
     // Epee de combat (epee + receptacle) : l'ancienne Master Sword.
     "combat_sword": (
         kind: Swing, icon: "icon_combat_sword", sfx: "swing_master", evolved: true, boss: 1.5,
-        base: (damage: 48.0, cooldown: 0.95, amount: 2, area: 30.0, duration: 0.15, pierce: 10,
+        base: (damage: 51.0, cooldown: 1.04, amount: 2, area: 30.0, duration: 0.15, pierce: 10,
                knockback: 140.0, crit_chance: 0.13, crit_mult: 2.0),
         arc: 140.0, range: 38.0,
         beam: Some((sprite: "beam_master", damage: 0.3, speed: 250.0, life: 0.6)),
@@ -50,7 +52,7 @@
     // degats encaisses, boss), avec le faisceau a pleine puissance, la portee et les critiques.
     "master_sword": (
         kind: Swing, icon: "icon_master_sword", sfx: "swing_master", evolved: true, unlock: Some("ganon"),
-        base: (damage: 58.0, cooldown: 0.80, amount: 2, area: 34.0, duration: 0.15, pierce: 12,
+        base: (damage: 58.0, cooldown: 0.88, amount: 2, area: 34.0, duration: 0.15, pierce: 12,
                knockback: 170.0, crit_chance: 0.2, crit_mult: 2.25),
         arc: 150.0, range: 44.0,
         beam: Some((sprite: "beam_master", damage: 0.5, speed: 300.0, life: 0.75)),
@@ -59,7 +61,7 @@
         // parry : les fleches et les graines detruisent les tirs ennemis qu'elles croisent. fan (1.5.0) : toute la
         // volee vers l'ennemi le plus proche ; arc = ouverture. L'arc est plus large que le lance-pierre et transperce.
         kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow", fan: true, parry: true, boss: 0.85,
-        base: (damage: 18.0, cooldown: 1.25, amount: 1, area: 7.0, speed: 260.0, duration: 1.2,
+        base: (damage: 18.0, cooldown: 1.31, amount: 1, area: 7.0, speed: 260.0, duration: 1.2,
                pierce: 1, knockback: 40.0, hit_interval: 0.5),
         arc: 36.0, range: 190.0,
         levels: [
@@ -71,7 +73,7 @@
     ),
     "silver_bow": (
         kind: Projectile, icon: "icon_silver_bow", sprite: "proj_arrow", sfx: "bow", fan: true, evolved: true, parry: true,
-        base: (damage: 39.0, cooldown: 1.43, amount: 4, area: 5.0, speed: 340.0, duration: 1.4,
+        base: (damage: 39.0, cooldown: 1.50, amount: 4, area: 5.0, speed: 340.0, duration: 1.4,
                pierce: 10, knockback: 80.0, crit_chance: 0.2, crit_mult: 2.0, hit_interval: 0.4),
         arc: 40.0, range: 220.0,
     ),
@@ -80,7 +82,7 @@
         kind: Boomerang, icon: "icon_boomerang", sprite: "proj_boomerang", sfx: "boomerang", forward: true, scale: 1.5,
         // lance devant : touche plus large (suit le dessin a 1,5x), aller plus long, eventail de 50 degres
         // et degats +25 % pour compenser les lancers perdus quand le joueur fuit (mesure : balance_boomerang)
-        base: (damage: 18.0, cooldown: 1.85, amount: 1, area: 9.0, speed: 200.0, duration: 0.6,
+        base: (damage: 18.0, cooldown: 1.94, amount: 1, area: 9.0, speed: 200.0, duration: 0.6,
                pierce: 0, knockback: 70.0, hit_interval: 0.35),
         spin: 22.0, range: 150.0, arc: 50.0,
         status: Some(Stun(time: 0.4)),
@@ -94,14 +96,14 @@
     "magic_boomerang": (
         kind: Boomerang, icon: "icon_magic_boomerang", sprite: "proj_magic_boomerang", sfx: "boomerang", evolved: true, boss: 1.2,
         forward: true, scale: 1.5,
-        base: (damage: 25.0, cooldown: 1.55, amount: 3, area: 12.0, speed: 260.0, duration: 0.8,
+        base: (damage: 25.0, cooldown: 1.63, amount: 3, area: 12.0, speed: 260.0, duration: 0.8,
                pierce: 0, knockback: 100.0, hit_interval: 0.3),
         spin: 28.0, range: 180.0, arc: 50.0,
         status: Some(Stun(time: 1.0)),
     ),
     "fire_rod": (
         kind: Projectile, icon: "icon_fire_rod", sprite: "proj_fireball", sfx: "fire_rod",
-        base: (damage: 20.0, cooldown: 1.86, amount: 1, area: 6.0, speed: 170.0, duration: 0.9,
+        base: (damage: 20.0, cooldown: 1.95, amount: 1, area: 6.0, speed: 170.0, duration: 0.9,
                pierce: 1, knockback: 30.0),
         arc: 14.0, range: 160.0,
         status: Some(Burn(dps: 10.0, time: 2.0)),
@@ -115,21 +117,21 @@
     ),
     "bombos": (
         kind: Pillars, icon: "icon_flame_rod", sprite: "fx_flame", sfx: "bombos", evolved: true, boss: 3.0,
-        base: (damage: 34.0, cooldown: 3.00, amount: 5, area: 20.0, knockback: 60.0),
+        base: (damage: 34.0, cooldown: 3.15, amount: 5, area: 20.0, knockback: 60.0),
         range: 220.0,
         status: Some(Burn(dps: 9.5, time: 2.5)),
         zone: Some((radius: 16.0, time: 1.2, dps: 13.0)),
     ),
     "ice_rod": (
         kind: Projectile, icon: "icon_ice_rod", sprite: "proj_ice", sfx: "ice_rod", boss: 0.5,
-        base: (damage: 17.0, cooldown: 1.7, amount: 1, area: 6.0, speed: 200.0, duration: 1.0,
+        base: (damage: 17.0, cooldown: 1.78, amount: 1, area: 6.0, speed: 200.0, duration: 1.0,
                pierce: 2, knockback: 20.0),
         arc: 12.0, range: 170.0, spin: 9.0,
         status: Some(Freeze(time: 1.2)),
         levels: [
             [Pierce(1), Amount(1)],
             [Damage(9.0)],
-            [Pierce(1), Speed(0.2), Amount(1), Cooldown(-0.15)],
+            [Pierce(1), Speed(0.2), Amount(1), Cooldown(-0.08)],
         ],
         evolution: Some((passive: "half_magic", into: "ether")),
     ),
@@ -137,14 +139,14 @@
         kind: Projectile, icon: "icon_blizzard_rod", sprite: "proj_ice", sfx: "ice_rod", burst: true, evolved: true, boss: 0.8,
         // 1.5.0 : chaque eclat explose en glace sur sa cible et gele ses voisins ; area = rayon de l'explosion. Le gel
         // vaut des degats : les deux baguettes de glace sont celles qui blessent le moins, surtout les boss
-        base: (damage: 30.0, cooldown: 2.4, amount: 3, area: 44.0, speed: 220.0, duration: 1.0,
+        base: (damage: 30.0, cooldown: 2.52, amount: 3, area: 44.0, speed: 220.0, duration: 1.0,
                pierce: 1, knockback: 0.0),
         arc: 5.0, range: 190.0, spin: 9.0,
         status: Some(Freeze(time: 1.8)),
     ),
     "hammer": (
         kind: Slam, icon: "icon_hammer", sfx: "hammer",
-        base: (damage: 26.0, cooldown: 2.4, area: 44.0, knockback: 260.0, crit_chance: 0.1, crit_mult: 2.0),
+        base: (damage: 26.0, cooldown: 2.52, area: 44.0, knockback: 260.0, crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Stun(time: 0.8)),
         levels: [
             [Area(0.15), Damage(9.0)],
@@ -155,12 +157,12 @@
     ),
     "quake": (
         kind: Slam, icon: "icon_titan_mallet", sfx: "quake", evolved: true, boss: 2.7,
-        base: (damage: 44.0, cooldown: 3.68, area: 105.0, knockback: 380.0, crit_chance: 0.1, crit_mult: 2.0),
+        base: (damage: 44.0, cooldown: 3.86, area: 105.0, knockback: 380.0, crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Stun(time: 2.0)),
     ),
     "bombs": (
         kind: Lob, icon: "icon_bomb", sprite: "proj_bomb", sfx: "bomb", boss: 2.6,
-        base: (damage: 14.0, cooldown: 4.35, amount: 1, area: 30.0, duration: 0.5, knockback: 220.0),
+        base: (damage: 14.0, cooldown: 4.57, amount: 1, area: 30.0, duration: 0.5, knockback: 220.0),
         range: 150.0,
         levels: [
             [Amount(1), Damage(5.0)],
@@ -173,7 +175,7 @@
     ),
     "super_bomb": (
         kind: Lob, icon: "icon_super_bomb", sprite: "proj_bomb_red", sfx: "bomb", evolved: true, boss: 1.8,
-        base: (damage: 39.0, cooldown: 2.76, amount: 3, area: 56.0, duration: 0.45, knockback: 340.0,
+        base: (damage: 39.0, cooldown: 2.90, amount: 3, area: 56.0, duration: 0.45, knockback: 340.0,
                crit_chance: 0.1, crit_mult: 2.0),
         range: 170.0,
     ),
@@ -181,13 +183,13 @@
     // la foule, un peu moins sur les boss (recalibre en 1.5.0, balance_arena)
     "powder_keg": (
         kind: Lob, icon: "icon_powder_keg", sprite: "proj_powder_keg", sfx: "bomb", evolved: true, unlock: Some("arrghus"), boss: 2.4,
-        base: (damage: 90.0, cooldown: 3.54, amount: 1, area: 70.0, duration: 0.6, knockback: 450.0,
+        base: (damage: 90.0, cooldown: 3.72, amount: 1, area: 70.0, duration: 0.6, knockback: 450.0,
                crit_chance: 0.1, crit_mult: 2.0),
         range: 170.0,
     ),
     "byrna": (
         kind: Orbit, icon: "icon_byrna", sprite: "fx_byrna", sfx: "byrna",
-        base: (damage: 20.0, cooldown: 4.22, amount: 2, area: 26.0, speed: 4.0, duration: 2.5,
+        base: (damage: 24.0, cooldown: 4.43, amount: 2, area: 26.0, speed: 4.0, duration: 2.0,
                knockback: 50.0, hit_interval: 0.5),
         levels: [
             [Amount(1), Duration(0.3)],
@@ -198,13 +200,13 @@
     ),
     "fairy_ring": (
         kind: Orbit, icon: "icon_fairy", sprite: "fairy", sfx: "fairy", evolved: true,
-        base: (damage: 34.0, cooldown: 3.44, amount: 5, area: 34.0, speed: 3.2, duration: 3.5,
+        base: (damage: 39.0, cooldown: 3.61, amount: 5, area: 34.0, speed: 3.2, duration: 2.8,
                knockback: 80.0, hit_interval: 0.4),
     ),
     // 0.4 : grappin, poudre magique, canne de Somaria, abeilles
     "hookshot": (
         kind: Boomerang, icon: "icon_hookshot", sprite: "proj_hookshot", sfx: "hookshot", chain: true,
-        base: (damage: 13.0, cooldown: 2.31, amount: 1, area: 6.0, speed: 340.0, duration: 0.3,
+        base: (damage: 13.0, cooldown: 2.43, amount: 1, area: 6.0, speed: 340.0, duration: 0.3,
                pierce: 0, knockback: 30.0, hit_interval: 0.3, crit_chance: 0.05),
         range: 140.0,
         status: Some(Stun(time: 0.8)),
@@ -217,7 +219,7 @@
     ),
     "longshot": (
         kind: Boomerang, icon: "icon_longshot", sprite: "proj_hookshot", sfx: "hookshot", chain: true, evolved: true,
-        base: (damage: 26.0, cooldown: 1.60, amount: 3, area: 8.0, speed: 430.0, duration: 0.42,
+        base: (damage: 26.0, cooldown: 1.68, amount: 3, area: 8.0, speed: 430.0, duration: 0.42,
                pierce: 0, knockback: 70.0, hit_interval: 0.25, crit_chance: 0.12, crit_mult: 2.0),
         range: 190.0,
         status: Some(Stun(time: 1.4)),
@@ -225,7 +227,7 @@
     "magic_powder": (
         kind: Aura, icon: "icon_magic_powder", sprite: "fx_powder",
         // cooldown = rythme des touches ; pas de son (le nuage est permanent)
-        base: (damage: 12.0, cooldown: 0.53, area: 30.0, knockback: 12.0, hit_interval: 0.45),
+        base: (damage: 12.0, cooldown: 0.56, area: 30.0, knockback: 12.0, hit_interval: 0.45),
         weight: 0.9,
         levels: [
             [Area(0.15), Damage(1.5)],
@@ -236,14 +238,14 @@
     ),
     "witch_powder": (
         kind: Aura, icon: "icon_witch_powder", sprite: "fx_powder", evolved: true, boss: 1.1,
-        base: (damage: 21.0, cooldown: 0.50, area: 48.0, knockback: 30.0, hit_interval: 0.3,
+        base: (damage: 21.0, cooldown: 0.53, area: 48.0, knockback: 30.0, hit_interval: 0.3,
                crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Burn(dps: 5.5, time: 1.5)),
     ),
     "cane_of_somaria": (
         kind: Somaria, icon: "icon_somaria", sprite: "proj_somaria_block", sfx: "somaria", boss: 1.9,
         // duration = temps avant l'eclatement ; rays = rayons (beam : part des degats, vitesse, vie)
-        base: (damage: 8.0, cooldown: 4.49, amount: 1, area: 9.0, duration: 0.9, knockback: 60.0,
+        base: (damage: 8.0, cooldown: 4.71, amount: 1, area: 9.0, duration: 0.9, knockback: 60.0,
                hit_interval: 0.5),
         range: 150.0, rays: 4,
         beam: Some((sprite: "fx_somaria_ray", damage: 0.8, speed: 190.0, life: 0.4)),
@@ -256,14 +258,14 @@
     ),
     "great_somaria": (
         kind: Somaria, icon: "icon_great_somaria", sprite: "proj_somaria_block", sfx: "somaria", evolved: true, boss: 1.5,
-        base: (damage: 16.0, cooldown: 3.07, amount: 3, area: 10.0, duration: 0.8, knockback: 90.0,
+        base: (damage: 16.0, cooldown: 3.22, amount: 3, area: 10.0, duration: 0.8, knockback: 90.0,
                hit_interval: 0.4, crit_chance: 0.1, crit_mult: 2.0),
         range: 170.0, rays: 8,
         beam: Some((sprite: "fx_somaria_ray", damage: 0.9, speed: 230.0, life: 0.8)),
     ),
     "bees": (
-        kind: Bees, icon: "icon_bee_bottle", sprite: "proj_bee", sfx: "bees",
-        base: (damage: 9.5, cooldown: 2.0, amount: 2, area: 5.0, speed: 120.0, duration: 3.0,
+        kind: Bees, icon: "icon_bee_bottle", sprite: "proj_bee", sfx: "bees", boss: 0.85,
+        base: (damage: 9.5, cooldown: 2.10, amount: 2, area: 5.0, speed: 120.0, duration: 3.0,
                pierce: 3, knockback: 10.0, hit_interval: 0.4),
         range: 160.0,
         levels: [
@@ -274,8 +276,8 @@
         evolution: Some((passive: "bug_net", into: "golden_bees")),
     ),
     "golden_bees": (
-        kind: Bees, icon: "icon_golden_bee", sprite: "proj_golden_bee", sfx: "bees", evolved: true,
-        base: (damage: 18.0, cooldown: 1.97, amount: 6, area: 6.0, speed: 155.0, duration: 4.0,
+        kind: Bees, icon: "icon_golden_bee", sprite: "proj_golden_bee", sfx: "bees", evolved: true, boss: 0.85,
+        base: (damage: 18.0, cooldown: 2.07, amount: 6, area: 6.0, speed: 155.0, duration: 4.0,
                pierce: 7, knockback: 20.0, hit_interval: 0.35, crit_chance: 0.15, crit_mult: 2.0),
         range: 190.0,
     ),
@@ -285,7 +287,7 @@
         unlock: Some("hinox"),
         kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, parry: true, boss: 0.8,
         // 1.5.0 : volee serree, chaque graine eclate a l'impact (burst) ; area = rayon de l'eclat
-        base: (damage: 10.5, cooldown: 1.4, amount: 3, area: 25.0, speed: 230.0, duration: 0.7,
+        base: (damage: 10.5, cooldown: 1.47, amount: 3, area: 25.0, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
         arc: 16.0, range: 150.0, spin: 12.0,
         levels: [
@@ -297,7 +299,7 @@
     ),
     "hyper_slingshot": (
         kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, evolved: true, parry: true,
-        base: (damage: 28.0, cooldown: 1.30, amount: 7, area: 35.0, speed: 280.0, duration: 0.8,
+        base: (damage: 28.0, cooldown: 1.37, amount: 7, area: 35.0, speed: 280.0, duration: 0.8,
                pierce: 1, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
         arc: 20.0, range: 170.0, spin: 14.0,
     ),
@@ -306,7 +308,7 @@
         kind: Jump, icon: "icon_roc_feather", sfx: "roc_feather",
         // duration = duree du saut (invincible) ; range = distance d'un ennemi qui declenche le saut ;
         // area = rayon de l'onde de choc a l'atterrissage
-        base: (damage: 37.0, cooldown: 2.8, area: 48.0, duration: 0.45, knockback: 220.0),
+        base: (damage: 37.0, cooldown: 2.94, area: 48.0, duration: 0.45, knockback: 220.0),
         range: 70.0,
         status: Some(Stun(time: 0.6)),
         levels: [
@@ -318,7 +320,7 @@
     ),
     "roc_cape": (
         kind: Jump, icon: "icon_roc_cape", sfx: "roc_feather", evolved: true, boss: 1.1,
-        base: (damage: 49.0, cooldown: 2.19, area: 82.0, duration: 0.55, knockback: 320.0,
+        base: (damage: 49.0, cooldown: 2.30, area: 82.0, duration: 0.55, knockback: 320.0,
                crit_chance: 0.1, crit_mult: 2.0),
         range: 90.0,
         status: Some(Stun(time: 1.2)),
@@ -327,7 +329,7 @@
         unlock: Some("helmasaur_king"),
         kind: Aura, icon: "icon_lantern", sprite: "fx_flame", tint: Some((1.0, 0.65, 0.3)),
         // halo de feu autour du joueur ; cooldown = rythme des touches
-        base: (damage: 13.0, cooldown: 0.61, area: 26.0, knockback: 0.0, hit_interval: 0.6),
+        base: (damage: 13.0, cooldown: 0.64, area: 26.0, knockback: 0.0, hit_interval: 0.6),
         status: Some(Burn(dps: 9.0, time: 1.5)),
         levels: [
             [Area(0.15), Damage(2.0)],
@@ -338,7 +340,7 @@
     ),
     "blue_lantern": (
         kind: Aura, icon: "icon_blue_lantern", sprite: "fx_flame_blue", tint: Some((0.45, 0.7, 1.0)), evolved: true, boss: 1.4,
-        base: (damage: 20.0, cooldown: 0.60, area: 46.0, knockback: 0.0, hit_interval: 0.55,
+        base: (damage: 20.0, cooldown: 0.63, area: 46.0, knockback: 0.0, hit_interval: 0.55,
                crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Burn(dps: 13.0, time: 2.0)),
     ),
@@ -346,7 +348,7 @@
         unlock: Some("arrghus"),
         kind: Aura, icon: "icon_gust_jar", sprite: "fx_dust", tint: Some((0.85, 0.95, 1.0)),
         // souffle autour du joueur : peu de degats, repousse fort
-        base: (damage: 7.5, cooldown: 0.44, area: 34.0, knockback: 120.0, hit_interval: 0.4),
+        base: (damage: 7.5, cooldown: 0.46, area: 34.0, knockback: 120.0, hit_interval: 0.4),
         levels: [
             [Knockback(0.2), Area(0.15)],
             [Damage(2.0)],
@@ -356,14 +358,14 @@
     ),
     "vaati_jar": (
         kind: Aura, icon: "icon_vaati_jar", sprite: "fx_dust", tint: Some((0.8, 0.6, 1.0)), evolved: true, boss: 1.1,
-        base: (damage: 15.0, cooldown: 0.38, area: 56.0, knockback: 200.0, hit_interval: 0.3),
+        base: (damage: 15.0, cooldown: 0.40, area: 56.0, knockback: 200.0, hit_interval: 0.3),
         status: Some(Stun(time: 0.3)),
     ),
     "ocarina": (
         unlock: Some("moldorm"),
         kind: Tornado, icon: "icon_ocarina", sprite: "fx_dust", sfx: "ocarina", boss: 2.1,
         // tornades lentes qui errent et traversent tout ; area = rayon, duration = vie
-        base: (damage: 4.0, cooldown: 5.22, amount: 1, area: 14.0, speed: 45.0, duration: 4.0,
+        base: (damage: 4.0, cooldown: 5.48, amount: 1, area: 14.0, speed: 45.0, duration: 4.0,
                pierce: 0, knockback: 60.0, hit_interval: 0.5),
         range: 200.0,
         levels: [
@@ -376,7 +378,7 @@
     "ocarina_of_time": (
         kind: Tornado, icon: "icon_ocarina_of_time", sprite: "fx_dust", sfx: "ocarina", evolved: true, boss: 1.2,
         tint: Some((0.7, 0.85, 1.0)),
-        base: (damage: 12.0, cooldown: 3.41, amount: 4, area: 20.0, speed: 55.0, duration: 5.0,
+        base: (damage: 12.0, cooldown: 3.58, amount: 4, area: 20.0, speed: 55.0, duration: 5.0,
                pierce: 0, knockback: 90.0, hit_interval: 0.4, crit_chance: 0.1, crit_mult: 2.0),
         range: 220.0,
     ),
@@ -384,7 +386,7 @@
         unlock: Some("agahnim"),
         kind: Slam, icon: "icon_din_fire", sfx: "din_fire", boss: 1.1,
         // explosion de feu autour du joueur (meme declenchement que le marteau)
-        base: (damage: 20.0, cooldown: 4.19, area: 60.0, knockback: 120.0),
+        base: (damage: 20.0, cooldown: 4.40, area: 60.0, knockback: 120.0),
         status: Some(Burn(dps: 6.5, time: 2.0)),
         levels: [
             [Area(0.2), Damage(8.0)],
@@ -395,7 +397,7 @@
     ),
     "din_wrath": (
         kind: Slam, icon: "icon_din_wrath", sfx: "din_fire", evolved: true, boss: 2.2,
-        base: (damage: 43.0, cooldown: 3.80, area: 102.0, knockback: 200.0, crit_chance: 0.1, crit_mult: 2.0),
+        base: (damage: 43.0, cooldown: 3.99, area: 102.0, knockback: 200.0, crit_chance: 0.1, crit_mult: 2.0),
         status: Some(Burn(dps: 9.0, time: 3.0)),
         zone: Some((radius: 14.0, time: 1.5, dps: 7.0)),
     ),
@@ -405,7 +407,7 @@
     // et une petite fee d'un coeur au plus toutes les 25 s, si le joueur est blesse (sim/arsenal.rs).
     "flute": (
         kind: Flyby, icon: "icon_flute", sprite: "fx_flute_bird", sfx: "flute", boss: 4.4,
-        base: (damage: 6.5, cooldown: 4.36, amount: 1, area: 10.0, speed: 260.0,
+        base: (damage: 6.5, cooldown: 4.58, amount: 1, area: 10.0, speed: 260.0,
                pierce: 0, knockback: 70.0, hit_interval: 0.5),
         range: 200.0,
         levels: [
@@ -418,7 +420,7 @@
     "great_flight": (
         kind: Flyby, icon: "icon_great_flight", sprite: "fx_flute_bird", sfx: "flute", evolved: true, fan: true, boss: 3.5,
         tint: Some((1.0, 0.92, 0.7)),
-        base: (damage: 31.0, cooldown: 3.35, amount: 3, area: 12.0, speed: 300.0,
+        base: (damage: 31.0, cooldown: 3.52, amount: 3, area: 12.0, speed: 300.0,
                pierce: 0, knockback: 90.0, hit_interval: 0.5, crit_chance: 0.1, crit_mult: 2.0),
         arc: 14.0, range: 220.0,
     ),

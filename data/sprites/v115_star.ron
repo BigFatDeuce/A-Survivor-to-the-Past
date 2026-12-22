@@ -9,13 +9,6 @@
             },
         ),
         (
-            // filet a papillons du decor, bout du manche ferme (research/tools/gen_pickups_v115.py)
-            source: "Derived - pickup_net.png",
-            sprites: {
-                "pickup_net": { "0": (frames: [(0, 0, 13, 17)], pivot: (0, -1), align: Bottom) },
-            },
-        ),
-        (
             // gel des ennemis : fleche de glace d'Ocarina of Time (research/tools/gen_pickups_v115.py)
             source: "Derived - pickup_ice_arrow.png",
             sprites: {

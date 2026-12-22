@@ -18,6 +18,11 @@ pub struct Difficulty {
     /// 1.4.1 : rythme d'attaque des boss (pauses entre deux attaques divisees ; annonces inchangees).
     #[serde(default = "one")]
     pub boss_tempo: f32,
+    /// 1.5.0 : experience gagnee, et apparitions en plus par minute de partie.
+    #[serde(default = "one")]
+    pub xp: f32,
+    #[serde(default)]
+    pub spawn_ramp: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -54,6 +59,8 @@ pub enum BlessingEffect {
     Heal(f32),
     /// La sorciere passe une fois par chaque partie et vend ses potions.
     Witch,
+    /// 1.5.0 : la caverne du Mad Batter s'ouvre une fois par partie.
+    Cave,
     /// Bonus de statistique pour toutes les parties.
     Stat(Stat, f32),
 }
@@ -107,6 +114,9 @@ pub struct Seal {
     pub spawn_rate: f32,
     #[serde(default = "one")]
     pub heal: f32,
+    /// 1.5.0 : experience (Sceau de la horde : plus d'ennemis, moins par ennemi).
+    #[serde(default = "one")]
+    pub xp: f32,
     /// Rubis en banque en plus (+0.25 = +25 %).
     pub bonus: f32,
     /// Score en plus (+0.5 = +50 %).
@@ -290,6 +300,7 @@ impl Meta {
                 BlessingEffect::Xp(x) => m.xp += x,
                 BlessingEffect::Heal(h) => m.heal += h,
                 BlessingEffect::Witch => m.witch = true,
+                BlessingEffect::Cave => m.cave = true,
                 BlessingEffect::Stat(s, v) => m.stats.push((s, v)),
             }
         }
@@ -304,6 +315,8 @@ impl Meta {
             m.enemy_damage *= d.enemy_damage;
             m.spawn_rate *= d.spawn_rate;
             m.boss_tempo *= d.boss_tempo;
+            m.xp_rate *= d.xp;
+            m.spawn_ramp = d.spawn_ramp;
         }
         for s in &self.seals {
             if !profile.seals.contains(&s.id) {
@@ -314,6 +327,7 @@ impl Meta {
             m.enemy_speed *= s.enemy_speed;
             m.spawn_rate *= s.spawn_rate;
             m.heal *= s.heal;
+            m.xp_rate *= s.xp;
             m.stats.extend(chance_draw(s, profile.chance_seed).into_iter().flatten());
         }
         m
@@ -531,6 +545,16 @@ pub fn perk_text(lang: &crate::lang::Lang, p: Perk, n: u32) -> String {
     format!("+{n} {}", lang.get(key))
 }
 
+/// Pourcentage signe, avec une decimale seulement si elle compte (« +10 % », « -2.5 % »).
+fn percent(v: f32) -> String {
+    let p = (v * 1000.0).round() / 10.0;
+    if (p - p.round()).abs() < 0.05 {
+        format!("{:+} %", p.round() as i32)
+    } else {
+        format!("{p:+.1} %")
+    }
+}
+
 /// Texte court d'un bonus de statistique (« +10 % Puissance »), noms `stat.<nom>`.
 pub fn stat_text(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
     let (key, val) = match s {
@@ -538,7 +562,7 @@ pub fn stat_text(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
         Stat::Armor => ("stat.armor", format!("+{v}")),
         Stat::Amount => ("stat.amount", format!("+{v}")),
         Stat::Regen => ("stat.regen", format!("+{v:.1}")),
-        Stat::Luck | Stat::Growth => (if s == Stat::Luck { "stat.luck" } else { "stat.growth" }, format!("{:+} %", (v * 100.0).round() as i32)),
+        Stat::Luck | Stat::Growth => (if s == Stat::Luck { "stat.luck" } else { "stat.growth" }, percent(v)),
         _ => {
             let k = match s {
                 Stat::Area => "stat.area",
@@ -550,7 +574,7 @@ pub fn stat_text(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
                 Stat::DashCooldown => "stat.dash_cd",
                 _ => "stat.might",
             };
-            (k, format!("{:+} %", (v * 100.0).round() as i32))
+            (k, percent(v))
         }
     };
     format!("{val} {}", lang.get(key))
@@ -734,9 +758,9 @@ mod tests {
         let m = meta.run_mods(&p);
         assert_eq!(m.revives, 1);
         // benedictions de bonus : degats, recharge, +1 projectile
-        p.blessings.extend(["power".into(), "haste".into(), "plenty".into()]);
+        p.blessings.extend(["power".into(), "batter".into(), "plenty".into()]);
         let b = meta.run_mods(&p);
-        for st in [(Stat::Might, 0.1), (Stat::Cooldown, -0.1), (Stat::Amount, 1.0)] {
+        for st in [(Stat::Might, 0.1), (Stat::Amount, 1.0)] {
             assert!(b.stats.contains(&st));
         }
         p.blessings.retain(|b| b == "fairy");

@@ -1,4 +1,4 @@
-//! Rencontres : de temps en temps, un champion errant (une elite renforcee) attend loin du joueur.
+//! Rencontres : de temps en temps, un champion errant (elite renforcee : `encounter.enemy`) attend loin du joueur.
 //! Une annonce et une fleche indiquent ou il se trouve ; il reste sur place jusqu'a ce que le joueur
 //! approche, puis se bat. Vaincu, il laisse une recompense a choisir (benediction, amelioration speciale
 //! d'une arme ou relique) ; ignore trop longtemps, il repart.
@@ -66,17 +66,10 @@ impl World {
         if self.encounter_t > 0.0 {
             return;
         }
-        // un champion parmi les elites du stage, sinon parmi les vagues
-        let pool: Vec<u16> = if self.map.elites.is_empty() {
-            self.map.waves.iter().filter_map(|w| self.content.enemy_index(&w.enemy)).collect()
-        } else {
-            self.map.elites.iter().filter_map(|w| self.content.enemy_index(&w.enemy)).collect()
-        };
-        if pool.is_empty() {
-            self.encounter_t = 1e9;
+        let Some(k) = self.content.enemy_index(&r.enemy) else {
+            self.encounter_t = f32::INFINITY;
             return;
-        }
-        let k = pool[(self.rng.f() * pool.len() as f32) as usize % pool.len()];
+        };
         let edge = self.view_half.length();
         let at = self.player.pos + self.rng.dir() * (edge + self.rng.range(r.dist.0, r.dist.1));
         let i = self.spawn_enemy(k, at);

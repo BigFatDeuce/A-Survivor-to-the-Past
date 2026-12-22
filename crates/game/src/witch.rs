@@ -19,7 +19,7 @@ pub struct Potion {
 /// Bonus possibles : statistique, fourchette (min, max) et couleur de la potion.
 const BONUS: [(Stat, f32, f32, usize); 11] = [
     (Stat::Might, 0.08, 0.25, 0),
-    (Stat::Cooldown, -0.05, -0.14, 0),
+    (Stat::Cooldown, -0.02, -0.05, 0),
     (Stat::Area, 0.08, 0.22, 0),
     (Stat::Duration, 0.10, 0.25, 0),
     (Stat::MaxHp, 10.0, 30.0, 1),

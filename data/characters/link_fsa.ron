@@ -10,7 +10,7 @@
     weapon: "sword",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Cooldown, -0.15), (Might, -0.2)],
+    stats: [(Cooldown, -0.03), (MaxHp, 10.0), (Might, -0.15)],
     order: 6,
     unlock: Some(Win("lost_woods")),
     // 0.6.5 : sprite du Randomizer (Four Swords Link), couleurs de ses palettes : gen_zspr_chars.py

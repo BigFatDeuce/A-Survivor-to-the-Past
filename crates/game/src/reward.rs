@@ -26,7 +26,7 @@ pub enum Reward {
 pub const BLESSINGS: [(Stat, f32); 11] = [
     (Stat::Might, 0.12),
     (Stat::Area, 0.12),
-    (Stat::Cooldown, -0.08),
+    (Stat::Cooldown, -0.03),
     (Stat::MaxHp, 20.0),
     (Stat::MoveSpeed, 0.1),
     (Stat::Regen, 0.25),
@@ -48,7 +48,7 @@ fn roll_boost(world: &World, slot: usize, rng: &mut Rng) -> WeaponBoost {
         1 if def.share(Stat::Area) == 0.0 => WeaponBoost { damage: 0.3, ..Default::default() },
         0 => WeaponBoost { damage: 0.3, ..Default::default() },
         1 => WeaponBoost { area: 0.2, ..Default::default() },
-        2 => WeaponBoost { cooldown: 0.15, ..Default::default() },
+        2 => WeaponBoost { cooldown: 0.08, ..Default::default() },
         _ => WeaponBoost { amount: 1, ..Default::default() },
     }
 }
@@ -60,7 +60,7 @@ pub fn possible(world: &World, meta: &Meta, taken: &[String], r: Reward) -> bool
         Reward::Boost { slot, boost } => {
             let d = WeaponBoost::default;
             slot < world.weapons.len()
-                && [WeaponBoost { damage: 0.3, ..d() }, WeaponBoost { area: 0.2, ..d() }, WeaponBoost { cooldown: 0.15, ..d() }, WeaponBoost { amount: 1, ..d() }].contains(&boost)
+                && [WeaponBoost { damage: 0.3, ..d() }, WeaponBoost { area: 0.2, ..d() }, WeaponBoost { cooldown: 0.08, ..d() }, WeaponBoost { amount: 1, ..d() }].contains(&boost)
         }
         Reward::Relic(k) => meta.relics.get(k).is_some_and(|x| x.encounter && !taken.contains(&x.id)),
     }

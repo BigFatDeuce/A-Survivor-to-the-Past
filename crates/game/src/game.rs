@@ -33,8 +33,8 @@ use engine::gfx::{Aspect, Blend, DrawList, Space, VideoFilter};
 use engine::input::{Bindings, Device, KeyCode};
 use engine::Vec2;
 use sim::arsenal::ProjKind;
-use sim::defs::{Content, Pattern, WeaponKind};
-use sim::horde::{FACE_DOWN, ST_WINDUP};
+use sim::defs::{Behavior, Content, Pattern, WeaponKind};
+use sim::horde::{FACE_DOWN, FACE_LEFT, FACE_UP, ST_ACT, ST_WINDUP};
 use sim::pickups::PickupKind;
 use sim::rng::Rng;
 use sim::upgrades::{ChestReward, Offer};
@@ -483,6 +483,10 @@ pub struct Game {
     revive_fx: Option<(f32, bool, String)>,
     /// 1.3.1 : champion vaincu (position du cadavre, temps reel ecoule) : ralenti, lumiere, puis le menu
     reward_fx: Option<(Vec2, f32, u64)>,
+    /// Atterrissage apres la caverne du Mad Batter : secondes d'ecrasement restantes.
+    land_squash: f32,
+    /// Maillet geant : ou il frappe, de quel cote, depuis quand.
+    hammer_fx: Option<(Vec2, f32, f32)>,
     /// 1.3.1 : tirage du marchand propre a chaque partie (la graine de la partie solo ne change pas)
     merchant_salt: u64,
     /// 1.4.0 : potions de la sorciere tirees de la graine et du numero de sa visite (defi du jour : les memes
@@ -624,9 +628,13 @@ const DUST: [f32; 4] = [0.86, 0.8, 0.58, 1.0];
 const FIRE: [f32; 4] = [1.0, 0.6, 0.2, 1.0];
 const ICE: [f32; 4] = [0.7, 0.88, 1.0, 1.0];
 /// Couleur des champions errants (rencontres).
+/// Duree de l'ecrasement du heros quand il retombe (caverne du Mad Batter).
+const LAND_SQUASH: f32 = 0.3;
 const CHAMPION: [f32; 4] = [0.85, 0.5, 1.0, 1.0];
 /// Couleur du voleur de rubis (Boo).
 const THIEF: [f32; 4] = [0.47, 1.0, 0.63, 1.0];
+/// Or de la lanterne de Hyu.
+const HYU: [f32; 4] = [1.0, 0.8, 0.35, 1.0];
 
 impl Game {
     fn toast(&mut self, key: &str) {
@@ -706,6 +714,8 @@ impl GameTrait for Game {
         if self.reward_fx.is_some_and(|f| f.1 < 0.3 && f.1 + dt >= 0.3) {
             self.sfx_p(ctx, "reward_twinkle", 0.4, 1.0);
         }
+        self.land_squash = (self.land_squash - dt).max(0.0);
+        self.hammer_fx = self.hammer_fx.map(|(p, s, t)| (p, s, t + dt)).filter(|h| h.2 < crate::powers::HAMMER_TIME);
         if let Some(fx) = &mut self.reward_fx {
             fx.1 += dt;
             if fx.1 >= REWARD_FX && self.world.ticks >= fx.2 {

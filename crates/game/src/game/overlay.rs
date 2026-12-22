@@ -128,7 +128,7 @@ impl Game {
                 Some((c, d)) => self.edge_arrow(ctx, list, over, c, d, CHAMPION, true),
                 None if !e.engaged => {
                     let s = format!("{}s", e.t.ceil() as i32);
-                    crate::hud::text(list, font, &s, ui + Vec2::new(0.0, 6.0), 1.0, with_alpha(CHAMPION, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
+                    crate::hud::text(list, font, &s, ui + Vec2::new(0.0, 11.0 * self.view_zoom - 3.0), 1.0, with_alpha(CHAMPION, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
                 }
                 None => {}
             }
@@ -142,7 +142,7 @@ impl Game {
                         0 => format!("{}s", th.t.ceil() as i32),
                         n => format!("{}s  -{n}", th.t.ceil() as i32),
                     };
-                    crate::hud::text(list, font, &s, ui + Vec2::new(0.0, 8.0), 1.0, with_alpha(THIEF, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
+                    crate::hud::text(list, font, &s, ui + Vec2::new(0.0, 11.0 * self.view_zoom - 3.0), 1.0, with_alpha(THIEF, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
                 }
             }
         }
@@ -152,6 +152,33 @@ impl Game {
                     if let Some((c, d)) = Self::edge_point(view, self.to_ui(h.pos[i], cam, view)) {
                         self.edge_arrow(ctx, list, over, c, d, rgb(255, 140, 90), true);
                     }
+                }
+            }
+        }
+        // caverne du Mad Batter (secondes avant sa fermeture), puis le Chain Chomp qui en est sorti
+        if let Some(c) = &self.world.cave {
+            let ui = self.to_ui(c.pos, cam, view);
+            match Self::edge_point(view, ui) {
+                Some((p, d)) => self.edge_arrow(ctx, list, over, p, d, crate::cave::BATTER, true),
+                None => {
+                    let s = format!("{}s", (self.world.content.rules.cave.close - self.world.time).ceil() as i32);
+                    let off = Vec2::new(0.0, 18.0 * self.view_zoom);
+                    crate::hud::text(list, font, &s, ui + off, 1.0, with_alpha(crate::cave::BATTER, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
+                }
+            }
+        }
+        if let Some((c, d)) = self.world.chomp_pos().and_then(|p| Self::edge_point(view, self.to_ui(p, cam, view))) {
+            self.edge_arrow(ctx, list, over, c, d, crate::cave::CHOMP, true);
+        }
+        // Hyu : fleche, puis secondes avant son depart
+        if let Some(p) = self.world.hyu_pos() {
+            let ui = self.to_ui(p, cam, view);
+            match Self::edge_point(view, ui) {
+                Some((c, d)) => self.edge_arrow(ctx, list, over, c, d, HYU, true),
+                None => {
+                    let s = format!("{}s", (self.world.content.rules.hyu.leave - self.world.time).ceil() as i32);
+                    let off = Vec2::new(0.0, 12.0 * self.view_zoom - 3.0);
+                    crate::hud::text(list, font, &s, ui + off, 1.0, with_alpha(HYU, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
                 }
             }
         }
@@ -684,6 +711,12 @@ impl Game {
         self.draw_stage_fx(ctx, alpha, list, cam_shaken);
         self.juice.draw_numbers(list, &ctx.atlas);
         self.draw_ally_tags(ctx, list, cam_shaken, alpha);
+        // caverne du Mad Batter : la salle couvre le stage, sous l'interface
+        let in_cave = self.world.in_cave();
+        if let (true, Some(c)) = (in_cave, &self.world.cave) {
+            let hero = self.to_ui(self.world.player.pos, cam_shaken, ctx.view);
+            crate::cave::draw(list, ctx, &self.vis, &self.lang, c, alpha, hero);
+        }
         let mult = self.coop_rules.map_or_else(|| self.meta.bank_mult(self.rules()), |r| r.bank);
         // quitte ou double : le compteur garde l'ancienne banque jusqu'au resultat (surprise)
         let shown = match self.state {
@@ -701,9 +734,11 @@ impl Game {
         }
         // fleches vers ce qui est hors champ : par-dessus l'interface, transparentes sur ses elements
         let over = Self::ui_rects(list, hud_from);
-        self.draw_chest_markers(ctx, list, cam_shaken, &over);
-        self.draw_portal_arrow(ctx, list, cam_shaken, &over);
-        self.draw_npc_markers(ctx, list, cam_shaken, &over);
+        if !in_cave {
+            self.draw_chest_markers(ctx, list, cam_shaken, &over);
+            self.draw_portal_arrow(ctx, list, cam_shaken, &over);
+            self.draw_npc_markers(ctx, list, cam_shaken, &over);
+        }
         self.draw_coop_overlay(ctx, list);
         self.draw_overlays(ctx, list);
         self.draw_choice_timer(ctx, list);

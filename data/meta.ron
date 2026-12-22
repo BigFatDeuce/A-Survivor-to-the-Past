@@ -6,11 +6,13 @@
     // difficultes : du plus facile au plus dur (la 2e est le reglage par defaut) ;
     // score : multiplicateur du score (1.0 : plus fort que celui des rubis, pour que le defi paie au classement)
     // boss_tempo (1.4.1) : rythme d'attaque des boss (marche entre deux attaques divisee, annonces inchangees)
+    // xp (1.5.0) : experience gagnee ; spawn_ramp : apparitions en plus chaque minute (0.02 = +2 %). Regles avec
+    // `soak_pace` : la montee en niveau reste proche de celle d'un profil neuf en Normal, quel que soit le defi
     difficulties: [
-        (id: "easy",   enemy_hp: 0.7, enemy_damage: 0.6, spawn_rate: 0.8,  rupees: 0.75, score: 0.6, boss_tempo: 0.9),
+        (id: "easy",   enemy_hp: 0.7, enemy_damage: 0.6, spawn_rate: 0.8,  rupees: 0.75, score: 0.6, boss_tempo: 0.9, xp: 1.2),
         (id: "normal", enemy_hp: 1.0, enemy_damage: 1.0, spawn_rate: 1.0,  rupees: 1.0,  score: 1.0),
-        (id: "hard",   enemy_hp: 1.4, enemy_damage: 1.4, spawn_rate: 1.2,  rupees: 1.35, score: 1.6, boss_tempo: 1.15),
-        (id: "hero",   enemy_hp: 2.0, enemy_damage: 2.0, spawn_rate: 1.4,  rupees: 1.8,  score: 2.5, boss_tempo: 1.3),
+        (id: "hard",   enemy_hp: 1.4, enemy_damage: 1.4, spawn_rate: 1.2,  rupees: 1.35, score: 1.6, boss_tempo: 1.15, xp: 0.75, spawn_ramp: 0.01),
+        (id: "hero",   enemy_hp: 2.0, enemy_damage: 2.0, spawn_rate: 1.4,  rupees: 1.8,  score: 2.5, boss_tempo: 1.3, xp: 0.6, spawn_ramp: 0.02),
     ],
     // Boutique de Kakariko : bonus permanents par niveau
     shop: [
@@ -18,7 +20,7 @@
         (id: "might",    icon: "icon_power_bracelet",  stat: Some(Might),        per_level: 0.05,  max: 5, cost: 200, growth: 1.6),
         (id: "armor",    icon: "icon_blue_mail",       stat: Some(Armor),        per_level: 1.0,   max: 3, cost: 300, growth: 1.8),
         (id: "speed",    icon: "icon_hover_boots",     stat: Some(MoveSpeed),    per_level: 0.04,  max: 3, cost: 200, growth: 1.6),
-        (id: "cooldown", icon: "icon_hourglass",       stat: Some(Cooldown),     per_level: -0.03, max: 3, cost: 300, growth: 1.7),
+        (id: "cooldown", icon: "icon_hourglass",       stat: Some(Cooldown),     per_level: -0.01, max: 3, cost: 200, growth: 1.7),
         (id: "area",     icon: "icon_magnifying_lens", stat: Some(Area),         per_level: 0.05,  max: 3, cost: 250, growth: 1.6),
         (id: "magnet",   icon: "icon_magnet",          stat: Some(Magnet),       per_level: 0.15,  max: 3, cost: 120, growth: 1.5),
         (id: "regen",    icon: "icon_lon_lon_milk",    stat: Some(Regen),        per_level: 0.1,   max: 3, cost: 300, growth: 1.8),
@@ -41,26 +43,29 @@
         (id: "healing", icon: "icon_secret_medicine", cost: 900,  effect: Heal(0.5)),
         // 1.0 : bonus permanents de la Grande Fee (puissance, recharge, +1 projectile)
         (id: "power",   icon: "icon_fairy_sword",  cost: 3000,  effect: Stat(Might, 0.1)),
-        (id: "haste",   icon: "icon_hourglass_medal", cost: 4000,  effect: Stat(Cooldown, -0.1)),
+        // 1.5.0 : remplace la benediction de celerite (recharge -10 %, trop forte) ; ses proprietaires la recoivent (profile.rs)
+        (id: "batter",  icon: "icon_mad_batter",   cost: 4000,  effect: Cave),
         (id: "plenty",  icon: "icon_gold_leaf",    cost: 15000, effect: Stat(Amount, 1.0)),
     ],
     // Reliques : la premiere victoire d'un stage donne la sienne ; `max_relics` equipees a la fois.
     // `encounter: true` : relique proposee par les champions errants (rencontres), gardee si la partie est gagnee.
     // 1.1.0 : cinq emplacements, dont une legendaire et deux rares au plus (meta.rs, TIER_MAX)
+    // 1.5.0 : recharge fortement reduite partout (cumulee, elle rendait toutes les armes trop rapides) ; de la
+    // puissance ou de l'experience la remplace sur les reliques rares et legendaires, qui gardent leur valeur
     max_relics: 5,
     relics: [
         // 0.7.1 : reliques a acheter dans la boutique (`cost`) : cinq bon marche en tete (par prix), puis le Flacon ;
         // environ 20 % des reliques, les autres se trouvent toujours dans les stages et les rencontres
         (id: "apple",          icon: "icon_apple",          cost: 50, stats: [(MaxHp, 15.0)]),
         (id: "fighter_shield", icon: "icon_fighter_shield", cost: 100, stats: [(Armor, 1.5)]),
-        (id: "magic_jar",      icon: "icon_magic_jar",      cost: 100, stats: [(Cooldown, -0.03)]),
+        (id: "magic_jar",      icon: "icon_stopwatch",      cost: 100, stats: [(Cooldown, -0.02)]),
         // 1.1.1 : chaque icone ne sert qu'a une seule chose (test trophies::tests::icons_are_unique)
         (id: "rupee_pouch",    icon: "icon_wallet",         cost: 150, stats: [(Magnet, 0.25)]),
         (id: "green_tunic",    icon: "icon_green_mail",     cost: 150, stats: [(Growth, 0.08)]),
         (id: "bottle",         icon: "icon_bottle",         cost: 400, stats: [(Regen, 0.3)]),
         (id: "pendant_courage", icon: "icon_pendant_courage", stage: "hyrule_field", stats: [(Amount, 1.0), (Might, 0.3)]),
         (id: "pendant_power",   icon: "icon_pendant_power",   stage: "lost_woods",   stats: [(MaxHp, 30.0)]),
-        (id: "pendant_wisdom",  icon: "icon_pendant_wisdom",  stage: "desert",       stats: [(Cooldown, -0.08)]),
+        (id: "pendant_wisdom",  icon: "icon_pendant_wisdom",  stage: "desert",       stats: [(Cooldown, -0.03), (Growth, 0.08)]),
         (id: "moon_pearl",      icon: "icon_pearl",           stage: "ice_lake",     stats: [(MoveSpeed, 0.12), (Armor, 1.5)]),
         (id: "crystal",         icon: "icon_crystal",         stage: "pyramid",      stats: [(Amount, 1.0), (Duration, 0.25), (Luck, 0.3)]),
         (id: "magic_mirror",    icon: "icon_magic_mirror",    stage: "death_mountain", stats: [(Area, 0.12), (Duration, 0.15)]),
@@ -84,11 +89,11 @@
         (id: "element_earth", icon: "icon_element_earth", encounter: true, stats: [(Armor, 1.5), (MaxHp, 25.0), (MoveSpeed, -0.05)]),
         (id: "element_water", icon: "icon_element_water", encounter: true, stats: [(Regen, 0.3), (Duration, 0.15)]),
         (id: "element_fire",  icon: "icon_element_fire",  encounter: true, stats: [(Amount, 1.0), (Might, 0.25), (Area, 0.2), (MaxHp, -10.0)]),
-        (id: "element_wind",  icon: "icon_element_wind",  encounter: true, stats: [(Amount, 1.0), (MoveSpeed, 0.15), (DashCooldown, -0.3), (Cooldown, -0.15)]),
+        (id: "element_wind",  icon: "icon_element_wind",  encounter: true, stats: [(Amount, 1.0), (MoveSpeed, 0.15), (DashCooldown, -0.3), (Might, 0.1), (Cooldown, -0.05)]),
         // 1.3.3 (choisies par le joueur) : Boule de cristal legendaire (magie : projectile, zone, recharge ; 3 effets, la ligne tient a 480 px),
         // meme valeur que Feu et Vent ; Joyau d'emeraude rare (attaque, ni armure ni vie), meme valeur que Terre et Eau
-        (id: "crystal_ball",  icon: "icon_crystal_ball",  encounter: true, stats: [(Amount, 1.0), (Area, 0.3), (Cooldown, -0.12)]),
-        (id: "emerald",       icon: "icon_emerald",       encounter: true, stats: [(Cooldown, -0.05), (Speed, 0.1)]),
+        (id: "crystal_ball",  icon: "icon_crystal_ball",  encounter: true, stats: [(Amount, 1.0), (Area, 0.3), (Might, 0.1), (Cooldown, -0.04)]),
+        (id: "emerald",       icon: "icon_emerald",       encounter: true, stats: [(Cooldown, -0.02), (Might, 0.04), (Speed, 0.1)]),
     ],
     // 0.6.3 : de quoi depenser les rubis une fois tout debloque, sans rendre les personnages plus forts.
     // Garde-robe : tenues achetees une fois (couleurs du personnage, voir `skins`).
@@ -151,16 +156,16 @@
     // Sceaux de Ganon : defis optionnels, chacun augmente les rubis mis en banque (bonus) et le score (score)
     seals: [
         (id: "seal_might",  icon: "icon_sage_spirit",     enemy_hp: 1.3,     bonus: 0.25, score: 0.5),
-        (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  bonus: 0.25, score: 0.5),
+        (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  xp: 0.7, bonus: 0.25, score: 0.5),
         (id: "seal_fury",   icon: "icon_sage_fire",       enemy_damage: 1.5, bonus: 0.25, score: 0.5),
         (id: "seal_haste",  icon: "icon_sage_water",      enemy_speed: 1.2,  bonus: 0.2,  score: 0.4),
         (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.25,        bonus: 0.3,  score: 0.6),
         // Sceau du hasard (1.1.1) : un avantage et un defaut tires au sort (stats du personnage), sans effet
         // sur le score ; nouveau tirage seulement apres une partie d'au moins 3 min jouee avec ce sceau.
         (id: "seal_chance", icon: "icon_sage_light", bonus: 0.1, score: 0.0,
-            good: [(Might, 0.15), (Cooldown, -0.12), (Area, 0.2), (Amount, 1.0), (MoveSpeed, 0.12), (MaxHp, 20.0),
+            good: [(Might, 0.15), (Cooldown, -0.05), (Area, 0.2), (Amount, 1.0), (MoveSpeed, 0.12), (MaxHp, 20.0),
                    (Armor, 1.0), (Luck, 0.25), (Growth, 0.2), (Magnet, 0.5), (Regen, 0.3), (Duration, 0.2)],
-            bad:  [(Might, -0.12), (Cooldown, 0.12), (Area, -0.15), (MoveSpeed, -0.1), (MaxHp, -20.0), (Armor, -1.0),
+            bad:  [(Might, -0.12), (Cooldown, 0.08), (Area, -0.15), (MoveSpeed, -0.1), (MaxHp, -20.0), (Armor, -1.0),
                    (Luck, -0.2), (Growth, -0.15), (Magnet, -0.3), (Speed, -0.2), (Duration, -0.2)]),
     ],
 )

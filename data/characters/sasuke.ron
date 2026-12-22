@@ -11,7 +11,7 @@
     weapon: "fire_rod",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Might, 0.1), (Cooldown, -0.05), (Luck, -0.25), (MaxHp, -10.0)],
+    stats: [(Might, 0.1), (Cooldown, -0.04), (Luck, -0.2), (MaxHp, -10.0)],
     order: 27,
     group: "screen",
     unlock: Some(Shop(3000)),

@@ -471,7 +471,6 @@ pub struct Hud {
     shown_rupees: f32,
     /// Rubis rouges deja gagnes pour la boutique si la partie s'arretait maintenant (fourni par le jeu).
     pub banked: u64,
-    pub rupee_pop: f32,
     pub heart_shake: f32,
     pub mode_banner: f32,
     pub banner: Option<Banner>,
@@ -496,12 +495,23 @@ pub struct Hud {
     pub paused: bool,
 }
 
+/// Bulle « ! » (PNJ de passage, Chain Chomp apeure) : contour sombre, fond blanc, point d'exclamation rouge, petite pointe.
+/// `top` : son milieu, `k` : taille d'un pixel.
+pub fn bubble(list: &mut DrawList, white: &assetkit::meta::Frame, top: Vec2, k: f32, a: f32) {
+    let (ink, red) = ([0.1, 0.05, 0.15, a], [0.85, 0.1, 0.15, a]);
+    for (x, y, w, h, c) in [
+        (-6.0, -7.0, 12.0, 14.0, ink), (-5.0, -6.0, 10.0, 12.0, [1.0, 1.0, 1.0, a]), (-1.0, -4.0, 2.0, 5.0, red),
+        (-1.0, 2.0, 2.0, 2.0, red), (-1.0, 7.0, 3.0, 2.0, ink), (0.0, 9.0, 1.0, 1.0, ink),
+    ] {
+        list.rect(white, top + Vec2::new(x, y) * k, Vec2::new(w, h) * k, c);
+    }
+}
+
 impl Hud {
     pub fn new() -> Hud {
         Hud {
             shown_rupees: 0.0,
             banked: 0,
-            rupee_pop: 0.0,
             heart_shake: 0.0,
             mode_banner: 0.0,
             toasts: Vec::new(),
@@ -532,7 +542,6 @@ impl Hud {
         } else {
             self.shown_rupees = tr;
         }
-        self.rupee_pop = (self.rupee_pop - dt * 6.0).max(0.0);
         self.heart_shake = (self.heart_shake - dt * 2.5).max(0.0);
         self.mode_banner = (self.mode_banner - dt).max(0.0);
         if let Some(t) = self.toasts.first_mut() {
@@ -662,15 +671,15 @@ impl Hud {
         let mut y = 12.0 + rows as f32 * 16.0 + 4.0;
 
         // rubis
-        let rup = atlas.frame(vis.rupees[0], 0.0);
-        let pop = if self.rupee_pop > 0.5 { 2.0 } else { 1.0 };
-        list.frame(rup, Vec2::new(13.0, y + 15.0) - Vec2::new(0.0, (pop - 1.0) * 7.0), &Params::default().scale(Vec2::splat(pop)));
+        // 1.5.0 : rubis de l'interface d'ALttP, sans animation ; le rouge est le meme, repeint
+        let twice = Params::default().scale(Vec2::splat(2.0));
+        list.frame(atlas.frame(vis.hud_rupee[0], 0.0), Vec2::new(8.0, y), &twice);
         let txt = format!("{:03}", self.shown_rupees as u32);
-        let tw = text(list, hudf, &txt, Vec2::new(24.0, y + 1.0), 2.0, WHITE, Align::Left);
+        let tw = text(list, hudf, &txt, Vec2::new(26.0, y + 1.0), 2.0, WHITE, Align::Left);
         // rubis rouges gagnes pour la boutique (au moins ce montant, plus en cas de victoire)
-        let rx = (24.0 + tw + 14.0).max(84.0);
-        list.frame(atlas.frame(vis.icon_rupees, 0.0), Vec2::new(rx + 4.0, y + 8.0), &Params::default());
-        text(list, hudf, &format!("{:03}", self.banked), Vec2::new(rx + 12.0, y + 1.0), 2.0, rgb(255, 150, 150), Align::Left);
+        let rx = (26.0 + tw + 6.0).max(78.0);
+        list.frame(atlas.frame(vis.hud_rupee[1], 0.0), Vec2::new(rx, y), &twice);
+        text(list, hudf, &format!("{:03}", self.banked), Vec2::new(rx + 18.0, y + 1.0), 2.0, rgb(255, 150, 150), Align::Left);
         y += 22.0;
 
         // armes puis objets : cases vides visibles (la place est comptee)

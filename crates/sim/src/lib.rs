@@ -2,11 +2,13 @@
 //! Aucune dependance au rendu ni a la plateforme.
 
 pub mod arsenal;
+pub mod cave;
 pub mod defs;
 pub mod encounter;
 pub mod enemies;
 pub mod grid;
 pub mod horde;
+pub mod hyu;
 pub mod mods;
 pub mod npc;
 pub mod pickups;

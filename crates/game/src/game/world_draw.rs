@@ -324,7 +324,11 @@ impl Game {
             list.frame(shadow, p, &prm);
         }
         let pp = w.player.prev.lerp(w.player.pos, alpha);
-        list.frame(shadow, pp, &sh);
+        // caverne du Mad Batter : le heros tombe dans l'entree, ou retombe du ciel
+        let fall = w.cave.as_ref().filter(|_| w.in_cave());
+        if fall.is_none_or(|c| c.step == sim::cave::CaveStep::Land) {
+            list.frame(shadow, pp, &sh);
+        }
         for p in &w.projectiles {
             if p.kind == ProjKind::Lob && p.z > 0.5 {
                 let gp = p.prev.lerp(p.pos, alpha) + Vec2::new(0.0, 4.0);
@@ -356,6 +360,9 @@ impl Game {
                 PickupKind::Fairy => (self.vis.specials[1], wt),
                 PickupKind::Medallion => (self.vis.specials[2], 0.0),
                 PickupKind::Star => (self.vis.specials[3], wt),
+                PickupKind::Hammer => (self.vis.specials[4], 0.0),
+                PickupKind::Arrows => (self.vis.specials[5], 0.0),
+                PickupKind::Shield => (self.vis.specials[6], 0.0),
                 k => (self.vis.rupees[k as usize], wt + i as f32 * 0.37),
             };
             if pk.z[i] > 0.5 {
@@ -370,6 +377,9 @@ impl Game {
                     PickupKind::Magnet => [0.55, 1.0, 0.45],
                     PickupKind::Fairy => [1.0, 0.55, 0.9],
                     PickupKind::Star => [1.0, 0.85, 0.3],
+                    PickupKind::Hammer => [1.0, 0.7, 0.3],
+                    PickupKind::Arrows => [1.0, 0.95, 0.6],
+                    PickupKind::Shield => [1.0, 0.45, 0.35],
                     _ => [0.5, 0.85, 1.0],
                 };
                 let ground = pos;
@@ -437,6 +447,9 @@ impl Game {
             }
         }
 
+        if let Some(c) = &w.cave {
+            crate::cave::draw_hole(list, ctx, &self.vis, c, w.content.rules.cave.close - w.time);
+        }
         self.draw_npcs(ctx, list, lo, hi);
 
         // personnages tries par profondeur (y)
@@ -514,6 +527,12 @@ impl Game {
                 list.frame(f, p.pos, &prm);
                 continue;
             }
+            if let (u32::MAX, Some(c)) = (id, fall) {
+                if let Some((at, sc, rot, lift)) = crate::cave::hero_fx(c, pp) {
+                    list.frame(&pframe, at - Vec2::new(0.0, lift.round()), &Params { rot, ..Params::default().scale(sc).flip(pflip) });
+                }
+                continue;
+            }
             if id == u32::MAX {
                 // Link : clignote pendant l'invulnerabilite apres un coup
                 let blink = player.hurt_t < self.content.rules.hurt_iframes && ((player.hurt_t * 24.0) as i32) % 2 == 1;
@@ -532,6 +551,8 @@ impl Game {
                             [[1.0, 0.2, 0.2], [1.0, 0.6, 0.1], [1.0, 1.0, 0.2], [0.2, 1.0, 0.3], [0.2, 0.6, 1.0], [0.8, 0.3, 1.0]];
                         let hz = if player.star < 1.5 { 7.0 } else { 15.0 };
                         prm = prm.flash(RAINBOW[(rt * hz) as usize % RAINBOW.len()], 0.6);
+                    } else if player.rapid > 0.0 {
+                        prm = prm.flash([1.0, 0.85, 0.35], 0.18 + 0.14 * (rt * 14.0).sin());
                     }
                     if !player.alive {
                         prm = prm.color([1.0, 0.75, 0.75, 1.0]);
@@ -542,7 +563,15 @@ impl Game {
                     } else {
                         0.0
                     };
-                    list.frame(&pframe, pp - Vec2::new(0.0, jump_h.round() + lift), &prm);
+                    // atterrissage apres la caverne : ecrase, puis il se redresse
+                    if self.land_squash > 0.0 {
+                        let u = self.land_squash / LAND_SQUASH;
+                        prm.scale *= Vec2::new(1.0 + 0.45 * u, 1.0 - 0.4 * u);
+                    }
+                    let at = pp - Vec2::new(0.0, jump_h.round() + lift);
+                    crate::powers::draw(list, atlas, &self.vis, player, at, rt, false);
+                    list.frame(&pframe, at, &prm);
+                    crate::powers::draw(list, atlas, &self.vis, player, at, rt, true);
                 }
                 continue;
             }
@@ -564,8 +593,19 @@ impl Game {
             // 1.4.1 : boss separe (Blind sans sa tete)
             let anim = if w.has_split(i) { self.vis.split[k].unwrap_or(anim) } else { anim };
             let phase = (h.seed[i] & 1023) as f32 * 0.001;
+            // 1.5.0 : le coup d'epee pendant la charge (chevaliers) ; joue une fois depuis son debut
+            let strike = self.vis.strike[k].filter(|_| h.state[i] == ST_ACT && !h.held(i));
+            let anim = strike.map_or(anim, |s| s[match h.face[i] {
+                FACE_DOWN => 0,
+                FACE_UP => 2,
+                _ => 1,
+            }]);
             // fige pendant le gel et l'etourdissement
-            let t = if h.held(i) { phase } else { wt + phase };
+            let t = match (&self.content.enemies[k].behavior, strike) {
+                (Behavior::Charger { time, .. }, Some(_)) => time - h.timer[i],
+                _ if h.held(i) => phase,
+                _ => wt + phase,
+            };
             let f = atlas.frame(anim, t);
             let es = self.vis.enemy_scale[k];
             let mut prm = Params::default().flip(flip);
@@ -607,6 +647,10 @@ impl Game {
                 Some([1.0, 0.45, 0.15])
             } else if Some(k as u16) == w.thief_kind {
                 Some([THIEF[0], THIEF[1], THIEF[2]])
+            } else if Some(k as u16) == w.chomp_kind {
+                Some([crate::cave::CHOMP[0], crate::cave::CHOMP[1], crate::cave::CHOMP[2]])
+            } else if Some(k as u16) == w.hyu_kind {
+                Some([HYU[0], HYU[1], HYU[2]])
             } else {
                 None
             };
@@ -647,6 +691,15 @@ impl Game {
                         list.frame(atlas.frame(red, 0.0), pos, &prm);
                         continue;
                     }
+                }
+            }
+            if Some(k as u16) == w.hyu_kind {
+                // etincelles de sa lanterne, qu'il seme derriere lui
+                let back = if h.face[i] == FACE_LEFT { 1.0 } else { -1.0 };
+                for s in 0..4 {
+                    let u = (rt * 1.1 + s as f32 * 0.25).fract();
+                    let q = p + Vec2::new(back * (6.0 + 22.0 * u), -5.0 - 8.0 * ((s as f32 * 1.9 + (rt * 1.1).floor()).sin().abs()) + 4.0 * u);
+                    list.frame(atlas.frame(self.vis.hyu_spark, u * 0.33), q.round(), &Params::default().scale(Vec2::splat(es)));
                 }
             }
             let champion = w.is_champion(i);
@@ -905,6 +958,9 @@ impl Game {
             }
         }
 
+        if let Some(h) = self.hammer_fx {
+            crate::powers::draw_hammer(list, atlas, &self.vis, h);
+        }
         // barres de vie sous les mini-boss : elites, champions errants, rencontres (voleur, Bob-omb) et
         // boss de mi-parcours
         list.set(Space::World, Blend::Alpha);
@@ -914,7 +970,8 @@ impl Game {
             let mid_boss = boss && w.final_uid != Some(h.uid[i]);
             let thief = Some(h.kind[i]) == w.thief_kind;
             let bomb = Some(h.kind[i]) == w.bomb_kind;
-            if !(h.elite[i] || mid_boss || thief || bomb) || h.hp[i] <= 0.0 {
+            let chomp = Some(h.kind[i]) == w.chomp_kind;
+            if !(h.elite[i] || mid_boss || w.is_visitor(h.kind[i])) || h.hp[i] <= 0.0 {
                 continue;
             }
             let p = h.prev[i].lerp(h.pos[i], alpha);
@@ -931,6 +988,10 @@ impl Game {
                 THIEF
             } else if bomb {
                 rgb(255, 150, 80)
+            } else if chomp {
+                crate::cave::CHOMP
+            } else if Some(h.kind[i]) == w.hyu_kind {
+                HYU
             } else if boss {
                 rgb(255, 110, 110)
             } else {
@@ -944,7 +1005,7 @@ impl Game {
 
         // jauges sous Link
         // arrivee : la barre de vie vient avec le heros
-        if !matches!(self.state, State::Arrival { t } if crate::arrival::player_fx(t).0 <= 0.0) {
+        if fall.is_none() && !matches!(self.state, State::Arrival { t } if crate::arrival::player_fx(t).0 <= 0.0) {
             self.hud.draw_under_player(list, w, &self.vis, pp);
         }
 
@@ -954,6 +1015,14 @@ impl Game {
             if self.dust_t <= 0.0 {
                 self.dust_t = 0.3;
                 self.juice.anim_ex(self.vis.dust, pp + Vec2::new(0.0, 1.0), 0.22, 0.0, 1.0, [1.0, 1.0, 1.0, 0.45], false);
+            }
+        }
+        // deux fleches : traine doree
+        if player.rapid > 0.0 && player.moving && !player.dashing() {
+            self.ghost_t -= self.frame_dt;
+            if self.ghost_t <= 0.0 {
+                self.ghost_t = 0.06;
+                self.juice.ghost(pframe, pp, pflip, 0.25, crate::powers::ARROWS);
             }
         }
         // nouvelles images remanentes pendant le dash

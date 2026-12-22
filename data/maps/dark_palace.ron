@@ -1,6 +1,6 @@
 // Palais des Tenebres
 // Stage 5 (Monde des Tenebres) : Kodongos et Eyegores, les Armos reviennent, puis le Roi Helmasaure
-// Le boss final apparait a 9:00 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
+// Le boss final apparait a 9:30 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
 // props : decor procedural (density = chance par case de 48 px, solid = bloque Link et la horde).
 (
     name: "Palais des Tenebres",
@@ -13,7 +13,7 @@
     ambience: None,
     tint: Some((0.25, 0.05, 0.3, 0.12)),
     max_enemies: 4800,
-    duration: 540.0,
+    duration: 570.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
     power: 1.44,
     waves: [
@@ -37,17 +37,17 @@
         (at: 490.0, enemy: "kodongo", count: 80, pattern: Ring),
     ],
     elites: [
-        (at: 60.0, enemy: "stalfos"),
-        (at: 150.0, enemy: "kodongo"),
-        (at: 240.0, enemy: "eyegore"),
-        (at: 360.0, enemy: "hardhat"),
-        (at: 450.0, enemy: "eyegore"),
+        (at: 60.0, enemy: "hyrulean_knight_blue"),
+        (at: 150.0, enemy: "hyrulean_knight_blue"),
+        (at: 240.0, enemy: "hyrulean_knight_blue"),
+        (at: 360.0, enemy: "hyrulean_knight_blue"),
+        (at: 450.0, enemy: "hyrulean_knight_red"),
     ],
     boss: Some((at: 270.0, enemy: "armos_knight", hp: Some(5500.0))),
-    final_boss: Some((at: 540.0, enemy: "helmasaur_king", hp: Some(10500.0))),
+    final_boss: Some((at: 570.0, enemy: "helmasaur_king", hp: Some(10500.0))),
     props: [
         (sprite: "prop_tree_dark", density: 0.05, radius: 13.0, solid: true),
         (sprite: "prop_skull", density: 0.015, radius: 10.0, solid: true),
-        (sprite: "prop_bush", density: 0.05, radius: 6.0, solid: false, tint: Some((0.45, 0.3, 0.55, 0.4)), breakable: true, break_fx: "fx_bush_break"),
+        (sprite: "prop_bush", density: 0.058, radius: 6.0, solid: false, tint: Some((0.45, 0.3, 0.55, 0.4)), breakable: true, break_fx: "fx_bush_break"),
     ],
 )

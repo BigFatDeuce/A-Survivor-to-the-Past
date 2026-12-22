@@ -12,7 +12,7 @@
     weapon: "slingshot",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Cooldown, -0.05), (Speed, 0.4), (MaxHp, -10.0)],
+    stats: [(Cooldown, -0.03), (Speed, 0.3), (Might, 0.05), (MaxHp, -10.0)],
     order: 26,
     group: "games",
     unlock: Some(Shop(3000)),

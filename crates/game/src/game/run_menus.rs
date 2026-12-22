@@ -13,6 +13,16 @@ impl Game {
                 let n = w.rep.ticks();
                 if self.opts.verify {
                     // --verify : la partie d'un trait, sans saut
+                    // et son rythme minute par minute (journal), pour comparer une vraie partie aux simulations (`soak_pace`)
+                    let g = &self.world;
+                    let minute = (g.time / 60.0) as u32;
+                    if minute as i32 > self.seek_test as i32 {
+                        self.seek_test = minute as _;
+                        let own = |id: u16, l: u32| format!("{} {l}", g.content.weapon_ids[id as usize]);
+                        let arms: Vec<String> = g.weapons.iter().map(|s| own(s.id, s.level)).collect();
+                        let items: Vec<String> = g.passives.iter().map(|s| format!("{} {}", g.content.passive_ids[s.id as usize], s.level)).collect();
+                        log::info!("rythme {minute} min : niveau {}, {} ennemis vaincus, recharge x{:.2} | {} | {}", g.player.level, g.player.kills, g.player.stats.cooldown, arms.join(", "), items.join(", "));
+                    }
                 } else if self.seek_test == 0 && w.tick >= n / 5 {
                     w.seek_to(n / 2);
                     self.seek_test = 1;

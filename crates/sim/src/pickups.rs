@@ -20,6 +20,12 @@ pub enum PickupKind {
     Medallion = 8,
     /// 1.1.5 : etoile : invincible 10 s, les ennemis touches prennent 100 degats.
     Star = 9,
+    /// 1.5.0 : marteau : les ennemis ordinaires a l'ecran perdent la moitie de leur vie et sont etourdis.
+    Hammer = 10,
+    /// 1.5.0 : deux fleches : projectiles et vitesse d'attaque doubles pendant `World::POWER_TIME`.
+    Arrows = 11,
+    /// 1.5.0 : bouclier : aucun degat pendant `World::POWER_TIME`.
+    Shield = 12,
 }
 
 impl PickupKind {
@@ -31,7 +37,7 @@ impl PickupKind {
     }
     /// Objet rare du decor (jamais oublie au loin, ni fusionne).
     pub fn is_special(self) -> bool {
-        matches!(self, PickupKind::Magnet | PickupKind::Fairy | PickupKind::Medallion | PickupKind::Star)
+        self as u8 >= PickupKind::Magnet as u8
     }
 }
 

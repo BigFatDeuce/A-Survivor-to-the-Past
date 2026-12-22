@@ -1,6 +1,6 @@
 // Grand Marais
 // Stage 6 : Zoras, Baris et Zols dans les eaux troubles, la Lanmola revient, puis Arrghus
-// Le boss final apparait a 9:00 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
+// Le boss final apparait a 9:30 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
 // props : decor procedural (density = chance par case de 48 px, solid = bloque Link et la horde).
 (
     name: "Grand Marais",
@@ -13,7 +13,7 @@
     ambience: Some("fierce_rainstorm"),
     tint: Some((0.1, 0.2, 0.15, 0.08)),
     max_enemies: 4800,
-    duration: 540.0,
+    duration: 570.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
     power: 1.56,
     waves: [
@@ -37,17 +37,17 @@
         (at: 490.0, enemy: "zora", count: 40, pattern: Ring),
     ],
     elites: [
-        (at: 60.0, enemy: "zora"),
-        (at: 150.0, enemy: "ropa"),
-        (at: 240.0, enemy: "bari"),
-        (at: 360.0, enemy: "zora"),
-        (at: 450.0, enemy: "buzz_blob"),
+        (at: 60.0, enemy: "hyrulean_knight_blue"),
+        (at: 150.0, enemy: "hyrulean_knight_blue"),
+        (at: 240.0, enemy: "hyrulean_knight_blue"),
+        (at: 360.0, enemy: "hyrulean_knight_blue"),
+        (at: 450.0, enemy: "hyrulean_knight_red"),
     ],
     boss: Some((at: 270.0, enemy: "lanmola", hp: Some(6500.0))),
-    final_boss: Some((at: 540.0, enemy: "arrghus", hp: Some(12000.0))),
+    final_boss: Some((at: 570.0, enemy: "arrghus", hp: Some(12000.0))),
     props: [
         (sprite: "prop_stump_dark", density: 0.03, radius: 9.0, solid: true),
         (sprite: "prop_tree_dark", density: 0.025, radius: 13.0, solid: true),
-        (sprite: "prop_bush", density: 0.06, radius: 6.0, solid: false, tint: Some((0.3, 0.45, 0.35, 0.4)), breakable: true, break_fx: "fx_bush_break"),
+        (sprite: "prop_bush", density: 0.0684, radius: 6.0, solid: false, tint: Some((0.3, 0.45, 0.35, 0.4)), breakable: true, break_fx: "fx_bush_break"),
     ],
 )

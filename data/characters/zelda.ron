@@ -10,7 +10,7 @@
     weapon: "cane_of_somaria",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Duration, 0.25), (Growth, 0.05), (Cooldown, -0.05), (Might, -0.15)],
+    stats: [(Duration, 0.25), (Growth, 0.1), (Cooldown, -0.03), (Might, -0.15)],
     order: 4,
     unlock: Some(Bosses(5)),
     // 0.6.5 : sprite du Randomizer (Zelda), couleurs de ses palettes : gen_zspr_chars.py

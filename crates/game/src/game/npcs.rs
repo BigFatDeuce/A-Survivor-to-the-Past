@@ -472,13 +472,7 @@ impl Game {
             }
             let bob = (2.0 * (rt * 4.0).sin()).round();
             let top = (n.pos - Vec2::new(0.0, f.h as f32 + 9.0 + bob)).round();
-            // bulle : contour sombre, fond blanc, point d'exclamation rouge, petite pointe
-            list.rect(white, top - Vec2::new(6.0, 7.0), Vec2::new(12.0, 14.0), [0.1, 0.05, 0.15, a]);
-            list.rect(white, top - Vec2::new(5.0, 6.0), Vec2::new(10.0, 12.0), [1.0, 1.0, 1.0, a]);
-            list.rect(white, top - Vec2::new(1.0, 4.0), Vec2::new(2.0, 5.0), [0.85, 0.1, 0.15, a]);
-            list.rect(white, top + Vec2::new(-1.0, 2.0), Vec2::new(2.0, 2.0), [0.85, 0.1, 0.15, a]);
-            list.rect(white, top + Vec2::new(-1.0, 7.0), Vec2::new(3.0, 2.0), [0.1, 0.05, 0.15, a]);
-            list.rect(white, top + Vec2::new(0.0, 9.0), Vec2::new(1.0, 1.0), [0.1, 0.05, 0.15, a]);
+            crate::hud::bubble(list, white, top, 1.0, a);
         }
     }
 

@@ -11,7 +11,7 @@
     weapon: "bow",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Cooldown, -0.15), (Luck, -0.3), (MaxHp, -10.0)],
+    stats: [(Cooldown, -0.04), (MaxHp, 10.0), (Luck, -0.2), (Might, -0.15)],
     order: 40,
     group: "screen",
     unlock: Some(Shop(100000)),

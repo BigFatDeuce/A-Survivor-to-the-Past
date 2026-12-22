@@ -90,6 +90,42 @@
         hp: 30.0, speed: 0.0, damage: 0.0, radius: 11.0, mass: 3.0, xp: 5,
         behavior: Flee(rest: 0.35, jump: 0.4, speed: 150.0, range: 130.0), shadow: 2, scale: 2.0,
     ),
+    // 1.5.0 : Chevaliers d'Hyrule (Four Swords Adventures) : les elites a coffre de toutes les cartes, au corps a corps.
+    // L'epee se leve (annonce), puis ils se fendent. Le vert au debut du jeu, le bleu ensuite, le rouge a la fin.
+    "hyrulean_knight_green": (
+        sprite: "hyrulean_knight_green", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("raise")),
+        hp: 42.0, speed: 30.0, damage: 14.0, radius: 9.0, mass: 2.0, xp: 5,
+        behavior: Charger(range: 80.0, windup: 0.55, speed: 170.0, time: 0.35, rest: 0.8), shadow: 2,
+    ),
+    "hyrulean_knight_blue": (
+        sprite: "hyrulean_knight_blue", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("raise")),
+        hp: 48.0, speed: 31.0, damage: 15.0, radius: 9.0, mass: 2.0, xp: 5,
+        behavior: Charger(range: 85.0, windup: 0.5, speed: 180.0, time: 0.35, rest: 0.75), shadow: 2,
+    ),
+    "hyrulean_knight_red": (
+        sprite: "hyrulean_knight_red", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("raise")),
+        hp: 54.0, speed: 32.0, damage: 16.0, radius: 9.0, mass: 2.0, xp: 5,
+        behavior: Charger(range: 90.0, windup: 0.45, speed: 190.0, time: 0.35, rest: 0.7), shadow: 2,
+    ),
+    // 1.5.0 : Chevalier de la Gemme de Force : le champion errant (sim, EncounterRules), qui offre reliques et bonus.
+    "force_gem_knight": (
+        sprite: "force_gem_knight", anims: Dir4(prefix: "walk", side_faces_left: false, attack: Some("raise")),
+        hp: 50.0, speed: 34.0, damage: 15.0, radius: 8.0, mass: 2.0, xp: 5,
+        behavior: Charger(range: 90.0, windup: 0.5, speed: 190.0, time: 0.4, rest: 0.6), shadow: 1,
+    ),
+    // 1.5.0 : Chain Chomp sorti de la caverne du Mad Batter (rules.ron, cave) : grogne, puis fonce en ligne droite.
+    "chain_chomp": (
+        sprite: "chain_chomp", anims: Dir4(prefix: "walk", side_faces_left: true),
+        // vie reelle : rules.ron, cave.hp (World::toughen_encounter) ; affiche en x2
+        hp: 30.0, speed: 46.0, damage: 10.0, radius: 11.0, mass: 4.0, xp: 5,
+        behavior: Charger(range: 110.0, windup: 0.45, speed: 190.0, time: 0.55, rest: 0.6), shadow: 2, scale: 2.0,
+    ),
+    // 1.5.0 : Hyu (rules.ron, hyu) : trottine vers le joueur avec sa lanterne ; vie reelle : World::toughen_encounter
+    "hyu": (
+        sprite: "hyu", anims: Side(anim: "walk", faces_left: false),
+        hp: 30.0, speed: 34.0, damage: 8.0, radius: 8.0, mass: 2.0, xp: 5,
+        behavior: Chase, shadow: 1, scale: 1.5,
+    ),
     // Lynel (Montagne de la Mort) : robuste, crache des boules de feu a distance.
     "lynel": (
         sprite: "lynel", anims: Dir4(prefix: "walk", side_faces_left: false),

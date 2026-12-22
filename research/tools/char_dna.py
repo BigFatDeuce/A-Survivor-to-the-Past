@@ -16,9 +16,10 @@ STAT = dict(MIG="Might", ARE="Area", CD="Cooldown", DUR="Duration", PSP="Speed",
             ARM="Armor", MAG="Magnet", DCD="DashCooldown", REG="Regen", LCK="Luck", XP="Growth")
 LOW = {"CD", "DCD"}  # plus bas = mieux
 # pas d'arrondi et plafonds (bonus, malus) en valeur absolue
-STEP = dict(MIG=0.05, ARE=0.05, CD=0.05, DUR=0.05, PSP=0.05, MOV=0.05, HP=5.0, ARM=1.0, MAG=0.1, DCD=0.05,
+# 1.5.0 : bonus de recharge plafonne a 4 % (0.2 avant) : trop forte cumulee avec les objets et la boutique
+STEP = dict(MIG=0.05, ARE=0.05, CD=0.01, DUR=0.05, PSP=0.05, MOV=0.05, HP=5.0, ARM=1.0, MAG=0.1, DCD=0.05,
             REG=0.05, LCK=0.05, XP=0.05)
-CAP = dict(MIG=(0.3, 0.25), ARE=(0.3, 0.25), CD=(0.2, 0.15), DUR=(0.4, 0.3), PSP=(0.4, 0.3), MOV=(0.2, 0.15),
+CAP = dict(MIG=(0.3, 0.25), ARE=(0.3, 0.25), CD=(0.04, 0.15), DUR=(0.4, 0.3), PSP=(0.4, 0.3), MOV=(0.2, 0.15),
            HP=(30.0, 20.0), ARM=(4.0, 3.0), MAG=(0.6, 0.4), DCD=(0.4, 0.35), REG=(0.3, 0.0), LCK=(0.4, 0.3),
            XP=(0.25, 0.2))
 # points par unite (bonus, malus) : balance_stats3 du 2026-12-19 (40 graines x 3 stages, Link neutre).

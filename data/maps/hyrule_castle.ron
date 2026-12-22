@@ -1,6 +1,6 @@
 // Chateau d'Hyrule
 // Stage 4 (fin du Monde de la Lumiere) : les soldats d'Agahnim, le Chevalier au fleau, puis Agahnim
-// Le boss final apparait a 9:00 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
+// Le boss final apparait a 9:30 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
 // props : decor procedural (density = chance par case de 48 px, solid = bloque Link et la horde).
 (
     name: "Chateau d'Hyrule",
@@ -13,7 +13,7 @@
     ambience: None,
     tint: Some((0.3, 0.3, 0.5, 0.4)),
     max_enemies: 4800,
-    duration: 540.0,
+    duration: 570.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
     power: 1.32,
     waves: [
@@ -37,16 +37,16 @@
         (at: 495.0, enemy: "soldier_red", count: 60, pattern: Ring),
     ],
     elites: [
-        (at: 60.0, enemy: "soldier_blue"),
-        (at: 150.0, enemy: "soldier_red"),
-        (at: 240.0, enemy: "archer"),
-        (at: 360.0, enemy: "soldier_red"),
-        (at: 450.0, enemy: "moblin"),
+        (at: 60.0, enemy: "hyrulean_knight_blue"),
+        (at: 150.0, enemy: "hyrulean_knight_blue"),
+        (at: 240.0, enemy: "hyrulean_knight_blue"),
+        (at: 360.0, enemy: "hyrulean_knight_blue"),
+        (at: 450.0, enemy: "hyrulean_knight_red"),
     ],
     boss: Some((at: 270.0, enemy: "flail_knight", hp: Some(4500.0))),
-    final_boss: Some((at: 540.0, enemy: "agahnim", hp: Some(9000.0))),
+    final_boss: Some((at: 570.0, enemy: "agahnim", hp: Some(9000.0))),
     props: [
-        (sprite: "prop_bush", density: 0.05, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
+        (sprite: "prop_bush", density: 0.0585, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
         (sprite: "prop_boulder", density: 0.015, radius: 12.0, solid: true, tint: Some((0.7, 0.7, 0.8, 0.35))),
         (sprite: "prop_stump", density: 0.01, radius: 9.0, solid: true),
     ],

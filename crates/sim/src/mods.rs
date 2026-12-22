@@ -28,6 +28,15 @@ pub struct RunMods {
     /// 1.4.1 : rythme d'attaque des boss selon la difficulte (absent des replays d'avant : 1).
     #[serde(default = "one")]
     pub boss_tempo: f32,
+    /// 1.5.0 : gain d'experience de la partie (difficulte, Sceau de la horde), le meme pour toute l'equipe.
+    #[serde(default = "one")]
+    pub xp_rate: f32,
+    /// 1.5.0 : apparitions en plus par minute de partie (0.02 = +2 % par minute), selon la difficulte.
+    #[serde(default)]
+    pub spawn_ramp: f32,
+    /// 1.5.0 : la caverne du Mad Batter s'ouvre une fois par partie (benediction de la Grande Fee).
+    #[serde(default)]
+    pub cave: bool,
 }
 
 fn one() -> f32 {
@@ -51,6 +60,9 @@ impl Default for RunMods {
             skips: 2,
             witch: false,
             boss_tempo: 1.0,
+            xp_rate: 1.0,
+            spawn_ramp: 0.0,
+            cave: false,
         }
     }
 }

@@ -60,9 +60,7 @@ impl World {
         let edge = self.view_half.length();
         let at = self.player.pos + self.rng.dir() * (edge + self.rng.range(20.0, 90.0));
         let i = self.spawn_enemy(kind, at);
-        self.toughen_encounter(i);
-        self.horde.hp[i] *= r.hp;
-        self.horde.max_hp[i] = self.horde.hp[i];
+        self.toughen_encounter(i, r.hp);
         self.thief = Some(Thief { uid: self.horde.uid[i], t: r.life, bag: self.player.rupees, stolen: 0 });
         self.events.push(Event::ThiefSpawned { pos: at });
     }

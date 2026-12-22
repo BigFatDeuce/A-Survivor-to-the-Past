@@ -1,7 +1,7 @@
 // Montagne de la Mort
 // Stage 3 : Lynel geant sur les pentes, Moldorm au sommet de la Tour d'Hera
 // puis les combats de la Tour de Ganon (Lanmola en mi-parcours, Agahnim au sommet).
-// Le boss final apparait a 9:00 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
+// Le boss final apparait a 9:30 ; sa defaite ouvre la porte de sortie (victoire en la franchissant).
 // props : decor procedural (density = chance par case de 48 px, solid = bloque Link et la horde).
 (
     name: "Montagne de la Mort",
@@ -14,7 +14,7 @@
     ambience: Some("howling_wind"),
     tint: Some((0.9, 0.7, 0.5, 0.05)),
     max_enemies: 4800,
-    duration: 540.0,
+    duration: 570.0,
     // difficulte du stage : vie et degats des ennemis ordinaires
     power: 1.2,
     waves: [
@@ -40,17 +40,17 @@
         (at: 495.0, enemy: "soldier_blue", count: 240, pattern: Ring),
     ],
     elites: [
-        (at: 60.0, enemy: "lynel"),
-        (at: 150.0, enemy: "hardhat"),
-        (at: 240.0, enemy: "moblin"),
-        (at: 360.0, enemy: "lynel"),
-        (at: 450.0, enemy: "stalfos"),
+        (at: 60.0, enemy: "hyrulean_knight_green"),
+        (at: 150.0, enemy: "hyrulean_knight_green"),
+        (at: 240.0, enemy: "hyrulean_knight_green"),
+        (at: 360.0, enemy: "hyrulean_knight_green"),
+        (at: 450.0, enemy: "hyrulean_knight_blue"),
     ],
     boss: Some((at: 270.0, enemy: "lynel_king", hp: Some(3800.0))),
-    final_boss: Some((at: 540.0, enemy: "moldorm", hp: Some(7500.0))),
+    final_boss: Some((at: 570.0, enemy: "moldorm", hp: Some(7500.0))),
     props: [
         (sprite: "prop_rock_pile", density: 0.08, radius: 13.0, solid: true),
         (sprite: "prop_skull", density: 0.01, radius: 10.0, solid: true),
-        (sprite: "prop_light_rock", density: 0.05, radius: 6.0, solid: false, breakable: true, break_fx: "fx_pot_break"),
+        (sprite: "prop_light_rock", density: 0.059, radius: 6.0, solid: false, breakable: true, break_fx: "fx_pot_break"),
     ],
 )
