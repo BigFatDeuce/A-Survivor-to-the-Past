@@ -56,7 +56,10 @@ impl Game {
         let progress = match &rep.coop {
             Some(c) => c.heroes.iter().all(|h| self.meta.mods_possible(&h.mods, &rules.seals, None)) && c.heroes.first().map(|h| &h.mods) == rep.mods.as_ref(),
             None => {
-                rep.mods.as_ref().is_some_and(|m| self.meta.mods_possible(m, &rules.seals, Some(&rep.relics)))
+                // 1.5.0 : sur le premier stage, une fee de plus que la boutique (celle des debutants)
+                let helper = (self.stage_ids.first() == Some(&rep.map)) as u32;
+                let m = rep.mods.clone().map(|m| sim::mods::RunMods { revives: m.revives.saturating_sub(helper), ..m });
+                m.is_some_and(|m| self.meta.mods_possible(&m, &rules.seals, Some(&rep.relics)))
                     && rep.reward_wait == REWARD_TICKS
                     && Vec2::from(rep.view) == SIM_HALF
                     && rep.fallback.is_none()
@@ -125,6 +128,12 @@ impl Game {
         // quitte ou double de la diseuse ; coop : multiplicateurs de l'hote
         let banked = (bank_amount(w.player.rupees, won, mult) as f32 * self.run_bank_mult).round() as u64;
         p.rupees += banked;
+        // 1.5.0 : cadeau de la Grande Fee a un nouveau joueur (seul)
+        if self.coop_rules.is_none() && self.daily.is_none() && stages::gift_due(&self.stage_ids, &before, &w.map_id, won || !w.player.alive) {
+            p.gift = true;
+            p.rupees += fairy_tip::GIFT;
+            self.gift_talk = true;
+        }
         let t = &mut p.totals;
         t.runs += 1;
         t.wins += won as u32;

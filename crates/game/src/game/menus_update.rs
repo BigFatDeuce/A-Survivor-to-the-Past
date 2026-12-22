@@ -293,7 +293,8 @@ impl Game {
                         fairy_tip::Talk::Victory => State::Title { sel: 0 },
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer => State::Title { sel: 0 },
-                        fairy_tip::Talk::Intro | fairy_tip::Talk::Merchant => {
+                        fairy_tip::Talk::Gift => self.after_talk.take().unwrap_or(State::Title { sel: TITLE_SHOP }),
+                        fairy_tip::Talk::Intro | fairy_tip::Talk::Merchant | fairy_tip::Talk::Helper => {
                             self.resume(ctx);
                             return;
                         }
@@ -301,6 +302,13 @@ impl Game {
                 }
             },
         };
+        // 1.5.0 : premier combat d'un nouveau joueur : la Grande Fee lui offre des rubis, puis l'ecran de fin revient
+        if self.gift_talk && matches!(self.state, State::Dead { .. } | State::Victory { t: 0.0.., .. }) {
+            self.gift_talk = false;
+            self.sfx(ctx, "fairy");
+            let end = std::mem::replace(&mut self.state, State::Fairy { talk: fairy_tip::Talk::Gift, page: 0, t: 0.0, ask: None });
+            self.after_talk = Some(end);
+        }
         // generique vu : la fee felicite le joueur sur l'ecran titre
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.congrats {
             self.congrats = false;

@@ -38,6 +38,8 @@ impl Game {
         if self.chaos(1).is_some() && self.opts.god {
             m.stats.extend([(sim::defs::Stat::Might, 4.0), (sim::defs::Stat::Area, 0.6), (sim::defs::Stat::Amount, 2.0)]);
         }
+        // 1.5.0 : la fee des debutants
+        m.revives += self.helper_fairy() as u32;
         self.world.set_mods(m);
         // armes a debloquer (mini-boss) : pas proposees tant que le joueur ne les a pas gagnees
         let p = self.rules();
@@ -45,6 +47,11 @@ impl Game {
             .filter(|&k| self.content.weapons[k].unlock.is_some() && !p.weapons.contains(&self.content.weapon_ids[k]))
             .map(|k| k as u16)
             .collect();
+    }
+
+    /// 1.5.0 : partie seul d'un nouveau joueur sur le premier stage (`stages::helped`).
+    pub(super) fn helper_fairy(&self) -> bool {
+        self.coop.is_none() && self.daily.is_none() && stages::helped(&self.stage_ids, &self.profile, &self.world.map_id)
     }
 
     /// Mini-boss vaincu : debloque les armes qui l'attendaient, pour cette partie et les suivantes.

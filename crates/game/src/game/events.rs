@@ -325,6 +325,8 @@ impl Game {
                     };
                     // ecran plein : la partie s'arrete 2 s (sauf en coop, ou le temps est commun)
                     self.revive_fx = Some((0.0, fairy, s));
+                    // premiere chute d'un nouveau joueur : c'est la fee des debutants, elle s'explique ensuite
+                    self.helper_talk = fairy && self.world.player.falls == 1 && self.watch.is_none() && !self.opts.demo && self.helper_fairy();
                     self.juice.hitstop(REVIVE_FX);
                     self.juice.flash([1.0, 0.8, 0.95, 0.6], 0.6);
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 90.0, 0.6, rgb(255, 170, 230));

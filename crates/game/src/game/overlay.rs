@@ -465,9 +465,16 @@ impl Game {
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
         if self.state.in_title() {
-            // dernier stage (Ganon) gagne par ce joueur : logo illumine
+            // introduction d'ALttP sur le logo : une fois par lancement, des que l'ecran titre est la
+            if matches!(self.state, State::Title { .. }) {
+                self.title_since.get_or_insert(ctx.real_time);
+            }
+            self.title_vis.intro = self.title_since.map_or(title::DONE, |s| (ctx.real_time - s) as f32);
+            // dernier stage (Ganon) gagne par ce joueur : les sept cristaux tournent autour
             let last = self.stage_ids.last().and_then(|id| self.profile.stages.get(id));
-            self.title_vis.champion = last.is_some_and(|r| r.wins > 0) || self.opts.menu.as_deref() == Some("champion");
+            let champion = last.is_some_and(|r| r.wins > 0) || self.opts.menu.as_deref() == Some("champion");
+            self.champion_since = champion.then(|| self.champion_since.unwrap_or(ctx.real_time));
+            self.title_vis.champion = self.champion_since.map(|s| (ctx.real_time - s) as f32);
             let white = self.vis.white;
             match &self.state {
                 State::Changelog { scroll } => {

@@ -398,7 +398,15 @@ pub struct Game {
     chance_roll: Option<crate::chance_roll::Roll>,
     /// ecran qui suit l'arrivee (roulette, tirage, fee, ou la partie)
     after_arrival: Option<State>,
+    /// 1.5.0 : la fee des debutants vient de ranimer : elle parle apres l'effet. Cadeau a annoncer sur l'ecran de fin,
+    /// et cet ecran, repris apres le discours.
+    helper_talk: bool,
+    gift_talk: bool,
+    after_talk: Option<State>,
     title_vis: TitleVis,
+    /// 1.5.0 : debut de l'introduction du logo, et depuis quand Ganon est vaincu (temps reel)
+    title_since: Option<f64>,
+    champion_since: Option<f64>,
     links: Links,
     /// Temps des animations de l'ecran titre (s).
     menu_t: f32,
@@ -709,6 +717,10 @@ impl GameTrait for Game {
             if fx.0 >= REVIVE_FX || !matches!(self.state, State::Playing | State::Paused { .. } | State::QuitAsk { .. }) {
                 self.revive_fx = None;
             }
+        }
+        if self.helper_talk && self.revive_fx.is_none() && matches!(self.state, State::Playing) {
+            self.helper_talk = false;
+            self.state = State::Fairy { talk: fairy_tip::Talk::Helper, page: 0, t: 0.0, ask: None };
         }
 
         self.juice.hitstop = (self.juice.hitstop - dt).max(0.0);

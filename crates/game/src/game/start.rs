@@ -80,7 +80,12 @@ impl Game {
             offering_next: None,
             chance_roll: None,
             after_arrival: None,
+            helper_talk: false,
+            gift_talk: false,
+            after_talk: None,
             title_vis: TitleVis::new(ctx),
+            title_since: None,
+            champion_since: None,
             weather_vis: WeatherVis::new(&ctx.atlas),
             prop_buf: Vec::new(),
             links: Links::load(&ctx.root),
@@ -254,7 +259,7 @@ impl Game {
                 State::Gallery { wing, from_title: false }
             }
             Some("title") => State::Title { sel: 0 },
-            // logo du champion (captures)
+            // logo du champion, avec les cristaux (captures)
             Some("champion") => State::Title { sel: 0 },
             Some("about") => State::About { sel: 0, toast: 0.0 },
             Some("pause") => State::Paused { sel: 1 },
@@ -394,6 +399,8 @@ impl Game {
                     "daily" => fairy_tip::Talk::Daily,
                     "keg" => fairy_tip::Talk::Keg,
                     "roamer" => fairy_tip::Talk::Roamer,
+                    "helper" => fairy_tip::Talk::Helper,
+                    "gift" => fairy_tip::Talk::Gift,
                     _ => fairy_tip::Talk::Shop,
                 };
                 let page = page.parse::<usize>().unwrap_or(1).clamp(1, talk.pages()) - 1;

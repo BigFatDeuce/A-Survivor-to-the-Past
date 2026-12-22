@@ -294,6 +294,9 @@ pub struct Profile {
     /// 1.4.1 : marchand ambulant annonce par la fee (7e stage gagne).
     #[serde(default)]
     pub merchant_told: bool,
+    /// 1.5.0 : cadeau de la Grande Fee au nouveau joueur deja recu (`fairy_tip::GIFT`).
+    #[serde(default)]
+    pub gift: bool,
     /// 1.0 : sauvegarde en ligne liee (worker/save.js) ; absente du code d'export.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<CloudLink>,
@@ -612,6 +615,7 @@ impl Profile {
         self.daily_told |= o.daily_told;
         self.keg_told |= o.keg_told;
         self.merchant_told |= o.merchant_told;
+        self.gift |= o.gift;
         // renomme sur l'autre appareil : son nom l'emporte ; `named_online` reste celui d'ici, si bien que
         // le nom repart au serveur depuis cet appareil (ses parties jouees sous l'ancien nom le rejoignent)
         if o.named_at > self.named_at && o.name != self.name {

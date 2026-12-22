@@ -30,6 +30,18 @@ pub fn unlocked(ids: &[String], profile: &Profile, k: usize) -> bool {
     k == 0 || ids.get(k - 1).is_some_and(|p| profile.won(p)) || ids.get(k).is_some_and(|s| profile.won(s))
 }
 
+/// 1.5.0 : nouveau joueur (aucun stage gagne, le deuxieme est donc ferme) sur le premier stage : une fee le ranime
+/// une fois par partie.
+pub fn helped(ids: &[String], profile: &Profile, map: &str) -> bool {
+    ids.first().is_some_and(|s| s == map) && profile.stages.values().all(|r| r.wins == 0)
+}
+
+/// 1.5.0 : cadeau de la Grande Fee : premiere defaite ou victoire d'un nouveau joueur (`profile` : avant la partie),
+/// pas une partie quittee.
+pub fn gift_due(ids: &[String], profile: &Profile, map: &str, ended: bool) -> bool {
+    ended && !profile.gift && helped(ids, profile, map)
+}
+
 /// Premier stage ouvert et pas encore gagne (sinon le dernier ouvert).
 pub fn suggested(ids: &[String], profile: &Profile) -> usize {
     (0..ids.len()).find(|&k| unlocked(ids, profile, k) && !profile.won(&ids[k])).unwrap_or_else(|| {
@@ -485,6 +497,27 @@ mod tests {
     use sim::pickups::PickupKind;
     use sim::{Event, PlayerInput, World};
     use std::path::Path;
+
+    /// 1.5.0 : fee des debutants : premier stage seulement, tant qu'aucun stage n'est gagne ; cadeau : une fois, partie
+    /// finie (pas quittee), et plus jamais apres la premiere victoire.
+    #[test]
+    fn newcomer_help_ends_with_the_first_win() {
+        use crate::profile::{Profile, StageRecord};
+        let ids = ["hyrule_field".to_string(), "desert".to_string()];
+        let mut p = Profile::default();
+        assert!(super::helped(&ids, &p, "hyrule_field") && !super::helped(&ids, &p, "desert"));
+        assert!(!super::gift_due(&ids, &p, "hyrule_field", false), "partie quittee");
+        assert!(super::gift_due(&ids, &p, "hyrule_field", true) && !super::gift_due(&ids, &p, "desert", true));
+        // des defaites n'arretent pas la fee ; le cadeau ne vient qu'une fois
+        p.stages.insert("hyrule_field".into(), StageRecord { runs: 9, ..Default::default() });
+        p.gift = true;
+        assert!(super::helped(&ids, &p, "hyrule_field") && !super::gift_due(&ids, &p, "hyrule_field", true));
+        // profil d'avant la 1.5.0 qui a deja gagne : ni fee ni cadeau
+        p.gift = false;
+        p.stages.get_mut("hyrule_field").unwrap().wins = 1;
+        assert!(!super::helped(&ids, &p, "hyrule_field") && !super::gift_due(&ids, &p, "hyrule_field", true));
+        assert!(super::unlocked(&ids, &p, 1));
+    }
 
     /// 1.4.2 : la grille des stages suit la direction (10 stages : derniere carte seule, centree).
     #[test]

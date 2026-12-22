@@ -57,6 +57,7 @@ impl Game {
             // marchand : l'arme de depart et son prix
             ("w", self.start_weapon_name()),
             ("n", crate::scores::fmt_score(crate::merchant::PRICE)),
+            ("gift", crate::scores::fmt_score(fairy_tip::GIFT)),
         ];
         fairy_tip::Fill { touch: dev == Device::Touch, keys }
     }

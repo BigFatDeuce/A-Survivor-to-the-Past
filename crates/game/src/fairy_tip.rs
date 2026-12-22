@@ -25,7 +25,14 @@ pub enum Talk {
     Merchant,
     /// 1.4.1 : la fee annonce le marchand ambulant (7e stage gagne).
     Roamer,
+    /// 1.5.0 : la fee des debutants vient de ranimer le joueur (en partie, premier stage pas encore gagne).
+    Helper,
+    /// 1.5.0 : la Grande Fee offre `GIFT` rubis apres le premier combat (sur l'ecran de fin).
+    Gift,
 }
+
+/// 1.5.0 : rubis offerts a la premiere defaite ou victoire d'un nouveau joueur sur le premier stage.
+pub const GIFT: u64 = 2500;
 
 impl Talk {
     /// Pages : textes « fairy.<prefixe>.1 » a « .N » (`*mot*` : mis en valeur ; `{x}` : `Fill`).
@@ -38,6 +45,8 @@ impl Talk {
             Talk::Keg => 3,
             Talk::Merchant => 1,
             Talk::Roamer => 2,
+            Talk::Helper => 1,
+            Talk::Gift => 3,
         }
     }
     fn prefix(self) -> &'static str {
@@ -49,6 +58,8 @@ impl Talk {
             Talk::Keg => "keg",
             Talk::Merchant => "merchant",
             Talk::Roamer => "roamer",
+            Talk::Helper => "helper",
+            Talk::Gift => "gift",
         }
     }
 }
@@ -184,8 +195,8 @@ pub fn update(ctx: &Ctx, lang: &Lang, talk: Talk, fill: &Fill, nav: &NavIn, dt: 
         None => {
             let t2 = t + dt;
             let ready = t2 >= start(page);
-            // marchand : rien a passer, Retour mene aussi a ses armes (on peut partir de la)
-            if nav.back && ready && talk == Talk::Merchant {
+            // marchand : rien a passer, Retour mene aussi a ses armes (on peut partir de la) ; une page : rien non plus
+            if nav.back && ready && matches!(talk, Talk::Merchant | Talk::Helper) {
                 return Step::Done;
             }
             if nav.back && ready {

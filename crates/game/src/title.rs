@@ -118,12 +118,21 @@ impl Links {
 
 pub struct TitleVis {
     bg: AnimId,
-    logo: AnimId,
-    spark: AnimId,
     drop: AnimId,
     splash: AnimId,
-    /// Ganon vaincu (dernier stage gagne par ce joueur) : le logo s'illumine.
-    pub champion: bool,
+    /// 1.5.0 : introduction d'ALttP sur le logo : triangle, Z, epee, Z et epee, reflet, eclats (+, x)
+    tri: AnimId,
+    z: AnimId,
+    sword: AnimId,
+    front: AnimId,
+    gleam: AnimId,
+    glints: [AnimId; 2],
+    crystal: AnimId,
+    /// Temps ecoule depuis le debut de l'introduction : une fois par lancement, au premier ecran titre (`DONE` avant :
+    /// logo complet). Les retours au titre ne la recommencent pas.
+    pub intro: f32,
+    /// Ganon vaincu (dernier stage gagne par ce joueur) : temps depuis lequel le titre le sait.
+    pub champion: Option<f32>,
 }
 
 impl TitleVis {
@@ -131,11 +140,17 @@ impl TitleVis {
         let a = &ctx.atlas;
         TitleVis {
             bg: a.get("title_bg", "0"),
-            logo: a.get("title_logo", "0"),
-            spark: a.get("fx_spark", "0"),
             drop: a.get("fx_rain_drop", "0"),
             splash: a.get("fx_rain_splash", "0"),
-            champion: false,
+            tri: a.get("title_tri", "0"),
+            z: a.get("title_z", "0"),
+            sword: a.get("title_sword", "0"),
+            front: a.get("title_front", "0"),
+            gleam: a.get("title_gleam", "0"),
+            glints: [a.get("title_glint", "0"), a.get("title_glint_x", "0")],
+            crystal: a.get("icon_crystal", "0"),
+            intro: DONE,
+            champion: None,
         }
     }
 }
@@ -318,64 +333,161 @@ fn draw_scene(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, t: f32) 
     }
     let bob = ((t * 1.4).sin() * 1.5).round();
     let logo_pos = l.logo + Vec2::new(0.0, bob);
-    if v.champion {
-        // rayons dores qui tournent lentement derriere la Triforce
-        let tri = logo_pos + Vec2::new(0.0, 12.0 * l.k);
-        let pulse = 0.8 + 0.2 * (t * 1.7).sin();
-        list.set(Space::Ui, Blend::Add);
-        for r in 0..16 {
-            let ang = r as f32 / 16.0 * std::f32::consts::TAU + t * 0.15;
-            let len = if r % 2 == 0 { 78.0 } else { 52.0 } * l.k;
-            // faisceau large et pale, coeur fin et vif (le blanc 1x1 tourne autour de son coin)
-            for (w, a) in [(5.0 * l.k, 0.10), (1.5 * l.k, 0.16)] {
-                let side = Vec2::from_angle(ang + std::f32::consts::FRAC_PI_2) * (w * 0.5);
-                let c = with_alpha(if r % 2 == 0 { GOLD } else { WHITE }, a * pulse);
-                list.frame(white, tri - side, &Params::default().scale(Vec2::new(len, w)).rot(ang).color(c));
-            }
-        }
-        list.set(Space::Ui, Blend::Alpha);
-    }
-    list.frame(atlas.frame(v.logo, 0.0), logo_pos, &Params::default().scale(Vec2::splat(l.k)));
-    if v.champion {
-        draw_champion(list, ctx, v, l, logo_pos, t);
-    }
-    // eclat sur le pommeau de l'epee
-    let st = t % 4.5;
-    if st < 0.45 {
-        let p = logo_pos + Vec2::new(0.0, -56.0 * l.k);
-        list.set(Space::Ui, Blend::Add);
-        list.frame(atlas.frame(v.spark, st), p.round(), &Params::default().scale(Vec2::splat(2.0)));
-        list.set(Space::Ui, Blend::Alpha);
-    }
+    // Ganon vaincu : les cristaux viennent une fois l'epee plantee
+    let won = v.champion.map(|c| c.min(v.intro - SWORD_SET));
+    draw_crystals(list, ctx, v, l.k, logo_pos, won, false);
+    draw_logo(list, ctx, v, l.k, logo_pos, v.intro);
+    draw_crystals(list, ctx, v, l.k, logo_pos, won, true);
     draw_rain(list, ctx, v, l, t);
 }
 
-/// Logo apres la victoire sur Ganon : le logo luit au rythme d'un souffle, un eclat descend la lame,
-/// des poussieres d'or montent autour (pixels du decor x `l.k`).
-fn draw_champion(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, logo_pos: Vec2, t: f32) {
+/// Images par seconde du triangle qui approche ; les trois se posent, le Z apparait, l'epee tombe.
+const TRI_FPS: f32 = 50.0;
+const TRI_SET: f32 = 171.0 / TRI_FPS;
+const Z_AT: f32 = TRI_SET + 0.35;
+const SWORD_AT: f32 = Z_AT + 0.75;
+const SWORD_FALL: f32 = 0.22;
+const SWORD_SET: f32 = SWORD_AT + SWORD_FALL;
+/// Ensuite, toutes les `LOOP` secondes : reflet sur la lame puis un tour des trois triangles.
+const LOOP: f32 = 14.0;
+/// Introduction finie, logo au repos.
+pub const DONE: f32 = SWORD_SET + 1.0;
+const GLEAM_AT: f32 = 4.0;
+const TURN_AT: f32 = 10.0;
+/// Images du dernier quart de tour (tranche -> face) : jouees a l'envers puis a l'endroit, un tour sur place.
+const TURN: usize = 13;
+/// Triangles (centre, pixels du logo) : haut, gauche, droite (retourne), et d'ou ils arrivent.
+const TRIANGLES: [(Vec2, Vec2); 3] =
+    [(Vec2::new(0.0, -22.0), Vec2::new(0.0, -80.0)), (Vec2::new(-20.5, 18.5), Vec2::new(-150.0, 70.0)), (Vec2::new(20.5, 18.5), Vec2::new(100.0, 70.0))];
+/// Points du logo ou un eclat peut naitre (pommeau, garde, coins du Z, pointes des triangles, pointe de l'epee).
+const GLINTS: [Vec2; 10] = [
+    Vec2::new(-1.0, -59.0),
+    Vec2::new(-14.0, -36.0),
+    Vec2::new(13.0, -36.0),
+    Vec2::new(-15.0, -20.0),
+    Vec2::new(18.0, -20.0),
+    Vec2::new(-20.0, 1.0),
+    Vec2::new(20.0, 1.0),
+    Vec2::new(-39.0, 36.0),
+    Vec2::new(39.0, 36.0),
+    Vec2::new(-19.0, 37.0),
+];
+
+/// Cristaux des sept Sages (joueur qui a vaincu Ganon) : ils arrivent du ciel l'un apres l'autre puis tournent autour
+/// de l'epee, comme devant la tour de Ganon. `front` : moitie de la ronde qui passe devant le logo.
+fn draw_crystals(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec2, t: Option<f32>, front: bool) {
+    const N: usize = 7;
+    const PERIOD: f32 = 10.0;
+    const FLY: f32 = 0.9;
+    let Some(t) = t else { return };
+    let one = Params::default().scale(Vec2::splat(k));
+    for n in 0..N {
+        let age = t - 0.8 - n as f32 * 0.3;
+        if age < 0.0 {
+            continue;
+        }
+        let a = (t / PERIOD + n as f32 / N as f32).fract() * std::f32::consts::TAU;
+        let near = a.sin() >= 0.0;
+        if (near || age < FLY) != front {
+            continue;
+        }
+        let ring = Vec2::new(a.cos() * 41.0, 14.0 + a.sin() * 13.0);
+        let e = 1.0 - (age / FLY).min(1.0);
+        let p = logo + (ring + Vec2::new(a.cos() * 30.0, -150.0) * e * e).round() * k;
+        // facettes retournees tour a tour : le cristal scintille ; plus sombre derriere le logo
+        let c = if front { WHITE } else { [0.72, 0.72, 0.85, 1.0] };
+        list.frame(ctx.atlas.frame(v.crystal, 0.0), p, &one.flip((t * 3.0 + n as f32 * 0.37).fract() < 0.5).color(c));
+        // eclat en prenant sa place, puis a chaque passage devant l'epee
+        let pass = (a / std::f32::consts::TAU - 0.25) * PERIOD;
+        let glint = ctx.atlas.anim(v.glints[n % 2]);
+        let g = if age < FLY + 1.0 { age - FLY } else { pass };
+        if g >= 0.0 && g * glint.fps < glint.frames.len() as f32 {
+            list.frame(ctx.atlas.frame(v.glints[n % 2], g), p, &one);
+        }
+    }
+}
+
+/// Logo : l'introduction d'A Link to the Past, avec ses images. Les trois triangles d'or
+/// arrivent en tournant et forment la Triforce, le Z apparait, l'Epee de legende tombe et s'y plante ; ensuite, reflet
+/// sur la lame, tour des triangles et petits eclats. `t` : depuis le debut ; `k` : taille d'un pixel du decor.
+fn draw_logo(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec2, t: f32) {
     let atlas = &ctx.atlas;
-    let white = &atlas.white;
-    let k = l.k;
-    list.set(Space::Ui, Blend::Add);
-    let glow = 0.1 + 0.1 * (t * 1.7).sin().max(0.0);
-    list.frame(atlas.frame(v.logo, 0.0), logo_pos, &Params::default().scale(Vec2::splat(k)).color(with_alpha(GOLD, glow)));
-    // eclat qui parcourt la lame, du pommeau a la pointe, toutes les 3 s
-    let st = (t + 1.5) % 3.0;
-    if st < 0.7 {
-        let p = logo_pos + Vec2::new(0.0, (-50.0 + st / 0.7 * 106.0) * k);
-        list.frame(atlas.frame(v.spark, st * 0.6), p.round(), &Params::default().scale(Vec2::splat(2.0)));
+    let one = Params::default().scale(Vec2::splat(k));
+    // positions au pixel du decor pres, comme sur la console
+    let at = |p: Vec2| logo + p.round() * k;
+    let idle = (t - SWORD_SET).rem_euclid(LOOP);
+    let steps = &atlas.anim(v.tri).frames;
+    let last = steps.len() - 1;
+    for (n, (home, from)) in TRIANGLES.iter().enumerate() {
+        let turn = (idle - TURN_AT - n as f32 * 0.15) * 26.0;
+        let (step, pos, back) = if t < TRI_SET {
+            let e = (t / TRI_SET).clamp(0.0, 1.0);
+            ((t * TRI_FPS) as usize, *home + (*from - *home) * (1.0 - e) * (1.0 - e), false)
+        } else if t > SWORD_SET && turn >= 0.0 && turn < 2.0 * TURN as f32 {
+            let q = turn as usize;
+            (last - if q < TURN { q } else { 2 * TURN - 1 - q }, *home, q < TURN)
+        } else {
+            (last, *home, false)
+        };
+        list.frame(&steps[step.min(last)], at(pos), &one.flip((n == 2) != back));
     }
-    // poussieres d'or
-    for i in 0..18u32 {
-        let cycle = 2.6 + (hash(i, 11) % 100) as f32 / 60.0;
-        let ph = ((t + (hash(i, 5) % 1000) as f32 / 1000.0 * cycle) / cycle).fract();
-        let x = ((hash(i, 9) % 1000) as f32 / 1000.0 - 0.5) * 96.0 + (t * 1.3 + i as f32).sin() * 3.0;
-        let y = 64.0 - ph * 130.0;
-        let a = (ph * 4.0).min(1.0) * (1.0 - ph) * 0.9;
-        let s = if i % 3 == 0 { 3.0 } else { 2.0 };
-        list.rect(white, (logo_pos + Vec2::new(x, y) * k).round(), Vec2::splat(s), with_alpha(if i % 4 == 0 { WHITE } else { GOLD }, a));
+    let shine = |list: &mut DrawList, id: AnimId, p: Vec2, a: f32| {
+        list.set(Space::Ui, Blend::Add);
+        list.frame(atlas.frame(id, 0.0), p, &one.color([1.0, 1.0, 1.0, a]));
+        list.set(Space::Ui, Blend::Alpha);
+    };
+    // fondu par paliers, comme les palettes de la console
+    let level = |a: f32| (a.clamp(0.0, 1.0) * 8.0).floor() / 8.0;
+    let glint = |list: &mut DrawList, kind: usize, p: Vec2, age: f32| {
+        let a = atlas.anim(v.glints[kind]);
+        if age >= 0.0 && age * a.fps < a.frames.len() as f32 {
+            list.frame(atlas.frame(v.glints[kind], age), at(p), &one);
+        }
+    };
+    if t < TRI_SET {
+        return;
     }
-    list.set(Space::Ui, Blend::Alpha);
+    // Triforce formee : un eclat a chaque pointe
+    if t < Z_AT + 0.4 {
+        for (n, p) in [Vec2::new(0.0, -41.0), GLINTS[7], GLINTS[8]].into_iter().enumerate() {
+            glint(list, 0, p, t - TRI_SET - n as f32 * 0.08);
+        }
+    }
+    if t < SWORD_SET {
+        let a = level((t - Z_AT) / 0.5);
+        if a > 0.0 {
+            list.frame(atlas.frame(v.z, 0.0), logo, &one.color([1.0, 1.0, 1.0, a]));
+        }
+        if t >= SWORD_AT {
+            let e = (t - SWORD_AT) / SWORD_FALL;
+            list.frame(atlas.frame(v.sword, 0.0), at(Vec2::new(-0.5, -170.0 * (1.0 - e * e))), &one);
+        }
+        return;
+    }
+    list.frame(atlas.frame(v.front, 0.0), logo, &one);
+    // l'epee se plante : le logo blanchit un instant
+    let hit = t - SWORD_SET;
+    if hit < 0.4 {
+        shine(list, v.front, logo, level(1.0 - hit / 0.4));
+        for (n, p) in [Vec2::new(-9.0, -20.0), Vec2::new(9.0, -20.0), Vec2::new(0.0, 60.0)].into_iter().enumerate() {
+            glint(list, n % 2, p, hit - n as f32 * 0.05);
+        }
+    }
+    // reflet qui descend la lame, eclat a la pointe
+    let bands = &atlas.anim(v.gleam).frames;
+    let g = (idle - GLEAM_AT) * 30.0;
+    if g >= 0.0 && (g as usize) < bands.len() {
+        let y = g as usize as f32 * 6.0 + 7.0 - 64.0;
+        list.frame(&bands[g as usize], at(Vec2::new(0.0, y)), &one);
+    }
+    glint(list, 0, Vec2::new(0.0, 60.0), idle - GLEAM_AT - bands.len() as f32 / 30.0);
+    // petits eclats, l'un apres l'autre
+    let since = hit - 0.8;
+    if since > 0.0 {
+        let n = (since / 0.9) as u32;
+        let h = hash(n, 21);
+        glint(list, (h >> 9) as usize % 2, GLINTS[h as usize % GLINTS.len()], since - n as f32 * 0.9);
+    }
 }
 
 /// Bande du lac dans le decor (pixels du decor) : seules les gouttes qui y tombent eclaboussent.
