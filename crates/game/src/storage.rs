@@ -55,5 +55,14 @@ pub fn read(_root: &Path, name: &str) -> Option<String> {
 #[cfg(target_arch = "wasm32")]
 pub fn write(_root: &Path, name: &str, text: &str) -> Result<(), String> {
     let s = store().ok_or("stockage du navigateur indisponible")?;
-    s.set_item(&key(name), text).map_err(|_| "stockage du navigateur plein ou bloque".to_string())
+    let full = "stockage du navigateur plein ou bloque";
+    // plein (~5 Mo) : les replays laissent leur place un par un, jamais l'inverse (le profil n'etait plus enregistre)
+    while s.set_item(&key(name), text).is_err() {
+        if name.starts_with("replay_") {
+            return Err(full.into());
+        }
+        let old = (0..s.length().unwrap_or(0)).filter_map(|i| s.key(i).ok()?).find(|k| k.starts_with(&key("replay_")));
+        s.remove_item(&old.ok_or(full)?).map_err(|_| full)?;
+    }
+    Ok(())
 }
