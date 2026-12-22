@@ -40,7 +40,7 @@
     // Epee de combat (epee + receptacle) : l'ancienne Master Sword.
     "combat_sword": (
         kind: Swing, icon: "icon_combat_sword", sfx: "swing_master", evolved: true, boss: 1.5,
-        base: (damage: 46.0, cooldown: 0.95, amount: 2, area: 28.0, duration: 0.15, pierce: 8,
+        base: (damage: 48.0, cooldown: 0.95, amount: 2, area: 30.0, duration: 0.15, pierce: 10,
                knockback: 140.0, crit_chance: 0.13, crit_mult: 2.0),
         arc: 140.0, range: 38.0,
         beam: Some((sprite: "beam_master", damage: 0.3, speed: 250.0, life: 0.6)),
@@ -178,7 +178,7 @@
     // la foule, un peu moins sur les boss (recalibre en 1.5.0, balance_arena)
     "powder_keg": (
         kind: Lob, icon: "icon_powder_keg", sprite: "proj_powder_keg", sfx: "bomb", evolved: true, unlock: Some("arrghus"), boss: 2.4,
-        base: (damage: 94.0, cooldown: 3.54, amount: 1, area: 75.0, duration: 0.6, knockback: 450.0,
+        base: (damage: 90.0, cooldown: 3.54, amount: 1, area: 70.0, duration: 0.6, knockback: 450.0,
                crit_chance: 0.1, crit_mult: 2.0),
         range: 170.0,
     ),
