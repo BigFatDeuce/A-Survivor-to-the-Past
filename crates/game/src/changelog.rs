@@ -11,7 +11,8 @@ use engine::gfx::DrawList;
 use engine::Vec2;
 
 /// Versions, de la plus recente a la plus ancienne, avec leur nom de code (1.0.0 n'en avait pas).
-pub const VERSIONS: [(&str, &str); 27] = [
+pub const VERSIONS: [(&str, &str); 28] = [
+    ("1.5.0", "Agahnim"),
     ("1.4.2", "Moldorm"),
     ("1.4.1", "Kholdstare"),
     ("1.4.0", "Sahasrahla"),

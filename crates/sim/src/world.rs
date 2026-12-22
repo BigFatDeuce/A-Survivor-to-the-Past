@@ -388,8 +388,6 @@ pub struct World {
     /// 1.4.1 : boss separes (`SplitDef`) : (son identifiant, ceux qui sont sortis de lui).
     pub splits: Vec<(u32, Vec<u32>)>,
     pub boss_defeated: bool,
-    /// Regles 1.4.1 (boss : immunite apres un controle, degats subis selon qu'il est controle) : absentes des replays 1.4.0.
-    pub rules_141: bool,
     /// Boss final (identifiant) et etat de la fin de partie.
     pub final_uid: Option<u32>,
     /// 1.1.4 : apparition du boss final (temps, ennemis vaincus par l'equipe) et instant de sa chute ;
@@ -511,7 +509,6 @@ impl World {
             boss_uid: None,
             splits: Vec::new(),
             boss_defeated: false,
-            rules_141: true,
             final_uid: None,
             final_at: None,
             final_down: None,
@@ -1354,21 +1351,6 @@ impl World {
         true
     }
 
-    /// Regles 1.4.1 ou d'avant (replays 1.4.0) : sans elles, les boss reprennent leur patron d'avant
-    /// (`Behavior::Boss::legacy`). A donner avant le premier pas.
-    pub fn set_rules_141(&mut self, on: bool) {
-        self.rules_141 = on;
-        if !on {
-            for e in &mut self.content.enemies {
-                if let crate::defs::Behavior::Boss { actions, legacy } = &mut e.behavior {
-                    if !legacy.is_empty() {
-                        *actions = std::mem::take(legacy);
-                    }
-                }
-            }
-        }
-    }
-
     /// Inflige des degats ; la mort est traitee en fin de pas.
     pub fn damage_enemy(&mut self, i: usize, dmg: f32, crit: bool, dir: Vec2, knockback: f32, weapon: u16) {
         // 1.4.1 : sous terre, intouchable
@@ -1378,7 +1360,7 @@ impl World {
         let k = self.horde.kind[i];
         let def = &self.content.enemies[k as usize];
         let boss = def.boss;
-        let dmg = if boss && self.rules_141 {
+        let dmg = if boss {
             dmg * if self.horde.held(i) { Self::BOSS_HELD_DAMAGE } else { Self::BOSS_FREE_DAMAGE }
         } else {
             dmg
@@ -1392,7 +1374,7 @@ impl World {
         self.events.push(Event::EnemyHit { pos, kind: k, damage: dmg, crit, dir, weapon });
         if self.horde.hp[i] <= 0.0 {
             self.on_death(i, dir);
-        } else if self.rules_141 {
+        } else {
             self.try_split(i);
         }
     }

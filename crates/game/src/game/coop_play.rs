@@ -267,7 +267,6 @@ impl Game {
             mods: Some(start.heroes[0].mods.clone()),
             locked: self.world.locked_weapons.clone(),
             view: start.view,
-            rules_141: self.world.rules_141,
             difficulty: Some(start.difficulty),
             seals: start.seals.clone(),
             coop: Some(start.clone()),
@@ -307,11 +306,10 @@ impl Game {
     pub(super) fn watch_coop_world(&mut self, ctx: &Ctx) {
         let Some(rep) = self.watch.as_ref().map(|w| &w.rep) else { return };
         let Some(start) = rep.coop.clone() else { return };
-        let (locked, rules) = (rep.locked.clone(), rep.rules_141);
+        let locked = rep.locked.clone();
         self.world = coop::build_world(&self.content, &start, 0);
         self.world.shot_hit = self.shot_hit.clone();
         self.world.locked_weapons = locked;
-        self.world.set_rules_141(rules);
         self.coop_setup(ctx, &start);
     }
 

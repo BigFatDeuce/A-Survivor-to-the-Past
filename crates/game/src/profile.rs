@@ -362,6 +362,8 @@ pub fn today() -> u32 {
     web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as u32)
 }
 
+/// Version dont les meilleures parties repartent de zero (`Profile::drop_old_runs`).
+const FRESH_START: &str = "1.5.0";
 /// 1.5.0 : trois triangles, trois prestiges.
 pub const PRESTIGE_MAX: u32 = 3;
 /// Musique cachee du juke-box, offerte au dernier prestige.
@@ -427,6 +429,19 @@ impl Profile {
                 return None;
             }
         };
+        // 1.5.0 : copie du profil avec ses anciennes parties (hors navigateur, a la place limitee), puis leurs replays partent
+        let runs = |p: &Profile| p.scores.values().chain(p.coop_scores.values()).chain([&p.daily_runs]).map(Vec::len).sum::<usize>();
+        let before = runs(&p);
+        let gone = p.drop_old_runs();
+        let copy = format!("profile_{}.before_1.5.0.ron", slot + 1);
+        if runs(&p) < before && !cfg!(target_arch = "wasm32") && storage::read(root, &copy).is_none() {
+            if let Err(e) = storage::write(root, &copy, &t) {
+                log::warn!("{copy} : {e}");
+            }
+        }
+        for k in gone {
+            storage::remove(root, &crate::replay::file(&k));
+        }
         p.migrate();
         p.seed_chance();
         p.slot = slot;
@@ -440,8 +455,27 @@ impl Profile {
         Some(p)
     }
 
+    /// 1.5.0 : page blanche. Les parties des versions precedentes (autre equilibrage) sortent de « Mes parties » ; leur
+    /// meilleur score reste acquis pour le trophee. Renvoie les cles de leurs replays, devenus illisibles.
+    fn drop_old_runs(&mut self) -> Vec<String> {
+        let old = |r: &ScoreRecord| r.version.is_empty() || crate::update::is_newer(FRESH_START, &r.version);
+        let best = self.scores.values().flatten().filter(|r| old(r)).map(|r| r.score).max();
+        if self.prestige == 0 {
+            self.totals.best_score = self.totals.best_score.max(best.unwrap_or(0));
+        }
+        let mut gone = Vec::new();
+        for list in self.scores.values_mut().chain(self.coop_scores.values_mut()).chain([&mut self.daily_runs]) {
+            gone.extend(list.iter().filter(|r| old(r)).filter_map(|r| r.replay.clone()));
+            list.retain(|r| !old(r));
+        }
+        self.scores.retain(|_, l| !l.is_empty());
+        self.coop_scores.retain(|_, l| !l.is_empty());
+        gone
+    }
+
     /// Met a jour un profil d'une version precedente.
     fn migrate(&mut self) {
+        self.drop_old_runs();
         if self.version < 3 {
             // 0.6.3 : l'ancienne fusion « Master Sword » (epee + receptacle) s'appelle l'Epee de combat ;
             // la Master Sword devient la fusion ultime, offerte a ceux qui ont deja vaincu Ganon.
@@ -1337,6 +1371,36 @@ mod tests {
         p.migrate();
         assert_eq!(p.rupees, 6400);
         assert!(p.jukebox.is_empty() && p.title_music.is_empty());
+    }
+
+    /// 1.5.0 : anciennes parties retirees (copie gardee), trophee du score conserve, parties 1.5.0 intactes.
+    #[test]
+    fn old_runs_leave_and_the_trophy_stays() {
+        let dir = std::env::temp_dir().join(format!("astp_old_runs_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let run = |v: &str, score: u64| ScoreRecord { score, time: 600.0, version: v.into(), replay: Some(format!("{score:x}")), ..Default::default() };
+        let mut p = Profile::fresh(1, "ZELDA", 1);
+        p.born = 0;
+        p.scores.insert("pyramid".into(), vec![run("1.4.2", 900), run("1.5.0", 700), run("", 10)]);
+        p.scores.insert("desert".into(), vec![run("1.0.10", 400)]);
+        p.coop_scores.insert("desert|2".into(), vec![run("1.4.1", 300), run("1.5.1", 200)]);
+        p.daily_runs = vec![run("1.4.2", 100)];
+        std::fs::write(dir.join("profile_2.ron"), p.to_text()).unwrap();
+        std::fs::write(dir.join(crate::replay::file("384")), "{}").unwrap();
+        std::fs::write(dir.join(crate::replay::file("2bc")), "{}").unwrap();
+        for _ in 0..2 {
+            let q = Profile::load_slot(&dir, 1).unwrap();
+            assert_eq!(q.scores.len(), 1);
+            assert_eq!(q.scores["pyramid"].iter().map(|r| r.score).collect::<Vec<_>>(), [700]);
+            assert_eq!(q.coop_scores["desert|2"].iter().map(|r| r.score).collect::<Vec<_>>(), [200]);
+            assert!(q.daily_runs.is_empty());
+            assert_eq!(q.totals.best_score, 900);
+            q.save_synced(&dir);
+        }
+        assert!(std::fs::read_to_string(dir.join("profile_2.before_1.5.0.ron")).unwrap().contains("1.4.2"));
+        assert!(!dir.join(crate::replay::file("384")).exists() && dir.join(crate::replay::file("2bc")).exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Ancien profil unique repris dans le premier emplacement, puis plusieurs joueurs.

@@ -1,13 +1,14 @@
 """Paquets publies : dist/A-Survivor-to-the-Past-<plateforme>.zip
 
 Contenu (dossier « A Survivor to the Past/ ») : l'executable, data/, assets/gen/, assets/audio/,
-LICENSE, LISEZ-MOI / README et le livret d'instructions (PDF, regenere avant par make_manual.py).
+LICENSE et LISEZ-MOI / README. Les livrets (PDF, make_manual.py) sont faits apres la sortie : `--manuals` les reunit dans
+dist/A-Survivor-to-the-Past-manuals.zip, ajoute a la release GitHub ; ils sont aussi sur le site.
 Les fichiers du joueur (settings.ron...) n'y sont jamais.
 Plateformes : windows-x64 (compile ici), linux-x64, linux-arm64, macos (application .app, donnees
 dans Contents/MacOS pour la mise a jour automatique) et portmaster (consoles portables Linux ARM64 :
 lanceur .sh + dossier du port). Les executables Linux / macOS viennent du workflow GitHub
 .github/workflows/builds.yml (gh run download <id> -D dist/bin).
-Usage : python research/tools/make_release.py [--no-build] [--out dist] [--platform P] [--exe chemin]
+Usage : python research/tools/make_release.py [--no-build] [--out dist] [--platform P] [--exe chemin] | --manuals
 """
 import argparse
 import hashlib
@@ -22,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = re.search(r'version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(encoding="utf-8")).group(1)
 TOP = "A Survivor to the Past"
 # a la racine du paquet : la mise a jour automatique remplace les fichiers de la racine
-# livrets dans les 7 langues du jeu (make_manual.py), a la racine du zip
+# livrets dans les 7 langues du jeu (make_manual.py)
 MANUALS = ("A-Survivor-to-the-Past-Manual-en.pdf", "A-Survivor-to-the-Past-Manuel-fr.pdf", "A-Survivor-to-the-Past-Handbuch-de.pdf",
            "A-Survivor-to-the-Past-Manual-es.pdf", "A-Survivor-to-the-Past-Manuale-it.pdf", "A-Survivor-to-the-Past-Manual-pt.pdf",
            "A-Survivor-to-the-Past-Manual-ja.pdf")
@@ -40,7 +41,7 @@ A Link to the Past.
 HOW TO PLAY
 {HOW_EN}
 Keyboard, mouse or gamepad. Controls and options are in the menus.
-The instruction booklet is A-Survivor-to-the-Past-Manual-en.pdf.
+The instruction booklet (PDF) is on the game's website: {SITE}
 
 UPDATES
 At launch the game asks GitHub whether a new version exists. In "Automatic" mode (default) it
@@ -57,7 +58,7 @@ de A Link to the Past.
 COMMENT JOUER
 {HOW_FR}
 Clavier, souris ou manette. Les commandes et options sont dans les menus.
-Le livret d'instructions est A-Survivor-to-the-Past-Manuel-fr.pdf.
+Le livret d'instructions (PDF) est sur le site du jeu : {SITE}
 
 MISES À JOUR
 Au lancement, le jeu demande à GitHub s'il existe une nouvelle version. En mode « Automatiques »
@@ -268,8 +269,6 @@ def game_files(dst, exe_src, exe_name):
 
 
 def docs(dst, platform):
-    for m in MANUALS:
-        shutil.copy2(ROOT / "dist" / "manual" / m, dst / m)
     (dst / "README.txt").write_bytes(readme(platform))
 
 
@@ -280,12 +279,16 @@ def main():
     ap.add_argument("--marker", help="fichier ajoute dans data/ (essais de mise a jour)")
     ap.add_argument("--platform", default="windows-x64",
                     choices=["windows-x64", "linux-x64", "linux-arm64", "macos", "portmaster"])
+    ap.add_argument("--manuals", action="store_true", help="seulement l'archive des livrets")
     ap.add_argument("--exe", help="executable deja compile (defaut Linux / macOS : dist/bin/<plateforme>/a-survivor-to-the-past)")
     a = ap.parse_args()
     plat = a.platform
-    for m in MANUALS:
-        if not (ROOT / "dist" / "manual" / m).is_file():
-            sys.exit(f"livret absent : dist/manual/{m} (lancer research/tools/make_manual.py)")
+    if a.manuals:
+        # les 7 livrets en un seul fichier pour la release GitHub (une ligne dans Assets au lieu de 7)
+        with zipfile.ZipFile(ROOT / a.out / "A-Survivor-to-the-Past-manuals.zip", "w", zipfile.ZIP_DEFLATED) as z:
+            for m in MANUALS:
+                z.write(ROOT / "dist" / "manual" / m, m)
+        return 0
     if plat == "windows-x64":
         if not a.no_build:
             subprocess.run(["cargo", "build", "--release", "-p", "game"], cwd=ROOT, check=True)
@@ -310,7 +313,7 @@ def main():
         docs(root, plat)
         executables.add(root / UNIX_EXE)
     elif plat == "macos":
-        # dossier commun « A Survivor to the Past/ » : l'application + lisez-moi et livrets a cote
+        # dossier commun « A Survivor to the Past/ » : l'application + lisez-moi a cote
         contents = stage / TOP / APP / "Contents"
         root = contents / "MacOS"
         game_files(root, exe_src, UNIX_EXE)
@@ -355,10 +358,6 @@ def main():
     print(f"paquet : {zpath}")
     print(f"taille : {size / 1e6:.1f} Mo")
     print(f"sha256 : {sha256(zpath)}")
-    # les 7 livrets en un seul fichier pour la release GitHub (une ligne dans Assets au lieu de 7)
-    with zipfile.ZipFile(out / "A-Survivor-to-the-Past-manuals.zip", "w", zipfile.ZIP_DEFLATED) as z:
-        for m in MANUALS:
-            z.write(ROOT / "dist" / "manual" / m, m)
     return 0
 
 

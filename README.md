@@ -11,14 +11,14 @@
 
 **A Survivor to the Past** is an unofficial fan game made for fun. It mixes the formula of *survivors-like* games (your weapons attack on their own, the waves never stop, every level offers new powers) with the sprites, music and sounds of *The Legend of Zelda: A Link to the Past* (SNES, 1991).
 
-Move Link through ever-growing hordes, pick up rupees to level up, choose one upgrade out of three, open the chests dropped by elites and evolve your weapons into their legendary forms. Each stage lasts about ten minutes: a mid-boss arrives at 4:30, the final boss at 9:00, and beating it opens the way out. Between runs, spend your rupees on permanent upgrades.
+Move Link through ever-growing hordes, pick up rupees to level up, choose one upgrade out of three, open the chests dropped by elites and evolve your weapons into their legendary forms. Each stage lasts about ten minutes: a mid-boss arrives at 4:30, the final boss at 9:30, and beating it opens the way out. Between runs, spend your rupees on permanent upgrades.
 
 ## Highlights
 
-- **10 stages** from Hyrule Field to the Pyramid of Power, each with its own weather, music, mid-boss and boss — up to Agahnim and Ganon
-- **382 playable characters** across six universes, unlocked through feats or bought with red rupees
+- **10 stages** from Hyrule Field to the Pyramid of Power, each with its own weather, music, mid-boss and boss, up to Agahnim and Ganon. And **two hidden ones** behind their curtains
+- **384 playable characters** across six universes, unlocked through feats or bought with red rupees
 - **19 weapons**, the **Master Sword** and **14 passive items**, with their **fusions**
-- **Progression between runs**: Kakariko shop, Great Fairy blessings, relics, 4 difficulties and Ganon's seals
+- **Progression between runs**: Kakariko shop, Great Fairy blessings, relics, colored auras, 4 difficulties and Ganon's seals
 - **Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op, with the **replay** of every run and **verified** scores
 - A **Daily Challenge** on Hard or Hero: the same character, stage, Seals, relics and luck for everyone (no relic to win, every weapon open), with red rupee rewards for the top three
 - Collection, Gallery and 62 trophies, 5 local profiles, online saves shared between devices

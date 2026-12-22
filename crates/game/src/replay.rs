@@ -81,15 +81,9 @@ pub enum Act {
     View { x: f32, y: f32 },
 }
 
-/// 1.4.0 : un replay ne se lit qu'avec la version qui l'a enregistre (les regles des versions precedentes,
-/// gardees pour leurs replays, sont retirees ; leurs scores restent dans les classements), ou avec une
-/// version suivante qui garde ses regles : 1.4.1 rejoue les replays 1.4.0 sans `Replay::rules_141` ; 1.4.2
-/// rejoue ceux de 1.4.0 et 1.4.1 avec leurs 25 rubis du niveau maximum (`LEGACY_FALLBACK_RUPEES`).
-pub const SAME_SIM: &[&str] = &["1.4.0", "1.4.1", "1.4.2"];
-
-/// Rubis du choix « niveau maximum » des versions d'avant 1.4.2 (250 depuis) : rendus a leurs replays.
-pub const LEGACY_FALLBACK_RUPEES: u32 = 25;
-pub const LEGACY_FALLBACK: &[&str] = &["1.4.0", "1.4.1"];
+/// Un replay ne se lit qu'avec la version qui l'a enregistre, ou avec une version suivante aux memes regles, qui le dit
+/// ici. 1.5.0 : tout l'equilibrage a change, aucun replay d'avant ne se lit (leurs scores sont aux archives du site).
+pub const SAME_SIM: &[&str] = &[];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
@@ -120,9 +114,6 @@ pub struct Replay {
     /// Bonus de niveau garde au depart (Fee / Rubis, menu Pause) : celui du joueur, pas du spectateur.
     #[serde(default)]
     pub fallback: Option<Offer>,
-    /// Regles 1.4.1 (`World::rules_141` : immunite des boss au controle, degats subis) : absentes des replays 1.4.0.
-    #[serde(default)]
-    pub rules_141: bool,
     /// 1.4.1 : difficulte et Sceaux de la partie (score recalcule par `--verify`) ; absents avant.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub difficulty: Option<usize>,
@@ -207,14 +198,7 @@ impl Replay {
 
     /// Lisible par ce jeu (meme format, meme version, ou une version a la simulation identique).
     pub fn playable(&self, version: &str) -> bool {
-        // reliques changees en 1.4.1 : un replay 1.4.0 avec une relique gagnee diverge
-        self.format == FORMAT && (self.version == version || (SAME_SIM.contains(&self.version.as_str()) && !(self.version == "1.4.0" && self.relic_taken())))
-    }
-
-    /// Relique gagnee en cours de partie (champion) : enregistree par son rang, ses bonus sont lus dans les
-    /// donnees du jeu ; ceux de 1.4.1 ont change (`data/meta.ron`), le replay d'une version precedente diverge.
-    fn relic_taken(&self) -> bool {
-        self.acts.iter().any(|(_, a)| matches!(a, Act::Reward { r: Reward::Relic(_) }))
+        self.format == FORMAT && (self.version == version || SAME_SIM.contains(&self.version.as_str()))
     }
 }
 
@@ -353,16 +337,9 @@ mod tests {
         p.check_sum(4, 0xdead_beef_0123_4567);
         assert!(p.desync.is_none());
         assert!(!r.playable("y") && r.playable("x"));
-        // 1.4.0 : lisible, sauf avec une relique gagnee en cours de partie (bonus changes en 1.4.1)
-        let mut old = Replay { format: FORMAT, version: "1.4.0".into(), ..Default::default() };
-        old.push_act(9, Act::Reward { r: Reward::Blessing(sim::defs::Stat::Might, 0.1) });
-        assert!(old.playable("1.4.1"));
-        old.push_act(20, Act::Reward { r: Reward::Relic(3) });
-        assert!(!old.playable("1.4.1"));
-        // 1.4.2 : 1.4.1 lisible, relique comprise (reliques inchangees depuis)
-        let mut prev = Replay { format: FORMAT, version: "1.4.1".into(), ..Default::default() };
-        prev.push_act(20, Act::Reward { r: Reward::Relic(3) });
-        assert!(prev.playable("1.4.2") && !old.playable("1.4.2"));
+        // 1.5.0 : ceux d'avant ne se lisent plus
+        let old = Replay { format: FORMAT, version: "1.4.2".into(), ..Default::default() };
+        assert!(!old.playable(crate::title::VERSION));
         // une heure de commandes au clavier : quelques Ko
         let mut big = Replay::default();
         for k in 0..216_000u32 {

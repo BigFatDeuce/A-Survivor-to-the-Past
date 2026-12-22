@@ -215,7 +215,7 @@ T = {
         # 6. Personnages
         ch_chars="6. Les personnages",
         chars_intro="Chaque personnage a une arme de départ et des stats tirées de son univers, avec autant d'atouts que de défauts. Les autres se débloquent en jouant. "
-                    "Voici 20 des 382 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
+                    "Voici 20 des 384 personnages, choisis pour leurs différences de taille, de capacités et d'univers ; les autres, dont plus de 300 venus des sprites du A Link to the Past Randomizer, "
                     "se rangent par univers (gauche / droite sur le nom de l'univers, en haut de la grille) : certains se "
                     "débloquent par des exploits, les autres s'achètent à la boutique (onglet Personnages), comme "
                     "l'équipe de *Clair Obscur: Expedition 33*. "
@@ -521,7 +521,7 @@ T = {
         evos_cols=("Weapon", "Item", "Evolution"),
         ch_chars="6. Characters",
         chars_intro="Each character has a starting weapon and stats drawn from their own universe, with as many strengths as weaknesses. The others unlock as you play. "
-                    "Here are 20 of the 382 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
+                    "Here are 20 of the 384 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
                     "are sorted by universe (left / right on the universe name, above the grid): some unlock through "
                     "feats, the rest are bought in the shop (Characters tab), like the *Clair Obscur: Expedition 33* "
                     "party. Every day, the **Wanted** page of the grid names the 5 unlocked characters you play the "

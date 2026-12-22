@@ -703,7 +703,7 @@ pub fn entry_view(v: &View, e: &Entry, seals: Option<&[String]>) -> crate::build
     }
 }
 
-/// Partie d'une version dont le replay ne se lit plus (1.4.0), le score reste ; celles de `SAME_SIM` se lisent.
+/// Partie d'une version dont le replay ne se lit plus, le score reste ; celles de `SAME_SIM` se lisent.
 fn old_version(e: &Entry) -> bool {
     !e.version.is_empty() && e.version != crate::title::VERSION && !crate::replay::SAME_SIM.contains(&e.version.as_str())
 }
@@ -714,8 +714,8 @@ mod tests {
     #[test]
     fn replays_of_same_sim_versions_are_offered() {
         let old = |v: &str| super::old_version(&serde_json::from_value(serde_json::json!({ "rank": 1, "name": "a", "score": 1, "version": v })).unwrap());
-        assert!(!old("") && !old(crate::title::VERSION) && !old("1.4.1") && !old("1.4.2"));
-        assert!(old("1.3.2"));
+        assert!(!old("") && !old(crate::title::VERSION));
+        assert!(old("1.3.2") && old("1.4.2"));
     }
 
     #[test]

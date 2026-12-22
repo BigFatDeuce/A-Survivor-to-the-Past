@@ -52,7 +52,7 @@ impl Game {
                 && same(m.spawn_ramp, want.spawn_ramp)
                 && same(m.xp_rate, want.xp_rate)
                 && m.slots_off == want.slots_off
-                && (!rep.rules_141 || same(m.boss_tempo, want.boss_tempo))
+                && same(m.boss_tempo, want.boss_tempo)
         });
         // 1.4.5 : partie qu'un joueur a pu faire : ni essai (--god, --give), ni progression ou choix ecrits a la main
         // shortcut: en coop, les choix (`team_cmds`) ne sont pas compares aux tirages ; a faire si des equipes trichent
@@ -68,9 +68,7 @@ impl Game {
                     && rep.fallback.is_none()
             }
         };
-        let fair = !rep.god && rep.give.is_empty() && !p.forged && rep.rules_141 && progress;
-        // bareme 1.4.1 (`boss_bonus`, ennemis a 20 points) seulement pour les parties qui l'ont eu : leurs replays
-        // gardent la difficulte (pas ceux de 1.4.0), meme avant que le numero de version change
+        let fair = !rep.god && rep.give.is_empty() && !p.forged && progress;
         let seal_n = rep.difficulty.is_some().then(|| self.meta.seal_count(&rules));
         let boss = w.final_at.map(|(t, k)| (k, t, w.final_down.map_or(0, |d| profiles::speed_bonus(d - t))));
         let falls: u32 = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.falls).sum();

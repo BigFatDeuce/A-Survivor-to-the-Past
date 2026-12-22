@@ -56,10 +56,10 @@ T = {
     "en": dict(
         high_h='Highlights',
         high=[
-            '**10 stages** from Hyrule Field to the Pyramid of Power, each with its own weather, music, mid-boss and boss — up to Agahnim and Ganon',
-            '**382 playable characters** across six universes, unlocked through feats or bought with red rupees',
+            '**10 stages** from Hyrule Field to the Pyramid of Power, each with its own weather, music, mid-boss and boss, up to Agahnim and Ganon. And **two hidden ones** behind their curtains',
+            '**384 playable characters** across six universes, unlocked through feats or bought with red rupees',
             '**19 weapons**, the **Master Sword** and **14 passive items**, with their **fusions**',
-            "**Progression between runs**: Kakariko shop, Great Fairy blessings, relics, 4 difficulties and Ganon's seals",
+            "**Progression between runs**: Kakariko shop, Great Fairy blessings, relics, colored auras, 4 difficulties and Ganon's seals",
             '**Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op, with the **replay** of every run and **verified** scores',
             'A **Daily Challenge** on Hard or Hero: the same character, stage, Seals, relics and luck for everyone (no relic to win, every weapon open), with red rupee rewards for the top three',
             'Collection, Gallery and 62 trophies, 5 local profiles, online saves shared between devices',
@@ -71,11 +71,11 @@ T = {
         what_h="What is it?",
         what="""**A Survivor to the Past** is an unofficial fan game made for fun. It mixes the formula of *survivors-like* games (your weapons attack on their own, the waves never stop, every level offers new powers) with the sprites, music and sounds of *The Legend of Zelda: A Link to the Past* (SNES, 1991).
 
-Move Link through ever-growing hordes, pick up rupees to level up, choose one upgrade out of three, open the chests dropped by elites and evolve your weapons into their legendary forms. Each stage lasts about ten minutes: a mid-boss arrives at 4:30, the final boss at 9:00, and beating it opens the way out. Between runs, spend your rupees on permanent upgrades.""",
+Move Link through ever-growing hordes, pick up rupees to level up, choose one upgrade out of three, open the chests dropped by elites and evolve your weapons into their legendary forms. Each stage lasts about ten minutes: a mid-boss arrives at 4:30, the final boss at 9:30, and beating it opens the way out. Between runs, spend your rupees on permanent upgrades.""",
         feat_h="Features",
         feats=[
             "**10 stages** in the order of the original game — Hyrule Field, Desert of Mystery, Death Mountain, Hyrule Castle, Palace of Darkness, Swamp, Lost Woods, Thieves' Town, Frozen Lake and the Pyramid of Power — each with its own weather, music, mid-boss and final boss, up to Agahnim and Ganon",
-            "**382 playable characters** in six universes — the hand-made cast (Link, Adult Link, Minish Link, Sonic, Zelda, Mario, Vivi, the *Clair Obscur: Expedition 33* party, Ganondorf, the very last one...) and more than 300 sprites from the *A Link to the Past Randomizer* community, each with its authors credited and up to four colors (blue mail, red mail, bunny). Some are unlocked by feats (enemies, bosses, levels, stages), others are bought with red rupees — each with a weapon and stats drawn from their own universe, and as many strengths as weaknesses so that none outclasses the others",
+            "**384 playable characters** in six universes — the hand-made cast (Link, Adult Link, Minish Link, Sonic, Zelda, Mario, Vivi, the *Clair Obscur: Expedition 33* party, Ganondorf, the very last one...) and more than 300 sprites from the *A Link to the Past Randomizer* community, each with its authors credited and up to four colors (blue mail, red mail, bunny). Some are unlocked by feats (enemies, bosses, levels, stages), others are bought with red rupees — each with a weapon and stats drawn from their own universe, and as many strengths as weaknesses so that none outclasses the others",
             'A rare **Bob-omb** that blows away every enemy on the map, and **breakable scenery** hiding rupees, hearts, fairies, the **Ice Arrow** that freezes every enemy, or a rare **Star** that makes you invincible',
             'Random **encounters**: a wandering champion waits somewhere, an arrow shows the way — beat it for a blessing, a special weapon upgrade or a relic you keep if you win',
             "A **thief Boo** that steals your rupees bit by bit — catch it to get them back",
@@ -142,10 +142,10 @@ Rights holders: to have content removed, open an issue or contact us on [Discord
     "fr": dict(
         high_h='Points forts',
         high=[
-            "**10 stages** de la Plaine d'Hyrule à la Pyramide du Pouvoir, chacun avec sa météo, sa musique, son mini-boss et son boss — jusqu'à Agahnim et Ganon",
-            '**382 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges',
+            "**10 stages** de la Plaine d'Hyrule à la Pyramide du Pouvoir, chacun avec sa météo, sa musique, son mini-boss et son boss, jusqu'à Agahnim et Ganon. Et **deux stages cachés** derrière leurs rideaux",
+            '**384 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges',
             "**19 armes**, l'**Épée de légende** et **14 objets passifs**, avec leurs **fusions**",
-            '**Progression entre les parties** : boutique de Cocorico, bénédictions de la Grande Fée, reliques, 4 difficultés et sceaux de Ganon',
+            '**Progression entre les parties** : boutique de Cocorico, bénédictions de la Grande Fée, reliques, auras de couleur, 4 difficultés et sceaux de Ganon',
             '**Coop en ligne de 2 à 4 joueurs** et **classement mondial**, en solo et en coop, avec le **replay** de chaque partie et des scores **vérifiés**',
             "Un **Défi du jour** en Difficile ou en Héros : même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous (aucune relique à gagner, toutes les armes ouvertes), avec des rubis rouges pour les trois premiers",
             'Recueil, Galerie et 62 trophées, 5 profils locaux, sauvegarde en ligne partagée entre appareils',
@@ -157,11 +157,11 @@ Rights holders: to have content removed, open an issue or contact us on [Discord
         what_h="Qu'est-ce que c'est ?",
         what="""**A Survivor to the Past** est un fan game non officiel, fait pour le plaisir. Il mélange la formule des *survivors-like* (vos armes attaquent seules, les vagues ne s'arrêtent jamais, chaque niveau apporte de nouveaux pouvoirs) avec les sprites, musiques et sons de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour monter de niveau, choisissez une amélioration parmi trois, ouvrez les coffres lâchés par les élites et faites évoluer vos armes vers leurs formes légendaires. Chaque stage dure une dizaine de minutes : un boss intermédiaire arrive à 4:30, le boss final à 9:00, et le vaincre ouvre la sortie. Entre deux parties, dépensez vos rubis en améliorations permanentes.""",
+Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour monter de niveau, choisissez une amélioration parmi trois, ouvrez les coffres lâchés par les élites et faites évoluer vos armes vers leurs formes légendaires. Chaque stage dure une dizaine de minutes : un boss intermédiaire arrive à 4:30, le boss final à 9:30, et le vaincre ouvre la sortie. Entre deux parties, dépensez vos rubis en améliorations permanentes.""",
         feat_h="Contenu",
         feats=[
             "**10 stages** dans l'ordre du jeu d'origine — Plaine d'Hyrule, Désert du Mystère, Montagne de la Mort, Château d'Hyrule, Palais des Ténèbres, Grand Marais, Bois Perdus, Village des Voleurs, Lac gelé et Pyramide de la Puissance — chacun avec sa météo, sa musique, son boss intermédiaire et son boss final, jusqu'à Agahnim et Ganon",
-            "**382 personnages jouables** dans six univers — la troupe faite main (Link, Link Adulte, Link Minish, Sonic, Zelda, Mario, Vivi, l'équipe de *Clair Obscur: Expedition 33*, Ganondorf, le tout dernier...) et plus de 300 sprites de la communauté du *A Link to the Past Randomizer*, chacun crédité à ses auteurs, avec jusqu'à quatre couleurs (cotte bleue, cotte rouge, lapin). Certains se débloquent par des exploits (ennemis, boss, niveaux, stages), d'autres s'achètent en rubis rouges — chacun avec une arme et des stats tirées de son univers, et autant d\'atouts que de défauts pour qu\'aucun n\'écrase les autres",
+            "**384 personnages jouables** dans six univers — la troupe faite main (Link, Link Adulte, Link Minish, Sonic, Zelda, Mario, Vivi, l'équipe de *Clair Obscur: Expedition 33*, Ganondorf, le tout dernier...) et plus de 300 sprites de la communauté du *A Link to the Past Randomizer*, chacun crédité à ses auteurs, avec jusqu'à quatre couleurs (cotte bleue, cotte rouge, lapin). Certains se débloquent par des exploits (ennemis, boss, niveaux, stages), d'autres s'achètent en rubis rouges — chacun avec une arme et des stats tirées de son univers, et autant d\'atouts que de défauts pour qu\'aucun n\'écrase les autres",
             "Une **Bob-omb** rare qui souffle tous les ennemis de la carte, et un **décor cassable** qui cache rubis, cœurs, fées, la **Flèche de glace** qui gèle tous les ennemis ou une **Étoile** rare qui rend invincible",
             "Des **rencontres** aléatoires : un champion errant attend quelque part, une flèche indique où aller — battez-le pour une bénédiction, une amélioration spéciale d'arme ou une relique gardée si vous gagnez",
             "Un **Boo voleur** qui vous vole peu à peu vos rubis — rattrapez-le pour les récupérer",
@@ -228,10 +228,10 @@ Ayants droit : pour faire retirer un contenu, ouvrez une issue ou contactez-nous
     "de": dict(
         high_h='Highlights',
         high=[
-            '**10 Stages** von der Hyrule-Ebene bis zur Pyramide der Macht, jede mit eigenem Wetter, eigener Musik, Zwischenboss und Boss — bis zu Agahnim und Ganon',
-            '**382 spielbare Figuren** aus sechs Universen, freigeschaltet durch Erfolge oder mit roten Rubinen gekauft',
+            '**10 Stages** von der Hyrule-Ebene bis zur Pyramide der Macht, jede mit eigenem Wetter, eigener Musik, Zwischenboss und Boss, bis zu Agahnim und Ganon. Und **zwei versteckte** hinter ihren Vorhängen',
+            '**384 spielbare Figuren** aus sechs Universen, freigeschaltet durch Erfolge oder mit roten Rubinen gekauft',
             '**19 Waffen**, das **Master-Schwert** und **14 passive Gegenstände**, mit ihren **Fusionen**',
-            '**Fortschritt zwischen den Läufen**: Laden in Kakariko, Segen der Großen Fee, Relikte, 4 Schwierigkeitsgrade und Ganons Siegel',
+            '**Fortschritt zwischen den Läufen**: Laden in Kakariko, Segen der Großen Fee, Relikte, farbige Auren, 4 Schwierigkeitsgrade und Ganons Siegel',
             '**Online-Koop für 2 bis 4 Spieler** und eine **Weltrangliste**, solo und im Koop, mit der **Wiederholung** jeder Runde und **geprüften** Punktzahlen',
             'Eine **Tagesaufgabe** auf Schwer oder Held: gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle (kein Relikt zu gewinnen, alle Waffen offen), mit roten Rubinen für die ersten drei',
             'Sammlung, Galerie und 62 Trophäen, 5 lokale Profile, Online-Spielstand für mehrere Geräte',
@@ -243,11 +243,11 @@ Ayants droit : pour faire retirer un contenu, ouvrez une issue ou contactez-nous
         what_h="Worum geht es?",
         what="""**A Survivor to the Past** ist ein inoffizielles Fan-Spiel, aus Spaß gemacht. Es verbindet das Prinzip der *Survivors-likes* (deine Waffen greifen von selbst an, die Wellen hören nie auf, jede Stufe bringt neue Kräfte) mit den Sprites, der Musik und den Klängen von *The Legend of Zelda: A Link to the Past* (SNES, 1991).
 
-Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähle eine von drei Verbesserungen, öffne die Truhen der Elite-Gegner und entwickle deine Waffen zu ihren legendären Formen. Jede Stage dauert etwa zehn Minuten: Bei 4:30 kommt ein Zwischenboss, bei 9:00 der Endboss, und sein Sieg öffnet den Ausgang. Zwischen den Runden gibst du deine Rubine für dauerhafte Verbesserungen aus.""",
+Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähle eine von drei Verbesserungen, öffne die Truhen der Elite-Gegner und entwickle deine Waffen zu ihren legendären Formen. Jede Stage dauert etwa zehn Minuten: Bei 4:30 kommt ein Zwischenboss, bei 9:30 der Endboss, und sein Sieg öffnet den Ausgang. Zwischen den Runden gibst du deine Rubine für dauerhafte Verbesserungen aus.""",
         feat_h="Inhalt",
         feats=[
             "**10 Stages** in der Reihenfolge des Originals — Hyrule-Ebene, Wüste der Mysterien, Todesberg, Schloss Hyrule, Palast der Finsternis, Sumpf, Verlorene Wälder, Diebesdorf, Gefrorener See und Pyramide der Macht — jede mit eigenem Wetter, eigener Musik, Zwischen- und Endboss, bis zu Agahnim und Ganon",
-            "**382 spielbare Figuren** in sechs Welten — die handgemachte Truppe (Link, Erwachsener Link, Minish-Link, Sonic, Zelda, Mario, Vivi, die Truppe aus *Clair Obscur: Expedition 33*, Ganondorf als Allerletzter...) und über 300 Sprites der *A Link to the Past Randomizer*-Community, jeweils mit Nennung der Autoren und bis zu vier Farben (blaues Kettenhemd, rotes Kettenhemd, Hase). Manche werden durch Erfolge freigeschaltet (Gegner, Bosse, Level, Stages), andere mit roten Rubinen gekauft — jede mit Waffe und Werten aus ihrem eigenen Universum und gleich vielen Stärken wie Schwächen, damit keine die anderen übertrifft",
+            "**384 spielbare Figuren** in sechs Welten — die handgemachte Truppe (Link, Erwachsener Link, Minish-Link, Sonic, Zelda, Mario, Vivi, die Truppe aus *Clair Obscur: Expedition 33*, Ganondorf als Allerletzter...) und über 300 Sprites der *A Link to the Past Randomizer*-Community, jeweils mit Nennung der Autoren und bis zu vier Farben (blaues Kettenhemd, rotes Kettenhemd, Hase). Manche werden durch Erfolge freigeschaltet (Gegner, Bosse, Level, Stages), andere mit roten Rubinen gekauft — jede mit Waffe und Werten aus ihrem eigenen Universum und gleich vielen Stärken wie Schwächen, damit keine die anderen übertrifft",
             'Ein seltener **Bob-omb**, der alle Gegner auf der Karte wegsprengt, und **zerstörbare Umgebung** mit Rubinen, Herzen, Feen, dem **Eispfeil**, der alle Gegner einfriert, oder einem seltenen **Stern**, der unbesiegbar macht',
             'Zufällige **Begegnungen**: Ein wandernder Champion wartet irgendwo, ein Pfeil zeigt den Weg — besiege ihn für einen Segen, eine Spezialverbesserung oder ein Relikt, das bleibt, wenn du gewinnst',
             "Ein **diebischer Boo**, der dir nach und nach Rubine stiehlt — fang ihn, um sie zurückzubekommen",
@@ -314,10 +314,10 @@ Rechteinhaber: Um Inhalte entfernen zu lassen, eröffne ein Issue oder kontaktie
     "es": dict(
         high_h='Lo más destacado',
         high=[
-            '**10 niveles**, de la Llanura de Hyrule a la Pirámide del Poder, cada uno con su clima, su música, su minijefe y su jefe — hasta Agahnim y Ganon',
-            '**382 personajes jugables** de seis universos, desbloqueados con hazañas o comprados con rupias rojas',
+            '**10 niveles**, de la Llanura de Hyrule a la Pirámide del Poder, cada uno con su clima, su música, su minijefe y su jefe, hasta Agahnim y Ganon. Y **dos ocultos** tras sus telones',
+            '**384 personajes jugables** de seis universos, desbloqueados con hazañas o comprados con rupias rojas',
             '**19 armas**, la **Espada Maestra** y **14 objetos pasivos**, con sus **fusiones**',
-            '**Progresión entre partidas**: tienda de Kakariko, bendiciones de la Gran Hada, reliquias, 4 dificultades y los sellos de Ganon',
+            '**Progresión entre partidas**: tienda de Kakariko, bendiciones de la Gran Hada, reliquias, auras de colores, 4 dificultades y los sellos de Ganon',
             '**Cooperativo en línea de 2 a 4 jugadores** y **clasificación mundial**, en solitario y en cooperativo, con la **repetición** de cada partida y puntuaciones **verificadas**',
             'Un **Reto del día** en Difícil o Héroe: mismo personaje, nivel, Sellos, reliquias y suerte para todos (ninguna reliquia que ganar, todas las armas abiertas), con rupias rojas para los tres primeros',
             'Colección, Galería y 62 trofeos, 5 perfiles locales, partida en línea compartida entre dispositivos',
@@ -329,11 +329,11 @@ Rechteinhaber: Um Inhalte entfernen zu lassen, eröffne ein Issue oder kontaktie
         what_h="¿Qué es?",
         what="""**A Survivor to the Past** es un fangame no oficial, hecho por diversión. Mezcla la fórmula de los *survivors-like* (tus armas atacan solas, las oleadas nunca se detienen, cada nivel trae nuevos poderes) con los sprites, la música y los sonidos de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de nivel, elige una mejora entre tres, abre los cofres que sueltan las élites y haz evolucionar tus armas a sus formas legendarias. Cada fase dura unos diez minutos: un jefe intermedio llega a los 4:30, el jefe final a los 9:00, y vencerlo abre la salida. Entre partidas, gasta tus rupias en mejoras permanentes.""",
+Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de nivel, elige una mejora entre tres, abre los cofres que sueltan las élites y haz evolucionar tus armas a sus formas legendarias. Cada fase dura unos diez minutos: un jefe intermedio llega a los 4:30, el jefe final a los 9:30, y vencerlo abre la salida. Entre partidas, gasta tus rupias en mejoras permanentes.""",
         feat_h="Contenido",
         feats=[
             "**10 fases** en el orden del juego original — Llanura de Hyrule, Desierto del Misterio, Montaña de la Muerte, Castillo de Hyrule, Palacio de la Oscuridad, Pantano, Bosque Perdido, Aldea de los Ladrones, Lago helado y Pirámide del Poder — cada una con su clima, su música, su jefe intermedio y su jefe final, hasta Agahnim y Ganon",
-            "**382 personajes jugables** en seis universos — el elenco hecho a mano (Link, Link Adulto, Link Minish, Sonic, Zelda, Mario, Vivi, el grupo de *Clair Obscur: Expedition 33*, Ganondorf, el último de todos...) y más de 300 sprites de la comunidad del *A Link to the Past Randomizer*, cada uno con sus autores en los créditos y hasta cuatro colores (malla azul, malla roja, conejo). Unos se desbloquean con hazañas (enemigos, jefes, niveles, stages), otros se compran con rupias rojas — cada uno con un arma y estadísticas sacadas de su universo, y tantas ventajas como defectos para que ninguno aplaste a los demás",
+            "**384 personajes jugables** en seis universos — el elenco hecho a mano (Link, Link Adulto, Link Minish, Sonic, Zelda, Mario, Vivi, el grupo de *Clair Obscur: Expedition 33*, Ganondorf, el último de todos...) y más de 300 sprites de la comunidad del *A Link to the Past Randomizer*, cada uno con sus autores en los créditos y hasta cuatro colores (malla azul, malla roja, conejo). Unos se desbloquean con hazañas (enemigos, jefes, niveles, stages), otros se compran con rupias rojas — cada uno con un arma y estadísticas sacadas de su universo, y tantas ventajas como defectos para que ninguno aplaste a los demás",
             'Una **Bob-omb** rara que barre a todos los enemigos del mapa, y **decorado destructible** que esconde rupias, corazones, hadas, la **Flecha de hielo** que congela a todos los enemigos o una rara **Estrella** que te hace invencible',
             '**Encuentros** aleatorios: un campeón errante espera en algún lugar y una flecha indica el camino — derrótalo para obtener una bendición, una mejora especial de arma o una reliquia que conservas si ganas',
             "Un **Boo ladrón** que te roba rupias poco a poco — atrápalo para recuperarlas",
@@ -400,10 +400,10 @@ Titulares de derechos: para retirar un contenido, abrid una issue o contactad co
     "it": dict(
         high_h='In breve',
         high=[
-            '**10 stage** dalla Piana di Hyrule alla Piramide del Potere, ognuno con il suo meteo, la sua musica, il suo miniboss e il suo boss — fino ad Agahnim e Ganon',
-            '**382 personaggi giocabili** da sei universi, sbloccati con le imprese o comprati con le rupie rosse',
+            '**10 stage** dalla Piana di Hyrule alla Piramide del Potere, ognuno con il suo meteo, la sua musica, il suo miniboss e il suo boss, fino ad Agahnim e Ganon. E **due nascosti** dietro i loro sipari',
+            '**384 personaggi giocabili** da sei universi, sbloccati con le imprese o comprati con le rupie rosse',
             '**19 armi**, la **Spada Suprema** e **14 oggetti passivi**, con le loro **fusioni**',
-            '**Progressione tra le partite**: negozio di Calbarico, benedizioni della Grande Fata, reliquie, 4 difficoltà e i sigilli di Ganon',
+            '**Progressione tra le partite**: negozio di Calbarico, benedizioni della Grande Fata, reliquie, aure colorate, 4 difficoltà e i sigilli di Ganon',
             '**Cooperativa online da 2 a 4 giocatori** e **classifica mondiale**, in singolo e in cooperativa, con il **replay** di ogni partita e punteggi **verificati**',
             'Una **Sfida del giorno** a Difficile o Eroe: stesso personaggio, stage, Sigilli, reliquie e fortuna per tutti (nessuna reliquia da vincere, tutte le armi aperte), con rupie rosse per i primi tre',
             'Collezione, Galleria e 62 trofei, 5 profili locali, salvataggio online condiviso tra dispositivi',
@@ -415,11 +415,11 @@ Titulares de derechos: para retirar un contenido, abrid una issue o contactad co
         what_h="Che cos'è?",
         what="""**A Survivor to the Past** è un fan game non ufficiale, fatto per divertimento. Unisce la formula dei *survivors-like* (le tue armi attaccano da sole, le ondate non finiscono mai, ogni livello porta nuovi poteri) agli sprite, alle musiche e ai suoni di *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, scegli un potenziamento su tre, apri i forzieri lasciati dalle élite e fai evolvere le tue armi nelle loro forme leggendarie. Ogni stage dura una decina di minuti: un boss intermedio arriva a 4:30, il boss finale a 9:00, e sconfiggerlo apre l'uscita. Tra una partita e l'altra, spendi le rupie in potenziamenti permanenti.""",
+Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, scegli un potenziamento su tre, apri i forzieri lasciati dalle élite e fai evolvere le tue armi nelle loro forme leggendarie. Ogni stage dura una decina di minuti: un boss intermedio arriva a 4:30, il boss finale a 9:30, e sconfiggerlo apre l'uscita. Tra una partita e l'altra, spendi le rupie in potenziamenti permanenti.""",
         feat_h="Contenuti",
         feats=[
             "**10 stage** nell'ordine del gioco originale — Piana di Hyrule, Deserto del Mistero, Montagna della Morte, Castello di Hyrule, Palazzo delle Tenebre, Palude, Boschi Perduti, Villaggio dei Ladri, Lago ghiacciato e Piramide del Potere — ognuno con il suo meteo, la sua musica, il suo boss intermedio e il suo boss finale, fino ad Agahnim e Ganon",
-            "**382 personaggi giocabili** in sei universi — il cast fatto a mano (Link, Link Adulto, Link Minish, Sonic, Zelda, Mario, Vivi, la squadra di *Clair Obscur: Expedition 33*, Ganondorf, l'ultimo di tutti...) e più di 300 sprite della comunità del *A Link to the Past Randomizer*, ognuno con i suoi autori nei crediti e fino a quattro colori (maglia blu, maglia rossa, coniglio). Alcuni si sbloccano con le imprese (nemici, boss, livelli, stage), altri si comprano con le rupie rosse — ognuno con un'arma e statistiche prese dal suo universo, e tanti pregi quanti difetti perché nessuno schiacci gli altri",
+            "**384 personaggi giocabili** in sei universi — il cast fatto a mano (Link, Link Adulto, Link Minish, Sonic, Zelda, Mario, Vivi, la squadra di *Clair Obscur: Expedition 33*, Ganondorf, l'ultimo di tutti...) e più di 300 sprite della comunità del *A Link to the Past Randomizer*, ognuno con i suoi autori nei crediti e fino a quattro colori (maglia blu, maglia rossa, coniglio). Alcuni si sbloccano con le imprese (nemici, boss, livelli, stage), altri si comprano con le rupie rosse — ognuno con un'arma e statistiche prese dal suo universo, e tanti pregi quanti difetti perché nessuno schiacci gli altri",
             "Una **Bob-omb** rara che spazza via tutti i nemici della mappa, e **scenari distruttibili** che nascondono rupie, cuori, fate, la **Freccia di ghiaccio** che congela tutti i nemici o una rara **Stella** che rende invincibili",
             '**Incontri** casuali: un campione errante aspetta da qualche parte, una freccia indica la strada — sconfiggilo per una benedizione, un potenziamento speciale o una reliquia che resta se vinci',
             "Un **Boo ladro** che ti ruba le rupie un po' alla volta — prendilo per riaverle",
@@ -486,10 +486,10 @@ Titolari dei diritti: per far rimuovere un contenuto, aprite una issue o contatt
     "pt": dict(
         high_h='Destaques',
         high=[
-            '**10 fases**, da Planície de Hyrule à Pirâmide do Poder, cada uma com seu clima, sua música, seu mini-chefe e seu chefe — até Agahnim e Ganon',
-            '**382 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas',
+            '**10 fases**, da Planície de Hyrule à Pirâmide do Poder, cada uma com seu clima, sua música, seu mini-chefe e seu chefe, até Agahnim e Ganon. E **duas escondidas** atrás das cortinas',
+            '**384 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas',
             '**19 armas**, a **Espada Mestra** e **14 itens passivos**, com suas **fusões**',
-            '**Progressão entre partidas**: loja de Kakariko, bênçãos da Grande Fada, relíquias, 4 dificuldades e os selos de Ganon',
+            '**Progressão entre partidas**: loja de Kakariko, bênçãos da Grande Fada, relíquias, auras coloridas, 4 dificuldades e os selos de Ganon',
             '**Cooperativo online de 2 a 4 jogadores** e **ranking mundial**, solo e em cooperativo, com o **replay** de cada partida e pontuações **verificadas**',
             'Um **Desafio do dia** no Difícil ou Herói: mesmo personagem, fase, Selos, relíquias e sorte para todos (nenhuma relíquia a ganhar, todas as armas abertas), com rupias vermelhas para os três primeiros',
             'Coleção, Galeria e 62 troféus, 5 perfis locais, progresso online compartilhado entre aparelhos',
@@ -501,11 +501,11 @@ Titolari dei diritti: per far rimuovere un contenuto, aprite una issue o contatt
         what_h="O que é?",
         what="""**A Survivor to the Past** é um fangame não oficial, feito por diversão. Ele mistura a fórmula dos *survivors-like* (suas armas atacam sozinhas, as ondas nunca param, cada nível traz novos poderes) com os sprites, músicas e sons de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível, escolha uma melhoria entre três, abra os baús deixados pelas elites e evolua suas armas para as formas lendárias. Cada fase dura uns dez minutos: um chefe intermediário chega aos 4:30, o chefe final aos 9:00, e vencê-lo abre a saída. Entre as partidas, gaste suas rupias em melhorias permanentes.""",
+Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível, escolha uma melhoria entre três, abra os baús deixados pelas elites e evolua suas armas para as formas lendárias. Cada fase dura uns dez minutos: um chefe intermediário chega aos 4:30, o chefe final aos 9:30, e vencê-lo abre a saída. Entre as partidas, gaste suas rupias em melhorias permanentes.""",
         feat_h="Conteúdo",
         feats=[
             "**10 fases** na ordem do jogo original — Campo de Hyrule, Deserto do Mistério, Montanha da Morte, Castelo de Hyrule, Palácio das Trevas, Pântano, Bosque Perdido, Vila dos Ladrões, Lago congelado e Pirâmide do Poder — cada uma com seu clima, sua música, seu chefe intermediário e seu chefe final, até Agahnim e Ganon",
-            "**382 personagens jogáveis** em seis universos — o elenco feito à mão (Link, Link Adulto, Link Minish, Sonic, Zelda, Mario, Vivi, o grupo de *Clair Obscur: Expedition 33*, Ganondorf, o último de todos...) e mais de 300 sprites da comunidade do *A Link to the Past Randomizer*, cada um com seus autores nos créditos e até quatro cores (malha azul, malha vermelha, coelho). Alguns são desbloqueados por façanhas (inimigos, chefes, níveis, stages), outros comprados com rupias vermelhas — cada um com uma arma e atributos tirados do seu universo, e tantas vantagens quanto defeitos para que nenhum supere os outros",
+            "**384 personagens jogáveis** em seis universos — o elenco feito à mão (Link, Link Adulto, Link Minish, Sonic, Zelda, Mario, Vivi, o grupo de *Clair Obscur: Expedition 33*, Ganondorf, o último de todos...) e mais de 300 sprites da comunidade do *A Link to the Past Randomizer*, cada um com seus autores nos créditos e até quatro cores (malha azul, malha vermelha, coelho). Alguns são desbloqueados por façanhas (inimigos, chefes, níveis, stages), outros comprados com rupias vermelhas — cada um com uma arma e atributos tirados do seu universo, e tantas vantagens quanto defeitos para que nenhum supere os outros",
             'Uma **Bob-omb** rara que varre todos os inimigos do mapa, e **cenário destrutível** que esconde rupias, corações, fadas, a **Flecha de gelo** que congela todos os inimigos ou uma rara **Estrela** que deixa invencível',
             '**Encontros** aleatórios: um campeão errante espera em algum lugar e uma seta mostra o caminho — derrote-o para ganhar uma bênção, uma melhoria especial de arma ou uma relíquia mantida se você vencer',
             "Um **Boo ladrão** que rouba suas rupias aos poucos — pegue-o para recuperá-las",
@@ -572,13 +572,13 @@ Detentores de direitos: para remover um conteúdo, abram uma issue ou falem cono
     "ja": dict(
         high_h='みどころ',
         high=[
-            'ハイラル平原から力のピラミッドまで **10 ステージ**。それぞれに天候、音楽、中ボス、ボス — アグニム、そしてガノンまで',
-            '6 つの世界から **382 人のプレイアブルキャラクター**。実績で解放、または赤ルピーで購入',
+            'ハイラル平原から力のピラミッドまで **10 ステージ**。それぞれに天候、音楽、中ボス、ボスがいて、アグニム、そしてガノンまで。カーテンの向こうには **2 つの隠しステージ**',
+            '6 つの世界から **384 人のプレイアブルキャラクター**。実績で解放、または赤ルピーで購入',
             '**19 種類の武器**、**マスターソード**、**14 種類のパッシブアイテム**、そして**合体**',
-            '**プレイをまたぐ成長**：カカリコのショップ、大妖精の祝福、レリック、4 段階の難易度、ガノンの封印',
+            '**プレイをまたぐ成長**：カカリコのショップ、大妖精の祝福、レリック、色とりどりのオーラ、4 段階の難易度、ガノンの封印',
             '**2〜4 人のオンライン協力プレイ**と**世界ランキング**（ソロと協力）、どのプレイも**リプレイ**で見られ、スコアは**チェック**されます',
             '**きょうの チャレンジ**（むずかしい か ゆうしゃ）：全員が同じキャラクター、ステージ、封印、レリック、運で挑み（レリックは手に入らず、武器はすべて解放）、上位 3 人に赤ルピー',
-            'コレクション、ギャラリー、59 個のトロフィー、ローカルプロフィール 5 つ、端末間で共有できるオンラインセーブ',
+            'コレクション、ギャラリー、62 個のトロフィー、ローカルプロフィール 5 つ、端末間で共有できるオンラインセーブ',
             'SNES オリジナルのグラフィック・音楽・効果音、レトロ映像フィルター、7 か国語',
             '**Windows・Linux・macOS・Android・レトロ携帯機（PortMaster）・ブラウザ**',
         ],
@@ -587,11 +587,11 @@ Detentores de direitos: para remover um conteúdo, abram uma issue ou falem cono
         what_h="どんなゲーム？",
         what="""**A Survivor to the Past** は、楽しみのために作られた非公式のファンゲームです。*サバイバーライク*のルール（武器は自動で攻撃し、敵の波は止まらず、レベルアップのたびに新しい力が手に入る）と、*ゼルダの伝説 神々のトライフォース*（スーパーファミコン、1991年）のスプライト・音楽・効果音を組み合わせています。
 
-増え続ける大群の中でリンクを動かし、ルピーを集めてレベルアップ。3つの強化から1つを選び、エリートが落とす宝箱を開けて、武器を伝説の姿へ進化させましょう。各ステージは約10分。4:30 に中ボス、9:00 にラスボスが現れ、倒すと出口が開きます。プレイの合間には、ルピーで永続的な強化を買いましょう。""",
+増え続ける大群の中でリンクを動かし、ルピーを集めてレベルアップ。3つの強化から1つを選び、エリートが落とす宝箱を開けて、武器を伝説の姿へ進化させましょう。各ステージは約10分。4:30 に中ボス、9:30 にラスボスが現れ、倒すと出口が開きます。プレイの合間には、ルピーで永続的な強化を買いましょう。""",
         feat_h="特徴",
         feats=[
             "原作と同じ順番の**10のステージ** — ハイラル平原、幻の砂漠、デスマウンテン、ハイラル城、闇の神殿、沼地、迷いの森、盗賊の村、凍った湖、力のピラミッド。それぞれ天候・音楽・中ボス・最終ボスが異なり、アグニムとガノンまで",
-            "**382人のキャラクター**（6つのせかい）— てづくりのメンバー（リンク、おとなのリンク、ミニッシュリンク、ソニック、ゼルダ、マリオ、ビビ、『Clair Obscur: Expedition 33』のなかま、さいごのガノンドロフ…）と、*A Link to the Past Randomizer* コミュニティの300いじょうのスプライト。さくしゃをクレジットし、いろは4つまで（あおいふく、あかいふく、うさぎ）。じっせきでかいほうするキャラと、あかいルピーでかうキャラ — それぞれの せかいに あった ぶきと のうりょくで、ちょうしょと たんしょは おなじだけ",
+            "**384人のキャラクター**（6つのせかい）— てづくりのメンバー（リンク、おとなのリンク、ミニッシュリンク、ソニック、ゼルダ、マリオ、ビビ、『Clair Obscur: Expedition 33』のなかま、さいごのガノンドロフ…）と、*A Link to the Past Randomizer* コミュニティの300いじょうのスプライト。さくしゃをクレジットし、いろは4つまで（あおいふく、あかいふく、うさぎ）。じっせきでかいほうするキャラと、あかいルピーでかうキャラ — それぞれの せかいに あった ぶきと のうりょくで、ちょうしょと たんしょは おなじだけ",
             'マップの敵をすべて吹き飛ばすレアな**ボム兵**と、ルピー・ハート・妖精・敵をすべて凍らせる**こおりのや**・無敵になるレアな**スター**が隠れた**壊せる背景**',
             'ランダムな**遭遇戦**：どこかで待つ放浪のチャンピオンを矢印が示します。倒すと祝福、武器の特別強化、勝利すれば持ち帰れるレリックが手に入ります',
             "ルピーを少しずつ盗んでいく**泥棒テレサ** — 捕まえれば取り戻せます",

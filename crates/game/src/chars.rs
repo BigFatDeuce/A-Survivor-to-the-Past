@@ -1471,13 +1471,13 @@ mod tests {
         assert!(w.horde.hp[foe] <= 0.0, "les autres meurent");
     }
 
-    /// 1.4.1 : le boss de fin de stage avance plus vite (rules.ron final_boss_speed) ; regles 1.4.0 : non.
+    /// 1.4.1 : le boss de fin de stage avance plus vite (rules.ron final_boss_speed).
     #[test]
     fn final_boss_is_faster() {
         let c = content();
-        let walk = |rules_141: bool| {
+        let walk = |speed: f32| {
             let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
-            w.set_rules_141(rules_141);
+            w.content.rules.final_boss_speed = speed;
             w.player.god = true;
             w.weapons.clear();
             w.recompute_stats();
@@ -1503,7 +1503,7 @@ mod tests {
             }
             (at(&w) - p0).length()
         };
-        let (old, new) = (walk(false), walk(true));
+        let (old, new) = (walk(1.0), walk(c.rules.final_boss_speed));
         assert!(old > 1.0, "le boss avance ({old})");
         let r = new / old;
         assert!((r - c.rules.final_boss_speed).abs() < 0.05, "rapport {r}");
@@ -1565,12 +1565,11 @@ mod tests {
     #[test]
     fn boss_cc_immunity_and_damage_windows() {
         // 1.4.1 : un boss controle ne peut plus l'etre avant la fin de son immunite ; il prend plus de
-        // degats pendant le controle, moins en dehors (degats nets sans les regles 1.4.1). 1.5.0 : l'immunite vaut toujours.
-        for rules in [true, false] {
+        // degats pendant le controle, moins en dehors .
+        {
             let mut w = World::new(content(), "link", "hyrule_field", 7);
             w.player.god = true;
             w.spawning = false;
-            w.set_rules_141(rules);
             let kind = (0..w.content.enemies.len()).find(|&k| w.content.enemies[k].boss).unwrap() as u16;
             let at = w.player.pos + engine::Vec2::new(150.0, 0.0);
             let i = w.spawn_enemy(kind, at);
@@ -1582,12 +1581,8 @@ mod tests {
             let hp = w.horde.hp[i];
             w.damage_enemy(i, 100.0, false, engine::Vec2::ZERO, 0.0, u16::MAX);
             let held = hp - w.horde.hp[i];
-            if rules {
-                assert!((free - 100.0 * World::BOSS_FREE_DAMAGE).abs() < 0.01, "{free}");
-                assert!((held - 100.0 * World::BOSS_HELD_DAMAGE).abs() < 0.01, "{held}");
-            } else {
-                assert!((free - 100.0).abs() < 0.01 && (held - 100.0).abs() < 0.01, "{free} {held}");
-            }
+            assert!((free - 100.0 * World::BOSS_FREE_DAMAGE).abs() < 0.01, "{free}");
+            assert!((held - 100.0 * World::BOSS_HELD_DAMAGE).abs() < 0.01, "{held}");
             // le controle finit (0,5 s chez un boss) ; une seconde plus tard, un nouveau gel ne prend que sans immunite
             for _ in 0..90 {
                 w.tick(&sim::PlayerInput::default());
@@ -1595,13 +1590,11 @@ mod tests {
             assert!(!w.horde.held(i));
             w.apply_status(i, sim::defs::StatusDef::Freeze { time: 2.0 });
             assert!(!w.horde.held(i), "immunite apres un controle");
-            if rules {
-                for _ in 0..(60.0 * World::BOSS_CC_IMMUNE) as usize {
-                    w.tick(&sim::PlayerInput::default());
-                }
-                w.apply_status(i, sim::defs::StatusDef::Freeze { time: 2.0 });
-                assert!(w.horde.held(i), "immunite finie : le gel reprend");
+            for _ in 0..(60.0 * World::BOSS_CC_IMMUNE) as usize {
+                w.tick(&sim::PlayerInput::default());
             }
+            w.apply_status(i, sim::defs::StatusDef::Freeze { time: 2.0 });
+            assert!(w.horde.held(i), "immunite finie : le gel reprend");
         }
     }
 

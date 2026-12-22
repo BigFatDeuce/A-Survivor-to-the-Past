@@ -11,14 +11,14 @@
 
 **A Survivor to the Past** est un fan game non officiel, fait pour le plaisir. Il mélange la formule des *survivors-like* (vos armes attaquent seules, les vagues ne s'arrêtent jamais, chaque niveau apporte de nouveaux pouvoirs) avec les sprites, musiques et sons de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour monter de niveau, choisissez une amélioration parmi trois, ouvrez les coffres lâchés par les élites et faites évoluer vos armes vers leurs formes légendaires. Chaque stage dure une dizaine de minutes : un boss intermédiaire arrive à 4:30, le boss final à 9:00, et le vaincre ouvre la sortie. Entre deux parties, dépensez vos rubis en améliorations permanentes.
+Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour monter de niveau, choisissez une amélioration parmi trois, ouvrez les coffres lâchés par les élites et faites évoluer vos armes vers leurs formes légendaires. Chaque stage dure une dizaine de minutes : un boss intermédiaire arrive à 4:30, le boss final à 9:30, et le vaincre ouvre la sortie. Entre deux parties, dépensez vos rubis en améliorations permanentes.
 
 ## Points forts
 
-- **10 stages** de la Plaine d'Hyrule à la Pyramide du Pouvoir, chacun avec sa météo, sa musique, son mini-boss et son boss — jusqu'à Agahnim et Ganon
-- **382 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges
+- **10 stages** de la Plaine d'Hyrule à la Pyramide du Pouvoir, chacun avec sa météo, sa musique, son mini-boss et son boss, jusqu'à Agahnim et Ganon. Et **deux stages cachés** derrière leurs rideaux
+- **384 personnages jouables** dans six univers, débloqués par des exploits ou achetés avec les rubis rouges
 - **19 armes**, l'**Épée de légende** et **14 objets passifs**, avec leurs **fusions**
-- **Progression entre les parties** : boutique de Cocorico, bénédictions de la Grande Fée, reliques, 4 difficultés et sceaux de Ganon
+- **Progression entre les parties** : boutique de Cocorico, bénédictions de la Grande Fée, reliques, auras de couleur, 4 difficultés et sceaux de Ganon
 - **Coop en ligne de 2 à 4 joueurs** et **classement mondial**, en solo et en coop, avec le **replay** de chaque partie et des scores **vérifiés**
 - Un **Défi du jour** en Difficile ou en Héros : même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous (aucune relique à gagner, toutes les armes ouvertes), avec des rubis rouges pour les trois premiers
 - Recueil, Galerie et 62 trophées, 5 profils locaux, sauvegarde en ligne partagée entre appareils

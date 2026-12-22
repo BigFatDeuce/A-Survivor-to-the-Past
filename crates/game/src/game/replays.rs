@@ -114,7 +114,6 @@ impl Game {
             merchant_salt: self.merchant_salt,
             relics: self.active_relics().iter().map(|r| r.id.clone()).collect(),
             fallback: self.fallback,
-            rules_141: self.world.rules_141,
             difficulty: Some(self.rules().difficulty),
             seals: self.rules().seals.iter().cloned().collect(),
             god: self.opts.god,

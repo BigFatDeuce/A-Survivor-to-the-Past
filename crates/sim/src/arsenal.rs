@@ -923,8 +923,7 @@ impl World {
                 continue;
             }
             if p.kind == ProjKind::Straight && !p.beam && self.content.weapons[p.weapon as usize].parry {
-                let spare_boss = self.rules_141;
-                for s in self.shots.iter_mut().filter(|s| !s.lob && !s.dead && !(spare_boss && s.boss)) {
+                for s in self.shots.iter_mut().filter(|s| !s.lob && !s.dead && !s.boss) {
                     if (s.pos - p.pos).length() < s.radius + p.radius + 3.0 {
                         s.dead = true;
                         self.events.push(Event::ShotParried { pos: s.pos });

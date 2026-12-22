@@ -11,14 +11,14 @@
 
 **A Survivor to the Past** ist ein inoffizielles Fan-Spiel, aus Spaß gemacht. Es verbindet das Prinzip der *Survivors-likes* (deine Waffen greifen von selbst an, die Wellen hören nie auf, jede Stufe bringt neue Kräfte) mit den Sprites, der Musik und den Klängen von *The Legend of Zelda: A Link to the Past* (SNES, 1991).
 
-Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähle eine von drei Verbesserungen, öffne die Truhen der Elite-Gegner und entwickle deine Waffen zu ihren legendären Formen. Jede Stage dauert etwa zehn Minuten: Bei 4:30 kommt ein Zwischenboss, bei 9:00 der Endboss, und sein Sieg öffnet den Ausgang. Zwischen den Runden gibst du deine Rubine für dauerhafte Verbesserungen aus.
+Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähle eine von drei Verbesserungen, öffne die Truhen der Elite-Gegner und entwickle deine Waffen zu ihren legendären Formen. Jede Stage dauert etwa zehn Minuten: Bei 4:30 kommt ein Zwischenboss, bei 9:30 der Endboss, und sein Sieg öffnet den Ausgang. Zwischen den Runden gibst du deine Rubine für dauerhafte Verbesserungen aus.
 
 ## Highlights
 
-- **10 Stages** von der Hyrule-Ebene bis zur Pyramide der Macht, jede mit eigenem Wetter, eigener Musik, Zwischenboss und Boss — bis zu Agahnim und Ganon
-- **382 spielbare Figuren** aus sechs Universen, freigeschaltet durch Erfolge oder mit roten Rubinen gekauft
+- **10 Stages** von der Hyrule-Ebene bis zur Pyramide der Macht, jede mit eigenem Wetter, eigener Musik, Zwischenboss und Boss, bis zu Agahnim und Ganon. Und **zwei versteckte** hinter ihren Vorhängen
+- **384 spielbare Figuren** aus sechs Universen, freigeschaltet durch Erfolge oder mit roten Rubinen gekauft
 - **19 Waffen**, das **Master-Schwert** und **14 passive Gegenstände**, mit ihren **Fusionen**
-- **Fortschritt zwischen den Läufen**: Laden in Kakariko, Segen der Großen Fee, Relikte, 4 Schwierigkeitsgrade und Ganons Siegel
+- **Fortschritt zwischen den Läufen**: Laden in Kakariko, Segen der Großen Fee, Relikte, farbige Auren, 4 Schwierigkeitsgrade und Ganons Siegel
 - **Online-Koop für 2 bis 4 Spieler** und eine **Weltrangliste**, solo und im Koop, mit der **Wiederholung** jeder Runde und **geprüften** Punktzahlen
 - Eine **Tagesaufgabe** auf Schwer oder Held: gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle (kein Relikt zu gewinnen, alle Waffen offen), mit roten Rubinen für die ersten drei
 - Sammlung, Galerie und 62 Trophäen, 5 lokale Profile, Online-Spielstand für mehrere Geräte

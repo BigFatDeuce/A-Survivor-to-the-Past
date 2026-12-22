@@ -99,6 +99,8 @@ def board_strings(code, en):
     s["diffs"] = [d.get(f"difficulty.{i}.name", i) for i in DIFFS]
     chars = {k[5:-5]: v for k, v in d.items() if k.startswith("char.") and k.endswith(".name")}
     s["chars"] = chars if en is None else {k: v for k, v in chars.items() if en.get(k) != v}
+    # 1.5.0 : page d'archives : le nom que la fee lui donne (fairy.news.4)
+    s["archive"] = re.search(r"\*([^*]*1\.5\.0[^*]*)\*", d["fairy.news.4"]).group(1)
     return s
 
 
@@ -394,6 +396,7 @@ APP = """(function () {
     board.lang();
     hall.lang();
     history.lang();
+    archiveTitle();
   });
 
   // Classement mondial (/api/scores du worker), charge quand la section devient visible
@@ -413,15 +416,23 @@ APP = """(function () {
     }
   }
 
+  // 1.5.0 : archive.html (data-archive) : classements d'avant la 1.5.0, figes dans archive.json (make_archive.py)
+  var old = document.getElementById('archive'), oldData = null;
+  function archiveTitle() {
+    var h = old || document.getElementById('archive-link');
+    if (h) h.textContent = (L[sel.value] || L.en).board.archive;
+  }
+
   // 1.2.3 : palmares du defi du jour (/api/daily/medals) ; 1.3.0 : Legendes d'Hyrule (/api/legends, medailles
   // des classements des stages) ; top 10 ici, top 500 sur hall.html (data-all)
   function hallTable(id, url, field, title, about, none, detail) {
     var tb = document.getElementById(id);
     if (!tb) return { lang: function () {} };
     var all = tb.hasAttribute('data-all'), data = null, st = 'idle';
+    if (old) url = 'archive.json';
     function render() {
       var t = (L[sel.value] || L.en).board, b = tb.tBodies[0];
-      document.getElementById(id + '-h').textContent = title(t) + (all ? ' — Top 500' : '');
+      document.getElementById(id + '-h').textContent = title(t) + (all && !old ? ' — Top 500' : '');
       document.getElementById(id + '-h-player').textContent = t.player;
       document.getElementById(id + '-msg').textContent = st === 'loading' ? t.loading : st === 'failed' ? t.failed
         : data && !data[field].length ? t[none] : about ? t[about] : '';
@@ -522,13 +533,13 @@ APP = """(function () {
       ['player', 'char', 'score', 'time', 'kills', 'diff'].forEach(function (k) { $('lb-h-' + k).textContent = t[k]; });
       if (map.value === 'boss_rush') $('lb-h-score').textContent = t.time;
       $('lb-legend').textContent = t.legend;
-      options(map, Object.keys(t.maps).map(function (k) { return [k, t.maps[k]]; }), true);
+      options(map, Object.keys(t.maps).filter(function (k) { return !old || !oldData || oldData.boards[k + '|1']; }).map(function (k) { return [k, t.maps[k]]; }), true);
       var modes = [['1', t.solo]];
       for (var n = 2; n <= 4; n++) modes.push([String(n), t.coop.replace('{n}', n)]);
       options(mode, modes, true);
       body.textContent = '';
       msg.textContent = status === 'loading' ? t.loading : status === 'failed' ? t.failed : '';
-      if (all) $('world').textContent = (L[sel.value] || L.en).ui_scores_h + ' — Top 500';
+      if (all) $('world').textContent = (L[sel.value] || L.en).ui_scores_h + (old ? '' : ' — Top 500');
       var sep = sel.value === 'fr' ? ' : ' : ': ';
       if (dbody) {
       $('dl-h').textContent = t.daily;
@@ -559,6 +570,12 @@ APP = """(function () {
     }
     function load() {
       status = 'loading'; data = null; render();
+      if (old) {
+        (oldData ? Promise.resolve(oldData) : fetch('archive.json').then(function (r) { if (!r.ok) throw r; return r.json(); }))
+          .then(function (d) { oldData = d; data = { scores: d.boards[map.value + '|' + mode.value] || [] }; status = 'done'; render(); })
+          .catch(function () { status = 'failed'; render(); });
+        return;
+      }
       var q = 'map=' + encodeURIComponent(map.value) + '&players=' + mode.value;
       fetch('/api/scores?' + q + (all ? '&top=500' : '')).then(function (r) { if (!r.ok) throw r; return r.json(); })
         .then(function (d) { data = d; status = 'done'; render(); })
@@ -586,6 +603,7 @@ APP = """(function () {
   board.lang();
   hall.lang();
   history.lang();
+  archiveTitle();
 })();
 """
 
@@ -697,8 +715,15 @@ def main():
     (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")
     world = page[page.index('  <h2 id="world"'):page.index('  <p class="cta"><a class="btn" href="hall.html#world"')]
     hall = re.sub(r'href="#', 'href="/#', page[:page.index("<main>")]) + '<main>\n<section class="panel">\n' \
-        + HALL_TOP + world.replace('<table id="lb" class="board"', '<table id="lb" class="board" data-all') + '</section>\n</main>\n' + page[page.index("</main>") + 7:]
+        + HALL_TOP + world.replace('<table id="lb" class="board"', '<table id="lb" class="board" data-all') \
+        + '  <p class="soon"><a id="archive-link" href="archive.html"></a></p>\n</section>\n</main>\n' + page[page.index("</main>") + 7:]
     (OUT / "hall.html").write_text(hall, encoding="utf-8", newline="\n")
+    # 1.5.0 : memes tableaux, remplis par le fichier des archives ; sans le palmares du defi du jour, qui continue
+    start, end = hall.index('  <h2 id="md-h"'), hall.index('  <h2 id="lg-h"')
+    archive = hall[:start] + '  <h1 id="archive"></h1>\n' + hall[end:]
+    archive = archive.replace('  <p class="soon"><a id="archive-link" href="archive.html"></a></p>\n', "")
+    (OUT / "archive.html").write_text(archive, encoding="utf-8", newline="\n")
+    shutil.copy(ROOT / "research/archive_1.4.json", OUT / "archive.json")
     (OUT / "style.css").write_text(CSS, encoding="utf-8", newline="\n")
     (OUT / "app.js").write_text(APP, encoding="utf-8", newline="\n")
     (OUT / "i18n.js").write_text("window.I18N = " + json.dumps(all_s, ensure_ascii=False, indent=0) + ";\n",

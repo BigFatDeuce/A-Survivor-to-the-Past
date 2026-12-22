@@ -11,14 +11,14 @@
 
 **A Survivor to the Past** es un fangame no oficial, hecho por diversión. Mezcla la fórmula de los *survivors-like* (tus armas atacan solas, las oleadas nunca se detienen, cada nivel trae nuevos poderes) con los sprites, la música y los sonidos de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de nivel, elige una mejora entre tres, abre los cofres que sueltan las élites y haz evolucionar tus armas a sus formas legendarias. Cada fase dura unos diez minutos: un jefe intermedio llega a los 4:30, el jefe final a los 9:00, y vencerlo abre la salida. Entre partidas, gasta tus rupias en mejoras permanentes.
+Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de nivel, elige una mejora entre tres, abre los cofres que sueltan las élites y haz evolucionar tus armas a sus formas legendarias. Cada fase dura unos diez minutos: un jefe intermedio llega a los 4:30, el jefe final a los 9:30, y vencerlo abre la salida. Entre partidas, gasta tus rupias en mejoras permanentes.
 
 ## Lo más destacado
 
-- **10 niveles**, de la Llanura de Hyrule a la Pirámide del Poder, cada uno con su clima, su música, su minijefe y su jefe — hasta Agahnim y Ganon
-- **382 personajes jugables** de seis universos, desbloqueados con hazañas o comprados con rupias rojas
+- **10 niveles**, de la Llanura de Hyrule a la Pirámide del Poder, cada uno con su clima, su música, su minijefe y su jefe, hasta Agahnim y Ganon. Y **dos ocultos** tras sus telones
+- **384 personajes jugables** de seis universos, desbloqueados con hazañas o comprados con rupias rojas
 - **19 armas**, la **Espada Maestra** y **14 objetos pasivos**, con sus **fusiones**
-- **Progresión entre partidas**: tienda de Kakariko, bendiciones de la Gran Hada, reliquias, 4 dificultades y los sellos de Ganon
+- **Progresión entre partidas**: tienda de Kakariko, bendiciones de la Gran Hada, reliquias, auras de colores, 4 dificultades y los sellos de Ganon
 - **Cooperativo en línea de 2 a 4 jugadores** y **clasificación mundial**, en solitario y en cooperativo, con la **repetición** de cada partida y puntuaciones **verificadas**
 - Un **Reto del día** en Difícil o Héroe: mismo personaje, nivel, Sellos, reliquias y suerte para todos (ninguna reliquia que ganar, todas las armas abiertas), con rupias rojas para los tres primeros
 - Colección, Galería y 62 trofeos, 5 perfiles locales, partida en línea compartida entre dispositivos

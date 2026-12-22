@@ -17,9 +17,8 @@ pub fn collect_shot_sprites(c: &Content) -> Vec<String> {
     for e in &c.enemies {
         match &e.behavior {
             Behavior::Shooter { shot, .. } => add(shot),
-            // les patrons d'avant 1.4.1 aussi (replays) : memes indices de sprites dans les deux cas
-            Behavior::Boss { actions, legacy } => {
-                for a in actions.iter().chain(legacy) {
+            Behavior::Boss { actions } => {
+                for a in actions {
                     if let BossAction::Throw { shot, .. } = a {
                         add(shot);
                     }
@@ -86,7 +85,7 @@ impl World {
         let mut digs: Vec<(Vec2, u16, bool)> = Vec::new();
         let tempo = self.mods.boss_tempo.max(0.1);
         // 1.4.1 : boss de fin de stage plus rapide, avec ses morceaux (tete de Blind, yeux de Kholdstare)
-        let fast: Vec<u32> = match self.final_uid.filter(|_| self.rules_141) {
+        let fast: Vec<u32> = match self.final_uid {
             Some(u) => std::iter::once(u).chain(self.splits.iter().filter(|s| s.0 == u).flat_map(|s| s.1.iter().copied())).collect(),
             None => Vec::new(),
         };

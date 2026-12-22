@@ -11,14 +11,14 @@
 
 **A Survivor to the Past** é um fangame não oficial, feito por diversão. Ele mistura a fórmula dos *survivors-like* (suas armas atacam sozinhas, as ondas nunca param, cada nível traz novos poderes) com os sprites, músicas e sons de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível, escolha uma melhoria entre três, abra os baús deixados pelas elites e evolua suas armas para as formas lendárias. Cada fase dura uns dez minutos: um chefe intermediário chega aos 4:30, o chefe final aos 9:00, e vencê-lo abre a saída. Entre as partidas, gaste suas rupias em melhorias permanentes.
+Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível, escolha uma melhoria entre três, abra os baús deixados pelas elites e evolua suas armas para as formas lendárias. Cada fase dura uns dez minutos: um chefe intermediário chega aos 4:30, o chefe final aos 9:30, e vencê-lo abre a saída. Entre as partidas, gaste suas rupias em melhorias permanentes.
 
 ## Destaques
 
-- **10 fases**, da Planície de Hyrule à Pirâmide do Poder, cada uma com seu clima, sua música, seu mini-chefe e seu chefe — até Agahnim e Ganon
-- **382 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas
+- **10 fases**, da Planície de Hyrule à Pirâmide do Poder, cada uma com seu clima, sua música, seu mini-chefe e seu chefe, até Agahnim e Ganon. E **duas escondidas** atrás das cortinas
+- **384 personagens jogáveis** de seis universos, desbloqueados por façanhas ou comprados com rupias vermelhas
 - **19 armas**, a **Espada Mestra** e **14 itens passivos**, com suas **fusões**
-- **Progressão entre partidas**: loja de Kakariko, bênçãos da Grande Fada, relíquias, 4 dificuldades e os selos de Ganon
+- **Progressão entre partidas**: loja de Kakariko, bênçãos da Grande Fada, relíquias, auras coloridas, 4 dificuldades e os selos de Ganon
 - **Cooperativo online de 2 a 4 jogadores** e **ranking mundial**, solo e em cooperativo, com o **replay** de cada partida e pontuações **verificadas**
 - Um **Desafio do dia** no Difícil ou Herói: mesmo personagem, fase, Selos, relíquias e sorte para todos (nenhuma relíquia a ganhar, todas as armas abertas), com rupias vermelhas para os três primeiros
 - Coleção, Galeria e 62 troféus, 5 perfis locais, progresso online compartilhado entre aparelhos

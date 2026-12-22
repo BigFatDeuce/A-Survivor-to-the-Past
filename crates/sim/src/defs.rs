@@ -482,12 +482,9 @@ pub enum Behavior {
     Charger { range: f32, windup: f32, speed: f32, time: f32, rest: f32 },
     /// Garde ses distances et tire.
     Shooter { range: f32, keep: f32, cooldown: f32, windup: f32, shot: ShotDef },
-    /// Patron de boss : enchaine les actions en boucle. `legacy` : patron d'avant 1.4.1 (replays 1.4.0),
-    /// vide s'il n'a pas change.
+    /// Patron de boss : enchaine les actions en boucle.
     Boss {
         actions: Vec<BossAction>,
-        #[serde(default)]
-        legacy: Vec<BossAction>,
     },
 }
 
