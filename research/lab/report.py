@@ -111,7 +111,7 @@ def listing(F):
 
 
 def armes(W):
-    H = ['<h2 id=armes>Armes</h2><p>Chaque arme seule, au niveau maximal, jouée par un expert simulé avec des objets moyens. 100 % = la médiane des armes de base. En haut à droite : bonne partout.</p>', scatter(W)]
+    H = ['<h2 id=armes>Armes</h2><p>Chaque arme seule, au niveau maximal, jouée par un expert simulé avec des objets moyens. 100 % = la médiane des armes de base. En haut à droite : bonne partout. Le boomerang part devant soi : un joueur simulé le lance moins bien qu\'un vrai, surtout au niveau 1.</p>', scatter(W)]
     order = sorted(W.values(), key=lambda r: -r['global'])
     top = order[0]['global']
     H.append(tab(['Arme', 'Rang', 'Global', 'Foule', 'Boss', 'Incertitude', 'Vaincus/min au niv. 1', 'Dégâts subis/s', 'Dégâts utiles', 'Portée (px)', 'Ennemis par coup', 'Temps figés'], [
