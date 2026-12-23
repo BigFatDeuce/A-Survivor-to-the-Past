@@ -297,6 +297,9 @@ mod tests {
                 step(&mut w, to.normalize_or_zero());
             }
             assert!(w.in_cave(), "graine {seed} : jamais entre");
+            // un voisin costaud, pour lire le choc du retour
+            let near = w.spawn_enemy(w.content.enemy_index("eyegore").unwrap(), w.player.pos + Vec2::new(300.0, 0.0));
+            w.horde.hp[near] = 10_000.0;
             let (at, time, hp, kills, mobs) = (w.player.pos, w.time, w.player.hp, w.player.kills, w.horde.pos.clone());
             // la porte du bas ne ramene pas dehors
             for _ in 0..180 {
@@ -320,12 +323,15 @@ mod tests {
             assert_eq!(w.mods.stats.len(), n + 1, "un seul bonus");
             let g = w.mods.stats[n];
             assert!(w.content.rules.cave.gifts.contains(&g));
+            assert_eq!(Some(g), world(seed, true).cave_gift(), "le bonus vient de la graine seule");
             seen.insert(format!("{:?}", g.0));
             for i in 0..w.horde.len() {
-                if (w.horde.pos[i] - at).length() < 160.0 {
-                    assert!(w.horde.stun[i] > 0.9, "ennemi pas etourdi");
+                if (w.horde.pos[i] - at).length() < 320.0 && w.horde.hp[i] > 0.0 {
+                    assert!(w.horde.stun[i] > 1.4, "ennemi pas etourdi");
                 }
             }
+            let i = (0..w.horde.len()).find(|&i| w.horde.hp[i] > 5_000.0).expect("le voisin tient");
+            assert_eq!(w.horde.hp[i], 10_000.0 - w.content.rules.cave.land.1, "choc du retour");
             // une seule fois par partie, et pas de Chain Chomp
             for _ in 0..60 * 40 {
                 step(&mut w, Vec2::ZERO);
@@ -351,10 +357,10 @@ mod tests {
         }
     }
 
-    /// Ignoree : le Chain Chomp sort a 4:00 avec deux fois la vie d'une Bob-omb ; vaincu : cinq coeurs, un objet, 250 de degats autour.
+    /// Ignoree : le Chain Chomp sort a 3:45 avec deux fois la vie d'une Bob-omb ; vaincu : le bonus de la caverne, un filet, deux
+    /// coeurs, 250 de degats autour, et rien d'autre.
     #[test]
     fn the_ignored_cave_releases_a_chain_chomp() {
-        let mut gifts = std::collections::BTreeMap::new();
         for seed in 0..60 {
             let mut w = world(seed, true);
             w.spawning = true;
@@ -378,17 +384,31 @@ mod tests {
             // un voisin costaud perd 250 points de vie
             let at = w.horde.pos[i];
             let near = w.spawn_enemy(w.content.enemy_index("eyegore").unwrap(), at + Vec2::new(40.0, 0.0));
-            w.horde.hp[near] = 10_000.0;
-            let before = w.pickups.kind.iter().filter(|k| **k == PickupKind::Heart).count();
+            // aucun ne meurt dans l'explosion : ce qui tombe vient du Chain Chomp
+            w.horde.hp.iter_mut().for_each(|hp| *hp = 10_000.0);
+            let count = |w: &World, special: bool| w.pickups.kind.iter().filter(|k| if special { k.is_special() } else { **k == PickupKind::Heart }).count();
+            let (before, items, stats, all) = (count(&w, false), count(&w, true), w.mods.stats.len(), w.pickups.len());
             let i = (0..w.horde.len()).find(|&i| w.horde.kind[i] == kind).unwrap();
+            w.events.clear();
             w.damage_enemy(i, 1e6, false, Vec2::X, 0.0, 0);
             assert_eq!(w.horde.hp[near], 9_750.0);
-            assert!(w.pickups.kind.iter().filter(|k| **k == PickupKind::Heart).count() >= before + 5);
-            let g = w.pickups.kind.iter().rev().find(|k| matches!(k, PickupKind::Magnet | PickupKind::Medallion | PickupKind::Hammer | PickupKind::Star)).expect("un objet");
-            *gifts.entry(*g as u8).or_insert(0) += 1;
+            assert_eq!((count(&w, false), w.pickups.len()), (before + 2, all + 3), "deux coeurs et le filet");
+            assert_eq!((count(&w, true), w.pickups.kind.iter().rev().find(|k| k.is_special())), (items + 1, Some(&PickupKind::Magnet)), "un filet, rien d'autre");
+            assert_eq!(w.mods.stats[stats..], [w.cave_gift().unwrap()], "le bonus de la caverne");
+            assert!(w.events.iter().any(|e| matches!(e, Event::ChompBlast { gift, .. } if *gift == w.cave_gift())));
         }
-        for k in [PickupKind::Magnet, PickupKind::Medallion, PickupKind::Hammer] {
-            assert!(gifts.get(&(k as u8)).is_some_and(|&n| n >= 8), "objets : {gifts:?}");
+    }
+
+    /// Defi du jour : meme graine, meme bonus, quoi que le joueur ait fait avant.
+    #[test]
+    fn the_same_seed_gives_everyone_the_same_gift() {
+        for seed in 0..12 {
+            let (a, mut b) = (world(seed, true), world(seed, true));
+            b.spawning = true;
+            for k in 0..600 {
+                step(&mut b, Vec2::from_angle(k as f32 * 0.02));
+            }
+            assert_eq!(a.cave_gift(), b.cave_gift());
         }
     }
 

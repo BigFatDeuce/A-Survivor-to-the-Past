@@ -701,18 +701,39 @@ impl Game {
                     self.sfx(ctx, s);
                 }
                 Event::CaveLanded { pos, radius } => {
-                    self.sfx(ctx, "cave_land");
-                    self.land_squash = LAND_SQUASH;
-                    self.juice.ring(pos, 6.0, radius, 0.4, rgb(240, 220, 160));
-                    self.juice.ring(pos, 4.0, radius * 0.55, 0.3, WHITE);
-                    for k in 0..12 {
-                        let p = pos + Vec2::from_angle(k as f32 / 12.0 * TAU) * 22.0;
-                        self.juice.anim_zone(self.vis.dust, p, pos, 0.3, false);
+                    for s in ["cave_land", "explosion", "screen_rumble"] {
+                        self.sfx(ctx, s);
                     }
-                    self.juice.debris(pos, Vec2::ZERO, 16, DUST, 150.0, false);
-                    self.juice.add_trauma(0.45, 0.7);
+                    self.land_squash = LAND_SQUASH;
+                    // l'onde de choc : quatre anneaux qui se suivent, et le sol qui saute de plus en plus loin
+                    for (k, c) in [WHITE, GOLD, crate::cave::BATTER, rgb(240, 220, 160)].into_iter().enumerate() {
+                        self.juice.ring_late(pos, 8.0, radius * (1.0 - 0.12 * k as f32), 0.55, c, k as f32 * 0.07);
+                    }
+                    self.juice.anim_ex(self.vis.explosion, pos - Vec2::new(0.0, 6.0), 0.4, 0.0, 4.0, WHITE, false);
+                    for (ring, n) in [6u32, 10, 14, 18].into_iter().enumerate() {
+                        let far = radius * [0.16, 0.36, 0.6, 0.86][ring];
+                        for k in 0..n {
+                            let p = pos + Vec2::from_angle((k as f32 + 0.5 * (ring % 2) as f32) / n as f32 * TAU) * far;
+                            let (a, scale) = if k % 2 == 0 { (self.vis.explosion, 1.6) } else { (self.vis.dust, 1.8) };
+                            if self.juice.anim_ex(a, p, 0.36, 0.0, scale, WHITE, false) {
+                                self.juice.delay_last(0.05 + ring as f32 * 0.07);
+                            }
+                        }
+                    }
+                    self.juice.debris(pos, Vec2::ZERO, 30, DUST, 240.0, false);
+                    self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, 26, GOLD, 300.0, true);
+                    self.juice.flash([1.0, 0.95, 0.75, 0.55], 0.35);
+                    self.juice.hitstop(0.07);
+                    self.juice.add_trauma(0.9, 0.95);
                 }
-                Event::ChompBlast { pos, radius } => {
+                Event::ChompBlast { pos, radius, gift } => {
+                    // vaincu : le bonus de la caverne, comme si on y etait entre
+                    if let Some((s, v)) = gift {
+                        self.sfx(ctx, "cave_gift");
+                        let bonus = crate::meta::stat_text(&self.lang, s, v);
+                        let line = self.lang.get("ui.cave.beaten").replace("{bonus}", &bonus);
+                        self.hud.banner(&line, GOLD, 3.2);
+                    }
                     self.sfx(ctx, "explosion");
                     self.sfx(ctx, "screen_rumble");
                     for k in 0..7 {

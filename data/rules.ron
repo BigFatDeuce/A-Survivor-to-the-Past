@@ -68,10 +68,11 @@
     // 0.6 : voleur de rubis (Boo depuis la 0.6.4), 2 a 3 fois par partie ; vaincu, tous les rubis au sol viennent au joueur.
     // Il repart au bout de `life` secondes ; pas pendant un boss (il attend la fin).
     thief: (enemy: "boo", first: 110.0, every: (150.0, 190.0), life: 45.0, hp: 3.0, flee: 130.0, steal: 0.3),
-    // 1.5.0 : caverne du Mad Batter (benediction de la Grande Fee) : ouverte de 3:30 a 4:00. Dedans, un bonus pour le reste
-    // de la partie ; ignoree, un Chain Chomp en sort (vie : 6 ennemis ordinaires, deux Bob-ombs) : coeurs, explosion, un objet
-    cave: (open: 210.0, close: 240.0, gifts: [(Growth, 0.06), (Cooldown, -0.04), (Might, 0.05), (Area, 0.05)],
-           enemy: "chain_chomp", hp: 6.0, hearts: 5, blast: (110.0, 250.0), star: 0.03),
+    // 1.5.0 : caverne du Mad Batter (benediction de la Grande Fee) : ouverte de 3:30 a 3:45. Dedans, un bonus pour le reste
+    // de la partie ; le retour fait un choc (`land` : rayon, degats) ; ignoree, un Chain Chomp en sort (vie : 6 ennemis ordinaires, deux
+    // Bob-ombs) : le meme bonus, un filet, deux coeurs, explosion
+    cave: (open: 210.0, close: 225.0, land: (340.0, 250.0), gifts: [(Growth, 0.06), (Cooldown, -0.04), (Might, 0.05), (Area, 0.05)],
+           enemy: "chain_chomp", hp: 6.0, hearts: 2, blast: (110.0, 250.0)),
     // 1.5.0 : Hyu, a chaque partie : de 8:30 a 9:00 ; vie de 4 ennemis ordinaires. Approche, il laisse un objet ; vaincu, une etoile
     hyu: (enemy: "hyu", at: 510.0, leave: 540.0, hp: 4.0),
 )

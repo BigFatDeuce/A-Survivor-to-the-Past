@@ -1,10 +1,13 @@
 //! Caverne du Mad Batter (1.5.0, benediction de la Grande Fee) : une fois par partie, son entree s'ouvre pres du
 //! joueur. Il y tombe : la partie se fige pendant la visite, l'horloge aussi. Au fond, un Chain Chomp prend peur
 //! et laisse un halo de lumiere : un bonus pour le reste de la partie ; puis le heros est aspire et retombe la ou il
-//! etait. Entree ignoree : elle se referme et le Chain Chomp en sort. Solo seulement, comme les autres visites.
+//! etait, dans un choc qui blesse tout l'ecran. Entree ignoree : elle se referme et le Chain Chomp en sort ; vaincu, il
+//! donne le meme bonus. Ce bonus vient de la graine seule : le meme pour tous au defi du jour. Solo seulement, comme les
+//! autres visites.
 use crate::defs::Stat;
 use crate::pickups::PickupKind;
 use crate::horde::{face_from, FACE_UP};
+use crate::rng::Rng;
 use crate::world::{Event, PlayerInput, World, DT};
 use glam::Vec2;
 
@@ -71,9 +74,11 @@ const SCARE: f32 = 30.0;
 const TAKE: f32 = 9.0;
 /// Le heros apparait en fondu avant de pouvoir marcher.
 pub const FADE_IN: f32 = 0.5;
-/// Rayon du trou, et souffle de l'atterrissage (rayon, duree de l'etourdissement).
+/// Rayon du trou, et etourdissement de l'atterrissage (s ; rayon et degats : rules.ron, cave.land).
 const HOLE: f32 = 9.0;
-pub const LAND_STUN: (f32, f32) = (170.0, 1.0);
+pub const LAND_STUN: f32 = 1.5;
+/// Hasard propre a la caverne, tire de la graine de la partie.
+const SALT: u64 = 0xca7e_c40b;
 /// Marteau ramasse : part de la vie enlevee, etourdissement.
 const HAMMER: (f32, f32) = (0.5, 2.0);
 
@@ -104,6 +109,13 @@ impl World {
         let c = self.cave.as_ref()?;
         let to = if self.in_cave() { SLAB - c.hero } else { c.pos - self.player.pos };
         Some(if to.length() < 1.0 { to } else { to.normalize_or_zero() })
+    }
+
+    /// Bonus de la caverne : il ne depend que de la graine, jamais de ce que le joueur a fait avant. Au defi du jour, tout
+    /// le monde a le meme.
+    pub fn cave_gift(&self) -> Option<(Stat, f32)> {
+        let gifts = &self.content.rules.cave.gifts;
+        (!gifts.is_empty()).then(|| gifts[Rng::new(self.prop_seed as u64 ^ SALT).below(gifts.len() as u32) as usize])
     }
 
     /// Ouverture, entree du joueur et fermeture (partie en cours).
@@ -188,19 +200,19 @@ impl World {
         if !c.moving {
             c.walk_t = 0.0;
         }
-        let gap = (c.hero - SLAB).length();
-        match c.step {
+        let (step, gap) = (c.step, (c.hero - SLAB).length());
+        let t = c.t;
+        match step {
             CaveStep::Open => {}
             CaveStep::Fall if over => self.cave_step(CaveStep::Room),
             CaveStep::Room if over || gap < SCARE => self.cave_step(CaveStep::Scare),
             CaveStep::Scare if over => self.cave_step(CaveStep::Light),
-            CaveStep::Light if over || (gap < TAKE && c.t > 0.4) => {
-                let gifts = &self.content.rules.cave.gifts;
-                if !gifts.is_empty() {
-                    let g = gifts[self.rng.below(gifts.len() as u32) as usize];
-                    c.gift = Some(g);
-                    self.add_run_stats(&[g]);
+            CaveStep::Light if over || (gap < TAKE && t > 0.4) => {
+                let gift = self.cave_gift();
+                if let Some(c) = self.cave.as_mut() {
+                    c.gift = gift;
                 }
+                self.add_run_stats(gift.as_slice());
                 self.cave_step(CaveStep::Gift);
             }
             CaveStep::Gift if over => self.cave_step(CaveStep::Rise),
@@ -211,14 +223,15 @@ impl World {
         true
     }
 
-    /// Retour sur le stage : les ennemis autour sont etourdis un instant, la partie reprend.
+    /// Retour sur le stage : le choc blesse, repousse et etourdit tout ce qui est a l'ecran, puis la partie reprend.
     fn land(&mut self) {
         self.cave = None;
         let at = self.player.pos;
-        let (radius, secs) = LAND_STUN;
-        self.player.invuln = self.player.invuln.max(secs);
-        self.stun_around(at, radius, secs);
+        let (radius, damage) = self.content.rules.cave.land;
+        self.player.invuln = self.player.invuln.max(LAND_STUN);
         self.events.push(Event::CaveLanded { pos: at, radius });
+        self.stun_around(at, radius, LAND_STUN);
+        self.shock(at, radius, damage, 320.0);
     }
 
     /// Etourdit tous les ennemis autour de `at` (les boss : quatre fois moins longtemps).
@@ -231,24 +244,30 @@ impl World {
         }
     }
 
-    /// Chain Chomp vaincu : cinq coeurs disperses, une explosion et un objet au hasard.
+    /// Degats a tous les ennemis autour de `at`, repousses vers l'exterieur.
+    fn shock(&mut self, at: Vec2, radius: f32, damage: f32, knock: f32) {
+        for i in 0..self.horde.len() {
+            let d = self.horde.pos[i] - at;
+            if self.horde.hp[i] > 0.0 && d.length() < radius + self.horde.radius[i] {
+                self.damage_enemy(i, damage, false, d.normalize_or_zero(), knock, u16::MAX);
+            }
+        }
+    }
+
+    /// Chain Chomp vaincu : le bonus de la caverne, un filet, des coeurs et une explosion.
     pub(crate) fn chomp_defeated(&mut self, pos: Vec2) {
         let r = &self.content.rules.cave;
-        let (radius, damage, star, hearts) = (r.blast.0, r.blast.1, r.star, r.hearts);
-        self.events.push(Event::ChompBlast { pos, radius });
+        let ((radius, damage), hearts) = (r.blast, r.hearts);
+        let gift = self.cave_gift();
+        self.add_run_stats(gift.as_slice());
+        self.events.push(Event::ChompBlast { pos, radius, gift });
         for k in 0..hearts {
             let a = (k as f32 + self.rng.f() * 0.6) / hearts as f32 * std::f32::consts::TAU;
             let v = Vec2::from_angle(a) * self.rng.range(70.0, 120.0);
             self.pickups.spawn(PickupKind::Heart, 1, pos, v, self.rng.range(90.0, 130.0));
         }
-        let gift = if self.rng.chance(star) { PickupKind::Star } else { self.random_gift() };
-        self.pickups.spawn(gift, 0, pos, Vec2::ZERO, 120.0);
-        for i in 0..self.horde.len() {
-            let d = self.horde.pos[i] - pos;
-            if self.horde.hp[i] > 0.0 && d.length() < radius + self.horde.radius[i] {
-                self.damage_enemy(i, damage, false, d.normalize_or_zero(), 260.0, u16::MAX);
-            }
-        }
+        self.pickups.spawn(PickupKind::Magnet, 0, pos, Vec2::ZERO, 120.0);
+        self.shock(pos, radius, damage, 260.0);
     }
 
     /// Filet, fleche de glace ou marteau, a chances egales.

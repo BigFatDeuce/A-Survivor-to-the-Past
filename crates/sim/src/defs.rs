@@ -842,15 +842,16 @@ pub struct CaveRules {
     /// Entree ouverte entre ces deux instants (s de partie).
     pub open: f32,
     pub close: f32,
-    /// Bonus possibles (un au hasard, pour le reste de la partie).
+    /// Bonus possibles (un, tire de la graine de la partie, pour le reste de celle-ci).
     pub gifts: Vec<(Stat, f32)>,
-    /// Entree ignoree : l'ennemi qui en sort, sa vie (en ennemis ordinaires du stage), les coeurs qu'il lache,
-    /// son explosion (rayon, degats) et la chance qu'il laisse une etoile (sinon filet, fleche de glace ou marteau).
+    /// Choc du retour sur le stage (rayon, degats).
+    pub land: (f32, f32),
+    /// Entree ignoree : l'ennemi qui en sort, sa vie (en ennemis ordinaires du stage), les coeurs qu'il lache
+    /// (avec un filet et le bonus de la caverne) et son explosion (rayon, degats).
     pub enemy: String,
     pub hp: f32,
     pub hearts: u32,
     pub blast: (f32, f32),
-    pub star: f32,
 }
 
 fn one_f() -> f32 {

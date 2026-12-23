@@ -200,6 +200,13 @@ impl Juice {
         true
     }
 
+    /// La derniere animation ajoutee ne part que dans `delay` secondes (onde qui s'etend).
+    pub fn delay_last(&mut self, delay: f32) {
+        if let Some(p) = self.particles.last_mut() {
+            p.t = -delay;
+        }
+    }
+
     /// Gerbe de debris colores (mort, impact).
     pub fn debris(&mut self, pos: Vec2, dir: Vec2, n: u32, color: Color, speed: f32, additive: bool) {
         if self.particles.len() >= self.cap(MAX_PARTICLES * 3 / 4) {
@@ -279,7 +286,12 @@ impl Juice {
     }
 
     pub fn ring(&mut self, pos: Vec2, r0: f32, r1: f32, life: f32, color: Color) {
-        self.rings.push(Ring { pos, t: 0.0, life, r0, r1, color });
+        self.ring_late(pos, r0, r1, life, color, 0.0);
+    }
+
+    /// Anneau qui ne part que dans `delay` secondes.
+    pub fn ring_late(&mut self, pos: Vec2, r0: f32, r1: f32, life: f32, color: Color, delay: f32) {
+        self.rings.push(Ring { pos, t: -delay, life, r0, r1, color });
     }
 
     pub fn ghost(&mut self, frame: Frame, pos: Vec2, flip: bool, life: f32, color: Color) {
@@ -371,7 +383,7 @@ impl Juice {
 
     /// Anneaux (ondes de choc) : la moitie du haut est au second plan (`back`), celle du bas devant.
     fn draw_rings(&self, list: &mut DrawList, white: &Frame, back: bool) {
-        for r in &self.rings {
+        for r in self.rings.iter().filter(|r| r.t >= 0.0) {
             let u = r.t / r.life;
             let e = 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u);
             let rad = r.r0 + (r.r1 - r.r0) * e;
@@ -391,6 +403,9 @@ impl Juice {
     }
 
     fn draw_particle(&self, list: &mut DrawList, atlas: &Atlas, white: &Frame, p: &Particle) {
+        if p.t < 0.0 {
+            return;
+        }
         let pos = p.pos - Vec2::new(0.0, p.z);
         match p.kind {
             PKind::Anim(a) => {

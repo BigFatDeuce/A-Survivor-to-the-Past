@@ -138,7 +138,7 @@ pub enum Event {
     CaveStep { step: crate::cave::CaveStep, pos: Vec2 },
     CaveLanded { pos: Vec2, radius: f32 },
     /// Chain Chomp vaincu, et marteau ramasse.
-    ChompBlast { pos: Vec2, radius: f32 },
+    ChompBlast { pos: Vec2, radius: f32, gift: Option<(crate::defs::Stat, f32)> },
     HammerBlow { pos: Vec2 },
     /// Hyu : arrive, laisse un objet, s'en va, ou vaincu (etoile).
     HyuSpawned { pos: Vec2 },
@@ -1493,7 +1493,6 @@ impl World {
                 self.drop_loot(k, pos, dir);
                 self.thief_defeated(pos);
             } else if Some(k) == self.chomp_kind {
-                self.drop_loot(k, pos, dir);
                 self.chomp_defeated(pos);
             } else if Some(k) == self.hyu_kind {
                 self.drop_loot(k, pos, dir);
