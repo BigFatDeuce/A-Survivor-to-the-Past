@@ -9,6 +9,7 @@ rapport HTML. Tout tourne sans fenetre, sans profil et sans serveur.
     python research/tools/lab.py comparer HEAD~3 [armes butin ...]   donnees (data/) d'un commit, contre celles du dossier
     python research/tools/lab.py comparer avant.json apres.json      deux resultats deja ranges
     python research/tools/lab.py essayer essai.json [avant.json]     des reglages essayes sur une copie des donnees : le jeu ne change pas
+    python research/tools/lab.py page [port]            la page interactive : lancer, suivre, explorer (reseau local seulement, lien avec cle)
     python research/tools/lab.py film [arme]            filme une fois les trois sortes de tests, pour la page courte (Windows, ffmpeg)
     python research/tools/lab.py zones [armes]         filme la zone touchee par chaque arme : niveau 1, max, avec bonus de zone
     python research/tools/lab.py rapport resultat.json [avant.json reglages.json]     reecrit les pages ; avec les reglages faits entre les deux
@@ -23,6 +24,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +33,39 @@ sys.path.insert(0, str(ROOT / 'research/lab'))
 OUT = ROOT / 'notes/lab'
 SECTIONS = {'armes': 'arms', 'niveaux': 'levels', 'objets': 'items', 'stages': 'games', 'butin': 'loot', 'anomalies': 'bugs', 'personnages': 'chars', 'habitudes': 'habits'}
 ALL = ['armes', 'niveaux', 'objets', 'stages', 'butin', 'anomalies']
+
+
+def clock(s):
+    return f'{s:.0f} s' if s < 60 else f'{s // 60:.0f} min {s % 60:02.0f}'
+
+
+class Follow:
+    """Suivi en direct : l'etape en cours et son temps, puis une ligne par etape finie."""
+
+    def __init__(self, sections):
+        self.todo, self.n, self.t0 = list(sections), 0, time.time()
+        self.live, self.stop, self.lock = sys.stdout.isatty(), threading.Event(), threading.Lock()
+        self.show()
+        if self.live:
+            threading.Thread(target=self.tick, daemon=True).start()
+
+    def show(self, end=''):
+        head = f'  {self.n + 1}/{len(self.todo)} {self.todo[self.n]}'
+        text = f'{head} : {end or "en cours, " + clock(time.time() - self.t0)}'
+        print(('\r' if self.live else '') + text.ljust(48), end='' if self.live and not end else '\n', flush=True)
+
+    def tick(self):
+        while not self.stop.wait(1):
+            with self.lock:
+                if self.n < len(self.todo):
+                    self.show()
+
+    def next(self):
+        with self.lock:
+            self.show(f'fini en {clock(time.time() - self.t0)}')
+            self.n, self.t0 = self.n + 1, time.time()
+            if self.n < len(self.todo):
+                self.show()
 
 
 def build():
@@ -41,20 +77,23 @@ def build():
     return exes[-1]
 
 
-def run(exe, sections, opt, data=None):
-    """Lance les sections ; `data` : dossier contenant un autre data/."""
+def run(exe, sections, opt, data=None, follow=None):
+    """Lance les sections ; `data` : dossier contenant un autre data/ ; `follow` : suivi (celui du terminal sinon)."""
     env = dict(os.environ, LAB=','.join(SECTIONS[s] for s in sections), LAB_SEEDS=opt.graines, LAB_GOAL=str(opt.precision), LAB_ONLY=opt.seul, LAB_GAMES=str(opt.parties), LAB_REPLAYS=str(OUT / 'replays'))
     if data:
         env['LAB_ROOT'] = str(data)
     with tempfile.TemporaryDirectory() as tmp:
         env['LAB_OUT'] = f = os.path.join(tmp, 'lab.json')
         p = subprocess.Popen([exe, 'lab_run', '--ignored', '--nocapture'], cwd=ROOT / 'crates/game', env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf8', errors='replace')
-        tail = []
+        tail, follow = [], follow or Follow(sections)
+        follow.proc = p
         for line in p.stdout:
             tail = tail[-30:] + [line]
             if line.startswith('LAB '):
-                print('  ' + line.strip()[4:], flush=True)
+                follow.next()
+        follow.stop.set()
         if p.wait():
+            print()
             sys.exit('le labo s\'est arrete :\n' + ''.join(tail))
         return json.load(open(f, encoding='utf8'))
 
@@ -112,6 +151,7 @@ def attempt(exe, spec, opt):
 
 
 def main():
+    sys.stdout.reconfigure(errors='replace')
     import resume  # research/lab/resume.py
     from report import write  # research/lab/report.py
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -131,6 +171,9 @@ def main():
         res = json.loads(p.read_text(encoding='utf8'))
         old, notes = (json.loads(Path(f).read_text(encoding='utf8')) for f in what[2:4]) if len(what) > 3 else (None, None)
         return print(write(res, old, p.with_suffix('.html')), resume.write(res, p.with_name(f'{p.stem}_resume.html'), notes=notes, old=old), sep='\n')
+    if what[0] == 'page':
+        import serve  # research/lab/serve.py
+        return serve.main(int(what[1]) if len(what) > 1 else 8770)
     if what[0] == 'film':
         import film  # research/lab/film.py
         return film.tests(*what[1:2])
@@ -162,11 +205,15 @@ def main():
     bad = [s for s in sections if s not in SECTIONS]
     if bad:
         sys.exit(f'inconnu : {bad} ; au choix : {", ".join(SECTIONS)}, tout, rapide, comparer, rapport')
+    old = max(OUT.glob('*_rapide.json' if quick else '*_complet.json'), default=None) if sections is ALL else None
+    took = sum(v['secs'] for v in json.loads(old.read_text(encoding='utf8')).values() if 'secs' in v) if old else 0
+    print('Préparation du jeu (quelques minutes si le code a changé)...', flush=True)
     exe = build()
+    print('Mesures' + (f' : environ {clock(took)} la dernière fois' if took else '') + '. Ctrl+C pour arrêter.', flush=True)
     res = stamp(run(exe, sections, opt), opt)
     p = save(res, f'{now}_{"rapide" if quick else "-".join(sections) if len(sections) < 3 else "complet"}')
-    print(write(res, None, p.with_suffix('.html')))
-    print(resume.write(res, p.with_name(f'{p.stem}_resume.html')))
+    page, short = write(res, None, p.with_suffix('.html')), resume.write(res, p.with_name(f'{p.stem}_resume.html'))
+    print(f'\nPage courte : {short}\nRapport complet : {page}')
     if what[0] == 'intensif' and (bad := heavy(exe)):
         sys.exit(f'tests lourds en echec : {", ".join(bad)}')
 

@@ -5,7 +5,8 @@ parallèle, puis écrit un rapport avec des verdicts.
 
 ```
 python research/tools/lab.py                  tout (environ dix minutes)
-python research/tools/lab.py rapide           la même chose, moins précise (environ trois minutes)
+python research/tools/lab.py page             la page interactive : lancer, suivre, explorer, essayer un réglage
+python research/tools/lab.py rapide           la même chose, moins précise (environ cinq minutes)
 python research/tools/lab.py armes --seul bow,silver_bow
 python research/tools/lab.py butin stages     seulement ces parties
 python research/tools/lab.py comparer HEAD~3 armes butin      les données d'un commit contre celles du dossier
@@ -15,6 +16,10 @@ python research/tools/lab.py film                            filme les trois sor
 python research/tools/lab.py zones                           la zone touchée par chaque arme : niveau 1, max, avec bonus de zone
 python research/tools/lab.py intensif         en plus : les tests d'abus et les parties au hasard (avant une version)
 ```
+
+La page interactive s'ouvre depuis n'importe quel appareil du réseau local, avec le lien affiché au lancement (il contient
+une clé, rangée dans `notes/lab/.cle`). Elle refuse toute adresse hors du réseau local, ne lance que les bancs du labo, un
+seul à la fois, et ne change jamais les données du jeu : un réglage s'essaie sur une copie.
 
 Les résultats (`.json`) et les rapports (`.html`, à ouvrir dans un navigateur) vont dans `notes/lab/`. Commencer par
 `…_resume.html` : l'essentiel en une minute, une fiche par problème. Le rapport complet donne tous les chiffres.
