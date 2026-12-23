@@ -1,7 +1,6 @@
 """La page interactive du labo (`lab.py page`) : choisir des tests, les lancer, suivre l'avancement, explorer les mesures et
-essayer un reglage sur une copie des donnees. Reseau local seulement : une adresse qui n'est pas privee est refusee, et le
-lien porte une cle (notes/lab/.cle). La page ne sait rien lancer d'autre que les bancs du labo."""
-import hmac
+essayer un reglage sur une copie des donnees. Reseau local seulement : une adresse qui n'est pas privee est refusee. La page
+ne sait rien lancer d'autre que les bancs du labo."""
 import io
 import ipaddress
 import json
@@ -357,13 +356,20 @@ class Pictures:
 
 
 # ---------------------------------------------------------------- serveur
+def private(ip):
+    try:
+        return ipaddress.ip_address(ip).is_private
+    except ValueError:
+        return False
+
+
 class Page(BaseHTTPRequestHandler):
-    key, pics, timeout = '', None, 30
+    pics, timeout = None, 30
 
     def log_message(self, *_):
         pass
 
-    def send(self, body, kind='application/json', code=200, keep=0, **head):
+    def send(self, body, kind='application/json', code=200, keep=0):
         body = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)).encode('utf8')
         self.send_response(code)
         self.send_header('Content-Type', kind + ('; charset=utf-8' if kind[:4] in ('text', 'appl') else ''))
@@ -371,27 +377,21 @@ class Page(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', f'private, max-age={keep}' if keep else 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'DENY')
-        for k, v in head.items():
-            self.send_header(k.replace('_', '-'), v)
         self.end_headers()
         self.wfile.write(body)
 
     def allowed(self):
-        """Reseau local seulement, avec la cle (cookie pose par le lien)."""
-        if not ipaddress.ip_address(self.client_address[0]).is_private:
-            self.send('Réseau local seulement.', 'text/plain', 403)
-            return False
-        given = re.search(r'(?:^|; )labo=([\w-]+)', self.headers.get('Cookie', ''))
-        if given and hmac.compare_digest(given[1], self.key):
+        """Reseau local seulement ; l'adresse demandee doit etre celle d'un appareil du reseau, pas le nom d'un site (une page
+        web exterieure ne peut donc pas se servir du navigateur d'ici pour entrer)."""
+        host = urlparse('//' + self.headers.get('Host', '')).hostname or ''
+        if private(self.client_address[0]) and (host == 'localhost' or private(host)):
             return True
-        self.send('Ouvre la page avec le lien complet (il contient la clé).', 'text/plain', 403)
+        self.send('Réseau local seulement.', 'text/plain', 403)
         return False
 
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
-        if u.path == '/' and 'k' in q and ipaddress.ip_address(self.client_address[0]).is_private and hmac.compare_digest(q['k'].encode(), self.key.encode()):
-            return self.send('', 'text/plain', 302, Location='/', Set_Cookie=f'labo={self.key}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000')
         if not self.allowed():
             return
         part = u.path.strip('/').split('/')
@@ -451,14 +451,10 @@ def address():
 
 
 def main(port):
-    p = OUT / '.cle'
-    if not p.exists():
-        OUT.mkdir(parents=True, exist_ok=True)
-        p.write_text(secrets.token_urlsafe(9), encoding='utf8')
-    Page.key, Page.pics = p.read_text(encoding='utf8').strip(), Pictures()
+    Page.pics = Pictures()
     server = ThreadingHTTPServer(('0.0.0.0', port), Page)
     server.daemon_threads = True
-    print(f'Le Labo est ouvert, sur le réseau local seulement.\n\n  Depuis un autre appareil : http://{address()}:{port}/?k={Page.key}\n  Sur ce PC :                http://localhost:{port}/?k={Page.key}\n\nCtrl+C pour fermer.', flush=True)
+    print(f'Le Labo est ouvert, sur le réseau local seulement.\n\n  Depuis un autre appareil : http://{address()}:{port}\n  Sur ce PC :                http://localhost:{port}\n\nCtrl+C pour fermer.', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

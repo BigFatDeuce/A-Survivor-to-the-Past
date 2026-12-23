@@ -174,7 +174,6 @@ if(!TABS[tab])tab='tests';
 
 async function api(path,body){
  const r=await fetch('/api/'+path,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- if(r.status===403){document.body.innerHTML='<main class="wrap"><div class="panel"><h2>Lien incomplet</h2><p>Ouvre la page avec le lien complet, celui qui contient la clé.</p></div></main>';throw Error('clé')}
  const j=await r.json();if(!r.ok)throw Error(j.error||'Erreur');return j}
 async function refresh(){[S,V]=await Promise.all([api('setup'),api('view'+(run?'?run='+encodeURIComponent(run):''))]);head();draw()}
 
@@ -206,7 +205,7 @@ async function poll(){
  try{const was=job.state,j=await api('state');if(j.id!==hidden){j.stopped=j.id===job.id?job.stopped:undefined;job=j;showJob();
   if(was==='cours'&&j.state!=='cours'){if(j.result?.attempt)last=j.result.attempt;await refresh();if($('#sheet').open)sheet($('#sheet').dataset.id)}}
   busy();$('#lost')?.remove()}
- catch(e){if(e.message!=='clé'&&!$('#lost'))$('#job').insertAdjacentHTML('beforebegin','<div class="panel" id="lost">Le labo ne répond plus. La page reprendra dès qu’il sera rouvert.</div>')}
+ catch(e){if(!$('#lost'))$('#job').insertAdjacentHTML('beforebegin','<div class="panel" id="lost">Le labo ne répond plus. La page reprendra dès qu’il sera rouvert.</div>')}
  clearTimeout(timer);timer=setTimeout(poll,job.state==='cours'?1000:4000)}
 async function launch(path,body){try{hidden='';job=await api(path,body);showJob();busy();clearTimeout(timer);timer=setTimeout(poll,1000);$('#sheet').close();scrollTo({top:0,behavior:'smooth'})}catch(e){alert(e.message)}}
 

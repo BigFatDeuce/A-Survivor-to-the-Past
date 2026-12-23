@@ -17,9 +17,9 @@ python research/tools/lab.py zones                           la zone touchée pa
 python research/tools/lab.py intensif         en plus : les tests d'abus et les parties au hasard (avant une version)
 ```
 
-La page interactive s'ouvre depuis n'importe quel appareil du réseau local, avec le lien affiché au lancement (il contient
-une clé, rangée dans `notes/lab/.cle`). Elle refuse toute adresse hors du réseau local, ne lance que les bancs du labo, un
-seul à la fois, et ne change jamais les données du jeu : un réglage s'essaie sur une copie.
+La page interactive s'ouvre depuis n'importe quel appareil du réseau local, à l'adresse affichée au lancement. Elle refuse
+toute adresse hors du réseau local, ne lance que les bancs du labo, un seul à la fois, et ne change jamais les données du
+jeu : un réglage s'essaie sur une copie.
 
 Les résultats (`.json`) et les rapports (`.html`, à ouvrir dans un navigateur) vont dans `notes/lab/`. Commencer par
 `…_resume.html` : l'essentiel en une minute, une fiche par problème. Le rapport complet donne tous les chiffres.

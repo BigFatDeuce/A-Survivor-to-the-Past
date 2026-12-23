@@ -9,7 +9,7 @@ rapport HTML. Tout tourne sans fenetre, sans profil et sans serveur.
     python research/tools/lab.py comparer HEAD~3 [armes butin ...]   donnees (data/) d'un commit, contre celles du dossier
     python research/tools/lab.py comparer avant.json apres.json      deux resultats deja ranges
     python research/tools/lab.py essayer essai.json [avant.json]     des reglages essayes sur une copie des donnees : le jeu ne change pas
-    python research/tools/lab.py page [port]            la page interactive : lancer, suivre, explorer (reseau local seulement, lien avec cle)
+    python research/tools/lab.py page [port]            la page interactive : lancer, suivre, explorer (reseau local seulement)
     python research/tools/lab.py film [arme]            filme une fois les trois sortes de tests, pour la page courte (Windows, ffmpeg)
     python research/tools/lab.py zones [armes]         filme la zone touchee par chaque arme : niveau 1, max, avec bonus de zone
     python research/tools/lab.py rapport resultat.json [avant.json reglages.json]     reecrit les pages ; avec les reglages faits entre les deux
