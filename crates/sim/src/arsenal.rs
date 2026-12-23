@@ -723,7 +723,10 @@ impl World {
         let interval = w.stats.hit_interval.min(w.stats.cooldown * 0.9);
         for i in self.enemies_in(pp, w.stats.area) {
             let dir = (self.horde.pos[i] - pp).normalize_or(Vec2::Y);
-            self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, interval, status, HitBy::Weapon);
+            // 1.5.1 : un boss n'est ni repousse ni etourdi par une jarre (ni par un nuage) ; degats et brulure restent
+            let boss = self.content.enemies[self.horde.kind[i] as usize].boss;
+            let (knock, status) = if boss { (0.0, status.filter(|s| matches!(s, StatusDef::Burn { .. }))) } else { (w.stats.knockback, status) };
+            self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, knock, interval, status, HitBy::Weapon);
         }
         true
     }

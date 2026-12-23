@@ -11,6 +11,8 @@ SCENES = ['cible_30', 'cible_90', 'cible_160', 'anneau', 'debut', 'milieu', 'fin
 WANT = (90, 120)
 # ecart sans importance autour de ce rythme
 NEAR = 1.2
+# faibles expres : elles figent les ennemis, ce qui aide a finir un stage mais pas a faire un gros score
+WANTED = {'ice_rod', 'ether'}
 WORD = {'bug': 'à corriger', 'alerte': 'à vérifier', 'fort': 'trop fort', 'faible': 'trop faible', 'info': 'à savoir'}
 ORDER = {k: i for i, k in enumerate(WORD)}
 PLAYER = {('debutant', 'en route'): 'débutant en cours d\'aventure', ('moyen', 'en route'): 'joueur moyen en cours d\'aventure', ('moyen', 'complet'): 'joueur moyen qui a tout acheté', ('expert', 'heros'): 'expert, tout acheté, difficulté Héros'}
@@ -18,7 +20,7 @@ PLAYER = {('debutant', 'en route'): 'débutant en cours d\'aventure', ('moyen', 
 
 def names():
     s = (ROOT / 'data/lang/fr.ron').read_text(encoding='utf8')
-    return dict(re.findall(r'"((?:weapon|passive|map|enemy|char)\.[A-Za-z_0-9]+(?:\.name)?)": "([^"]+)"', s))
+    return dict(re.findall(r'"((?:weapon|passive|map|enemy|char)\.[A-Za-z_0-9]+(?:\.(?:name|desc))?)": "([^"]+)"', s))
 
 
 N = names()
@@ -113,7 +115,7 @@ def weapon_findings(W, res):
         what = f"foule {r['foule_g']:.0f} %, boss {r['boss_g']:.0f} % de la médiane des {group}"
         if lo > 135 and r['id'] != 'master_sword':
             f.append(('fort', 'Armes', f"{r['name']} au-dessus du lot", what + hint('dégâts', 125 / r['rang'], 'environ 125 %'), fig))
-        elif hi < 72:
+        elif hi < 72 and r['id'] not in WANTED:
             f.append(('faible', 'Armes', f"{r['name']} en dessous du lot", what + hint('dégâts', 80 / r['rang'], 'environ 80 %'), fig))
         for k, other, where in (('boss_g', 'foule_g', 'au boss'), ('foule_g', 'boss_g', 'dans la foule')):
             if r[k] > 220 and r['id'] != 'master_sword':

@@ -14,6 +14,8 @@ pub enum Scene {
     Lone(f32),
     /// 400 ennemis immobiles, jusqu'a 260 px : ce que l'arme peut donner au mieux.
     Ring,
+    /// Ennemis immobiles en damier tout autour : ce que l'arme touche vraiment (filme seulement).
+    Field,
     /// Horde d'un stage a cet instant, et vie des ennemis (x).
     Horde(&'static str, f32, f32),
     /// Boss du milieu ou de la fin du stage, horde comprise.
@@ -31,6 +33,11 @@ const SCENES: [(&str, Scene); 9] = [
     ("boss_milieu", Scene::Boss("swamp", false)),
     ("boss_fin", Scene::Boss("pyramid", true)),
 ];
+
+/// Arme de niveau 1, au niveau maximal, puis avec la Lanterne au maximum (bonus de zone).
+const FIELDS: [(&str, Scene); 3] = [("zone_1", Scene::Field), ("zone_max", Scene::Field), ("zone_plus", Scene::Field)];
+/// Pas du damier (px) : une case du sol.
+pub const TILE: f32 = 16.0;
 
 /// Mesures d'une scene. `hits` : touches/s ; `volley` : ennemis touches a chaque pas ou l'arme touche ; `reach` : distance
 /// des touches (moitie, 95 %) ; `useful` : part des degats qui a servi (le reste depasse la vie des ennemis) ; `held` :
@@ -69,102 +76,175 @@ fn life(w: &World, kind: u16, elite: bool) -> f64 {
     (d.hp * (1.0 + w.time / 60.0 * w.content.rules.hp_growth) * w.mods.enemy_hp * w.map.enemy_hp * if elite { w.content.rules.elite_hp } else { 1.0 }) as f64
 }
 
-fn scene(lab: &Lab, k: u16, (name, s): (&str, Scene), seed: u64) -> [f64; 11] {
-    let c = &lab.c;
-    let (map, secs) = match s {
-        Scene::Lone(_) | Scene::Ring => ("hyrule_field", 20.0),
-        Scene::Horde(m, ..) => (m, 60.0),
-        Scene::Boss(m, _) => (m, 60.0),
-    };
-    let mut w = lab.world(c, "link", map, seed);
-    // la cible seule est a droite : certaines armes partent dans la direction du regard
-    w.player.facing = Vec2::X;
-    let live = matches!(s, Scene::Horde(..) | Scene::Boss(..));
-    w.player.god = !live;
-    (w.player.base_hp, w.player.hp) = (1e9, 1e9);
-    let items = if live && name != "debut" { mid_passives(c) } else { vec![] };
-    equip(&mut w, &[k], &items);
-    let mut from = 0.0f32;
-    match s {
-        Scene::Lone(d) => lone(&mut w, d),
-        Scene::Ring => ring(&mut w),
-        Scene::Horde(_, at, hp) => {
-            if name == "debut" {
-                // debut de partie : niveau 1
-                w.weapons.clear();
-                w.add_weapon(k);
-                w.recompute_stats();
-            }
-            w.mods.enemy_hp = hp;
-            w.mods.boss_hp = 1.0 / hp;
-            w.skip_to(at);
-            from = at + 15.0;
-        }
-        Scene::Boss(_, last) => {
-            let m = &c.maps[map];
-            let b = if last { m.final_boss.as_ref() } else { m.boss.as_ref() }.unwrap();
-            w.skip_to(b.at - 15.0);
-            from = f32::INFINITY;
+fn scene(lab: &Lab, k: u16, what: (&'static str, Scene), seed: u64) -> [f64; 11] {
+    let (mut w, mut b) = Bench::new(lab, k, what, seed);
+    for _ in 0..200 * 60 {
+        let input = b.input(&w);
+        w.tick(&input);
+        let events = std::mem::take(&mut w.events);
+        if !b.after(&mut w, &events) {
+            break;
         }
     }
-    // une arme seule ne tue pas tout : au-dela, les ennemis loin de l'ecran ne changent rien a la mesure, sauf sa duree
-    w.map.max_enemies = w.map.max_enemies.min(CROWD);
-    let home = w.horde.pos.clone();
-    let mut pilot = Pilot::new(Kind::Expert, seed);
-    let (mut dmg, mut boss, mut taken, mut useful) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
-    let (mut kills, mut hurts, mut hits, mut volleys, mut held, mut near) = (0u32, 0u32, 0u32, 0u32, 0u64, 0u64);
-    let mut reach: Vec<f32> = vec![];
-    let mut end = f32::INFINITY;
-    let mut span = 0.0;
-    for _ in 0..200 * 60 {
-        let input = match s {
-            Scene::Lone(_) => PlayerInput { aim: Some(Vec2::X), ..Default::default() },
-            Scene::Ring => PlayerInput::default(),
-            _ => pilot.input(&w),
+    b.result(&w, k)
+}
+
+/// Un banc en cours. Le monde est a part : le jeu peut le montrer a l'ecran (`film`).
+pub struct Bench {
+    s: Scene,
+    /// Debut et fin de la mesure (s), et sa duree.
+    pub from: f32,
+    end: f32,
+    secs: f32,
+    home: Vec<Vec2>,
+    pilot: Pilot,
+    dmg: f64,
+    boss: f64,
+    taken: f64,
+    useful: f64,
+    kills: u32,
+    hurts: u32,
+    hits: u32,
+    volleys: u32,
+    held: u64,
+    near: u64,
+    reach: Vec<f32>,
+    span: f32,
+    /// Damier : ennemis, et heure de leur derniere touche.
+    pub touched: Vec<(Vec2, f32)>,
+}
+
+impl Bench {
+    fn new(lab: &Lab, k: u16, (name, s): (&'static str, Scene), seed: u64) -> (World, Bench) {
+        let c = &lab.c;
+        let (map, secs) = match s {
+            Scene::Lone(_) | Scene::Ring | Scene::Field => ("hyrule_field", 20.0),
+            Scene::Horde(m, ..) => (m, 60.0),
+            Scene::Boss(m, _) => (m, 60.0),
         };
-        w.tick(&input);
-        let on = w.time >= from;
+        let mut w = lab.world(c, "link", map, seed);
+        // la cible seule est a droite : certaines armes partent dans la direction du regard
+        w.player.facing = Vec2::X;
+        let live = matches!(s, Scene::Horde(..) | Scene::Boss(..));
+        w.player.god = !live;
+        (w.player.base_hp, w.player.hp) = (1e9, 1e9);
+        let items = match name {
+            "zone_plus" => {
+                let lamp = c.passive_index("lamp").expect("lanterne");
+                vec![(lamp, c.passives[lamp as usize].levels.len() as u32)]
+            }
+            _ if live && name != "debut" => mid_passives(c),
+            _ => vec![],
+        };
+        equip(&mut w, &[k], &items);
+        if matches!(name, "debut" | "zone_1") {
+            // debut de partie : niveau 1
+            w.weapons.clear();
+            w.add_weapon(k);
+            w.recompute_stats();
+        }
+        let mut from = 0.0f32;
+        match s {
+            Scene::Lone(d) => lone(&mut w, d),
+            Scene::Ring => ring(&mut w),
+            Scene::Field => field(&mut w),
+            Scene::Horde(_, at, hp) => {
+                w.mods.enemy_hp = hp;
+                w.mods.boss_hp = 1.0 / hp;
+                w.skip_to(at);
+                from = at + 15.0;
+            }
+            Scene::Boss(_, last) => {
+                let m = &c.maps[map];
+                let b = if last { m.final_boss.as_ref() } else { m.boss.as_ref() }.unwrap();
+                w.skip_to(b.at - 15.0);
+                from = f32::INFINITY;
+            }
+        }
+        // une arme seule ne tue pas tout : au-dela, les ennemis loin de l'ecran ne changent rien a la mesure, sauf sa duree
+        w.map.max_enemies = w.map.max_enemies.min(CROWD);
+        let home = w.horde.pos.clone();
+        let touched = if matches!(s, Scene::Field) { home.iter().map(|&p| (p, f32::NEG_INFINITY)).collect() } else { vec![] };
+        let pilot = Pilot::new(Kind::Expert, seed);
+        let b = Bench {
+            s,
+            from,
+            end: f32::INFINITY,
+            secs,
+            home,
+            pilot,
+            dmg: 0.0,
+            boss: 0.0,
+            taken: 0.0,
+            useful: 0.0,
+            kills: 0,
+            hurts: 0,
+            hits: 0,
+            volleys: 0,
+            held: 0,
+            near: 0,
+            reach: vec![],
+            span: 0.0,
+            touched,
+        };
+        (w, b)
+    }
+
+    pub fn input(&mut self, w: &World) -> PlayerInput {
+        match self.s {
+            Scene::Lone(_) => PlayerInput { aim: Some(Vec2::X), ..Default::default() },
+            Scene::Ring | Scene::Field => PlayerInput::default(),
+            _ => self.pilot.input(w),
+        }
+    }
+
+    /// Apres un pas : compte, remet les cibles en place. Faux : mesure finie.
+    pub fn after(&mut self, w: &mut World, events: &[Event]) -> bool {
+        let on = w.time >= self.from;
         let mut volley = 0;
-        for e in std::mem::take(&mut w.events) {
-            match e {
-                Event::BossSpawned { .. } if from.is_infinite() => (from, end) = (w.time, w.time + secs),
-                Event::BossDied { .. } if from.is_finite() && matches!(s, Scene::Boss(..)) => end = w.time,
+        for e in events {
+            match *e {
+                Event::BossSpawned { .. } if self.from.is_infinite() => (self.from, self.end) = (w.time, w.time + self.secs),
+                Event::BossDied { .. } if self.from.is_finite() && matches!(self.s, Scene::Boss(..)) => self.end = w.time,
                 _ if !on => {}
                 Event::EnemyHit { damage, pos, kind, .. } => {
-                    dmg += damage as f64;
-                    boss += if w.content.enemies[kind as usize].boss { damage as f64 } else { 0.0 };
-                    volley += 1;
-                    if hits % 7 == 0 {
-                        reach.push((pos - w.player.pos).length());
+                    if let Some(t) = self.touched.iter_mut().min_by(|a, b| a.0.distance_squared(pos).total_cmp(&b.0.distance_squared(pos))) {
+                        t.1 = w.time;
                     }
-                    hits += 1;
+                    self.dmg += damage as f64;
+                    self.boss += if w.content.enemies[kind as usize].boss { damage as f64 } else { 0.0 };
+                    volley += 1;
+                    if self.hits.is_multiple_of(7) {
+                        self.reach.push((pos - w.player.pos).length());
+                    }
+                    self.hits += 1;
                 }
                 Event::EnemyKilled { kind, elite, .. } => {
-                    kills += 1;
-                    useful += life(&w, kind, elite);
+                    self.kills += 1;
+                    self.useful += life(w, kind, elite);
                 }
                 Event::PlayerHurt { damage, .. } => {
-                    hurts += 1;
-                    taken += damage as f64;
+                    self.hurts += 1;
+                    self.taken += damage as f64;
                 }
                 _ => {}
             }
         }
         if on {
-            volleys += (volley > 0) as u32;
-            span += DT;
+            self.volleys += (volley > 0) as u32;
+            self.span += DT;
             if w.ticks.is_multiple_of(12) {
                 for i in 0..w.horde.len() {
                     if (w.horde.pos[i] - w.player.pos).length_squared() < 120.0 * 120.0 {
-                        near += 1;
-                        held += w.horde.held(i) as u64;
+                        self.near += 1;
+                        self.held += w.horde.held(i) as u64;
                     }
                 }
             }
         }
-        match s {
-            Scene::Lone(_) | Scene::Ring => {
-                for (i, &p) in home.iter().enumerate() {
+        match self.s {
+            Scene::Lone(_) | Scene::Ring | Scene::Field => {
+                for (i, &p) in self.home.iter().enumerate() {
                     w.horde.pos[i] = p;
                     w.horde.knock[i] = Vec2::ZERO;
                 }
@@ -178,32 +258,71 @@ fn scene(lab: &Lab, k: u16, (name, s): (&str, Scene), seed: u64) -> [f64; 11] {
                 w.player.rapid = w.player.rapid.min(DT);
             }
         }
-        if end.is_infinite() && from.is_finite() {
-            end = from + secs;
+        if self.end.is_infinite() && self.from.is_finite() {
+            self.end = self.from + self.secs;
         }
-        if w.time >= end {
-            break;
-        }
+        w.time < self.end
     }
-    let t = span.max(DT) as f64;
-    reach.sort_by(f32::total_cmp);
-    let q = |p: f32| reach.get(((reach.len() as f32 * p) as usize).min(reach.len().saturating_sub(1))).map_or(0.0, |&v| v as f64);
-    // une cible seule vaut un boss : memes facteurs
-    let as_boss = c.weapons[k as usize].boss as f64 * World::BOSS_FREE_DAMAGE as f64;
-    let boss = if matches!(s, Scene::Lone(_)) { dmg * as_boss } else { boss };
-    [
-        dmg / t,
-        if matches!(s, Scene::Horde(..) | Scene::Ring) { 0.0 } else { boss / t },
-        kills as f64 / t * 60.0,
-        taken / t,
-        hurts as f64 / t * 60.0,
-        hits as f64 / t,
-        hits as f64 / volleys.max(1) as f64,
-        q(0.5),
-        q(0.95),
-        if matches!(s, Scene::Horde(..)) && dmg > 0.0 { (useful / dmg).min(1.0) } else { 0.0 },
-        held as f64 / near.max(1) as f64,
-    ]
+
+    /// Damier : ennemis touches au moins une fois.
+    pub fn count(&self) -> usize {
+        self.touched.iter().filter(|t| t.1.is_finite()).count()
+    }
+
+    fn result(&mut self, w: &World, k: u16) -> [f64; 11] {
+        let t = self.span.max(DT) as f64;
+        self.reach.sort_by(f32::total_cmp);
+        let reach = &self.reach;
+        let q = |p: f32| reach.get(((reach.len() as f32 * p) as usize).min(reach.len().saturating_sub(1))).map_or(0.0, |&v| v as f64);
+        // une cible seule vaut un boss : memes facteurs
+        let as_boss = w.content.weapons[k as usize].boss as f64 * World::BOSS_FREE_DAMAGE as f64;
+        let boss = if matches!(self.s, Scene::Lone(_)) { self.dmg * as_boss } else { self.boss };
+        [
+            self.dmg / t,
+            if matches!(self.s, Scene::Horde(..) | Scene::Ring) { 0.0 } else { boss / t },
+            self.kills as f64 / t * 60.0,
+            self.taken / t,
+            self.hurts as f64 / t * 60.0,
+            self.hits as f64 / t,
+            self.hits as f64 / self.volleys.max(1) as f64,
+            q(0.5),
+            q(0.95),
+            if matches!(self.s, Scene::Horde(..)) && self.dmg > 0.0 { (self.useful / self.dmg).min(1.0) } else { 0.0 },
+            self.held as f64 / self.near.max(1) as f64,
+        ]
+    }
+}
+
+/// Le banc de cette arme pret a etre filme : avance sans image jusqu'a `late` secondes apres le debut de la mesure.
+pub fn film(weapon: &str, name: &str, late: f32) -> (World, Bench) {
+    let lab = Lab::load();
+    let k = lab.c.weapon_index(weapon).unwrap_or_else(|| panic!("arme inconnue : {weapon}"));
+    let what = *SCENES.iter().chain(&FIELDS).find(|s| s.0 == name).unwrap_or_else(|| panic!("scene inconnue : {name}"));
+    // rend l'heure du premier coup apres un silence, passe `end`
+    let run = |end: f32, stop: bool| {
+        let (mut w, mut b) = Bench::new(&lab, k, what, 1);
+        let mut last = 0.0;
+        while w.time < b.from + end {
+            let input = b.input(&w);
+            w.tick(&input);
+            let events = std::mem::take(&mut w.events);
+            b.after(&mut w, &events);
+            if events.iter().any(|e| matches!(e, Event::EnemyHit { .. })) {
+                if stop && w.time > 6.0 && w.time - last > 0.5 {
+                    break;
+                }
+                last = w.time;
+            }
+        }
+        (w, b)
+    };
+    if !matches!(what.1, Scene::Field) {
+        return run(late, false);
+    }
+    // damier : juste avant un coup, rien de touche encore
+    let (w, mut b) = run(run(16.0, true).0.time - 0.8, false);
+    b.touched.iter_mut().for_each(|t| t.1 = f32::NEG_INFINITY);
+    (w, b)
 }
 
 fn dummy(w: &mut World, at: Vec2) {
@@ -222,6 +341,15 @@ fn ring(w: &mut World) {
     w.spawning = false;
     for j in 0..RING {
         dummy(w, Vec2::from_angle(j as f32 * 2.399_963) * (14.0 + (j as f32 / RING as f32).sqrt() * 246.0));
+    }
+}
+
+fn field(w: &mut World) {
+    w.spawning = false;
+    w.map.props.clear();
+    for (x, y) in (-10..=10).flat_map(|y| (-10..=10).map(move |x| (x, y))).filter(|&p| p != (0, 0)) {
+        let at = w.player.pos + Vec2::new(x as f32, y as f32) * TILE;
+        dummy(w, at);
     }
 }
 
@@ -267,4 +395,21 @@ pub fn levels(lab: &Lab) -> Value {
         })
     });
     json!(cells.iter().zip(runs).map(|(&(k, l), r)| json!([lab.c.weapon_ids[k], l, short(r[0]), short(r[1])])).collect::<Vec<_>>())
+}
+
+/// Damier filme : le marteau touche plus d'ennemis au niveau maximal, encore plus avec un bonus de zone.
+#[test]
+fn field_grows() {
+    let n = ["zone_1", "zone_max", "zone_plus"].map(|scene| {
+        let (mut w, mut b) = film("hammer", scene, 0.0);
+        assert_eq!(b.count(), 0);
+        for _ in 0..120 {
+            let input = b.input(&w);
+            w.tick(&input);
+            let events = std::mem::take(&mut w.events);
+            b.after(&mut w, &events);
+        }
+        b.count()
+    });
+    assert!(0 < n[0] && n[0] < n[1] && n[1] < n[2], "{n:?}");
 }

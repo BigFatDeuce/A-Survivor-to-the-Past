@@ -27,7 +27,8 @@
 mod abuse;
 mod arrival;
 mod aura;
-#[cfg(test)]
+#[cfg(any(test, feature = "film"))]
+#[cfg_attr(not(test), allow(dead_code, unused_imports))]
 mod balance;
 mod bossvis;
 mod buildview;
@@ -55,7 +56,8 @@ mod game;
 mod hub;
 mod hud;
 mod juice;
-#[cfg(test)]
+#[cfg(any(test, feature = "film"))]
+#[cfg_attr(not(test), allow(dead_code, unused_imports))]
 mod lab;
 mod lang;
 mod menus;
@@ -75,7 +77,8 @@ mod rush;
 mod scores;
 mod settings;
 mod shop;
-#[cfg(test)]
+#[cfg(any(test, feature = "film"))]
+#[cfg_attr(not(test), allow(dead_code, unused_imports))]
 mod soak;
 mod stages;
 mod storage;
@@ -128,6 +131,8 @@ fn default_options() -> game::Options {
         replay_in: None,
         verify: false,
         verify_rules: None,
+        #[cfg(feature = "film")]
+        film: None,
     }
 }
 
@@ -242,6 +247,12 @@ fn main() {
                 i += 1;
             }
             "--hits" => opts.hits = true,
+            // le labo a l'ecran (`lab.py film`) : --film <arme> <scene> <zoom>
+            #[cfg(feature = "film")]
+            "--film" => {
+                opts.film = Some([1, 2, 3].map(|k| args.get(i + k).cloned().unwrap_or_default()));
+                i += 3;
+            }
             "--bench" => {
                 opts.bench = Some(num(args.get(i + 1)) as u32);
                 i += 1;

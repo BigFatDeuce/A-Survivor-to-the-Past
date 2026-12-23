@@ -49,9 +49,10 @@
     final_boss: Some((at: 570.0, enemy: "lanmola", hp: Some(6000.0))),
     props: [
         (sprite: "prop_skull", density: 0.03, radius: 10.0, solid: true),
-        // les deux cactus (presque identiques) se cassent : pas de jumeau indestructible
-        (sprite: "prop_cactus", density: 0.0714, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
-        (sprite: "prop_desert_plant", density: 0.0595, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
+        // les deux cactus (presque identiques) se cassent : pas de jumeau indestructible ; 1.5.1 : a eux deux, autant que les
+        // buissons des autres stages (0,054 en moyenne ; avant : 0,131)
+        (sprite: "prop_cactus", density: 0.0295, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
+        (sprite: "prop_desert_plant", density: 0.0245, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
         (sprite: "prop_boulder", density: 0.025, radius: 12.0, solid: true),
     ],
 )

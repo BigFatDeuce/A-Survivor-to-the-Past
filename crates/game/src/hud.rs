@@ -2,7 +2,7 @@
 //! et la jauge de vie en cases sous Link.
 use crate::lang::Lang;
 use crate::visuals::Vis;
-use assetkit::meta::{Font, PRESTIGE, PRESTIGE_GAP, PRESTIGE_W};
+use assetkit::meta::{Font, Frame, PRESTIGE, PRESTIGE_GAP, PRESTIGE_W};
 use engine::app::Ctx;
 use engine::draw::{rgb, with_alpha, Align, Color, Params, WHITE};
 use engine::gfx::{Blend, DrawList, Space};
@@ -747,6 +747,48 @@ impl Hud {
         }
     }
 
+    /// Boss : nom et barre de vie.
+    fn draw_boss(&self, list: &mut DrawList, view: Vec2, main: &Font, white: &Frame, world: &World, lang: &Lang) {
+        if let (Some(i), false) = (world.boss_index(), self.busy) {
+            let kind = world.horde.kind[i] as usize;
+            let key = format!("enemy.{}", world.content.enemy_ids[kind]);
+            let f = (world.horde.hp[i] / world.horde.max_hp[i]).clamp(0.0, 1.0);
+            let bw = (view.x * 0.45).round();
+            let pos = Vec2::new(((view.x - bw) * 0.5).round(), 54.0);
+            text(list, main, lang.get(&key), Vec2::new(view.x * 0.5, 38.0), 1.0, rgb(255, 200, 200), Align::Center);
+            list.rect(white, pos - Vec2::splat(2.0), Vec2::new(bw + 4.0, 10.0), [0.0, 0.0, 0.0, 0.8]);
+            list.rect(white, pos, Vec2::new(bw, 6.0), [0.25, 0.05, 0.08, 1.0]);
+            list.rect(white, pos, Vec2::new((bw * self.boss_trail).round(), 6.0), [1.0, 1.0, 1.0, 0.85]);
+            list.rect(white, pos, Vec2::new((bw * f).round(), 6.0), HP_RED);
+            list.rect(white, pos, Vec2::new((bw * f).round(), 2.0), rgb(255, 130, 130));
+            // reperes tous les 10 %
+            for s in 1..10 {
+                list.rect(white, pos + Vec2::new((bw * s as f32 / 10.0).round(), 0.0), Vec2::new(1.0, 6.0), [0.0, 0.0, 0.0, 0.5]);
+            }
+            // 1.4.1 : immunite au gel et a l'etourdissement : bouclier argente a gauche de la barre et trait
+            // argente dessous, qui se vide jusqu'a la fin de l'immunite
+            let h = &world.horde;
+            let immune = h.cc_lock[i] > 0.0 && !h.held(i);
+            if immune {
+                let left = (h.cc_lock[i] / sim::World::BOSS_CC_IMMUNE).clamp(0.0, 1.0);
+                let sy = pos.y + 9.0;
+                list.rect(white, Vec2::new(pos.x - 2.0, sy - 1.0), Vec2::new(bw + 4.0, 5.0), [0.0, 0.0, 0.0, 0.8]);
+                list.rect(white, Vec2::new(pos.x, sy), Vec2::new((bw * left).round(), 3.0), SILVER);
+                shield(list, white, Vec2::new(pos.x - 24.0, pos.y - 8.0));
+            }
+            // boss final : bonus de vitesse du score en cours et secondes avant sa prochaine baisse
+            if let (Some((at, _)), None, true) = (world.final_at, world.final_down, world.final_uid == Some(world.horde.uid[i])) {
+                let secs = (world.time - at).max(0.0);
+                let pct = crate::profile::speed_bonus(secs);
+                if pct > 0 {
+                    let left = (5.0 - secs % 5.0).ceil() as u32;
+                    let s = lang.get("ui.speed_live").replace("{n}", &pct.to_string()).replace("{s}", &left.to_string());
+                    text(list, main, &s, Vec2::new(view.x * 0.5, if immune { 69.0 } else { 64.0 }), 1.0, GOLD, Align::Center);
+                }
+            }
+        }
+    }
+
     pub fn draw(&self, list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, bindings: &Bindings) {
         let view = ctx.view;
         let atlas = &ctx.atlas;
@@ -755,6 +797,10 @@ impl Hud {
         let white = &vis.white;
         let p = &world.player;
         list.set(Space::Ui, Blend::Alpha);
+        // labo filme : le combat, et la barre du boss
+        if cfg!(feature = "film") {
+            return self.draw_boss(list, view, main, white, world, lang);
+        }
 
         // barre d'experience tout en haut
         let frac = (p.xp / p.xp_next).clamp(0.0, 1.0);
@@ -899,45 +945,7 @@ impl Hud {
         list.rect(white, Vec2::new(sx + 1.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
         list.rect(white, Vec2::new(sx + 4.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
 
-        // boss : nom et barre de vie
-        if let (Some(i), false) = (world.boss_index(), self.busy) {
-            let kind = world.horde.kind[i] as usize;
-            let key = format!("enemy.{}", world.content.enemy_ids[kind]);
-            let f = (world.horde.hp[i] / world.horde.max_hp[i]).clamp(0.0, 1.0);
-            let bw = (view.x * 0.45).round();
-            let pos = Vec2::new(((view.x - bw) * 0.5).round(), 54.0);
-            text(list, main, lang.get(&key), Vec2::new(view.x * 0.5, 38.0), 1.0, rgb(255, 200, 200), Align::Center);
-            list.rect(white, pos - Vec2::splat(2.0), Vec2::new(bw + 4.0, 10.0), [0.0, 0.0, 0.0, 0.8]);
-            list.rect(white, pos, Vec2::new(bw, 6.0), [0.25, 0.05, 0.08, 1.0]);
-            list.rect(white, pos, Vec2::new((bw * self.boss_trail).round(), 6.0), [1.0, 1.0, 1.0, 0.85]);
-            list.rect(white, pos, Vec2::new((bw * f).round(), 6.0), HP_RED);
-            list.rect(white, pos, Vec2::new((bw * f).round(), 2.0), rgb(255, 130, 130));
-            // reperes tous les 10 %
-            for s in 1..10 {
-                list.rect(white, pos + Vec2::new((bw * s as f32 / 10.0).round(), 0.0), Vec2::new(1.0, 6.0), [0.0, 0.0, 0.0, 0.5]);
-            }
-            // 1.4.1 : immunite au gel et a l'etourdissement : bouclier argente a gauche de la barre et trait
-            // argente dessous, qui se vide jusqu'a la fin de l'immunite
-            let h = &world.horde;
-            let immune = h.cc_lock[i] > 0.0 && !h.held(i);
-            if immune {
-                let left = (h.cc_lock[i] / sim::World::BOSS_CC_IMMUNE).clamp(0.0, 1.0);
-                let sy = pos.y + 9.0;
-                list.rect(white, Vec2::new(pos.x - 2.0, sy - 1.0), Vec2::new(bw + 4.0, 5.0), [0.0, 0.0, 0.0, 0.8]);
-                list.rect(white, Vec2::new(pos.x, sy), Vec2::new((bw * left).round(), 3.0), SILVER);
-                shield(list, white, Vec2::new(pos.x - 24.0, pos.y - 8.0));
-            }
-            // boss final : bonus de vitesse du score en cours et secondes avant sa prochaine baisse
-            if let (Some((at, _)), None, true) = (world.final_at, world.final_down, world.final_uid == Some(world.horde.uid[i])) {
-                let secs = (world.time - at).max(0.0);
-                let pct = crate::profile::speed_bonus(secs);
-                if pct > 0 {
-                    let left = (5.0 - secs % 5.0).ceil() as u32;
-                    let s = lang.get("ui.speed_live").replace("{n}", &pct.to_string()).replace("{s}", &left.to_string());
-                    text(list, main, &s, Vec2::new(view.x * 0.5, if immune { 69.0 } else { 64.0 }), 1.0, GOLD, Align::Center);
-                }
-            }
-        }
+        self.draw_boss(list, view, main, white, world, lang);
 
         // Boss Rush : le prochain boss, entre deux combats
         if let (None, false, false) = (world.boss_index(), self.busy, world.map.rush.is_empty()) {

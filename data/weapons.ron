@@ -264,7 +264,7 @@
         beam: Some((sprite: "fx_somaria_ray", damage: 0.9, speed: 230.0, life: 0.8)),
     ),
     "bees": (
-        kind: Bees, icon: "icon_bee_bottle", sprite: "proj_bee", sfx: "bees", boss: 0.85,
+        kind: Bees, icon: "icon_bee_bottle", sprite: "proj_bee", sfx: "bees", boss: 0.56,
         base: (damage: 9.5, cooldown: 2.10, amount: 2, area: 5.0, speed: 120.0, duration: 3.0,
                pierce: 3, knockback: 10.0, hit_interval: 0.4),
         range: 160.0,
@@ -276,7 +276,7 @@
         evolution: Some((passive: "bug_net", into: "golden_bees")),
     ),
     "golden_bees": (
-        kind: Bees, icon: "icon_golden_bee", sprite: "proj_golden_bee", sfx: "bees", evolved: true, boss: 0.85,
+        kind: Bees, icon: "icon_golden_bee", sprite: "proj_golden_bee", sfx: "bees", evolved: true, boss: 0.49,
         base: (damage: 18.0, cooldown: 2.07, amount: 6, area: 6.0, speed: 155.0, duration: 4.0,
                pierce: 7, knockback: 20.0, hit_interval: 0.35, crit_chance: 0.15, crit_mult: 2.0),
         range: 190.0,
@@ -357,7 +357,7 @@
         evolution: Some((passive: "magic_cape", into: "vaati_jar")),
     ),
     "vaati_jar": (
-        kind: Aura, icon: "icon_vaati_jar", sprite: "fx_dust", tint: Some((0.8, 0.6, 1.0)), evolved: true, boss: 1.1,
+        kind: Aura, icon: "icon_vaati_jar", sprite: "fx_dust", tint: Some((0.8, 0.6, 1.0)), evolved: true, boss: 1.6,
         base: (damage: 15.0, cooldown: 0.40, area: 56.0, knockback: 200.0, hit_interval: 0.3),
         status: Some(Stun(time: 0.3)),
     ),

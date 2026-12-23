@@ -9,7 +9,9 @@ rapport HTML. Tout tourne sans fenetre, sans profil et sans serveur.
     python research/tools/lab.py comparer HEAD~3 [armes butin ...]   donnees (data/) d'un commit, contre celles du dossier
     python research/tools/lab.py comparer avant.json apres.json      deux resultats deja ranges
     python research/tools/lab.py essayer essai.json [avant.json]     des reglages essayes sur une copie des donnees : le jeu ne change pas
-    python research/tools/lab.py rapport resultat.json
+    python research/tools/lab.py film [arme]            filme une fois les trois sortes de tests, pour la page courte (Windows, ffmpeg)
+    python research/tools/lab.py zones [armes]         filme la zone touchee par chaque arme : niveau 1, max, avec bonus de zone
+    python research/tools/lab.py rapport resultat.json [avant.json reglages.json]     reecrit les pages ; avec les reglages faits entre les deux
 
 Options : --seul noms, --graines 3,8 (au moins, au plus), --precision 0.05, --parties 200 (chasse aux anomalies).
 Resultats et rapports : notes/lab/ (jamais publie) ; `_resume.html` : l'essentiel en une minute. Mode d'emploi et lecture des chiffres : research/lab/README.md."""
@@ -127,7 +129,14 @@ def main():
     if what[0] == 'rapport':
         p = Path(what[1])
         res = json.loads(p.read_text(encoding='utf8'))
-        return print(write(res, None, p.with_suffix('.html')), resume.write(res, p.with_name(f'{p.stem}_resume.html')), sep='\n')
+        old, notes = (json.loads(Path(f).read_text(encoding='utf8')) for f in what[2:4]) if len(what) > 3 else (None, None)
+        return print(write(res, old, p.with_suffix('.html')), resume.write(res, p.with_name(f'{p.stem}_resume.html'), notes=notes, old=old), sep='\n')
+    if what[0] == 'film':
+        import film  # research/lab/film.py
+        return film.tests(*what[1:2])
+    if what[0] == 'zones':
+        import film
+        return print(film.zones(what[1:]))
     if what[0] == 'essayer':
         spec = json.loads(Path(what[1]).read_text(encoding='utf8'))
         old = Path(what[2]) if len(what) > 2 else max(OUT.glob('*_complet.json'))

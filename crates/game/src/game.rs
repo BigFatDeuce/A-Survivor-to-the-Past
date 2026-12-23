@@ -112,6 +112,9 @@ pub struct Options {
     pub verify: bool,
     /// `--rules <difficulte> <sceaux,...>` : ceux de l'envoi, pour les replays qui ne les gardent pas (1.4.0).
     pub verify_rules: Option<(usize, Vec<String>)>,
+    /// Le labo a l'ecran : arme, scene du banc, zoom (0 a 3).
+    #[cfg(feature = "film")]
+    pub film: Option<[String; 3]>,
 }
 
 /// Niveaux de zoom en partie : la vue la plus large (celle d'avant la 0.8) puis deux plus proches.
@@ -626,6 +629,9 @@ pub struct Game {
     replay_wait: Option<(String, (usize, usize, usize, usize))>,
     /// Essai --replay-in : sauts faits (en avant au 1/5, en arriere aux 3/4).
     seek_test: u8,
+    /// Banc du labo montre a l'ecran.
+    #[cfg(feature = "film")]
+    film: Option<crate::lab::arms::Bench>,
 }
 
 /// Avant un replay : le profil du spectateur (jamais touche), ses options et l'ecran des classements.

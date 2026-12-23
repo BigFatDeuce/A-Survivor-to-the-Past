@@ -10,6 +10,8 @@ path = "src/main.rs"
 [features]
 # copie de test servie sur le reseau local (make_web.py --test) : tout est debloque ; jamais publiee
 test_unlock = []
+# le labo a l'ecran (`research/tools/lab.py film`) : ses bancs joues par le vrai jeu ; jamais publie
+film = []
 
 [dependencies]
 engine.workspace = true

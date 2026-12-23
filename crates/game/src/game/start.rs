@@ -196,7 +196,20 @@ impl Game {
             watch_back: None,
             replay_wait: None,
             seek_test: 0,
+            #[cfg(feature = "film")]
+            film: None,
         };
+        #[cfg(feature = "film")]
+        if let Some([weapon, scene, zoom]) = g.opts.film.clone() {
+            let (w, b) = crate::lab::arms::film(&weapon, &scene, 4.0);
+            (g.opts.map, g.opts.play) = (w.map_id.clone(), true);
+            (g.world, g.film) = (w, Some(b));
+            g.world.view_half = SIM_HALF;
+            // pluie et eclairs : decor seulement, ils genent la lecture
+            g.world.map.weather = Default::default();
+            g.settings.zoom = zoom.parse().unwrap_or(0);
+            g.zoom = ZOOMS[g.settings.zoom as usize % ZOOMS.len()];
+        }
         #[cfg(feature = "test_unlock")]
         unlock_everything(&mut g.profile, &g.content, &g.meta);
         g.shot_hit = g

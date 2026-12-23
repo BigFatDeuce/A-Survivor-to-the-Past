@@ -155,6 +155,17 @@ impl Game {
                         circle(list, q, ws.orb_radius(w.player.stats.area), red);
                     }
                 }
+                // marteau, medaillons : le cercle ou ils frappent, plein a l'instant du coup
+                WeaponKind::Slam => {
+                    let (r, hot) = (ws.stats.area, ((ws.cd - ws.stats.cooldown + 0.35) / 0.35).clamp(0.0, 1.0));
+                    for y in -(r as i32)..=r as i32 {
+                        let x = (r * r - (y * y) as f32).max(0.0).sqrt().round();
+                        let at = pp.round() + Vec2::new(-x, y as f32);
+                        list.rect(white, at, Vec2::new(2.0 * x, 1.0), [1.0, 0.15, 0.15, 0.12 + 0.45 * hot]);
+                        list.rect(white, at, Vec2::splat(2.0), red);
+                        list.rect(white, at + Vec2::new(2.0 * x - 2.0, 0.0), Vec2::splat(2.0), red);
+                    }
+                }
                 _ => {}
             }
         }
@@ -259,6 +270,15 @@ impl Game {
         }
     }
 
+    /// Labo filme sur le damier : les ennemis sont des cases (`film.py`).
+    pub(super) fn field(&self) -> bool {
+        #[cfg(feature = "film")]
+        let on = self.film.as_ref().is_some_and(|b| !b.touched.is_empty());
+        #[cfg(not(feature = "film"))]
+        let on = false;
+        on
+    }
+
     pub(super) fn draw_world(&mut self, ctx: &Ctx, alpha: f32, list: &mut DrawList, cam: Vec2) {
         let atlas = &ctx.atlas;
         let w = &self.world;
@@ -285,6 +305,17 @@ impl Game {
 
         // zones au sol : flammes, annonces des colonnes de feu
         let white = self.vis.white;
+        let field = self.field();
+        #[cfg(feature = "film")]
+        if let (true, Some(b)) = (field, &self.film) {
+            // damier du labo : une case par ennemi, rouge quand il est touche, orange ensuite
+            list.rect(&white, cam - half, ctx.view, [0.007, 0.008, 0.012, 1.0]);
+            for &(p, t) in &b.touched {
+                let hot = (1.0 - (w.time - t) / 0.25).clamp(0.0, 1.0);
+                let c = if t.is_finite() { [0.55 + 0.45 * hot, 0.16 - 0.13 * hot, 0.01 + 0.03 * hot, 1.0] } else { [0.018, 0.021, 0.03, 1.0] };
+                list.rect(&white, p.round() - Vec2::splat(7.0), Vec2::splat(15.0), c);
+            }
+        }
         for z in &w.zones {
             if !in_view(z.pos) {
                 continue;
@@ -330,7 +361,7 @@ impl Game {
         let h = &w.horde;
         for i in 0..h.len() {
             let p = h.prev[i].lerp(h.pos[i], alpha);
-            if !in_view(p) {
+            if !in_view(p) || field {
                 continue;
             }
             if h.z[i] < 0.0 {
@@ -477,7 +508,7 @@ impl Game {
         self.sort.clear();
         for i in 0..h.len() {
             let p = h.prev[i].lerp(h.pos[i], alpha);
-            if !in_view(p) {
+            if !in_view(p) || field {
                 continue;
             }
             self.sort.push((((p.y + 65536.0) * 16.0) as u32, i as u32));

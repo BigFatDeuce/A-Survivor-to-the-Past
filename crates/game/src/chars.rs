@@ -1886,11 +1886,11 @@ mod tests {
     fn special_items_follow_luck() {
         let c = content();
         let rate = |luck: f32, time: f32| {
-            let mut w = World::new(c.clone(), "link", "desert", 5);
+            let mut w = World::new(c.clone(), "link", "swamp", 5);
             w.player.stats.luck = luck;
             w.time = time;
             let (mut kinds, mut broken) = ([0u32; 13], 0);
-            for k in 0..60_000u32 {
+            for k in 0..120_000u32 {
                 w.hit_props(engine::Vec2::new((k % 300) as f32 * 240.0, (k / 300) as f32 * 240.0), 120.0);
                 broken += w.events.drain(..).filter(|e| matches!(e, Event::PropBroken { .. })).count();
                 for &p in &w.pickups.kind {
@@ -1898,7 +1898,7 @@ mod tests {
                 }
                 w.pickups = Default::default();
             }
-            assert!(broken > 40_000, "{broken}");
+            assert!(broken > 100_000, "{broken}");
             kinds.map(|n| n as f32 / broken as f32 * 100.0)
         };
         let special = |k: &[f32; 13]| k[PickupKind::Magnet as usize..].iter().sum::<f32>();

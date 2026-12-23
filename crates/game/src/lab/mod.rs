@@ -8,7 +8,7 @@
 //! Variables : `LAB` (sections, separees par des virgules), `LAB_SEEDS` (min,max), `LAB_GOAL` (precision visee),
 //! `LAB_ONLY` (noms, morceaux de noms), `LAB_ROOT` (autre dossier contenant `data/`), `LAB_OUT` (fichier de resultats),
 //! `LAB_REPLAYS` (dossier de vrais replays).
-mod arms;
+pub mod arms;
 mod bugs;
 mod games;
 mod pilots;

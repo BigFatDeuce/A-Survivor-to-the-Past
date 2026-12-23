@@ -1,11 +1,18 @@
-"""Resume court du labo, pour etre lu en une minute : une fiche par probleme (mesure en barres, reglage, avis), avec le
-resultat de l'essai s'il y en a un (`lab.py essayer`). Les seuils et les calculs sont dans analyse.py."""
+"""Resume court du labo, pour etre lu en une minute : les tests filmes, la force de chaque arme, puis une fiche par probleme
+(mesure en barres, reglage, avis), avec le resultat de l'essai s'il y en a un (`lab.py essayer`). Les seuils et les calculs
+sont dans analyse.py."""
+import base64
 import html
 from pathlib import Path
 
 from analyse import WANT, WORD, every, findings, games, loot, real, weapons, who_or_where
 
 esc = html.escape
+# clips de `lab.py film` (une fois pour toutes : ils montrent les conditions des tests, pas la version du jour)
+FILM = Path(__file__).resolve().parents[2] / 'notes/lab/film'
+CLIPS = [('foule', 'La foule', 'Une minute, jusqu’à 500 ennemis deux fois plus résistants. Je compte les ennemis tués.'),
+         ('seul', 'Un monstre seul', 'Vingt secondes. Il ne bouge pas et ne meurt pas. C’est un contrôle : il ne compte pas dans le tableau.'),
+         ('boss', 'Le boss', 'Une minute au plus, avec sa horde autour. Je compte seulement les dégâts au boss.')]
 CSS = """
 :root{color-scheme:light;--bg:#f6f6f4;--card:#fff;--ink:#191919;--soft:#666;--line:#e3e3df;--now:#257de0;--old:#a9adb3;--bad:#dc3c3d;--ser:#f18a59;--warn:#fbb315;--good:#0aac23;--track:#eef1f4;--band:#cfeed4}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--card:#191919;--ink:#efefef;--soft:#9c9c9c;--line:#2c2c2c;--now:#338ced;--old:#6b7078;--track:#23272d;--band:#1d4526}}
@@ -18,8 +25,11 @@ main{max-width:680px;margin:0 auto;padding:22px 16px 60px}h1{font-size:25px;marg
 .t{position:relative;height:16px;background:var(--track);border-radius:0 4px 4px 0;overflow:hidden}.t i{position:absolute;inset:3px auto 3px 0;border-radius:0 4px 4px 0;background:var(--now)}.t i.a{background:var(--old)}
 .t u{position:absolute;top:0;bottom:0;background:var(--band)}.t s{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
 .cap{font-size:13px;color:var(--soft);margin-top:8px}.r{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}.r p{display:grid;grid-template-columns:72px 1fr;gap:10px}.r span{color:var(--soft)}
-ol{margin:0;padding:0;list-style:none;counter-reset:n}ol li{counter-increment:n;display:grid;grid-template-columns:30px 1fr;padding:9px 0;border-bottom:1px solid var(--line)}ol li:last-child{border:0}ol li::before{content:counter(n);font-weight:700;color:var(--now);font-size:18px}
-ul{margin:0;padding-left:20px}li{margin:3px 0}ol li{margin:0}
+.clip img{display:block;width:100%;border-radius:8px}.clip p{margin:8px 0 0}
+.w{width:100%;border-collapse:separate;border-spacing:0 3px;font-size:15px;font-variant-numeric:tabular-nums}.w th{font-size:13px;color:var(--soft);font-weight:600;text-align:right;padding:2px 10px}.w td{padding:5px 10px;text-align:right;width:74px;border-left:3px solid var(--card)}
+.w th:first-child,.w td:first-child{text-align:left;width:auto;padding-left:0;border:0}.p2,.k .p2{background:rgba(244,114,48,.62)}.p1{background:rgba(244,114,48,.26)}.m1{background:rgba(37,125,224,.22)}.m2{background:rgba(37,125,224,.52)}
+.k{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--soft);margin:0 0 8px}.k i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+ul{margin:0;padding-left:20px}li{margin:3px 0}
 """
 
 
@@ -61,7 +71,11 @@ def drops(m, L, X):
 
     (a, b), (c, d) = two(L), two(X)
     top = max(150, *(v for v in (a, b, c, d) if v)) * 1.03
-    return ''.join(pairs(t, v, w, top, ' s', band=WANT) for t, v, w in (('Simulé', a, c), ('Vrais', b, d)) if v), f'Temps entre deux objets. Zone verte : voulu, {WANT[0]} à {WANT[1]} s. « Vrais » : estimé d’après les buissons cassés par les vrais joueurs.'
+    cap = f'Temps entre deux objets. Zone verte : voulu, {WANT[0]} à {WANT[1]} s.'
+    if c:
+        # les vrais joueurs n'ont connu que le stage d'avant
+        return pairs('Simulé', a, c, top, ' s', band=WANT), cap
+    return ''.join(pairs(t, v, None, top, ' s', band=WANT) for t, v in (('Simulé', a), ('Vrais', b)) if v), cap + ' « Vrais » : estimé d’après les buissons cassés par les vrais joueurs.'
 
 
 def boss(fig, res):
@@ -70,36 +84,68 @@ def boss(fig, res):
     return line('Le plus court', min(v), top, ' s') + line('Moyenne', sum(v) / len(v), top, ' s') + line('Le plus long', max(v), top, ' s'), 'Durée du combat. Au-delà de 60 s, il traîne.'
 
 
-def write(res, path, new=None, notes=None):
-    """`new` : sections rejouees avec les reglages essayes ; `notes` : {nom, ou titre du verdict : {reglage, avis}}."""
+def film():
+    """Les conditions des tests, en images."""
+    shown = [(k, t, d) for k, t, d in CLIPS if (FILM / f'{k}.webp').exists()]
+    if not shown:
+        return ''
+    src = lambda k: 'data:image/webp;base64,' + base64.b64encode((FILM / f'{k}.webp').read_bytes()).decode()
+    return ('<h2>Les tests, filmés</h2><p>Un joueur simulé joue avec une seule arme, au niveau maximal. Ici, le lance-pierre.</p>'
+            + ''.join(f'<div class="fiche clip"><img alt="{esc(t)}" src="{src(k)}"><p><b>{t}.</b> {d}</p></div>' for k, t, d in shown))
+
+
+def table(W):
+    """Force de chaque arme, comparee a celles de son rang ; une couleur seulement si elle s'ecarte."""
+    shade = lambda v: 'p2' if v >= 200 else 'p1' if v >= 135 else '' if v >= 75 else 'm1' if v >= 50 else 'm2'
+    H = ['<h2>Toutes les armes</h2><p>100 % = l’arme moyenne de son groupe. De la plus forte à la plus faible.</p><p class=k><span><i class=p2></i>200 % et plus</span><span><i class=p1></i>135 à 200</span><span><i class=m1></i>50 à 75</span><span><i class=m2></i>moins de 50</span></p>']
+    for fusion, title in ((False, 'Armes de base'), (True, 'Fusions')):
+        rows = sorted((r for r in W.values() if r['fusion'] == fusion), key=lambda r: -r['rang'])
+        body = ''.join(f'<tr><td>{esc(r["name"])}</td>' + ''.join(f'<td class="{shade(v)}">{v:.0f}</td>' for v in (r['foule_g'], r['boss_g'])) + '</tr>' for r in rows)
+        H.append(f'<div class=fiche><h3>{title}</h3><table class=w><thead><tr><th></th><th>Foule</th><th>Boss</th></tr></thead><tbody>{body}</tbody></table></div>' if rows else '')
+    return ''.join(H)
+
+
+def card(kind, word, title, bars, cap, rows):
+    rows = [(a, b) for a, b in rows if b]
+    return (f'<div class=fiche><span class="tag {kind}">{word}</span><h3>{esc(title)}</h3>' + (f'<div class=m>{bars}</div>' if bars else '') + (f'<p class=cap>{esc(cap)}</p>' if cap else '')
+            + ('<div class=r>' + ''.join(f'<p><span>{a}</span><b>{esc(b)}</b></p>' if a == 'Réglage' else f'<p><span>{a}</span>{esc(b)}</p>' for a, b in rows) + '</div>' if rows else '') + '</div>')
+
+
+def write(res, path, new=None, notes=None, old=None):
+    """`new` : sections rejouees avec les reglages essayes. `old` : resultat d'avant des reglages deja faits.
+    `notes` : {nom, ou titre du verdict : {titre, reglage, avis}} ; avec `old`, ce sont les reglages faits."""
     F, new, notes = findings(res), new or {}, notes or {}
     W, L, X, Y = weapons(res), loot(res), weapons(new), loot(new)
-    todo = [x for x in F if x[0] != 'info']
+    bars = lambda i, sec, a, b, c, d: arm(i, a, b) if sec == 'arms' else drops(i, c, d)
+    done = ''
+    if old:
+        V, K = weapons(old), loot(old)
+        for i, n in notes.items():
+            sec = 'arms' if i in V else 'loot'
+            done += card('ok', 'fait', n['titre'], *bars(i, sec, V, W, K, L), [('Réglage', n.get('reglage')), ('Effet', n.get('avis'))])
+    # ce qui vient d'etre regle n'est plus a regarder
+    todo = [x for x in F if x[0] != 'info' and not (old and (x[4] or {}).get('id') in notes)]
     bugs = sum(x[0] == 'bug' for x in F)
+    left = len(todo) - bugs
     m = res['meta']
-    H = [f'<h1>Labo, en bref</h1><p class=soft>{esc(m["date"])}</p><p class=big><b>{bugs or "Aucun"} bug{"s" if bugs > 1 else ""}.</b> {len(todo) - bugs} réglage{"s" if len(todo) - bugs > 1 else ""} à regarder.</p>']
-    H.append('<h2>Comment je mesure</h2><div class=fiche><ol>'
-             f'<li><div><b>Un joueur simulé</b> joue à ta place. Il voit l’écran, esquive et ramasse. Il est réglé et vérifié sur {len(real()) or "de"} vraies parties.</div>'
-             '<li><div><b>Une seule arme</b>, au niveau maximal, avec quelques objets moyens.</div>'
-             '<li><div><b>Quatre combats d’une minute</b> : deux foules (Grand Marais, Pyramide) aux ennemis deux fois plus résistants, et deux boss (Lanmola, Ganon).</div>'
-             '<li><div><b>Une note.</b> 100 % = l’arme moyenne. 300 % = trois fois plus forte. Chaque combat est refait 3 à 8 fois.</div>'
-             '</ol><p class=cap>Pour les objets : le même joueur simulé joue chaque stage en entier, et on compte ce qu’il ramasse.</p></div>')
+    H = [f'<h1>Labo, en bref</h1><p class=soft>{esc(m["date"])}</p><p class=big><b>{bugs or "Aucun"} bug{"s" if bugs > 1 else ""}.</b> {left} réglage{"s" if left > 1 else ""} à regarder.</p>', film()]
+    if done:
+        H.append('<h2>Ce qui vient de changer</h2>' + done)
+    H.append(table(W) if len(W) > 5 else '')
     H.append('<h2>À regarder</h2>' if todo else '')
     for kind, _, title, detail, fig in todo:
         fig = fig or {}
         i, sec = fig.get('id'), fig.get('sec')
-        bars, cap = arm(i, W, X) if sec == 'arms' else drops(i, L, Y) if sec == 'loot' else boss(fig, res) if sec == 'games' else ('', detail)
+        shown = bars(i, sec, W, X, L, Y) if sec in ('arms', 'loot') else boss(fig, res) if sec == 'games' else ('', detail)
         n = notes.get(i or title, {})
         lead = detail.split('piste : ')[1] if 'piste : ' in detail else ''
-        rows = [('Réglage', n.get('reglage') or lead), ('Mon avis', n.get('avis'))]
-        H.append(f'<div class=fiche><span class="tag {kind}">{WORD[kind]}</span><h3>{esc(title)}</h3>' + (f'<div class=m>{bars}</div>' if bars else '') + f'<p class=cap>{esc(cap)}</p>'
-                 + ('<div class=r>' + ''.join(f'<p><span>{a}</span><b>{esc(b)}</b></p>' if a == 'Réglage' else f'<p><span>{a}</span>{esc(b)}</p>' for a, b in rows if b) + '</div>' if any(b for _, b in rows) else '') + '</div>')
-    odd = {x[4]['id'] for x in todo if x[4] and x[4]['sec'] == 'arms'}
-    off = {x[4]['id'] for x in todo if x[4] and x[4]['sec'] == 'loot'}
+        H.append(card(kind, WORD[kind], title, *shown, [('Réglage', n.get('reglage') or lead), ('Mon avis', n.get('avis'))]))
+    odd, off = ({x[4]['id'] for x in F if x[0] != 'info' and x[4] and x[4]['sec'] == k} for k in ('arms', 'loot'))
     fine = ['Aucun bug, aucun plantage'] * ('bugs' in res and not bugs) + ['Aucune façon de jouer abusive'] * ('bugs' in res and not any(x[1] == 'Faille' for x in F))
     pace = [every(r['expert', 0.0]['found'].m) for r in L if r['map'] not in off and ('expert', 0.0) in r]
     fine += [f'{len(W) - len(odd)} armes sur {len(W)} dans la norme'] * bool(W) + ([f'{len(pace)} stages sur {len(L)} donnent un objet toutes les {min(pace):.0f} à {max(pace):.0f} s'] if pace else [])
     H.append('<h2>Ce qui va bien</h2><div class=fiche><ul>' + ''.join(f'<li>{x}' for x in fine) + '</ul></div>' if fine else '')
+    H.append(f'<p class=cap>Chaque combat est refait 3 à 8 fois. Le joueur simulé est réglé et vérifié sur {len(real()) or "de"} vraies parties. La foule : Grand Marais et Pyramide. Les boss : Lanmola et Ganon.</p>')
     path = Path(path)
     path.write_text(f'<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Labo, en bref</title><style>{CSS}</style></head><body><main>{"".join(H)}</main></body></html>', encoding='utf8')
     return path

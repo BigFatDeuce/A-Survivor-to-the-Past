@@ -19,6 +19,10 @@ impl Game {
 
     /// Bonus de la boutique, reliques, difficulte et Sceaux pour la partie qui commence.
     pub(super) fn apply_mods(&mut self) {
+        // labo filme : le monde du banc, tel quel
+        if cfg!(feature = "film") {
+            return;
+        }
         // replay : les modificateurs et armes verrouillees de la partie enregistree
         if let Some(w) = &self.watch {
             if let Some(m) = &w.rep.mods {
@@ -143,6 +147,27 @@ impl Game {
 
     /// Un pas de partie solo. Faux : fin des commandes du replay en lecture.
     pub(super) fn step(&mut self, ctx: &mut Ctx) -> bool {
+        #[cfg(feature = "film")]
+        if let Some(mut b) = self.film.take() {
+            let input = b.input(&self.world);
+            self.world.tick(&input);
+            let events = self.world.events.clone();
+            let before = b.count();
+            b.after(&mut self.world, &events);
+            if b.count() > before {
+                println!("touches {}", b.count());
+            }
+            // a l'ecran : trois coeurs, toujours pleins (au banc : une vie sans fin)
+            let p = &mut self.world.player;
+            (p.base_hp, p.max_hp, p.hp) = (30.0, 30.0, 30.0);
+            self.on_events(ctx);
+            if !b.touched.is_empty() {
+                self.juice.trauma = 0.0;
+                self.juice.numbers.clear();
+            }
+            self.film = Some(b);
+            return true;
+        }
         if self.watch.as_ref().is_some_and(|w| w.rep.coop.is_some()) {
             return self.watch_coop_step(ctx);
         }

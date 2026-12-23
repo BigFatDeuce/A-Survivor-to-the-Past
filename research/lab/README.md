@@ -11,6 +11,8 @@ python research/tools/lab.py butin stages     seulement ces parties
 python research/tools/lab.py comparer HEAD~3 armes butin      les données d'un commit contre celles du dossier
 python research/tools/lab.py comparer avant.json apres.json   deux résultats déjà rangés
 python research/tools/lab.py essayer essai.json               des réglages sur une copie des données, avant / après
+python research/tools/lab.py film                            filme les trois sortes de tests (une fois suffit)
+python research/tools/lab.py zones                           la zone touchée par chaque arme : niveau 1, max, avec bonus de zone
 python research/tools/lab.py intensif         en plus : les tests d'abus et les parties au hasard (avant une version)
 ```
 
@@ -19,6 +21,9 @@ Les résultats (`.json`) et les rapports (`.html`, à ouvrir dans un navigateur)
 
 Un essai est une liste de réglages : `quoi` (l'arme ou le stage de la fiche), `section`, `fichier`, `dans` (texte après
 lequel chercher), `avant`, `apres`, et si on veut `reglage` et `avis`, repris dans la fiche. Le jeu lui-même ne change pas.
+
+Les clips de la page courte montrent les vrais bancs, joués par le vrai jeu (option de compilation `film`, jamais publiée).
+Ils servent à voir les conditions des tests : pas besoin de les refaire à chaque mesure.
 
 | Partie | Ce qu'elle mesure |
 |---|---|
