@@ -1631,18 +1631,28 @@ impl World {
         }
     }
 
-    /// Butin d'un element casse (la chance rend le « rien » plus rare).
+    /// Part la plus haute des objets speciaux dans le decor casse, quelle que soit la Chance.
+    const SPECIAL_MAX: f32 = 0.25;
+
+    /// Butin d'un element casse. 1.5.1 : la Chance multiplie le taux des objets speciaux (+100 % = deux fois plus) ;
+    /// pour le reste, elle rend le « rien » plus rare.
     fn prop_drop(&mut self, pos: Vec2) {
         let luck = self.player.stats.luck.max(0.1);
         let weight = |d: DropDef, w: f32| if d == DropDef::Nothing { w / luck } else { w };
         let drops = self.content.rules.prop_drops.clone();
-        let total: f32 = drops.iter().map(|&(d, w)| weight(d, w)).sum();
-        if total <= 0.0 {
+        let sum = |special: bool, f: &dyn Fn(DropDef, f32) -> f32| -> f32 { drops.iter().filter(|x| x.0.is_special() == special).map(|&(d, w)| f(d, w)).sum() };
+        let rare = sum(true, &|_, w| w);
+        let base = rare + sum(false, &|_, w| w);
+        if base <= 0.0 {
             return;
         }
-        let mut u = self.rng.f() * total;
+        // un seul tirage : sous `p`, un objet special ; au-dela, le reste de la table
+        let p = (rare / base * luck).min(Self::SPECIAL_MAX);
+        let r = self.rng.f();
+        let special = r < p;
+        let mut u = if special { r / p * rare } else { (r - p) / (1.0 - p) * sum(false, &weight) };
         let mut pick = DropDef::Nothing;
-        for &(d, w) in &drops {
+        for &(d, w) in drops.iter().filter(|x| x.0.is_special() == special) {
             let w = weight(d, w);
             if u < w {
                 pick = d;
@@ -1650,6 +1660,12 @@ impl World {
             }
             u -= w;
         }
+        let (blue, red) = self.content.rules.prop_rupees;
+        let pick = match pick {
+            DropDef::RupeeBlue if self.time < blue => DropDef::RupeeGreen,
+            DropDef::RupeeRed if self.time < red => DropDef::RupeeGreen,
+            d => d,
+        };
         let (kind, value) = match pick {
             DropDef::Nothing => return,
             DropDef::RupeeGreen => (PickupKind::RupeeGreen, 1),

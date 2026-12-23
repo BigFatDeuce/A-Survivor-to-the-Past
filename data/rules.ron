@@ -37,22 +37,27 @@
     // Bob-omb : une toutes les 60 a 100 s (pas deux a la fois) ; vaincue, elle vide l'ecran
     bomb_enemy: "bobomb",
     bomb_every: (170.0, 240.0),
-    // decor cassable : butin (objet, poids) ; la Chance rend le « rien » plus rare.
+    // decor cassable : butin (objet, poids) ; la Chance rend le « rien » plus rare (rubis, coeurs).
+    // 1.5.1 : objets speciaux : 3 % en tout (avant 8,2 %), soit un toutes les 1 min 30 a 2 min ; la Chance multiplie ce taux
+    // (+100 % = deux fois plus d'objets) ; l'etoile est la plus rare
     // 1.1.5 : total 100, chaque poids est le pourcentage par objet casse (Chance normale)
     prop_drops: [
-        (Nothing, 51.8),
-        (RupeeGreen, 25.0),
-        (RupeeBlue, 6.0),
-        (RupeeRed, 1.5),
+        (Nothing, 49.5),
+        (RupeeGreen, 31.0),
+        (RupeeBlue, 7.0),
+        (RupeeRed, 2.0),
         (Heart, 7.5),
-        (Magnet, 1.3),
-        (Fairy, 1.1),
-        (Medallion, 1.2),
-        (Star, 1.0),
-        (Hammer, 1.2),
-        (Arrows, 1.2),
-        (Shield, 1.2),
+        (Magnet, 0.5),
+        (Fairy, 0.4),
+        (Medallion, 0.5),
+        (Star, 0.2),
+        (Hammer, 0.5),
+        (Arrows, 0.45),
+        (Shield, 0.45),
     ],
+    // 1.5.1 : rubis du decor : verts seulement, puis les bleus a partir de 3 min et les rouges a partir de 6 min (avant, un vert a la
+    // place : aussi souvent un rubis)
+    prop_rupees: (180.0, 360.0),
     // Chance : +10 % de chance = +3 points de critique
     luck_crit: 0.3,
     // 0.6 : tirs ennemis un peu plus lents (lisibles), et zone de contact 10 % plus petite que le sprite

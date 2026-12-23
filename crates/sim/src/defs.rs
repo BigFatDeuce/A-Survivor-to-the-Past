@@ -794,6 +794,9 @@ pub struct RulesDef {
     /// Butin du decor cassable : (objet, poids).
     #[serde(default)]
     pub prop_drops: Vec<(DropDef, f32)>,
+    /// 1.5.1 : instants (s) ou le decor peut laisser des rubis bleus, puis rouges (avant : verts).
+    #[serde(default)]
+    pub prop_rupees: (f32, f32),
     /// Chance : points de critique ajoutes par +1 de chance (0.3 : +10 % de chance = +3 points).
     #[serde(default = "luck_crit_default")]
     pub luck_crit: f32,
@@ -946,6 +949,13 @@ pub enum DropDef {
     Hammer,
     Arrows,
     Shield,
+}
+
+impl DropDef {
+    /// Objet special (ni rubis, ni coeur).
+    pub fn is_special(self) -> bool {
+        !matches!(self, DropDef::Nothing | DropDef::RupeeGreen | DropDef::RupeeBlue | DropDef::RupeeRed | DropDef::Heart)
+    }
 }
 
 /// Tout le contenu charge, indexe pour la simulation.

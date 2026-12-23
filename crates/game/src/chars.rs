@@ -1830,6 +1830,44 @@ mod tests {
         assert_eq!(w.events.len(), n);
         let _ = PickupKind::Fairy;
     }
+    /// 1.5.1 : objets speciaux du decor : 3 % sans Chance, le double a +100 %, l'etoile la plus rare ; rubis et coeurs gardent
+    /// leur taux.
+    #[test]
+    fn special_items_follow_luck() {
+        let c = content();
+        let rate = |luck: f32, time: f32| {
+            let mut w = World::new(c.clone(), "link", "desert", 5);
+            w.player.stats.luck = luck;
+            w.time = time;
+            let (mut kinds, mut broken) = ([0u32; 13], 0);
+            for k in 0..60_000u32 {
+                w.hit_props(engine::Vec2::new((k % 300) as f32 * 240.0, (k / 300) as f32 * 240.0), 120.0);
+                broken += w.events.drain(..).filter(|e| matches!(e, Event::PropBroken { .. })).count();
+                for &p in &w.pickups.kind {
+                    kinds[p as usize] += 1;
+                }
+                w.pickups = Default::default();
+            }
+            assert!(broken > 40_000, "{broken}");
+            kinds.map(|n| n as f32 / broken as f32 * 100.0)
+        };
+        let special = |k: &[f32; 13]| k[PickupKind::Magnet as usize..].iter().sum::<f32>();
+        let all = [0.7, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 50.0].map(|l| (l, rate(l, 400.0)));
+        for (l, k) in &all {
+            println!("chance {:+4.0} % : speciaux {:5.2} %  rubis {:4.1} %  coeur {:4.1} %  etoile {:4.2} %", (l - 1.0) * 100.0, special(k), k[..3].iter().sum::<f32>(), k[3], k[9]);
+            assert!((special(k) - (3.0 * l).min(25.0)).abs() < 0.4, "chance {l} : {}", special(k));
+        }
+        let k = &all[1].1;
+        assert!((k[..3].iter().sum::<f32>() - 40.0).abs() < 1.0 && (k[3] - 7.5).abs() < 0.6);
+        assert!((PickupKind::Magnet as usize..13).all(|i| i == PickupKind::Star as usize || k[i] > k[PickupKind::Star as usize]));
+        // rubis : verts seuls avant 3 min, bleus de 3 a 6 min, rouges ensuite, toujours aussi frequents (meme avec de la Chance)
+        for (time, blue, red) in [(0.0, false, false), (179.0, false, false), (181.0, true, false), (359.0, true, false), (361.0, true, true)] {
+            let k = rate(1.0, time);
+            println!("{time:3.0} s : vert {:4.1} %  bleu {:4.1} %  rouge {:4.1} %", k[0], k[1], k[2]);
+            assert!((k[1] > 0.0) == blue && (k[2] > 0.0) == red && (k[..3].iter().sum::<f32>() - 40.0).abs() < 1.0, "{time} s");
+        }
+    }
+
     /// Un objet partenaire ne sert qu'a une seule fusion par partie ; les armes de la 0.6.2 frappent.
     /// Fusion parmi les choix de niveau : jamais avant que l'arme ET son objet soient au maximum
     /// (la condition du coffre) ; ensuite proposee, et elle passe avant les soins / rubis.
