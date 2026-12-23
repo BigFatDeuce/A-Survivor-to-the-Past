@@ -12,12 +12,15 @@ Demande : le jeu compile en release (cargo build --release -p game) et Microsoft
 """
 import argparse
 import html
+import http.server
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -96,26 +99,40 @@ def characters():
 
 
 def enemies():
+    # 1.5.0 : la vie d'un boss est celle de son stage (le premier, dans l'ordre, ou il est boss final, sinon boss du milieu)
+    hp = {}
+    for key in ("final_boss", "boss"):
+        for f, _ in stage_files():
+            m = re.search(rf'\b{key}: Some\(\(at: [\d.]+, enemy: "(\w+)", hp: Some\(([\d.]+)\)', f.read_text(encoding="utf-8"))
+            if m:
+                hp.setdefault(m.group(1), float(m.group(2)))
     out = []
     for eid, b in blocks(read("data/enemies.ron")):
         if "bestiary: false" in b:
             continue
         out.append(dict(id=eid, sprite=field(b, "sprite"), boss="boss: true" in b,
-                        hp=float(field(b, "hp", "0")), damage=float(field(b, "damage", "0")), speed=float(field(b, "speed", "0"))))
+                        hp=hp.get(eid, float(field(b, "hp", "0"))), damage=float(field(b, "damage", "0")), speed=float(field(b, "speed", "0"))))
     return out
+
+
+# stages derriere les rideaux : une surprise, le livret n'en montre rien
+HIDDEN = ("pyramid_wtf", "boss_rush")
+
+
+def stage_files():
+    """(fichier, ordre) des stages montres dans le livret, dans l'ordre."""
+    fs = [(f, int(field(f.read_text(encoding="utf-8"), "order", "0"))) for f in (ROOT / "data/maps").glob("*.ron") if f.stem not in HIDDEN]
+    return sorted([x for x in fs if x[1] > 0], key=lambda x: x[1])
 
 
 def stages():
     out = []
-    for f in (ROOT / "data/maps").glob("*.ron"):
+    for f, order in stage_files():
         t = f.read_text(encoding="utf-8")
-        order = int(field(t, "order", "0"))
-        if order <= 0:
-            continue
-        mid = re.search(r'\bboss: Some\(\(at: [\d.]+, enemy: "(\w+)"\)\)', t)
-        fin = re.search(r'final_boss: Some\(\(at: [\d.]+, enemy: "(\w+)"\)\)', t)
+        mid = re.search(r'\bboss: Some\(\(at: [\d.]+, enemy: "(\w+)"', t)
+        fin = re.search(r'final_boss: Some\(\(at: [\d.]+, enemy: "(\w+)"', t)
         out.append(dict(id=f.stem, order=order, mid=mid.group(1) if mid else None, final=fin.group(1) if fin else None))
-    return sorted(out, key=lambda s: s["order"])
+    return out
 
 
 def meta():
@@ -237,12 +254,12 @@ class Atlas:
 # Captures d'ecran (le jeu dans un dossier temporaire)
 
 SHOTS = [
-    ("title", ["--menu", "title"], 2.2),
+    ("title", ["--menu", "title"], 16.0),
     ("players", ["--menu", "players"], 1.2),
-    ("hud", ["--demo", "--seed", "7", "--time", "250", "--give", "boomerang,bow,flippers,fire_rod,pegasus_boots"], 7.0),
+    ("hud", ["--demo", "--seed", "7", "--time", "330", "--give", "boomerang,bow,flippers,fire_rod,pegasus_boots"], 14.0),
     ("levelup", ["--seed", "5", "--give", "boomerang,bow,hookshot", "--menu", "levelup"], 1.5),
     ("thief", ["--demo", "--seed", "9", "--time", "100", "--give", "thief"], 1.6),
-    ("boss", ["--demo", "--seed", "4", "--map", "ice_lake", "--time", "537", "--give", "fire_rod,bombos"], 9.0),
+    ("boss", ["--demo", "--seed", "4", "--map", "ice_lake", "--time", "567", "--give", "fire_rod,bombos"], 9.0),
     ("chars", ["--menu", "chars"], 1.5),
     ("stages", ["--menu", "stages"], 1.5),
     ("shop", ["--menu", "shop"], 1.5),
@@ -270,8 +287,32 @@ def seed_players(root):
     (root / "profiles.ron").write_text("(active: 0)\n", encoding="utf-8")
 
 
+class Board(http.server.BaseHTTPRequestHandler):
+    """Faux serveur de classements, local, le temps des captures : des noms inventes, jamais ceux des vrais joueurs."""
+
+    def do_GET(self):
+        ok = self.path.startswith("/api/daily?")
+        names = ("IMPA", "MALON", "SARIA", "RAURU", "NABOORU")
+        day = dict(day=20000, map="ice_lake", character="link", seals=["seal_might"], seed=1, difficulty=3, ends=40000, records=[], scores=[
+            dict(rank=k + 1, name=n, score=2_950_000 - 310_000 * k, character="link", time=590.0, kills=6400, won=True, difficulty=3, title=0)
+            for k, n in enumerate(names)])
+        body = json.dumps(day).encode() if ok else b"{}"
+        self.send_response(200 if ok else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
+
 def capture(lang, dest):
     import _winapi
+
+    board = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Board)
+    threading.Thread(target=board.serve_forever, daemon=True).start()
+    env = dict(os.environ, ASTP_SERVER=f"http://127.0.0.1:{board.server_port}")
 
     dest.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="astp_manual_"))
@@ -290,9 +331,10 @@ def capture(lang, dest):
             out = dest / f"{name}.png"
             cmd = [str(tmp / EXE.name), "--lang", lang, "--window", "1280x720", "--update-source", str(empty), *args,
                    "--shot", str(out), str(at), "--seconds", str(at + 0.8)]
-            subprocess.run(cmd, cwd=tmp, timeout=180, capture_output=True)
+            subprocess.run(cmd, cwd=tmp, env=env, stdin=subprocess.DEVNULL, timeout=180, capture_output=True)
             print("  capture", lang, name, "ok" if out.exists() else "ABSENTE")
     finally:
+        board.shutdown()
         for link in links:
             if link.exists() or os.path.islink(link):
                 os.rmdir(link)  # retire la jonction seule, jamais son contenu
@@ -622,7 +664,8 @@ def build(lang, atlas):
         b.para(s)
     b.bar(t["drops_h"])
     drop_icons = {"rupee": "rupee_red", "heart": "heart_small", "fairy": "fairy", "magnet": "pickup_net",
-                  "medallion": "pickup_ice_arrow", "star": "pickup_star", "bomb": "bobomb"}
+                  "medallion": "pickup_ice_arrow", "star": "pickup_star", "hammer": "pickup_hammer",
+                  "arrows": "pickup_arrows", "shield": "pickup_shield", "bomb": "bobomb"}
     for key, desc in t["drops"]:
         spr = drop_icons[key]
         b.item(b.sprite(spr, max_mm=8) if spr in atlas.sprites else "", "", desc)
@@ -634,6 +677,8 @@ def build(lang, atlas):
     b.figure("thief")
     b.item(b.sprite("boo", max_mm=9), ename("boo"), t["thief"])
     b.item(b.sprite("npc_merchant", max_mm=9), b.get("ui.merchant.title"), t["merchant"])
+    b.item(b.sprite("icon_mad_batter", max_mm=9), *t["cave"])
+    b.item(b.sprite("hyu", max_mm=9), ename("hyu"), t["hyu"])
     b.bar(t["coop_h"])
     for s in t["coop"]:
         b.para(s)

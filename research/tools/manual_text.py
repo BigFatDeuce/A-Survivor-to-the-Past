@@ -58,7 +58,7 @@ T = {
             "toujours gardés.",
         ],
         title_h="L'écran titre",
-        title_txt="Sous l'orage, au bord du lac d'Hyrule, l'écran titre propose :",
+        title_txt="Sous l'orage, au bord du lac d'Hyrule, après une introduction que toute touche passe, l'écran titre propose :",
         menu=[
             ("ui.play", "Choisir un personnage puis un stage, et partir à l'aventure."),
             ("ui.coop", "Jouer en ligne à plusieurs (2 à 4) : créer une salle ou en rejoindre une avec son code."),
@@ -124,7 +124,7 @@ T = {
         hud=[
             ("Cœurs", "Votre vie. À zéro, la partie est perdue (sauf si une fée vous ranime)."),
             ("Barre d'expérience", "Se remplit avec les rubis ramassés. Pleine : niveau supérieur et un choix d'amélioration."),
-            ("Temps", "Le temps de la partie. Le boss du milieu arrive vers 4:30, le boss final à 9:00."),
+            ("Temps", "Le temps de la partie. Le boss du milieu arrive vers 4:30, le boss final à 9:30."),
             ("Rubis", "En vert : les rubis ramassés pendant la partie. En rouge : les rubis rouges, la monnaie de la "
                       "boutique, que vous gardez à la fin de la partie."),
             ("Armes et objets", "Vos 6 emplacements d'armes et vos 6 emplacements d'objets, avec leur niveau."),
@@ -137,22 +137,21 @@ T = {
         run=[
             "Une partie dure une dizaine de minutes. Les vagues de monstres grossissent sans cesse ; vos armes "
             "frappent toutes seules, à vous de bouger, d'esquiver et de bien choisir vos améliorations.",
-            "Vers **4:30**, un boss du milieu se montre. À **9:00**, le **boss final** s'éveille : vainquez-le et le "
+            "Vers **4:30**, un boss du milieu se montre. À **9:30**, le **boss final** s'éveille : vainquez-le et le "
             "**portail de sortie** s'ouvre. Franchissez-le pour gagner le stage.",
         ],
         levelup_h="Monter de niveau",
         levelup=[
             "Chaque niveau propose **trois choix** : une nouvelle arme, un nouvel objet, ou l'amélioration de ce que "
-            "vous avez déjà (jusqu'au niveau 5 pour les armes, 4 pour les objets).",
+            "vous avez déjà (jusqu'au niveau 4 pour les armes, 3 pour les objets).",
             "Les choix **en rose** peuvent **fusionner** avec une arme ou un objet que vous possédez déjà : c'est le "
             "chemin vers une évolution. L'objet partenaire que vous avez déjà sautille sur la carte.",
             "Sous les cartes, **Relancer** propose trois nouveaux choix et **Passer** termine le niveau sans rien "
             "prendre. Vous en avez **2 de chaque par partie** ; la boutique et deux reliques des champions errants "
             "en ajoutent.",
             "Six armes se **méritent** : le lance-pierre, la plume de Roc, le fanal, la jarre magique, l'ocarina et "
-            "le Feu de Din n'apparaissent qu'après avoir vaincu une première fois le **mini-boss** d'un stage "
-            "(Chevalier Armos, Blind, Lanmola, Arrghus, Moldorm, Agahnim). L'arme est proposée dès la même partie, "
-            "puis dans toutes les suivantes ; le recueil indique quel mini-boss vaincre.",
+            "le Feu de Din n'apparaissent qu'après avoir vaincu une première fois le **boss** précis (Hinox, Lanmola, Roi Helmasaur, Arrghus, Moldorm, Agahnim). L'arme est proposée dès la même partie, "
+            "puis dans toutes les suivantes ; le recueil indique quel boss vaincre.",
         ],
         chest_h="Coffres et évolutions",
         chest=[
@@ -172,6 +171,9 @@ T = {
             ("magnet", "**Filet à papillons** : attire tous les rubis tombés, où qu'ils soient."),
             ("medallion", "**Flèche de glace** : gèle tous les ennemis (les boss un instant)."),
             ("star", "**Étoile** : 10 secondes d'invincibilité et de vitesse (+25 %), et chaque ennemi touché prend 100 dégâts."),
+            ("hammer", "**Marteau** : retire la moitié de leur vie aux ennemis à l'écran (sauf les boss) et les étourdit."),
+            ("arrows", "**Flèches doubles** : pendant 5 secondes, deux fois plus de tirs, deux fois plus vite."),
+            ("shield", "**Bouclier** : aucun dégât pendant 5 secondes."),
             ("bomb", "**Bob-omb** (rare) : souffle tous les ennemis, où qu'ils soient (sauf les boss et les champions)."),
         ],
         drops_note="Les buissons, pots et autres décors se cassent et cachent parfois rubis, cœurs, fées, flèches de glace ou étoiles.",
@@ -189,6 +191,8 @@ T = {
               "Il s'enfuit par bonds quand vous approchez et repart avec son butin au bout de 45 secondes. Rattrapez-le et vainquez-le : "
               "il **rend ce qu'il a volé** et vous attire tous les rubis encore au sol !",
         merchant="**Marchand d'armes** : en début de partie, il propose une seule fois d'échanger votre arme de départ contre l'une de six autres, contre des rubis rouges. Il ne reste pas longtemps !",
+        hyu="**Hyu** : il passe à **8:30** et repart à **9:00**. Battez-le à temps : il laisse une étoile, juste avant le boss final.",
+        cave=("Caverne du Mad Batter", "Une bénédiction de la Grande Fée la révèle : une fois par partie, à **3:30**, elle s'ouvre pendant 30 secondes. Entrez-y pour recevoir un bonus qui dure toute la partie. Si vous l'ignorez, un Chain Chomp en sort... et il n'est pas content !"),
         coop_h="Jouer à plusieurs : la coop en ligne",
         coop=[
             "De **2 à 4 joueurs**, chacun sur son ordinateur, son téléphone ou son navigateur, avec la même version du "
@@ -210,7 +214,7 @@ T = {
         weapons_h="Les armes",
         passives_h="Les objets",
         evos_h="Évolutions",
-        evos_intro="Une arme au **niveau 5** et son objet partenaire au **niveau maximum** : le prochain coffre la fait évoluer. Sur les cartes de niveau, le partenaire possédé affiche ses points de niveau à côté de son icône.",
+        evos_intro="Une arme au **niveau 4** et son objet partenaire au **niveau maximum** : le prochain coffre la fait évoluer. Sur les cartes de niveau, le partenaire possédé affiche ses points de niveau à côté de son icône.",
         evos_cols=("Arme", "Objet", "Évolution"),
         # 6. Personnages
         ch_chars="6. Les personnages",
@@ -221,12 +225,12 @@ T = {
                     "l'équipe de *Clair Obscur: Expedition 33*. "
                     "Chaque jour, l'**Avis de recherche** (une page de la grille) désigne les 5 personnages débloqués "
                     "que vous jouez le moins : une partie avec l'un d'eux rapporte x1,5 rubis rouges en banque. "
-                    "Gagnez avec lui : son affiche est tamponnée **Capturé** et un autre prend sa place.",
+                    "Gagnez avec lui : son affiche est tamponnée **Capturé** et un autre prend sa place. Chaque stage gagné offre aussi une **aura**, un halo de couleur à porter autour de n'importe quel personnage.",
         unlocked="Disponible dès le début.",
         # 7. Stages
         ch_stages="7. Les stages",
         stages_intro="Les stages s'ouvrent l'un après l'autre : gagnez-en un pour ouvrir le suivant. Chacun a son climat, "
-                     "sa musique, son boss du milieu et son boss final.",
+                     "sa musique, son boss du milieu et son boss final. Deux stages de plus se cachent derrière des rideaux rouges : à vous de trouver comment les lever.",
         mid_boss="Boss du milieu",
         final_boss="Boss final",
         relic="Relique",
@@ -245,9 +249,7 @@ T = {
                      "Toutes les légendaires donnent un projectile de plus.",
         seals_h="Défis : les Sceaux de Ganon",
         seals_intro="Des défis optionnels, réglés dans les **Préparatifs** : chaque sceau rend les parties plus dures, mais "
-                    "rapporte plus de rubis et de points. Le **Sceau du hasard** tire au sort un avantage et un défaut : "
-                    "le score ne change pas, mais il rapporte 10 % de rubis en plus ; nouveau tirage après une partie de "
-                    "1 min 30 avec lui. Pas convaincu par le tirage ? La roue en tire un nouveau contre des rubis rouges, deux fois plus cher à chaque fois.",
+                    "rapporte plus de rubis et de points. À côté, la case **Tentez votre chance** tire au sort un avantage et un défaut, sans changer le score ni les rubis ; nouveau tirage après une partie de 1 min 30 avec elle. Pas convaincu par le tirage ? La roue en tire un nouveau contre des rubis rouges, deux fois plus cher à chaque fois.",
         diff_h="Difficultés",
         diff_intro="Quatre difficultés, choisies dans les Préparatifs. Plus c'est dur, plus la banque et le score grimpent.",
         profile_h="Recueil, exploits et sauvegarde",
@@ -269,8 +271,7 @@ T = {
             "**20 points** par ennemi vaincu, **10 points** par seconde de survie, et pour chaque boss et la victoire des points qui suivent la difficulté : **2 500** et **15 000** en Facile, **5 000** et **15 000** en Normal, **10 000** et **30 000** en Difficile, **20 000** et **50 000** en Héros (chaque Sceau de Ganon y ajoute **5 000** par boss et environ **8 000** pour la victoire). Le tout est multiplié par la **difficulté** et les **Sceaux de Ganon** actifs.",
             "Quand le **boss final** apparaît, les ennemis vaincus et le temps ne comptent plus : le vaincre vite ajoute un **bonus** aux points du temps, des boss et de la victoire : +100 % en moins de 5 secondes, 8 % de moins par tranche de 5 secondes, plus rien après 1 minute.",
             "Une **victoire sans chute** ajoute à la fin **50 000** points en Facile, **100 000** en Normal, **150 000** en Difficile et **250 000** en Héros ; avec une seule chute (relevé par une fée) : **20 000**, **40 000**, **60 000** et **100 000**. Les Sceaux ne changent pas ce bonus. Le bilan de fin de partie et la fenêtre de chaque partie des classements détaillent le score, et les classements montrent les chutes.",
-            "Multiplicateur : x0,6 en Facile, x1 en Normal, x1,6 en Difficile, x2,5 en Héros ; chaque Sceau ajoute "
-            "de +0,4 à +0,6 (jusqu'à x8,75 en Héros avec les cinq Sceaux). Les rubis gagnés suivent la même idée : "
+            "Multiplicateur : x0,5 en Facile, x1 en Normal, x2 en Difficile, x4 en Héros ; chaque Sceau ajoute 25 % (jusqu'à x10 en Héros avec les six Sceaux). Les rubis gagnés suivent la même idée : "
             "jouer en Facile ne rapporte jamais plus qu'en Normal, et chaque Sceau rapporte plus.",
             "Les dix meilleures parties de chaque stage sont gardées pour chaque joueur. Les parties quittées et "
             "celles de moins de 30 secondes ne comptent pas.",
@@ -308,6 +309,7 @@ T = {
         ch_tips="11. Conseils de survivant",
         tips=[
             "La **Flûte** peut être proposée dès la première partie : son oiseau balaie toute une ligne d'ennemis. Fusionnée avec la **Cocotte**, elle devient le **Grand Envol** : trois oiseaux, et de temps en temps une petite fée qui rend un cœur si vous êtes blessé.",
+            "Première partie ? Sur le premier stage, une fée relève une fois par partie un nouveau joueur, et la Grande Fée lui offre de quoi faire ses premiers achats.",
             "Ne restez jamais immobile : tournez autour de la horde plutôt que de la traverser.",
             "Le dash rend invulnérable un court instant : gardez-le pour sortir d'un encerclement.",
             "Cherchez les fusions en rose : une arme évoluée change une partie.",
@@ -376,7 +378,7 @@ T = {
             "installs it at the next launch. Your players and settings are always kept.",
         ],
         title_h="The title screen",
-        title_txt="Under the storm, by the lake of Hyrule, the title screen offers:",
+        title_txt="Under the storm, by the lake of Hyrule, after an introduction that any button skips, the title screen offers:",
         menu=[
             ("ui.play", "Choose a character, then a stage, and set off."),
             ("ui.coop", "Play online together (2 to 4): create a room or join one with its code."),
@@ -437,7 +439,7 @@ T = {
         hud=[
             ("Hearts", "Your life. At zero the run is lost (unless a fairy revives you)."),
             ("Experience bar", "Fills up with the rupees you collect. When full: level up and a choice of upgrade."),
-            ("Time", "The run's clock. The mid-boss arrives around 4:30, the final boss at 9:00."),
+            ("Time", "The run's clock. The mid-boss arrives around 4:30, the final boss at 9:30."),
             ("Rupees", "Green: the rupees collected during the run. Red: red rupees, the shop's currency, "
                         "which you keep at the end of the run."),
             ("Weapons and items", "Your 6 weapon slots and 6 item slots, with their levels."),
@@ -449,21 +451,20 @@ T = {
         run=[
             "A run lasts about ten minutes. The waves of monsters keep growing; your weapons strike on their own, "
             "it's up to you to move, dodge and choose your upgrades well.",
-            "Around **4:30** a mid-boss shows up. At **9:00** the **final boss** awakens: defeat it and the **exit portal** "
+            "Around **4:30** a mid-boss shows up. At **9:30** the **final boss** awakens: defeat it and the **exit portal** "
             "opens. Step into it to win the stage.",
         ],
         levelup_h="Leveling up",
         levelup=[
             "Each level offers **three choices**: a new weapon, a new item, or an upgrade of what you already have "
-            "(up to level 5 for weapons, 4 for items).",
+            "(up to level 4 for weapons, 3 for items).",
             "Choices shown **in pink** can **fuse** with a weapon or item you already own: that's the road to an "
             "evolution. The partner you already have hops on the card.",
             "Below the cards, **Reroll** offers three new choices and **Skip** ends the level without taking anything. "
             "You get **2 of each per run**; the shop and two relics from wandering champions add more.",
             "Six weapons must be **earned**: the slingshot, Roc's feather, lantern, gust jar, ocarina and Din's fire "
-            "only appear after you defeat a stage's **mini-boss** once (Armos Knight, Blind, Lanmola, Arrghus, "
-            "Moldorm, Agahnim). The weapon can be offered in that same run, then in every run after; the records "
-            "tell you which mini-boss to defeat.",
+            "only appear after you defeat a given **boss** once (Hinox, Lanmola, Helmasaur King, Arrghus, Moldorm, Agahnim). The weapon can be offered in that same run, then in every run after; the records "
+            "tell you which boss to defeat.",
         ],
         chest_h="Chests and evolutions",
         chest=[
@@ -482,6 +483,9 @@ T = {
             ("magnet", "**Bug-Catching Net**: pulls every dropped rupee, wherever it is."),
             ("medallion", "**Ice Arrow**: freezes every enemy (bosses only for a moment)."),
             ("star", "**Star**: 10 seconds of invincibility and speed (+25%), and every enemy you touch takes 100 damage."),
+            ("hammer", "**Hammer**: takes away half the health of the enemies on screen (except bosses) and stuns them."),
+            ("arrows", "**Twin arrows**: for 5 seconds, twice as many shots, twice as fast."),
+            ("shield", "**Shield**: no damage for 5 seconds."),
             ("bomb", "**Bob-omb** (rare): blows away every enemy, wherever it is (except bosses and champions)."),
         ],
         drops_note="Bushes, pots and other scenery break, and sometimes hide rupees, hearts, fairies, ice arrows or stars.",
@@ -497,6 +501,8 @@ T = {
               "It darts away when you get close and leaves with its loot after 45 seconds. Catch it and defeat it: it "
               "**gives back what it stole** and pulls in every rupee still on the ground!",
         merchant="**Weapon Merchant**: at the start of a run he offers, once, to trade your starting weapon for one of six others, for red rupees. He doesn't stay long!",
+        hyu="**Hyu**: it shows up at **8:30** and leaves at **9:00**. Beat it in time and it leaves a star, right before the final boss.",
+        cave=("Mad Batter's Cave", "Revealed by a Great Fairy blessing: once per run, at **3:30**, it opens for 30 seconds. Step inside for a bonus that lasts the whole run. Ignore it, and a Chain Chomp comes out... and it isn't happy!"),
         coop_h="Playing together: online co-op",
         coop=[
             "From **2 to 4 players**, each on their own computer, phone or browser, with the same game version. In "
@@ -517,7 +523,7 @@ T = {
         weapons_h="Weapons",
         passives_h="Items",
         evos_h="Evolutions",
-        evos_intro="A weapon at **level 5** plus its partner item at **max level**: the next chest evolves it. On level-up cards, an owned partner shows its level dots next to its icon.",
+        evos_intro="A weapon at **level 4** plus its partner item at **max level**: the next chest evolves it. On level-up cards, an owned partner shows its level dots next to its icon.",
         evos_cols=("Weapon", "Item", "Evolution"),
         ch_chars="6. Characters",
         chars_intro="Each character has a starting weapon and stats drawn from their own universe, with as many strengths as weaknesses. The others unlock as you play. "
@@ -526,11 +532,11 @@ T = {
                     "feats, the rest are bought in the shop (Characters tab), like the *Clair Obscur: Expedition 33* "
                     "party. Every day, the **Wanted** page of the grid names the 5 unlocked characters you play the "
                     "least: a run with one of them banks x1.5 red rupees. "
-                    "Win with one: their poster is stamped **Captured** and another takes their place.",
+                    "Win with one: their poster is stamped **Captured** and another takes their place. Each stage won also gives an **aura**, a colored glow to wear around any character.",
         unlocked="Available from the start.",
         ch_stages="7. Stages",
         stages_intro="Stages open one after the other: win one to open the next. Each has its own weather, music, mid-boss "
-                     "and final boss.",
+                     "and final boss. Two more stages hide behind red curtains: it's up to you to find out how to raise them.",
         mid_boss="Mid-boss",
         final_boss="Final boss",
         relic="Relic",
@@ -547,8 +553,7 @@ T = {
                      "the stage), sorted by rank: legendary (gold), rare (purple), common (blue). Every legendary gives one extra projectile.",
         seals_h="Challenges: Ganon's Seals",
         seals_intro="Optional challenges, set in the **Preparations** screen: each seal makes runs harder, but earns more "
-                    "rupees and points. The **Seal of Chance** draws one perk and one flaw at random: the score is "
-                    "unchanged, but it pays 10% more rupees; new draw after a 90-second run with it. Not convinced by the draw? The wheel draws a new one for red rupees, twice as expensive each time.",
+                    "rupees and points. Next to them, the **Test Your Luck** checkbox draws one perk and one flaw at random, with no change to score or rupees; new draw after a 90-second run with it. Not convinced by the draw? The wheel draws a new one for red rupees, twice as expensive each time.",
         diff_h="Difficulties",
         diff_intro="Four difficulties, chosen in the Preparations screen. The harder, the higher the bank and the score.",
         profile_h="Collection, achievements and save",
@@ -568,8 +573,7 @@ T = {
             "**20 points** per enemy defeated, **10 points** per second survived, and points for each boss and the victory that depend on the difficulty: **2,500** and **15,000** on Easy, **5,000** and **15,000** on Normal, **10,000** and **30,000** on Hard, **20,000** and **50,000** on Hero (each Ganon's Seal adds **5,000** per boss and about **8,000** for the victory). Everything is multiplied by the **difficulty** and the active **Ganon's Seals**.",
             "When the **final boss** appears, enemies defeated and time stop counting: beating it fast adds a **bonus** to the time, bosses and victory points: +100% under 5 seconds, 8% less for every 5 seconds, nothing after 1 minute.",
             "A **victory without a fall** adds, at the end, **50,000** points on Easy, **100,000** on Normal, **150,000** on Hard and **250,000** on Hero; with a single fall (saved by a fairy): **20,000**, **40,000**, **60,000** and **100,000**. Seals do not change this bonus. The end-of-run summary and each run's window in the leaderboards break the score down, and the leaderboards show the falls.",
-            "Multiplier: x0.6 on Easy, x1 on Normal, x1.6 on Hard, x2.5 on Hero; each Seal adds +0.4 to +0.6 (up to "
-            "x8.75 on Hero with all five Seals). Banked rupees follow the same idea: Easy never pays more than "
+            "Multiplier: x0.5 on Easy, x1 on Normal, x2 on Hard, x4 on Hero; each Seal adds 25% (up to x10 on Hero with all six Seals). Banked rupees follow the same idea: Easy never pays more than "
             "Normal, and every Seal pays more.",
             "Each player keeps their ten best runs on every stage. Runs you quit and runs shorter than 30 seconds "
             "don't count.",
@@ -604,6 +608,7 @@ T = {
         ch_tips="11. Survivor's Tips",
         tips=[
             "The **Flute** can be offered from your very first run: its bird sweeps a whole line of enemies. Fused with the **Cucco**, it becomes **Great Flight**: three birds, and now and then a small fairy that restores a heart if you are hurt.",
+            "First run? On the first stage, a fairy revives new players once per run, and the Great Fairy gives them enough for their first purchases.",
             "Never stand still: circle around the horde rather than cutting through it.",
             "The dash makes you invulnerable for a moment: keep it to escape when surrounded.",
             "Look for pink fusions: an evolved weapon changes a run.",
