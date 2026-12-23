@@ -192,6 +192,9 @@ pub struct Custom {
 pub struct StatSet {
     pub id: String,
     pub stats: Vec<(Stat, f32)>,
+    /// Dessin (sprite, animation) a la place de celui de l'ennemi.
+    #[serde(default)]
+    pub icon: Option<(String, String)>,
 }
 
 #[derive(Clone, Debug, Deserialize, Default)]

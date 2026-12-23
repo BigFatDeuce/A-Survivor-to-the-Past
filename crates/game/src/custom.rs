@@ -8,6 +8,7 @@ use crate::lang::Lang;
 use crate::meta::{Meta, StatSet};
 use crate::profile::Profile;
 use crate::visuals::Vis;
+use engine::assets::Atlas;
 use sim::defs::{CharacterDef, Content};
 use sim::mods::RunMods;
 use std::borrow::Cow;
@@ -202,18 +203,28 @@ pub fn buy(content: &Content, meta: &Meta, p: &mut Profile, tab: usize, k: usize
     if tab == STATS { &mut p.stat_sets } else { &mut p.start_weapons }.insert(id)
 }
 
+/// Nombre de lignes d'un onglet (pas celui des auras).
+pub fn count(content: &Content, meta: &Meta, tab: usize) -> usize {
+    if tab == STATS { meta.custom.stats.len() } else { weapons(content).len() }
+}
+
 /// Lignes et textes d'un onglet (auras : `crate::aura`) ; `sure` : ligne dont l'achat attend un second appui.
-pub fn rows(content: &Content, meta: &Meta, vis: &Vis, p: &Profile, lang: &Lang, tab: usize, sure: Option<usize>) -> (Vec<Row>, Vec<String>) {
-    let n = if tab == STATS { meta.custom.stats.len() } else { weapons(content).len() };
+pub fn rows(content: &Content, meta: &Meta, (vis, atlas): (&Vis, &Atlas), p: &Profile, lang: &Lang, tab: usize, sure: Option<usize>) -> (Vec<Row>, Vec<String>) {
+    let n = count(content, meta, tab);
     let price = meta.custom.price;
     let mut out = (Vec::new(), Vec::new());
     for (k, it) in (0..n).filter_map(|k| Some((k, item(content, meta, p, tab, k)?))) {
         let who = given(content, lang, p, tab, it.id);
         let closed = it.boss.is_some();
         let (icon, label, about) = if tab == STATS {
+            let set = &meta.custom.stats[k];
             let kind = content.enemy_ids.iter().position(|e| e == it.id);
-            let stats: Vec<String> = meta.custom.stats[k].stats.iter().map(|&(s, v)| chars::stat_colored(lang, s, v)).collect();
-            (kind.map(|e| vis.enemies[e].pick(sim::horde::FACE_DOWN, 0.0, false).0), lang.get(&format!("custom.{}", it.id)), stats.join("  "))
+            let icon = match &set.icon {
+                Some((sprite, anim)) => atlas.find(sprite, anim),
+                None => kind.map(|e| vis.enemies[e].pick(sim::horde::FACE_DOWN, 0.0, false).0),
+            };
+            let stats: Vec<String> = set.stats.iter().map(|&(s, v)| chars::stat_colored(lang, s, v)).collect();
+            (icon, lang.get(&format!("custom.{}", it.id)), stats.join("  "))
         } else {
             let w = weapons(content)[k];
             (Some(vis.weapons[w].icon), lang.get(&format!("weapon.{}.name", it.id)), lang.get(&format!("weapon.{}.desc", it.id)).to_string())
@@ -251,6 +262,7 @@ pub fn rows(content: &Content, meta: &Meta, vis: &Vis, p: &Profile, lang: &Lang,
 mod tests {
     use super::*;
     use sim::defs::Stat;
+    use std::collections::BTreeSet;
     use std::path::Path;
 
     fn load() -> (Content, Meta) {
@@ -267,7 +279,7 @@ mod tests {
     #[test]
     fn stat_sets_are_as_strong_as_characters() {
         let (content, meta) = load();
-        assert_eq!(meta.custom.stats.len(), 10);
+        assert_eq!(meta.custom.stats.len(), 50);
         let points = |s: Stat, v: f32| match s {
             Stat::Might => 6.0 * v,
             Stat::Area => 6.5 * v,
@@ -286,11 +298,32 @@ mod tests {
             _ => panic!("statistique sans bareme"),
         };
         for s in &meta.custom.stats {
-            assert!(content.enemy_ids.contains(&s.id), "{} : pas de dessin", s.id);
+            assert!(content.enemy_ids.contains(&s.id) || s.icon.is_some(), "{} : pas de dessin", s.id);
             let all: Vec<f32> = s.stats.iter().map(|&(k, v)| points(k, v)).collect();
             let (good, bad) = (all.iter().filter(|x| **x > 0.0).sum::<f32>(), -all.iter().filter(|x| **x < 0.0).sum::<f32>());
             assert!((1.15..=1.3).contains(&good) && (1.15..=1.3).contains(&bad), "{} : {good} contre {bad}", s.id);
         }
+    }
+
+    /// Ensemble, les lots couvrent toutes les paires de bonus et tous les couples bonus et malus ; chacun est unique et
+    /// porte un dessin a lui.
+    #[test]
+    fn stat_sets_cover_every_combination() {
+        let (_, meta) = load();
+        let better = |&(s, v): &(Stat, f32)| (v > 0.0) != matches!(s, Stat::Cooldown | Stat::DashCooldown);
+        let (mut pairs, mut trades) = (BTreeSet::new(), BTreeSet::new());
+        let mut seen: Vec<&StatSet> = Vec::new();
+        for set in &meta.custom.stats {
+            assert!(seen.iter().all(|o| o.id != set.id && o.stats != set.stats && (o.icon.is_none() || o.icon != set.icon)), "{} : en double", set.id);
+            seen.push(set);
+            let (good, bad): (Vec<_>, Vec<_>) = set.stats.iter().copied().partition(better);
+            for (k, g) in good.iter().enumerate() {
+                pairs.extend(good[k + 1..].iter().map(|o| (g.0 as u8).min(o.0 as u8) as u32 * 100 + (g.0 as u8).max(o.0 as u8) as u32));
+                trades.extend(bad.iter().map(|o| g.0 as u32 * 100 + o.0 as u32));
+            }
+        }
+        // 13 statistiques ; la regeneration n'a pas de malus
+        assert_eq!((pairs.len(), trades.len()), (13 * 12 / 2, 13 * 12 - 12));
     }
 
     #[test]

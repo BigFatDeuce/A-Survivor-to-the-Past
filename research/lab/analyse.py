@@ -20,7 +20,7 @@ PLAYER = {('debutant', 'en route'): 'débutant en cours d\'aventure', ('moyen', 
 
 def names():
     s = (ROOT / 'data/lang/fr.ron').read_text(encoding='utf8')
-    return dict(re.findall(r'"((?:weapon|passive|map|enemy|char)\.[A-Za-z_0-9]+(?:\.(?:name|desc))?)": "([^"]+)"', s))
+    return dict(re.findall(r'"((?:weapon|passive|map|enemy|char|custom)\.[A-Za-z_0-9]+(?:\.(?:name|desc))?)": "([^"]+)"', s))
 
 
 N = names()

@@ -73,7 +73,7 @@ impl Game {
         let input = if tab == custom::AURA {
             self.aura_input(ctx, nav, &mut sel)
         } else {
-            let n = self.custom_rows(tab).0.len();
+            let n = custom::count(&self.content, &self.meta, tab);
             hub::input(nav, ctx.view, ntabs, tab, n, &mut sel, false, None)
         };
         let k = match input {
@@ -135,8 +135,8 @@ impl Game {
     }
 
     /// Lignes et textes de l'onglet (pas celui des auras).
-    pub(super) fn custom_rows(&self, tab: usize) -> (Vec<hub::Row>, Vec<String>) {
-        custom::rows(&self.content, &self.meta, &self.vis, &self.profile, &self.lang, tab, self.custom_try)
+    pub(super) fn custom_rows(&self, atlas: &engine::assets::Atlas, tab: usize) -> (Vec<hub::Row>, Vec<String>) {
+        custom::rows(&self.content, &self.meta, (&self.vis, atlas), &self.profile, &self.lang, tab, self.custom_try)
     }
 
     /// A qui le donner : la grille des personnages, sur celui du joueur (aura : sur « Tous »).

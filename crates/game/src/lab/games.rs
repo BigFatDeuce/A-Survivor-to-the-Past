@@ -214,24 +214,28 @@ pub fn items(lab: &Lab) -> Value {
     json!({ "metrics": ["dps", "boss_dps", "kills", "taken", "rupees"], "cells": rows.map(|(c, r)| json!({ "id": c.0, "runs": table(r) })).collect::<Vec<_>>() })
 }
 
-/// Tous les personnages, quatre premieres minutes (la ou ils different le plus), fees sans fin.
+/// Tous les personnages, puis les lots de la Personnalisation portes par Link (`custom.<id>` ; `custom.` : aucune
+/// statistique), six premieres minutes, profil neuf en Difficile (avec tout achete, tous vident l'ecran), fees sans fin.
 pub fn characters(lab: &Lab) -> Value {
-    let ids: Vec<&String> = lab.full.characters.keys().filter(|k| lab.wants(k)).collect();
+    let own = lab.full.characters.iter().map(|(k, d)| (k.clone(), k.clone(), d.stats.clone(), None));
+    let bare = std::iter::once((String::new(), vec![])).chain(lab.meta.custom.stats.iter().map(|s| (s.id.clone(), s.stats.clone())));
+    let sets = bare.map(|(k, s)| (format!("custom.{k}"), "link".to_string(), s.clone(), Some(s)));
+    let ids: Vec<_> = own.chain(sets).filter(|x| lab.wants(&x.0)).collect();
     let maps = ["hyrule_field", "dark_palace"];
     let jobs: Vec<(usize, usize, u64)> = (0..ids.len()).flat_map(|i| (0..maps.len()).flat_map(move |m| (1..=lab.seeds.0).map(move |s| (i, m, s)))).collect();
-    let (mods, locked) = lab.progress(1.0, 1);
+    let (mods, locked) = lab.progress(0.0, 2);
     let runs = par(&jobs, |&(i, m, seed)| {
-        let c = lite(&lab.full, &[ids[i]]);
-        let mods = RunMods { revives: u32::MAX, ..mods.clone() };
-        let t = play(lab, &c, &Play { map: maps[m].into(), character: ids[i].clone(), seed, kind: Kind::Medium, mods, locked: locked.clone(), minutes: 4.0 }).trace;
+        let (_, who, _, own) = &ids[i];
+        let c = lite(&lab.full, &[who]);
+        let mods = RunMods { revives: u32::MAX, own_stats: own.clone(), ..mods.clone() };
+        let t = play(lab, &c, &Play { map: maps[m].into(), character: who.clone(), seed, kind: Kind::Medium, mods, locked: locked.clone(), minutes: 6.0 }).trace;
         [t.kills as f64, t.taken as f64, t.falls as f64, *t.level.last().unwrap_or(&1) as f64]
     });
     let n = maps.len() * lab.seeds.0 as usize;
     json!({
         "metrics": ["kills", "taken", "falls", "level"],
-        "cells": ids.iter().zip(runs.chunks(n)).map(|(id, r)| {
-            let d = &lab.full.characters[*id];
-            json!({ "id": id, "weapon": d.weapon, "stats": d.stats.iter().map(|s| json!([format!("{:?}", s.0), short(s.1 as f64)])).collect::<Vec<_>>(), "runs": table(&r.iter().map(|v| v.to_vec()).collect::<Vec<_>>()) })
+        "cells": ids.iter().zip(runs.chunks(n)).map(|((id, who, stats, _), r)| {
+            json!({ "id": id, "weapon": lab.full.characters[who].weapon, "stats": stats.iter().map(|s| json!([format!("{:?}", s.0), short(s.1 as f64)])).collect::<Vec<_>>(), "runs": table(&r.iter().map(|v| v.to_vec()).collect::<Vec<_>>()) })
         }).collect::<Vec<_>>(),
     })
 }

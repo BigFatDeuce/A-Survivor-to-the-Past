@@ -184,8 +184,8 @@ def persos(d):
     rows = [(c, {m: st.mean(x[i] for x in c['runs']) for i, m in enumerate(d['metrics'])}) for c in d['cells']]
     mk, mt = (st.median(r[k] for _, r in rows) or 1 for k in ('kills', 'taken'))
     rows.sort(key=lambda x: -(x[1]['kills'] / mk - 0.5 * x[1]['taken'] / mt))
-    return ['<h2 id=persos>Personnages</h2><p>Quatre premières minutes, deux stages, joueur moyen avancé.</p>',
-            tab(['Personnage', 'Arme', 'Vaincus/min', 'Dégâts subis/min', 'Chutes', 'Niveau à 4 min'], [[esc(N.get(f"char.{c['id']}.name") or c['id']), esc(name('weapon', c['weapon'])), num(r['kills']), num(r['taken']), num(r['falls'], '.1f'), num(r['level'], '.1f')] for c, r in rows])]
+    return ['<h2 id=persos>Personnages</h2><p>Six premières minutes, deux stages, joueur moyen, profil neuf, en Difficile. Les lots de la Personnalisation sont portés par Link.</p>',
+            tab(['Personnage', 'Arme', 'Vaincus/min', 'Dégâts subis/min', 'Chutes', 'Niveau à 6 min'], [[esc(N.get(f"char.{c['id']}.name") or N.get(c['id']) or c['id']), esc(name('weapon', c['weapon'])), num(r['kills']), num(r['taken']), num(r['falls'], '.1f'), num(r['level'], '.1f')] for c, r in rows])]
 
 
 def methode(res):

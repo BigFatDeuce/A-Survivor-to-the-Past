@@ -40,7 +40,7 @@ impl Game {
                 return;
             }
             State::Custom { tab, sel } => {
-                let (rows, details) = self.custom_rows(tab);
+                let (rows, details) = self.custom_rows(&ctx.atlas, tab);
                 let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
                 let detail = if self.hub_toast.1 > 0.0 { &self.hub_toast.0 } else { details.get(sel).unwrap_or(&self.hub_toast.0) };
                 let detail = if sel >= rows.len() && self.hub_toast.1 <= 0.0 { lang.get("ui.custom.about") } else { detail };
