@@ -11,7 +11,7 @@
     weapon: "bees",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Duration, 0.3), (Magnet, 0.4), (MaxHp, -15.0)],
+    stats: [(Duration, 0.3), (Magnet, 0.32), (MaxHp, -15.0)],
     order: 10,
     unlock: Some(Level(30)),
 )

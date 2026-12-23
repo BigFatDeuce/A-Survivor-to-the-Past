@@ -12,7 +12,7 @@
     weapon: "roc_feather",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Luck, 0.35), (Magnet, 0.4), (MaxHp, 5.0), (MoveSpeed, -0.15), (Might, -0.1)],
+    stats: [(Luck, 0.26), (Magnet, 0.32), (MaxHp, 5.0), (MoveSpeed, -0.15), (Might, -0.1)],
     order: 25,
     group: "nintendo",
     unlock: Some(Shop(1000000)),

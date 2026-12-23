@@ -34,6 +34,9 @@ CAP = dict(MIG=(0.3, 0.25), ARE=(0.3, 0.25), CD=(0.04, 0.15), DUR=(0.4, 0.3), PS
 # nouvelle mesure (2026-12-21) moyennee avec l'ancienne, meme poids des deux cotes. Reliques : `meta::relic_power`, x 10.
 _P = dict(MIG=6.0, ARE=6.5, CD=8.0, DUR=2.5, PSP=1.2, MOV=4.5, HP=0.085, ARM=0.2, MAG=1.2, DCD=1.5, REG=0.5, LCK=1.0, XP=5.0)
 POINTS = {k: (v, v) for k, v in _P.items()}
+# 1.5.1 : bonus de chance baisses d'un quart et d'attraction d'un cinquieme, apres l'equilibrage (les autres lignes ne
+# bougent pas ; malus gardes)
+CUT = dict(LCK=0.75, MAG=0.8)
 # points de chaque cote (bonus = malus = TARGET) et repartition entre les lignes
 TARGET = 1.2
 # cote trop faible au plafond (stats peu cheres) : ligne ajoutee, la premiere qui manque au personnage
@@ -490,6 +493,8 @@ def solve(cid):
     out = []
     for (k, side, _), n in zip(lines, best[1]):
         v = round(n * STEP[k], 2) * side * (-1 if k in LOW else 1)
+        if side > 0 and k in CUT:
+            v = int(v * CUT[k] * 100 + 0.5001) / 100
         out.append((STAT[k], v))
     return weapon, out, best[2], best[3]
 

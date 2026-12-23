@@ -10,7 +10,7 @@
     weapon: "bombs",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Luck, 0.4), (Magnet, 0.3), (MaxHp, 5.0), (Might, -0.2)],
+    stats: [(Luck, 0.3), (Magnet, 0.24), (MaxHp, 5.0), (Might, -0.2)],
     order: 16,
 
     group: "games",

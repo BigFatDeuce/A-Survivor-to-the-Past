@@ -287,19 +287,19 @@
         unlock: Some("hinox"),
         kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, parry: true, boss: 0.8,
         // 1.5.0 : volee serree, chaque graine eclate a l'impact (burst) ; area = rayon de l'eclat
-        base: (damage: 10.5, cooldown: 1.47, amount: 3, area: 25.0, speed: 230.0, duration: 0.7,
+        base: (damage: 9.0, cooldown: 1.47, amount: 3, area: 22.5, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
         arc: 16.0, range: 150.0, spin: 12.0,
         levels: [
-            [Amount(1), Damage(5.5)],
+            [Amount(1), Damage(5.0)],
             [Cooldown(-0.12), Area(0.1)],
-            [Amount(1), Damage(7.5), Area(0.2)],
+            [Amount(1), Damage(6.5), Area(0.2)],
         ],
         evolution: Some((passive: "quiver", into: "hyper_slingshot")),
     ),
     "hyper_slingshot": (
         kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, evolved: true, parry: true,
-        base: (damage: 28.0, cooldown: 1.37, amount: 7, area: 35.0, speed: 280.0, duration: 0.8,
+        base: (damage: 25.0, cooldown: 1.37, amount: 7, area: 33.0, speed: 280.0, duration: 0.8,
                pierce: 1, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
         arc: 20.0, range: 170.0, spin: 14.0,
     ),

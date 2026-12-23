@@ -10,7 +10,7 @@
     weapon: "ice_rod",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Luck, 0.4), (MaxHp, 10.0), (Growth, -0.2), (Might, -0.05)],
+    stats: [(Luck, 0.3), (MaxHp, 10.0), (Growth, -0.2), (Might, -0.05)],
     order: 11,
 
     group: "nintendo",

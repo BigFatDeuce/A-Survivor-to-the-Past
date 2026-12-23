@@ -13,6 +13,8 @@ use glam::Vec2;
 /// Au-dela de cet ecart au joueur (axe par axe), un ennemi est replace devant lui (ecran de reference : 320 x 180).
 /// 1.5.0 : 1024 x 720 au total (920 x 640 avant), les ennemis semes reviennent moins souvent.
 pub const RECYCLE_HALF: Vec2 = Vec2::new(512.0, 360.0);
+/// Distance (hors de l'ecran) au-dela de laquelle un rubis attire accelere avec son eloignement.
+const PULL_FAR: f32 = 600.0;
 /// 1.5.0 : recharge du dash la plus courte (s), quels que soient les bonus.
 pub const MIN_DASH: f32 = 1.0;
 
@@ -1677,16 +1679,25 @@ impl World {
             return;
         }
         if self.pickups.len() as u32 >= rules.max_pickups {
-            // fusion : la valeur rejoint un rubis existant
-            let j = self.rng.below(self.pickups.len() as u32) as usize;
-            if self.pickups.kind[j].is_rupee() {
-                self.pickups.value[j] += xp;
-                self.pickups.kind[j] = PickupKind::rupee_for(self.pickups.value[j]);
-                return;
-            }
+            self.merge_far_rupee();
         }
         let v = dir * 25.0 + self.rng.dir() * 20.0;
         self.pickups.spawn(PickupKind::rupee_for(xp), xp, pos, v, self.rng.range(50.0, 80.0));
+    }
+
+    /// Trop d'objets au sol : le rubis le plus loin du joueur rejoint son plus proche voisin (rien n'est perdu, et les
+    /// rubis pres du joueur restent).
+    fn merge_far_rupee(&mut self) {
+        let pp = self.player.pos;
+        let pk = &mut self.pickups;
+        let gap = |pk: &Pickups, i: usize, at: Vec2| (pk.pos[i] - at).length_squared();
+        let rupees: Vec<usize> = (0..pk.len()).filter(|&i| pk.kind[i].is_rupee()).collect();
+        let Some(&far) = rupees.iter().max_by(|&&a, &&b| gap(pk, a, pp).total_cmp(&gap(pk, b, pp))) else { return };
+        let at = pk.pos[far];
+        let Some(&to) = rupees.iter().filter(|&&i| i != far).min_by(|&&a, &&b| gap(pk, a, at).total_cmp(&gap(pk, b, at))) else { return };
+        pk.value[to] += pk.value[far];
+        pk.kind[to] = PickupKind::rupee_for(pk.value[to]);
+        pk.remove(far);
     }
 
     /// 1.4.0 : armure en pourcentage, degats x K / (K + armure) : chaque point ajoute la meme part de vie
@@ -1802,7 +1813,8 @@ impl World {
             }
             if pk.pull[i] >= 0.0 {
                 pk.pull[i] += DT;
-                let sp = 40.0 + pk.pull[i] * 520.0;
+                // 1.5.1 : hors de l'ecran, d'autant plus vite qu'il est loin (tout le stage arrive en 3 s au plus)
+                let sp = (40.0 + pk.pull[i] * 520.0).max((dist - PULL_FAR) * 3.0);
                 let dir = d / dist.max(0.001);
                 // depart en arriere (anticipation), puis aspiration
                 let back = if pk.pull[i] < 0.08 { -60.0 } else { 0.0 };
@@ -2053,17 +2065,6 @@ impl World {
                 self.horde.prev[i] = p;
                 self.horde.knock[i] = Vec2::ZERO;
                 self.horde.born[i] = self.ticks;
-            }
-        }
-        // objets trop loin : oublies (sauf coffres)
-        let lim2 = lim * 2.5;
-        let mut i = 0;
-        while i < self.pickups.len() {
-            let d = gap(self.pickups.pos[i]);
-            if (d.x > lim2.x || d.y > lim2.y) && !self.pickups.kind[i].is_chest() && !self.pickups.kind[i].is_special() {
-                self.pickups.remove(i);
-            } else {
-                i += 1;
             }
         }
     }

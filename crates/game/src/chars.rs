@@ -358,10 +358,11 @@ fn auto_desc_with(lang: &Lang, def: &CharacterDef, goods: usize, keep_bad: bool)
             Stat::MoveSpeed => ("move_speed", v * 4.5),
             Stat::MaxHp => ("max_hp", v * 0.085),
             Stat::Armor => ("armor", v * 0.2),
-            Stat::Magnet => ("magnet", v * 1.2),
+            // 1.5.1 : bonus baisses, meme place dans la phrase
+            Stat::Magnet => ("magnet", v * if v > 0.0 { 1.5 } else { 1.2 }),
             Stat::DashCooldown => ("dash_cd", -v * 1.5),
             Stat::Regen => ("regen", v * 2.0),
-            Stat::Luck => ("luck", v),
+            Stat::Luck => ("luck", v * if v > 0.0 { 1.34 } else { 1.0 }),
             Stat::Growth => ("growth", v * 5.0),
         })
         .collect();
@@ -1395,6 +1396,80 @@ mod tests {
             w.tick(&sim::PlayerInput::default());
         }
         assert!(!(0..w.pickups.len()).any(|i| w.pickups.kind[i].is_rupee()), "rubis ramasses avant la porte");
+    }
+
+    /// 1.5.1 : un rubis laisse tres loin reste a sa place (avant : supprime a 1280 px), se ramasse au retour, et vient en
+    /// moins de 3 s avec le filet, a la fin du stage, au voleur vaincu et entre deux etapes du Boss Rush.
+    #[test]
+    fn far_rupees_stay_and_come_back() {
+        use engine::Vec2;
+        let c = content();
+        let far = [(700.0, 0.0), (1500.0, 0.0), (-4000.0, 900.0), (0.0, 1200.0), (30000.0, -20000.0)].map(|(x, y)| Vec2::new(x, y));
+        let still = sim::PlayerInput::default();
+        let world = |map: &str| {
+            let mut w = World::new(c.clone(), "link", map, 3);
+            w.spawning = false;
+            w.player.god = true;
+            for p in far {
+                w.pickups.spawn(PickupKind::RupeeRed, 20, p, Vec2::ZERO, 0.0);
+            }
+            w.pickups.spawn(PickupKind::Heart, 0, far[1], Vec2::ZERO, 0.0);
+            w
+        };
+        let rupees = |w: &World| (0..w.pickups.len()).filter(|&i| w.pickups.kind[i].is_rupee()).count();
+        // une minute plus tard : tous la, au pixel pres ; puis le joueur revient dessus
+        let mut w = world("hyrule_field");
+        for _ in 0..3600 {
+            w.tick(&still);
+        }
+        assert_eq!(w.pickups.len(), 6, "objets oublies");
+        assert!(far.iter().all(|f| w.pickups.pos.iter().any(|p| (*p - *f).length() < 1.0)), "objets deplaces : {:?}", w.pickups.pos);
+        w.player.pos = far[1];
+        for _ in 0..120 {
+            w.tick(&still);
+        }
+        assert_eq!((rupees(&w), w.player.rupees), (4, 20), "rubis retrouve au retour");
+        // filet : meme quand le joueur s'enfuit
+        for flee in [false, true] {
+            let mut w = world("hyrule_field");
+            let at = w.player.pos;
+            w.pickups.spawn(PickupKind::Magnet, 0, at, Vec2::ZERO, 0.0);
+            let mut t = 0;
+            while rupees(&w) > 0 {
+                w.tick(&sim::PlayerInput { move_dir: if flee { -Vec2::X } else { Vec2::ZERO }, ..Default::default() });
+                t += 1;
+                assert!(t < 260, "filet (fuite {flee}) : il reste {} rubis", rupees(&w));
+            }
+            assert_eq!(w.player.rupees, 100);
+        }
+        // fin du stage : tout est la quand la porte s'ouvre
+        let mut w = world("hyrule_field");
+        w.portal_pending = Some((Vec2::new(60.0, 0.0), World::PORTAL_DELAY));
+        while w.portal.is_none() {
+            w.tick(&still);
+        }
+        assert_eq!((rupees(&w), w.player.rupees), (0, 100), "fin de partie");
+        // Boss Rush : avant l'etape suivante
+        let mut w = world("boss_rush");
+        w.warp = Some(World::WARP_DELAY);
+        while w.warp.is_some() {
+            w.tick(&still);
+        }
+        assert_eq!((rupees(&w), w.player.rupees), (0, 100), "Boss Rush");
+        // sol plein : la valeur totale ne change pas et le nouveau rubis tombe sur place
+        let mut w = world("hyrule_field");
+        let max = c.rules.max_pickups as usize;
+        while w.pickups.len() < max {
+            let k = w.pickups.len() as f32;
+            w.pickups.spawn(PickupKind::RupeeGreen, 1, Vec2::from_angle(k) * (300.0 + k), Vec2::ZERO, 0.0);
+        }
+        let total = |w: &World| w.pickups.value.iter().sum::<u32>();
+        let (before, at) = (total(&w), Vec2::new(150.0, 0.0));
+        let i = w.spawn_enemy(c.enemy_index("soldier_green").unwrap(), at);
+        w.damage_enemy(i, 1e9, false, Vec2::X, 0.0, 0);
+        let xp = c.enemies[c.enemy_index("soldier_green").unwrap() as usize].xp;
+        assert_eq!(total(&w), before + xp, "valeur perdue");
+        assert!(w.pickups.pos.iter().any(|p| (*p - at).length() < 20.0), "le rubis du vaincu a disparu");
     }
 
     /// 1.4.1 : les fleches detruisent les tirs ennemis, mais plus ceux des boss.

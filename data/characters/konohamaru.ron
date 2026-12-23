@@ -11,7 +11,7 @@
     weapon: "bombs",
     weapon_sprite: "sword1",
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
-    stats: [(Luck, 0.35), (Growth, 0.2), (MaxHp, -15.0)],
+    stats: [(Luck, 0.26), (Growth, 0.2), (MaxHp, -15.0)],
     order: 35,
     group: "screen",
     unlock: Some(Shop(2000)),
