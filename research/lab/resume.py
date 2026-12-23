@@ -52,7 +52,7 @@ def arm(i, W, X):
     vals = [q[k] for q in (r, x) if q for k in ('foule_g', 'boss_g')]
     top = max(200, *vals) * 1.03
     body = ''.join(pairs(t, r[k], x.get(k), top, ' %', mark=100) for t, k in (('Boss', 'boss_g'), ('Foule', 'foule_g')))
-    cap = f"Trait noir : {'la fusion' if r['fusion'] else 'l’arme de base'} moyenne (100 %)."
+    cap = f"Trait vertical : {'la fusion' if r['fusion'] else 'l’arme de base'} moyenne (100 %)."
     group = [q['taken'] for q in W.values() if q['fusion'] == r['fusion']]
     less = 1 - r['taken'] / sorted(group)[len(group) // 2]
     return body, cap + (f' Elle protège : {less:.0%} de dégâts reçus en moins que les autres.' if less > 0.25 else '')
