@@ -146,7 +146,7 @@ impl Game {
             run_marks: Vec::new(),
             rush_end: None,
             daily_run: None,
-            world_rec: None,
+            world_rec: Default::default(),
             curtains_up: false,
             last_aura: None,
             curtains_at: None,
@@ -478,7 +478,7 @@ impl Game {
                     _ => "lost_woods",
                 };
                 let score = if map == stages::RUSH { crate::rush::score(1267.46) } else { 3_749_288 };
-                g.world_rec = Some(g.world_record(map, score, "Ravio".into(), m.ends_with("daily")));
+                g.world_rec.push_back(g.world_record(map, score, "Ravio".into(), m.ends_with("daily")));
                 g.after_talk = Some(State::Title { sel: 0 });
                 State::WorldRec { t: 0.0 }
             }

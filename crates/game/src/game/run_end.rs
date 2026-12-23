@@ -331,6 +331,8 @@ impl Game {
         // 1.4.2 : partie du defi du jour : a part, la meilleure de chaque jour (pas dans les meilleures du stage)
         if rec.daily.is_some() {
             let key = rec.replay.clone();
+            // 1.5.1 : « Nouveau record » aussi au defi du jour : mieux que ses parties de ce jour-la
+            let had = self.profile.daily_runs.iter().any(|r| r.day() == rec.day());
             let (kept, drop) = self.profile.add_daily(rec);
             if let (true, Some(t), Some(k)) = (kept, &replay_text, &key) {
                 if let Err(e) = storage::write(root, &replay::file(k), t) {
@@ -340,7 +342,7 @@ impl Game {
             if let Some(k) = drop {
                 storage::remove(root, &replay::file(&k));
             }
-            self.last_score = Some((score, false));
+            self.last_score = Some((score, had && kept));
         } else {
             let players = rec.team.len().max(1);
             let first = self.profile.score_list(&w.map_id, players).first().map(|r| r.score);

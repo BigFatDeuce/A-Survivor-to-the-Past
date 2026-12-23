@@ -701,13 +701,15 @@ async function submit(request, env) {
   const db = env.DB;
   if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
   const dup = await db
-    .prepare(`SELECT id FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score = ?3 AND kills = ?4 AND abs(time - ?5) < 0.01 AND players = ?6`)
+    .prepare(`SELECT id, key_hash FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score = ?3 AND kills = ?4 AND abs(time - ?5) < 0.01 AND players = ?6`)
     .bind(s.map, name, s.score, s.kills, s.time, players)
     .first();
-  if (dup) return refuse("duplicate", 409);
   // solo : cle du joueur (creee au premier envoi), pour renommer ses parties avec son profil
   const key = players === 1 ? s.key || hex(crypto.getRandomValues(new Uint8Array(16))) : "";
   const kh = key ? await sha(key) : "";
+  // 1.5.1 : la meme partie renvoyee par son joueur (reponse perdue) ou par le reste de l'equipe (coop : chaque jeu
+  // l'envoie) : meme reponse qu'au premier envoi, rien n'est ecrit ; avant, un refus, et pas de scene du record
+  if (dup && players === 1 && dup.key_hash !== kh) return refuse("duplicate", 409);
   if (kh && !(await ownName(db, name, kh))) return refuse("name_taken", 409);
   // Partie qui ne resterait pas (le pseudo a deja KEEP_PER_NAME parties au moins aussi bonnes) :
   // rien n'est ecrit. Avant, elle etait inseree puis effacee aussitot, donc jamais comptee par la
@@ -720,7 +722,7 @@ async function submit(request, env) {
     .first();
   const writes = players === 1 && s.title > 0 ? [saveTitle(db, name, s.title)] : [];
   const rid = rep ? hex(crypto.getRandomValues(new Uint8Array(8))) : null;
-  if ((kept?.n || 0) < KEEP_PER_NAME) writes.push(
+  if (!dup && (kept?.n || 0) < KEEP_PER_NAME) writes.push(
     ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, await pack(rep), now)] : []),
     db
       .prepare(
@@ -730,12 +732,19 @@ async function submit(request, env) {
       .bind(s.map, s.version, name, s.score, s.time, s.kills, s.level, s.bosses, s.won ? 1 : 0, s.character, s.difficulty, s.mult, ip, now, s.title || 0, players, kh,
         s.seals === undefined ? null : s.seals.join(","), buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s)),
   );
-  // 1.5.0 : record du monde ? (`record` : le jeu joue alors sa scene) La partie elle-meme attend sa verification
-  const top = await db
-    .prepare(`SELECT score FROM scores WHERE map = ?1 AND players = ?2 AND COALESCE(verified, 1) = 1 ORDER BY score DESC LIMIT 1`)
-    .bind(s.map, players)
+  // 1.5.0 : record du monde ? (`record` : le jeu joue alors sa scene) La partie elle-meme attend sa verification.
+  // Elle doit battre les parties verifiees et (1.5.1) celles du joueur encore en attente ; celles des autres en attente
+  // ne comptent que si le classement n'a rien de verifie (un faux score ne prive personne de sa scene), et a egalite
+  // jamais (coop : la meme partie envoyee par deux jeux au meme instant)
+  const beaten = await db
+    .prepare(
+      `SELECT 1 FROM scores x WHERE x.map = ?1 AND x.players = ?2 AND x.score >= ?3 AND x.id != ?5
+         AND (COALESCE(x.verified, 1) = 1 OR (x.score > ?3 AND ((?4 != '' AND x.key_hash = ?4)
+           OR NOT EXISTS (SELECT 1 FROM scores o WHERE o.map = ?1 AND o.players = ?2 AND o.id != ?5 AND COALESCE(o.verified, 1) = 1)))) LIMIT 1`
+    )
+    .bind(s.map, players, s.score, kh, dup?.id ?? -1)
     .first();
-  const record = !top || s.score > top.score;
+  const record = !beaten;
   if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
   const best = await db

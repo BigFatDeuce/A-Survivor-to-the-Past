@@ -1060,3 +1060,64 @@ test("1.4.5 : defi du jour : le score verifie reste montre tant que le nouveau a
   assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM daily_wait`).get().n, 0);
   assert.deepEqual([await claim(), await claim()], [1, 0]);
 });
+
+// 1.5.1 : la scene du record du monde (champ `record` de la reponse), pendant que les parties attendent leur verification
+test("1.5.1 : record annonce a l'envoi : parties en attente, envoi repete, coop", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.2.3", STAGES: "hyrule_field", VERIFY_KEY: "k" };
+  const keys = {};
+  let ip = 0;
+  const send = async (name, kills, o = {}) => {
+    const s = { ...base, version: "1.2.3", name, kw: 1, bk: kills, bt: 540.2, fast: 92, falls: 0, key: keys[name], kills, ...o };
+    s.score = expectedScore(s);
+    const r = await worker.fetch(new Request("http://x/api/scores", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": `ip${ip++}` }, body: JSON.stringify(s) }), env);
+    const j = await r.json();
+    if (j.key) keys[name] = j.key;
+    return { status: r.status, ...j };
+  };
+  // classement vide : le premier envoi est un record ; en attente, il compte deja pour les suivants
+  assert.equal((await send("Aaa", 2000)).record, true);
+  assert.equal((await send("Bbb", 1900)).record, false, "moins bon que la partie en attente");
+  await verifyAll(env);
+  assert.equal((await send("Bbb", 2100)).record, true, "record battu, avant toute verification");
+  assert.equal((await send("Bbb", 2050)).record, false, "moins bon que sa propre partie en attente");
+  // un score en attente d'un autre joueur (peut-etre faux) n'empeche pas la scene : seules les parties verifiees comptent
+  assert.equal((await send("Ccc", 2060)).record, true);
+  // reponse perdue, partie renvoyee : meme reponse, sans deuxieme ligne
+  const again = await send("Bbb", 2100);
+  assert.deepEqual([again.status, again.ok, again.record], [200, true, true]);
+  assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM scores WHERE name = 'Bbb' AND score = (SELECT MAX(score) FROM scores)`).get().n, 1);
+  // la partie d'un autre, recopiee sous son nom : refusee
+  assert.equal((await send("Bbb", 2100, { key: "f".repeat(32) })).status, 409);
+  // coop : chaque jeu envoie la meme partie, chacun a sa scene
+  const team = { players: 2, team: ["Ana", "Bob"], character: "link,zelda", key: undefined };
+  const a = await send("Ana", 2000, team), b = await send("Ana", 2000, team);
+  assert.deepEqual([a.record, a.rank, b.record, b.rank], [true, 1, true, 1], JSON.stringify([a, b]));
+  await verifyAll(env);
+  const late = await send("Ana", 2000, team);
+  assert.deepEqual([late.record, late.rank], [true, 1], "deja verifiee quand le deuxieme joueur l'envoie");
+  assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM scores WHERE players = 2`).get().n, 1);
+});
+
+test("1.5.1 : record du defi du jour annonce meme si les autres parties attendent leur verification", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.4.5", STAGES: "hyrule_field", VERIFY_KEY: "k", DIFF_MULTS: "0.6,1,1.6,2.5", DIFF_HP: "0.7,1,1.4,2", SEAL_IDS: "", SEAL_BONUSES: "", SEAL_HP: "" };
+  const day = Math.floor(Date.now() / 1000 / 86400);
+  DB.raw.prepare(`INSERT INTO daily_days (day, map, character, seals, seed, difficulty) VALUES (?, 'hyrule_field', 'link', '', 42, 2)`).run(day);
+  const send = async (name, kills) => {
+    const key = (name.charCodeAt(0) % 16).toString(16).repeat(32);
+    const s = { ...base, version: "1.4.5", name, day, key, kills, difficulty: 2, mult: 1.6, kw: 1.4, won: false, bosses: 0, time: 200, level: 20, falls: 0, seals: [] };
+    s.replay = JSON.stringify({ format: 1, version: "1.4.5", map: s.map, character: "link", seed: 42, difficulty: 2, input_z: "", acts: [], kills });
+    s.score = expectedScore(s);
+    const r = await worker.fetch(new Request("http://x/api/daily", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": name }, body: JSON.stringify(s) }), env);
+    assert.equal(r.status, 200, await r.clone().text());
+    return (await r.json()).record;
+  };
+  assert.equal(await send("Ana", 300), false, "seul du jour : personne a battre");
+  assert.equal(await send("Bob", 400), true, "mieux que la partie en attente");
+  assert.equal(await send("Cid", 350), false, "moins bon que la partie en attente");
+  DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, verified) VALUES (?, 'z', 'Zed', 1, 200, 1, 0, 0, 1)`).run(day);
+  assert.equal(await send("Cid", 360), true, "une partie verifiee : elle seule compte");
+});

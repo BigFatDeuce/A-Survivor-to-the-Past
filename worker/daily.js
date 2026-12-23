@@ -317,8 +317,15 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
       .bind(s.day, kh)
       .first();
     const better = await rankOf(db, s.day, me).first();
-    // 1.5.0 : record du jour : mieux que toutes les parties des autres joueurs (il en faut au moins une)
-    const top = await db.prepare(`SELECT MAX(score) AS top FROM daily WHERE day = ?1 AND key_hash != ?2 AND COALESCE(verified, 1) = 1`).bind(s.day, kh).first();
+    // 1.5.0 : record du jour : mieux que toutes les parties des autres joueurs (il en faut au moins une) ; 1.5.1 : celles
+    // en attente comptent tant qu'aucune n'est verifiee
+    const top = await db
+      .prepare(
+        `SELECT COALESCE((SELECT MAX(score) FROM daily WHERE day = ?1 AND key_hash != ?2 AND COALESCE(verified, 1) = 1),
+           (SELECT MAX(score) FROM daily_wait WHERE day = ?1 AND key_hash != ?2)) AS top`
+      )
+      .bind(s.day, kh)
+      .first();
     const record = top?.top != null && s.score > top.top && !known && s.score >= me.score;
     await caches.default.delete(boardKey(s.day));
     return json({ ok: true, rank: (better?.n || 0) + 1, best: me.score, record, key: s.key ? undefined : key });

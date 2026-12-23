@@ -288,8 +288,10 @@ impl Game {
                 for (s, g, r) in crate::worldrec::sounds(t, t + dt) {
                     self.sfx_p(ctx, s, g, r);
                 }
-                if t > crate::worldrec::READY && (nav.confirm || nav.click || nav.back) {
-                    self.world_rec = None;
+                // robot d'essai (--demo) : la scene se ferme seule
+                if t > crate::worldrec::READY && (nav.confirm || nav.click || nav.back || (self.opts.demo && t > 6.0)) {
+                    // un autre record attend (defi du jour et stage battus par la meme partie) : sa scene suit
+                    self.world_rec.pop_front();
                     self.sfx(ctx, "confirm");
                     ctx.audio.duck_music(1.0, 0.6);
                     self.after_talk.take().unwrap_or(State::Title { sel: 0 })
@@ -363,7 +365,7 @@ impl Game {
             self.after_talk = Some(end);
         }
         // 1.5.0 : la partie envoyee est un record du monde : sa scene, puis l'ecran revient (le chrono du Boss Rush d'abord)
-        if self.world_rec.is_some() && self.watch.is_none() && self.daily_party.is_none() && self.build_view.is_none() {
+        if !self.world_rec.is_empty() && self.watch.is_none() && self.daily_party.is_none() && self.build_view.is_none() {
             let wait = if self.rush_end.is_some() { crate::rush::LOCK + 0.8 } else { 0.8 };
             let quiet = match self.state {
                 State::Victory { t, .. } => t > wait,
@@ -372,6 +374,7 @@ impl Game {
                 _ => false,
             };
             if quiet {
+                log::info!("record du monde : {:?}", self.world_rec[0]);
                 ctx.audio.duck_music(0.25, 0.3);
                 self.after_talk = Some(std::mem::replace(&mut self.state, State::WorldRec { t: 0.0 }));
             }

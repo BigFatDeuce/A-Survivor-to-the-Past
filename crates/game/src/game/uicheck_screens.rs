@@ -524,7 +524,7 @@ impl Game {
                     self.world_rec = name.strip_prefix("record_monde_").map(|map| {
                         let score = if map == stages::RUSH { time(1267.46) } else { 3_749_288 };
                         self.world_record(map, score, shop::titled_name(4, "WWWWWWWWWWWW"), false)
-                    });
+                    }).into_iter().collect();
                     // personnage encore verrouille : texte d'indice et avancement
                     let kills = self.profile.totals.kills;
                     if name == "persos_verrouille" {

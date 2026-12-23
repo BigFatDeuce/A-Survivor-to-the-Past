@@ -144,7 +144,7 @@ impl Game {
             let msg = match r {
                 Ok(rep) => {
                     if let (Some((map, score)), true) = (self.daily_run.take(), rep.record) {
-                        self.world_rec = Some(self.world_record(&map, score, self.profile.shown_name(), true));
+                        self.world_rec.push_back(self.world_record(&map, score, self.profile.shown_name(), true));
                     }
                     if let (Some(k), true) = (rep.key, self.profile.player_key.is_empty()) {
                         self.adopt_key(&ctx.root, k);
@@ -257,7 +257,7 @@ impl Game {
             NetStatus::Done(rep) => {
                 if let (Some((map, r)), true) = (&self.publishing, rep.record) {
                     let who = if r.team.is_empty() { self.profile.shown_name() } else { r.team.join(", ") };
-                    self.world_rec = Some(self.world_record(map, r.score, who, false));
+                    self.world_rec.push_back(self.world_record(map, r.score, who, false));
                 }
                 if let (Some(k), true) = (rep.key.clone(), self.profile.player_key.is_empty()) {
                     self.adopt_key(&ctx.root, k);

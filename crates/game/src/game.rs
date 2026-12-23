@@ -526,7 +526,7 @@ pub struct Game {
     rush_end: Option<crate::rush::End>,
     /// Partie du defi du jour qui vient d'etre envoyee (stage, points), et le record du monde a feter.
     daily_run: Option<(String, u64)>,
-    world_rec: Option<crate::worldrec::Rec>,
+    world_rec: std::collections::VecDeque<crate::worldrec::Rec>,
     /// La Pyramide vient d'etre gagnee une premiere fois : les deux rideaux se levent.
     curtains_up: bool,
     /// 1.5.0 : aura gagnee avec cette victoire.

@@ -502,7 +502,7 @@ impl Game {
             offering::draw(list, ctx, &self.lang, &self.vis.white, &name, &title, tier, t, before, price);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
-        if let (State::WorldRec { t }, Some(r)) = (&self.state, &self.world_rec) {
+        if let (State::WorldRec { t }, Some(r)) = (&self.state, self.world_rec.front()) {
             let hero = self.content.characters.get(&self.opts.character).and_then(|d| ctx.atlas.find(&d.sprite, "walk_down"));
             crate::worldrec::draw(list, ctx, &self.lang, r, hero, *t);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
