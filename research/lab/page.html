@@ -199,15 +199,16 @@ function showJob(){
    ${live?'<button class="btn stop push" data-do="stop">Arrêter</button>':`<span class="push links">${j.state==='fini'?'<button class="btn go" data-do="result">Voir le résultat</button>':''}<button class="btn" data-do="hide">Fermer</button></span>`}</div>
    ${live?`<div class="steps">${j.steps.map(s=>`<div style="flex-grow:${Math.max(.6,Math.sqrt(s.est/20))}"><i><b></b></i><span>${esc(s.label)}</span></div>`).join('')}</div>`:''}${j.error?`<pre>${esc(j.error)}</pre>`:''}</div>`}
  if(live)$$('.steps div',box).forEach((d,k)=>{d.className=k<j.n?'done':k===j.n?'on':'';$('b',d).style.width=k<j.n?'100%':k===j.n?Math.min(96,100*j.now/j.steps[k].est)+'%':'0'});
- $('#left',box).textContent=live?`${time(j.total)} écoulées, reste environ ${time(left||5)}`:`en ${time(j.stopped??=j.total)}`}
-let hidden='';
+ $('#left',box).textContent=live?`depuis ${time(j.total)}, reste environ ${time(left||5)}`:`en ${time(j.stopped??=j.total)}`}
+let hidden='',timer;
+const busy=()=>$$('[data-need]').forEach(b=>b.disabled=job.state==='cours'||b.dataset.need==='no');
 async function poll(){
  try{const was=job.state,j=await api('state');if(j.id!==hidden){j.stopped=j.id===job.id?job.stopped:undefined;job=j;showJob();
   if(was==='cours'&&j.state!=='cours'){if(j.result?.attempt)last=j.result.attempt;await refresh();if($('#sheet').open)sheet($('#sheet').dataset.id)}}
-  $$('[data-need]').forEach(b=>b.disabled=job.state==='cours'||b.dataset.need==='no');$('#lost')?.remove()}
+  busy();$('#lost')?.remove()}
  catch(e){if(e.message!=='clé'&&!$('#lost'))$('#job').insertAdjacentHTML('beforebegin','<div class="panel" id="lost">Le labo ne répond plus. La page reprendra dès qu’il sera rouvert.</div>')}
- setTimeout(poll,job.state==='cours'?1000:4000)}
-async function launch(path,body){try{hidden='';job=await api(path,body);showJob();$('#sheet').close();scrollTo({top:0,behavior:'smooth'})}catch(e){alert(e.message)}}
+ clearTimeout(timer);timer=setTimeout(poll,job.state==='cours'?1000:4000)}
+async function launch(path,body){try{hidden='';job=await api(path,body);showJob();busy();clearTimeout(timer);timer=setTimeout(poll,1000);$('#sheet').close();scrollTo({top:0,behavior:'smooth'})}catch(e){alert(e.message)}}
 
 /* ---- tests ---- */
 const share=()=>pick.weapons.size?S.weapons.filter(w=>[...pick.weapons].some(p=>w.id.includes(p))).length/S.weapons.length:1;
@@ -275,7 +276,7 @@ function sheet(id){
  d.innerHTML=`<div class="sheet"><div class="top">${icon(w.icon)}<div><h2>${esc(w.name)}</h2><p class="soft">${w.fusion?'Fusion. ':''}${esc(w.desc)}</p></div><button class="x" data-do="close" aria-label="Fermer">✕</button></div>
  ${last?.weapon===id?`<section><h3>Résultat de ton essai : ${knobs(last.knobs)}</h3>${pairs(last.before,last.after)}<p class="soft small" style="margin-top:8px">Boss ${change(last.before.boss,last.after.boss)}, foule ${change(last.before.foule,last.after.foule)}. Le jeu n’a pas changé.</p></section>`:''}
  <section><h3>Force <span class="soft small">trait : ${w.fusion?'la fusion moyenne':'l’arme moyenne'} (100 %)</span></h3>${r?pairs(r)+`<p class="soft small" style="margin-top:8px">Mesuré le ${day(r.when)}. Marge : boss ±${fr(2*r.boss_e)}, foule ±${fr(2*r.foule_e)}.</p>`:'<p class="soft">Pas encore mesurée.</p>'}</section>
- ${n?`<section><h3>Zone touchée en 4 secondes</h3><div class="${n.length===2?'two':''}"><div class="cap">${names.map(x=>`<span>${x}</span>`).join('')}</div><img class="film" src="/film/${id}" alt=""><div class="cap">${n.map(x=>`<span><b>${x}</b> touchés</span>`).join('')}</div></div></section>`:''}
+ ${n?`<section><h3>Zone touchée en 4 secondes</h3><div class="${n.length===2?'two':''}"><div class="cap">${names.map(x=>`<span>${x}</span>`).join('')}</div><img class="film" src="/film/${id}" alt=""><div class="cap">${n.map(x=>`<span><b>${x}</b> touché${x>1?'s':''}</span>`).join('')}</div></div></section>`:''}
  <section><h3>Essayer un réglage <span class="soft small">sur une copie, sans toucher au jeu</span></h3><div class="sliders">${Object.entries(KNOB).map(([k,[t,lo,hi]])=>`<label><span>${t}</span><b class="num" id="v_${k}">×1</b><input type="range" id="k_${k}" min="${lo}" max="${hi}" step="0.05" value="1"></label>`).join('')}</div>
  <p style="margin-top:14px" class="links"><button class="btn go" data-do="try" data-need="no" disabled>Essayer</button><button class="btn" data-do="again" data-need="" ${job.state==='cours'?'disabled':''}>Mesurer de nouveau</button></p></section>
  ${tries.length?`<section><h3>Essais déjà faits</h3><div class="scroll"><table><tr><th>Réglage</th><th class="r">Boss</th><th class="r">Foule</th></tr>${tries.slice(0,8).map(t=>`<tr><td>${knobs(t.knobs)}</td><td class="r num">${change(t.before.boss,t.after.boss)}</td><td class="r num">${change(t.before.foule,t.after.foule)}</td></tr>`).join('')}</table></div></section>`:''}
