@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCENES = ['cible_30', 'cible_90', 'cible_160', 'anneau', 'debut', 'milieu', 'fin', 'boss_milieu', 'boss_fin']
 # rythme voulu pour un personnage sans Chance : un objet special toutes les 90 a 120 s
 WANT = (90, 120)
+# ecart sans importance autour de ce rythme
+NEAR = 1.2
 WORD = {'bug': 'à corriger', 'alerte': 'à vérifier', 'fort': 'trop fort', 'faible': 'trop faible', 'info': 'à savoir'}
 ORDER = {k: i for i, k in enumerate(WORD)}
 PLAYER = {('debutant', 'en route'): 'débutant en cours d\'aventure', ('moyen', 'en route'): 'joueur moyen en cours d\'aventure', ('moyen', 'complet'): 'joueur moyen qui a tout acheté', ('expert', 'heros'): 'expert, tout acheté, difficulté Héros'}
@@ -107,14 +109,15 @@ def weapon_findings(W, res):
     for r in W.values():
         lo, hi = r['rang'] - 2 * r['err'], r['rang'] + 2 * r['err']
         group = 'fusions' if r['fusion'] else 'armes de base'
+        fig = {'sec': 'arms', 'id': r['id']}
         what = f"foule {r['foule_g']:.0f} %, boss {r['boss_g']:.0f} % de la médiane des {group}"
         if lo > 135 and r['id'] != 'master_sword':
-            f.append(('fort', 'Armes', f"{r['name']} au-dessus du lot", what + hint('dégâts', 125 / r['rang'], 'environ 125 %')))
+            f.append(('fort', 'Armes', f"{r['name']} au-dessus du lot", what + hint('dégâts', 125 / r['rang'], 'environ 125 %'), fig))
         elif hi < 72:
-            f.append(('faible', 'Armes', f"{r['name']} en dessous du lot", what + hint('dégâts', 80 / r['rang'], 'environ 80 %')))
+            f.append(('faible', 'Armes', f"{r['name']} en dessous du lot", what + hint('dégâts', 80 / r['rang'], 'environ 80 %'), fig))
         for k, other, where in (('boss_g', 'foule_g', 'au boss'), ('foule_g', 'boss_g', 'dans la foule')):
             if r[k] > 220 and r['id'] != 'master_sword':
-                f.append(('fort', 'Armes', f"{r['name']} : très au-dessus {where}", f"{r[k]:.0f} % de la médiane des {group}, contre {r[other]:.0f} % {'dans la foule' if k == 'boss_g' else 'au boss'}" + (hint('réglage `boss` de l\'arme', 180 / r[k], 'environ 180 %') if k == 'boss_g' else hint('dégâts', 180 / r[k], 'environ 180 %'))))
+                f.append(('fort', 'Armes', f"{r['name']} : très au-dessus {where}", f"{r[k]:.0f} % de la médiane des {group}, contre {r[other]:.0f} % {'dans la foule' if k == 'boss_g' else 'au boss'}" + (hint('réglage `boss` de l\'arme', 180 / r[k], 'environ 180 %') if k == 'boss_g' else hint('dégâts', 180 / r[k], 'environ 180 %')), fig))
         for src in r['from']:
             if src in W:
                 g, x, y = gain(r, W[src])
@@ -221,8 +224,8 @@ def stage_findings(rows):
                 v = x[k]
                 if v.v and v.m < 6:
                     f.append(('faible', 'Boss', f"{name('enemy', x[b])} tombe en {v.m:.0f} s", f"{r['name']}, {PLAYER[who]}"))
-                elif v.v and v.m > max(90 if who[1] == 'heros' else 60, 1.4 * median([y[k].m for _, y in seq if y[k].v])):
-                    f.append(('fort', 'Boss', f"{name('enemy', x[b])} tient {v.m:.0f} s", f"{r['name']}, {PLAYER[who]}" + hint('vie du boss', 60 / v.m, 'environ 60 s')))
+                elif v.v and v.m - 2 * v.se > max(90 if who[1] == 'heros' else 60, 1.4 * median([y[k].m for _, y in seq if y[k].v])):
+                    f.append(('fort', 'Boss', f"{name('enemy', x[b])} tient {v.m:.0f} s", f"{r['name']}, {PLAYER[who]}" + hint('vie du boss', 60 / v.m, 'environ 60 s'), {'sec': 'games', 'id': r['map'], 'who': who, 'last': k == 'final'}))
     return f
 
 
@@ -276,10 +279,10 @@ def loot_findings(rows):
         # part du decor a changer pour tomber au milieu de la fourchette, les autres sources restant les memes
         goal = 60 / st.mean(WANT) * (x['decor'].m + x['other'].m) / n
         what += hint('objets spéciaux du décor de ce stage', max(0, goal - x['other'].m) / x['decor'].m, f'un toutes les {st.mean(WANT):.0f} s')
-        if every(max(n - se, 0.01)) < WANT[0]:
-            f.append(('fort', 'Butin', f"{r['name']} : beaucoup d'objets", what))
-        elif every(n + se) > WANT[1]:
-            f.append(('faible', 'Butin', f"{r['name']} : peu d'objets", what))
+        if every(max(n - se, 0.01)) < WANT[0] / NEAR:
+            f.append(('fort', 'Butin', f"{r['name']} : beaucoup d'objets", what, {'sec': 'loot', 'id': r['map']}))
+        elif every(n + se) > WANT[1] * NEAR:
+            f.append(('faible', 'Butin', f"{r['name']} : peu d'objets", what, {'sec': 'loot', 'id': r['map']}))
     return f
 
 
@@ -352,8 +355,9 @@ def data_findings(L):
 
 
 def findings(res):
+    """Verdicts : (sorte, domaine, titre, detail, ce que montre la fiche du resume ou None)."""
     f = weapon_findings(weapons(res), res) + item_findings(items(res)) + stage_findings(stage_rows(res)) + loot_findings(loot(res)) + bug_findings(res)
-    return sorted(f, key=lambda x: ORDER[x[0]])
+    return sorted(((*x, None)[:5] for x in f), key=lambda x: ORDER[x[0]])
 
 
 # ---------------------------------------------------------------- comparaison

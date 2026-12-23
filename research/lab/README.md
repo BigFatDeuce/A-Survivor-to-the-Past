@@ -10,10 +10,15 @@ python research/tools/lab.py armes --seul bow,silver_bow
 python research/tools/lab.py butin stages     seulement ces parties
 python research/tools/lab.py comparer HEAD~3 armes butin      les données d'un commit contre celles du dossier
 python research/tools/lab.py comparer avant.json apres.json   deux résultats déjà rangés
+python research/tools/lab.py essayer essai.json               des réglages sur une copie des données, avant / après
 python research/tools/lab.py intensif         en plus : les tests d'abus et les parties au hasard (avant une version)
 ```
 
-Les résultats (`.json`) et les rapports (`.html`, à ouvrir dans un navigateur) vont dans `notes/lab/`.
+Les résultats (`.json`) et les rapports (`.html`, à ouvrir dans un navigateur) vont dans `notes/lab/`. Commencer par
+`…_resume.html` : l'essentiel en une minute, une fiche par problème. Le rapport complet donne tous les chiffres.
+
+Un essai est une liste de réglages : `quoi` (l'arme ou le stage de la fiche), `section`, `fichier`, `dans` (texte après
+lequel chercher), `avant`, `apres`, et si on veut `reglage` et `avis`, repris dans la fiche. Le jeu lui-même ne change pas.
 
 | Partie | Ce qu'elle mesure |
 |---|---|
@@ -43,4 +48,4 @@ droit, en rond, tremblant, collé aux ennemis, casseur, dash sans arrêt, ascèt
 
 ## Modifier
 
-Mesures : `crates/game/src/lab/` (Rust). Calculs et seuils : `analyse.py`. Page : `report.py`.
+Mesures : `crates/game/src/lab/` (Rust). Calculs et seuils : `analyse.py`. Pages : `resume.py` (court), `report.py` (complet).

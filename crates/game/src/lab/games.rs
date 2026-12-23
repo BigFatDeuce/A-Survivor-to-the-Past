@@ -123,9 +123,11 @@ pub fn stages(lab: &Lab) -> Value {
 /// Butin : le meme joueur sur chaque stage, a trois niveaux de Chance, plus un joueur qui ne vise que les buissons :
 /// separe ce qui vient du stage, du joueur et de la Chance.
 pub fn loot(lab: &Lab) -> Value {
-    let mut list = vec![];
-    for map in stage_list(lab) {
-        for kind in [Kind::Expert, Kind::Breaker] {
+    // le decor casse varie beaucoup d'une partie a l'autre : plus de parties pour le joueur dont on tire le verdict
+    let mut out = vec![];
+    for (kind, seeds) in [(Kind::Expert, lab.seeds.1), (Kind::Breaker, lab.seeds.0)] {
+        let mut list = vec![];
+        for map in stage_list(lab) {
             for luck in [0.0f32, 1.0] {
                 let (mut mods, locked) = lab.progress(1.0, 1);
                 mods.revives = u32::MAX;
@@ -136,8 +138,11 @@ pub fn loot(lab: &Lab) -> Value {
                 list.push((tag, Play { minutes: full_time(lab, &map), map: map.clone(), character: "link".into(), seed: 0, kind, mods, locked }));
             }
         }
+        if let Value::Array(a) = groups(lab, list, seeds) {
+            out.extend(a);
+        }
     }
-    groups(lab, list, lab.seeds.0)
+    Value::Array(out)
 }
 
 /// Objets passifs et caracteristiques : apport de chacun, seul, a une panoplie moyenne (quatre armes de types

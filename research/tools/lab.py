@@ -8,14 +8,16 @@ rapport HTML. Tout tourne sans fenetre, sans profil et sans serveur.
     python research/tools/lab.py butin | stages | niveaux | objets | anomalies | personnages | habitudes
     python research/tools/lab.py comparer HEAD~3 [armes butin ...]   donnees (data/) d'un commit, contre celles du dossier
     python research/tools/lab.py comparer avant.json apres.json      deux resultats deja ranges
+    python research/tools/lab.py essayer essai.json [avant.json]     des reglages essayes sur une copie des donnees : le jeu ne change pas
     python research/tools/lab.py rapport resultat.json
 
 Options : --seul noms, --graines 3,8 (au moins, au plus), --precision 0.05, --parties 200 (chasse aux anomalies).
-Resultats et rapports : notes/lab/ (jamais publie). Mode d'emploi et lecture des chiffres : research/lab/README.md."""
+Resultats et rapports : notes/lab/ (jamais publie) ; `_resume.html` : l'essentiel en une minute. Mode d'emploi et lecture des chiffres : research/lab/README.md."""
 import argparse
 import datetime
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -91,7 +93,24 @@ def data_of(ref, tmp):
     return tmp
 
 
+def attempt(exe, spec, opt):
+    """Rejoue les sections touchees par les reglages, chacune sur sa copie de data/. Un reglage : `section`, `fichier`, `dans`
+    (texte apres lequel chercher), `avant`, `apres`."""
+    res = {}
+    for sec in dict.fromkeys(x['section'] for x in spec if 'section' in x):
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(ROOT / 'data', Path(tmp) / 'data')
+            for x in (x for x in spec if x.get('section') == sec):
+                p = Path(tmp) / x['fichier']
+                text = p.read_text(encoding='utf8')
+                i = text.index(x['avant'], text.index(x['dans']))
+                p.write_text(text[:i] + x['apres'] + text[i + len(x['avant']):], encoding='utf8')
+            res |= run(exe, [sec], opt, tmp)
+    return res
+
+
 def main():
+    import resume  # research/lab/resume.py
     from report import write  # research/lab/report.py
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('quoi', nargs='*')
@@ -106,7 +125,15 @@ def main():
     opt.parties = opt.parties or (36 if quick else 144)
     now = datetime.datetime.now().strftime('%Y-%m-%d_%Hh%M')
     if what[0] == 'rapport':
-        return print(write(json.loads(Path(what[1]).read_text(encoding='utf8')), None, Path(what[1]).with_suffix('.html')))
+        p = Path(what[1])
+        res = json.loads(p.read_text(encoding='utf8'))
+        return print(write(res, None, p.with_suffix('.html')), resume.write(res, p.with_name(f'{p.stem}_resume.html')), sep='\n')
+    if what[0] == 'essayer':
+        spec = json.loads(Path(what[1]).read_text(encoding='utf8'))
+        old = Path(what[2]) if len(what) > 2 else max(OUT.glob('*_complet.json'))
+        new = attempt(build(), spec, opt)
+        save(new, f'{now}_essai')
+        return print(resume.write(json.loads(old.read_text(encoding='utf8')), OUT / f'{now}_essai_resume.html', new, {x['quoi']: x for x in spec}))
     if what[0] == 'comparer':
         refs = [w for w in what[1:] if w not in SECTIONS]
         sections = [w for w in what[1:] if w in SECTIONS] or ['armes', 'objets', 'stages', 'butin']
@@ -130,6 +157,7 @@ def main():
     res = stamp(run(exe, sections, opt), opt)
     p = save(res, f'{now}_{"rapide" if quick else "-".join(sections) if len(sections) < 3 else "complet"}')
     print(write(res, None, p.with_suffix('.html')))
+    print(resume.write(res, p.with_name(f'{p.stem}_resume.html')))
     if what[0] == 'intensif' and (bad := heavy(exe)):
         sys.exit(f'tests lourds en echec : {", ".join(bad)}')
 

@@ -107,7 +107,7 @@ def spacing(rows):
 def listing(F):
     if not F:
         return '<div class=card><span class="tag ok">rien à signaler</span></div>'
-    return '<div class=card><table class=verdicts><tbody>' + ''.join(f'<tr><td><span class="tag {k}">{WORD[k]}</span></td><td class=l>{esc(a)}</td><td class="l w"><b>{esc(t)}</b></td><td class="l w soft">{esc(d)}</td></tr>' for k, a, t, d in F) + '</tbody></table></div>'
+    return '<div class=card><table class=verdicts><tbody>' + ''.join(f'<tr><td><span class="tag {k}">{WORD[k]}</span></td><td class=l>{esc(a)}</td><td class="l w"><b>{esc(t)}</b></td><td class="l w soft">{esc(d)}</td></tr>' for k, a, t, d, _ in F) + '</tbody></table></div>'
 
 
 def armes(W):
@@ -214,7 +214,7 @@ def write(res, old, path):
     parts = [p for p in parts if p[2]]
     H.append('<nav><a href="#verdicts">Verdicts</a>' + ('<a href="#avant">Avant / après</a>' if old else '') + ''.join(f'<a href="#{k}">{t}</a>' for k, t, *_ in parts) + '</nav>')
     H.append('<h2 id=verdicts>Verdicts</h2><div class=kpi>' + ''.join(f'<div><span class="tag {k}">{WORD[k]}</span><b>{sum(x[0] == k for x in F)}</b></div>' for k in ORDER) + '</div>' + listing(F))
-    lines = [f'{WORD[k]:12} {a:10} {t}' + (f' — {d}' if d else '') for k, a, t, d in F]
+    lines = [f'{WORD[k]:12} {a:10} {t}' + (f' — {d}' if d else '') for k, a, t, d, _ in F]
     if old:
         C = compare(res, old)
         H.append(f'<h2 id=avant>Avant / après</h2><p>Avant : données {esc(old["meta"]["donnees"])}. Seuls les écarts plus grands que le hasard des parties sont montrés (5 % au moins).</p>')
