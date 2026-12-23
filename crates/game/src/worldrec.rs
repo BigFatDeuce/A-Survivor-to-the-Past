@@ -175,8 +175,10 @@ pub fn wave_text(list: &mut DrawList, font: &assetkit::meta::Font, s: &str, pos:
         list.text_ex(font, s, pos.round(), scale, WHITE, Align::Center, None);
         return;
     }
-    let mut x = pos.x - font.measure(s) as f32 * scale * 0.5;
+    let mut x = (pos.x - font.measure(s) as f32 * scale * 0.5).round();
     for (k, ch) in s.chars().enumerate() {
+        // meme avance que `text_ex` : sans l'espacement (negatif), le titre s'elargit et part a droite
+        x += if k > 0 { font.spacing as f32 * scale } else { 0.0 };
         let c = ch.to_string();
         let hop = ((t * 6.0 - k as f32 * 0.5).sin() * 1.5 * scale).max(0.0);
         list.text_ex(font, &c, Vec2::new(x, pos.y - hop).round(), scale, with_alpha(color(k as f32), alpha), Align::Left, Some([0.0, 0.0, 0.0, 0.8 * alpha]));
@@ -276,5 +278,35 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, r: &Rec, hero: Option<A
         list.set(Space::Ui, Blend::Add);
         list.rect(white, Vec2::ZERO, view, [1.0, 0.95, 0.75, 0.8 * (1.0 - hit / 0.4)]);
         list.set(Space::Ui, Blend::Alpha);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use assetkit::meta::{Font, Glyph};
+
+    /// Les lettres qui ondulent sont aux memes places que celles d'un titre ordinaire centre : meme largeur, meme milieu.
+    #[test]
+    fn wave_text_is_centred() {
+        let mut font = Font { line_height: 14, space: 5, spacing: -1, ..Default::default() };
+        for (c, w) in [('R', 7), ('e', 6), ('i', 3), ('!', 4)] {
+            font.glyphs.insert(c, Glyph { x: w, w, h: 10, ..Default::default() });
+        }
+        for (s, scale) in [("Rei eR!", 3.0), ("Re", 2.0), ("iiiiiiiiiiiiiiiiiiii !", 1.0)] {
+            let xs = |draw: &dyn Fn(&mut DrawList)| {
+                let mut l = DrawList::default();
+                l.set(Space::Ui, Blend::Alpha);
+                draw(&mut l);
+                l.instances.iter().map(|i| i.pos[0]).collect::<Vec<_>>()
+            };
+            let at = Vec2::new(320.0, 12.0);
+            // une ombre puis la lettre, a chaque fois : une instance sur deux
+            let wavy: Vec<f32> = xs(&|l| wave_text(l, &font, s, at, scale, 0.3, 1.0, |_| WHITE)).into_iter().skip(1).step_by(2).collect();
+            let plain = xs(&|l| {
+                l.text_ex(&font, s, at, scale, WHITE, Align::Center, None);
+            });
+            assert_eq!(wavy, plain, "{s}");
+        }
     }
 }

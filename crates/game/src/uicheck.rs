@@ -118,6 +118,13 @@ impl Report {
             if pos.x < -0.5 || pos.y < -0.5 || pos.x + size.x > view.x + 0.5 || pos.y + size.y > view.y + 0.5 {
                 add("hors ecran", short(t));
             }
+            // grand titre seul sur sa ligne, pose vers le milieu de l'ecran : il est au milieu, au pixel pres
+            let off = pos.x + size.x * 0.5 - view.x * 0.5;
+            let big = size.y >= font.line_height as f32 * 2.0;
+            let alone = || texts.iter().filter(|o| o.3 == tl && o.0.y < pos.y + size.y && pos.y < o.0.y + o.1.y).count() == 1;
+            if big && off.abs() > 1.0 && off.abs() < 60.0 && !t.starts_with('<') && alone() {
+                add("titre decentre", format!("{} ({off:+.1} px)", short(t)));
+            }
             // le plus petit cadre qui contient le debut du texte doit le contenir en entier
             let start = pos + Vec2::new(1.0, 2.0);
             let host = panels

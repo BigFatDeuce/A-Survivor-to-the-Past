@@ -317,11 +317,12 @@ impl Game {
                     let at = w.player.pos + Vec2::new(70.0, 20.0);
                     w.spawn_enemy(k, at);
                 }
-            } else if id == "arrows_drop" || id == "shield_drop" || id == "hammer_drop" {
+            } else if id == "arrows_drop" || id == "shield_drop" || id == "hammer_drop" || id == "star_drop" {
                 // essais : cet objet a ramasser juste a cote
                 let kind = match id.as_str() {
                     "arrows_drop" => PickupKind::Arrows,
                     "shield_drop" => PickupKind::Shield,
+                    "star_drop" => PickupKind::Star,
                     _ => PickupKind::Hammer,
                 };
                 w.pickups.spawn(kind, 0, w.player.pos + Vec2::new(0.0, -20.0), Vec2::ZERO, 0.0);
