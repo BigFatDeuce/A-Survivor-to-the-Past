@@ -15,6 +15,10 @@
 //! - `abuse_difficulty` : degats de chaque boss en Normal et en Heros ; signale ceux que la difficulte oublie.
 //! - `abuse_control` : part du temps ou un ennemi ordinaire et un boss sont immobilises, par arme.
 //! - `abuse_pairs` : chaque arme a cote de chaque autre ; signale celle qui perd des degats a cause de l'autre.
+//! - `abuse_boosts` : gain de chaque carte de champion, de la chance et des deux fleches, sur chaque arme.
+//! - `abuse_reach` : arme qui se declenche hors d'atteinte ; boomerang ou grappin qui ne revient pas.
+//! - `abuse_kits` : six fusions ensemble font la somme de ce qu'elles font seules.
+//! - `abuse_control_pairs` : deux armes qui figent ou etourdissent ne se genent pas.
 //! - `abuse_collisions` : joueur et ennemis pris dans le decor, ennemis traverses, boss hors d'atteinte.
 use engine::Vec2;
 use sim::defs::{Content, Stat, WeaponKind};
@@ -558,4 +562,307 @@ fn no_bonus_is_a_malus() {
     })
     .concat();
     assert!(bad.is_empty(), "bonus qui affaiblissent : {bad:?}");
+}
+
+/// 1.5.1 : ce que les autres mesures ne voyaient pas : ameliorations de champion, chance, deux fleches.
+#[test]
+#[ignore]
+fn abuse_boosts() {
+    use sim::upgrades::WeaponBoost;
+    let c = content();
+    let d = WeaponBoost::default;
+    let cards = [WeaponBoost { damage: 0.3, ..d() }, WeaponBoost { area: 0.2, ..d() }, WeaponBoost { cooldown: 0.08, ..d() }, WeaponBoost { amount: 1, ..d() }];
+    let ids: Vec<u16> = (0..c.weapons.len() as u16).collect();
+    // foule et cible seule ; `set` prepare le monde (carte, chance, fleches)
+    let run = |k: u16, set: &dyn Fn(&mut World)| -> (f64, f64) {
+        let one = |alone: bool| -> f64 {
+            (1..=4u64)
+                .map(|seed| {
+                    let mut w = ring(&c, seed, &[k], &[], u32::MAX);
+                    while alone && w.horde.len() > 1 {
+                        w.horde.remove(w.horde.len() - 1);
+                    }
+                    set(&mut w);
+                    let home = w.horde.pos.clone();
+                    let mut sum = 0.0;
+                    for _ in 0..1800 {
+                        for (i, &p) in home.iter().enumerate() {
+                            w.horde.pos[i] = if alone { Vec2::new(26.0, 0.0) } else { p };
+                            w.horde.knock[i] = Vec2::ZERO;
+                        }
+                        w.tick(&PlayerInput::default());
+                        sum += w.events.drain(..).map(|e| if let Event::EnemyHit { damage, .. } = e { damage as f64 / 120.0 } else { 0.0 }).sum::<f64>();
+                    }
+                    sum
+                })
+                .sum()
+        };
+        (one(false), one(true))
+    };
+    let rows = par(&ids, |&k| {
+        let base = run(k, &|_| {});
+        let mut out: Vec<(f64, f64)> = cards.iter().map(|&b| run(k, &|w| w.boost_weapon(0, b))).collect();
+        out.push(run(k, &|w| w.add_run_stats(&[(Stat::Luck, 0.5)])));
+        out.push(run(k, &|w| {
+            w.player.rapid = 1e6;
+            w.recompute_stats();
+        }));
+        out.into_iter().map(|(a, b)| (a / base.0.max(0.01), b / base.1.max(0.01))).collect::<Vec<_>>()
+    });
+    println!("gain foule / cible seule ; << : la carte proposee ne sert a rien ou affaiblit");
+    println!("{:18} {:>13} {:>13} {:>13} {:>13} {:>13} {:>13}", "arme", "degats +30", "zone +20", "recharge -8", "nombre +1", "chance +50", "2 fleches");
+    for (k, r) in ids.iter().zip(rows) {
+        let def = &c.weapons[*k as usize];
+        let cell = |i: usize| {
+            let offered = match i {
+                1 => def.share(Stat::Area) > 0.0,
+                3 => def.share(Stat::Amount) > 0.0 && def.kind != WeaponKind::Swing,
+                _ => true,
+            };
+            if !offered {
+                return format!("{:>13}", "-");
+            }
+            let bad = r[i].0.max(r[i].1) < 1.03 || r[i].0.min(r[i].1) < 0.95;
+            format!("{:5.2} /{:4.2}{}", r[i].0, r[i].1, if bad { "<<" } else { "  " })
+        };
+        println!("{:18} {}", c.weapon_ids[*k as usize], (0..6).map(cell).collect::<Vec<_>>().join(" "));
+    }
+}
+
+/// 1.5.1 : une arme qui se declenche doit pouvoir toucher ; un boomerang ou un grappin revient toujours vite.
+#[test]
+#[ignore]
+fn abuse_reach() {
+    let c = content();
+    let ids: Vec<u16> = (0..c.weapons.len() as u16).collect();
+    let rows = par(&ids, |&k| {
+        let mut out = Vec::new();
+        for r in (10..=240).step_by(10) {
+            let (mut shots, mut hits) = (0u32, 0u32);
+            for a in 0..8 {
+                let mut w = ring(&c, a + 1, &[k], &[], u32::MAX);
+                while w.horde.len() > 1 {
+                    w.horde.remove(w.horde.len() - 1);
+                }
+                let at = Vec2::from_angle(a as f32 * std::f32::consts::FRAC_PI_4 + 0.2) * r as f32;
+                // le joueur regarde sa cible (boomerang : lance devant)
+                w.player.facing = at.normalize();
+                for _ in 0..900 {
+                    w.horde.pos[0] = at;
+                    w.horde.knock[0] = Vec2::ZERO;
+                    w.tick(&PlayerInput::default());
+                    for e in w.events.drain(..) {
+                        match e {
+                            Event::Fire { .. } | Event::Swing { .. } => shots += 1,
+                            Event::EnemyHit { weapon, .. } if weapon == k => hits += 1,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            if shots > 0 && hits == 0 && !matches!(c.weapons[k as usize].kind, WeaponKind::Aura | WeaponKind::Orbit) {
+                out.push(r);
+            }
+        }
+        // plus long retour, pour toutes les vitesses qu'un profil peut atteindre
+        let mut slow = (0.0f32, 0.0f32);
+        if c.weapons[k as usize].kind == WeaponKind::Boomerang {
+            for s in 0..40 {
+                let sp = s as f32 * 0.05;
+                let mut w = ring(&c, 3, &[k], &[(Stat::Speed, sp)], u32::MAX);
+                for t in 0..3600 {
+                    let mv = if t / 600 % 2 == 0 { Vec2::ZERO } else { Vec2::from_angle(t as f32 * 0.02) };
+                    w.tick(&PlayerInput { move_dir: mv, ..Default::default() });
+                    w.events.clear();
+                    for p in w.projectiles.iter().filter(|p| p.returning) {
+                        if p.age > slow.0 {
+                            slow = (p.age, sp);
+                        }
+                    }
+                }
+            }
+        }
+        (out, slow)
+    });
+    for (k, (miss, slow)) in ids.iter().zip(rows) {
+        if !miss.is_empty() {
+            println!("{:18} se declenche sans jamais toucher a {miss:?} px", c.weapon_ids[*k as usize]);
+        }
+        if slow.0 > 0.0 {
+            println!("{:18} retour le plus long {:.2} s (vitesse +{:.0} %){}", c.weapon_ids[*k as usize], slow.0, slow.1 * 100.0, if slow.0 > 2.0 { "  <<" } else { "" });
+        }
+    }
+}
+
+/// 1.5.1 : equipements complets : six armes ensemble font-elles la somme de ce qu'elles font seules ?
+#[test]
+#[ignore]
+fn abuse_kits() {
+    let c = content();
+    let fused: Vec<u16> = (0..c.weapons.len() as u16).filter(|&k| c.weapons[k as usize].evolved).collect();
+    let shop = full_shop();
+    let alone = par(&fused, |&k| dps(&c, &[k], &shop)[0]);
+    let mut rng = sim::rng::Rng::new(77);
+    let kits: Vec<Vec<usize>> = (0..80)
+        .map(|_| {
+            let mut pool: Vec<usize> = (0..fused.len()).collect();
+            (0..6).map(|_| pool.swap_remove(rng.below(pool.len() as u32) as usize)).collect()
+        })
+        .collect();
+    let rows = par(&kits, |kit| dps(&c, &kit.iter().map(|&j| fused[j]).collect::<Vec<_>>(), &shop));
+    let mut lost: Vec<Vec<f64>> = vec![Vec::new(); fused.len()];
+    for (kit, r) in kits.iter().zip(&rows) {
+        for (&j, x) in kit.iter().zip(r) {
+            lost[j].push(x / alone[j]);
+        }
+    }
+    println!("part des degats de chaque fusion dans un equipement de six (1,00 : comme seule) : pire, moyenne");
+    for (j, v) in lost.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
+        let (lo, mean) = (v.iter().cloned().fold(f64::MAX, f64::min), v.iter().sum::<f64>() / v.len() as f64);
+        println!("{:18} {lo:4.2} {mean:4.2}{}", c.weapon_ids[fused[j] as usize], if lo < 0.9 { "  <<" } else { "" });
+    }
+}
+
+/// 1.5.1 : deux armes qui controlent ne doivent pas se gener : part du temps immobilise, ensemble et chacune seule.
+#[test]
+#[ignore]
+fn abuse_control_pairs() {
+    let c = content();
+    let boss = c.enemies.iter().position(|e| e.boss).expect("boss") as u16;
+    let ids: Vec<u16> = (0..c.weapons.len() as u16)
+        .filter(|&k| matches!(c.weapons[k as usize].status, Some(sim::defs::StatusDef::Stun { .. } | sim::defs::StatusDef::Freeze { .. })))
+        .collect();
+    let held = |kit: &[u16]| -> (f32, f32) {
+        let (mut mob, mut big) = (0u32, 0u32);
+        for seed in 1..=4 {
+            let mut w = ring(&c, seed, kit, &[], u32::MAX);
+            let b = w.spawn_enemy(boss, Vec2::new(40.0, 0.0));
+            w.horde.hp[b] = 1e9;
+            w.horde.max_hp[b] = 1e9;
+            let home = w.horde.pos.clone();
+            for _ in 0..3600 {
+                w.tick(&PlayerInput::default());
+                w.events.clear();
+                mob += (0..b).filter(|&i| w.horde.held(i)).count() as u32;
+                big += w.horde.held(b) as u32;
+                w.horde.pos[..home.len()].copy_from_slice(&home);
+            }
+        }
+        (mob as f32 / RING as f32 / 144.0, big as f32 / 144.0)
+    };
+    let alone = par(&ids, |&k| held(&[k]));
+    let pairs: Vec<(usize, usize)> = (0..ids.len()).flat_map(|a| (a + 1..ids.len()).map(move |b| (a, b))).collect();
+    let rows = par(&pairs, |&(a, b)| held(&[ids[a], ids[b]]));
+    println!("part du temps immobilise, horde / boss : a deux, et la meilleure des deux seule ; << : a deux c'est pire");
+    for (&(a, b), r) in pairs.iter().zip(rows) {
+        let best = (alone[a].0.max(alone[b].0), alone[a].1.max(alone[b].1));
+        let bad = r.0 < best.0 * 0.9 || r.1 < best.1 * 0.85;
+        println!("{:16} + {:16} {:4.1} / {:4.1}   seule {:4.1} / {:4.1}{}", c.weapon_ids[ids[a] as usize], c.weapon_ids[ids[b] as usize], r.0, r.1, best.0, best.1, if bad { "  <<" } else { "" });
+    }
+}
+
+/// 1.5.1 : bugs d'armes corriges, a ne pas revoir.
+#[test]
+fn weapon_bugs_stay_fixed() {
+    use sim::defs::StatusDef;
+    use sim::upgrades::WeaponBoost;
+    let c = content();
+    let id = |s: &str| c.weapon_index(s).unwrap_or_else(|| panic!("{s}"));
+    let sum = |k: u16, seeds: u64, set: &dyn Fn(&mut World)| -> f64 {
+        (1..=seeds)
+            .map(|seed| {
+                let mut w = ring(&c, seed, &[k], &[], u32::MAX);
+                set(&mut w);
+                let home = w.horde.pos.clone();
+                let mut sum = 0.0;
+                for _ in 0..1800 {
+                    w.tick(&PlayerInput::default());
+                    sum += w.events.drain(..).map(|e| if let Event::EnemyHit { damage, .. } = e { damage as f64 } else { 0.0 }).sum::<f64>();
+                    w.horde.pos.copy_from_slice(&home);
+                    w.horde.knock.fill(Vec2::ZERO);
+                }
+                sum
+            })
+            .sum()
+    };
+    // carte de zone sur les blocs, carte d'objet sur les orbites, carte de degats sur les flammes, chance sur les colonnes
+    let gain = |name: &str, seeds: u64, set: &dyn Fn(&mut World)| sum(id(name), seeds, set) / sum(id(name), seeds, &|_| {});
+    let card = |b: WeaponBoost| move |w: &mut World| w.boost_weapon(0, b);
+    for (name, g, min) in [
+        ("cane_of_somaria", gain("cane_of_somaria", 2, &card(WeaponBoost { area: 0.2, ..Default::default() })), 1.03),
+        ("great_somaria", gain("great_somaria", 1, &card(WeaponBoost { area: 0.2, ..Default::default() })), 1.03),
+        ("fairy_ring", gain("fairy_ring", 1, &card(WeaponBoost { amount: 1, ..Default::default() })), 1.05),
+        ("bombos", gain("bombos", 1, &card(WeaponBoost { damage: 0.3, ..Default::default() })), 1.27),
+        ("fire_rod", gain("fire_rod", 1, &card(WeaponBoost { damage: 0.3, ..Default::default() })), 1.27),
+        ("bombos, chance", gain("bombos", 3, &|w| w.add_run_stats(&[(Stat::Luck, 1.0)])), 1.02),
+    ] {
+        assert!(g > min, "{name} : x{g:.2}");
+    }
+    // grappins et boomerangs : retour toujours rapide, meme avec toute la vitesse du jeu ; aucun lancer hors d'atteinte
+    for k in (0..c.weapons.len() as u16).filter(|&k| c.weapons[k as usize].kind == WeaponKind::Boomerang) {
+        for speed in 0..40 {
+            let mut w = ring(&c, 1, &[k], &[(Stat::Speed, speed as f32 * 0.05)], u32::MAX);
+            for _ in 0..400 {
+                w.tick(&PlayerInput::default());
+                assert!(w.projectiles.iter().all(|p| !p.returning || p.age < 2.0), "{} : ne revient pas (vitesse +{} %)", c.weapon_ids[k as usize], speed * 5);
+            }
+        }
+        for level in [1, u32::MAX] {
+            let mut w = ring(&c, 1, &[k], &[], level);
+            while w.horde.len() > 1 {
+                w.horde.remove(w.horde.len() - 1);
+            }
+            let s = w.weapons[0].stats;
+            for _ in 0..200 {
+                w.horde.pos[0] = Vec2::new(0.8 * s.speed * s.duration + s.area + 25.0, 0.0);
+                w.tick(&PlayerInput::default());
+                assert!(w.projectiles.is_empty(), "{} : lance sur un ennemi hors d'atteinte", c.weapon_ids[k as usize]);
+            }
+        }
+    }
+    // boss : un tout petit etourdissement ne le protege pas d'un gros, mais le gros ne passe qu'une fois
+    let boss = c.enemies.iter().position(|e| e.boss).expect("boss") as u16;
+    let mut w = ring(&c, 1, &[], &[], 1);
+    let b = w.spawn_enemy(boss, Vec2::new(40.0, 0.0));
+    w.apply_status(b, StatusDef::Stun { time: 0.3 });
+    w.apply_status(b, StatusDef::Freeze { time: 2.0 });
+    assert!(w.horde.freeze[b] > 0.4, "petit controle : le gros ne prend plus");
+    w.horde.freeze[b] = 0.0;
+    w.apply_status(b, StatusDef::Freeze { time: 2.0 });
+    assert!(w.horde.freeze[b] == 0.0, "boss : immunite perdue");
+}
+
+/// 1.5.1 : chaque fusion (normale et ultime) s'obtient par sa recette, au niveau comme au coffre, garde les cartes
+/// de champion de l'arme, et l'arme de base n'est plus proposee ensuite.
+#[test]
+fn every_fusion_is_reachable() {
+    let c = content();
+    let mut seen = 0;
+    for k in 0..c.weapons.len() as u16 {
+        for e in c.weapons[k as usize].recipes() {
+            let (into, pid) = (c.weapon_index(&e.into).expect("fusion"), c.passive_index(&e.passive).expect("objet"));
+            for chest in [false, true] {
+                let mut w = World::new(c.clone(), "link", "hyrule_field", 4);
+                w.locked_weapons.clear();
+                w.weapons.clear();
+                max_weapon(&mut w, k, u32::MAX);
+                w.boost_weapon(0, sim::upgrades::WeaponBoost { damage: 0.3, ..Default::default() });
+                w.apply_offer(Offer::NewPassive(pid));
+                while w.passive_level(pid).is_some_and(|l| l < c.passives[pid as usize].max_level()) {
+                    assert!(w.evolution_ready().is_none(), "{} : trop tot", e.into);
+                    w.apply_offer(Offer::UpgradePassive(pid));
+                }
+                if chest {
+                    assert_eq!(w.open_chest(true).evolution, Some((k, into)), "{} : coffre", e.into);
+                } else {
+                    assert!(w.roll_offers().contains(&Offer::Evolve(into)), "{} : niveau", e.into);
+                    w.apply_offer(Offer::Evolve(into));
+                }
+                assert!(w.weapons.len() == 1 && w.weapons[0].id == into && w.weapons[0].boost.damage == 0.3, "{}", e.into);
+                assert!((0..100).all(|_| !w.roll_offers().contains(&Offer::NewWeapon(k))), "{} : arme de base reproposee", e.into);
+                seen += 1;
+            }
+        }
+    }
+    assert_eq!(seen, 2 * c.weapons.iter().filter(|w| w.evolved).count(), "une fusion n'a pas de recette");
 }

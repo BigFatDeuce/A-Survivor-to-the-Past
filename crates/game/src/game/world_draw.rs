@@ -66,7 +66,7 @@ impl Game {
                 continue;
             }
             let f = atlas.frame(anim, wt + k as f32 * 0.13);
-            list.frame(f, q, &Params::default().scale(Vec2::splat(size)).color([1.0, 1.0, 1.0, a]));
+            list.frame(f, q, &Params::default().scale(Vec2::splat(size * (1.0 + ws.boost.area))).color([1.0, 1.0, 1.0, a]));
         }
     }
 
@@ -134,7 +134,7 @@ impl Game {
                 WeaponKind::Aura => circle(list, pp - Vec2::new(0.0, 4.0), ws.stats.area, red),
                 WeaponKind::Orbit if ws.active > 0.0 => {
                     for q in ws.orbit_points(pp - Vec2::new(0.0, 6.0), ws.phase) {
-                        circle(list, q, 7.0 * w.player.stats.area, red);
+                        circle(list, q, ws.orb_radius(w.player.stats.area), red);
                     }
                 }
                 _ => {}

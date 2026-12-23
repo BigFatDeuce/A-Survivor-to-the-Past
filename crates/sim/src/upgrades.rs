@@ -115,6 +115,11 @@ pub struct WeaponSlot {
 }
 
 impl WeaponSlot {
+    /// Rayon de touche d'un objet en orbite (zone du joueur et carte de champion).
+    pub fn orb_radius(&self, area: f32) -> f32 {
+        7.0 * area * (1.0 + self.boost.area)
+    }
+
     /// Positions des objets en orbite de cette arme (angle `phase`).
     pub fn orbit_points(&self, center: glam::Vec2, phase: f32) -> Vec<glam::Vec2> {
         let n = self.stats.amount.max(1);
@@ -210,12 +215,22 @@ pub fn resolve(def: &WeaponDef, level: u32, st: &Stats, boost: &WeaponBoost) -> 
     // tornade : la moitie du bonus seulement en deplacement, sinon elle s'eloigne de sa cible plus vite qu'elle ne la touche
     w.speed *= spm * if def.kind == WeaponKind::Tornado { st.speed.sqrt() } else { st.speed };
     w.duration *= durm * (1.0 + (st.duration - 1.0) * def.share(Stat::Duration));
+    let own = w.amount - extra_shots(def, st);
     boost.apply(&mut w);
+    if def.kind == WeaponKind::Orbit {
+        // la carte de zone grossit aussi les objets (`orb_radius`), comme le bonus du joueur
+        let up = 1.0 + boost.area;
+        w.area *= up.sqrt().sqrt() / up;
+    }
     if st.rapid {
         w.cooldown *= 0.5;
         if def.share(Stat::Amount) > 0.0 {
             w.amount *= 2;
         }
+    }
+    // 1.5.1 : chaque objet en orbite de plus touche plus souvent (avant : une fee de plus passait pendant le delai des autres)
+    if def.kind == WeaponKind::Orbit {
+        w.hit_interval *= (own.max(1) as f32 / w.amount.max(1) as f32).sqrt();
     }
     // 1.5.0 : ni saut ni orbite permanents : la recharge laisse toujours `MIN_PAUSE` apres la fin de l'effet ; la recharge
     // en trop fait frapper plus fort

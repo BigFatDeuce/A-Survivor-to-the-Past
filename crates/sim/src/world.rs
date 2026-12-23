@@ -1291,7 +1291,9 @@ impl World {
         let is_crit = chance > 0.0 && self.rng.chance(chance);
         let dmg = if is_crit { damage * crit.1 } else { damage };
         if let Some(st) = status {
-            self.apply_status(i, st);
+            // 1.5.1 : la carte de degats d'un champion vaut aussi pour la brulure de l'arme
+            let up = self.weapons.get(slot).filter(|w| w.id == weapon).map_or(1.0, |w| 1.0 + w.boost.damage);
+            self.apply_status(i, if let StatusDef::Burn { dps, time } = st { StatusDef::Burn { dps: dps * up, time } } else { st });
         }
         self.damage_enemy(i, dmg, is_crit, dir, knockback, weapon);
         true
@@ -1344,9 +1346,12 @@ impl World {
     /// pendant l'immunite qui le suit : fixe pour un boss, moitie du controle pour les autres (1.5.0 : sinon
     /// le Blizzard et le Seisme figeaient toute la horde en permanence).
     fn can_control(&mut self, i: usize, boss: bool, secs: f32) -> bool {
-        if self.horde.cc_lock[i] > 0.0 {
+        // 1.5.1 : un controle nettement plus long passe : un etourdissement d'un dixieme de seconde (Jarre de Vaati) privait
+        // l'Ether ou le Seisme de leur fenetre. Jamais deux fois : la barre monte avec lui
+        if self.horde.cc_lock[i] > 0.0 && secs < self.horde.cc_power[i] * 1.5 {
             return false;
         }
+        self.horde.cc_power[i] = secs;
         self.horde.cc_lock[i] = secs + if boss { Self::BOSS_CC_IMMUNE } else { secs * 0.5 };
         true
     }

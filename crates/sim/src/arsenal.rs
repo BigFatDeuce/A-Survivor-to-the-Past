@@ -87,6 +87,8 @@ pub struct Zone {
     pub knockback: f32,
     pub weapon: u16,
     pub slot: u8,
+    /// Coup critique de l'arme (chance, multiplicateur) a l'activation.
+    pub crit: (f32, f32),
     /// Numero de la colonne (`HitBy::Shot`).
     pub key: u8,
     pub status: Option<StatusDef>,
@@ -127,6 +129,8 @@ pub struct EnemyShot {
 
 /// 1.4.1 : duree de chute d'un tir qui tombe du ciel (temps pour s'ecarter de son ombre).
 pub const FALL_TIME: f32 = 0.9;
+/// Rayon du bloc de Somaria sans bonus.
+const SOMARIA_BLOCK: f32 = 9.0;
 /// Vol d'un tir qui eclate, avant d'eclater.
 pub const SPLIT_TIME: f32 = 0.85;
 
@@ -484,6 +488,8 @@ impl World {
         let def = &self.content.weapons[w.id as usize];
         let (range, forward, spread) = (def.range, def.forward, def.arc.to_radians());
         let n = w.stats.amount.max(1) as usize;
+        // 1.5.1 : pas de lancer sur un ennemi hors d'atteinte (aller : 0,8 x vitesse x duree), la recharge etait perdue
+        let range = range.min(0.8 * w.stats.speed * w.stats.duration + w.stats.area + 8.0);
         let own = if forward { n.saturating_sub(self.player.stats.amount as usize).max(1) } else { 0 };
         let targets = self.nearest_enemies(self.player.pos, range, (n - own).max(1));
         if targets.is_empty() {
@@ -693,11 +699,12 @@ impl World {
                 life: zone.map(|z| z.time).unwrap_or(0.6) * self.player.stats.duration,
                 age: 0.0,
                 delay: 0.07 * k as f32,
-                dps: zone.map(|z| z.dps).unwrap_or(0.0) * self.player.stats.might,
+                dps: zone.map(|z| z.dps).unwrap_or(0.0) * self.player.stats.might * (1.0 + w.boost.damage),
                 blast: w.stats.damage,
                 knockback: w.stats.knockback,
                 weapon: w.id,
                 slot: slot as u8,
+                crit: (w.stats.crit_chance, w.stats.crit_mult),
                 key: k as u8,
                 status,
                 fired: false,
@@ -738,7 +745,8 @@ impl World {
             // le point de touche est 6 px sous la position : le bloc couvre l'ennemi
             let mut p = self.base_projectile(slot, at - Vec2::new(0.0, 6.0), Vec2::ZERO, ProjKind::Block);
             p.rot = 0.0;
-            p.radius = 9.0 * self.player.stats.area.sqrt();
+            // 1.5.1 : la zone d'une carte de champion compte aussi
+            p.radius = SOMARIA_BLOCK * (self.player.stats.area * (1.0 + w.boost.area)).sqrt();
             self.projectiles.push(p);
         }
         true
@@ -750,6 +758,8 @@ impl World {
         let Some(b) = def.beam.clone() else { return };
         let n = def.rays.max(1);
         let st = self.player.stats;
+        // zone de l'arme a la pose du bloc
+        let area = (p.radius / SOMARIA_BLOCK) * (p.radius / SOMARIA_BLOCK);
         for k in 0..n {
             let a = k as f32 * TAU / n as f32;
             let dir = Vec2::from_angle(a);
@@ -765,7 +775,7 @@ impl World {
                 crit: p.crit,
                 knockback: p.knockback * 0.6,
                 interval: 0.3,
-                radius: 7.0 * st.area,
+                radius: 7.0 * area,
                 pierce: u32::MAX,
                 life: b.life * st.duration,
                 age: 0.0,
@@ -813,7 +823,7 @@ impl World {
             let status = def.status;
             let center = self.player.pos - Vec2::new(0.0, 6.0);
             let pts = w.orbit_points(center, w.phase);
-            let hit_r = 7.0 * self.player.stats.area;
+            let hit_r = w.orb_radius(self.player.stats.area);
             for (k, pt) in pts.into_iter().enumerate() {
                 for i in self.enemies_in(pt, hit_r) {
                     let dir = (self.horde.pos[i] - center).normalize_or(Vec2::Y);
@@ -852,7 +862,8 @@ impl World {
                         let to = pp - p.pos;
                         let d = to.length();
                         let sp = p.vel.length() * (0.6 + p.age * 2.5).min(1.6);
-                        p.pos += to / d.max(0.001) * sp * DT;
+                        // 1.5.1 : jamais plus loin que le joueur (tres rapide, il passait d'un cote a l'autre 4 s)
+                        p.pos += to / d.max(0.001) * (sp * DT).min(d);
                         if d < 8.0 || p.age > 4.0 {
                             p.dead = true;
                         }
@@ -997,17 +1008,19 @@ impl World {
             return;
         }
         let st = self.player.stats;
+        let boost = self.weapons.iter().find(|w| w.id == weapon).map_or(0.0, |w| w.boost.damage);
         self.zones.push(Zone {
             pos,
             radius: radius * st.area,
             life: time * st.duration,
             age: 0.0,
             delay: 0.0,
-            dps: dps * st.might,
+            dps: dps * st.might * (1.0 + boost),
             blast: 0.0,
             knockback: 0.0,
             weapon,
             slot: SLOT_ZONE as u8,
+            crit: (0.0, 1.0),
             key: 0,
             status: None,
             fired: true,
@@ -1038,7 +1051,7 @@ impl World {
                 if z.blast > 0.0 {
                     for i in self.enemies_in(z.pos, z.radius) {
                         let dir = (self.horde.pos[i] - z.pos).normalize_or(Vec2::Y);
-                        self.strike(i, z.slot as usize, z.weapon, z.blast, (0.0, 1.0), dir, z.knockback, 0.3, z.status, HitBy::Shot(z.key));
+                        self.strike(i, z.slot as usize, z.weapon, z.blast, z.crit, dir, z.knockback, 0.3, z.status, HitBy::Shot(z.key));
                     }
                     self.events.push(Event::Pillar { pos: z.pos, radius: z.radius, weapon: z.weapon });
                 }
