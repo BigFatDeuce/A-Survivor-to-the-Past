@@ -36,10 +36,10 @@ pub enum TitleItem {
     /// Joueur actif (nom et avatar) : ouvre l'ecran Joueurs.
     Players,
     Shop,
-    /// Recueil : bestiaire, armes, objets, fusions.
+    /// Personnalisation (1.5.1) : statistiques, armes de depart et auras de chaque personnage.
+    Custom,
+    /// Recueil : bestiaire, armes, objets, fusions, galerie.
     Collection,
-    /// Galerie : la salle de la collection (aussi un onglet du Recueil).
-    Gallery,
     /// Exploits : trophees et statistiques.
     Exploits,
     /// Classements (meilleurs scores locaux et mondiaux).

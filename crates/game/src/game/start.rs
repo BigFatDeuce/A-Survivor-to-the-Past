@@ -180,6 +180,8 @@ impl Game {
             char_top: 0,
             char_query: Default::default(),
             char_draft: Default::default(),
+            fit: None,
+            custom_try: None,
             shop_query: String::new(),
             shop_unowned: false,
             char_lock: false,
@@ -276,7 +278,7 @@ impl Game {
                 let wing = if card.is_some() { 0 } else { m.strip_prefix("gallery_").and_then(|k| k.parse().ok()).unwrap_or(1) };
                 g.card = card.map(|(t, k)| (t, k, ctx.real_time - 10.0));
                 g.gallery = Some(gallery::Room::new(&g.content, &g.meta, &g.profile, wing));
-                State::Gallery { wing, from_title: false }
+                State::Gallery { wing }
             }
             Some("title") => State::Title { sel: 0 },
             // logo du champion, avec les cristaux (captures)
@@ -329,7 +331,7 @@ impl Game {
                     g.profile.stages.remove(s);
                 }
                 g.profile.aura = "red".into();
-                State::Auras { page: 0, sel: 3, party: None }
+                State::Custom { tab: crate::custom::AURA, sel: 3 }
             }
             Some(m) if m.starts_with("auras_") => {
                 for s in &g.stage_ids {
@@ -338,7 +340,29 @@ impl Game {
                 let k = m[6..].parse().ok();
                 g.profile.aura_party = true;
                 g.profile.aura = k.and_then(|k: usize| k.checked_sub(1)).map(|k| crate::aura::id(k).to_string()).unwrap_or_default();
-                State::Auras { page: 0, sel: k.unwrap_or(0), party: k.is_none().then_some(0.0) }
+                match k {
+                    Some(sel) => State::Custom { tab: crate::custom::AURA, sel },
+                    None => State::AuraParty { t: 0.0 },
+                }
+            }
+            // 1.5.1 : Personnalisation : custom_<onglet>_<ligne> ; custom_who_<onglet>_<ligne> : a qui le donner
+            Some(m) if m.starts_with("custom") => {
+                let mut v = m.split('_').filter_map(|k| k.parse::<usize>().ok());
+                let (tab, sel) = (v.next().unwrap_or(0).min(crate::custom::AURA), v.next().unwrap_or(0));
+                let who = m.contains("who");
+                g.profile.rupees = 250_000;
+                g.show_custom();
+                if who {
+                    let id = match tab {
+                        crate::custom::AURA => sel.checked_sub(1).map_or("", crate::aura::id).to_string(),
+                        _ => crate::custom::item(&g.content, &g.meta, &g.profile, tab, sel).map(|i| i.id.to_string()).unwrap_or_default(),
+                    };
+                    let s = g.char_select();
+                    g.fit = Some(crate::custom::Fit { tab, id, sel });
+                    s
+                } else {
+                    State::Custom { tab, sel }
+                }
             }
             Some("ganon_wtf") => State::GanonDeath { t: 0.0, pos: g.world.player.pos + Vec2::new(0.0, -40.0) },
             Some("chars") => g.char_select(),

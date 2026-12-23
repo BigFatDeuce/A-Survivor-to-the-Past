@@ -4,7 +4,7 @@ use super::*;
 impl Game {
     pub(super) fn draw_hub(&self, ctx: &Ctx, list: &mut DrawList) {
         let lang = &self.lang;
-        hub::set_luck(self.opts.map != stages::RUSH);
+        hub::set_luck(self.opts.map != stages::RUSH && matches!(self.state, State::Prep { .. }));
         let (title, tabs, tab, sel, rows, details, corner) = match self.state {
             State::Shop { tab, sel } => {
                 let (r, mut d, map) = self.shop_rows(ctx, tab, &self.shop_query);
@@ -24,6 +24,28 @@ impl Game {
                 let (r, d) = shop::rows(&self.meta, &self.content, &self.profile, lang, &ctx.atlas, tab);
                 let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
                 (lang.get("ui.prep"), &shop::TABS[book.clone()], tab - book.start, sel, r, d, corner)
+            }
+            // auras : le cadre commun, puis leur grille
+            State::Custom { tab: crate::custom::AURA, sel } => {
+                hub::set_detail(false);
+                let n = crate::aura::count(&self.profile);
+                let hub_sel = if sel == hub::TABS_ROW { sel } else if sel >= n { 0 } else { hub::GO_ROW };
+                let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
+                hub::draw(list, ctx, lang.get("ui.custom"), corner, &self.custom_tabs(), crate::custom::AURA, &[], hub_sel, "", lang.get("ui.back"), None, None);
+                hub::set_detail(true);
+                let hero = self.ally_vis(&ctx.atlas, "link", "");
+                let shadow = *ctx.atlas.frame(self.vis.shadow, 0.0);
+                let given = |id: &str| crate::custom::given(&self.content, lang, &self.profile, crate::custom::AURA, id);
+                crate::aura::draw(list, ctx, lang, &self.profile, &self.stage_ids, &hero, &shadow, sel, self.menu_t, given);
+                return;
+            }
+            State::Custom { tab, sel } => {
+                let (rows, details) = self.custom_rows(tab);
+                let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
+                let detail = if self.hub_toast.1 > 0.0 { &self.hub_toast.0 } else { details.get(sel).unwrap_or(&self.hub_toast.0) };
+                let detail = if sel >= rows.len() && self.hub_toast.1 <= 0.0 { lang.get("ui.custom.about") } else { detail };
+                hub::draw(list, ctx, lang.get("ui.custom"), corner, &self.custom_tabs(), tab, &rows, sel, detail, lang.get("ui.back"), None, None);
+                return;
             }
             State::Records { tab, sel, armed } => {
                 let code = self.cloud_code.as_ref().filter(|c| ctx.real_time < c.1).map(|c| c.0.as_str());
@@ -73,6 +95,8 @@ impl Game {
             self.hub_toast.0.as_str()
         } else if let (hub::GO_ROW, Some(g)) = (sel, &go) {
             g.2.as_str()
+        } else if let (hub::GO_ROW, State::Records { .. }) = (sel, &self.state) {
+            lang.get("ui.gallery_detail")
         } else if let (hub::LUCK_ROW, State::Prep { .. }) = (sel, &self.state) {
             luck_detail.as_str()
         } else if let (hub::TABS_ROW, State::Scores { tab, .. }) = (sel, &self.state) {
@@ -82,7 +106,11 @@ impl Game {
         };
         let max = self.meta.is_max(&self.rules());
         let luck = (lang.get("seal.luck.name"), self.meta.luck_on(&self.profile).is_some());
-        let go_btn = go.as_ref().map(|g| hub::Go { label: &g.0, value: &g.1, max, luck });
+        let visit = matches!(self.state, State::Records { tab: records::TAB_GALLERY, .. });
+        let go_btn = match &go {
+            Some(g) => Some(hub::Go { label: &g.0, value: &g.1, max, luck }),
+            None => visit.then(|| hub::Go { label: lang.get("ui.gallery_visit"), value: "", max: false, luck }),
+        };
         let title = if matches!(self.state, State::Shop { .. }) && !self.shop_query.is_empty() {
             format!("{title} : {}", self.shop_query)
         } else {
@@ -110,6 +138,11 @@ impl Game {
         }
     }
 
+    /// Onglets de la Personnalisation ; celui des auras brille tant qu'une aura gagnee n'a pas ete vue.
+    fn custom_tabs(&self) -> Vec<String> {
+        crate::custom::TABS.iter().enumerate().map(|(k, key)| if k == crate::custom::AURA { self.news_label(key) } else { self.lang.get(key).to_string() }).collect()
+    }
+
     /// Fiche d'une arme, d'une fusion, d'un objet ou d'un trophee : icone, description, caracteristiques
     /// au niveau 1 et au maximum (ou bonus par niveau, ou paliers), effets et fusions.
     pub(super) fn draw_card(&self, ctx: &Ctx, list: &mut DrawList, tab: usize, k: usize, t: f32) {
@@ -125,7 +158,7 @@ impl Game {
             records::CARD_CHARS => {
                 let id = chars::roster(&self.content).get(k).cloned().unwrap_or_default();
                 let icon = self.content.characters.get(&id).and_then(|d| atlas.find(&d.sprite, "idle_down"));
-                (crate::card::character(&self.content, &self.lang, &id), icon)
+                (crate::card::character(&self.content, &self.meta, &self.profile, &self.lang, &id), icon)
             }
             _ => (crate::card::weapon(&self.content, &self.lang, &self.profile, k), Some(self.vis.weapons[k].icon)),
         };

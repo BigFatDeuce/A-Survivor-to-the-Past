@@ -310,14 +310,14 @@ impl Game {
                 }
                 // 1.5.0 : auras : au debut, puis tout gagne, et la surprise
                 for (k, name) in [(0usize, "auras_aucune"), (4, "auras_ouverte"), (11, "auras_verrou"), (12, "auras_retour")] {
-                    screens.push((name.into(), State::Auras { page: 0, sel: k, party: None }));
+                    screens.push((name.into(), State::Custom { tab: crate::custom::AURA, sel: k }));
                 }
                 for k in [0usize, 13, 49, 50] {
-                    screens.push((format!("auras_toutes_{k}"), State::Auras { page: 0, sel: k, party: None }));
+                    screens.push((format!("auras_toutes_{k}"), State::Custom { tab: crate::custom::AURA, sel: k }));
                 }
-                screens.push(("auras_surprise".into(), State::Auras { page: 0, sel: 0, party: Some(9.0) }));
+                screens.push(("auras_surprise".into(), State::AuraParty { t: 9.0 }));
                 // 1.5.1 : recherche de personnages : chaque case vide, puis tout choisi, puis aucun resultat ; grille filtree
-                let boxes = crate::charfind::layout(ctx.atlas.font("main"), &self.lang, view, crate::charfind::weapons(&self.content).len()).items.len();
+                let boxes = crate::charfind::layout(ctx.atlas.font("main"), &self.lang, view, crate::charfind::weapons(&self.content, &self.profile).len(), None).items.len();
                 for cur in 0..boxes {
                     screens.push((format!("recherche_vide_{cur}"), State::CharFind { page: 0, sel: 0, cur }));
                     screens.push((format!("recherche_pleine_{cur}"), State::CharFind { page: 0, sel: 0, cur }));
@@ -326,7 +326,26 @@ impl Game {
                 for sel in 0..3 {
                     screens.push((format!("recherche_grille_{sel}"), State::CharSelect { page: 0, sel }));
                 }
-                screens.push(("persos_bouton_aura".into(), State::CharSelect { page: 0, sel: hub::AURA_ROW }));
+                // 1.5.1 : Personnalisation : chaque ligne (rien d'achete, tout achete et donne), les onglets, puis a qui le donner
+                for (tab, n) in [(crate::custom::STATS, self.meta.custom.stats.len()), (crate::custom::WEAPON, crate::custom::weapons(&self.content).len())] {
+                    for sel in (0..n).chain([hub::TABS_ROW]) {
+                        for kind in ["vide", "sur", "plein"] {
+                            screens.push((format!("perso_{kind}_{tab}_{sel}"), State::Custom { tab, sel }));
+                        }
+                    }
+                    for k in 0..n {
+                        screens.push((format!("perso_qui_{tab}_{k}"), State::CharSelect { page: 0, sel: k % 3 }));
+                    }
+                    for cur in 0..2 {
+                        screens.push((format!("perso_cherche_{tab}_{cur}"), State::CharFind { page: 0, sel: 0, cur }));
+                    }
+                }
+                screens.push(("perso_porte".into(), State::CharSelect { page: 0, sel: 0 }));
+                screens.push(("perso_porte_2".into(), State::CharSelect { page: 0, sel: 1 }));
+                for k in [0usize, 1, 30, 44, 49] {
+                    screens.push((format!("perso_qui_{}_{k}", crate::custom::AURA), State::CharSelect { page: 0, sel: if k == 0 { hub::AURA_ROW } else { k % 2 } }));
+                }
+                screens.push((format!("perso_plein_{}_1", crate::custom::AURA), State::Custom { tab: crate::custom::AURA, sel: 1 }));
                 // bilan complet : boss final vaincu vite (ligne du bonus de vitesse)
                 self.world.final_at = Some((570.0, 0));
                 self.world.final_down = Some(572.0);
@@ -386,8 +405,9 @@ impl Game {
                 screens.push(("nom_pseudo".into(), State::NameEntry { purpose: NamePurpose::Create(4), text: String::new(), sel: 0 }));
                 screens.push(("nom_creation".into(), State::NameEntry { purpose: NamePurpose::Setup, text: "WWWWWWWWWWWW".into(), sel: 0 }));
                 for wing in 0..gallery::kinds(&c).len() {
-                    screens.push((format!("galerie_{wing}"), State::Gallery { wing, from_title: false }));
+                    screens.push((format!("galerie_{wing}"), State::Gallery { wing }));
                 }
+                screens.push(("galerie_bouton".into(), State::Records { tab: records::TAB_GALLERY, sel: hub::GO_ROW, armed: false }));
                 for sel in [0, 9, players::AVATAR_COUNT - 1] {
                     screens.push((format!("portraits_{sel}"), State::Avatars { sel, setup: true }));
                 }
@@ -515,7 +535,7 @@ impl Game {
                     }
                     // galerie : Link devant l'aile de l'ecran
                     self.gallery = match self.state {
-                        State::Gallery { wing, .. } => Some(gallery::Room::new(&self.content, &self.meta, &self.profile, wing)),
+                        State::Gallery { wing } => Some(gallery::Room::new(&self.content, &self.meta, &self.profile, wing)),
                         _ => None,
                     };
                     let map = if name.starts_with("boss_rush") { stages::RUSH } else { "hyrule_field" };
@@ -553,7 +573,7 @@ impl Game {
                             fav: true,
                             open: true,
                             stats: crate::charfind::STATS.map(|s| s.0).to_vec(),
-                            weapons: crate::charfind::weapons(&self.content),
+                            weapons: crate::charfind::weapons(&self.content, &self.profile),
                         };
                         let some = crate::charfind::Filter { stats: vec![Stat::Luck, Stat::Might], ..Default::default() };
                         self.char_draft = match name.as_str() {
@@ -567,6 +587,24 @@ impl Game {
                         }
                         if name.starts_with("recherche_pleine") {
                             self.profile.char_presets = vec![all, some, Default::default()];
+                        }
+                    }
+                    // Personnalisation : « vide » rien d'achete, « sur » l'achat demande confirmation, sinon tout est a lui
+                    let kept = name.starts_with("perso_").then(|| self.profile.clone());
+                    if name.starts_with("perso_") {
+                        let mut at = name.split('_').filter_map(|k| k.parse::<usize>().ok());
+                        let (tab, k) = (at.next().unwrap_or(0), at.next().unwrap_or(0));
+                        self.profile.rupees = 250_000;
+                        self.custom_try = name.starts_with("perso_sur").then_some(k);
+                        if !name.starts_with("perso_vide") && !name.starts_with("perso_sur") {
+                            self.show_custom();
+                        }
+                        if name.starts_with("perso_qui") || name.starts_with("perso_cherche") {
+                            let id = match tab {
+                                crate::custom::AURA => k.checked_sub(1).map_or("", crate::aura::id),
+                                _ => crate::custom::item(&self.content, &self.meta, &self.profile, tab, k).map_or("", |i| i.id),
+                            };
+                            self.fit = Some(crate::custom::Fit { tab, id: id.to_string(), sel: k });
                         }
                     }
                     let players = if name.starts_with("classement_coop") { 4 } else { 1 };
@@ -596,6 +634,10 @@ impl Game {
                     self.draw(ctx, 1.0, &mut list);
                     (self.profile.seals, self.profile.chance_seed) = chance;
                     ctx.input.last_device = device;
+                    if let Some(p) = kept {
+                        self.profile = p;
+                    }
+                    (self.fit, self.custom_try) = (None, None);
                     self.char_lock = false;
                     self.char_query = Default::default();
                     (self.profile.fav_chars, self.profile.char_presets) = (fav, presets);

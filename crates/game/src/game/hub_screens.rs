@@ -150,18 +150,21 @@ impl Game {
         }
     }
 
-    /// 1.3.3 : cases par ligne des listes du hub : 3 dans le Recueil (bestiaire, armes, objets, fusions,
-    /// galerie), 2 dans la Boutique, 1 ailleurs (classements, options, Preparatifs...).
+    /// 1.3.3 : cases par ligne des listes du hub : 3 dans le Recueil (bestiaire, armes, objets, fusions),
+    /// 2 dans sa galerie, la Boutique et la Personnalisation, 1 ailleurs (classements, options, Preparatifs...).
     /// Petits ecrans (liste de moins de 540 px) : une seule colonne, les noms y tiennent a peine deja.
     pub(super) fn hub_cols(&self, view: Vec2) -> usize {
         if view.x - 32.0 < 540.0 {
             return 1;
         }
         match self.state {
-            State::Records { tab, .. } if tab <= records::TAB_GALLERY => 3,
+            // 1.5.1 : galerie : deux, les noms de ses ailes sont longs
+            State::Records { tab: records::TAB_GALLERY, .. } => 2,
+            State::Records { tab, .. } if tab < records::TAB_GALLERY => 3,
             // 1.4.1 : Hall of Fame en colonnes ; 1.4.2 : trois (Defi du jour, Legendes d'Hyrule, Chevaliers d'Hyrule)
             State::Scores { tab: scores::MEDALS, .. } => 3,
             State::Shop { tab, .. } if shop::SHOP.contains(&tab) => 2,
+            State::Custom { .. } => 2,
             _ => 1,
         }
     }
@@ -450,7 +453,9 @@ impl Game {
         let code = self.cloud_code.as_ref().filter(|c| ctx.real_time < c.1).map(|c| c.0.clone());
         let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), code.as_deref());
         let n = rows.len();
-        let input = hub::input(nav, ctx.view, ntabs, tab - range.start, n, &mut sel, false, None);
+        // galerie : son grand bouton en haut, sans « Tentez votre chance »
+        hub::set_luck(false);
+        let input = hub::input(nav, ctx.view, ntabs, tab - range.start, n, &mut sel, tab == records::TAB_GALLERY, None);
         if !matches!(input, hub::Input::None | hub::Input::Pick(_)) {
             armed = false;
         }
@@ -474,6 +479,7 @@ impl Game {
                     self.sfx(ctx, "cursor");
                 }
             }
+            hub::Input::Go => return self.visit_gallery(ctx, hub::GO_ROW),
             hub::Input::Left(_) | hub::Input::Right(_) => {
                 let dir = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
                 tab = range.start + ((tab - range.start) as i32 + dir).rem_euclid(ntabs as i32) as usize;
@@ -489,12 +495,7 @@ impl Game {
                     self.sfx(ctx, "error");
                 }
             }
-            hub::Input::Pick(k) if tab == records::TAB_GALLERY => {
-                self.gallery = Some(gallery::Room::new(&self.content, &self.meta, &self.profile, k));
-                self.sfx(ctx, "confirm");
-                self.play_music(ctx, GALLERY_MUSIC, 0.6);
-                return State::Gallery { wing: k, from_title: false };
-            }
+            hub::Input::Pick(k) if tab == records::TAB_GALLERY => return self.visit_gallery(ctx, k),
             hub::Input::Pick(k) if matches!(tab, records::TAB_WEAPONS | records::TAB_FUSIONS | records::TAB_ITEMS) => {
                 let (all, known) = records::card_items(&self.content, &self.meta, &self.profile, tab);
                 match all.get(k).filter(|e| known.contains(e)) {
@@ -587,7 +588,7 @@ impl Game {
                 self.sfx(ctx, "confirm");
                 return State::NameEntry { purpose: NamePurpose::Link, text: String::new(), sel: 0 };
             }
-            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go | hub::Input::Luck => {}
+            hub::Input::Pick(_) | hub::Input::None | hub::Input::Luck => {}
         }
         State::Records { tab, sel, armed }
     }
@@ -778,7 +779,7 @@ impl Game {
                     // nom (vide : aucun) rendu a la fenetre de recherche, sur « Voir »
                     self.sfx(ctx, "confirm");
                     self.char_draft.text = name;
-                    let n = crate::charfind::layout(ctx.atlas.font("main"), &self.lang, ctx.view, crate::charfind::weapons(&self.content).len()).items.len();
+                    let n = crate::charfind::layout(ctx.atlas.font("main"), &self.lang, ctx.view, crate::charfind::weapons(&self.content, &self.profile).len(), self.find_hides()).items.len();
                     return State::CharFind { page, sel, cur: n - 1 };
                 }
                 if name.is_empty() || code_len(&purpose).is_some_and(|n| name.chars().count() != n) {
@@ -799,12 +800,20 @@ impl Game {
         State::NameEntry { purpose, text, sel }
     }
 
+    /// Entre dans la galerie devant cette aile (`hub::GO_ROW` : a l'entree).
+    fn visit_gallery(&mut self, ctx: &mut Ctx, wing: usize) -> State {
+        self.gallery = Some(gallery::Room::new(&self.content, &self.meta, &self.profile, if wing == hub::GO_ROW { 0 } else { wing }));
+        self.sfx(ctx, "confirm");
+        self.play_music(ctx, GALLERY_MUSIC, 0.6);
+        State::Gallery { wing }
+    }
+
     /// Galerie : Link se promene ; A devant un socle ouvre sa fiche (celles de la Collection), Echap sort.
-    pub(super) fn update_gallery(&mut self, ctx: &mut Ctx, nav: &NavIn, wing: usize, from_title: bool, dt: f32) -> State {
+    pub(super) fn update_gallery(&mut self, ctx: &mut Ctx, nav: &NavIn, wing: usize, dt: f32) -> State {
         if self.beast.is_some() || self.card.is_some() {
             // fiche ouverte : memes commandes que dans la Collection (achat de figurine compris)
             let _ = self.update_records(ctx, nav, records::TAB_GALLERY, wing, false);
-            return State::Gallery { wing, from_title };
+            return State::Gallery { wing };
         }
         let touch_back = std::mem::take(&mut self.touch.back);
         let tap = std::mem::take(&mut self.touch.tap);
@@ -813,14 +822,11 @@ impl Game {
             self.sfx(ctx, "confirm");
             let id = self.menu_music();
             self.play_music(ctx, &id, 0.6);
-            if from_title {
-                return State::Title { sel: TITLE_GALLERY };
-            }
             return State::Records { tab: records::TAB_GALLERY, sel: wing, armed: false };
         }
         let input = self.read_input(ctx);
         let Some(room) = self.gallery.as_mut() else {
-            return State::Gallery { wing, from_title };
+            return State::Gallery { wing };
         };
         // 1.4.1 : devant un socle, Espace (dash), le clic et l'attaque manuelle ouvrent sa fiche, sans dash
         let facing = room.near().is_some();
@@ -829,7 +835,7 @@ impl Game {
             self.sfx(ctx, "dash");
         }
         let Some(room) = self.gallery.as_mut() else {
-            return State::Gallery { wing, from_title };
+            return State::Gallery { wing };
         };
         let cry = gallery::cry(&self.content, &self.profile, room);
         let near = room.near();
@@ -853,7 +859,7 @@ impl Game {
                 None => {}
             }
         }
-        State::Gallery { wing, from_title }
+        State::Gallery { wing }
     }
 
     /// Choix du portrait : A l'enregistre (creation du profil : le profil n'existe qu'a partir de la).

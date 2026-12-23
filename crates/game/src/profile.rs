@@ -231,9 +231,20 @@ pub struct Profile {
     /// 1.5.0 : rideaux des deux stages caches deja leves sous ses yeux.
     #[serde(default)]
     pub curtains: bool,
-    /// 1.5.0 : aura portee (`aura::find`), vide : aucune.
+    /// 1.5.0 : aura de tous les personnages (`aura::find`), vide : aucune ; 1.5.1 : celles donnees a certains seulement.
     #[serde(default)]
     pub aura: String,
+    #[serde(default)]
+    pub auras: BTreeMap<String, String>,
+    /// 1.5.1 : Personnalisation (`custom`) : lots de statistiques et armes de depart achetes, et a qui ils sont donnes.
+    #[serde(default)]
+    pub stat_sets: BTreeSet<String>,
+    #[serde(default)]
+    pub start_weapons: BTreeSet<String>,
+    #[serde(default)]
+    pub char_stats: BTreeMap<String, String>,
+    #[serde(default)]
+    pub char_weapons: BTreeMap<String, String>,
     /// Surprise de Gay Link vue : les 38 couleurs de plus sont ouvertes.
     #[serde(default)]
     pub aura_party: bool,
@@ -741,6 +752,8 @@ impl Profile {
             (&mut self.jukebox, &o.jukebox),
             (&mut self.figurines, &o.figurines),
             (&mut self.fav_chars, &o.fav_chars),
+            (&mut self.stat_sets, &o.stat_sets),
+            (&mut self.start_weapons, &o.start_weapons),
         ] {
             a.extend(b.iter().cloned());
         }
@@ -758,6 +771,11 @@ impl Profile {
         self.keep_keys(o);
         for (k, &v) in &o.skins {
             self.skins.entry(k.clone()).or_insert(v);
+        }
+        for (a, b) in [(&mut self.auras, &o.auras), (&mut self.char_stats, &o.char_stats), (&mut self.char_weapons, &o.char_weapons)] {
+            for (k, v) in b {
+                a.entry(k.clone()).or_insert_with(|| v.clone());
+            }
         }
         let (t, u) = (&mut self.totals, &o.totals);
         t.runs = t.runs.max(u.runs);

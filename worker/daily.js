@@ -119,6 +119,8 @@ export function dailyReplayOk(rep, def) {
   const v = JSON.parse(rep);
   // au defi du jour, ni marchand d'armes ni relique de champion
   if (v.acts.some((a) => a?.[1]?.t === "merchant" || a?.[1]?.r?.Relic !== undefined)) return false;
+  // 1.5.1 : ni personnage modifie (menu Personnalisation)
+  if (v.mods?.own_stats || v.mods?.own_weapon) return false;
   const ids = (a) => JSON.stringify([...a].sort());
   return v.seed === def.seed && v.difficulty === (def.difficulty ?? DIFFICULTY) && ids(Array.isArray(v.seals) ? v.seals : []) === ids(list(def.seals));
 }

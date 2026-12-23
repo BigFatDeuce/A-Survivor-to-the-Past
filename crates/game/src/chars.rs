@@ -1,5 +1,6 @@
 //! Personnages : choix avant la partie, conditions de deblocage (d'apres le profil).
 use crate::charfind::Filter;
+use crate::custom;
 use crate::hud::{frame_rect, text, wrap, BACK, GOLD};
 use crate::lang::Lang;
 use crate::menus::{self, NavIn};
@@ -207,11 +208,11 @@ fn transform(list: &mut DrawList, from: usize, anchor: Vec2, rot: f32, zoom: f32
 }
 
 /// Personnages affiches : la page, ou (recherche en cours) tous ceux trouves.
-pub fn visible(content: &Content, lang: &Lang, profile: &Profile, page: usize, query: &Filter) -> Vec<String> {
+pub fn visible(content: &Content, meta: &crate::meta::Meta, lang: &Lang, profile: &Profile, page: usize, query: &Filter) -> Vec<String> {
     if query.is_empty() {
         return page_roster(content, page);
     }
-    query.find(content, lang, profile)
+    query.find(content, meta, lang, profile)
 }
 
 /// Page et rang d'un personnage.
@@ -528,7 +529,7 @@ pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
         })
         .collect();
     let by = GRID_TOP + fit as f32 * (cell.y + gap) + 6.0;
-    // Aura, Retour, Rechercher : Retour au centre de la grille
+    // Tous (donner une aura), Retour, Rechercher : Retour au centre de la grille
     let side = ((gw - 12.0 - 52.0) * 0.5).floor().min(96.0);
     let bw = (gw - 12.0 - 2.0 * side).min(120.0);
     let bx = (m + (gw - bw) * 0.5).round();
@@ -818,6 +819,7 @@ fn draw_tabs(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, pro
 /// `browse` : couleur regardee du personnage selectionne (pas encore achetee : grisee, avec son prix).
 /// `top` : premiere ligne visible de la grille ; `lock` : personnage valide, choix de sa couleur.
 /// `keys` : touches univers precedent / suivant de l'appareil utilise (rien au tactile).
+/// `fit` : la grille sert a choisir a qui le donner (`crate::custom`) ; ceux qui le portent sont encadres en vert.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_select(
     list: &mut DrawList,
@@ -831,9 +833,9 @@ pub fn draw_select(
     browse: Option<usize>,
     query: &Filter,
     keys: Option<(String, String)>,
-    new_aura: bool,
+    fit: Option<&custom::Fit>,
 ) {
-    let ids = &visible(content, lang, profile, page, query);
+    let ids = &visible(content, meta, lang, profile, page, query);
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -842,7 +844,9 @@ pub fn draw_select(
     list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.55]);
     let l = grid_layout(view, ids.len(), follow(view, ids.len(), sel, top));
-    text(list, main, lang.get("ui.characters"), Vec2::new(view.x * 0.5, 3.0), 2.0, WHITE, Align::Center);
+    let title = fit.map_or_else(|| lang.get("ui.characters").to_string(), |f| lang.get("ui.custom.who").replace("{s}", &custom::fit_name(lang, f)));
+    let big = main.measure(&title) as f32 * 2.0 <= view.x - 28.0;
+    text(list, main, &title, Vec2::new(view.x * 0.5, if big { 3.0 } else { 9.0 }), if big { 2.0 } else { 1.0 }, WHITE, Align::Center);
     // 1.2.1 : barre de defilement entre la grille et le panneau
     if let Some((x, top, h)) = grid_bar(&l) {
         crate::hub::scrollbar(list, white, x, top, h, l.first / l.cols, l.fit, ids.len().div_ceil(l.cols));
@@ -874,7 +878,11 @@ pub fn draw_select(
         let open = unlocked(content, def, profile);
         let on = k == sel;
         list.rect(white, p, s, with_alpha(BACK, if on { 0.95 } else { 0.75 }));
-        if open {
+        let wears = open && fit.is_some_and(|f| custom::wears(content, profile, f, id));
+        if wears {
+            list.rect(white, p, s, with_alpha(crate::hub::GREEN, 0.14));
+            frame_rect(list, white, p + Vec2::ONE, s - Vec2::splat(2.0), with_alpha(crate::hub::GREEN, 0.9));
+        } else if open {
             frame_rect(list, white, p, s, with_alpha(GOLD, if on { 0.0 } else { 0.25 }));
         }
         if on {
@@ -925,7 +933,10 @@ pub fn draw_select(
     let ty = crate::hud::mid_y(main, bp.y, bs.y, 1.0);
     text(list, main, lang.get("ui.back"), Vec2::new(bp.x + bs.x * 0.5, ty), 1.0, if on { GOLD } else { SOFT }, Align::Center);
     crate::hub::draw_search(list, ctx, lang.get("ui.search"), l.search, sel == crate::hub::SEARCH_ROW);
-    crate::aura::draw_button(list, ctx, lang, l.aura, sel == crate::hub::AURA_ROW, new_aura);
+    if let Some(f) = fit.filter(|f| f.tab == custom::AURA) {
+        let all = profile.auras.is_empty() && profile.aura == f.id;
+        crate::aura::draw_button(list, ctx, lang, l.aura, sel == crate::hub::AURA_ROW, all);
+    }
     if page == WANTED_PAGE && query.is_empty() {
         // la page ne remplit jamais l'ecran : la regle s'affiche sous les boutons
         let (x0, x1) = (12.0, l.panel.0.x - 12.0);
@@ -957,8 +968,9 @@ pub fn draw_select(
     list.probe_panel(pp, ps, "panneau du personnage");
     let k = sel.min(ids.len().saturating_sub(1));
     let Some(id) = ids.get(k) else { return };
-    let def = &content.characters[id];
-    let open = unlocked(content, def, profile);
+    let open = unlocked(content, &content.characters[id], profile);
+    // tel que le joueur l'a modifie ; menu Personnalisation : avec ce qu'il s'apprete a lui donner
+    let def = &*custom::worn(content, meta, profile, id, fit);
     let x = pp.x + 12.0;
     let w = ps.x - 24.0;
     let title = if open { name(lang, id) } else { lang.get("ui.locked").to_string() };
@@ -1008,7 +1020,17 @@ pub fn draw_select(
     if let Some(a) = found {
         let f = atlas.frame(a, t);
         // grand sprite : echelle entiere qui le garde dans le cadre (il touchait le nom au-dessus, 1.3.0)
-        let sc = sc.min(((bh - 5.0) / f.h as f32).floor()).max(1.0);
+        let mut sc = sc.min(((bh - 5.0) / f.h as f32).floor()).max(1.0);
+        // son aura autour de lui (menu Personnalisation : celle qu'on lui donne)
+        let aura = match fit.filter(|f| f.tab == custom::AURA) {
+            Some(f) => crate::aura::find(&f.id),
+            None => custom::aura(profile, id),
+        };
+        let aura = aura.filter(|_| open && price.is_none());
+        // ses flammes montent de 8 px : un grand personnage est un peu plus petit, pour ne pas toucher le nom
+        if aura.is_some() && (f.h as f32 + 8.0) * sc > bh + 4.0 {
+            sc = (sc - 1.0).max(1.0);
+        }
         let mut prm = Params::default().scale(Vec2::splat(sc)).flip(flip);
         if !open {
             prm = prm.flash([0.08, 0.06, 0.14], 1.0);
@@ -1016,11 +1038,28 @@ pub fn draw_select(
             // couleur pas encore achetee : grisee (on voit la tenue, sans la porter)
             prm = prm.flash([0.42, 0.42, 0.48], 0.55).color([1.0, 1.0, 1.0, 0.75]);
         }
-        list.frame(f, Vec2::new(bp.x + bw * 0.5, bp.y + bh - 4.0).round(), &prm);
+        let at = Vec2::new(bp.x + bw * 0.5, bp.y + bh - 4.0).round();
+        if let Some(a) = aura {
+            crate::aura::draw_hero(list, Space::Ui, white, f, at, flip, a, rt, None, sc, false);
+        }
+        list.frame(f, at, &prm);
+        if let Some(a) = aura {
+            crate::aura::draw_hero(list, Space::Ui, white, f, at, flip, a, rt, None, sc, true);
+        }
+        list.set(Space::Ui, Blend::Alpha);
     }
     let mut y = bp.y + bh + 8.0;
     // bouton des couleurs : fleches dessinees aux deux bouts, nom centre (verifie par --uicheck)
-    if let Some((cp, cs)) = skin_button(ctx, content, profile, ids, sel) {
+    if let Some(f) = fit.filter(|_| open) {
+        // ce que fait la validation
+        let (key, c) = match custom::wears(content, profile, f, id) {
+            true if custom::fixed(content, profile, f, id) => ("ui.custom.already", DIMMED),
+            true => ("ui.custom.take", crate::hub::GREEN),
+            false => ("ui.custom.put", GOLD),
+        };
+        text(list, main, lang.get(key), Vec2::new(bp.x + bw * 0.5, y - 2.0), 1.0, c, Align::Center);
+        y += crate::hud::LINE + 2.0;
+    } else if let Some((cp, cs)) = skin_button(ctx, content, profile, ids, sel) {
         let all: Vec<usize> = (0..def.skins.len()).collect();
         let n = all.len();
         let cur = shown;
@@ -1107,7 +1146,9 @@ pub fn draw_select(
             return;
         }
         let lw = text(list, main, &label, Vec2::new(x, y), 1.0, DIMMED, Align::Left);
-        let vw = text(list, main, &value, Vec2::new(x + w, y), 1.0, WHITE, Align::Right);
+        // arme donnee par le joueur : en dore, comme le lot de statistiques
+        let own = r + 1 == n && (custom::rearmed(content, profile, id) || fit.is_some_and(|f| f.tab == custom::WEAPON));
+        let vw = text(list, main, &value, Vec2::new(x + w, y), 1.0, if own { GOLD } else { WHITE }, Align::Right);
         // arme de depart : son icone devant le nom, si elle tient entre le libelle et le nom
         if r + 1 == n && lw + vw + 22.0 <= w {
             let icon = content.weapon_index(&def.weapon).and_then(|i| atlas.find(&content.weapons[i as usize].icon, "0"));
@@ -1129,6 +1170,15 @@ pub fn draw_select(
             (menus::stat_text(lang, s, v), if good { rgb(150, 230, 150) } else { crate::hud::MALUS })
         })
         .collect();
+    // le lot que le joueur lui a donne (ou lui essaie)
+    let set = match fit.filter(|f| f.tab == custom::STATS) {
+        Some(f) => Some(custom::fit_name(lang, f)),
+        None => custom::set_name(lang, meta, profile, id),
+    };
+    if let Some(s) = set.filter(|_| y + 12.0 + crate::hud::LINE <= bottom) {
+        text(list, main, &s, Vec2::new(x, y), 1.0, GOLD, Align::Left);
+        y += crate::hud::LINE;
+    }
     let half = ((w - 8.0) * 0.5).floor();
     let cols = if stats.len() > 1 && stats.iter().all(|(s, _)| main.measure(s) as f32 <= half) { 2 } else { 1 };
     for row in stats.chunks(cols) {

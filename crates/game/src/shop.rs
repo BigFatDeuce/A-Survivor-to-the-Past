@@ -234,7 +234,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
         TAB_CHARS => {
             for (id, cost) in crate::chars::for_sale(content, p.ending) {
                 let owned = p.chars_bought.contains(&id);
-                let def = &content.characters[&id];
+                let def = &*crate::custom::worn(content, meta, p, &id, None);
                 rows.push(Row {
                     icon: atlas.find(&def.sprite, "idle_down"),
                     label: crate::chars::name(lang, &id),

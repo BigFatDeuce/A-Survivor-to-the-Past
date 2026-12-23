@@ -265,7 +265,8 @@ impl Game {
 
     /// Emplacement de l'arme de depart du personnage (la premiere a defaut).
     fn start_slot(&self) -> usize {
-        let start = self.content.characters.get(&self.opts.character).and_then(|d| self.content.weapon_index(&d.weapon));
+        let own = self.world.mods.own_weapon.as_ref();
+        let start = own.or_else(|| self.content.characters.get(&self.opts.character).map(|d| &d.weapon)).and_then(|w| self.content.weapon_index(w));
         self.world.weapons.iter().position(|s| Some(s.id) == start).unwrap_or(0)
     }
 

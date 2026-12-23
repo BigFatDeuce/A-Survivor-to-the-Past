@@ -40,6 +40,12 @@ pub struct RunMods {
     /// 1.5.0 : armes et objets en moins (Sceau de la negativite), les memes pour toute l'equipe.
     #[serde(default)]
     pub slots_off: u32,
+    /// 1.5.1 : personnage modifie par son joueur (menu Personnalisation) : ces caracteristiques et cette arme de depart
+    /// remplacent les siennes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_stats: Option<Vec<(Stat, f32)>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_weapon: Option<String>,
 }
 
 fn one() -> f32 {
@@ -67,6 +73,8 @@ impl Default for RunMods {
             spawn_ramp: 0.0,
             cave: false,
             slots_off: 0,
+            own_stats: None,
+            own_weapon: None,
         }
     }
 }

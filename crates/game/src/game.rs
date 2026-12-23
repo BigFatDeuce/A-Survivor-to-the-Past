@@ -45,6 +45,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 // Outil de developpement (--uicheck) : a part, il a acces aux champs prives du jeu.
 mod cloud;
 mod coop_play;
+mod customize;
 mod events;
 mod hub_draw;
 mod hub_screens;
@@ -192,8 +193,10 @@ enum State {
     Prestige { t: f32 },
     /// 1.5.0 : record du monde battu (`Game::world_rec`) ; l'ecran d'avant attend dans `after_talk`.
     WorldRec { t: f32 },
-    /// 1.5.0 : choix de l'aura, ouvert depuis les personnages (`page`, `back` : y revenir) ; `party` : la surprise joue.
-    Auras { page: usize, sel: usize, party: Option<f32> },
+    /// 1.5.1 : Personnalisation (`custom`) : statistiques, armes de depart et auras a donner aux personnages.
+    Custom { tab: usize, sel: usize },
+    /// 1.5.0 : tous les stages gagnes : la surprise de Gay Link, a la premiere visite des auras.
+    AuraParty { t: f32 },
     /// 1.3.0 : roulette du Sceau du hasard avant une partie (`chance_roll`) ; `t` : temps depuis le debut du
     /// tour en cours, `sel` : bouton (chance_roll::PLAY, SPIN, BACK).
     Chance { t: f32, sel: usize },
@@ -233,9 +236,8 @@ enum State {
     NameEntry { purpose: NamePurpose, text: String, sel: usize },
     /// Choix du portrait ; `setup` : creation du profil au premier lancement (rien d'enregistre avant).
     Avatars { sel: usize, setup: bool },
-    /// Galerie (salle dans `Game::gallery`) ; `wing` : ligne de l'onglet au retour ; `from_title` : ouverte
-    /// depuis l'ecran titre (retour au titre).
-    Gallery { wing: usize, from_title: bool },
+    /// Galerie (salle dans `Game::gallery`) ; `wing` : ligne de l'onglet au retour (`hub::GO_ROW` : son grand bouton).
+    Gallery { wing: usize },
     /// Coop en ligne : creer ou rejoindre une salle.
     Coop { sel: usize },
     /// Salon de la coop (salle dans `Game::coop`).
@@ -292,7 +294,8 @@ impl State {
                 | State::Changelog { .. }
                 | State::CharSelect { .. }
                 | State::CharFind { .. }
-                | State::Auras { .. }
+                | State::Custom { .. }
+                | State::AuraParty { .. }
                 | State::SkinBuy { .. }
                 | State::StageSelect { .. }
                 | State::Shop { .. }
@@ -595,6 +598,10 @@ pub struct Game {
     char_query: crate::charfind::Filter,
     /// 1.5.1 : recherche en train d'etre choisie dans la fenetre (`State::CharFind`).
     char_draft: crate::charfind::Filter,
+    /// 1.5.1 : Personnalisation : ce que le joueur donne a ses personnages (la grille des personnages sert a choisir), et
+    /// ligne dont l'achat attend un second appui.
+    fit: Option<crate::custom::Fit>,
+    custom_try: Option<usize>,
     shop_query: String,
     /// 1.3.3 : Boutique, Personnages et Garde-robe : seulement ce qui n'est pas encore achete.
     shop_unowned: bool,
@@ -642,8 +649,8 @@ const BACK_TO_TITLE: usize = usize::MAX;
 const TITLE_COOP: usize = 2;
 const TITLE_PLAYERS: usize = 3;
 const TITLE_SHOP: usize = 4;
-const TITLE_COLLECTION: usize = 5;
-const TITLE_GALLERY: usize = 6;
+const TITLE_CUSTOM: usize = 5;
+const TITLE_COLLECTION: usize = 6;
 const TITLE_EXPLOITS: usize = 7;
 const TITLE_SCORES: usize = 8;
 const TITLE_OPTIONS: usize = 9;

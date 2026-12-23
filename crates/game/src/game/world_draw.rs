@@ -600,7 +600,7 @@ impl Game {
                     let at = pp - Vec2::new(0.0, jump_h.round() + lift);
                     // 1.5.0 : l'aura arrive avec le heros, et s'eteint avec lui
                     let gay_star = w.map.cast && player.star > 0.0;
-                    let aura = if gay_star { crate::aura::find("rainbow") } else { crate::aura::find(&self.profile.aura) }.filter(|_| player.alive && fa >= 1.0);
+                    let aura = if gay_star { crate::aura::find("rainbow") } else { crate::custom::aura(&self.profile, &self.opts.character) }.filter(|_| player.alive && fa >= 1.0);
                     let halo = |list: &mut DrawList, front| {
                         if let Some(a) = aura {
                             let dash = player.dashing().then_some(player.dash_dir);
@@ -1088,7 +1088,7 @@ impl Game {
                 self.ghost_t = 0.025;
                 // aura : trainee plus longue a sa couleur, et des etincelles laissees sur le chemin
                 let gay_star = w.map.cast && player.star > 0.0;
-                match if gay_star { crate::aura::find("rainbow") } else { crate::aura::find(&self.profile.aura) } {
+                match if gay_star { crate::aura::find("rainbow") } else { crate::custom::aura(&self.profile, &self.opts.character) } {
                     Some(a) => {
                         self.juice.ghost(pframe, pp, pflip, 0.45, crate::aura::tone(a, 0.4, rt * 2.5));
                         self.juice.debris(pp - Vec2::new(0.0, 8.0), Vec2::ZERO, 2, crate::aura::tone(a, 0.5, rt * 2.5 + 0.3), 45.0, false);

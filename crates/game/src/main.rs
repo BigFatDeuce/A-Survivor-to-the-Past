@@ -42,6 +42,7 @@ mod clipboard;
 mod content;
 mod controls;
 mod coop;
+mod custom;
 mod daily_intro;
 mod dailyparty;
 mod director;

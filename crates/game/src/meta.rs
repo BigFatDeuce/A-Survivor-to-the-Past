@@ -180,6 +180,20 @@ pub struct Title {
     pub cost: u64,
 }
 
+/// 1.5.1 : Personnalisation : prix d'un lot de statistiques ou d'une arme de depart, et les lots.
+#[derive(Clone, Debug, Deserialize, Default)]
+pub struct Custom {
+    pub price: u64,
+    pub stats: Vec<StatSet>,
+}
+
+/// Lot de statistiques, a la place de celles du personnage ; `id` : l'ennemi qui le represente (dessin, texte `custom.<id>`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct StatSet {
+    pub id: String,
+    pub stats: Vec<(Stat, f32)>,
+}
+
 #[derive(Clone, Debug, Deserialize, Default)]
 pub struct Meta {
     pub difficulties: Vec<Difficulty>,
@@ -203,6 +217,8 @@ pub struct Meta {
     /// 0.7.1 : prix des autres couleurs des personnages (toutes a acheter a la garde-robe).
     #[serde(default)]
     pub skin_cost: u64,
+    #[serde(default)]
+    pub custom: Custom,
 }
 
 impl Meta {

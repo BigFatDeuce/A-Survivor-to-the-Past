@@ -1,5 +1,5 @@
-//! 1.5.0 : auras : une flamme de couleur autour du personnage, purement visuelle (profil, coop, replays). Menu ouvert depuis
-//! le choix du personnage ; une couleur par stage gagne, deux pour les stages caches, et 38 de plus, vomies par Gay Link,
+//! 1.5.0 : auras : une flamme de couleur autour du personnage, purement visuelle (profil, coop, replays). Onglet du menu
+//! Personnalisation (1.5.1) ; une couleur par stage gagne, deux pour les stages caches, et 38 de plus, vomies par Gay Link,
 //! quand tout est gagne.
 use crate::hub::{focus_frame, inside};
 use crate::hud::{frame_rect, mid_y, text, wrap, BACK, GOLD};
@@ -227,12 +227,14 @@ struct Layout {
     panel: Rect,
 }
 
+/// Sous le cadre commun des menus (titre, onglets, Retour : `crate::hub`).
 fn layout(view: Vec2, n: usize) -> Layout {
-    let (m, gap, top) = (14.0, 4.0, 42.0);
+    let (m, gap) = (14.0, 4.0);
     let pw = (view.x * 0.42).clamp(190.0, 300.0).round();
     let gw = view.x - 2.0 * m - 10.0 - pw;
-    let by = view.y - 10.0 - 20.0;
-    let room = by - 8.0 - top;
+    let h = crate::hub::layout(view, crate::custom::TABS.len(), 0, 0, false, None);
+    let top = h.tabs[0].0.y + h.tabs[0].1.y + 8.0;
+    let room = h.back.0.y - 8.0 - top;
     // rangees toujours pleines : 4 x 3, puis 10 x 5
     let cols = if n > 12 { 10 } else { 4 };
     let rows = n.div_ceil(cols);
@@ -241,26 +243,33 @@ fn layout(view: Vec2, n: usize) -> Layout {
     let x0 = (m + (gw - used) * 0.5).round();
     let y0 = (top + (room - (rows as f32 * (size + gap) - gap)) * 0.5).round();
     let cells = (0..n).map(|k| (Vec2::new(x0 + (k % cols) as f32 * (size + gap), y0 + (k / cols) as f32 * (size + gap)), Vec2::splat(size))).collect();
-    let bw = 140.0f32.min(gw);
-    Layout { cells, cols, back: (Vec2::new((m + (gw - bw) * 0.5).round(), by), Vec2::new(bw, 20.0)), panel: (Vec2::new(m + gw + 10.0, top), Vec2::new(pw, view.y - top - 10.0)) }
+    Layout { cells, cols, back: h.back, panel: (Vec2::new(m + gw + 10.0, top), Vec2::new(pw, room)) }
 }
 
-/// Case choisie (validee ou cliquee ; `n` : Retour) et curseur deplace.
+/// Case choisie (validee ou cliquee ; `n` : Retour) et curseur deplace. Au-dessus de la premiere ligne : les onglets
+/// (`hub::TABS_ROW`, dont gauche et droite sont traitees par `hub::input`).
 pub fn input(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usize>, bool) {
+    use crate::hub::TABS_ROW;
     let l = layout(view, n);
     let before = *sel;
-    if *sel >= n {
+    if *sel == TABS_ROW {
+        if nav.up {
+            *sel = n;
+        } else if nav.down {
+            *sel = (l.cols / 2).min(n - 1);
+        }
+    } else if *sel >= n {
         if nav.up {
             *sel = ((n - 1) / l.cols * l.cols + l.cols / 2).min(n - 1);
         } else if nav.down {
-            *sel = (l.cols / 2).min(n - 1);
+            *sel = TABS_ROW;
         }
     } else {
         if nav.left || nav.right {
             *sel = crate::menus::row_step(*sel, n, l.cols, if nav.left { -1 } else { 1 });
         }
         if nav.up {
-            *sel = if *sel >= l.cols { *sel - l.cols } else { n };
+            *sel = if *sel >= l.cols { *sel - l.cols } else { TABS_ROW };
         } else if nav.down {
             *sel = if *sel + l.cols < n {
                 *sel + l.cols
@@ -275,7 +284,7 @@ pub fn input(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usiz
     if let Some(k) = nav.hover.and_then(at) {
         *sel = k;
     }
-    let mut pick = nav.confirm.then_some(*sel);
+    let mut pick = (nav.confirm && *sel != TABS_ROW).then_some(*sel);
     if nav.click {
         if let Some(k) = at(nav.mouse) {
             *sel = k;
@@ -326,9 +335,9 @@ fn ground(list: &mut DrawList, tiles: &[Frame], p: Vec2, s: Vec2, scroll: Vec2) 
     }
 }
 
-/// Ecran du choix. `hero` : Link, celui du debut du jeu ; `tiles` : sol de la plaine d'Hyrule.
+/// Onglet des auras, dans le cadre deja dessine. `hero` : Link, celui du debut du jeu ; `given` : a qui elle est donnee.
 #[allow(clippy::too_many_arguments)]
-pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[String], hero: &crate::visuals::CharVis, shadow: &Frame, sel: usize, t: f32) {
+pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[String], hero: &crate::visuals::CharVis, shadow: &Frame, sel: usize, t: f32, given: impl Fn(&str) -> Option<String>) {
     let view = ctx.view;
     let atlas: &Atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -336,9 +345,6 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[
     let n = count(p);
     let l = layout(view, n);
     list.set(Space::Ui, Blend::Alpha);
-    list.probe_layer();
-    list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.55]);
-    text(list, main, lang.get("ui.auras"), Vec2::new(view.x * 0.5, 3.0), 2.0, WHITE, Align::Center);
     let worn = find(&p.aura);
     for (j, &(at, s)) in l.cells.iter().enumerate() {
         let on = j == sel;
@@ -364,9 +370,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[
         if !have {
             crate::stages::padlock(list, white, at + Vec2::new(s.x - 10.0, 2.0), rgb(140, 136, 160));
         }
-        if worn == k {
-            // portee : cadre dore et coin plein
-            frame_rect(list, white, at, s, GOLD);
+        if worn == k || k.is_some_and(|k| p.auras.values().any(|a| a == id(k))) {
+            // portee : coin plein ; par tous les personnages : cadre dore aussi
+            frame_rect(list, white, at, s, with_alpha(GOLD, if worn == k { 1.0 } else { 0.25 }));
             for r in 0..5 {
                 list.rect(white, at + Vec2::new(1.0, 1.0 + r as f32), Vec2::new(5.0 - r as f32, 1.0), GOLD);
             }
@@ -377,28 +383,18 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[
             focus_frame(list, ctx, at, s);
         }
     }
-    let (bp, bs) = l.back;
-    let on = sel >= n;
-    list.rect(white, bp, bs, with_alpha(BACK, if on { 0.95 } else { 0.8 }));
-    if on {
-        focus_frame(list, ctx, bp, bs);
-    }
-    list.probe_panel(bp, bs, "retour");
-    text(list, main, lang.get("ui.back"), Vec2::new(bp.x + bs.x * 0.5, mid_y(main, bp.y, bs.y, 1.0)), 1.0, if on { GOLD } else { rgb(210, 210, 236) }, Align::Center);
-
     // panneau : Link court et fonce dans les quatre directions, l'aura du curseur autour de lui
     let (pp, ps) = l.panel;
     list.rect(white, pp, ps, with_alpha(BACK, 0.92));
     frame_rect(list, white, pp + Vec2::ONE, ps - Vec2::splat(2.0), with_alpha(GOLD, 0.5));
     list.probe_panel(pp, ps, "aura");
-    // sur Retour : celle qu'il porte
+    // sur Retour ou les onglets : celle de tous les personnages
     let k = if sel >= n { worn } else { sel.checked_sub(1) };
     let have = k.is_none_or(|k| open(k, p, stages));
     let title = k.map_or_else(|| lang.get("ui.aura_none").to_string(), |k| name(lang, k));
     let status = match k {
-        _ if worn == k => lang.get("ui.equipped").to_string(),
         Some(k) if !have => stage_of(k, stages).map(|s| marks(lang.get("ui.aura_hint")).replace("{s}", &crate::stages::stage_name(lang, s))).unwrap_or_default(),
-        _ => lang.get("ui.aura_wear").to_string(),
+        _ => given(k.map_or("", id)).unwrap_or_else(|| lang.get("ui.custom.choose").to_string()),
     };
     let lines = wrap(main, &status, ps.x - 20.0, 1.0);
     let ts = if main.measure(&title) as f32 * 2.0 <= ps.x - 16.0 { 2.0 } else { 1.0 };
@@ -425,12 +421,12 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[
     text(list, main, &title, Vec2::new(pp.x + ps.x * 0.5, y), ts, c, Align::Center);
     y += 17.0 * ts + 2.0;
     for line in lines.iter().take(2) {
-        text(list, main, line, Vec2::new(pp.x + ps.x * 0.5, y), 1.0, if worn == k { rgb(120, 230, 130) } else { rgb(210, 210, 236) }, Align::Center);
+        text(list, main, line, Vec2::new(pp.x + ps.x * 0.5, y), 1.0, rgb(210, 210, 236), Align::Center);
         y += crate::hud::LINE;
     }
 }
 
-/// Bouton Aura : souris, clavier et manette (gauche depuis Retour, `back_sel`), pendant de `hub::search_nav`.
+/// Bouton « Tous » de la grille des personnages (donner une aura a tous) : souris, clavier et manette (gauche depuis Retour, `back_sel`), pendant de `hub::search_nav`.
 pub fn nav(nav: &NavIn, (p, s): Rect, sel: &mut usize, back_sel: usize) -> Option<crate::hub::Search> {
     use crate::hub::{Search, AURA_ROW};
     if nav.click && inside(nav.mouse, p, s) {
@@ -458,20 +454,19 @@ pub fn nav(nav: &NavIn, (p, s): Rect, sel: &mut usize, back_sel: usize) -> Optio
     Some(Search::Stay)
 }
 
-/// `new` : une aura gagnee pas encore vue (ou la surprise) : le bouton scintille.
-pub fn draw_button(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (p, s): Rect, on: bool, new: bool) {
+/// `all` : ils la portent deja tous.
+pub fn draw_button(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (p, s): Rect, on: bool, all: bool) {
     let main = ctx.atlas.font("main");
     let white = &ctx.atlas.white;
-    let t = ctx.real_time as f32;
     list.rect(white, p, s, with_alpha(BACK, if on { 0.95 } else { 0.75 }));
-    if new {
-        frame_rect(list, white, p, s, with_alpha(rainbow(t * 0.4), 0.5 + 0.4 * (t * 4.0).sin()));
+    if all {
+        frame_rect(list, white, p, s, with_alpha(crate::hub::GREEN, 0.9));
     }
     if on {
         focus_frame(list, ctx, p, s);
     }
-    list.probe_panel(p, s, "aura");
-    text(list, main, lang.get("ui.aura"), Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, if on || new { GOLD } else { rgb(210, 210, 236) }, Align::Center);
+    list.probe_panel(p, s, "tous");
+    text(list, main, lang.get("ui.custom.all"), Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, if on { GOLD } else { rgb(210, 210, 236) }, Align::Center);
 }
 
 // ------------------------------------------------------------------------------------------
@@ -647,7 +642,8 @@ mod tests {
                         }
                     }
                 }
-                assert_eq!(seen.len(), n + 1);
+                // chaque case, Retour, les onglets
+                assert_eq!(seen.len(), n + 2);
             }
         }
     }

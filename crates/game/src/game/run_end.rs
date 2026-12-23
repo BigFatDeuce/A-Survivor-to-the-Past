@@ -54,6 +54,9 @@ impl Game {
                 && m.slots_off == want.slots_off
                 && same(m.boss_tempo, want.boss_tempo)
         });
+        // 1.5.1 : personnage modifie avec les lots et les armes du jeu, dans toute l'equipe
+        let heroes: Vec<&sim::mods::RunMods> = rep.mods.iter().chain(rep.coop.iter().flat_map(|c| c.heroes.iter().map(|h| &h.mods))).collect();
+        let custom_ok = heroes.iter().all(|m| crate::custom::possible(&self.content, &self.meta, m));
         // 1.4.5 : partie qu'un joueur a pu faire : ni essai (--god, --give), ni progression ou choix ecrits a la main
         // shortcut: en coop, les choix (`team_cmds`) ne sont pas compares aux tirages ; a faire si des equipes trichent
         let progress = match &rep.coop {
@@ -68,7 +71,7 @@ impl Game {
                     && rep.fallback.is_none()
             }
         };
-        let fair = !rep.god && rep.give.is_empty() && !p.forged && progress;
+        let fair = !rep.god && rep.give.is_empty() && !p.forged && progress && custom_ok;
         let seal_n = rep.difficulty.is_some().then(|| self.meta.seal_count(&rules));
         let boss = w.final_at.map(|(t, k)| (k, t, w.final_down.map_or(0, |d| profiles::speed_bonus(d - t))));
         let falls: u32 = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.falls).sum();
@@ -86,6 +89,8 @@ impl Game {
         serde_json::json!({
             "version": rep.version, "map": rep.map, "character": rep.character, "difficulty": rules.difficulty, "seals": rules.seals,
             "ticks": p.tick, "desync": p.desync, "mods_ok": mods_ok, "fair": fair, "score": score, "kills": kills, "players": rep.heroes(), "time": time,
+            // defi du jour : refuse (`verify_runs.py`), le personnage y est le meme pour tous
+            "custom": heroes.iter().any(|m| m.own_stats.is_some() || m.own_weapon.is_some()),
             "bosses": self.run_bosses, "won": w.won, "falls": falls, "mult": mult, "checksum": format!("{:x}", w.checksum()),
         })
         .to_string()

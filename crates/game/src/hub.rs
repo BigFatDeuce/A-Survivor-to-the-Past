@@ -327,7 +327,8 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
         if nav.confirm {
             return if *sel == GO_ROW { Input::Go } else { Input::Luck };
         }
-        if nav.left || nav.right {
+        // sans la case de chance (Boss Rush, galerie) : rien a cote
+        if (nav.left || nav.right) && l.luck.is_some() {
             *sel = if *sel == GO_ROW { LUCK_ROW } else { GO_ROW };
             return Input::Moved;
         }

@@ -31,7 +31,9 @@ def fair(run, rep):
     """Replay d'une vraie partie : ni invincible ni objets donnes, ennemis de sa difficulte et de ses Sceaux."""
     v = json.loads(run["replay"])
     # `fair` : jeu 1.4.5 et suivants (progression et choix possibles)
-    return not v.get("god") and not v.get("give") and rep.get("mods_ok") is True and rep.get("fair", True) is True
+    # `custom` (1.5.1) : personnage modifie, impossible au defi du jour
+    plain = run["table"] == "scores" or not rep.get("custom")
+    return not v.get("god") and not v.get("give") and rep.get("mods_ok") is True and rep.get("fair", True) is True and plain
 
 def main():
     game, version = sys.argv[1], sys.argv[2]

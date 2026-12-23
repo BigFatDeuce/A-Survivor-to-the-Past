@@ -143,6 +143,8 @@ pub enum Server {
 }
 
 /// Un message recu, decode.
+// un message a la fois, aussitot lu : inutile de le mettre a part en memoire
+#[allow(clippy::large_enum_variant)]
 pub enum Incoming {
     Server(Server),
     Peer(u8, Msg),

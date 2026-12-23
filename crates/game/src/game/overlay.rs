@@ -276,9 +276,10 @@ impl Game {
             State::Arrival { t } => {
                 let cam = self.cam.unwrap_or(self.world.player.pos);
                 let at = self.to_ui(self.world.player.pos, cam, ctx.view);
-                let ch = self.content.characters.get(&self.opts.character);
-                let weapon = ch.map(|d| lang.get(&format!("weapon.{}.name", d.weapon)).to_string()).unwrap_or_default();
-                let weapon_icon = ch.and_then(|d| self.content.weapon_index(&d.weapon)).and_then(|i| ctx.atlas.find(&self.content.weapons[i as usize].icon, "0"));
+                // arme vraiment portee : la sienne, celle que le joueur lui a donnee, ou celle du stage
+                let first = self.world.weapons.first().map(|s| s.id as usize);
+                let weapon = first.map(|i| lang.get(&format!("weapon.{}.name", self.content.weapon_ids[i])).to_string()).unwrap_or_default();
+                let weapon_icon = first.and_then(|i| ctx.atlas.find(&self.content.weapons[i].icon, "0"));
                 let v = crate::arrival::View {
                     t: *t,
                     at,
@@ -391,7 +392,8 @@ impl Game {
             }
             State::CharSelect { .. }
             | State::CharFind { .. }
-            | State::Auras { .. }
+            | State::Custom { .. }
+            | State::AuraParty { .. }
             | State::SkinBuy { .. }
             | State::StageSelect { .. }
             | State::Shop { .. }
@@ -590,7 +592,7 @@ impl Game {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
                     fairy_tip::draw(list, ctx, &self.lang, *talk, &self.fairy_fill(ctx), &white, *page, *t, *ask);
                 }
-                State::Shop { .. } | State::Prep { .. } | State::Records { .. } | State::Controls { .. } | State::Scores { .. } => {
+                State::Shop { .. } | State::Prep { .. } | State::Custom { .. } | State::Records { .. } | State::Controls { .. } | State::Scores { .. } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
                     self.draw_hub(ctx, list);
                     if let (State::Scores { .. }, Some((v, _))) = (&self.state, &self.build_view) {
@@ -678,7 +680,7 @@ impl Game {
                 }
                 State::CharSelect { page, sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    let ids = chars::visible(&self.content, &self.lang, &self.profile, *page, &self.char_query);
+                    let ids = self.grid_ids(*page);
                     let browse = self.skin_browse.as_ref().filter(|b| ids.get(*sel) == Some(&b.0)).map(|b| b.1);
                     chars::draw_select(
                         list,
@@ -692,20 +694,14 @@ impl Game {
                         browse,
                         &self.char_query,
                         self.tab_keys(ctx),
-                        crate::aura::news(&self.profile, &self.stage_ids),
+                        self.fit.as_ref(),
                     );
                 }
                 State::CharFind { cur, .. } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    crate::charfind::draw(list, ctx, &self.lang, &self.content, &self.profile, &self.char_draft, *cur, self.menu_t);
+                    crate::charfind::draw(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, &self.char_draft, *cur, self.menu_t, self.find_hides());
                 }
-                State::Auras { party: Some(t), .. } => crate::aura::draw_party(list, ctx, &self.lang, *t),
-                State::Auras { sel, .. } => {
-                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    let hero = self.ally_vis(&ctx.atlas, "link", "");
-                    let shadow = *ctx.atlas.frame(self.vis.shadow, 0.0);
-                    crate::aura::draw(list, ctx, &self.lang, &self.profile, &self.stage_ids, &hero, &shadow, *sel, self.menu_t);
-                }
+                State::AuraParty { t } => crate::aura::draw_party(list, ctx, &self.lang, *t),
                 State::SkinBuy { page, sel, skin, ans } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
                     chars::draw_select(
@@ -720,9 +716,9 @@ impl Game {
                         Some(*skin),
                         &self.char_query,
                         self.tab_keys(ctx),
-                        crate::aura::news(&self.profile, &self.stage_ids),
+                        self.fit.as_ref(),
                     );
-                    let ids = chars::visible(&self.content, &self.lang, &self.profile, *page, &self.char_query);
+                    let ids = self.grid_ids(*page);
                     let q = fairy_tip::question(ctx, &self.skin_question(&ids[*sel], *skin));
                     q.draw(list, ctx, &white, [self.lang.get("ui.skin_no"), self.lang.get("ui.skin_yes")], *ans);
                 }

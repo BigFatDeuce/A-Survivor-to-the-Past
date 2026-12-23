@@ -2,7 +2,7 @@
 use crate::hud::{frame_rect, mid_y, tag, text, BACK, GOLD};
 use crate::lang::Lang;
 use crate::menus::NavIn;
-use crate::meta::stat_good;
+use crate::meta::{stat_good, Meta};
 use crate::profile::Profile;
 use engine::app::Ctx;
 use engine::draw::{rgb, with_alpha, Align, Color, Params, WHITE};
@@ -54,6 +54,16 @@ impl Filter {
         *self == Filter::default()
     }
 
+    /// Sans les bonus (ou les armes) : la grille sert a en donner (`hide` : `custom::STATS` ou `WEAPON`).
+    pub fn without(mut self, hide: Option<usize>) -> Filter {
+        match hide {
+            Some(crate::custom::STATS) => self.stats.clear(),
+            Some(crate::custom::WEAPON) => self.weapons.clear(),
+            _ => {}
+        }
+        self
+    }
+
     fn accepts(&self, content: &Content, lang: &Lang, p: &Profile, id: &str, def: &CharacterDef) -> bool {
         (!self.fav || p.fav_chars.contains(id))
             && (self.weapons.is_empty() || self.weapons.contains(&def.weapon))
@@ -62,15 +72,16 @@ impl Filter {
             && (self.text.is_empty() || crate::menus::hit(&format!("{} {id}", crate::chars::name(lang, id)), &self.text))
     }
 
-    /// Personnages trouves. Avec des bonus : les debloques d'abord, puis du plus fort au moins fort.
-    pub fn find(&self, content: &Content, lang: &Lang, p: &Profile) -> Vec<String> {
+    /// Personnages trouves, tels que le joueur les a modifies (`custom::worn`). Avec des bonus : les debloques d'abord, puis du plus fort au moins fort.
+    pub fn find(&self, content: &Content, meta: &Meta, lang: &Lang, p: &Profile) -> Vec<String> {
+        let worn = |id: &str| crate::custom::worn(content, meta, p, id, None);
         let mut ids = crate::chars::roster(content);
-        ids.retain(|id| self.accepts(content, lang, p, id, &content.characters[id]));
+        ids.retain(|id| self.accepts(content, lang, p, id, &worn(id)));
         if !self.stats.is_empty() {
             // chaque bonus compte autant : rapporte au plus grand des personnages trouves
-            let top: Vec<f32> = self.stats.iter().map(|&s| ids.iter().map(|id| bonus(&content.characters[id], s)).fold(0.001, f32::max)).collect();
+            let top: Vec<f32> = self.stats.iter().map(|&s| ids.iter().map(|id| bonus(&worn(id), s)).fold(0.001, f32::max)).collect();
             ids.sort_by_cached_key(|id| {
-                let def = &content.characters[id];
+                let def = &worn(id);
                 let score: f32 = self.stats.iter().zip(&top).map(|(&s, t)| bonus(def, s) / t).sum();
                 (!crate::chars::unlocked(content, def, p), std::cmp::Reverse((score * 1000.0) as u32))
             });
@@ -105,9 +116,10 @@ fn stat_name(lang: &Lang, s: Stat) -> &str {
     lang.get(STATS.iter().find(|x| x.0 == s).map_or("stat.might", |x| x.1))
 }
 
-/// Armes de depart portees par au moins un personnage, dans l'ordre des armes du jeu.
-pub fn weapons(content: &Content) -> Vec<String> {
-    let ids: std::collections::BTreeSet<u16> = content.characters.values().filter_map(|d| content.weapon_index(&d.weapon)).collect();
+/// Armes de depart portees par au moins un personnage (celles que le joueur a donnees comprises), dans l'ordre des armes du jeu.
+pub fn weapons(content: &Content, p: &Profile) -> Vec<String> {
+    let given = p.char_weapons.values().filter(|w| p.start_weapons.contains(*w));
+    let ids: std::collections::BTreeSet<u16> = content.characters.values().map(|d| &d.weapon).chain(given).filter_map(|w| content.weapon_index(w)).collect();
     ids.into_iter().map(|i| content.weapon_ids[i as usize].clone()).collect()
 }
 
@@ -133,11 +145,15 @@ pub struct Layout {
 }
 
 const M: f32 = 14.0;
+/// Titre d'une partie absente.
+const NO_HEAD: f32 = -1.0;
 const GAP: f32 = 4.0;
 /// Croix d'un preset (effacer), au bout de sa case.
 const CROSS: f32 = 18.0;
 
-pub fn layout(font: &assetkit::meta::Font, lang: &Lang, view: Vec2, weapons: usize) -> Layout {
+/// `hide` : partie absente (voir `Filter::without`).
+pub fn layout(font: &assetkit::meta::Font, lang: &Lang, view: Vec2, weapons: usize, hide: Option<usize>) -> Layout {
+    let (stats_on, arms_on) = (hide != Some(crate::custom::STATS), hide != Some(crate::custom::WEAPON));
     let w = (view.x - 2.0 * M).min(700.0);
     let x0 = ((view.x - w) * 0.5).round();
     let mut items = Vec::new();
@@ -154,28 +170,28 @@ pub fn layout(font: &assetkit::meta::Font, lang: &Lang, view: Vec2, weapons: usi
     let (fw, ow) = (tw("ui.find.fav"), tw("ui.find.open"));
     row(&[(Item::Name, w - fw - ow - 2.0 * GAP), (Item::Fav, fw), (Item::Open, ow)], x0, y, 20.0);
     y += 22.0;
-    let head1 = y;
-    y += 16.0;
+    let head1 = if stats_on { y } else { NO_HEAD };
+    y += if stats_on { 16.0 } else { 0.0 };
     let widest = STATS.iter().map(|s| font.measure(lang.get(s.1))).max().unwrap_or(0) as f32 + 10.0;
     // le moins de lignes possible, remplies au mieux
     let cols = (((w + GAP) / (widest + GAP)) as usize).clamp(4, 7);
     let cols = STATS.len().div_ceil(STATS.len().div_ceil(cols));
     let cw = (w - GAP * (cols - 1) as f32) / cols as f32;
-    let all: Vec<_> = (0..STATS.len()).map(|k| (Item::Stat(k), cw)).collect();
+    let all: Vec<_> = (0..if stats_on { STATS.len() } else { 0 }).map(|k| (Item::Stat(k), cw)).collect();
     for r in all.chunks(cols) {
         row(r, x0, y, 18.0);
         y += 18.0 + 3.0;
     }
-    let head2 = y;
-    y += 16.0;
+    let head2 = if arms_on { y } else { NO_HEAD };
+    y += if arms_on { 16.0 } else { 0.0 };
     let cols = weapons.div_ceil(weapons.div_ceil(((w + GAP) / (24.0 + GAP)) as usize).max(1)).max(1);
     let cw = (w - GAP * (cols - 1) as f32) / cols as f32;
-    let all: Vec<_> = (0..weapons).map(|k| (Item::Weapon(k), cw)).collect();
+    let all: Vec<_> = (0..if arms_on { weapons } else { 0 }).map(|k| (Item::Weapon(k), cw)).collect();
     for r in all.chunks(cols) {
         row(r, x0, y, 24.0);
         y += 24.0 + GAP;
     }
-    y -= 1.0;
+    y -= if arms_on { 1.0 } else { 0.0 };
     let head3 = y;
     y += 16.0;
     let pw = (w - GAP * (PRESETS - 1) as f32) / PRESETS as f32;
@@ -272,7 +288,7 @@ pub fn star(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, on: bo
 
 /// Fenetre de recherche : `f` : criteres choisis, `sel` : case sous le curseur.
 #[allow(clippy::too_many_arguments)]
-pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, profile: &Profile, f: &Filter, sel: usize, t: f32) {
+pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta: &Meta, profile: &Profile, f: &Filter, sel: usize, t: f32, hide: Option<usize>) {
     let (view, atlas) = (ctx.view, &ctx.atlas);
     let (white, main) = (&atlas.white, atlas.font("main"));
     let clip = |s: &str, w: f32| crate::worldboard::clip(main, s, w);
@@ -280,9 +296,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, prof
     list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.7]);
     text(list, main, lang.get("ui.find.title"), Vec2::new(view.x * 0.5, 3.0), 2.0, WHITE, Align::Center);
-    let arms = weapons(content);
-    let l = layout(main, lang, view, arms.len());
-    let found = f.find(content, lang, profile);
+    let arms = weapons(content, profile);
+    let l = layout(main, lang, view, arms.len(), hide);
+    let found = f.find(content, meta, lang, profile);
     let cur = l.items[sel.min(l.items.len() - 1)].0;
     let (x0, w) = (l.strip.0.x, l.strip.1.x);
     // titres : ce qui est choisi (ou, sur une arme ou un preset, ce qu'il y a sous le curseur)
@@ -306,6 +322,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, prof
         _ => String::new(),
     };
     for (y, key, more) in [(l.heads[0], "ui.find.stats", stats), (l.heads[1], "ui.char_weapon", arm), (l.heads[2], "ui.find.presets", kept)] {
+        if y == NO_HEAD {
+            continue;
+        }
         let lw = text(list, main, lang.get(key), Vec2::new(x0, y), 1.0, GOLD, Align::Left);
         // les codes de couleur ne se coupent pas : texte simple s'il est trop long
         let room = w - lw - 12.0;
@@ -462,9 +481,10 @@ mod tests {
     #[test]
     fn filters_combine() {
         let c = content();
+        let meta = Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
         let lang = Lang::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."), "de");
         let mut p = Profile::new();
-        let find = |f: &Filter, p: &Profile| f.find(&c, &lang, p);
+        let find = |f: &Filter, p: &Profile| f.find(&c, &meta, &lang, p);
         assert_eq!(find(&Filter::default(), &p).len(), crate::chars::roster(&c).len(), "aucun critere : tout le monde");
         // deux bonus : chaque personnage a les deux, en avantage
         let two = Filter { stats: vec![Stat::Luck, Stat::Cooldown], ..Default::default() };
@@ -475,7 +495,7 @@ mod tests {
             assert!(d.stats.iter().any(|&(s, v)| s == Stat::Luck && v > 0.0) && d.stats.iter().any(|&(s, v)| s == Stat::Cooldown && v < 0.0), "{id}");
         }
         // une arme, puis deux : l'une ou l'autre
-        let arms = weapons(&c);
+        let arms = weapons(&c, &p);
         assert!(arms.len() >= 15 && arms.iter().any(|w| w == "bow"));
         let bow = Filter { weapons: vec!["bow".into()], ..Default::default() };
         let both = Filter { weapons: vec!["bow".into(), "sword".into()], ..Default::default() };
@@ -505,8 +525,8 @@ mod tests {
     fn every_box_is_reachable() {
         let lang = Lang::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."), "de");
         let font = assetkit::meta::Font { space: 6, ..Default::default() };
-        for view in crate::uicheck::VIEWS {
-            let l = layout(&font, &lang, Vec2::new(view.0, view.1), 19);
+        for (view, hide) in crate::uicheck::VIEWS.into_iter().flat_map(|v| [None, Some(crate::custom::STATS), Some(crate::custom::WEAPON)].map(|h| (v, h))) {
+            let l = layout(&font, &lang, Vec2::new(view.0, view.1), 20, hide);
             let mut seen = std::collections::BTreeSet::from([0usize]);
             let mut todo = vec![0usize];
             while let Some(k) = todo.pop() {

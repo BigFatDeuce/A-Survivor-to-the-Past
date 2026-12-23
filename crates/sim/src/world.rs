@@ -729,8 +729,21 @@ impl World {
         let (a, b) = crate::npc::WITCH_WINDOW;
         self.witch_at = m.witch.then(|| self.rng.range(a, b));
         self.mods = m;
+        self.refit();
         self.recompute_stats();
         self.player.hp = self.player.max_hp;
+    }
+
+    /// 1.5.1 : personnage modifie par son joueur : ses caracteristiques et son arme de depart (au debut de la partie).
+    fn refit(&mut self) {
+        if let Some(s) = &self.mods.own_stats {
+            self.char_stats = s.clone();
+        }
+        // stage qui impose ses armes (Boss Rush) : elles restent
+        let own = self.mods.own_weapon.as_ref().and_then(|w| self.content.weapon_index(w));
+        if let Some(k) = own.filter(|_| self.map.start.is_empty() && !self.weapons.is_empty()) {
+            self.swap_weapon(0, k);
+        }
     }
 
     /// Point aleatoire juste hors de l'ecran (dans la direction `bias` si fournie).
@@ -985,9 +998,10 @@ impl World {
         });
         let back = self.player.slot;
         self.front(slot);
+        self.arm(&c.weapon);
+        self.refit();
         self.recompute_stats();
         self.player.hp = self.player.max_hp;
-        self.arm(&c.weapon);
         self.front(back);
     }
 

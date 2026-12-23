@@ -187,10 +187,12 @@ pub fn passive(content: &Content, lang: &Lang, p: &Profile, k: usize) -> Card {
 /// Fiche d'un personnage (statue de la galerie) : coeurs, vitesse, recharge du dash, arme de depart et
 /// ses degats au niveau 1 (bonus commun et bonus du personnage compris), puis ses avantages (vert) et
 /// defauts (rouge).
-pub fn character(content: &Content, lang: &Lang, id: &str) -> Card {
-    let Some(def) = content.characters.get(id) else {
+/// Tel que le joueur l'a modifie (1.5.1).
+pub fn character(content: &Content, meta: &Meta, p: &Profile, lang: &Lang, id: &str) -> Card {
+    if !content.characters.contains_key(id) {
         return Card { title: String::new(), fusion: false, desc: String::new(), lines: Vec::new(), notes: Vec::new() };
-    };
+    }
+    let def = &*crate::custom::worn(content, meta, p, id, None);
     let (hp, speed, dash) = crate::chars::effective(def);
     let mut lines = vec![
         Line::Text(tag(C_HP, lang.get("ui.char_health")), tag(C_HP, &num(hp / 10.0))),
@@ -320,7 +322,7 @@ mod tests {
                 texts.extend(enemy_traits(&content, &lang, k));
             }
             for id in crate::chars::roster(&content) {
-                let c = character(&content, &lang, &id);
+                let c = character(&content, &meta, &p, &lang, &id);
                 assert!(!c.title.is_empty() && !c.desc.is_empty() && c.lines.len() == 5, "fiche de personnage {id}");
                 texts.push(c.desc);
                 texts.extend(c.lines.into_iter().map(|l| if let Line::Text(a, b) = l { format!("{a}{b}") } else { String::new() }));

@@ -891,6 +891,10 @@ test("1.4.5 : replay du defi du jour : graine, difficulte et Sceaux du jour, ni 
   assert.ok(!dailyReplayOk(rep({ seals: [] }), def));
   assert.ok(!dailyReplayOk(rep({ acts: [[5, { t: "reward", r: { Relic: 3 } }]] }), def));
   assert.ok(!dailyReplayOk(rep({ acts: [[5, { t: "merchant", w: "bow" }]] }), def));
+  // 1.5.1 : personnage modifie
+  assert.ok(dailyReplayOk(rep({ mods: { stats: [] } }), def));
+  assert.ok(!dailyReplayOk(rep({ mods: { own_weapon: "bow" } }), def));
+  assert.ok(!dailyReplayOk(rep({ mods: { own_stats: [["Might", 0.15]] } }), def));
 });
 
 test("1.4.5 : resultat pour un score remplace entre-temps : la nouvelle partie reste en attente", async () => {

@@ -60,9 +60,9 @@ impl Game {
             character: self.opts.character.clone(),
             // couleur du profil (deja appliquee au contenu, voir `chars::apply_skins`)
             skin: self.content.characters.get(&self.opts.character).map(|d| d.sprite.clone()).unwrap_or_default(),
-            aura: self.profile.aura.clone(),
+            aura: crate::custom::aura_id(&self.profile, &self.opts.character).to_string(),
             prestige: self.profile.prestige,
-            mods: self.coop_ready.then(|| self.meta.run_mods(&self.rules())),
+            mods: self.coop_ready.then(|| self.hero_mods()),
             view: super::SIM_HALF.into(),
             version: title::VERSION.to_string(),
         }

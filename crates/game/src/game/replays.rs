@@ -105,7 +105,7 @@ impl Game {
             map: o.map.clone(),
             character: o.character.clone(),
             skin: self.profile.skins.get(&o.character).copied(),
-            aura: self.profile.aura.clone(),
+            aura: crate::custom::aura_id(&self.profile, &o.character).to_string(),
             // demo : aucun modificateur applique (voir `apply_mods`)
             mods: (!o.demo || o.replay_out.is_some()).then(|| self.world.mods.clone()),
             locked: self.world.locked_weapons.clone(),
@@ -136,6 +136,7 @@ impl Game {
         }
         // et l'aura de celui qui jouait
         copy.aura = rep.coop.as_ref().and_then(|c| c.heroes.first()).map_or(&rep.aura, |h| &h.aura).clone();
+        copy.auras.clear();
         self.watch_back = Some(WatchBack {
             profile: std::mem::replace(&mut self.profile, copy),
             opts: self.opts.clone(),

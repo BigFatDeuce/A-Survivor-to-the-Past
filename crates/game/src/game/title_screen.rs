@@ -16,8 +16,8 @@ impl Game {
             (TitleItem::Coop, l.get("ui.coop").to_string()),
             (TitleItem::Players, l.get("ui.player_item").replace("{s}", &self.profile.shown_name())),
             (TitleItem::Shop, l.get("ui.shop").to_string()),
+            (TitleItem::Custom, self.news_label("ui.custom")),
             (TitleItem::Collection, l.get("ui.collection").to_string()),
-            (TitleItem::Gallery, l.get("ui.gallery").to_string()),
             (TitleItem::Exploits, l.get("ui.exploits").to_string()),
             (TitleItem::Scores, l.get("ui.scores").to_string()),
             (TitleItem::Options, l.get("ui.options").to_string()),
@@ -278,11 +278,10 @@ impl Game {
                 self.hub_toast.1 = 0.0;
                 State::Records { tab: 0, sel: hub::TABS_ROW, armed: false }
             }
-            TitleItem::Gallery => {
+            TitleItem::Custom => {
                 self.sfx(ctx, "confirm");
-                self.gallery = Some(gallery::Room::new(&self.content, &self.meta, &self.profile, 0));
-                self.play_music(ctx, GALLERY_MUSIC, 0.6);
-                State::Gallery { wing: 0, from_title: true }
+                self.hub_toast.1 = 0.0;
+                State::Custom { tab: crate::custom::STATS, sel: hub::TABS_ROW }
             }
             TitleItem::Exploits => {
                 self.sfx(ctx, "confirm");

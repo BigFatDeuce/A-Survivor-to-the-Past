@@ -217,12 +217,13 @@ impl Game {
         let view = ctx.view;
         let next = 'cs: {
             if !self.char_lock {
-                let n = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query).len();
+                let n = self.grid_ids(page).len();
                 let l = chars::grid_layout(view, n, self.char_top);
-                match crate::aura::nav(nav, l.aura, &mut sel, n) {
+                let all = self.fit.as_ref().filter(|f| f.tab == crate::custom::AURA).and_then(|_| crate::aura::nav(nav, l.aura, &mut sel, n));
+                match all {
                     Some(hub::Search::Open) => {
-                        self.sfx(ctx, "dialog_open");
-                        break 'cs self.open_auras(ctx, page);
+                        self.fit_all(ctx);
+                        break 'cs State::CharSelect { page, sel: hub::AURA_ROW };
                     }
                     Some(hub::Search::Moved) => {
                         self.sfx(ctx, "cursor");
@@ -249,7 +250,7 @@ impl Game {
                 chars::apply_skins(&mut self.content, &self.profile, &self.meta);
                 self.profile.save(&ctx.root);
             }
-            let n0 = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query).len();
+            let n0 = self.grid_ids(page).len();
             let was_tabs = sel == n0 + 1;
             let l = chars::grid_layout(view, n0, self.char_top);
             let on = |(p, s): (Vec2, Vec2)| nav.click && nav.mouse.x >= p.x && nav.mouse.y >= p.y && nav.mouse.x < p.x + s.x && nav.mouse.y < p.y + s.y;
@@ -264,7 +265,7 @@ impl Game {
             let fav_pad = pad && nav.jump_back;
             if n0 > 0 && (on(chars::fav_button(&l)) || if pad { fav_pad } else { nav.unowned }) {
                 let k = sel.min(n0 - 1);
-                let id = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query)[k].clone();
+                let id = self.grid_ids(page)[k].clone();
                 if self.profile.fav_chars.remove(&id) {
                     self.sfx(ctx, "dialog_close");
                 } else {
@@ -273,7 +274,7 @@ impl Game {
                 }
                 self.profile.save(&ctx.root);
                 // liste des favoris : il vient de la quitter
-                let left = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query).len();
+                let left = self.grid_ids(page).len();
                 if left < n0 {
                     self.char_lock = false;
                     self.skin_browse = None;
@@ -322,7 +323,7 @@ impl Game {
                 self.char_lock = false;
                 self.sfx(ctx, "cursor");
             }
-            let ids = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query);
+            let ids = self.grid_ids(page);
             let n = ids.len();
             // autre personnage : la couleur regardee (pas achetee) est oubliee
             if moved || turn != 0 {
@@ -334,7 +335,10 @@ impl Game {
             if self.char_lock {
                 side = if nav.left { -1 } else if nav.right { 1 } else { side };
             }
-            if nav.click {
+            // personnages ouverts pour leur donner quelque chose : leur couleur ne se change pas ici
+            if self.fit.is_some() {
+                side = 0;
+            } else if nav.click {
                 if let Some((bp, bs)) = chars::skin_button(ctx, &self.content, &self.profile, &ids, sel) {
                     let m = nav.mouse;
                     if m.x >= bp.x && m.y >= bp.y && m.x < bp.x + bs.x && m.y < bp.y + bs.y {
@@ -379,13 +383,19 @@ impl Game {
             } else if nav.back || matches!(pick, Some(k) if k >= n) {
                 self.sfx(ctx, "confirm");
                 self.char_lock = false;
-                if self.coop.is_some() {
+                if let Some(f) = self.fit.take() {
+                    State::Custom { tab: f.tab, sel: f.sel }
+                } else if self.coop.is_some() {
                     State::Lobby { sel: 0 }
                 } else {
                     State::Title { sel: 0 }
                 }
             } else {
                 match pick {
+                    Some(k) if self.fit.is_some() => {
+                        self.fit_pick(ctx, &ids[k]);
+                        State::CharSelect { page, sel: k }
+                    }
                     // couleur regardee pas encore achetee : A propose de l'acheter (ou le dit trop chere)
                     Some(k) if self.skin_browse.as_ref().is_some_and(|b| b.0 == ids[k]) && (!nav.click || self.char_lock) => {
                         let skin = self.skin_browse.as_ref().map_or(0, |b| b.1);
@@ -452,8 +462,9 @@ impl Game {
                 None => v.push(x),
             }
         }
-        let arms = charfind::weapons(&self.content);
-        let l = charfind::layout(ctx.atlas.font("main"), &self.lang, ctx.view, arms.len());
+        let arms = charfind::weapons(&self.content, &self.profile);
+        let hide = self.find_hides();
+        let l = charfind::layout(ctx.atlas.font("main"), &self.lang, ctx.view, arms.len(), hide);
         let act = if nav.search { Act::Pick(Item::Name) } else { charfind::input(nav, &l, &mut cur) };
         let stay = State::CharFind { page, sel, cur };
         if nav.back {
@@ -498,7 +509,7 @@ impl Game {
                     let v = &mut self.profile.char_presets;
                     v.resize(v.len().max(charfind::PRESETS), Default::default());
                     if !v[k].is_empty() {
-                        *f = v[k].clone();
+                        *f = v[k].clone().without(hide);
                         "equip"
                     } else if f.is_empty() {
                         "error"
@@ -516,7 +527,7 @@ impl Game {
                     *f = Default::default();
                     "dialog_close"
                 }
-                Item::Show if f.find(&self.content, &self.lang, &self.profile).is_empty() => "error",
+                Item::Show if f.find(&self.content, &self.meta, &self.lang, &self.profile).is_empty() => "error",
                 Item::Show => {
                     self.char_query = f.clone();
                     self.char_top = 0;
@@ -531,56 +542,9 @@ impl Game {
         stay
     }
 
-    /// Menu des auras ; tous les stages gagnes : la surprise de Gay Link d'abord, une seule fois.
-    fn open_auras(&mut self, ctx: &mut Ctx, page: usize) -> State {
-        let party = crate::aura::party_due(&self.profile, &self.stage_ids).then_some(0.0);
-        if party.is_some() {
-            self.profile.aura_party = true;
-            ctx.audio.duck_music(0.25, 0.3);
-        }
-        self.profile.auras_seen = crate::aura::owned(&self.profile, &self.stage_ids);
-        self.profile.save(&ctx.root);
-        State::Auras { page, sel: crate::aura::find(&self.profile.aura).map_or(0, |k| k + 1), party }
-    }
-
-    /// Choix de l'aura (`party` : la surprise joue).
-    pub(super) fn update_auras(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, page: usize, mut sel: usize, party: Option<f32>) -> State {
-        use crate::aura;
-        if let Some(t) = party {
-            for (s, g, r) in aura::party_sounds(t, t + dt) {
-                self.sfx_p(ctx, s, g, r);
-            }
-            if t > aura::PARTY_READY && (nav.confirm || nav.click || nav.back) {
-                self.sfx(ctx, "confirm");
-                ctx.audio.duck_music(1.0, 0.6);
-                return State::Auras { page, sel, party: None };
-            }
-            return State::Auras { page, sel, party: Some(t + dt) };
-        }
-        let n = aura::count(&self.profile);
-        let (pick, moved) = aura::input(nav, ctx.view, n, &mut sel);
-        if moved {
-            self.sfx(ctx, "cursor");
-        }
-        if nav.back || pick.is_some_and(|k| k >= n) {
-            self.sfx(ctx, "dialog_close");
-            return State::CharSelect { page, sel: hub::AURA_ROW };
-        }
-        match pick.map(|k| k.checked_sub(1)) {
-            Some(Some(k)) if !aura::open(k, &self.profile, &self.stage_ids) => self.sfx(ctx, "error"),
-            Some(k) => {
-                self.profile.aura = k.map(|k| aura::id(k).to_string()).unwrap_or_default();
-                self.profile.save(&ctx.root);
-                self.sfx(ctx, if k.is_some() { "equip" } else { "confirm" });
-            }
-            None => {}
-        }
-        State::Auras { page, sel, party: None }
-    }
-
     /// Achat d'une couleur : question « Tu la prends ? ».
     pub(super) fn update_skin_buy(&mut self, ctx: &mut Ctx, nav: &NavIn, page: usize, sel: usize, skin: usize, mut ans: usize) -> State {
-        let ids = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query);
+        let ids = self.grid_ids(page);
         let q = fairy_tip::question(ctx, &self.skin_question(&ids[sel], skin));
         let (pick, moved) = q.input(nav, &mut ans);
         if moved {

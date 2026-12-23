@@ -30,7 +30,7 @@ impl Game {
         if (self.opts.demo && self.opts.replay_out.is_none()) || self.opts.bench.is_some() || self.opts.uicheck {
             return;
         }
-        let mut m = self.meta.run_mods(&self.rules());
+        let mut m = self.hero_mods();
         // essai des replays : sorciere ; invincible, assez de force pour les boss (coffres, reliques, diseuse)
         if self.chaos(1).is_some() {
             m.witch = true;
@@ -727,7 +727,11 @@ impl Game {
     }
 
     /// Ecran des personnages, sur le personnage du profil (sa page) s'il est disponible.
-    pub(super) fn char_select(&self) -> State {
+    pub(super) fn char_select(&mut self) -> State {
+        // recherche ou choix d'avant (menu Personnalisation) oublies
+        self.fit = None;
+        self.char_query = Default::default();
+        (self.char_lock, self.skin_browse, self.char_top) = (false, None, 0);
         let want = if self.profile.character.is_empty() { &self.opts.character } else { &self.profile.character };
         let open = self.content.characters.get(want).is_some_and(|d| chars::unlocked(&self.content, d, &self.profile));
         let (page, sel) = chars::locate(&self.content, want).filter(|_| open).unwrap_or((0, 0));

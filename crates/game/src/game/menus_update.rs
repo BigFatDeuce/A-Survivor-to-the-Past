@@ -83,7 +83,8 @@ impl Game {
                 }
             }
             State::CharSelect { page, sel } => self.update_char_select(ctx, nav, page, sel),
-            State::Auras { page, sel, party } => self.update_auras(ctx, nav, dt, page, sel, party),
+            State::Custom { tab, sel } => self.update_custom(ctx, nav, tab, sel),
+            State::AuraParty { t } => self.update_aura_party(ctx, nav, dt, t),
             State::SkinBuy { page, sel, skin, ans } => self.update_skin_buy(ctx, nav, page, sel, skin, ans),
             State::StageSelect { sel } => self.update_stage_select(ctx, nav, sel),
             State::DailyIntro { t, mut sel, mut held } => {
@@ -163,7 +164,7 @@ impl Game {
             State::NameEntry { purpose, text, sel } => self.update_name(ctx, nav, purpose, text, sel),
             State::CharFind { page, sel, cur } => self.update_char_find(ctx, nav, page, sel, cur),
             State::Avatars { sel, setup } => self.update_avatars(ctx, nav, sel, setup),
-            State::Gallery { wing, from_title } => self.update_gallery(ctx, nav, wing, from_title, dt),
+            State::Gallery { wing } => self.update_gallery(ctx, nav, wing, dt),
             State::Coop { sel } => self.update_coop_menu(ctx, nav, sel),
             State::Lobby { sel } => self.update_lobby(ctx, nav, sel),
             State::Scores { tab, sel, stage, players } => self.update_scores(ctx, nav, (tab, sel, stage), players),
