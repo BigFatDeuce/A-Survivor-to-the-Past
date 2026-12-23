@@ -161,6 +161,7 @@ impl Game {
             State::Records { tab, sel, armed } => self.update_records(ctx, nav, tab, sel, armed),
             State::Players { sel, armed } => self.update_players(ctx, nav, sel, armed),
             State::NameEntry { purpose, text, sel } => self.update_name(ctx, nav, purpose, text, sel),
+            State::CharFind { page, sel, cur } => self.update_char_find(ctx, nav, page, sel, cur),
             State::Avatars { sel, setup } => self.update_avatars(ctx, nav, sel, setup),
             State::Gallery { wing, from_title } => self.update_gallery(ctx, nav, wing, from_title, dt),
             State::Coop { sel } => self.update_coop_menu(ctx, nav, sel),

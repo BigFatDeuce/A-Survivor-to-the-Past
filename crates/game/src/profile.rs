@@ -204,6 +204,11 @@ pub struct Profile {
     /// Personnages debloques mais pas encore joues : nom en vert dans le choix des personnages.
     #[serde(default)]
     pub new_chars: BTreeSet<String>,
+    /// 1.5.1 : personnages favoris, et recherches gardees du choix du personnage (case vide : libre).
+    #[serde(default)]
+    pub fav_chars: BTreeSet<String>,
+    #[serde(default)]
+    pub char_presets: Vec<crate::charfind::Filter>,
     /// Armes debloquees (celles qui demandent de vaincre un mini-boss).
     #[serde(default)]
     pub weapons: BTreeSet<String>,
@@ -586,6 +591,8 @@ impl Profile {
         self.daily_told = old.daily_told;
         self.keg_told = old.keg_told;
         self.merchant_told = old.merchant_told;
+        self.fav_chars = old.fav_chars;
+        self.char_presets = old.char_presets;
         // Triforce entiere : la musique cachee du juke-box devient celle de l'ecran titre (il peut en changer)
         if self.prestige >= PRESTIGE_MAX {
             self.title_music = PRESTIGE_MUSIC.into();
@@ -733,10 +740,21 @@ impl Profile {
             (&mut self.chars_bought, &o.chars_bought),
             (&mut self.jukebox, &o.jukebox),
             (&mut self.figurines, &o.figurines),
+            (&mut self.fav_chars, &o.fav_chars),
         ] {
             a.extend(b.iter().cloned());
         }
         self.daily_days.extend(o.daily_days.iter().copied());
+        // presets : ceux d'ici ; ceux de l'autre appareil dans les cases libres
+        for (k, f) in o.char_presets.iter().enumerate().filter(|(_, f)| !f.is_empty()) {
+            if self.char_presets.contains(f) {
+                continue;
+            }
+            self.char_presets.resize(self.char_presets.len().max(k + 1), Default::default());
+            if self.char_presets[k].is_empty() {
+                self.char_presets[k] = f.clone();
+            }
+        }
         self.keep_keys(o);
         for (k, &v) in &o.skins {
             self.skins.entry(k.clone()).or_insert(v);

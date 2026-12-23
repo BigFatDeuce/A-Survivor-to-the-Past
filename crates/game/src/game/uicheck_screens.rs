@@ -316,6 +316,16 @@ impl Game {
                     screens.push((format!("auras_toutes_{k}"), State::Auras { page: 0, sel: k, party: None }));
                 }
                 screens.push(("auras_surprise".into(), State::Auras { page: 0, sel: 0, party: Some(9.0) }));
+                // 1.5.1 : recherche de personnages : chaque case vide, puis tout choisi, puis aucun resultat ; grille filtree
+                let boxes = crate::charfind::layout(ctx.atlas.font("main"), &self.lang, view, crate::charfind::weapons(&self.content).len()).items.len();
+                for cur in 0..boxes {
+                    screens.push((format!("recherche_vide_{cur}"), State::CharFind { page: 0, sel: 0, cur }));
+                    screens.push((format!("recherche_pleine_{cur}"), State::CharFind { page: 0, sel: 0, cur }));
+                }
+                screens.push(("recherche_rien".into(), State::CharFind { page: 0, sel: 0, cur: 0 }));
+                for sel in 0..3 {
+                    screens.push((format!("recherche_grille_{sel}"), State::CharSelect { page: 0, sel }));
+                }
                 screens.push(("persos_bouton_aura".into(), State::CharSelect { page: 0, sel: hub::AURA_ROW }));
                 // bilan complet : boss final vaincu vite (ligne du bonus de vitesse)
                 self.world.final_at = Some((570.0, 0));
@@ -535,6 +545,30 @@ impl Game {
                     if name.starts_with("persos_couleur_souris") {
                         ctx.input.last_device = engine::input::Device::Mouse;
                     }
+                    let (fav, presets) = (self.profile.fav_chars.clone(), std::mem::take(&mut self.profile.char_presets));
+                    if name.starts_with("recherche") {
+                        use sim::defs::Stat;
+                        let all = crate::charfind::Filter {
+                            text: "WWWWWWWWWWWW".into(),
+                            fav: true,
+                            open: true,
+                            stats: crate::charfind::STATS.map(|s| s.0).to_vec(),
+                            weapons: crate::charfind::weapons(&self.content),
+                        };
+                        let some = crate::charfind::Filter { stats: vec![Stat::Luck, Stat::Might], ..Default::default() };
+                        self.char_draft = match name.as_str() {
+                            n if n.starts_with("recherche_pleine") || n == "recherche_rien" => all.clone(),
+                            n if n.starts_with("recherche_grille") => some.clone(),
+                            _ => Default::default(),
+                        };
+                        if name.starts_with("recherche_grille") {
+                            self.char_query = some.clone();
+                            self.profile.fav_chars.extend(chars::roster(&self.content));
+                        }
+                        if name.starts_with("recherche_pleine") {
+                            self.profile.char_presets = vec![all, some, Default::default()];
+                        }
+                    }
                     let players = if name.starts_with("classement_coop") { 4 } else { 1 };
                     self.online.force(&first, players, NetStatus::Done(if players > 1 { coop_board.clone() } else { board.clone() }));
                     let chance = (self.profile.seals.clone(), self.profile.chance_seed);
@@ -563,6 +597,8 @@ impl Game {
                     (self.profile.seals, self.profile.chance_seed) = chance;
                     ctx.input.last_device = device;
                     self.char_lock = false;
+                    self.char_query = Default::default();
+                    (self.profile.fav_chars, self.profile.char_presets) = (fav, presets);
                     self.profile.totals.kills = kills;
                     if let Some(w) = solo_world {
                         self.world = w;

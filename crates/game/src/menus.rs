@@ -2042,6 +2042,8 @@ pub enum Opt {
     Fullscreen,
     /// Mode performances.
     Perf,
+    /// 1.5.1 : contour des tirs ennemis.
+    Shots,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Updates,
     /// Ecran de reattribution des touches.
@@ -2052,7 +2054,7 @@ pub enum Opt {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub const OPTIONS: [Opt; 13] = [
+pub const OPTIONS: [Opt; 14] = [
     Opt::Language,
     Opt::Video,
     Opt::Aspect,
@@ -2061,6 +2063,7 @@ pub const OPTIONS: [Opt; 13] = [
     Opt::Music,
     Opt::Sfx,
     Opt::Fullscreen,
+    Opt::Shots,
     Opt::Perf,
     Opt::Updates,
     Opt::Controls,
@@ -2070,7 +2073,7 @@ pub const OPTIONS: [Opt; 13] = [
 
 /// Navigateur : pas de mises a jour (le site sert la derniere version).
 #[cfg(target_arch = "wasm32")]
-pub const OPTIONS: [Opt; 12] = [
+pub const OPTIONS: [Opt; 13] = [
     Opt::Language,
     Opt::Video,
     Opt::Aspect,
@@ -2079,6 +2082,7 @@ pub const OPTIONS: [Opt; 12] = [
     Opt::Music,
     Opt::Sfx,
     Opt::Fullscreen,
+    Opt::Shots,
     Opt::Perf,
     Opt::Controls,
     Opt::Save,
@@ -2086,7 +2090,7 @@ pub const OPTIONS: [Opt; 12] = [
 ];
 
 pub fn options_y(view: Vec2, k: usize) -> f32 {
-    (view.y * 0.22).round() + k as f32 * 21.0
+    (view.y * 0.17).round() + k as f32 * 21.0
 }
 
 const OPT_W: f32 = 360.0;
@@ -2101,6 +2105,7 @@ pub struct OptValues<'a> {
     pub sfx: f32,
     pub fullscreen: bool,
     pub perf: u8,
+    pub shots: u8,
     pub updates: crate::update::UpdateMode,
 }
 
@@ -2130,6 +2135,7 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
             Opt::Sfx => "ui.sfx",
             Opt::Fullscreen => "ui.fullscreen",
             Opt::Perf => "ui.perf",
+            Opt::Shots => "ui.shots",
             Opt::Updates => "ui.updates",
             Opt::Controls => "ui.controls",
             Opt::Save => "ui.tab.save",
@@ -2146,6 +2152,14 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
             text(list, main, &format!("◀ {val} ▶"), Vec2::new(right, y), 1.0, if selected { GOLD } else { WHITE }, Align::Right);
         }
         match o {
+            // apercu a droite de la ligne : pierre sombre et fleche, avec le contour choisi
+            Opt::Shots if right + 48.0 < view.x => {
+                for (j, id) in ["shot_lanmola_rock", "shot_arrow"].iter().enumerate() {
+                    if let Some(a) = ctx.atlas.find(id, "0") {
+                        crate::visuals::draw_shot(list, ctx.atlas.frame(a, 0.0), Vec2::new(right + 18.0 + 20.0 * j as f32, y + 7.0), &Params::default(), v.shots);
+                    }
+                }
+            }
             Opt::Master | Opt::Music | Opt::Sfx => {
                 let val = match o {
                     Opt::Master => v.master,
@@ -2194,6 +2208,7 @@ pub fn opt_value(lang: &Lang, o: Opt, v: &OptValues) -> Option<String> {
             AudioFilter::GameBoy => "ui.filter.gb",
         },
         Opt::Perf => ["ui.off", "ui.perf.60", "ui.perf.30", "ui.perf.fx", "ui.perf.nonum"][v.perf.min(4) as usize],
+        Opt::Shots => ["ui.shots.white", "ui.shots.red", "ui.shots.thick"][v.shots.min(2) as usize],
         Opt::Fullscreen => if v.fullscreen { "ui.on" } else { "ui.off" },
         Opt::Updates => match v.updates {
             UpdateMode::Auto => "ui.update.auto",

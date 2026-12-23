@@ -36,6 +36,7 @@ mod carp;
 mod cave;
 mod chance_roll;
 mod changelog;
+mod charfind;
 mod chars;
 mod clipboard;
 mod content;

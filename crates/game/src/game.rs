@@ -206,6 +206,8 @@ enum State {
     /// Choix du personnage, puis du stage (sur le decor du titre).
     /// `page` : univers (chars::GROUPS) ; `sel` : rang dans la page (n : Retour, n + 1 : univers).
     CharSelect { page: usize, sel: usize },
+    /// 1.5.1 : fenetre de recherche de personnages, ouverte depuis `page` et `sel` ; `cur` : case choisie.
+    CharFind { page: usize, sel: usize, cur: usize },
     /// Achat d'une couleur depuis le choix du personnage : question « Tu la prends ? » (0 = Non).
     SkinBuy { page: usize, sel: usize, skin: usize, ans: usize },
     StageSelect { sel: usize },
@@ -289,6 +291,7 @@ impl State {
                 | State::About { .. }
                 | State::Changelog { .. }
                 | State::CharSelect { .. }
+                | State::CharFind { .. }
                 | State::Auras { .. }
                 | State::SkinBuy { .. }
                 | State::StageSelect { .. }
@@ -371,6 +374,8 @@ pub struct Game {
     dust_t: f32,
     rng: Rng,
     sort: Vec<(u32, u32)>,
+    /// 1.5.1 : positions a l'ecran que le decor peut cacher.
+    behind: Vec<Vec2>,
     bench_angle: f32,
     /// Direction lissee du pilote automatique (`opts.cinematic`).
     demo_mv: Vec2,
@@ -587,7 +592,9 @@ pub struct Game {
     /// Choix du personnage : premiere ligne visible de la grille ; personnage valide, choix de sa couleur.
     char_top: usize,
     /// Recherche en cours dans le choix du personnage / la Boutique (vide : aucune).
-    char_query: String,
+    char_query: crate::charfind::Filter,
+    /// 1.5.1 : recherche en train d'etre choisie dans la fenetre (`State::CharFind`).
+    char_draft: crate::charfind::Filter,
     shop_query: String,
     /// 1.3.3 : Boutique, Personnages et Garde-robe : seulement ce qui n'est pas encore achete.
     shop_unowned: bool,

@@ -390,6 +390,7 @@ impl Game {
                 stages::draw_victory(list, ctx, &self.world, lang, *t, *sel, &items, self.last_banked, self.last_score, self.last_parts.as_ref(), &notes);
             }
             State::CharSelect { .. }
+            | State::CharFind { .. }
             | State::Auras { .. }
             | State::SkinBuy { .. }
             | State::StageSelect { .. }
@@ -677,7 +678,7 @@ impl Game {
                 }
                 State::CharSelect { page, sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    let ids = chars::visible(&self.content, &self.lang, *page, &self.char_query);
+                    let ids = chars::visible(&self.content, &self.lang, &self.profile, *page, &self.char_query);
                     let browse = self.skin_browse.as_ref().filter(|b| ids.get(*sel) == Some(&b.0)).map(|b| b.1);
                     chars::draw_select(
                         list,
@@ -693,6 +694,10 @@ impl Game {
                         self.tab_keys(ctx),
                         crate::aura::news(&self.profile, &self.stage_ids),
                     );
+                }
+                State::CharFind { cur, .. } => {
+                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    crate::charfind::draw(list, ctx, &self.lang, &self.content, &self.profile, &self.char_draft, *cur, self.menu_t);
                 }
                 State::Auras { party: Some(t), .. } => crate::aura::draw_party(list, ctx, &self.lang, *t),
                 State::Auras { sel, .. } => {
@@ -717,7 +722,7 @@ impl Game {
                         self.tab_keys(ctx),
                         crate::aura::news(&self.profile, &self.stage_ids),
                     );
-                    let ids = chars::visible(&self.content, &self.lang, *page, &self.char_query);
+                    let ids = chars::visible(&self.content, &self.lang, &self.profile, *page, &self.char_query);
                     let q = fairy_tip::question(ctx, &self.skin_question(&ids[*sel], *skin));
                     q.draw(list, ctx, &white, [self.lang.get("ui.skin_no"), self.lang.get("ui.skin_yes")], *ans);
                 }

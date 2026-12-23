@@ -112,6 +112,7 @@ impl Game {
                 s.perf = order[(k + step).rem_euclid(order.len() as i32) as usize];
                 ctx.perf = s.perf;
             }
+            Opt::Shots => s.shots = (s.shots as i32 + step).rem_euclid(crate::settings::SHOT_STYLES as i32) as u8,
             Opt::Updates => {
                 let all = UpdateMode::ALL;
                 let cur = all.iter().position(|&m| m == s.updates).unwrap_or(0) as i32;
@@ -762,7 +763,7 @@ impl Game {
                     NamePurpose::Rename => State::Players { sel: self.profile.slot, armed: false },
                     NamePurpose::Room => State::Coop { sel: 1 },
                     NamePurpose::Link => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false },
-                    NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharSelect { page, sel },
+                    NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharFind { page, sel, cur: 0 },
                     NamePurpose::Search(SearchIn::Shop { tab, sel }) => State::Shop { tab, sel },
                     // creation du profil : obligatoire
                     NamePurpose::Setup => {
@@ -773,6 +774,13 @@ impl Game {
             }
             players::NameAction::Done => {
                 let name = text.trim().to_string();
+                if let NamePurpose::Search(SearchIn::Chars { page, sel }) = purpose {
+                    // nom (vide : aucun) rendu a la fenetre de recherche, sur « Voir »
+                    self.sfx(ctx, "confirm");
+                    self.char_draft.text = name;
+                    let n = crate::charfind::layout(ctx.atlas.font("main"), &self.lang, ctx.view, crate::charfind::weapons(&self.content).len()).items.len();
+                    return State::CharFind { page, sel, cur: n - 1 };
+                }
                 if name.is_empty() || code_len(&purpose).is_some_and(|n| name.chars().count() != n) {
                     self.sfx(ctx, "error");
                 } else if let NamePurpose::Search(from) = purpose {
@@ -879,20 +887,12 @@ impl Game {
         State::Avatars { sel, setup }
     }
 
-    /// Affiche seulement les resultats : personnages de toutes les pages, articles de l'onglet (un onglet sans
+    /// Affiche seulement les resultats : articles de l'onglet (un onglet sans
     /// resultat cede la place au premier qui en a). None : aucun resultat.
     pub(super) fn search(&mut self, ctx: &Ctx, from: SearchIn, q: &str) -> Option<State> {
         match from {
-            SearchIn::Chars { page, .. } => {
-                if chars::visible(&self.content, &self.lang, page, q).is_empty() {
-                    return None;
-                }
-                self.char_query = q.to_string();
-                self.char_top = 0;
-                self.char_lock = false;
-                self.skin_browse = None;
-                Some(State::CharSelect { page, sel: 0 })
-            }
+            // fenetre a part (`update_char_find`)
+            SearchIn::Chars { page, sel } => Some(State::CharFind { page, sel, cur: 0 }),
             SearchIn::Shop { tab, .. } => {
                 let mut tabs = std::iter::once(tab).chain(shop::SHOP.filter(|&t| t != tab));
                 let t = tabs.find(|&t| !self.shop_rows(ctx, t, q).2.is_empty())?;
@@ -919,7 +919,7 @@ impl Game {
         let root = ctx.root.clone();
         match purpose {
             // traitee par update_name
-            NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharSelect { page, sel },
+            NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharFind { page, sel, cur: 0 },
             NamePurpose::Search(SearchIn::Shop { tab, sel }) => State::Shop { tab, sel },
             NamePurpose::Create(k) => {
                 self.profile.save(&root);
@@ -979,6 +979,7 @@ impl Game {
             sfx: self.settings.sfx,
             fullscreen: ctx.fullscreen,
             perf: self.settings.perf,
+            shots: self.settings.shots,
             updates: self.settings.updates,
         }
     }

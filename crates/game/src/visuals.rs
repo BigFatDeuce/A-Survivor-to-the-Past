@@ -1,6 +1,9 @@
 //! Poignees graphiques resolues une fois au chargement (aucune recherche par nom pendant le jeu).
 use assetkit::meta::Frame;
 use engine::assets::{AnimId, Atlas};
+use engine::draw::{rgb, Color, Params, WHITE};
+use engine::gfx::DrawList;
+use engine::Vec2;
 use sim::defs::{CharacterDef, Content, EnemyAnims, MapDef};
 use sim::horde::{FACE_DOWN, FACE_LEFT, FACE_RIGHT, FACE_UP};
 
@@ -308,4 +311,30 @@ fn content_shots(atlas: &Atlas, content: &Content) -> Vec<(AnimId, Orient)> {
             (a, orient_of(atlas, a, false))
         })
         .collect()
+}
+
+/// 1.5.1 : tir ennemi : son image, ses couleurs, et un contour qui ne change jamais. `style` : 0 blanc, 1 blanc et
+/// rouge, 2 blanc epais (Options), toujours borde de sombre : lisible sur un fond clair comme sur un fond sombre.
+pub fn draw_shot(list: &mut DrawList, f: &assetkit::meta::Frame, pos: Vec2, prm: &Params, style: u8) {
+    const DARK: Color = rgb(16, 8, 24);
+    const RED: Color = rgb(255, 40, 32);
+    // silhouettes decalees, du bord vers l'image
+    const NEAR: [(f32, f32); 4] = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)];
+    const MID: [(f32, f32); 8] = [(2.0, 0.0), (-2.0, 0.0), (0.0, 2.0), (0.0, -2.0), (1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)];
+    const FAR: [(f32, f32); 12] =
+        [(3.0, 0.0), (-3.0, 0.0), (0.0, 3.0), (0.0, -3.0), (2.0, 1.0), (-2.0, 1.0), (2.0, -1.0), (-2.0, -1.0), (1.0, 2.0), (-1.0, 2.0), (1.0, -2.0), (-1.0, -2.0)];
+    let mut ring = |at: &[(f32, f32)], c: Color| {
+        let edge = prm.flash([c[0], c[1], c[2]], 1.0);
+        for &(x, y) in at {
+            list.frame(f, pos + Vec2::new(x, y), &edge);
+        }
+    };
+    if style == 0 {
+        ring(&MID, DARK);
+    } else {
+        ring(&FAR, DARK);
+        ring(&MID, if style == 1 { RED } else { WHITE });
+    }
+    ring(&NEAR, WHITE);
+    list.frame(f, pos, prm);
 }

@@ -1,6 +1,24 @@
 //! Dessin du monde : decor, ennemis, armes, zones et effets.
 use super::*;
 
+/// 1.5.1 : combien un grand decor pose en `at` cache ce qui se trouve derriere lui : 0 rien, 1 en plein derriere.
+/// Progressif sur quelques pixels : pas de clignotement quand la foule passe.
+fn cover(at: Vec2, size: Vec2, behind: &[Vec2]) -> f32 {
+    if size.y <= 20.0 {
+        return 0.0;
+    }
+    let mut k = 0.0f32;
+    for q in behind {
+        let up = at.y - q.y;
+        let side = size.x * 0.45 + 4.0 - (q.x - at.x).abs();
+        k = k.max((up - 2.0).min(size.y - 6.0 - up).min(side));
+        if k >= 5.0 {
+            return 1.0;
+        }
+    }
+    k / 5.0
+}
+
 impl Game {
     /// Meteo, teinte de la carte et porte de sortie (apres le monde, avant l'interface).
     pub(super) fn draw_stage_fx(&self, ctx: &Ctx, alpha: f32, list: &mut DrawList, cam: Vec2) {
@@ -345,12 +363,15 @@ impl Game {
         }
 
         // objets au sol
+        // 1.5.1 : tout ce qu'un grand decor peut cacher (ennemis, coffres, objets, PNJ, joueurs) : il devient transparent
+        self.behind.clear();
         let pk = &w.pickups;
         for i in 0..pk.len() {
             let p = pk.prev[i].lerp(pk.pos[i], alpha);
             if !in_view(p) {
                 continue;
             }
+            self.behind.push(p);
             let k = pk.kind[i];
             let (anim, t) = match k {
                 PickupKind::Heart => (self.vis.heart_small, 0.0),
@@ -460,11 +481,18 @@ impl Game {
                 continue;
             }
             self.sort.push((((p.y + 65536.0) * 16.0) as u32, i as u32));
+            if h.z[i] >= 0.0 {
+                self.behind.push(p);
+            }
         }
+        self.behind.push(pp);
+        self.behind.extend(w.npcs.iter().map(|n| n.pos));
         self.sort.push((((pp.y + 65536.0) * 16.0) as u32, u32::MAX));
         // coop : allies (indices juste sous u32::MAX)
         for (k, h) in w.others.iter().enumerate() {
-            let y = h.player.prev.lerp(h.player.pos, alpha).y;
+            let at = h.player.prev.lerp(h.player.pos, alpha);
+            self.behind.push(at);
+            let y = at.y;
             self.sort.push((((y + 65536.0) * 16.0) as u32, u32::MAX - 1 - k as u32));
         }
         // decor (les grands elements depassent : marge plus large en haut)
@@ -520,10 +548,10 @@ impl Game {
                 if let Some((r, g, b, a)) = w.map.props[p.kind as usize].tint {
                     prm = prm.flash([r, g, b], a);
                 }
-                // Link cache derriere un grand element : on le voit a travers
-                let top = p.pos.y - f.h as f32;
-                if f.h > 28 && pp.y < p.pos.y - 4.0 && pp.y > top + 8.0 && (pp.x - p.pos.x).abs() < f.w as f32 * 0.45 {
-                    prm = prm.color([1.0, 1.0, 1.0, 0.55]);
+                // cache quelque chose : on le voit a travers
+                let hides = cover(p.pos, Vec2::new(f.w as f32, f.h as f32), &self.behind);
+                if hides > 0.0 {
+                    prm = prm.color([1.0, 1.0, 1.0, 1.0 - 0.5 * hides]);
                 }
                 list.frame(f, p.pos, &prm);
                 continue;
@@ -955,17 +983,10 @@ impl Game {
                 if s.age >= s.flight && (s.age * 14.0).fract() < 0.5 {
                     prm = prm.flash([1.0, 0.3, 0.2], 0.7);
                 }
-                list.frame(f, pos - Vec2::new(0.0, s.z.round()), &prm);
+                crate::visuals::draw_shot(list, f, pos - Vec2::new(0.0, s.z.round()), &prm, self.settings.shots);
             } else {
-                // lisibilite dans la foule : contour sombre et legere teinte qui fait le tour des couleurs en pulsant
-                let t = rt * 2.5 + s.age * 4.0;
-                let hue = [0.0, 2.1, 4.2].map(|o| 0.5 + 0.5 * (t + o).sin());
-                let beat = 0.5 + 0.5 * (t * 2.0).sin();
-                let edge = Params { flash: [0.25, 0.0, 0.05, 1.0], ..prm };
-                for d in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
-                    list.frame(f, pos + d, &edge);
-                }
-                list.frame(f, pos, &prm.flash(hue, 0.12 + 0.18 * beat));
+                // 1.5.1 : couleurs d'origine et contour fixe, visible sur tous les decors et dans la foule
+                crate::visuals::draw_shot(list, f, pos, &prm, self.settings.shots);
             }
         }
 
@@ -1076,5 +1097,23 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scenery_shows_what_it_hides() {
+        let (tree, size) = (Vec2::new(100.0, 100.0), Vec2::new(32.0, 40.0));
+        assert_eq!(cover(tree, size, &[]), 0.0);
+        assert_eq!(cover(tree, size, &[Vec2::new(100.0, 85.0)]), 1.0, "en plein derriere");
+        assert_eq!(cover(tree, size, &[Vec2::new(100.0, 105.0)]), 0.0, "devant");
+        assert_eq!(cover(tree, size, &[Vec2::new(130.0, 85.0)]), 0.0, "a cote");
+        assert_eq!(cover(tree, size, &[Vec2::new(100.0, 40.0)]), 0.0, "au-dessus");
+        let edge = cover(tree, size, &[Vec2::new(100.0, 95.0)]);
+        assert!(edge > 0.0 && edge < 1.0, "progressif : {edge}");
+        assert_eq!(cover(tree, Vec2::new(16.0, 16.0), &[Vec2::new(100.0, 92.0)]), 0.0, "petit decor");
     }
 }

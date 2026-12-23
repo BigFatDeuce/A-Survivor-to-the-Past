@@ -175,7 +175,7 @@ impl Game {
         }
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
         self.slots = profiles::all_slots(&ctx.root);
-        self.char_query.clear();
+        self.char_query = Default::default();
         self.shop_query.clear();
         ctx.audio.stop_music(0.6);
     }
@@ -217,7 +217,7 @@ impl Game {
         let view = ctx.view;
         let next = 'cs: {
             if !self.char_lock {
-                let n = chars::visible(&self.content, &self.lang, page, &self.char_query).len();
+                let n = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query).len();
                 let l = chars::grid_layout(view, n, self.char_top);
                 match crate::aura::nav(nav, l.aura, &mut sel, n) {
                     Some(hub::Search::Open) => {
@@ -234,7 +234,8 @@ impl Game {
                 match hub::search_nav(nav, l.search, &mut sel, n) {
                     Some(hub::Search::Open) => {
                         self.sfx(ctx, "confirm");
-                        break 'cs State::NameEntry { purpose: NamePurpose::Search(SearchIn::Chars { page, sel }), text: String::new(), sel: 0 };
+                        self.char_draft = self.char_query.clone();
+                        break 'cs State::CharFind { page, sel, cur: 0 };
                     }
                     Some(hub::Search::Moved) => {
                         self.sfx(ctx, "cursor");
@@ -248,8 +249,41 @@ impl Game {
                 chars::apply_skins(&mut self.content, &self.profile, &self.meta);
                 self.profile.save(&ctx.root);
             }
-            let n0 = chars::visible(&self.content, &self.lang, page, &self.char_query).len();
+            let n0 = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query).len();
             let was_tabs = sel == n0 + 1;
+            let l = chars::grid_layout(view, n0, self.char_top);
+            let on = |(p, s): (Vec2, Vec2)| nav.click && nav.mouse.x >= p.x && nav.mouse.y >= p.y && nav.mouse.x < p.x + s.x && nav.mouse.y < p.y + s.y;
+            // barre de la recherche en cours : elle se rouvre
+            if !self.char_query.is_empty() && !self.char_lock && (on(l.tabs) || (was_tabs && nav.confirm)) {
+                self.sfx(ctx, "confirm");
+                self.char_draft = self.char_query.clone();
+                break 'cs State::CharFind { page, sel, cur: 0 };
+            }
+            // favori : N, L2, ou l'etoile du portrait
+            let pad = ctx.input.last_device == Device::Gamepad;
+            let fav_pad = pad && nav.jump_back;
+            if n0 > 0 && (on(chars::fav_button(&l)) || if pad { fav_pad } else { nav.unowned }) {
+                let k = sel.min(n0 - 1);
+                let id = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query)[k].clone();
+                if self.profile.fav_chars.remove(&id) {
+                    self.sfx(ctx, "dialog_close");
+                } else {
+                    self.profile.fav_chars.insert(id);
+                    self.sfx(ctx, "equip");
+                }
+                self.profile.save(&ctx.root);
+                // liste des favoris : il vient de la quitter
+                let left = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query).len();
+                if left < n0 {
+                    self.char_lock = false;
+                    self.skin_browse = None;
+                    if left == 0 {
+                        self.char_query = Default::default();
+                    }
+                    break 'cs State::CharSelect { page, sel: k.min(left.max(1) - 1) };
+                }
+                break 'cs State::CharSelect { page, sel };
+            }
             let (pick, moved, turn) = if self.char_lock {
                 // choix de la couleur : la grille ne suit plus la souris ; clic sur le personnage ou le
                 // portrait = valider, sur un autre personnage = le choisir
@@ -273,7 +307,7 @@ impl Game {
                 self.sfx(ctx, "cursor");
             }
             // gachettes, Q / E : univers precedent / suivant, comme les onglets des autres menus
-            let trigger = if nav.tab_next { 1 } else if nav.tab_prev { -1 } else { 0 };
+            let trigger = if nav.tab_next { 1 } else if nav.tab_prev && !fav_pad { -1 } else { 0 };
             let turn = if trigger != 0 { trigger } else { turn };
             if turn != 0 {
                 // autre univers : le curseur reste sur le choix de l'univers, ou revient au premier personnage
@@ -281,14 +315,14 @@ impl Game {
                 if self.char_query.is_empty() {
                     page = (page as i32 + turn).rem_euclid(chars::WANTED_PAGE as i32 + 1) as usize;
                 }
-                self.char_query.clear();
+                self.char_query = Default::default();
                 let n = chars::page_roster(&self.content, page).len();
                 sel = if trigger != 0 && !was_tabs && n > 0 { 0 } else { n + 1 };
                 self.char_top = 0;
                 self.char_lock = false;
                 self.sfx(ctx, "cursor");
             }
-            let ids = chars::visible(&self.content, &self.lang, page, &self.char_query);
+            let ids = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query);
             let n = ids.len();
             // autre personnage : la couleur regardee (pas achetee) est oubliee
             if moved || turn != 0 {
@@ -339,7 +373,7 @@ impl Game {
                 // Retour pendant une recherche : la page du personnage choisi
                 self.sfx(ctx, "confirm");
                 let (page, sel) = ids.get(sel).and_then(|id| chars::locate(&self.content, id)).unwrap_or((page, 0));
-                self.char_query.clear();
+                self.char_query = Default::default();
                 self.char_top = 0;
                 State::CharSelect { page, sel }
             } else if nav.back || matches!(pick, Some(k) if k >= n) {
@@ -381,7 +415,7 @@ impl Game {
                         self.sfx(ctx, "confirm");
                         self.char_lock = false;
                         self.skin_browse = None;
-                        self.char_query.clear();
+                        self.char_query = Default::default();
                         self.opts.character = ids[k].clone();
                         if self.profile.character != ids[k] {
                             self.profile.character = ids[k].clone();
@@ -405,6 +439,96 @@ impl Game {
             }
         };
         next
+    }
+
+    /// Fenetre de recherche : chaque case coche ou decoche un critere ; rien ne change dans la grille avant « Voir ».
+    pub(super) fn update_char_find(&mut self, ctx: &mut Ctx, nav: &NavIn, page: usize, sel: usize, mut cur: usize) -> State {
+        use crate::charfind::{self, Act, Item};
+        fn flip<T: PartialEq>(v: &mut Vec<T>, x: T) {
+            match v.iter().position(|y| *y == x) {
+                Some(k) => {
+                    v.remove(k);
+                }
+                None => v.push(x),
+            }
+        }
+        let arms = charfind::weapons(&self.content);
+        let l = charfind::layout(ctx.atlas.font("main"), &self.lang, ctx.view, arms.len());
+        let act = if nav.search { Act::Pick(Item::Name) } else { charfind::input(nav, &l, &mut cur) };
+        let stay = State::CharFind { page, sel, cur };
+        if nav.back {
+            self.sfx(ctx, "dialog_close");
+            return State::CharSelect { page, sel };
+        }
+        let f = &mut self.char_draft;
+        let sound = match act {
+            Act::None => return stay,
+            Act::Moved => "cursor",
+            Act::Drop(k) => match self.profile.char_presets.get_mut(k).filter(|p| !p.is_empty()) {
+                Some(p) => {
+                    *p = Default::default();
+                    self.profile.save(&ctx.root);
+                    "dialog_close"
+                }
+                None => "error",
+            },
+            Act::Pick(it) => match it {
+                Item::Name => {
+                    let text = f.text.clone();
+                    self.sfx(ctx, "confirm");
+                    return State::NameEntry { purpose: NamePurpose::Search(SearchIn::Chars { page, sel }), text, sel: 0 };
+                }
+                Item::Fav => {
+                    f.fav = !f.fav;
+                    "equip"
+                }
+                Item::Open => {
+                    f.open = !f.open;
+                    "equip"
+                }
+                Item::Stat(k) => {
+                    flip(&mut f.stats, charfind::STATS[k].0);
+                    "equip"
+                }
+                Item::Weapon(k) => {
+                    flip(&mut f.weapons, arms[k].clone());
+                    "equip"
+                }
+                Item::Preset(k) => {
+                    let v = &mut self.profile.char_presets;
+                    v.resize(v.len().max(charfind::PRESETS), Default::default());
+                    if !v[k].is_empty() {
+                        *f = v[k].clone();
+                        "equip"
+                    } else if f.is_empty() {
+                        "error"
+                    } else {
+                        v[k] = f.clone();
+                        self.profile.save(&ctx.root);
+                        "buy"
+                    }
+                }
+                Item::Back => {
+                    self.sfx(ctx, "dialog_close");
+                    return State::CharSelect { page, sel };
+                }
+                Item::Clear => {
+                    *f = Default::default();
+                    "dialog_close"
+                }
+                Item::Show if f.find(&self.content, &self.lang, &self.profile).is_empty() => "error",
+                Item::Show => {
+                    self.char_query = f.clone();
+                    self.char_top = 0;
+                    self.char_lock = false;
+                    self.skin_browse = None;
+                    self.sfx(ctx, "confirm");
+                    return State::CharSelect { page, sel: 0 };
+                }
+            },
+        };
+        self.sfx(ctx, sound);
+        stay
     }
 
     /// Menu des auras ; tous les stages gagnes : la surprise de Gay Link d'abord, une seule fois.
@@ -456,7 +580,7 @@ impl Game {
 
     /// Achat d'une couleur : question « Tu la prends ? ».
     pub(super) fn update_skin_buy(&mut self, ctx: &mut Ctx, nav: &NavIn, page: usize, sel: usize, skin: usize, mut ans: usize) -> State {
-        let ids = chars::visible(&self.content, &self.lang, page, &self.char_query);
+        let ids = chars::visible(&self.content, &self.lang, &self.profile, page, &self.char_query);
         let q = fairy_tip::question(ctx, &self.skin_question(&ids[sel], skin));
         let (pick, moved) = q.input(nav, &mut ans);
         if moved {

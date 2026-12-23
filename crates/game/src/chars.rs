@@ -1,4 +1,5 @@
 //! Personnages : choix avant la partie, conditions de deblocage (d'apres le profil).
+use crate::charfind::Filter;
 use crate::hud::{frame_rect, text, wrap, BACK, GOLD};
 use crate::lang::Lang;
 use crate::menus::{self, NavIn};
@@ -205,12 +206,12 @@ fn transform(list: &mut DrawList, from: usize, anchor: Vec2, rot: f32, zoom: f32
     }
 }
 
-/// Personnages affiches : la page, ou (recherche en cours) tous ceux dont le nom contient la recherche.
-pub fn visible(content: &Content, lang: &Lang, page: usize, query: &str) -> Vec<String> {
+/// Personnages affiches : la page, ou (recherche en cours) tous ceux trouves.
+pub fn visible(content: &Content, lang: &Lang, profile: &Profile, page: usize, query: &Filter) -> Vec<String> {
     if query.is_empty() {
         return page_roster(content, page);
     }
-    roster(content).into_iter().filter(|id| crate::menus::hit(&format!("{} {id}", name(lang, id)), query)).collect()
+    query.find(content, lang, profile)
 }
 
 /// Page et rang d'un personnage.
@@ -688,6 +689,12 @@ fn portrait_box(l: &GridLayout) -> (Vec2, Vec2, f32) {
     (Vec2::new((pp.x + (ps.x - bw) * 0.5).round(), pp.y + 32.0), Vec2::new(bw, bh), sc)
 }
 
+/// 1.5.1 : etoile des favoris, coin haut droit du portrait.
+pub fn fav_button(l: &GridLayout) -> (Vec2, Vec2) {
+    let (bp, bs, _) = portrait_box(l);
+    (bp + Vec2::new(bs.x - 20.0, 1.0), Vec2::splat(19.0))
+}
+
 /// Choix de la couleur (personnage valide une premiere fois) : case de la grille sous la souris, ou
 /// `sel` si la souris est sur le portrait (valider). None : ailleurs.
 pub fn lock_click(view: Vec2, n: usize, top: usize, sel: usize, m: Vec2) -> Option<usize> {
@@ -822,11 +829,11 @@ pub fn draw_select(
     (page, sel, top, lock): (usize, usize, usize, bool),
     (t, since): (f32, f32),
     browse: Option<usize>,
-    query: &str,
+    query: &Filter,
     keys: Option<(String, String)>,
     new_aura: bool,
 ) {
-    let ids = &visible(content, lang, page, query);
+    let ids = &visible(content, lang, profile, page, query);
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -854,7 +861,9 @@ pub fn draw_select(
         }
         list.probe_panel(tp, ts, "univers");
         let open_n = ids.iter().filter(|id| unlocked(content, &content.characters[*id], profile)).count();
-        let label = format!("{} : {query} ({open_n}/{})", lang.get("ui.search"), ids.len());
+        let count = format!(" ({open_n}/{})", ids.len());
+        let all = format!("{} : {}", lang.get("ui.search"), query.summary(lang));
+        let label = format!("{}{count}", crate::worldboard::clip(main, &all, ts.x - 16.0 - main.measure(&count) as f32));
         text(list, main, &label, Vec2::new(tp.x + ts.x * 0.5, crate::hud::mid_y(main, tp.y, ts.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
     }
     // grille : chaque personnage de face ; celui sous le curseur marche
@@ -887,6 +896,9 @@ pub fn draw_select(
         }
         if !open {
             crate::stages::padlock(list, white, p + Vec2::new(s.x - 10.0, 3.0), with_alpha(DIMMED, 0.9));
+        }
+        if profile.fav_chars.contains(id) {
+            crate::charfind::star(list, white, p + Vec2::new(4.0, s.y - 13.0), true);
         }
         if open && def.wanted {
             // recherche : rubis rouge qui pulse dans le coin oppose
@@ -960,7 +972,20 @@ pub fn draw_select(
     frame_rect(list, white, bp, bsize, with_alpha(GOLD, 0.35));
     // personnage recherche : la pastille du bonus occupe le haut du cadre, au-dessus du personnage
     let band = if open && def.wanted { 16.0 } else { 0.0 };
-    list.probe_block(bp + Vec2::new(0.0, band), bsize - Vec2::new(0.0, band), "portrait");
+    list.probe_block(bp + Vec2::new(0.0, band), bsize - Vec2::new(34.0, band), "portrait");
+    // 1.5.1 : favori : etoile dans le coin du portrait, sa touche a cote
+    let (fp, fs) = fav_button(&l);
+    let mouse = (ctx.input.last_device == engine::input::Device::Mouse && ctx.input.mouse_inside).then(|| ctx.mouse_ui());
+    if mouse.is_some_and(|m| m.x >= fp.x && m.y >= fp.y && m.x < fp.x + fs.x && m.y < fp.y + fs.y) {
+        list.rect(white, fp, fs, [1.0, 1.0, 1.0, 0.12]);
+    }
+    crate::charfind::star(list, white, fp + Vec2::splat(5.0), profile.fav_chars.contains(id));
+    let key = match ctx.input.last_device {
+        engine::input::Device::Touch => "",
+        engine::input::Device::Gamepad => "L2",
+        _ => "N",
+    };
+    text(list, main, key, Vec2::new(fp.x - 1.0, crate::hud::mid_y(main, fp.y, fs.y, 1.0)), 1.0, DIMMED, Align::Right);
     // 1.2.3 : de face au repos ; en arrivant sur un personnage (`since`), un tour (profil, dos, profil), puis de face
     let turn = if since < 1.4 * 4.0 { (since / 1.4) as usize } else { 0 };
     let (anim, side) = match turn {

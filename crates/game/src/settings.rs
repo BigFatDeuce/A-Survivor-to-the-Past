@@ -65,10 +65,16 @@ pub struct Settings {
     /// Ordre dans les Options : `PERF_ORDER`.
     #[serde(default)]
     pub perf: u8,
+    /// 1.5.1 : contour des tirs ennemis (`visuals::draw_shot`) : 0 blanc, 1 blanc et rouge, 2 blanc epais.
+    #[serde(default)]
+    pub shots: u8,
 }
 
 /// Valeurs du mode performances dans l'ordre des Options : non, sans chiffres, effets reduits, puis 60 et 30 images/s.
 pub const PERF_ORDER: [u8; 5] = [0, 4, 3, 1, 2];
+
+/// Contours des tirs ennemis.
+pub const SHOT_STYLES: u8 = 3;
 
 /// Effets alleges (debris, meteo, images remanentes) : tous les modes sauf « sans chiffres de degats ».
 pub fn reduced(perf: u8) -> bool {
@@ -92,6 +98,7 @@ impl Default for Settings {
             zoom: 0,
             title_panel_closed: false,
             perf: 0,
+            shots: 0,
         }
     }
 }

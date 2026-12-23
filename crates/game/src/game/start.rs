@@ -58,6 +58,7 @@ impl Game {
             // 1.4.0 : graine d'horloge (fixe, elle donnait les memes tirages a chaque lancement du jeu)
             rng: Rng::new(web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(99, |d| d.as_nanos() as u64)),
             sort: Vec::with_capacity(8192),
+            behind: Vec::new(),
             bench_angle: 0.0,
             demo_mv: Vec2::ZERO,
             coop_press: (false, false),
@@ -177,7 +178,8 @@ impl Game {
             coop_chars: String::new(),
             proj_ends: Vec::new(),
             char_top: 0,
-            char_query: String::new(),
+            char_query: Default::default(),
+            char_draft: Default::default(),
             shop_query: String::new(),
             shop_unowned: false,
             char_lock: false,
@@ -341,6 +343,7 @@ impl Game {
             Some("ganon_wtf") => State::GanonDeath { t: 0.0, pos: g.world.player.pos + Vec2::new(0.0, -40.0) },
             Some("chars") => g.char_select(),
             // 1.4.0 : page des personnages recherches, avec l'affiche (captures)
+            Some("chars_find") => State::CharFind { page: 0, sel: 0, cur: 0 },
             Some("chars_wanted") => State::CharSelect { page: chars::WANTED_PAGE, sel: 0 },
             // couleurs toutes achetees (profil en memoire seulement, pas enregistre) : bouton des couleurs
             Some("chars_skins") => {
@@ -578,6 +581,26 @@ impl Game {
                     offers[0] = Reward::Relic(k);
                 }
                 State::Reward { offers, sel: 1, t: 1.0 }
+            }
+            // captures : tirs ennemis poses autour du joueur
+            Some("shots") => {
+                let at = g.world.player.pos;
+                let id = |n: &str| g.world.shot_sprites.iter().position(|s| s == n).unwrap_or(0) as u16;
+                let rows = [
+                    ("shot_lanmola_rock", 10, 62.0, 0.0), ("shot_arrow", 6, 92.0, 0.3), ("shot_octorok_rock", 6, 92.0, 0.8),
+                    ("shot_spear", 5, 118.0, 0.2), ("shot_blind", 5, 118.0, 0.8), ("shot_fire_bat", 4, 142.0, 0.1), ("shot_kholdstare_ice", 4, 142.0, 0.9),
+                ];
+                let mut out = Vec::new();
+                for (n, count, r, off) in rows {
+                    for k in 0..count {
+                        let d = Vec2::from_angle(off + k as f32 * TAU / count as f32);
+                        let p = at + d * Vec2::new(r * 1.25, r * 0.8);
+                        out.push(sim::arsenal::EnemyShot { pos: p, prev: p, vel: d * 0.01, radius: 1.0, life: 99.0, sprite: id(n), boss: true, ..Default::default() });
+                    }
+                }
+                g.world.shots.extend(out);
+                g.world.player.xp_next = 1.0e9;
+                State::Playing
             }
             Some("shop") => State::Shop { tab: 0, sel: 0 },
             // onglets de la boutique et fiche du bestiaire (captures)
