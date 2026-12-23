@@ -48,7 +48,7 @@ pub fn play_with(content: &sim::defs::Content, character: &str, map: &str, seed:
 
 /// Note d'un choix pour un joueur qui vise ses fusions : fusion, arme bientot au maximum, objet partenaire
 /// d'une arme possedee, puis le reste.
-fn wish(w: &World, o: Offer) -> u32 {
+pub(crate) fn wish(w: &World, o: Offer) -> u32 {
     let partner = |id: u16| w.weapons.iter().any(|s| w.recipes_of(s.id).iter().any(|e| w.content.passive_index(&e.passive) == Some(id)));
     match o {
         Offer::Evolve(_) => 100,
@@ -195,7 +195,7 @@ pub(crate) fn bot_input(w: &World, t: u32) -> PlayerInput {
 }
 
 /// Incoherences : positions et vies invalides, listes sans fin, statistiques d'armes cassees.
-fn check(w: &World, peaks: &mut [usize; 4]) {
+pub(crate) fn check(w: &World, peaks: &mut [usize; 4]) {
     let p = &w.player;
     assert!(p.pos.is_finite(), "position du joueur invalide a {:.1} s", w.time);
     assert!(p.hp.is_finite() && p.hp <= p.max_hp + 0.01, "vie du joueur {} / {} a {:.1} s", p.hp, p.max_hp, w.time);

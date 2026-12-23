@@ -1,0 +1,138 @@
+"""Le labo : lance les bancs d'essai du jeu (crates/game/src/lab), en tire des verdicts, compare deux versions et ecrit un
+rapport HTML. Tout tourne sans fenetre, sans profil et sans serveur.
+
+    python research/tools/lab.py                        tout (armes, niveaux, objets, stages, butin, anomalies)
+    python research/tools/lab.py rapide                 la meme chose, moins precise, pour un premier avis
+    python research/tools/lab.py intensif               en plus : combinaisons extremes et parties au hasard (avant une version)
+    python research/tools/lab.py armes [--seul bow,sword]
+    python research/tools/lab.py butin | stages | niveaux | objets | anomalies | personnages | habitudes
+    python research/tools/lab.py comparer HEAD~3 [armes butin ...]   donnees (data/) d'un commit, contre celles du dossier
+    python research/tools/lab.py comparer avant.json apres.json      deux resultats deja ranges
+    python research/tools/lab.py rapport resultat.json
+
+Options : --seul noms, --graines 3,8 (au moins, au plus), --precision 0.05, --parties 200 (chasse aux anomalies).
+Resultats et rapports : notes/lab/ (jamais publie). Mode d'emploi et lecture des chiffres : research/lab/README.md."""
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'research/lab'))
+OUT = ROOT / 'notes/lab'
+SECTIONS = {'armes': 'arms', 'niveaux': 'levels', 'objets': 'items', 'stages': 'games', 'butin': 'loot', 'anomalies': 'bugs', 'personnages': 'chars', 'habitudes': 'habits'}
+ALL = ['armes', 'niveaux', 'objets', 'stages', 'butin', 'anomalies']
+
+
+def build():
+    """Compile le jeu et ses bancs (rien si rien n'a change) ; renvoie l'executable."""
+    r = subprocess.run(['cargo', 'test', '--release', '-p', 'game', '--no-run', '--message-format=json'], cwd=ROOT, capture_output=True, text=True, encoding='utf8', errors='replace')
+    if r.returncode:
+        sys.exit('compilation impossible :\n' + '\n'.join(m['message']['rendered'] for m in map(json.loads, filter(None, r.stdout.splitlines())) if m.get('reason') == 'compiler-message' and m['message']['level'] == 'error'))
+    exes = [m['executable'] for m in map(json.loads, filter(None, r.stdout.splitlines())) if m.get('reason') == 'compiler-artifact' and m.get('executable') and m['target']['name'] == 'a_survivor_to_the_past']
+    return exes[-1]
+
+
+def run(exe, sections, opt, data=None):
+    """Lance les sections ; `data` : dossier contenant un autre data/."""
+    env = dict(os.environ, LAB=','.join(SECTIONS[s] for s in sections), LAB_SEEDS=opt.graines, LAB_GOAL=str(opt.precision), LAB_ONLY=opt.seul, LAB_GAMES=str(opt.parties), LAB_REPLAYS=str(OUT / 'replays'))
+    if data:
+        env['LAB_ROOT'] = str(data)
+    with tempfile.TemporaryDirectory() as tmp:
+        env['LAB_OUT'] = f = os.path.join(tmp, 'lab.json')
+        p = subprocess.Popen([exe, 'lab_run', '--ignored', '--nocapture'], cwd=ROOT / 'crates/game', env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf8', errors='replace')
+        tail = []
+        for line in p.stdout:
+            tail = tail[-30:] + [line]
+            if line.startswith('LAB '):
+                print('  ' + line.strip()[4:], flush=True)
+        if p.wait():
+            sys.exit('le labo s\'est arrete :\n' + ''.join(tail))
+        return json.load(open(f, encoding='utf8'))
+
+
+def heavy(exe):
+    """Tests lourds du jeu : combinaisons extremes, attaques et portees, puis des centaines de parties au hasard."""
+    bad = []
+    for name, env in (('abuse_', {}), ('soak_random', {'SOAK_RUNS': '400'}), ('soak_endgame', {}), ('soak_stage_end', {})):
+        p = subprocess.run([exe, name, '--ignored', '--nocapture', '--test-threads=2'], cwd=ROOT / 'crates/game', env={**os.environ, **env}, capture_output=True, text=True, encoding='utf8', errors='replace')
+        (OUT / f'intensif_{name.strip("_")}.txt').write_text(p.stdout + p.stderr, encoding='utf8')
+        print(f'  {name:16} ' + ('ok' if not p.returncode else 'ECHEC') + f' (notes/lab/intensif_{name.strip("_")}.txt)', flush=True)
+        bad += [name] if p.returncode else []
+    return bad
+
+
+def git(*a):
+    return subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True, encoding='utf8').stdout.strip()
+
+
+def stamp(res, opt, data=None):
+    res['meta'] = {'date': datetime.datetime.now().strftime('%Y-%m-%d %H:%M'), 'commit': git('rev-parse', '--short', 'HEAD'), 'modifie': bool(git('status', '--porcelain', 'data', 'crates')), 'donnees': data or 'dossier', 'graines': opt.graines, 'seul': opt.seul}
+    return res
+
+
+def save(res, name):
+    OUT.mkdir(parents=True, exist_ok=True)
+    p = OUT / f'{name}.json'
+    p.write_text(json.dumps(res, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    return p
+
+
+def data_of(ref, tmp):
+    """data/ d'un commit, dans un dossier temporaire."""
+    tar = subprocess.run(['git', 'archive', ref, 'data'], cwd=ROOT, capture_output=True)
+    if tar.returncode:
+        sys.exit(f'commit inconnu : {ref}')
+    subprocess.run(['tar', 'x', '-C', tmp], input=tar.stdout, check=True)
+    return tmp
+
+
+def main():
+    from report import write  # research/lab/report.py
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('quoi', nargs='*')
+    ap.add_argument('--seul', default='')
+    ap.add_argument('--graines', default='')
+    ap.add_argument('--precision', type=float, default=0.05)
+    ap.add_argument('--parties', type=int, default=0)
+    opt = ap.parse_args()
+    what = opt.quoi or ['tout']
+    quick = what[0] == 'rapide'
+    opt.graines = opt.graines or ('2,3' if quick else '3,8')
+    opt.parties = opt.parties or (36 if quick else 144)
+    now = datetime.datetime.now().strftime('%Y-%m-%d_%Hh%M')
+    if what[0] == 'rapport':
+        return print(write(json.loads(Path(what[1]).read_text(encoding='utf8')), None, Path(what[1]).with_suffix('.html')))
+    if what[0] == 'comparer':
+        refs = [w for w in what[1:] if w not in SECTIONS]
+        sections = [w for w in what[1:] if w in SECTIONS] or ['armes', 'objets', 'stages', 'butin']
+        if len(refs) == 2 and all(r.endswith('.json') for r in refs):
+            a, b = (json.loads(Path(r).read_text(encoding='utf8')) for r in refs)
+        else:
+            exe = build()
+            with tempfile.TemporaryDirectory() as tmp:
+                print(f'avant : donnees de {refs[0]}')
+                a = stamp(run(exe, sections, opt, data_of(refs[0], tmp)), opt, git('rev-parse', '--short', refs[0]))
+            print('apres : donnees du dossier')
+            b = stamp(run(exe, sections, opt), opt)
+            save(a, f'{now}_avant')
+            save(b, f'{now}_apres')
+        return print(write(b, a, OUT / f'{now}_comparaison.html'))
+    sections = ALL if what[0] in ('tout', 'rapide', 'intensif') else what
+    bad = [s for s in sections if s not in SECTIONS]
+    if bad:
+        sys.exit(f'inconnu : {bad} ; au choix : {", ".join(SECTIONS)}, tout, rapide, comparer, rapport')
+    exe = build()
+    res = stamp(run(exe, sections, opt), opt)
+    p = save(res, f'{now}_{"rapide" if quick else "-".join(sections) if len(sections) < 3 else "complet"}')
+    print(write(res, None, p.with_suffix('.html')))
+    if what[0] == 'intensif' and (bad := heavy(exe)):
+        sys.exit(f'tests lourds en echec : {", ".join(bad)}')
+
+
+if __name__ == '__main__':
+    main()

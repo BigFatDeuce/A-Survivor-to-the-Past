@@ -54,6 +54,8 @@ mod game;
 mod hub;
 mod hud;
 mod juice;
+#[cfg(test)]
+mod lab;
 mod lang;
 mod menus;
 mod merchant;

@@ -81,7 +81,7 @@ fn pid(c: &Content, p: &str) -> u16 {
 }
 
 /// Objets passifs d'une partie moyenne a l'arrivee du boss du milieu (niveau ~20).
-fn mid_passives(c: &Content) -> Vec<(u16, u32)> {
+pub(crate) fn mid_passives(c: &Content) -> Vec<(u16, u32)> {
     vec![(pid(c, "power_glove"), 2), (pid(c, "half_magic"), 2), (pid(c, "lamp"), 2), (pid(c, "quiver"), 1)]
 }
 
@@ -96,7 +96,7 @@ fn boss_hp(c: &Content, map: &str, last: bool) -> f32 {
     b.hp.unwrap_or(c.enemies[c.enemy_index(&b.enemy).unwrap() as usize].hp)
 }
 
-fn equip(w: &mut World, weapons: &[u16], passives: &[(u16, u32)]) {
+pub(crate) fn equip(w: &mut World, weapons: &[u16], passives: &[(u16, u32)]) {
     w.weapons.clear();
     for &k in weapons {
         w.add_weapon(k);
