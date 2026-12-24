@@ -622,6 +622,66 @@
     sheet.src = 'img/title_parts.png?v=1a4a73db';
   }
 
+  // ---------------------------------------------------------------- titre : de temps en temps, la fee du jeu passe et touche l'epee, qui brille comme sur
+  // l'ecran titre d'A Link to the Past : une etoile s'ouvre sur la garde, puis un eclat descend la lame (memes durees que l'original).
+  // Tout est dessine a points entiers sur la grille du titre (381 x 122) ; f compte des soixantiemes de seconde.
+  if (!calm) {
+    const logo = $('.logo'), AXIS = 236, load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+    let cx, art, side = -1;
+    const later = (s) => setTimeout(pass, s * 1000);
+    const star = (x, y, f) => { // s'ouvre et se referme
+      const k = f < 0 ? -1 : [4, 8, 14, 20, 26, 30, 34].findIndex((end) => f < end);
+      if (k >= 0) cx.drawImage(art[1], [0, 1, 3, 4, 3, 1, 0][k] * 15, 0, 15, 15, x - 7, y - 7, 15, 15);
+    };
+    const glide = (a, b, u, wave) => [a[0] + (b[0] - a[0]) * u * u * (3 - 2 * u), a[1] + (b[1] - a[1]) * u + wave * Math.sin(u * 9.42) * Math.sin(u * Math.PI)].map(Math.round);
+    async function pass() {
+      // autre onglet, titre hors de vue ou encore en train d'arriver : plus tard
+      if (document.hidden || !logo.offsetWidth || logo.getBoundingClientRect().bottom < 120 || logo.classList.contains('play')) return later(3);
+      if (!art) {
+        try { art = await Promise.all(['img/fairy.png?v=056b40a9', 'img/glint.png?v=d5cf1d5d', 'img/gleam.png?v=d6f7e962'].map(load)); } catch (e) { return; }
+        const cv = el('canvas.fay', { width: 421, height: 142, 'aria-hidden': 'true' });
+        logo.append(cv);
+        cx = cv.getContext('2d');
+        cx.translate(20, 10);
+      }
+      side = -side; // une fois de gauche a droite, une fois de droite a gauche
+      const from = [side > 0 ? 8 : 372, 22], by = [AXIS - 15 * side, 9], to = [side > 0 ? 372 : 8, 14]; // au creux de la garde
+      const near = 20 + Math.abs(by[0] - from[0]) / 1.1, off = near + 85, gone = off + Math.abs(to[0] - by[0]) / 1.4;
+      const at = (f) => f < near ? glide(from, by, Math.max(0, (f - 20) / (near - 20)), -12) : f < off ? [by[0], by[1] + Math.round(2.5 * Math.sin((f - near) / 9))] : glide(by, to, Math.min(1, (f - off) / (gone - off)), 12);
+      let t0 = 0;
+      requestAnimationFrame(function draw(ms) {
+        t0 = t0 || ms;
+        const f = Math.floor((ms - t0) * .06);
+        cx.clearRect(-20, -10, 421, 142);
+        if (f > gone + 34 || !logo.offsetWidth) return later(18 + Math.random() * 14);
+        requestAnimationFrame(draw);
+        for (let b = 20; b < Math.min(f, gone); b += 5) { // poudre de fee : une petite croix, puis un point qui tombe et clignote
+          const age = f - b, k = b / 5;
+          if (age > 32) continue;
+          const [x, y] = at(b), px = x - 5 * side + k * 7 % 9 - 4, py = y + k * 5 % 7 + (age >> 3);
+          cx.fillStyle = ['#fff', '#fff0a8', '#a4acf0'][k % 3];
+          if (age < 9) { cx.fillRect(px - 1, py, 3, 1); cx.fillRect(px, py - 1, 1, 3); } else if (age < 20 || age & 2) cx.fillRect(px, py, 1, 1);
+        }
+        const shine = f - near - 44;
+        if (shine >= 0 && shine < 24) for (let c = 0; c < 11; c++) for (const [gold, h] of [[11, 14], [0, 10]]) { // en biais : or pale au bord, blanc au milieu
+          const y = shine * 4 - 8 - (c * .7 | 0) + (14 - h) / 2;
+          cx.drawImage(art[2], c + gold, y, 1, h, AXIS - 5 + c, 36 + y, 1, h);
+        }
+        star(AXIS, 27, f - near - 8);
+        if (f >= 14 && f < gone) {
+          cx.save();
+          cx.translate(...at(f));
+          cx.scale(-side, 1); // la baguette en avant
+          cx.drawImage(art[0], f % 12 < 6 ? 0 : 16, 0, 16, 16, -8, -8, 16, 16);
+          cx.restore();
+        }
+        star(...from, f);
+        star(...to, f - Math.round(gone) + 14);
+      });
+    }
+    later(5);
+  }
+
   // ---------------------------------------------------------------- petites choses
   // bande-annonce : rien n'est demande a YouTube avant le clic ; elle s'arrete quand on change d'onglet
   const trailer = $('#trailer');

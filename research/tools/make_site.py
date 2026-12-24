@@ -555,8 +555,12 @@ def pictures(sprites, icons, bosses, beasts):
     foes, places = foe_sheet(atlas, bosses, beasts)
     foes.save(OUT / "img/foes.webp", lossless=True, method=6)
     face_sheet(atlas, bosses).save(OUT / "img/faces.webp", lossless=True, method=6)
-    for f in ("title.png", "title_parts.png", "glint.png"):
+    for f in ("title.png", "title_parts.png", "glint.png", "gleam.png"):
         shutil.copy(SRC / f, OUT / "img" / f)
+    fairy = Image.new("RGBA", (32, 16), (0, 0, 0, 0))  # la fee du jeu, deux battements d'ailes : elle passe devant le titre
+    for k in (0, 1):
+        fairy.paste(atlas.frame("fairy", "0", k), (16 * k, 0))
+    fairy.save(OUT / "img/fairy.png", optimize=True)
     for f in (SRC / "stages").iterdir():
         shutil.copy(f, OUT / "img/stage" / f.name)
     for _, shot, _ in ft.FEATS:

@@ -174,12 +174,12 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 @media (min-width: 1600px) and (min-height: 940px) { .logo { width: 1524px; margin-left: calc(50% - 762px); } }
 /* eclats, au bout de la garde, sur l'or et les lettres : une etoile qui s'ouvre et se referme */
 .glint { position: absolute; width: 3.937%; aspect-ratio: 1; margin: -1.97% 0 0 -1.97%; background: url(img/glint.png) 0 0 / 500% 100%; image-rendering: pixelated; opacity: 0; animation: glint 7s steps(1) infinite; left: 68.5%; top: 9%; }
-.glint:nth-of-type(3) { left: 24.8%; top: 28.5%; animation-delay: 1.5s; } .glint:nth-of-type(4) { left: 45%; top: 96%; animation-delay: 2.7s; }
-.glint:nth-of-type(5) { left: 90.6%; top: 30%; animation-delay: 4.1s; } .glint:nth-of-type(6) { left: 61%; top: 74%; animation-delay: 5.4s; }
+.glint:nth-of-type(2) { left: 24.8%; top: 28.5%; animation-delay: 1.5s; } .glint:nth-of-type(3) { left: 45%; top: 96%; animation-delay: 2.7s; }
+.glint:nth-of-type(4) { left: 90.6%; top: 30%; animation-delay: 4.1s; } .glint:nth-of-type(5) { left: 61%; top: 74%; animation-delay: 5.4s; }
 @keyframes glint { 0% { opacity: 1; } 1% { opacity: 1; background-position-x: 25%; } 2% { opacity: 1; background-position-x: 50%; } 3% { opacity: 1; background-position-x: 75%; } 4% { opacity: 1; background-position-x: 100%; }
   5.6% { opacity: 1; background-position-x: 75%; } 6.6% { opacity: 1; background-position-x: 50%; } 7.6% { opacity: 1; background-position-x: 25%; } 8.6% { opacity: 1; background-position-x: 0; } 9.6%, 100% { opacity: 0; } }
 /* entree en scene, a l'ouverture : l'or se rejoint, les lettres s'allument, l'epee tombe et decouvre la seconde ligne */
-.logo.play img { opacity: 0; } .logo.play .shine, .logo.play .glint { display: none; }
+.logo.play img { opacity: 0; } .logo.play .glint { display: none; }
 .logo.play { animation: thud .32s steps(1) 1.5s; }
 .part { position: absolute; inset: 0; background: url(img/title_parts.png) 0 0 / 100% 400% no-repeat; image-rendering: pixelated; animation: plate .8s steps(18) both, lit .28s steps(5) .8s; }
 .part.g1 { clip-path: inset(0 0 50% 0); transform-origin: 61.94% 25%; --dx: 0, -70vh; }
@@ -193,8 +193,8 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 @keyframes open { from { clip-path: inset(0 38.06% 0 61.94%); } to { clip-path: inset(0); } }
 @keyframes drop { from { transform: translateY(-100vh); } to { transform: none; } }
 @keyframes thud { 0% { transform: translateY(9px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(3px); } 75% { transform: translateY(-3px); } 100% { transform: none; } }
-.shine { position: absolute; inset: 0; -webkit-mask: url(img/title.png) 0 0 / 100% 100%; mask: url(img/title.png) 0 0 / 100% 100%; background: linear-gradient(105deg, transparent 44%, rgba(255, 255, 255, .9) 49% 51%, transparent 56%) 130% 0 / 260% 100% no-repeat; animation: shine 6s infinite; }
-@keyframes shine { 0%, 62% { background-position-x: 130%; } 88%, 100% { background-position-x: -40%; } }
+/* de temps en temps, la fee du jeu passe et touche l'epee (app.js) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
+.fay { position: absolute; left: -5.2493%; top: -8.1967%; width: 110.4987%; height: auto; image-rendering: pixelated; pointer-events: none; }
 .tagline { max-width: 980px; margin: 22px auto 26px; font: 700 var(--t2)/40px var(--px); color: #fff; text-shadow: var(--edge2); }
 .tagline b { color: var(--gold); }
 .free { display: inline-block; margin: 20px 0 0; padding: 4px 18px; font-size: 16px; background: rgba(8, 8, 28, .78); }

@@ -1,5 +1,5 @@
 /* sans JavaScript : tous les onglets a la suite, sans ce que le code remplit */
 .tab[hidden] { display: block !important; margin-top: 60px; }
-.arsenal .tv, .arsenal .sheet, .arsenal .lair, .herd, #items, #chars, #scores, #music, .lang, .shine, .glint { display: none !important; }
+.arsenal .tv, .arsenal .sheet, .arsenal .lair, .herd, #items, #chars, #scores, #music, .lang, .glint { display: none !important; }
 .slots:not(.recipes) a, .slots.faces:not(.recipes) a { width: auto; height: auto; padding: 6px; }
 .slots:not(.recipes) a span { position: static; transform: none; opacity: 1; box-shadow: none; background: none; }

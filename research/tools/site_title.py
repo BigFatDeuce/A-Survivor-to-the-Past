@@ -2,7 +2,7 @@
 I de SURVIVOR, plaques d'or derriere. Tout est dessine ici, point par point (aucune image reprise).
 
 `save(dossier)` ecrit title.png (le titre entier), title_parts.png (ses quatre couches l'une sous l'autre : or, lettres
-rouges, seconde ligne, epee ; elles s'assemblent a l'ouverture de la page) et glint.png (les eclats).
+rouges, seconde ligne, epee ; elles s'assemblent a l'ouverture de la page), glint.png (les eclats) et gleam.png (la lame eclairee).
 
 Usage : python research/tools/site_title.py   (vers research/site/ ; a refaire seulement si le titre change)
 """
@@ -334,8 +334,21 @@ def glint():
     return out
 
 
+def gleam():
+    """Lame en pleine lumiere, de la garde a la pointe, en blanc puis en or pale : l'eclat qui la descend en montre un morceau a la fois (app.js)."""
+    im, c = sword(34, 84)
+    out = Image.new("RGBA", (22, 84), (0, 0, 0, 0))
+    for y in range(out.height):
+        for x in range(11):
+            if im.getpixel((c - 5 + x, 36 + y)) not in ((0, 0, 0, 0), rgba("#120c40")):
+                out.putpixel((x, y), rgba("#ffffff"))
+                out.putpixel((x + 11, y), rgba("#fff0a8"))
+    return out
+
+
 def save(dest):
     glint().save(Path(dest) / "glint.png", optimize=True)
+    gleam().save(Path(dest) / "gleam.png", optimize=True)
     parts, x = layers()
     W, H = parts["gold"].size
     whole, sheet = Image.new("RGBA", (W, H), (0, 0, 0, 0)), Image.new("RGBA", (W, H * 4), (0, 0, 0, 0))
