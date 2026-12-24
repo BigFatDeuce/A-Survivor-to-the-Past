@@ -23,7 +23,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 <td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19 armes, 21 fusions</h3>Six emplacements d'armes, six d'objets. Menez une arme et l'objet qui lui répond à leur dernier niveau : un coffre en fait une forme légendaire, des Flèches d'argent à l'Épée de légende.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 12 boss</h3>De la Plaine d'Hyrule à la Pyramide de la Puissance, chaque stage a sa météo, sa musique, son mini-boss et son boss, avec leurs attaques du jeu d'origine, jusqu'à Agahnim et Ganon. Deux d'entre eux se cachent derrière des rideaux rouges.</td>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 16 boss</h3>De la Plaine d'Hyrule à la Pyramide de la Puissance, chaque stage a sa météo, sa musique, son mini-boss et son boss, avec leurs attaques du jeu d'origine, jusqu'à Agahnim et Ganon. Deux d'entre eux se cachent derrière des rideaux rouges.</td>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>384 personnages</h3>Link et Zelda, mais aussi Mario, Samus, Vivi ou Luffy, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura.</td>
 </tr>
 <tr>

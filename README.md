@@ -23,7 +23,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 <td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19 weapons, 21 fusions</h3>Six weapon slots, six item slots. Take a weapon and its matching item to their last level, and a chest turns them into a legendary form, from the Silver Arrows to the Master Sword.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 12 bosses</h3>From Hyrule Field to the Pyramid of Power, each stage has its weather, its music, its mid-boss and its boss, with their attacks from the original game, up to Agahnim and Ganon. Two of them hide behind red curtains.</td>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 16 bosses</h3>From Hyrule Field to the Pyramid of Power, each stage has its weather, its music, its mid-boss and its boss, with their attacks from the original game, up to Agahnim and Ganon. Two of them hide behind red curtains.</td>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>384 characters</h3>Link and Zelda, but also Mario, Samus, Vivi or Luffy, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura.</td>
 </tr>
 <tr>

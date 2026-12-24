@@ -53,8 +53,8 @@ body::after {
 /* ---------------------------------------------------------------- petits dessins */
 .ic, .it, .who, .sand { display: inline-block; flex: none; image-rendering: pixelated; background-repeat: no-repeat; }
 .ic, .it { width: calc(16px * var(--z)); height: calc(16px * var(--z)); background-position: calc(var(--x, 0) * var(--z) * -16px) 0; background-size: auto 100%; }
-.ic { background-image: url(img/ui.png?v=526f4347); }
-.it { background-image: url(img/items.png?v=c7a8315d); }
+.ic { background-image: url(img/ui.png?v=172db727); }
+.it { background-image: url(img/items.png?v=3b4c52d6); }
 .who {
   width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/heroes.webp?v=6eccef12);
   background-size: calc(720px * var(--z)) auto; background-position: calc(var(--x, 0) * var(--z) * -36px) calc(var(--y, 0) * var(--z) * -36px);
@@ -83,7 +83,7 @@ body::after {
 .slots, .crowd, .sys, #get .duo .win:first-child { border-image-source: url(img/window-green.png?v=5d722f63); }
 .sheet, .card, .today, .banner, .halls .win:first-child { border-image-source: url(img/window-gold.png?v=32273041); }
 .halls .win:last-child, #comm { border-image-source: url(img/window-red.png?v=fa3cb502); }
-.win > h2, .sheet .mix > span {
+.win > h2, .mix > span:first-child {
   position: absolute; z-index: 1; top: calc(-1 * var(--b)); left: calc(6px * var(--p)); max-width: calc(100% - 6px * var(--p)); height: calc(5px * var(--p)); margin: 0; padding: 0 12px;
   display: flex; align-items: center; gap: 10px; background: var(--night); color: #fff; font: 700 var(--t2)/30px var(--px); text-transform: uppercase; text-shadow: var(--edge2); white-space: nowrap;
 }
@@ -232,12 +232,12 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 .sheet h3 { font: 700 var(--t1)/46px var(--px); }
 .sheet .say { min-height: 108px; }
 .sheet .say span + span { visibility: hidden; }
-.sheet .mix { position: relative; display: grid; gap: 8px; margin-top: 8px; border: 16px solid transparent; border-image: url(img/window-red.png?v=fa3cb502) 8 / 16px repeat; image-rendering: pixelated; padding: 6px 4px 0; }
-.sheet .mix > span { top: -16px; left: 14px; height: 10px; }
-.sheet .mix div { display: flex; align-items: center; gap: 10px; }
-.sheet .mix a { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.sheet .mix a:hover { text-decoration: underline; text-underline-offset: 6px; }
+.mix { position: relative; display: grid; gap: 8px; margin-top: 8px; border: 16px solid transparent; border-image: url(img/window-red.png?v=fa3cb502) 8 / 16px repeat; image-rendering: pixelated; padding: 6px 4px 0; }
+.mix > span:first-child { top: -16px; left: 14px; height: 10px; }
+.mix div, .mix a { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.mix a:hover, .lock a:hover { text-decoration: underline; text-underline-offset: 6px; }
 .lock { display: flex; gap: 10px; color: #ffb0a8; }
+.lock a { color: inherit; text-decoration: none; }
 .lock .ic { margin-top: 2px; }
 .switch { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 6px; }
 .switch input { position: absolute; opacity: 0; }
@@ -274,6 +274,76 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 @keyframes bob { to { transform: translateY(-9px); } }
 @keyframes spin { to { rotate: 360deg; } }
 @keyframes flash { 0%, 100% { opacity: 0; } 20% { opacity: .9; } }
+
+/* ---------------------------------------------------------------- bestiaire */
+.foe, .face { display: block; flex: none; image-rendering: pixelated; background-repeat: no-repeat; animation: .84s steps(4) infinite; }
+.foe {
+  width: calc(var(--w) * var(--z) * 1px); height: calc(var(--h) * var(--z) * 1px); background-image: url(img/foes.webp?v=61584844); background-size: calc(512px * var(--z)) auto;
+  background-position: calc(var(--x) * var(--z) * -1px) calc(var(--y) * var(--z) * -1px); animation-name: foe;
+}
+@keyframes foe { to { background-position-x: calc((var(--x) + var(--w) * 4) * var(--z) * -1px); } }
+.face { width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/faces.webp?v=12aa38fc); background-size: calc(144px * var(--z)) auto; background-position: 0 calc(var(--y) * var(--z) * -36px); }
+a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
+@keyframes face { to { background-position-x: calc(-144px * var(--z)); } }
+.nb { white-space: nowrap; }
+.nb .ic { vertical-align: -6px; margin-right: 6px; }
+.slots.faces:not(.recipes) a { width: 72px; height: 72px; --z: 2; }
+.arsenal[data-kind=foes] { grid-template-rows: auto auto 1fr; }
+.arsenal[data-kind=foes] .sheet { grid-row: 2 / 4; grid-column: 2; }
+.sheet header .nb { color: #ff8098; }
+.sheet header .face { --z: 2; }
+.moves, .sheet .won { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.moves .pic { display: grid; flex: none; place-items: center; width: 64px; height: 50px; overflow: hidden; }
+.sheet .won { border-image-source: url(img/window-green.png?v=5d722f63); }
+.sheet .won .who { margin: -14px -18px -12px; }
+.lair { display: flex; flex-wrap: wrap; align-content: flex-start; align-self: start; gap: 12px 30px; padding: 8px 10px; font: var(--t2)/32px var(--px); text-shadow: var(--thin); }
+.lair > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; max-width: 100%; }
+.lair img { box-shadow: 0 0 0 3px #f8f8f8, 0 0 0 6px var(--dark); margin: 6px; }
+.lair div div { display: grid; flex: 1 1 min-content; }
+.herd { margin-top: 34px; border-image-source: url(img/window-green.png?v=5d722f63); }
+.beasts { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 0 10px; padding: 14px 4px 6px; font: var(--t2)/30px var(--px); text-shadow: var(--thin); text-align: center; }
+/* une rangee de monstres partage ses lignes : images posees sur le meme sol, noms alignes */
+.beasts li { display: grid; grid-row: span 5; grid-template-rows: subgrid; justify-items: center; align-content: start; margin-bottom: 12px; padding: 10px 6px 4px; background: rgba(80, 100, 200, .15); }
+.beasts .pic { display: grid; align-items: end; min-height: 72px; padding-bottom: 4px; }
+.beasts .foe { animation-delay: calc(var(--n) * -.13s); }
+.beasts p { display: flex; gap: 16px; }
+.beasts .nb:last-child:not(:first-child) { color: #ff8098; }
+.beasts .way { color: var(--dim); }
+.beasts .won { display: flex; align-items: center; justify-content: center; min-height: 58px; }
+.beasts .won .who { margin: -14px -8px -6px; }
+.beasts .won a:hover .who { filter: brightness(1.3); transform: translateY(-3px); }
+.beasts .here, .hoard .here, .things .here { background-color: rgba(80, 120, 232, .45); }
+
+/* ---------------------------------------------------------------- objets, reliques, Sceaux, trophees */
+#goods { display: grid; gap: 34px; }
+.things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
+.things .sheet { border-image-source: url(img/window.png?v=fa6f022f); }
+.things .slot { --z: 3 !important; }
+.things h3 { font-size: var(--t2); line-height: 32px; }
+.things .sheet { container-type: inline-size; }
+.things table { border-spacing: 0 2px; }
+@container (max-width: 345px) { /* case etroite : le nom du bonus, puis ses trois niveaux dessous */
+  .things table, .things tbody { display: block; }
+  .things tr { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .things tr:first-child td { display: none; }
+  .things tr:not(:first-child) th { grid-column: 1 / -1; }
+}
+.things th { font-weight: 400; text-align: left; } .things tr:first-child th { text-align: right; color: var(--dim); }
+.things td { text-align: right; width: 22%; } @container (max-width: 345px) { .things td { width: auto; } }
+.things .mix { margin-top: auto; border-image-source: url(img/window-gold.png?v=32273041); }
+.things .mix b { color: var(--dim); margin: 0 -4px; }
+.hoard { padding: 12px 14px; }
+.hoard:nth-child(3n) { border-image-source: url(img/window-green.png?v=5d722f63); } .hoard:nth-child(3n + 1) { border-image-source: url(img/window-gold.png?v=32273041); }
+.hoard ul:not(.stats) { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 24px 22px; }
+.hoard > ul > li { display: flex; gap: 16px; align-items: flex-start; font: var(--t2)/32px var(--px); text-shadow: var(--thin); }
+.hoard .slot { --z: 3; }
+.hoard .stats b { margin-right: 10px; }
+.hoard .nb:not(:last-child) { margin-right: 12px; }
+.hoard .note { margin-bottom: 14px; font: var(--t2)/32px var(--px); text-shadow: var(--thin); }
+.hoard p .it { vertical-align: -8px; margin-right: 6px; }
+.hoard a { text-decoration: none; } .hoard a:hover { text-decoration: underline; text-underline-offset: 6px; }
+.up { color: #8cf09c; }
+.tier0 { color: #ffb838; } .tier1 { color: #7ab4ff; } .tier2 { color: var(--dim); }
 
 /* ---------------------------------------------------------------- personnages */
 .heroes { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 26px; align-items: start; }
@@ -430,30 +500,30 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 .legal strong { color: var(--ink); }
 
 /* ---------------------------------------------------------------- ecrans plus petits */
-@media (min-width: 1880px) { .brand b { display: inline; } }
+@media (min-width: 2040px) { .brand b { display: inline; } }
 @media (max-width: 1620px) {
   .slots:not(.recipes) { gap: 8px 4px; } .slots:not(.recipes) a { width: 55px; height: 55px; --z: 2; }
-  .tabs a { flex-direction: column; gap: 0; padding: 4px 10px 6px; line-height: 28px; }
 }
+@media (max-width: 1760px) { .tabs a { flex-direction: column; gap: 0; padding: 4px clamp(6px, (100vw - 1180px) / 18, 12px) 6px; line-height: 28px; } }
 @media (max-width: 1320px) {
   .today { grid-template-columns: 300px 1fr auto; }
-}
-@media (max-width: 1180px) {
   /* les onglets descendent en bas de l'ecran, sous le pouce */
   .hud { justify-content: space-between; padding-right: 14px; }
   .brand b { display: inline; }
   .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; gap: 0; padding: 12px 4px max(4px, env(safe-area-inset-bottom)); background: var(--night); }
   .tabs::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 12px; background: url(img/bar.png?v=9edc5794) 50% 0 / 64px 12px repeat-x; image-rendering: pixelated; }
-  .tabs a { flex: 1; min-width: 0; padding: 6px 0; }
+  .tabs a { flex: 1 1 auto; min-width: 0; padding: 6px 0; }
   body { padding-bottom: 76px; }
+}
+@media (max-width: 1180px) {
   .feats { grid-template-columns: 1fr 1fr; } .feat:first-child { grid-column: 1 / 3; }
   .systems { grid-template-columns: 1fr 1fr; }
   .heroes { grid-template-columns: 340px minmax(0, 1fr); }
-  .halls, .duo { grid-template-columns: 1fr; } .recipes { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  .things { grid-template-columns: 1fr 1fr; } .halls, .duo { grid-template-columns: 1fr; } .recipes { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
   .rank .opt { display: none; }
 }
 @media (max-width: 1020px) {
-  .arsenal { grid-template-columns: 1fr; } .arsenal .slots { grid-column: 1; } .sheet .say { min-height: 72px; }
+  .arsenal { grid-template-columns: 1fr; } .arsenal .slots { grid-column: 1; } .sheet .say { min-height: 72px; } .arsenal[data-kind=foes] .sheet { grid-row: auto; grid-column: 1; }
   .tabs a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-height: 860px) and (min-width: 761px) { main { padding-top: 30px; } .head .title { margin-bottom: 10px; } .head p { margin: 0 auto 26px; padding: 4px 20px; } .slots:not(.recipes) { padding: 6px; } .arsenal { gap: 16px 26px; } }
@@ -475,6 +545,8 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
   .recipes { grid-template-columns: 1fr 1fr; gap: 10px; } .recipes a { width: auto; height: 100%; gap: 4px; }
   .recipes a b { line-height: 20px; }
   .sheet .say { min-height: 144px; } .arsenal { gap: 14px; }
+  .beasts { grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); padding: 12px 0 0; } .beasts p { gap: 10px; }
+  .things { grid-template-columns: 1fr; } .hoard { padding: 12px 6px; } .hoard ul:not(.stats) { grid-template-columns: 1fr; }
   .heroes { grid-template-columns: 1fr; gap: 14px; }
   .card { min-height: 0; padding: 4px; } .card .plinth { height: 118px; } .card .plinth .who { --z: 3; } .card .stats b { min-width: 70px; }
   .grid { max-height: 62vh; padding: 10px 2px; grid-template-columns: repeat(auto-fill, 72px); gap: 4px; } .grid a { width: 72px; height: 72px; padding: 0; }
@@ -496,5 +568,6 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .merge .it:nth-child(1), .merge .it:nth-child(2), .merge::after { display: none; }
 }
-.i-castle{--x:0}.i-sword{--x:1}.i-fusion{--x:2}.i-hero{--x:3}.i-cup{--x:4}.i-scroll{--x:5}.i-chest{--x:6}.i-note{--x:7}.i-chat{--x:8}.i-code{--x:9}.i-book{--x:10}.i-skull{--x:11}.i-crown{--x:12}.i-windows{--x:13}.i-linux{--x:14}.i-mac{--x:15}.i-handheld{--x:16}.i-phone{--x:17}.i-globe{--x:18}.i-heart{--x:19}.i-slime{--x:20}.i-star{--x:21}.i-play{--x:22}.i-zone{--x:23}.i-lens{--x:24}.i-clock{--x:25}.i-gold{--x:26}.i-silver{--x:27}.i-bronze{--x:28}.i-lock{--x:29}.i-mute{--x:30}
-.it-sword{--x:0}.it-combat_sword{--x:1}.it-master_sword{--x:2}.it-bow{--x:3}.it-silver_bow{--x:4}.it-boomerang{--x:5}.it-magic_boomerang{--x:6}.it-fire_rod{--x:7}.it-bombos{--x:8}.it-ice_rod{--x:9}.it-ether{--x:10}.it-hammer{--x:11}.it-quake{--x:12}.it-bombs{--x:13}.it-super_bomb{--x:14}.it-powder_keg{--x:15}.it-byrna{--x:16}.it-fairy_ring{--x:17}.it-hookshot{--x:18}.it-longshot{--x:19}.it-magic_powder{--x:20}.it-witch_powder{--x:21}.it-cane_of_somaria{--x:22}.it-great_somaria{--x:23}.it-bees{--x:24}.it-golden_bees{--x:25}.it-slingshot{--x:26}.it-hyper_slingshot{--x:27}.it-roc_feather{--x:28}.it-roc_cape{--x:29}.it-lantern{--x:30}.it-blue_lantern{--x:31}.it-gust_jar{--x:32}.it-vaati_jar{--x:33}.it-ocarina{--x:34}.it-ocarina_of_time{--x:35}.it-din_fire{--x:36}.it-din_wrath{--x:37}.it-flute{--x:38}.it-great_flight{--x:39}.it-pegasus_boots{--x:40}.it-heart_container{--x:41}.it-power_glove{--x:42}.it-mirror_shield{--x:43}.it-quiver{--x:44}.it-half_magic{--x:45}.it-lamp{--x:46}.it-bug_net{--x:47}.it-book_of_mudora{--x:48}.it-mushroom{--x:49}.it-magic_cape{--x:50}.it-flippers{--x:51}.it-bomb_bag{--x:52}.it-cucco{--x:53}.it-apple{--x:54}.it-fighter_shield{--x:55}.it-magic_jar{--x:56}.it-rupee_pouch{--x:57}.it-green_tunic{--x:58}.it-bottle{--x:59}.it-pendant_courage{--x:60}.it-pendant_power{--x:61}.it-pendant_wisdom{--x:62}.it-moon_pearl{--x:63}.it-crystal{--x:64}.it-magic_mirror{--x:65}.it-big_key{--x:66}.it-titan_mitt{--x:67}.it-red_mail{--x:68}.it-shovel{--x:69}.it-small_key{--x:70}.it-golden_sword{--x:71}.it-fire_shield{--x:72}.it-lens_of_truth{--x:73}.it-kinstone{--x:74}.it-element_earth{--x:75}.it-element_water{--x:76}.it-element_fire{--x:77}.it-element_wind{--x:78}.it-crystal_ball{--x:79}.it-emerald{--x:80}.it-seal_might{--x:81}.it-seal_swarm{--x:82}.it-seal_fury{--x:83}.it-seal_haste{--x:84}.it-seal_famine{--x:85}.it-seal_negativity{--x:86}
+.i-castle{--x:0}.i-sword{--x:1}.i-fusion{--x:2}.i-hero{--x:3}.i-cup{--x:4}.i-scroll{--x:5}.i-chest{--x:6}.i-note{--x:7}.i-chat{--x:8}.i-code{--x:9}.i-book{--x:10}.i-skull{--x:11}.i-crown{--x:12}.i-windows{--x:13}.i-linux{--x:14}.i-mac{--x:15}.i-handheld{--x:16}.i-phone{--x:17}.i-globe{--x:18}.i-heart{--x:19}.i-slime{--x:20}.i-star{--x:21}.i-bottle{--x:22}.i-leap{--x:23}.i-charge{--x:24}.i-teleport{--x:25}.i-burrow{--x:26}.i-halves{--x:27}.i-play{--x:28}.i-zone{--x:29}.i-lens{--x:30}.i-clock{--x:31}.i-gold{--x:32}.i-silver{--x:33}.i-bronze{--x:34}.i-lock{--x:35}.i-mute{--x:36}
+.it-sword{--x:0}.it-combat_sword{--x:1}.it-master_sword{--x:2}.it-bow{--x:3}.it-silver_bow{--x:4}.it-boomerang{--x:5}.it-magic_boomerang{--x:6}.it-fire_rod{--x:7}.it-bombos{--x:8}.it-ice_rod{--x:9}.it-ether{--x:10}.it-hammer{--x:11}.it-quake{--x:12}.it-bombs{--x:13}.it-super_bomb{--x:14}.it-powder_keg{--x:15}.it-byrna{--x:16}.it-fairy_ring{--x:17}.it-hookshot{--x:18}.it-longshot{--x:19}.it-magic_powder{--x:20}.it-witch_powder{--x:21}.it-cane_of_somaria{--x:22}.it-great_somaria{--x:23}.it-bees{--x:24}.it-golden_bees{--x:25}.it-slingshot{--x:26}.it-hyper_slingshot{--x:27}.it-roc_feather{--x:28}.it-roc_cape{--x:29}.it-lantern{--x:30}.it-blue_lantern{--x:31}.it-gust_jar{--x:32}.it-vaati_jar{--x:33}.it-ocarina{--x:34}.it-ocarina_of_time{--x:35}.it-din_fire{--x:36}.it-din_wrath{--x:37}.it-flute{--x:38}.it-great_flight{--x:39}.it-pegasus_boots{--x:40}.it-heart_container{--x:41}.it-power_glove{--x:42}.it-mirror_shield{--x:43}.it-quiver{--x:44}.it-half_magic{--x:45}.it-lamp{--x:46}.it-bug_net{--x:47}.it-book_of_mudora{--x:48}.it-mushroom{--x:49}.it-magic_cape{--x:50}.it-flippers{--x:51}.it-bomb_bag{--x:52}.it-cucco{--x:53}.it-apple{--x:54}.it-fighter_shield{--x:55}.it-magic_jar{--x:56}.it-rupee_pouch{--x:57}.it-green_tunic{--x:58}.it-bottle{--x:59}.it-pendant_courage{--x:60}.it-pendant_power{--x:61}.it-pendant_wisdom{--x:62}.it-moon_pearl{--x:63}.it-crystal{--x:64}.it-magic_mirror{--x:65}.it-big_key{--x:66}.it-titan_mitt{--x:67}.it-red_mail{--x:68}.it-shovel{--x:69}.it-small_key{--x:70}.it-golden_sword{--x:71}.it-fire_shield{--x:72}.it-lens_of_truth{--x:73}.it-kinstone{--x:74}.it-element_earth{--x:75}.it-element_water{--x:76}.it-element_fire{--x:77}.it-element_wind{--x:78}.it-crystal_ball{--x:79}.it-emerald{--x:80}.it-seal_might{--x:81}.it-seal_swarm{--x:82}.it-seal_fury{--x:83}.it-seal_haste{--x:84}.it-seal_famine{--x:85}.it-seal_negativity{--x:86}.it-t-wins{--x:87}.it-t-stages{--x:88}.it-t-bosses{--x:89}.it-t-ganon{--x:90}.it-t-master_sword{--x:91}.it-t-difficulty{--x:92}.it-t-score{--x:93}.it-t-kills{--x:94}.it-t-elites{--x:95}.it-t-level{--x:96}.it-t-characters{--x:97}.it-t-fusions{--x:98}.it-t-bestiary{--x:99}.it-t-figurines{--x:100}.it-t-relics{--x:101}.it-t-wardrobe{--x:102}.it-t-titles{--x:103}.it-t-banked{--x:104}.it-t-chests{--x:105}.it-t-captured{--x:106}.it-t-runs{--x:107}.it-t-time{--x:108}.it-rupee{--x:109}.it-luck{--x:110}
+.face-hinox{--y:0}.face-armos_knight{--y:1}.face-stalfos_knight{--y:2}.face-lanmola{--y:3}.face-lynel_king{--y:4}.face-moldorm{--y:5}.face-flail_knight{--y:6}.face-agahnim{--y:7}.face-helmasaur_king{--y:8}.face-arrghus{--y:9}.face-mothula{--y:10}.face-blind{--y:11}.face-vitreous{--y:12}.face-kholdstare{--y:13}.face-trinexx{--y:14}.face-ganon{--y:15}

@@ -1,4 +1,4 @@
-"""Petites videos des 40 armes et fusions dans une foule, pour le site (onglets Armes et Fusions).
+"""Petites videos des 40 armes et fusions dans une foule et des 16 boss, pour le site (onglets Armes, Fusions et Bestiaire).
 
     cargo build --release -p game --features banc --target-dir <dossier>
     python research/tools/make_clips.py <jeu avec le banc d'essai> [arme ...]
@@ -7,6 +7,7 @@ Sortie : dist/clips/<arme>.mp4, <arme>-zones.mp4 (memes images, avec les zones q
 Une arme seule, au dernier niveau, au milieu d'une foule d'un stage qui arrive de tous les cotes, tombe et revient. Le heros ne
 bouge pas (ou « robot » : il se faufile), pour que les zones se lisent bien.
 « horde » : six fusions a la fois dans une foule plus grosse encore, pour l'accueil (sans les zones).
+« boss-<id> » : le boss seul dans son stage, avec toutes ses attaques, contre un heros a l'epee.
 """
 import json
 import os
@@ -18,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "dist" / "clips"
-WARM, KEPT = 0.5, 7.0
+WARM, KEPT, DUEL = 0.5, 7.0, 12.0
 
 # arme : (stage, instant des vagues, ennemis, leur vie, grossissement, hasard[, qui dirige le heros])
 SCENES = {
@@ -43,17 +44,37 @@ SCENES = {
     "horde": ("hyrule_field", 400, 260, 4, 2, 3),
 }
 SIX = ["master_sword", "silver_bow", "bombos", "fairy_ring", "magic_boomerang", "golden_bees"]
+# boss : (stage, instant de l'affiche)
+BOSSES = {
+    "hinox": ("hyrule_field", 6.1), "armos_knight": ("hyrule_field", 7.6), "stalfos_knight": ("desert", 10.6), "lanmola": ("desert", 3.1),
+    "lynel_king": ("death_mountain", 9.1), "moldorm": ("death_mountain", 7.6), "flail_knight": ("hyrule_castle", 3.1), "agahnim": ("hyrule_castle", 6.3),
+    "mothula": ("lost_woods", 1.6), "arrghus": ("swamp", 10.6), "helmasaur_king": ("dark_palace", 9.1), "blind": ("thieves_town", 10.6),
+    "vitreous": ("ice_lake", 7.6), "kholdstare": ("ice_lake", 4.6), "trinexx": ("pyramid", 7.6), "ganon": ("pyramid", 4.6),
+}
+DUELS = {f"boss-{b}": v for b, v in BOSSES.items()}
+
+
+def secs(name):
+    return DUEL if name in DUELS else KEPT
 
 
 def film(exe, weapon, zones, dest):
+    if weapon in DUELS:
+        return shoot(exe, weapon, dict(weapons=[["sword", 2]], scene="boss", who="robot", boss=weapon[5:], crowd=0, map=DUELS[weapon][0], at=300, seed=1, near=0,
+                                       stats=[["Growth", -1]], caps=False), False, 2, dest)
     stage, at, crowd, hp, zoom, seed, who = (*SCENES[weapon], "still")[:7]
     # l'aimant : les rubis tombes viennent au heros au lieu de couvrir le sol, sans lui donner de niveau (son eclair cacherait l'arme)
-    banc = {"setup": dict(weapons=[[w, 0] for w in (SIX if weapon == "horde" else [weapon])], scene="around", who=who, crowd=crowd,
-                          map=stage, at=at, enemy_hp=hp, seed=seed, stats=[["Magnet", 4], ["Growth", -1]], caps=False),
-            "view": dict(zones=zones, bodies=False, rings=False, numbers=True, zoom=zoom)}
+    shoot(exe, weapon, dict(weapons=[[w, 0] for w in (SIX if weapon == "horde" else [weapon])], scene="around", who=who, crowd=crowd,
+                            map=stage, at=at, enemy_hp=hp, seed=seed, stats=[["Magnet", 4], ["Growth", -1]], caps=False), zones, zoom, dest)
+
+
+def shoot(exe, weapon, setup, zones, zoom, dest):
+    banc = {"setup": setup, "view": dict(zones=zones, bodies=False, rings=False, numbers=True, zoom=zoom)}
+    # boss : une fenetre plus haute, recoupee ensuite : son nom, ecrit en haut dans la langue du joueur, reste hors du cadre
+    size = "960x668" if weapon in DUELS else "960x540"
     env = {**os.environ, "ASTP_SERVER": "http://127.0.0.1:9"}  # aucune requete au vrai serveur
-    p = subprocess.run([exe, "--banc", json.dumps(banc), "--window", "960x540", "--video", "none", "--record", str(dest),
-                        "--record-from", str(WARM), "--seconds", str(WARM + KEPT)], cwd=ROOT, env=env, capture_output=True, text=True)
+    p = subprocess.run([exe, "--banc", json.dumps(banc), "--window", size, "--video", "none", "--record", str(dest),
+                        "--record-from", str(WARM), "--seconds", str(WARM + secs(weapon))], cwd=ROOT, env=env, capture_output=True, text=True)
     if not dest.exists():
         sys.exit(f"{weapon} : rien de filme\n{p.stderr[-800:]}")
 
@@ -64,18 +85,22 @@ def best(log):
     return max((k * 0.05 for k in range(12, int(KEPT * 20) - 12)), key=lambda s: sum(s - 0.2 <= t <= s for t in hits)), len(hits)
 
 
+FRAME = "crop=960:540"
+
+
 def encode(src, dest):
-    fades = f"fade=t=in:st=0:d=0.15,fade=t=out:st={KEPT - 0.2}:d=0.2"
+    kept = secs(dest.stem)
+    fades = f"{FRAME},fade=t=in:st=0:d=0.15,fade=t=out:st={kept - 0.2}:d=0.2"
     crf = "37" if dest.stem == "horde" else "30"  # la grosse foule de l'accueil pese trois fois plus : un cran de qualite en moins
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-t", str(KEPT), "-i", str(src), "-an", "-vf", fades + ",format=yuv420p",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-t", str(kept), "-i", str(src), "-an", "-vf", fades + ",format=yuv420p",
                     "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", crf, "-movflags", "+faststart", str(dest)], check=True)
 
 
 def finish(w, raw):
-    top, hits = best(raw[False].with_suffix(".sfx.tsv"))
+    top, hits = best(raw[False].with_suffix(".sfx.tsv")) if w in SCENES else (DUELS[w][1], 0)
     for f in raw.values():
         encode(f, OUT / f"{f.stem}.mp4")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(top), "-i", str(raw[max(raw)]), "-frames:v", "1",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(top), "-i", str(raw[max(raw)]), "-frames:v", "1", "-vf", FRAME,
                     "-c:v", "libwebp", "-quality", "62", str(OUT / f"{w}.webp")], check=True)
     size = [round(f.stat().st_size / 1024) for f in sorted(OUT.glob(f"{w}.*")) + sorted(OUT.glob(f"{w}-zones.*"))]
     print(f"{w} : {hits} touches, affiche a {top:.2f} s, {size} Kio", flush=True)
@@ -84,13 +109,13 @@ def finish(w, raw):
 
 
 def main():
-    exe, wanted = sys.argv[1], sys.argv[2:] or list(SCENES)
+    exe, wanted = sys.argv[1], sys.argv[2:] or [*SCENES, *DUELS]
     OUT.mkdir(parents=True, exist_ok=True)
     # un seul jeu filme a la fois ; les videos se compressent pendant qu'il filme l'arme suivante
     with tempfile.TemporaryDirectory(prefix="astp_clips_") as tmp, ThreadPoolExecutor(1) as pool:
         jobs = []
         for w in wanted:
-            raw = {z: Path(tmp) / f"{w}{'-zones' if z else ''}.mkv" for z in ((False,) if w == "horde" else (True, False))}
+            raw = {z: Path(tmp) / f"{w}{'-zones' if z else ''}.mkv" for z in ((False,) if w == "horde" or w in DUELS else (True, False))}
             for z, f in raw.items():
                 film(exe, w, z, f)
             jobs.append(pool.submit(finish, w, raw))

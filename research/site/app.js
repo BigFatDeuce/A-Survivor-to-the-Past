@@ -75,13 +75,18 @@
     if (D.langs.includes(s)) return s;
     return (navigator.languages || [navigator.language || 'en']).map((l) => String(l).slice(0, 2).toLowerCase()).find((l) => D.langs.includes(l)) || 'en';
   }
+  let calls = 0;
   async function speak(code) {
-    try { T = await get(`i18n/${code}.json?v=${D.vt}`, true); } catch (e) { if (code !== 'en') return speak('en'); throw e; }
+    const call = ++calls;
+    let texts;
+    try { texts = await get(`i18n/${code}.json?v=${D.vt}`, true); } catch (e) { if (call !== calls) return; if (code !== 'en') return speak('en'); throw e; }
+    if (call !== calls) return; // une autre langue a ete choisie pendant le chargement
+    T = texts;
     lang = code;
     page.lang = code;
     $('#lang').value = code;
     for (const e of $$('[data-i]')) { const v = T.t[e.dataset.i]; if (v !== undefined) e.innerHTML = v; }
-    for (const a of $$('.slots [data-w]')) $('span', a).textContent = T.w[a.dataset.w][0];
+    for (const a of $$('.slots [data-w]')) $('span', a).textContent = T.foes[a.dataset.w] || T.w[a.dataset.w][0];
     for (const b of $$('.book')) b.classList.toggle('mine', b.lang === code);
     for (const t of $$('.sys .tag')) t.textContent = T.t.yours;
     $('#hero-find').setAttribute('placeholder', T.t.search);
@@ -165,9 +170,9 @@
     document.body.dataset.tab = tab;
     document.title = tab === 'game' ? 'A Survivor to the Past' : `${$('.tabs a[aria-current] span').textContent} - A Survivor to the Past`;
     if (moved) { decor('show', tab); cut(); if (!jump) scrollTo(0, 0); }
-    weapons.stop(tab); fusions.stop(tab);
+    for (const a of [weapons, fusions, foes]) a.stop(tab);
     if (tab === 'game') overture();
-    const open = { weapons: weapons.open, fusions: fusions.open, chars: chars.open, scores: scores.open, log: openLog }[tab];
+    const open = { weapons: weapons.open, fusions: fusions.open, chars: chars.open, foes: foes.open, items: goods.open, scores: scores.open, log: openLog }[tab];
     if (open && T) open(rest, again === true);
     if (jump) $(jump).scrollIntoView();
   }
@@ -179,7 +184,18 @@
     try { box.innerHTML = await get(`i18n/${code}-log.html?v=${D.vt}`); box.dataset.lang = code; } catch (e) { box.textContent = say('failed'); }
   }
 
-  // choisir une arme ou un personnage change l'adresse, sans remplir l'historique du navigateur
+  // case demandee par l'adresse (#foes/rat, #items/quiver) : la page y descend
+  let asked = '';
+  function point(box, id) {
+    for (const c of $$('[data-f]', box)) {
+      const on = c.dataset.f === id;
+      c.classList.toggle('here', on);
+      if (on && asked !== id) c.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    }
+    asked = id;
+  }
+
+  // choisir une arme, un boss ou un personnage change l'adresse, sans remplir l'historique du navigateur
   document.addEventListener('click', (e) => {
     const a = e.target.closest('.slots a, .grid a');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -203,7 +219,11 @@
     if (best) { e.preventDefault(); best.focus(); if (!box.classList.contains('stages')) best.click(); }
   });
 
-  // ---------------------------------------------------------------- armes et fusions : clip, zones touchees, fiche
+  // ---------------------------------------------------------------- bonus : « +10 % Puissance » ; coeurs : 10 points de vie chacun
+  const amount = (k, v) => (v < 0 ? '\u2212' : '+') + (k === 'MaxHp' ? num(Math.abs(v) / 10) : /^(Armor|Amount|Regen)$/.test(k) ? num(Math.abs(v)) : num(Math.round(Math.abs(v) * 1000) / 10) + '\u00a0%');
+  const stat = ([k, v]) => el('li.' + k + ((k === 'Cooldown' || k === 'DashCooldown' ? v < 0 : v > 0) ? '' : '.bad'), null, el('b', null, amount(k, v)), T.stats[k]);
+
+  // ---------------------------------------------------------------- armes, fusions et boss : clip, zones touchees, fiche
   const mix = Object.fromEntries(D.fusions.map(([f, w, i]) => [f, { w, i }]));
   // un clip = un fichier entier, garde en memoire : le serveur ne sert pas les morceaux que Safari demande pour lire une video
   const reels = new Map();
@@ -217,7 +237,7 @@
     return reels.get(name);
   }
   function arsenal(kind) {
-    const box = $(`[data-kind=${kind}]`), video = $('video', box), sheet = $('.sheet', box), first = kind === 'weapons' ? D.base[0] : D.fusions[0][0];
+    const box = $(`[data-kind=${kind}]`), video = $('video', box), sheet = $('.sheet', box), lair = $('.lair', box), list = $$('.slots:not(.recipes) [data-w]', box).map((a) => a.dataset.w), reeled = kind === 'foes' ? 'boss-' : '';
     const veil = el('canvas', { width: 480, height: 270, hidden: true }), g = veil.getContext('2d'), wait = el('i.sand', { hidden: true, 'aria-hidden': 'true' });
     const tiny = el('canvas', { width: 480, height: 270 }), tg = tiny.getContext('2d');
     let id = '', zones = keep.get('zones') !== 'off', turn = 0, typing = 0;
@@ -240,7 +260,7 @@
     mosaic.n = 0;
     const picture = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 
-    const film = (w) => w + (zones ? '-zones' : '');
+    const film = (w) => reeled + w + (zones && !reeled ? '-zones' : '');
     async function clip(at) {
       const mine = ++turn;
       let url;
@@ -264,14 +284,15 @@
       })(t0);
     }
     function card() {
+      if (kind === 'foes') return duel(id, sheet, lair);
       const [name, about] = T.w[id], parts = [], up = kind === 'weapons' ? D.fusions.filter((f) => f[1] === id) : [];
-      const link = (w) => el('a', { href: `#${mix[w] ? 'fusions' : 'weapons'}/${w}` }, it(w), el('span.gm', null, T.w[w][0]));
+      const link = (w) => el('a', { href: `#${mix[w] ? 'fusions' : 'weapons'}/${w}` }, it(w), el('span.gm', null, T.w[w][0])), thing = (i) => el('a', { href: '#items/' + i }, it(i), el('span.gm', null, T.i[i]));
       if (kind === 'fusions') {
         const { w, i } = mix[id];
         parts.push(el('div.merge', { 'aria-hidden': 'true' }, it(w), it(i), it(id)));
-        parts.push(el('div.mix', null, el('span', null, say('of')), el('div', null, link(w)), el('div', null, it(i), el('span.gm', null, T.i[i]))));
+        parts.push(el('div.mix', null, el('span', null, say('of')), link(w), thing(i)));
       }
-      for (const [f, , i] of up) parts.push(el('div.mix', null, el('span', null, say('fuse')), el('div', null, it(i), el('span.gm', null, T.i[i])), link(f)));
+      for (const [f, , i] of up) parts.push(el('div.mix', null, el('span', null, say('fuse')), thing(i), link(f)));
       const p = el('p.say.gm'), box = el('input', { type: 'checkbox', checked: zones });
       box.addEventListener('change', () => {
         zones = box.checked; keep.set('zones', zones ? 'on' : 'off');
@@ -281,12 +302,12 @@
       });
       sheet.replaceChildren(
         el('header', null, el('span.slot', null, it(id)), el('h3.gm', null, name)), p, ...parts,
-        D.locks[id] ? el('p.lock', null, ic('lock'), el('span', null, say('locked', { a: T.foes[D.locks[id]] }))) : null || '',
+        D.locks[id] ? el('p.lock', null, ic('lock'), el('a', { href: '#foes/' + D.locks[id] }, say('locked', { a: T.foes[D.locks[id]] }))) : '',
         el('label.switch', null, box, el('i.box'), ic('zone'), el('span', null, say('zones'))));
       type(p, about);
     }
     async function open([want], again) {
-      const next = T.w[want] && (kind === 'fusions') === !!mix[want] ? want : id || first;
+      const next = list.includes(want) ? want : id || list[0];
       if (next === id && !again) return resume();
       const same = next === id;
       id = next;
@@ -296,7 +317,7 @@
       if (video.getBoundingClientRect().bottom < 200) box.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); // choisi dans les recettes, plus bas
       card();
       if (same && video.src) return resume();
-      const mine = ++turn, cover = `clips/${id}.webp?v=${D.vc}`, next2 = picture(cover);
+      const mine = ++turn, cover = `clips/${reeled}${id}.webp?v=${D.vc}`, next2 = picture(cover);
       reel(film(id)).catch(() => {});
       const shown = video.readyState > 1;
       video.pause();
@@ -326,20 +347,79 @@
     return el('i.who' + (walk ? '.walk' : ''), { 'aria-hidden': 'true', '--x': i % 20, '--y': Math.floor(i / 20), '--wx': i % 10, '--wy': Math.floor(i / 10) });
   }
   const heroName = (id) => String(id).split(',').map((c) => T.chars[c] || c).join(' + ');
+
+  // ---------------------------------------------------------------- bestiaire : les boss, un par un, puis tous les monstres
+  function foe(id, z) {
+    const [x, y, w, h] = D.places[id];
+    return el('i.foe', { 'aria-hidden': 'true', '--x': x, '--y': y, '--w': w, '--h': h, '--z': z || (Math.max(w, h) > 40 ? 1 : 2) });
+  }
+  const life = (hp) => el('span.nb', null, `${say('hp')} ${num(hp)}`), harm = (n) => el('span.nb', { title: say('harm') }, ic('heart'), num(n));
+  function duel(id, sheet, lair) {
+    const [, places, moves, won, hearts] = D.bosses.find((b) => b[0] === id);
+    sheet.replaceChildren(el('header', null, el('span.slot', null, el('i.face.face-' + id)), el('div', null, el('h3.gm', null, T.foes[id]), harm(hearts))),
+      el('div.mix.moves', null, el('span', null, say('moves')), moves.map(([k, what]) => el('div', null, el('i.pic', null, what ? foe(what) : ic(k)), el('span', null, T.m[k].replace('{s}', T.foes[what]))))),
+      el('div.mix.won', null, el('span', null, say('gains')), won.map(([k, i]) => el('a', { href: `#${k}/${i}` }, k === 'chars' ? who(i) : it(i), el('span.gm', null, k === 'chars' ? T.chars[i] : k === 'items' ? T.r[i] : T.w[i][0])))));
+    lair.replaceChildren(...places.map(([m, last, hp]) => el('div', null, el('img', { src: `img/stage/${m}.webp?v=${D.vt}`, alt: '', width: 176, height: 99 }),
+      el('div', null, el('h3.gm', null, T.maps[m]), el('span', null, say(last ? 'last' : 'mini')), life(hp)))));
+  }
+  const foes = (() => {
+    const bosses = arsenal('foes'), herd = $('.beasts');
+    const beast = ([id, hp, hearts, way, won], n) => el('li', { 'data-f': id, '--n': n }, el('div.pic', null, foe(id, 2)), el('h3.gm', null, T.foes[id]), el('p', null, life(hp), hearts ? harm(hearts) : null), el('p.way', null, T.k[way]),
+      el('div.won', null, won.length ? ic('lock') : null, won.map(([, i]) => el('a', { href: '#chars/' + i, title: T.chars[i], 'aria-label': T.chars[i] }, who(i)))));
+    return { stop: bosses.stop, open([want], again) {
+      if (again || !herd.children.length) herd.replaceChildren(...D.beasts.map(beast));
+      bosses.open([want], again);
+      point(herd, want);
+    } };
+  })();
+
+  // ---------------------------------------------------------------- objets, reliques, Sceaux, trophees
+  const goods = (() => {
+    const box = $('#goods'), G = D.goods, MEDALS = ['bronze', 'silver', 'gold'];
+    const cell = (id, icon, name, ...kids) => el('li', { 'data-f': id }, el('span.slot', null, it(icon)), el('div', null, el('h3.gm', null, name), ...kids));
+    // bonus atteint a chaque niveau, et les fusions que l'objet permet
+    function item([id, levels]) {
+      const rows = {};
+      levels.forEach((l, n) => l.forEach(([k, v]) => { rows[k] = (rows[k] || [0, 0, 0]).map((w, j) => (j < n ? w : w + v)); }));
+      return el('article.win.sheet', { 'data-f': id }, el('header', null, el('span.slot', null, it(id)), el('h3.gm', null, T.i[id])), el('p.gm', null, T.id[id]),
+        el('table', null, el('tr', null, el('td'), [1, 2, 3].map((n) => el('th', null, `${say('lv')} ${n}`))),
+          Object.entries(rows).map(([k, r]) => el('tr.' + k, null, el('th', null, T.stats[k]), r.map((v) => el('td', null, v ? amount(k, v) : ''))))),
+        el('div.mix', null, el('span', null, say('fuse')), D.fusions.filter((f) => f[2] === id).map(([f, w]) => el('a', { href: '#fusions/' + f }, it(w, T.w[w][0]), el('b', null, '='), it(f), el('span.gm', null, T.w[f][0])))));
+    }
+    const relic = ([id, tier, stats, rerolls, skips, price, stage]) => cell(id, id, T.r[id], el('p.tier' + tier, null, say('tier' + tier)),
+      el('ul.stats', null, stats.map(stat), rerolls ? el('li.Luck', null, el('b', null, '+' + rerolls), say('reroll')) : null, skips ? el('li.Luck', null, el('b', null, '+' + skips), say('pass_')) : null),
+      price ? el('p', null, it('rupee'), num(price)) : null, stage ? el('p', null, el('a', { href: '#foes/' + D.bosses.find((b) => b[1].some(([m, last]) => m === stage && last))[0] }, T.maps[stage])) : null);
+    const seal = ([id, score, rupees]) => cell(id, id, T.s[id][0], el('p.gm', null, T.s[id][1]), score ? el('p.up', null, el('span.nb', null, say('score_up', { n: score })), ' ', el('span.nb', null, say('rupee_up', { n: rupees }))) : null);
+    function trophy([id, goals]) {
+      const [a, b] = T.cups[id][1].split('{n}');
+      const marks = goals.map((g, i) => (g ? el('span.nb', null, ic(MEDALS[i]), b === undefined ? null : id === 'time' ? `${g / 3600} h` : num(g)) : null));
+      return cell(id, 't-' + id, T.cups[id][0], el('p.gm', null, a, ' ', marks, b));
+    }
+    const hoard = (title, about, cells) => el('div.win.hoard', null, title && el('h2', null, title), about && el('p.note.gm', null, about), el('ul', null, cells));
+    const show = {
+      items: () => el('div.things', null, G.items.map(item)),
+      relics: () => [hoard(say('shop_r'), null, G.relics.filter((r) => r[5]).map(relic)), hoard(say('stage_r'), null, G.relics.filter((r) => r[6]).map(relic)), hoard(say('champ_r'), say('given'), G.relics.filter((r) => !r[5] && !r[6]).map(relic))],
+      seals: () => hoard(null, null, G.seals.map(seal)),
+      trophies: () => hoard(null, null, G.trophies.map(trophy)),
+    };
+    let shown = '';
+    return { open([want]) {
+      const kinds = Object.keys(show), kind = kinds.includes(want) ? want : kinds.find((k) => G[k].some((x) => x[0] === want)) || 'items';
+      if (shown !== (shown = lang + kind)) {
+        const names = { items: T.t.items_h, relics: say('relics'), seals: say('seals_t'), trophies: T.t.n_trophies_t };
+        box.replaceChildren(el('nav.chips', null, kinds.map((k) => el('a', { href: '#items' + (k === 'items' ? '' : '/' + k), 'aria-current': k === kind && 'page' }, names[k]))), ...[show[kind]()].flat());
+      }
+      point(box, want);
+    } };
+  })();
   const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const chars = (() => {
     const grid = $('#hero-grid'), card = $('#hero-card'), find = $('#hero-find'), groups = $('#hero-groups'), none = $('#hero-none');
     let id = '', group = -1, cells = [];
-    // « +10 % Puissance » ; coeurs : 10 points de vie chacun
-    function stat([k, v]) {
-      const good = k === 'Cooldown' || k === 'DashCooldown' ? v < 0 : v > 0, s = v < 0 ? '\u2212' : '+', a = Math.abs(v);
-      const t = k === 'MaxHp' ? num(a / 10) : k === 'Armor' || k === 'Amount' ? num(a) : k === 'Regen' ? num(a) : num(Math.round(a * 1000) / 10) + ' %';
-      return el('li.' + k + (good ? '' : '.bad'), null, el('b', null, s + t), T.stats[k]);
-    }
     function unlock(u) {
       if (!u) return null;
       const v = u[0] === 'Win' ? { s: T.maps[u[1]] } : u[0] === 'Slain' ? { s: T.foes[u[1]] } : { n: num(u[1] || 0) };
-      return el('p.lock', null, ic(u[0] === 'Shop' || u[0] === 'Late' ? 'chest' : 'lock'), el('span', null, say(u[0], v)));
+      return el('p.lock', null, ic(u[0] === 'Shop' || u[0] === 'Late' ? 'chest' : 'lock'), u[0] === 'Slain' ? el('a', { href: '#foes/' + u[1] }, say(u[0], v)) : el('span', null, say(u[0], v)));
     }
     function show() {
       const [, arm, g, stats, u] = D.order[place.get(id)];

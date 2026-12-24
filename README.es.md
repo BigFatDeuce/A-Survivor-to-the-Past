@@ -23,7 +23,7 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
 <td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19 armas, 21 fusiones</h3>Seis huecos para armas y seis para objetos. Lleva un arma y el objeto que le corresponde a su último nivel, y un cofre los convierte en una forma legendaria, de las Flechas de plata a la Espada Maestra.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 fases, 12 jefes</h3>De la Llanura de Hyrule a la Pirámide del Poder, cada fase tiene su clima, su música, su minijefe y su jefe, con sus ataques del juego original, hasta Agahnim y Ganon. Dos de ellas se esconden tras telones rojos.</td>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 fases, 16 jefes</h3>De la Llanura de Hyrule a la Pirámide del Poder, cada fase tiene su clima, su música, su minijefe y su jefe, con sus ataques del juego original, hasta Agahnim y Ganon. Dos de ellas se esconden tras telones rojos.</td>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>384 personajes</h3>Link y Zelda, pero también Mario, Samus, Vivi o Luffy, y más de 300 sprites de la comunidad del Randomizer. Cada uno tiene su arma, sus virtudes y sus defectos, y el menú Personalizar les da otras estadísticas, otra arma inicial o un aura.</td>
 </tr>
 <tr>

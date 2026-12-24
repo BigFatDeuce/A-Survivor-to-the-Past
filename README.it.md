@@ -23,7 +23,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 <td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19 armi, 21 fusioni</h3>Sei posti per le armi, sei per gli oggetti. Porta un'arma e l'oggetto giusto all'ultimo livello, e un forziere li trasforma in una forma leggendaria, dalle Frecce d'argento alla Spada Suprema.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stage, 12 boss</h3>Dalla Piana di Hyrule alla Piramide del Potere, ogni stage ha il suo meteo, la sua musica, il suo miniboss e il suo boss, con gli attacchi del gioco originale, fino ad Agahnim e Ganon. Due si nascondono dietro sipari rossi.</td>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stage, 16 boss</h3>Dalla Piana di Hyrule alla Piramide del Potere, ogni stage ha il suo meteo, la sua musica, il suo miniboss e il suo boss, con gli attacchi del gioco originale, fino ad Agahnim e Ganon. Due si nascondono dietro sipari rossi.</td>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>384 personaggi</h3>Link e Zelda, ma anche Mario, Samus, Vivi o Luffy, e più di 300 sprite della comunità del Randomizer. Ognuno ha la sua arma, i suoi pregi e i suoi difetti, e il menu Personalizza gli dà altre statistiche, un'altra arma iniziale o un'aura.</td>
 </tr>
 <tr>

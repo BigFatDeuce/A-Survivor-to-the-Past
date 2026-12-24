@@ -260,23 +260,103 @@ def arsenal():
     return base, fusions, locks
 
 
+# ---------------------------------------------------------------- bestiaire, objets, reliques, Sceaux, trophees
+ENCOUNTERS = ("bobomb", "boo")  # rules.ron : bomb_enemy, thief
+SHOTS = (("lob: true", "bomb"), ("returns:", "back"), ("bolt: true", "bolt"), ("fall:", "rain"), ("ring: true", "ring"), ("split:", "burst"))
+
+
+def moves(t):
+    """Attaques d'un boss, dans l'ordre ou il les fait, une fois chacune : [sorte, projectile ou monstre appele]."""
+    names = "Walk|Throw|Leap|Charge|Summon|Teleport|Burrow|Flail"
+    out = []
+    for name, rest in re.findall(rf"\b({names})\((.*?)(?=\b(?:{names})\(|\Z)", re.search(r"behavior: Boss\(actions: \[(.*)\]", t, re.S).group(1), re.S):
+        what = re.search(r'(?:sprite|enemy): "(\w+)"', rest)
+        m = [next((k for s, k in SHOTS if s in rest), "fan") if name == "Throw" else name.lower(), what.group(1) if what else "shot_iron_ball" if name == "Flail" else None]
+        if name != "Walk" and m not in out:
+            out.append(m)
+    return out + [["halves", None]] * ("split: Some((at" in t)
+
+
+def bestiary(order, locks, base):
+    """Bestiaire dans l'ordre du jeu (records.rs, bestiary_order) : boss [id, [stage, final ?, vie]..., attaques, gains, coeurs], dans l'ordre des stages ;
+    monstres [id, vie, coeurs, facon d'avancer, gains], du plus faible au plus fort, les rencontres a la fin."""
+    foes = {i: t for i, t in defs("data/enemies.ron").items() if "bestiary: false" not in t}
+    val = lambda t, k: float(re.search(rf"\b{k}: ([\d.]+)", t).group(1))  # noqa: E731
+    won, lairs = {i: [] for i in foes}, {}
+    for w, b in locks.items():
+        won[b].append(["weapons" if w in base else "fusions", w])
+    relic = {r["stage"]: r["id"] for r in mm.meta()["relics"] if r["stage"]}
+    for s in stage_ids():
+        if s in CURTAIN:
+            continue
+        t = ron(f"data/maps/{s}.ron")
+        for last, key in enumerate(("boss", "final_boss")):
+            m = re.search(rf'\b{key}: Some\(\(at: [\d.]+, enemy: "(\w+)"(?:, hp: Some\(([\d.]+)\))?', t)
+            lairs.setdefault(m.group(1), []).append([s, last, float(m.group(2) or val(foes[m.group(1)], "hp"))])
+            if last and s in relic:
+                won[m.group(1)].append(["items", relic[s]])
+    for h in order:
+        if h[4] and h[4][0] == "Slain":
+            won[h[4][1]].append(["chars", h[0]])
+    assert set(lairs) == {i for i, t in foes.items() if "boss: true" in t}, "un boss sans stage, ou un stage sans boss"
+    small = sorted((i for i in foes if i not in lairs), key=lambda i: (i in ENCOUNTERS, int(val(foes[i], "hp") * max(val(foes[i], "damage"), 5))))
+    return ([[i, lairs[i], moves(foes[i]), won[i], val(foes[i], "damage") / 10] for i in lairs],
+            [[i, val(foes[i], "hp"), val(foes[i], "damage") / 10, re.search(r"behavior: (\w+)", foes[i]).group(1), won[i]] for i in small])
+
+
+def trophies(chars, bosses, beasts):
+    """Trophees de crates/game/src/trophies.rs : [id, [bronze, argent, or]] (0 : pas de ce rang), et leurs icones."""
+    src, meta = ron("crates/game/src/trophies.rs"), ron("data/meta.ron")
+    last = int(re.search(r"pub const LAST: usize = (\d+)", ron("crates/game/src/stages.rs")).group(1))
+    dress = len(re.findall(r"\(character:", re.search(r"wardrobe: \[(.*?)\n    \]", meta, re.S).group(1)))
+    known = {"stages": last + 1, "n(bosses.len())": len(bosses), "top_diff": len(DIFFS) - 1, "top_diff.div_ceil(2)": len(DIFFS) // 2, "open.len() as u64": chars - 1,  # sans Magikarp
+             "fusions": len(rd.EVOS), "bestiary": len(bosses) + len(beasts), "n(meta.relics.len())": len(mm.meta()["relics"]),
+             "n(meta.wardrobe.iter().filter(|w| !w.auto).count())": dress}
+    goal = lambda g: int(g.replace("_", "")) if g.replace("_", "").isdigit() else known[g]  # noqa: E731
+    rows = re.findall(r'Family::new\("(\w+)", "(\w+)", \[(.+?)\], ', src)
+    return [[i, [goal(g) for g in goals.split(", ")]] for i, _, goals in rows], {f"t-{i}": icon for i, icon, _ in rows}
+
+
+def goods():
+    """Objets [id, bonus de chaque niveau] ; reliques [id, rang, effets, relances, passes, prix, stage] ; Sceaux [id, score, rubis]."""
+    pairs = lambda s: [[a, float(b)] for a, b in re.findall(r"\((\w+), (-?[\d.]+)\)", s)]  # noqa: E731
+    items = [[i, [pairs(l) for l in re.findall(r"\[((?:\(\w+, -?[\d.]+\)(?:, )?)+)\]", re.search(r"levels: \[(.*)\]", t).group(1))]] for i, t in defs("data/passives.ron").items()]
+    # rang d'une relique : bareme de crates/game/src/meta.rs (relic_power, relic_tier)
+    src = ron("crates/game/src/meta.rs")
+    src = src[src.index("pub fn relic_power"):]
+    worth = {k: float(v) * (-1 if s else 1) for k, s, v in re.findall(r"(\w+) => (-?)v \* ([\d.]+)", src)}
+    perk, cuts = float(re.search(r"stats \+ ([\d.]+) \* \(r\.rerolls", src).group(1)), [float(v) for v in re.findall(r"p if p >= ([\d.]+) => \d", src)[:2]]
+    assert set(worth) == set(STATS) and len(cuts) == 2, "bareme des reliques illisible"
+    lines, meta = dict(re.findall(r'\(id: "(\w+)",([^\n]*)', ron("data/meta.ron"))), mm.meta()
+    more = lambda i, k: int((re.search(rf"\b{k}: (\d+)", lines[i]) or [0, 0])[1])  # noqa: E731
+    relics = []
+    for r in meta["relics"]:
+        extra = [more(r["id"], "rerolls"), more(r["id"], "skips")]
+        p = sum(worth[s] * v for s, v in r["stats"]) + perk * sum(extra)
+        relics.append([r["id"], sum(p < c for c in cuts), r["stats"], *extra, int(r["cost"] or 0), r["stage"]])
+    pct = lambda i, k: round(100 * float((re.search(rf"\b{k}: ([\d.]+)", lines[i]) or [0, 0])[1]))  # noqa: E731
+    return items, relics, [[s["id"], pct(s["id"], "score"), pct(s["id"], "bonus")] for s in meta["seals"]] + [["luck", 0, 0]]
+
+
 # ---------------------------------------------------------------- textes d'une langue
 def table(cols, rows):
     line = lambda tag, r: "<tr>" + "".join(f"<{tag}>{md(c)}</{tag}>" for c in r) + "</tr>"  # noqa: E731
     return f"<table><thead>{line('th', cols)}</thead><tbody>{''.join(line('td', r) for r in rows)}</tbody></table>"
 
 
-def strings(code, n):
-    """Textes poses tels quels dans la page (attribut data-i)."""
+def strings(code, **count):
+    """Textes poses tels quels dans la page (attribut data-i). count : n personnages, b boss, m monstres."""
     t, u, d, own, more = rd.T[code], UI[code], lang_dict(code), TEXT[code], ft.MORE[code]
     s = {"tagline": t["tagline"], "what_h": md(t["what_h"]), "what": paras(t["what"]),
          "comm_h": md(t["comm_h"]), "comm": paras(t["comm"].split("\n\n")[0]), "legal_h": md(t["legal_h"]), "legal": paras(t["legal"]),
          "ctrl_h": md(t["ctrl_h"]), "ctrl": table(t["ctrl_cols"], t["ctrl"]), "feat_h": md(more["feat_h"]), "dl_h": md(more["dl_h"]),
          "updates": md(more["updates"]) + "<br>" + md(more["privacy"]), "books_h": u["manual"], "nav_game": u["nav_what"], "log_h": d["ui.changelog"],
          "nav_weapons": d["ui.tab.weapons"], "nav_fusions": d["ui.tab.fusions"], "nav_chars": d["ui.tab.characters"], "nav_scores": d["ui.scores"],
-         "n_trophies_t": d["ui.tab.trophies"], "search": d["ui.search"]}
-    for k in ("skip", "n_stages_t", "n_bosses_t", "trailer", "weapons_p", "fusions_p", "chars_p", "yours"):
-        s[k] = own[k].replace("{n}", str(n))
+         "nav_foes": d["ui.tab.bestiary"], "nav_items": d["ui.tab.items"], "items_h": d["ui.build_items"], "n_trophies_t": d["ui.tab.trophies"], "search": d["ui.search"]}
+    for k in ("skip", "n_stages_t", "n_bosses_t", "trailer", "weapons_p", "fusions_p", "chars_p", "yours", "foes_p", "items_p", "beasts_h"):
+        s[k] = own[k]
+        for c, v in count.items():
+            s[k] = s[k].replace("{%s}" % c, str(v))
     for k in ("download", "web", "soon", "discord", "github", "lang"):
         s["ui_" + k] = md(u[k])
     for i, _, by in ft.FEATS:
@@ -286,7 +366,7 @@ def strings(code, n):
     return s
 
 
-def words(code, order, base, fusions, locks):
+def words(code, base, fusions, bosses, beasts, cups):
     """Ce que app.js ecrit lui-meme : noms du jeu, phrases des classements et des fiches."""
     d, own = lang_dict(code), TEXT[code]
     b = {k: d[v] for k, v in dict(
@@ -295,17 +375,19 @@ def words(code, order, base, fusions, locks):
         legends_about="ui.legends_about", history="ui.scores_history", seals="ui.daily_seal", weapon="ui.char_weapon", fuse="ui.fusion_with",
         of="ui.fusion_of", ultimate="ui.fusion_ultimate", locked="ui.weapon_locked_hint", none="ui.search_none", every="ui.custom.all",
         Win="ui.unlock_win", Kills="ui.unlock_kills", Bosses="ui.unlock_bosses", Level="ui.unlock_level", Slain="ui.unlock_slain", Shop="ui.unlock_shop",
-        Late="ui.unlock_shop_ending", AllOthers="ui.unlock_all_others").items()}
-    b.update({k: own[k] for k in ("zones", "ends", "music_on", "music_off", "all", "gear", "none_yet")})
+        Late="ui.unlock_shop_ending", AllOthers="ui.unlock_all_others", hp="ui.beast_hp", harm="ui.beast_damage", mini="ui.miniboss", last="ui.final_boss",
+        lv="ui.level", relics="ui.tab.relics", given="ui.relic_hint_encounter", score_up="ui.score_bonus", rupee_up="ui.rupee_bonus", tier0="ui.tier.0", tier1="ui.tier.1",
+        tier2="ui.tier.2", reroll="stat.rerolls", pass_="stat.skips").items()}
+    b.update({k: own[k] for k in ("zones", "ends", "music_on", "music_off", "all", "gear", "none_yet", "moves", "gains", "seals_t", "shop_r", "stage_r", "champ_r")})
     # 1.5.0 : page d'archives : le nom que la fee lui donne (fairy.news.4)
     b["archive"] = re.search(r"\*([^*]*1\.5\.0[^*]*)\*", d["fairy.news.4"]).group(1)
-    foes = {h[4][1] for h in order if h[4] and h[4][0] == "Slain"} | set(locks.values())
     meta = mm.meta()
     return dict(b=b, maps={m: d[f"map.{m}.name"] for m in stage_ids()}, diffs=[d[f"difficulty.{i}.name"] for i in DIFFS],
                 w={i: [d[f"weapon.{i}.name"], d[f"weapon.{i}.desc"]] for i in base + [f[0] for f in fusions]},
                 i={i: d[f"passive.{i}.name"] for i in defs("data/passives.ron")}, r={r["id"]: d[f"relic.{r['id']}.name"] for r in meta["relics"]},
                 s={i: [d[f"seal.{i}.name"], d[f"seal.{i}.desc"]] for i in [x["id"] for x in meta["seals"]] + ["luck"]},
-                foes={f: d[f"enemy.{f}"] for f in sorted(foes)}, groups=[d[f"group.{g}"] for g in GROUPS],
+                foes={f[0]: d[f"enemy.{f[0]}"] for f in bosses + beasts}, m=own["m"], k=own["k"], groups=[d[f"group.{g}"] for g in GROUPS],
+                id={i: d[f"passive.{i}.desc"] for i in defs("data/passives.ron")}, cups={i: [d[f"trophy.{i}"], d[f"trophy.{i}.desc"]] for i, _ in cups},
                 stats={k: d[mm.STAT_KEYS[k]] for k in STATS}, chars={k[5:-5]: v for k, v in d.items() if k.startswith("char.") and k.endswith(".name")},
                 about={k[5:-5]: v for k, v in d.items() if k.startswith("char.") and k.endswith(".desc") and v})
 
@@ -338,13 +420,86 @@ def hero_sheet(atlas, sprites, anim, frames, cols):
     return o
 
 
-def item_icons():
-    """Icones des armes, objets, reliques et Sceaux, dans l'ordre de leur planche : identifiant -> sprite."""
+def film_of(atlas, sprite, anim):
+    """Quatre images d'une animation, calees sur leur pied : [(image, x, y)...], x et y comptes depuis le pied."""
+    fr = atlas.sprites[sprite][anim]
+    turn = {1: (0, 0, 0, 0), 2: (0, 1, 0, 1), 3: (0, 1, 2, 1)}.get(len(fr), (0, 1, 2, 3))
+    return [(atlas.img.crop((x, y, x + w, y + h)), -px, -py) for x, y, w, h, px, py in (fr[k] for k in turn)]
+
+
+def foe_anims():
+    """Animation de face de chaque ennemi : identifiant -> (sprite, animation)."""
+    out = {}
+    for i, t in defs("data/enemies.ron").items():
+        way, name = re.search(r'\banims: (\w+)\((?:\w+: )?"(\w+)"', t).groups()
+        out[i] = re.search(r'\bsprite: "(\w+)"', t).group(1), name + ("_down" if way == "Dir4" else "")
+    return out
+
+
+FOES_W = 512  # largeur de la planche des monstres (style.css : .foe)
+
+
+def foe_sheet(atlas, bosses, beasts):
+    """Monstres et projectiles des boss, quatre images chacun, ranges par hauteur ; et la place de chacun : [x, y, largeur, hauteur]."""
+    anims = foe_anims()
+    wanted = [b[0] for b in beasts] + sorted({m[1] for b in bosses for m in b[2] if m[1] and m[1].startswith("shot_")})
+    strips = {}
+    for i in wanted:
+        film = film_of(atlas, *anims.get(i, (i, "0")))
+        x0, y0 = min(f[1] for f in film), min(f[2] for f in film)
+        size = max(f[1] - x0 + f[0].width for f in film), max(f[2] - y0 + f[0].height for f in film)
+        full = [Image.new("RGBA", size, (0, 0, 0, 0)) for _ in film]
+        for o, (im, x, y) in zip(full, film):
+            o.paste(im, (x - x0, y - y0))
+        boxes = [o.getchannel("A").getbbox() for o in full]
+        box = [f(b[k] for b in boxes) for k, f in enumerate((min, min, max, max))]
+        strips[i] = [o.crop(box) for o in full]
+    at, x, y, line = {}, 0, 0, 0
+    for i in sorted(strips, key=lambda i: (-strips[i][0].height, i)):
+        w, h = strips[i][0].size
+        if x + 4 * w > FOES_W:
+            x, y, line = 0, y + line, 0
+        at[i], x, line = [x, y, w, h], x + 4 * w, max(line, h)
+    o = Image.new("RGBA", (FOES_W, y + line), (0, 0, 0, 0))
+    for i, (x, y, w, h) in at.items():
+        for k, im in enumerate(strips[i]):
+            o.paste(im, (x + k * w, y))
+    return o, at
+
+
+FACE = 36
+# coin du portrait dans la premiere image des boss qui depassent (les autres sont au milieu)
+LOOK = {"trinexx": (0, 73), "helmasaur_king": (18, 57), "kholdstare": (22, 15), "ganon": (6, 0), "blind": (6, 0), "arrghus": (-2, 0), "mothula": (14, -2)}
+
+
+def face_sheet(atlas, bosses):
+    """Portraits des boss : une ligne de quatre images chacun."""
+    anims = foe_anims()
+    o = Image.new("RGBA", (4 * FACE, len(bosses) * FACE), (0, 0, 0, 0))
+    for n, (b, *_) in enumerate(bosses):
+        film = film_of(atlas, *anims[b])
+        if b == "lanmola":  # sa tete, de face, aussi grosse que dans le jeu
+            im = atlas.frame("lanmola", "head", 2)
+            film = [(im.resize((32, 32), Image.NEAREST), -16, -32)] * 4
+        im, x0, y0 = film[0]
+        dx, dy = LOOK.get(b, ((im.width - FACE) // 2, (im.height - FACE) // 2))
+        for k, (im, x, y) in enumerate(film):
+            cell = Image.new("RGBA", (FACE, FACE), (0, 0, 0, 0))
+            cell.paste(im, (x - x0 - dx, y - y0 - dy))
+            if not cell.getbbox():  # Arrghus : deux de ses images le montrent en l'air, hors du cadre
+                cell = o.crop(((k - 2) * FACE, n * FACE, (k - 1) * FACE, (n + 1) * FACE))
+            o.paste(cell, (k * FACE, n * FACE))
+    return o
+
+
+def item_icons(trophy_icons):
+    """Icones des armes, objets, reliques, Sceaux et trophees, dans l'ordre de leur planche : identifiant -> sprite."""
     icons = {i: re.search(r'\bicon: "(\w+)"', t).group(1) for p in ("weapons", "passives") for i, t in defs(f"data/{p}.ron").items()}
     meta = mm.meta()
     more = {r["id"]: r["icon"] for r in meta["relics"] + meta["seals"]}
     assert not icons.keys() & more.keys(), "meme identifiant pour deux icones"
-    return icons | more
+    # « Tentez votre chance » n'a pas d'icone dans le jeu : celle de la Chance, a la boutique
+    return icons | more | trophy_icons | {"rupee": "rupee_red", "luck": "icon_lucky_star"}
 
 
 # ---------------------------------------------------------------- page
@@ -384,11 +539,11 @@ def moved(target):
             f'<link rel="canonical" href="{rd.SITE}">\n</head>\n<body><a href="{target}">A Survivor to the Past</a></body>\n</html>\n')
 
 
-def pictures(sprites):
-    """Dessins du site, icones, personnages et police du jeu, captures du README."""
+def pictures(sprites, icons, bosses, beasts):
+    """Dessins du site, icones, personnages, monstres et police du jeu, captures du README. Rend la place des monstres dans leur planche."""
     for d in ("img/f", "img/stage", "fonts"):
         (OUT / d).mkdir(parents=True, exist_ok=True)
-    atlas, icons = mm.Atlas(), item_icons()
+    atlas = mm.Atlas()
     site_art.save(OUT / "img")
     sheet = Image.new("RGBA", (16 * len(icons), 16), (0, 0, 0, 0))
     for n, sp in enumerate(icons.values()):
@@ -397,6 +552,9 @@ def pictures(sprites):
     sheet.save(OUT / "img/items.png", optimize=True)
     hero_sheet(atlas, sprites, "idle_down", 1, 20).save(OUT / "img/heroes.webp", lossless=True, method=6)
     hero_sheet(atlas, sprites, "walk_down", 4, 10).save(OUT / "img/walk.webp", lossless=True, method=6)
+    foes, places = foe_sheet(atlas, bosses, beasts)
+    foes.save(OUT / "img/foes.webp", lossless=True, method=6)
+    face_sheet(atlas, bosses).save(OUT / "img/faces.webp", lossless=True, method=6)
     for f in ("title.png", "title_parts.png", "glint.png"):
         shutil.copy(SRC / f, OUT / "img" / f)
     for f in (SRC / "stages").iterdir():
@@ -411,6 +569,7 @@ def pictures(sprites):
     text = mm.read("assets/gen/atlas.ron")
     site_font.build(atlas.img, text, False, OUT / "fonts/px.woff")
     site_font.build(atlas.img, text, True, OUT / "fonts/px-b.woff")
+    return places
 
 
 def heavy(files):
@@ -425,20 +584,24 @@ def heavy(files):
     shutil.copy(ROOT / "research/archive_1.4.json", OUT / "archive.json")
 
 
-def page(base, fusions, locks, order, total):
+def page(base, fusions, locks, order, total, icons, places, bosses, beasts, cups):
     """Textes des 7 langues, style, code et page."""
     done = {}
     for c, _ in rd.LANGS:
-        done[c] = dict(t=strings(c, total), **words(c, order, base, fusions, locks))
-        write(f"i18n/{c}.json", json.dumps(done[c], ensure_ascii=False, separators=(",", ":")))
-        write(f"i18n/{c}-log.html", changelog(c))
+        done[c] = dict(t=strings(c, n=total, b=len(bosses), m=len(beasts)), **words(c, base, fusions, bosses, beasts, cups))
+        glue = lambda t: re.sub(r"(?<=\d) %", "\u00a0%", t)  # « 30 % » ne se coupe pas en fin de ligne
+        write(f"i18n/{c}.json", glue(json.dumps(done[c], ensure_ascii=False, separators=(",", ":"))))
+        write(f"i18n/{c}-log.html", glue(changelog(c)))
     en = done["en"]
-    rules = "".join(f".i-{n}{{--x:{k}}}" for k, n in enumerate(site_art.icons())) + "\n" + "".join(f".it-{n}{{--x:{k}}}" for k, n in enumerate(item_icons())) + "\n"
+    rules = "".join(f".i-{n}{{--x:{k}}}" for k, n in enumerate(site_art.icons())) + "\n" + "".join(f".it-{n}{{--x:{k}}}" for k, n in enumerate(icons)) + "\n"
+    rules += "".join(f".face-{b[0]}{{--y:{k}}}" for k, b in enumerate(bosses)) + "\n"
     write("style.css", stamped((SRC / "style.css").read_text(encoding="utf-8") + rules))
     shutil.copy(SRC / "nojs.css", OUT / "nojs.css")
     write("scene.js", "".join(f.read_text(encoding="utf-8") for f in sorted((SRC / "decor").glob("*.js"))))
     loop = re.search(rf'"{MUSIC}", loop_start: ([\d.]+), loop_end: Some\(([\d.]+)\)', ron("data/audio.ron")).groups()
+    items, relics, seals = goods()
     data = dict(langs=[c for c, _ in rd.LANGS], base=base, fusions=fusions, locks=locks, maps=stage_ids(), curtain=CURTAIN, order=order, loop=[float(v) for v in loop],
+                bosses=bosses, beasts=beasts, places=places, goods=dict(items=items, relics=relics, seals=seals, trophies=cups),
                 vt=digest(*sorted((OUT / "i18n").iterdir())), vc=digest(*sorted((OUT / "clips").iterdir())))
     app = (SRC / "app.js").read_text(encoding="utf-8")
     assert app.count("/*DATA*/null") == 1
@@ -464,11 +627,13 @@ def page(base, fusions, locks, order, total):
     values = dict(en["t"], site=rd.SITE, home="", discord=rd.DISCORD, repo=rd.REPO, trailer=TRAILER, trailer_t=en["t"]["trailer"],
                   desc=html.escape(re.sub(r"<[^>]+>", "", en["t"]["tagline"])), lang_options="".join(f'<option value="{c}">{n}</option>' for c, n in rd.LANGS),
                   n_weapons=len(base), n_fusions=len(fusions), n_chars=total, n_stages=len(stage_ids()),
-                  n_bosses=told("bosses"), n_trophies=told("trophies"), feats=feats, systems=systems,
+                  n_bosses=len(bosses), n_trophies=sum(g > 0 for _, goals in cups for g in goals), feats=feats, systems=systems,
+                  boss_list="".join(f'<li><a href="#foes/{b[0]}" data-w="{b[0]}"><i class="face face-{b[0]}"></i><span>{html.escape(en["foes"][b[0]])}</span></a></li>' for b in bosses),
                   books="".join(f'<a class="book" href="manual/{f}" lang="{c}">{icon("book", "ic")}<span>{n}</span></a>' for (f, n), (c, _) in zip(MANUALS, rd.LANGS)),
                   weapon_list="".join(f'<li><a href="#weapons/{w}" data-w="{w}">{icon(w)}<span>{name(w)}</span></a></li>' for w in base),
                   fusion_slots="".join(f'<li><a href="#fusions/{f}" data-w="{f}">{icon(f)}<span>{name(f)}</span></a></li>' for f, _, _ in fusions),
                   fusion_list="".join(f'<li><a href="#fusions/{f}" data-w="{f}">{icon(a)}<b>+</b>{icon(o)}<b>=</b>{icon(f)}<span>{name(f)}</span></a></li>' for f, a, o in fusions))
+    assert (told("bosses"), told("trophies")) == (str(values["n_bosses"]), str(values["n_trophies"])), "features.py n'annonce pas le bon nombre de boss ou de trophees"
     write("index.html", stamped(fill((SRC / "index.html").read_text(encoding="utf-8"), values)))
     write("hall.html", moved("./#scores/hall"))
     write("archive.html", moved("./#scores/archive"))
@@ -480,15 +645,20 @@ def main():
     sync_worker()
     base, fusions, locks = arsenal()
     order, sprites, total = heroes()
+    bosses, beasts = bestiary(order, locks, base)
+    cups, cup_icons = trophies(total, bosses, beasts)
+    icons = item_icons(cup_icons)
+    assert not set(base + [f[0] for f in fusions]) & {f[0] for f in bosses + beasts}, "une arme et un monstre du meme nom"
     files = [ROOT / "dist/manual" / m for m, _ in MANUALS] + [CLIPS / f"{w}{e}" for w in base + [f[0] for f in fusions] for e in (".mp4", "-zones.mp4", ".webp")] + [CLIPS / "horde.mp4"]
+    files += [CLIPS / f"boss-{b[0]}{e}" for b in bosses for e in (".mp4", ".webp")]
     for f in [WEB / "game_bg.wasm", *files]:
         if not f.is_file():
             sys.exit(f"absent : {f} (research/tools/make_web.py, make_manual.py ou make_clips.py)")
     # ecrit par-dessus, sans rien effacer : ce qui ne sert plus est seulement signale
     since, game = time.time() - 2, {OUT / "play" / f.relative_to(WEB) for f in WEB.rglob("*")}
-    pictures(sprites)
+    places = pictures(sprites, icons, bosses, beasts)
     heavy(files)
-    page(base, fusions, locks, order, total)
+    page(base, fusions, locks, order, total, icons, places, bosses, beasts, cups)
     for f in OUT.rglob("*"):
         if f.is_file() and f not in game and f.stat().st_mtime < since:
             print(f"en trop, a retirer a la main : {f}")

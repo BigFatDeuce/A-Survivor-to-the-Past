@@ -36,6 +36,8 @@
     <a href="{{home}}#weapons"><i class="ic i-sword"></i><span data-i="nav_weapons">{{nav_weapons}}</span></a>
     <a href="{{home}}#fusions"><i class="ic i-fusion"></i><span data-i="nav_fusions">{{nav_fusions}}</span></a>
     <a href="{{home}}#chars"><i class="ic i-hero"></i><span data-i="nav_chars">{{nav_chars}}</span></a>
+    <a href="{{home}}#foes"><i class="ic i-skull"></i><span data-i="nav_foes">{{nav_foes}}</span></a>
+    <a href="{{home}}#items"><i class="ic i-bottle"></i><span data-i="nav_items">{{nav_items}}</span></a>
     <a href="{{home}}#scores"><i class="ic i-cup"></i><span data-i="nav_scores">{{nav_scores}}</span></a>
     <a href="{{home}}#log"><i class="ic i-scroll"></i><span data-i="log_h">{{log_h}}</span></a>
     <a href="{{home}}#get"><i class="ic i-chest"></i><span data-i="ui_download">{{ui_download}}</span></a>
@@ -64,8 +66,8 @@
     <li><a href="#fusions"><i class="ic i-fusion"></i><b data-n="{{n_fusions}}">{{n_fusions}}</b><span data-i="nav_fusions">{{nav_fusions}}</span></a></li>
     <li><a href="#chars"><i class="ic i-hero"></i><b data-n="{{n_chars}}">{{n_chars}}</b><span data-i="nav_chars">{{nav_chars}}</span></a></li>
     <li><a href="#scores/world"><i class="ic i-castle"></i><b data-n="{{n_stages}}">{{n_stages}}</b><span data-i="n_stages_t">{{n_stages_t}}</span></a></li>
-    <li><a><i class="ic i-skull"></i><b data-n="{{n_bosses}}">{{n_bosses}}</b><span data-i="n_bosses_t">{{n_bosses_t}}</span></a></li>
-    <li><a><i class="ic i-gold"></i><b data-n="{{n_trophies}}">{{n_trophies}}</b><span data-i="n_trophies_t">{{n_trophies_t}}</span></a></li>
+    <li><a href="#foes"><i class="ic i-skull"></i><b data-n="{{n_bosses}}">{{n_bosses}}</b><span data-i="n_bosses_t">{{n_bosses_t}}</span></a></li>
+    <li><a href="#items/trophies"><i class="ic i-gold"></i><b data-n="{{n_trophies}}">{{n_trophies}}</b><span data-i="n_trophies_t">{{n_trophies_t}}</span></a></li>
   </ul>
   <div class="duo">
     <div class="win tv"><a id="trailer" class="film" href="https://www.youtube.com/watch?v={{trailer}}" rel="noopener" data-id="{{trailer}}"><img src="img/trailer.webp" width="1280" height="720" alt="" loading="lazy"><span class="btn gold"><i class="ic i-play"></i><span data-i="trailer">{{trailer_t}}</span></span></a></div>
@@ -104,6 +106,22 @@
       <p id="hero-none" class="note" hidden></p>
     </div>
   </div>
+</section>
+
+<section id="foes" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="nav_foes">{{nav_foes}}</h2><p data-i="foes_p">{{foes_p}}</p></header>
+  <div class="arsenal" data-kind="foes">
+    <ul class="win slots faces">{{boss_list}}</ul>
+    <div class="win tv"><video muted loop playsinline preload="none" width="960" height="540"></video></div>
+    <div class="win sheet"></div>
+    <div class="win lair"></div>
+  </div>
+  <div class="win herd"><h2 data-i="beasts_h">{{beasts_h}}</h2><ul class="beasts"></ul></div>
+</section>
+
+<section id="items" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="items_h">{{items_h}}</h2><p data-i="items_p">{{items_p}}</p></header>
+  <div id="goods"></div>
 </section>
 
 <section id="scores" class="tab" hidden>

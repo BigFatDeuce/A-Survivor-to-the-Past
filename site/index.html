@@ -21,9 +21,9 @@
 <link rel="preload" href="img/title_parts.png?v=1a4a73db" as="image" media="(prefers-reduced-motion: no-preference)">
 <link rel="preload" href="fonts/px-b.woff?v=d3b21d73" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="fonts/px.woff?v=181c6195" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=e79b9ee1">
+<link rel="stylesheet" href="style.css?v=cbe4143a">
 <noscript><link rel="stylesheet" href="nojs.css"></noscript>
-<script src="app.js?v=7b3e21e2" defer></script>
+<script src="app.js?v=9831f177" defer></script>
 </head>
 <body data-tab="game">
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -36,6 +36,8 @@
     <a href="#weapons"><i class="ic i-sword"></i><span data-i="nav_weapons">Weapons</span></a>
     <a href="#fusions"><i class="ic i-fusion"></i><span data-i="nav_fusions">Fusions</span></a>
     <a href="#chars"><i class="ic i-hero"></i><span data-i="nav_chars">Characters</span></a>
+    <a href="#foes"><i class="ic i-skull"></i><span data-i="nav_foes">Bestiary</span></a>
+    <a href="#items"><i class="ic i-bottle"></i><span data-i="nav_items">Items</span></a>
     <a href="#scores"><i class="ic i-cup"></i><span data-i="nav_scores">Leaderboards</span></a>
     <a href="#log"><i class="ic i-scroll"></i><span data-i="log_h">Changelog</span></a>
     <a href="#get"><i class="ic i-chest"></i><span data-i="ui_download">Download</span></a>
@@ -64,8 +66,8 @@
     <li><a href="#fusions"><i class="ic i-fusion"></i><b data-n="21">21</b><span data-i="nav_fusions">Fusions</span></a></li>
     <li><a href="#chars"><i class="ic i-hero"></i><b data-n="384">384</b><span data-i="nav_chars">Characters</span></a></li>
     <li><a href="#scores/world"><i class="ic i-castle"></i><b data-n="12">12</b><span data-i="n_stages_t">stages</span></a></li>
-    <li><a><i class="ic i-skull"></i><b data-n="12">12</b><span data-i="n_bosses_t">bosses</span></a></li>
-    <li><a><i class="ic i-gold"></i><b data-n="62">62</b><span data-i="n_trophies_t">Trophies</span></a></li>
+    <li><a href="#foes"><i class="ic i-skull"></i><b data-n="16">16</b><span data-i="n_bosses_t">bosses</span></a></li>
+    <li><a href="#items/trophies"><i class="ic i-gold"></i><b data-n="62">62</b><span data-i="n_trophies_t">Trophies</span></a></li>
   </ul>
   <div class="duo">
     <div class="win tv"><a id="trailer" class="film" href="https://www.youtube.com/watch?v=mHGldBvO8KQ" rel="noopener" data-id="mHGldBvO8KQ"><img src="img/trailer.webp?v=3f4118ad" width="1280" height="720" alt="" loading="lazy"><span class="btn gold"><i class="ic i-play"></i><span data-i="trailer">Watch the trailer</span></span></a></div>
@@ -74,7 +76,7 @@
   <h2 class="title" data-i="feat_h">What you will find in it</h2>
   <div class="feats"><article class="win feat"><figure><img src="img/f/horde.webp?v=1c2549f9" width="800" height="450" alt="" loading="lazy"><video muted loop playsinline preload="none" width="960" height="540" hidden></video></figure><div><h3 data-i="f_hordes_t">Hordes in 16 bits</h3><p data-i="f_hordes">Your weapons attack on their own and the waves never stop. Dodge, pick up rupees, choose one upgrade out of three at every level and hold out ten minutes against hundreds of Hyrule's monsters.</p></div></article>
 <article class="win feat"><figure><img src="img/f/evolution.webp?v=a71a8bea" width="800" height="450" alt="" loading="lazy"></figure><div><h3 data-i="f_fusions_t">19 weapons, 21 fusions</h3><p data-i="f_fusions">Six weapon slots, six item slots. Take a weapon and its matching item to their last level, and a chest turns them into a legendary form, from the Silver Arrows to the Master Sword.</p></div></article>
-<article class="win feat"><figure><img src="img/f/boss.webp?v=fda01e5d" width="800" height="450" alt="" loading="lazy"></figure><div><h3 data-i="f_stages_t">12 stages, 12 bosses</h3><p data-i="f_stages">From Hyrule Field to the Pyramid of Power, each stage has its weather, its music, its mid-boss and its boss, with their attacks from the original game, up to Agahnim and Ganon. Two of them hide behind red curtains.</p></div></article>
+<article class="win feat"><figure><img src="img/f/boss.webp?v=fda01e5d" width="800" height="450" alt="" loading="lazy"></figure><div><h3 data-i="f_stages_t">12 stages, 16 bosses</h3><p data-i="f_stages">From Hyrule Field to the Pyramid of Power, each stage has its weather, its music, its mid-boss and its boss, with their attacks from the original game, up to Agahnim and Ganon. Two of them hide behind red curtains.</p></div></article>
 <article class="win feat"><figure><img src="img/f/chars.webp?v=e48f1b30" width="800" height="450" alt="" loading="lazy"></figure><div><h3 data-i="f_chars_t">384 characters</h3><p data-i="f_chars">Link and Zelda, but also Mario, Samus, Vivi or Luffy, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura.</p></div></article>
 <article class="win feat"><figure><img src="img/f/gallery.webp?v=9e87c72f" width="800" height="450" alt="" loading="lazy"></figure><div><h3 data-i="f_progress_t">Always something to win</h3><p data-i="f_progress">Kakariko shop, Great Fairy blessings, a relic on every stage, 4 difficulties, Ganon's Seals, colored auras, 62 trophies, and a Gallery where Link walks among everything you have won.</p></div></article>
 <article class="win feat"><figure><img src="img/f/daily.webp?v=ff0932ed" width="800" height="450" alt="" loading="lazy"></figure><div><h3 data-i="f_daily_t">A challenge every day</h3><p data-i="f_daily">Same character, same stage, same Seals and same luck for everyone, on Hard or Hero. Red rupees and a medal for the top three.</p></div></article>
@@ -114,6 +116,22 @@
       <p id="hero-none" class="note" hidden></p>
     </div>
   </div>
+</section>
+
+<section id="foes" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="nav_foes">Bestiary</h2><p data-i="foes_p">16 bosses, each with its own attacks, and 35 kinds of monsters that come in hordes. Pick a boss to see how it fights.</p></header>
+  <div class="arsenal" data-kind="foes">
+    <ul class="win slots faces"><li><a href="#foes/hinox" data-w="hinox"><i class="face face-hinox"></i><span>Hinox</span></a></li><li><a href="#foes/armos_knight" data-w="armos_knight"><i class="face face-armos_knight"></i><span>Armos Knight</span></a></li><li><a href="#foes/stalfos_knight" data-w="stalfos_knight"><i class="face face-stalfos_knight"></i><span>Stalfos Knight</span></a></li><li><a href="#foes/lanmola" data-w="lanmola"><i class="face face-lanmola"></i><span>Lanmola</span></a></li><li><a href="#foes/lynel_king" data-w="lynel_king"><i class="face face-lynel_king"></i><span>Giant Lynel</span></a></li><li><a href="#foes/moldorm" data-w="moldorm"><i class="face face-moldorm"></i><span>Moldorm</span></a></li><li><a href="#foes/flail_knight" data-w="flail_knight"><i class="face face-flail_knight"></i><span>Ball and Chain Knight</span></a></li><li><a href="#foes/agahnim" data-w="agahnim"><i class="face face-agahnim"></i><span>Agahnim</span></a></li><li><a href="#foes/helmasaur_king" data-w="helmasaur_king"><i class="face face-helmasaur_king"></i><span>Helmasaur King</span></a></li><li><a href="#foes/arrghus" data-w="arrghus"><i class="face face-arrghus"></i><span>Arrghus</span></a></li><li><a href="#foes/mothula" data-w="mothula"><i class="face face-mothula"></i><span>Mothula</span></a></li><li><a href="#foes/blind" data-w="blind"><i class="face face-blind"></i><span>Blind</span></a></li><li><a href="#foes/vitreous" data-w="vitreous"><i class="face face-vitreous"></i><span>Vitreous</span></a></li><li><a href="#foes/kholdstare" data-w="kholdstare"><i class="face face-kholdstare"></i><span>Kholdstare</span></a></li><li><a href="#foes/trinexx" data-w="trinexx"><i class="face face-trinexx"></i><span>Trinexx</span></a></li><li><a href="#foes/ganon" data-w="ganon"><i class="face face-ganon"></i><span>Ganon</span></a></li></ul>
+    <div class="win tv"><video muted loop playsinline preload="none" width="960" height="540"></video></div>
+    <div class="win sheet"></div>
+    <div class="win lair"></div>
+  </div>
+  <div class="win herd"><h2 data-i="beasts_h">Monsters</h2><ul class="beasts"></ul></div>
+</section>
+
+<section id="items" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="items_h">Items</h2><p data-i="items_p">Items strengthen you during a run, relics are worn from the start, Seals raise the stakes, and trophies remember it all.</p></header>
+  <div id="goods"></div>
 </section>
 
 <section id="scores" class="tab" hidden>

@@ -23,7 +23,7 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 <td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19 Waffen, 21 Fusionen</h3>Sechs Plätze für Waffen, sechs für Gegenstände. Bring eine Waffe und den passenden Gegenstand auf die letzte Stufe, und eine Truhe macht daraus eine legendäre Form, von den Silberpfeilen bis zum Master-Schwert.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 Stages, 12 Bosse</h3>Von der Hyrule-Ebene bis zur Pyramide der Macht hat jede Stage ihr Wetter, ihre Musik, ihren Zwischenboss und ihren Boss, mit den Angriffen aus dem Original, bis zu Agahnim und Ganon. Zwei davon verstecken sich hinter roten Vorhängen.</td>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 Stages, 16 Bosse</h3>Von der Hyrule-Ebene bis zur Pyramide der Macht hat jede Stage ihr Wetter, ihre Musik, ihren Zwischenboss und ihren Boss, mit den Angriffen aus dem Original, bis zu Agahnim und Ganon. Zwei davon verstecken sich hinter roten Vorhängen.</td>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>384 Figuren</h3>Link und Zelda, aber auch Mario, Samus, Vivi oder Luffy und über 300 Sprites der Randomizer-Community. Jede hat ihre Waffe, ihre Stärken und Schwächen, und das Menü Anpassen gibt ihnen andere Werte, eine andere Startwaffe oder eine Aura.</td>
 </tr>
 <tr>
