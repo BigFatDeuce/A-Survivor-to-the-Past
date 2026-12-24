@@ -2315,21 +2315,76 @@ mod tests {
         // trois ennemis cote a cote : une graine blesse les voisins et s'arrete la, le soldat loin derriere est epargne
         let mut w = world("slingshot");
         let pp = w.player.pos;
-        for at in [Vec2::new(60.0, 0.0), Vec2::new(62.0, 16.0), Vec2::new(62.0, -16.0), Vec2::new(125.0, 0.0)] {
-            let i = w.spawn_enemy(soldier, pp + at);
+        // serres (l'eclat est petit) et tenus en place : la horde les ecarterait
+        let spots = [Vec2::new(60.0, 0.0), Vec2::new(60.0, 6.0), Vec2::new(60.0, -6.0), Vec2::new(125.0, 0.0)].map(|at| pp + at);
+        for at in spots {
+            let i = w.spawn_enemy(soldier, at);
             (w.horde.hp[i], w.horde.max_hp[i]) = (1e6, 1e6);
         }
         while w.projectiles.is_empty() {
+            w.horde.pos.copy_from_slice(&spots);
             w.tick(&sim::PlayerInput::default());
         }
         w.projectiles.truncate(1);
         let mut pops = 0;
         while !w.projectiles.is_empty() {
+            w.horde.pos.copy_from_slice(&spots);
             w.tick(&sim::PlayerInput::default());
             pops += w.events.drain(..).filter(|e| matches!(e, Event::Pop { .. })).count();
         }
         let hurt: Vec<bool> = w.horde.hp.iter().map(|&h| h < 1e6).collect();
         assert_eq!((pops, hurt), (1, vec![true, true, true, false]));
+
+        // abeilles : le boss au loin d'abord, sans une piqure pour les soldats sur leur chemin ; puis la horde quand il n'est plus la
+        let mut w = world("bees");
+        let pp = w.player.pos;
+        let boss = w.content.enemies.iter().position(|e| e.boss).unwrap() as u16;
+        let spots = [170.0, 40.0, 70.0].map(|x| pp + Vec2::new(x, 0.0));
+        for (kind, at) in [boss, soldier, soldier].into_iter().zip(spots) {
+            let i = w.spawn_enemy(kind, at);
+            (w.horde.hp[i], w.horde.max_hp[i]) = (1e6, 1e6);
+        }
+        let stung = |w: &mut sim::World, secs: u32| {
+            let mut n = [0, 0];
+            for _ in 0..secs * 60 {
+                // tenus en place
+                for i in 0..w.horde.len() {
+                    w.horde.pos[i] = if w.horde.kind[i] == boss { spots[0] } else { spots[1 + i % 2] };
+                }
+                w.tick(&sim::PlayerInput::default());
+                for e in w.events.drain(..) {
+                    if let Event::EnemyHit { kind, .. } = e {
+                        n[(kind != boss) as usize] += 1;
+                    }
+                }
+            }
+            n
+        };
+        let [on_boss, on_horde] = stung(&mut w, 3);
+        assert!(on_boss > 0 && on_horde == 0, "{on_boss} au boss, {on_horde} a la horde");
+        let i = (0..w.horde.len()).find(|&i| w.horde.kind[i] == boss).unwrap();
+        w.horde.hp[i] = 0.0;
+        assert!(stung(&mut w, 4)[1] > 0);
+
+        // Baguette de glace : un eclat lent touche chaque ennemi une fois, a moitie apres le premier
+        let mut w = world("ice_rod");
+        let pp = w.player.pos;
+        for x in [60.0, 90.0] {
+            let i = w.spawn_enemy(soldier, pp + Vec2::new(x, 0.0));
+            (w.horde.hp[i], w.horde.max_hp[i], w.horde.stun[i]) = (1e6, 1e6, 60.0);
+        }
+        while w.projectiles.is_empty() {
+            w.tick(&sim::PlayerInput::default());
+        }
+        w.projectiles.truncate(1);
+        let mut hits = Vec::new();
+        while !w.projectiles.is_empty() {
+            // un seul eclat : l'arme ne tire plus
+            w.weapons.iter_mut().for_each(|s| s.cd = 9.0);
+            w.tick(&sim::PlayerInput::default());
+            hits.extend(w.events.drain(..).filter_map(|e| if let Event::EnemyHit { damage, .. } = e { Some(damage) } else { None }));
+        }
+        assert!(hits.len() == 2 && (hits[1] / hits[0] - 0.5).abs() < 0.01, "{hits:?}");
 
         // Baguette du blizzard : l'eclat explose et gele la cible et ses voisins, pas tout l'ecran ; un boss s'en defait
         let mut w = world("ether");

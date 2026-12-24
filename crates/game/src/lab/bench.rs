@@ -668,7 +668,7 @@ pub fn sheet(w: &World) -> Value {
         json!({
             "id": w.content.weapon_ids[s.id as usize], "level": s.level, "damage": a.damage, "cooldown": a.cooldown, "amount": a.amount, "area": a.area,
             "speed": a.speed, "duration": a.duration, "pierce": a.pierce, "knockback": a.knockback, "crit": a.crit_chance, "crit_mult": a.crit_mult,
-            "interval": a.hit_interval,
+            "interval": a.hit_interval, "boss": w.content.weapons[s.id as usize].boss, "pierced": w.content.weapons[s.id as usize].pierced,
         })
     });
     json!({
@@ -705,7 +705,8 @@ mod tests {
         }
     }
 
-    /// Toutes les armes touchent un ennemi immobile colle au heros, d'ou qu'il vienne, a chaque niveau, et un boss.
+    /// Toutes les armes touchent un ennemi immobile colle au heros (sur leur anneau pour les armes en orbite, creuses au milieu), d'ou
+    /// qu'il vienne, a chaque niveau, et un boss.
     #[test]
     fn every_weapon_hits() {
         let c = content();
@@ -713,8 +714,9 @@ mod tests {
         let bad: Vec<String> = crate::lab::run::par(&cells, |&(k, l)| {
             let id = &c.weapon_ids[k];
             let mut bad = vec![];
+            let distance = if c.weapons[k].kind == sim::defs::WeaponKind::Orbit { 30.0 } else { 10.0 };
             for a in 0..8 {
-                let s = Setup { distance: 10.0, angle: a as f32 * 45.0, ..Setup::of(id, l, Scene::Target) };
+                let s = Setup { distance, angle: a as f32 * 45.0, ..Setup::of(id, l, Scene::Target) };
                 if measure(&c, &[], &s, 12.0, 1, false)["dps"].as_f64().unwrap() <= 0.0 {
                     bad.push(format!("{id} niveau {l} : rien a {} degres", s.angle));
                 }

@@ -128,8 +128,6 @@ pub struct Vis {
     /// Agrandissement d'affichage par type d'ennemi.
     pub enemy_scale: Vec<f32>,
     pub weapons: Vec<WeaponVis>,
-    /// Etincelles pres du joueur, au coeur des armes en orbite.
-    pub orbit_spark: AnimId,
     pub passives: Vec<AnimId>,
     /// Images des tirs ennemis (indice = `EnemyShot::sprite`) et leur orientation.
     pub shots: Vec<(AnimId, Orient)>,
@@ -253,7 +251,6 @@ impl Vis {
         Vis {
             player,
             enemies,
-            orbit_spark: atlas.get("fx_byrna", "0"),
             shadow_size: content.enemies.iter().map(|e| e.shadow).collect(),
             cast: cast.iter().map(|c| CharVis::new(atlas, c)).collect(),
             cast_bows,

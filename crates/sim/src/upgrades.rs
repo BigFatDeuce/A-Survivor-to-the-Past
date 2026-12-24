@@ -144,16 +144,13 @@ pub struct WeaponSlot {
 impl WeaponSlot {
     /// Rayon de touche d'un objet en orbite (zone du joueur et carte de champion).
     pub fn orb_radius(&self, area: f32) -> f32 {
-        7.0 * area * (1.0 + self.boost.area)
+        ORB_RADIUS * area * (1.0 + self.boost.area)
     }
 
     /// Positions des objets en orbite de cette arme (angle `phase`).
-    /// 1.5.1 : chaque objet a une etincelle plus pres du joueur, qui tourne dans l'autre sens (deuxieme moitie de la liste) : un
-    /// ennemi colle au joueur passait sous l'anneau, sans jamais etre touche par la Ronde des fees.
     pub fn orbit_points(&self, center: glam::Vec2, phase: f32) -> Vec<glam::Vec2> {
         let n = self.stats.amount.max(1);
-        let ring = |r: f32, turn: f32| (0..n).map(move |k| center + glam::Vec2::from_angle(turn + k as f32 * std::f32::consts::TAU / n as f32) * r);
-        ring(self.stats.area, phase).chain(ring(self.stats.area * INNER_RING, -phase)).collect()
+        (0..n).map(|k| center + glam::Vec2::from_angle(phase + k as f32 * std::f32::consts::TAU / n as f32) * self.stats.area).collect()
     }
 }
 
@@ -193,9 +190,9 @@ pub const IDLE_SHARE: f32 = 0.5;
 pub const IDLE_AMOUNT: f32 = 0.15;
 /// 1.5.0 : pause minimale entre deux lancers (s) des armes qui protegent ou entourent le joueur (orbites, saut).
 pub const MIN_PAUSE: f32 = 0.25;
-/// Orbite : distance des etincelles interieures, en part du rayon de l'anneau. Leur disque touche celui de l'anneau d'un cote et
-/// couvre le joueur de l'autre.
-const INNER_RING: f32 = 0.42;
+/// Rayon de touche d'un objet en orbite, sans bonus (1.5.1 : 7 -> 7,7), et son agrandissement a l'ecran.
+pub const ORB_RADIUS: f32 = 7.7;
+pub const ORB_SCALE: f32 = 1.1;
 
 /// Projectiles que l'arme gagne vraiment avec la quantite du joueur.
 fn extra_shots(def: &WeaponDef, st: &Stats) -> u32 {

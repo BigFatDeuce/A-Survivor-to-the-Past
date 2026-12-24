@@ -357,6 +357,9 @@ pub struct WeaponDef {
     /// (au-dessus de 1), les volees groupees n'y excellent pas (en dessous).
     #[serde(default = "one")]
     pub boss: f32,
+    /// Projectile qui traverse : part des degats pour chaque ennemi apres le premier (1.5.1, Baguette de glace).
+    #[serde(default = "one")]
+    pub pierced: f32,
     /// Agrandissement du projectile a l'ecran (boomerang).
     #[serde(default = "one")]
     pub scale: f32,

@@ -1531,6 +1531,19 @@ impl World {
         [self.thief_kind, self.bomb_kind, self.chomp_kind, self.hyu_kind].contains(&Some(kind))
     }
 
+    /// Ennemi a barre de vie : boss, champion (`elite`) ou visiteur.
+    pub fn has_bar(&self, i: usize) -> bool {
+        let k = self.horde.kind[i];
+        self.content.enemies[k as usize].boss || self.horde.elite[i] || self.is_visitor(k)
+    }
+
+    /// Ennemis a barre de vie que le joueur a sous les yeux et peut blesser.
+    pub(crate) fn bars_in_view(&self) -> Vec<usize> {
+        let (h, pp) = (&self.horde, self.player.pos);
+        let seen = |i: usize| (h.pos[i] - pp).abs().cmple(self.view_half + Vec2::splat(h.radius[i])).all();
+        (0..h.len()).filter(|&i| h.hp[i] > 0.0 && h.z[i] >= 0.0 && self.has_bar(i) && seen(i)).collect()
+    }
+
     /// Souffle de la Bob-omb : tous les ennemis visibles meurent (sauf les boss, champions et visiteurs) ; en coop, visibles
     /// par au moins un joueur debout.
     pub fn screen_clear(&mut self, at: Vec2) {
@@ -1601,7 +1614,7 @@ impl World {
             match self.content.weapons[w.id as usize].kind {
                 WeaponKind::Orbit if w.active > 0.0 => {
                     for pt in w.orbit_points(pp, w.phase) {
-                        hits.1.push((pt, 8.0 * self.player.stats.area));
+                        hits.1.push((pt, (crate::upgrades::ORB_RADIUS + 1.0) * self.player.stats.area));
                     }
                 }
                 WeaponKind::Aura => hits.1.push((pp, w.stats.area * 0.8)),

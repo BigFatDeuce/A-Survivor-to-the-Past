@@ -40,9 +40,10 @@ const SEED_RADIUS: f32 = 4.0;
 /// Hauteur d'un projectile, d'une fee ou d'un ennemi au-dessus du sol : dessines a mi-corps, ils se touchent aux pieds, 6 px plus
 /// bas. 1.5.1 : le depart (8 px) et la visee (4 px) s'alignent dessus ; avant, tout touchait plus loin en haut qu'en bas.
 const LIFT: Vec2 = Vec2::new(0.0, 6.0);
-/// Orbite : degats des etincelles interieures. Un ennemi colle au joueur en reste touche plus longtemps : a cette part, il recoit
-/// autant que sur l'anneau.
-const INNER_DAMAGE: f32 = 0.7;
+/// Abeille : part de sa vitesse qui la rapproche vraiment de sa cible, zigzag compris.
+const BEE_WAY: f32 = 0.8;
+/// Aucun ennemi (`Projectile::seen`).
+const NOBODY: u32 = u32::MAX;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Projectile {
@@ -62,6 +63,8 @@ pub struct Projectile {
     pub radius: f32,
     /// Touches restantes (u32::MAX = illimite).
     pub pierce: u32,
+    /// Projectile droit qui traverse : les derniers ennemis touches (`Horde::uid`). Un eclat lent ne les touche pas deux fois.
+    pub seen: [u32; 4],
     /// Vie (s) : trajet, aller du boomerang, meche de la bombe.
     pub life: f32,
     pub age: f32,
@@ -348,6 +351,7 @@ impl World {
                 interval: 0.25,
                 radius: 9.0 * self.player.stats.area,
                 pierce: u32::MAX,
+                seen: [NOBODY; 4],
                 life: b.life * self.player.stats.duration,
                 age: 0.0,
                 rot: angle,
@@ -455,6 +459,7 @@ impl World {
             interval: w.stats.hit_interval,
             radius: w.stats.area,
             pierce: if w.stats.pierce == 0 { u32::MAX } else { w.stats.pierce },
+            seen: [NOBODY; 4],
             life: w.stats.duration,
             age: 0.0,
             rot: ang(vel),
@@ -808,6 +813,7 @@ impl World {
                 interval: 0.3,
                 radius: 7.0 * area,
                 pierce: u32::MAX,
+                seen: [NOBODY; 4],
                 life: b.life * st.duration,
                 age: 0.0,
                 rot: a,
@@ -828,7 +834,7 @@ impl World {
     fn fire_bees(&mut self, slot: usize) -> bool {
         let w = self.weapons[slot];
         let range = self.content.weapons[w.id as usize].range;
-        if self.nearest_enemies(self.player.pos, range, 1).is_empty() {
+        if self.nearest_enemies(self.player.pos, range, 1).is_empty() && self.bars_in_view().is_empty() {
             return false;
         }
         let origin = self.player.pos - LIFT;
@@ -855,13 +861,10 @@ impl World {
             let center = self.player.pos;
             let pts = w.orbit_points(center, w.phase);
             let hit_r = w.orb_radius(self.player.stats.area);
-            // un objet et son etincelle interieure sont une seule source : une touche par delai a eux deux
-            let n = pts.len() / 2;
             for (k, pt) in pts.into_iter().enumerate() {
-                let (k, part) = (k % n, if k < n { 1.0 } else { INNER_DAMAGE });
                 for i in self.struck(w.id, pt, hit_r, Touch::Contact) {
                     let dir = (self.horde.pos[i] - center).normalize_or(Vec2::Y);
-                    self.strike(i, slot, w.id, w.stats.damage * part, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, w.stats.hit_interval, status, HitBy::Shot(k as u8));
+                    self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, w.stats.hit_interval, status, HitBy::Shot(k as u8));
                 }
             }
         }
@@ -870,9 +873,12 @@ impl World {
     pub(crate) fn update_projectiles(&mut self) {
         let mut list = std::mem::take(&mut self.projectiles);
         let pp = self.player.pos - LIFT;
+        let bars = if list.iter().any(|p| p.kind == ProjKind::Homing) { self.bars_in_view() } else { Vec::new() };
         for p in list.iter_mut() {
             p.prev = p.pos;
             p.age += DT;
+            // abeille partie vers un ennemi a barre de vie
+            let mut hunting = false;
             match p.kind {
                 ProjKind::Straight => {
                     p.pos += p.vel * DT;
@@ -950,13 +956,20 @@ impl World {
                     }
                 }
                 ProjKind::Homing => {
-                    // 1.5.0 : une abeille sur deux vise le boss, les autres la horde
                     // 1.5.1 : la plus proche de ses pieds a elle ; vue de 6 px plus haut, elle remontait toujours vers le haut de la horde
                     let from = p.pos + LIFT;
-                    let near = if p.key & 1 == 0 { self.nearest_boss_first(from, 150.0, 1) } else { self.nearest_enemies(from, 150.0, 1) };
+                    // 1.5.1 : d'abord un ennemi a barre de vie visible qu'elle peut atteindre avant de tomber (les boss avant les autres) ;
+                    // elle passe au-dessus de la horde sans y perdre ses piqures. Sinon, l'ennemi le plus proche
+                    let h = &self.horde;
+                    let reach = p.flight * (p.life - p.age) * BEE_WAY;
+                    let rank = |i: usize| (!self.content.enemies[h.kind[i] as usize].boss, (h.pos[i] - from).length() - h.radius[i]);
+                    let prey = bars.iter().map(|&i| (rank(i), i)).filter(|&((_, d), i)| h.hp[i] > 0.0 && d <= reach);
+                    let prey = prey.min_by(|(a, _), (b, _)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))).map(|(_, i)| i);
+                    hunting = prey.is_some();
+                    let near = prey.or_else(|| self.nearest_enemies(from, 150.0, 1).first().copied());
                     let fwd = p.vel.normalize_or(Vec2::X);
-                    let want = match near.first() {
-                        Some(&i) => (self.horde.pos[i] - LIFT - p.pos).normalize_or(fwd),
+                    let want = match near {
+                        Some(i) => (self.horde.pos[i] - LIFT - p.pos).normalize_or(fwd),
                         None => fwd,
                     };
                     let wob = Vec2::from_angle(ang(want) + libm::sinf(p.age * 9.0 + p.target.x) * 0.8);
@@ -982,6 +995,9 @@ impl World {
             // touches
             let pos = p.pos + LIFT;
             let mut hits = self.struck(p.weapon, pos, p.radius, Touch::Contact);
+            if hunting {
+                hits.retain(|&i| self.has_bar(i));
+            }
             // 1.5.1 : le plus proche d'abord ; dans l'ordre de la grille, une fleche prenait l'ennemi du haut, puis de gauche
             if p.pierce != u32::MAX {
                 let at = &self.horde.pos;
@@ -1005,11 +1021,21 @@ impl World {
                 let def = &self.content.weapons[p.weapon as usize];
                 (if p.beam { None } else { def.status }, if p.beam { None } else { def.zone })
             };
+            let through = p.kind == ProjKind::Straight && p.pierce != u32::MAX;
             for i in hits {
+                let uid = self.horde.uid[i];
+                if through && p.seen.contains(&uid) {
+                    continue;
+                }
+                let part = if p.seen[0] == NOBODY { 1.0 } else { self.content.weapons[p.weapon as usize].pierced };
                 let dir = p.vel.normalize_or(Vec2::Y);
-                if self.strike(i, p.slot as usize, p.weapon, p.damage, p.crit, dir, p.knockback, p.interval, status, HitBy::Shot(p.key)) {
+                if self.strike(i, p.slot as usize, p.weapon, p.damage * part, p.crit, dir, p.knockback, p.interval, status, HitBy::Shot(p.key)) {
                     if let Some(z) = zone {
                         self.add_flame(self.horde.pos[i], z.radius, z.time, z.dps, p.weapon);
+                    }
+                    if through {
+                        p.seen.rotate_right(1);
+                        p.seen[0] = uid;
                     }
                     if p.pierce != u32::MAX {
                         p.pierce = p.pierce.saturating_sub(1);

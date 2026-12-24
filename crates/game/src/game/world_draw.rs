@@ -66,8 +66,8 @@ impl Game {
         list.frame(blade, hand + Vec2::from_angle(a) * 4.0, &prm);
     }
 
-    /// Objets en orbite autour d'un joueur (Canne de Byrna, fees) et, plus pres, les etincelles de la canne : ceux du haut de
-    /// l'orbite sont au second plan (`under` : dessines sous les personnages), les autres par-dessus.
+    /// Objets en orbite autour d'un joueur (Canne de Byrna, fees) : ceux du haut de l'orbite sont au second plan (`under` :
+    /// dessines sous les personnages), les autres par-dessus.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_orbit(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, wt: f32, alpha: f32, ws: &sim::upgrades::WeaponSlot, (pp, size): (Vec2, f32), under: bool) {
         let def = &self.content.weapons[ws.id as usize];
@@ -79,15 +79,12 @@ impl Game {
         let a = (ws.active / 0.3).min(1.0);
         let center = pp - Vec2::new(0.0, 6.0);
         list.set(Space::World, Blend::Alpha);
-        let pts = ws.orbit_points(center, phase);
-        let ring = pts.len() / 2;
-        for (k, q) in pts.into_iter().enumerate() {
+        for (k, q) in ws.orbit_points(center, phase).into_iter().enumerate() {
             if (q.y < center.y) != under {
                 continue;
             }
-            let (anim, big, al) = if k < ring { (anim, 1.0, a) } else { (self.vis.orbit_spark, 0.8, a * 0.85) };
             let f = atlas.frame(anim, wt + k as f32 * 0.13);
-            list.frame(f, q, &Params::default().scale(Vec2::splat(big * size * (1.0 + ws.boost.area))).color([1.0, 1.0, 1.0, al]));
+            list.frame(f, q, &Params::default().scale(Vec2::splat(sim::upgrades::ORB_SCALE * size * (1.0 + ws.boost.area))).color([1.0, 1.0, 1.0, a]));
         }
     }
 

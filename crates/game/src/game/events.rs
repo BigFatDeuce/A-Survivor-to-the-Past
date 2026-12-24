@@ -287,8 +287,9 @@ impl Game {
                     self.sfx(ctx, "frozen");
                 }
                 Event::Pop { pos, radius, .. } => {
-                    self.juice.anim_ex(self.vis.explosion, pos - Vec2::new(0.0, 6.0), 0.24, 0.0, 1.0, WHITE, false);
-                    self.juice.ring(pos - Vec2::new(0.0, 6.0), 4.0, radius, 0.24, FIRE);
+                    // l'image a la taille de l'eclat (20 px de rayon a l'echelle 1)
+                    self.juice.anim_ex(self.vis.explosion, pos - Vec2::new(0.0, 6.0), 0.24, 0.0, (radius / 20.0).clamp(0.4, 1.5), WHITE, false);
+                    self.juice.ring(pos - Vec2::new(0.0, 6.0), 4.0f32.min(radius * 0.5), radius, 0.24, FIRE);
                     self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, 3, FIRE, 70.0, true);
                 }
                 Event::Slam { pos, radius, weapon } => {
