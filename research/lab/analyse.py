@@ -1,12 +1,16 @@
-"""Analyse des resultats du labo : indices, verdicts, comparaison de deux versions. Le rapport HTML est dans report.py."""
+"""Analyse des mesures du labo : force des armes, effets des bonus, verdicts, comparaison de deux versions, accord avec les parties
+de vrais joueurs. Aucune page ici : `results.py` prepare ce que la page montre."""
+import collections
 import json
 import math
 import re
 import statistics as st
 from pathlib import Path
 
+import game
+
 ROOT = Path(__file__).resolve().parents[2]
-SCENES = ['cible_30', 'cible_90', 'cible_160', 'anneau', 'debut', 'milieu', 'fin', 'boss_milieu', 'boss_fin']
+REAL = ROOT / 'notes/lab/replays'
 # rythme voulu pour un personnage sans Chance : un objet special toutes les 90 a 120 s
 WANT = (90, 120)
 # ecart sans importance autour de ce rythme
@@ -16,14 +20,7 @@ WANTED = {'ice_rod', 'ether'}
 WORD = {'bug': 'à corriger', 'alerte': 'à vérifier', 'fort': 'trop fort', 'faible': 'trop faible', 'info': 'à savoir'}
 ORDER = {k: i for i, k in enumerate(WORD)}
 PLAYER = {('debutant', 'en route'): 'débutant en cours d\'aventure', ('moyen', 'en route'): 'joueur moyen en cours d\'aventure', ('moyen', 'complet'): 'joueur moyen qui a tout acheté', ('expert', 'heros'): 'expert, tout acheté, difficulté Héros'}
-
-
-def names():
-    s = (ROOT / 'data/lang/fr.ron').read_text(encoding='utf8')
-    return dict(re.findall(r'"((?:weapon|passive|map|enemy|char|custom)\.[A-Za-z_0-9]+(?:\.(?:name|desc))?)": "([^"]+)"', s))
-
-
-N = names()
+N = game.names()
 
 
 def name(kind, i):
@@ -43,109 +40,137 @@ class M:
         return self.se / abs(self.m) if self.m else 0.0
 
 
-def geo(*ms):
-    """Moyenne geometrique de plusieurs mesures : (valeur, erreur relative)."""
-    if not ms or any(not m or m.m <= 0 for m in ms):
-        return 0.0, 0.0
-    return math.exp(sum(math.log(m.m) for m in ms) / len(ms)), math.sqrt(sum(m.rel ** 2 for m in ms)) / len(ms)
-
-
 def median(v):
     v = [x for x in v if x > 0]
     return st.median(v) if v else 1.0
 
 
 # ---------------------------------------------------------------- armes
-def weapons(res):
-    if 'arms' not in res:
-        return {}
-    d = res['arms']['data']
-    cells = {(c['id'], c['scene']): {m: M(r[i] for r in c['runs']) for i, m in enumerate(d['metrics'])} for c in d['cells']}
-    out = {}
-    for w in d['weapons']:
-        g = lambda s, m: cells.get((w['id'], s), {}).get(m)
-        if not g('milieu', 'dps'):
-            continue
-        r = dict(w, name=name('weapon', w['id']))
-        r['foule'], r['foule_e'] = geo(g('milieu', 'kills'), g('fin', 'kills'))
-        r['boss'], r['boss_e'] = geo(g('boss_milieu', 'boss_dps'), g('boss_fin', 'boss_dps'))
-        r['debut'] = g('debut', 'kills').m if g('debut', 'kills') else None
-        r['dps'] = {s: g(s, 'boss_dps' if 'boss' in s else 'dps').m for s in SCENES if g(s, 'dps')}
-        r['taken'] = st.mean([g('milieu', 'taken').m, g('fin', 'taken').m])
-        r['useful'] = st.mean([g('milieu', 'useful').m, g('fin', 'useful').m])
-        r['reach'], r['held'], r['volley'] = (g('fin', k).m for k in ('reach95', 'held', 'volley'))
-        out[w['id']] = r
-    base = [r for r in out.values() if not r['fusion']]
-    fus = [r for r in out.values() if r['fusion']]
-    for r in out.values():
-        for k in ('foule', 'boss'):
-            r[k + '_i'] = 100 * r[k] / median([b[k] for b in (base or fus)])
-            # verdict entre armes du meme rang
-            r[k + '_g'] = 100 * r[k] / median([b[k] for b in (fus if r['fusion'] else base)])
-        r['global'] = math.sqrt(r['foule_i'] * r['boss_i'])
-        r['rang'] = math.sqrt(r['foule_g'] * r['boss_g'])
-        r['err'] = math.sqrt(r['foule_e'] ** 2 + r['boss_e'] ** 2) / 2 * r['rang']
+def power(res):
+    """Une ligne par arme et par etat (« 1 » a « 4 », « cap », « libre ») : degats par seconde de chaque situation."""
+    if 'power' not in res:
+        return []
+    d = res['power']['data']
+    k = {m: i for i, m in enumerate(d['metrics'])}
+    out = []
+    for r in d['rows']:
+        s = r['scenes']
+        col = lambda scene, m: M(x[k[m]] for x in s[scene])
+        out.append({'id': r['id'], 'state': r['state'], 'near': r['near'], 'reach': r['reach'], 'zone': r['zone'], 'foule': col('foule', 'dps'), 'boss': col('boss', 'boss'), 'melee': col('boss_foule', 'boss'),
+                    'melee_tout': col('boss_foule', 'dps'), 'cible': col('cible', 'dps'), 'bosses': [x[k['boss']] for x in s['boss']], **{m: col('foule', m).m for m in ('hits', 'crit', 'volley', 'held', 'taken')}})
     return out
 
 
-def gain(r, a):
-    """Gain d'une fusion sur son arme d'origine : (global, foule, boss)."""
-    x, y = r['foule'] / max(a['foule'], 1e-9), r['boss'] / max(a['boss'], 1e-9)
-    return math.sqrt(x * y), x, y
-
-
-def levels(res):
+def top(rows):
+    """L'arme au dernier niveau, sans bonus."""
     out = {}
-    for w, l, ring, lone in res.get('levels', {}).get('data', []):
-        out.setdefault(w, []).append((l, ring, lone))
+    for r in rows:
+        if r['state'].isdigit() and (r['id'] not in out or int(r['state']) > int(out[r['id']]['state'])):
+            out[r['id']] = r
     return out
+
+
+def groups(ids):
+    """Armes de base et fusions : chacune se compare aux siennes."""
+    fusion = {w['id']: w['fusion'] for w in game.facts()['weapons']}
+    return [('fusions' if f else 'armes de base', [i for i in ids if fusion.get(i) == f]) for f in (False, True)]
 
 
 def hint(what, factor, goal):
-    """Changement qui ramenerait la mesure dans la norme : a regler, puis a mesurer avec `comparer`."""
+    """Changement qui ramenerait la mesure dans la norme : a regler sur le banc, puis a mesurer."""
     return f' ; piste : {what} x{factor:.2f} ({goal})'
 
 
-def weapon_findings(W, res):
-    f = []
-    for r in W.values():
-        lo, hi = r['rang'] - 2 * r['err'], r['rang'] + 2 * r['err']
-        group = 'fusions' if r['fusion'] else 'armes de base'
-        fig = {'sec': 'arms', 'id': r['id']}
-        what = f"foule {r['foule_g']:.0f} %, boss {r['boss_g']:.0f} % de la médiane des {group}"
-        if lo > 135 and r['id'] != 'master_sword':
-            f.append(('fort', 'Armes', f"{r['name']} au-dessus du lot", what + hint('dégâts', 125 / r['rang'], 'environ 125 %'), fig))
-        elif hi < 72 and r['id'] not in WANTED:
-            f.append(('faible', 'Armes', f"{r['name']} en dessous du lot", what + hint('dégâts', 80 / r['rang'], 'environ 80 %'), fig))
-        for k, other, where in (('boss_g', 'foule_g', 'au boss'), ('foule_g', 'boss_g', 'dans la foule')):
-            if r[k] > 220 and r['id'] != 'master_sword':
-                f.append(('fort', 'Armes', f"{r['name']} : très au-dessus {where}", f"{r[k]:.0f} % de la médiane des {group}, contre {r[other]:.0f} % {'dans la foule' if k == 'boss_g' else 'au boss'}" + (hint('réglage `boss` de l\'arme', 180 / r[k], 'environ 180 %') if k == 'boss_g' else hint('dégâts', 180 / r[k], 'environ 180 %')), fig))
-        for src in r['from']:
-            if src in W:
-                g, x, y = gain(r, W[src])
-                if g < 1.25:
-                    f.append(('faible', 'Fusions', f"{r['name']} n'apporte presque rien", f"x{g:.2f} par rapport à {W[src]['name']} (foule x{x:.2f}, boss x{y:.2f})"))
-        zero = [s for s in ('cible_30', 'anneau', 'milieu') if r['dps'].get(s, 1) <= 0]
-        if zero:
-            f.append(('bug', 'Armes', f"{r['name']} ne fait aucun dégât", ', '.join(zero)))
-    for w, rows in levels(res).items():
-        for (_, a0, b0), (l1, a1, b1) in zip(rows, rows[1:]):
-            ga, gb = a1 / a0 - 1 if a0 else 0, b1 / b0 - 1 if b0 else 0
-            if ga > 0.03 and gb < -0.1:
-                f.append(('info', 'Niveaux', f"{name('weapon', w)} : le niveau {l1} frappe moins fort une cible seule", f'foule {ga:+.0%}, cible seule {gb:+.0%}'))
-            if max(ga, gb) < 0.03:
-                worse = min(ga, gb) < -0.05
-                f.append(('bug' if worse else 'faible', 'Niveaux', f"{name('weapon', w)} : niveau {l1} " + ('affaiblit l\'arme' if worse else 'presque sans effet sur les dégâts'), f'foule {ga:+.0%}, cible seule {gb:+.0%}'))
+def weapon_findings(rows):
+    f, best = [], top(rows)
+    if len(best) < 30:
+        return f
+    for group, ids in groups(best):
+        mid = {k: median(best[i][k].m for i in ids) for k in ('foule', 'boss')}
+        for i in ids:
+            r, n = best[i], name('weapon', i)
+            foule, boss = (100 * r[k].m / mid[k] for k in ('foule', 'boss'))
+            rank, err = math.sqrt(foule * boss), math.hypot(r['foule'].rel, 0.05)
+            what = f'foule {foule:.0f} %, boss {boss:.0f} % de la médiane des {group}'
+            if rank * (1 - err) > 150 and i != 'master_sword':
+                f.append(('fort', 'Armes', f'{n} au-dessus du lot', what + hint('dégâts', 125 / rank, 'environ 125 %'), i, (foule, boss, 125 / rank)))
+            elif rank * (1 + err) < 62 and i not in WANTED:
+                f.append(('faible', 'Armes', f'{n} en dessous du lot', what + hint('dégâts', 80 / rank, 'environ 80 %'), i, (foule, boss, 80 / rank)))
+            for a, b, where, other in ((boss, foule, 'au boss', 'dans la foule'), (foule, boss, 'dans la foule', 'au boss')):
+                if a > 230 and rank <= 150 and i != 'master_sword':
+                    f.append(('fort', 'Armes', f'{n} : très au-dessus {where}', f'{a:.0f} % de la médiane des {group}, contre {b:.0f} % {other}', i))
+            for k, where in (('foule', 'dans la foule'), ('boss', 'à un boss'), ('cible', 'sur une cible')):
+                if r[k].m <= 0:
+                    f.append(('bug', 'Armes', f'{n} ne fait aucun dégât {where}', 'au dernier niveau, sans bonus', i))
+    by = collections.defaultdict(dict)
+    for r in rows:
+        by[r['id']][r['state']] = r
+    for i, s in by.items():
+        lv = sorted((k for k in s if k.isdigit()), key=int)
+        for a, b in zip(lv, lv[1:]):
+            g = {k: s[b][k].m / s[a][k].m - 1 if s[a][k].m else 0 for k in ('foule', 'boss', 'cible')}
+            txt = f"foule {g['foule']:+.0%}, boss {g['boss']:+.0%}, cible {g['cible']:+.0%}"
+            if max(g.values()) < 0.03:
+                worse = min(g.values()) < -0.05
+                f.append(('bug' if worse else 'faible', 'Niveaux', f"{name('weapon', i)} : niveau {b} " + ('affaiblit l\'arme' if worse else 'presque sans effet sur les dégâts'), txt, i))
+            elif g['cible'] < -0.1 and g['boss'] < -0.1:
+                f.append(('info', 'Niveaux', f"{name('weapon', i)} : le niveau {b} frappe moins fort une cible seule", txt, i))
+    for w in game.facts()['weapons']:
+        if w['id'] in best and w['source'] in best:
+            a, b = best[w['source']], best[w['id']]
+            x, y = b['foule'].m / max(a['foule'].m, 1e-9), b['boss'].m / max(a['boss'].m, 1e-9)
+            if math.sqrt(x * y) < 1.25:
+                f.append(('faible', 'Fusions', f"{w['name']} n'apporte presque rien", f"foule x{x:.2f}, boss x{y:.2f} par rapport à {name('weapon', w['source'])}", w['id']))
     return f
+
+
+# ---------------------------------------------------------------- effet des bonus, duos
+def bonus_name(b):
+    return next((s['name'] for s in game.facts()['stats'] if s['id'] == b), None) or name('passive', b)
+
+
+def link_findings(res):
+    if 'links' not in res:
+        return []
+    d = res['links']['data']
+    k = {m: i for i, m in enumerate(d['metrics'])}
+    f, idle = [], collections.defaultdict(list)
+    stats = {s['id'] for s in game.facts()['stats']}
+    for r in d['rows']:
+        base = r['values'][0]
+        for b, v in list(zip(d['boosts'], r['values']))[1:]:
+            g = [(x / y - 1) if y else 0.0 for x, y in zip(v, base)]
+            if g[k['foule']] < -0.05 and g[k['cible']] < -0.05:
+                f.append(('alerte', 'Bonus', f"{bonus_name(b)} affaiblit {name('weapon', r['id'])}", f"autour {g[k['foule']]:+.0%}, sur une cible {g[k['cible']]:+.0%}", r['id']))
+            if b in stats and max(map(abs, g)) < 0.01:
+                idle[b].append(r['id'])
+    n = len(d['rows'])
+    if n > 30:
+        for b, who in sorted(idle.items(), key=lambda x: -len(x[1])):
+            some = ', '.join(name('weapon', i) for i in who[:6]) + ('…' if len(who) > 6 else '')
+            f.append(('info', 'Bonus', f"{bonus_name(b)} : aucun effet sur {len(who)} arme{'s' if len(who) > 1 else ''} sur {n}", some, None))
+    return f
+
+
+def duos(res):
+    """Paires d'armes : degats ensemble, rapportes a la somme des deux seules : (arme, arme, foule, boss, degats, au boss)."""
+    if 'duos' not in res:
+        return []
+    d = res['duos']['data']
+    a = d['alone']
+    return [(d['ids'][i], d['ids'][j], c / max(a[i][0] + a[j][0], 1e-9), b / max(a[i][1] + a[j][1], 1e-9), c, b) for i, j, c, b in d['pairs']]
 
 
 # ---------------------------------------------------------------- objets passifs
 def ratio(a, b):
-    """Ecart en % entre deux series jouees avec les memes graines : rapport des sommes, erreur par retrait d'une graine."""
+    """Ecart en % entre deux series jouees avec les memes graines : rapport des sommes, erreur par retrait d'une graine. Une serie
+    plus longue (mesure plus precise) : ses graines en plus n'ont pas de vis-a-vis, elles ne comptent pas."""
     f = lambda x, y: (sum(x) / sum(y) - 1) * 100 if sum(y) else 0.0
-    r, n = M([f(a, b)]), len(a)
-    if n > 2:
-        drop = [f(a[:k] + a[k + 1:], b[:k] + b[k + 1:]) for k in range(n)]
+    n = min(len(a), len(b))
+    a, b = a[:n], b[:n]
+    r = M([f(a, b)])
+    if n > 1:
+        drop = [f(a[:k] + a[k + 1:n], b[:k] + b[k + 1:n]) for k in range(n)]
         mean = sum(drop) / n
         r.se = math.sqrt((n - 1) / n * sum((d - mean) ** 2 for d in drop))
     return r
@@ -171,7 +196,7 @@ def item_findings(I):
         best = max((-r[m].m if m == 'taken' else r[m].m) - 2 * r[m].se for m in ('kills', 'dps', 'taken', 'rupees', 'boss_dps'))
         if best < 2:
             idle.append(r['name'])
-    return [('info', 'Objets', 'Sans effet net au combat : ' + ', '.join(idle), 'leur intérêt est ailleurs : vie, vitesse, expérience')] if idle else []
+    return [('info', 'Objets', 'Sans effet net au combat : ' + ', '.join(idle), 'leur intérêt est ailleurs : vie, vitesse, expérience', None)] if idle else []
 
 
 # ---------------------------------------------------------------- parties
@@ -214,20 +239,20 @@ def stage_findings(rows):
     for who in (('moyen', 'en route'), ('moyen', 'complet'), ('expert', 'heros')):
         seq = [(r, r[who]) for r in rows if who in r]
         if who[1] == 'complet' and seq and max(x['falls'].m for _, x in seq) < 0.5:
-            f.append(('faible', 'Stages', 'Plus aucun danger en Normal une fois tout acheté', f"au pire {max(x['falls'].m for _, x in seq):.1f} chute par partie (joueur moyen, tout le jeu acheté)"))
+            f.append(('faible', 'Stages', 'Plus aucun danger en Normal une fois tout acheté', f"au pire {max(x['falls'].m for _, x in seq):.1f} chute par partie (joueur moyen, tout le jeu acheté)", None))
             continue
         for i, (r, x) in enumerate(seq):
             for q, y in seq[:max(0, i - 1)]:
                 gap = y['falls'].m - x['falls'].m
                 if gap > 2 * math.hypot(x['falls'].se, y['falls'].se) + 1.5:
-                    f.append(('info', 'Stages', f"{r['name']} plus facile que {q['name']}, qui vient avant", f"{x['falls'].m:.1f} chutes contre {y['falls'].m:.1f} ({PLAYER[who]})"))
+                    f.append(('info', 'Stages', f"{r['name']} plus facile que {q['name']}, qui vient avant", f"{x['falls'].m:.1f} chutes contre {y['falls'].m:.1f} ({PLAYER[who]})", None))
                     break
             for k, b in (('mid', 'boss'), ('final', 'last')):
                 v = x[k]
                 if v.v and v.m < 6:
-                    f.append(('faible', 'Boss', f"{name('enemy', x[b])} tombe en {v.m:.0f} s", f"{r['name']}, {PLAYER[who]}"))
+                    f.append(('faible', 'Boss', f"{name('enemy', x[b])} tombe en {v.m:.0f} s", f"{r['name']}, {PLAYER[who]}", None))
                 elif v.v and v.m - 2 * v.se > max(90 if who[1] == 'heros' else 60, 1.4 * median([y[k].m for _, y in seq if y[k].v])):
-                    f.append(('fort', 'Boss', f"{name('enemy', x[b])} tient {v.m:.0f} s", f"{r['name']}, {PLAYER[who]}" + hint('vie du boss', 60 / v.m, 'environ 60 s'), {'sec': 'games', 'id': r['map'], 'who': who, 'last': k == 'final'}))
+                    f.append(('fort', 'Boss', f"{name('enemy', x[b])} tient {v.m:.0f} s", f"{r['name']}, {PLAYER[who]}" + hint('vie du boss', 60 / v.m, 'environ 60 s'), None))
     return f
 
 
@@ -282,30 +307,74 @@ def loot_findings(rows):
         goal = 60 / st.mean(WANT) * (x['decor'].m + x['other'].m) / n
         what += hint('objets spéciaux du décor de ce stage', max(0, goal - x['other'].m) / x['decor'].m, f'un toutes les {st.mean(WANT):.0f} s')
         if every(max(n - se, 0.01)) < WANT[0] / NEAR:
-            f.append(('fort', 'Butin', f"{r['name']} : beaucoup d'objets", what, {'sec': 'loot', 'id': r['map']}))
+            f.append(('fort', 'Butin', f"{r['name']} : beaucoup d'objets", what, None))
         elif every(n + se) > WANT[1] * NEAR:
-            f.append(('faible', 'Butin', f"{r['name']} : peu d'objets", what, {'sec': 'loot', 'id': r['map']}))
+            f.append(('faible', 'Butin', f"{r['name']} : peu d'objets", what, None))
     return f
+
+
+# ---------------------------------------------------------------- vraies parties
+_real = [None, None]
 
 
 def real():
     """Bilans des vrais joueurs (notes/lab/replays/*.trace), s'ils sont la."""
-    return [json.loads(p.read_text(encoding='utf8')) for p in sorted((ROOT / 'notes/lab/replays').glob('*.trace'))]
+    files = sorted(REAL.glob('*.trace'))
+    if _real[0] != files:
+        _real[:] = files, [json.loads(p.read_text(encoding='utf8')) for p in files]
+    return _real[1]
 
 
-def who_or_where(T):
-    """Decor casse par les vrais joueurs : part de l'ecart entre parties qui vient du stage (le reste : le joueur), et mediane
-    par stage. Part ajustee : le hasard des petits groupes n'y compte pas."""
-    T = [t for t in T if t['broken'] > 0 and t['secs'] > 400]
-    by = {}
-    for t in T:
-        by.setdefault(t['map'], []).append(math.log(t['broken']))
-    by = {k: v for k, v in by.items() if len(v) > 2}
-    y = [x for v in by.values() for x in v]
-    if len(y) < 20 or len(by) < 3:
+def true_power(kind):
+    """Force de chaque arme chez les vrais joueurs (`foule` ou `boss`) : degats par seconde ou elle est portee, corriges de la partie
+    (joueur, stage, objets). Modele log(debit) = partie + arme, par moindres carres. Rend {arme: (force, parties)}."""
+    into = collections.defaultdict(list)
+    for w in game.facts()['weapons']:
+        if w['source']:
+            into[w['source']].append(w['id'])
+    G, H = collections.defaultdict(list), collections.defaultdict(list)
+    for g, t in enumerate(real()):
+        W = {w['id']: w for w in t['weapons']}
+
+        def end(i):
+            """Une arme s'arrete quand sa fusion la remplace."""
+            return next((end(f) - W[f]['secs'] for f in into[i] if f in W), t['secs'])
+
+        for i, w in W.items():
+            b = end(i)
+            a = max(0, b - w['secs'])
+            if kind == 'boss':
+                secs, dmg = sum(max(0, min(b, x['at'] + x['secs']) - max(a, x['at'])) for x in t['bosses']), w['boss']
+            else:
+                secs, dmg = w['secs'], w['damage'] - w['boss']
+            if secs >= 8:
+                y, p = math.log(max(dmg / secs, 0.5)), min(secs, 60)
+                G[g].append((i, y, p))
+                H[i].append((g, y, p))
+    a, b = collections.defaultdict(float), collections.defaultdict(float)
+    for _ in range(200):
+        for g, L in G.items():
+            a[g] = sum(p * (y - b[w]) for w, y, p in L) / sum(p for *_, p in L)
+        for w, L in H.items():
+            b[w] = sum(p * (y - a[g]) for g, y, p in L) / sum(p for *_, p in L)
+    return {w: (math.exp(b[w]), len(L)) for w, L in H.items()}
+
+
+def agreement(rows):
+    """Le banc classe-t-il les armes comme les parties de vrais joueurs ? Accord de rang (1 : le meme ordre, 0 : aucun rapport), par
+    situation et par groupe ; None sans assez de parties."""
+    if len(real()) < 20:
         return None
-    inside = sum((x - st.mean(v)) ** 2 for v in by.values() for x in v) / (len(y) - len(by))
-    return {'stage': max(0.0, 1 - inside / st.variance(y)), 'n': len(y), 'by': {k: math.exp(st.median(v)) for k, v in by.items()}}
+    best, out = top(rows), []
+    rank = lambda v: [sorted(v).index(x) for x in v]
+    for scene in ('foule', 'boss'):
+        T = true_power(scene)
+        for group, ids in groups(best):
+            ids = [i for i in ids if i in T and T[i][1] >= 6]
+            if len(ids) > 7:
+                x, y = [best[i][scene].m for i in ids], [T[i][0] for i in ids]
+                out.append({'scene': scene, 'group': group, 'n': len(ids), 'rank': round(st.correlation(rank(x), rank(y)), 2), 'dots': [[i, round(a, 1), round(b, 1)] for i, a, b in zip(ids, x, y)]})
+    return {'games': len(real()), 'rows': out} if out else None
 
 
 # ---------------------------------------------------------------- anomalies
@@ -314,8 +383,8 @@ def bug_findings(res):
     if 'bugs' not in res:
         return f
     d = res['bugs']['data']
-    f += [('bug', 'Plantage', m, tag) for tag, m in d['crashes']]
-    f += [('bug', 'Replays', 'Partie qui ne se rejoue pas à l\'identique', x) for x in d['replays']]
+    f += [('bug', 'Plantage', m, tag, None) for tag, m in d['crashes']]
+    f += [('bug', 'Replays', 'Partie qui ne se rejoue pas à l\'identique', x, None) for x in d['replays']]
     seen, lost = {}, {}
     for tag, odd in d['odd']:
         for o in odd:
@@ -326,10 +395,10 @@ def bug_findings(res):
             key = detail.split(' niveau')[0] if kind == 'arme muette' else '' if kind == 'intouchable' else re.sub(r'\d+(\.\d+)?', '#', detail)
             seen.setdefault((kind, key), []).append((detail, tag))
     for (kind, _), L in sorted(seen.items(), key=lambda x: -len(x[1])):
-        f.append(('alerte', 'Anomalie', f'{kind} : {L[0][0]}', f"{len(L)} fois ; par exemple {L[0][1]}"))
+        f.append(('alerte', 'Anomalie', f'{kind} : {L[0][0]}', f"{len(L)} fois ; par exemple {L[0][1]}", None))
     if lost:
         n = sum(map(len, lost.values()))
-        f.append(('info', 'Boss', 'Un joueur qui ne fait que fuir sème les boss (plus de 900 px)', f"{n} fois en {d['games']} parties : {', '.join(name('enemy', k) for k in lost)}"))
+        f.append(('info', 'Boss', 'Un joueur qui ne fait que fuir sème les boss (plus de 900 px)', f"{n} fois en {d['games']} parties : {', '.join(name('enemy', k) for k in lost)}", None))
     live = {}
     for c in d['cheese']:
         live.setdefault(c['pilot'], {})[c['map']] = c
@@ -339,7 +408,7 @@ def bug_findings(res):
             continue
         for m, c in maps.items():
             if c['won'] or c['secs'] > 1.15 * novice[m]['secs']:
-                f.append(('alerte', 'Faille', f"« {p.replace('_', ' ')} » survit {c['secs']:.0f} s sur {name('map', m)}", f"un débutant : {novice[m]['secs']:.0f} s ; victoires : {c['won']} sur {c['runs']}"))
+                f.append(('alerte', 'Faille', f"« {p.replace('_', ' ')} » survit {c['secs']:.0f} s sur {name('map', m)}", f"un débutant : {novice[m]['secs']:.0f} s ; victoires : {c['won']} sur {c['runs']}", None))
     return f + data_findings(d['data'])
 
 
@@ -352,38 +421,58 @@ def data_findings(L):
             b, a, what, v, u = m.groups()
             drops.setdefault(what.replace('degats', 'dégâts'), []).append(f"{name('map', b)} {v} ({name('map', a)}, juste avant : {u})")
         else:
-            f.append(('info', 'Données', x[0].upper() + x[1:], ''))
-    return f + [('info', 'Données', f"{k[0].upper() + k[1:]} plus basse qu'au stage d'avant" if 'vie' in k else f"{k[0].upper() + k[1:]} plus bas qu'au stage d'avant", ' ; '.join(v)) for k, v in drops.items()]
+            f.append(('info', 'Données', x[0].upper() + x[1:], '', None))
+    return f + [('info', 'Données', f"{k[0].upper() + k[1:]} plus basse qu'au stage d'avant" if 'vie' in k else f"{k[0].upper() + k[1:]} plus bas qu'au stage d'avant", ' ; '.join(v), None) for k, v in drops.items()]
 
 
 def findings(res):
-    """Verdicts : (sorte, domaine, titre, detail, ce que montre la fiche du resume ou None)."""
-    f = weapon_findings(weapons(res), res) + item_findings(items(res)) + stage_findings(stage_rows(res)) + loot_findings(loot(res)) + bug_findings(res)
-    return sorted(((*x, None)[:5] for x in f), key=lambda x: ORDER[x[0]])
+    """Verdicts : (sorte, domaine, titre, detail, arme concernee ou None), et pour une arme loin de la mediane (foule %, boss %, piste)."""
+    f = weapon_findings(power(res)) + link_findings(res) + item_findings(items(res)) + stage_findings(stage_rows(res)) + loot_findings(loot(res)) + bug_findings(res)
+    fr = lambda s: re.sub(r'\bx(?=\d)', '×', re.sub(r'(?<=\d)\.(?=\d)', ',', s))
+    return sorted(((k, area, fr(title), fr(detail), *rest) for k, area, title, detail, *rest in f), key=lambda x: ORDER[x[0]])
 
 
 # ---------------------------------------------------------------- comparaison
+STATE = {'cap': 'bonus au maximum', 'libre': 'sans maximum'}
+
+
 def compare(new, old):
-    """Ce qui a change au-dela du hasard : (domaine, nom, mesure, avant, apres, ecart %)."""
+    """Ce qui a change au-dela du hasard : (domaine, nom, mesure, avant, apres, ecart %). Memes graines des deux cotes : les parties se
+    comparent deux a deux."""
     out = []
 
     def add(area, who, what, a, b):
-        if a.m:
-            d = (b.m / a.m - 1) * 100
-            if abs(b.m - a.m) > 2.5 * math.hypot(a.se, b.se) and abs(d) >= 5:
-                out.append((area, who, what, a.m, b.m, d))
+        a, b = list(a), list(b)
+        if not a or not b:
+            return
+        n = min(len(a), len(b))
+        r = ratio(b, a)
+        x, y = st.mean(a[:n]), st.mean(b[:n])
+        # deux ou trois parties disent mal leur propre hasard, une seule n'en dit rien : il faut un ecart plus net
+        if x and abs(r.m) >= (5 if n > 1 else 10) and abs(r.m) > (2.5 if n > 3 else 5) * r.se:
+            out.append((area, who, what, x, y, r.m))
 
-    def cells(r, sec):
-        d = r.get(sec, {}).get('data')
-        return {(c['id'], c.get('scene', '')): {m: M(x[i] for x in c['runs']) for i, m in enumerate(d['metrics'])} for c in d['cells']} if d else {}
+    def rows(res):
+        d = res.get('power', {}).get('data')
+        return ({(r['id'], r['state']): r['scenes'] for r in d['rows']}, d['metrics']) if d else ({}, [])
 
-    label = {'dps': 'dégâts/s', 'boss_dps': 'dégâts/s au boss', 'kills': 'vaincus/min', 'taken': 'dégâts subis', 'rupees': 'rubis/min'}
-    for sec, kind, area in (('arms', 'weapon', 'Armes'), ('items', 'passive', 'Objets')):
-        a, b = cells(old, sec), cells(new, sec)
-        for k in b:
-            for m in label:
-                if k in a and m in b[k]:
-                    add(area, name(kind, k[0]), f'{label[m]} ({k[1]})' if k[1] else label[m], a[k][m], b[k][m])
+    (a, ma), (b, mb) = rows(old), rows(new)
+    for k in b:
+        if k not in a:
+            continue
+        for scene, m, label in (('foule', 'dps', 'dans la foule'), ('boss', 'boss', 'au boss, seul à seul'), ('boss_foule', 'boss', 'au boss, dans la foule'), ('cible', 'dps', 'sur une cible')):
+            add('Armes', f"{name('weapon', k[0])} · {STATE.get(k[1], 'niveau ' + k[1])}", 'dégâts/s ' + label, (x[ma.index(m)] for x in a[k][scene]), (x[mb.index(m)] for x in b[k][scene]))
+
+    def cells(res):
+        d = res.get('items', {}).get('data')
+        return {c['id']: {m: [x[i] for x in c['runs']] for i, m in enumerate(d['metrics'])} for c in d['cells']} if d else {}
+
+    a, b = cells(old), cells(new)
+    label = {'dps': 'dégâts/s autour', 'boss_dps': 'dégâts/s sur une cible', 'kills': 'vaincus/min', 'taken': 'dégâts subis', 'rupees': 'rubis/min'}
+    for k in b:
+        for m in label:
+            if k in a and m in a[k]:
+                add('Objets', name('passive', k), label[m], a[k][m], b[k][m])
     fields = {'niveau à 9 min': lambda t: at_minute(t, 9), 'chutes': lambda t: t['falls'], 'vaincus/min': lambda t: t['kills'], 'objets spéciaux/min': lambda t: special(t) / t['secs'] * 60,
               'décor cassé/min': lambda t: t['broken'], 'rubis/min': lambda t: t['gained'] / t['secs'] * 60, 'coups reçus/min': lambda t: t['hurts']}
     for sec, area in (('games', 'Stages'), ('loot', 'Butin')):
@@ -391,5 +480,15 @@ def compare(new, old):
         for k in b:
             if k in a:
                 for n, fn in fields.items():
-                    add(area, f"{name('map', k[0])} · {k[1]} · " + (f'Chance {k[2]:+.0%}' if sec == 'loot' else f'profil {k[2]}'), n, M(map(fn, a[k])), M(map(fn, b[k])))
+                    add(area, f"{name('map', k[0])} · {k[1]} · " + (f'Chance {k[2]:+.0%}' if sec == 'loot' else f'profil {k[2]}'), n, map(fn, a[k]), map(fn, b[k]))
     return sorted(out, key=lambda x: (x[0], -abs(x[5])))
+
+
+if __name__ == '__main__':
+    # verification : une mesure plus courte des memes parties ne montre aucun ecart ; un vrai ecart se voit
+    one = [100.0, 130.0, 80.0, 110.0, 95.0, 120.0]
+    assert ratio(one[:3], one).m == 0 and abs(ratio([x * 1.2 for x in one], one).m - 20) < 1e-9
+    res = lambda k, n: {'power': {'data': {'metrics': ['dps', 'boss'], 'rows': [{'id': 'bow', 'state': '1', 'scenes': {s: [[x * k, x * k] for x in one[:n]] for s in ('foule', 'boss', 'boss_foule', 'cible')}}]}}}
+    assert compare(res(1, 3), res(1, 6)) == []
+    assert [round(x[5]) for x in compare(res(1.2, 3), res(1, 6))] == [20] * 4
+    print('ok')

@@ -1,16 +1,12 @@
-"""La page interactive du labo (`lab.py page`) : choisir des tests, les lancer, suivre l'avancement, explorer les mesures et
-essayer un reglage sur une copie des donnees. Reseau local seulement : une adresse qui n'est pas privee est refusee. La page
-ne sait rien lancer d'autre que les bancs du labo."""
+"""La page du labo (`lab.py page`) : le banc d'essai (le vrai jeu dans la page), les mesures, et de quoi en lancer. Reseau local
+seulement : une adresse qui n'est pas privee est refusee. La page ne sait rien lancer d'autre que les bancs du labo."""
 import io
 import ipaddress
 import json
-import re
 import secrets
-import shutil
 import socket
-import statistics as st
+import subprocess
 import sys
-import tempfile
 import threading
 import time
 from argparse import Namespace
@@ -20,181 +16,56 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import analyse as an
+import game
+import results as rs
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'notes/lab'
-FILM = OUT / 'film'
-TRIES = OUT / 'essais/page.json'
+HERE = Path(__file__).parent
+KEPT = rs.OUT / 'essais/panoplies.json'
 sys.path.insert(0, str(ROOT / 'research/tools'))
 import lab  # noqa: E402
 
-LABEL = {'armes': 'Armes', 'niveaux': 'Niveaux des armes', 'objets': 'Objets', 'stages': 'Stages et boss', 'butin': 'Butin', 'anomalies': 'Bugs et abus', 'personnages': 'Personnages et lots'}
-# precision : (nom, graines au moins et au plus, parties de la chasse aux bugs)
-PRECISION = [('Rapide', '2,3', 36), ('Normale', '3,8', 144), ('Fine', '8,16', 144)]
-# secondes par section en precision normale, tant qu'aucune mesure ne les donne
-GUESS = {'armes': 180, 'niveaux': 22, 'objets': 380, 'stages': 1460, 'butin': 150, 'anomalies': 180, 'personnages': 900}
-# reglages qu'on peut essayer sur une arme : bornes du multiplicateur
-KNOBS = {'degats': (0.25, 4), 'boss': (0.25, 4), 'zone': (0.5, 2), 'recharge': (0.5, 2)}
+# fichiers servis tels quels
+FILES = {'page.css': 'text/css', 'page.js': 'text/javascript', 'bench.js': 'text/javascript', 'live.html': 'text/html', 'measure.js': 'text/javascript'}
+LIVE = {'game.js': 'text/javascript', 'game_bg.wasm': 'application/wasm', 'game.pak': 'application/octet-stream', 'data.pak': 'application/octet-stream'}
 
 
-# ---------------------------------------------------------------- donnees du jeu
-def blocks(rel):
-    return re.findall(r'^    "(\w+)": \((.*?)^    \),', (ROOT / rel).read_text(encoding='utf8'), re.S | re.M)
+# ---------------------------------------------------------------- le jeu de la page
+class Bench:
+    """Le banc d'essai du navigateur (`make_web.py --lab`, dans dist/web-lab) : refait tout seul quand le jeu ou ses donnees ont
+    change. En attendant, l'ancien reste servi."""
+
+    def __init__(self):
+        self.lock, self.work, self.error, self.failed, self.since = threading.Lock(), None, '', 0, 0
+
+    def newest(self):
+        code = [p for d in ('engine', 'assetkit', 'sim', 'game') for p in (ROOT / 'crates' / d).rglob('*') if p.suffix in ('.rs', '.toml', '.wgsl')]
+        gen = list((ROOT / 'assets/gen').iterdir()) + list((ROOT / 'assets/audio/sfx').iterdir())
+        return max(game.source_time(), *(p.stat().st_mtime for p in [*code, *gen, ROOT / 'Cargo.lock']))
+
+    def built(self):
+        f = [lab.WEB / n for n in LIVE]
+        return min(p.stat().st_mtime for p in f) if all(p.exists() for p in f) else 0
+
+    def check(self):
+        """Lance la preparation si le jeu a change depuis (une seule a la fois ; un echec attend le prochain changement)."""
+        with self.lock:
+            now = self.newest()
+            if not (self.work and self.work.is_alive()) and now > max(self.built(), self.failed):
+                self.since = time.time()
+                self.work = threading.Thread(target=self.make, args=(now,), daemon=True)
+                self.work.start()
+
+    def make(self, now):
+        r = subprocess.run([sys.executable, ROOT / 'research/tools/make_web.py', '--lab'], cwd=ROOT, capture_output=True, text=True, encoding='utf8', errors='replace')
+        self.error, self.failed = (r.stdout + r.stderr)[-3000:] if r.returncode else '', now if r.returncode else 0
+
+    def public(self):
+        busy = bool(self.work and self.work.is_alive())
+        return {'v': f'{int(self.built()):x}' if self.built() else '', 'busy': busy, 'secs': time.time() - self.since if busy else 0, 'error': self.error}
 
 
-def arsenal():
-    out, parent = [], {}
-    for i, b in blocks('data/weapons.ron'):
-        for f in re.findall(r'into: "(\w+)"', b):
-            parent.setdefault(f, i)
-        out.append({'id': i, 'name': an.name('weapon', i), 'desc': an.N.get(f'weapon.{i}.desc', ''), 'icon': re.search(r'icon: "(\w+)"', b)[1], 'fusion': 'evolved: true' in b})
-    return [dict(w, source=parent.get(w['id'])) for w in out]
-
-
-def tuned(text, weapon, knobs):
-    """weapons.ron avec une arme changee : chaque reglage multiplie la valeur de base (et les degats gagnes par niveau)."""
-    m = re.search(rf'^    "{weapon}": \(.*?^    \),', text, re.S | re.M)
-    b = m[0]
-    times = lambda pat, k, s: re.sub(pat, lambda x: f'{x[1]}{float(x[2]) * k:.4g}', s)
-    if knobs.get('degats', 1) != 1:
-        b = times(r'(\bdamage: )([\d.]+)', knobs['degats'], times(r'(\bDamage\()([\d.]+)', knobs['degats'], b))
-    if knobs.get('zone', 1) != 1:
-        b = times(r'(\barea: )([\d.]+)', knobs['zone'], b)
-    if knobs.get('recharge', 1) != 1:
-        b = times(r'(\bcooldown: )([\d.]+)', knobs['recharge'], b)
-    if knobs.get('boss', 1) != 1:
-        b = times(r'(\bboss: )([\d.]+)', knobs['boss'], b) if re.search(r'\bboss: [\d.]', b) else re.sub(r'(kind: \w+,)', rf'\1 boss: {knobs["boss"]:.4g},', b, count=1)
-    # les nombres entiers restent des nombres a virgule pour RON
-    b = re.sub(r'(\b(?:damage|area|cooldown|boss): |\bDamage\()(\d+)(?![\d.])', r'\1\2.0', b)
-    return text[:m.start()] + b + text[m.end():]
-
-
-# ---------------------------------------------------------------- resultats
-_cache = {}
-
-
-def load(p):
-    t = p.stat().st_mtime
-    if _cache.get(p, (0,))[0] != t:
-        _cache[p] = (t, json.loads(p.read_text(encoding='utf8')))
-    return _cache[p][1]
-
-
-def runs():
-    """Mesures rangees, de la plus recente a la plus ancienne ; pas les essais ni les comparaisons (autres donnees)."""
-    return sorted((p for p in OUT.glob('20*.json') if not re.search(r'_(essai|avant|apres)$', p.stem)), key=lambda p: -p.stat().st_mtime)
-
-
-def armory(res):
-    """Nombre d'armes vraiment mesurees (une mesure d'une seule arme ne donne pas de moyenne)."""
-    return len({c['id'] for c in res['arms']['data']['cells']}) if 'arms' in res else 0
-
-
-def sections(res):
-    back = {v: k for k, v in lab.SECTIONS.items()}
-    return [back[k] for k in res if k in back]
-
-
-def history():
-    out = []
-    for p in runs():
-        res = load(p)
-        m = res['meta']
-        only = [an.name('weapon', w) for w in m.get('seul', '').split(',') if w and f'weapon.{w}.name' in an.N]
-        out.append({'id': p.stem, 'date': p.stat().st_mtime, 'sections': sections(res), 'graines': m['graines'], 'seul': only or (['lots de statistiques' if m['seul'].startswith('custom') else 'quelques personnages'] if m.get('seul') else []), 'secs': sum(v['secs'] for k, v in res.items() if k != 'meta'),
-                    'arms': armory(res)})
-    return out
-
-
-def estimate():
-    """Secondes par section et par precision, d'apres les dernieres mesures completes."""
-    out = {}
-    for s, key in lab.SECTIONS.items():
-        if s not in LABEL:
-            continue
-        for k, (_, seeds, _) in enumerate(PRECISION):
-            known = next((r[key]['secs'] for r in map(load, runs()) if key in r and r['meta']['graines'] == seeds and not r['meta'].get('seul')), None)
-            out[f'{s}{k}'] = known or GUESS[s] * (0.3, 1, 2.2)[k]
-    return out
-
-
-def pct(rows, ref):
-    """Part de l'arme moyenne de son groupe (mediane), d'apres la derniere mesure de toutes les armes."""
-    med = {(f, k): st.median([r[k] for r in ref if r['fusion'] == f and r[k] > 0] or [1]) for f in (False, True) for k in ('foule', 'boss')}
-    return [{'id': r['id'], 'fusion': r['fusion'], **{k: round(100 * r[k] / med[r['fusion'], k], 1) for k in ('foule', 'boss')}, **{k + '_e': round(100 * r[k] / med[r['fusion'], k] * r[k + '_e'], 1) for k in ('foule', 'boss')},
-             'taken': round(r['taken'], 1), 'reach': round(r['reach']), 'when': r['when']} for r in rows]
-
-
-_views = {}
-
-
-def view(only=None):
-    """Tout ce que la page montre : une mesure precise, ou la plus recente de chaque chose. Refait quand un fichier change."""
-    now = (tuple((p.name, p.stat().st_mtime) for p in runs()), (ROOT / 'data/weapons.ron').stat().st_mtime)
-    if _views.get(only, (None,))[0] != now:
-        _views[only] = (now, gather(only))
-    return _views[only][1]
-
-
-def gather(only):
-    files = [p for p in runs() if only in (None, p.stem)]
-    res = [(p.stat().st_mtime, load(p)) for p in files]
-    W = {}
-    for t, r in res:
-        for i, w in an.weapons(r).items():
-            W.setdefault(i, dict(w, when=t))
-    every = runs()
-    full = next((an.weapons(load(p)) for p in ([*files, *every]) if armory(load(p)) > 30), W)
-    first = lambda key: next(((t, r) for t, r in res if key in r), (None, None))
-    out = {'weapons': pct(W.values(), list(full.values())) if W else [], 'dates': {}, 'findings': [], 'stages': [], 'loot': [], 'items': [], 'chars': []}
-    out['stale'] = bool(W) and (ROOT / 'data/weapons.ron').stat().st_mtime > max(w['when'] for w in W.values())
-    enemy = {i: (re.search(r'sprite: "(\w+)"', b) or [0, i])[1] for i, b in blocks('data/enemies.ron')}
-    t, r = first('games')
-    if r:
-        out['dates']['stages'] = t
-        for s in an.stage_rows(r):
-            who = [k for k in (('moyen', 'en route'), ('moyen', 'complet'), ('expert', 'heros')) if k in s]
-            foe = lambda k: next(({'name': an.name('enemy', s[w][k]), 'icon': enemy.get(s[w][k], 'link')} for w in who if s[w][k]), None)
-            out['stages'].append({'id': s['map'], 'name': s['name'], 'boss': foe('boss'), 'last': foe('last'), 'who': {k[1]: {'falls': round(s[k]['falls'].m, 1), 'mid': round(s[k]['mid'].m), 'final': round(s[k]['final'].m), 'level': round(s[k]['level'].m, 1)} for k in who}})
-    t, r = first('loot')
-    if r:
-        out['dates']['butin'] = t
-        out['want'] = an.WANT
-        out['loot'] = [{'id': x['map'], 'name': x['name'], 'secs': round(an.every(x['expert', 0.0]['found'].m))} for x in an.loot(r) if ('expert', 0.0) in x]
-    t, r = first('items')
-    if r:
-        out['dates']['objets'] = t
-        icon = {i: re.search(r'icon: "(\w+)"', b)[1] for i, b in blocks('data/passives.ron')}
-        # les lignes sans dessin sont des bonus seuls (+20 % de degats...), pour situer les objets
-        good = lambda n: n[0].upper() + n[1:].replace('egats', 'égâts').replace('uree', 'urée')
-        out['items'] = [{'id': x['id'], 'name': good(x['name']), 'icon': icon.get(x['id']), **{k: round(x[k].m, 1) for k in ('kills', 'dps', 'boss_dps', 'taken', 'rupees')}} for x in an.items(r)]
-    seen = {}
-    for t, r in res:
-        for c in r.get('chars', {}).get('data', {}).get('cells', []):
-            if c['id'] not in seen and len(c['runs']) > 3:
-                k = [round(st.mean(v), 1) for v in zip(*c['runs'])]
-                seen[c['id']] = {'id': c['id'], 'set': c['id'].startswith('custom'), 'name': an.N.get(f"char.{c['id']}.name") or an.N.get(c['id']) or ('Sans lot' if c['id'] == 'custom.' else c['id']), 'weapon': an.name('weapon', c['weapon']), 'kills': k[0], 'taken': k[1], 'falls': k[2], 'level': k[3]}
-                out['dates'].setdefault('personnages', t)
-    out['chars'] = list(seen.values())
-    look = {f.stem: re.search(r'^    sprite: "(\w+)"', f.read_text(encoding='utf8'), re.M)[1] for f in (ROOT / 'data/characters').glob('*.ron')}
-    sets = {i: f'{x}/{y}' for i, x, y in re.findall(r'\(id: "(\w+)",\s+stats: \[.*?icon: Some\(\("(\w+)", "(\w+)"\)\)', (ROOT / 'data/meta.ron').read_text(encoding='utf8'))}
-    for c in out['chars']:
-        i = c['id'].removeprefix('custom.')
-        # sans dessin choisi, un lot prend celui de l'ennemi du meme nom
-        c['icon'] = (sets.get(i) or enemy.get(i) if c['set'] else look.get(i, i)) or 'link'
-    t, r = next(((t, r) for t, r in res if 'games' in r or 'bugs' in r or armory(r) > 30), (None, None))
-    if r:
-        out['dates']['verdicts'] = t
-        out['findings'] = [{'kind': k, 'area': a, 'title': n, 'detail': d, 'id': (f or {}).get('id') if (f or {}).get('sec') == 'arms' else None} for k, a, n, d, f in an.findings(r)]
-        out['checked'] = 'bugs' in r
-    return out
-
-
-def versus(new, old):
-    """Ce qui a change au-dela du hasard entre deux mesures rangees."""
-    book = {p.stem: p for p in runs()}
-    rows = an.compare(load(book[new]), load(book[old]))
-    return [{'area': a, 'who': w, 'what': m, 'old': round(x, 1), 'new': round(y, 1), 'gap': round(d)} for a, w, m, x, y, d in rows]
+BENCH = Bench()
 
 
 # ---------------------------------------------------------------- travail en cours
@@ -246,79 +117,62 @@ class Lab:
 LAB = Lab()
 
 
-def share(weapons):
-    """Part des mesures d'armes a refaire quand on n'en choisit que quelques-unes (le filtre est un morceau de nom)."""
-    ids = [w['id'] for w in arsenal()]
-    return sum(any(w in i for w in weapons) for i in ids) / len(ids) if weapons else 1
-
-
-def options(k, weapons=()):
-    _, seeds, games = PRECISION[k]
-    return Namespace(graines=seeds, seul=','.join(weapons), precision=0.05, parties=games)
+def share(weapons, part):
+    """Part des mesures a refaire quand on ne choisit que quelques armes (le filtre est un morceau de nom)."""
+    if not weapons:
+        return 1
+    ids = [w['id'] for w in game.facts()['weapons']]
+    k = sum(any(w in i for w in weapons) for i in ids) / len(ids)
+    return k * k if part == 'duos' else k
 
 
 def start(q):
-    want = [s for s in LABEL if s in q.get('sections', [])]
+    want = [s for s in rs.LABEL if s in q.get('sections', [])]
     k = int(q.get('precision', 1))
-    ids = {w['id'] for w in arsenal()}
+    ids = {w['id'] for w in game.facts()['weapons']}
     weapons = [w for w in q.get('weapons', []) if w in ids]
-    if not want or not 0 <= k < len(PRECISION):
+    if not want or not 0 <= k < len(rs.PRECISION):
         raise ValueError('Choisis au moins un test.')
-    if weapons and not set(want) <= {'armes', 'niveaux'}:
-        raise ValueError('Le choix des armes ne marche qu\'avec « Armes » et « Niveaux ».')
-    est = estimate()
-    opt = options(k, weapons)
+    if weapons and not set(want) <= set(rs.ARMS):
+        raise ValueError('Le choix des armes ne marche qu\'avec les tests d\'armes.')
+    est = rs.estimate()
+    _, seeds, count = rs.PRECISION[k]
+    opt = Namespace(graines=seeds, seul=','.join(weapons), precision=0.05, parties=count)
+    full = len(want) >= len(rs.ALL)
 
     def work(job):
-        exe = lab.build()
+        exe = lab.build(job)
         job.next()
         job.check()
         res = lab.stamp(lab.run(exe, want, opt, follow=job), opt)
-        base = f'{datetime.now():%Y-%m-%d_%Hh%M}_{"complet" if len(want) >= 6 and k else "rapide" if len(want) >= 6 else "-".join(want)}'
-        name = next(n for n in (base, *(f'{base}-{i}' for i in range(2, 99))) if not (OUT / f'{n}.json').exists())
+        base = f'{datetime.now():%Y-%m-%d_%Hh%M}_{("complet" if k else "rapide") if full else "-".join(want)}'
+        name = next(n for n in (base, *(f'{base}-{i}' for i in range(2, 99))) if not (rs.OUT / f'{n}.json').exists())
         lab.save(res, name)
         return {'run': name, 'weapons': weapons}
 
-    title = ', '.join(LABEL[s] for s in want) if len(want) < 6 else 'Tous les tests'
+    title = 'Tous les tests' if full else ', '.join(rs.LABEL[s] for s in want)
     if weapons:
         title += ' : ' + ', '.join(an.name('weapon', w) for w in weapons[:3]) + (f' et {len(weapons) - 3} de plus' if len(weapons) > 3 else '')
-    return LAB.begin(title, [('Préparation du jeu', 4)] + [(LABEL[s], max(4, est[f'{s}{k}'] * share(weapons))) for s in want], work)
+    # quelques minutes si le code a change depuis la derniere fois
+    return LAB.begin(title, [('Préparation du jeu', 4 if lab.built() > BENCH.newest() else 150)] + [(rs.LABEL[s], max(4, est[f'{s}{k}'] * share(weapons, s))) for s in want], work)
 
 
-def attempt(q):
-    """Une arme, mesuree telle quelle puis avec les reglages, sur les memes parties ; le jeu ne change pas."""
-    w = next((x for x in arsenal() if x['id'] == q.get('weapon')), None)
-    knobs = {k: min(max(float(q[k]), lo), hi) for k, (lo, hi) in KNOBS.items() if abs(float(q.get(k, 1)) - 1) > 0.004}
-    if not w or not knobs:
-        raise ValueError('Bouge au moins un réglage.')
-    opt = options(1, [w['id']])
-    each = max(5, estimate()['armes1'] * share([w['id']]))
-
-    def work(job):
-        exe = lab.build()
-        job.next()
-        got = []
-        for new in (False, True):
-            job.check()
-            with tempfile.TemporaryDirectory() as tmp:
-                if new:
-                    shutil.copytree(ROOT / 'data', Path(tmp) / 'data')
-                    p = Path(tmp) / 'data/weapons.ron'
-                    p.write_text(tuned(p.read_text(encoding='utf8'), w['id'], knobs), encoding='utf8')
-                r = an.weapons(lab.run(exe, ['armes'], opt, tmp if new else None, job))[w['id']]
-            got.append(dict(r, when=0))
-        ref = next(an.weapons(load(p)) for p in runs() if armory(load(p)) > 30)
-        a, b = pct(got, list(ref.values()))
-        row = {'weapon': w['id'], 'knobs': knobs, 'before': a, 'after': b, 'date': time.time()}
-        TRIES.parent.mkdir(parents=True, exist_ok=True)
-        TRIES.write_text(json.dumps([row, *tries()][:200], ensure_ascii=False), encoding='utf8')
-        return {'attempt': row}
-
-    return LAB.begin(f"Essai : {w['name']}", [('Préparation du jeu', 4), ('Réglage actuel', each), ('Nouveau réglage', each)], work)
+# ---------------------------------------------------------------- panoplies gardees
+def kept():
+    return json.loads(KEPT.read_text(encoding='utf8')) if KEPT.exists() else []
 
 
-def tries():
-    return json.loads(TRIES.read_text(encoding='utf8')) if TRIES.exists() else []
+def keep(q):
+    """Garde une panoplie du banc sous un nom (`drop` : en retire une)."""
+    with LAB.lock:
+        L = [k for k in kept() if k['id'] != q.get('drop')]
+        if 'set' in q:
+            if not isinstance(q['set'], dict) or not str(q.get('name', '')).strip():
+                raise ValueError('Il manque un nom.')
+            L = [{'id': secrets.token_hex(4), 'name': str(q['name']).strip()[:80], 'set': q['set'], 'date': time.time()}, *L][:200]
+        KEPT.parent.mkdir(parents=True, exist_ok=True)
+        KEPT.write_text(json.dumps(L, ensure_ascii=False), encoding='utf8')
+    return L
 
 
 # ---------------------------------------------------------------- images
@@ -372,11 +226,12 @@ class Page(BaseHTTPRequestHandler):
     def send(self, body, kind='application/json', code=200, keep=0):
         body = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)).encode('utf8')
         self.send_response(code)
-        self.send_header('Content-Type', kind + ('; charset=utf-8' if kind[:4] in ('text', 'appl') else ''))
+        self.send_header('Content-Type', kind + ('; charset=utf-8' if kind.startswith('text') or kind == 'application/json' else ''))
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', f'private, max-age={keep}' if keep else 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('X-Frame-Options', 'DENY')
+        # la page montre le jeu dans un cadre ; aucun autre site ne peut l'encadrer
+        self.send_header('X-Frame-Options', 'SAMEORIGIN')
         self.end_headers()
         self.wfile.write(body)
 
@@ -396,27 +251,33 @@ class Page(BaseHTTPRequestHandler):
             return
         part = u.path.strip('/').split('/')
         if u.path == '/':
-            return self.send((Path(__file__).parent / 'page.html').read_bytes(), 'text/html')
+            return self.send((HERE / 'page.html').read_bytes(), 'text/html')
+        if len(part) == 1 and part[0] in FILES:
+            return self.send((HERE / part[0]).read_bytes(), FILES[part[0]])
+        if part[0] == 'bench' and len(part) == 2 and part[1] in LIVE and (lab.WEB / part[1]).exists():
+            # l'adresse change a chaque version (`?v=`)
+            return self.send((lab.WEB / part[1]).read_bytes(), LIVE[part[1]], keep=30 * 86400 if q.get('v') else 0)
         if u.path == '/api/setup':
-            book = FILM / 'zones.json'
-            return self.send({'weapons': arsenal(), 'sections': LABEL, 'precision': [p[0] for p in PRECISION], 'estimate': estimate(), 'touched': json.loads(book.read_text(encoding='utf8')) if book.exists() else {}, 'history': history(), 'tries': tries()})
+            BENCH.check()
+            return self.send({**game.facts(), 'sections': rs.LABEL, 'all': rs.ALL, 'arms': rs.ARMS, 'precision': [p[0] for p in rs.PRECISION], 'estimate': rs.estimate(), 'history': rs.history(), 'kept': kept(), 'bench': BENCH.public()})
         if u.path == '/api/view':
-            return self.send(view(q.get('run')))
+            return self.send(rs.view(q.get('run')))
         if u.path == '/api/state':
-            return self.send(LAB.job.public() if LAB.job else {'state': 'libre'})
+            return self.send({**(LAB.job.public() if LAB.job else {'state': 'libre'}), 'bench': BENCH.public()})
         if u.path == '/api/compare':
             try:
-                return self.send(versus(q['new'], q['old']))
+                return self.send(rs.versus(q['new'], q['old']))
             except KeyError:
                 return self.send({'error': 'Mesure introuvable.'}, code=404)
+        if u.path == '/export':
+            with self.pics.lock:
+                return self.send(rs.export(self.pics, rs.export_name(), q.get('run')).read_bytes(), 'text/html')
         if part[0] == 'icon' and len(part) in (2, 3):
             with self.pics.lock:
                 pic = self.pics.get(*part[1:])
             return self.send(pic, 'image/webp', keep=86400) if pic else self.send('', 'text/plain', 404)
         if u.path == '/word':
             return self.send(self.pics.word(q.get('t', '')), 'image/png', keep=86400)
-        if part[0] == 'film' and len(part) == 2 and any(part[1] == w['id'] for w in arsenal()) and (FILM / f'zones/{part[1]}.webp').exists():
-            return self.send((FILM / f'zones/{part[1]}.webp').read_bytes(), 'image/webp', keep=3600)
         self.send('', 'text/plain', 404)
 
     def do_POST(self):
@@ -429,8 +290,8 @@ class Page(BaseHTTPRequestHandler):
             q = json.loads(self.rfile.read(int(size)) or b'{}')
             if self.path == '/api/start':
                 return self.send(start(q))
-            if self.path == '/api/try':
-                return self.send(attempt(q))
+            if self.path == '/api/keep':
+                return self.send(keep(q))
             if self.path == '/api/stop':
                 if LAB.job:
                     LAB.job.halt()
@@ -452,9 +313,12 @@ def address():
 
 def main(port):
     Page.pics = Pictures()
+    BENCH.check()
     server = ThreadingHTTPServer(('0.0.0.0', port), Page)
     server.daemon_threads = True
     print(f'Le Labo est ouvert, sur le réseau local seulement.\n\n  Depuis un autre appareil : http://{address()}:{port}\n  Sur ce PC :                http://localhost:{port}\n\nCtrl+C pour fermer.', flush=True)
+    if not BENCH.built():
+        print('\nLe banc d\'essai se prépare (quelques minutes la première fois) ; la page le montre dès qu\'il est prêt.', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

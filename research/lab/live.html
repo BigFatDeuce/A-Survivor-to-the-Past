@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Banc d'essai</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0a1c;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;image-rendering:pixelated}
+#say{position:fixed;inset:0;display:grid;place-items:center;color:#b4aedb;font:16px system-ui,"Segoe UI",sans-serif;text-align:center;padding:20px;white-space:pre-wrap}
+</style>
+</head>
+<body><canvas id="game" tabindex="0"></canvas><div id="say">Chargement du jeu…</div>
+<script type="module">
+// Le vrai jeu (feature `banc`), dans la page du labo : `window.banc` recoit les reglages et rend l'etat, en texte JSON.
+const v=new URLSearchParams(location.search).get('v')||'', say=t=>{const d=document.getElementById('say');d.textContent=t;d.hidden=!t;d.style.display=t?'':'none'};
+window.astpCrash=m=>{say('Le banc s’est arrêté.\n'+m);window.dead=m};
+window.astpBanc=window.first||new URLSearchParams(location.hash.slice(1)).get('s')||'{}';
+try{
+ const [pak,game]=await Promise.all([fetch('/bench/game.pak?v='+v).then(r=>{if(!r.ok)throw Error('game.pak '+r.status);return r.arrayBuffer()}),import('/bench/game.js?v='+v)]);
+ window.astpPak=new Uint8Array(pak);
+ await game.default({module_or_path:'/bench/game_bg.wasm?v='+v});
+}catch(e){if(!window.banc)window.astpCrash(e.message||String(e))}
+// le jeu rend la main aussitot lance : pret des que son premier etat arrive
+const wait=setInterval(()=>{if(window.dead)clearInterval(wait);else if(window.banc?.state('')){clearInterval(wait);say('')}},30);
+</script>
+</body>
+</html>

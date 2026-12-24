@@ -1,21 +1,19 @@
-"""Le labo : lance les bancs d'essai du jeu (crates/game/src/lab), en tire des verdicts, compare deux versions et ecrit un
-rapport HTML. Tout tourne sans fenetre, sans profil et sans serveur.
+"""Le labo : le vrai jeu dans une page, et ses mesures. Tout tourne sans profil, sans serveur de jeu, et ne change rien au jeu.
 
-    python research/tools/lab.py                        tout (armes, niveaux, objets, stages, butin, anomalies)
+    python research/tools/lab.py page [port]            la page : banc d'essai en direct, DPS, interactions, tests a lancer (reseau local)
+
+    python research/tools/lab.py                        tout mesurer
     python research/tools/lab.py rapide                 la meme chose, moins precise, pour un premier avis
     python research/tools/lab.py intensif               en plus : combinaisons extremes et parties au hasard (avant une version)
     python research/tools/lab.py armes [--seul bow,sword]
-    python research/tools/lab.py butin | stages | niveaux | objets | anomalies | personnages | habitudes
+    python research/tools/lab.py bonus | duos | objets | stages | butin | anomalies | personnages | habitudes
     python research/tools/lab.py comparer HEAD~3 [armes butin ...]   donnees (data/) d'un commit, contre celles du dossier
     python research/tools/lab.py comparer avant.json apres.json      deux resultats deja ranges
-    python research/tools/lab.py essayer essai.json [avant.json]     des reglages essayes sur une copie des donnees : le jeu ne change pas
-    python research/tools/lab.py page [port]            la page interactive : lancer, suivre, explorer (reseau local seulement)
-    python research/tools/lab.py film [arme]            filme une fois les trois sortes de tests, pour la page courte (Windows, ffmpeg)
-    python research/tools/lab.py zones [armes]         filme la zone touchee par chaque arme : niveau 1, max, avec bonus de zone
-    python research/tools/lab.py rapport resultat.json [avant.json reglages.json]     reecrit les pages ; avec les reglages faits entre les deux
+    python research/tools/lab.py essayer essai.json                  des reglages essayes sur une copie des donnees
+    python research/tools/lab.py export [resultat.json]              la page et ses resultats dans un seul fichier, a garder ou a envoyer
 
 Options : --seul noms, --graines 3,8 (au moins, au plus), --precision 0.05, --parties 200 (chasse aux anomalies).
-Resultats et rapports : notes/lab/ (jamais publie) ; `_resume.html` : l'essentiel en une minute. Mode d'emploi et lecture des chiffres : research/lab/README.md."""
+Resultats : notes/lab/ (jamais publie). Mode d'emploi et lecture des chiffres : research/lab/README.md."""
 import argparse
 import datetime
 import json
@@ -30,9 +28,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'research/lab'))
-OUT = ROOT / 'notes/lab'
-SECTIONS = {'armes': 'arms', 'niveaux': 'levels', 'objets': 'items', 'stages': 'games', 'butin': 'loot', 'anomalies': 'bugs', 'personnages': 'chars', 'habitudes': 'habits'}
-ALL = ['armes', 'niveaux', 'objets', 'stages', 'butin', 'anomalies']
+import results as rs  # noqa: E402 : research/lab/results.py
+
+# le jeu de la page (`make_web.py --lab`)
+WEB = ROOT / 'dist/web-lab'
 
 
 def clock(s):
@@ -68,18 +67,29 @@ class Follow:
                 self.show()
 
 
-def build():
-    """Compile le jeu et ses bancs (rien si rien n'a change) ; renvoie l'executable."""
-    r = subprocess.run(['cargo', 'test', '--release', '-p', 'game', '--no-run', '--message-format=json'], cwd=ROOT, capture_output=True, text=True, encoding='utf8', errors='replace')
-    if r.returncode:
-        sys.exit('compilation impossible :\n' + '\n'.join(m['message']['rendered'] for m in map(json.loads, filter(None, r.stdout.splitlines())) if m.get('reason') == 'compiler-message' and m['message']['level'] == 'error'))
-    exes = [m['executable'] for m in map(json.loads, filter(None, r.stdout.splitlines())) if m.get('reason') == 'compiler-artifact' and m.get('executable') and m['target']['name'] == 'a_survivor_to_the_past']
-    return exes[-1]
+def build(follow=None):
+    """Compile le jeu et ses bancs (rien si rien n'a change) ; renvoie l'executable. `follow.proc` : de quoi l'arreter."""
+    p = subprocess.Popen(['cargo', 'test', '--release', '-p', 'game', '--features', 'banc', '--no-run', '--message-format=json'], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf8', errors='replace')
+    if follow:
+        follow.proc = p
+    out, err = p.communicate()
+    told = [json.loads(x) for x in out.splitlines() if x.startswith('{')]
+    if p.returncode:
+        said = [m['message']['rendered'] for m in told if m.get('reason') == 'compiler-message' and m['message']['level'] == 'error']
+        sys.exit('compilation impossible :\n' + ('\n'.join(said) or err[-1500:]))
+    return [m['executable'] for m in told if m.get('reason') == 'compiler-artifact' and m.get('executable') and m['target']['name'] == 'a_survivor_to_the_past'][-1]
+
+
+def built():
+    """Date du dernier executable des bancs, 0 s'il n'y en a pas."""
+    rel = Path(os.environ.get('CARGO_TARGET_DIR') or ROOT / 'target') / 'release'
+    exes = [p for d in ('deps', 'build/game/*/out') for p in rel.glob(f'{d}/a_survivor_to_the_past-*') if p.suffix in ('', '.exe')]
+    return max((p.stat().st_mtime for p in exes), default=0)
 
 
 def run(exe, sections, opt, data=None, follow=None):
     """Lance les sections ; `data` : dossier contenant un autre data/ ; `follow` : suivi (celui du terminal sinon)."""
-    env = dict(os.environ, LAB=','.join(SECTIONS[s] for s in sections), LAB_SEEDS=opt.graines, LAB_GOAL=str(opt.precision), LAB_ONLY=opt.seul, LAB_GAMES=str(opt.parties), LAB_REPLAYS=str(OUT / 'replays'))
+    env = dict(os.environ, LAB=','.join(rs.SECTIONS[s] for s in sections), LAB_SEEDS=opt.graines, LAB_GOAL=str(opt.precision), LAB_ONLY=opt.seul, LAB_GAMES=str(opt.parties), LAB_REPLAYS=str(rs.OUT / 'replays'))
     if data:
         env['LAB_ROOT'] = str(data)
     with tempfile.TemporaryDirectory() as tmp:
@@ -103,7 +113,7 @@ def heavy(exe):
     bad = []
     for name, env in (('abuse_', {}), ('soak_random', {'SOAK_RUNS': '400'}), ('soak_endgame', {}), ('soak_stage_end', {})):
         p = subprocess.run([exe, name, '--ignored', '--nocapture', '--test-threads=2'], cwd=ROOT / 'crates/game', env={**os.environ, **env}, capture_output=True, text=True, encoding='utf8', errors='replace')
-        (OUT / f'intensif_{name.strip("_")}.txt').write_text(p.stdout + p.stderr, encoding='utf8')
+        (rs.OUT / f'intensif_{name.strip("_")}.txt').write_text(p.stdout + p.stderr, encoding='utf8')
         print(f'  {name:16} ' + ('ok' if not p.returncode else 'ECHEC') + f' (notes/lab/intensif_{name.strip("_")}.txt)', flush=True)
         bad += [name] if p.returncode else []
     return bad
@@ -119,8 +129,8 @@ def stamp(res, opt, data=None):
 
 
 def save(res, name):
-    OUT.mkdir(parents=True, exist_ok=True)
-    p = OUT / f'{name}.json'
+    rs.OUT.mkdir(parents=True, exist_ok=True)
+    p = rs.OUT / f'{name}.json'
     p.write_text(json.dumps(res, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     return p
 
@@ -134,26 +144,28 @@ def data_of(ref, tmp):
     return tmp
 
 
-def attempt(exe, spec, opt):
-    """Rejoue les sections touchees par les reglages, chacune sur sa copie de data/. Un reglage : `section`, `fichier`, `dans`
-    (texte apres lequel chercher), `avant`, `apres`."""
-    res = {}
-    for sec in dict.fromkeys(x['section'] for x in spec if 'section' in x):
-        with tempfile.TemporaryDirectory() as tmp:
-            shutil.copytree(ROOT / 'data', Path(tmp) / 'data')
-            for x in (x for x in spec if x.get('section') == sec):
-                p = Path(tmp) / x['fichier']
-                text = p.read_text(encoding='utf8')
-                i = text.index(x['avant'], text.index(x['dans']))
-                p.write_text(text[:i] + x['apres'] + text[i + len(x['avant']):], encoding='utf8')
-            res |= run(exe, [sec], opt, tmp)
-    return res
+def tried(spec, tmp):
+    """data/ avec des reglages a l'essai : `fichier`, `dans` (texte apres lequel chercher), `avant`, `apres`."""
+    shutil.copytree(ROOT / 'data', Path(tmp) / 'data')
+    for x in spec:
+        p = Path(tmp) / x['fichier']
+        text = p.read_text(encoding='utf8')
+        i = text.index(x['avant'], text.index(x['dans']))
+        p.write_text(text[:i] + x['apres'] + text[i + len(x['avant']):], encoding='utf8')
+    return tmp
+
+
+def show(new, old):
+    """Ecarts entre deux resultats, au-dela du hasard."""
+    import analyse
+    rows = analyse.compare(new, old)
+    for area, who, what, a, b, gap in rows:
+        print(f'  {area:8} {who[:44]:44} {what[:34]:34} {a:9.1f} -> {b:9.1f}  {gap:+5.0f} %')
+    print(f'{len(rows)} ecarts nets.' if rows else 'Aucun ecart net.')
 
 
 def main():
     sys.stdout.reconfigure(errors='replace')
-    import resume  # research/lab/resume.py
-    from report import write  # research/lab/report.py
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('quoi', nargs='*')
     ap.add_argument('--seul', default='')
@@ -166,54 +178,47 @@ def main():
     opt.graines = opt.graines or ('2,3' if quick else '3,8')
     opt.parties = opt.parties or (36 if quick else 144)
     now = datetime.datetime.now().strftime('%Y-%m-%d_%Hh%M')
-    if what[0] == 'rapport':
-        p = Path(what[1])
-        res = json.loads(p.read_text(encoding='utf8'))
-        old, notes = (json.loads(Path(f).read_text(encoding='utf8')) for f in what[2:4]) if len(what) > 3 else (None, None)
-        return print(write(res, old, p.with_suffix('.html')), resume.write(res, p.with_name(f'{p.stem}_resume.html'), notes=notes, old=old), sep='\n')
     if what[0] == 'page':
         import serve  # research/lab/serve.py
         return serve.main(int(what[1]) if len(what) > 1 else 8770)
-    if what[0] == 'film':
-        import film  # research/lab/film.py
-        return film.tests(*what[1:2])
-    if what[0] == 'zones':
-        import film
-        return print(film.zones(what[1:]))
-    if what[0] == 'essayer':
-        spec = json.loads(Path(what[1]).read_text(encoding='utf8'))
-        old = Path(what[2]) if len(what) > 2 else max(OUT.glob('*_complet.json'))
-        new = attempt(build(), spec, opt)
-        save(new, f'{now}_essai')
-        return print(resume.write(json.loads(old.read_text(encoding='utf8')), OUT / f'{now}_essai_resume.html', new, {x['quoi']: x for x in spec}))
-    if what[0] == 'comparer':
-        refs = [w for w in what[1:] if w not in SECTIONS]
-        sections = [w for w in what[1:] if w in SECTIONS] or ['armes', 'objets', 'stages', 'butin']
-        if len(refs) == 2 and all(r.endswith('.json') for r in refs):
-            a, b = (json.loads(Path(r).read_text(encoding='utf8')) for r in refs)
-        else:
-            exe = build()
-            with tempfile.TemporaryDirectory() as tmp:
+    if what[0] == 'export':
+        import serve
+        return print(rs.export(serve.Pictures(), rs.export_name(), Path(what[1]).stem if len(what) > 1 else None))
+    if what[0] in ('comparer', 'essayer'):
+        read = lambda p: json.loads(Path(p).read_text(encoding='utf8'))
+        refs = [w for w in what[1:] if w not in rs.SECTIONS]
+        sections = [w for w in what[1:] if w in rs.SECTIONS] or ['armes', 'objets', 'stages', 'butin']
+        if what[0] == 'comparer' and len(refs) == 2 and all(r.endswith('.json') for r in refs):
+            return show(read(refs[1]), read(refs[0]))
+        exe = build()
+        with tempfile.TemporaryDirectory() as tmp:
+            if what[0] == 'comparer':
                 print(f'avant : donnees de {refs[0]}')
                 a = stamp(run(exe, sections, opt, data_of(refs[0], tmp)), opt, git('rev-parse', '--short', refs[0]))
-            print('apres : donnees du dossier')
-            b = stamp(run(exe, sections, opt), opt)
-            save(a, f'{now}_avant')
-            save(b, f'{now}_apres')
-        return print(write(b, a, OUT / f'{now}_comparaison.html'))
-    sections = ALL if what[0] in ('tout', 'rapide', 'intensif') else what
-    bad = [s for s in sections if s not in SECTIONS]
+                print('apres : donnees du dossier')
+                b = stamp(run(exe, sections, opt), opt)
+            else:
+                spec = read(refs[0])
+                sections = list(dict.fromkeys(x['section'] for x in spec if 'section' in x)) or sections
+                print('avant : donnees du dossier')
+                a = stamp(run(exe, sections, opt), opt)
+                print('apres : avec les reglages a l\'essai')
+                b = stamp(run(exe, sections, opt, tried(spec, tmp)), opt, 'essai')
+        save(a, f'{now}_avant')
+        save(b, f'{now}_apres')
+        return show(b, a)
+    sections = rs.ALL if what[0] in ('tout', 'rapide', 'intensif') else what
+    bad = [s for s in sections if s not in rs.SECTIONS]
     if bad:
-        sys.exit(f'inconnu : {bad} ; au choix : {", ".join(SECTIONS)}, tout, rapide, comparer, rapport')
-    old = max(OUT.glob('*_rapide.json' if quick else '*_complet.json'), default=None) if sections is ALL else None
-    took = sum(v['secs'] for v in json.loads(old.read_text(encoding='utf8')).values() if 'secs' in v) if old else 0
+        sys.exit(f'inconnu : {bad} ; au choix : {", ".join(rs.SECTIONS)}, tout, rapide, intensif, comparer, essayer, export, page')
+    k = [p[1] for p in rs.PRECISION].index(opt.graines) if opt.graines in [p[1] for p in rs.PRECISION] else 1
+    took = sum(v for s, v in rs.estimate().items() if s[:-1] in sections and s[-1] == str(k))
     print('Préparation du jeu (quelques minutes si le code a changé)...', flush=True)
     exe = build()
-    print('Mesures' + (f' : environ {clock(took)} la dernière fois' if took else '') + '. Ctrl+C pour arrêter.', flush=True)
+    print('Mesures' + (f' : environ {clock(took)}' if took and not opt.seul else '') + '. Ctrl+C pour arrêter.', flush=True)
     res = stamp(run(exe, sections, opt), opt)
-    p = save(res, f'{now}_{"rapide" if quick else "-".join(sections) if len(sections) < 3 else "complet"}')
-    page, short = write(res, None, p.with_suffix('.html')), resume.write(res, p.with_name(f'{p.stem}_resume.html'))
-    print(f'\nPage courte : {short}\nRapport complet : {page}')
+    p = save(res, f'{now}_{"rapide" if quick else "-".join(sections) if len(sections) < 4 else "complet"}')
+    print(f'\nRésultats : {p}\nPour les voir : python research/tools/lab.py page (ou export, pour un fichier à envoyer)')
     if what[0] == 'intensif' and (bad := heavy(exe)):
         sys.exit(f'tests lourds en echec : {", ".join(bad)}')
 

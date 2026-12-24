@@ -6,13 +6,15 @@ Contenu :
   assets/audio/music/      les musiques utilisees (lues en streaming par le navigateur)
   index.html, play.js, play.css   page de lancement (telechargement, puis clic pour jouer)
 
-Usage : python research/tools/make_web.py [--no-build] [--test]
+Usage : python research/tools/make_web.py [--no-build] [--test | --lab]
   --test : copie de test (dist/web-test, tout debloque, feature test_unlock) pour le reseau local ; jamais publiee
+  --lab  : banc d'essai du labo (dist/web-lab, feature banc), montre par `lab.py page` ; jamais publie
 Necessite la cible wasm32-unknown-unknown et wasm-bindgen-cli de la meme version que la crate.
 """
 import hashlib
 import argparse
 import json
+import os
 import re
 import shutil
 import struct
@@ -23,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "dist" / "web"
 VERSION = re.search(r'version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(encoding="utf-8")).group(1)
-WASM = ROOT / "target/wasm32-unknown-unknown/release/a_survivor_to_the_past.wasm"
+WASM = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "wasm32-unknown-unknown/release/a_survivor_to_the_past.wasm"
 
 
 def pak_files():
@@ -351,12 +353,41 @@ try {
 """
 
 
+def bindgen(out):
+    subprocess.run(["wasm-bindgen", "--target", "web", "--no-typescript", "--out-dir", str(out),
+                    "--out-name", "game", str(WASM)], cwd=ROOT, check=True)
+
+
+def lab_pak(out):
+    """Paquets du labo : le jeu entier, et les seules donnees pour les mesures sans image."""
+    files = pak_files()
+    write_pak(files, out / "game.pak")
+    write_pak([f for f in files if f.endswith(".ron")], out / "data.pak")
+
+
+def lab():
+    """Banc d'essai du labo : le meme jeu, avec la feature `banc`. Le dossier n'est remplace qu'une fois tout pret."""
+    out, new = ROOT / "dist/web-lab", ROOT / "dist/web-lab.new"
+    subprocess.run(["cargo", "build", "--release", "--target", "wasm32-unknown-unknown", "-p", "game", "--features", "banc"],
+                   cwd=ROOT, check=True)
+    shutil.rmtree(new, ignore_errors=True)
+    new.mkdir(parents=True)
+    bindgen(new)
+    lab_pak(new)
+    shutil.rmtree(out, ignore_errors=True)
+    new.rename(out)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     global OUT
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--test", action="store_true")
+    ap.add_argument("--lab", action="store_true")
     a = ap.parse_args()
+    if a.lab:
+        return print(lab())
     feats = ["--features", "test_unlock"] if a.test else []
     if a.test:
         OUT = ROOT / "dist" / "web-test"
@@ -366,8 +397,10 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    subprocess.run(["wasm-bindgen", "--target", "web", "--no-typescript", "--out-dir", str(OUT),
-                    "--out-name", "game", str(WASM)], cwd=ROOT, check=True)
+    # le banc du labo sort au meme endroit : jamais dans la version publiee
+    if b"astpBanc" in WASM.read_bytes():
+        sys.exit("cet executable web est celui du labo (feature banc) : relancer sans --no-build")
+    bindgen(OUT)
     files = pak_files()
     size = write_pak(files, OUT / "game.pak")
     music = music_files()
