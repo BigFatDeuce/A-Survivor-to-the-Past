@@ -108,6 +108,7 @@ def thick(ink, ch):
 def build(img, text, bold, dest):
     g = glyphs(img, text)
     fb = FontBuilder(16 * U, isTTF=True)
+    fb.updateHead(created=0, modified=0)  # meme police, meme fichier : rien a retelecharger
     names = {ch: f"u{ord(ch):04X}" for ch in g}
     fb.setupGlyphOrder([".notdef"] + sorted(names.values()))
     fb.setupCharacterMap({ord(ch): n for ch, n in names.items()})

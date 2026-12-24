@@ -94,15 +94,17 @@
       if (cx) return;
       cx = new (window.AudioContext || window.webkitAudioContext)();
       gain = cx.createGain(); gain.gain.value = 0; gain.connect(cx.destination);
-      try {
-        const ogg = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"');
-        const data = await (await fetch(`music/fairy.${ogg ? 'ogg' : 'm4a'}?v=${D.vt}`)).arrayBuffer();
-        const sound = await new Promise((ok, no) => cx.decodeAudioData(data, ok, no));
-        src = cx.createBufferSource();
-        src.buffer = sound; src.loop = true; [src.loopStart, src.loopEnd] = D.loop;
-        src.connect(gain); src.start();
-        fade();
-      } catch (e) { cx = null; }
+      const kinds = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') ? ['ogg', 'm4a'] : ['m4a', 'ogg'];
+      for (const k of kinds) {
+        try {
+          const data = await (await fetch(`music/fairy.${k}?v=${D.vt}`)).arrayBuffer();
+          const sound = await new Promise((ok, no) => cx.decodeAudioData(data, ok, no));
+          src = cx.createBufferSource();
+          src.buffer = sound; src.loop = true; [src.loopStart, src.loopEnd] = D.loop;
+          src.connect(gain); src.start();
+          return fade();
+        } catch (e) { /* format suivant */ }
+      }
     }
     function fade() {
       if (!src) return;
@@ -118,12 +120,15 @@
       b.title = s; b.setAttribute('aria-label', s); b.setAttribute('aria-pressed', on);
       b.firstElementChild.className = 'ic i-' + (on ? 'note' : 'mute');
     }
+    // sur un iPhone, le son n'est permis qu'au doigt releve : on redemande a chaque geste, jusqu'a ce qu'il joue
+    const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], enough = () => GESTURES.forEach((n) => removeEventListener(n, first));
     function first(e) {
       if (e.target.closest && e.target.closest('#music')) return; // le bouton s'en charge
-      if (on) start();
-      removeEventListener('pointerdown', first); removeEventListener('keydown', first);
+      if (!on) return enough();
+      start();
+      cx.resume().then(() => { if (cx.state === 'running') enough(); }, () => {});
     }
-    addEventListener('pointerdown', first); addEventListener('keydown', first);
+    GESTURES.forEach((n) => addEventListener(n, first, { passive: true }));
     document.addEventListener('visibilitychange', fade);
     b.addEventListener('click', () => {
       if (!(on && !cx)) on = !on; // premier geste sur le bouton : la musique, attendue, commence
@@ -141,7 +146,8 @@
   const MOVED = { comm: 'get', world: 'scores/world', 'dl-h': 'scores', 'hs-h': 'scores/history', 'md-h': 'scores/hall', 'lg-h': 'scores/hall', archive: 'scores/archive' };
   let tab = 'game';
   function route(again) {
-    let h = decodeURIComponent(location.hash.slice(1));
+    let h = location.hash.slice(1);
+    try { h = decodeURIComponent(h); } catch (e) { /* adresse abimee : prise telle quelle */ }
     if (h === 'main') return;
     const jump = h === 'comm' && '#comm';
     h = MOVED[h] || h;
@@ -155,6 +161,7 @@
     document.title = tab === 'game' ? 'A Survivor to the Past' : `${$('.tabs a[aria-current] span').textContent} - A Survivor to the Past`;
     if (moved) { decor('show', tab); cut(); if (!jump) scrollTo(0, 0); }
     weapons.stop(tab); fusions.stop(tab);
+    if (tab === 'game') overture();
     const open = { weapons: weapons.open, fusions: fusions.open, chars: chars.open, scores: scores.open, log: openLog }[tab];
     if (open && T) open(rest, again === true);
     if (jump) $(jump).scrollIntoView();
@@ -507,6 +514,19 @@
     }
     return { open };
   })();
+
+  // ---------------------------------------------------------------- titre : son entree en scene, une fois, quand l'accueil s'affiche (style.css, « .logo.play »)
+  let played = calm;
+  function overture() {
+    if (played) return;
+    played = true;
+    const logo = $('.logo'), sheet = new Image();
+    logo.classList.add('play');
+    const end = () => { logo.classList.remove('play'); for (const e of $$('.part', logo)) e.remove(); };
+    sheet.onerror = end;
+    sheet.onload = () => { logo.append(...['g1', 'g2', 'g3', 'word', 'line', 'blade'].map((c) => el('i.part.' + c, { 'aria-hidden': 'true' }))); setTimeout(end, 2100); };
+    sheet.src = 'img/title_parts.png';
+  }
 
   // ---------------------------------------------------------------- petites choses
   // bande-annonce : rien n'est demande a YouTube avant le clic ; elle s'arrete quand on change d'onglet

@@ -1,11 +1,11 @@
 """Dessins du site (cadres, boutons, icones, sablier) : tous originaux, traces ici point par point, facon 16 bits.
 
-`save(dossier)` les ecrit. Le titre en lettres dorees (research/site/title.png) a sa propre recette : `title(dossier)`.
+`save(dossier)` les ecrit. Le titre a sa propre recette : site_title.py.
 """
 import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 INK = {"k": "#140c20", "w": "#ffffff", "l": "#d0d8e8", "g": "#9098b0", "d": "#4c5470", "y": "#fff0a0", "o": "#f8c030",
        "b": "#b86818", "n": "#64300c", "r": "#f04850", "R": "#a01c34", "p": "#ffa0a8", "v": "#58d058", "V": "#1c8040",
@@ -712,74 +712,6 @@ k..kccCk....
 
 
 # ---------------------------------------------------------------- titre
-def title(dest):
-    """Lettres dorees du titre : police a empattements passee en points, degrade trame, relief. A refaire seulement si le titre change."""
-    ramp = ["#fffbe0", "#fff0a0", "#ffe060", "#ffc830", "#f0a020", "#d07814", "#a85010", "#d88020", "#ffc040", "#ffe890"]
-
-    def mask(size, s, gap):
-        f = ImageFont.truetype("C:/Windows/Fonts/ANTQUAB.TTF", size)
-        im = Image.new("L", (900, size * 2), 0)
-        d, x = ImageDraw.Draw(im), 4
-        for c in s:
-            d.text((x, 6), c, fill=255, font=f)
-            x += round(f.getlength(c)) + gap if c != " " else round(size * 0.36)
-        im = im.point(lambda v: 255 if v > 120 else 0)
-        return im.crop(im.getbbox())
-
-    def gilt(m, deep):
-        w, h = m.size
-        o = Image.new("RGBA", (w + 6, h + 6 + deep), (0, 0, 0, 0))
-        p, q = m.load(), o.load()
-        on = lambda x, y: 0 <= x < w and 0 <= y < h and p[x, y] > 0
-        pts = [(x, y) for y in range(h) for x in range(w) if on(x, y)]
-        for x, y in pts:
-            for k in range(deep + 1):
-                for dx in (-2, -1, 0, 1, 2):
-                    for dy in (-2, -1, 0, 1, 2):
-                        if abs(dx) + abs(dy) < 4:
-                            q[x + 3 + dx, y + 2 + dy + k] = rgba("#1a0a14")
-        for x, y in pts:
-            for k in range(1, deep + 1):
-                if not on(x, y + k):
-                    q[x + 3, y + 2 + k] = rgba("#8c4410" if k < deep else "#5c2408")
-        for x, y in pts:
-            t = y / (h - 1) * (len(ramp) - 1)
-            i = int(t)
-            i += i < len(ramp) - 1 and t - i > ((0.2, 0.7), (0.95, 0.45))[y % 2][x % 2]
-            c = ramp[i]
-            if not on(x - 1, y) or not on(x, y - 1):
-                c = "#fffff0" if y < h * 0.55 else "#ffd860"
-            elif not on(x + 1, y):
-                c = ramp[min(i + 2, 6)] if y < h * 0.7 else "#a85010"
-            q[x + 3, y + 2] = rgba(c)
-        return o
-
-    a, b = gilt(mask(50, "A SURVIVOR", 1), 4), gilt(mask(31, "TO THE PAST", 2), 3)
-    side = (a.width - b.width) // 2 - 8
-    W = a.width
-    o = Image.new("RGBA", (W, a.height + b.height + 1), (0, 0, 0, 0))
-    o.alpha_composite(a, (0, 0))
-    y = a.height + 1
-    o.alpha_composite(b, ((W - b.width) // 2, y))
-    # une lame de chaque cote de la seconde ligne
-    line = Image.new("RGBA", (side, 9), (0, 0, 0, 0))
-    q = line.load()
-    for x in range(side):
-        for k, c in ((2, "#1a0a14"), (3, "#fff0a0"), (4, "#f0a020"), (5, "#8c4410"), (6, "#1a0a14")):
-            if x > (3 if k in (2, 6) else 1):
-                q[x, k] = rgba(c)
-    for yy in range(9):
-        for x in range(side - 10, side):
-            d = abs(x - (side - 5)) + abs(yy - 4)
-            if d <= 4:
-                q[x, yy] = rgba("#1a0a14" if d == 4 else "#ffd23c" if d == 3 else "#b8f8ff" if x + yy < side - 1 else "#38a8f0")
-    at = y + b.height // 2 - 6
-    o.alpha_composite(line, (4, at))
-    o.alpha_composite(line.transpose(Image.FLIP_LEFT_RIGHT), (W - side - 4, at))
-    o.save(Path(dest) / "title.png", optimize=True)
-    return o.size
-
-
 def save(dest):
     """Ecrit ui.png (icones, 16 x 16, sur une ligne), les cadres et le sablier ; rend l'ordre des icones."""
     dest = Path(dest)

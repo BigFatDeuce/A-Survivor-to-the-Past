@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFilter
@@ -105,7 +106,7 @@ def changelog(code):
 
 
 HEADERS = """/*
-  Content-Security-Policy: default-src 'none'; img-src 'self'; media-src blob:; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; img-src 'self'; media-src blob:; font-src 'self'; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
@@ -385,8 +386,8 @@ def moved(target):
 
 def pictures(sprites):
     """Dessins du site, icones, personnages et police du jeu, captures du README."""
-    (OUT / "img/f").mkdir(parents=True)
-    (OUT / "fonts").mkdir()
+    for d in ("img/f", "img/stage", "fonts"):
+        (OUT / d).mkdir(parents=True, exist_ok=True)
     atlas, icons = mm.Atlas(), item_icons()
     site_art.save(OUT / "img")
     sheet = Image.new("RGBA", (16 * len(icons), 16), (0, 0, 0, 0))
@@ -396,8 +397,10 @@ def pictures(sprites):
     sheet.save(OUT / "img/items.png", optimize=True)
     hero_sheet(atlas, sprites, "idle_down", 1, 20).save(OUT / "img/heroes.webp", lossless=True, method=6)
     hero_sheet(atlas, sprites, "walk_down", 4, 10).save(OUT / "img/walk.webp", lossless=True, method=6)
-    shutil.copy(SRC / "title.png", OUT / "img/title.png")
-    shutil.copytree(SRC / "stages", OUT / "img/stage")
+    for f in ("title.png", "title_parts.png", "glint.png"):
+        shutil.copy(SRC / f, OUT / "img" / f)
+    for f in (SRC / "stages").iterdir():
+        shutil.copy(f, OUT / "img/stage" / f.name)
     for _, shot, _ in ft.FEATS:
         shrunk(ROOT / f"media/{shot}.png", f"img/f/{shot}.webp", 800)
     shutil.copy(SRC / "trailer.webp", OUT / "img/trailer.webp")
@@ -412,9 +415,9 @@ def pictures(sprites):
 
 def heavy(files):
     """Version jouable, livrets, clips des armes, musique (m4a : Safari), anciens classements."""
-    shutil.copytree(WEB, OUT / "play")
+    shutil.copytree(WEB, OUT / "play", dirs_exist_ok=True)
     for d in ("manual", "clips", "music"):
-        (OUT / d).mkdir()
+        (OUT / d).mkdir(exist_ok=True)
     for f in files:
         shutil.copy(f, OUT / ("clips" if f.parent == CLIPS else "manual") / f.name)
     shutil.copy(WEB / f"assets/audio/music/{MUSIC}", OUT / "music/fairy.ogg")
@@ -481,11 +484,14 @@ def main():
     for f in [WEB / "game_bg.wasm", *files]:
         if not f.is_file():
             sys.exit(f"absent : {f} (research/tools/make_web.py, make_manual.py ou make_clips.py)")
-    if OUT.exists():
-        shutil.rmtree(OUT)
+    # ecrit par-dessus, sans rien effacer : ce qui ne sert plus est seulement signale
+    since, game = time.time() - 2, {OUT / "play" / f.relative_to(WEB) for f in WEB.rglob("*")}
     pictures(sprites)
     heavy(files)
     page(base, fusions, locks, order, total)
+    for f in OUT.rglob("*"):
+        if f.is_file() and f not in game and f.stat().st_mtime < since:
+            print(f"en trop, a retirer a la main : {f}")
     print(f"ok : {OUT}, {len(order)} personnages")
 
 

@@ -1,12 +1,12 @@
 /* Site du jeu (1.5.1), facon menus 16 bits. Un point des dessins = --p pixels d'ecran.
    make_site.py ajoute a la fin la place des icones dans leurs planches (.i-*, .it-*). */
-@font-face { font-family: px; src: url(fonts/px.woff?v=9c3f03de) format("woff"); font-display: swap; }
-@font-face { font-family: px; font-weight: 700; src: url(fonts/px-b.woff?v=f164bbd2) format("woff"); font-display: swap; }
+@font-face { font-family: px; src: url(fonts/px.woff?v=181c6195) format("woff"); font-display: swap; }
+@font-face { font-family: px; font-weight: 700; src: url(fonts/px-b.woff?v=d3b21d73) format("woff"); font-display: swap; }
 /* japonais : lettres latines du jeu (agrandies pour rester nettes a 22 px), le reste dans la police de l'appareil */
-@font-face { font-family: pxl; src: url(fonts/px.woff?v=9c3f03de) format("woff"); font-display: swap; unicode-range: U+20-2FF; size-adjust: 145.4545%; }
-@font-face { font-family: pxl; font-weight: 700; src: url(fonts/px-b.woff?v=f164bbd2) format("woff"); font-display: swap; unicode-range: U+20-2FF; size-adjust: 145.4545%; }
-@font-face { font-family: pxj; src: url(fonts/px.woff?v=9c3f03de) format("woff"); font-display: swap; size-adjust: 145.4545%; }
-@font-face { font-family: pxj; font-weight: 700; src: url(fonts/px-b.woff?v=f164bbd2) format("woff"); font-display: swap; size-adjust: 145.4545%; }
+@font-face { font-family: pxl; src: url(fonts/px.woff?v=181c6195) format("woff"); font-display: swap; unicode-range: U+20-2FF; size-adjust: 145.4545%; }
+@font-face { font-family: pxl; font-weight: 700; src: url(fonts/px-b.woff?v=d3b21d73) format("woff"); font-display: swap; unicode-range: U+20-2FF; size-adjust: 145.4545%; }
+@font-face { font-family: pxj; src: url(fonts/px.woff?v=181c6195) format("woff"); font-display: swap; size-adjust: 145.4545%; }
+@font-face { font-family: pxj; font-weight: 700; src: url(fonts/px-b.woff?v=d3b21d73) format("woff"); font-display: swap; size-adjust: 145.4545%; }
 
 :root {
   --p: 3; --z: 2; --b: calc(8px * var(--p));
@@ -152,11 +152,31 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 
 /* ---------------------------------------------------------------- le jeu */
 .hero { text-align: center; }
-.hero .sand { --z: 3; margin: -6px 0 -14px; }
-.hero h1 { position: relative; width: min(1047px, 100%); margin: 0 auto; animation: float 5s steps(10) infinite alternate; }
-.hero h1 img { display: block; width: 100%; height: auto; image-rendering: pixelated; filter: drop-shadow(0 9px 0 rgba(20, 8, 40, .4)); }
-@keyframes float { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
-.shine { position: absolute; inset: 0; -webkit-mask: url(img/title.png?v=39262eea) 0 0 / 100% 100%; mask: url(img/title.png?v=39262eea) 0 0 / 100% 100%; background: linear-gradient(105deg, transparent 44%, rgba(255, 255, 255, .9) 49% 51%, transparent 56%) 130% 0 / 260% 100% no-repeat; animation: shine 6s infinite; }
+.logo { position: relative; width: min(1143px, 100%); margin: 0 auto; }
+.logo img { display: block; width: 100%; height: auto; image-rendering: pixelated; filter: drop-shadow(0 6px 0 rgba(20, 8, 40, .36)); }
+@media (min-width: 1600px) and (min-height: 940px) { .logo { width: 1524px; margin-left: calc(50% - 762px); } }
+/* eclats, au bout de la garde, sur l'or et les lettres : une etoile qui s'ouvre et se referme */
+.glint { position: absolute; width: 3.937%; aspect-ratio: 1; margin: -1.97% 0 0 -1.97%; background: url(img/glint.png?v=d5cf1d5d) 0 0 / 500% 100%; image-rendering: pixelated; opacity: 0; animation: glint 7s steps(1) infinite; left: 68.5%; top: 9%; }
+.glint:nth-of-type(3) { left: 24.8%; top: 28.5%; animation-delay: 1.5s; } .glint:nth-of-type(4) { left: 45%; top: 96%; animation-delay: 2.7s; }
+.glint:nth-of-type(5) { left: 90.6%; top: 30%; animation-delay: 4.1s; } .glint:nth-of-type(6) { left: 61%; top: 74%; animation-delay: 5.4s; }
+@keyframes glint { 0% { opacity: 1; } 1% { opacity: 1; background-position-x: 25%; } 2% { opacity: 1; background-position-x: 50%; } 3% { opacity: 1; background-position-x: 75%; } 4% { opacity: 1; background-position-x: 100%; }
+  5.6% { opacity: 1; background-position-x: 75%; } 6.6% { opacity: 1; background-position-x: 50%; } 7.6% { opacity: 1; background-position-x: 25%; } 8.6% { opacity: 1; background-position-x: 0; } 9.6%, 100% { opacity: 0; } }
+/* entree en scene, a l'ouverture : l'or se rejoint, les lettres s'allument, l'epee tombe et decouvre la seconde ligne */
+.logo.play img { opacity: 0; } .logo.play .shine, .logo.play .glint { display: none; }
+.logo.play { animation: thud .32s steps(1) 1.5s; }
+.part { position: absolute; inset: 0; background: url(img/title_parts.png?v=1a4a73db) 0 0 / 100% 400% no-repeat; image-rendering: pixelated; animation: plate .8s steps(18) both, lit .28s steps(5) .8s; }
+.part.g1 { clip-path: inset(0 0 50% 0); transform-origin: 61.94% 25%; --dx: 0, -70vh; }
+.part.g2 { clip-path: inset(50% 38.06% 0 0); transform-origin: 53.3% 75%; --dx: -62vw, 24vh; }
+.part.g3 { clip-path: inset(50% 0 0 61.94%); transform-origin: 70.6% 75%; --dx: 62vw, 24vh; }
+@keyframes plate { from { transform: translate(var(--dx)) rotateY(540deg); } to { transform: none; } }
+@keyframes lit { from { filter: brightness(3.4) saturate(.3); } to { filter: none; } }
+.part.word { background-position-y: 33.3333%; animation: open .42s steps(12) .86s both, lit .3s steps(5) 1.14s both; }
+.part.line { background-position-y: 66.6667%; animation: open .34s steps(10) 1.62s both; }
+.part.blade { background-position-y: 100%; animation: drop .22s cubic-bezier(.6, 0, 1, .8) 1.28s both, lit .34s steps(5) 1.5s; }
+@keyframes open { from { clip-path: inset(0 38.06% 0 61.94%); } to { clip-path: inset(0); } }
+@keyframes drop { from { transform: translateY(-100vh); } to { transform: none; } }
+@keyframes thud { 0% { transform: translateY(9px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(3px); } 75% { transform: translateY(-3px); } 100% { transform: none; } }
+.shine { position: absolute; inset: 0; -webkit-mask: url(img/title.png?v=b0e58087) 0 0 / 100% 100%; mask: url(img/title.png?v=b0e58087) 0 0 / 100% 100%; background: linear-gradient(105deg, transparent 44%, rgba(255, 255, 255, .9) 49% 51%, transparent 56%) 130% 0 / 260% 100% no-repeat; animation: shine 6s infinite; }
 @keyframes shine { 0%, 62% { background-position-x: 130%; } 88%, 100% { background-position-x: -40%; } }
 .tagline { max-width: 980px; margin: 22px auto 26px; font: 700 var(--t2)/40px var(--px); color: #fff; text-shadow: var(--edge2), 0 4px 0 rgba(20, 8, 40, .6); }
 .tagline b { color: var(--gold); }
@@ -433,7 +453,7 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
   .brand b { display: none; }
   main { padding: 34px 10px 24px; }
   .title::after { background-size: 320px auto; }
-  .hero .sand { --z: 2; }
+  .logo img { filter: drop-shadow(0 2px 0 rgba(20, 8, 40, .4)); }
   .tagline { line-height: 34px; margin: 16px auto 20px; }
   .hero .btn { width: 100%; max-width: 360px; }
   .counts { gap: 10px; } .counts li { min-width: 0; width: calc(50% - 5px); }

@@ -2,7 +2,8 @@
   scenes.game = function () {
     var M = 14, w = W + M * 2, hz = Math.round(H * 0.6), r = rnd(11);
     var ciel = sky(W, hz + 2, ['#26357f', '#3f56ad', '#6f80d0', '#a894d4', '#e3a3bd', '#ffc3a0', '#ffe3a6', '#fff3c8'], [0, 0.2, 0.42, 0.58, 0.72, 0.84, 0.94, 1]);
-    var sx = Math.round(w * 0.71), sy = hz - 34;
+    // le soleil se leve derriere l'epee du titre (style.css : .logo)
+    var tw = S > 3 && W * S >= 1600 ? 1524 : Math.min(1143, W * S - 48), sx = M + Math.round(W / 2 + tw * 0.1194 / S), sy = hz - 34;
     var far = peaks(w, hz, [[w * 0.05, hz * 0.62, 0.55, 0.6, 10], [w * 0.24, hz * 0.52, 0.62, 0.66, 14], [w * 0.47, hz * 0.6, 0.6, 0.7, 11], [w * 0.62, hz * 0.7, 0.55, 0.5, 6], [w * 0.88, hz * 0.55, 0.7, 0.6, 13], [w * 1.02, hz * 0.62, 0.6, 0.6, 10]],
       { lit: ['#d5b4dc', '#b9a4dc', '#c4b0de'], dark: ['#a493d3', '#9a90d2', '#b0a4da'], snow: ['#ffeee4', '#cdbbe6'], deep: hz * 0.5, seed: 5 });
     var mid = peaks(w, hz, [[w * 0.12, hz * 0.8, 0.5, 0.42], [w * 0.36, hz * 0.83, 0.4, 0.45], [w * 0.98, hz * 0.76, 0.5, 0.5]],
