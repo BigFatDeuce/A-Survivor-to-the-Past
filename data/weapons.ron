@@ -26,14 +26,15 @@
     "sword": (
         kind: Swing, icon: "icon_sword", sfx: "swing",
         // l'epee seule ne doit pas suffire. Portee courte, 3 cibles par coup.
-        base: (damage: 15.2, cooldown: 0.72, area: 24.0, duration: 0.16, pierce: 3,
+        // 1.5.1 : -20 % au niveau 4 seulement ; au niveau 1, moins de 19 oblige a deux coups par soldat vert des la premiere minute
+        base: (damage: 19.0, cooldown: 0.72, area: 24.0, duration: 0.16, pierce: 3,
                knockback: 100.0, crit_chance: 0.08, crit_mult: 1.75),
         // range = distance de declenchement auto : a peine plus que la lame (area + corps ennemi)
         arc: 120.0, range: 32.0,
         levels: [
-            [Damage(3.6), Pierce(1), Area(0.15)],
-            [Damage(4.4), Cooldown(-0.1)],
-            [Amount(1), Damage(4.4), Area(0.15), Pierce(2)],
+            [Damage(2.6), Pierce(1), Area(0.15)],
+            [Damage(3.0), Cooldown(-0.1)],
+            [Amount(1), Damage(3.0), Area(0.15), Pierce(2)],
         ],
         evolution: Some((passive: "heart_container", into: "combat_sword")),
         // 0.6.3 : fusion ultime, une fois Ganon vaincu (unlock de master_sword)
