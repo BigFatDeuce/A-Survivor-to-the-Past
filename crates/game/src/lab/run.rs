@@ -150,7 +150,7 @@ fn lab_run() {
             "items" => games::items(&lab),
             "games" => games::stages(&lab),
             "loot" => games::loot(&lab),
-            "chars" => games::characters(&lab),
+            "heroes" => power::heroes(&lab),
             "habits" => games::habits(&lab),
             "bugs" => bugs::hunt(&lab),
             _ => panic!("section inconnue : {s}"),

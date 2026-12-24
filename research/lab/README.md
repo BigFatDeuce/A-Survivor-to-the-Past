@@ -53,7 +53,7 @@ Hors des cibles immobiles, un joueur simulé dirige le héros. Avec un boss, il 
 | `stages` | parties entières par stage et par joueur : chutes, niveaux, durée des boss |
 | `butin` | le même joueur sur chaque stage, sans Chance et à +100 % : décor cassé, objets spéciaux, rubis |
 | `anomalies` | parties absurdes ou au hasard surveillées, plantages, parties rejouées à l'identique, relecture des données |
-| `personnages` | tous les personnages et les lots de statistiques, six premières minutes (long, à demander) |
+| `personnages` | chaque personnage avec son arme de départ et chaque lot de statistiques avec toutes les armes de départ : DPS à côté de la même arme sans bonus, cœurs armure comprise |
 | `habitudes` | les joueurs simulés contre de vraies parties du classement (à relancer si on touche aux joueurs simulés) |
 
 Résultats : `notes/lab/*.json`. Un essai est une liste de réglages : `section`, `fichier`, `dans` (texte après lequel

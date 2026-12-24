@@ -1,14 +1,23 @@
 //! Force des armes : degats par seconde sur une minute, dans chaque situation et a chaque etat de l'arme ; ce que chaque bonus
-//! change ; les duos.
+//! change ; les duos ; les personnages et les lots de statistiques.
 use super::bench::{comfort, distances, measure, Bench, Scene, Setup, METRICS, SPOTS};
 use super::run::{par, sample, short, table, Lab};
 use serde_json::{json, Value};
 use sim::defs::Stat;
+use sim::mods::RunMods;
+use sim::World;
 
 /// Boss du 1 contre 1 : tous ceux qui finissent un stage.
 const BOSSES: [&str; 10] = ["armos_knight", "agahnim", "lanmola", "helmasaur_king", "moldorm", "arrghus", "mothula", "blind", "kholdstare", "ganon"];
+/// Trois d'entre eux, quand il y a trop de cas pour les dix : un lent, un rapide, un qui tire.
+const TRIO: [&str; 3] = ["armos_knight", "moldorm", "ganon"];
 /// Duree d'une mesure (s).
 const SECS: f32 = 60.0;
+
+/// Bonus qui changent les degats d'une arme.
+fn useful(s: Stat) -> bool {
+    matches!(s, Stat::Might | Stat::Area | Stat::Cooldown | Stat::Amount | Stat::Duration | Stat::Speed | Stat::Luck)
+}
 
 /// Etat d'une arme : un niveau sans aucun bonus, puis le dernier niveau avec chaque bonus a son maximum, puis avec tout ce que le
 /// jeu peut donner, sans maximum.
@@ -98,7 +107,6 @@ pub fn power(lab: &Lab) -> Value {
 /// effet donne exactement zero.
 pub fn links(lab: &Lab) -> Value {
     let c = &lab.c;
-    let useful = |s: Stat| matches!(s, Stat::Might | Stat::Area | Stat::Cooldown | Stat::Amount | Stat::Duration | Stat::Speed | Stat::Luck);
     // rien, chaque bonus a son maximum, chaque objet au dernier niveau
     let mut boosts: Vec<(String, Setup)> = vec![("rien".into(), Setup::default())];
     boosts.extend(c.rules.caps.iter().filter(|x| useful(x.0)).map(|&x| (format!("{:?}", x.0), Setup { stats: vec![x], ..Default::default() })));
@@ -136,12 +144,72 @@ pub fn duos(lab: &Lab) -> Value {
         }
         let of = |scene, boss: &str, seed| play(lab, &Setup { weapons: weapons.clone(), scene, boss: boss.into(), near: near[i].min(near[j]), seed, ..Default::default() })[0];
         let crowd = (1..=3).map(|s| of(Scene::Crowd, "", s)).sum::<f64>() / 3.0;
-        let duel = ["armos_knight", "moldorm", "ganon"].iter().map(|b| of(Scene::Boss, b, 1)).sum::<f64>() / 3.0;
+        let duel = TRIO.iter().map(|b| of(Scene::Boss, b, 1)).sum::<f64>() / 3.0;
         [short(crowd), short(duel)]
     });
     json!({
         "ids": mine.iter().map(|&k| &c.weapon_ids[k]).collect::<Vec<_>>(),
         "alone": &got[..mine.len()],
         "pairs": cells[mine.len()..].iter().zip(&got[mine.len()..]).map(|(&(i, j), v)| json!([i, j, v[0], v[1]])).collect::<Vec<_>>(),
+    })
+}
+
+/// Chaque personnage avec son arme de depart, chaque lot de statistiques avec toutes les armes de depart : degats dans la foule
+/// et sur un boss, a cote des memes armes sans aucun bonus (memes graines) ; coeurs, armure comprise. Des parties entieres ne
+/// departagent pas deux personnages (le meme va de 8 a 300 ennemis vaincus selon la graine), et des ennemis immobiles trompent :
+/// un peu de zone en moins y fait perdre d'un coup toute une rangee.
+pub fn heroes(lab: &Lab) -> Value {
+    let c = &lab.c;
+    let chars: Vec<_> =
+        lab.full.characters.iter().filter(|x| lab.wants(x.0)).filter_map(|(id, d)| Some((id, c.weapon_index(&d.weapon)?, &d.stats[..]))).collect();
+    let mut arms: Vec<u16> = lab.full.characters.values().filter_map(|d| c.weapon_index(&d.weapon)).collect();
+    arms.sort();
+    arms.dedup();
+    let sets: Vec<_> = lab.meta.custom.stats.iter().filter(|s| lab.wants(&s.id)).collect();
+    // une seule mesure pour deux personnages qui ont la meme arme et les memes bonus de degats
+    let mut cells: Vec<(u16, Vec<(Stat, f32)>)> = vec![];
+    let mut cell = |k: u16, stats: &[(Stat, f32)]| {
+        let mut own: Vec<_> = stats.iter().copied().filter(|x| useful(x.0)).collect();
+        own.sort_by_key(|x| x.0);
+        let new = (k, own);
+        cells.iter().position(|x| *x == new).unwrap_or_else(|| {
+            cells.push(new);
+            cells.len() - 1
+        })
+    };
+    let bare: Vec<usize> = arms.iter().map(|&k| cell(k, &[])).collect();
+    let mine: Vec<usize> = chars.iter().map(|&(_, k, s)| cell(k, s)).collect();
+    let packs: Vec<Vec<usize>> = sets.iter().map(|s| arms.iter().map(|&k| cell(k, &s.stats)).collect()).collect();
+
+    let near = par(&arms, |&k| comfort(c, &lab.shot_hit, &Setup::of(&c.weapon_ids[k as usize], 0, Scene::Target)));
+    // les personnages se jugent un par un : deux fois plus de parties que les lots, moyennes sur toutes les armes
+    let one: std::collections::HashSet<usize> = bare.iter().chain(&mine).copied().collect();
+    let seeds = lab.seeds.0.max(3);
+    let jobs: Vec<(usize, u64)> = (0..cells.len()).flat_map(|i| (1..=if one.contains(&i) { seeds * 2 } else { seeds }).map(move |s| (i, s))).collect();
+    let got = par(&jobs, |&(i, seed)| {
+        let (k, stats) = &cells[i];
+        let near = near[arms.iter().position(|a| a == k).unwrap()];
+        let of = |level, scene| play(lab, &Setup { stats: stats.clone(), seed, near, boss: TRIO[seed as usize % TRIO.len()].into(), ..Setup::of(&c.weapon_ids[*k as usize], level, scene) })[0];
+        let mut v = vec![of(0, Scene::Crowd), of(0, Scene::Boss)];
+        if one.contains(&i) {
+            v.push(of(1, Scene::Crowd));
+        }
+        v
+    });
+    let runs: Vec<Value> = jobs.chunk_by(|a, b| a.0 == b.0).scan(0, |at, j| Some(table(&got[std::mem::replace(at, *at + j.len())..][..j.len()]))).collect();
+    // vie et armure du personnage au depart : coeurs qu'un joueur sans armure devrait avoir pour tenir autant
+    let hearts = |who: &str, own: Option<Vec<(Stat, f32)>>| {
+        let mut w = World::new(super::lite(&lab.full, &[who]), who, "hyrule_field", 1);
+        w.set_mods(RunMods { own_stats: own, ..Default::default() });
+        let p = &w.player;
+        short((p.max_hp / 10.0 * (World::ARMOR_K + p.stats.armor.max(-World::ARMOR_K * 0.5)) / World::ARMOR_K) as f64)
+    };
+    json!({
+        "metrics": ["foule", "boss", "depart"],
+        "arms": arms.iter().map(|&k| &c.weapon_ids[k as usize]).collect::<Vec<_>>(),
+        "bare": bare.iter().map(|&i| &runs[i]).collect::<Vec<_>>(),
+        "hearts": hearts("link", Some(vec![])),
+        "chars": chars.iter().zip(&mine).map(|(&(id, k, _), &i)| json!({ "id": id, "weapon": c.weapon_ids[k as usize], "hearts": hearts(id, None), "runs": runs[i] })).collect::<Vec<_>>(),
+        "sets": sets.iter().zip(&packs).map(|(s, p)| json!({ "id": s.id, "hearts": hearts("link", Some(s.stats.clone())), "runs": p.iter().map(|&i| &runs[i]).collect::<Vec<_>>() })).collect::<Vec<_>>(),
     })
 }

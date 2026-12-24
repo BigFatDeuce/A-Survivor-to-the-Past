@@ -303,6 +303,8 @@ class Page(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # la page demande des centaines de vignettes d'un coup : les connexions attendent leur tour au lieu d'être refusées
+    request_queue_size = 128
 
     def handle_error(self, request, client):
         # une page quittee pendant un telechargement n'est pas une erreur

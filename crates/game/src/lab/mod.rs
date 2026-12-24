@@ -4,8 +4,8 @@
 //! la page. Voir `research/lab/README.md`.
 //!
 //! - `bench` : une panoplie dans une situation, et son compteur de degats ; `pilots` : joueurs simules ;
-//! - `power` : force de chaque arme, effet de chaque bonus, duos ; `games` : parties entieres (stages, butin, objets,
-//!   personnages, habitudes des vrais joueurs) ; `trace` : mouchard d'une partie ; `bugs` : anomalies et failles.
+//! - `power` : force de chaque arme, effet de chaque bonus, duos, personnages ; `games` : parties entieres (stages, butin,
+//!   objets, habitudes des vrais joueurs) ; `trace` : mouchard d'une partie ; `bugs` : anomalies et failles.
 //!
 //! Variables : `LAB` (sections, separees par des virgules), `LAB_SEEDS` (min,max), `LAB_GOAL` (precision visee),
 //! `LAB_ONLY` (noms, morceaux de noms), `LAB_ROOT` (autre dossier contenant `data/`), `LAB_OUT` (fichier de resultats),

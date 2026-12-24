@@ -22,12 +22,12 @@ PARTS = {
     'stages': ('games', 'Stages et boss', 900),
     'butin': ('loot', 'Butin', 300),
     'anomalies': ('bugs', 'Bugs et abus', 180),
-    'personnages': ('chars', 'Personnages et lots', 900),
+    'personnages': ('heroes', 'Personnages et lots', 190),
     'habitudes': ('habits', 'Joueurs simulés contre vrais joueurs', 300),
 }
 SECTIONS = {k: v[0] for k, v in PARTS.items()}
 LABEL = {k: v[1] for k, v in PARTS.items() if k != 'habitudes'}
-ALL = [k for k in LABEL if k != 'personnages']
+ALL = list(LABEL)
 # parties ou l'on peut ne choisir que quelques armes
 ARMS = ('armes', 'bonus', 'duos')
 # precision : (nom, graines au moins et au plus, parties de la chasse aux bugs)
@@ -153,22 +153,17 @@ def gather(only):
     if r:
         out['dates']['butin'] = t
         out['loot'] = [{'id': x['map'], 'name': x['name'], 'secs': round(an.every(x['expert', 0.0]['found'].m))} for x in an.loot(r) if ('expert', 0.0) in x]
-    seen, look = {}, {c['id']: c for c in F['chars']} | {f"custom.{s['id']}": s for s in F['sets']}
-    for t, r in res:
-        for c in r.get('chars', {}).get('data', {}).get('cells', []):
-            if c['id'] not in seen and len(c['runs']) > 3:
-                k = [round(st.mean(v), 1) for v in zip(*c['runs'])]
-                who = look.get(c['id'], {'name': 'Sans lot' if c['id'] == 'custom.' else c['id'], 'icon': 'link'})
-                seen[c['id']] = {'id': c['id'], 'set': c['id'].startswith('custom'), 'name': who['name'], 'icon': who['icon'], 'weapon': an.name('weapon', c['weapon']), 'kills': k[0], 'taken': k[1], 'falls': k[2], 'level': k[3]}
-                out['dates'].setdefault('personnages', t)
-    out['chars'] = list(seen.values())
+    t, r = first('heroes')
+    if r:
+        out['dates']['personnages'] = t
+        out['chars'] = an.heroes(r, F)
     # verdicts : tout ce que la mesure (ou l'ensemble des plus recentes) permet de dire
     merged = {}
     for _, r in res:
         for k, v in r.items():
             if k != 'power' or measured(r) > 30:
                 merged.setdefault(k, v)
-    if merged.keys() - {'meta', 'chars', 'habits'}:
+    if merged.keys() - {'meta', 'heroes', 'habits'}:
         out['dates']['verdicts'] = res[0][0]
         out['findings'] = [{'kind': k, 'area': a, 'title': n, 'detail': d, 'id': w, 'far': far[0] if far else None} for k, a, n, d, w, *far in an.findings(merged)]
         out['checked'] = 'bugs' in merged

@@ -186,16 +186,16 @@ function stages(){
  <div class="rows">${O.map(s=>`<div class="row">${icon('chest_big/closed')}<span>${esc(s.name)}</span><span class="bars"><div class="bar"><div class="track"><u style="left:${100*V.want[0]/topL}%;width:${100*(V.want[1]-V.want[0])/topL}%"></u><i style="width:${100*s.secs/topL}%;background:var(--boss)"></i></div><b class="num">${s.secs} s</b></div></span></div>`).join('')}</div></div>`:'')}
 
 /* ---- personnages ---- */
-const P={who:'persos',sort:'kills',find:''};
-const COL={kills:['Vaincus par minute',1],taken:['Dégâts subis',-1],falls:['Chutes',-1],level:['Niveau atteint',1]};
+const P={who:'persos',sort:'depart',find:''};
+const COL={depart:'DPS au départ',foule:'DPS, arme au max',boss:'DPS sur un boss, arme au max',gain:'Effet de ses bonus',hearts:'Résistance'}, LOT={foule:'Dégâts, foule',boss:'Dégâts, boss',hearts:'Résistance'};
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function persos(){
  const C=V.chars.filter(c=>c.set===(P.who==='lots'));
  if(!V.chars.length)return none('Aucun personnage dans cette mesure. Onglet Tests : « Personnages et lots ».');
- const[,dir]=COL[P.sort], all=[...C].sort((a,b)=>dir*(b[P.sort]-a[P.sort])), top=Math.max(...C.map(c=>c[P.sort]))*1.02, R=all.map((c,k)=>[k+1,c]).filter(([,c])=>plain(c.name).includes(plain(P.find)));
- return`<div class="panel"><div class="head"><h2>${P.who==='lots'?'Lots de statistiques':'Personnages'}</h2>${when('personnages')}<p class="soft">Six minutes de jeu, profil neuf, en Difficile. Du meilleur au moins bon.</p></div>
- <div class="sort" style="margin-bottom:14px">${seg('pwho',{persos:'Personnages',lots:'Lots'},P.who)}${seg('psort',Object.fromEntries(Object.entries(COL).map(([k,[t]])=>[k,t])),P.sort)}<input type="search" id="find" value="${esc(P.find)}" placeholder="Chercher" aria-label="Chercher" style="width:200px"></div>
- <div class="rows">${R.map(([k,c])=>`<${STATIC?'div':'button'} class="row" ${STATIC?'':`data-char="${c.id}"`}>${icon(c.icon)}<span><span class="soft small num">${k}. </span>${esc(c.name)}${P.who==='lots'?'':`<br><span class="soft small">${esc(c.weapon)}</span>`}</span><span class="bars">${bar(c[P.sort],top,'var(--boss)',fr(c[P.sort],P.sort==='kills'||P.sort==='taken'?0:1))}</span></${STATIC?'div':'button'}>`).join('')||'<p>Personne de ce nom dans cette mesure.</p>'}</div></div>`}
+ const lot=P.who==='lots', cols=lot?LOT:COL, by=cols[P.sort]?P.sort:'foule', gap=lot||by==='gain', all=[...C].sort((a,b)=>b[by]-a[by]), top=Math.max(...C.map(c=>Math.abs(c[by])))*1.02, R=all.map((c,k)=>[k+1,c]).filter(([,c])=>plain(c.name).includes(plain(P.find)));
+ return`<div class="panel"><div class="head"><h2>${P.who==='lots'?'Lots de statistiques':'Personnages'}</h2>${when('personnages')}<p class="soft">${lot?'Ce que chaque lot change, en moyenne sur toutes les armes de départ.':by==='hearts'?'Cœurs au départ, armure comprise.':by==='gain'?'Dégâts en plus ou en moins que la même arme sans bonus.':'Une minute au banc avec son arme et ses bonus.'} Du plus fort au plus faible.${by==='hearts'?'':' Course, Chance de butin, Attraction et Croissance ne se voient pas ici.'}</p></div>
+ <div class="sort" style="margin-bottom:14px">${seg('pwho',{persos:'Personnages',lots:'Lots'},P.who)}${seg('psort',cols,by)}<input type="search" id="find" value="${esc(P.find)}" placeholder="Chercher" aria-label="Chercher" style="width:200px"></div>
+ <div class="rows">${R.map(([k,c])=>`<${STATIC?'div':'button'} class="row" ${STATIC?'':`data-char="${c.id}"`}>${icon(c.icon)}<span><span class="soft small num">${k}. </span>${esc(c.name)}${lot?'':`<br><span class="soft small">${esc(c.weapon)}</span>`}</span><span class="bars">${bar(Math.abs(c[by]),top,gap&&c[by]<0?'var(--bad)':gap?'var(--good)':'var(--boss)',gap?signed(c[by]):fr(c[by],1))}</span></${STATIC?'div':'button'}>`).join('')||'<p>Personne de ce nom dans cette mesure.</p>'}</div></div>`}
 
 /* ---- tests ---- */
 let diff=null;
@@ -246,7 +246,7 @@ document.addEventListener('click',async e=>{
  if(d.link){const[w,x]=d.link.split(':');bench({w,lv:arm(w).levels,mode:'mine',mine:{items:item(x)?{[x]:item(x).levels.length}:{},bonus:stat(x)?{[x]:stat(x).cap}:{}},ref:'bare',scene:L.m==='cible'?'target':'grid'});return Bench.compare()}
  if(d.pair){const[x,y]=d.pair.split(':');return bench({w:x,lv:arm(x).levels,extra:[[y,arm(y).levels]],scene:'crowd',ref:'bare'})}
  if(d.fuse){bench({w:d.fuse,lv:1,scene:'grid',ref:'max'});return Bench.compare()}
- if(d.char){const set=d.char.startsWith('custom.');if(d.char==='custom.')return;const c=S.chars.find(x=>x.id===d.char);return bench({w:set?'sword':c.weapon,lv:1,mode:'mine',mine:{[set?'set':'char']:set?d.char.slice(7):d.char},scene:'crowd',ref:'one'})}
+ if(d.char){const set=d.char.startsWith('custom.');const c=S.chars.find(x=>x.id===d.char);return bench({w:set?'sword':c.weapon,lv:1,mode:'mine',mine:{[set?'set':'char']:set?d.char.slice(7):d.char},scene:'crowd',ref:'one'})}
  if(d.prec){pick.precision=+d.prec;return draw()}
  if(d.w){pick.weapons.has(d.w)?pick.weapons.delete(d.w):pick.weapons.add(d.w);return draw()}
  if(d.preset){const k=+d.preset;pick.sections=new Set(k===0?S.arms:S.all);pick.precision=k===1?0:1;return draw()}

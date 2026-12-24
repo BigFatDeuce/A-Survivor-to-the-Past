@@ -436,6 +436,25 @@ def findings(res):
 STATE = {'cap': 'bonus au maximum', 'libre': 'sans maximum'}
 
 
+def heroes(res, facts):
+    """Personnages et lots : degats/s du personnage avec son arme de depart, ecart (%) avec la meme arme sans bonus, coeurs utiles.
+    Un lot : ecart moyen sur toutes les armes de depart."""
+    d = res['heroes']['data']
+    bare = dict(zip(d['arms'], d['bare']))
+    gap = lambda runs, k, i: ratio([x[i] for x in runs], [x[i] for x in bare[k]]).m
+    look = {c['id']: c for c in facts['chars']}, {s['id']: s for s in facts['sets']}
+    out = []
+    for c in d['chars']:
+        who = look[0].get(c['id'], {'name': c['id'], 'icon': 'link'})
+        out.append({'id': c['id'], 'set': False, 'name': who['name'], 'icon': who['icon'], 'weapon': name('weapon', c['weapon']), 'hearts': c['hearts'],
+                    **{m: round(st.mean(x[i] for x in c['runs']), 1) for i, m in enumerate(d['metrics'])}, 'gain': round(st.mean(gap(c['runs'], c['weapon'], i) for i in (0, 1)), 1)})
+    for s in d['sets']:
+        who = look[1].get(s['id'], {'name': s['id'], 'icon': 'link'})
+        out.append({'id': 'custom.' + s['id'], 'set': True, 'name': who['name'], 'icon': who['icon'], 'hearts': round((s['hearts'] / d['hearts'] - 1) * 100, 1),
+                    **{m: round(st.mean(gap(x, k, i) for x, k in zip(s['runs'], d['arms'])), 1) for i, m in enumerate(('foule', 'boss'))}})
+    return out
+
+
 def compare(new, old):
     """Ce qui a change au-dela du hasard : (domaine, nom, mesure, avant, apres, ecart %). Memes graines des deux cotes : les parties se
     comparent deux a deux."""
@@ -473,6 +492,11 @@ def compare(new, old):
         for m in label:
             if k in a and m in a[k]:
                 add('Objets', name('passive', k), label[m], a[k][m], b[k][m])
+    a, b = ({c['id']: c for c in r['heroes']['data']['chars']} if 'heroes' in r else {} for r in (old, new))
+    for k in b.keys() & a.keys():
+        if a[k]['weapon'] == b[k]['weapon']:
+            for i, m in enumerate(('dégâts/s dans la foule', 'dégâts/s au boss', 'dégâts/s au départ')):
+                add('Personnages', name('char', k), m, (x[i] for x in a[k]['runs']), (x[i] for x in b[k]['runs']))
     fields = {'niveau à 9 min': lambda t: at_minute(t, 9), 'chutes': lambda t: t['falls'], 'vaincus/min': lambda t: t['kills'], 'objets spéciaux/min': lambda t: special(t) / t['secs'] * 60,
               'décor cassé/min': lambda t: t['broken'], 'rubis/min': lambda t: t['gained'] / t['secs'] * 60, 'coups reçus/min': lambda t: t['hurts']}
     for sec, area in (('games', 'Stages'), ('loot', 'Butin')):
