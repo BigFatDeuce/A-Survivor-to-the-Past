@@ -141,7 +141,7 @@ HEADERS = """/*
 # Version jouable : WebAssembly (wasm-unsafe-eval), paquet du jeu et musiques (meme origine)
 /play/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 """
 
 
@@ -519,8 +519,8 @@ def digest(*files):
 
 def stamped(text):
     """Ajoute aux fichiers appeles l'empreinte de leur contenu : une nouvelle image remplace aussitot l'ancienne."""
-    return re.sub(r"""(["'(`])((?:img|fonts)/[\w./-]+\.\w+|style\.css|app\.js|scene\.js)(?=["')`])""",
-                  lambda m: f"{m.group(1)}{m.group(2)}?v={digest(OUT / m.group(2))}", text)
+    return re.sub(r"""(["'(`])((?:\.\./)?)((?:img|fonts)/[\w./-]+\.\w+|style\.css|app\.js|scene\.js)(?=["')`])""",
+                  lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}?v={digest(OUT / m.group(3))}", text)
 
 
 def write(name, text):
@@ -575,6 +575,8 @@ def pictures(sprites, icons, bosses, beasts):
 def heavy(files):
     """Version jouable, livrets, clips des armes, musique (m4a : Safari), anciens classements."""
     shutil.copytree(WEB, OUT / "play", dirs_exist_ok=True)
+    for f in ("index.html", "play.css"):  # page de lancement : images et police du site
+        write(f"play/{f}", stamped((WEB / f).read_text(encoding="utf-8")))
     for d in ("manual", "clips", "music"):
         (OUT / d).mkdir(exist_ok=True)
     for f in files:
