@@ -932,7 +932,8 @@ impl Profile {
         self.save_synced(root);
     }
 
-    /// Enregistre sans rien a envoyer (reponse du serveur deja appliquee).
+    /// Enregistre sans rien a envoyer : reponse du serveur deja appliquee, ou petite marque (message de la fee, menu vu) qui
+    /// partira avec la prochaine partie ou le prochain achat.
     pub fn save_synced(&self, root: &Path) {
         // replay en cours : le profil du spectateur n'est jamais ecrit
         if crate::replay::watching() {

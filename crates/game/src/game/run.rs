@@ -444,7 +444,7 @@ impl Game {
         // premiere partie seul : la fee explique les bases (une fois par profil)
         if !self.profile.fairy_intro && self.coop.is_none() && self.watch.is_none() && !self.opts.demo && !self.opts.scripted && !self.opts.uicheck && self.opts.bench.is_none() {
             self.profile.fairy_intro = true;
-            self.profile.save(&ctx.root);
+            self.profile.save_synced(&ctx.root);
             self.sfx(ctx, "fairy");
             self.state = State::Fairy { talk: fairy_tip::Talk::Intro, page: 0, t: 0.0, ask: None };
         }

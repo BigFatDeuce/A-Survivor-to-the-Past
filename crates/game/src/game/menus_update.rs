@@ -416,21 +416,21 @@ impl Game {
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.title_intro(ctx) && self.words_due() && !self.opts.uicheck && !self.opts.demo && (!self.opts.scripted || cloud::testing()) {
             self.sfx(ctx, "fairy");
             self.profile.words_told = true;
-            self.profile.save(&ctx.root);
+            self.profile.save_synced(&ctx.root);
             self.state = State::Fairy { talk: fairy_tip::Talk::Words, page: 0, t: 0.0, ask: None };
         }
         // 5e stage gagne : la fee annonce le defi du jour (une fois par profil)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.daily_told && self.daily_open() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
             self.sfx(ctx, "fairy");
             self.profile.daily_told = true;
-            self.profile.save(&ctx.root);
+            self.profile.save_synced(&ctx.root);
             self.state = State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 0.0, ask: None };
         }
         // Arrghus vaincu : la fee explique la nouvelle fusion des bombes (une fois par profil)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.keg_told && self.profile.weapons.contains("powder_keg") && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
             self.sfx(ctx, "fairy");
             self.profile.keg_told = true;
-            self.profile.save(&ctx.root);
+            self.profile.save_synced(&ctx.root);
             self.state = State::Fairy { talk: fairy_tip::Talk::Keg, page: 0, t: 0.0, ask: None };
         }
         // 7e stage gagne : la fee annonce le marchand ambulant (une fois par profil)
@@ -444,14 +444,14 @@ impl Game {
         {
             self.sfx(ctx, "fairy");
             self.profile.merchant_told = true;
-            self.profile.save(&ctx.root);
+            self.profile.save_synced(&ctx.root);
             self.state = State::Fairy { talk: fairy_tip::Talk::Roamer, page: 0, t: 0.0, ask: None };
         }
         // les douze stages gagnes : la fee annonce que la Triforce s'eveille (une fois par prestige)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.prestige_told && self.prestige_ready() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
             self.sfx(ctx, "fairy");
             self.profile.prestige_told = true;
-            self.profile.save(&ctx.root);
+            self.profile.save_synced(&ctx.root);
             let talk = if self.profile.prestige == 0 { fairy_tip::Talk::Prestige } else { fairy_tip::Talk::PrestigeAgain };
             self.state = State::Fairy { talk, page: 0, t: 0.0, ask: None };
         }
@@ -460,7 +460,7 @@ impl Game {
             self.sfx(ctx, "fairy");
             // une seule fois par profil, meme si le jeu est quitte pendant qu'elle parle
             self.profile.fairy_tip = true;
-            self.profile.save(&ctx.root);
+            self.profile.save_synced(&ctx.root);
             self.state = State::Fairy { talk: fairy_tip::Talk::Shop, page: 0, t: 0.0, ask: None };
         }
     }

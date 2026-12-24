@@ -1,7 +1,7 @@
 //! Sauvegarde en ligne : envois, reponses et reunion avec la sauvegarde du serveur.
 use super::*;
 
-/// Achats a la suite : envoyes ensemble, en quittant la boutique ou apres ce delai.
+/// Changements a la suite dans un menu (achats, tenues, favoris) : envoyes ensemble, au retour a l'ecran titre ou apres ce delai.
 const BATCH: f64 = 15.0;
 
 /// ASTP_CLOUD_TEST : tests de la sauvegarde en ligne pilotes par --script (deux dossiers = deux appareils).
@@ -72,9 +72,10 @@ impl Game {
             return;
         };
         if c.dirty {
-            // une boutique ouverte : les achats qui se suivent partent ensemble
+            // fin de partie, ecran titre : tout de suite ; dans un menu, ce qui se suit part ensemble
             let first = *self.cloud_dirty.get_or_insert(ctx.real_time);
-            if matches!(self.state, State::Shop { .. } | State::Prep { .. } | State::Custom { .. } | State::Records { .. }) && ctx.real_time - first < BATCH {
+            let now = matches!(self.state, State::Title { .. } | State::Dead { .. } | State::Victory { .. } | State::Unlocks { .. });
+            if !now && ctx.real_time - first < BATCH {
                 return;
             }
             self.cloud_dirty = None;

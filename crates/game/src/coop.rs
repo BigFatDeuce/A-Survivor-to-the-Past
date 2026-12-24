@@ -915,7 +915,7 @@ mod tests {
         }
         // le joueur 0 choisit vite, le joueur 1 laisse passer sa protection
         let think = [1.5, sim::world::CHOICE_SHIELD + 1.0];
-        let (mut picks, mut exposed) = ([0; 2], false);
+        let (mut picks, mut exposed, mut sown) = ([0; 2], false, false);
         let mut sums = std::collections::HashMap::new();
         while w[0].ticks < 3600 || w[1].ticks < 3600 {
             for g in 0..2 {
@@ -934,6 +934,16 @@ mod tests {
                     let input = PlayerInput { move_dir: Vec2::from_angle(t * 0.01 + g as f32), attack: true, dash: (t as u32).is_multiple_of(200), ..Default::default() };
                     r[g].local_input(&input);
                     let inputs = r[g].step.pop();
+                    // a la 20e seconde, un Puffshroom aux pieds de chacun : deux trainees de spores dans la horde
+                    if w[g].ticks == 1200 {
+                        for slot in 0..2 {
+                            w[g].front(slot);
+                            let at = w[g].player.pos;
+                            w[g].pickups.spawn(sim::pickups::PickupKind::Puff, 0, at, Vec2::ZERO, 0.0);
+                        }
+                        let local = w[g].local;
+                        w[g].front(local);
+                    }
                     let (hp, shielded) = (w[g].player.hp, w[g].player.shielded());
                     w[g].tick_all(&inputs);
                     let p = &w[g].player;
@@ -942,6 +952,7 @@ mod tests {
                         assert!(p.swing.is_none(), "joueur en plein choix qui attaque");
                     }
                     exposed |= p.choosing() && !p.shielded();
+                    sown |= w[g].spores.iter().any(|s| s.slot == 0) && w[g].spores.iter().any(|s| s.slot == 1) && w[g].horde.spore.iter().any(|s| s.0 > 0.0);
                     if let Some(prev) = sums.insert(w[g].ticks, w[g].checksum()) {
                         assert_eq!(prev, w[g].checksum(), "desynchronisation au pas {}", w[g].ticks);
                     }
@@ -955,6 +966,7 @@ mod tests {
         }
         assert!(picks[0] >= 4 && picks[1] >= 4, "des choix ont ete faits en pleine partie ({picks:?})");
         assert!(exposed, "la protection d'un joueur qui tarde a choisir s'arrete");
+        assert!(sown, "les spores des deux joueurs touchent des ennemis");
         assert!(!r[0].desync && !r[1].desync);
         assert!(w[0].horde.len() > 5);
         // un joueur part : retire au meme pas des deux cotes

@@ -27,7 +27,7 @@ impl Game {
     /// Menu ouvert : son nom ne brille plus.
     pub(super) fn saw(&mut self, ctx: &Ctx, menu: &str) {
         if self.profile.saw(menu) {
-            self.profile.save(&ctx.root);
+            self.profile.save_synced(&ctx.root);
         }
     }
 
