@@ -799,7 +799,9 @@ impl Game {
         self.hud.busy = !matches!(self.state, State::Playing | State::Dying(_));
         self.hud.replay = self.watch.is_some();
         self.hud.paused = matches!(self.state, State::Paused { .. } | State::QuitAsk { .. });
-        self.hud.cards = matches!(self.state, State::LevelUp { .. } | State::EvoChoice { .. } | State::Reward { .. } | State::Witch { .. });
+        // deblocages compris : leur liste prend elle aussi le milieu de l'ecran
+        self.hud.cards =
+            matches!(self.state, State::LevelUp { .. } | State::EvoChoice { .. } | State::Reward { .. } | State::Witch { .. } | State::Unlocks { .. });
         let hud_from = list.instances.len();
         // resume du defi du jour : pas encore de partie a suivre, son titre prend le haut de l'ecran
         if !matches!(self.state, State::DailyIntro { .. } | State::ChanceReveal { .. } | State::Chance { .. } | State::Arrival { .. }) {

@@ -1,8 +1,8 @@
-<p align="center"><img src="media/icon.png" width="128" height="128" alt="A Survivor to the Past"></p>
+<p align="center"><a href="https://a-survivor-to-the-past.holy-c.men/"><img src="media/banner.png" width="100%" alt="A Survivor to the Past"></a></p>
 <h1 align="center">A Survivor to the Past</h1>
 <p align="center"><i>A survivors-like in the world of <b>A Link to the Past</b>: hold out against hordes of Hyrule's monsters.</i></p>
+<p align="center"><a href="https://a-survivor-to-the-past.holy-c.men/play/"><b>▶ Play in your browser</b></a> · <a href="#dl"><b>⬇ Download</b></a> · <a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><b>🎬 Trailer</b></a> · <a href="https://a-survivor-to-the-past.holy-c.men/"><b>🏰 Website</b></a> · <a href="https://discord.gg/dt4aP5VK4D"><b>💬 Discord</b></a></p>
 <p align="center"><a href="https://discord.gg/dt4aP5VK4D"><img alt="Discord" src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white"></a> <img alt="Windows Linux macOS Android Web" src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android%20%C2%B7%20Web-e0a030"> <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/code-GPL--3.0-3a7bd5"></a> <img alt="Rust" src="https://img.shields.io/badge/Rust-wgpu-b7410e?logo=rust&logoColor=white"></p>
-<p align="center"><a href="https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest"><b>⬇ Download</b></a> · <a href="https://a-survivor-to-the-past.holy-c.men/play/"><b>▶ Play in your browser</b></a> · <a href="https://www.youtube.com/watch?v=BZv89aNEAwU"><b>🎬 Trailer</b></a></p>
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt.md">Português</a> · <a href="README.ja.md">日本語</a></p>
 
 <p align="center"><img src="media/gameplay.gif" alt="" width="100%"></p>
@@ -13,52 +13,104 @@
 
 Move Link through ever-growing hordes, pick up rupees to level up, choose one upgrade out of three, open the chests dropped by elites and evolve your weapons into their legendary forms. Each stage lasts about ten minutes: a mid-boss arrives at 4:30, the final boss at 9:30, and beating it opens the way out. Between runs, spend your rupees on permanent upgrades.
 
-## Highlights
+<p align="center"><a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><img src="media/trailer.png" width="70%" alt="Trailer"></a></p>
 
-- **10 stages** from Hyrule Field to the Pyramid of Power, each with its own weather, music, mid-boss and boss, up to Agahnim and Ganon. And **two hidden ones** behind their curtains
-- **384 playable characters** across six universes, unlocked through feats or bought with red rupees
-- **19 weapons**, the **Master Sword** and **14 passive items**, with their **fusions**
-- **Progression between runs**: Kakariko shop, Great Fairy blessings, relics, colored auras, 4 difficulties and Ganon's seals
-- **Online co-op for 2 to 4 players** and a **world leaderboard**, solo and co-op, with the **replay** of every run and **verified** scores
-- A **Daily Challenge** on Hard or Hero: the same character, stage, Seals, relics and luck for everyone (no relic to win, every weapon open), with red rupee rewards for the top three
-- Collection, Gallery and 62 trophies, 5 local profiles, online saves shared between devices
-- Original SNES graphics, music and sounds, retro video filters, 7 languages
-- **Windows, Linux, macOS, Android, retro handhelds (PortMaster) and the browser**
+## What you will find in it
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="media/horde.png" alt=""><h3>Hordes in 16 bits</h3>Your weapons attack on their own and the waves never stop. Dodge, pick up rupees, choose one upgrade out of three at every level and hold out ten minutes against hundreds of Hyrule's monsters.</td>
+<td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19 weapons, 21 fusions</h3>Six weapon slots, six item slots. Take a weapon and its matching item to their last level, and a chest turns them into a legendary form, from the Silver Arrows to the Master Sword.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 12 bosses</h3>From Hyrule Field to the Pyramid of Power, each stage has its weather, its music, its mid-boss and its boss, with their attacks from the original game, up to Agahnim and Ganon. Two of them hide behind red curtains.</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>384 characters</h3>Link and Zelda, but also Mario, Samus, Vivi or Luffy, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Always something to win</h3>Kakariko shop, Great Fairy blessings, a relic on every stage, 4 difficulties, Ganon's Seals, colored auras, 62 trophies, and a Gallery where Link walks among everything you have won.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>A challenge every day</h3>Same character, same stage, same Seals and same luck for everyone, on Hard or Hero. Red rupees and a medal for the top three.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Verified leaderboards</h3>A world top 100 per stage, solo and co-op. Every run is played again from its recording to confirm it, and you can watch them all, at the speed you like and with the player's full build.</td>
+<td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Online co-op, 2 to 4 players</h3>A 4-letter code opens the room, on a computer, a phone or in the browser. Everyone plays their own character, chooses upgrades without stopping the others, and can revive fallen friends.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Your progress in five words</h3>The game saves online by itself. Five words, given by a fairy, bring everything back on any device: computer, phone or browser.</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>True to the Super Nintendo</h3>Graphics, music and sounds of A Link to the Past, SNES, CRT, scanline and Game Boy filters, a 4:3 mode and a jukebox. Keyboard, mouse, controller or touch screen, in 7 languages.</td>
+</tr>
+</table>
+
+## Weapons and fusions
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="media/icons/sword.png" width="32" height="32" alt=""> + <img src="media/icons/heart_container.png" width="32" height="32" alt=""> = <img src="media/icons/combat_sword.png" width="32" height="32" alt=""><br><b>Tempered Sword</b><br><sub>Fighter's Sword + Heart Container</sub></td>
+<td width="33%" align="center"><img src="media/icons/sword.png" width="32" height="32" alt=""> + <img src="media/icons/mirror_shield.png" width="32" height="32" alt=""> = <img src="media/icons/master_sword.png" width="32" height="32" alt=""><br><b>Master Sword</b><br><sub>Fighter's Sword + Mirror Shield</sub></td>
+<td width="33%" align="center"><img src="media/icons/bow.png" width="32" height="32" alt=""> + <img src="media/icons/quiver.png" width="32" height="32" alt=""> = <img src="media/icons/silver_bow.png" width="32" height="32" alt=""><br><b>Silver Arrows</b><br><sub>Bow + Quiver</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/boomerang.png" width="32" height="32" alt=""> + <img src="media/icons/flippers.png" width="32" height="32" alt=""> = <img src="media/icons/magic_boomerang.png" width="32" height="32" alt=""><br><b>Magical Boomerang</b><br><sub>Boomerang + Zora's Flippers</sub></td>
+<td width="33%" align="center"><img src="media/icons/fire_rod.png" width="32" height="32" alt=""> + <img src="media/icons/lamp.png" width="32" height="32" alt=""> = <img src="media/icons/bombos.png" width="32" height="32" alt=""><br><b>Flame Rod</b><br><sub>Fire Rod + Lamp</sub></td>
+<td width="33%" align="center"><img src="media/icons/ice_rod.png" width="32" height="32" alt=""> + <img src="media/icons/half_magic.png" width="32" height="32" alt=""> = <img src="media/icons/ether.png" width="32" height="32" alt=""><br><b>Blizzard Rod</b><br><sub>Ice Rod + Half Magic</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/hammer.png" width="32" height="32" alt=""> + <img src="media/icons/power_glove.png" width="32" height="32" alt=""> = <img src="media/icons/quake.png" width="32" height="32" alt=""><br><b>Megaton Hammer</b><br><sub>Magic Hammer + Power Glove</sub></td>
+<td width="33%" align="center"><img src="media/icons/bombs.png" width="32" height="32" alt=""> + <img src="media/icons/mirror_shield.png" width="32" height="32" alt=""> = <img src="media/icons/super_bomb.png" width="32" height="32" alt=""><br><b>Super Bomb</b><br><sub>Bombs + Mirror Shield</sub></td>
+<td width="33%" align="center"><img src="media/icons/bombs.png" width="32" height="32" alt=""> + <img src="media/icons/bomb_bag.png" width="32" height="32" alt=""> = <img src="media/icons/powder_keg.png" width="32" height="32" alt=""><br><b>Powder Keg</b><br><sub>Bombs + Bomb Bag</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/byrna.png" width="32" height="32" alt=""> + <img src="media/icons/magic_cape.png" width="32" height="32" alt=""> = <img src="media/icons/fairy_ring.png" width="32" height="32" alt=""><br><b>Fairy Ring</b><br><sub>Cane of Byrna + Magic Cape</sub></td>
+<td width="33%" align="center"><img src="media/icons/hookshot.png" width="32" height="32" alt=""> + <img src="media/icons/pegasus_boots.png" width="32" height="32" alt=""> = <img src="media/icons/longshot.png" width="32" height="32" alt=""><br><b>Longshot</b><br><sub>Hookshot + Pegasus Boots</sub></td>
+<td width="33%" align="center"><img src="media/icons/magic_powder.png" width="32" height="32" alt=""> + <img src="media/icons/mushroom.png" width="32" height="32" alt=""> = <img src="media/icons/witch_powder.png" width="32" height="32" alt=""><br><b>Witch's Powder</b><br><sub>Magic Powder + Mushroom</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/cane_of_somaria.png" width="32" height="32" alt=""> + <img src="media/icons/book_of_mudora.png" width="32" height="32" alt=""> = <img src="media/icons/great_somaria.png" width="32" height="32" alt=""><br><b>Great Somaria</b><br><sub>Cane of Somaria + Book of Mudora</sub></td>
+<td width="33%" align="center"><img src="media/icons/bees.png" width="32" height="32" alt=""> + <img src="media/icons/bug_net.png" width="32" height="32" alt=""> = <img src="media/icons/golden_bees.png" width="32" height="32" alt=""><br><b>Golden Bees</b><br><sub>Bees + Bug-Catching Net</sub></td>
+<td width="33%" align="center"><img src="media/icons/slingshot.png" width="32" height="32" alt=""> + <img src="media/icons/quiver.png" width="32" height="32" alt=""> = <img src="media/icons/hyper_slingshot.png" width="32" height="32" alt=""><br><b>Hyper Slingshot</b><br><sub>Slingshot + Quiver</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/roc_feather.png" width="32" height="32" alt=""> + <img src="media/icons/pegasus_boots.png" width="32" height="32" alt=""> = <img src="media/icons/roc_cape.png" width="32" height="32" alt=""><br><b>Roc's Cape</b><br><sub>Roc's Feather + Pegasus Boots</sub></td>
+<td width="33%" align="center"><img src="media/icons/lantern.png" width="32" height="32" alt=""> + <img src="media/icons/half_magic.png" width="32" height="32" alt=""> = <img src="media/icons/blue_lantern.png" width="32" height="32" alt=""><br><b>Blue Lantern</b><br><sub>Lantern + Half Magic</sub></td>
+<td width="33%" align="center"><img src="media/icons/gust_jar.png" width="32" height="32" alt=""> + <img src="media/icons/magic_cape.png" width="32" height="32" alt=""> = <img src="media/icons/vaati_jar.png" width="32" height="32" alt=""><br><b>Vaati's Jar</b><br><sub>Gust Jar + Magic Cape</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/ocarina.png" width="32" height="32" alt=""> + <img src="media/icons/book_of_mudora.png" width="32" height="32" alt=""> = <img src="media/icons/ocarina_of_time.png" width="32" height="32" alt=""><br><b>Ocarina of Time</b><br><sub>Fairy Ocarina + Book of Mudora</sub></td>
+<td width="33%" align="center"><img src="media/icons/din_fire.png" width="32" height="32" alt=""> + <img src="media/icons/lamp.png" width="32" height="32" alt=""> = <img src="media/icons/din_wrath.png" width="32" height="32" alt=""><br><b>Din's Wrath</b><br><sub>Din's Fire + Lamp</sub></td>
+<td width="33%" align="center"><img src="media/icons/flute.png" width="32" height="32" alt=""> + <img src="media/icons/cucco.png" width="32" height="32" alt=""> = <img src="media/icons/great_flight.png" width="32" height="32" alt=""><br><b>Great Flight</b><br><sub>Flute + Cucco</sub></td>
+</tr>
+</table>
 
 ## Screenshots
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="media/horde.png" alt="A horde at 3:00"><br><sub>A horde at 3:00</sub></td>
-<td width="50%" align="center"><img src="media/boss.png" alt="Final boss: Ganon"><br><sub>Final boss: Ganon</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="media/chars.png" alt="Character select"><br><sub>Character select</sub></td>
-<td width="50%" align="center"><img src="media/mountain.png" alt="Death Mountain: the Giant Lynel"><br><sub>Death Mountain: the Giant Lynel</sub></td>
-</tr>
-<tr>
+<td width="50%" align="center"><img src="media/customize.png" alt="Customize"><br><sub>Customize</sub></td>
 <td width="50%" align="center"><img src="media/levelup.png" alt="Level up: choose 1 of 3"><br><sub>Level up: choose 1 of 3</sub></td>
-<td width="50%" align="center"><img src="media/shop.png" alt="Kakariko shop: permanent upgrades"><br><sub>Kakariko shop: permanent upgrades</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="media/replay.png" alt="Watching a replay"><br><sub>Watching a replay</sub></td>
-<td width="50%" align="center"><img src="media/evolution.png" alt="Evolution chest"><br><sub>Evolution chest</sub></td>
+<td width="50%" align="center"><img src="media/mountain.png" alt="Death Mountain: the Giant Lynel"><br><sub>Death Mountain: the Giant Lynel</sub></td>
+<td width="50%" align="center"><img src="media/stages.png" alt="Stage select"><br><sub>Stage select</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="media/shop.png" alt="Kakariko shop: permanent upgrades"><br><sub>Kakariko shop: permanent upgrades</sub></td>
+<td width="50%" align="center"><img src="media/title.png" alt="Title screen"><br><sub>Title screen</sub></td>
 </tr>
 </table>
 
-## Play
+<a id="dl"></a>
 
-**Windows**: download the latest version from the [Releases page](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest), extract the whole zip and launch `A Survivor to the Past.exe`. Windows may warn that the game is not signed: click *More info* → *Run anyway*. **Linux, macOS and handhelds** (PortMaster, experimental): same page, take the zip for your system and follow its `README.txt`. **Android** (phones and tablets, touch controls or a controller): same page, download the `.apk` and open it (allow installs from your browser); the game tells you when a new version is out: install the new `.apk` over the old one, your saves are kept. The game then **updates itself**: at launch it checks GitHub for a new version, downloads it in the background and installs it at the next launch (Options → Updates: Automatic / Ask me / Off). Your settings are kept and no personal data is sent: updates only contact GitHub, and the world leaderboard only contacts the game's website when you open it, play the Daily Challenge or publish a run (profile name and score).
+## Download and play
 
-**Browser**: [play directly on the website](https://a-survivor-to-the-past.holy-c.men/play/), nothing to install. It works best on a computer, in Chrome, Edge or Firefox, and your progress is saved in the browser. You can also build the game from source with [Rust](https://rustup.rs) (stable):
+| System | File | How |
+|---|---|---|
+| **Web** | [Play in your browser](https://a-survivor-to-the-past.holy-c.men/play/) | Nothing to install. Best on a computer, in Chrome, Edge or Firefox. |
+| **Windows** | [windows-x64.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-windows-x64.zip) | Extract the whole zip, run `A Survivor to the Past.exe`. Windows may warn that the game is not signed: *More info*, then *Run anyway*. |
+| **Linux** | [linux-x64.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-linux-x64.zip)<br>[linux-arm64.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-linux-arm64.zip) | Extract, run `a-survivor-to-the-past`. The ARM64 version suits a Raspberry Pi 5. |
+| **macOS** | [macos.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-macos.zip) | Move the app into Applications, then once in the Terminal: `xattr -cr "/Applications/A Survivor to the Past.app"` (the game is not signed by Apple). |
+| **Android** | [android.apk](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-android.apk) | Phones and tablets, Android 8 or later: open the file and allow the install. Each new version goes over the old one, your saves are kept. |
+| **PortMaster** | [portmaster.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-portmaster.zip) | Anbernic RG40XX H and other Linux ARM64 handhelds: copy the content into the `ports` folder of the SD card. Select + Start quits. |
 
-```sh
-git clone https://github.com/BigFatDeuce/A-Survivor-to-the-Past.git
-cd A-Survivor-to-the-Past
-cargo run --release -p game
-```
-
-On Linux, also install the ALSA and udev development packages (`libasound2-dev`, `libudev-dev`).
+On Windows, Linux and macOS, the game **updates itself** (Options → Updates: Automatic / Ask me / Off). It only talks to GitHub, for updates, and to its own server, for leaderboards, co-op and the online save: player name, scores and progress. The online save can be turned off in Options, *Save* tab.
 
 ## Controls
 
@@ -70,6 +122,23 @@ On Linux, also install the ALSA and udev development packages (`libasound2-dev`,
 | Auto or manual attack | Tab / R | Y |
 | Pause | Esc / P | Start |
 | Fullscreen · info · screenshot | F11 · F3 · F12 | Select · – · – |
+
+## Under the hood
+
+- **Home-made engine in Rust** (wgpu): one code base for Windows, Linux, macOS, Android and the browser, with thousands of enemies on screen.
+- **The same run everywhere**: the simulation advances 60 steps per second and gives the same result, to the bit, on every system. A replay only holds what the player did, and that is how scores are verified.
+- **Data in plain text**: weapons, enemies, stages and characters are in `data/`, the rules in `crates/sim`, the menus in `crates/game`, the engine in `crates/engine`, the server in `worker/`.
+- **Tested**: nearly 200 automatic tests, every screen checked in the 7 languages, and a lab with simulated players to weigh each weapon.
+
+To build the game from source, with [Rust](https://rustup.rs) (stable):
+
+```sh
+git clone https://github.com/BigFatDeuce/A-Survivor-to-the-Past.git
+cd A-Survivor-to-the-Past
+cargo run --release -p game
+```
+
+On Linux, also install the ALSA and udev development packages (`libasound2-dev`, `libudev-dev`).
 
 ## Community
 

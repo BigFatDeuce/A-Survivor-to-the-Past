@@ -1,8 +1,8 @@
-<p align="center"><img src="media/icon.png" width="128" height="128" alt="A Survivor to the Past"></p>
+<p align="center"><a href="https://a-survivor-to-the-past.holy-c.men/"><img src="media/banner.png" width="100%" alt="A Survivor to the Past"></a></p>
 <h1 align="center">A Survivor to the Past</h1>
 <p align="center"><i><b>神々のトライフォース</b>の世界で生き残れ。ハイラルの魔物の大群に立ち向かうサバイバーライク。</i></p>
+<p align="center"><a href="https://a-survivor-to-the-past.holy-c.men/play/"><b>▶ ブラウザでプレイ</b></a> · <a href="#dl"><b>⬇ ダウンロード</b></a> · <a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><b>🎬 トレーラー</b></a> · <a href="https://a-survivor-to-the-past.holy-c.men/"><b>🏰 サイト</b></a> · <a href="https://discord.gg/dt4aP5VK4D"><b>💬 Discord</b></a></p>
 <p align="center"><a href="https://discord.gg/dt4aP5VK4D"><img alt="Discord" src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white"></a> <img alt="Windows Linux macOS Android Web" src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android%20%C2%B7%20Web-e0a030"> <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/code-GPL--3.0-3a7bd5"></a> <img alt="Rust" src="https://img.shields.io/badge/Rust-wgpu-b7410e?logo=rust&logoColor=white"></p>
-<p align="center"><a href="https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest"><b>⬇ ダウンロード</b></a> · <a href="https://a-survivor-to-the-past.holy-c.men/play/"><b>▶ ブラウザでプレイ</b></a> · <a href="https://www.youtube.com/watch?v=BZv89aNEAwU"><b>🎬 トレーラー</b></a></p>
 <p align="center"><a href="README.md">English</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt.md">Português</a> · <b>日本語</b></p>
 
 <p align="center"><img src="media/gameplay.gif" alt="" width="100%"></p>
@@ -13,52 +13,104 @@
 
 増え続ける大群の中でリンクを動かし、ルピーを集めてレベルアップ。3つの強化から1つを選び、エリートが落とす宝箱を開けて、武器を伝説の姿へ進化させましょう。各ステージは約10分。4:30 に中ボス、9:30 にラスボスが現れ、倒すと出口が開きます。プレイの合間には、ルピーで永続的な強化を買いましょう。
 
-## みどころ
+<p align="center"><a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><img src="media/trailer.png" width="70%" alt="トレーラー"></a></p>
 
-- ハイラル平原から力のピラミッドまで **10 ステージ**。それぞれに天候、音楽、中ボス、ボスがいて、アグニム、そしてガノンまで。カーテンの向こうには **2 つの隠しステージ**
-- 6 つの世界から **384 人のプレイアブルキャラクター**。実績で解放、または赤ルピーで購入
-- **19 種類の武器**、**マスターソード**、**14 種類のパッシブアイテム**、そして**合体**
-- **プレイをまたぐ成長**：カカリコのショップ、大妖精の祝福、レリック、色とりどりのオーラ、4 段階の難易度、ガノンの封印
-- **2〜4 人のオンライン協力プレイ**と**世界ランキング**（ソロと協力）、どのプレイも**リプレイ**で見られ、スコアは**チェック**されます
-- **きょうの チャレンジ**（むずかしい か ゆうしゃ）：全員が同じキャラクター、ステージ、封印、レリック、運で挑み（レリックは手に入らず、武器はすべて解放）、上位 3 人に赤ルピー
-- コレクション、ギャラリー、62 個のトロフィー、ローカルプロフィール 5 つ、端末間で共有できるオンラインセーブ
-- SNES オリジナルのグラフィック・音楽・効果音、レトロ映像フィルター、7 か国語
-- **Windows・Linux・macOS・Android・レトロ携帯機（PortMaster）・ブラウザ**
+## このゲームの魅力
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="media/horde.png" alt=""><h3>16ビットの大群</h3>武器は自動で攻撃し、敵の波は止まりません。よけて、ルピーを集め、レベルアップのたびに3つの強化から1つを選び、ハイラルの何百もの魔物を相手に10分間生きのびましょう。</td>
+<td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19の武器、21の合体</h3>武器の枠は6つ、アイテムの枠も6つ。武器と相性のよいアイテムを最大レベルにすると、宝箱が伝説の姿に変えてくれます。ぎんのやから、マスターソードまで。</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12のステージ、12体のボス</h3>ハイラル平原から力のピラミッドまで、ステージごとに天候、音楽、中ボス、ボスが変わります。ボスの攻撃は原作のまま、アグニム、そしてガノンへ。赤いカーテンの向こうには、隠しステージが2つ。</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>384人のキャラクター</h3>リンクやゼルダはもちろん、マリオ、サムス、ビビ、ルフィ、そしてRandomizerコミュニティの300以上のスプライト。それぞれに武器と長所と短所があり、カスタマイズメニューで別のステータス、最初の武器、オーラを付けられます。</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>いつも何かが手に入る</h3>カカリコのショップ、大妖精の祝福、ステージごとのレリック、4段階の難易度、ガノンの封印、色とりどりのオーラ、62個のトロフィー。手に入れたものの間をリンクが歩くギャラリーも。</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>毎日のチャレンジ</h3>キャラクターもステージも封印も運も、全員が同じ条件。難易度は「むずかしい」か「ゆうしゃ」。上位3人には赤ルピーとメダルが贈られます。</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>チェックされるランキング</h3>ステージごとの世界トップ100、ソロと協力プレイ。どのプレイも記録から再現して確認され、好きな速さで見られます。プレイヤーの装備もすべてわかります。</td>
+<td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>2〜4人のオンライン協力プレイ</h3>4文字のコードで部屋を作成。パソコンでもスマートフォンでもブラウザでも。それぞれが自分のキャラクターで遊び、ほかの人を止めずに強化を選び、倒れた仲間を助け起こせます。</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>5つの言葉で、どこでも続きから</h3>ゲームは自動でオンラインに保存されます。妖精がくれる5つの言葉があれば、パソコン、スマートフォン、ブラウザ、どの端末でもすべてが戻ります。</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>スーパーファミコンそのまま</h3>『神々のトライフォース』のグラフィック・音楽・効果音。SNES、CRT、スキャンライン、ゲームボーイのフィルター、4:3モード、ジュークボックス。キーボード、マウス、コントローラー、タッチ操作に対応、7か国語。</td>
+</tr>
+</table>
+
+## 武器と合体
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="media/icons/sword.png" width="32" height="32" alt=""> + <img src="media/icons/heart_container.png" width="32" height="32" alt=""> = <img src="media/icons/combat_sword.png" width="32" height="32" alt=""><br><b>たたかいの つるぎ</b><br><sub>ファイターのけん + ハートのうつわ</sub></td>
+<td width="33%" align="center"><img src="media/icons/sword.png" width="32" height="32" alt=""> + <img src="media/icons/mirror_shield.png" width="32" height="32" alt=""> = <img src="media/icons/master_sword.png" width="32" height="32" alt=""><br><b>マスターソード</b><br><sub>ファイターのけん + ミラーシールド</sub></td>
+<td width="33%" align="center"><img src="media/icons/bow.png" width="32" height="32" alt=""> + <img src="media/icons/quiver.png" width="32" height="32" alt=""> = <img src="media/icons/silver_bow.png" width="32" height="32" alt=""><br><b>ぎんのや</b><br><sub>ゆみ + やづつ</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/boomerang.png" width="32" height="32" alt=""> + <img src="media/icons/flippers.png" width="32" height="32" alt=""> = <img src="media/icons/magic_boomerang.png" width="32" height="32" alt=""><br><b>マジカルブーメラン</b><br><sub>ブーメラン + ゾーラの フィン</sub></td>
+<td width="33%" align="center"><img src="media/icons/fire_rod.png" width="32" height="32" alt=""> + <img src="media/icons/lamp.png" width="32" height="32" alt=""> = <img src="media/icons/bombos.png" width="32" height="32" alt=""><br><b>フレイムロッド</b><br><sub>ファイアロッド + カンテラ</sub></td>
+<td width="33%" align="center"><img src="media/icons/ice_rod.png" width="32" height="32" alt=""> + <img src="media/icons/half_magic.png" width="32" height="32" alt=""> = <img src="media/icons/ether.png" width="32" height="32" alt=""><br><b>ブリザードロッド</b><br><sub>アイスロッド + ハーフマジック</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/hammer.png" width="32" height="32" alt=""> + <img src="media/icons/power_glove.png" width="32" height="32" alt=""> = <img src="media/icons/quake.png" width="32" height="32" alt=""><br><b>メガトンハンマー</b><br><sub>マジカルハンマー + パワーグローブ</sub></td>
+<td width="33%" align="center"><img src="media/icons/bombs.png" width="32" height="32" alt=""> + <img src="media/icons/mirror_shield.png" width="32" height="32" alt=""> = <img src="media/icons/super_bomb.png" width="32" height="32" alt=""><br><b>スーパーバクダン</b><br><sub>バクダン + ミラーシールド</sub></td>
+<td width="33%" align="center"><img src="media/icons/bombs.png" width="32" height="32" alt=""> + <img src="media/icons/bomb_bag.png" width="32" height="32" alt=""> = <img src="media/icons/powder_keg.png" width="32" height="32" alt=""><br><b>かやくだる</b><br><sub>バクダン + ボムぶくろ</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/byrna.png" width="32" height="32" alt=""> + <img src="media/icons/magic_cape.png" width="32" height="32" alt=""> = <img src="media/icons/fairy_ring.png" width="32" height="32" alt=""><br><b>ようせいの わ</b><br><sub>バイラのつえ + まほうの マント</sub></td>
+<td width="33%" align="center"><img src="media/icons/hookshot.png" width="32" height="32" alt=""> + <img src="media/icons/pegasus_boots.png" width="32" height="32" alt=""> = <img src="media/icons/longshot.png" width="32" height="32" alt=""><br><b>ロングフック</b><br><sub>フックショット + ペガサスのくつ</sub></td>
+<td width="33%" align="center"><img src="media/icons/magic_powder.png" width="32" height="32" alt=""> + <img src="media/icons/mushroom.png" width="32" height="32" alt=""> = <img src="media/icons/witch_powder.png" width="32" height="32" alt=""><br><b>まじょの こな</b><br><sub>まほうの こな + キノコ</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/cane_of_somaria.png" width="32" height="32" alt=""> + <img src="media/icons/book_of_mudora.png" width="32" height="32" alt=""> = <img src="media/icons/great_somaria.png" width="32" height="32" alt=""><br><b>グレート ソマリア</b><br><sub>ソマリアの つえ + ムドラの しょ</sub></td>
+<td width="33%" align="center"><img src="media/icons/bees.png" width="32" height="32" alt=""> + <img src="media/icons/bug_net.png" width="32" height="32" alt=""> = <img src="media/icons/golden_bees.png" width="32" height="32" alt=""><br><b>ゴールドの ハチ</b><br><sub>ハチ + むしとりあみ</sub></td>
+<td width="33%" align="center"><img src="media/icons/slingshot.png" width="32" height="32" alt=""> + <img src="media/icons/quiver.png" width="32" height="32" alt=""> = <img src="media/icons/hyper_slingshot.png" width="32" height="32" alt=""><br><b>ハイパー パチンコ</b><br><sub>パチンコ + やづつ</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/roc_feather.png" width="32" height="32" alt=""> + <img src="media/icons/pegasus_boots.png" width="32" height="32" alt=""> = <img src="media/icons/roc_cape.png" width="32" height="32" alt=""><br><b>ロックの マント</b><br><sub>ロックの はね + ペガサスのくつ</sub></td>
+<td width="33%" align="center"><img src="media/icons/lantern.png" width="32" height="32" alt=""> + <img src="media/icons/half_magic.png" width="32" height="32" alt=""> = <img src="media/icons/blue_lantern.png" width="32" height="32" alt=""><br><b>あおい ランタン</b><br><sub>ランタン + ハーフマジック</sub></td>
+<td width="33%" align="center"><img src="media/icons/gust_jar.png" width="32" height="32" alt=""> + <img src="media/icons/magic_cape.png" width="32" height="32" alt=""> = <img src="media/icons/vaati_jar.png" width="32" height="32" alt=""><br><b>グフーの ツボ</b><br><sub>かぜの ツボ + まほうの マント</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/ocarina.png" width="32" height="32" alt=""> + <img src="media/icons/book_of_mudora.png" width="32" height="32" alt=""> = <img src="media/icons/ocarina_of_time.png" width="32" height="32" alt=""><br><b>ときの オカリナ</b><br><sub>ようせいの オカリナ + ムドラの しょ</sub></td>
+<td width="33%" align="center"><img src="media/icons/din_fire.png" width="32" height="32" alt=""> + <img src="media/icons/lamp.png" width="32" height="32" alt=""> = <img src="media/icons/din_wrath.png" width="32" height="32" alt=""><br><b>ディンの いかり</b><br><sub>ディンの ほのお + カンテラ</sub></td>
+<td width="33%" align="center"><img src="media/icons/flute.png" width="32" height="32" alt=""> + <img src="media/icons/cucco.png" width="32" height="32" alt=""> = <img src="media/icons/great_flight.png" width="32" height="32" alt=""><br><b>おおはばたき</b><br><sub>ふえ + コッコ</sub></td>
+</tr>
+</table>
 
 ## スクリーンショット
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="media/horde.png" alt="3:00 の大群"><br><sub>3:00 の大群</sub></td>
-<td width="50%" align="center"><img src="media/boss.png" alt="ラスボス：ガノン"><br><sub>ラスボス：ガノン</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="media/chars.png" alt="キャラクター選択"><br><sub>キャラクター選択</sub></td>
-<td width="50%" align="center"><img src="media/mountain.png" alt="デスマウンテン：きょだいライネル"><br><sub>デスマウンテン：きょだいライネル</sub></td>
-</tr>
-<tr>
+<td width="50%" align="center"><img src="media/customize.png" alt="カスタマイズ"><br><sub>カスタマイズ</sub></td>
 <td width="50%" align="center"><img src="media/levelup.png" alt="レベルアップ：3つから1つを選ぶ"><br><sub>レベルアップ：3つから1つを選ぶ</sub></td>
-<td width="50%" align="center"><img src="media/shop.png" alt="カカリコのショップ：永続強化"><br><sub>カカリコのショップ：永続強化</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="media/replay.png" alt="リプレイを見る"><br><sub>リプレイを見る</sub></td>
-<td width="50%" align="center"><img src="media/evolution.png" alt="進化の宝箱"><br><sub>進化の宝箱</sub></td>
+<td width="50%" align="center"><img src="media/mountain.png" alt="デスマウンテン：きょだいライネル"><br><sub>デスマウンテン：きょだいライネル</sub></td>
+<td width="50%" align="center"><img src="media/stages.png" alt="ステージ選択"><br><sub>ステージ選択</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="media/shop.png" alt="カカリコのショップ：永続強化"><br><sub>カカリコのショップ：永続強化</sub></td>
+<td width="50%" align="center"><img src="media/title.png" alt="タイトル画面"><br><sub>タイトル画面</sub></td>
 </tr>
 </table>
 
-## 遊ぶ
+<a id="dl"></a>
 
-**Windows**：[リリースページ](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest)から最新版をダウンロードし、zip をすべて展開して `A Survivor to the Past.exe` を起動してください。署名がないため Windows に警告された場合は、*詳細情報* → *実行* をクリックします。**Linux・macOS・携帯機**（PortMaster、試験版）：同じページで自分のシステム用の zip を選び、中の `README.txt` に従ってください。**Android**（スマートフォン・タブレット、タッチ操作またはコントローラー）：同じページで `.apk` をダウンロードして開いてください（ブラウザからのインストールを許可）。新しいバージョンが出るとゲームが知らせます。新しい `.apk` を上書きインストールしてください（セーブデータはそのまま残ります）。その後は**自動でアップデート**されます。起動時に GitHub で新しいバージョンを確認し、バックグラウンドでダウンロードして次回起動時にインストールします（オプション → アップデート：じどう / かくにん する / オフ）。設定はそのまま残り、個人情報は送信されません。アップデートの通信先は GitHub だけで、世界ランキングは開いたとき、きょうの チャレンジを遊ぶとき、プレイを公開したときだけゲームのサイトに接続します（プロフィールの名前とスコア）。
+## ダウンロードして遊ぶ
 
-**ブラウザ**：[サイト上で直接プレイ](https://a-survivor-to-the-past.holy-c.men/play/)でき、インストールは不要です。パソコンの Chrome、Edge、Firefox がおすすめで、進行状況はブラウザに保存されます。[Rust](https://rustup.rs)（stable）でソースからビルドすることもできます：
+| システム | ファイル | 遊び方 |
+|---|---|---|
+| **Web** | [ブラウザでプレイ](https://a-survivor-to-the-past.holy-c.men/play/) | インストール不要。パソコンの Chrome、Edge、Firefox がおすすめです。 |
+| **Windows** | [windows-x64.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-windows-x64.zip) | zip をすべて展開して `A Survivor to the Past.exe` を起動。署名がないため Windows に警告されたら、*詳細情報* → *実行* を選びます。 |
+| **Linux** | [linux-x64.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-linux-x64.zip)<br>[linux-arm64.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-linux-arm64.zip) | 展開して `a-survivor-to-the-past` を起動。ARM64 版は Raspberry Pi 5 に対応します。 |
+| **macOS** | [macos.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-macos.zip) | アプリを「アプリケーション」に移し、ターミナルで一度だけ `xattr -cr "/Applications/A Survivor to the Past.app"` を実行します（Apple の署名はありません）。 |
+| **Android** | [android.apk](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-android.apk) | Android 8 以降のスマートフォンとタブレット。ファイルを開いてインストールを許可します。新しいバージョンは上書きでき、セーブデータは残ります。 |
+| **PortMaster** | [portmaster.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-portmaster.zip) | Anbernic RG40XX H などの Linux ARM64 携帯機。中身を SD カードの `ports` フォルダーにコピーします。Select + Start で終了。 |
 
-```sh
-git clone https://github.com/BigFatDeuce/A-Survivor-to-the-Past.git
-cd A-Survivor-to-the-Past
-cargo run --release -p game
-```
-
-Linux では ALSA と udev の開発パッケージ（`libasound2-dev`、`libudev-dev`）も必要です。
+Windows・Linux・macOS 版は**自動でアップデート**されます（オプション → アップデート：じどう / かくにん する / オフ）。 通信先は、アップデートのための GitHub と、ランキング・協力プレイ・オンラインセーブのためのゲームのサーバーだけです（プレイヤーの名前、スコア、進行状況）。オンラインセーブはオプションの「セーブ」タブでオフにできます。
 
 ## 操作方法
 
@@ -70,6 +122,23 @@ Linux では ALSA と udev の開発パッケージ（`libasound2-dev`、`libude
 | 自動・手動攻撃の切り替え | Tab / R | Y |
 | ポーズ | Esc / P | Start |
 | 全画面 · 情報 · スクリーンショット | F11 · F3 · F12 | Select · – · – |
+
+## しくみ
+
+- **自作の Rust エンジン**（wgpu）：Windows・Linux・macOS・Android・ブラウザをひとつのコードで。画面上には数千体の敵。
+- **どこでも同じ結果**：シミュレーションは毎秒60ステップで進み、どのシステムでもビット単位で同じ結果になります。リプレイに入っているのはプレイヤーの操作だけ。スコアの確認もこの仕組みです。
+- **データはテキスト**：武器、敵、ステージ、キャラクターは `data/`、ルールは `crates/sim`、メニューは `crates/game`、エンジンは `crates/engine`、サーバーは `worker/` にあります。
+- **テスト済み**：約200の自動テスト、7か国語すべての画面の確認、そして武器の強さを測るシミュレーションのプレイヤーたち。
+
+[Rust](https://rustup.rs)（stable）でソースからビルドするには：
+
+```sh
+git clone https://github.com/BigFatDeuce/A-Survivor-to-the-Past.git
+cd A-Survivor-to-the-Past
+cargo run --release -p game
+```
+
+Linux では ALSA と udev の開発パッケージ（`libasound2-dev`、`libudev-dev`）も必要です。
 
 ## コミュニティ
 

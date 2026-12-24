@@ -763,9 +763,10 @@ impl Hud {
         }
     }
 
-    /// Rubis rouges sous les verts : a cote, ils iraient jusqu'a la barre de vie du boss, qui ne change jamais de taille.
+    /// Rubis rouges sous les verts : a cote, ils iraient jusqu'a la barre de vie du boss, qui ne change jamais de taille, ou, dans un
+    /// ecran etroit, jusqu'au titre des fenetres (coffres, diseuse, record).
     fn red_below(&self, view: Vec2, world: &World) -> bool {
-        tight(view) && heart_rows(world) > 1 || self.banked.min(world.player.rupees as u64) >= 10_000
+        tight(view) || self.banked.min(world.player.rupees as u64) >= 10_000
     }
 
     /// Bas des coeurs, des rubis et des cases d'armes et d'objets, en haut a gauche (sans les reliques, dessous).

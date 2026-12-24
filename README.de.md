@@ -1,8 +1,8 @@
-<p align="center"><img src="media/icon.png" width="128" height="128" alt="A Survivor to the Past"></p>
+<p align="center"><a href="https://a-survivor-to-the-past.holy-c.men/"><img src="media/banner.png" width="100%" alt="A Survivor to the Past"></a></p>
 <h1 align="center">A Survivor to the Past</h1>
 <p align="center"><i>Ein Survivors-like in der Welt von <b>A Link to the Past</b>: Halte den Monsterhorden Hyrules stand.</i></p>
+<p align="center"><a href="https://a-survivor-to-the-past.holy-c.men/play/"><b>▶ Im Browser spielen</b></a> · <a href="#dl"><b>⬇ Herunterladen</b></a> · <a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><b>🎬 Trailer</b></a> · <a href="https://a-survivor-to-the-past.holy-c.men/"><b>🏰 Website</b></a> · <a href="https://discord.gg/dt4aP5VK4D"><b>💬 Discord</b></a></p>
 <p align="center"><a href="https://discord.gg/dt4aP5VK4D"><img alt="Discord" src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white"></a> <img alt="Windows Linux macOS Android Web" src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android%20%C2%B7%20Web-e0a030"> <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/code-GPL--3.0-3a7bd5"></a> <img alt="Rust" src="https://img.shields.io/badge/Rust-wgpu-b7410e?logo=rust&logoColor=white"></p>
-<p align="center"><a href="https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest"><b>⬇ Herunterladen</b></a> · <a href="https://a-survivor-to-the-past.holy-c.men/play/"><b>▶ Im Browser spielen</b></a> · <a href="https://www.youtube.com/watch?v=BZv89aNEAwU"><b>🎬 Trailer</b></a></p>
 <p align="center"><a href="README.md">English</a> · <a href="README.fr.md">Français</a> · <b>Deutsch</b> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt.md">Português</a> · <a href="README.ja.md">日本語</a></p>
 
 <p align="center"><img src="media/gameplay.gif" alt="" width="100%"></p>
@@ -13,52 +13,104 @@
 
 Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähle eine von drei Verbesserungen, öffne die Truhen der Elite-Gegner und entwickle deine Waffen zu ihren legendären Formen. Jede Stage dauert etwa zehn Minuten: Bei 4:30 kommt ein Zwischenboss, bei 9:30 der Endboss, und sein Sieg öffnet den Ausgang. Zwischen den Runden gibst du deine Rubine für dauerhafte Verbesserungen aus.
 
-## Highlights
+<p align="center"><a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><img src="media/trailer.png" width="70%" alt="Trailer"></a></p>
 
-- **10 Stages** von der Hyrule-Ebene bis zur Pyramide der Macht, jede mit eigenem Wetter, eigener Musik, Zwischenboss und Boss, bis zu Agahnim und Ganon. Und **zwei versteckte** hinter ihren Vorhängen
-- **384 spielbare Figuren** aus sechs Universen, freigeschaltet durch Erfolge oder mit roten Rubinen gekauft
-- **19 Waffen**, das **Master-Schwert** und **14 passive Gegenstände**, mit ihren **Fusionen**
-- **Fortschritt zwischen den Läufen**: Laden in Kakariko, Segen der Großen Fee, Relikte, farbige Auren, 4 Schwierigkeitsgrade und Ganons Siegel
-- **Online-Koop für 2 bis 4 Spieler** und eine **Weltrangliste**, solo und im Koop, mit der **Wiederholung** jeder Runde und **geprüften** Punktzahlen
-- Eine **Tagesaufgabe** auf Schwer oder Held: gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle (kein Relikt zu gewinnen, alle Waffen offen), mit roten Rubinen für die ersten drei
-- Sammlung, Galerie und 62 Trophäen, 5 lokale Profile, Online-Spielstand für mehrere Geräte
-- Originale SNES-Grafik, -Musik und -Sounds, Retro-Videofilter, 7 Sprachen
-- **Windows, Linux, macOS, Android, Retro-Handhelds (PortMaster) und Browser**
+## Was dich erwartet
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="media/horde.png" alt=""><h3>Horden in 16 Bit</h3>Deine Waffen greifen von selbst an, und die Wellen hören nie auf. Weich aus, sammle Rubine, wähle bei jedem Stufenaufstieg eine von drei Verbesserungen und halte zehn Minuten gegen Hunderte Monster aus Hyrule stand.</td>
+<td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19 Waffen, 21 Fusionen</h3>Sechs Plätze für Waffen, sechs für Gegenstände. Bring eine Waffe und den passenden Gegenstand auf die letzte Stufe, und eine Truhe macht daraus eine legendäre Form, von den Silberpfeilen bis zum Master-Schwert.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 Stages, 12 Bosse</h3>Von der Hyrule-Ebene bis zur Pyramide der Macht hat jede Stage ihr Wetter, ihre Musik, ihren Zwischenboss und ihren Boss, mit den Angriffen aus dem Original, bis zu Agahnim und Ganon. Zwei davon verstecken sich hinter roten Vorhängen.</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>384 Figuren</h3>Link und Zelda, aber auch Mario, Samus, Vivi oder Luffy und über 300 Sprites der Randomizer-Community. Jede hat ihre Waffe, ihre Stärken und Schwächen, und das Menü Anpassen gibt ihnen andere Werte, eine andere Startwaffe oder eine Aura.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Immer etwas zu gewinnen</h3>Laden von Kakariko, Segen der Großen Fee, ein Relikt pro Stage, 4 Schwierigkeitsgrade, Ganons Siegel, farbige Auren, 62 Trophäen und eine Galerie, in der Link zwischen allem umhergeht, was du gewonnen hast.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Jeden Tag eine Aufgabe</h3>Gleiche Figur, gleiche Stage, gleiche Siegel und gleiches Glück für alle, auf Schwer oder Held. Rote Rubine und eine Medaille für die ersten drei.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Geprüfte Ranglisten</h3>Eine Welt-Top-100 pro Stage, solo und im Koop. Jeder Lauf wird aus seiner Aufzeichnung nachgespielt und so bestätigt, und du kannst alle ansehen, im Tempo deiner Wahl und mit der ganzen Ausrüstung des Spielers.</td>
+<td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Online-Koop für 2 bis 4 Spieler</h3>Ein Code aus 4 Buchstaben öffnet den Raum, am Computer, auf dem Handy oder im Browser. Jeder spielt seine eigene Figur, wählt Verbesserungen, ohne die anderen anzuhalten, und kann gefallene Mitspieler wiederbeleben.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Dein Fortschritt in fünf Wörtern</h3>Das Spiel speichert von selbst online. Fünf Wörter, die dir eine Fee gibt, bringen alles auf jedem Gerät zurück: Computer, Handy oder Browser.</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Ganz im Stil des Super Nintendo</h3>Grafik, Musik und Sounds aus A Link to the Past, Filter für SNES, CRT, Scanlines und Game Boy, 4:3-Modus und Jukebox. Mit Tastatur, Maus, Controller oder Touchscreen, in 7 Sprachen.</td>
+</tr>
+</table>
+
+## Waffen und Fusionen
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="media/icons/sword.png" width="32" height="32" alt=""> + <img src="media/icons/heart_container.png" width="32" height="32" alt=""> = <img src="media/icons/combat_sword.png" width="32" height="32" alt=""><br><b>Kampfschwert</b><br><sub>Kämpferschwert + Herzcontainer</sub></td>
+<td width="33%" align="center"><img src="media/icons/sword.png" width="32" height="32" alt=""> + <img src="media/icons/mirror_shield.png" width="32" height="32" alt=""> = <img src="media/icons/master_sword.png" width="32" height="32" alt=""><br><b>Master-Schwert</b><br><sub>Kämpferschwert + Spiegelschild</sub></td>
+<td width="33%" align="center"><img src="media/icons/bow.png" width="32" height="32" alt=""> + <img src="media/icons/quiver.png" width="32" height="32" alt=""> = <img src="media/icons/silver_bow.png" width="32" height="32" alt=""><br><b>Silberpfeile</b><br><sub>Bogen + Köcher</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/boomerang.png" width="32" height="32" alt=""> + <img src="media/icons/flippers.png" width="32" height="32" alt=""> = <img src="media/icons/magic_boomerang.png" width="32" height="32" alt=""><br><b>Magischer Bumerang</b><br><sub>Bumerang + Zora-Flossen</sub></td>
+<td width="33%" align="center"><img src="media/icons/fire_rod.png" width="32" height="32" alt=""> + <img src="media/icons/lamp.png" width="32" height="32" alt=""> = <img src="media/icons/bombos.png" width="32" height="32" alt=""><br><b>Flammenstab</b><br><sub>Feuerstab + Laterne</sub></td>
+<td width="33%" align="center"><img src="media/icons/ice_rod.png" width="32" height="32" alt=""> + <img src="media/icons/half_magic.png" width="32" height="32" alt=""> = <img src="media/icons/ether.png" width="32" height="32" alt=""><br><b>Blizzardstab</b><br><sub>Eisstab + Halbe Magie</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/hammer.png" width="32" height="32" alt=""> + <img src="media/icons/power_glove.png" width="32" height="32" alt=""> = <img src="media/icons/quake.png" width="32" height="32" alt=""><br><b>Stahlhammer</b><br><sub>Zauberhammer + Krafthandschuh</sub></td>
+<td width="33%" align="center"><img src="media/icons/bombs.png" width="32" height="32" alt=""> + <img src="media/icons/mirror_shield.png" width="32" height="32" alt=""> = <img src="media/icons/super_bomb.png" width="32" height="32" alt=""><br><b>Superbombe</b><br><sub>Bomben + Spiegelschild</sub></td>
+<td width="33%" align="center"><img src="media/icons/bombs.png" width="32" height="32" alt=""> + <img src="media/icons/bomb_bag.png" width="32" height="32" alt=""> = <img src="media/icons/powder_keg.png" width="32" height="32" alt=""><br><b>Pulverfass</b><br><sub>Bomben + Bombentasche</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/byrna.png" width="32" height="32" alt=""> + <img src="media/icons/magic_cape.png" width="32" height="32" alt=""> = <img src="media/icons/fairy_ring.png" width="32" height="32" alt=""><br><b>Feenreigen</b><br><sub>Byrna-Stab + Zauberumhang</sub></td>
+<td width="33%" align="center"><img src="media/icons/hookshot.png" width="32" height="32" alt=""> + <img src="media/icons/pegasus_boots.png" width="32" height="32" alt=""> = <img src="media/icons/longshot.png" width="32" height="32" alt=""><br><b>Lang-Enterhaken</b><br><sub>Enterhaken + Pegasus-Stiefel</sub></td>
+<td width="33%" align="center"><img src="media/icons/magic_powder.png" width="32" height="32" alt=""> + <img src="media/icons/mushroom.png" width="32" height="32" alt=""> = <img src="media/icons/witch_powder.png" width="32" height="32" alt=""><br><b>Hexenpulver</b><br><sub>Zauberpulver + Pilz</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/cane_of_somaria.png" width="32" height="32" alt=""> + <img src="media/icons/book_of_mudora.png" width="32" height="32" alt=""> = <img src="media/icons/great_somaria.png" width="32" height="32" alt=""><br><b>Große Somaria</b><br><sub>Somaria-Stab + Buch Mudora</sub></td>
+<td width="33%" align="center"><img src="media/icons/bees.png" width="32" height="32" alt=""> + <img src="media/icons/bug_net.png" width="32" height="32" alt=""> = <img src="media/icons/golden_bees.png" width="32" height="32" alt=""><br><b>Goldbienen</b><br><sub>Bienen + Käfernetz</sub></td>
+<td width="33%" align="center"><img src="media/icons/slingshot.png" width="32" height="32" alt=""> + <img src="media/icons/quiver.png" width="32" height="32" alt=""> = <img src="media/icons/hyper_slingshot.png" width="32" height="32" alt=""><br><b>Hyperschleuder</b><br><sub>Schleuder + Köcher</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/roc_feather.png" width="32" height="32" alt=""> + <img src="media/icons/pegasus_boots.png" width="32" height="32" alt=""> = <img src="media/icons/roc_cape.png" width="32" height="32" alt=""><br><b>Rocs Cape</b><br><sub>Rocs Feder + Pegasus-Stiefel</sub></td>
+<td width="33%" align="center"><img src="media/icons/lantern.png" width="32" height="32" alt=""> + <img src="media/icons/half_magic.png" width="32" height="32" alt=""> = <img src="media/icons/blue_lantern.png" width="32" height="32" alt=""><br><b>Blaues Leuchtfeuer</b><br><sub>Leuchtfeuer + Halbe Magie</sub></td>
+<td width="33%" align="center"><img src="media/icons/gust_jar.png" width="32" height="32" alt=""> + <img src="media/icons/magic_cape.png" width="32" height="32" alt=""> = <img src="media/icons/vaati_jar.png" width="32" height="32" alt=""><br><b>Vaatis Krug</b><br><sub>Wirbelkrug + Zauberumhang</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="media/icons/ocarina.png" width="32" height="32" alt=""> + <img src="media/icons/book_of_mudora.png" width="32" height="32" alt=""> = <img src="media/icons/ocarina_of_time.png" width="32" height="32" alt=""><br><b>Okarina der Zeit</b><br><sub>Feen-Okarina + Buch Mudora</sub></td>
+<td width="33%" align="center"><img src="media/icons/din_fire.png" width="32" height="32" alt=""> + <img src="media/icons/lamp.png" width="32" height="32" alt=""> = <img src="media/icons/din_wrath.png" width="32" height="32" alt=""><br><b>Dins Zorn</b><br><sub>Dins Feuerinferno + Laterne</sub></td>
+<td width="33%" align="center"><img src="media/icons/flute.png" width="32" height="32" alt=""> + <img src="media/icons/cucco.png" width="32" height="32" alt=""> = <img src="media/icons/great_flight.png" width="32" height="32" alt=""><br><b>Großer Flug</b><br><sub>Flöte + Cucco</sub></td>
+</tr>
+</table>
 
 ## Bilder
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="media/horde.png" alt="Eine Horde bei 3:00"><br><sub>Eine Horde bei 3:00</sub></td>
-<td width="50%" align="center"><img src="media/boss.png" alt="Endboss: Ganon"><br><sub>Endboss: Ganon</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="media/chars.png" alt="Figurenauswahl"><br><sub>Figurenauswahl</sub></td>
-<td width="50%" align="center"><img src="media/mountain.png" alt="Todesberg: der Riesen-Lynel"><br><sub>Todesberg: der Riesen-Lynel</sub></td>
-</tr>
-<tr>
+<td width="50%" align="center"><img src="media/customize.png" alt="Anpassen"><br><sub>Anpassen</sub></td>
 <td width="50%" align="center"><img src="media/levelup.png" alt="Stufenaufstieg: 1 aus 3 wählen"><br><sub>Stufenaufstieg: 1 aus 3 wählen</sub></td>
-<td width="50%" align="center"><img src="media/shop.png" alt="Laden von Kakariko: dauerhafte Verbesserungen"><br><sub>Laden von Kakariko: dauerhafte Verbesserungen</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="media/replay.png" alt="Eine Wiederholung ansehen"><br><sub>Eine Wiederholung ansehen</sub></td>
-<td width="50%" align="center"><img src="media/evolution.png" alt="Entwicklungstruhe"><br><sub>Entwicklungstruhe</sub></td>
+<td width="50%" align="center"><img src="media/mountain.png" alt="Todesberg: der Riesen-Lynel"><br><sub>Todesberg: der Riesen-Lynel</sub></td>
+<td width="50%" align="center"><img src="media/stages.png" alt="Stage-Auswahl"><br><sub>Stage-Auswahl</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="media/shop.png" alt="Laden von Kakariko: dauerhafte Verbesserungen"><br><sub>Laden von Kakariko: dauerhafte Verbesserungen</sub></td>
+<td width="50%" align="center"><img src="media/title.png" alt="Titelbildschirm"><br><sub>Titelbildschirm</sub></td>
 </tr>
 </table>
 
-## Spielen
+<a id="dl"></a>
 
-**Windows**: Lade die neueste Version von der [Release-Seite](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest) herunter, entpacke das ganze Zip und starte `A Survivor to the Past.exe`. Windows warnt eventuell, dass das Spiel nicht signiert ist: Klicke auf *Weitere Informationen* → *Trotzdem ausführen*. **Linux, macOS und Handhelds** (PortMaster, experimentell): gleiche Seite, nimm das Zip für dein System und folge seiner `README.txt`. **Android** (Smartphones und Tablets, Touch-Steuerung oder Controller): gleiche Seite, lade die `.apk` herunter und öffne sie (erlaube Installationen aus deinem Browser); das Spiel meldet neue Versionen: installiere die neue `.apk` über die alte, deine Spielstände bleiben erhalten. Danach **aktualisiert sich das Spiel selbst**: Beim Start prüft es auf GitHub, ob es eine neue Version gibt, lädt sie im Hintergrund herunter und installiert sie beim nächsten Start (Optionen → Updates: Automatisch / Nachfragen / Aus). Deine Einstellungen bleiben erhalten und es werden keine persönlichen Daten gesendet: Updates kontaktieren nur GitHub, und die Weltrangliste kontaktiert die Website des Spiels nur, wenn du sie öffnest, die Tagesaufgabe spielst oder eine Runde veröffentlichst (Profilname und Punktzahl).
+## Herunterladen und spielen
 
-**Browser**: [direkt auf der Website spielen](https://a-survivor-to-the-past.holy-c.men/play/), ohne Installation. Am besten am Computer, in Chrome, Edge oder Firefox; dein Fortschritt wird im Browser gespeichert. Du kannst das Spiel auch mit [Rust](https://rustup.rs) (stable) aus dem Quellcode bauen:
+| System | Datei | So geht's |
+|---|---|---|
+| **Web** | [Im Browser spielen](https://a-survivor-to-the-past.holy-c.men/play/) | Nichts zu installieren. Am besten am Computer, in Chrome, Edge oder Firefox. |
+| **Windows** | [windows-x64.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-windows-x64.zip) | Das ganze Zip entpacken, `A Survivor to the Past.exe` starten. Windows warnt eventuell, dass das Spiel nicht signiert ist: *Weitere Informationen*, dann *Trotzdem ausführen*. |
+| **Linux** | [linux-x64.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-linux-x64.zip)<br>[linux-arm64.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-linux-arm64.zip) | Entpacken, `a-survivor-to-the-past` starten. Die ARM64-Version läuft auf dem Raspberry Pi 5. |
+| **macOS** | [macos.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-macos.zip) | Die App in Programme verschieben, dann einmal im Terminal: `xattr -cr "/Applications/A Survivor to the Past.app"` (das Spiel ist nicht von Apple signiert). |
+| **Android** | [android.apk](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-android.apk) | Smartphones und Tablets, ab Android 8: Datei öffnen und die Installation erlauben. Neue Versionen kommen über die alte, die Spielstände bleiben. |
+| **PortMaster** | [portmaster.zip](https://github.com/BigFatDeuce/A-Survivor-to-the-Past/releases/latest/download/A-Survivor-to-the-Past-portmaster.zip) | Anbernic RG40XX H und andere Linux-ARM64-Handhelds: den Inhalt in den Ordner `ports` der SD-Karte kopieren. Select + Start beendet das Spiel. |
 
-```sh
-git clone https://github.com/BigFatDeuce/A-Survivor-to-the-Past.git
-cd A-Survivor-to-the-Past
-cargo run --release -p game
-```
-
-Unter Linux werden außerdem die Entwicklungspakete für ALSA und udev benötigt (`libasound2-dev`, `libudev-dev`).
+Unter Windows, Linux und macOS **aktualisiert sich das Spiel selbst** (Optionen → Updates: Automatisch / Nachfragen / Aus). Es spricht nur mit GitHub, für Updates, und mit seinem eigenen Server, für Ranglisten, Koop und den Online-Speicherstand: Spielername, Punktzahlen und Fortschritt. Der Online-Speicherstand lässt sich in den Optionen, Reiter *Speichern*, abschalten.
 
 ## Steuerung
 
@@ -70,6 +122,23 @@ Unter Linux werden außerdem die Entwicklungspakete für ALSA und udev benötigt
 | Auto- oder manueller Angriff | Tab / R | Y |
 | Pause | Esc / P | Start |
 | Vollbild · Info · Bildschirmfoto | F11 · F3 · F12 | Select · – · – |
+
+## Unter der Haube
+
+- **Eigene Engine in Rust** (wgpu): ein Code für Windows, Linux, macOS, Android und den Browser, mit Tausenden Gegnern auf dem Bildschirm.
+- **Überall derselbe Lauf**: Die Simulation rechnet 60 Schritte pro Sekunde und liefert auf jedem System bis aufs Bit dasselbe Ergebnis. Eine Wiederholung enthält nur, was der Spieler getan hat, und genau so werden Punktzahlen geprüft.
+- **Daten als Klartext**: Waffen, Gegner, Stages und Figuren liegen in `data/`, die Regeln in `crates/sim`, die Menüs in `crates/game`, die Engine in `crates/engine`, der Server in `worker/`.
+- **Getestet**: fast 200 automatische Tests, jeder Bildschirm in den 7 Sprachen geprüft, dazu ein Labor mit simulierten Spielern, das jede Waffe abwägt.
+
+So baust du das Spiel mit [Rust](https://rustup.rs) (stable) aus dem Quellcode:
+
+```sh
+git clone https://github.com/BigFatDeuce/A-Survivor-to-the-Past.git
+cd A-Survivor-to-the-Past
+cargo run --release -p game
+```
+
+Unter Linux werden außerdem die Entwicklungspakete für ALSA und udev benötigt (`libasound2-dev`, `libudev-dev`).
 
 ## Community
 

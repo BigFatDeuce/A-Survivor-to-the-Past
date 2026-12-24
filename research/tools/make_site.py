@@ -41,7 +41,7 @@ UI = {
 }
 
 # 1.3.3 : bande-annonce (YouTube, sans cookies)
-TRAILER = "BZv89aNEAwU"
+TRAILER = "mHGldBvO8KQ"
 
 # livrets dans les 7 langues du jeu (make_manual.py) : (fichier, nom de la langue)
 MANUALS = (("A-Survivor-to-the-Past-Manual-en.pdf", "English"), ("A-Survivor-to-the-Past-Manuel-fr.pdf", "Français"),
