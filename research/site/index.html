@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Survivor to the Past</title>
+<meta name="description" content="{{desc}}">
+<meta name="theme-color" content="#0c1030">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:title" content="A Survivor to the Past">
+<meta property="og:description" content="{{desc}}">
+<meta property="og:url" content="{{site}}">
+<meta property="og:image" content="{{site}}img/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="img/icon_192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="img/icon_full_180.png">
+<link rel="preload" href="fonts/px-b.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/px.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="style.css">
+<noscript><link rel="stylesheet" href="nojs.css"></noscript>
+<script src="app.js" defer></script>
+</head>
+<body data-tab="game">
+<canvas id="sky" aria-hidden="true"></canvas>
+<a class="skip" href="#main" data-i="skip">{{skip}}</a>
+
+<header class="hud">
+  <a class="brand" href="{{home}}#game" aria-label="A Survivor to the Past"><i class="sand" aria-hidden="true"></i><b>A Survivor to the Past</b></a>
+  <nav class="tabs" aria-label="Menu">
+    <a href="{{home}}#game"><i class="ic i-castle"></i><span data-i="nav_game">{{nav_game}}</span></a>
+    <a href="{{home}}#weapons"><i class="ic i-sword"></i><span data-i="nav_weapons">{{nav_weapons}}</span></a>
+    <a href="{{home}}#fusions"><i class="ic i-fusion"></i><span data-i="nav_fusions">{{nav_fusions}}</span></a>
+    <a href="{{home}}#chars"><i class="ic i-hero"></i><span data-i="nav_chars">{{nav_chars}}</span></a>
+    <a href="{{home}}#scores"><i class="ic i-cup"></i><span data-i="nav_scores">{{nav_scores}}</span></a>
+    <a href="{{home}}#log"><i class="ic i-scroll"></i><span data-i="log_h">{{log_h}}</span></a>
+    <a href="{{home}}#get"><i class="ic i-chest"></i><span data-i="ui_download">{{ui_download}}</span></a>
+  </nav>
+  <div class="tools">
+    <button id="music" class="tool" type="button" aria-pressed="false"><i class="ic i-mute"></i></button>
+    <label class="lang"><span class="sr" data-i="ui_lang">{{ui_lang}}</span><select id="lang">{{lang_options}}</select></label>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<!-- page -->
+<section id="game" class="tab">
+  <div class="hero">
+    <i class="sand big" aria-hidden="true"></i>
+    <h1><img src="img/title.png" width="349" height="77" alt="A Survivor to the Past"><i class="shine" aria-hidden="true"></i></h1>
+    <p class="tagline" data-i="tagline">{{tagline}}</p>
+    <div class="row">
+      <a class="btn green" href="play/"><i class="ic i-play"></i><span data-i="ui_web">{{ui_web}}</span></a>
+      <a class="btn gold" href="#get"><i class="ic i-chest"></i><span data-i="ui_download">{{ui_download}}</span></a>
+      <a class="btn blue" href="{{discord}}" rel="noopener"><i class="ic i-chat"></i><span data-i="ui_discord">{{ui_discord}}</span></a>
+    </div>
+    <p class="free" data-i="ui_soon">{{ui_soon}}</p>
+  </div>
+  <ul class="counts">
+    <li><a href="#weapons"><i class="ic i-sword"></i><b data-n="{{n_weapons}}">{{n_weapons}}</b><span data-i="nav_weapons">{{nav_weapons}}</span></a></li>
+    <li><a href="#fusions"><i class="ic i-fusion"></i><b data-n="{{n_fusions}}">{{n_fusions}}</b><span data-i="nav_fusions">{{nav_fusions}}</span></a></li>
+    <li><a href="#chars"><i class="ic i-hero"></i><b data-n="{{n_chars}}">{{n_chars}}</b><span data-i="nav_chars">{{nav_chars}}</span></a></li>
+    <li><a href="#scores/world"><i class="ic i-castle"></i><b data-n="{{n_stages}}">{{n_stages}}</b><span data-i="n_stages_t">{{n_stages_t}}</span></a></li>
+    <li><i class="ic i-skull"></i><b data-n="{{n_bosses}}">{{n_bosses}}</b><span data-i="n_bosses_t">{{n_bosses_t}}</span></li>
+    <li><i class="ic i-gold"></i><b data-n="{{n_trophies}}">{{n_trophies}}</b><span data-i="n_trophies_t">{{n_trophies_t}}</span></li>
+  </ul>
+  <div class="duo">
+    <div class="win tv"><a id="trailer" class="film" href="https://www.youtube.com/watch?v={{trailer}}" rel="noopener" data-id="{{trailer}}"><img src="img/trailer.webp" width="1280" height="720" alt="" loading="lazy"><span class="btn gold"><i class="ic i-play"></i><span data-i="trailer">{{trailer_t}}</span></span></a></div>
+    <div class="win talk"><h2 data-i="what_h">{{what_h}}</h2><div class="txt" data-i="what">{{what}}</div></div>
+  </div>
+  <h2 class="title" data-i="feat_h">{{feat_h}}</h2>
+  <div class="feats">{{feats}}</div>
+</section>
+
+<section id="weapons" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="nav_weapons">{{nav_weapons}}</h2><p data-i="weapons_p">{{weapons_p}}</p></header>
+  <div class="arsenal" data-kind="weapons">
+    <ul class="win slots">{{weapon_list}}</ul>
+    <div class="win tv"><video muted loop playsinline preload="none" width="960" height="540"></video></div>
+    <div class="win sheet"></div>
+  </div>
+</section>
+
+<section id="fusions" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="nav_fusions">{{nav_fusions}}</h2><p data-i="fusions_p">{{fusions_p}}</p></header>
+  <div class="arsenal" data-kind="fusions">
+    <ul class="win slots">{{fusion_slots}}</ul>
+    <div class="win tv"><video muted loop playsinline preload="none" width="960" height="540"></video></div>
+    <div class="win sheet"></div>
+    <ul class="win slots recipes">{{fusion_list}}</ul>
+  </div>
+</section>
+
+<section id="chars" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="nav_chars">{{nav_chars}}</h2><p data-i="chars_p">{{chars_p}}</p></header>
+  <div class="heroes">
+    <div class="win card" id="hero-card"></div>
+    <div class="win crowd">
+      <div class="bar"><label class="find"><i class="ic i-lens"></i><span class="sr" data-i="search">{{search}}</span><input id="hero-find" type="search" maxlength="30" autocomplete="off" spellcheck="false"></label><div id="hero-groups" class="chips"></div></div>
+      <div id="hero-grid" class="grid"></div>
+      <p id="hero-none" class="note" hidden></p>
+    </div>
+  </div>
+</section>
+
+<section id="scores" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="nav_scores">{{nav_scores}}</h2></header>
+  <div id="boards"></div>
+</section>
+
+<section id="log" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="log_h">{{log_h}}</h2></header>
+  <div class="win versions" id="log-list"><noscript><a href="{{repo}}/releases" rel="noopener">GitHub</a></noscript></div>
+</section>
+
+<section id="get" class="tab" hidden>
+  <header class="head"><h2 class="title" data-i="dl_h">{{dl_h}}</h2><p data-i="ui_soon">{{ui_soon}}</p></header>
+  <div class="systems">{{systems}}</div>
+  <p class="win note updates" data-i="updates">{{updates}}</p>
+  <h2 class="title" data-i="books_h">{{books_h}}</h2>
+  <div class="books">{{books}}</div>
+  <div class="duo">
+    <div class="win"><h2 data-i="ctrl_h">{{ctrl_h}}</h2><div data-i="ctrl">{{ctrl}}</div></div>
+    <div class="win" id="comm"><h2 data-i="comm_h">{{comm_h}}</h2><div class="txt" data-i="comm">{{comm}}</div>
+      <div class="row"><a class="btn blue" href="{{discord}}" rel="noopener"><i class="ic i-chat"></i><span data-i="ui_discord">{{ui_discord}}</span></a>
+      <a class="btn night" href="{{repo}}" rel="noopener"><i class="ic i-code"></i><span data-i="ui_github">{{ui_github}}</span></a></div></div>
+  </div>
+</section>
+<!-- /page -->
+</main>
+
+<footer class="legal">
+  <i class="rule" aria-hidden="true"></i>
+  <h2 data-i="legal_h">{{legal_h}}</h2>
+  <div class="txt" data-i="legal">{{legal}}</div>
+  <p>A Survivor to the Past · <a href="{{repo}}" rel="noopener">GitHub</a> · <a href="{{discord}}" rel="noopener">Discord</a></p>
+</footer>
+</body>
+</html>

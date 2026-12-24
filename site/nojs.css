@@ -1,0 +1,5 @@
+/* sans JavaScript : tous les onglets a la suite, sans ce que le code remplit */
+.tab[hidden] { display: block !important; margin-top: 60px; }
+.arsenal .tv, .arsenal .sheet, #chars, #scores, #music, .lang, .shine { display: none !important; }
+.slots:not(.recipes) a { width: auto; height: auto; padding: 6px; }
+.slots:not(.recipes) a span { position: static; transform: none; opacity: 1; box-shadow: none; background: none; }

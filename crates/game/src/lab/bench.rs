@@ -28,6 +28,8 @@ pub enum Scene {
     BossCrowd,
     /// La vraie horde d'un stage a cet instant : elle arrive, meurt et revient comme en jeu.
     Stage,
+    /// Foule qui arrive de tous les cotes, tombe et revient ; le heros, au milieu, ne craint rien (videos du site : make_clips.py).
+    Around,
 }
 
 impl Scene {
@@ -42,6 +44,7 @@ impl Scene {
             Scene::Target | Scene::Grid => 0.0,
             Scene::Crowd | Scene::Boss | Scene::BossCrowd => 4.0,
             Scene::Stage => 15.0,
+            Scene::Around => 6.0,
         }
     }
 }
@@ -421,6 +424,8 @@ impl Field {
 pub struct Bench {
     scene: Scene,
     who: Who,
+    /// Scene `Around` : ennemis presents, instant de leurs vagues, ennemis deja venus.
+    around: (u32, f32, u32),
     /// Place des cibles immobiles.
     home: Vec<Vec2>,
     pilot: Pilot,
@@ -438,8 +443,8 @@ impl Bench {
         let pp = w.player.pos;
         let way = w.player.facing;
         let mut skill = Kind::Expert.skill();
-        w.player.god = s.scene.still();
-        if s.scene != Scene::Stage {
+        w.player.god = s.scene.still() || s.scene == Scene::Around;
+        if !matches!(s.scene, Scene::Stage | Scene::Around) {
             // rien a casser ni a ramasser : seulement l'arme et ses cibles
             w.map.props.clear();
         }
@@ -477,10 +482,11 @@ impl Bench {
                 w.spawning = true;
                 w.skip_to(s.at);
             }
+            Scene::Around => (0..s.crowd).for_each(|j| arrive(&mut w, s.at, j, 0.5 + 0.8 * (j as f32 * 0.755).fract())),
         }
         let home = if s.scene.still() { w.horde.pos.clone() } else { vec![] };
         let pilot = Pilot::with(Kind::Expert, skill, s.seed);
-        let mut b = Bench { scene: s.scene, who: s.who, home, pilot, t: 0, meter: Meter::default(), shapes: vec![], field: field.then(Field::default) };
+        let mut b = Bench { scene: s.scene, who: s.who, around: (s.crowd, s.at, s.crowd), home, pilot, t: 0, meter: Meter::default(), shapes: vec![], field: field.then(Field::default) };
         probe::record(field);
         b.run(&mut w, s.scene.warmup());
         b.meter = Meter::default();
@@ -499,6 +505,11 @@ impl Bench {
             _ => self.pilot.input(w),
         });
         w.tick(&input);
+        let (n, at, came) = &mut self.around;
+        while self.scene == Scene::Around && w.horde.pos.len() < *n as usize {
+            arrive(w, *at, *came, 1.0);
+            *came += 1;
+        }
         let events = std::mem::take(&mut w.events);
         self.meter.read(w, &events);
         probe::take(&mut self.shapes);
@@ -546,22 +557,30 @@ fn dummy(w: &mut World, kind: &str, at: Vec2) -> usize {
     i
 }
 
-/// `n` ennemis tout autour, dans les proportions des vagues du stage a cet instant.
+/// Une sorte d'ennemi, dans les proportions des vagues du stage a cet instant (`u` : de 0 a 1).
+fn one_of(w: &World, u: f32, at: f32) -> String {
+    let waves: Vec<(&str, f32)> = w.map.waves.iter().filter(|v| v.from <= at && at < v.to).map(|v| (v.enemy.as_str(), (v.rate.0 + v.rate.1) * 0.5)).collect();
+    let mut u = u * waves.iter().map(|v| v.1).sum::<f32>();
+    let kind = waves.iter().find(|v| {
+        u -= v.1;
+        u < 0.0
+    });
+    kind.map_or("soldier_green", |v| v.0).into()
+}
+
+/// `n` ennemis tout autour.
 fn crowd(w: &mut World, n: u32, at: f32) {
-    let waves: Vec<(String, f32)> = w.map.waves.iter().filter(|v| v.from <= at && at < v.to).map(|v| (v.enemy.clone(), (v.rate.0 + v.rate.1) * 0.5)).collect();
-    let all: f32 = waves.iter().map(|v| v.1).sum();
     let pp = w.player.pos;
     for j in 0..n {
-        let mut u = (j as f32 * 0.618_034).fract() * all;
-        let kind = waves
-            .iter()
-            .find(|v| {
-                u -= v.1;
-                u < 0.0
-            })
-            .map_or("soldier_green", |v| v.0.as_str());
         let r = 70.0 + 190.0 * ((j as f32 + 0.5) / n as f32).sqrt();
-        dummy(w, kind, pp + Vec2::from_angle(j as f32 * 2.399_963) * r);
+        dummy(w, &one_of(w, (j as f32 * 0.618_034).fract(), at), pp + Vec2::from_angle(j as f32 * 2.399_963) * r);
+    }
+}
+
+/// Un ennemi de plus, qui arrive par le bord de l'image (`far` = 1).
+fn arrive(w: &mut World, at: f32, j: u32, far: f32) {
+    if let Some(kind) = w.content.enemy_index(&one_of(w, (j as f32 * 0.754_878).fract(), at)) {
+        w.spawn_enemy(kind, w.player.pos + Vec2::from_angle(j as f32 * 2.399_963) * Vec2::new(290.0, 175.0) * far);
     }
 }
 

@@ -59,6 +59,13 @@ SHOTS = {
     "words": (["--menu", "words_gift"], 3.0, 0),
 }
 SHOTS["boss"][0][SHOTS["boss"][0].index("--give") + 1] += ",pegasus_boots"
+# vues des stages pour les classements du site : (instant de la horde, hasard, armes)
+VIEWS = {
+    "hyrule_field": (300, 21, "din_wrath,golden_bees"), "desert": (240, 5, "magic_boomerang,din_fire"), "death_mountain": (240, 7, "ether,bow"),
+    "hyrule_castle": (250, 4, "master_sword,bow"), "dark_palace": (300, 4, "master_sword,fairy_ring"), "swamp": (250, 3, "fairy_ring,hookshot"),
+    "lost_woods": (250, 8, "blue_lantern,boomerang"), "thieves_town": (240, 5, "golden_bees,fire_rod"), "ice_lake": (240, 4, "din_wrath,ice_rod"),
+    "pyramid": (250, 6, "master_sword,ocarina"),
+}
 FILTERS = ["none", "crt", "gba", "gb", "scanlines", "retro"]
 
 
@@ -104,7 +111,12 @@ def play(exe, root, env, args, shots=(), seconds=0.0, film=None, start=0.0, size
            "--record-from", str(start if film else 99999), "--seconds", str(seconds or max(t for _, t in shots) + 0.1), *args]
     for f, t in shots:
         cmd += ["--shot", str(f), str(t)]
-    subprocess.run(cmd, cwd=root, env=env, stdin=subprocess.DEVNULL, timeout=600, capture_output=True)
+    try:
+        subprocess.run(cmd, cwd=root, env=env, stdin=subprocess.DEVNULL, timeout=600 if film else 120, capture_output=True)
+    except subprocess.TimeoutExpired:
+        # le jeu se fige parfois en se fermant quand il ne filme rien : les images sont deja prises
+        if film or not all(Path(f).exists() for f, _ in shots):
+            raise
 
 
 def tiles(atlas, name):
@@ -187,6 +199,19 @@ def trailer(src):
     print("ok : media/trailer.png")
 
 
+def views(exe, root, env, *wanted):
+    """Une vue de chaque stage, sans compteurs : research/site/stages/<stage>.webp (make_site.py)."""
+    for stage, (at, seed, give) in VIEWS.items():
+        if not wanted or stage in wanted:
+            world(root, 3)
+            png = root / f"{stage}.png"
+            play(exe, root, env, run(stage, "link", seed, at, give, 3, "--cinematic"), [(png, 15.0)], size="960x540")
+            # recadree sous les compteurs (vie, armes, niveau)
+            view = Image.open(png).convert("RGB").crop((112, 104, 848, 518)).resize((640, 360), Image.LANCZOS)
+            view.save(ROOT / f"research/site/stages/{stage}.webp", quality=82, method=6)
+            print("  ", stage, flush=True)
+
+
 def runs(frames):
     """Suites d'images qui se suivent."""
     out = []
@@ -259,6 +284,8 @@ def main():
     env = dict(os.environ, ASTP_SERVER=f"http://127.0.0.1:{board.server_port}", ASTP_NO_UPDATE="1")
     root = Path(tempfile.mkdtemp(prefix="astp_photos_"))
     try:
+        if wanted[:1] == ["views"]:
+            return views(exe, root, env, *wanted[1:])
         for name, (a, at, zoom) in SHOTS.items():
             if not wanted or name in wanted:
                 world(root, zoom)

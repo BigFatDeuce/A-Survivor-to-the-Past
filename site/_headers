@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; img-src 'self'; media-src blob:; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
@@ -9,6 +9,22 @@
 
 /img/*
   Cache-Control: public, max-age=604800
+
+# 1.5.1 : appeles avec l'empreinte de leur contenu (?v=) : gardes un an
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/clips/*
+  Cache-Control: public, max-age=31536000, immutable
+/i18n/*
+  Cache-Control: public, max-age=31536000, immutable
+/music/*
+  Cache-Control: public, max-age=31536000, immutable
+/style.css
+  Cache-Control: public, max-age=31536000, immutable
+/scene.js
+  Cache-Control: public, max-age=31536000, immutable
+/app.js
+  Cache-Control: public, max-age=31536000, immutable
 
 # Livret d'instructions : la visionneuse PDF du navigateur ne supporte pas default-src 'none'
 /manual/*

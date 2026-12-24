@@ -46,6 +46,9 @@ desktop.ini
 /site/play/
 # Livret PDF (dist/manual, joint a chaque release) copie dans le site par make_site.py
 /site/manual/
+# Videos des armes (make_clips.py) et musique du jeu, copiees dans le site par make_site.py
+/site/clips/
+/site/music/
 
 # Restes d'essais de mise a jour lances depuis le dossier du projet
 /A Survivor to the Past.exe

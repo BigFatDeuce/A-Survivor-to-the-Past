@@ -75,8 +75,8 @@ COUNTS = [
             r"itens passivos|種類のパッシブ)"]),
 ]
 FILES = sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("README*.md")) + [
-    "research/tools/make_readme.py", "site/i18n.js", "site/index.html", "dist/itch/description.html",
-    "research/tools/manual_text.py", "research/tools/manual_text_more.py"]
+    "research/tools/make_readme.py", "site/index.html", "dist/itch/description.html",
+    "research/tools/manual_text.py", "research/tools/manual_text_more.py"] + sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("site/i18n/*.json"))
 for rel in FILES:
     t = text(rel)
     if t is None:
