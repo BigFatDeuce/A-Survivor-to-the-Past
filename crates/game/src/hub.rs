@@ -582,6 +582,8 @@ pub fn draw(
     }
     if let Some((icon, s)) = corner {
         let x = l.tabs.last().map_or(l.detail.0.x + l.detail.1.x - 4.0, |t| t.0.x + t.1.x);
+        // une tres grosse bourse prend sur la marge de droite, pas sur le bouton « Stats »
+        let x = l.stats.map_or(x, |(p, b)| x.max(p.x + b.x + 20.0 + main.measure(&s) as f32).min(view.x - 6.0).round());
         let y = l.title_y + 8.0;
         let w = text(list, main, &s, Vec2::new(x, y), 1.0, GOLD, Align::Right);
         // rubis (centre) a la hauteur du milieu des chiffres

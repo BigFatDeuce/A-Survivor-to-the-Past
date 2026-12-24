@@ -90,7 +90,8 @@ impl Watch {
             self.empty = 0.0;
             self.note("stage vide", format!("{} vers {:.0} s", w.map_id, w.time));
         }
-        let free = sim::props::is_free(&w.map.props, w.prop_seed, p.pos, p.radius * 0.5);
+        // le centre du joueur dans un obstacle ; pousser sans fin dans un creux ne fait mordre que les pieds (2 px), c'est normal
+        let free = sim::props::is_free(&w.map.props, w.prop_seed, p.pos, 1.0);
         self.walled = if free { 0.0 } else { self.walled + 0.5 };
         if self.walled > 2.0 {
             self.note("joueur dans le decor", w.map_id.clone());
