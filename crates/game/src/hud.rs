@@ -616,17 +616,17 @@ pub struct Hud {
     pub cards: bool,
 }
 
-/// Bas des coeurs, des rubis et des cases d'armes et d'objets, en haut a gauche (sans les reliques, dessous).
-pub fn left_bottom(world: &World) -> f32 {
-    12.0 + heart_rows(world) as f32 * 16.0 + 4.0 + 22.0 + 2.0 * (SLOT + 2.0)
-}
-
 fn heart_rows(world: &World) -> i32 {
     ((world.player.max_hp / 10.0).ceil() as i32 - 1) / 10 + 1
 }
 
 /// Case d'une arme ou d'un objet.
 const SLOT: f32 = 20.0;
+
+/// Ecran etroit (4:3) : la barre de vie du boss commence tout pres des armes et des rubis.
+fn tight(view: Vec2) -> bool {
+    view.x < 640.0
+}
 
 /// Bulle « ! » (PNJ de passage, Chain Chomp apeure) : contour sombre, fond blanc, point d'exclamation rouge, petite pointe.
 /// `top` : son milieu, `k` : taille d'un pixel.
@@ -763,6 +763,17 @@ impl Hud {
         }
     }
 
+    /// Rubis rouges sous les verts : a cote, ils iraient jusqu'a la barre de vie du boss, qui ne change jamais de taille.
+    fn red_below(&self, view: Vec2, world: &World) -> bool {
+        tight(view) && heart_rows(world) > 1 || self.banked.min(world.player.rupees as u64) >= 10_000
+    }
+
+    /// Bas des coeurs, des rubis et des cases d'armes et d'objets, en haut a gauche (sans les reliques, dessous).
+    pub fn left_bottom(&self, view: Vec2, world: &World) -> f32 {
+        let rupees = if self.red_below(view, world) { 40.0 } else { 22.0 };
+        12.0 + heart_rows(world) as f32 * 16.0 + 4.0 + rupees + 2.0 * (SLOT + 2.0)
+    }
+
     /// Boss : nom et barre de vie.
     fn draw_boss(&self, list: &mut DrawList, view: Vec2, main: &Font, white: &Frame, world: &World, lang: &Lang) {
         if let (Some(i), false) = (world.boss_index(), self.busy) {
@@ -773,6 +784,7 @@ impl Hud {
             let pos = Vec2::new(((view.x - bw) * 0.5).round(), 54.0);
             text(list, main, lang.get(&key), Vec2::new(view.x * 0.5, 38.0), 1.0, rgb(255, 200, 200), Align::Center);
             list.rect(white, pos - Vec2::splat(2.0), Vec2::new(bw + 4.0, 10.0), [0.0, 0.0, 0.0, 0.8]);
+            list.probe_block(pos - Vec2::splat(2.0), Vec2::new(bw + 4.0, 10.0), "barre du boss");
             list.rect(white, pos, Vec2::new(bw, 6.0), [0.25, 0.05, 0.08, 1.0]);
             list.rect(white, pos, Vec2::new((bw * self.boss_trail).round(), 6.0), [1.0, 1.0, 1.0, 0.85]);
             list.rect(white, pos, Vec2::new((bw * f).round(), 6.0), HP_RED);
@@ -781,8 +793,9 @@ impl Hud {
             for s in 1..10 {
                 list.rect(white, pos + Vec2::new((bw * s as f32 / 10.0).round(), 0.0), Vec2::new(1.0, 6.0), [0.0, 0.0, 0.0, 0.5]);
             }
-            // 1.4.1 : immunite au gel et a l'etourdissement : bouclier argente a gauche de la barre et trait
-            // argente dessous, qui se vide jusqu'a la fin de l'immunite
+            // 1.4.1 : immunite au gel et a l'etourdissement : trait argente sous la barre, qui se vide jusqu'a la fin de l'immunite, et
+            // (1.5.1) un bouclier argente au-dessus de chaque bout, le nom entre les deux ; ecran etroit : de chaque cote du chrono, les
+            // coeurs et les rubis vont jusqu'aux bouts de la barre
             let h = &world.horde;
             let immune = h.cc_lock[i] > 0.0 && !h.held(i);
             if immune {
@@ -790,7 +803,11 @@ impl Hud {
                 let sy = pos.y + 9.0;
                 list.rect(white, Vec2::new(pos.x - 2.0, sy - 1.0), Vec2::new(bw + 4.0, 5.0), [0.0, 0.0, 0.0, 0.8]);
                 list.rect(white, Vec2::new(pos.x, sy), Vec2::new((bw * left).round(), 3.0), SILVER);
-                shield(list, white, Vec2::new(pos.x - 24.0, pos.y - 8.0));
+                let (dx, y) = if tight(view) { (54.0, 10.0) } else { (bw * 0.5 - 10.0, 28.0) };
+                let mid = pos.x + bw * 0.5;
+                for x in [mid - dx, mid + dx - 18.0] {
+                    shield(list, white, Vec2::new(x.round(), y));
+                }
             }
             // boss final : bonus de vitesse du score en cours et secondes avant sa prochaine baisse
             if let (Some((at, _)), None, true) = (world.final_at, world.final_down, world.final_uid == Some(world.horde.uid[i])) {
@@ -864,19 +881,23 @@ impl Hud {
         // choix des cartes dans un ecran etroit : leur phrase prend la place, comme les cartes celle de ce qui suit
         let covered = self.cards && crate::menus::narrow_cards(view);
         if !covered {
-            let rx = (26.0 + tw + 6.0).max(78.0);
+            let mut rx = (26.0 + tw + 6.0).max(78.0);
+            if self.red_below(view, world) {
+                (rx, y) = (8.0, y + 18.0);
+            }
             list.frame(atlas.frame(vis.hud_rupee[1], 0.0), Vec2::new(rx, y), &twice);
             text(list, hudf, &format!("{:03}", self.banked), Vec2::new(rx + 18.0, y + 1.0), 2.0, rgb(255, 150, 150), Align::Left);
         }
         y += 22.0;
 
-        // armes puis objets : cases vides visibles (la place est comptee)
+        // armes puis objets : cases vides visibles (la place est comptee) ; ecran etroit : sans espace, la barre du boss commence la
         let rules = &world.content.rules;
         let slot = SLOT;
+        let pitch = if tight(view) { slot } else { slot + 2.0 };
         for row in (0..2).filter(|_| !covered) {
             let (n, open) = if row == 0 { (rules.max_weapons, world.weapon_slots()) } else { (rules.max_passives, world.passive_slots()) };
             for k in 0..n {
-                let pos = Vec2::new(8.0 + k as f32 * (slot + 2.0), y);
+                let pos = Vec2::new(8.0 + k as f32 * pitch, y);
                 list.rect(white, pos, Vec2::splat(slot), [0.0, 0.0, 0.0, 0.45]);
                 // Sceau de la negativite : derniere case barree
                 if k >= open {
@@ -967,6 +988,17 @@ impl Hud {
             list.rect(white, Vec2::new(sx + 1.0, 47.0), Vec2::new(5.0, 3.0), skull);
             list.rect(white, Vec2::new(sx + 1.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
             list.rect(white, Vec2::new(sx + 4.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
+        }
+        // 1.5.1 : vies en reserve : fees qui peuvent encore relever le heros ; plus aucune : en gris (pause dans un ecran etroit : le
+        // tableau des bonus prend cette place)
+        if !(covered || self.paused && crate::menus::narrow_cards(view)) {
+            let n = world.mods.revives.min(99);
+            let c = if n > 0 { WHITE } else { [0.65, 0.65, 0.7, 0.8] };
+            let x = view.x - 8.0 - text(list, hudf, &n.to_string(), Vec2::new(view.x - 8.0, 62.0), 2.0, c, Align::Right);
+            pixels(list, white, Vec2::new(x - 14.0, 66.0), &TIMES, |k| if k == 'o' { c } else { [0.0, 0.0, 0.0, c[3]] });
+            let at = Vec2::new(x - 34.0, 61.0);
+            list.frame(atlas.frame(vis.specials[1], 0.0), at + Vec2::splat(8.0), &Params::default().color(c));
+            list.probe_block(at, Vec2::splat(16.0), "fees en reserve");
         }
 
         self.draw_boss(list, view, main, white, world, lang);
@@ -1077,7 +1109,7 @@ impl Hud {
             // ombre comprise) ; les jambages des p, g... descendent dans la marge du bas (mesure au pixel)
             let (ink_top, ink_h) = main.glyph('A').map_or((0.0, main.line_height as f32), |g| ((main.nudge + g.oy) as f32, g.h as f32));
             let pad = 6.0;
-            let th = ink_h * sc + pad * 2.0;
+            let th = (ink_h + 1.0) * sc + pad * 2.0;
             let tw = main.measure(&b.text) as f32 * sc;
             let cy = (view.y * 0.26).round() + 6.0;
             let bw = ((tw + 48.0) * open).round();
@@ -1154,18 +1186,22 @@ pub fn frame_rect(list: &mut DrawList, white: &assetkit::meta::Frame, pos: Vec2,
 /// 1.4.1 : argent de l'immunite des boss au controle.
 const SILVER: [f32; 4] = [0.82, 0.9, 1.0, 1.0];
 
-/// Petit bouclier argente (9 x 11 pixels doubles) dessine pixel par pixel, coin haut gauche en `at`.
+/// Petit bouclier argente, coin haut gauche en `at`.
 fn shield(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2) {
+    list.probe_block(at, Vec2::new(18.0, 22.0), "bouclier du boss");
     const ROWS: [&str; 11] =
         ["#########", "#ooooooo#", "#ooo#ooo#", "#ooo#ooo#", "#o#####o#", "#ooo#ooo#", ".#oo#oo#.", ".#ooooo#.", "..#ooo#..", "...#o#...", "....#...."];
-    for (y, row) in ROWS.iter().enumerate() {
-        for (x, c) in row.chars().enumerate() {
-            let col = match c {
-                '#' => [0.15, 0.2, 0.3, 1.0],
-                'o' => SILVER,
-                _ => continue,
-            };
-            list.rect(white, at + Vec2::new(x as f32, y as f32) * 2.0, Vec2::splat(2.0), col);
+    pixels(list, white, at, &ROWS, |c| if c == 'o' { SILVER } else { [0.15, 0.2, 0.3, 1.0] });
+}
+
+/// « x » penche comme les chiffres du HUD (leur police n'a que des chiffres), devant le nombre de fees.
+const TIMES: [&str; 5] = [".oo#oo#", ".#ooo##", ".ooo##.", "oo#oo#.", "######."];
+
+/// Petit dessin en pixels doubles, ligne par ligne (`.` : vide), coin haut gauche en `at`.
+fn pixels(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, rows: &[&str], ink: impl Fn(char) -> Color) {
+    for (y, row) in rows.iter().enumerate() {
+        for (x, c) in row.chars().enumerate().filter(|p| p.1 != '.') {
+            list.rect(white, at + Vec2::new(x as f32, y as f32) * 2.0, Vec2::splat(2.0), ink(c));
         }
     }
 }

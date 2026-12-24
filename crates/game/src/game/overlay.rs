@@ -312,7 +312,10 @@ impl Game {
                 let white = self.vis.white;
                 fairy_tip::draw(list, ctx, lang, *talk, &self.fairy_fill(ctx), &white, *page, *t, *ask);
             }
-            State::Paused { sel } => menus::draw_pause(list, ctx, &self.vis, lang, *sel, &self.world, &self.profile.evolutions, self.fallback, &self.active_relics()),
+            State::Paused { sel } => {
+                let top = self.hud.left_bottom(ctx.view, &self.world) + 4.0;
+                menus::draw_pause(list, ctx, &self.vis, lang, *sel, &self.world, top, &self.profile.evolutions, self.fallback, &self.active_relics());
+            }
             State::QuitAsk { item, sel } => menus::draw_quit_ask(list, ctx, &self.vis, lang, *item, *sel),
             State::Options { sel, .. } => menus::draw_options(list, ctx, &self.vis, lang, *sel, &self.opt_values(ctx)),
             State::LevelUp { offers, sel, t } => menus::draw_levelup(list, ctx, &self.world, &self.vis, lang, offers, *sel, *t),

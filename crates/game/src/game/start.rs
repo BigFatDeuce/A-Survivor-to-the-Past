@@ -890,6 +890,11 @@ impl Game {
                 g.hud.evo_flash = g.world.weapons.first().map(|w| (w.id, 60.0));
                 State::Playing
             }
+            // boss a bouclier et gros compteurs (captures du haut de l'ecran)
+            Some("boss_hud") => {
+                super::uicheck_screens::boss_test(&mut g.world, 2, 12_345);
+                State::Playing
+            }
             // annonce en jeu (captures : centrage selon la taille de l'ecran)
             Some("banner") => {
                 let s = g.lang.get("ui.thief_spawned").to_string();

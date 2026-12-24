@@ -24,13 +24,13 @@ pub struct Layout {
     pub sword: (Vec2, f32),
 }
 
-/// Boutons a droite, sous le pouce droit ; Pause puis Zoom sous le compteur d'ennemis (coin haut droit).
+/// Boutons a droite, sous le pouce droit ; Pause puis Zoom sous les compteurs (ennemis vaincus, fees) du coin haut droit.
 pub fn layout(view: Vec2) -> Layout {
     Layout {
         dash: (Vec2::new(view.x - 50.0, view.y - 54.0), 24.0),
         mode: (Vec2::new(view.x - 104.0, view.y - 26.0), 15.0),
-        pause: (Vec2::new(view.x - 22.0, 78.0), 14.0),
-        zoom: (Vec2::new(view.x - 22.0, 112.0), 14.0),
+        pause: (Vec2::new(view.x - 22.0, 100.0), 14.0),
+        zoom: (Vec2::new(view.x - 22.0, 134.0), 14.0),
         sword: (Vec2::new(view.x - 104.0, view.y - 78.0), 20.0),
     }
 }
@@ -300,10 +300,10 @@ mod tests {
         let view = Vec2::new(640.0, 360.0);
         let l = layout(view);
         let x = view.x - 22.0;
-        assert_eq!(l.button_at(Vec2::new(x, 78.0)), Some(Button::Pause));
-        assert_eq!(l.button_at(Vec2::new(x, 112.0)), Some(Button::Zoom));
-        assert_eq!(l.button_at(Vec2::new(x, 98.0)), Some(Button::Zoom));
-        assert_eq!(l.button_at(Vec2::new(x, 93.0)), Some(Button::Pause));
+        assert_eq!(l.button_at(Vec2::new(x, 100.0)), Some(Button::Pause));
+        assert_eq!(l.button_at(Vec2::new(x, 134.0)), Some(Button::Zoom));
+        assert_eq!(l.button_at(Vec2::new(x, 120.0)), Some(Button::Zoom));
+        assert_eq!(l.button_at(Vec2::new(x, 115.0)), Some(Button::Pause));
         assert_eq!(l.button_at(Vec2::new(100.0, 200.0)), None);
     }
 

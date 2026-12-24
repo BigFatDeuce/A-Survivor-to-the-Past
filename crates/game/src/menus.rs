@@ -1899,9 +1899,9 @@ fn pause_two_lines(view: Vec2) -> bool {
 }
 
 /// 1.5.1 : bonus du joueur et leurs maximums a droite du menu, reliques a gauche, fusions dessous (en bas de l'ecran quand
-/// elles sont trop nombreuses pour tenir entre les deux).
+/// elles sont trop nombreuses pour tenir entre les deux). `top` : haut des deux panneaux, sous les armes et les objets du joueur.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: usize, world: &World, known: &std::collections::BTreeSet<String>, fallback: Option<Offer>, relics: &[&crate::meta::Relic]) {
+pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: usize, world: &World, top: f32, known: &std::collections::BTreeSet<String>, fallback: Option<Offer>, relics: &[&crate::meta::Relic]) {
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     dim(list, vis, view, DIM);
@@ -1942,8 +1942,6 @@ pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: u
     let edge = if narrow { 4.0 } else { 8.0 };
     // moitie de la place du menu entre les panneaux ; ecran large : au moins quatre petites cartes de fusion cote a cote
     let half = (items.iter().map(|l| frame(l)).fold(0.0, f32::max) * 0.5 + edge).max(if narrow { 0.0 } else { 98.0 }).round();
-    // les deux panneaux a la meme hauteur, sous les armes et les objets du joueur
-    let top = crate::hud::left_bottom(world) + 4.0;
     let v = crate::statview::View { lang, rules: &world.content.rules, now: world.bonus(), item: &[] };
     // fusions possibles avec les armes en main (a la place de l'aide des commandes) : sous le menu en une ligne, sinon en
     // petites cartes sur une ou deux lignes, sinon en bas de l'ecran, sous les panneaux

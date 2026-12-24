@@ -7,6 +7,22 @@ use sim::defs::Stat;
 /// Bonus pousses a l'extreme (ecrans `caps_<sorte>_...`) : aucun, tout en malus, au maximum, au-dela.
 const CAPS: [&str; 4] = ["rien", "malus", "max", "plus"];
 
+/// Boss de fin a bouclier (immunise au controle), `rows` rangees de coeurs (24 coeurs au plus, tous les bonus reunis), `count` rubis et
+/// ennemis vaincus : le haut de l'ecran au plus charge (ecrans `jeu_boss_<rangees>_<compteurs>`, `--menu boss_hud`).
+pub(super) fn boss_test(w: &mut World, rows: u32, count: u32) {
+    if let Some(k) = w.content.enemy_index("flail_knight") {
+        let i = w.spawn_enemy(k, w.player.pos + Vec2::new(0.0, 90.0));
+        w.horde.cc_lock[i] = 99.0;
+        let uid = w.horde.uid[i];
+        (w.boss_uid, w.final_uid, w.final_at) = (Some(uid), Some(uid), Some((w.time, 0)));
+    }
+    let p = &mut w.player;
+    p.max_hp = (rows as f32 * 100.0).min(240.0);
+    p.hp = p.max_hp - 5.0;
+    (p.rupees, p.kills) = (count, count);
+    w.mods.revives = 2;
+}
+
 /// Bonus de partie qui amenent chaque caracteristique du joueur a cet extreme. Au-dela : les plus gros totaux possibles
 /// (boutique, offrandes, reliques et objets au complet).
 fn caps_test(w: &World, kind: &str) -> Vec<(Stat, f32)> {
@@ -556,6 +572,11 @@ impl Game {
                     screens.push(("evolution_choix".into(), State::EvoChoice { options: pair, big: false, sel: 1, t: 2.0 }));
                 }
                 screens.push(("jeu_annonce_arme".into(), State::Playing));
+                for rows in 1..=3 {
+                    for count in [999, 9_999, 12_345, 99_999] {
+                        screens.push((format!("jeu_boss_{rows}_{count}"), State::Playing));
+                    }
+                }
                 // coop en ligne : menu, code, salon (en connexion, plein), partie (allie qui choisit, a terre)
                 screens.push(("coop_menu".into(), State::Coop { sel: 0 }));
                 screens.push(("coop_code".into(), State::NameEntry { purpose: NamePurpose::Room, text: "KXQZ".into(), sel: 0 }));
@@ -623,7 +644,14 @@ impl Game {
                     };
                     let map = if name.starts_with("boss_rush") { stages::RUSH } else { "hyrule_field" };
                     self.opts.map = map.into();
-                    let solo_world = self.coop_screen(ctx, &name);
+                    let mut solo_world = self.coop_screen(ctx, &name);
+                    if let Some((rows, count)) = name.strip_prefix("jeu_boss_").and_then(|r| r.split_once('_')) {
+                        let mut w = World::new(self.content.clone(), "link", "hyrule_field", 3);
+                        boss_test(&mut w, rows.parse().unwrap_or(1), count.parse().unwrap_or(0));
+                        self.hud.banner(&boss, GOLD, 5.0);
+                        self.hud.update(0.3, &w);
+                        solo_world = Some(std::mem::replace(&mut self.world, w));
+                    }
                     self.profile.aura_party = name.starts_with("auras_toutes");
                     self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;
                     self.profile.curtains = true;
@@ -733,7 +761,8 @@ impl Game {
                     let (own, bag) = (self.world.mods.clone(), self.profile.clone());
                     if let Some(kind) = CAPS.iter().find(|k| name.starts_with(&format!("caps_{k}_"))) {
                         self.world.mods.stats = caps_test(&self.world, kind);
-                        self.world.player.max_hp = if *kind == "plus" { 300.0 } else { 30.0 };
+                        // le plus de coeurs et de rubis : la colonne de gauche au plus haut
+                        (self.world.player.max_hp, self.world.player.rupees) = if *kind == "plus" { (300.0, 99_999) } else { (30.0, 9_999) };
                         self.run_relics = self.meta.relics.iter().take(6).map(|r| r.id.clone()).collect();
                     }
                     self.fallback = (name.starts_with("caps_") && name.contains("_pause_") && !name.ends_with("_0")).then_some(Offer::Heal);
@@ -758,6 +787,7 @@ impl Game {
                     if name.starts_with("caps_") || name.starts_with("stats_") {
                         (self.world.mods, self.profile) = (own, bag);
                         self.world.recompute_stats();
+                        self.world.player.rupees = 9_999;
                         self.fallback = None;
                     }
                     (self.profile.seals, self.profile.chance_seed) = chance;
@@ -772,6 +802,8 @@ impl Game {
                     self.profile.totals.kills = kills;
                     if let Some(w) = solo_world {
                         self.world = w;
+                        // annonce refermee
+                        self.hud.banner(&boss, GOLD, 5.0);
                     }
                     self.coop_close();
                     self.others_vis.clear();
