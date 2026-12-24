@@ -463,153 +463,56 @@ def icons():
 
 
 # ---------------------------------------------------------------- cadres (border-image)
-GOLD = ("#fff6b8", "#ffd23c", "#d88818", "#7c4210", "#2a1408")
+# facon menu Start d'A Link to the Past : un trait rond de couleur double de blanc, sur fond noir, une couleur par genre de fenetre
+NIGHT, WHITE = "#060610", "#f8f8f8"
+HUES = {"": "#5078e8", "-green": "#40b048", "-gold": "#f0a010", "-red": "#e04030"}
 
 
-def ring(q, n, r, tl, br):
-    """Carre vide de n points de cote a r points du bord : clair en haut a gauche, sombre en bas a droite."""
-    for i in range(r, n - r):
-        q[i, r] = q[r, i] = rgba(tl)
-    for i in range(r, n - r):
-        q[i, n - 1 - r] = q[n - 1 - r, i] = rgba(br)
-
-
-def window(gem=("#b8f8ff", "#38a8f0", "#1c50b0"), metal=GOLD):
-    """Fenetre : trois rangs de metal, coins en pierre. Decoupe de 8 points."""
-    n = 24
-    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+def tube(lines, r, w=24, h=None, fill=None):
+    """Cadre aux coins ronds (r points) : une couleur par rang, du bord vers le centre, puis le fond."""
+    h = h or w
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     q = im.load()
-    hi, mid, lo, dark, ink = metal
-    ring(q, n, 0, ink, ink)
-    ring(q, n, 1, hi, lo)
-    ring(q, n, 2, mid, mid)
-    ring(q, n, 3, dark, hi)
-    ring(q, n, 4, ink, ink)
-    # une encoche au milieu de chaque cote : le motif se repete
-    for a, b in ((11, 1), (12, 1), (11, n - 2), (12, n - 2)):
-        q[a, b] = q[b, a] = rgba(dark)
-    for a, b in ((11, 2), (12, 2), (11, n - 3), (12, n - 3)):
-        q[a, b] = q[b, a] = rgba(lo)
-    # coins : une pierre taillee dans une monture
-    for cx, cy in ((3, 3), (n - 4, 3), (3, n - 4), (n - 4, n - 4)):
-        for dy in range(-3, 4):
-            for dx in range(-3, 4):
-                d = abs(dx) + abs(dy)
-                x, y = cx + dx, cy + dy
-                if max(abs(dx), abs(dy)) == 3 and d > 4:
-                    q[x, y] = (0, 0, 0, 0) if d == 6 and (x in (0, n - 1) and y in (0, n - 1)) else rgba(ink)
-                elif max(abs(dx), abs(dy)) == 3 or d == 4:
-                    q[x, y] = rgba(ink)
-                elif d == 3:
-                    q[x, y] = rgba(hi if dx + dy < 0 else lo)
-                elif d == 2:
-                    q[x, y] = rgba(mid)
-                else:
-                    q[x, y] = rgba(gem[0] if dx + dy < 0 else gem[1] if dx + dy == 0 else gem[2])
+    for y in range(h):
+        for x in range(w):
+            u, v = min(x, w - 1 - x) + 0.5, min(y, h - 1 - y) + 0.5
+            d = r - math.hypot(r - u, r - v) if u < r and v < r else min(u, v)
+            k = math.floor(d + 0.12)
+            c = None if d <= 0 or k < 0 else lines[k] if k < len(lines) else fill
+            if c:
+                q[x, y] = rgba(c)
     return im
 
 
-def button(hi, top, mid, low, ink="#140c20", down=False):
-    """Bouton en relief, 16 x 16, decoupe 5 5 6 5. `down` : enfonce."""
+def window(hue):
+    """Fenetre, decoupe de 8 points."""
+    return tube([NIGHT, hue, WHITE, hue, NIGHT], 6)
+
+
+def box(fill=None):
+    """La case de l'objet en main : ce qui est choisi. Decoupe de 8 points."""
+    return tube([NIGHT, HUES["-gold"], WHITE, NIGHT], 5, fill=fill)
+
+
+def button(hue, fill, down=False):
+    """Bouton : le meme trait, un fond uni et une ombre d'un point (16 x 16, decoupe 5 5 6 5). `down` : enfonce."""
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    q = im.load()
-    y0, y1 = (2, 15) if down else (0, 13)
-    for y in range(y0, 16):
-        for x in range(16):
-            edge = x in (0, 15) or y in (y0, 15)
-            corner = (x in (0, 15) and y in (y0, 15)) or (x in (0, 15) and y in (y0 + 1, 14)) or (x in (1, 14) and y in (y0, 15))
-            if corner and (x in (0, 15) and y in (y0, 15)):
-                continue
-            if edge or corner:
-                if corner and x in (0, 15):
-                    continue
-                q[x, y] = rgba(ink)
-            elif y >= y1 - (0 if down else 1) and not down:
-                q[x, y] = rgba(ink if y == y1 - 1 and False else low)
-            elif y == y0 + 1 or x == 1:
-                q[x, y] = rgba(hi)
-            elif x == 14 or y == y1 - 2:
-                q[x, y] = rgba(low)
-            else:
-                q[x, y] = rgba(top if y < y0 + 7 else mid)
-    for x, y in ((1, y0 + 1), (14, y0 + 1), (1, 14), (14, 14)):
-        q[x, y] = rgba(ink)
+    if not down:
+        im.alpha_composite(tube([NIGHT], 5, 16, 15, NIGHT), (0, 1))
+    im.alpha_composite(tube([NIGHT, hue, WHITE], 5, 16, 15, fill), (0, int(down)))
     return im
 
 
-def slot(back, hi, lo, ink="#0a0818"):
-    """Case d'inventaire, creuse : 16 x 16, decoupe 4."""
-    im = Image.new("RGBA", (16, 16), rgba(back, 235))
-    q = im.load()
-    ring(q, 16, 0, ink, ink)
-    ring(q, 16, 1, lo, hi)
-    for x, y in ((0, 0), (15, 0), (0, 15), (15, 15)):
-        q[x, y] = (0, 0, 0, 0)
-    for x, y in ((1, 1), (14, 1), (1, 14), (14, 14)):
-        q[x, y] = rgba(ink)
-    return im
-
-
-def cursor():
-    """Curseur de selection : quatre coins dores, decoupe de 8 points."""
-    im = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
-    q = im.load()
-    corner = ["kkkkkkk.", "kyyyyok.", "kyoookk.", "kyokkk..", "kyok....", "kokk....", "kkk.....", "........"]
-    for y, r in enumerate(corner):
-        for x, c in enumerate(r):
-            if c != ".":
-                for px, py in ((x, y), (23 - x, y), (x, 23 - y), (23 - x, 23 - y)):
-                    q[px, py] = rgba(INK[c])
-    return im
-
-
-def rule():
-    """Filet : une pierre entre deux traits dores."""
-    im = Image.new("RGBA", (128, 9), (0, 0, 0, 0))
-    q = im.load()
-    for x in range(128):
-        d = abs(x - 63.5)
-        if d < 7 or d > 63:
-            continue
-        a = 255 if d < 44 else 255 - int((d - 44) * 12)
-        q[x, 3], q[x, 4], q[x, 5] = rgba("#fff0a0", max(0, a)), rgba("#e09828", max(0, a)), rgba("#4a2408", max(0, a))
-    for y in range(9):
-        for x in range(59, 69):
-            d = abs(x - 63.5) + abs(y - 4)
-            if d <= 5:
-                q[x, y] = rgba("#2a1408" if d > 4 else "#ffd23c" if d > 3 else "#b8f8ff" if x + y < 66 else "#38a8f0" if d < 2 else "#1c50b0")
-    return im
+def slot(hue, fill):
+    """Case fine, 16 x 16, decoupe 4."""
+    return tube([NIGHT, hue, NIGHT], 4, 16, fill=fill)
 
 
 def bar():
-    """Bande de metal rivetee, sous la barre du haut (motif de 32 x 6)."""
+    """Le trait des fenetres, tout droit, sous la barre du haut (motif de 32 x 6)."""
     im = Image.new("RGBA", (32, 6), (0, 0, 0, 0))
-    q = im.load()
-    hi, mid, lo, dark, ink = GOLD
-    for x in range(32):
-        for y, c in enumerate((ink, hi, mid, lo, dark, ink)):
-            q[x, y] = rgba(c)
-    for x, y, c in ((0, 1, dark), (0, 2, dark), (0, 3, dark), (0, 4, ink), (1, 1, "#ffffff"), (31, 3, dark)):
-        q[x, y] = rgba(c)
-    for y in range(1, 5):
-        for x in range(13, 19):
-            d = abs(x - 15.5) + abs(y - 2.5)
-            if d <= 3:
-                q[x, y] = rgba(ink if d > 2 else "#b8f8ff" if x + y < 17.5 else "#38a8f0" if x + y < 19 else "#1c50b0")
-    return im
-
-
-def cloth():
-    """Fond des fenetres : losanges a peine visibles, 16 x 16."""
-    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    q = im.load()
-    for y in range(16):
-        for x in range(16):
-            d = abs(x - 7.5) + abs(y - 7.5)
-            if 7 <= d < 8:
-                q[x, y] = rgba("#8890ff", 26)
-            elif d < 1.5:
-                q[x, y] = rgba("#c0c8ff", 30)
+    for y, c in enumerate((NIGHT, HUES["-gold"], WHITE, HUES["-gold"], NIGHT)):
+        im.paste(rgba(c), (0, y, 32, y + 1))
     return im
 
 
@@ -721,20 +624,17 @@ def save(dest):
     for i, im in enumerate(ic.values()):
         sheet.paste(im, (16 * i, 0))
     sheet.save(dest / "ui.png", optimize=True)
-    window().save(dest / "window.png", optimize=True)
-    window(gem=("#ffd8d8", "#f04850", "#901830")).save(dest / "window-red.png", optimize=True)
-    window(gem=("#e8ffd8", "#48c850", "#1c7038"), metal=("#e8f0ff", "#b0bcd8", "#707c9c", "#3c4460", "#10121e")).save(dest / "window-iron.png", optimize=True)
-    for name, c in {"gold": ("#fffbd0", "#ffdc58", "#f0a828", "#8c4c10"), "green": ("#d8ffc8", "#68d860", "#2ca048", "#0c5428"),
-                    "blue": ("#d8f0ff", "#6098f8", "#3c60d8", "#1c2c80"), "night": ("#a8b0f0", "#4850a8", "#30347c", "#161840"),
-                    "silver": ("#ffffff", "#d0d8e8", "#a0a8c0", "#4c5470"), "bronze": ("#ffe0b8", "#e89858", "#b86830", "#5c2c10")}.items():
+    for name, hue in HUES.items():
+        window(hue).save(dest / f"window{name}.png", optimize=True)
+    box().save(dest / "cursor.png", optimize=True)
+    box("#181830").save(dest / "box.png", optimize=True)
+    for name, c in {"gold": ("#f0a010", "#a45c00"), "green": ("#50c850", "#147434"), "blue": ("#6890f8", "#2844b0"), "night": ("#5078e8", "#0c0c24"),
+                    "silver": ("#a8b0c8", "#687090"), "bronze": ("#d08048", "#84441c")}.items():
         button(*c).save(dest / f"b-{name}.png", optimize=True)
         button(*c, down=True).save(dest / f"b-{name}-on.png", optimize=True)
-    slot("#141a4c", "#6470c8", "#080a24").save(dest / "slot.png", optimize=True)
-    slot("#3a2a10", "#ffd860", "#8c5410").save(dest / "slot-on.png", optimize=True)
-    cursor().save(dest / "cursor.png", optimize=True)
-    rule().save(dest / "rule.png", optimize=True)
+    slot("#4858a8", "#0c0c24").save(dest / "slot.png", optimize=True)
+    slot("#f0a010", "#30200c").save(dest / "slot-on.png", optimize=True)
     bar().save(dest / "bar.png", optimize=True)
-    cloth().save(dest / "cloth.png", optimize=True)
     curtain().save(dest / "curtain.png", optimize=True)
     hourglass().save(dest / "sand.png", optimize=True)
     pointer(("#80e0f8", "#3088e0")).save(dest / "pointer.png", optimize=True)

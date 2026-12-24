@@ -36,7 +36,12 @@
 
   // ---------------------------------------------------------------- paysage anime, dans un fil a part si le navigateur sait faire : la page reste fluide
   const decor = (() => {
-    const cv = $('#sky'), name = location.hash.slice(1).split('/')[0], first = [name || 'game', calm, innerWidth, innerHeight];
+    // hauteur sans la barre d'adresse des telephones (100lvh) : le paysage ne change pas de taille quand elle se cache
+    const cv = $('#sky'), name = location.hash.slice(1).split('/')[0], tall = el('i'), view = () => [innerWidth, Math.max(innerHeight, tall.offsetHeight)];
+    tall.style.cssText = 'position:fixed;top:0;height:100lvh;visibility:hidden;pointer-events:none';
+    document.body.append(tall);
+    const first = [name || 'game', calm, ...view()];
+    let seen = String(view());
     let tell, held = [];
     if (cv.transferControlToOffscreen && window.Worker) {
       const w = new Worker('scene.js?v=4b8ea019'), off = cv.transferControlToOffscreen();
@@ -50,7 +55,7 @@
       document.head.append(s);
     }
     let resized = 0, moved = 0;
-    addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => tell('size', innerWidth, innerHeight), 150); });
+    addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (seen !== (seen = String(view()))) tell('size', ...view()); }, 150); });
     addEventListener('pointermove', (e) => { if (e.timeStamp - moved > 40) { moved = e.timeStamp; tell('mouse', e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); } }, { passive: true });
     document.addEventListener('visibilitychange', () => tell('pause', document.hidden));
     let over = 0;
@@ -275,7 +280,7 @@
         clip(at);
       });
       sheet.replaceChildren(
-        el('header', null, el('span.slot.pick', null, it(id)), el('h3.gm', null, name)), p, ...parts,
+        el('header', null, el('span.slot', null, it(id)), el('h3.gm', null, name)), p, ...parts,
         D.locks[id] ? el('p.lock', null, ic('lock'), el('span', null, say('locked', { a: T.foes[D.locks[id]] }))) : null || '',
         el('label.switch', null, box, el('i.box'), ic('zone'), el('span', null, say('zones'))));
       type(p, about);
