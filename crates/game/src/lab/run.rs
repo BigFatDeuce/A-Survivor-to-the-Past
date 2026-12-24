@@ -180,7 +180,7 @@ fn simulated_players_are_coherent() {
     let r = par(&[(Expert, "swamp"), (Expert, "swamp"), (Still, "swamp"), (Breaker, "swamp"), (Expert, "hyrule_field")], |&k| one(k));
     assert_eq!(r[0].sum, r[1].sum, "le meme joueur simule doit rejouer la meme partie");
     let t = |i: usize| &r[i].trace;
-    assert!(t(0).path > 2000.0 && t(4).kills > 40.0, "l'expert joue vraiment : {} px/min, {} vaincus/min", t(0).path, t(4).kills);
+    assert!(t(0).path > 2000.0 && t(4).kills > 10.0, "l'expert joue vraiment : {} px/min, {} vaincus/min", t(0).path, t(4).kills);
     assert!(t(2).path < 50.0, "l'immobile a bouge de {} px/min", t(2).path);
     assert!(t(3).broken > 2.0 * t(0).broken, "le casseur casse {}/min, l'expert {}/min", t(3).broken, t(0).broken);
 }

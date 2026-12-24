@@ -26,14 +26,14 @@
     "sword": (
         kind: Swing, icon: "icon_sword", sfx: "swing",
         // l'epee seule ne doit pas suffire. Portee courte, 3 cibles par coup.
-        base: (damage: 19.0, cooldown: 0.72, area: 24.0, duration: 0.16, pierce: 3,
+        base: (damage: 15.2, cooldown: 0.72, area: 24.0, duration: 0.16, pierce: 3,
                knockback: 100.0, crit_chance: 0.08, crit_mult: 1.75),
         // range = distance de declenchement auto : a peine plus que la lame (area + corps ennemi)
         arc: 120.0, range: 32.0,
         levels: [
-            [Damage(4.5), Pierce(1), Area(0.15)],
-            [Damage(5.5), Cooldown(-0.1)],
-            [Amount(1), Damage(5.5), Area(0.15), Pierce(2)],
+            [Damage(3.6), Pierce(1), Area(0.15)],
+            [Damage(4.4), Cooldown(-0.1)],
+            [Amount(1), Damage(4.4), Area(0.15), Pierce(2)],
         ],
         evolution: Some((passive: "heart_container", into: "combat_sword")),
         // 0.6.3 : fusion ultime, une fois Ganon vaincu (unlock de master_sword)
@@ -60,7 +60,7 @@
     "bow": (
         // parry : les fleches et les graines detruisent les tirs ennemis qu'elles croisent. fan (1.5.0) : toute la
         // volee vers l'ennemi le plus proche ; arc = ouverture. L'arc est plus large que le lance-pierre et transperce.
-        kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow", fan: true, parry: true, boss: 1.5,
+        kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow", fan: true, parry: true, boss: 1.25,
         base: (damage: 18.0, cooldown: 1.31, amount: 1, area: 7.0, speed: 260.0, duration: 1.2,
                pierce: 2, knockback: 40.0, crit_mult: 1.5, hit_interval: 0.5),
         arc: 36.0, range: 190.0,
@@ -72,7 +72,7 @@
         evolution: Some((passive: "quiver", into: "silver_bow")),
     ),
     "silver_bow": (
-        kind: Projectile, icon: "icon_silver_bow", sprite: "proj_arrow", sfx: "bow", fan: true, evolved: true, parry: true, boss: 1.5,
+        kind: Projectile, icon: "icon_silver_bow", sprite: "proj_arrow", sfx: "bow", fan: true, evolved: true, parry: true, boss: 1.25,
         base: (damage: 39.0, cooldown: 1.50, amount: 4, area: 5.0, speed: 340.0, duration: 1.4,
                pierce: 11, knockback: 80.0, crit_chance: 0.2, crit_mult: 2.0, hit_interval: 0.4),
         arc: 40.0, range: 220.0,
@@ -203,7 +203,8 @@
         evolution: Some((passive: "magic_cape", into: "fairy_ring")),
     ),
     "fairy_ring": (
-        kind: Orbit, icon: "icon_fairy", sprite: "fairy", sfx: "fairy", evolved: true,
+        // 1.5.1 : etincelles de la canne en rose-violet, les fees cachaient l'ecran
+        kind: Orbit, icon: "icon_fairy", sprite: "fx_byrna_pink", sfx: "fairy", evolved: true,
         base: (damage: 27.3, cooldown: 3.61, amount: 5, area: 34.0, speed: 3.2, duration: 2.8,
                knockback: 80.0, hit_interval: 0.4),
     ),
@@ -291,19 +292,19 @@
         unlock: Some("hinox"),
         kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, parry: true, boss: 0.8,
         // 1.5.0 : volee serree, chaque graine eclate a l'impact (burst) ; area = rayon de l'eclat
-        base: (damage: 9.0, cooldown: 1.47, amount: 3, area: 7.5, speed: 230.0, duration: 0.7,
+        base: (damage: 9.9, cooldown: 1.47, amount: 3, area: 8.25, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
         arc: 16.0, range: 150.0, spin: 12.0,
         levels: [
-            [Amount(1), Damage(5.0)],
+            [Amount(1), Damage(5.5)],
             [Cooldown(-0.12), Area(0.1)],
-            [Amount(1), Damage(6.5), Area(0.2)],
+            [Amount(1), Damage(7.15), Area(0.2)],
         ],
         evolution: Some((passive: "quiver", into: "hyper_slingshot")),
     ),
     "hyper_slingshot": (
         kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, evolved: true, parry: true,
-        base: (damage: 25.0, cooldown: 1.37, amount: 7, area: 11.0, speed: 280.0, duration: 0.8,
+        base: (damage: 28.0, cooldown: 1.37, amount: 7, area: 12.3, speed: 280.0, duration: 0.8,
                pierce: 1, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
         arc: 20.0, range: 170.0, spin: 14.0,
     ),
