@@ -62,7 +62,7 @@
         // volee vers l'ennemi le plus proche ; arc = ouverture. L'arc est plus large que le lance-pierre et transperce.
         kind: Projectile, icon: "icon_bow", sprite: "proj_arrow", sfx: "bow", fan: true, parry: true, boss: 1.5,
         base: (damage: 18.0, cooldown: 1.31, amount: 1, area: 7.0, speed: 260.0, duration: 1.2,
-               pierce: 2, knockback: 40.0, crit_mult: 3.0, hit_interval: 0.5),
+               pierce: 2, knockback: 40.0, crit_mult: 1.5, hit_interval: 0.5),
         arc: 36.0, range: 190.0,
         levels: [
             [Amount(1), Damage(8.0)],
@@ -74,7 +74,7 @@
     "silver_bow": (
         kind: Projectile, icon: "icon_silver_bow", sprite: "proj_arrow", sfx: "bow", fan: true, evolved: true, parry: true, boss: 1.5,
         base: (damage: 39.0, cooldown: 1.50, amount: 4, area: 5.0, speed: 340.0, duration: 1.4,
-               pierce: 11, knockback: 80.0, crit_chance: 0.2, crit_mult: 4.0, hit_interval: 0.4),
+               pierce: 11, knockback: 80.0, crit_chance: 0.2, crit_mult: 2.0, hit_interval: 0.4),
         arc: 40.0, range: 220.0,
     ),
     "boomerang": (
