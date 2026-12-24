@@ -1425,6 +1425,8 @@
   // ---------------------------------------------------------------- boucle
   // app.js lance ce fichier dans un fil a part (OffscreenCanvas), ou dans la page si le navigateur ne sait pas faire
   var still = false, paused = false, last = 0;
+  // le paysage reste derriere le texte : chacun perd de sa lumiere, les plus clairs davantage (plein jour, nuages, neige)
+  var DIM = { game: 0.32, chars: 0.46, scores: 0.32, get: 0.34 };
   var tick = typeof requestAnimationFrame === 'function' ? requestAnimationFrame.bind(null) : function (f) { setTimeout(function () { f(performance.now()); }, 33); };
 
   function size(vw, vh) {
@@ -1434,7 +1436,7 @@
     if (w === W && s === S && Math.abs(h - H) < 30 && cur) return; // barre d'adresse d'un telephone : rien a refaire
     S = s; W = w; H = h;
     cv.width = W; cv.height = H;
-    if (cv.style) { cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px'; } else postMessage([W * S, H * S]);
+    (api.fit || postMessage)([W * S, H * S, S]);
     cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
     made = {};
     turn(name);
@@ -1464,6 +1466,10 @@
   function frame(t) {
     mx += (tx - mx) * 0.06; my += (ty - my) * 0.06;
     cur(t, -mx - Math.sin(t * 0.11) * 0.35, -my);
+    // flou d'une vieille tele : chaque point se fond dans ses voisins (l'ecran l'agrandit ensuite en douceur)
+    cx.globalAlpha = 0.5; cx.drawImage(cv, 1, 0); cx.drawImage(cv, 0, 1);
+    cx.globalAlpha = DIM[name] || 0.16; cx.fillStyle = '#08081c'; cx.fillRect(0, 0, W, H);
+    cx.globalAlpha = 1;
   }
   function loop(ms) {
     tick(loop);
@@ -1482,7 +1488,7 @@
     frame(ms / 1000 + 20);
   }
   var api = {
-    start: function (canvas, n, calm, vw, vh) { cv = canvas; name = scenes[n] ? n : 'game'; still = calm; size(vw, vh); if (!still) tick(loop); },
+    start: function (canvas, n, calm, vw, vh) { cv = canvas; name = scenes[n] ? n : 'game'; still = calm; size(vw, vh); if (!still) loop(performance.now()); },
     show: show,
     size: size,
     mouse: function (x, y) { tx = x; ty = y; },

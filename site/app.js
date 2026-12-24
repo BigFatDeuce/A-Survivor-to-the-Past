@@ -37,25 +37,34 @@
   // ---------------------------------------------------------------- paysage anime, dans un fil a part si le navigateur sait faire : la page reste fluide
   const decor = (() => {
     // hauteur sans la barre d'adresse des telephones (100lvh) : le paysage ne change pas de taille quand elle se cache
-    const cv = $('#sky'), name = location.hash.slice(1).split('/')[0], tall = el('i'), view = () => [innerWidth, Math.max(innerHeight, tall.offsetHeight)];
-    tall.style.cssText = 'position:fixed;top:0;height:100lvh;visibility:hidden;pointer-events:none';
-    document.body.append(tall);
+    // ce calque de cette hauteur porte aussi le filtre de vieille tele
+    const cv = $('#sky'), name = location.hash.slice(1).split('/')[0], tall = el('i.crt'), view = () => [innerWidth, Math.max(innerHeight, tall.offsetHeight)];
+    cv.after(tall);
+    let row = 3;
+    const fit = ([w, h, s]) => {
+      if (w) { cv.style.width = w + 'px'; cv.style.height = h + 'px'; row = s; }
+      // une ligne par rangee du dessin, un nombre entier de points d'ecran : elles sont toutes pareilles
+      const q = devicePixelRatio || 1;
+      tall.style.setProperty('--row', Math.max(3, Math.round(row * q)) / q + 'px');
+      tall.style.setProperty('--dot', Math.max(1, Math.round(q)) / q + 'px');
+    };
+    fit([]);
     const first = [name || 'game', calm, ...view()];
     let seen = String(view());
     let tell, held = [];
     if (cv.transferControlToOffscreen && window.Worker) {
-      const w = new Worker('scene.js?v=eaa60b05'), off = cv.transferControlToOffscreen();
-      w.onmessage = (e) => { cv.style.width = e.data[0] + 'px'; cv.style.height = e.data[1] + 'px'; };
+      const w = new Worker('scene.js?v=abdc1477'), off = cv.transferControlToOffscreen();
+      w.onmessage = (e) => fit(e.data);
       w.postMessage(['start', off, ...first], [off]);
       tell = (...m) => w.postMessage(m);
     } else {
-      const s = el('script', { src: 'scene.js?v=eaa60b05' });
+      const s = el('script', { src: 'scene.js?v=abdc1477' });
       tell = (...m) => held.push(m);
-      s.onload = () => { Decor.start(cv, ...first); tell = (f, ...a) => Decor[f](...a); held.forEach((m) => tell(...m)); };
+      s.onload = () => { Decor.fit = fit; Decor.start(cv, ...first); tell = (f, ...a) => Decor[f](...a); held.forEach((m) => tell(...m)); };
       document.head.append(s);
     }
     let resized = 0, moved = 0;
-    addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (seen !== (seen = String(view()))) tell('size', ...view()); }, 150); });
+    addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { fit([]); if (seen !== (seen = String(view()))) tell('size', ...view()); }, 150); });
     addEventListener('pointermove', (e) => { if (e.timeStamp - moved > 40) { moved = e.timeStamp; tell('mouse', e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); } }, { passive: true });
     document.addEventListener('visibilitychange', () => tell('pause', document.hidden));
     let over = 0;
