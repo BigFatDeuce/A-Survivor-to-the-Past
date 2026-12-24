@@ -245,11 +245,11 @@ impl Game {
                     None => menus::LevelPick::Card(0),
                 });
             }
-            // replay : le choix enregistre, une fois l'ecran montre
-            if self.watch.is_some() {
+            // replay : le choix enregistre, une fois l'ecran montre (version d'avant : s'il est encore possible)
+            if let Some(loose) = self.watch.as_ref().map(|w| w.loose) {
                 pick = None;
                 if t > WATCH_MENU || self.seeking() {
-                    pick = match self.watch_act() {
+                    pick = match self.watch_act(|a| matches!(a, Act::Level { .. })) {
                         Some(Act::Level { a: LevelAct::Reroll }) => {
                             self.forged("relance", !avail[0]);
                             Some(menus::LevelPick::Reroll)
@@ -258,7 +258,7 @@ impl Game {
                             self.forged("passe", !avail[1]);
                             Some(menus::LevelPick::Skip)
                         }
-                        Some(Act::Level { a: LevelAct::Card(o) }) => {
+                        Some(Act::Level { a: LevelAct::Card(o) }) if !loose || self.world.can_take(o) => {
                             self.forged("carte", !offers.contains(&o));
                             let k = offers.iter().position(|&x| x == o).unwrap_or_else(|| {
                                 offers[0] = o;
@@ -341,11 +341,11 @@ impl Game {
                 pick = Some(self.chaos(offers.len()).unwrap_or(sel));
             }
             // replay : la recompense prise (tiree avec le profil du joueur : mise a sa place si absente)
-            if self.watch.is_some() {
+            if let Some(loose) = self.watch.as_ref().map(|w| w.loose) {
                 pick = None;
                 if t > WATCH_MENU || self.seeking() {
-                    let r = match self.watch_act() {
-                        Some(Act::Reward { r }) => r,
+                    let r = match self.watch_act(|a| matches!(a, Act::Reward { .. })) {
+                        Some(Act::Reward { r }) if !loose || reward::possible(&self.world, &self.meta, &self.run_relics, r) => r,
                         _ => offers[0],
                     };
                     self.forged("recompense", !reward::possible(&self.world, &self.meta, &self.run_relics, r));
@@ -391,7 +391,7 @@ impl Game {
         if self.watch.is_some() {
             pick = None;
             if t > WATCH_MENU || self.seeking() {
-                let w = match self.watch_act() {
+                let w = match self.watch_act(|a| matches!(a, Act::Evo { .. })) {
                     Some(Act::Evo { w }) => w,
                     _ => options[0].0,
                 };

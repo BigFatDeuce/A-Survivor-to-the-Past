@@ -60,9 +60,6 @@ pub struct MusicDef {
 /// d'entree tres court (pas de claquement).
 const SEQUENCE_AT: f32 = 0.8;
 const SEQUENCE_FADE_IN: f32 = 0.15;
-/// Extrait du juke-box : extinction de la musique en cours, puis depart differe et long fondu d'entree.
-const PREVIEW_OUT: f32 = 0.6;
-const PREVIEW_IN: (f32, f32) = (0.5, 1.5);
 
 /// Une piste en cours (musique ou ambiance).
 #[cfg(not(target_arch = "wasm32"))]
@@ -428,8 +425,13 @@ impl Audio {
     }
 
     #[cfg(target_arch = "wasm32")]
-    pub fn preview_music(&mut self, id: &str, def: &MusicDef, _root: &Path) {
-        self.web_start(true, id, def, PREVIEW_OUT, Some(PREVIEW_IN));
+    pub fn blend_music(&mut self, id: &str, def: &MusicDef, _root: &Path, out: f32, start: (f32, f32)) {
+        self.web_start(true, id, def, out, Some(start));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn music_id(&self) -> Option<&str> {
+        self.web_music.as_ref().map(|v| v.id.as_str())
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -591,22 +593,34 @@ impl Audio {
     /// (comme dans le jeu d'origine). Ne fait rien si elle joue deja.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn play_music(&mut self, id: &str, def: &MusicDef, root: &Path, fade: f32) {
+        self.log_music(id, def);
         let path = root.join("assets/audio/music").join(&def.file);
-        // --record : la musique (fichier) dans le journal, pour remonter le son de la video
-        if self.music.as_ref().is_none_or(|m| m.id != id) {
+        Self::start_voice(&mut self.music, self.music_track.as_mut(), id, def, path, fade, true, None);
+    }
+
+    /// --record : la musique (fichier) dans le journal, pour remonter le son de la video.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn log_music(&mut self, id: &str, def: &MusicDef) {
+        if self.music_id() != Some(id) {
             if let Some(log) = self.log.as_mut() {
                 log.push((self.clock, format!("music:{}", def.file), 1.0, 1.0));
             }
         }
-        Self::start_voice(&mut self.music, self.music_track.as_mut(), id, def, path, fade, true, None);
     }
 
-    /// Extrait d'une musique (juke-box) : la musique en cours s'eteint, puis celle-ci entre en long
-    /// fondu. Pour la couper, relancer une musique (`play_music`) : elle s'eteint en fondu de sortie.
+    /// Passage en douceur (juke-box : extraits, musiques au hasard) : la musique en cours s'eteint en `out` secondes, celle-ci
+    /// part apres `start.0` secondes en fondu de `start.1`.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn preview_music(&mut self, id: &str, def: &MusicDef, root: &Path) {
+    pub fn blend_music(&mut self, id: &str, def: &MusicDef, root: &Path, out: f32, start: (f32, f32)) {
+        self.log_music(id, def);
         let path = root.join("assets/audio/music").join(&def.file);
-        Self::start_voice(&mut self.music, self.music_track.as_mut(), id, def, path, PREVIEW_OUT, true, Some(PREVIEW_IN));
+        Self::start_voice(&mut self.music, self.music_track.as_mut(), id, def, path, out, true, Some(start));
+    }
+
+    /// Musique en cours.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn music_id(&self) -> Option<&str> {
+        self.music.as_ref().map(|v| v.id.as_str())
     }
 
 #[cfg(not(target_arch = "wasm32"))]

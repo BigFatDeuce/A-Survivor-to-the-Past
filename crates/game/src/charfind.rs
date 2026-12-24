@@ -443,11 +443,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
         let Some(a) = atlas.find(&def.sprite, "walk_down") else { continue };
         let open = crate::chars::unlocked(content, def, profile);
         let fr = atlas.frame(a, if open { t } else { 0.0 });
-        let mut prm = Params::default();
-        // grand sprite : reduit de moitie, il ne deborde pas sur son voisin
-        if fr.h as f32 > cell.y - 2.0 || fr.w as f32 > cell.x + 2.0 {
-            prm = prm.scale(Vec2::splat(0.5));
-        }
+        let mut prm = Params::default().scale(Vec2::splat(crate::chars::list_scale(crate::chars::tallest(atlas.anim(a)), cell.y - 5.0, 1.0)));
         if !open {
             prm = prm.flash([0.24, 0.22, 0.32], 1.0);
         }

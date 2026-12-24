@@ -139,6 +139,11 @@ impl Game {
             shot_hit: Vec::new(),
             online: Online::default(),
             cloud_code: None,
+            words_wanted: false,
+            cloud_slot: 0,
+            words_tried: false,
+            cloud_dirty: None,
+            cloud_fails: 0,
             cloud_checked: None,
             cloud_id: String::new(),
             cloud_retry: 0.0,
@@ -157,6 +162,8 @@ impl Game {
             auto_publish: None,
             jukebox_try: None,
             jukebox_playing: false,
+            shuffle: Default::default(),
+            music_since: 0.0,
             card: None,
             gallery: None,
             coop: None,
@@ -181,7 +188,7 @@ impl Game {
             char_query: Default::default(),
             char_draft: Default::default(),
             fit: None,
-            custom_try: None,
+            custom_ask: None,
             shop_query: String::new(),
             shop_unowned: false,
             char_lock: false,
@@ -271,13 +278,14 @@ impl Game {
             // --menu coop_menu, coop_salon, coop_partie... : ecrans de la coop avec une salle factice
             Some(m) if m.starts_with("coop_") => {
                 let m = m.to_owned();
-                let st = match m.as_str() {
+                let _ = g.coop_screen(ctx, &m);
+                match m.as_str() {
                     "coop_menu" => State::Coop { sel: 0 },
+                    // choix en pleine partie, protege (_expose : plus protege)
+                    m if m.starts_with("coop_partie_choix") => State::LevelUp { offers: g.world.roll_offers(), sel: 0, t: 1.0 },
                     m if m.starts_with("coop_partie") => State::Playing,
                     _ => State::Lobby { sel: 1 },
-                };
-                let _ = g.coop_screen(ctx, &m);
-                st
+                }
             }
             // --menu gallery (aile des armes), gallery_<aile>, gallery_trophy_<n> (fiche du trophee n) ou
             // gallery_char_<id> (fiche d'un personnage)
@@ -355,13 +363,17 @@ impl Game {
                     None => State::AuraParty { t: 0.0 },
                 }
             }
-            // 1.5.1 : Personnalisation : custom_<onglet>_<ligne> ; custom_who_<onglet>_<ligne> : a qui le donner
+            // 1.5.1 : Personnalisation : custom_<onglet>_<ligne> ; custom_who_<onglet>_<ligne> : a qui le donner ;
+            // custom_buy_<onglet>_<ligne> : fenetre d'achat
             Some(m) if m.starts_with("custom") => {
                 let mut v = m.split('_').filter_map(|k| k.parse::<usize>().ok());
                 let (tab, sel) = (v.next().unwrap_or(0).min(crate::custom::AURA), v.next().unwrap_or(0));
                 let who = m.contains("who");
                 g.profile.rupees = 250_000;
-                g.show_custom();
+                g.custom_ask = m.contains("buy").then_some(1);
+                if g.custom_ask.is_none() {
+                    g.show_custom();
+                }
                 if who {
                     let id = match tab {
                         crate::custom::AURA => sel.checked_sub(1).map_or("", crate::aura::id).to_string(),
@@ -507,6 +519,7 @@ impl Game {
                     "helper" => fairy_tip::Talk::Helper,
                     "gift" => fairy_tip::Talk::Gift,
                     "news" => fairy_tip::Talk::News,
+                    "words" => fairy_tip::Talk::Words,
                     _ => fairy_tip::Talk::Shop,
                 };
                 let page = page.parse::<usize>().unwrap_or(1).clamp(1, talk.pages()) - 1;
@@ -674,6 +687,12 @@ impl Game {
                 State::CharSelect { page: chars::WANTED_PAGE, sel: 0 }
             }
             Some(m) if m.starts_with("prep") => State::Prep { tab: shop::PREP.start + m[4..].parse::<usize>().unwrap_or(0).min(shop::PREP.len() - 1), sel: 0, stats: None },
+            // juke-box au hasard ; "jukebox_1" : le curseur sur cette ligne
+            Some(m) if m.starts_with("jukebox") => {
+                let sel = m[7..].trim_start_matches('_').parse().unwrap_or(0);
+                g.random_music();
+                State::Shop { tab: shop::TAB_JUKEBOX, sel }
+            }
             Some(m) if m.starts_with("shop") => State::Shop { tab: m[4..].parse::<usize>().unwrap_or(0).min(shop::SHOP.len() - 1), sel: 1 },
             Some(m) if m.starts_with("beast") => {
                 let k = m[5..].parse().unwrap_or(0);
@@ -685,12 +704,21 @@ impl Game {
             // trophees_<rang> : liste descendue jusqu'a ce trophee (captures)
             Some(m) if m.starts_with("trophies_") => State::Records { tab: records::TAB_TROPHIES, sel: m["trophies_".len()..].parse().unwrap_or(0), armed: false },
             Some("save") => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_CLOUD, armed: false },
+            // code permanent : sa ligne, sa fenetre, sa saisie
+            Some("save_words") => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_WORDS, armed: false },
+            Some(m) if m == "words" || m == "words_gift" => {
+                g.profile.words = "KAKARIKO MOUNTAIN CHAMPION HOOKSHOT UMBRELLA".into();
+                State::Words { sel: 0, gift: m != "words", shown: m == "words" }
+            }
+            Some("typed_words") => State::NameEntry { purpose: NamePurpose::Link, text: "ZELDA OCARINA BOTTEL MOON HOO".into(), sel: 4 },
             // fiche du bestiaire ouverte (captures) : le plus grand boss, pour tester le cadre
             Some("beast") => {
                 g.beast = g.content.enemy_ids.iter().position(|e| e == "trinexx").map(|k| (k, 0.0));
                 State::Records { tab: 0, sel: 0, armed: false }
             }
-            Some("players") => State::Players { sel: 0, armed: false },
+            Some("players") => State::Players { sel: 0 },
+            // suppression du joueur : question 1, 2 ou 3
+            Some(m) if m.starts_with("delete") => State::DeleteAsk { step: m[6..].parse().unwrap_or(1usize).clamp(1, 3) - 1, sel: 0, t: 0.0 },
             Some("name") => State::NameEntry { purpose: NamePurpose::Rename, text: "DooS".into(), sel: 19 },
             Some("scores") => State::Scores { tab: 0, sel: 0, stage: 0, players: 1 },
             // 1.4.2 : « Mes parties », entree des defis du jour (apres le dernier stage)
@@ -766,14 +794,19 @@ impl Game {
                         seals: crate::buildview::seals_text(&g.lang, Some(&seals)),
                         parts: Some(crate::profile::ScoreParts {
                             kills: 105_650,
-                            time: 5_400,
-                            bosses: 5_000,
-                            won: 15_000,
-                            fast: 46,
+                            time: 10_000,
+                            bosses: 100_000,
+                            won: 100_000,
+                            fast: 84,
                             clean: 250_000,
                             mult: 8.75,
-                            flat: false,
+                            flat: true,
+                            rupees: 124_560,
+                            down: 582.35,
+                            fight: 12.35,
                         }),
+                        marks: Vec::new(),
+                        time: 591.0,
                         kills: 10_565,
                         build: Some(build),
                         publish: true,
@@ -883,6 +916,11 @@ impl Game {
             g.menu_t = if g.opts.menu.is_some() { 1.0 } else { 0.0 };
             let id = g.menu_music();
             g.play_music(ctx, &id, 0.5);
+            if g.profile.shuffle {
+                // le prochain lancement en prendra une autre
+                g.settings.last_track = id;
+                g.settings.save(&ctx.root);
+            }
         } else if g.daily.is_none() {
             // defi du jour d'essai : deja lance par `start_daily` (un second `apply_mods` decalerait le hasard du replay)
             g.start_music(ctx);

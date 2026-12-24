@@ -98,6 +98,8 @@ def clean(c):
 
 # 1.1.2 : trous de l'objet ou le fond bleu de la planche se voit (a effacer aussi)
 HOLES = {'icon_power_bracelet', 'icon_regal_ring', 'icon_surf_harp'}
+# 1.5.1 : la medaille augmente les rubis rouges : ses verts deviennent rouges (la planche n'en a pas de rouge)
+REDDEN = {'icon_rupee_medal'}
 # marge autour de la case : certains objets en debordent (rouleau, bague des offrandes)
 PAD = 4
 
@@ -176,6 +178,8 @@ def main():
     crops = []
     for name, (k, j) in CELLS:
         c = grab(im, k, j, name in HOLES)
+        if name in REDDEN:
+            c.putdata([(g, r, b, a) if g > r and g > b else (r, g, b, a) for r, g, b, a in c.getdata()])
         crops.append(c.crop(c.getbbox()))
     out = Image.new('RGBA', (sum(c.width + 1 for c in crops), max(c.height for c in crops)), (0, 0, 0, 0))
     lines = []

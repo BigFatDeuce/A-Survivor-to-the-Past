@@ -1,5 +1,6 @@
-//! Effets des objets ramasses de cinq secondes, autour du heros : deux fleches (projectiles et vitesse d'attaque doubles) et
-//! bouclier (aucun degat). Regles : `World::POWER_TIME`, `World::collect`, `World::hurt_player`.
+//! Effets des objets ramasses de cinq secondes, autour du heros : deux fleches (projectiles et vitesse d'attaque doubles),
+//! bouclier (aucun degat) et Puffshroom (il seme des spores, voir `spores`). Regles : `World::POWER_TIME`, `World::collect`,
+//! `World::hurt_player`.
 use crate::visuals::Vis;
 use engine::assets::Atlas;
 use engine::draw::{with_alpha, Color, Params};
@@ -16,7 +17,7 @@ const DOME: f32 = 17.0;
 /// `front` : ce qui passe devant le heros (sinon derriere lui). `feet` : ses pieds.
 pub fn draw(list: &mut DrawList, atlas: &Atlas, vis: &Vis, p: &Player, feet: Vec2, rt: f32, front: bool) {
     let mut row = 0.0;
-    for (left, col, icon) in [(p.rapid, ARROWS, vis.specials[5]), (p.guard, SHIELD, vis.specials[6])] {
+    for (left, col, icon) in [(p.rapid, ARROWS, vis.specials[5]), (p.guard, SHIELD, vis.specials[6]), (p.spores, crate::spores::COLOR, vis.specials[7])] {
         if left <= 0.0 || !p.alive {
             continue;
         }
@@ -45,7 +46,7 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, vis: &Vis, p: &Player, feet: Vec
                 list.rect(&vis.white, (mid + Vec2::from_angle(ang) * r).round() - Vec2::ONE, Vec2::splat(2.0), with_alpha(col, (0.35 + 0.65 * shine) * a));
             }
         }
-        if !shield && !front {
+        if col == ARROWS && !front {
             // traits de vitesse qui montent
             for s in 0..8 {
                 let u = (rt * 2.2 + s as f32 * 0.37).fract();
@@ -57,7 +58,7 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, vis: &Vis, p: &Player, feet: Vec
         list.set(Space::World, Blend::Alpha);
         let f = atlas.frame(icon, 0.0);
         for s in 0..2 {
-            let ang = rt * if shield { 2.6 } else { -5.0 } + s as f32 * TAU * 0.5;
+            let ang = rt * if col == ARROWS { -5.0 } else { 2.6 } + s as f32 * TAU * 0.5;
             if (ang.sin() > 0.0) == front {
                 let r = if shield { DOME + 3.0 } else { 15.0 } * born;
                 list.frame(f, (mid + Vec2::new(ang.cos() * r, ang.sin() * r * 0.4 + 7.0)).round(), &Params::default().color([1.0, 1.0, 1.0, a]));
@@ -252,6 +253,102 @@ mod tests {
             let a = w.weapons[0].stats;
             assert_eq!((a.cooldown, a.amount, a.damage), (before.cooldown, before.amount, before.damage), "{id}");
         }
+    }
+
+    /// Puffshroom : le nuage reste sur place, une trainee deux fois moins large suit le heros cinq secondes, puis tout s'efface.
+    #[test]
+    fn puffshroom_leaves_a_trail() {
+        use sim::spores::{CLOUD, PUFF, TRAIL, TRAIL_LIFE};
+        let mut w = world(6);
+        w.spawning = false;
+        w.player.god = true;
+        w.weapons.clear();
+        give(&mut w, PickupKind::Puff);
+        let home = w.player.pos;
+        assert_eq!((w.spores.len(), w.spores[0].radius), (1, CLOUD));
+        let (mut most, mut path) = (0, vec![home]);
+        for t in 1..=((World::POWER_TIME + TRAIL_LIFE) / DT) as u32 + 2 {
+            // il court en rond, puis s'arrete
+            let dir = if t < 200 { Vec2::from_angle(t as f32 * 0.02) } else { Vec2::ZERO };
+            w.tick(&PlayerInput { move_dir: dir, ..Default::default() });
+            path.push(w.player.pos);
+            most = most.max(w.spores.len());
+            let age = t as f32 * DT;
+            if (age - World::POWER_TIME).abs() > 0.05 {
+                assert_eq!(w.spores.iter().any(|s| s.radius == CLOUD && s.pos == home), age < World::POWER_TIME, "{age}");
+            }
+            for s in w.spores.iter().filter(|s| s.rank > 0) {
+                let off = path.iter().map(|p| p.distance(s.pos)).fold(f32::INFINITY, f32::min);
+                assert!(s.radius == PUFF && off + PUFF <= TRAIL + 0.1, "{off}");
+            }
+        }
+        println!("au plus {most} bouffees");
+        assert!((12..40).contains(&most) && w.spores.is_empty() && w.player.spores == 0.0, "{most}");
+    }
+
+    /// Dans les spores : deux fois plus lent, empoisonne, et un coup sur deux passe a cote ; dehors, rien ne change.
+    #[test]
+    fn puffshroom_slows_poisons_and_blinds() {
+        for (id, slow, hard) in [("soldier_green", sim::spores::SLOW, 1.0), ("ganon", sim::spores::BOSS_SLOW, 0.85)] {
+            // la meme scene avec et sans les spores : chemin parcouru en un tiers de seconde, puis vie perdue en deux
+            let [with, without] = [true, false].map(|puff| {
+                let mut w = world(7);
+                w.spawning = false;
+                w.weapons.clear();
+                w.player.god = true;
+                give(&mut w, PickupKind::Puff);
+                if !puff {
+                    w.spores.clear();
+                    w.player.spores = 0.0;
+                }
+                let k = w.content.enemy_index(id).unwrap();
+                let i = w.spawn_enemy(k, w.player.pos - Vec2::new(36.0, 0.0));
+                (w.horde.hp[i], w.horde.max_hp[i]) = (1e6, 1e6);
+                let mut path = 0.0;
+                for t in 0..30 {
+                    w.tick(&PlayerInput::default());
+                    path += if t >= 10 { (w.horde.pos[i] - w.horde.prev[i]).length() } else { 0.0 };
+                }
+                let hp = w.horde.hp[i];
+                for _ in 0..120 {
+                    w.horde.pos[i] = w.player.pos - Vec2::new(34.0, 0.0);
+                    w.tick(&PlayerInput::default());
+                }
+                (path, (hp - w.horde.hp[i]) * 0.5, w.spores.first().map_or(0.0, |s| s.dps))
+            });
+            println!("{id} : {with:?} dans les spores, {without:?} sans");
+            assert!((with.0 / without.0 - slow).abs() < 0.12, "{id} : {with:?} {without:?}");
+            assert!((with.1 / with.2 - hard).abs() < 0.05 && without.1 == 0.0, "{id} : {with:?} {without:?}");
+        }
+        // corps a corps : un soldat colle au heros pendant les cinq secondes
+        let (mut hit, mut missed, mut clear) = (0, 0, 0);
+        for seed in 0..80 {
+            for puff in [true, false] {
+                let mut w = world(seed);
+                w.spawning = false;
+                w.weapons.clear();
+                (w.player.hp, w.player.max_hp) = (1e6, 1e6);
+                if puff {
+                    give(&mut w, PickupKind::Puff);
+                }
+                let k = w.content.enemy_index("soldier_green").unwrap();
+                let i = w.spawn_enemy(k, w.player.pos + Vec2::new(6.0, 0.0));
+                w.horde.hp[i] = 1e6;
+                for _ in 0..(4.5 / DT) as u32 {
+                    w.tick(&PlayerInput::default());
+                    for e in w.events.drain(..) {
+                        match e {
+                            Event::PlayerHurt { .. } if puff => hit += 1,
+                            Event::PlayerHurt { .. } => clear += 1,
+                            Event::Missed { .. } => missed += 1,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        println!("dans les spores : {hit} coups, {missed} rates ; sans : {clear} coups");
+        assert!((hit as f32 / (hit + missed) as f32 - 0.5).abs() < 0.08 && ((hit + missed) as f32 / clear as f32 - 1.0).abs() < 0.12);
     }
 
     /// Bouclier : aucun degat pendant cinq secondes, les coups rebondissent ; ensuite on est de nouveau blesse.

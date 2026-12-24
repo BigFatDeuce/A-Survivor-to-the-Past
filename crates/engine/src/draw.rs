@@ -12,7 +12,7 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> Color {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
 }
 
-pub fn with_alpha(c: Color, a: f32) -> Color {
+pub const fn with_alpha(c: Color, a: f32) -> Color {
     [c[0], c[1], c[2], c[3] * a]
 }
 

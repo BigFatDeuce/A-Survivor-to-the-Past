@@ -11,7 +11,7 @@ impl Game {
                 let (r, mut d, map) = self.shop_rows(ctx, tab, &self.shop_query);
                 // juke-box : musique ecoutee en extrait, le second appui l'achete
                 if let (shop::TAB_JUKEBOX, Some((k, _))) = (tab, self.jukebox_try) {
-                    let at = map.iter().position(|&i| i == k);
+                    let at = map.iter().position(|&i| i == k + 1);
                     if let (Some(line), Some(t)) = (at.and_then(|j| d.get_mut(j)), self.meta.jukebox.get(k)) {
                         *line = lang.get("ui.jukebox_confirm").replace("{n}", &t.cost.to_string());
                     }
@@ -66,10 +66,14 @@ impl Game {
                 let detail = if self.hub_toast.1 > 0.0 { &self.hub_toast.0 } else { details.get(sel).unwrap_or(&self.hub_toast.0) };
                 let detail = if sel >= rows.len() && self.hub_toast.1 <= 0.0 { lang.get("ui.custom.about") } else { detail };
                 hub::draw(list, ctx, lang.get("ui.custom"), corner, &self.custom_tabs(), tab, &rows, sel, detail, lang.get("ui.back"), None, None);
+                if let Some(ans) = self.custom_ask {
+                    let texts = ["ui.figurine_price", "ui.figurine_left", "ui.skin_no", "ui.custom.yes"].map(|k| lang.get(k));
+                    self.custom_goods(&ctx.atlas, tab, sel).draw(list, ctx, self.vis.icon_rupees, texts, self.meta.custom.price, self.profile.rupees, ans);
+                }
                 return;
             }
             State::Records { tab, sel, armed } => {
-                let code = self.cloud_code.as_ref().filter(|c| ctx.real_time < c.1).map(|c| c.0.as_str());
+                let code = self.link_code(ctx);
                 let (r, d) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, lang, tab, armed.then_some(sel), code);
                 let (range, title) = records::book(tab);
                 (lang.get(title), &records::TABS[range.clone()], tab - range.start, sel, r, d, None)
@@ -109,7 +113,7 @@ impl Game {
             }
             _ => return,
         };
-        let tabs: Vec<String> = tabs.iter().map(|k| lang.get(k).to_string()).collect();
+        let tabs: Vec<String> = tabs.iter().map(|k| self.news_label(k)).collect();
         let go = matches!(self.state, State::Prep { .. }).then(|| self.prep_go());
         let luck_detail = shop::luck_detail(&self.meta, &self.profile, lang);
         let detail = if self.hub_toast.1 > 0.0 {
@@ -130,7 +134,8 @@ impl Game {
         let max = self.meta.is_max(&self.rules());
         let luck = (lang.get("seal.luck.name"), self.meta.luck_on(&self.profile).is_some());
         let visit = matches!(self.state, State::Records { tab: records::TAB_GALLERY, .. });
-        let stats = (lang.get("ui.stats"), false);
+        let stats_label = self.news_label("ui.stats");
+        let stats = (stats_label.as_str(), false);
         let go_btn = match &go {
             Some(g) => Some(hub::Go { label: &g.0, value: &g.1, max, luck, stats }),
             None => visit.then(|| hub::Go { label: lang.get("ui.gallery_visit"), value: "", max: false, luck, stats }),
@@ -151,6 +156,8 @@ impl Game {
             if let State::Shop { tab, .. } = self.state {
                 if shop::has_unowned_filter(tab) {
                     hub::draw_filter(list, ctx, lang.get("ui.unowned_only"), back, self.shop_unowned);
+                } else if tab == shop::TAB_JUKEBOX && self.profile.shuffle {
+                    hub::draw_side(list, ctx, &self.next_label(ctx), back, false);
                 }
             }
         }
@@ -162,9 +169,9 @@ impl Game {
         }
     }
 
-    /// Onglets de la Personnalisation ; celui des auras brille tant qu'une aura gagnee n'a pas ete vue.
+    /// Onglets de la Personnalisation (`news_label`).
     fn custom_tabs(&self) -> Vec<String> {
-        crate::custom::TABS.iter().enumerate().map(|(k, key)| if k == crate::custom::AURA { self.news_label(key) } else { self.lang.get(key).to_string() }).collect()
+        crate::custom::TABS.map(|key| self.news_label(key)).into()
     }
 
     /// Fiche d'une arme, d'une fusion, d'un objet ou d'un trophee : icone, description, caracteristiques

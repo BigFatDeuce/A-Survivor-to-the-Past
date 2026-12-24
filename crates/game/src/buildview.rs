@@ -30,7 +30,10 @@ pub struct BuildView {
     /// 1.2.3 : detail du score (None : inconnu, parties precedentes). 1.3.3 : montre en tableau
     /// (`scores::parts_rows`) quand la fenetre est assez large, sinon en une ligne.
     pub parts: Option<crate::profile::ScoreParts>,
-    /// Ennemis vaincus (colonne du detail du tableau).
+    /// 1.5.1, Boss Rush : instant de la mort de chaque boss, a la place du detail du score.
+    pub marks: Vec<f32>,
+    /// Temps de la partie (s) et ennemis vaincus (colonne du detail du tableau).
+    pub time: f32,
     pub kills: u32,
     pub build: Option<Build>,
     /// « Mes parties » : la partie peut etre publiee (bouton Publier).
@@ -133,7 +136,10 @@ fn slot(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, icon: &st
     let main = atlas.font("main");
     let box_ = (c - Vec2::splat(12.0), Vec2::splat(24.0));
     list.rect(white, box_.0, box_.1, [0.0, 0.0, 0.0, 0.35]);
+    // (hors du controle automatique : le niveau mord expres sur le coin du cadre)
+    let probe = list.probe.take();
     frame_rect(list, white, box_.0, box_.1, if fusion { with_alpha(FUSION, 0.5 + 0.4 * (t * 3.0).sin().abs()) } else { with_alpha(GOLD, 0.35) });
+    list.probe = probe;
     if let Some(a) = atlas.find(icon, "0") {
         crate::daily_intro::icon_at(list, atlas, a, c, 1.0, 1.0);
     }
@@ -148,6 +154,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
     let atlas = &ctx.atlas;
     let main = atlas.font("main");
     let l = layout(view, buttons(v).len());
+    list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.05, 0.55]);
     let (pp, ps) = l.panel;
     // fond plein : la liste des classements ne transparait pas sous le texte
@@ -193,17 +200,39 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
                 y += crate::hud::LINE;
             }
         }
+        // Boss Rush : les douze instants, quatre par ligne
+        let step = main.line_height as f32 + 1.0;
+        for (k, m) in v.marks.iter().enumerate().take(12) {
+            let at = Vec2::new(x + ((k % 4) as f32 * w / 4.0).round(), y + (k / 4) as f32 * step);
+            text(list, main, &format!("{}. {}", k + 1, crate::stages::fmt_time(*m)), at, 1.0, if k == 11 { GOLD } else { SOFT }, Align::Left);
+        }
+        y += v.marks.len().min(12).div_ceil(4) as f32 * step;
     }
     y += 6.0;
     let y0 = (card.0.y + card.1.y + 18.0).max(y);
-    if let (true, Some(p)) = (table, &v.parts) {
-        draw_table(list, main, white, &crate::scores::parts_rows(lang, p, v.kills, v.points), tx, pp.x + ps.x - 14.0, card.0.y + 4.0);
+    let rows = match &v.parts {
+        _ if !v.marks.is_empty() => crate::scores::rush_rows(lang, content, &v.marks),
+        Some(p) => crate::scores::window_rows(lang, p, v.kills, v.points, v.time),
+        None => Vec::new(),
+    };
+    if table && !rows.is_empty() {
+        draw_table(list, main, white, &rows, tx, pp.x + ps.x - 14.0, card.0.y + 4.0);
     }
+    // fenetre etroite, partie gagnee : ses deux temps (dans le tableau de la fenetre large)
+    let times: Vec<(&str, &str)> = match &v.parts {
+        Some(p) if !table && p.won > 0 => ["ui.time_survived", "ui.parts_speed"].iter().filter_map(|k| rows.iter().find(|r| r.0 == lang.get(k))).map(|r| (r.0.as_str(), r.1.as_str())).collect(),
+        _ => Vec::new(),
+    };
     let Some(b) = &v.build else {
         // les parties en coop n'ont jamais d'equipement (pas une question de version)
         let none = if v.character.contains(',') { "ui.build_none_coop" } else { "ui.build_none" };
         for line in wrap(main, lang.get(none), w, 1.0) {
             text(list, main, &line, Vec2::new(x, y), 1.0, rgb(150, 150, 175), Align::Left);
+            y += crate::hud::LINE;
+        }
+        for (label, time) in times {
+            text(list, main, label, Vec2::new(x, y), 1.0, SOFT, Align::Left);
+            text(list, main, time, Vec2::new(pp.x + ps.x - 14.0, y), 1.0, GOLD, Align::Right);
             y += crate::hud::LINE;
         }
         draw_buttons(list, ctx, lang, white, &l, v, t);
@@ -231,6 +260,12 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
         for (i, (icon, lv, fusion)) in icons.iter().enumerate() {
             slot(list, ctx, white, icon, *lv, *fusion, Vec2::new(pp.x + 112.0 + i as f32 * 28.0, ry + 12.0), t);
         }
+    }
+    // a droite des armes et des objets
+    for (k, (label, time)) in times.into_iter().enumerate() {
+        let at = Vec2::new(pp.x + ps.x - 14.0, y0 + k as f32 * 30.0 - 1.0);
+        text(list, main, label, at, 1.0, SOFT, Align::Right);
+        text(list, main, time, at + Vec2::new(0.0, main.line_height as f32 + 1.0), 1.0, GOLD, Align::Right);
     }
     draw_buttons(list, ctx, lang, white, &l, v, t);
 }

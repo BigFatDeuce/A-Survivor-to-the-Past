@@ -80,9 +80,27 @@ pub struct ScoreRecord {
     /// 1.4.2 : partie du defi du jour : son jour (jours depuis le 1er janvier 1970) et son stage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub daily: Option<(u32, String)>,
+    /// 1.5.1 : rubis a la fin de la partie (coop : la bourse la mieux remplie) ; absent : score calcule comme avant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rupees: Option<u32>,
+    /// 1.5.1 : instant de la mort du boss final ; Boss Rush : de chacun des douze boss (secondes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub down: Option<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<f32>,
 }
 
 impl ScoreRecord {
+    /// Detail du score de la partie, avec `seals` Sceaux.
+    pub fn parts(&self, seals: Option<usize>) -> ScoreParts {
+        let mut p = score_parts(self.kills, self.time, self.bosses, self.won, self.mult, self.kw, self.boss, self.falls, self.difficulty, seals);
+        p.add_rupees(self.rupees);
+        if let (Some((_, at, _)), Some(down)) = (self.boss, self.down) {
+            (p.down, p.fight) = (down, down - at);
+        }
+        p
+    }
+
     /// Jour du defi du jour de la partie (0 : partie d'un stage).
     pub fn day(&self) -> u32 {
         self.daily.as_ref().map_or(0, |d| d.0)
@@ -303,6 +321,11 @@ pub struct Profile {
     pub jukebox: BTreeSet<String>,
     #[serde(default)]
     pub title_music: String,
+    /// 1.5.1 : juke-box au hasard (« Aleatoire »), et les musiques qu'il en a retirees.
+    #[serde(default)]
+    pub shuffle: bool,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub shuffle_off: BTreeSet<String>,
     #[serde(default)]
     pub title: u32,
     #[serde(default)]
@@ -340,6 +363,18 @@ pub struct Profile {
     /// La fee a annonce que la Triforce s'eveille, depuis le dernier prestige.
     #[serde(default)]
     pub prestige_told: bool,
+    /// 1.5.1 : menus ajoutes par une mise a jour deja ouverts une fois (`NEW_MENUS`) : ils ne brillent plus.
+    #[serde(default)]
+    pub seen: BTreeSet<String>,
+    /// 1.5.1 : code permanent de la sauvegarde en ligne (des mots, worker/save.js), le meme tant qu'elle existe ; absent du code
+    /// d'export.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub words: String,
+    /// 1.5.1 : la fee a donne ce code au joueur ; sauvegarde en ligne coupee par lui (sinon chaque profil a la sienne).
+    #[serde(default)]
+    pub words_told: bool,
+    #[serde(default)]
+    pub cloud_off: bool,
     /// 1.0 : sauvegarde en ligne liee (worker/save.js) ; absente du code d'export.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<CloudLink>,
@@ -347,6 +382,10 @@ pub struct Profile {
     #[serde(skip)]
     pub slot: usize,
 }
+
+/// Menus, onglets et lignes ajoutes par une mise a jour : leur nom brille en vert (`Game::news_label`) jusqu'a la premiere visite
+/// (`Profile::seen`). Tout nouveau menu ou sous-menu s'ajoute ici.
+pub const NEW_MENUS: [&str; 6] = ["custom", "custom.stats", "custom.weapon", "prep.stats", "jukebox.random", "save.words"];
 
 /// Sauvegarde en ligne d'un joueur : identifiant et cle secrete (donnes par le serveur), version
 /// connue, et `dirty` tant qu'un changement (partie, achat...) n'a pas encore ete envoye.
@@ -547,6 +586,25 @@ impl Profile {
         if self.blessings.remove("haste") {
             self.blessings.insert("batter".to_string());
         }
+        // 1.5.1 : Bracelet de force : 3 niveaux au lieu de 5, les autres rembourses au prix paye ; `might_refund` : niveaux deja
+        // rembourses (range avec la boutique, que toutes les versions gardent : une seule fois, meme si un appareil reste en 1.5.0
+        // les renvoie). Sablier enchante : un seul niveau, qui vaut plus que les trois d'avant.
+        let extra = self.shop_level("might").saturating_sub(3);
+        if extra > 0 {
+            let done = self.shop_level("might_refund");
+            let back = [820, 1310].iter().take(extra as usize).skip(done as usize).sum::<u64>();
+            self.rupees += back;
+            // base commune avec les autres appareils : ils se remboursent aussi, `merge` ne doit pas additionner les deux
+            if let Some(c) = self.cloud.as_mut() {
+                c.rupees = c.rupees.map(|r| r + back);
+                c.sent = c.sent.map(|(code, r)| (code, r + back));
+            }
+            self.shop.insert("might".into(), 3);
+            self.shop.insert("might_refund".into(), done.max(extra));
+        }
+        if let Some(l) = self.shop.get_mut("cooldown") {
+            *l = (*l).min(1);
+        }
         // 1.5.0 : le Sceau du hasard devient « Tentez votre chance »
         if self.seals.remove("seal_chance") {
             self.seals.insert("luck".to_string());
@@ -573,6 +631,16 @@ impl Profile {
         crate::hud::with_prestige(&self.name, self.prestige)
     }
 
+    /// Menu ajoute par une mise a jour et pas encore ouvert : il brille en vert.
+    pub fn is_new(&self, menu: &str) -> bool {
+        NEW_MENUS.contains(&menu) && !self.seen.contains(menu)
+    }
+
+    /// Menu ouvert ; vrai la premiere fois (a enregistrer).
+    pub fn saw(&mut self, menu: &str) -> bool {
+        self.is_new(menu) && self.seen.insert(menu.to_string())
+    }
+
     /// Prestige : tout recommence de zero (stages, personnages, boutique, reliques, rubis, trophees...). Restent le joueur
     /// (nom, portrait, cles et sauvegarde en ligne), le titre offert a la Grande Fee avec son cadre, les meilleures
     /// parties, les recompenses du defi pas encore reclamees, et ce que la fee a deja explique.
@@ -588,6 +656,10 @@ impl Profile {
         self.player_key = old.player_key;
         self.old_keys = old.old_keys;
         self.cloud = old.cloud;
+        self.words = old.words;
+        self.words_told = old.words_told;
+        self.cloud_off = old.cloud_off;
+        self.seen = old.seen;
         self.auto_publish_off = old.auto_publish_off;
         self.title = old.title;
         self.scores = old.scores;
@@ -754,6 +826,7 @@ impl Profile {
             (&mut self.fav_chars, &o.fav_chars),
             (&mut self.stat_sets, &o.stat_sets),
             (&mut self.start_weapons, &o.start_weapons),
+            (&mut self.seen, &o.seen),
         ] {
             a.extend(b.iter().cloned());
         }
@@ -803,6 +876,7 @@ impl Profile {
         self.daily_told |= o.daily_told;
         self.keg_told |= o.keg_told;
         self.merchant_told |= o.merchant_told;
+        self.words_told |= o.words_told;
         self.gift |= o.gift;
         self.born = self.born.min(o.born);
         self.carp_given |= o.carp_given;
@@ -893,6 +967,8 @@ impl Profile {
         // sans le lien en ligne : un code partage ne donne pas la cle de la sauvegarde
         let mut p = self.clone();
         p.cloud = None;
+        p.words.clear();
+        p.cloud_off = false;
         format!("ASTP1:{}", b64::encode(p.to_text().as_bytes()))
     }
 
@@ -939,6 +1015,7 @@ pub fn all_slots(root: &Path) -> Vec<Option<Profile>> {
 /// exactement le meme (worker/index.js, expectedScore). 1.1.4, `boss` (ennemis vaincus et temps a
 /// l'apparition du boss final, bonus de vitesse en %) : farmer pendant le boss ne rapporte plus rien,
 /// le vaincre vite rapporte jusqu'a +50 %.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub fn score(
     kills: u32,
@@ -975,7 +1052,20 @@ pub struct ScoreParts {
     /// 1.4.1 : ennemis hors du bonus de vitesse (20 points chacun) ; absent des scores d'avant.
     #[serde(default)]
     pub flat: bool,
+    /// 1.5.1 : points des rubis, ajoutes apres le multiplicateur.
+    #[serde(default)]
+    pub rupees: u64,
+    /// 1.5.1 : instant de la mort du boss final et duree du combat (secondes) ; 0 : inconnus.
+    #[serde(default)]
+    pub down: f32,
+    #[serde(default)]
+    pub fight: f32,
 }
+
+/// 1.5.1 : points d'un rubis, et du temps d'une partie gagnee (avant : 10 par seconde, comme une partie perdue). Le serveur
+/// a les memes (worker/index.js, scoreParts).
+pub const RUPEE_POINTS: u64 = 10;
+pub const WON_TIME: u64 = 10_000;
 
 impl ScoreParts {
     pub fn total(&self) -> u64 {
@@ -984,16 +1074,24 @@ impl ScoreParts {
         } else {
             (self.kills + self.time + self.bosses + self.won) * (100 + self.fast as u64) / 100
         };
-        (base as f64 * self.mult.max(0.0) as f64).round() as u64 + self.clean
+        (base as f64 * self.mult.max(0.0) as f64).round() as u64 + self.rupees + self.clean
+    }
+
+    /// Regles de la 1.5.1 (`rupees` connus) : les rubis comptent, et le temps d'une partie gagnee vaut toujours autant.
+    pub fn add_rupees(&mut self, rupees: Option<u32>) {
+        let Some(n) = rupees else { return };
+        self.rupees = n as u64 * RUPEE_POINTS;
+        if self.won > 0 {
+            self.time = WON_TIME;
+        }
     }
 }
 
 /// Detail d'un score garde, recalcule ; seulement s'il redonne le score (anciennes formules : rien).
 /// 1.4.1 : le nombre de Sceaux (points des boss en Heros) n'est pas garde : celui qui redonne le score.
 pub fn parts_of(r: &ScoreRecord) -> Option<ScoreParts> {
-    let calc = |n: Option<usize>| score_parts(r.kills, r.time, r.bosses, r.won, r.mult, r.kw, r.boss, r.falls, r.difficulty, n);
     let tries: Vec<Option<usize>> = if crate::update::is_newer(&r.version, "1.4.0") { (0..=6).map(Some).collect() } else { vec![None] };
-    tries.into_iter().map(calc).find(|p| p.total() == r.score)
+    tries.into_iter().map(|n| r.parts(n)).find(|p| p.total() == r.score)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1022,6 +1120,9 @@ pub fn score_parts(
         clean: falls.filter(|_| won).and_then(|f| CLEAN_BONUS.get(difficulty)?.get(f as usize).copied()).unwrap_or(0),
         mult,
         flat: seals.is_some(),
+        rupees: 0,
+        down: 0.0,
+        fight: 0.0,
     }
 }
 
@@ -1120,6 +1221,81 @@ mod tests {
         // ennemis hors du bonus de vitesse (+50 %)
         assert_eq!(score(1000, 600.0, 2, true, 1.0, None, Some((1000, 600.0, 50)), None, 1, Some(0)), 20_000 + (6_000 + 10_000 + 15_000) * 3 / 2);
         assert_eq!(score(1000, 600.0, 2, true, 1.0, None, None, None, 3, None), 10_000 + 6_000 + 5_000 + 15_000);
+    }
+
+    /// 1.5.1 : bracelets de force en trop rembourses une seule fois, meme si un appareil reste en 1.5.0 les renvoie.
+    #[test]
+    fn extra_bracelets_are_refunded_once() {
+        let with = |might, hourglass| {
+            let mut p = Profile::new();
+            p.shop.extend([("might".to_string(), might), ("cooldown".to_string(), hourglass)]);
+            p.rupees = 100;
+            p
+        };
+        for (might, back) in [(5, 2130), (4, 820), (3, 0), (1, 0)] {
+            let mut p = with(might, 3);
+            p.migrate();
+            assert_eq!((p.shop_level("might"), p.shop_level("cooldown"), p.rupees), (might.min(3), 1, 100 + back));
+            p.migrate();
+            assert_eq!(p.rupees, 100 + back, "deux fois");
+            // l'autre appareil, en 1.5.0, a recu la marque et renvoie ses cinq niveaux
+            let mut old = with(5, 3);
+            old.shop.extend(p.shop.get("might_refund").map(|&n| ("might_refund".to_string(), n)));
+            old.migrate();
+            let whole = if might == 5 { 0 } else if might == 4 { 1310 } else { 2130 };
+            assert_eq!(old.rupees, 100 + whole);
+            p.merge(&old);
+            assert_eq!((p.shop_level("might"), p.shop_level("cooldown")), (3, 1));
+        }
+        // deux appareils lies, mis a jour chacun de son cote : 50 rubis gagnes sur l'un, 30 sur l'autre, un seul remboursement ;
+        // le serveur peut aussi avoir garde la sauvegarde d'avant (`import_code` la met a jour)
+        let device = |gain| {
+            let mut p = with(5, 3);
+            p.cloud = Some(CloudLink { rupees: Some(100), ..Default::default() });
+            p.rupees += gain;
+            p
+        };
+        let (mut a, b) = (device(50), device(30));
+        a.migrate();
+        a.merge(&Profile::import_code(&b.export_code()).expect("code"));
+        assert_eq!((a.rupees, a.shop_level("might")), (100 + 2130 + 80, 3));
+        // prix : ceux de la boutique d'avant (200, x1,6 par niveau, arrondi a 10)
+        let price = |l: i32| ((200.0f32 * 1.6f32.powi(l) / 10.0).round() * 10.0) as u64;
+        assert_eq!((price(3), price(4)), (820, 1310));
+    }
+
+    /// 1.5.1 : rubis apres le multiplicateur, temps fixe d'une partie gagnee ; meme partie et meme total que le serveur
+    /// (worker/test.mjs). Une partie d'avant garde son score et son detail.
+    #[test]
+    fn rupees_and_won_time() {
+        let run = |rupees| ScoreRecord {
+            kills: 2400,
+            time: 600.5,
+            bosses: 2,
+            won: true,
+            mult: 1.0,
+            kw: Some(1.0),
+            boss: Some((2000, 570.0, 84)),
+            falls: Some(2),
+            difficulty: 1,
+            version: "1.5.0".into(),
+            rupees,
+            down: rupees.map(|_| 582.35),
+            ..Default::default()
+        };
+        let mut new = run(Some(1234));
+        new.score = new.parts(Some(0)).total();
+        assert_eq!(new.score, 40_000 + 64_400 + 12_340);
+        let p = parts_of(&new).expect("detail retrouve");
+        assert_eq!((p.time, p.rupees, p.down), (10_000, 12_340, 582.35));
+        assert!((p.fight - 12.35).abs() < 0.001);
+        let mut old = run(None);
+        old.score = score(2400, 600.5, 2, true, 1.0, Some(1.0), old.boss, Some(2), 1, Some(0));
+        let p = parts_of(&old).expect("detail d'avant");
+        assert_eq!((old.score, p.time, p.rupees, p.down), (40_000 + 30_700 * 184 / 100, 5_700, 0, 0.0));
+        // perdue : 10 points par seconde, les rubis comptent aussi
+        let lost = ScoreRecord { won: false, time: 420.7, kills: 900, bosses: 1, boss: None, down: None, ..run(Some(1234)) };
+        assert_eq!(lost.parts(Some(0)).total(), 18_000 + 4_200 + 5_000 + 12_340);
     }
 
     /// 1.2.2 : la cle de l'autre appareil (et celles qu'il gardait) reste connue apres la reunion,

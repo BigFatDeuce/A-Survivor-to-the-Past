@@ -2,7 +2,7 @@
 //! Particules, chiffres de degats, tremblement, arrets sur image, flashs, anneaux, images remanentes.
 use assetkit::meta::Frame;
 use engine::assets::{AnimId, Atlas};
-use engine::draw::{with_alpha, Color, Params, WHITE};
+use engine::draw::{with_alpha, Align, Color, Params, WHITE};
 use engine::gfx::{Blend, DrawList, Space};
 use engine::Vec2;
 use sim::rng::Rng;
@@ -53,6 +53,14 @@ pub struct Number {
     pub kind: NumKind,
 }
 
+/// Un mot qui monte (« Rate ! »).
+struct Word {
+    text: String,
+    pos: Vec2,
+    t: f32,
+    color: Color,
+}
+
 pub struct Ring {
     pub pos: Vec2,
     pub t: f32,
@@ -74,6 +82,7 @@ pub struct Ghost {
 pub struct Juice {
     pub particles: Vec<Particle>,
     pub numbers: Vec<Number>,
+    words: Vec<Word>,
     pub rings: Vec<Ring>,
     pub ghosts: Vec<Ghost>,
     /// Intensite du tremblement (0..1), decroit avec le temps.
@@ -95,6 +104,7 @@ pub struct Juice {
 }
 
 const NUM_LIFE: f32 = 0.55;
+const WORD_LIFE: f32 = 0.7;
 /// Plafonds : au-dela, l'ecran devient illisible (et rien n'est gagne en satisfaction).
 const MAX_PARTICLES: usize = 900;
 const MAX_NUMBERS: usize = 90;
@@ -107,6 +117,7 @@ impl Juice {
         Juice {
             particles: Vec::with_capacity(4096),
             numbers: Vec::with_capacity(512),
+            words: Vec::new(),
             rings: Vec::new(),
             ghosts: Vec::new(),
             trauma: 0.0,
@@ -125,6 +136,7 @@ impl Juice {
         self.particles.clear();
         self.n_anims = 0;
         self.numbers.clear();
+        self.words.clear();
         self.rings.clear();
         self.ghosts.clear();
         self.trauma = 0.0;
@@ -285,6 +297,12 @@ impl Juice {
         self.numbers.push(Number { pos: pos + jitter, vy, t: 0.0, value: value.round().max(1.0) as u32, kind });
     }
 
+    pub fn word(&mut self, pos: Vec2, text: String, color: Color) {
+        if !self.no_numbers {
+            self.words.push(Word { text, pos, t: 0.0, color });
+        }
+    }
+
     pub fn ring(&mut self, pos: Vec2, r0: f32, r1: f32, life: f32, color: Color) {
         self.ring_late(pos, r0, r1, life, color, 0.0);
     }
@@ -339,6 +357,11 @@ impl Juice {
             n.pos.y += n.vy * dt;
             n.vy *= (-6.0 * dt).exp();
             n.t < NUM_LIFE
+        });
+        self.words.retain_mut(|w| {
+            w.t += dt;
+            w.pos.y -= 22.0 * dt;
+            w.t < WORD_LIFE
         });
         self.rings.retain_mut(|r| {
             r.t += dt;
@@ -436,6 +459,10 @@ impl Juice {
     pub fn draw_numbers(&self, list: &mut DrawList, atlas: &Atlas) {
         let font = atlas.font("hud");
         list.set(Space::World, Blend::Alpha);
+        for w in &self.words {
+            let a = ((WORD_LIFE - w.t) / 0.2).min(1.0);
+            list.text_shadow(atlas.font("main"), &w.text, w.pos.round(), with_alpha(w.color, a), Align::Center);
+        }
         for n in &self.numbers {
             let u = n.t / NUM_LIFE;
             // les critiques sautent aux yeux (x3 un instant puis x2), les autres restent discrets

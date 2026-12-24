@@ -425,13 +425,13 @@ pub fn stats_line(lang: &Lang, def: &CharacterDef) -> String {
 /// Bonus de depart en vert (avantage) ou en rouge (defaut) ; une recharge plus courte est un avantage
 /// (meme regle que la fiche du choix du personnage).
 pub fn stat_colored(lang: &Lang, s: Stat, v: f32) -> String {
-    let line = menus::stat_text(lang, s, v);
+    good_or_bad(s, v, &menus::stat_text(lang, s, v))
+}
+
+/// En vert un avantage, en rouge un defaut.
+pub fn good_or_bad(s: Stat, v: f32, line: &str) -> String {
     let good = if matches!(s, Stat::Cooldown | Stat::DashCooldown) { v < 0.0 } else { v > 0.0 };
-    if good {
-        crate::hud::hl_good(&line)
-    } else {
-        crate::hud::hl_bad(&line)
-    }
+    if good { crate::hud::hl_good(line) } else { crate::hud::hl_bad(line) }
 }
 
 /// Personnages qui viennent d'etre debloques (entre deux etats du profil).
@@ -681,6 +681,22 @@ fn skin_rgb(key: &str) -> Color {
     }
 }
 
+/// 1.5.1 : echelle d'un personnage de `h` pixels de haut (la plus haute image de son animation) dans une liste qui en montre
+/// d'autres : celle de la liste (`want`) pour tous, meme si ses sauts depassent un peu de sa place (`room`). Seul un geant est
+/// reduit, a la plus grande demi-echelle qui tient. `every_hero_has_the_size_of_its_list` essaie chaque personnage.
+pub fn list_scale(h: f32, room: f32, want: f32) -> f32 {
+    let mut sc = want;
+    while sc > 0.5 && h * sc > room + 6.0 {
+        sc -= 0.5;
+    }
+    sc
+}
+
+/// Hauteur de la plus haute image d'une animation.
+pub fn tallest(anim: &assetkit::meta::Anim) -> f32 {
+    anim.frames.iter().map(|f| f.h).max().unwrap_or(1) as f32
+}
+
 /// Portrait de la fiche : position, taille (le personnage y marche et tourne sur lui-meme).
 fn portrait_box(l: &GridLayout) -> (Vec2, Vec2, f32) {
     let (pp, ps) = l.panel;
@@ -893,7 +909,7 @@ pub fn draw_select(
         }
         if let Some(a) = atlas.find(&def.sprite, "walk_down") {
             let f = atlas.frame(a, if on && open { t } else { 0.0 });
-            let sc = if (f.h as f32) * l.scale > s.y - 4.0 { 1.0 } else { l.scale };
+            let sc = list_scale(tallest(atlas.anim(a)), s.y - 4.0, l.scale);
             let mut prm = Params::default().scale(Vec2::splat(sc));
             if !open {
                 // silhouette grisee, lisible sur le fond sombre de la case
@@ -1019,17 +1035,18 @@ pub fn draw_select(
     let found = if flip { atlas.find(sprite, "walk_side_flip").or_else(|| atlas.find(sprite, anim)) } else { atlas.find(sprite, anim) };
     if let Some(a) = found {
         let f = atlas.frame(a, t);
-        // grand sprite : echelle entiere qui le garde dans le cadre (il touchait le nom au-dessus, 1.3.0)
-        let mut sc = sc.min(((bh - 5.0) / f.h as f32).floor()).max(1.0);
+        // un geant est reduit : il touchait le nom au-dessus (1.3.0)
+        let h = tallest(atlas.anim(a));
+        let mut sc = list_scale(h, bh - 5.0, sc);
         // son aura autour de lui (menu Personnalisation : celle qu'on lui donne)
         let aura = match fit.filter(|f| f.tab == custom::AURA) {
             Some(f) => crate::aura::find(&f.id),
             None => custom::aura(profile, id),
         };
         let aura = aura.filter(|_| open && price.is_none());
-        // ses flammes montent de 8 px : un grand personnage est un peu plus petit, pour ne pas toucher le nom
-        if aura.is_some() && (f.h as f32 + 8.0) * sc > bh + 4.0 {
-            sc = (sc - 1.0).max(1.0);
+        // ses flammes montent de 8 px au-dessus de lui
+        if aura.is_some() {
+            sc = list_scale(h + 8.0, bh + 2.0, sc);
         }
         let mut prm = Params::default().scale(Vec2::splat(sc)).flip(flip);
         if !open {
@@ -1276,6 +1293,39 @@ mod tests {
         assert!(super::refresh_wanted(&c, &mut p, 101));
     }
 
+    /// 1.5.1 : dans chaque liste (choix, portrait, recherche, podium), chaque personnage et chacune de ses couleurs ont l'echelle
+    /// de la liste ; un geant reduit reste a peu pres aussi grand que les autres (26 px). Un nouveau personnage trop haut fait
+    /// echouer ce test : rogner le vide au-dessus de lui, ou agrandir les cases.
+    #[test]
+    fn every_hero_has_the_size_of_its_list() {
+        let c = content();
+        let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/gen/atlas.ron")).unwrap();
+        let atlas: assetkit::meta::AtlasMeta = ron::from_str(&text).unwrap();
+        for d in c.characters.values() {
+            for s in std::iter::once(&d.sprite).chain(d.skins.iter().map(|x| &x.0)) {
+                let h = super::tallest(&atlas.sprites[s]["walk_down"]);
+                let check = |sc: f32, want: f32, place: &str| {
+                    assert!(sc == want || h * sc >= 26.0 * want * 0.85, "{s} ({h} px) : x{sc} au lieu de x{want}, {place}");
+                    // les flammes d'une aura demandent de la place : un grand personnage y perd une demi-echelle
+                    assert!(sc == want || h > 32.0 || place.ends_with("aura"), "{s} ({h} px) : pas un geant, x{sc} au lieu de x{want}, {place}");
+                };
+                for (x, y) in crate::uicheck::VIEWS {
+                    for n in 1..=60 {
+                        let l = super::grid_layout(engine::Vec2::new(x, y), n, 0);
+                        check(super::list_scale(h, l.cells[0].1.y - 4.0, l.scale), l.scale, "choix du personnage");
+                        let (_, b, want) = super::portrait_box(&l);
+                        check(super::list_scale(h, b.y - 5.0, want), want, "portrait");
+                        check(super::list_scale(h + 8.0, b.y + 2.0, want), want, "portrait avec une aura");
+                    }
+                }
+                check(super::list_scale(h, 33.0, 1.0), 1.0, "apercu de la recherche");
+                for (room, want) in [(54.0, 2.0), (46.0, 1.5), (40.0, 1.5)] {
+                    check(crate::worldboard::podium_scale(h, room), want, "podium");
+                }
+            }
+        }
+    }
+
     #[test]
     fn characters_load_and_unlock() {
         let c = content();
@@ -1471,6 +1521,17 @@ mod tests {
             w.tick(&sim::PlayerInput::default());
         }
         assert!(!(0..w.pickups.len()).any(|i| w.pickups.kind[i].is_rupee()), "rubis ramasses avant la porte");
+        // 1.5.1 : porte ouverte, ceux des derniers ennemis viennent aussi ; et ceux encore au sol au moment de la franchir
+        let got = w.player.rupees;
+        w.pickups.spawn(PickupKind::RupeeRed, 20, w.player.pos + engine::Vec2::new(-250.0, 90.0), engine::Vec2::ZERO, 0.0);
+        for _ in 0..180 {
+            w.tick(&sim::PlayerInput::default());
+        }
+        assert_eq!(w.player.rupees, got + 20, "rubis tombe apres l'ouverture");
+        w.pickups.spawn(PickupKind::RupeeBlue, 5, w.player.pos + engine::Vec2::new(0.0, -260.0), engine::Vec2::ZERO, 0.0);
+        w.player.pos = far;
+        w.tick(&sim::PlayerInput::default());
+        assert!(w.won && w.player.rupees == got + 25, "porte franchie avec un rubis au sol : {} au lieu de {}", w.player.rupees, got + 25);
     }
 
     /// 1.5.1 : un rubis laisse tres loin reste a sa place (avant : supprime a 1280 px), se ramasse au retour, et vient en
@@ -1889,7 +1950,7 @@ mod tests {
             let mut w = World::new(c.clone(), "link", "swamp", 5);
             w.player.stats.luck = luck;
             w.time = time;
-            let (mut kinds, mut broken) = ([0u32; 13], 0);
+            let (mut kinds, mut broken) = ([0u32; 14], 0);
             for k in 0..120_000u32 {
                 w.hit_props(engine::Vec2::new((k % 300) as f32 * 240.0, (k / 300) as f32 * 240.0), 120.0);
                 broken += w.events.drain(..).filter(|e| matches!(e, Event::PropBroken { .. })).count();
@@ -1901,7 +1962,7 @@ mod tests {
             assert!(broken > 100_000, "{broken}");
             kinds.map(|n| n as f32 / broken as f32 * 100.0)
         };
-        let special = |k: &[f32; 13]| k[PickupKind::Magnet as usize..].iter().sum::<f32>();
+        let special = |k: &[f32; 14]| k[PickupKind::Magnet as usize..].iter().sum::<f32>();
         let all = [0.7, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 50.0].map(|l| (l, rate(l, 400.0)));
         for (l, k) in &all {
             println!("chance {:+4.0} % : speciaux {:5.2} %  rubis {:4.1} %  coeur {:4.1} %  etoile {:4.2} %", (l - 1.0) * 100.0, special(k), k[..3].iter().sum::<f32>(), k[3], k[9]);
@@ -1909,7 +1970,7 @@ mod tests {
         }
         let k = &all[1].1;
         assert!((k[..3].iter().sum::<f32>() - 40.0).abs() < 1.0 && (k[3] - 7.5).abs() < 0.6);
-        assert!((PickupKind::Magnet as usize..13).all(|i| i == PickupKind::Star as usize || k[i] > k[PickupKind::Star as usize]));
+        assert!((PickupKind::Magnet as usize..14).all(|i| i == PickupKind::Star as usize || k[i] > k[PickupKind::Star as usize]));
         // rubis : verts seuls avant 3 min, bleus de 3 a 6 min, rouges ensuite, toujours aussi frequents (meme avec de la Chance)
         for (time, blue, red) in [(0.0, false, false), (179.0, false, false), (181.0, true, false), (359.0, true, false), (361.0, true, true)] {
             let k = rate(1.0, time);

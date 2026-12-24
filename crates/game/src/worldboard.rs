@@ -372,13 +372,17 @@ fn arrow_box(list: &mut DrawList, ctx: &Ctx, (p, s): (Vec2, Vec2), label: &str, 
     text(list, main, label, Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, c, Align::Center);
 }
 
-/// Image d'un personnage centree en x sur `foot.x`, posee sur `foot.y`, tenant dans `max`
-/// (le plus grand agrandissement qui tient, x2 au plus si `big`).
-fn sprite(list: &mut DrawList, ctx: &Ctx, a: AnimId, foot: Vec2, max: Vec2, t: f32, big: bool) {
+/// Echelle des personnages sur une marche du podium haute de `room` : la meme pour tous (un personnage ordinaire fait 26 px).
+pub fn podium_scale(h: f32, room: f32) -> f32 {
+    let want = [2.0, 1.5, 1.0].into_iter().find(|s| 26.0 * s <= room).unwrap_or(0.5);
+    crate::chars::list_scale(h, room, want)
+}
+
+/// Image d'un personnage centree en x sur `foot.x`, posee sur `foot.y`, dans `room` pixels de haut.
+fn sprite(list: &mut DrawList, ctx: &Ctx, a: AnimId, foot: Vec2, room: f32, t: f32) {
     let f = ctx.atlas.frame(a, t);
     let (w, h) = (f.w as f32, f.h as f32);
-    let steps: &[f32] = if big { &[2.0, 1.5, 1.0, 0.5] } else { &[1.0, 0.5] };
-    let sc = steps.iter().copied().find(|s| w * s <= max.x && h * s <= max.y).unwrap_or(0.25);
+    let sc = podium_scale(crate::chars::tallest(ctx.atlas.anim(a)), room);
     // l'image est posee par son point d'ancrage (px, py)
     let pos = Vec2::new(foot.x - (w * 0.5 - f.px as f32) * sc, foot.y - (h - f.py as f32) * sc);
     list.frame(f, pos.round(), &Params::default().scale(Vec2::splat(sc)));
@@ -510,7 +514,7 @@ pub fn draw_stage(list: &mut DrawList, ctx: &Ctx, stage: &str, places: &[Place],
         text(list, main, &format!("{}", e.rank), Vec2::new(p.x + 6.0, p.y + 3.0), 1.0, c, Align::Left);
         let name_y = p.y + s.y - 32.0;
         if let Some(a) = e.icon {
-            sprite(list, ctx, a, Vec2::new(p.x + s.x * 0.5, name_y - 2.0), Vec2::new(s.x - 30.0, name_y - p.y - 6.0), if on { t } else { 0.0 }, true);
+            sprite(list, ctx, a, Vec2::new(p.x + s.x * 0.5, name_y - 2.0), name_y - p.y - 6.0, if on { t } else { 0.0 });
         }
         let name = clip(main, &e.name, s.x - 10.0);
         let nc = if e.me {

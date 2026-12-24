@@ -76,6 +76,17 @@ CREATE TABLE IF NOT EXISTS links (
   key TEXT NOT NULL,
   expires INTEGER NOT NULL
 );
+-- 1.5.1 : code permanent d'une sauvegarde en ligne (cinq mots, worker/words.js) ; base existante :
+-- worker/migrations/0151_codes.sql
+CREATE TABLE IF NOT EXISTS codes (
+  words TEXT PRIMARY KEY,
+  save TEXT NOT NULL UNIQUE,
+  -- cle de la sauvegarde, en clair : le code permanent la rend a un nouvel appareil
+  key TEXT NOT NULL,
+  -- pseudo du joueur : pour retrouver le code de quelqu'un qui l'a perdu
+  name TEXT NOT NULL DEFAULT '',
+  created INTEGER NOT NULL
+);
 -- 1.1.1 : defi du jour (worker/daily.js) ; base existante : worker/migrations/0111_daily.sql
 CREATE TABLE IF NOT EXISTS daily_days (
   day INTEGER PRIMARY KEY,

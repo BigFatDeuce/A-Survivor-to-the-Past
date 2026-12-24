@@ -41,13 +41,16 @@ pub struct Stake {
 }
 
 /// Fenetre au milieu de l'ecran : la voix de la Triforce, ce qui part et ce qui reste, deux reponses ; puis, au premier
-/// « oui », le dernier avertissement (`sure`) : en clair, la liste de tout ce qui sera perdu.
+/// « oui », le dernier avertissement (`warning`) : en clair, la liste de tout ce qui sera perdu.
 pub struct Window {
     pos: Vec2,
     size: Vec2,
     voice: Vec<String>,
     facts: Vec<String>,
-    sure: bool,
+    /// Titre de l'avertissement, en rouge (vide : la voix parle).
+    warn: String,
+    /// Non, oui.
+    answers: [String; 2],
     /// Dernier triangle : fenetre d'or, voix presque claire.
     joy: bool,
 }
@@ -64,19 +67,9 @@ pub fn window(ctx: &Ctx, lang: &Lang, level: u32, stake: Option<&Stake>) -> Wind
     let main = ctx.atlas.font("main");
     let w = (ctx.view.x - 40.0).min(430.0).round();
     if let Some(s) = stake {
-        let mut facts = Vec::new();
-        for k in ["lose", "rupees", "heroes", "stages", "trophies", "shop", "keep"] {
-            let l = lang
-                .get(&format!("prestige.sure.{k}"))
-                .replace("{r}", &crate::scores::fmt_score(s.rupees))
-                .replace("{h}", &s.heroes.to_string())
-                .replace("{s}", &s.stages.to_string())
-                .replace("{t}", &s.trophies.to_string());
-            facts.extend(wrap(main, &marked(&l, k == "keep"), w - 32.0, 1.0));
-        }
-        let h = 48.0 + LINE_H * (facts.len() + 2) as f32;
-        let pos = Vec2::new((ctx.view.x - w) * 0.5, (ctx.view.y - h) * 0.5).round();
-        return Window { pos, size: Vec2::new(w, h), voice: Vec::new(), facts, sure: true, joy: false };
+        let mut lines = vec![lang.get("prestige.sure.lose").to_string()];
+        lines.extend(s.lines(lang));
+        return warning(ctx, lang.get("prestige.sure"), &lines, lang.get("prestige.sure.keep"), [lang.get("prestige.no"), lang.get("prestige.sure.yes")]);
     }
     // `*mots*` : seuls brouilles (la derniere fois, la voix se retrouve) ; sans etoile, toute la voix l'est
     let voice = lang.get(&format!("prestige.voice.{}", level.min(2) + 1));
@@ -87,7 +80,36 @@ pub fn window(ctx: &Ctx, lang: &Lang, level: u32, stake: Option<&Stake>) -> Wind
     let facts: Vec<String> = ["prestige.lost", "prestige.kept"].iter().flat_map(|k| wrap(main, &marked(lang.get(k), *k == "prestige.kept"), w - 32.0, 1.0)).collect();
     let h = 62.0 + LINE_H * (voice.len() + facts.len() + 2) as f32;
     let pos = Vec2::new((ctx.view.x - w) * 0.5, (ctx.view.y - h) * 0.5).round();
-    Window { pos, size: Vec2::new(w, h), voice, facts, sure: false, joy: level >= 2 }
+    let answers = ["prestige.no", "prestige.yes"].map(|k| lang.get(k).to_string());
+    Window { pos, size: Vec2::new(w, h), voice, facts, warn: String::new(), answers, joy: level >= 2 }
+}
+
+impl Stake {
+    /// Une ligne par chose perdue.
+    pub fn lines(&self, lang: &Lang) -> Vec<String> {
+        let l = ["rupees", "heroes", "stages", "trophies", "shop"].map(|k| {
+            lang.get(&format!("prestige.sure.{k}"))
+                .replace("{r}", &crate::scores::fmt_score(self.rupees))
+                .replace("{h}", &self.heroes.to_string())
+                .replace("{s}", &self.stages.to_string())
+                .replace("{t}", &self.trophies.to_string())
+        });
+        l.into()
+    }
+}
+
+/// Avertissement rouge : titre, ce qui sera perdu (`*mots*` en rouge), ce qui reste (`keep`, en vert ; peut etre vide), et deux
+/// reponses (non, oui) qui se font attendre, le temps de lire.
+pub fn warning(ctx: &Ctx, title: &str, lines: &[String], keep: &str, answers: [&str; 2]) -> Window {
+    let main = ctx.atlas.font("main");
+    let w = (ctx.view.x - 40.0).min(430.0).round();
+    let mut facts: Vec<String> = lines.iter().flat_map(|l| wrap(main, &marked(l, false), w - 32.0, 1.0)).collect();
+    if !keep.is_empty() {
+        facts.extend(wrap(main, &marked(keep, true), w - 32.0, 1.0));
+    }
+    let h = 48.0 + LINE_H * (facts.len() + 2) as f32;
+    let pos = Vec2::new((ctx.view.x - w) * 0.5, (ctx.view.y - h) * 0.5).round();
+    Window { pos, size: Vec2::new(w, h), voice: Vec::new(), facts, warn: title.to_string(), answers: answers.map(String::from), joy: false }
 }
 
 /// `*mot*` : en rouge ce qui est perdu, en vert ce qui reste (`keep`), sans etincelles : les nombres doivent se lire.
@@ -97,9 +119,13 @@ fn marked(s: &str, keep: bool) -> String {
 }
 
 impl Window {
+    fn sure(&self) -> bool {
+        !self.warn.is_empty()
+    }
+
     /// Instant ou la voix a fini de parler : les reponses apparaissent.
     pub fn ready(&self) -> f32 {
-        if self.sure {
+        if self.sure() {
             return OPEN + THINK;
         }
         OPEN + crate::fairy_tip::letters(&self.voice.concat()) as f32 / CPS
@@ -135,18 +161,19 @@ impl Window {
     }
 }
 
-/// `from` : la Triforce du menu, d'ou sort la fenetre ; `lit` : triangles deja gagnes.
+/// `from` : la Triforce du menu (ou le bouton), d'ou sort la fenetre ; `lit` : triangles deja gagnes.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_window(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, w: &Window, from: Vec2, lit: u32, sel: usize, t: f32) {
+pub fn draw_window(list: &mut DrawList, ctx: &Ctx, white: &Frame, w: &Window, from: Vec2, lit: u32, sel: usize, t: f32) {
     let main = ctx.atlas.font("main");
+    let sure = w.sure();
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
-    list.rect(white, Vec2::ZERO, ctx.view, [0.004, 0.0, 0.012, if w.sure { 0.72 } else { 0.72 * (t / 0.3).min(1.0) }]);
+    list.rect(white, Vec2::ZERO, ctx.view, [0.004, 0.0, 0.012, if sure { 0.72 } else { 0.72 * (t / 0.3).min(1.0) }]);
     // eclair violet : le menu disparait dedans (rouge au dernier avertissement)
     let flash = (1.0 - t / 0.35).max(0.0).powi(2);
-    list.rect(white, Vec2::ZERO, ctx.view, if w.sure { [0.35, 0.01, 0.02, 0.45 * flash] } else if w.joy { [1.0, 0.85, 0.40, 0.85 * flash] } else { [0.40, 0.25, 0.85, 0.85 * flash] });
+    list.rect(white, Vec2::ZERO, ctx.view, if sure { [0.35, 0.01, 0.02, 0.45 * flash] } else if w.joy { [1.0, 0.85, 0.40, 0.85 * flash] } else { [0.40, 0.25, 0.85, 0.85 * flash] });
     let e = 1.0 - (1.0 - (t / OPEN).clamp(0.0, 1.0)).powi(3);
-    let edge = if w.sure { RED } else if w.joy { GOLD } else { rgb(196, 160, 255) };
+    let edge = if sure { RED } else if w.joy { GOLD } else { rgb(196, 160, 255) };
     let size = (w.size * Vec2::new(e, e * e)).max(Vec2::splat(4.0)).round();
     let pos = (from.lerp(w.pos + w.size * 0.5, e) - size * 0.5).round();
     list.rect(white, pos, size, [0.008, 0.002, 0.02, 0.97]);
@@ -155,7 +182,7 @@ pub fn draw_window(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, w
         let y = pos.y + k as f32 * 6.0;
         let h = 6.0f32.min(pos.y + size.y - y);
         let r = hash(k ^ ((t * 11.0) as u32).wrapping_mul(977));
-        let dx = if r < 0.06 && !w.sure && !w.joy { ((r / 0.06 - 0.5) * 7.0).round() } else { 0.0 };
+        let dx = if r < 0.06 && !sure && !w.joy { ((r / 0.06 - 0.5) * 7.0).round() } else { 0.0 };
         for x in [pos.x + dx, pos.x + size.x - 1.0 + dx] {
             list.rect(white, Vec2::new(x, y), Vec2::new(1.0, h), edge);
         }
@@ -170,16 +197,16 @@ pub fn draw_window(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, w
         return;
     }
     list.probe_panel(pos, size, "fenetre du prestige");
-    frame_rect(list, white, pos + Vec2::splat(3.0), size - Vec2::splat(6.0), if w.sure { rgb(110, 24, 30) } else if w.joy { rgb(130, 92, 24) } else { rgb(74, 52, 120) });
-    if w.sure {
+    frame_rect(list, white, pos + Vec2::splat(3.0), size - Vec2::splat(6.0), if sure { rgb(110, 24, 30) } else if w.joy { rgb(130, 92, 24) } else { rgb(74, 52, 120) });
+    if sure {
         let beat = 0.75 + 0.25 * (t * 5.0).sin();
         let c = Vec2::new(pos.x + size.x * 0.5, pos.y + 11.0);
-        text(list, main, lang.get("prestige.sure"), c, 1.0, with_alpha(RED, beat), Align::Center);
+        text(list, main, &w.warn, c, 1.0, with_alpha(RED, beat), Align::Center);
         let x = pos.x + 16.0;
         for (i, l) in w.facts.iter().enumerate() {
             text(list, main, l, Vec2::new(x, pos.y + 31.0 + i as f32 * LINE_H), 1.0, SOFT, Align::Left);
         }
-        draw_answers(list, ctx, lang, white, w, ["prestige.no", "prestige.sure.yes"], sel, ((t - OPEN) / THINK).clamp(0.0, 1.0).powi(3));
+        draw_answers(list, ctx, white, w, sel, ((t - OPEN) / THINK).clamp(0.0, 1.0).powi(3));
         return;
     }
     // la Triforce qui respire, en tete de la fenetre
@@ -200,19 +227,18 @@ pub fn draw_window(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, w
         text(list, main, l, Vec2::new(x, y), 1.0, with_alpha(SOFT, a), Align::Left);
         y += LINE_H;
     }
-    draw_answers(list, ctx, lang, white, w, ["prestige.no", "prestige.yes"], sel, a);
+    draw_answers(list, ctx, white, w, sel, a);
 }
 
-#[allow(clippy::too_many_arguments)]
-fn draw_answers(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, w: &Window, keys: [&str; 2], sel: usize, a: f32) {
+fn draw_answers(list: &mut DrawList, ctx: &Ctx, white: &Frame, w: &Window, sel: usize, a: f32) {
     let main = ctx.atlas.font("main");
-    for (k, key) in keys.iter().enumerate() {
+    for (k, answer) in w.answers.iter().enumerate() {
         let (p, s) = w.answer(k);
         let c = with_alpha(if k == sel { GOLD } else { [0.7, 0.7, 0.8, 1.0] }, a);
         if k == sel {
             crate::fairy_tip::arrow_right(list, white, Vec2::new(p.x + 2.0, p.y + 4.0), c);
         }
-        text(list, main, lang.get(key), Vec2::new(p.x + 14.0, crate::hud::mid_y(main, p.y, s.y, 1.0)), 1.0, c, Align::Left);
+        text(list, main, answer, Vec2::new(p.x + 14.0, crate::hud::mid_y(main, p.y, s.y, 1.0)), 1.0, c, Align::Left);
     }
 }
 

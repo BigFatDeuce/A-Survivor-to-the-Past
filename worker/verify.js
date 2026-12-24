@@ -66,12 +66,12 @@ export async function verify(request, env, url, { json, refuse }) {
     for (const [table, key] of Object.entries(TABLES)) {
       const { results } = await db
         .prepare(
-          `SELECT '${table}' AS tbl, x.${key} AS id, x.score, ${table === "scores" ? "x.difficulty, x.seals" : "NULL AS difficulty, NULL AS seals"}, r.data FROM ${table} x JOIN replays r ON r.id = x.replay
+          `SELECT '${table}' AS tbl, x.${key} AS id, x.score, x.parts, ${table === "scores" ? "x.difficulty, x.seals" : "NULL AS difficulty, NULL AS seals"}, r.data FROM ${table} x JOIN replays r ON r.id = x.replay
              WHERE COALESCE(x.verified, 0) = 0 AND x.version = ?1 ORDER BY x.score DESC LIMIT ?2`
         )
         .bind(version, n)
         .all();
-      for (const r of results) rows.push({ table: r.tbl, id: r.id, score: r.score, difficulty: r.difficulty, seals: r.seals, replay: await unpack(r.data) });
+      for (const r of results) rows.push({ table: r.tbl, id: r.id, score: r.score, parts: r.parts, difficulty: r.difficulty, seals: r.seals, replay: await unpack(r.data) });
     }
     return json({ ok: true, runs: rows.slice(0, n) });
   }

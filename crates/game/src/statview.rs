@@ -1,7 +1,7 @@
 //! 1.5.1 : bonus du joueur qui ont un maximum (`RulesDef::caps`) : « +35 / 50 % » sur une jauge qui se remplit (rouge sous
 //! zero, verte au-dessus, bleue au maximum), le nom dans la couleur de la caracteristique. En tableau dans la pause et a la
 //! page Stats des Preparatifs ; en colonnes autour des cartes a choisir, ou la carte visee montre ce qu'elle changerait. Sans
-//! maximum (coeurs, armure, regeneration) : pas montre.
+//! maximum (coeurs, armure, regeneration) : leur montant seul, sans jauge.
 use crate::hud::{frame_rect, mid_y, one_line, stat_col, tag, text, BACK, C_DAMAGE, C_HP, C_LUCK, GOLD};
 use crate::lang::Lang;
 use crate::meta::stat_good;
@@ -14,7 +14,9 @@ use sim::upgrades::Bonus;
 
 /// Ordre d'affichage : ce qui sert aux armes, puis au heros.
 pub const WEAPON: [Stat; 6] = [Stat::Might, Stat::Cooldown, Stat::Area, Stat::Amount, Stat::Speed, Stat::Duration];
-pub const HERO: [Stat; 8] = [Stat::Luck, Stat::Magnet, Stat::Growth, Stat::MoveSpeed, Stat::DashCooldown, Stat::MaxHp, Stat::Armor, Stat::Regen];
+pub const HERO: [Stat; 5] = [Stat::Luck, Stat::Magnet, Stat::Growth, Stat::MoveSpeed, Stat::DashCooldown];
+/// Sans maximum : un petit dessin et le montant.
+const PLAIN: [Stat; 3] = [Stat::MaxHp, Stat::Armor, Stat::Regen];
 
 /// Case d'une colonne : le nom, et la jauge dessous (moins haute, un jambage ou un accent toucherait la ligne voisine).
 pub const CELL: Vec2 = Vec2::new(102.0, 31.0);
@@ -49,25 +51,49 @@ fn stat_key(s: Stat) -> &'static str {
     }
 }
 
-/// Valeur montree au joueur (coeurs, coeurs par minute, pourcentage...) et son unite.
+/// Valeur montree au joueur (coeurs, pourcentage...) et son unite : comme dans les descriptions.
 fn shown(s: Stat, v: f32) -> (f32, &'static str) {
     match s {
         Stat::MaxHp => (v / 10.0, ""),
-        Stat::Regen => (v * 6.0, "/min"),
-        Stat::Armor | Stat::Amount => (v, ""),
+        Stat::Armor | Stat::Amount | Stat::Regen => (v, ""),
         _ => ((v * 100.0).round(), " %"),
     }
 }
 
-/// « +35 », « -4 », « +1.5 », « 0 » : une decimale seulement si elle compte.
+/// « +35 », « -4 », « +0.25 », « 0 » : des decimales (deux au plus) seulement si elles comptent.
 fn signed(v: f32) -> String {
-    let v = (v * 10.0).round() / 10.0;
+    let v = (v * 100.0).round() / 100.0;
     if v == 0.0 {
         "0".into()
-    } else if v.fract() == 0.0 {
-        format!("{v:+.0}")
     } else {
-        format!("{v:+.1}")
+        format!("{v:+}")
+    }
+}
+
+/// Dessins des caracteristiques sans maximum, 9 x 8 pixels : coeur, bouclier, coeur vert a croix (se soigne avec le temps).
+const MARK: Vec2 = Vec2::new(9.0, 8.0);
+fn mark(list: &mut DrawList, ctx: &Ctx, s: Stat, at: Vec2, a: f32) {
+    const HEART: [&str; 8] = [".###.###.", "#owo#ooo#", "#wooooox#", "#oooooox#", ".#ooooo#.", "..#oox#..", "...#x#...", "....#...."];
+    const SHIELD: [&str; 8] = ["#########", "#wwwwoox#", "#wwwwoox#", "#wwwwoox#", "#wwwwoox#", ".#wwwox#.", "..#wwo#..", "...###..."];
+    const CARE: [&str; 8] = [".###.###.", "#ooo#ooo#", "#oooWoox#", "#ooWWWox#", ".#ooWoo#.", "..#oox#..", "...#x#...", "....#...."];
+    // clair, plein, ombre (l'ecran les eclaircit)
+    let (rows, ink) = match s {
+        Stat::Armor => (SHIELD, [rgb(150, 172, 206), rgb(62, 88, 134), rgb(26, 40, 74)]),
+        Stat::Regen => (CARE, [WHITE, rgb(7, 124, 14), rgb(1, 56, 5)]),
+        _ => (HEART, [rgb(255, 104, 104), rgb(207, 5, 8), rgb(92, 1, 4)]),
+    };
+    for (y, row) in rows.iter().enumerate() {
+        for (x, c) in row.chars().enumerate() {
+            let c = match c {
+                '#' => rgb(1, 0, 4),
+                'w' => ink[0],
+                'W' => WHITE,
+                'o' => ink[1],
+                'x' => ink[2],
+                _ => continue,
+            };
+            list.rect(&ctx.atlas.white, at + Vec2::new(x as f32, y as f32), Vec2::ONE, with_alpha(c, a));
+        }
     }
 }
 
@@ -179,16 +205,59 @@ impl View<'_> {
 
     fn names_w(&self, ctx: &Ctx) -> f32 {
         let main = ctx.atlas.font("main");
-        self.all().iter().map(|&s| main.measure(self.name(s))).max().unwrap_or(0) as f32
+        self.all().iter().chain(&PLAIN).map(|&s| main.measure(self.name(s))).max().unwrap_or(0) as f32
     }
 
-    /// Lignes « nom, jauge » sous un titre (`head` a gauche, « actuel / max » a droite), dans un cadre.
+    /// Lignes du tableau, son titre compris ; `flat` : celles sans maximum sur une seule ligne.
+    fn lines(&self, flat: bool) -> f32 {
+        (self.all().len() + if flat { 1 } else { PLAIN.len() } + 1) as f32
+    }
+
+    /// Montant d'une caracteristique sans maximum, avec ce qui est vise : or s'il monte, rouge s'il baisse ou reste sous zero.
+    fn amount(&self, s: Stat) -> (String, Color, bool) {
+        let (now, to) = self.change(s);
+        let c = if to < now || to < 0.0 { crate::hub::RED } else if to > now { GOLD } else if to == 0.0 { SOFT } else { WHITE };
+        (signed(shown(s, to).0), c, to != now)
+    }
+
+    /// Case de plus au bas d'une colonne : les caracteristiques sans maximum, un dessin et le montant dessous ; celles que l'objet
+    /// vise change sont encadrees et montrent leur nouveau total.
+    pub fn amounts(&self, list: &mut DrawList, ctx: &Ctx, p: Vec2, a: f32) {
+        let white = &ctx.atlas.white;
+        let main = ctx.atlas.font("main");
+        list.rect(white, p, CELL, with_alpha(BACK, 0.88 * a));
+        let s = Vec2::new(CELL.x / PLAIN.len() as f32, CELL.y);
+        for (k, stat) in PLAIN.into_iter().enumerate() {
+            let q = p + Vec2::new(k as f32 * s.x, 0.0);
+            let (label, c, hot) = self.amount(stat);
+            if hot {
+                list.rect(white, q, s, [1.0, 0.85, 0.3, 0.14 * a]);
+                frame_rect(list, white, q, s, with_alpha(GOLD, 0.9 * a));
+            }
+            mark(list, ctx, stat, Vec2::new(q.x + ((s.x - MARK.x) * 0.5).round(), q.y + 5.0), a);
+            text(list, main, &label, Vec2::new(q.x + s.x * 0.5, q.y + 13.0), 1.0, with_alpha(c, a), Align::Center);
+        }
+    }
+
+    /// Les memes sur une ligne qui finit en `right` (ecran etroit : la colonne prend toute la hauteur).
+    pub fn amounts_line(&self, list: &mut DrawList, ctx: &Ctx, right: Vec2, a: f32) {
+        let main = ctx.atlas.font("main");
+        let mut x = right.x;
+        for stat in PLAIN.into_iter().rev() {
+            let (label, c, _) = self.amount(stat);
+            x -= text(list, main, &label, Vec2::new(x, right.y), 1.0, with_alpha(c, a), Align::Right) + 3.0 + MARK.x;
+            mark(list, ctx, stat, Vec2::new(x, right.y + 4.0), a);
+            x -= 9.0;
+        }
+    }
+
+    /// Lignes « nom, jauge » sous un titre (`head` a gauche, « actuel / max » a droite), dans un cadre ; `flat` : voir `lines`.
     #[allow(clippy::too_many_arguments)]
-    fn rows(&self, list: &mut DrawList, ctx: &Ctx, head: &str, p: Vec2, w: f32, gauge: f32, pitch: f32) -> Vec2 {
+    fn rows(&self, list: &mut DrawList, ctx: &Ctx, head: &str, p: Vec2, w: f32, gauge: f32, pitch: f32, flat: bool) -> Vec2 {
         let white = &ctx.atlas.white;
         let main = ctx.atlas.font("main");
         let stats = self.all();
-        let s = Vec2::new(w, pitch * (stats.len() + 1) as f32 + 6.0);
+        let s = Vec2::new(w, pitch * self.lines(flat) + 6.0);
         list.rect(white, p, s, BACK);
         frame_rect(list, white, p, s, with_alpha(GOLD, 0.6));
         let gx = p.x + w - 4.0 - gauge;
@@ -200,6 +269,24 @@ impl View<'_> {
             text(list, main, &name, Vec2::new(p.x + 5.0, mid_y(main, y, GAUGE_H, 1.0)), 1.0, Self::ink(stat), Align::Left);
             self.gauge(list, ctx, stat, Vec2::new(gx, y), gauge, 1.0);
         }
+        for (k, stat) in PLAIN.into_iter().enumerate() {
+            let y = mid_y(main, p.y + 4.0 + (stats.len() + if flat { 0 } else { k } + 1) as f32 * pitch, GAUGE_H, 1.0);
+            let (label, c, _) = self.amount(stat);
+            if flat {
+                // dessin, nom et montant, a gauche, au milieu et a droite
+                let gap = 5.0;
+                let nw = main.measure(self.name(stat)) as f32;
+                let full = MARK.x + gap + nw + gap + main.measure(&label) as f32;
+                let x = p.x + 5.0 + ((w - 10.0 - full) * 0.5 * k as f32).round();
+                mark(list, ctx, stat, Vec2::new(x, y + 4.0), 1.0);
+                text(list, main, self.name(stat), Vec2::new(x + MARK.x + gap, y), 1.0, Self::ink(stat), Align::Left);
+                text(list, main, &label, Vec2::new(x + MARK.x + gap + nw + gap, y), 1.0, c, Align::Left);
+                continue;
+            }
+            text(list, main, self.name(stat), Vec2::new(p.x + 5.0, y), 1.0, Self::ink(stat), Align::Left);
+            let tw = text(list, main, &label, Vec2::new(gx + gauge - 4.0, y), 1.0, c, Align::Right);
+            mark(list, ctx, stat, Vec2::new(gx + gauge - 4.0 - tw - 3.0 - MARK.x, y + 4.0), 1.0);
+        }
         s
     }
 
@@ -210,8 +297,8 @@ impl View<'_> {
         let gauge = (x1 - x0 - names).clamp(63.0, 92.0);
         let w = (names + gauge).min(x1 - x0).round();
         let pitch = 16.0;
-        let p = Vec2::new(x1 - w, top.min(y1 - pitch * (self.all().len() + 1) as f32 - 6.0));
-        let s = self.rows(list, ctx, self.lang.get("ui.caps.title"), p, w, gauge, pitch);
+        let p = Vec2::new(x1 - w, top.min(y1 - pitch * self.lines(false) - 6.0));
+        let s = self.rows(list, ctx, self.lang.get("ui.caps.title"), p, w, gauge, pitch, false);
         (p, s)
     }
 
@@ -219,12 +306,12 @@ impl View<'_> {
     pub fn page(&self, list: &mut DrawList, ctx: &Ctx, top: f32, bottom: f32) {
         let main = ctx.atlas.font("main");
         let w = (ctx.view.x - 32.0).min(420.0);
-        let n = (self.all().len() + 1) as f32;
+        let n = self.lines(true);
         let note = 20.0;
         let pitch = ((bottom - top - note - 6.0) / n).floor().clamp(15.0, 19.0);
         let h = pitch * n + 6.0;
         let p = Vec2::new(((ctx.view.x - w) * 0.5).round(), (top + (bottom - top - h - note) * 0.5).round());
-        self.rows(list, ctx, self.lang.get("ui.stats.start"), p, w, w - 12.0 - self.names_w(ctx), pitch);
+        self.rows(list, ctx, self.lang.get("ui.stats.start"), p, w, w - 12.0 - self.names_w(ctx), pitch, true);
         text(list, main, self.lang.get("ui.stats.over"), Vec2::new(ctx.view.x * 0.5, p.y + h + 4.0), 1.0, SOFT, Align::Center);
     }
 

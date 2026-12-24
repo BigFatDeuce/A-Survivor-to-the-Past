@@ -1,6 +1,11 @@
 //! Fin d'une partie : comptes, score, records, deblocages, et bilan de `--verify`.
 use super::*;
 
+/// Rubis de la partie qui comptent dans le score : la bourse a la fin ; coop : la mieux remplie (tous ramassent pareil).
+fn purse(w: &World) -> u32 {
+    std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.rupees).max().unwrap_or(0)
+}
+
 impl Game {
     /// Navigateur et Android : aucun evenement de fermeture n'arrive au jeu (onglet ferme, appli tuee
     /// en arriere-plan). Le profil est donc
@@ -85,7 +90,11 @@ impl Game {
         let score = match rush {
             true if w.won => crate::rush::score(time),
             true => 0,
-            false => profiles::score(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seal_n),
+            false => {
+                let mut p = profiles::score_parts(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seal_n);
+                p.add_rupees(Some(purse(w)));
+                p.total()
+            }
         };
         serde_json::json!({
             "version": rep.version, "map": rep.map, "character": rep.character, "difficulty": rules.difficulty, "seals": rules.seals,
@@ -93,6 +102,8 @@ impl Game {
             // defi du jour : refuse (`verify_runs.py`), le personnage y est le meme pour tous
             "custom": heroes.iter().any(|m| m.own_stats.is_some() || m.own_weapon.is_some()),
             "bosses": self.run_bosses, "won": w.won, "falls": falls, "mult": mult, "checksum": format!("{:x}", w.checksum()),
+            // 1.5.1 : montres dans la fenetre de la partie, compares a ceux envoyes avec elle
+            "down": w.final_down, "marks": rush.then_some(&self.run_marks),
         })
         .to_string()
     }
@@ -235,18 +246,6 @@ impl Game {
                 let mult = self.meta.score_mult(&rules);
                 let kw = Some(self.meta.kill_weight(&rules));
                 ScoreRecord {
-                    score: profiles::score(
-                        w.player.kills,
-                        w.time,
-                        self.run_bosses,
-                        won,
-                        mult,
-                        kw,
-                        boss,
-                        Some(run_falls),
-                        rules.difficulty,
-                        Some(self.meta.seal_count(&rules)),
-                    ),
                     time: w.time,
                     kills: w.player.kills,
                     level: w.player.level,
@@ -263,8 +262,7 @@ impl Game {
                     team: Vec::new(),
                     seals: Some(rules.seals.iter().cloned().collect()),
                     build: Some(self.run_build(&rules)),
-                    replay: None,
-                    daily: None,
+                    ..Default::default()
                 }
             }
             // coop : ennemis vaincus par toute l'equipe, regles de l'hote ; la meme partie dans chaque jeu
@@ -276,18 +274,6 @@ impl Game {
                 };
                 let kills = heroes.iter().map(|p| p.kills).sum();
                 ScoreRecord {
-                    score: profiles::score(
-                        kills,
-                        w.time,
-                        self.run_bosses,
-                        won,
-                        r.score,
-                        Some(r.kw),
-                        boss,
-                        Some(run_falls),
-                        r.difficulty,
-                        Some(r.seals as usize),
-                    ),
                     time: w.time,
                     kills,
                     level: heroes.iter().map(|p| p.level).max().unwrap_or(1),
@@ -303,15 +289,20 @@ impl Game {
                     published: false,
                     team: self.coop_names.clone(),
                     seals: Some(self.coop_seals.clone()),
-                    build: None,
-                    replay: None,
-                    daily: None,
+                    ..Default::default()
                 }
             }
         };
-        let mut rec = rec;
+        let mut rec = ScoreRecord { rupees: Some(purse(w)), down: w.final_down, ..rec };
         if rush {
-            rec = ScoreRecord { score: crate::rush::score(time), time, mult: 1.0, kw: None, boss: None, ..rec };
+            let mut marks = self.run_marks.clone();
+            if let (Some(m), true) = (marks.last_mut(), won) {
+                *m = time;
+            }
+            rec = ScoreRecord { score: crate::rush::score(time), time, mult: 1.0, kw: None, boss: None, rupees: None, down: None, marks, ..rec };
+        } else {
+            let seals = self.coop_rules.map_or_else(|| self.meta.seal_count(&rules), |r| r.seals as usize);
+            rec.score = rec.parts(Some(seals)).total();
         }
         let score = rec.score;
         if !rush && rec.team.is_empty() {

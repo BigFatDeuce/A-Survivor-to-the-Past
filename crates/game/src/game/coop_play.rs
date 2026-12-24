@@ -310,6 +310,11 @@ impl Game {
         self.world = coop::build_world(&self.content, &start, 0);
         self.world.shot_hit = self.shot_hit.clone();
         self.world.locked_weapons = locked;
+        // partie d'une version d'avant : personne ne tombe
+        if self.opts.god {
+            self.world.player.god = true;
+            self.world.others.iter_mut().for_each(|h| h.player.god = true);
+        }
         self.coop_setup(ctx, &start);
     }
 
@@ -530,8 +535,11 @@ impl Game {
         if !self.coop_run() || !p.choosing() || !p.alive || self.run_over() {
             return;
         }
-        let left = sim::world::CHOICE_SHIELD - p.choose_t;
-        let (s, c) = if left > 0.0 { (self.lang.get("ui.coop.shield").replace("{n}", &format!("{}", left.ceil() as u32)), GOLD) } else { (self.lang.get("ui.coop.exposed").to_string(), BAD) };
+        // ecran etroit : dans le sous-titre des cartes (`menus::draw_cards_ex`)
+        if menus::narrow_cards(ctx.view) && matches!(self.state, State::LevelUp { .. } | State::EvoChoice { .. } | State::Reward { .. } | State::Witch { .. }) {
+            return;
+        }
+        let (s, c, _) = menus::choice_timer(&self.world, &self.lang);
         list.set(Space::Ui, Blend::Alpha);
         text(list, ctx.atlas.font("main"), &s, Vec2::new((ctx.view.x * 0.5).round(), 6.0), 1.0, c, Align::Center);
     }

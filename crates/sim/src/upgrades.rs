@@ -445,6 +445,11 @@ impl World {
         out
     }
 
+    /// Carte que le jeu pourrait proposer maintenant.
+    pub fn can_take(&self, o: Offer) -> bool {
+        matches!(o, Offer::Heal | Offer::Rupees) || self.candidates().iter().any(|c| c.0 == o)
+    }
+
     pub fn apply_offer(&mut self, o: Offer) {
         match o {
             Offer::NewWeapon(id) => {
@@ -453,14 +458,17 @@ impl World {
                 }
             }
             Offer::UpgradeWeapon(id) => {
-                if let Some(w) = self.weapons.iter_mut().find(|w| w.id == id) {
+                // (jamais au-dela du maximum : replay d'une version d'avant, ou les coffres ont donne autre chose)
+                let max = self.content.weapons[id as usize].max_level();
+                if let Some(w) = self.weapons.iter_mut().find(|w| w.id == id && w.level < max) {
                     w.level += 1;
                 }
                 self.recompute_stats();
             }
             Offer::NewPassive(id) => self.add_passive(id),
             Offer::UpgradePassive(id) => {
-                if let Some(p) = self.passives.iter_mut().find(|p| p.id == id) {
+                let max = self.content.passives[id as usize].max_level();
+                if let Some(p) = self.passives.iter_mut().find(|p| p.id == id && p.level < max) {
                     p.level += 1;
                 }
                 self.recompute_stats();

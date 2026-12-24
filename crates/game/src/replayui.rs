@@ -165,6 +165,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &assetkit::meta:
         Some((lang.get("ui.replay_desync"), rgb(255, 130, 120)))
     } else if w.paused {
         Some((lang.get("ui.replay_paused"), SOFT))
+    } else if w.loose && w.tick < 600 {
+        // partie d'une version d'avant : dit au debut, pas tout du long
+        Some((lang.get("ui.replay_approx"), SOFT))
     } else {
         None
     };

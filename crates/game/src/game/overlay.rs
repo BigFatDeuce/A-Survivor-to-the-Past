@@ -400,6 +400,8 @@ impl Game {
             | State::Prep { .. }
             | State::Records { .. }
             | State::Players { .. }
+            | State::DeleteAsk { .. }
+            | State::Words { .. }
             | State::NameEntry { .. }
             | State::Avatars { .. }
             | State::PrestigeAsk { .. }
@@ -585,7 +587,17 @@ impl Game {
                     let stake = sure.then(|| self.prestige_stake());
                     let w = prestige::window(ctx, &self.lang, self.profile.prestige, stake.as_ref());
                     let (p, s) = title::triforce_rect(ctx.view, ctx.atlas.font("main"), self.title_items().len());
-                    prestige::draw_window(list, ctx, &self.lang, &white, &w, p + s * 0.5, self.profile.prestige, *sel, *t);
+                    prestige::draw_window(list, ctx, &white, &w, p + s * 0.5, self.profile.prestige, *sel, *t);
+                }
+                State::DeleteAsk { step, sel, t } => {
+                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    let (p, s) = players::layout(ctx.view).delete;
+                    prestige::draw_window(list, ctx, &white, &self.delete_window(ctx, *step), p + s * 0.5, 0, *sel, *t);
+                }
+                State::Words { sel, shown, .. } => {
+                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    let copied = (self.hub_toast.1 > 0.0).then_some(self.hub_toast.0.as_str());
+                    crate::words::draw(list, ctx, &self.lang, &self.profile.words, *shown, &self.profile.shown_name(), *sel, copied);
                 }
                 State::Fairy { talk, page, t, ask } => {
                     // decor seul : le menu revient a la fin
@@ -602,7 +614,7 @@ impl Game {
                         }
                     }
                 }
-                State::Players { sel, armed } => {
+                State::Players { sel } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
                     let views: Vec<Option<players::SlotView>> = (0..profiles::SLOTS)
                         .map(|k| {
@@ -614,7 +626,7 @@ impl Game {
                         })
                         .collect();
                     let toast = if self.hub_toast.1 > 0.0 { self.hub_toast.0.as_str() } else { "" };
-                    players::draw(list, ctx, &self.lang, &views, self.profile.slot, *sel, *armed, stages::LAST + 1, toast, self.menu_t);
+                    players::draw(list, ctx, &self.lang, &views, self.profile.slot, *sel, stages::LAST + 1, toast, self.menu_t);
                 }
                 State::Gallery { .. } => {
                     if let Some(room) = &self.gallery {
@@ -651,7 +663,7 @@ impl Game {
                         NamePurpose::Rename => ("ui.name_rename", self.profile.avatar),
                         NamePurpose::Setup => ("ui.name_setup", self.profile.avatar),
                         NamePurpose::Room => ("ui.coop.code", self.profile.avatar),
-                        NamePurpose::Link => ("ui.cloud.code", self.profile.avatar),
+                        NamePurpose::Link => ("ui.cloud_join", self.profile.avatar),
                         NamePurpose::Search(_) => ("ui.search", self.profile.avatar),
                     };
                     let pad = ctx.input.last_device == Device::Gamepad;
@@ -660,8 +672,9 @@ impl Game {
                         (NamePurpose::Setup, true) => "ui.name_hint_setup_pad",
                         (NamePurpose::Room, false) => "ui.coop.code_hint",
                         (NamePurpose::Room, true) => "ui.coop.code_hint_pad",
+                        (NamePurpose::Link, _) if self.hub_toast.1 > 0.0 => "ui.words.bad",
                         (NamePurpose::Link, false) => "ui.cloud.code_hint",
-                        (NamePurpose::Link, true) => "ui.coop.code_hint_pad",
+                        (NamePurpose::Link, true) => "ui.name_hint_pad",
                         (NamePurpose::Search(_), _) if self.hub_toast.1 > 0.0 => "ui.search_none",
                         (NamePurpose::Search(_), false) => "ui.search_hint",
                         (_, false) => "ui.name_hint",
@@ -673,7 +686,7 @@ impl Game {
                         &self.lang,
                         (self.lang.get(key), hint),
                         text,
-                        (*sel, code_len(purpose).unwrap_or(players::MAX_LEN)),
+                        (*sel, typed_len(purpose)),
                         Some(avatar),
                         self.menu_t,
                     );

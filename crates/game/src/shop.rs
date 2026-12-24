@@ -67,6 +67,25 @@ pub fn title_music<'a>(meta: &'a Meta, p: &Profile) -> Option<&'a str> {
     meta.jukebox.iter().find(|t| t.id == p.title_music && track_owned(t, p)).map(|t| t.id.as_str())
 }
 
+/// « Aleatoire » (premiere ligne du juke-box) : les musiques du joueur, sauf celles qu'il a retirees.
+pub fn shuffle_pool<'a>(meta: &'a Meta, p: &Profile) -> Vec<&'a str> {
+    meta.jukebox.iter().filter(|t| track_owned(t, p) && !p.shuffle_off.contains(&t.id)).map(|t| t.id.as_str()).collect()
+}
+
+/// Musique suivante du mode aleatoire : parmi celles pas encore passees (`heard`) ; toutes passees, on recommence, jamais deux
+/// fois de suite la meme. None : rien d'autre a jouer que `now`.
+pub fn next_track(pool: &[&str], heard: &mut Vec<String>, now: &str, rng: &mut sim::rng::Rng) -> Option<String> {
+    let fresh = |heard: &[String]| pool.iter().copied().filter(|&t| t != now && !heard.iter().any(|h| h == t)).collect::<Vec<_>>();
+    let mut left = fresh(heard);
+    if left.is_empty() {
+        heard.clear();
+        left = fresh(heard);
+    }
+    let id = left.get(rng.below(left.len().max(1) as u32) as usize)?.to_string();
+    heard.push(id.clone());
+    Some(id)
+}
+
 pub fn track_owned(t: &crate::meta::Track, p: &Profile) -> bool {
     if t.prestige > 0 { p.prestige >= t.prestige } else { t.cost == 0 || p.jukebox.contains(&t.id) }
 }
@@ -289,33 +308,52 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
             }
         }
         TAB_JUKEBOX => {
-            let current = title_music(meta, p);
+            // « Aleatoire » d'abord (la musique `k` est a la ligne `k` + 1)
+            let new = p.is_new("jukebox.random");
+            let name = lang.get("ui.jukebox.random");
+            rows.push(Row {
+                label: if new { crate::hud::hl_new(name) } else { name.to_string() },
+                value: lang.get(if p.shuffle { "ui.on" } else { "ui.off" }).to_string(),
+                value_color: Some(if p.shuffle { GREEN } else { DIMMED }),
+                mark: p.shuffle,
+                ..Default::default()
+            });
+            details.push(lang.get(if p.shuffle { "ui.jukebox.random_on" } else { "ui.jukebox.random_off" }).to_string());
+            let current = title_music(meta, p).filter(|_| !p.shuffle);
             for (j, t) in meta.jukebox.iter().enumerate().filter(|(_, t)| p.prestige >= t.prestige) {
                 let owned = track_owned(t, p);
                 // sans choix : la premiere (offerte) est celle de l'ecran titre
-                let on = current.map_or(j == 0, |c| c == t.id);
+                let on = !p.shuffle && current.map_or(j == 0, |c| c == t.id);
+                // mode aleatoire : cochee tant qu'elle y passe
+                let kept = p.shuffle && owned && !p.shuffle_off.contains(&t.id);
                 rows.push(Row {
                     icon: icon(atlas, JUKEBOX_ICON),
                     icon_dim: !owned,
                     label: track_title(&t.id),
                     value: if on {
                         lang.get("ui.jukebox_on").to_string()
+                    } else if p.shuffle && owned {
+                        lang.get(if kept { "ui.jukebox.kept" } else { "ui.jukebox.removed" }).to_string()
                     } else if owned {
                         lang.get("ui.owned").to_string()
                     } else {
                         t.cost.to_string()
                     },
-                    value_color: Some(if owned {
+                    value_color: Some(if p.shuffle && owned && !kept {
+                        DIMMED
+                    } else if owned {
                         GREEN
                     } else if t.cost <= p.rupees {
                         PRICE
                     } else {
                         RED
                     }),
-                    mark: on,
+                    mark: on || kept,
                     ..Default::default()
                 });
-                let help = if t.prestige > 0 {
+                let help = if p.shuffle && owned {
+                    if kept { "ui.jukebox.remove" } else { "ui.jukebox.keep" }
+                } else if t.prestige > 0 {
                     "ui.jukebox_secret"
                 } else if owned {
                     "ui.jukebox_play"
@@ -531,8 +569,25 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
             p.wardrobe.insert(w.sprite.clone());
             Outcome::Done
         }
+        TAB_JUKEBOX if dir == 0 && k == 0 => {
+            if !p.shuffle && meta.jukebox.iter().filter(|t| track_owned(t, p)).count() < 2 {
+                return Outcome::Refused("ui.jukebox.need_two");
+            }
+            p.shuffle = !p.shuffle;
+            Outcome::Selected
+        }
         TAB_JUKEBOX if dir == 0 => {
-            let Some(t) = meta.jukebox.get(k).filter(|t| p.prestige >= t.prestige) else { return Outcome::Nothing };
+            let Some(t) = meta.jukebox.get(k - 1).filter(|t| p.prestige >= t.prestige) else { return Outcome::Nothing };
+            // mode aleatoire : une musique du joueur s'en retire et s'y remet, la derniere reste
+            if p.shuffle && track_owned(t, p) {
+                if !p.shuffle_off.remove(&t.id) {
+                    if shuffle_pool(meta, p).len() < 2 {
+                        return Outcome::Refused("ui.jukebox.keep_one");
+                    }
+                    p.shuffle_off.insert(t.id.clone());
+                }
+                return Outcome::Selected;
+            }
             // la musique cachee se met et s'enleve
             if t.prestige > 0 && p.title_music == t.id {
                 p.title_music.clear();
@@ -546,7 +601,10 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
                 p.rupees -= t.cost;
                 p.jukebox.insert(t.id.clone());
             }
-            p.title_music = t.id.clone();
+            // achetee en mode aleatoire : elle y entre, la musique choisie pour l'ecran titre reste
+            if !p.shuffle {
+                p.title_music = t.id.clone();
+            }
             if bought {
                 Outcome::Done
             } else {
@@ -647,8 +705,20 @@ mod tests {
         assert_eq!(p.rupees, left);
         // juke-box : la premiere est offerte, les autres achetees puis choisies
         assert_eq!(title_music(&meta, &p), None);
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 0, 0), Outcome::Selected));
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 3, 0), Outcome::Done));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 1, 0), Outcome::Selected));
+        // « Aleatoire » (premiere ligne) : rien a varier avec une seule musique
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 0, 0), Outcome::Refused("ui.jukebox.need_two")) && !p.shuffle);
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 4, 0), Outcome::Done));
+        assert_eq!(title_music(&meta, &p), Some(meta.jukebox[3].id.as_str()));
+        // toutes les siennes y sont d'abord ; une s'en retire et s'y remet, la derniere reste ; la musique choisie ne change pas
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 0, 0), Outcome::Selected) && p.shuffle);
+        assert_eq!(shuffle_pool(&meta, &p), [meta.jukebox[0].id.as_str(), meta.jukebox[3].id.as_str()]);
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 1, 0), Outcome::Selected));
+        assert_eq!(shuffle_pool(&meta, &p), [meta.jukebox[3].id.as_str()]);
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 4, 0), Outcome::Refused("ui.jukebox.keep_one")));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 1, 0), Outcome::Selected) && shuffle_pool(&meta, &p).len() == 2);
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 5, 0), Outcome::Done) && shuffle_pool(&meta, &p).len() == 3);
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 0, 0), Outcome::Selected) && !p.shuffle);
         assert_eq!(title_music(&meta, &p), Some(meta.jukebox[3].id.as_str()));
         assert_eq!(track_title("princess_zelda_s_rescue"), "Princess Zelda's Rescue");
         assert_eq!(track_title("title_link_to_the_past"), "Title Link to the Past");
@@ -662,17 +732,40 @@ mod tests {
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_CHARS, 0, 0), Outcome::Refused("ui.owned")));
         // pas assez de rubis : rien ne change
         p.rupees = 0;
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 4, 0), Outcome::Refused("ui.not_enough")));
-        assert!(!p.jukebox.contains(&meta.jukebox[4].id));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 6, 0), Outcome::Refused("ui.not_enough")));
+        assert!(!p.jukebox.contains(&meta.jukebox[5].id));
         // musique cachee : absente avant le troisieme prestige, puis offerte, a mettre et a enlever
         let last = meta.jukebox.len() - 1;
         assert!(meta.jukebox[..last].iter().all(|t| t.prestige == 0) && meta.jukebox[last].id == crate::profile::PRESTIGE_MUSIC);
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last, 0), Outcome::Nothing));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last + 1, 0), Outcome::Nothing));
         p.ascend(3);
         assert_eq!(title_music(&meta, &p), Some(crate::profile::PRESTIGE_MUSIC));
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last, 0), Outcome::Selected));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last + 1, 0), Outcome::Selected));
         assert_eq!(title_music(&meta, &p), None);
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last, 0), Outcome::Selected));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last + 1, 0), Outcome::Selected));
         assert_eq!(title_music(&meta, &p), Some(crate::profile::PRESTIGE_MUSIC));
+    }
+
+    /// Mode aleatoire : chacune passe une fois avant de revenir, jamais deux fois de suite la meme ; seule, rien d'autre a jouer.
+    #[test]
+    fn shuffle_plays_everything_before_repeating() {
+        let pool = ["a", "b", "c", "d"];
+        let mut rng = sim::rng::Rng::new(7);
+        let (mut heard, mut now) = (Vec::new(), String::new());
+        let mut order = Vec::new();
+        for _ in 0..400 {
+            let next = next_track(&pool, &mut heard, &now, &mut rng).unwrap();
+            assert_ne!(next, now);
+            order.push(next.clone());
+            now = next;
+        }
+        let mut first: Vec<_> = order[..4].to_vec();
+        first.sort();
+        assert_eq!(first, pool);
+        assert!(pool.iter().all(|t| order.windows(8).all(|w| w.iter().any(|x| x == t))));
+        assert_eq!(next_track(&["a"], &mut Vec::new(), "a", &mut rng), None);
+        assert_eq!(next_track(&[], &mut Vec::new(), "", &mut rng), None);
+        // une musique retiree entre-temps ne passe plus
+        assert_eq!(next_track(&["a", "b"], &mut vec!["c".into(), "a".into()], "a", &mut rng).as_deref(), Some("b"));
     }
 }

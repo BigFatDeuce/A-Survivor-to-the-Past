@@ -19,9 +19,12 @@
         "menu_down":   [Key(KeyS), Key(ArrowDown), Pad(DPadDown)],
         "menu_left":   [Key(KeyA), Key(ArrowLeft), Pad(DPadLeft)],
         "menu_right":  [Key(KeyD), Key(ArrowRight), Pad(DPadRight)],
-        // onglets des menus : gachettes et boutons de tranche de la manette, Q / E ou Page prec. / suiv.
-        "tab_prev":    [Key(KeyQ), Key(PageUp), Pad(LeftTrigger), Pad(LeftTrigger2)],
-        "tab_next":    [Key(KeyE), Key(PageDown), Pad(RightTrigger), Pad(RightTrigger2)],
+        // onglets des menus : boutons de tranche de la manette (L / R), Q / E ou Page prec. / suiv.
+        // 1.5.1 : plus les gachettes : L2 met un personnage en favori, R2 passe a la musique suivante
+        "tab_prev":    [Key(KeyQ), Key(PageUp), Pad(LeftTrigger)],
+        "tab_next":    [Key(KeyE), Key(PageDown), Pad(RightTrigger)],
+        // 1.5.1 : musique suivante (juke-box au hasard), dans tous les menus hors partie
+        "next_track":  [Key(KeyM), Pad(RightTrigger2)],
         // couleur du personnage (choix du personnage) : R, Y / Triangle ; les gachettes changent d'univers
         "skin":        [Key(KeyR), Pad(North)],
         // recherche (choix du personnage, Boutique) : F, X / Carre

@@ -20,7 +20,7 @@ impl Game {
             (TitleItem::Collection, l.get("ui.collection").to_string()),
             (TitleItem::Exploits, l.get("ui.exploits").to_string()),
             (TitleItem::Scores, l.get("ui.scores").to_string()),
-            (TitleItem::Options, l.get("ui.options").to_string()),
+            (TitleItem::Options, self.news_label("ui.options")),
             (TitleItem::About, l.get("ui.about").to_string()),
         ];
         let upd = match self.updater.status() {
@@ -68,7 +68,7 @@ impl Game {
         }
         if on {
             self.star_hue = (self.star_hue + dt * std::f32::consts::TAU * 0.6) % std::f32::consts::TAU;
-            // « Gay Star ! » : deux fois plus longue, aux couleurs plus vives
+            // « Gay Star ! » : plus longue, aux couleurs plus vives
             let (time, gay) = (self.world.star_time(), self.world.map.cast);
             let fade_in = ((time - star) / 0.3).clamp(0.0, 1.0);
             ctx.rainbow = (self.star_hue, if gay { 0.9 } else { 0.65 } * fade_in * (star / 1.5).min(1.0));
@@ -153,6 +153,8 @@ impl Game {
             let rec = r.records.get(i)?;
             let mut v = self.with_scores_view(ctx, scores::WORLD, 0, rec.players, |v| scores::entry_view(v, &rec.entry(), None));
             v.detail = format!("{} - {}", crate::stages::stage_name(&self.lang, &rec.map), v.detail);
+            // Boss Rush : son temps
+            v.score = crate::rush::points(&rec.map, rec.score);
             Some(v)
         }
     }
@@ -251,7 +253,7 @@ impl Game {
                 self.sfx(ctx, "confirm");
                 self.hub_toast.1 = 0.0;
                 self.slots = profiles::all_slots(&ctx.root);
-                State::Players { sel: self.profile.slot, armed: false }
+                State::Players { sel: self.profile.slot }
             }
             TitleItem::Shop => {
                 self.sfx(ctx, "confirm");
@@ -281,7 +283,7 @@ impl Game {
             TitleItem::Custom => {
                 self.sfx(ctx, "confirm");
                 self.hub_toast.1 = 0.0;
-                State::Custom { tab: crate::custom::STATS, sel: hub::TABS_ROW }
+                self.custom_tab(ctx, crate::custom::STATS, hub::TABS_ROW)
             }
             TitleItem::Exploits => {
                 self.sfx(ctx, "confirm");

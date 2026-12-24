@@ -125,7 +125,11 @@ pub fn parts_line(lang: &Lang, p: &crate::profile::ScoreParts) -> String {
     if (p.mult - 1.0).abs() > 0.001 {
         s += &format!(", x{:.2}", p.mult);
     }
-    // ajoute apres le multiplicateur
+    // ajoutes apres le multiplicateur
+    if p.rupees > 0 {
+        s += ", ";
+        s += &lang.get("ui.score_rupees").replace("{n}", &fmt_score(p.rupees));
+    }
     if p.clean > 0 {
         s += ", ";
         s += &lang.get("ui.score_clean").replace("{n}", &fmt_score(p.clean));
@@ -163,11 +167,47 @@ pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: u32, score
     if (p.mult - 1.0).abs() > 0.001 {
         r.push((lang.get("ui.parts_mult").to_string(), String::new(), format!("x{:.2}", p.mult)));
     }
+    if p.rupees > 0 {
+        r.push((lang.get("ui.rupees_collected").to_string(), fmt_score(p.rupees / crate::profile::RUPEE_POINTS), plus(p.rupees)));
+    }
     if p.clean > 0 {
         r.push((lang.get("ui.parts_clean").to_string(), String::new(), plus(p.clean)));
     }
     r.push((lang.get("ui.score").to_string(), String::new(), fmt_score(score)));
     r
+}
+
+/// 1.5.1 : tableau de la fenetre d'une partie : partie gagnee : l'instant exact de la mort du boss final a la place de « Gagné »,
+/// et le temps exact qu'il a fallu pour le vaincre. Parties d'avant : leur temps entier (`time`), et la tranche de 5 s du bonus.
+pub fn window_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: u32, score: u64, time: f32) -> Vec<(String, String, String)> {
+    let mut r = parts_rows(lang, p, kills, score);
+    if p.won == 0 {
+        return r;
+    }
+    let exact = |s: f32| crate::rush::clock((s as f64 * 100.0).round() as u64);
+    let find = |r: &[(String, String, String)], key: &str| r.iter().position(|x| x.0 == lang.get(key));
+    if let Some(k) = find(&r, "ui.time_survived") {
+        r[k].1 = if p.down > 0.0 { exact(p.down) } else { fmt_time(time) };
+    }
+    // boss plus lent que le bonus : sa ligne quand meme, pour le temps
+    let speed = find(&r, "ui.parts_speed").or_else(|| {
+        let k = find(&r, "ui.parts_victory").filter(|_| p.fight > 0.0)? + 1;
+        r.insert(k, (lang.get("ui.parts_speed").to_string(), String::new(), "+0 %".into()));
+        Some(k)
+    });
+    if let Some(k) = speed {
+        let from = 5 * (100u32.saturating_sub(p.fast) / 8);
+        r[k].1 = if p.fight > 0.0 { exact(p.fight) } else { format!("{from}-{} s", from + 5) };
+    }
+    r
+}
+
+/// 1.5.1 : Boss Rush : chaque boss, le temps qu'il a demande depuis le precedent et l'instant de sa mort.
+pub fn rush_rows(lang: &Lang, content: &Content, marks: &[f32]) -> Vec<(String, String, String)> {
+    let exact = |s: f32| crate::rush::clock((s.max(0.0) as f64 * 100.0).round() as u64);
+    let steps = content.maps.get(crate::stages::RUSH).map_or(&[][..], |m| &m.rush);
+    let from = std::iter::once(&0.0).chain(marks);
+    marks.iter().zip(from).zip(steps).map(|((&m, &f), s)| (lang.get(&format!("enemy.{}", s.boss.enemy)).to_string(), format!("+{}", exact(m - f)), exact(m))).collect()
 }
 
 pub fn fmt_score(n: u64) -> String {
@@ -652,6 +692,8 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         seals: seals_text(l, r.seals.as_deref()),
         // recalcule ; seulement s'il redonne le score (parties d'anciennes formules : rien)
         parts: crate::profile::parts_of(r),
+        marks: r.marks.clone(),
+        time: r.time,
         kills: r.kills,
         build: r.build.clone(),
         publish,
@@ -691,21 +733,35 @@ pub fn entry_view(v: &View, e: &Entry, seals: Option<&[String]>) -> crate::build
         character: e.character.clone(),
         detail: {
             let d = v.with_team(&e.name, v.head(&e.character, e.time, e.won, e.difficulty));
-            if old_version(e) { format!("{d}\n{}", v.lang.get("ui.replay_old").replace("{v}", &e.version)) } else { d }
+            match version_note(&e.version).filter(|&k| k == UNREADABLE || e.replay.is_some()) {
+                Some(k) => format!("{d}\n{}", v.lang.get(k).replace("{v}", &e.version)),
+                None => d,
+            }
         },
         seals: crate::buildview::seals_text(v.lang, seals.or(e.seals.as_deref())),
         parts: e.parts,
+        marks: e.marks.clone(),
+        time: e.time,
         kills: e.kills,
         build: e.build.clone(),
         publish: false,
-        replay: e.replay.clone().filter(|_| !old_version(e)).map(crate::replay::Source::Online),
+        replay: e.replay.clone().filter(|_| version_note(&e.version) != Some(UNREADABLE)).map(crate::replay::Source::Online),
         sel: 0,
     }
 }
 
-/// Partie d'une version dont le replay ne se lit plus, le score reste ; celles de `SAME_SIM` se lisent.
-fn old_version(e: &Entry) -> bool {
-    !e.version.is_empty() && e.version != crate::title::VERSION && !crate::replay::SAME_SIM.contains(&e.version.as_str())
+const UNREADABLE: &str = "ui.replay_old";
+
+/// Replay d'une autre version : ce que la fenetre de la partie en dit (None : rejoue a l'identique) ; illisible
+/// (`UNREADABLE`), le bouton Revoir n'est pas montre.
+fn version_note(version: &str) -> Option<&'static str> {
+    use crate::replay::{exact, loose};
+    let game = crate::title::VERSION;
+    match () {
+        _ if version.is_empty() || exact(version, game) => None,
+        _ if loose(version, game) => Some("ui.replay_loose"),
+        _ => Some(UNREADABLE),
+    }
 }
 
 #[cfg(test)]
@@ -713,9 +769,9 @@ mod tests {
     /// Bouton Revoir : montre pour la version du jeu et celles que `Replay::playable` accepte.
     #[test]
     fn replays_of_same_sim_versions_are_offered() {
-        let old = |v: &str| super::old_version(&serde_json::from_value(serde_json::json!({ "rank": 1, "name": "a", "score": 1, "version": v })).unwrap());
-        assert!(!old("") && !old(crate::title::VERSION));
-        assert!(old("1.3.2") && old("1.4.2"));
+        let note = super::version_note;
+        assert!(note("").is_none() && note(crate::title::VERSION).is_none());
+        assert!(["1.3.2", "1.4.2", "99.0.0"].iter().all(|v| note(v) == Some(super::UNREADABLE)));
     }
 
     #[test]
@@ -757,6 +813,29 @@ mod tests {
         let cell = |p| super::parts_rows(&l, &p, 900, p.total()).into_iter().find(|r| r.0 == l.get("ui.time_survived")).unwrap().1;
         assert!(cell(won).contains(l.get("ui.score_won")));
         assert_eq!(cell(lost), "08:21");
+        // 1.5.1 : dans la fenetre de la partie seulement : l'instant et la duree exacts, ou ce qu'on sait d'une partie d'avant
+        let rows = |p: crate::profile::ScoreParts| super::window_rows(&l, &p, 900, p.total(), 640.0);
+        let get = |r: Vec<(String, String, String)>, k: &str| r.into_iter().find(|r| r.0 == l.get(k)).map(|r| r.1);
+        let new = crate::profile::ScoreParts { down: 582.35, fight: 12.35, fast: 84, ..won };
+        assert_eq!(get(rows(new), "ui.time_survived").as_deref(), Some("09:42.35"));
+        assert_eq!(get(rows(new), "ui.parts_speed").as_deref(), Some("00:12.35"));
+        let slow = crate::profile::ScoreParts { down: 655.5, fight: 85.5, ..won };
+        assert_eq!(get(rows(slow), "ui.parts_speed").as_deref(), Some("01:25.50"), "sans bonus : le temps quand meme");
+        let old = crate::profile::ScoreParts { fast: 84, ..won };
+        assert_eq!((get(rows(old), "ui.time_survived"), get(rows(old), "ui.parts_speed")), (Some("10:40".into()), Some("10-15 s".into())));
+        assert_eq!(get(rows(lost), "ui.time_survived").as_deref(), Some("08:21"));
+    }
+
+    /// Boss Rush : douze boss, l'instant de chaque mort et le temps depuis la precedente.
+    #[test]
+    fn rush_window_lists_every_boss() {
+        let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let (l, c) = (crate::lang::Lang::load(root, "en"), crate::content::load_content(root));
+        let marks: Vec<f32> = (0..12).map(|k| 100.0 + 75.5 * k as f32).collect();
+        let r = super::rush_rows(&l, &c, &marks);
+        assert_eq!(r.len(), 12);
+        assert_eq!((r[0].1.as_str(), r[0].2.as_str()), ("+01:40.00", "01:40.00"));
+        assert_eq!((r[11].0.as_str(), r[11].1.as_str(), r[11].2.as_str()), (l.get("enemy.ganon"), "+01:15.50", "15:30.50"));
     }
 
     #[test]

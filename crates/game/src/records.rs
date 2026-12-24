@@ -109,11 +109,12 @@ pub fn fusion_recipe(content: &Content, lang: &Lang, evolved: usize) -> Option<S
 }
 
 /// Lignes de l'onglet Sauvegarde.
-pub const SAVE_EXPORT: usize = 0;
-pub const SAVE_IMPORT: usize = 1;
-pub const SAVE_CLOUD: usize = 2;
-pub const SAVE_LINK: usize = 3;
-pub const SAVE_JOIN: usize = 4;
+pub const SAVE_WORDS: usize = 0;
+pub const SAVE_EXPORT: usize = 1;
+pub const SAVE_IMPORT: usize = 2;
+pub const SAVE_CLOUD: usize = 3;
+pub const SAVE_LINK: usize = 4;
+pub const SAVE_JOIN: usize = 5;
 
 fn fmt_hours(s: f64) -> String {
     let m = (s / 60.0) as u64;
@@ -282,6 +283,11 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
             }
         }
         _ => {
+            // 1.5.1 : code permanent, d'abord ; cache tant qu'on ne le demande pas (une partie filmee ne le montre pas)
+            let words = lang.get("ui.words");
+            let label = if p.is_new("save.words") { crate::hud::hl_new(words) } else { words.to_string() };
+            rows.push(Row { label, value: lang.get("ui.words.show").to_string(), value_color: Some(crate::hud::GOLD), ..Default::default() });
+            details.push(lang.get("ui.words.desc").to_string());
             rows.push(Row { label: lang.get("ui.export").to_string(), ..Default::default() });
             details.push(lang.get("ui.export_desc").to_string());
             rows.push(Row {

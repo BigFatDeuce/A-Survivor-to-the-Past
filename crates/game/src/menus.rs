@@ -48,9 +48,11 @@ pub struct NavIn {
     pub mouse: Vec2,
     /// Touche 1..9 : choix direct.
     pub digit: Option<usize>,
-    /// Onglet precedent / suivant (gachettes, Q / E).
+    /// Onglet precedent / suivant (L / R, Q / E).
     pub tab_prev: bool,
     pub tab_next: bool,
+    /// 1.5.1 : musique suivante (R2, M) du juke-box au hasard.
+    pub next_track: bool,
     /// 1.4.2 : replays : recule / avance (L2 / R2, Page prec. / suiv. ; pas les touches du zoom).
     pub jump_back: bool,
     pub jump_fwd: bool,
@@ -171,6 +173,7 @@ impl Nav {
             digit: digits.iter().position(|&k| i.key_pressed(k)),
             tab_prev: i.action_pressed(b, "tab_prev"),
             tab_next: i.action_pressed(b, "tab_next"),
+            next_track: i.action_pressed(b, "next_track"),
             jump_back: i.action_pressed(b, "replay_back"),
             jump_fwd: i.action_pressed(b, "replay_fwd"),
             skin: i.action_pressed(b, "skin"),
@@ -371,6 +374,12 @@ fn mod_text(lang: &Lang, m: &Mod, kind: WeaponKind) -> String {
 }
 
 pub fn stat_text(lang: &Lang, s: Stat, v: f32) -> String {
+    let (name, val) = stat_parts(lang, s, v);
+    format!("{name} {val}")
+}
+
+/// Nom d'une statistique et sa valeur, a part.
+pub fn stat_parts(lang: &Lang, s: Stat, v: f32) -> (&str, String) {
     let (k, val) = match s {
         Stat::Might => ("stat.might", pct(v)),
         Stat::Area => ("stat.area", pct(v)),
@@ -388,7 +397,7 @@ pub fn stat_text(lang: &Lang, s: Stat, v: f32) -> String {
         Stat::Luck => ("stat.luck", pct(v)),
         Stat::Growth => ("stat.growth", pct(v)),
     };
-    format!("{} {val}", lang.get(k))
+    (lang.get(k), val)
 }
 
 pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo {
@@ -648,16 +657,23 @@ fn draw_card_columns(list: &mut DrawList, ctx: &Ctx, world: &World, lang: &Lang,
     let item = infos.get(sel).map_or(&[][..], |i| &i.stats);
     let v = View { lang, rules: &world.content.rules, now: world.bonus(), item };
     let (x, w, at) = card_columns(ctx.view);
-    // en bas de l'ecran, sous les armes et les objets, a la meme hauteur ; une seule : du niveau jusqu'en bas
-    let sides = if at.len() == 1 { vec![v.all()] } else { vec![v.capped(&WEAPON), v.capped(&HERO)] };
-    let n = sides.iter().map(Vec::len).max().unwrap_or(0);
-    let top = ctx.view.y - if at.len() == 1 { 0.0 } else { 6.0 } - CELL.y * n as f32;
+    // en bas de l'ecran, sous les armes et les objets, a la meme hauteur ; une seule : du niveau jusqu'en bas. Celle de droite a
+    // une case de moins : les caracteristiques sans maximum la prennent (ecran etroit : une ligne, a gauche du niveau)
+    let wide = at.len() == 2;
+    let sides = if wide { vec![v.capped(&WEAPON), v.capped(&HERO)] } else { vec![v.all()] };
+    let n = sides.iter().map(Vec::len).max().unwrap_or(0).max(if wide { sides[1].len() + 1 } else { 0 });
+    let top = ctx.view.y - if wide { 6.0 } else { 0.0 } - CELL.y * n as f32;
     for (left, stats) in at.iter().zip(&sides).filter(|s| !s.1.is_empty()) {
         v.column(list, ctx, stats, Vec2::new(*left, top), a);
     }
+    if wide {
+        v.amounts(list, ctx, Vec2::new(at[1], top + CELL.y * sides[1].len() as f32), a);
+    } else {
+        v.amounts_line(list, ctx, Vec2::new(at[0] - 8.0, 1.0), a);
+    }
     // la phrase est centree sur l'ecran, entre les rubis (`hud` : les verts seuls dans un ecran etroit) et le bord des cartes
     let mid = ctx.view.x * 0.5;
-    v.full(ctx, 2.0 * (mid - if at.len() == 1 { 96.0 } else { 182.0 }).min(x + w - mid))
+    v.full(ctx, 2.0 * (mid - if wide { 182.0 } else { 96.0 }).min(x + w - mid))
 }
 
 /// Cartes de choix avec `extra` pixels reserves dessous (boutons Relancer / Passer).
@@ -820,6 +836,16 @@ fn owned_check(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, a: f
     }
 }
 
+/// Coop, choix en cours : protection restante, puis (vrai) l'avertissement qu'elle est finie.
+pub fn choice_timer(world: &World, lang: &Lang) -> (String, Color, bool) {
+    let left = sim::world::CHOICE_SHIELD - world.player.choose_t;
+    if left > 0.0 {
+        (lang.get("ui.coop.shield").replace("{n}", &format!("{}", left.ceil() as u32)), GOLD, false)
+    } else {
+        (lang.get("ui.coop.exposed").to_string(), rgb(255, 120, 110), true)
+    }
+}
+
 /// Cartes de choix (montee de niveau, recompense de rencontre) : titre, sous-titre et couleur du titre.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_cards(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, head: (&str, &str, Color), infos: &[OfferInfo], sel: usize, t: f32) {
@@ -846,13 +872,21 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
     dim(list, vis, view, with_alpha(veil, (t / 0.15).min(1.0)));
     let full = draw_card_columns(list, ctx, world, lang, infos, sel, (t / 0.2).min(1.0));
     let rects = card_rects_ex(view, infos.len(), extra);
-    // bandeau a cheval sur le haut de la premiere carte (8 px au-dessus) : titre et sous-titre remontent (1.3.0)
-    let lift = if infos.first().is_some_and(|i| i.keep || i.fusion > 0) { 13.0 } else { 0.0 };
+    // bandeau a cheval sur le haut de la premiere carte (8 px au-dessus) : titre et sous-titre remontent (1.3.0) ; moins dans un
+    // ecran etroit, ou les caracteristiques sans maximum sont au-dessus du titre
+    let lift = if !infos.first().is_some_and(|i| i.keep || i.fusion > 0) { 0.0 } else if narrow_cards(view) { 8.0 } else { 13.0 };
     let y0 = rects.first().map_or(94.0, |r| r.0.y) - lift;
     let big = crate::hud::title_scale(main, head.0, view.x, 2.0);
     let pop = if t < 0.1 { big + 1.0 } else { big };
-    text(list, main, head.0, Vec2::new(view.x * 0.5, y0 - 54.0 - (pop - 2.0) * 7.0 + (2.0 - big) * 7.0), pop, head.2, Align::Center);
-    let (sub, ink) = full.as_deref().map_or((head.1, SOFT), |f| (f, CLASH));
+    let gap = if lift == 8.0 { 51.0 } else { 54.0 };
+    text(list, main, head.0, Vec2::new(view.x * 0.5, y0 - gap - (pop - 2.0) * 7.0 + (2.0 - big) * 7.0), pop, head.2, Align::Center);
+    // coop, ecran etroit : la protection restante a la place du sous-titre (en haut, les caracteristiques sans maximum)
+    let timer = (narrow_cards(view) && !world.others.is_empty() && world.player.choosing()).then(|| choice_timer(world, lang));
+    let (sub, ink) = match (&full, &timer) {
+        (Some(f), None | Some((.., false))) => (f.as_str(), CLASH),
+        (_, Some((s, c, _))) => (s.as_str(), *c),
+        _ => (head.1, SOFT),
+    };
     text(list, main, sub, Vec2::new(view.x * 0.5, y0 - 19.0), 1.0, ink, Align::Center);
     let locked = t < LEVELUP_LOCK;
     let rt = ctx.real_time as f32;
@@ -2222,6 +2256,8 @@ pub struct OptValues<'a> {
     pub perf: u8,
     pub shots: u8,
     pub updates: crate::update::UpdateMode,
+    /// Nom de la ligne « Sauvegarde » (vert et brillant : du nouveau).
+    pub save: String,
 }
 
 pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: usize, v: &OptValues) {
@@ -2260,7 +2296,8 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
             text(list, main, lang.get(label), Vec2::new(view.x * 0.5, y), 1.0, c, Align::Center);
             continue;
         }
-        text(list, main, lang.get(label), Vec2::new(x0, y), 1.0, c, Align::Left);
+        let label = if *o == Opt::Save { &v.save } else { lang.get(label) };
+        text(list, main, label, Vec2::new(x0, y), 1.0, c, Align::Left);
         let right = x0 + w;
         // 1.2.1 : valeurs a choix entre fleches (clic a gauche : precedente, a droite : suivante)
         if let Some(val) = opt_value(lang, *o, v) {
@@ -2427,7 +2464,7 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
             let blink = (ctx.real_time as f32 * 2.5).fract() < 0.75;
             let label = lang.get("ui.new_record");
             text(list, main, label, Vec2::new(view.x * 0.5, ny + 16.0), 1.0, with_alpha(GOLD, if blink { 1.0 } else { 0.6 }), Align::Center);
-            ny += 16.0;
+            ny += 18.0;
         }
         ny += 18.0;
         if let Some(p) = parts {

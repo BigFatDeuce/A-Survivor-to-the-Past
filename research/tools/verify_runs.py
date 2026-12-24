@@ -35,6 +35,13 @@ def fair(run, rep):
     plain = run["table"] == "scores" or not rep.get("custom")
     return not v.get("god") and not v.get("give") and rep.get("mods_ok") is True and rep.get("fair", True) is True and plain
 
+def times(run, rep):
+    """1.5.1 : instants montres dans la fenetre de la partie (mort du boss final, ou des douze du Boss Rush) : ceux du replay."""
+    p = json.loads(run.get("parts") or "{}")
+    sent = p.get("marks") or ([p["down"]] if p.get("down") else [])
+    got = (rep.get("marks") if p.get("marks") else [rep.get("down")]) or []
+    return not sent or (len(sent) == len(got) and all(b is not None and abs(a - b) < 0.05 for a, b in zip(sent, got)))
+
 def main():
     game, version = sys.argv[1], sys.argv[2]
     server = sys.argv[3] if len(sys.argv) > 3 else "https://a-survivor-to-the-past.holy-c.men"
@@ -56,7 +63,7 @@ def main():
                     done["skipped"] += 1
                     print(f"{run['table']} {run['id']}: pas de bilan (plantage ou trop long), laissee en attente")
                     continue
-                ok = rep.get("score") == run["score"] and not rep.get("desync") and fair(run, rep)
+                ok = rep.get("score") == run["score"] and not rep.get("desync") and fair(run, rep) and times(run, rep)
                 try:
                     call(server, key, "/api/verify", {"table": run["table"], "id": run["id"], "ok": ok, "got": rep.get("score"), "score": run["score"]})
                 except urllib.error.HTTPError as e:

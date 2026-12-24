@@ -47,13 +47,14 @@
         (RupeeBlue, 7.0),
         (RupeeRed, 2.0),
         (Heart, 7.5),
-        (Magnet, 0.5),
+        (Magnet, 0.4),
         (Fairy, 0.4),
-        (Medallion, 0.5),
+        (Medallion, 0.4),
         (Star, 0.2),
-        (Hammer, 0.5),
-        (Arrows, 0.45),
-        (Shield, 0.45),
+        (Hammer, 0.4),
+        (Arrows, 0.4),
+        (Shield, 0.4),
+        (Puff, 0.4),
     ],
     // 1.5.1 : rubis du decor : verts seulement, puis les bleus a partir de 3 min et les rouges a partir de 6 min (avant, un vert a la
     // place : aussi souvent un rubis)
@@ -77,7 +78,9 @@
     // 1.5.0 : caverne du Mad Batter (benediction de la Grande Fee) : ouverte de 3:30 a 3:45. Dedans, un bonus pour le reste
     // de la partie ; le retour fait un choc (`land` : rayon, degats) ; ignoree, un Chain Chomp en sort (vie : 6 ennemis ordinaires, deux
     // Bob-ombs) : le meme bonus, un filet, deux coeurs, explosion
-    cave: (open: 210.0, close: 225.0, land: (340.0, 250.0), gifts: [(Growth, 0.06), (Cooldown, -0.04), (Might, 0.05), (Area, 0.05)],
+    // 1.5.1 : neuf bonus possibles (jamais de quantite), le meme pour tous au defi du jour ; un coeur = 10
+    cave: (open: 210.0, close: 225.0, land: (340.0, 250.0),
+           gifts: [(Luck, 0.10), (Duration, 0.05), (Speed, 0.10), (Cooldown, -0.05), (Area, 0.05), (Might, 0.05), (Armor, 1.0), (Regen, 0.5), (MaxHp, 10.0)],
            enemy: "chain_chomp", hp: 6.0, hearts: 2, blast: (110.0, 250.0)),
     // 1.5.0 : Hyu, a chaque partie : de 8:30 a 9:00 ; vie de 4 ennemis ordinaires. Approche, il laisse un objet ; vaincu, une etoile
     hyu: (enemy: "hyu", at: 510.0, leave: 540.0, hp: 4.0),

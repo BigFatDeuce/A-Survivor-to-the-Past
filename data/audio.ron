@@ -322,6 +322,8 @@
         "hyu_down":      ["secret"],
         "arrows_pickup": ["spin_attack"],
         "shield_pickup": ["crystal"],
+        // 1.5.1 : Puffshroom, avec « powder » par-dessus
+        "puff_pickup":   ["whirpool"],
         "blocked":       ["tink"],
     },
 )

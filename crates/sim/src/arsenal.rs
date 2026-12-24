@@ -1128,7 +1128,7 @@ impl World {
         self.zones = zones;
     }
 
-    /// Effets d'etat : brulure (degats echelonnes), gel et etourdissement (minuteries).
+    /// Effets d'etat : brulure et spores (degats echelonnes), gel et etourdissement (minuteries).
     pub(crate) fn update_statuses(&mut self) {
         let t = self.ticks;
         for i in 0..self.horde.len() {
@@ -1136,9 +1136,18 @@ impl World {
             h.freeze[i] = (h.freeze[i] - DT).max(0.0);
             h.stun[i] = (h.stun[i] - DT).max(0.0);
             h.cc_lock[i] = (h.cc_lock[i] - DT).max(0.0);
+            let half = (t + h.uid[i] as u64).is_multiple_of(30);
+            let (left, dps) = h.spore[i];
+            if left > 0.0 {
+                h.spore[i].0 = left - DT;
+                if half {
+                    self.damage_enemy(i, dps * 0.5, false, Vec2::ZERO, 0.0, crate::spores::SOURCE);
+                }
+            }
+            let h = &mut self.horde;
             if h.burn[i] > 0.0 {
                 h.burn[i] -= DT;
-                if (t + h.uid[i] as u64).is_multiple_of(30) && h.hp[i] > 0.0 {
+                if half && h.hp[i] > 0.0 {
                     let dmg = h.burn_dps[i] * 0.5;
                     if h.burn[i] <= 0.0 {
                         h.burn_dps[i] = 0.0;

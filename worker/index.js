@@ -203,6 +203,13 @@ function bonusOf(s) {
   return bonus133(s) ? [2500, 15000] : [1000, 5000];
 }
 
+/// 1.5.1 : un rubis vaut 10 points, ajoutes apres le multiplicateur ; le temps d'une partie gagnee, 10 000 points (le jeu a
+/// les memes : profile::RUPEE_POINTS, WON_TIME). `rupees` absent : partie d'une version precedente, comptee comme avant.
+const RUPEES_AFTER = "1.5.0";
+const RUPEE_POINTS = 10;
+const WON_TIME = 10000;
+const cent = (x) => Math.round(x * 100) / 100;
+
 function scoreParts(s) {
   // 1.4.1 : 20 points par ennemi (10 avant), hors du bonus de vitesse (flat)
   const flat = s.version !== undefined && cmpVersion(s.version, BONUS3_AFTER) > 0;
@@ -213,7 +220,7 @@ function scoreParts(s) {
   const time = boss ? s.bt : s.time;
   return {
     kills: Math.floor((kills * kwc * (flat ? 2 : 1)) / 10),
-    time: Math.floor(Math.max(0, time)) * 10,
+    time: s.rupees !== undefined && s.won ? WON_TIME : Math.floor(Math.max(0, time)) * 10,
     // 1.3.3 : boss 1000 -> 2500, victoire 5000 -> 15000 (versions precedentes : valeurs d'avant)
     bosses: s.bosses * bonusOf(s)[0],
     won: s.won ? bonusOf(s)[1] : 0,
@@ -222,6 +229,9 @@ function scoreParts(s) {
     clean: s.won && s.falls !== undefined ? CLEAN_BONUS[s.difficulty]?.[s.falls] || 0 : 0,
     mult: s.mult,
     ...(flat ? { flat: true } : {}),
+    ...(s.rupees !== undefined ? { rupees: s.rupees * RUPEE_POINTS } : {}),
+    // instant de la mort du boss final, et duree du combat
+    ...(boss && s.down !== undefined ? { down: cent(s.down), fight: cent(s.down - s.bt) } : {}),
   };
 }
 
@@ -229,11 +239,22 @@ function scoreParts(s) {
 /// seconde (crates/game/src/rush.rs, meme calcul). Seules les victoires comptent, regles fixes (Normal, sans Sceau).
 const RUSH = "boss_rush";
 const RUSH_TOP = 360000;
-/// Douze boss, le premier a 90 s, les autres 78 s au plus tot apres le precedent (data/maps/boss_rush.ron).
-const RUSH_MIN = 90 + 11 * 78;
+/// Douze boss, le premier a 90 s, les autres 60 s au plus tot apres la mort du precedent (data/maps/boss_rush.ron).
+const RUSH_FIRST = 90;
+const RUSH_GAP = 60;
+const RUSH_BOSSES = 12;
+const RUSH_MIN = RUSH_FIRST + (RUSH_BOSSES - 1) * RUSH_GAP;
+
+/// 1.5.1 : instants de la mort de chaque boss : dans l'ordre, espaces, le dernier est le temps de la partie.
+function marksOk(s) {
+  if (s.marks === undefined) return cmpVersion(s.version, RUPEES_AFTER) <= 0;
+  const m = s.marks;
+  return Array.isArray(m) && m.length === RUSH_BOSSES && m.every((t, k) => typeof t === "number" && t >= (k ? m[k - 1] + RUSH_GAP : RUSH_FIRST) - 0.1) &&
+    Math.abs(m[RUSH_BOSSES - 1] - s.time) < 0.05;
+}
 
 function rushOk(s) {
-  return s.won && s.bosses >= 12 && s.time >= RUSH_MIN && s.time < RUSH_TOP / 100 && s.difficulty === 1 && s.mult === 1 &&
+  return marksOk(s) && s.won && s.bosses >= RUSH_BOSSES && s.time >= RUSH_MIN && s.time < RUSH_TOP / 100 && s.difficulty === 1 && s.mult === 1 &&
     s.bk === undefined && !(s.seals || []).length;
 }
 
@@ -243,12 +264,19 @@ function expectedScore(s) {
   const base = p.flat
     ? p.kills + Math.floor(((p.time + p.bosses + p.won) * (100 + p.fast)) / 100)
     : Math.floor(((p.kills + p.time + p.bosses + p.won) * (100 + p.fast)) / 100);
-  return Math.round(base * Math.max(0, p.mult)) + p.clean;
+  return Math.round(base * Math.max(0, p.mult)) + (p.rupees || 0) + p.clean;
 }
 
-/// Detail du score garde en base (JSON).
+/// Detail garde en base (JSON) : celui du score, ou (Boss Rush) l'instant de la mort de chaque boss.
 export function partsOf(s) {
-  return s.map === RUSH ? null : JSON.stringify(scoreParts(s));
+  if (s.map === RUSH) return s.marks ? JSON.stringify({ marks: s.marks.map(cent) }) : null;
+  return JSON.stringify(scoreParts(s));
+}
+
+/// Le meme, relu pour les classements : jamais les deux sous le meme nom, les jeux 1.5.0 refusent un detail incomplet.
+function readParts(text) {
+  const p = readBuild(text);
+  return p?.marks ? { marks: p.marks } : { parts: p ?? undefined };
 }
 
 /// Poids de vie (0.9) obligatoire apres cette version : avant, les parties n'en avaient pas.
@@ -262,6 +290,8 @@ const BONUS2_AFTER = "1.3.2";
 /// le verificateur ne rejoue que les parties de la derniere sortie, une autre version echapperait a la verification).
 const MAX_TIME = 1200;
 const MAX_KILL_RATE = 30;
+/// 1.5.1 : rubis au plus par ennemi vaincu (le verificateur retrouve le compte exact).
+const MAX_RUPEES = 30;
 
 /// Multiplicateur et poids de vie expliques par la meme combinaison de Sceaux ? DIFF_HP et SEAL_HP (vie des
 /// ennemis par difficulte, par Sceau, meme ordre que SEAL_BONUSES) viennent de data/meta.ron (make_site.py).
@@ -432,6 +462,10 @@ function check(s, env) {
     const [top, step] = cmpVersion(s.version, FAST2_AFTER) > 0 ? [100, 8] : [50, 4];
     if (s.fast !== 0 && (s.fast < top - 11 * step || s.fast > top || (top - s.fast) % step !== 0)) return "implausible";
   }
+  // 1.5.1 : rubis (obligatoires, hors Boss Rush), instant de la mort du boss final
+  if (s.rupees === undefined ? s.map !== RUSH && cmpVersion(s.version, RUPEES_AFTER) > 0 : !int(s.rupees)) return "bad_request";
+  if (s.rupees !== undefined && (s.rupees < 0 || s.rupees > s.kills * MAX_RUPEES + 20000)) return "implausible";
+  if (s.down !== undefined && (!num(s.down) || bossKeys !== 3 || s.down < s.bt || s.down > s.time + 0.01)) return "implausible";
   // boss final apparu (FINAL_AT, depuis data/maps par make_site.py) : ses champs sont obligatoires,
   // et le score s'arrete a son apparition
   const finalAt = Number(env.FINAL_AT) || 0;
@@ -530,7 +564,7 @@ function entryOf(r) {
     version: r.version ?? undefined,
     // 1.2.3 : chutes (absentes des parties precedentes)
     falls: r.falls ?? undefined,
-    parts: readBuild(r.parts) ?? undefined,
+    ...readParts(r.parts),
   };
 }
 
@@ -646,7 +680,7 @@ async function records(env) {
     // 1.4.0 : version de la partie (replay illisible avec une autre version du jeu)
     version: r.version ?? undefined,
     falls: r.falls ?? undefined,
-    parts: readBuild(r.parts) ?? undefined,
+    ...readParts(r.parts),
   }));
   const res = json({ records: list }, 200, { "Cache-Control": "public, max-age=60" });
   await cache.put(key, res.clone());

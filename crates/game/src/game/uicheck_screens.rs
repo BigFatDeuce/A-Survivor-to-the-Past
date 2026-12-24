@@ -155,13 +155,15 @@ impl Game {
                 seals: Some(all_seals.clone()),
                 build: Some(full.clone()),
                 replay: Some("x".into()),
-                daily: None,
+                rupees: Some(99_999),
+                down: Some(599.99),
+                ..Default::default()
             };
             self.profile.add_score(&first, rec);
         }
         self.last_score = Some((9_876_543, true));
         self.last_parts =
-            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 5_400, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false });
+            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 10_000, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false, rupees: 999_990, down: 599.99, fight: 29.99 });
         self.slots = (0..profiles::SLOTS)
             .map(|k| {
                 let mut p = Profile::fresh(k, "WWWWWWWWWWWW", k * 3);
@@ -189,16 +191,21 @@ impl Game {
                 // une ligne sur deux : partie d'une version precedente (mention sous le detail, pas de Revoir)
                 version: if r % 2 == 0 { "1.3.2".into() } else { String::new() },
                 falls: Some(12),
+                // une ligne sur trois : partie d'avant la 1.5.1 (ni rubis, ni instants exacts)
                 parts: Some(crate::profile::ScoreParts {
                     kills: 9_999_990,
                     time: 36_000,
                     bosses: 9_000,
                     won: 5_000,
-                    fast: 50,
+                    fast: if r % 3 == 0 { 52 } else { 0 },
                     clean: 250_000,
                     mult: 8.75,
-                    flat: false,
+                    flat: true,
+                    rupees: if r % 3 == 0 { 0 } else { 999_990 },
+                    down: if r % 3 == 0 { 0.0 } else { 659.99 },
+                    fight: if r % 3 == 0 { 0.0 } else { 89.99 },
                 }),
+                marks: Vec::new(),
             })
             .collect();
         // 1.3.0 : place du joueur hors du top (ligne en tete, rang large)
@@ -232,7 +239,7 @@ impl Game {
             .collect();
         self.online.history.set(NetStatus::Done(online::History { days }));
         for k in 0..profiles::KEEP_SCORES {
-            let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, falls: None, version: "10.20.30".into(), published: k == 1, team: team.clone(), seals: None, build: None, replay: None, daily: None };
+            let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, falls: None, version: "10.20.30".into(), published: k == 1, team: team.clone(), ..Default::default() };
             self.profile.add_score(&first, rec);
         }
         // encre exacte des lettres : pixels de l'atlas
@@ -437,9 +444,21 @@ impl Game {
                     screens.push((format!("preparatifs_{tab}_bouton_stats"), State::Prep { tab, sel: hub::STATS_ROW, stats: None }));
                 }
                 screens.push(("boutique_retour".into(), State::Shop { tab: 0, sel: 99 }));
+                // juke-box au hasard : la premiere ligne, une musique gardee, une retiree, une a vendre, la fin de la liste
+                for sel in [0, 1, 2, 9, 27, hub::TABS_ROW] {
+                    screens.push((format!("hasard_musiques_{}", sel.min(99)), State::Shop { tab: shop::TAB_JUKEBOX, sel }));
+                }
                 for tab in 0..records::TABS.len() {
                     screens.push((format!("profil_{tab}"), State::Records { tab, sel: 1, armed: tab == records::TAB_SAVE }));
                 }
+                // code permanent : sa ligne, sa fenetre (les mots les plus longs), sa saisie
+                self.profile.words = "KAKARIKO MOUNTAIN CHAMPION HOOKSHOT UMBRELLA".into();
+                screens.push(("mots_ligne".into(), State::Records { tab: records::TAB_SAVE, sel: records::SAVE_WORDS, armed: false }));
+                screens.push(("mots_saisir".into(), State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false }));
+                screens.push(("mots_fenetre".into(), State::Words { sel: 0, gift: false, shown: true }));
+                screens.push(("mots_caches".into(), State::Words { sel: 1, gift: true, shown: false }));
+                screens.push(("mots_tapes".into(), State::NameEntry { purpose: NamePurpose::Link, text: self.profile.words.clone(), sel: 0 }));
+                screens.push(("mots_tapes_faux".into(), State::NameEntry { purpose: NamePurpose::Link, text: "KAKARIKO MOUNTAIN CHAMPIAN HOOKSHOOT UMB".into(), sel: 0 }));
                 // coupure de la sauvegarde en ligne a confirmer : avertissement detaille dans le panneau
                 screens.push(("profil_coupure_en_ligne".into(), State::Records { tab: records::TAB_SAVE, sel: records::SAVE_CLOUD, armed: true }));
                 // fiches de la Collection : chaque arme, fusion, objet, trophee et ennemi
@@ -455,8 +474,11 @@ impl Game {
                 for k in 0..chars::roster(&c).len() {
                     screens.push((format!("fiche_{}_{k}", records::CARD_CHARS), State::Records { tab: records::TAB_GALLERY, sel: 0, armed: false }));
                 }
-                screens.push(("joueurs".into(), State::Players { sel: 1, armed: false }));
-                screens.push(("joueurs_supprimer".into(), State::Players { sel: players::DELETE, armed: true }));
+                screens.push(("joueurs".into(), State::Players { sel: 1 }));
+                screens.push(("joueurs_supprimer".into(), State::Players { sel: players::DELETE }));
+                for step in 0..3 {
+                    screens.push((format!("joueurs_question_{step}"), State::DeleteAsk { step, sel: 1, t: 9.0 }));
+                }
                 screens.push(("nom".into(), State::NameEntry { purpose: NamePurpose::Rename, text: "WWWWWWWWWWWW".into(), sel: players::DONE }));
                 screens.push(("nom_pseudo".into(), State::NameEntry { purpose: NamePurpose::Create(4), text: String::new(), sel: 0 }));
                 screens.push(("nom_creation".into(), State::NameEntry { purpose: NamePurpose::Setup, text: "WWWWWWWWWWWW".into(), sel: 0 }));
@@ -474,6 +496,11 @@ impl Game {
                     screens.push((format!("classement_palmares_{sel}"), State::Scores { tab: scores::MEDALS, sel, stage: 0, players: 1 }));
                 }
                 screens.push(("classement_historique".into(), State::Scores { tab: scores::HISTORY, sel: 1, stage: 0, players: 1 }));
+                // fenetre d'une partie : toute recente, d'avant la 1.5.1, et du Boss Rush
+                for k in [1, 3] {
+                    screens.push((format!("fenetre_{k}"), State::Scores { tab: scores::WORLD, sel: k, stage: 0, players: 1 }));
+                }
+                screens.push(("fenetre_rush".into(), State::Scores { tab: scores::WORLD, sel: 1, stage: 0, players: 1 }));
                 // coop a 4 : equipe dans le detail (Mes parties) et classement mondial a part
                 for tab in [scores::MINE, scores::WORLD] {
                     screens.push((format!("classement_coop_{tab}"), State::Scores { tab, sel: scores::head(tab), stage: 0, players: 4 }));
@@ -506,7 +533,7 @@ impl Game {
                 // page suivante : tous les personnages d'un coup (bien plus qu'une page)
                 let all: Vec<menus::Unlock> = chars::roster(&c).into_iter().map(menus::Unlock::Char).collect();
                 screens.push(("deblocages_pages".into(), State::Unlocks { items: all, t: 20.0, next: menus::AfterUnlock::Victory }));
-                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_mise_a_jour", fairy_tip::Talk::News)] {
+                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_mise_a_jour", fairy_tip::Talk::News), ("fee_code", fairy_tip::Talk::Words)] {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }
@@ -646,12 +673,15 @@ impl Game {
                         }
                     }
                     // Personnalisation : « vide » rien d'achete, « sur » l'achat demande confirmation, sinon tout est a lui
-                    let kept = name.starts_with("perso_").then(|| self.profile.clone());
+                    let kept = (name.starts_with("perso_") || name.starts_with("hasard_musiques")).then(|| self.profile.clone());
+                    if name.starts_with("hasard_musiques") {
+                        self.random_music();
+                    }
                     if name.starts_with("perso_") {
                         let mut at = name.split('_').filter_map(|k| k.parse::<usize>().ok());
                         let (tab, k) = (at.next().unwrap_or(0), at.next().unwrap_or(0));
                         self.profile.rupees = 250_000;
-                        self.custom_try = name.starts_with("perso_sur").then_some(k);
+                        self.custom_ask = (name.starts_with("perso_sur") && k < crate::custom::count(&self.content, &self.meta, tab)).then_some(1);
                         if !name.starts_with("perso_vide") && !name.starts_with("perso_sur") {
                             self.show_custom();
                         }
@@ -665,6 +695,20 @@ impl Game {
                     }
                     let players = if name.starts_with("classement_coop") { 4 } else { 1 };
                     self.online.force(&first, players, NetStatus::Done(if players > 1 { coop_board.clone() } else { board.clone() }));
+                    self.build_view = name.strip_prefix("fenetre_").and_then(|k| {
+                        let e = board.scores.get(k.parse().unwrap_or(1usize) - 1)?;
+                        let mut v = self.with_scores_view(ctx, scores::WORLD, 0, 1, |v| Some(scores::entry_view(v, e, None)))?;
+                        if k == "rush" {
+                            v.marks = (0..12).map(|k| 104.0 + 180.7 * k as f32).collect();
+                            v.score = crate::rush::clock(126_746);
+                        }
+                        v.publish = true;
+                        // niveaux d'une vraie partie (un seul chiffre dans la case)
+                        if let Some(b) = &mut v.build {
+                            b.weapons.iter_mut().chain(&mut b.items).for_each(|x| x.1 = x.1.min(8));
+                        }
+                        Some((v, 1))
+                    });
                     let chance = (self.profile.seals.clone(), self.profile.chance_seed);
                     if name.starts_with("marchand") {
                         // page k de toutes les armes non evoluees (la derniere peut etre incomplete)
@@ -673,7 +717,7 @@ impl Game {
                         let n = crate::merchant::OFFERS;
                         self.merchant_offer = base.chunks(n).nth(k).unwrap_or(&base[..n]).to_vec();
                     }
-                    if name.starts_with("hasard") {
+                    if name.starts_with("hasard") && !name.starts_with("hasard_musiques") {
                         self.profile.seals.insert("luck".into());
                         let k: Option<u64> = name.rsplit('_').next().and_then(|k| k.parse().ok());
                         self.profile.chance_seed = k.unwrap_or(3);
@@ -721,7 +765,7 @@ impl Game {
                     if let Some(p) = kept {
                         self.profile = p;
                     }
-                    (self.fit, self.custom_try) = (None, None);
+                    (self.fit, self.custom_ask) = (None, None);
                     self.char_lock = false;
                     self.char_query = Default::default();
                     (self.profile.fav_chars, self.profile.char_presets) = (fav, presets);
@@ -737,6 +781,7 @@ impl Game {
             }
         }
         ctx.view = real_view;
+        self.build_view = None;
         self.gallery = None;
         self.card = None;
         self.beast = None;

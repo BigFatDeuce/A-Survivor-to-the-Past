@@ -3,6 +3,7 @@
 use crate::arsenal::{EnemyShot, FALL_TIME, SPLIT_TIME};
 use crate::defs::{Behavior, BossAction, Content, ShotDef};
 use crate::horde::{face_from, ST_ACT, ST_MOVE, ST_REST, ST_WINDUP};
+use crate::spores::{BOSS_SLOW, SLOW};
 use crate::world::{Event, World, DT};
 use glam::Vec2;
 
@@ -66,6 +67,8 @@ struct ShotRequest {
     /// Action de boss (sinon le tir du comportement Shooter).
     boss_step: Option<u8>,
     power: f32,
+    /// Dans les spores : un tir sur deux part de travers.
+    blind: bool,
 }
 
 impl World {
@@ -76,11 +79,12 @@ impl World {
         let targets = self.targets();
         let slower = self.content.rules.shooter_cooldown;
         let t = self.time;
-        let mut contact: Vec<Option<f32>> = vec![None; targets.len()];
+        // plus gros coup recu par chaque joueur ; ceux des ennemis aveugles par les spores a part
+        let mut contact = [vec![None::<f32>; targets.len()], vec![None; targets.len()]];
         let mut shots: Vec<ShotRequest> = Vec::new();
         let mut summons: Vec<(u16, Vec2, u32, u8)> = Vec::new();
         let mut windups: Vec<(Vec2, u16)> = Vec::new();
-        let mut slams: Vec<(Vec2, f32, f32)> = Vec::new();
+        let mut slams: Vec<(Vec2, f32, f32, bool)> = Vec::new();
         let mut teleports: Vec<(Vec2, Vec2, u16)> = Vec::new();
         let mut digs: Vec<(Vec2, u16, bool)> = Vec::new();
         let tempo = self.mods.boss_tempo.max(0.1);
@@ -108,6 +112,7 @@ impl World {
                 let dirp = to / dist;
                 h.hurt[i] += DT;
                 let held = h.held(i);
+                let blind = h.spore[i].0 > 0.0;
                 let ph = (h.seed[i] & 1023) as f32 * 0.00614;
                 let mut want = if held {
                     Vec2::ZERO
@@ -204,7 +209,7 @@ impl World {
                                         h.state[i] = ST_MOVE;
                                         let slow = if def.boss { 1.0 } else { slower };
                                         h.timer[i] = cooldown * slow * (0.8 + (h.seed[i] % 41) as f32 / 100.0);
-                                        shots.push(ShotRequest { from: x, at: pp, kind, boss_step: None, power: h.power[i] });
+                                        shots.push(ShotRequest { from: x, at: pp, kind, boss_step: None, power: h.power[i], blind });
                                     }
                                     Vec2::ZERO
                                 }
@@ -277,7 +282,7 @@ impl World {
                                         }
                                         _ => {
                                             if h.timer[i] <= 0.0 {
-                                                shots.push(ShotRequest { from: x, at: pp, kind, boss_step: Some(step as u8), power: h.power[i] });
+                                                shots.push(ShotRequest { from: x, at: pp, kind, boss_step: Some(step as u8), power: h.power[i], blind });
                                                 next = true;
                                             }
                                             Vec2::ZERO
@@ -309,7 +314,7 @@ impl World {
                                             h.z[i] = 4.0 * u * (1.0 - u) * 40.0;
                                             if h.timer[i] <= 0.0 {
                                                 h.z[i] = 0.0;
-                                                slams.push((x, *radius, damage * h.power[i]));
+                                                slams.push((x, *radius, damage * h.power[i], blind));
                                                 next = true;
                                                 Vec2::ZERO
                                             } else {
@@ -338,7 +343,7 @@ impl World {
                                             if h.timer[i] <= 0.0 {
                                                 h.z[i] = 0.0;
                                                 digs.push((x, kind, false));
-                                                slams.push((x, h.radius[i] * 2.0, def.damage * h.power[i]));
+                                                slams.push((x, h.radius[i] * 2.0, def.damage * h.power[i], blind));
                                                 next = true;
                                             }
                                             dirp * *speed
@@ -361,6 +366,7 @@ impl World {
                                         _ => {
                                             let ball = x + flail_offset(*time - h.timer[i], *radius, *spin);
                                             let dmg = damage * h.power[i];
+                                            let contact = &mut contact[blind as usize];
                                             for (k, tg) in targets.iter().enumerate() {
                                                 if tg.can_hurt && (tg.pos - ball).length() < tg.radius + FLAIL_BALL && contact[k].is_none_or(|d| dmg > d) {
                                                     contact[k] = Some(dmg);
@@ -405,6 +411,9 @@ impl World {
                 want *= self.mods.enemy_speed;
                 if fast.contains(&h.uid[i]) {
                     want *= final_speed;
+                }
+                if blind {
+                    want *= if def.boss { BOSS_SLOW } else { SLOW };
                 }
                 // sonne par un coup : ralenti
                 let kl = h.knock[i].length();
@@ -455,6 +464,7 @@ impl World {
                 let low = (h.z[i] >= 0.0 && h.z[i] < 6.0) || matches!(def.behavior, Behavior::Flutter { .. });
                 if low && h.freeze[i] <= 0.0 {
                     let dmg = def.damage * h.power[i];
+                    let contact = &mut contact[blind as usize];
                     for (k, tg) in targets.iter().enumerate() {
                         let rr = tg.radius + h.radius[i] * 0.75;
                         if tg.can_hurt && dmg > 0.0 && (tg.pos - x).length().max(0.001) < rr && contact[k].is_none_or(|d| dmg > d) {
@@ -488,8 +498,9 @@ impl World {
         for (kind, at, count, step) in summons {
             self.boss_summon(kind, at, count, step);
         }
-        for (pos, radius, damage) in slams {
+        for (pos, radius, damage, blind) in slams {
             self.events.push(Event::BossSlam { pos, radius });
+            let contact = &mut contact[blind as usize];
             for (k, tg) in targets.iter().enumerate() {
                 if tg.can_hurt && (tg.pos - pos).length() < radius + tg.radius && !tg.dashing {
                     contact[k] = Some(contact[k].unwrap_or(0.0).max(damage));
@@ -501,6 +512,13 @@ impl World {
         }
         for (pos, kind, down) in digs {
             self.events.push(Event::Burrow { pos, kind, down });
+        }
+        // un coup sur passe d'abord ; sinon celui d'un aveugle, une fois sur deux
+        let [mut contact, blind] = contact;
+        for (k, d) in blind.into_iter().enumerate() {
+            if d.is_some() && contact[k].is_none() && !self.half_blind(targets[k].slot) {
+                contact[k] = d;
+            }
         }
         self.hurt_targets(&targets, &contact);
     }
@@ -541,8 +559,13 @@ impl World {
         }
     }
 
-    fn enemy_fire(&mut self, r: ShotRequest) {
+    fn enemy_fire(&mut self, mut r: ShotRequest) {
         let Some(shot) = self.shot_def(r.kind, r.boss_step) else { return };
+        // aveugle par les spores : une fois sur deux, il vise franchement a cote
+        if r.blind && self.rng.chance(0.5) {
+            let side = if self.rng.chance(0.5) { 1.0 } else { -1.0 };
+            r.at = r.from + Vec2::from_angle(self.rng.range(0.6, 1.2) * side).rotate(r.at - r.from);
+        }
         let sprite = self.shot_sprites.iter().position(|s| *s == shot.sprite).unwrap_or(0) as u16;
         let from = match shot.muzzle {
             Some((dx, dy, reach)) => r.from + Vec2::new(dx, dy) + (r.at - r.from).normalize_or(Vec2::Y) * reach,

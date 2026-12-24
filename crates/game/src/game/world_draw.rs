@@ -281,6 +281,8 @@ impl Game {
             }
         }
 
+        crate::spores::draw(list, &white, &w.spores, (lo, hi), rt, crate::settings::reduced(self.settings.perf));
+
         // ombres
         let shadow = atlas.frame(self.vis.shadow, 0.0);
         let sh = Params::default().color([1.0, 1.0, 1.0, 0.55]);
@@ -341,6 +343,7 @@ impl Game {
                 PickupKind::Hammer => (self.vis.specials[4], 0.0),
                 PickupKind::Arrows => (self.vis.specials[5], 0.0),
                 PickupKind::Shield => (self.vis.specials[6], 0.0),
+                PickupKind::Puff => (self.vis.specials[7], 0.0),
                 k => (self.vis.rupees[k as usize], wt + i as f32 * 0.37),
             };
             if pk.z[i] > 0.5 {
@@ -358,6 +361,7 @@ impl Game {
                     PickupKind::Hammer => [1.0, 0.7, 0.3],
                     PickupKind::Arrows => [1.0, 0.95, 0.6],
                     PickupKind::Shield => [1.0, 0.45, 0.35],
+                    PickupKind::Puff => [crate::spores::COLOR[0], crate::spores::COLOR[1], crate::spores::COLOR[2]],
                     _ => [0.5, 0.85, 1.0],
                 };
                 let ground = pos;
@@ -642,6 +646,8 @@ impl Game {
                 prm = prm.flash([0.55, 0.8, 1.0], 0.55);
             } else if h.burn[i] > 0.0 && (rt * 10.0 + phase * 7.0).fract() < 0.4 {
                 prm = prm.flash([1.0, 0.5, 0.15], 0.35);
+            } else if h.spore[i].0 > 0.0 {
+                prm = prm.flash([crate::spores::COLOR[0], crate::spores::COLOR[1], crate::spores::COLOR[2]], 0.35);
             }
             if hurt < 0.1 {
                 prm = prm.flash([1.0, 1.0, 1.0], 1.0 - hurt / 0.1 * 0.5);
@@ -753,13 +759,14 @@ impl Game {
                     list.rect(&white, (top + Vec2::new(-wd * 0.5, dy)).round(), Vec2::new(wd, 1.0), CHAMPION);
                 }
             }
-            if h.stun[i] > 0.0 {
-                // petites etoiles qui tournent au-dessus de la tete
+            if h.stun[i] > 0.0 || h.spore[i].0 > 0.0 {
+                // petites etoiles qui tournent au-dessus de la tete (spores : plus lentes, violette et verte)
+                let (speed, cols) = if h.stun[i] > 0.0 { (8.0, [[1.0, 1.0, 0.5, 1.0]; 2]) } else { (4.0, crate::spores::DIZZY) };
                 let top = pos - Vec2::new(0.0, f.h as f32 * es + 2.0);
-                for s in 0..2 {
-                    let a = rt * 8.0 + s as f32 * std::f32::consts::PI;
+                for (s, col) in cols.into_iter().enumerate() {
+                    let a = rt * speed + s as f32 * std::f32::consts::PI;
                     let q = top + Vec2::new(a.cos() * 5.0, a.sin() * 1.5);
-                    list.rect(&white, q.round(), Vec2::ONE, [1.0, 1.0, 0.5, 1.0]);
+                    list.rect(&white, q.round(), Vec2::ONE, col);
                 }
             }
         }

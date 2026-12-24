@@ -139,6 +139,29 @@ test("Boss Rush : temps, victoire et regles fixes", () => {
   assert.equal(check(run({ version: "1.5.0", mult: 1, kw: 1, time: 1300 }), e), "implausible");
 });
 
+// 1.5.1 : rubis apres le multiplicateur, temps fixe d'une partie gagnee, instants exacts
+test("1.5.1 : rubis, temps d'une victoire, instant de la mort du boss final", () => {
+  const e = { LATEST: "1.5.1", STAGES: "hyrule_field,boss_rush", FINAL_AT: "570", MAX_MULT: "4.05", DIFF_MULTS: "0.6,1,1.6,2.5", DIFF_HP: "0.7,1,1.4,2", SEAL_BONUSES: "0.5", SEAL_HP: "1", SEAL_IDS: "seal_might" };
+  const won = (o = {}) => run({ version: "1.5.1", kw: 1, mult: 1, bk: 2000, bt: 570, fast: 84, down: 582.35, rupees: 1234, falls: 2, seals: [], ...o });
+  // meme partie et meme total que le jeu (profile.rs, rupees_and_won_time)
+  assert.equal(expectedScore(won()), 40000 + 64400 + 12340);
+  assert.equal(check(won(), e), null);
+  assert.deepEqual([scoreParts(won()).time, scoreParts(won()).rupees, scoreParts(won()).down, scoreParts(won()).fight], [10000, 12340, 582.35, 12.35]);
+  // perdue : 10 points par seconde, les rubis comptent aussi
+  const lost = won({ won: false, time: 420.7, kills: 900, bosses: 1, level: 30, bk: undefined, bt: undefined, fast: undefined, down: undefined });
+  assert.equal(expectedScore(lost), 18000 + 4200 + 5000 + 12340);
+  assert.equal(check(lost, e), null);
+  // version precedente : formule d'avant ; nouvelle version sans ses rubis : refusee
+  assert.equal(scoreParts(won({ version: "1.5.0", rupees: undefined, down: undefined })).time, 5700);
+  assert.equal(check(won({ rupees: undefined }), e), "bad_request");
+  for (const o of [{ rupees: -1 }, { rupees: 2400 * 30 + 20001 }, { down: 560 }, { down: 601 }]) assert.equal(check(won(o), e), "implausible", JSON.stringify(o));
+  // Boss Rush : instant de la mort de chaque boss, espaces d'au moins 60 s, le dernier est le temps
+  const marks = [104.5, ...Array.from({ length: 11 }, (_, k) => 200 + k * 70)];
+  const rush = (o = {}) => run({ map: "boss_rush", version: "1.5.1", time: 900, bosses: 12, mult: 1, seals: [], kills: 6000, level: 60, marks, ...o });
+  assert.equal(check(rush(), e), null);
+  for (const o of [{ marks: undefined }, { marks: marks.slice(1) }, { time: 901 }, { marks: marks.map((t, k) => (k === 3 ? t - 20 : t)) }]) assert.equal(check(rush(o), e), "implausible", JSON.stringify(o));
+});
+
 // 0.9 : chaque ennemi vaut 10 x son poids de vie (difficulte, Sceau de la Force)
 const env9 = {
   LATEST: "0.9.0", STAGES: "hyrule_field,lost_woods", MAX_MULT: "4.05", DIFF_MULTS: "0.75,1,1.35,1.8",
@@ -1124,4 +1147,81 @@ test("1.5.1 : record du defi du jour annonce meme si les autres parties attenden
   assert.equal(await send("Cid", 350), false, "moins bon que la partie en attente");
   DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, verified) VALUES (?, 'z', 'Zed', 1, 200, 1, 0, 0, 1)`).run(day);
   assert.equal(await send("Cid", 360), true, "une partie verifiee : elle seule compte");
+});
+
+// 1.5.1 : code permanent d'une sauvegarde en ligne
+import { WORDS, newWords, readWords } from "./words.js";
+
+test("code permanent : 512 mots reconnus a leurs quatre premieres lettres", () => {
+  assert.equal(WORDS.length, 512);
+  assert.ok(WORDS.every((w) => /^[A-Z]{3,8}$/.test(w)));
+  assert.equal(new Set(WORDS.map((w) => w.slice(0, 4))).size, 512);
+  // un mot de trois lettres n'est le debut d'aucun autre
+  for (const w of WORDS.filter((w) => w.length === 3)) assert.equal(WORDS.filter((o) => o.startsWith(w)).length, 1, w);
+  for (let k = 0; k < 200; k++) {
+    const c = newWords();
+    assert.equal(new Set(c.split(" ")).size, 5);
+    assert.equal(readWords(c), c);
+    assert.equal(readWords(c.split(" ").map((w) => w.slice(0, 4).toLowerCase()).join("  - ")), c);
+  }
+  for (const bad of ["", null, 12, "ZELDA", "ZELDA LINK MOON OCEAN", "ZELDA LINK MOON OCEAN XXXX", "ZELDA LINK MOON OCEAN HERO KING", "A".repeat(101)]) assert.equal(readWords(bad), null);
+});
+
+test("code permanent : toujours le meme, redonne la sauvegarde, suit le pseudo, s'en va avec elle", async () => {
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.5.1", STAGES: "hyrule_field" };
+  let ip = 1;
+  const api = async (method, path, body, key) => {
+    const headers = { "CF-Connecting-IP": `10.0.0.${ip}`, ...(key ? { "X-Save-Key": key } : {}) };
+    const r = await worker.fetch(new Request(`http://x/api/save${path}`, { method, headers, body: body && JSON.stringify(body) }), env);
+    return { status: r.status, ...(await r.json()) };
+  };
+  const codes = () => env.DB.raw.prepare(`SELECT words, save, name FROM codes ORDER BY created, words`).all();
+  const a = await api("POST", "", { data: "ASTP1:un", name: "Epona", words: "" });
+  assert.equal(readWords(a.words), a.words);
+  assert.deepEqual(codes().map((c) => [c.words, c.save, c.name]), [[a.words, a.id, "Epona"]]);
+  // envoi suivant : meme code, pseudo a jour
+  const b = await api("PUT", `/${a.id}`, { data: "ASTP1:deux", base: 1, name: "Navi", words: a.words }, a.key);
+  assert.deepEqual([b.rev, b.words], [2, a.words]);
+  assert.equal(codes()[0].name, "Navi");
+  assert.equal((await api("GET", `/${a.id}`, null, a.key)).words, a.words);
+  // autre appareil : les quatre premieres lettres de chaque mot suffisent
+  const c = await api("POST", "/words", { words: a.words.split(" ").map((w) => w.slice(0, 4)).join(" ").toLowerCase() });
+  assert.deepEqual([c.id, c.key, c.rev, c.data, c.words], [a.id, a.key, 2, "ASTP1:deux", a.words]);
+  assert.equal((await api("POST", "/words", { words: "ZELDA LINK MOON OCEAN HERO" })).error, "bad_code");
+  assert.equal((await api("POST", "/words", { words: "ZELDA" })).status, 400);
+  assert.equal((await api("POST", `/${a.id}/words`, { name: "Navi" }, "0".repeat(32))).status, 404);
+  // le code de liaison le donne aussi
+  const link = await api("POST", `/${a.id}/link`, null, a.key);
+  assert.equal((await api("POST", `/link/${link.code}`)).words, a.words);
+  // sauvegarde faite par un jeu d'avant : pas de code, puis un code des que le nouveau jeu le demande
+  const old = await api("POST", "", { data: "ASTP1:vieux" });
+  assert.ok(old.id && old.words === undefined);
+  assert.equal((await api("PUT", `/${old.id}`, { data: "ASTP1:vieux2", base: 1 }, old.key)).words, undefined);
+  const w = await api("POST", `/${old.id}/words`, { name: "Saria", words: "" }, old.key);
+  assert.equal(readWords(w.words), w.words);
+  assert.equal((await api("POST", `/${old.id}/words`, { name: "Saria", words: "" }, old.key)).words, w.words);
+  // coupee : le code ne donne plus rien ; reactivee : le meme revient, sauf s'il sert a un autre
+  await api("DELETE", `/${a.id}`, null, a.key);
+  assert.equal((await api("POST", "/words", { words: a.words })).status, 404);
+  assert.equal((await api("POST", "", { data: "ASTP1:trois", name: "Navi", words: a.words })).words, a.words);
+  ip++;
+  const other = await api("POST", "", { data: "ASTP1:autre", name: "Voleur", words: a.words });
+  assert.ok(other.words !== a.words && readWords(other.words));
+  assert.equal(codes().length, 3);
+  // rangee compressee, rendue a l'identique ; une sauvegarde d'avant, en texte, se lit toujours
+  const text = `ASTP1:${btoa("(\n    version: 5,\n    stages: {},\n    rupees: 123,\n)\n".repeat(200))}`;
+  const big = await api("POST", "", { data: text, name: "Ruto", words: "" });
+  const kept = () => DB.raw.prepare(`SELECT data FROM saves WHERE id = ?`).get(big.id).data;
+  assert.ok(kept() instanceof Uint8Array && kept().length < text.length / 20);
+  assert.equal((await api("GET", `/${big.id}`, null, big.key)).data, text);
+  assert.equal((await api("POST", "/words", { words: big.words })).data, text);
+  const clash = await api("PUT", `/${big.id}`, { data: "ASTP1:abc", base: 9 }, big.key);
+  assert.deepEqual([clash.error, clash.data], ["conflict", text]);
+  DB.raw.prepare(`UPDATE saves SET data = ? WHERE id = ?`).run(text, big.id);
+  assert.equal((await api("GET", `/${big.id}`, null, big.key)).data, text);
+  // recherche en masse : meme limite que les envois de scores
+  let last;
+  for (let k = 0; k < 60; k++) last = await api("POST", "/words", { words: "ZELDA LINK MOON OCEAN HERO" });
+  assert.equal(last.status, 429);
 });

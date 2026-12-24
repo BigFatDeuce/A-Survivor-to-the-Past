@@ -9,7 +9,7 @@ use sim::{Event, World, DT};
 const EVERY: u32 = 6;
 /// Tranches de 5 s : ligne droite ou sur-place.
 const STRAIGHT: usize = 50;
-pub const KINDS: usize = 13;
+pub const KINDS: usize = sim::pickups::PickupKind::Puff as usize + 1;
 /// Bilan d'une partie. Les rythmes sont par minute de partie.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Trace {

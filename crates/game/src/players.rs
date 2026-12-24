@@ -13,7 +13,6 @@ use engine::Vec2;
 
 const SOFT: Color = rgb(210, 210, 236);
 const DIMMED: Color = rgb(120, 116, 140);
-const RED: Color = rgb(255, 120, 110);
 
 /// 1.3.3 : portraits de la planche de OMEGA, chacun en quatre tailles nettes (research/tools/gen_avatars.py) :
 /// `big` 56 x 66, `mid` 38 x 44, `card` 28 x 34, `small` 18 x 22 (paires : centrees au pixel pres), cadre compris. L'indice est enregistre dans le profil (les 30 premiers
@@ -205,7 +204,7 @@ fn hours(s: f64) -> String {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, slots: &[Option<SlotView>], active: usize, sel: usize, armed: bool, stages: usize, toast: &str, t: f32) {
+pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, slots: &[Option<SlotView>], active: usize, sel: usize, stages: usize, toast: &str, t: f32) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -271,7 +270,6 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, slots: &[Option<SlotVie
         toast.to_string()
     } else {
         match sel {
-            DELETE if armed => lang.get("ui.delete_warn").to_string(),
             DELETE => lang.get("ui.delete_desc").to_string(),
             BACK_ITEM => String::new(),
             k if k == active => lang.get("ui.player_active_hint").to_string(),
@@ -279,15 +277,15 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, slots: &[Option<SlotVie
             _ => lang.get("ui.player_create_hint").to_string(),
         }
     };
-    text(list, main, &hint, Vec2::new(view.x * 0.5, l.hint_y), 1.0, if armed && sel == DELETE { RED } else { SOFT }, Align::Center);
-    for (k, (r, key)) in [(l.delete, if armed { "ui.confirm_again" } else { "ui.delete_player" }), (l.back, "ui.back")].into_iter().enumerate() {
+    text(list, main, &hint, Vec2::new(view.x * 0.5, l.hint_y), 1.0, SOFT, Align::Center);
+    for (k, (r, key)) in [(l.delete, "ui.delete_player"), (l.back, "ui.back")].into_iter().enumerate() {
         let selected = sel == DELETE + k;
         list.rect(white, r.0, r.1, with_alpha(BACK, 0.9));
         frame_rect(list, white, r.0, r.1, if selected { GOLD } else { [1.0, 1.0, 1.0, 0.3] });
         if selected {
             crate::hub::focus_frame(list, ctx, r.0, r.1);
         }
-        let c = if k == 0 && armed { RED } else if selected { GOLD } else { SOFT };
+        let c = if selected { GOLD } else { SOFT };
         text(list, main, lang.get(key), Vec2::new(r.0.x + r.1.x * 0.5, crate::hud::mid_y(main, r.0.y, r.1.y, 1.0)), 1.0, c, Align::Center);
     }
 }
@@ -347,8 +345,8 @@ pub enum NameAction {
     Cancel,
 }
 
-/// Saisie : clavier brut (les lettres ne sont pas des commandes de menu ici), manette, souris.
-pub fn name_input(ctx: &Ctx, nav: &NavIn, text: &mut String, sel: &mut usize) -> NameAction {
+/// Saisie de `max` lettres au plus : clavier brut (les lettres ne sont pas des commandes de menu ici), manette, souris.
+pub fn name_input(ctx: &Ctx, nav: &NavIn, max: usize, text: &mut String, sel: &mut usize) -> NameAction {
     let i = &ctx.input;
     let l = name_layout(ctx.view);
     let n = DONE + 1;
@@ -356,7 +354,7 @@ pub fn name_input(ctx: &Ctx, nav: &NavIn, text: &mut String, sel: &mut usize) ->
     let mut act = NameAction::None;
     // clavier
     for &c in &i.typed {
-        if allowed(c) && text.chars().count() < MAX_LEN {
+        if allowed(c) && text.chars().count() < max {
             text.push(c);
             act = NameAction::Typed;
         }
@@ -448,7 +446,7 @@ pub fn name_input(ctx: &Ctx, nav: &NavIn, text: &mut String, sel: &mut usize) ->
             DONE => return NameAction::Done,
             _ => {
                 if let Some(c) = grid_char(k) {
-                    if text.chars().count() < MAX_LEN {
+                    if text.chars().count() < max {
                         text.push(c);
                     }
                 }
@@ -471,18 +469,25 @@ pub fn draw_name(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (title, hint): (&s
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.82]);
     let l = name_layout(view);
     text(list, main, title, Vec2::new(view.x * 0.5, l.title_y), 2.0, WHITE, Align::Center);
-    let (fp, fs) = l.field;
+    // 1.5.1 : code d'une sauvegarde : cinq mots y tiennent
+    let words = max == crate::words::TYPED;
+    let (mut fp, mut fs) = l.field;
+    if words {
+        fs.x = crate::words::FIELD_W;
+        fp.x = ((view.x - fs.x) * 0.5).round() + 12.0;
+    }
     list.rect(white, fp, fs, with_alpha(BACK, 0.95));
     frame_rect(list, white, fp, fs, with_alpha(GOLD, 0.8));
     if let Some(a) = avatar {
         draw_avatar(list, atlas, a, Vec2::new(fp.x - 16.0, fp.y + fs.y * 0.5), 22.0, t, WHITE);
     }
     let fy = crate::hud::mid_y(main, fp.y, fs.y, 1.0);
-    let w = text(list, main, name, Vec2::new(fp.x + 8.0, fy), 1.0, WHITE, Align::Left);
-    if name.chars().count() < MAX_LEN && (rt * 2.0).fract() < 0.6 {
+    let at = Vec2::new(fp.x + 8.0, fy);
+    let w = if words { crate::words::draw_typed(list, main, name, at) } else { text(list, main, name, at, 1.0, WHITE, Align::Left) };
+    if name.chars().count() < max.max(MAX_LEN) && (rt * 2.0).fract() < 0.6 {
         list.rect(white, Vec2::new(fp.x + 9.0 + w, fy + 12.0), Vec2::new(6.0, 1.0), GOLD);
     }
-    let count = format!("{}/{max}", name.chars().count());
+    let count = if words { crate::words::count(name) } else { format!("{}/{max}", name.chars().count()) };
     text(list, main, &count, Vec2::new(fp.x + fs.x - 6.0, fy), 1.0, DIMMED, Align::Right);
     for (k, &(p, s)) in l.cells.iter().enumerate() {
         let selected = k == sel;

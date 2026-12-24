@@ -51,6 +51,7 @@ mod customize;
 mod events;
 mod hub_draw;
 mod hub_screens;
+mod jukebox;
 mod menus_update;
 mod npcs;
 mod overlay;
@@ -235,8 +236,13 @@ enum State {
     Records { tab: usize, sel: usize, armed: bool },
     /// Commandes (depuis les options) ; `wait` : action en attente d'une touche et temps restant.
     Controls { tab: usize, sel: usize, wait: Option<(usize, f32)>, from_title: bool },
-    /// Joueurs (5 emplacements) ; `armed` : suppression du joueur actif a confirmer.
-    Players { sel: usize, armed: bool },
+    /// Joueurs (5 emplacements).
+    Players { sel: usize },
+    /// 1.5.1 : suppression du joueur actif : trois questions de suite (`step` 0 a 2).
+    DeleteAsk { step: usize, sel: usize, t: f32 },
+    /// 1.5.1 : code permanent de la sauvegarde en ligne, en grand (`words.rs`). `gift` : donne par la fee, sur l'ecran titre ;
+    /// `shown` : faux tant que le joueur n'a pas demande a le voir (on le regarde peut-etre jouer).
+    Words { sel: usize, gift: bool, shown: bool },
     /// Saisie d'un nom (nouveau joueur, renommage, code de salle ou de liaison).
     NameEntry { purpose: NamePurpose, text: String, sel: usize },
     /// Choix du portrait ; `setup` : creation du profil au premier lancement (rien d'enregistre avant).
@@ -274,12 +280,12 @@ enum SearchIn {
     Shop { tab: usize, sel: usize },
 }
 
-/// Longueur imposee d'un code a saisir (salle de coop, liaison), None pour un nom.
-fn code_len(p: &NamePurpose) -> Option<usize> {
+/// Lettres qui se saisissent : un nom, le code d'une salle de coop, ou celui d'une sauvegarde en ligne (cinq mots ou six lettres).
+fn typed_len(p: &NamePurpose) -> usize {
     match p {
-        NamePurpose::Room => Some(crate::coop::CODE_LEN),
-        NamePurpose::Link => Some(6),
-        _ => None,
+        NamePurpose::Room => crate::coop::CODE_LEN,
+        NamePurpose::Link => crate::words::TYPED,
+        _ => players::MAX_LEN,
     }
 }
 
@@ -307,6 +313,8 @@ impl State {
                 | State::Prep { .. }
                 | State::Records { .. }
                 | State::Players { .. }
+                | State::DeleteAsk { .. }
+                | State::Words { .. }
                 | State::NameEntry { .. }
                 | State::Avatars { .. }
                 | State::Gallery { .. }
@@ -315,7 +323,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Words, .. }
         )
     }
 }
@@ -524,9 +532,17 @@ pub struct Game {
     shot_hit: Vec<f32>,
     /// Classement en ligne (requetes en arriere-plan).
     online: Online,
-    /// Sauvegarde en ligne : code de liaison affiche (et sa fin de validite), emplacement deja relu
-    /// depuis le serveur, sauvegarde visee par la derniere requete, prochain essai apres un echec.
-    cloud_code: Option<(String, f64)>,
+    /// Sauvegarde en ligne : code de liaison affiche (sa fin de validite, sa sauvegarde), emplacement deja relu
+    /// depuis le serveur, sauvegarde visee par la derniere requete, prochain essai apres un echec ; code permanent
+    /// demande : sa fenetre s'ouvre des qu'il arrive.
+    cloud_code: Option<(String, f64, String)>,
+    words_wanted: bool,
+    /// 1.5.1 : emplacement du profil dont la sauvegarde se cree ; code deja redemande depuis le lancement ; premier achat pas
+    /// encore envoye ; echecs de suite (attente de plus en plus longue).
+    cloud_slot: usize,
+    words_tried: bool,
+    cloud_dirty: Option<f64>,
+    cloud_fails: u32,
     cloud_checked: Option<usize>,
     cloud_id: String,
     cloud_retry: f64,
@@ -554,10 +570,13 @@ pub struct Game {
     publishing: Option<(String, ScoreRecord)>,
     /// Victoire a publier d'office (stage, partie, pseudo), envoyee des que le reseau est libre.
     auto_publish: Option<(String, ScoreRecord, String)>,
-    /// Juke-box : derniere musique ecoutee en extrait (ligne, debut en temps reel) ; un second appui
+    /// Juke-box : derniere musique ecoutee en extrait (musique, debut en temps reel) ; un second appui
     /// sur la meme ligne l'achete. `jukebox_playing` : l'extrait passe encore.
     jukebox_try: Option<(usize, f64)>,
     jukebox_playing: bool,
+    /// 1.5.1 : mode aleatoire du juke-box, et debut de la musique en cours (temps reel).
+    shuffle: jukebox::Shuffle,
+    music_since: f64,
     /// Collection : fiche ouverte (onglet armes / fusions / objets, element, instant d'ouverture).
     card: Option<(usize, usize, f64)>,
     /// Salle de la galerie (ouverte depuis la Collection).
@@ -604,9 +623,9 @@ pub struct Game {
     /// 1.5.1 : recherche en train d'etre choisie dans la fenetre (`State::CharFind`).
     char_draft: crate::charfind::Filter,
     /// 1.5.1 : Personnalisation : ce que le joueur donne a ses personnages (la grille des personnages sert a choisir), et
-    /// ligne dont l'achat attend un second appui.
+    /// fenetre d'achat ouverte (0 : non, 1 : acheter).
     fit: Option<crate::custom::Fit>,
-    custom_try: Option<usize>,
+    custom_ask: Option<usize>,
     shop_query: String,
     /// 1.3.3 : Boutique, Personnages et Garde-robe : seulement ce qui n'est pas encore achete.
     shop_unowned: bool,
@@ -671,9 +690,6 @@ const TITLE_UPDATE: usize = 11;
 const DAILY_DIFFICULTY: usize = 3;
 /// 1.1.2 : defi du jour ferme tant que ce stage (5e, Palais des Tenebres) n'est pas gagne.
 const DAILY_UNLOCK_STAGE: usize = 4;
-/// Extrait du juke-box : environ 5 s entendues (depart differe et fondu d'entree compris), puis fondu
-/// de sortie vers la musique du menu.
-const JUKEBOX_PREVIEW: f64 = 5.5;
 /// Fichier de repli de l'export du profil (presse-papiers indisponible).
 const CODE_FILE: &str = "profile_code.txt";
 
@@ -890,6 +906,7 @@ impl GameTrait for Game {
         crate::hud::set_text_time(ctx.real_time as f32);
         crate::hud::set_text_white(self.vis.white);
         hub::set_cols(self.hub_cols(ctx.view));
+        hub::set_wide(self.hub_wide());
         #[cfg(feature = "banc")]
         let alpha = self.bench_alpha(alpha);
         let f = self.draw_scene(ctx, alpha, list);

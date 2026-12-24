@@ -977,10 +977,11 @@ pub enum DropDef {
     Medallion,
     /// Etoile : invincibilite et degats au contact.
     Star,
-    /// Marteau, deux fleches, bouclier (voir `PickupKind`).
+    /// Marteau, deux fleches, bouclier, Puffshroom (voir `PickupKind`).
     Hammer,
     Arrows,
     Shield,
+    Puff,
 }
 
 impl DropDef {

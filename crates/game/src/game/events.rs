@@ -2,14 +2,12 @@
 use super::*;
 
 impl Game {
-    /// Musique de l'ecran titre : celle choisie au juke-box, sinon celle par defaut.
-    pub(super) fn menu_music(&self) -> String {
-        shop::title_music(&self.meta, &self.profile).map(str::to_string).unwrap_or_else(|| self.audio_cfg.menu_music.clone())
-    }
-
     pub(super) fn play_music(&mut self, ctx: &mut Ctx, id: &str, fade: f32) {
         if let Some(def) = self.audio_cfg.music_def(id) {
             let root = ctx.root.clone();
+            if ctx.audio.music_id() != Some(id) {
+                self.music_since = ctx.real_time;
+            }
             ctx.audio.play_music(id, &def, &root, fade);
         } else {
             log::warn!("musique inconnue : {id}");
@@ -218,16 +216,27 @@ impl Game {
                         self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 16, rgb(255, 200, 240), 90.0, true);
                     }
                     PickupKind::Medallion | PickupKind::Star | PickupKind::Hammer => {}
-                    PickupKind::Arrows | PickupKind::Shield => {
-                        let (snd, key, col) = if kind == PickupKind::Arrows {
-                            ("arrows_pickup", "ui.pickup_arrows", crate::powers::ARROWS)
-                        } else {
-                            ("shield_pickup", "ui.pickup_shield", crate::powers::SHIELD)
+                    PickupKind::Arrows | PickupKind::Shield | PickupKind::Puff => {
+                        let (snd, key, col) = match kind {
+                            PickupKind::Arrows => ("arrows_pickup", "ui.pickup_arrows", crate::powers::ARROWS),
+                            PickupKind::Shield => ("shield_pickup", "ui.pickup_shield", crate::powers::SHIELD),
+                            _ => ("puff_pickup", "ui.pickup_puff", crate::spores::COLOR),
                         };
                         self.sfx(ctx, snd);
                         let s = self.lang.get(key).to_string();
                         self.hud.banner(&s, col, 2.2);
                         let at = pos - Vec2::new(0.0, 8.0);
+                        if kind == PickupKind::Puff {
+                            // le chapeau eclate : une couronne de bouffees jusqu'au bord du nuage, sans flash
+                            self.sfx(ctx, "powder");
+                            self.juice.ring(pos, 6.0, sim::spores::CLOUD, 0.3, col);
+                            for k in 0..8 {
+                                let q = pos + Vec2::from_angle(k as f32 * TAU / 8.0) * sim::spores::CLOUD * 0.6;
+                                self.juice.anim_ex(self.vis.poof, q, 0.35, 0.0, 1.5, crate::spores::puff_color(k), false);
+                            }
+                            self.juice.debris(at, Vec2::ZERO, 16, crate::spores::DIZZY[1], 110.0, false);
+                            continue;
+                        }
                         self.juice.ring(at, 60.0, 6.0, 0.3, col);
                         self.juice.ring(at, 4.0, 80.0, 0.5, col);
                         self.juice.debris(at, Vec2::ZERO, 18, col, 140.0, true);
@@ -781,6 +790,11 @@ impl Game {
                     self.juice.ring(pos - Vec2::new(0.0, 9.0), 14.0, 34.0, 0.25, c);
                     self.juice.debris(pos - Vec2::new(0.0, 9.0), Vec2::ZERO, 8, c, 130.0, true);
                     self.juice.add_trauma(0.12, 0.3);
+                }
+                Event::Missed { pos, .. } => {
+                    let s = self.lang.get("ui.missed").to_string();
+                    // au-dessus des barres de temps des objets (`powers::draw`)
+                    self.juice.word(pos - Vec2::new(0.0, 50.0), s, crate::spores::DIZZY[0]);
                 }
                 Event::HammerBlow { pos } => {
                     self.sfx(ctx, "hammer");

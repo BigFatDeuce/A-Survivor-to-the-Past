@@ -2,6 +2,7 @@
 //! et une aura par personnage. Les definitions (`data/characters`) ne changent jamais : `worn` rend le personnage tel que le
 //! joueur l'a modifie, et la partie recoit `RunMods::own_stats` et `own_weapon` (`dress`).
 use crate::chars;
+use crate::figbuy::Goods;
 use crate::hub::{Row, DIMMED, GREEN, RED};
 use crate::hud::GOLD;
 use crate::lang::Lang;
@@ -215,31 +216,56 @@ pub fn count(content: &Content, meta: &Meta, tab: usize) -> usize {
     if tab == STATS { meta.custom.stats.len() } else { weapons(content).len() }
 }
 
-/// Lignes et textes d'un onglet (auras : `crate::aura`) ; `sure` : ligne dont l'achat attend un second appui.
-pub fn rows(content: &Content, meta: &Meta, (vis, atlas): (&Vis, &Atlas), p: &Profile, lang: &Lang, tab: usize, sure: Option<usize>) -> (Vec<Row>, Vec<String>) {
+/// Dessin et nom de l'element `k` d'un onglet.
+fn look(content: &Content, meta: &Meta, (vis, atlas): (&Vis, &Atlas), lang: &Lang, tab: usize, k: usize) -> (Option<engine::assets::AnimId>, String) {
+    if tab == STATS {
+        let set = &meta.custom.stats[k];
+        let kind = content.enemy_ids.iter().position(|e| *e == set.id);
+        let icon = match &set.icon {
+            Some((sprite, anim)) => atlas.find(sprite, anim),
+            None => kind.map(|e| vis.enemies[e].pick(sim::horde::FACE_DOWN, 0.0, false).0),
+        };
+        return (icon, lang.get(&format!("custom.{}", set.id)).to_string());
+    }
+    let w = weapons(content)[k];
+    (Some(vis.weapons[w].icon), lang.get(&format!("weapon.{}.name", content.weapon_ids[w])).to_string())
+}
+
+/// Fenetre d'achat : l'element, avec toutes ses statistiques (arme : celles de son premier niveau).
+pub fn goods(content: &Content, meta: &Meta, art: (&Vis, &Atlas), p: &Profile, lang: &Lang, tab: usize, k: usize) -> Goods {
+    let (icon, name) = look(content, meta, art, lang, tab, k);
+    if tab == STATS {
+        let stats = meta.custom.stats[k].stats.iter().map(|&(s, v)| {
+            let (n, x) = crate::menus::stat_parts(lang, s, v);
+            (n.to_string(), chars::good_or_bad(s, v, &x))
+        });
+        return Goods { title: lang.get("ui.custom.ask_stats").to_string(), name, icon, about: String::new(), stats: stats.collect() };
+    }
+    let card = crate::card::weapon(content, lang, p, weapons(content)[k]);
+    let stats = card.lines.into_iter().map(|l| match l {
+        crate::card::Line::Stat(n, x, _) | crate::card::Line::Text(n, x) => (n, x),
+    });
+    Goods { title: lang.get("ui.custom.ask_weapon").to_string(), name, icon, about: card.desc, stats: stats.collect() }
+}
+
+/// Lignes et textes d'un onglet (auras : `crate::aura`).
+pub fn rows(content: &Content, meta: &Meta, art: (&Vis, &Atlas), p: &Profile, lang: &Lang, tab: usize) -> (Vec<Row>, Vec<String>) {
     let n = count(content, meta, tab);
     let price = meta.custom.price;
     let mut out = (Vec::new(), Vec::new());
     for (k, it) in (0..n).filter_map(|k| Some((k, item(content, meta, p, tab, k)?))) {
         let who = given(content, lang, p, tab, it.id);
         let closed = it.boss.is_some();
-        let (icon, label, about) = if tab == STATS {
-            let set = &meta.custom.stats[k];
-            let kind = content.enemy_ids.iter().position(|e| e == it.id);
-            let icon = match &set.icon {
-                Some((sprite, anim)) => atlas.find(sprite, anim),
-                None => kind.map(|e| vis.enemies[e].pick(sim::horde::FACE_DOWN, 0.0, false).0),
-            };
-            let stats: Vec<String> = set.stats.iter().map(|&(s, v)| chars::stat_colored(lang, s, v)).collect();
-            (icon, lang.get(&format!("custom.{}", it.id)), stats.join("  "))
+        let (icon, label) = look(content, meta, art, lang, tab, k);
+        let about = if tab == STATS {
+            meta.custom.stats[k].stats.iter().map(|&(s, v)| chars::stat_colored(lang, s, v)).collect::<Vec<_>>().join("  ")
         } else {
-            let w = weapons(content)[k];
-            (Some(vis.weapons[w].icon), lang.get(&format!("weapon.{}.name", it.id)), lang.get(&format!("weapon.{}.desc", it.id)).to_string())
+            lang.get(&format!("weapon.{}.desc", it.id)).to_string()
         };
         out.0.push(Row {
             icon,
             icon_dim: closed,
-            label: label.to_string(),
+            label,
             value: if it.owned { lang.get("ui.owned").to_string() } else { crate::scores::fmt_score(price) },
             value_color: Some(if it.owned {
                 GREEN
@@ -257,7 +283,6 @@ pub fn rows(content: &Content, meta: &Meta, (vis, atlas): (&Vis, &Atlas), p: &Pr
         let next = match (it.boss, it.owned) {
             (Some(b), _) => lang.get("ui.weapon_locked_hint").replace("{a}", &crate::hud::hl(lang.get(&format!("enemy.{b}")))),
             (_, true) => who.unwrap_or_else(|| lang.get("ui.custom.choose").to_string()),
-            _ if sure == Some(k) => crate::hud::hl_new(&lang.get("ui.custom.sure").replace("{n}", &crate::scores::fmt_score(price))),
             _ => lang.get("ui.custom.buy").to_string(),
         };
         out.1.push(format!("{about}\n{next}"));

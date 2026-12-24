@@ -283,7 +283,7 @@ mod tests {
     #[test]
     fn visiting_the_cave_gives_one_gift() {
         let mut seen = std::collections::BTreeSet::new();
-        for seed in 0..24 {
+        for seed in 0..60 {
             let mut w = world(seed, true);
             for _ in 0..60 * 20 {
                 let Some(c) = w.cave else {
@@ -314,7 +314,10 @@ mod tests {
                 step(&mut w, (SLAB - c.hero).normalize_or_zero());
                 landed |= w.events.iter().any(|e| matches!(e, Event::CaveLanded { .. }));
                 if w.in_cave() {
-                    assert_eq!((w.player.pos, w.time, w.player.hp, w.player.kills), (at, time, hp, kills));
+                    assert_eq!((w.player.pos, w.time, w.player.kills), (at, time, kills));
+                    // un coeur recu est plein
+                    let heart = w.mods.stats.get(n).map_or(0.0, |g| if g.0 == sim::defs::Stat::MaxHp { g.1 } else { 0.0 });
+                    assert_eq!(w.player.hp, hp + heart);
                     assert_eq!(w.horde.pos, mobs, "la horde attend");
                 }
             }
@@ -338,7 +341,7 @@ mod tests {
                 assert!(w.cave.is_none() && w.chomp_pos().is_none());
             }
         }
-        assert_eq!(seen.len(), 4, "les quatre bonus sortent : {seen:?}");
+        assert_eq!(seen.len(), 9, "tous les bonus sortent : {seen:?}");
     }
 
     /// Joueur immobile dans la salle : la visite se termine toute seule.

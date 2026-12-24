@@ -147,6 +147,8 @@ pub enum Event {
     HyuDefeated { pos: Vec2 },
     /// Coup arrete par le bouclier ramasse.
     Blocked { pos: Vec2 },
+    /// 1.5.1 : coup d'un ennemi aveugle par les spores, passe a cote du joueur `slot`.
+    Missed { pos: Vec2, slot: u8 },
 }
 
 /// Coup d'epee en cours.
@@ -204,6 +206,9 @@ pub struct Player {
     /// Deux fleches et bouclier : secondes restantes.
     pub rapid: f32,
     pub guard: f32,
+    /// Puffshroom : secondes pendant lesquelles il seme encore sa trainee, et ou il a seme la derniere fois.
+    pub spores: f32,
+    pub(crate) sown: Vec2,
     /// Temps depuis le dernier coup recu.
     pub hurt_t: f32,
     pub auto_attack: bool,
@@ -267,6 +272,8 @@ impl Player {
             star: 0.0,
             rapid: 0.0,
             guard: 0.0,
+            spores: 0.0,
+            sown: Vec2::ZERO,
             hurt_t: 99.0,
             auto_attack: true,
             swing: None,
@@ -368,6 +375,8 @@ pub struct World {
     pub projectiles: Vec<Projectile>,
     pub zones: Vec<Zone>,
     pub shots: Vec<EnemyShot>,
+    /// Spores du Puffshroom posees au sol, de tous les joueurs (`spores`).
+    pub spores: Vec<crate::spores::Spore>,
     /// Sprites des projectiles ennemis (index de `EnemyShot::sprite`).
     pub shot_sprites: Vec<String>,
     /// Demi-taille visible de chaque sprite de tir (pixels, 0 = inconnue : rayon de enemies.ron),
@@ -499,6 +508,7 @@ impl World {
             projectiles: Vec::new(),
             zones: Vec::new(),
             shots: Vec::new(),
+            spores: Vec::new(),
             shot_sprites,
             shot_hit: Vec::new(),
             pending_levels: 0,
@@ -631,6 +641,7 @@ impl World {
         self.hyu_done = k % 4 != 2;
         self.broken.clear();
         self.shots.clear();
+        self.spores.clear();
         self.breakables = self.map.props.iter().any(|p| p.breakable);
         // rien ne reste coince dans un arbre du nouveau decor
         for i in (0..self.pickups.len()).filter(|&i| self.pickups.kind[i].is_chest()) {
@@ -864,6 +875,7 @@ impl World {
             self.leash();
             self.update_weapons(&input);
             self.star_touch();
+            self.sow_spores();
             self.update_projectiles();
             self.update_zones();
             if self.breakables {
@@ -874,6 +886,7 @@ impl World {
         if self.breakables {
             self.update_props(hits);
         }
+        self.update_spores();
         self.update_horde();
         self.update_statuses();
         self.update_shots();
@@ -1127,8 +1140,9 @@ impl World {
         }
         if let Some((at, t)) = self.portal_pending {
             let t = t - DT;
-            // rubis aspires 3 s avant la porte : tout est ramasse quand elle s'ouvre
-            if t <= Self::VACUUM_LEAD && t + DT > Self::VACUUM_LEAD {
+            // rubis aspires 3 s avant la porte : tout est ramasse quand elle s'ouvre ; 1.5.1 : puis sans arret, ceux des
+            // ennemis encore en vie aussi
+            if t <= Self::VACUUM_LEAD {
                 self.vacuum();
             }
             self.portal_pending = if t <= 0.0 { None } else { Some((at, t)) };
@@ -1137,10 +1151,12 @@ impl World {
             }
         }
         let Some(at) = self.portal else { return };
+        self.vacuum();
         self.portal_t += DT;
         let reached = self.heroes().iter().any(|h| h.2 && (h.1 - at).length() < 14.0);
         if reached && self.portal_t > 1.2 {
             self.won = true;
+            self.sweep_rupees();
             self.player.invuln = f32::MAX;
             for h in &mut self.others {
                 h.player.invuln = f32::MAX;
@@ -1152,10 +1168,10 @@ impl World {
     /// Deux fleches et bouclier : duree de l'effet.
     pub const POWER_TIME: f32 = 5.0;
     /// Etoile : duree, degats et intervalle entre deux touches du meme ennemi.
-    pub const STAR_TIME: f32 = 10.0;
-    /// Duree d'une etoile sur ce stage : le double dans la Pyramide de WTF ? (1.5.0).
+    pub const STAR_TIME: f32 = 5.0;
+    /// Duree d'une etoile sur ce stage : 20 s dans la Pyramide de WTF ?.
     pub fn star_time(&self) -> f32 {
-        if self.map.cast { 2.0 * Self::STAR_TIME } else { Self::STAR_TIME }
+        if self.map.cast { 20.0 } else { Self::STAR_TIME }
     }
     /// Etoile : vitesse de deplacement x1.25 (regles 1.3.2).
     pub const STAR_SPEED: f32 = 1.25;
@@ -1209,6 +1225,7 @@ impl World {
         p.invuln = (p.invuln - DT).max(0.0);
         p.star = (p.star - DT).max(0.0);
         p.guard = (p.guard - DT).max(0.0);
+        p.spores = (p.spores - DT).max(0.0);
         p.hurt_t += DT;
         p.dash_cd = (p.dash_cd - DT).max(0.0);
         if !p.alive {
@@ -1714,6 +1731,7 @@ impl World {
             DropDef::Hammer => (PickupKind::Hammer, 0),
             DropDef::Arrows => (PickupKind::Arrows, 0),
             DropDef::Shield => (PickupKind::Shield, 0),
+            DropDef::Puff => (PickupKind::Puff, 0),
         };
         let v = self.rng.dir() * 14.0;
         self.pickups.spawn(kind, value, pos, v, 95.0);
@@ -1889,6 +1907,20 @@ impl World {
         self.front(0);
     }
 
+    /// Porte franchie : les rubis encore au sol ou en vol rejoignent les bourses, sans experience (la partie est finie).
+    fn sweep_rupees(&mut self) {
+        let pk = &mut self.pickups;
+        let mut left = 0;
+        for i in (0..pk.len()).rev().filter(|&i| pk.kind[i].is_rupee()).collect::<Vec<_>>() {
+            left += pk.value[i];
+            pk.remove(i);
+        }
+        self.player.rupees += left;
+        for h in &mut self.others {
+            h.player.rupees += left;
+        }
+    }
+
     /// Attire tous les rubis vers le joueur (fin de boss).
     pub fn vacuum(&mut self) {
         for i in 0..self.pickups.len() {
@@ -1922,6 +1954,7 @@ impl World {
                 self.recompute_stats();
             }
             PickupKind::Shield => self.player.guard = Self::POWER_TIME,
+            PickupKind::Puff => self.open_spores(pos),
             PickupKind::Star => {
                 self.player.star = self.star_time();
                 let slot = self.player.slot;

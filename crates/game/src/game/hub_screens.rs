@@ -169,6 +169,11 @@ impl Game {
         }
     }
 
+    /// Premiere case sur toute la largeur : « Aleatoire », en tete du juke-box.
+    pub(super) fn hub_wide(&self) -> bool {
+        matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX, .. }) && self.shop_query.is_empty()
+    }
+
     /// Boutique, ou Preparatifs (`prep`) : memes onglets ; les Preparatifs ont en plus le grand bouton
     /// « Partir ! » en haut (`hub::GO_ROW`) et la page Stats (`stats` : ouverte, avec son curseur ; l'onglet et `sel` attendent
     /// dessous). None : la partie vient d'etre lancee.
@@ -197,6 +202,16 @@ impl Game {
                 return Some(make(tab, 0));
             }
         }
+        // juke-box au hasard : bouton « Suivante » au meme endroit
+        if tab == shop::TAB_JUKEBOX && self.profile.shuffle && nav.click {
+            let w = hub::filter_width(ctx.atlas.font("main"), &self.next_label(ctx));
+            let (p, s) = hub::filter_button(hub::layout(ctx.view, ntabs, n, sel, false, None).back, w);
+            if hub::inside(nav.mouse, p, s) {
+                self.next_music(ctx, super::jukebox::SKIP);
+                self.sfx(ctx, "confirm");
+                return Some(make(tab, sel));
+            }
+        }
         let search = if prep { None } else { hub::search_nav(nav, hub::search_button(hub::layout(ctx.view, ntabs, n, sel, false, None).back), &mut sel, n) };
         match search {
             Some(hub::Search::Open) => {
@@ -219,6 +234,7 @@ impl Game {
             // page Stats : meme bouton, Retour ou un onglet la referment, le curseur de l'onglet n'a pas bouge
             hub::Input::Stats => {
                 self.sfx(ctx, "confirm");
+                self.saw(ctx, "prep.stats");
                 return Some(State::Prep { tab, sel, stats: if stats.is_none() { Some(0) } else { None } });
             }
             hub::Input::Back | hub::Input::Tab(_) if stats.is_some() => {
@@ -290,12 +306,13 @@ impl Game {
                 return None;
             }
             // juke-box : une musique pas encore achetee s'ecoute d'abord en extrait ; un second appui l'achete
+            // (ligne 0 : « Aleatoire », puis les musiques)
             hub::Input::Pick(k)
                 if tab == shop::TAB_JUKEBOX
-                    && self.meta.jukebox.get(full(k)).is_some_and(|t| !shop::track_owned(t, &self.profile))
-                    && self.jukebox_try.map(|t| t.0) != Some(full(k)) =>
+                    && (full(k) > 0 && self.meta.jukebox.get(full(k) - 1).is_some_and(|t| !shop::track_owned(t, &self.profile)))
+                    && self.jukebox_try.map(|t| t.0 + 1) != Some(full(k)) =>
             {
-                self.preview_track(ctx, full(k));
+                self.preview_track(ctx, full(k) - 1);
             }
             hub::Input::Pick(k) if k < n => self.shop_act(ctx, tab, full(k), 0),
             _ => {}
@@ -323,32 +340,6 @@ impl Game {
         crate::custom::start_bonus(&self.content, &self.opts.character, &m)
     }
 
-    /// Extrait d'une musique du juke-box (la musique du menu reprend ensuite, voir `tick_preview`).
-    pub(super) fn preview_track(&mut self, ctx: &mut Ctx, k: usize) {
-        let id = self.meta.jukebox[k].id.clone();
-        if let Some(def) = self.audio_cfg.music_def(&id) {
-            let root = ctx.root.clone();
-            ctx.audio.preview_music(&id, &def, &root);
-        }
-        self.jukebox_try = Some((k, ctx.real_time));
-        self.jukebox_playing = true;
-        self.sfx(ctx, "cursor");
-    }
-
-    /// Fin de l'extrait (duree ecoulee ou juke-box quitte) : la musique du menu revient en fondu.
-    pub(super) fn tick_preview(&mut self, ctx: &mut Ctx) {
-        let Some((_, t0)) = self.jukebox_try else { return };
-        let here = matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX, .. });
-        if self.jukebox_playing && (!here || ctx.real_time - t0 >= JUKEBOX_PREVIEW) {
-            self.jukebox_playing = false;
-            let id = self.menu_music();
-            self.play_music(ctx, &id, if here { 1.2 } else { 0.5 });
-        }
-        if !here {
-            self.jukebox_try = None;
-        }
-    }
-
     pub(super) fn shop_act(&mut self, ctx: &mut Ctx, tab: usize, k: usize, dir: i32) {
         let (before, title) = (self.profile.rupees, self.profile.title);
         let outcome = shop::act(&self.meta, &self.content, &self.lang, &mut self.profile, tab, k, dir);
@@ -373,14 +364,8 @@ impl Game {
                         }
                     }
                 }
-                // juke-box : la musique choisie passe aussitot (et devient celle de l'ecran titre) ;
-                // achetee pendant son extrait, elle continue sans repartir du debut
-                shop::TAB_JUKEBOX => {
-                    self.jukebox_try = None;
-                    self.jukebox_playing = false;
-                    let id = self.menu_music();
-                    self.play_music(ctx, &id, 0.4);
-                }
+                // juke-box : la musique choisie passe aussitot (et devient celle de l'ecran titre)
+                shop::TAB_JUKEBOX => self.jukebox_done(ctx, k),
                 _ => {}
             }
         }
@@ -481,8 +466,7 @@ impl Game {
         // Recueil, Exploits ou Sauvegarde : seulement les onglets de cet ecran
         let (range, _) = records::book(tab);
         let ntabs = range.len();
-        let code = self.cloud_code.as_ref().filter(|c| ctx.real_time < c.1).map(|c| c.0.clone());
-        let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), code.as_deref());
+        let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), self.link_code(ctx));
         let n = rows.len();
         // galerie : son grand bouton en haut, sans « Tentez votre chance »
         hub::set_luck(false);
@@ -537,6 +521,19 @@ impl Game {
                     None => self.sfx(ctx, "error"),
                 }
             }
+            hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_WORDS => {
+                if let Some(s) = self.show_words() {
+                    self.hub_toast.1 = 0.0;
+                    self.sfx(ctx, "save_code");
+                    return s;
+                }
+                if self.words_wanted {
+                    self.sfx(ctx, "confirm");
+                    self.toast("ui.cloud.busy");
+                } else {
+                    self.sfx(ctx, "error");
+                }
+            }
             hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_EXPORT => {
                 armed = false;
                 let code = self.profile.export_code();
@@ -569,6 +566,7 @@ impl Game {
                             // le code importe remplace le joueur actif (meme emplacement, meme lien en ligne :
                             // envoye au retour aux menus)
                             p.cloud = self.profile.cloud.clone().map(|c| profiles::CloudLink { dirty: true, ..c });
+                            p.words = self.profile.words.clone();
                             if self.adopt_profile(ctx, p) {
                                 self.sfx(ctx, "relic");
                                 self.toast("ui.imported");
@@ -583,7 +581,7 @@ impl Game {
             }
             hub::Input::Pick(k) if tab == records::TAB_SAVE && k == records::SAVE_CLOUD => match self.profile.cloud.clone() {
                 None => {
-                    if self.cloud_send(CloudOp::Create, "", "", Some(self.profile.export_code())) {
+                    if self.cloud_create(false) {
                         self.sfx(ctx, "confirm");
                         self.toast("ui.cloud.busy");
                     } else {
@@ -717,13 +715,10 @@ impl Game {
         self.slots = profiles::all_slots(root);
     }
 
-    pub(super) fn update_players(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, mut armed: bool) -> State {
+    pub(super) fn update_players(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize) -> State {
         let root = ctx.root.clone();
         let active = self.profile.slot;
         let act = players::input(nav, ctx.view, active, &mut sel);
-        if !matches!(act, players::Action::None | players::Action::Delete) {
-            armed = false;
-        }
         match act {
             players::Action::Back => {
                 self.sfx(ctx, "confirm");
@@ -750,49 +745,148 @@ impl Game {
                 self.sfx(ctx, "confirm");
                 return State::NameEntry { purpose: NamePurpose::Create(k), text: String::new(), sel: 0 };
             }
-            players::Action::Delete if !armed => {
-                armed = true;
-                sel = players::DELETE;
-                self.sfx(ctx, "cursor");
-            }
             players::Action::Delete => {
-                // le joueur actif est efface ; on passe au premier autre joueur (ou a un nouveau LINK)
-                armed = false;
-                profiles::delete_slot(&root, active);
-                let next = (0..profiles::SLOTS).find(|&k| k != active && self.slots.get(k).is_some_and(|s| s.is_some()));
-                self.profile = match next.and_then(|k| Profile::load_slot(&root, k)) {
-                    Some(p) => p,
-                    None => {
-                        let p = Profile::fresh(active, profiles::DEFAULT_NAME, 0);
-                        p.save_synced(&root);
-                        p
-                    }
-                };
-                profiles::set_active(&root, self.profile.slot);
-                chars::apply_skins(&mut self.content, &self.profile, &self.meta);
-                self.slots = profiles::all_slots(&root);
-                sel = self.profile.slot;
-                self.sfx(ctx, "confirm");
-                self.toast("ui.player_deleted");
+                self.sfx(ctx, "low_hp");
+                return State::DeleteAsk { step: 0, sel: 0, t: 0.0 };
             }
             players::Action::None => {}
         }
-        State::Players { sel, armed }
+        State::Players { sel }
+    }
+
+    /// Suppression du joueur actif : question `step` (0 a 2). « Non » est choisi d'avance a chaque fois.
+    pub(super) fn delete_window(&self, ctx: &Ctx, step: usize) -> prestige::Window {
+        let l = &self.lang;
+        let name = self.profile.shown_name();
+        let cloud = self.profile.cloud.is_some();
+        let yes = l.get(&format!("delete.yes.{}", step + 1));
+        let title = if step < 2 { l.get("delete.title").replace("{s}", &name) } else { l.get("prestige.sure").to_string() };
+        let mut lines = vec![l.get(match step {
+            0 => "delete.1",
+            1 if cloud => "delete.2.cloud",
+            1 => "delete.2",
+            _ => "delete.3",
+        })
+        .to_string()];
+        let mut keep = String::new();
+        if step == 1 && cloud && !self.profile.words.is_empty() {
+            keep = l.get("delete.words").replace("{w}", &self.profile.words);
+        }
+        if step == 2 {
+            lines.push(l.get("delete.name").replace("{s}", &name));
+            lines.extend(self.prestige_stake().lines(l));
+            lines.push(l.get("delete.runs").to_string());
+            keep = l.get(if cloud { "delete.keep.cloud" } else { "delete.keep" }).to_string();
+        }
+        prestige::warning(ctx, &title, &lines, &keep, [l.get("delete.no"), yes])
+    }
+
+    /// Code de liaison encore valable de la sauvegarde du joueur actif.
+    pub(super) fn link_code(&self, ctx: &Ctx) -> Option<&str> {
+        let id = &self.profile.cloud.as_ref()?.id;
+        self.cloud_code.as_ref().filter(|c| ctx.real_time < c.1 && c.2 == *id).map(|c| c.0.as_str())
+    }
+
+    /// Fenetre du code permanent : Copier, Fermer ; donnee par la fee (`gift`) : Afficher d'abord, Plus tard.
+    pub(super) fn update_words(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, gift: bool, mut shown: bool) -> State {
+        let (pick, moved) = crate::words::layout(ctx, &self.lang).input(nav, &mut sel);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        match pick {
+            Some(0) if !nav.back && !shown => {
+                self.sfx(ctx, "save_code");
+                shown = true;
+            }
+            Some(0) if !nav.back => {
+                let ok = clipboard::set(&self.profile.words);
+                self.sfx(ctx, if ok { "save_code" } else { "error" });
+                self.toast(if ok { "ui.words.copied" } else { "ui.words.no_copy" });
+            }
+            Some(_) => {
+                self.sfx(ctx, "dialog_close");
+                self.hub_toast.1 = 0.0;
+                if gift {
+                    return State::Title { sel: 0 };
+                }
+                return State::Records { tab: records::TAB_SAVE, sel: records::SAVE_WORDS, armed: false };
+            }
+            None => {}
+        }
+        State::Words { sel, gift, shown }
+    }
+
+    pub(super) fn update_delete_ask(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, step: usize, mut sel: usize, t: f32) -> State {
+        let w = self.delete_window(ctx, step);
+        let t2 = t + dt;
+        // les reponses se font attendre : seul Retour passe
+        if t2 < w.ready() && !nav.back {
+            return State::DeleteAsk { step, sel, t: t2 };
+        }
+        let (pick, moved) = w.input(nav, &mut sel);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        match pick {
+            Some(1) if step < 2 => {
+                self.sfx(ctx, "low_hp");
+                State::DeleteAsk { step: step + 1, sel: 0, t: 0.0 }
+            }
+            Some(1) => {
+                self.delete_player(ctx);
+                State::Players { sel: self.profile.slot }
+            }
+            Some(_) => {
+                self.sfx(ctx, "dialog_close");
+                State::Players { sel: players::DELETE }
+            }
+            None => State::DeleteAsk { step, sel, t: t2 },
+        }
+    }
+
+    /// Le joueur actif est efface ; on passe au premier autre joueur (ou a un nouveau LINK).
+    fn delete_player(&mut self, ctx: &mut Ctx) {
+        let root = ctx.root.clone();
+        let active = self.profile.slot;
+        profiles::delete_slot(&root, active);
+        let next = (0..profiles::SLOTS).find(|&k| k != active && self.slots.get(k).is_some_and(|s| s.is_some()));
+        self.profile = match next.and_then(|k| Profile::load_slot(&root, k)) {
+            Some(p) => p,
+            None => {
+                let p = Profile::fresh(active, profiles::DEFAULT_NAME, 0);
+                p.save_synced(&root);
+                p
+            }
+        };
+        profiles::set_active(&root, self.profile.slot);
+        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+        self.slots = profiles::all_slots(&root);
+        self.sfx(ctx, "confirm");
+        self.toast("ui.player_deleted");
     }
 
     pub(super) fn update_name(&mut self, ctx: &mut Ctx, nav: &NavIn, purpose: NamePurpose, mut text: String, mut sel: usize) -> State {
-        let act = players::name_input(ctx, nav, &mut text, &mut sel);
-        if let Some(len) = code_len(&purpose) {
-            // code de salle (4 lettres) ou de liaison (6) : lettres sans ambiguite, en majuscules
-            text = text.to_uppercase().chars().filter(|c| crate::coop::CODE_CHARS.contains(*c)).take(len).collect();
+        let act = players::name_input(ctx, nav, typed_len(&purpose), &mut text, &mut sel);
+        match purpose {
+            // code de salle : lettres sans ambiguite, en majuscules
+            NamePurpose::Room => text = text.to_uppercase().chars().filter(|c| crate::coop::CODE_CHARS.contains(*c)).collect(),
+            NamePurpose::Link => {
+                // Ctrl+V : code copie depuis un autre appareil
+                let ctrl = ctx.input.key(KeyCode::ControlLeft) || ctx.input.key(KeyCode::ControlRight);
+                if cfg!(not(target_arch = "wasm32")) && ctrl && ctx.input.key_pressed(KeyCode::KeyV) {
+                    text = clipboard::get().map(|t| t.chars().take(200).collect()).unwrap_or(text);
+                }
+                text = crate::words::tidy(&text);
+            }
+            _ => {}
         }
         match act {
             players::NameAction::Moved | players::NameAction::Typed => self.sfx(ctx, "cursor"),
             players::NameAction::Cancel => {
                 self.sfx(ctx, "confirm");
                 return match purpose {
-                    NamePurpose::Create(k) => State::Players { sel: k, armed: false },
-                    NamePurpose::Rename => State::Players { sel: self.profile.slot, armed: false },
+                    NamePurpose::Create(k) => State::Players { sel: k },
+                    NamePurpose::Rename => State::Players { sel: self.profile.slot },
                     NamePurpose::Room => State::Coop { sel: 1 },
                     NamePurpose::Link => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false },
                     NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharFind { page, sel, cur: 0 },
@@ -813,8 +907,16 @@ impl Game {
                     let n = crate::charfind::layout(ctx.atlas.font("main"), &self.lang, ctx.view, crate::charfind::weapons(&self.content, &self.profile).len(), self.find_hides()).items.len();
                     return State::CharFind { page, sel, cur: n - 1 };
                 }
-                if name.is_empty() || code_len(&purpose).is_some_and(|n| name.chars().count() != n) {
+                let bad = match purpose {
+                    NamePurpose::Room => name.len() != crate::coop::CODE_LEN,
+                    NamePurpose::Link => !crate::words::valid(&name),
+                    _ => name.is_empty(),
+                };
+                if bad {
                     self.sfx(ctx, "error");
+                    if matches!(purpose, NamePurpose::Link) && !name.is_empty() {
+                        self.toast("ui.words.bad");
+                    }
                 } else if let NamePurpose::Search(from) = purpose {
                     if let Some(s) = self.search(ctx, from, &name) {
                         self.sfx(ctx, "confirm");
@@ -903,7 +1005,7 @@ impl Game {
             }
             players::AvatarAction::Back => {
                 self.sfx(ctx, "confirm");
-                return State::Players { sel: self.profile.slot, armed: false };
+                return State::Players { sel: self.profile.slot };
             }
             players::AvatarAction::Pick => {
                 self.profile.avatar = sel;
@@ -917,7 +1019,7 @@ impl Game {
                     return State::Title { sel: 0 };
                 }
                 self.sfx(ctx, "equip");
-                return State::Players { sel: self.profile.slot, armed: false };
+                return State::Players { sel: self.profile.slot };
             }
             players::AvatarAction::None => {}
         }
@@ -941,7 +1043,22 @@ impl Game {
 
     /// Lignes d'un onglet de la Boutique, filtrees par la recherche, et leur indice dans la liste complete.
     pub(super) fn shop_rows(&self, ctx: &Ctx, tab: usize, q: &str) -> (Vec<hub::Row>, Vec<String>, Vec<usize>) {
-        let (rows, details) = shop::rows(&self.meta, &self.content, &self.profile, &self.lang, &ctx.atlas, tab);
+        let (mut rows, mut details) = shop::rows(&self.meta, &self.content, &self.profile, &self.lang, &ctx.atlas, tab);
+        if tab == shop::TAB_JUKEBOX && self.profile.shuffle {
+            // celle qui passe, et la touche de la suivante
+            if let Some(r) = self.meta.jukebox.iter().position(|t| t.id == self.shuffle.now).and_then(|k| rows.get_mut(k + 1)) {
+                r.value = self.lang.get("ui.jukebox.now").to_string();
+                r.value_color = Some(crate::hud::GOLD);
+            }
+            let key = match ctx.input.last_device {
+                Device::Touch => None,
+                Device::Gamepad => Some("R2"),
+                _ => Some("M"),
+            };
+            if let Some(k) = key {
+                details[0] = format!("{} {}", details[0], self.lang.get("ui.jukebox.next_key").replace("{k}", k));
+            }
+        }
         let hide_owned = self.shop_unowned && shop::has_unowned_filter(tab);
         let map: Vec<usize> = (0..rows.len())
             .filter(|&k| q.is_empty() || crate::menus::hit(&format!("{} {}", rows[k].label, rows[k].key), q))
@@ -969,7 +1086,7 @@ impl Game {
                 self.sfx(ctx, "relic");
                 let s = self.lang.get("ui.player_created").replace("{s}", &name);
                 self.hub_toast = (s, 2.5);
-                State::Players { sel: k, armed: false }
+                State::Players { sel: k }
             }
             NamePurpose::Rename => {
                 let old = std::mem::replace(&mut self.profile.name, name.clone());
@@ -992,7 +1109,9 @@ impl Game {
                 State::Lobby { sel: 0 }
             }
             NamePurpose::Link => {
-                if self.cloud_send(CloudOp::Join, &name, "", None) {
+                let words = crate::words::read(&name);
+                let op = if words.is_some() { CloudOp::Recover } else { CloudOp::Join };
+                if self.cloud_send(op, words.as_ref().unwrap_or(&name), "", None) {
                     self.sfx(ctx, "confirm");
                     self.toast("ui.cloud.busy");
                 } else {
@@ -1018,6 +1137,8 @@ impl Game {
             perf: self.settings.perf,
             shots: self.settings.shots,
             updates: self.settings.updates,
+            // en pleine partie, la sauvegarde ne s'ouvre pas : rien ne brille
+            save: if self.run_open { self.lang.get("ui.tab.save").to_string() } else { self.news_label("ui.tab.save") },
         }
     }
 }

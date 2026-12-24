@@ -40,7 +40,7 @@ impl Game {
                 // replay : la diseuse ne change rien a la partie (banque seulement) : depart aussitot
                 if self.watch.is_some() {
                     pick = (t > WATCH_MENU || self.seeking()).then(|| {
-                        self.watch_act();
+                        self.watch_act(|a| matches!(a, Act::Fortune));
                         2
                     });
                 }
@@ -202,7 +202,7 @@ impl Game {
         if self.watch.is_some() {
             pick = None;
             if t > WATCH_MENU || self.seeking() {
-                pick = Some(match self.watch_act() {
+                pick = Some(match self.watch_act(|a| matches!(a, Act::Witch { .. })) {
                     Some(Act::Witch { p: Some(p) }) => self.witch_offer.iter().position(|x| *x == p).unwrap_or_else(|| {
                         self.witch_offer.insert(0, p);
                         self.forged("potion", true);
@@ -284,7 +284,7 @@ impl Game {
             pick = None;
             if t > WATCH_MENU || self.seeking() {
                 pick = Some(LEAVE);
-                if let Some(Act::Merchant { w: Some(id) }) = self.watch_act() {
+                if let Some(Act::Merchant { w: Some(id) }) = self.watch_act(|a| matches!(a, Act::Merchant { .. })) {
                     bought = self.content.weapon_index(&id);
                     self.forged("marchand", !bought.is_some_and(|w| self.merchant_offer.contains(&w)));
                 }

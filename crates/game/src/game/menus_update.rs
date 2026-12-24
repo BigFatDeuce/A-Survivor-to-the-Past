@@ -8,6 +8,7 @@ impl Game {
         // minuteries passent d'un coup) ; seul l'affichage attendait, la partie rejouee est la meme
         let dt = if self.seeking() { SEEK_DT } else { dt };
         hub::set_cols(self.hub_cols(ctx.view));
+        hub::set_wide(self.hub_wide());
         let view = ctx.view;
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);
@@ -19,6 +20,7 @@ impl Game {
         self.poll_daily(ctx);
         self.sync_name(ctx, dt);
         self.tick_preview(ctx);
+        self.tick_shuffle(ctx, nav.next_track);
         // replay : la partie regardee est finie (mort, victoire) : derniere image figee, avec le lecteur
         // (fin du replay ; Quitter ramene aux Classements)
         if let Some(w) = self.watch.as_mut().filter(|_| matches!(self.state, State::Dead { .. } | State::Victory { .. } | State::Unlocks { .. })) {
@@ -153,14 +155,30 @@ impl Game {
                 Some(s) => s,
                 None => return,
             },
-            State::Shop { tab, sel } => self.update_shop(ctx, nav, tab, sel, None, false).unwrap_or(State::Title { sel: TITLE_SHOP }),
+            State::Shop { tab, sel } => {
+                let next = self.update_shop(ctx, nav, tab, sel, None, false).unwrap_or(State::Title { sel: TITLE_SHOP });
+                // juke-box quitte : son mode aleatoire a ete vu
+                if tab == shop::TAB_JUKEBOX && !matches!(next, State::Shop { tab: shop::TAB_JUKEBOX, .. }) {
+                    self.saw(ctx, "jukebox.random");
+                }
+                next
+            }
             State::Prep { tab, sel, stats } => match self.update_shop(ctx, nav, tab, sel, stats, true) {
                 Some(s) => s,
                 // partie lancee : l'etat est deja celui de la partie
                 None => return,
             },
-            State::Records { tab, sel, armed } => self.update_records(ctx, nav, tab, sel, armed),
-            State::Players { sel, armed } => self.update_players(ctx, nav, sel, armed),
+            State::Records { tab, sel, armed } => {
+                let next = self.update_records(ctx, nav, tab, sel, armed);
+                // onglet Sauvegarde quitte : le code permanent a ete vu
+                if tab == records::TAB_SAVE && !matches!(next, State::Records { tab: records::TAB_SAVE, .. }) {
+                    self.saw(ctx, "save.words");
+                }
+                next
+            }
+            State::Words { sel, gift, shown } => self.update_words(ctx, nav, sel, gift, shown),
+            State::Players { sel } => self.update_players(ctx, nav, sel),
+            State::DeleteAsk { step, sel, t } => self.update_delete_ask(ctx, nav, dt, step, sel, t),
             State::NameEntry { purpose, text, sel } => self.update_name(ctx, nav, purpose, text, sel),
             State::CharFind { page, sel, cur } => self.update_char_find(ctx, nav, page, sel, cur),
             State::Avatars { sel, setup } => self.update_avatars(ctx, nav, sel, setup),
@@ -342,6 +360,8 @@ impl Game {
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain => State::Title { sel: title::TRIFORCE },
                         fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer => State::Title { sel: 0 },
+                        // lu ou passe : le code l'attend, cache
+                        fairy_tip::Talk::Words => State::Words { sel: 0, gift: true, shown: false },
                         // lu ou passe : Magikarp est a lui (jeu quitte avant : la fee reviendra)
                         fairy_tip::Talk::News => {
                             self.profile.take_carp();
@@ -391,6 +411,13 @@ impl Game {
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.carp_due() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
             self.sfx(ctx, "fairy");
             self.state = State::Fairy { talk: fairy_tip::Talk::News, page: 0, t: 0.0, ask: None };
+        }
+        // 1.5.1 : la sauvegarde en ligne du profil existe : la fee donne son code permanent (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.title_intro(ctx) && self.words_due() && !self.opts.uicheck && !self.opts.demo && (!self.opts.scripted || cloud::testing()) {
+            self.sfx(ctx, "fairy");
+            self.profile.words_told = true;
+            self.profile.save(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Words, page: 0, t: 0.0, ask: None };
         }
         // 5e stage gagne : la fee annonce le defi du jour (une fois par profil)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.daily_told && self.daily_open() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {

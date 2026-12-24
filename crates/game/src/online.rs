@@ -55,6 +55,9 @@ pub struct Entry {
     pub falls: Option<u32>,
     #[serde(default)]
     pub parts: Option<crate::profile::ScoreParts>,
+    /// 1.5.1, Boss Rush : instant de la mort de chaque boss.
+    #[serde(default)]
+    pub marks: Vec<f32>,
 }
 
 /// Replay demande au serveur (son texte, `replay::Replay::from_text`).
@@ -118,6 +121,13 @@ pub struct Submission {
     /// 1.2.3 : chutes de la partie (bonus sans chute, `profile::CLEAN_BONUS`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub falls: Option<u32>,
+    /// 1.5.1 : rubis a la fin de la partie, instant de la mort du boss final ; Boss Rush : de chaque boss.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rupees: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub down: Option<f32>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<f32>,
     /// 0.6.3 : titre offert a la Grande Fee (0 : aucun).
     pub title: u32,
     /// 0.9, coop : joueurs de la partie et leurs pseudos (dans l'ordre de la partie) ; `character` liste
@@ -201,6 +211,8 @@ pub struct Record {
     pub falls: Option<u32>,
     #[serde(default)]
     pub parts: Option<crate::profile::ScoreParts>,
+    #[serde(default)]
+    pub marks: Vec<f32>,
 }
 
 impl Record {
@@ -222,6 +234,7 @@ impl Record {
             version: self.version.clone(),
             falls: self.falls,
             parts: self.parts,
+            marks: self.marks.clone(),
         }
     }
 }
@@ -369,13 +382,17 @@ pub struct Claim {
 /// Sauvegarde en ligne (worker/save.js) : operation demandee.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CloudOp {
-    Create,
+    /// `auto` : d'elle-meme, pour un profil qui n'en a pas encore (rien ne s'affiche).
+    Create { auto: bool },
     Fetch,
     /// `base` : version du serveur sur laquelle repose ce profil (refus « conflict » si elle a change).
     Push { base: u64 },
     Delete,
     Code,
     Join,
+    /// 1.5.1 : code permanent de cette sauvegarde ; sauvegarde d'un code permanent saisi.
+    Words,
+    Recover,
 }
 
 /// Reponse du serveur de sauvegarde (champs presents selon l'operation).
@@ -395,6 +412,9 @@ pub struct CloudReply {
     pub data: String,
     #[serde(default)]
     pub code: String,
+    /// Code permanent (vide : le serveur n'en a pas pour cette sauvegarde).
+    #[serde(default)]
+    pub words: String,
 }
 
 #[derive(Clone, Debug)]
@@ -675,8 +695,9 @@ impl Online {
     }
 
     /// Sauvegarde en ligne : une operation a la fois (None si une autre est en cours).
-    /// `id`/`key` : la sauvegarde liee (Join : le code saisi) ; `data` : le code d'export du profil.
-    pub fn cloud(&self, op: CloudOp, id: &str, key: &str, data: Option<String>) -> Option<()> {
+    /// `id`/`key` : la sauvegarde liee (Join, Recover : le code saisi) ; `data` : le code d'export du profil ; `who` : pseudo et
+    /// code permanent deja connu, ranges par le serveur.
+    pub fn cloud(&self, op: CloudOp, id: &str, key: &str, data: Option<String>, who: (&str, &str)) -> Option<()> {
         let mut g = self.cloud.lock().ok()?;
         // reponse precedente pas encore lue (en partie) : elle n'est pas ecrasee
         if !matches!(g.1, Status::Idle) {
@@ -685,17 +706,24 @@ impl Online {
         *g = (op, Status::Busy);
         drop(g);
         let (method, path) = match op {
-            CloudOp::Create => ("POST", String::new()),
+            CloudOp::Create { .. } => ("POST", String::new()),
             CloudOp::Fetch => ("GET", format!("/{}", enc(id))),
             CloudOp::Push { .. } => ("PUT", format!("/{}", enc(id))),
             CloudOp::Delete => ("DELETE", format!("/{}", enc(id))),
             CloudOp::Code => ("POST", format!("/{}/link", enc(id))),
             CloudOp::Join => ("POST", format!("/link/{}", enc(id))),
+            CloudOp::Words => ("POST", format!("/{}/words", enc(id))),
+            CloudOp::Recover => ("POST", "/words".to_string()),
         };
-        let body = data.map(|d| match op {
-            CloudOp::Push { base } => serde_json::json!({ "data": d, "base": base }).to_string(),
-            _ => serde_json::json!({ "data": d }).to_string(),
-        });
+        let (name, words) = who;
+        let body = match op {
+            CloudOp::Create { .. } => Some(serde_json::json!({ "data": data, "name": name, "words": words })),
+            CloudOp::Push { base } => Some(serde_json::json!({ "data": data, "base": base, "name": name, "words": words })),
+            CloudOp::Words => Some(serde_json::json!({ "name": name, "words": words })),
+            CloudOp::Recover => Some(serde_json::json!({ "words": id })),
+            _ => None,
+        }
+        .map(|b| b.to_string());
         let slot = self.cloud.clone();
         request_json::<CloudReply>(method, format!("{}/api/save{path}", base()), key.to_string(), body, move |r| {
             if let Ok(mut g) = slot.lock() {
@@ -983,7 +1011,7 @@ mod tests {
     fn cloud_link_roundtrip() {
         let o = Online::default();
         let run = |op: CloudOp, id: &str, key: &str, data: Option<String>| -> Result<CloudReply, String> {
-            o.cloud(op, id, key, data).expect("libre");
+            o.cloud(op, id, key, data, ("Essai", "")).expect("libre");
             for _ in 0..100 {
                 if let Some((got, r)) = o.take_cloud() {
                     assert_eq!(got, op);
@@ -995,7 +1023,7 @@ mod tests {
         };
         let mut p = crate::profile::Profile::fresh(0, "Essai", 0);
         p.rupees = 123;
-        let made = run(CloudOp::Create, "", "", Some(p.export_code())).unwrap();
+        let made = run(CloudOp::Create { auto: true }, "", "", Some(p.export_code())).unwrap();
         assert_eq!(made.rev, 1);
         let code = run(CloudOp::Code, &made.id, &made.key, None).unwrap().code;
         assert_eq!(code.len(), 6);
@@ -1004,6 +1032,12 @@ mod tests {
         assert_eq!(crate::profile::Profile::import_code(&joined.data).unwrap().rupees, 123);
         // un code ne sert qu'une fois
         assert!(run(CloudOp::Join, &code, "", None).is_err());
+        // 1.5.1 : code permanent, donne des la creation, toujours le meme, qui redonne la sauvegarde
+        assert_eq!(crate::words::read(&made.words).as_deref(), Some(made.words.as_str()));
+        assert_eq!(joined.words, made.words);
+        assert_eq!(run(CloudOp::Words, &made.id, &made.key, None).unwrap().words, made.words);
+        let back = run(CloudOp::Recover, &made.words, "", None).unwrap();
+        assert_eq!((back.id.as_str(), back.key.as_str(), back.data.as_str()), (made.id.as_str(), made.key.as_str(), joined.data.as_str()));
         p.rupees = 456;
         assert_eq!(run(CloudOp::Push { base: 1 }, &made.id, &made.key, Some(p.export_code())).unwrap().rev, 2);
         // envoi d'un appareil reste a la version 1 : refuse, avec la sauvegarde du serveur
@@ -1015,6 +1049,7 @@ mod tests {
         assert_eq!(run(CloudOp::Fetch, &made.id, &"0".repeat(32), None).unwrap_err(), "not_found");
         run(CloudOp::Delete, &made.id, &made.key, None).unwrap();
         assert_eq!(run(CloudOp::Fetch, &made.id, &made.key, None).unwrap_err(), "not_found");
+        assert_eq!(run(CloudOp::Recover, &made.words, "", None).unwrap_err(), "bad_code");
     }
 
     /// Essai contre un serveur local : ASTP_SERVER=http://127.0.0.1:8787 cargo test -p game online -- --ignored
@@ -1026,7 +1061,7 @@ mod tests {
             map: "lost_woods".into(),
             version: std::env::var("ASTP_VERSION").unwrap_or_else(|_| env!("CARGO_PKG_VERSION").into()),
             name: "Essai".into(),
-            score: crate::profile::score(1200, 420.25, 1, false, 1.0, Some(1.0), None, None, 1, Some(0)),
+            score: crate::profile::score(1200, 420.25, 1, false, 1.0, Some(1.0), None, None, 1, Some(0)) + 1000,
             time: 420.25,
             kills: 1200,
             level: 30,
@@ -1040,6 +1075,9 @@ mod tests {
             bt: None,
             fast: None,
             falls: None,
+            rupees: Some(100),
+            down: None,
+            marks: Vec::new(),
             title: 0,
             players: 1,
             team: Vec::new(),
@@ -1114,7 +1152,7 @@ mod tests {
             map: map.into(),
             version: env!("CARGO_PKG_VERSION").into(),
             name: name.into(),
-            score: crate::profile::score(kills, 300.5, 0, false, mult, Some(kw), None, None, if mult == 1.0 { 1 } else { 3 }, Some(0)),
+            score: crate::profile::score(kills, 300.5, 0, false, mult, Some(kw), None, None, if mult == 1.0 { 1 } else { 3 }, Some(0)) + 1000,
             time: 300.5,
             kills,
             level: 25,
@@ -1128,6 +1166,9 @@ mod tests {
             bt: None,
             fast: None,
             falls: None,
+            rupees: Some(100),
+            down: None,
+            marks: Vec::new(),
             title: 0,
             players: 1,
             team: Vec::new(),

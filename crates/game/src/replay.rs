@@ -81,9 +81,24 @@ pub enum Act {
     View { x: f32, y: f32 },
 }
 
-/// Un replay ne se lit qu'avec la version qui l'a enregistre, ou avec une version suivante aux memes regles, qui le dit
-/// ici. 1.5.0 : tout l'equilibrage a change, aucun replay d'avant ne se lit (leurs scores sont aux archives du site).
+/// Un replay n'est rejoue a l'identique que par la version qui l'a enregistre, ou par une version suivante aux memes
+/// regles, qui le dit ici.
 pub const SAME_SIM: &[&str] = &[];
+/// 1.5.1 : depuis cette version, un replay d'avant se regarde quand meme, a peu pres : le heros y est invincible et
+/// reprend ses choix dans l'ordre jusqu'a la fin de l'enregistrement. Armes et objets y sont notes par leur rang : une
+/// version qui en ajoute au milieu doit relever cette borne. Avant la 1.5.0 : illisibles (scores aux archives du site).
+pub const LOOSE_FROM: &str = "1.5.0";
+
+/// Partie de la version `v` rejouee a l'identique par la version `game`.
+pub fn exact(v: &str, game: &str) -> bool {
+    v == game || SAME_SIM.contains(&v)
+}
+
+/// Partie d'une version d'avant, encore regardable a peu pres (`LOOSE_FROM`).
+pub fn loose(v: &str, game: &str) -> bool {
+    use crate::update::is_newer;
+    !exact(v, game) && is_newer(game, v) && !is_newer(LOOSE_FROM, v)
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Replay {
@@ -196,9 +211,9 @@ impl Replay {
         Some(r)
     }
 
-    /// Lisible par ce jeu (meme format, meme version, ou une version a la simulation identique).
-    pub fn playable(&self, version: &str) -> bool {
-        self.format == FORMAT && (self.version == version || SAME_SIM.contains(&self.version.as_str()))
+    /// Lisible par ce jeu, a l'identique ou (`strict` faux) a peu pres.
+    pub fn playable(&self, version: &str, strict: bool) -> bool {
+        self.format == FORMAT && (exact(&self.version, version) || (!strict && loose(&self.version, version)))
     }
 }
 
@@ -206,6 +221,10 @@ impl Replay {
 #[derive(Clone, Debug)]
 pub struct Player {
     pub rep: Replay,
+    /// 1.5.1 : partie d'une version d'avant (`loose`) : pas d'ecart a signaler, choix repris dans l'ordre.
+    pub loose: bool,
+    /// Les choix deja repris (`loose` seulement).
+    used: Vec<bool>,
     act: usize,
     /// Coop : prochains choix et departs a jouer.
     cmd: usize,
@@ -226,7 +245,8 @@ pub struct Player {
 
 impl Player {
     pub fn new(rep: Replay) -> Player {
-        Player { rep, act: 0, cmd: 0, gone: 0, sum: 0, tick: 0, speed: SPEED_1, paused: false, desync: None, forged: false, ended: false, seek: None }
+        let loose = loose(&rep.version, crate::title::VERSION);
+        Player { loose, used: vec![false; rep.acts.len()], rep, act: 0, cmd: 0, gone: 0, sum: 0, tick: 0, speed: SPEED_1, paused: false, desync: None, forged: false, ended: false, seek: None }
     }
 
     /// Commande du pas suivant (None : fin de l'enregistrement).
@@ -276,6 +296,13 @@ impl Player {
         Some(a.clone())
     }
 
+    /// Partie d'une version d'avant : le prochain choix de ce menu, quel que soit son pas (le deroulement differe).
+    pub fn take_kind(&mut self, kind: fn(&Act) -> bool) -> Option<Act> {
+        let k = self.rep.acts.iter().zip(&self.used).position(|((_, a), used)| !used && kind(a))?;
+        self.used[k] = true;
+        Some(self.rep.acts[k].1.clone())
+    }
+
     /// Prochain choix, sans le consommer, s'il a eu lieu a ce pas.
     pub fn peek_act(&self, tick: u64) -> Option<&Act> {
         self.rep.acts.get(self.act).filter(|(at, _)| *at <= tick).map(|(_, a)| a)
@@ -288,7 +315,7 @@ impl Player {
                 return;
             }
             self.sum += 1;
-            if *at == tick && *h != format!("{sum:x}") && self.desync.is_none() {
+            if *at == tick && *h != format!("{sum:x}") && self.desync.is_none() && !self.loose {
                 log::warn!("replay : ecart au pas {tick}");
                 self.desync = Some(tick);
             }
@@ -336,10 +363,18 @@ mod tests {
         assert!(p.take_act(2).is_none() && p.take_act(3).is_some());
         p.check_sum(4, 0xdead_beef_0123_4567);
         assert!(p.desync.is_none());
-        assert!(!r.playable("y") && r.playable("x"));
-        // 1.5.0 : ceux d'avant ne se lisent plus
-        let old = Replay { format: FORMAT, version: "1.4.2".into(), ..Default::default() };
-        assert!(!old.playable(crate::title::VERSION));
+        assert!(!r.playable("y", false) && r.playable("x", true));
+        // ceux d'avant la 1.5.0 ne se lisent plus ; depuis, a peu pres (jamais pour verifier un score)
+        let of = |v: &str| Replay { format: FORMAT, version: v.into(), ..Default::default() };
+        assert!(!of("1.4.2").playable("1.5.1", false));
+        assert!(of("1.5.0").playable("1.5.1", false) && !of("1.5.0").playable("1.5.1", true) && of("1.5.0").playable("1.5.0", true));
+        assert!(!of("1.5.2").playable("1.5.1", false), "une partie plus recente que le jeu");
+        // version d'avant : les choix de chaque menu dans l'ordre, sans attendre leur pas
+        let card = |k| Act::Level { a: LevelAct::Card(Offer::UpgradeWeapon(k)) };
+        let mut p = Player::new(Replay { acts: vec![(900, card(1)), (950, Act::Fortune), (1000, card(2))], ..Default::default() });
+        let level: fn(&Act) -> bool = |a| matches!(a, Act::Level { .. });
+        assert_eq!([p.take_kind(level), p.take_kind(level), p.take_kind(level)], [Some(card(1)), Some(card(2)), None]);
+        assert_eq!(p.take_kind(|a| matches!(a, Act::Fortune)), Some(Act::Fortune));
         // une heure de commandes au clavier : quelques Ko
         let mut big = Replay::default();
         for k in 0..216_000u32 {

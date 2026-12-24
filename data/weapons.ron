@@ -124,8 +124,9 @@
     ),
     "ice_rod": (
         kind: Projectile, icon: "icon_ice_rod", sprite: "proj_ice", sfx: "ice_rod", boss: 0.5, pierced: 0.5,
-        // 1.5.1 : eclats lents, que la horde vient traverser ; ils vont aussi loin (duration), une touche par ennemi
-        base: (damage: 14.5, cooldown: 1.78, amount: 1, area: 6.0, speed: 20.0, duration: 10.0,
+        // 1.5.1 : eclats lents, que la horde vient traverser, une touche par ennemi ; meme portee que le lance-pierre
+        // (160 px), en 3 s : plus lents, ils s'entasseraient a l'ecran
+        base: (damage: 14.5, cooldown: 1.78, amount: 1, area: 6.0, speed: 50.0, duration: 3.0,
                pierce: 2, knockback: 20.0),
         arc: 12.0, range: 170.0, spin: 9.0,
         status: Some(Freeze(time: 1.2)),
@@ -140,7 +141,8 @@
         kind: Projectile, icon: "icon_blizzard_rod", sprite: "proj_ice", sfx: "ice_rod", burst: true, evolved: true, boss: 0.8,
         // 1.5.0 : chaque eclat explose en glace sur sa cible et gele ses voisins ; area = rayon de l'explosion. Le gel
         // vaut des degats : les deux baguettes de glace sont celles qui blessent le moins, surtout les boss
-        base: (damage: 30.0, cooldown: 2.52, amount: 3, area: 44.0, speed: 220.0, duration: 1.0,
+        // 1.5.1 : deux fois moins vite, aussi loin
+        base: (damage: 30.0, cooldown: 2.52, amount: 3, area: 44.0, speed: 110.0, duration: 2.0,
                pierce: 1, knockback: 0.0),
         arc: 5.0, range: 190.0, spin: 9.0,
         status: Some(Freeze(time: 1.8)),
@@ -190,18 +192,19 @@
     ),
     "byrna": (
         kind: Orbit, icon: "icon_byrna", sprite: "fx_byrna", sfx: "byrna",
-        base: (damage: 24.0, cooldown: 4.43, amount: 2, area: 26.0, speed: 4.0, duration: 2.0,
+        // 1.5.1 : 30 % de degats en moins, fusion comprise
+        base: (damage: 16.8, cooldown: 4.43, amount: 2, area: 26.0, speed: 4.0, duration: 2.0,
                knockback: 50.0, hit_interval: 0.5),
         levels: [
             [Amount(1), Duration(0.3)],
-            [Damage(3.5)],
-            [Amount(1), Area(0.15), Duration(0.4), Damage(4.5)],
+            [Damage(2.45)],
+            [Amount(1), Area(0.15), Duration(0.4), Damage(3.15)],
         ],
         evolution: Some((passive: "magic_cape", into: "fairy_ring")),
     ),
     "fairy_ring": (
         kind: Orbit, icon: "icon_fairy", sprite: "fairy", sfx: "fairy", evolved: true,
-        base: (damage: 39.0, cooldown: 3.61, amount: 5, area: 34.0, speed: 3.2, duration: 2.8,
+        base: (damage: 27.3, cooldown: 3.61, amount: 5, area: 34.0, speed: 3.2, duration: 2.8,
                knockback: 80.0, hit_interval: 0.4),
     ),
     // 0.4 : grappin, poudre magique, canne de Somaria, abeilles

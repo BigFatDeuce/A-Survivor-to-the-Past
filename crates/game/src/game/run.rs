@@ -245,6 +245,11 @@ impl Game {
         self.juice.clear();
         self.director.clear();
         ctx.audio.stop_music(0.3);
+        if self.profile.shuffle {
+            // une autre musique qu'avant la partie
+            let last = self.shuffle.now.clone();
+            self.draw_track(&last);
+        }
         let id = self.menu_music();
         self.play_music(ctx, &id, 0.8);
         ctx.audio.duck_music(1.0, 0.2);
@@ -292,12 +297,13 @@ impl Game {
                     let at = w.player.pos + Vec2::new(70.0, 20.0);
                     w.spawn_enemy(k, at);
                 }
-            } else if id == "arrows_drop" || id == "shield_drop" || id == "hammer_drop" || id == "star_drop" {
+            } else if matches!(id.as_str(), "arrows_drop" | "shield_drop" | "hammer_drop" | "star_drop" | "puff_drop") {
                 // essais : cet objet a ramasser juste a cote
                 let kind = match id.as_str() {
                     "arrows_drop" => PickupKind::Arrows,
                     "shield_drop" => PickupKind::Shield,
                     "star_drop" => PickupKind::Star,
+                    "puff_drop" => PickupKind::Puff,
                     _ => PickupKind::Hammer,
                 };
                 w.pickups.spawn(kind, 0, w.player.pos + Vec2::new(0.0, -20.0), Vec2::ZERO, 0.0);
@@ -322,13 +328,10 @@ impl Game {
             } else if id == "star" {
                 // essais : etoile active des le depart
                 w.player.star = w.star_time();
-            } else if id == "star_drop" {
-                // essais : une etoile a ramasser juste a cote (jingle et volume)
-                w.pickups.spawn(PickupKind::Star, 0, w.player.pos + Vec2::new(0.0, -20.0), Vec2::ZERO, 0.0);
             } else if id == "drops" {
                 // essais : les objets rares du decor au sol
-                for (k, kind) in [PickupKind::Magnet, PickupKind::Fairy, PickupKind::Medallion, PickupKind::Star, PickupKind::Hammer, PickupKind::Arrows, PickupKind::Shield].into_iter().enumerate() {
-                    let at = w.player.pos + Vec2::new(-90.0 + k as f32 * 30.0, -40.0);
+                for (k, kind) in [PickupKind::Magnet, PickupKind::Fairy, PickupKind::Medallion, PickupKind::Star, PickupKind::Hammer, PickupKind::Arrows, PickupKind::Shield, PickupKind::Puff].into_iter().enumerate() {
+                    let at = w.player.pos + Vec2::new(-105.0 + k as f32 * 30.0, -40.0);
                     w.pickups.spawn(kind, 0, at, Vec2::ZERO, 0.0);
                 }
             } else {

@@ -68,6 +68,9 @@ pub struct Settings {
     /// 1.5.1 : contour des tirs ennemis (`visuals::draw_shot`) : 0 blanc, 1 blanc et rouge, 2 blanc epais.
     #[serde(default)]
     pub shots: u8,
+    /// 1.5.1 : juke-box au hasard : musique du dernier lancement, le suivant en prend une autre.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub last_track: String,
 }
 
 /// Valeurs du mode performances dans l'ordre des Options : non, sans chiffres, effets reduits, puis 60 et 30 images/s.
@@ -99,6 +102,7 @@ impl Default for Settings {
             title_panel_closed: false,
             perf: 0,
             shots: 0,
+            last_track: String::new(),
         }
     }
 }

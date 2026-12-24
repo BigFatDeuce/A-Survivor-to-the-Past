@@ -78,6 +78,7 @@ mod settings;
 mod shop;
 #[cfg(test)]
 mod soak;
+mod spores;
 mod stages;
 mod statview;
 mod storage;
@@ -87,6 +88,7 @@ mod trinexx;
 mod trophies;
 mod uicheck;
 mod weather;
+mod words;
 mod worldboard;
 mod worldrec;
 // version web : rien a mettre a jour (le site sert la derniere version) ; Android : la nouvelle version est

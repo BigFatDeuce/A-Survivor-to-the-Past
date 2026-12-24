@@ -84,6 +84,8 @@ const GAP: f32 = 6.0;
 thread_local! {
     /// 1.3.3 : cases par ligne de la liste de l'ecran en cours (1 : une ligne par element).
     static COLS: std::cell::Cell<usize> = const { std::cell::Cell::new(1) };
+    /// 1.5.1 : la premiere case prend toute la largeur.
+    static WIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 thread_local! {
@@ -117,10 +119,42 @@ fn cols() -> usize {
     COLS.with(|x| x.get())
 }
 
+/// 1.5.1 : premiere case sur toute la largeur (juke-box : « Aleatoire ») ; comme `set_cols`.
+pub fn set_wide(on: bool) {
+    WIDE.with(|x| x.set(on));
+}
+
+/// Place de la case `k` dans la grille de `c` colonnes ; une premiere case large y compte pour toute sa ligne.
+fn slot(k: usize, c: usize) -> usize {
+    if k > 0 && WIDE.with(|x| x.get()) {
+        k + c - 1
+    } else {
+        k
+    }
+}
+
+/// Case a cette place (`slot` a l'envers).
+fn unslot(s: usize, c: usize) -> usize {
+    if WIDE.with(|x| x.get()) {
+        (s + 1).saturating_sub(c)
+    } else {
+        s
+    }
+}
+
+/// Lignes de la liste.
+fn lines(nrows: usize, c: usize) -> usize {
+    if nrows == 0 {
+        0
+    } else {
+        slot(nrows - 1, c) / c + 1
+    }
+}
+
 /// Ligne de la case `sel` (hors liste : `sel` tel quel, la liste ne bouge pas).
 fn line_of(sel: usize, nrows: usize, c: usize) -> usize {
     if sel < nrows {
-        sel / c
+        slot(sel, c) / c
     } else {
         sel
     }
@@ -130,9 +164,9 @@ fn line_of(sel: usize, nrows: usize, c: usize) -> usize {
 fn by_lines(nrows: usize, sel: &mut usize, f: impl FnOnce(usize, &mut usize) -> bool) -> bool {
     let c = cols();
     let mut l = line_of(*sel, nrows, c);
-    let moved = f(nrows.div_ceil(c), &mut l);
+    let moved = f(lines(nrows, c), &mut l);
     if moved && *sel < nrows {
-        *sel = (l * c + *sel % c).min(nrows - 1);
+        *sel = unslot(l * c + slot(*sel, c) % c, c).min(nrows - 1);
     }
     moved
 }
@@ -194,10 +228,15 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     // Boutique), le defilement compte en lignes
     let c = cols();
     let cw = ((w - GAP * (c as f32 - 1.0)) / c as f32).floor();
-    let first = crate::menus::first_row(crate::menus::List::Hub, nrows.div_ceil(c), fit, line_of(sel, nrows, c));
-    let rows = (first * c..nrows.min((first + fit) * c))
-        .enumerate()
-        .map(|(j, k)| (k, Vec2::new(x0 + (j % c) as f32 * (cw + GAP), list_top + (j / c) as f32 * ROW_H), Vec2::new(cw, ROW_H - 3.0)))
+    let first = crate::menus::first_row(crate::menus::List::Hub, lines(nrows, c), fit, line_of(sel, nrows, c));
+    let full = WIDE.with(|x| x.get());
+    let rows = (0..nrows)
+        .map(|k| (k, slot(k, c)))
+        .filter(|s| (first..first + fit).contains(&(s.1 / c)))
+        .map(|(k, s)| {
+            let rw = if full && k == 0 { (cw + GAP) * c as f32 - GAP } else { cw };
+            (k, Vec2::new(x0 + (s % c) as f32 * (cw + GAP), list_top + (s / c - first) as f32 * ROW_H), Vec2::new(rw, ROW_H - 3.0))
+        })
         .collect();
     let (rows, head) = match grid {
         Some(g) => grid_cells(g, x0, w, list_top, list_bottom),
@@ -291,7 +330,7 @@ pub fn input(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, se
         input_rows(nav, view, ntabs, tab, nrows, sel, go, None)
     };
     let c = cols();
-    keep_scroll(List::Hub, nrows.div_ceil(c), fit, line_of(*sel, nrows, c));
+    keep_scroll(List::Hub, lines(nrows, c), fit, line_of(*sel, nrows, c));
     r
 }
 
@@ -449,11 +488,14 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
     // les deux) ; gauche depuis la premiere colonne et droite depuis la derniere changent d'onglet
     let c = cols();
     if c > 1 && *sel < nrows && (nav.up || nav.down || nav.left || nav.right) {
-        let col = *sel % c;
-        if !(nav.up || nav.down) && ((nav.left && col == 0) || (nav.right && (col + 1 == c || *sel + 1 == nrows))) {
+        let (here, count) = (slot(*sel, c), slot(nrows - 1, c) + 1);
+        let col = here % c;
+        // une premiere case large : rien a sa droite
+        let last = col + 1 == c || *sel + 1 == nrows || (*sel == 0 && slot(1, c) > 1);
+        if !(nav.up || nav.down) && ((nav.left && col == 0) || (nav.right && last)) {
             return if nav.left { Input::Left(*sel) } else { Input::Right(*sel) };
         }
-        let mut s = *sel as i64;
+        let mut s = here as i64;
         if nav.up {
             if s < c as i64 {
                 *sel = if ntabs > 1 { TABS_ROW } else if go { GO_ROW } else { nrows };
@@ -462,22 +504,22 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
             s -= c as i64;
         }
         if nav.down {
-            let last_line = (nrows - 1) / c;
-            if (*sel / c) == last_line {
+            let last_line = (count - 1) / c;
+            if here / c == last_line {
                 *sel = nrows;
                 return Input::Moved;
             }
-            s = (s + c as i64).min(nrows as i64 - 1);
+            s = (s + c as i64).min(count as i64 - 1);
         }
         let line = s / c as i64;
         if nav.left && s % c as i64 > 0 {
             s -= 1;
         }
-        if nav.right && s % c as i64 + 1 < c as i64 && s + 1 < nrows as i64 {
+        if nav.right && s % c as i64 + 1 < c as i64 && s + 1 < count as i64 {
             s += 1;
         }
         debug_assert_eq!(s / c as i64, line);
-        *sel = s as usize;
+        *sel = unslot(s as usize, c);
         return Input::Moved;
     }
     // haut depuis la premiere ligne : les onglets (ou le grand bouton) ; bas depuis Retour : le haut
@@ -619,7 +661,8 @@ pub fn draw(
     }
     // 1.2.1 : barre de defilement a droite de la liste quand elle ne tient pas
     if let (None, Some((x, top, h)), Some(&(first, ..))) = (grid, list_bar(&l), l.rows.first()) {
-        scrollbar(list, white, x, top, h, first, l.rows.len(), rows.len());
+        let c = cols();
+        scrollbar(list, white, x, top, h, line_of(first, rows.len(), c), fit(view), lines(rows.len(), c));
     }
     for &(k, p, s) in l.rows.iter().filter(|_| grid.is_none()) {
         let r = &rows[k];
@@ -981,9 +1024,13 @@ pub fn filter_label(ctx: &Ctx, label: &str) -> String {
 
 /// Bouton du filtre : allume (fond vert, coche) quand il est actif.
 pub fn draw_filter(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec2), active: bool) {
+    draw_side(list, ctx, &filter_label(ctx, label), back, active);
+}
+
+/// Bouton a gauche de Retour (`filter_button`), son libelle complet.
+pub fn draw_side(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec2), active: bool) {
     let main = ctx.atlas.font("main");
-    let label = filter_label(ctx, label);
-    let (p, s) = filter_button(back, filter_width(main, &label));
+    let (p, s) = filter_button(back, filter_width(main, label));
     let white = &ctx.atlas.white;
     list.rect(white, p, s, with_alpha(BACK, if active { 0.95 } else { 0.75 }));
     if active {
@@ -993,7 +1040,7 @@ pub fn draw_filter(list: &mut DrawList, ctx: &Ctx, label: &str, back: (Vec2, Vec
     }
     list.probe_panel(p, s, "filtre");
     let cx = (p.x + CHECK_ROOM + (s.x - CHECK_ROOM) * 0.5).round();
-    text(list, main, &label, Vec2::new(cx, mid_y(main, p.y, s.y, 1.0)), 1.0, if active { GREEN } else { SOFT }, Align::Center);
+    text(list, main, label, Vec2::new(cx, mid_y(main, p.y, s.y, 1.0)), 1.0, if active { GREEN } else { SOFT }, Align::Center);
 }
 
 pub fn draw_search(list: &mut DrawList, ctx: &Ctx, label: &str, (p, s): (Vec2, Vec2), on: bool) {
@@ -1062,6 +1109,37 @@ mod tests {
             let mut sel = from;
             assert!(matches!(input_rows(&up, view, 5, 0, 3, &mut sel, go, None), Input::Back), "appui bref depuis {from}");
         }
+    }
+
+    /// Premiere case sur toute la largeur : les autres suivent sur deux colonnes, chaque case est atteinte et rien ne se chevauche.
+    #[test]
+    fn wide_first_cell() {
+        let view = Vec2::new(640.0, 360.0);
+        set_cols(2);
+        set_wide(true);
+        let l = layout(view, 5, 6, 0, false, None);
+        let (w0, w1) = (l.rows[0].2.x, l.rows[1].2.x);
+        assert!(w0 > 2.0 * w1 && l.rows[1].1.y == l.rows[2].1.y && l.rows[0].1.y < l.rows[1].1.y && l.rows[3].1.y > l.rows[2].1.y);
+        assert_eq!(l.rows[2].1.x + w1, l.rows[0].1.x + w0);
+        let mut sel = 0;
+        let mut go = |d: NavIn, want: usize| {
+            assert!(matches!(input_rows(&d, view, 5, 0, 6, &mut sel, false, None), Input::Moved));
+            assert_eq!(sel, want);
+        };
+        let (up, down) = (NavIn { up: true, ..NavIn::default() }, NavIn { down: true, ..NavIn::default() });
+        let (left, right) = (NavIn { left: true, ..NavIn::default() }, NavIn { right: true, ..NavIn::default() });
+        for (d, want) in [(down, 1), (right, 2), (down, 4), (down, 5), (down, 6)] {
+            go(d, want);
+        }
+        for (d, want) in [(up, 5), (up, 3), (right, 4), (up, 2), (left, 1), (right, 2), (up, 0), (up, TABS_ROW)] {
+            go(d, want);
+        }
+        for (k, n) in [(0, 0), (1, 1), (2, 2), (5, 3), (28, 15), (29, 15), (30, 16)] {
+            assert_eq!(lines(k, 2), n, "{k} cases");
+        }
+        assert!((0..30).all(|k| unslot(slot(k, 2), 2) == k));
+        set_wide(false);
+        set_cols(1);
     }
 
     /// Rechercher : droite depuis Retour, gauche y revient, A l'ouvre, haut repart de Retour, survol et clic.

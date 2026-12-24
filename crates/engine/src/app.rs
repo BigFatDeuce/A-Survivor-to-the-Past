@@ -690,6 +690,8 @@ impl<G: Game> Running<G> {
                 // les lettres du script s'ecrivent aussi (saisie d'un nom, recherche)
                 if let Some(c) = format!("{k:?}").strip_prefix("Key").filter(|c| c.len() == 1 && down) {
                     ctx.input.type_text(&c.to_lowercase());
+                } else if k == KeyCode::Space && down {
+                    ctx.input.type_text(" ");
                 }
                 rec.next_key += 1;
             }

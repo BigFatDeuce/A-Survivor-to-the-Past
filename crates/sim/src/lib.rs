@@ -15,6 +15,7 @@ pub mod pickups;
 pub mod probe;
 pub mod props;
 pub mod rng;
+pub mod spores;
 pub mod thief;
 pub mod upgrades;
 pub mod world;

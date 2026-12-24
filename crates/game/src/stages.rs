@@ -937,11 +937,18 @@ mod tests {
             started.sort();
             assert_eq!(started, ["bombs", "bow", "sword"], "{hero}");
             let (mut bosses, mut steps, mut portal, mut won) = (0, Vec::new(), None, false);
+            let mut dead_at = 0;
             for _ in 0..60 * 60 * 30 {
                 w.tick(&PlayerInput::default());
                 for e in w.events.drain(..) {
                     match e {
-                        Event::BossSpawned { .. } => bosses += 1,
+                        Event::BossSpawned { .. } => {
+                            // 1.5.1 : 60 s entre la mort d'un boss et le suivant (90 s avant le premier)
+                            let gap = (w.ticks - dead_at) as f32 / 60.0;
+                            let want = if bosses == 0 { 90.0 } else { 60.0 };
+                            assert!((gap - want).abs() < 0.5, "{hero}, boss {bosses} : {gap} s apres le precedent");
+                            bosses += 1;
+                        }
                         Event::Warped { step } => steps.push(step),
                         Event::PortalOpened { pos } => portal = Some(pos),
                         Event::Victory { .. } => won = true,
@@ -955,6 +962,7 @@ mod tests {
                 }
                 if let Some(i) = (0..w.horde.len()).find(|&i| content.enemies[w.horde.kind[i] as usize].boss && w.horde.hp[i] > 0.0) {
                     w.damage_enemy(i, 1.0e9, false, engine::Vec2::X, 0.0, 0);
+                    dead_at = w.ticks;
                 }
                 if won {
                     break;

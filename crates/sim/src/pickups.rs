@@ -18,7 +18,7 @@ pub enum PickupKind {
     Fairy = 7,
     /// Medaillon d'Ether : gele les ennemis a l'ecran.
     Medallion = 8,
-    /// 1.1.5 : etoile : invincible 10 s, les ennemis touches prennent 100 degats.
+    /// 1.1.5 : etoile : invincible quelques secondes (`World::star_time`), les ennemis touches prennent 100 degats.
     Star = 9,
     /// 1.5.0 : marteau : les ennemis ordinaires a l'ecran perdent la moitie de leur vie et sont etourdis.
     Hammer = 10,
@@ -26,6 +26,8 @@ pub enum PickupKind {
     Arrows = 11,
     /// 1.5.0 : bouclier : aucun degat pendant `World::POWER_TIME`.
     Shield = 12,
+    /// 1.5.1 : Puffshroom : nuage de spores sur place, puis trainee derriere le heros pendant `World::POWER_TIME` (`spores`).
+    Puff = 13,
 }
 
 impl PickupKind {

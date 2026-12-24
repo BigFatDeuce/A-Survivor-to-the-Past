@@ -18,6 +18,10 @@ impl Game {
                     self.fallback = Some(o);
                     self.forged("bonus garde", !matches!(o, Offer::Heal | Offer::Rupees));
                 }
+                // partie d'une version d'avant : le menu reprendra ce choix a son heure (`Player::take_kind`)
+                Some(_) if w.loose => {
+                    w.take_act(t);
+                }
                 // choix d'un menu qui ne s'est pas ouvert : la partie a diverge
                 Some(_) if w.rep.acts.iter().any(|(at, _)| *at < t) && w.desync.is_none() => {
                     w.desync = Some(t);
@@ -41,9 +45,13 @@ impl Game {
     }
 
     /// Replay : le choix du menu ouvert a ce pas (None : pas encore, ou plus rien : la partie a diverge).
-    pub(super) fn watch_act(&mut self) -> Option<Act> {
+    /// `kind` : les choix de ce menu, pour une partie d'une version d'avant.
+    pub(super) fn watch_act(&mut self, kind: fn(&Act) -> bool) -> Option<Act> {
         let t = self.world.ticks;
         let w = self.watch.as_mut()?;
+        if w.loose {
+            return w.take_kind(kind);
+        }
         let a = w.take_act(t);
         if a.is_none() && w.desync.is_none() {
             w.desync = Some(t);
@@ -124,7 +132,7 @@ impl Game {
 
     /// Lance un replay ; `scores` : l'ecran des Classements (onglet, stage, joueurs) a retrouver ensuite.
     pub(super) fn start_replay(&mut self, ctx: &mut Ctx, rep: Replay, name: String, scores: (usize, usize, usize, usize)) {
-        if !rep.playable(title::VERSION) || !self.content.characters.contains_key(&rep.character) || !self.stage_ids.contains(&rep.map) {
+        if !rep.playable(title::VERSION, self.opts.verify) || !self.content.characters.contains_key(&rep.character) || !self.stage_ids.contains(&rep.map) {
             self.sfx(ctx, "error");
             self.hub_toast = (self.lang.get("ui.replay_version").replace("{v}", &rep.version), 4.0);
             return;
@@ -162,7 +170,7 @@ impl Game {
             self.opts.give.clear();
             self.opts.god = false;
         }
-        self.opts.god |= rep.god;
+        self.opts.god |= rep.god || replay::loose(&rep.version, title::VERSION);
         if !rep.give.is_empty() {
             self.opts.give.clone_from(&rep.give);
         }

@@ -3,13 +3,31 @@ use super::*;
 use crate::custom::{self, Fit};
 
 impl Game {
-    /// Texte d'un menu ou d'un onglet qui mene aux auras : en couleur tant qu'une aura gagnee n'a pas ete vue.
+    /// Nom d'un menu, d'un onglet ou d'une ligne : en vert qui brille tant que le joueur n'a pas ouvert ce qu'une mise a jour y a
+    /// ajoute (`profile::NEW_MENUS`), et pour ceux qui menent aux auras tant qu'une aura gagnee n'a pas ete vue.
     pub(super) fn news_label(&self, key: &str) -> String {
         let s = self.lang.get(key);
-        if crate::aura::news(&self.profile, &self.stage_ids) {
+        let menu = match key {
+            "ui.custom" => "custom",
+            "ui.custom.stats" => "custom.stats",
+            "ui.char_weapon" => "custom.weapon",
+            "ui.stats" => "prep.stats",
+            "ui.tab.jukebox" => "jukebox.random",
+            "ui.options" | "ui.tab.save" => "save.words",
+            _ => "",
+        };
+        let aura = matches!(key, "ui.custom" | "ui.auras") && crate::aura::news(&self.profile, &self.stage_ids);
+        if aura || self.profile.is_new(menu) {
             crate::hud::hl_new(s)
         } else {
             s.to_string()
+        }
+    }
+
+    /// Menu ouvert : son nom ne brille plus.
+    pub(super) fn saw(&mut self, ctx: &Ctx, menu: &str) {
+        if self.profile.saw(menu) {
+            self.profile.save(&ctx.root);
         }
     }
 
@@ -35,8 +53,10 @@ impl Game {
 
     /// Onglet ouvert. Auras : celles qu'il a gagnees sont vues ; tous les stages gagnes : la surprise de Gay Link d'abord, une
     /// seule fois.
-    fn custom_tab(&mut self, ctx: &mut Ctx, tab: usize, sel: usize) -> State {
-        self.custom_try = None;
+    pub(super) fn custom_tab(&mut self, ctx: &mut Ctx, tab: usize, sel: usize) -> State {
+        self.custom_ask = None;
+        self.saw(ctx, "custom");
+        self.saw(ctx, ["custom.stats", "custom.weapon", ""][tab]);
         if tab == custom::AURA && crate::aura::news(&self.profile, &self.stage_ids) {
             let party = crate::aura::party_due(&self.profile, &self.stage_ids);
             self.profile.aura_party |= party;
@@ -69,6 +89,26 @@ impl Game {
     }
 
     pub(super) fn update_custom(&mut self, ctx: &mut Ctx, nav: &NavIn, tab: usize, mut sel: usize) -> State {
+        // fenetre d'achat ouverte : « acheter » est choisi d'avance
+        if let Some(mut ans) = self.custom_ask {
+            let (pick, moved) = self.custom_goods(&ctx.atlas, tab, sel).layout(ctx).input(nav, &mut ans);
+            if moved {
+                self.sfx(ctx, "cursor");
+            }
+            self.custom_ask = pick.is_none().then_some(ans);
+            match pick {
+                Some(1) if custom::buy(&self.content, &self.meta, &mut self.profile, tab, sel) => {
+                    self.profile.save(&ctx.root);
+                    let id = custom::item(&self.content, &self.meta, &self.profile, tab, sel).map_or(String::new(), |i| i.id.to_string());
+                    let next = self.fit_select(ctx, Fit { tab, id, sel });
+                    self.sfx(ctx, "buy");
+                    return next;
+                }
+                Some(_) => self.sfx(ctx, "dialog_close"),
+                None => {}
+            }
+            return State::Custom { tab, sel };
+        }
         let ntabs = custom::TABS.len();
         let input = if tab == custom::AURA {
             self.aura_input(ctx, nav, &mut sel)
@@ -79,12 +119,10 @@ impl Game {
         let k = match input {
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
-                self.custom_try = None;
                 return State::Title { sel: TITLE_CUSTOM };
             }
             hub::Input::Moved => {
                 self.sfx(ctx, "cursor");
-                self.custom_try = None;
                 self.hub_toast.1 = 0.0;
                 return State::Custom { tab, sel };
             }
@@ -121,28 +159,27 @@ impl Game {
         } else if self.profile.rupees < self.meta.custom.price {
             self.sfx(ctx, "error");
             self.toast("ui.not_enough");
-        } else if self.custom_try != Some(k) {
-            // gros prix : un second appui confirme
-            self.custom_try = Some(k);
+        } else {
+            self.custom_ask = Some(1);
+            self.hub_toast.1 = 0.0;
             self.sfx(ctx, "dialog_open");
-        } else if custom::buy(&self.content, &self.meta, &mut self.profile, tab, k) {
-            self.profile.save(&ctx.root);
-            let next = self.fit_select(ctx, Fit { tab, id, sel });
-            self.sfx(ctx, "buy");
-            return next;
         }
         State::Custom { tab, sel }
     }
 
     /// Lignes et textes de l'onglet (pas celui des auras).
     pub(super) fn custom_rows(&self, atlas: &engine::assets::Atlas, tab: usize) -> (Vec<hub::Row>, Vec<String>) {
-        custom::rows(&self.content, &self.meta, (&self.vis, atlas), &self.profile, &self.lang, tab, self.custom_try)
+        custom::rows(&self.content, &self.meta, (&self.vis, atlas), &self.profile, &self.lang, tab)
+    }
+
+    /// Ce que montre la fenetre d'achat.
+    pub(super) fn custom_goods(&self, atlas: &engine::assets::Atlas, tab: usize, k: usize) -> crate::figbuy::Goods {
+        custom::goods(&self.content, &self.meta, (&self.vis, atlas), &self.profile, &self.lang, tab, k)
     }
 
     /// A qui le donner : la grille des personnages, sur celui du joueur (aura : sur « Tous »).
     pub(super) fn fit_select(&mut self, ctx: &mut Ctx, fit: Fit) -> State {
         self.sfx(ctx, "confirm");
-        self.custom_try = None;
         self.hub_toast.1 = 0.0;
         let next = self.char_select();
         let all = fit.tab == custom::AURA;

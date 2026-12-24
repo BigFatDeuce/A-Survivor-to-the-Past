@@ -79,6 +79,8 @@ pub struct Horde {
     pub cc_lock: Vec<f32>,
     /// 1.5.1 : duree du controle qui a pose `cc_lock` (un controle nettement plus long passe quand meme).
     pub cc_power: Vec<f32>,
+    /// 1.5.1 : spores du Puffshroom : secondes d'effet restantes et degats par seconde.
+    pub spore: Vec<(f32, f32)>,
     /// Elite : contour dore, coffre a la mort.
     pub elite: Vec<bool>,
     /// Pas de la simulation ou l'ennemi est apparu (ou a ete replace devant le joueur) : fondu a l'affichage.
@@ -131,6 +133,7 @@ impl Horde {
         self.stun.push(0.0);
         self.cc_lock.push(0.0);
         self.cc_power.push(0.0);
+        self.spore.push((0.0, 0.0));
         self.elite.push(false);
         self.born.push(0);
         self.power.push(1.0);
@@ -165,6 +168,7 @@ impl Horde {
         self.stun.swap_remove(i);
         self.cc_lock.swap_remove(i);
         self.cc_power.swap_remove(i);
+        self.spore.swap_remove(i);
         self.elite.swap_remove(i);
         self.born.swap_remove(i);
         self.power.swap_remove(i);
