@@ -42,6 +42,11 @@ La simulation étant la même au bit près partout, les chiffres le sont aussi.
 
 Hors des cibles immobiles, un joueur simulé dirige le héros. Avec un boss, il se tient à la distance où l'arme est à l'aise.
 
+« Comparer toutes les armes avec ces réglages », sous le jeu, donne le DPS des 40 armes et fusions dans la situation à l'écran
+(moyenne de trois parties d'une minute) ; un clic sur une case met cette arme à l'écran, rien d'autre ne change. Un essai
+d'équilibrage reste à l'arme pour laquelle il a été fait : on en règle plusieurs, la grille suit. Dans une vraie vague, un coup
+compte en entier même si l'ennemi avait moins de vie.
+
 ## Les mesures rangées
 
 | Partie | Ce qu'elle mesure |

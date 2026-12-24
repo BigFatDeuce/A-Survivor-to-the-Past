@@ -114,7 +114,7 @@ pre{white-space:pre-wrap;overflow:auto;max-height:240px;background:var(--night);
 @keyframes run{from{transform:scaleX(0)}}
 .left:has(.stage.wide){z-index:50}
 .stage.wide{position:fixed;inset:0;z-index:50;background:var(--night);display:grid;align-content:center;border:0;border-radius:0;padding:10px;overflow:auto}
-.stage.wide .sit,.stage.wide .meter{display:none}
+.stage.wide .sit,.stage.wide .meter,.stage.wide #all{display:none}
 .stage.wide .screens{width:min(100%,calc((100vh - 130px)*16/9));margin:auto}
 .stage.wide .screens.two{width:100%}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
@@ -122,6 +122,23 @@ pre{white-space:pre-wrap;overflow:auto;max-height:240px;background:var(--night);
 .ic{width:42px;min-height:42px;padding:0;display:grid;place-items:center}
 .ic svg{width:20px;height:20px;fill:currentColor}
 .rec{border-color:var(--bad);color:var(--bad)}
+/* banc : toutes les armes, memes reglages */
+#all{margin-top:12px}
+button.every{width:100%;border-color:var(--gold)}
+div.every{display:grid;gap:8px}
+.every .bar1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.every .seg button{min-height:32px;padding:3px 11px;font-size:14px}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:5px}
+.cell{position:relative;overflow:hidden;display:grid;grid-template-columns:22px auto 1fr;gap:1px 7px;align-items:center;text-align:left;background:var(--night);border:2px solid var(--line);border-radius:9px;padding:3px 8px 7px;min-width:0}
+.cell:hover{border-color:var(--soft)}
+.cell[aria-pressed=true]{border-color:var(--gold);background:#37316a}
+.cell img{width:22px;height:22px}
+.cell .nm{grid-column:1/4;font-size:12.5px;line-height:1.35;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell[aria-pressed=true] .nm{color:var(--ink)}
+.cell b{font-size:17px;line-height:1.2}
+.cell .g{font-size:13px;text-align:right;white-space:nowrap}
+.cell s{position:absolute;left:0;bottom:0;height:3px;background:var(--boss)}
+.try,.cell .nm.try{color:var(--gold)}
 /* banc : compteur en direct */
 .meter{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 22px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .big{font-size:40px;font-weight:700;line-height:1}

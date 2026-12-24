@@ -33,7 +33,8 @@ const Pool={hands:[],queue:[],done:new Map(),v:'',failed:'',
 const Bench=(()=>{
 const clone=x=>JSON.parse(JSON.stringify(x)), sum=(a,b)=>a+b, mean=L=>L.length?L.reduce(sum,0)/L.length:0;
 const BARE={items:{},bonus:{},caps:true,char:'',set:'',shop:false,fairy:false,relics:[],card:{damage:0,area:0,cooldown:0,amount:0}};
-const DEF={w:'hammer',lv:1,mode:'none',mine:BARE,extra:[],tweak:{},scene:'grid',who:'robot',boss:'ganon',map:'swamp',at:330,crowd:120,hp:1,foe:'buzz_blob',distance:60,angle:0,big:false,seed:1,ref:'one'};
+// `tuned` : essais d'equilibrage des autres armes ; `all` : grille de toutes les armes (0 : fermee, sinon leur niveau, 99 : le dernier)
+const DEF={w:'hammer',lv:1,mode:'none',mine:BARE,extra:[],tweak:{},tuned:{},all:0,scene:'grid',who:'robot',boss:'ganon',map:'swamp',at:330,crowd:120,hp:1,foe:'buzz_blob',distance:60,angle:0,big:false,seed:1,ref:'one'};
 // la situation de chaque mesure d'une minute : la meme que dans les grands tableaux
 const STD={who:'robot',map:'swamp',at:330,crowd:120,enemy_hp:1,foe:'buzz_blob',boss:'ganon',angle:0,big:false,seed:1};
 const SCENES={grid:'Ennemis autour',target:'Une cible',crowd:'Foule',boss:'Boss',boss_crowd:'Boss et foule',stage:'Vraie vague'};
@@ -49,6 +50,13 @@ const VIEW={zones:true,bodies:true,area:true,rings:true,numbers:true,zoom:1,spee
 const levels=b=>{const w=arm(b.w);return w.source?arm(w.source):w};
 /** Toutes les etapes d'une arme : ses niveaux, puis ses fusions. */
 const steps=b=>{const o=levels(b);return[...Array.from({length:o.levels},(_,k)=>({w:o.id,lv:k+1})),...S.weapons.filter(w=>w.source===o.id).map(w=>({w:w.id,lv:1}))]};
+const moved=t=>Object.entries(t).filter(([k,v])=>v!==(k==='amount'||k==='pierce'?0:1));
+/** La panoplie du moment avec une autre arme. Un essai d'equilibrage reste a l'arme pour laquelle il a ete fait. */
+const worn=(w,lv)=>w===B.w?{...B,lv}:{...B,w,lv,tweak:B.tuned[w]||{},extra:B.extra.filter(e=>e[0]!==w)};
+function wear(w,lv){
+ const b=worn(w,lv);
+ if(w!==B.w){b.tuned={...B.tuned};delete b.tuned[w];if(moved(B.tweak).length)b.tuned[B.w]=B.tweak}
+ B=b}
 const stepName=s=>arm(s.w).fusion?arm(s.w).name:`Niveau ${s.lv}`;
 const caps=()=>Object.fromEntries(S.stats.filter(s=>s.fight&&s.cap!=null).map(s=>[s.id,s.cap]));
 /** Objets, bonus, maximums et cartes d'une panoplie. */
@@ -64,7 +72,7 @@ const counted=(g,s,v)=>{const c=stat(s)?.cap;return g.caps&&c!=null&&better(s,v)
 const setup=(b,over)=>{
  const g=gear(b), k=g.card;
  return{weapons:[[b.w,b.lv],...b.extra],items:Object.entries(g.items).filter(x=>x[1]),stats:Object.entries(gather([...others(g),...Object.entries(g.bonus)])).filter(x=>x[1]),
-  card:{damage:.3*k.damage,area:.2*k.area,cooldown:.08*k.cooldown,amount:k.amount},caps:g.caps,tweak:Object.entries(b.tweak).filter(([n,v])=>v!==(n==='amount'||n==='pierce'?0:1)),
+  card:{damage:.3*k.damage,area:.2*k.area,cooldown:.08*k.cooldown,amount:k.amount},caps:g.caps,tweak:moved(b.tweak),
   scene:b.scene,who:b.who,boss:b.boss,map:b.map,at:b.at,crowd:b.crowd,enemy_hp:b.hp,foe:b.foe,distance:b.distance,angle:b.angle,big:b.big,seed:b.seed,...over}};
 /** Le reglage auquel tout se compare. */
 function ref(){
@@ -111,6 +119,8 @@ addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)wide(fal
 const leave=e=>{if(e.key==='Escape'&&$('.stage.wide'))wide(false)};
 addEventListener('keydown',leave);
 function changed(full=true){
+ // la grille suit le niveau de l'arme a l'ecran
+ if(B.all&&!cycle&&!arm(B.w).fusion&&B.lv!==levelIn(arm(B.w)))B.all=B.lv===arm(B.w).levels?99:B.lv;
  clearTimeout(later);later=setTimeout(()=>{send();measures();link()},full?0:140);
  if(full)draw()}
 const tick=()=>{
@@ -118,7 +128,7 @@ const tick=()=>{
  for(const[k,s]of shots.entries()){
   if(!s.ready&&api(s)?.state('')){s.ready=true;const t=text(k);if(t!==s.sent){s.sent=t;api(s).set(t)}look()}}
  const s=shots[0].ready&&api(shots[0])?.state('');if(s)meter(JSON.parse(s),shots[1]?.ready&&api(shots[1]).state(''));
- if(cycle&&!VIEW.paused&&Date.now()-cycle>STEP_SECS*1000/Math.min(1,VIEW.speed)){const L=steps(B),i=L.findIndex(x=>x.w===B.w&&x.lv===B.lv);Object.assign(B,L[(i+1)%L.length]);cycle=Date.now();changed()}};
+ if(cycle&&!VIEW.paused&&Date.now()-cycle>STEP_SECS*1000/Math.min(1,VIEW.speed)){const L=steps(B),i=L.findIndex(x=>x.w===B.w&&x.lv===B.lv),n=L[(i+1)%L.length];wear(n.w,n.lv);cycle=Date.now();changed()}};
 setInterval(tick,200);
 
 /* ---- compteur en direct ---- */
@@ -132,7 +142,7 @@ function meter(m,other){
  const now=M.now.ecran, was=M.ref.ecran, n1=v=>fr(v,v<100?1:0);
  el.innerHTML=`<div><div class="big num">${m.secs<3?'…':n1(val)}</div><span class="soft small">dégâts/s ${pick?'au boss ':''}sur ${full?time(m.secs):fr(m.secs)+' s'}${o&&o.secs>=3?`, référence <b class="num">${n1(o[pick?'boss':'dps'])}</b>`:''}<br>${now?.t===turn?`sur 1 minute : <b class="num" style="color:var(--ink)">${n1(now.v)}</b>${was?.t===turn&&!M.same?` <span class="num ${now.v>=was.v?'up':'down'}">${gapText(now.v,was.v)}</span>`:''}`:'&nbsp;'}</span></div>
  <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Dégâts de chaque seconde">${E.map((e,i)=>`<rect x="${i*W+.12}" y="${40-40*e[0]/top}" width="${W-.24}" height="${40*e[0]/top}" fill="${hue[0]}"/>${e[1]?`<rect x="${i*W+.12}" y="${40-40*e[1]/top}" width="${W-.24}" height="${40*e[1]/top}" fill="${hue[1]}"/>`:''}`).join('')}</svg>
- <div class="facts num"><span>3 dernières s <b>${fr(mean(last),1)}</b></span>${pick?`<span>en tout <b>${fr(m.dps,1)}</b></span>`:''}<span>touches/s <b>${fr(m.hits,1)}</b></span><span>ennemis par coup <b>${fr(m.volley,1)}</b></span><span>critiques <b>${fr(100*m.crit)} %</b></span>${m.held>.005?`<span>ennemis figés <b>${fr(100*m.held)} %</b></span>`:''}${m.kills?`<span>vaincus/min <b>${fr(m.kills)}</b></span>`:''}${m.hurts?`<span>coups reçus/min <b>${fr(m.hurts)}</b></span>`:''}
+ <div class="facts num"><span>3 dernières s <b>${fr(mean(last),1)}</b></span>${pick?`<span>en tout <b>${fr(m.dps||0,1)}</b></span>`:''}<span>touches/s <b>${fr(m.hits,1)}</b></span><span>ennemis par coup <b>${fr(m.volley,1)}</b></span><span>critiques <b>${fr(100*m.crit)} %</b></span>${m.held>.005?`<span>ennemis figés <b>${fr(100*m.held)} %</b></span>`:''}${m.kills?`<span>vaincus/min <b>${fr(m.kills)}</b></span>`:''}${m.hurts?`<span>coups reçus/min <b>${fr(m.hurts)}</b></span>`:''}
  ${m.each.some(e=>e[1])?`<span class="key"><span><i style="background:${hue[1]}"></i>au boss</span><span><i style="background:${hue[0]}"></i>aux autres</span></span>`:''}</div>
  ${rows.length>1?`<div class="who-hits">${rows.map(r=>`<div>${icon(arm(r.weapon)?.icon||'icon_lantern')}<span>${esc(arm(r.weapon)?.name||'Brûlure')}</span><span class="track"><i style="width:${100*r.dps/all}%;background:var(--s2)"></i></span><b class="num" style="text-align:right">${fr(r.dps,1)} · ${fr(100*r.dps/all)} %</b></div>`).join('')}</div>`:''}`}
 
@@ -144,7 +154,7 @@ const options=(L,cur)=>L.map(([k,v])=>`<option value="${k}" ${String(k)===String
 const clock=s=>`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`;
 function build(){
  $('#bench').innerHTML=`<div class="stack"><div class="panel" style="padding:12px 14px"><div class="arms" id="arms"></div></div>
- <div class="bench" id="layout"><div class="left"><div class="panel stage"><div class="sit" id="sit"></div><div id="screens" class="screens"></div><div class="chap" id="levels"></div><div class="tools" id="tools"></div><div class="meter" id="meter"></div></div><div class="panel" id="minute"></div></div>
+ <div class="bench" id="layout"><div class="left"><div class="panel stage"><div class="sit" id="sit"></div><div id="screens" class="screens"></div><div id="all"></div><div class="chap" id="levels"></div><div class="tools" id="tools"></div><div class="meter" id="meter"></div></div><div class="panel" id="minute"></div></div>
  <div class="right"><div class="panel side" id="side"></div></div></div>
  <div id="found" class="stack"></div></div>`;made=true}
 function draw(){
@@ -153,7 +163,7 @@ function draw(){
  $('#layout').className='bench'+(side?' duo':'');
  $('#arms').innerHTML=S.weapons.filter(w=>!w.fusion).map(w=>{const F=S.weapons.filter(x=>x.source===w.id);
   return`<div class="fam ${w.id===o.id?'on':''}"><button class="wpn" data-b="arm" data-v="${w.id}" data-name="${esc(w.name)}" aria-label="${esc(w.name)}" aria-pressed="${w.id===B.w}">${icon(w.icon)}</button><div>${F.map(f=>`<button class="wpn sub" data-b="arm" data-v="${f.id}" data-name="${esc(f.name)}" aria-label="${esc(f.name)}" aria-pressed="${f.id===B.w}">${icon(f.icon)}</button>`).join('')}</div></div>`}).join('');
- situation();chapters();tools();panel();screens()}
+ situation();chapters();tools();panel();screens();grid()}
 /** Les niveaux de l'arme, sous le jeu comme les chapitres d'une video. */
 function chapters(){
  const L=steps(B), F=L.filter(s=>arm(s.w).fusion).length;
@@ -180,7 +190,7 @@ const details=(k,t,right,body)=>`<details data-k="${k}" ${open[k]?'open':''}><su
 function panel(){
  const w=arm(B.w), o=levels(B), g=gear(B), T=totals(g), n=Object.values(g.items).filter(Boolean).length, F=S.weapons.filter(x=>x.source===o.id);
  const from=[g.set?S.sets.find(s=>s.id===g.set)?.name:g.char?S.chars.find(c=>c.id===g.char)?.name:'',g.shop?'boutique':'',g.fairy?'fée':'',g.relics.length?`${g.relics.length} relique${g.relics.length>1?'s':''}`:''].filter(Boolean).join(', ');
- const rest=Object.entries(T).filter(([s,v])=>!stat(s)?.fight&&v), cards=Object.values(g.card).reduce(sum,0), moved=Object.entries(B.tweak).filter(([k,v])=>v!==(k==='amount'||k==='pierce'?0:1));
+ const rest=Object.entries(T).filter(([s,v])=>!stat(s)?.fight&&v), cards=Object.values(g.card).reduce(sum,0), tried=moved(B.tweak);
  $('#side').innerHTML=`<div class="arm">${icon(w.icon)}<div><h2>${esc(w.name)}</h2><p class="soft small">${esc(w.desc)}</p></div></div>
  ${F.length?`<div class="links small" style="gap:6px 14px">${F.map(f=>`<span style="display:flex;align-items:center;gap:6px" data-name="${esc(`${o.name} + ${item(f.with)?.name||f.with} = ${f.name}`)}">${icon(o.icon)}+${icon(item(f.with)?.icon||'')}=${icon(f.icon)}</span>`).join('')}</div>`:''}
  <section><h3>Bonus</h3>${seg('mode',{none:'Aucun',cap:'Au cap',free:'Sans cap',mine:'À moi'},B.mode,'full')}
@@ -191,7 +201,7 @@ function panel(){
  ${details('from','Personnage, boutique, reliques',esc(from||'aucun'),fromPanel(g))}
  ${details('extra','Autres armes portées',B.extra.length?`${B.extra.length}`:'aucune',extraPanel())}
  ${details('card','Cartes de champion',cards||'aucune',Object.entries(CARD).map(([k,[t,v]])=>`<div class="step"><span>${t} ${k==='amount'?'+1':k==='cooldown'?'−8 %':`+${100*v} %`}</span><button data-b="card" data-v="${k}:-1" aria-label="Moins">−</button><b class="num">${g.card[k]}</b><button data-b="card" data-v="${k}:1" aria-label="Plus">+</button></div>`).join(''))}
- ${details('tweak','Essayer un autre équilibrage',moved.length?`${moved.length} réglage${moved.length>1?'s':''}`:'comme en jeu',`<span class="soft small">Sur une copie : le jeu ne change pas.</span>${Object.entries(TWEAK).map(([k,[t,a,b]])=>{const add=k==='amount'||k==='pierce',v=B.tweak[k]??(add?0:1);return`<label class="stat" style="grid-template-columns:150px minmax(0,1fr) 60px"><span class="small">${t}</span><input type="range" data-in="tweak.${k}" min="${a}" max="${b}" step="${add?1:.05}" value="${v}"><span class="val num" data-out="tweak.${k}">${add?(v>0?'+':'')+v:'×'+fr(v,2)}</span></label>`}).join('')}${moved.length?'<button class="btn mini" data-b="untweak">Remettre comme en jeu</button>':''}`)}
+ ${details('tweak','Essayer un autre équilibrage',tried.length?`${tried.length} réglage${tried.length>1?'s':''}`:'comme en jeu',`<span class="soft small">Sur une copie : le jeu ne change pas.</span>${Object.entries(TWEAK).map(([k,[t,a,b]])=>{const add=k==='amount'||k==='pierce',v=B.tweak[k]??(add?0:1);return`<label class="stat" style="grid-template-columns:150px minmax(0,1fr) 60px"><span class="small">${t}</span><input type="range" data-in="tweak.${k}" min="${a}" max="${b}" step="${add?1:.05}" value="${v}"><span class="val num" data-out="tweak.${k}">${add?(v>0?'+':'')+v:'×'+fr(v,2)}</span></label>`}).join('')}${tried.length?'<button class="btn mini" data-b="untweak">Remettre comme en jeu</button>':''}`)}
  ${details('keep','Garder et partager',S.kept?.length?`${S.kept.length} gardée${S.kept.length>1?'s':''}`:'',`<div class="keep"><input type="text" id="keepName" maxlength="80" placeholder="Nom de ce réglage" aria-label="Nom de ce réglage"><button class="btn" data-b="keep">Garder</button></div>
  <div class="kept">${(S.kept||[]).map(k=>`<div><button data-b="load" data-v="${k.id}">${esc(k.name)}</button><button class="btn mini" data-b="drop" data-v="${k.id}" aria-label="Oublier ${esc(k.name)}">✕</button></div>`).join('')}</div><button class="btn mini" data-b="copy">${copied?'Lien copié':'Copier le lien de ce réglage'}</button>`)}`}
 let copied=false;
@@ -226,18 +236,23 @@ function gauge(b,put,p){
  one('melee',{scene:'boss_crowd'},2,r=>r.boss,3);
  ask('distances',{setup:s({}),ways:4},p+3).then(r=>put('loin',0,r),()=>{});
  one('vague',{scene:'stage'},2,r=>r.kills,2)}
-const soon=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;results()})};
+/** Le DPS de la situation a l'ecran, sur une minute : moyenne de trois parties, donnee des la premiere. `P` : priorites. */
+function minute(b,P,group,put){
+ const who=b.who==='me'?'robot':b.who, k=bossy()?'boss':'dps', got=[];
+ P.forEach((p,i)=>Pool.ask('measure',{setup:setup(b,{who,seed:b.seed+i}),secs:60,seeds:1},p,group).then(r=>{got.push(r[k]);put(mean(got),got.length)},()=>{}))}
+const soon=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;results();grid()})};
 function measures(){
  if(!S.bench.v)return;
- const t=++turn, R=ref(), mine=B.who==='me'?'robot':B.who;
- Pool.drop('banc');
+ const t=++turn, R=ref();
+ Pool.drop('banc');Pool.drop('grille');
  const put=(where)=>(k,v,r)=>{if(t===turn){M[where][k]={v,r,t};soon()}};
  for(const[w,b,p]of[['now',B,10],['ref',R,4]]){
   gauge(b,put(w),p);
-  ask('measure',{setup:setup(b,{who:mine}),secs:60,seeds:1},p+6).then(r=>put(w)('ecran',bossy()?r.boss:r.dps,r),()=>{})}
+  minute(b,[p+6,p+1.5,p+1.5],'banc',(v,n)=>put(w)('ecran',v,n))}
+ if(B.all)everyone();
  // la zone et la fiche de chaque niveau, avec les bonus du moment
  const L=steps(B);M.area.length=M.sheet.length=L.length;
- L.forEach((x,k)=>{const b={...B,...x,extra:[]};
+ L.forEach((x,k)=>{const b={...worn(x.w,x.lv),extra:[]};
   ask('ground',{setup:setup(b,STD),secs:12},8).then(r=>{if(t===turn){M.area[k]={...r,t,step:x};soon()}},()=>{});
   ask('sheet',{setup:setup(b,STD)},7).then(r=>{if(t===turn){M.sheet[k]={...r.arms[0],t,step:x};soon()}},()=>{})});
  gains(t);soon()}
@@ -248,6 +263,37 @@ function gains(t){
   ...S.stats.filter(s=>s.fight&&s.cap!=null&&better(s.id,T[s.id]||0)<better(s.id,s.cap)-1e-6).map(s=>({id:s.id,stat:true,name:`${s.name} ${num(s.id,s.cap)}`,h:{...g,bonus:{...g.bonus,[s.id]:(g.bonus[s.id]||0)+s.cap-(T[s.id]||0)}}}))];
  // la cible reste ou la panoplie de depart est a l'aise : seul le bonus change
  M.gain=[];ask('measure',{setup:setup(B,{...STD,scene:'target',distance:0}),secs:30,seeds:1},2).then(r=>two(g,r.near).then(base=>L.forEach(x=>two(x.h,r.near).then(v=>{if(t!==turn)return;M.gain.push({...x,h:null,v:v.map((y,k)=>base[k].dps?100*(y.dps/base[k].dps-1):0)});soon()},()=>{})))).catch(()=>{})}
+
+/* ---- toutes les armes, memes reglages ---- */
+// une valeur ne vaut que pour le reglage qui l'a donnee (`key`) ; `set` : nombre de reglages vus, `sorted` : ce que l'ordre montre
+const All={vals:{},key:{},order:[],set:0,sorted:''};
+const levelIn=w=>Math.min(B.all,w.levels);
+function everyone(){
+ let fresh=false;
+ for(const w of S.weapons){
+  const b=worn(w.id,levelIn(w)), key=JSON.stringify([setup(b),bossy()]);
+  if(All.key[w.id]!==key){All.key[w.id]=key;fresh=true}
+  minute(b,[15.5,11.5,11.4],'grille',(v,n)=>{if(All.key[w.id]===key){All.vals[w.id]={v,n,key};soon()}})}
+ if(fresh)All.set++}
+/** La situation en mots. */
+function place(){
+ const s=B.scene, n=(L,i)=>L.find(x=>x.id===i)?.name, on=`${n(S.stages,B.map)} à ${clock(B.at)}`, still=s==='grid'||s==='target';
+ return[{grid:'ennemis autour',target:`une cible à ${B.distance} px`,crowd:`foule de ${B.crowd}, ${on}`,boss:n(S.bosses,B.boss),boss_crowd:`${n(S.bosses,B.boss)} et foule de ${B.crowd}, ${on}`,stage:`vraie vague, ${on}, ${'en '+(S.difficulties.find(d=>d[1]===B.hp)?.[0]||`vie ×${B.hp}`)}`}[s],
+  still?'':{circle:'héros en rond',still:'héros immobile'}[B.who]||'robot expert',MODE[B.mode],B.extra.length?`avec ${B.extra.map(e=>arm(e[0]).name).join(', ')}`:''].filter(Boolean).join(', ')}
+function grid(){
+ const el=$('#all');if(!el)return;
+ el.hidden=!S.bench.v||!!Pool.failed;
+ if(!B.all){el.innerHTML='<button class="btn every" data-b="all">Comparer toutes les armes avec ces réglages</button>';return}
+ const W=S.weapons, now=w=>{const x=All.vals[w.id];return x&&x.key===All.key[w.id]?x:null}, N=W.map(w=>now(w)?.n||0), least=Math.min(...N);
+ // l'ordre ne change que deux fois par reglage : tout a une valeur, puis tout est precis ; jamais sous le doigt entre les deux
+ const sign=All.set+(least===3?'b':'a');
+ if(!All.order.length)All.order=W.map(w=>w.id);
+ if(least&&All.sorted!==sign){All.sorted=sign;All.order=W.map(w=>w.id).sort((a,b)=>All.vals[b].v-All.vals[a].v)}
+ const mine=All.vals[B.w]?.v, top=Math.max(1e-9,...W.map(w=>All.vals[w.id]?.v||0)), n1=v=>fr(v,v<100?1:0), most=Math.max(...W.map(w=>w.levels)), full=N.reduce(sum,0);
+ el.innerHTML=`<div class="every"><div class="bar1"><h3>${bossy()?'DPS au boss':'DPS'} de toutes les armes</h3><span class="soft small num">${full<3*W.length?`${least?'affinage':'mesure'} ${fr(100*full/(3*W.length))} %`:''}</span><span class="push links" style="gap:8px"><span class="soft small">Niveau des armes</span>${seg('allLv',Array.from({length:most},(_,k)=>[k+1,k+1]),Math.min(B.all,most))}<button class="btn mini" data-b="all">Fermer</button></span></div>
+ <p class="soft small">Mêmes réglages pour toutes : ${esc(place())}. L’écart se lit par rapport à l’arme à l’écran.${W.some(w=>moved(w.id===B.w?B.tweak:B.tuned[w.id]||{}).length)?' <span class="try">En doré : équilibrage à l’essai.</span>':''}</p>
+ <div class="cells">${All.order.map(i=>{const w=arm(i),x=All.vals[i],on=i===B.w,ok=now(w),t=moved(on?B.tweak:B.tuned[i]||{}).length;
+  return`<button class="cell ${ok?'':'busy'}" data-b="cell" data-v="${i}" aria-pressed="${on}" ><span class="nm ${t?'try':''}">${esc(w.name)}</span>${icon(w.icon)}<b class="num">${x?n1(x.v):'…'}</b><span class="g num ${on||!x||!mine||Math.abs(x.v/mine-1)<.01?'soft':x.v>mine?'up':'down'}">${on?'à l’écran':x&&mine?gapText(x.v,mine):''}</span><s style="width:${x?100*x.v/top:0}%"></s></button>`}).join('')}</div></div>`}
 
 const gapText=(a,b)=>{if(!b||!a)return'';const g=100*(a/b-1);return Math.abs(g)<1?'<span class="soft">=</span>':Math.abs(g)>=300?`×${fr(a/b,1)}`:`${g>0?'+':'−'}${fr(Math.abs(g))} %`};
 function results(){
@@ -325,6 +371,9 @@ function take(o){
  if(!has(S.bosses,b.boss))b.boss=DEF.boss;if(!has(S.stages,b.map))b.map=DEF.map;if(!S.foes[b.foe])b.foe=DEF.foe;b.big=!!b.big;
  const lv=(w,l)=>Math.max(1,Math.min(arm(w).levels,n(l)||arm(w).levels));
  b.lv=lv(b.w,b.lv);b.extra=[].concat(b.extra).filter(e=>arm(e?.[0])&&e[0]!==b.w).slice(0,S.limits[0]-1).map(([w,l])=>[w,lv(w,l)]);b.tweak=only(b.tweak,k=>TWEAK[k]);
+ b.tuned=Object.fromEntries(Object.entries(b.tuned||{}).filter(([w])=>arm(w)&&w!==b.w).map(([w,t])=>[w,only(t,k=>TWEAK[k])]));
+ // un reglage qui ne dit rien de la grille la laisse comme elle est
+ b.all=o?.all==null?B.all:Math.max(0,Math.min(99,Math.round(n(b.all))));
  b.mine={items:only(m.items,item),bonus:only(m.bonus,stat),caps:!!m.caps,char:has(S.chars,m.char)?m.char:'',set:has(S.sets,m.set)?m.set:'',shop:!!m.shop,fairy:!!m.fairy,relics:[].concat(m.relics).filter(i=>has(S.relics,i)).slice(0,6),card:{...BARE.card,...only(m.card,k=>CARD[k])}};
  if((b.ref==='pin'&&!pin)||(b.ref==='max'&&!arm(b.w).fusion)||!['one','max','bare','pin'].includes(b.ref))b.ref='one';
  B=b}
@@ -333,8 +382,11 @@ function adopt(){if(B.mode==='mine')return B.mine;B.mine=Object.assign(clone(BAR
 
 /* ---- commandes ---- */
 const DO={
- arm(v){const same=levels(B).id===(arm(v).source||v);B.w=v;B.lv=arm(v).fusion?1:same&&!arm(B.w).fusion?arm(v).levels:Math.min(B.lv,arm(v).levels);B.tweak={};B.extra=B.extra.filter(e=>e[0]!==v)},
- step(v){const[w,l]=v.split(':');B.w=w;B.lv=+l;cycle=0},
+ arm(v){const same=levels(B).id===(arm(v).source||v);wear(v,arm(v).fusion?1:same&&!arm(B.w).fusion?arm(v).levels:Math.min(B.lv,arm(v).levels))},
+ step(v){const[w,l]=v.split(':');wear(w,+l);cycle=0},
+ cell(v){wear(v,levelIn(arm(v)));cycle=0},
+ all(){B.all=B.all?0:arm(B.w).fusion||B.lv===arm(B.w).levels?99:B.lv;if(B.all)setTimeout(()=>$('#all').scrollIntoView({block:'nearest',behavior:'smooth'}),60)},
+ allLv(v){B.all=+v===Math.max(...S.weapons.map(w=>w.levels))?99:+v;if(!arm(B.w).fusion)B.lv=levelIn(arm(B.w));cycle=0},
  mode(v){B.mode=v},scene(v){B.scene=v;if(v==='boss'&&!S.bosses.some(b=>b.id===B.boss))B.boss=DEF.boss},
  who(v){B.who=v;if(v==='me')setTimeout(()=>shots[0]?.f.contentWindow.focus(),50)},
  ref(v){B.ref=v},
@@ -378,8 +430,8 @@ document.addEventListener('keydown',e=>{
  if(!live||B.who==='me'||e.ctrlKey||e.altKey||e.metaKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
  const L=steps(B),i=L.findIndex(x=>x.w===B.w&&x.lv===B.lv);
  if(e.key===' '&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='SUMMARY'){e.preventDefault();ONLY.pause()}
- else if(/^[1-9]$/.test(e.key)&&L[e.key-1]){Object.assign(B,L[e.key-1]);cycle=0;changed()}
- else if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&e.target.getAttribute('role')!=='tab'){Object.assign(B,L[(i+(e.key==='ArrowRight'?1:L.length-1))%L.length]);cycle=0;changed()}});
+ else if(/^[1-9]$/.test(e.key)&&L[e.key-1]){const s=L[e.key-1];wear(s.w,s.lv);cycle=0;changed()}
+ else if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&e.target.getAttribute('role')!=='tab'){const s=L[(i+(e.key==='ArrowRight'?1:L.length-1))%L.length];wear(s.w,s.lv);cycle=0;changed()}});
 
 /* ---- tout le monde ---- */
 return{
