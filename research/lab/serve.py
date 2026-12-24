@@ -301,6 +301,15 @@ class Page(BaseHTTPRequestHandler):
         self.send('', 'text/plain', 404)
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client):
+        # une page quittee pendant un telechargement n'est pas une erreur
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client)
+
+
 def address():
     """Adresse de ce PC sur le reseau local (aucun paquet n'est envoye)."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -314,8 +323,7 @@ def address():
 def main(port):
     Page.pics = Pictures()
     BENCH.check()
-    server = ThreadingHTTPServer(('0.0.0.0', port), Page)
-    server.daemon_threads = True
+    server = Server(('0.0.0.0', port), Page)
     print(f'Le Labo est ouvert, sur le réseau local seulement.\n\n  Depuis un autre appareil : http://{address()}:{port}\n  Sur ce PC :                http://localhost:{port}\n\nCtrl+C pour fermer.', flush=True)
     if not BENCH.built():
         print('\nLe banc d\'essai se prépare (quelques minutes la première fois) ; la page le montre dès qu\'il est prêt.', flush=True)

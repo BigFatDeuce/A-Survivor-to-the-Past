@@ -46,7 +46,7 @@ main,#view,.stack{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
 .seg.full{display:flex}.seg.full button{flex:1 1 auto}
 .seg img{width:24px;height:24px}
 .links{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.links .btn{display:flex;align-items:center;gap:10px}
+.links .btn{display:flex;align-items:center;justify-content:center;gap:10px}
 .links img{width:24px;height:24px}
 input[type=range]{width:100%;accent-color:var(--gold);height:26px;margin:0;display:block}
 input[type=checkbox]{width:19px;height:19px;accent-color:var(--gold);margin:0;flex:none}
@@ -112,10 +112,11 @@ pre{white-space:pre-wrap;overflow:auto;max-height:240px;background:var(--night);
 .chap .seg button{position:relative;overflow:hidden}
 .chap .run::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--gold);transform-origin:0 0;animation:run var(--t) linear}
 @keyframes run{from{transform:scaleX(0)}}
-.stage:fullscreen{background:var(--night);display:grid;align-content:center;border:0;border-radius:0;padding:10px;overflow:auto}
-.stage:fullscreen .sit,.stage:fullscreen .meter{display:none}
-.stage:fullscreen .screens{width:min(100%,calc((100vh - 130px)*16/9));margin:auto}
-.stage:fullscreen .screens.two{width:100%}
+.left:has(.stage.wide){z-index:50}
+.stage.wide{position:fixed;inset:0;z-index:50;background:var(--night);display:grid;align-content:center;border:0;border-radius:0;padding:10px;overflow:auto}
+.stage.wide .sit,.stage.wide .meter{display:none}
+.stage.wide .screens{width:min(100%,calc((100vh - 130px)*16/9));margin:auto}
+.stage.wide .screens.two{width:100%}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .tools .seg button{min-height:34px;padding:4px 10px;font-size:14px}
 .ic{width:42px;min-height:42px;padding:0;display:grid;place-items:center}

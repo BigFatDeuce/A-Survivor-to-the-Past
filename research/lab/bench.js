@@ -92,7 +92,7 @@ function screens(){
   watch.disconnect();box.innerHTML='';shots=[];shots.v=S.bench.v;
   for(let k=0;k<n;k++){
    const el=document.createElement('div'), f=document.createElement('iframe'), sent=text(k);
-   el.className='shot';f.title='Le jeu';f.allow='autoplay; fullscreen; gamepad';
+   el.className='shot';f.title='Le jeu';f.allow='autoplay; fullscreen; gamepad';f.onload=()=>f.contentWindow.addEventListener('keydown',leave,true);
    f.src=`/live.html?v=${S.bench.v}#s=`+encodeURIComponent(JSON.stringify({setup:JSON.parse(sent),view:VIEW}));
    el.append(f);el.insertAdjacentHTML('beforeend',`<span class="name ${k?'r':''}"></span>`);
    box.append(el);shots.push({el,f,sent,ready:false});watch.observe(el);fit(shots[k])}}
@@ -103,6 +103,13 @@ function send(force){shots.forEach((s,k)=>{const t=text(k);if(s.ready&&(force||t
 const look=()=>shots.forEach(s=>s.ready&&api(s)?.view(JSON.stringify({...VIEW,paused:VIEW.paused||!live})));
 let later;
 /** Une chose a change : le jeu suit, puis les mesures. */
+// plein ecran ; la ou le navigateur le refuse (iPhone), le banc prend toute la page
+function wide(on){
+ $('.stage')?.classList.toggle('wide',on);document.body.style.overflow=on?'hidden':'';
+ if(on)$('.stage').requestFullscreen?.().catch(()=>{});else if(document.fullscreenElement)document.exitFullscreen()}
+addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)wide(false)});
+const leave=e=>{if(e.key==='Escape'&&$('.stage.wide'))wide(false)};
+addEventListener('keydown',leave);
 function changed(full=true){
  clearTimeout(later);later=setTimeout(()=>{send();measures();link()},full?0:140);
  if(full)draw()}
@@ -345,7 +352,7 @@ const ONLY={
  pause(){VIEW.paused=!VIEW.paused;look();tools()},one(){VIEW.paused=true;look();shots.forEach(s=>api(s)?.step('1'));tools()},again(){send(true)},
  speed(v){VIEW.speed=+v;look();tools();chapters()},see(v){VIEW[v]=v==='sound'?VIEW.sound?0:.6:!VIEW[v];look();tools()},
  in(){VIEW.zoom=Math.min(4,VIEW.zoom*1.25);look()},out(){VIEW.zoom=Math.max(.4,VIEW.zoom/1.25);look()},
- side(){side=!side;draw();if(side)measures()},full(){const e=$('.stage');document.fullscreenElement?document.exitFullscreen():e.requestFullscreen?.()},film:filming,
+ side(){side=!side;draw();if(side)measures()},full(){wide(!$('.stage').classList.contains('wide'))},film:filming,
  cycle(){cycle=cycle?0:Date.now();if(cycle)VIEW.paused=false,look();chapters();tools()},
  kind(v){pickKind=v;find='';panel()},
  async keep(){const name=$('#keepName').value.trim();if(!name)return $('#keepName').focus();S.kept=await call('keep',{name,set:state()});panel()},
