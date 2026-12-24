@@ -349,6 +349,7 @@ CSS = """
 @page { size: 118mm 171.5mm; margin: 0; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 html, body { margin: 0; padding: 0; background: #fff; }
+.page:last-of-type { break-after: auto; } /* pas de page blanche a la fin */
 body { font: 7.4pt/1.36 "Segoe UI", "Yu Gothic UI", "Meiryo", Arial, sans-serif; color: #1f1b12; }
 img.px { image-rendering: pixelated; }
 #flow { position: absolute; left: -200mm; top: 0; width: 102mm; }
@@ -665,7 +666,7 @@ def build(lang, atlas):
     b.bar(t["drops_h"])
     drop_icons = {"rupee": "rupee_red", "heart": "heart_small", "fairy": "fairy", "magnet": "pickup_net",
                   "medallion": "pickup_ice_arrow", "star": "pickup_star", "hammer": "pickup_hammer",
-                  "arrows": "pickup_arrows", "shield": "pickup_shield", "bomb": "bobomb"}
+                  "arrows": "pickup_arrows", "shield": "pickup_shield", "mushroom": "pickup_puffshroom", "bomb": "bobomb"}
     for key, desc in t["drops"]:
         spr = drop_icons[key]
         b.item(b.sprite(spr, max_mm=8) if spr in atlas.sprites else "", "", desc)

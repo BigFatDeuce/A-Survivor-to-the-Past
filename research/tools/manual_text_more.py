@@ -59,11 +59,11 @@ T_MORE = {
             ("ui.coop", "Online zusammen spielen (2 bis 4): erstelle einen Raum oder tritt einem mit seinem Code bei."),
             ("ui.player_item", "Der aktive Spieler (Name und Avatar). Öffnet den Spielerbildschirm."),
             ("ui.shop", "Gib deine roten Rubine aus: Verbesserungen in Kakariko, Segen der Großen Fee, Figuren, Outfits, Musik."),
-            ("ui.collection", "Bestiarium, Waffen, Gegenstände und Fusionen, die der aktive Spieler gefunden hat."),
-            ("ui.gallery", "Der Sammlungssaal: Link geht zwischen Trophäen, Waffen, Gegenständen, Figuren und Statuen umher."),
+            ("ui.custom", "Gib den Figuren deiner Wahl andere Werte, eine andere Startwaffe oder eine Aura."),
+            ("ui.collection", "Bestiarium, Waffen, Gegenstände und Fusionen des aktiven Spielers, und die **Galerie**, in der Link zwischen Trophäen, Waffen, Gegenständen, Figuren und Statuen umhergeht."),
             ("ui.exploits", "Trophäen (Bronze, Silber, Gold) und Statistiken des aktiven Spielers."),
             ("ui.scores", "Die besten Punktzahlen jeder Stage: deine, die der anderen Spieler, die der Welt."),
-            ("ui.options", "Ton, Bild, Retro-Filter (auch auf dem Titelbild), Leistungsmodus (fünf Stufen, eine blendet nur die Schadenszahlen aus), Sprache, Steuerung, Updates und Speicherstand."),
+            ("ui.options", "Ton, Bild, Retro-Filter (auch auf dem Titelbild), Leistungsmodus (fünf Stufen, eine blendet nur die Schadenszahlen aus), Rand feindlicher Schüsse (3 Stile), Sprache, Steuerung, Updates und Speicherstand."),
             ("ui.about", "Credits und Links (Website, Discord, Quellcode) und der Abspann zum erneuten Ansehen."),
         ],
         players_h="Der Spielerbildschirm",
@@ -76,7 +76,7 @@ T_MORE = {
             "Wähle einen leeren Platz, um einen Spieler zu **erstellen**, oder einen anderen Spieler, um **mit ihm zu "
             "spielen**. Beim aktiven Spieler bestätigst du, um ihn **umzubenennen**, und wechselst mit Links/Rechts den "
             "**Avatar**.",
-            "**Löschen** entfernt den aktiven Spieler und seinen ganzen Fortschritt, nach einer zweiten Bestätigung. "
+            "**Löschen** entfernt den aktiven Spieler und seinen ganzen Fortschritt, nach drei Bestätigungen. "
             "Vorsicht: das lässt sich nicht rückgängig machen.",
         ],
         name_h="Einen Namen eingeben",
@@ -98,8 +98,11 @@ T_MORE = {
             ("Heran- / herauszoomen (4 Stufen)", "E / Q", "Mausrad", "R / L"),
             ("Menüs: bestätigen", "Enter / Leertaste / J", "Linksklick", "A"),
             ("Menüs: zurück", "Esc / Rücktaste", "Rechtsklick", "B"),
-            ("Menüs: vorheriger / nächster Reiter", "Q / E", "Klick auf den Reiter", "Trigger"),
+            ("Menüs: vorheriger / nächster Reiter", "Q / E", "Klick auf den Reiter", "L / R"),
             ("Figuren: Farbe", "R", "Klick auf die Pfeile", "Y"),
+            ("Figuren: Favorit", "N", "Klick auf den Stern", "Linker Trigger"),
+            ("Figuren, Laden: suchen", "F", "Klick auf den Knopf", "X"),
+            ("Jukebox: nächstes Stück", "M", "", "Rechter Trigger"),
             ("Menüs: Liste scrollen", "Pfeiltasten", "Mausrad", "Linker Stick / Steuerkreuz"),
             ("Vollbild", "F11 / Alt + Enter", "", "Select"),
         ],
@@ -122,7 +125,8 @@ T_MORE = {
                        "Ende des Laufs behältst."),
             ("Waffen und Gegenstände", "Deine 6 Waffenplätze und 6 Gegenstandsplätze, mit ihren Stufen."),
             ("Relikte", "Direkt darunter, in goldenen Feldern: die für diesen Lauf ausgerüsteten Relikte."),
-            ("Lebensleisten", "Oben am Bildschirm für Bosse; unter Minibossen, Champions und dem diebischen Boo."),
+            ("Leben in Reserve", "Oben rechts, unter den besiegten Gegnern: wie viele Feen dich noch wiederbeleben können."),
+            ("Lebensleisten", "Oben am Bildschirm für Bosse (zwei Schilde darüber: der Boss ist immun); unter Minibossen, Champions und dem diebischen Boo."),
             ("Randpfeile", "Sie zeigen zu Truhen (gold), wandernden Champions (lila), dem Boo (grün) und der Bob-omb."),
         ],
         ch_run="4. Ablauf eines Laufs",
@@ -143,6 +147,7 @@ T_MORE = {
             "Sechs Waffen müssen **verdient** werden: Schleuder, Rocs Feder, Leuchtfeuer, Wirbelkrug, Feen-Okarina und Dins Feuerinferno "
             "erscheinen erst, wenn du einmal einen bestimmten **Boss** besiegt hast (Hinox, Lanmola, Helmasaurus King, Arrghus, Moldorm, Agahnim). Die Waffe kann schon im selben Lauf angeboten werden, danach in jedem Lauf; die "
             "Rekorde verraten, welchen Boss du besiegen musst.",
+            "Jeder Bonus (Stärke, Glück, Fläche...) hat ein **Maximum**, das auf den Karten, in der Pause und auf der Seite **Werte** der Vorbereitung steht. Was darüber liegt, zählt nicht.",
         ],
         chest_h="Truhen und Evolutionen",
         chest=[
@@ -160,15 +165,16 @@ T_MORE = {
             ("fairy", "**Fee**: stellt dein ganzes Leben wieder her."),
             ("magnet", "**Käfernetz**: zieht alle fallengelassenen Rubine an, wo sie auch sind."),
             ("medallion", "**Eispfeil**: friert alle Gegner ein (Bosse nur kurz)."),
-            ("star", "**Stern**: 10 Sekunden unbesiegbar und schneller (+25 %), und jeder berührte Gegner erleidet 100 Schaden."),
+            ("star", "**Stern**: 5 Sekunden unbesiegbar und schneller (+25 %), und jeder berührte Gegner erleidet 100 Schaden."),
             ("hammer", "**Hammer**: nimmt den Gegnern auf dem Bildschirm (außer Bossen) die halbe Lebenskraft und betäubt sie."),
             ("arrows", "**Doppelpfeile**: 5 Sekunden lang doppelt so viele Schüsse, doppelt so schnell."),
             ("shield", "**Schild**: 5 Sekunden lang kein Schaden."),
+            ("mushroom", "**Puffshroom**: 5 Sekunden lang verlangsamen und zermürben seine Sporen die Gegner um dich herum, und die Hälfte ihrer Treffer geht daneben."),
             ("bomb", "**Bob-omb** (selten): sprengt alle Gegner weg, wo sie auch sind (außer Bossen und Champions)."),
         ],
-        drops_note="Büsche, Krüge und andere Dekoration gehen kaputt und verbergen manchmal Rubine, Herzen, Feen, Eispfeile oder Sterne.",
+        drops_note="Büsche, Krüge und andere Dekoration gehen kaputt und verbergen manchmal Rubine, Herzen, Feen, Eispfeile oder Sterne. Diese Gegenstände sind selten: **Glück** bringt mehr davon, bei +100 % doppelt so viele.",
         shots_h="Gegnerische Schüsse",
-        shots="Bogenschützen, Leunen, Zauberer und Bosse schießen. Ihre Geschosse leuchten mit einem roten Schein, und ihre "
+        shots="Bogenschützen, Leunen, Zauberer und Bosse schießen. Ihre Geschosse haben einen klaren Rand (drei Stile in den Optionen), und ihre "
               "Trefferzone ist etwas kleiner als ihre Zeichnung: ein Streifschuss zählt nicht. Wie in den alten Spielen "
               "blinkt ein Geschoss, kurz bevor es verschwindet. "
               "Pfeile und die Samen der Schleuder zerstören gegnerische Geschosse, die sie kreuzen, außer im Bogen "
@@ -182,7 +188,7 @@ T_MORE = {
               "Fang ihn und besiege ihn: er **gibt zurück, was er gestohlen hat**, und zieht alle Rubine am Boden an!",
         merchant="**Waffenhändler**: zu Beginn einer Runde bietet er einmal an, deine Startwaffe gegen eine von sechs anderen zu tauschen, für rote Rubine. Er bleibt nicht lange!",
         hyu="**Hyu**: erscheint um **8:30** und geht um **9:00**. Besiegst du ihn rechtzeitig, lässt er einen Stern zurück, kurz vor dem Endboss.",
-        cave=("Höhle des Mad Batter", "Ein Segen der Großen Fee enthüllt sie: einmal pro Lauf, um **3:30**, öffnet sie sich für 30 Sekunden. Geh hinein und erhalte einen Bonus für den ganzen Lauf. Ignorierst du sie, kommt ein Kettenhund heraus... und er ist nicht froh!"),
+        cave=("Höhle des Mad Batter", "Ein Segen der Großen Fee enthüllt sie: einmal pro Lauf, um **3:30**, öffnet sie sich für 15 Sekunden. Geh hinein und erhalte eines ihrer neun Geschenke für den ganzen Lauf. Ignorierst du sie, kommt ein Kettenhund heraus... und er ist nicht froh! Besiegst du ihn, bekommst du das Geschenk auch."),
         coop_h="Zusammen spielen: Online-Koop",
         coop=[
             "Von **2 bis 4 Spielern**, jeder an seinem eigenen Computer, Smartphone oder Browser, mit derselben "
@@ -213,7 +219,7 @@ T_MORE = {
                     "Figuren), wie die Gruppe aus *Clair Obscur: Expedition 33*. "
                     "Jeden Tag nennt die Seite **Steckbriefe** im Raster die 5 freigeschalteten Figuren, die du am "
                     "wenigsten spielst: ein Lauf mit einer von ihnen bringt x1,5 rote Rubine auf die Bank. "
-                    "Gewinnst du mit ihr, wird ihr Plakat mit **Gefasst** gestempelt und eine andere ersetzt sie. Jede gewonnene Stage schenkt außerdem eine **Aura**, einen farbigen Schein, den jede Figur tragen kann.",
+                    "Gewinnst du mit ihr, wird ihr Plakat mit **Gefasst** gestempelt und eine andere ersetzt sie. Jede gewonnene Stage schenkt außerdem eine **Aura**, einen farbigen Schein, den jede Figur tragen kann. Das Menü **Anpassen** gibt ihr diese Aura, andere Werte oder eine andere Startwaffe. **Suchen** findet eine Figur nach Name, Bonus, Startwaffe oder Favoriten und merkt sich 5 Suchen.",
         unlocked="Von Anfang an verfügbar.",
         ch_stages="7. Stages",
         stages_intro="Die Stages öffnen sich nacheinander: gewinne eine, um die nächste zu öffnen. Jede hat ihr eigenes "
@@ -225,7 +231,7 @@ T_MORE = {
         meta_intro="Am Ende eines Laufs wird ein Teil der gesammelten grünen Rubine zu **roten Rubinen**, dauerhaft "
                    "gespart (mehr bei einem Sieg). Gib sie vom Titelbildschirm aus im Laden aus.",
         shop_h="Laden von Kakariko",
-        shop_intro="Dauerhafte Verbesserungen, Stufe für Stufe gekauft.",
+        shop_intro="Dauerhafte Verbesserungen, Stufe für Stufe gekauft. Gekaufte Musik spielt in der **Jukebox**, Stück für Stück oder zufällig.",
         fairy_h="Die Große Fee",
         fairy_intro="Segen, ein für alle Mal gekauft. **Opfergaben** verändern deinen Namen in den Online-Bestenlisten: drei Farben, dann fünf immer teurere **Goldrahmen** (bis zu 10 Milliarden Rubine), jeder in einer kleinen Szene am Brunnen geopfert.",
         relics_h="Relikte",
@@ -246,15 +252,16 @@ T_MORE = {
                 "Trophäen, Waffen, Gegenständen, Figuren (mit roten Rubinen gekauft) und den Statuen freigeschalteter "
                 "Figuren umher: bestätige vor einem Sockel, um seine Karte zu öffnen (mit dem Dash durchquerst du den "
                 "Saal schneller); die Große Fee hinten zeigt deinen Fortschritt. Die Erfolge sammeln die Trophäen "
-                "(Bronze, Silber, Gold: Siege, Bosse, Sammlungen...) und die Statistiken. In den Optionen exportiert "
-                "Speichern den ganzen Fortschritt als Textcode, zum Einfügen auf einem anderen Computer oder im "
-                "Browser, oder **verknüpft deine Geräte** online: ein Code aus 6 Buchstaben teilt denselben Fortschritt "
-                "zwischen Computer, Smartphone und Browser. Bevor du das Online-Speichern abschaltest, erklärt der Reiter Speicherstand, was passiert: Die Online-Kopie wird gelöscht, verknüpfte Geräte synchronisieren nicht mehr, und jedes behält seinen Fortschritt.",
+                "(Bronze, Silber, Gold: Siege, Bosse, Sammlungen...) und die Statistiken. Der **Online-Speicherstand** "
+                "entsteht von selbst, nach jedem Lauf und jedem Kauf. Sein **dauerhafter Code**, fünf Wörter von der Fee, bringt "
+                "deinen ganzen Fortschritt auf jedes Gerät zurück: schreib ihn in ein Notizbuch und zeig ihn niemandem. Du findest "
+                "ihn unter Optionen, Reiter Speicherstand, dazu einen Code aus 6 Buchstaben, der **deine Geräte verknüpft**, und den "
+                "Export als Text. Bevor du das Online-Speichern abschaltest, erklärt der Reiter Speicherstand, was passiert: Die Online-Kopie wird gelöscht, verknüpfte Geräte synchronisieren nicht mehr, und jedes behält seinen Fortschritt.",
         ch_scores="9. Punktzahl und Bestenlisten",
         score_h="Die Punktzahl",
         score=[
             "Jeder Lauf, gewonnen oder verloren, erhält eine Punktzahl:",
-            "**20 Punkte** pro besiegtem Gegner, **10 Punkte** pro überlebter Sekunde, und für jeden Boss und den Sieg Punkte je nach Schwierigkeit: **2.500** und **15.000** auf Leicht, **5.000** und **15.000** auf Normal, **10.000** und **30.000** auf Schwer, **20.000** und **50.000** auf Held (jedes Siegel Ganons bringt **5.000** pro Boss und etwa **8.000** für den Sieg dazu). Alles wird mit dem **Schwierigkeitsgrad** und den aktiven **Siegeln Ganons** multipliziert.",
+            "**20 Punkte** pro besiegtem Gegner, **10 Punkte** pro überlebter Sekunde (ein gewonnener Lauf zählt immer **10.000** Zeitpunkte), und für jeden Boss und den Sieg Punkte je nach Schwierigkeit: **2.500** und **15.000** auf Leicht, **5.000** und **15.000** auf Normal, **10.000** und **30.000** auf Schwer, **20.000** und **50.000** auf Held (jedes Siegel Ganons bringt **5.000** pro Boss und etwa **8.000** für den Sieg dazu). Alles wird mit dem **Schwierigkeitsgrad** und den aktiven **Siegeln Ganons** multipliziert. Zuletzt bringt jeder gesammelte **Rubin** **10 Punkte**.",
             "Sobald der **Endboss** erscheint, zählen besiegte Gegner und Zeit nicht mehr: Wer ihn schnell besiegt, erhält einen **Bonus** auf die Punkte für Zeit, Bosse und Sieg: +100 % unter 5 Sekunden, 8 % weniger je 5 Sekunden, nichts mehr nach 1 Minute.",
             "Ein **Sieg ohne Sturz** bringt am Ende **50 000** Punkte auf Leicht, **100 000** auf Normal, **150 000** auf Schwer und **250 000** auf Held; mit nur einem Sturz (von einer Fee gerettet): **20 000**, **40 000**, **60 000** und **100 000**. Siegel ändern diesen Bonus nicht. Die Bilanz am Ende und das Fenster jeder Runde in den Ranglisten schlüsseln den Punktestand auf, die Ranglisten zeigen die Stürze.",
             "Multiplikator: x0,5 auf Leicht, x1 auf Normal, x2 auf Schwer, x4 auf Held; jedes Siegel fügt 25 % hinzu (bis x10 auf Held mit allen sechs Siegeln). Gesparte Rubine folgen derselben Idee: Leicht "
@@ -369,11 +376,11 @@ T_MORE = {
             ("ui.coop", "Jugar juntos en línea (de 2 a 4): crea una sala o únete a una con su código."),
             ("ui.player_item", "El jugador activo (nombre y avatar). Abre la pantalla de jugadores."),
             ("ui.shop", "Gasta tus rupias rojas: mejoras de Kakariko, bendiciones de la Gran Hada, personajes, trajes, música."),
-            ("ui.collection", "Bestiario, armas, objetos y fusiones encontrados por el jugador activo."),
-            ("ui.gallery", "La sala de colección: Link pasea entre trofeos, armas, objetos, figuras y estatuas."),
+            ("ui.custom", "Da a los personajes que quieras otras estadísticas, otra arma inicial o un aura."),
+            ("ui.collection", "Bestiario, armas, objetos y fusiones encontrados por el jugador activo, y la **Galería**, donde Link pasea entre trofeos, armas, objetos, figuras y estatuas."),
             ("ui.exploits", "Trofeos (bronce, plata, oro) y estadísticas del jugador activo."),
             ("ui.scores", "Las mejores puntuaciones de cada nivel: las tuyas, las de los otros jugadores, las del mundo."),
-            ("ui.options", "Sonido, imagen, filtros retro (también en la pantalla de título), modo rendimiento (cinco ajustes, uno solo oculta las cifras de daño), idioma, controles, actualizaciones y guardado."),
+            ("ui.options", "Sonido, imagen, filtros retro (también en la pantalla de título), modo rendimiento (cinco ajustes, uno solo oculta las cifras de daño), borde de los tiros enemigos (3 estilos), idioma, controles, actualizaciones y guardado."),
             ("ui.about", "Créditos y enlaces (web, Discord, código fuente), y los créditos finales para volver a verlos."),
         ],
         players_h="La pantalla de jugadores",
@@ -385,7 +392,7 @@ T_MORE = {
             "ambos están elegidos.",
             "Elige una casilla vacía para **crear** un jugador, u otro jugador para **jugar con él**. Sobre el jugador "
             "activo, confirma para **renombrarlo** y usa Izquierda/Derecha para cambiar el **avatar**.",
-            "**Borrar** elimina al jugador activo y todo su progreso, tras una segunda confirmación. Cuidado: no hay "
+            "**Borrar** elimina al jugador activo y todo su progreso, tras tres confirmaciones. Cuidado: no hay "
             "vuelta atrás.",
         ],
         name_h="Escribir un nombre",
@@ -406,8 +413,11 @@ T_MORE = {
             ("Acercar / alejar (4 niveles)", "E / Q", "Rueda", "R / L"),
             ("Menús: confirmar", "Intro / Espacio / J", "Clic izquierdo", "A"),
             ("Menús: volver", "Esc / Retroceso", "Clic derecho", "B"),
-            ("Menús: pestaña anterior / siguiente", "Q / E", "Clic en la pestaña", "Gatillos"),
+            ("Menús: pestaña anterior / siguiente", "Q / E", "Clic en la pestaña", "L / R"),
             ("Personajes: color", "R", "Clic en las flechas", "Y"),
+            ("Personajes: favorito", "N", "Clic en la estrella", "Gatillo izquierdo"),
+            ("Personajes, tienda: buscar", "F", "Clic en el botón", "X"),
+            ("Gramola: música siguiente", "M", "", "Gatillo derecho"),
             ("Menús: desplazar una lista", "Flechas", "Rueda del ratón", "Stick izquierdo / cruceta"),
             ("Pantalla completa", "F11 / Alt + Intro", "", "Select"),
         ],
@@ -430,7 +440,8 @@ T_MORE = {
                        "que conservas al final de la partida."),
             ("Armas y objetos", "Tus 6 huecos de armas y 6 de objetos, con sus niveles."),
             ("Reliquias", "Justo debajo, en casillas doradas: las reliquias equipadas para esta partida."),
-            ("Barras de vida", "Arriba de la pantalla para los jefes; bajo los minijefes, los campeones y el Boo ladrón."),
+            ("Vidas de reserva", "Arriba a la derecha, bajo los enemigos derrotados: cuántas hadas pueden revivirte todavía."),
+            ("Barras de vida", "Arriba de la pantalla para los jefes (dos escudos encima: el jefe es inmune); bajo los minijefes, los campeones y el Boo ladrón."),
             ("Flechas en el borde", "Señalan los cofres (dorado), los campeones errantes (morado), el Boo (verde) y el Bob-omb."),
         ],
         ch_run="4. Cómo es una partida",
@@ -451,6 +462,7 @@ T_MORE = {
             "Seis armas hay que **ganárselas**: el tirachinas, la pluma de Roc, el farol, el ánfora de viento, la "
             "ocarina de las Hadas y el fuego de Din solo aparecen tras derrotar una vez a un **jefe** concreto (Hinox, Lanmola, Rey Helmasaurio, Arrghus, Moldorm, Agahnim). El arma puede ofrecerse en esa misma partida y luego en todas; "
             "los récords dicen qué jefe derrotar.",
+            "Cada bono (poder, suerte, área...) tiene un **máximo**, que se ve en las cartas, en la pausa y en la página **Stats** de los Preparativos. Lo que lo supera no cuenta.",
         ],
         chest_h="Cofres y evoluciones",
         chest=[
@@ -468,15 +480,16 @@ T_MORE = {
             ("fairy", "**Hada**: recupera toda tu vida."),
             ("magnet", "**Red cazabichos**: atrae todas las rupias caídas, estén donde estén."),
             ("medallion", "**Flecha de hielo**: congela a todos los enemigos (a los jefes solo un instante)."),
-            ("star", "**Estrella**: 10 segundos de invencibilidad y velocidad (+25 %), y cada enemigo que tocas recibe 100 de daño."),
+            ("star", "**Estrella**: 5 segundos de invencibilidad y velocidad (+25 %), y cada enemigo que tocas recibe 100 de daño."),
             ("hammer", "**Martillo**: quita la mitad de la vida a los enemigos en pantalla (salvo jefes) y los aturde."),
             ("arrows", "**Flechas dobles**: durante 5 segundos, el doble de disparos, el doble de rápido."),
             ("shield", "**Escudo**: ningún daño durante 5 segundos."),
+            ("mushroom", "**Puffshroom**: durante 5 segundos, sus esporas frenan y desgastan a los enemigos a tu alrededor, y la mitad de sus golpes fallan."),
             ("bomb", "**Bob-omb** (rara): hace volar a todos los enemigos, estén donde estén (salvo jefes y campeones)."),
         ],
-        drops_note="Arbustos, jarrones y otros decorados se rompen y a veces esconden rupias, corazones, hadas, flechas de hielo o estrellas.",
+        drops_note="Arbustos, jarrones y otros decorados se rompen y a veces esconden rupias, corazones, hadas, flechas de hielo o estrellas. Estos objetos son raros: la **Suerte** da más, hasta el doble con +100 %.",
         shots_h="Disparos enemigos",
-        shots="Arqueros, Lynels, magos y jefes disparan. Sus proyectiles brillan con un halo rojo y su zona de impacto es "
+        shots="Arqueros, Lynels, magos y jefes disparan. Sus proyectiles tienen un borde bien nítido (tres estilos en las Opciones) y su zona de impacto es "
               "algo más pequeña que su dibujo: un roce no cuenta. Como en los juegos de antes, un proyectil a punto de "
               "desaparecer parpadea. "
               "Las flechas y las semillas del tirachinas destruyen los disparos enemigos que cruzan, salvo los "
@@ -490,7 +503,7 @@ T_MORE = {
               "robado** y atrae todas las rupias que quedan en el suelo.",
         merchant="**Mercader de armas**: al empezar la partida ofrece, una sola vez, cambiar tu arma inicial por una de otras seis, a cambio de rupias rojas. ¡No se queda mucho!",
         hyu="**Hyu**: aparece a las **8:30** y se va a las **9:00**. Véncelo a tiempo y deja una estrella, justo antes del jefe final.",
-        cave=("Cueva del Mad Batter", "Una bendición de la Gran Hada la revela: una vez por partida, a las **3:30**, se abre durante 30 segundos. Entra y recibe un bono para toda la partida. Si la ignoras, sale un Chomp Cadenas... ¡y no está contento!"),
+        cave=("Cueva del Mad Batter", "Una bendición de la Gran Hada la revela: una vez por partida, a las **3:30**, se abre durante 15 segundos. Entra y recibe uno de sus nueve regalos, para toda la partida. Si la ignoras, sale un Chomp Cadenas... ¡y no está contento! Vencerlo también da el regalo."),
         coop_h="Jugar juntos: cooperativo en línea",
         coop=[
             "De **2 a 4 jugadores**, cada uno en su ordenador, teléfono o navegador, con la misma versión del juego. En "
@@ -520,7 +533,7 @@ T_MORE = {
                     "la cuadrícula): algunos se desbloquean con hazañas, el resto se compra en la tienda (pestaña "
                     "Personajes), como el grupo de *Clair Obscur: Expedition 33*. Cada día, la página **Se busca** de "
                     "la cuadrícula señala los 5 personajes desbloqueados que menos juegas: una partida con uno de ellos "
-                    "da x1,5 rupias rojas en el banco. Gana con él: su cartel queda sellado **Capturado** y otro ocupa su lugar. Cada nivel ganado regala además un **aura**, un halo de color que puede llevar cualquier personaje.",
+                    "da x1,5 rupias rojas en el banco. Gana con él: su cartel queda sellado **Capturado** y otro ocupa su lugar. Cada nivel ganado regala además un **aura**, un halo de color que puede llevar cualquier personaje. El menú **Personalizar** le da esa aura, otras estadísticas u otra arma inicial. **Buscar** encuentra un personaje por nombre, bono, arma inicial o favoritos, y guarda 5 búsquedas.",
         unlocked="Disponible desde el principio.",
         ch_stages="7. Niveles",
         stages_intro="Los niveles se abren uno tras otro: gana uno para abrir el siguiente. Cada uno tiene su clima, su "
@@ -532,7 +545,7 @@ T_MORE = {
         meta_intro="Al final de una partida, parte de las rupias verdes recogidas se convierte en **rupias rojas**, "
                    "ahorradas para siempre (más si ganas). Gástalas desde la pantalla de título, en la Tienda.",
         shop_h="Tienda de Kakariko",
-        shop_intro="Mejoras permanentes, compradas nivel a nivel.",
+        shop_intro="Mejoras permanentes, compradas nivel a nivel. La música comprada suena en la **Gramola**, una a una o en orden aleatorio.",
         fairy_h="La Gran Hada",
         fairy_intro="Bendiciones compradas de una vez para siempre. Las **ofrendas** cambian el aspecto de tu nombre en las clasificaciones en línea: tres colores y luego cinco **marcos dorados** cada vez más caros (hasta 10 000 millones de rupias), cada uno entregado en la fuente en una pequeña escena.",
         relics_h="Reliquias",
@@ -553,15 +566,16 @@ T_MORE = {
                 "los trofeos, las armas, los objetos, las figuras (compradas con rupias rojas) y las estatuas de los "
                 "personajes desbloqueados: confirma ante un pedestal para abrir su ficha (con el dash cruzas la sala más "
                 "rápido); la Gran Hada, al fondo, muestra tu progreso. Las Hazañas reúnen los trofeos (bronce, plata, "
-                "oro: victorias, jefes, colecciones...) y las estadísticas. En las Opciones, Guardado exporta todo el "
-                "progreso como un código de texto, para pegarlo en otro ordenador o en el navegador, o **vincula tus "
-                "dispositivos** en línea: un código de 6 letras comparte el mismo progreso entre ordenador, teléfono y "
-                "navegador. Antes de desactivar el guardado en línea, la pestaña Guardado explica lo que ocurre: la copia en línea se borra, los dispositivos vinculados dejan de sincronizarse y cada uno conserva su progreso.",
+                "oro: victorias, jefes, colecciones...) y las estadísticas. El **guardado en línea** se hace solo, "
+                "tras cada partida y cada compra. Su **código permanente**, cinco palabras que da el hada, devuelve todo tu "
+                "progreso en cualquier dispositivo: apúntalo en un cuaderno y no se lo enseñes a nadie. Lo encontrarás en "
+                "Opciones, pestaña Guardado, con un código de 6 letras que **vincula tus dispositivos** y la exportación del "
+                "progreso como texto. Antes de desactivar el guardado en línea, la pestaña Guardado explica lo que ocurre: la copia en línea se borra, los dispositivos vinculados dejan de sincronizarse y cada uno conserva su progreso.",
         ch_scores="9. Puntuación y clasificaciones",
         score_h="La puntuación",
         score=[
             "Cada partida, ganada o perdida, recibe una puntuación:",
-            "**20 puntos** por enemigo derrotado, **10 puntos** por segundo sobrevivido, y por cada jefe y la victoria unos puntos que dependen de la dificultad: **2.500** y **15.000** en Fácil, **5.000** y **15.000** en Normal, **10.000** y **30.000** en Difícil, **20.000** y **50.000** en Héroe (cada Sello de Ganon añade **5.000** por jefe y unos **8.000** por la victoria). Todo se multiplica por la **dificultad** y los **Sellos de Ganon** activos.",
+            "**20 puntos** por enemigo derrotado, **10 puntos** por segundo sobrevivido (una partida ganada vale siempre **10.000** puntos de tiempo), y por cada jefe y la victoria unos puntos que dependen de la dificultad: **2.500** y **15.000** en Fácil, **5.000** y **15.000** en Normal, **10.000** y **30.000** en Difícil, **20.000** y **50.000** en Héroe (cada Sello de Ganon añade **5.000** por jefe y unos **8.000** por la victoria). Todo se multiplica por la **dificultad** y los **Sellos de Ganon** activos. Por último, cada **rupia** recogida suma **10 puntos**.",
             "Cuando aparece el **jefe final**, los enemigos derrotados y el tiempo dejan de contar: vencerlo rápido añade un **bono** a los puntos del tiempo, los jefes y la victoria: +100 % en menos de 5 segundos, 8 % menos cada 5 segundos, nada después de 1 minuto.",
             "Una **victoria sin caídas** suma al final **50 000** puntos en Fácil, **100 000** en Normal, **150 000** en Difícil y **250 000** en Héroe; con una sola caída (salvado por un hada): **20 000**, **40 000**, **60 000** y **100 000**. Los Sellos no cambian este bono. El resumen final y la ventana de cada partida en las clasificaciones desglosan la puntuación, y las clasificaciones muestran las caídas.",
             "Multiplicador: x0,5 en Fácil, x1 en Normal, x2 en Difícil, x4 en Héroe; cada Sello añade un 25 % (hasta x10 en Héroe con los seis Sellos). Las rupias ahorradas siguen la misma idea: Fácil nunca da "
@@ -677,11 +691,11 @@ T_MORE = {
             ("ui.coop", "Gioca online insieme (da 2 a 4): crea una stanza o entra in una con il suo codice."),
             ("ui.player_item", "Il giocatore attivo (nome e avatar). Apre la schermata dei giocatori."),
             ("ui.shop", "Spendi le rupie rosse: potenziamenti di Calbarico, benedizioni della Grande Fata, personaggi, costumi, musica."),
-            ("ui.collection", "Bestiario, armi, oggetti e fusioni trovati dal giocatore attivo."),
-            ("ui.gallery", "La sala della collezione: Link passeggia tra trofei, armi, oggetti, statuine e statue."),
+            ("ui.custom", "Dai ai personaggi che vuoi altre statistiche, un'altra arma iniziale o un'aura."),
+            ("ui.collection", "Bestiario, armi, oggetti e fusioni trovati dal giocatore attivo, e la **Galleria**, dove Link passeggia tra trofei, armi, oggetti, statuine e statue."),
             ("ui.exploits", "Trofei (bronzo, argento, oro) e statistiche del giocatore attivo."),
             ("ui.scores", "I migliori punteggi di ogni stage: i tuoi, quelli degli altri giocatori, quelli del mondo."),
-            ("ui.options", "Audio, video, filtri retrò (anche sulla schermata del titolo), modalità prestazioni (cinque livelli, uno nasconde solo i numeri di danno), lingua, comandi, aggiornamenti e salvataggio."),
+            ("ui.options", "Audio, video, filtri retrò (anche sulla schermata del titolo), modalità prestazioni (cinque livelli, uno nasconde solo i numeri di danno), bordo dei colpi nemici (3 stili), lingua, comandi, aggiornamenti e salvataggio."),
             ("ui.about", "Riconoscimenti e link (sito, Discord, codice sorgente), e i titoli di coda da rivedere."),
         ],
         players_h="La schermata dei giocatori",
@@ -693,7 +707,7 @@ T_MORE = {
             "entrambi sono scelti.",
             "Scegli uno spazio vuoto per **creare** un giocatore, o un altro giocatore per **giocare con lui**. Sul "
             "giocatore attivo, conferma per **rinominarlo** e usa Sinistra/Destra per cambiare l'**avatar**.",
-            "**Elimina** cancella il giocatore attivo e tutti i suoi progressi, dopo una seconda conferma. Attenzione: "
+            "**Elimina** cancella il giocatore attivo e tutti i suoi progressi, dopo tre conferme. Attenzione: "
             "non si torna indietro.",
         ],
         name_h="Inserire un nome",
@@ -714,8 +728,11 @@ T_MORE = {
             ("Avvicinare / allontanare (4 livelli)", "E / Q", "Rotellina", "R / L"),
             ("Menu: conferma", "Invio / Spazio / J", "Clic sinistro", "A"),
             ("Menu: indietro", "Esc / Backspace", "Clic destro", "B"),
-            ("Menu: scheda precedente / successiva", "Q / E", "Clic sulla scheda", "Grilletti"),
+            ("Menu: scheda precedente / successiva", "Q / E", "Clic sulla scheda", "L / R"),
             ("Personaggi: colore", "R", "Clic sulle frecce", "Y"),
+            ("Personaggi: preferito", "N", "Clic sulla stella", "Grilletto sinistro"),
+            ("Personaggi, negozio: cerca", "F", "Clic sul pulsante", "X"),
+            ("Jukebox: brano successivo", "M", "", "Grilletto destro"),
             ("Menu: scorrere una lista", "Frecce", "Rotellina", "Levetta sinistra / croce"),
             ("Schermo intero", "F11 / Alt + Invio", "", "Select"),
         ],
@@ -738,7 +755,8 @@ T_MORE = {
                       "conservi alla fine della partita."),
             ("Armi e oggetti", "I tuoi 6 spazi per le armi e 6 per gli oggetti, con i loro livelli."),
             ("Reliquie", "Subito sotto, in caselle dorate: le reliquie equipaggiate per questa partita."),
-            ("Barre della vita", "In cima allo schermo per i boss; sotto i miniboss, i campioni e il Boo ladro."),
+            ("Vite di riserva", "In alto a destra, sotto i nemici sconfitti: quante fate possono ancora rianimarti."),
+            ("Barre della vita", "In cima allo schermo per i boss (due scudi sopra: il boss è immune); sotto i miniboss, i campioni e il Boo ladro."),
             ("Frecce sul bordo", "Indicano gli scrigni (oro), i campioni erranti (viola), il Boo (verde) e la Bob-omba."),
         ],
         ch_run="4. Come si svolge una partita",
@@ -759,6 +777,7 @@ T_MORE = {
             "Sei armi vanno **guadagnate**: la fionda, la piuma di Roc, il lume, la giara del vento, l'ocarina delle "
             "fate e il fuoco di Din compaiono solo dopo aver sconfitto una volta un certo **boss** (Hinox, Lanmola, Re Helmasaur, Arrghus, Moldorm, Agahnim). L'arma può essere offerta già in quella "
             "partita, poi in tutte le successive; i record dicono quale boss sconfiggere.",
+            "Ogni bonus (potenza, fortuna, area...) ha un **massimo**, mostrato sulle carte, nella pausa e nella pagina **Stats** dei Preparativi. Quello che lo supera non conta.",
         ],
         chest_h="Scrigni ed evoluzioni",
         chest=[
@@ -776,15 +795,16 @@ T_MORE = {
             ("fairy", "**Fata**: ridà tutta la vita."),
             ("magnet", "**Retino**: attira tutte le rupie cadute, ovunque siano."),
             ("medallion", "**Freccia di ghiaccio**: congela tutti i nemici (i boss solo per un istante)."),
-            ("star", "**Stella**: 10 secondi di invincibilità e velocità (+25%), e ogni nemico toccato subisce 100 danni."),
+            ("star", "**Stella**: 5 secondi di invincibilità e velocità (+25%), e ogni nemico toccato subisce 100 danni."),
             ("hammer", "**Martello**: toglie metà della vita ai nemici sullo schermo (tranne i boss) e li stordisce."),
             ("arrows", "**Frecce doppie**: per 5 secondi, il doppio dei colpi, al doppio della velocità."),
             ("shield", "**Scudo**: nessun danno per 5 secondi."),
+            ("mushroom", "**Puffshroom**: per 5 secondi le sue spore rallentano e logorano i nemici intorno a te, e metà dei loro colpi ti manca."),
             ("bomb", "**Bob-omba** (rara): spazza via tutti i nemici, ovunque siano (tranne boss e campioni)."),
         ],
-        drops_note="Cespugli, vasi e altre decorazioni si rompono e a volte nascondono rupie, cuori, fate, frecce di ghiaccio o stelle.",
+        drops_note="Cespugli, vasi e altre decorazioni si rompono e a volte nascondono rupie, cuori, fate, frecce di ghiaccio o stelle. Questi oggetti sono rari: la **Fortuna** ne dà di più, fino al doppio a +100%.",
         shots_h="Colpi nemici",
-        shots="Arcieri, Lynel, maghi e boss sparano. I loro proiettili brillano con un alone rosso e la loro zona di "
+        shots="Arcieri, Lynel, maghi e boss sparano. I loro proiettili hanno un bordo ben netto (tre stili nelle Opzioni) e la loro zona di "
               "impatto è un po' più piccola del disegno: un colpo di striscio non conta. Come nei giochi di una volta, "
               "un proiettile che sta per sparire lampeggia. "
               "Le frecce e i semi della fionda distruggono i colpi nemici che incrociano, tranne quelli lanciati a "
@@ -798,7 +818,7 @@ T_MORE = {
               "quanto rubato** e attira tutte le rupie rimaste a terra!",
         merchant="**Mercante d'armi**: all'inizio della partita propone, una sola volta, di scambiare la tua arma iniziale con una di altre sei, per rupie rosse. Non resta a lungo!",
         hyu="**Hyu**: arriva alle **8:30** e se ne va alle **9:00**. Battilo in tempo e lascia una stella, proprio prima del boss finale.",
-        cave=("Grotta del Mad Batter", "Una benedizione della Grande Fata la rivela: una volta per partita, alle **3:30**, si apre per 30 secondi. Entra per ricevere un bonus che dura tutta la partita. Se la ignori, ne esce un Categnaccio... e non è contento!"),
+        cave=("Grotta del Mad Batter", "Una benedizione della Grande Fata la rivela: una volta per partita, alle **3:30**, si apre per 15 secondi. Entra per ricevere uno dei suoi nove doni, che dura tutta la partita. Se la ignori, ne esce un Categnaccio... e non è contento! Anche sconfiggerlo dà il dono."),
         coop_h="Giocare insieme: cooperativa online",
         coop=[
             "Da **2 a 4 giocatori**, ognuno sul proprio computer, telefono o browser, con la stessa versione del gioco. "
@@ -828,7 +848,7 @@ T_MORE = {
                     "sbloccano con delle imprese, gli altri si comprano nel negozio (scheda Personaggi), come il gruppo "
                     "di *Clair Obscur: Expedition 33*. Ogni giorno la pagina **Ricercati** della griglia indica i 5 "
                     "personaggi sbloccati che usi di meno: una partita con uno di loro porta x1,5 rupie rosse in banca. "
-                    "Vinci con lui: il suo manifesto viene timbrato **Catturato** e un altro prende il suo posto. Ogni stage vinto regala anche un'**aura**, un alone colorato che ogni personaggio può indossare.",
+                    "Vinci con lui: il suo manifesto viene timbrato **Catturato** e un altro prende il suo posto. Ogni stage vinto regala anche un'**aura**, un alone colorato che ogni personaggio può indossare. Il menu **Personalizza** gli dà quest'aura, altre statistiche o un'altra arma iniziale. **Cerca** trova un personaggio per nome, bonus, arma iniziale o preferiti, e conserva 5 ricerche.",
         unlocked="Disponibile fin dall'inizio.",
         ch_stages="7. Stage",
         stages_intro="Gli stage si aprono uno dopo l'altro: vincine uno per aprire il successivo. Ognuno ha il suo meteo, la "
@@ -840,7 +860,7 @@ T_MORE = {
         meta_intro="Alla fine di una partita, una parte delle rupie verdi raccolte diventa **rupie rosse**, messe da parte "
                    "per sempre (di più se vinci). Spendile dalla schermata del titolo, nel Negozio.",
         shop_h="Negozio di Calbarico",
-        shop_intro="Potenziamenti permanenti, comprati livello dopo livello.",
+        shop_intro="Potenziamenti permanenti, comprati livello dopo livello. La musica comprata suona nel **Jukebox**, un brano alla volta o in ordine casuale.",
         fairy_h="La Grande Fata",
         fairy_intro="Benedizioni comprate una volta per tutte. Le **offerte** cambiano l'aspetto del tuo nome nelle classifiche online: tre colori, poi cinque **cornici dorate** sempre più care (fino a 10 miliardi di rupie), ognuna donata alla fontana in una breve scena.",
         relics_h="Reliquie",
@@ -861,15 +881,16 @@ T_MORE = {
                 "trofei, armi, oggetti, statuine (comprate con le rupie rosse) e le statue dei personaggi sbloccati: "
                 "conferma davanti a un piedistallo per aprire la sua scheda (con lo scatto attraversi la sala più in "
                 "fretta); la Grande Fata, in fondo, mostra i tuoi progressi. Le Imprese riuniscono i trofei (bronzo, "
-                "argento, oro: vittorie, boss, collezioni...) e le statistiche. Nelle Opzioni, Salvataggio esporta "
-                "tutti i progressi come codice di testo, da incollare su un altro computer o nel browser, oppure "
-                "**collega i tuoi dispositivi** online: un codice di 6 lettere condivide gli stessi progressi tra "
-                "computer, telefono e browser. Prima di disattivare il salvataggio online, la scheda Salvataggio spiega cosa succede: la copia online viene cancellata, i dispositivi collegati smettono di sincronizzarsi e ognuno conserva i suoi progressi.",
+                "argento, oro: vittorie, boss, collezioni...) e le statistiche. Il **salvataggio online** si fa da "
+                "solo, dopo ogni partita e ogni acquisto. Il suo **codice permanente**, cinque parole date dalla fata, riporta tutti "
+                "i tuoi progressi su qualsiasi dispositivo: scrivilo su un quaderno e non mostrarlo a nessuno. Lo trovi in Opzioni, "
+                "scheda Salvataggio, con un codice di 6 lettere che **collega i tuoi dispositivi** e l'esportazione dei progressi "
+                "come testo. Prima di disattivare il salvataggio online, la scheda Salvataggio spiega cosa succede: la copia online viene cancellata, i dispositivi collegati smettono di sincronizzarsi e ognuno conserva i suoi progressi.",
         ch_scores="9. Punteggio e classifiche",
         score_h="Il punteggio",
         score=[
             "Ogni partita, vinta o persa, riceve un punteggio:",
-            "**20 punti** per nemico sconfitto, **10 punti** per secondo di sopravvivenza, e per ogni boss e la vittoria punti che dipendono dalla difficoltà: **2.500** e **15.000** in Facile, **5.000** e **15.000** in Normale, **10.000** e **30.000** in Difficile, **20.000** e **50.000** in Eroe (ogni Sigillo di Ganon aggiunge **5.000** per boss e circa **8.000** per la vittoria). Il tutto è moltiplicato per la **difficoltà** e i **Sigilli di Ganon** attivi.",
+            "**20 punti** per nemico sconfitto, **10 punti** per secondo di sopravvivenza (una partita vinta vale sempre **10.000** punti di tempo), e per ogni boss e la vittoria punti che dipendono dalla difficoltà: **2.500** e **15.000** in Facile, **5.000** e **15.000** in Normale, **10.000** e **30.000** in Difficile, **20.000** e **50.000** in Eroe (ogni Sigillo di Ganon aggiunge **5.000** per boss e circa **8.000** per la vittoria). Il tutto è moltiplicato per la **difficoltà** e i **Sigilli di Ganon** attivi. Infine, ogni **rupia** raccolta aggiunge **10 punti**.",
             "Quando appare il **boss finale**, i nemici sconfitti e il tempo non contano più: batterlo in fretta aggiunge un **bonus** ai punti del tempo, dei boss e della vittoria: +100 % sotto i 5 secondi, l'8 % in meno ogni 5 secondi, niente dopo 1 minuto.",
             "Una **vittoria senza cadute** aggiunge alla fine **50 000** punti a Facile, **100 000** a Normale, **150 000** a Difficile e **250 000** a Eroe; con una sola caduta (salvati da una fata): **20 000**, **40 000**, **60 000** e **100 000**. I Sigilli non cambiano questo bonus. Il riepilogo finale e la finestra di ogni partita nelle classifiche scompongono il punteggio, e le classifiche mostrano le cadute.",
             "Moltiplicatore: x0,5 in Facile, x1 in Normale, x2 in Difficile, x4 in Eroe; ogni Sigillo aggiunge il 25% (fino a x10 in Eroe con tutti e sei i Sigilli). Le rupie messe da parte seguono la "
@@ -984,11 +1005,11 @@ T_MORE = {
             ("ui.coop", "Jogar juntos online (de 2 a 4): crie uma sala ou entre numa com o código dela."),
             ("ui.player_item", "O jogador ativo (nome e avatar). Abre a tela de jogadores."),
             ("ui.shop", "Gaste suas rupias vermelhas: melhorias de Kakariko, bênçãos da Grande Fada, personagens, roupas, músicas."),
-            ("ui.collection", "Bestiário, armas, itens e fusões encontrados pelo jogador ativo."),
-            ("ui.gallery", "O salão da coleção: Link passeia entre troféus, armas, itens, miniaturas e estátuas."),
+            ("ui.custom", "Dê aos personagens que quiser outros atributos, outra arma inicial ou uma aura."),
+            ("ui.collection", "Bestiário, armas, itens e fusões encontrados pelo jogador ativo, e a **Galeria**, onde Link passeia entre troféus, armas, itens, miniaturas e estátuas."),
             ("ui.exploits", "Troféus (bronze, prata, ouro) e estatísticas do jogador ativo."),
             ("ui.scores", "As melhores pontuações de cada fase: as suas, as dos outros jogadores, as do mundo."),
-            ("ui.options", "Som, imagem, filtros retrô (inclusive na tela de título), modo desempenho (cinco ajustes, um só oculta os números de dano), idioma, controles, atualizações e salvamento."),
+            ("ui.options", "Som, imagem, filtros retrô (inclusive na tela de título), modo desempenho (cinco ajustes, um só oculta os números de dano), contorno dos tiros inimigos (3 estilos), idioma, controles, atualizações e salvamento."),
             ("ui.about", "Créditos e links (site, Discord, código-fonte), e os créditos finais para rever."),
         ],
         players_h="A tela de jogadores",
@@ -1000,7 +1021,7 @@ T_MORE = {
             "foram escolhidos.",
             "Escolha um espaço vazio para **criar** um jogador, ou outro jogador para **jogar com ele**. No jogador "
             "ativo, confirme para **renomear** e use Esquerda/Direita para trocar o **avatar**.",
-            "**Apagar** exclui o jogador ativo e todo o progresso dele, depois de uma segunda confirmação. Cuidado: não "
+            "**Apagar** exclui o jogador ativo e todo o progresso dele, depois de três confirmações. Cuidado: não "
             "tem volta.",
         ],
         name_h="Digitar um nome",
@@ -1021,8 +1042,11 @@ T_MORE = {
             ("Aproximar / afastar (4 níveis)", "E / Q", "Roda", "R / L"),
             ("Menus: confirmar", "Enter / Espaço / J", "Clique esquerdo", "A"),
             ("Menus: voltar", "Esc / Backspace", "Clique direito", "B"),
-            ("Menus: aba anterior / seguinte", "Q / E", "Clique na aba", "Gatilhos"),
+            ("Menus: aba anterior / seguinte", "Q / E", "Clique na aba", "L / R"),
             ("Personagens: cor", "R", "Clique nas setas", "Y"),
+            ("Personagens: favorito", "N", "Clique na estrela", "Gatilho esquerdo"),
+            ("Personagens, loja: pesquisar", "F", "Clique no botão", "X"),
+            ("Jukebox: próxima música", "M", "", "Gatilho direito"),
             ("Menus: rolar uma lista", "Setas", "Roda do mouse", "Analógico esquerdo / direcional"),
             ("Tela cheia", "F11 / Alt + Enter", "", "Select"),
         ],
@@ -1045,7 +1069,8 @@ T_MORE = {
                        "você guarda ao fim da partida."),
             ("Armas e itens", "Seus 6 espaços de armas e 6 de itens, com os níveis."),
             ("Relíquias", "Logo abaixo, em casas douradas: as relíquias equipadas para esta partida."),
-            ("Barras de vida", "No topo da tela para os chefes; embaixo dos minichefes, dos campeões e do Boo ladrão."),
+            ("Vidas de reserva", "No alto à direita, abaixo dos inimigos derrotados: quantas fadas ainda podem reviver você."),
+            ("Barras de vida", "No topo da tela para os chefes (dois escudos acima: o chefe está imune); embaixo dos minichefes, dos campeões e do Boo ladrão."),
             ("Setas na borda", "Apontam para os baús (dourado), os campeões errantes (roxo), o Boo (verde) e o Bob-omb."),
         ],
         ch_run="4. Como é uma partida",
@@ -1065,6 +1090,7 @@ T_MORE = {
             "Seis armas precisam ser **conquistadas**: o estilingue, a pena de Roc, a lanterna, o jarro de vento, a "
             "ocarina das Fadas e o fogo de Din só aparecem depois de derrotar uma vez um certo **chefe** (Hinox, Lanmola, Rei Helmasaur, Arrghus, Moldorm, Agahnim). A arma pode ser oferecida já nessa partida e "
             "depois em todas; os recordes dizem qual chefe derrotar.",
+            "Cada bônus (poder, sorte, área...) tem um **máximo**, mostrado nas cartas, na pausa e na página **Status** dos Preparativos. O que passa dele não conta.",
         ],
         chest_h="Baús e evoluções",
         chest=[
@@ -1082,15 +1108,16 @@ T_MORE = {
             ("fairy", "**Fada**: recupera toda a sua vida."),
             ("magnet", "**Rede de insetos**: puxa todas as rupias caídas, onde quer que estejam."),
             ("medallion", "**Flecha de gelo**: congela todos os inimigos (os chefes só por um instante)."),
-            ("star", "**Estrela**: 10 segundos de invencibilidade e velocidade (+25%), e cada inimigo tocado sofre 100 de dano."),
+            ("star", "**Estrela**: 5 segundos de invencibilidade e velocidade (+25%), e cada inimigo tocado sofre 100 de dano."),
             ("hammer", "**Martelo**: tira metade da vida dos inimigos na tela (exceto chefes) e os atordoa."),
             ("arrows", "**Flechas duplas**: por 5 segundos, o dobro de tiros, duas vezes mais rápido."),
             ("shield", "**Escudo**: nenhum dano por 5 segundos."),
+            ("mushroom", "**Puffshroom**: por 5 segundos, seus esporos freiam e desgastam os inimigos ao seu redor, e metade dos golpes deles erra."),
             ("bomb", "**Bob-omb** (raro): explode todos os inimigos, onde quer que estejam (exceto chefes e campeões)."),
         ],
-        drops_note="Arbustos, vasos e outros cenários quebram e às vezes escondem rupias, corações, fadas, flechas de gelo ou estrelas.",
+        drops_note="Arbustos, vasos e outros cenários quebram e às vezes escondem rupias, corações, fadas, flechas de gelo ou estrelas. Esses itens são raros: a **Sorte** dá mais deles, até o dobro com +100%.",
         shots_h="Tiros inimigos",
-        shots="Arqueiros, Lynels, magos e chefes atiram. Os projéteis brilham com um halo vermelho e sua área de acerto é "
+        shots="Arqueiros, Lynels, magos e chefes atiram. Os projéteis têm um contorno bem nítido (três estilos nas Opções) e sua área de acerto é "
               "um pouco menor que o desenho: um raspão não conta. Como nos jogos antigos, um projétil prestes a sumir "
               "pisca. "
               "As flechas e as sementes do estilingue destroem os tiros inimigos que cruzam, exceto os lançados em "
@@ -1104,7 +1131,7 @@ T_MORE = {
               "ele **devolve o que roubou** e puxa todas as rupias que ainda estão no chão!",
         merchant="**Mercador de armas**: no início da partida ele oferece, uma única vez, trocar sua arma inicial por uma de outras seis, por rupias vermelhas. Ele não fica muito tempo!",
         hyu="**Hyu**: aparece às **8:30** e vai embora às **9:00**. Vença-o a tempo e ele deixa uma estrela, logo antes do chefe final.",
-        cave=("Caverna do Mad Batter", "Uma bênção da Grande Fada a revela: uma vez por partida, às **3:30**, ela se abre por 30 segundos. Entre e receba um bônus que dura a partida toda. Se ignorar, um Chain Chomp sai de lá... e ele não está feliz!"),
+        cave=("Caverna do Mad Batter", "Uma bênção da Grande Fada a revela: uma vez por partida, às **3:30**, ela se abre por 15 segundos. Entre e receba um dos seus nove presentes, que dura a partida toda. Se ignorar, um Chain Chomp sai de lá... e ele não está feliz! Vencê-lo também dá o presente."),
         coop_h="Jogar juntos: cooperativo online",
         coop=[
             "De **2 a 4 jogadores**, cada um no seu computador, celular ou navegador, com a mesma versão do jogo. No "
@@ -1134,7 +1161,7 @@ T_MORE = {
                     "alguns são desbloqueados por façanhas, o resto é comprado na loja (aba Personagens), como o grupo de "
                     "*Clair Obscur: Expedition 33*. Todo dia, a página **Procurados** da grade aponta os 5 personagens "
                     "desbloqueados que você menos joga: uma partida com um deles rende x1,5 rupias vermelhas no banco. "
-                    "Vença com ele: seu cartaz é carimbado **Capturado** e outro toma o lugar. Cada fase vencida também dá uma **aura**, um halo colorido que qualquer personagem pode usar.",
+                    "Vença com ele: seu cartaz é carimbado **Capturado** e outro toma o lugar. Cada fase vencida também dá uma **aura**, um halo colorido que qualquer personagem pode usar. O menu **Personalizar** dá a ele essa aura, outros atributos ou outra arma inicial. **Pesquisar** encontra um personagem por nome, bônus, arma inicial ou favoritos, e guarda 5 pesquisas.",
         unlocked="Disponível desde o início.",
         ch_stages="7. Fases",
         stages_intro="As fases se abrem uma após a outra: vença uma para abrir a seguinte. Cada uma tem seu clima, sua "
@@ -1146,7 +1173,7 @@ T_MORE = {
         meta_intro="No fim de uma partida, parte das rupias verdes coletadas vira **rupias vermelhas**, guardadas para "
                    "sempre (mais se você vencer). Gaste-as na tela de título, na Loja.",
         shop_h="Loja de Kakariko",
-        shop_intro="Melhorias permanentes, compradas nível por nível.",
+        shop_intro="Melhorias permanentes, compradas nível por nível. As músicas compradas tocam no **Jukebox**, uma a uma ou em ordem aleatória.",
         fairy_h="A Grande Fada",
         fairy_intro="Bênçãos compradas de uma vez por todas. As **oferendas** mudam o visual do seu nome nas classificações online: três cores e depois cinco **molduras douradas** cada vez mais caras (até 10 bilhões de rupias), cada uma entregue na fonte numa pequena cena.",
         relics_h="Relíquias",
@@ -1167,14 +1194,15 @@ T_MORE = {
                 "(compradas com rupias vermelhas) e as estátuas dos personagens desbloqueados: confirme diante de um "
                 "pedestal para abrir a ficha (com o dash você atravessa o salão mais rápido); a Grande Fada, ao fundo, "
                 "mostra seu progresso. As Façanhas reúnem os troféus (bronze, prata, ouro: vitórias, chefes, "
-                "coleções...) e as estatísticas. Nas Opções, Salvar exporta todo o progresso como um código de texto, "
-                "para colar em outro computador ou no navegador, ou **conecta seus aparelhos** online: um código de 6 "
-                "letras compartilha o mesmo progresso entre computador, celular e navegador. Antes de desativar o salvamento online, a aba Salvamento explica o que acontece: a cópia online é apagada, os dispositivos vinculados deixam de sincronizar e cada um mantém seu progresso.",
+                "coleções...) e as estatísticas. O **salvamento online** acontece sozinho, depois de cada partida e de "
+                "cada compra. Seu **código permanente**, cinco palavras dadas pela fada, devolve todo o seu progresso em qualquer "
+                "aparelho: anote-o num caderno e não o mostre a ninguém. Você o encontra em Opções, aba Salvamento, com um código "
+                "de 6 letras que **conecta seus aparelhos** e a exportação do progresso como texto. Antes de desativar o salvamento online, a aba Salvamento explica o que acontece: a cópia online é apagada, os dispositivos vinculados deixam de sincronizar e cada um mantém seu progresso.",
         ch_scores="9. Pontuação e classificações",
         score_h="A pontuação",
         score=[
             "Cada partida, vencida ou perdida, recebe uma pontuação:",
-            "**20 pontos** por inimigo derrotado, **10 pontos** por segundo sobrevivido, e por cada chefe e pela vitória pontos que dependem da dificuldade: **2.500** e **15.000** no Fácil, **5.000** e **15.000** no Normal, **10.000** e **30.000** no Difícil, **20.000** e **50.000** no Herói (cada Selo de Ganon adiciona **5.000** por chefe e cerca de **8.000** pela vitória). Tudo é multiplicado pela **dificuldade** e pelos **Selos de Ganon** ativos.",
+            "**20 pontos** por inimigo derrotado, **10 pontos** por segundo sobrevivido (uma partida vencida vale sempre **10.000** pontos de tempo), e por cada chefe e pela vitória pontos que dependem da dificuldade: **2.500** e **15.000** no Fácil, **5.000** e **15.000** no Normal, **10.000** e **30.000** no Difícil, **20.000** e **50.000** no Herói (cada Selo de Ganon adiciona **5.000** por chefe e cerca de **8.000** pela vitória). Tudo é multiplicado pela **dificuldade** e pelos **Selos de Ganon** ativos. Por fim, cada **rupia** coletada soma **10 pontos**.",
             "Quando o **chefe final** aparece, inimigos derrotados e tempo deixam de contar: vencê-lo rápido adiciona um **bônus** aos pontos do tempo, dos chefes e da vitória: +100% em menos de 5 segundos, 8% a menos a cada 5 segundos, nada depois de 1 minuto.",
             "Uma **vitória sem quedas** soma no fim **50 000** pontos no Fácil, **100 000** no Normal, **150 000** no Difícil e **250 000** no Herói; com uma só queda (salvo por uma fada): **20 000**, **40 000**, **60 000** e **100 000**. Os Selos não mudam este bônus. O resumo final e a janela de cada partida nas classificações detalham a pontuação, e as classificações mostram as quedas.",
             "Multiplicador: x0,5 no Fácil, x1 no Normal, x2 no Difícil, x4 no Herói; cada Selo soma 25% (até x10 no Herói com os seis Selos). As rupias guardadas seguem a mesma ideia: o Fácil nunca rende "
@@ -1288,8 +1316,8 @@ T_MORE = {
             ("ui.coop", "オンラインでいっしょに遊ぶ(2〜4人):ルームを作るか、コードで参加します。"),
             ("ui.player_item", "いまのプレイヤー(名前とアバター)。プレイヤー画面を開きます。"),
             ("ui.shop", "赤いルピーを使う:カカリコの強化、大妖精の祝福、キャラクター、衣装、音楽。"),
-            ("ui.collection", "いまのプレイヤーが見つけたモンスター、武器、アイテム、合成。"),
-            ("ui.gallery", "コレクションの間:トロフィー、武器、アイテム、フィギュア、像のあいだをリンクが歩きます。"),
+            ("ui.custom", "好きなキャラクターに、ほかの能力値、ほかの最初の武器、オーラをあたえます。"),
+            ("ui.collection", "いまのプレイヤーが見つけたモンスター、武器、アイテム、合成。トロフィーや像のあいだをリンクが歩く**ギャラリー**もここです。"),
             ("ui.exploits", "いまのプレイヤーのトロフィー(銅・銀・金)と記録。"),
             ("ui.scores", "各ステージのベストスコア:自分、ほかのプレイヤー、世界。"),
             ("ui.options", "音、映像、レトロフィルター(タイトル画面にも)、けいりょうモード(5段階、ダメージ ひょうじ だけ けす せってい も)、言語、操作、アップデート、セーブ。"),
@@ -1303,7 +1331,7 @@ T_MORE = {
             "最初の起動では、まず**名前**、つぎに**顔**を選びます。両方を選んだときにプレイヤーが保存されます。",
             "空いている枠を選ぶとプレイヤーを**作成**、ほかのプレイヤーを選ぶと**そのプレイヤーで遊び**ます。"
             "いまのプレイヤーの上で決定すると**名前を変更**、左右で**アバター**を変えられます。",
-            "**さくじょ**は、2回目の確認のあと、いまのプレイヤーとその進行状況をすべて消します。元にはもどせません。",
+            "**さくじょ**は、3回の確認のあと、いまのプレイヤーとその進行状況をすべて消します。元にはもどせません。",
         ],
         name_h="なまえの にゅうりょく",
         name=[
@@ -1323,8 +1351,11 @@ T_MORE = {
             ("ズームイン / アウト(4段階)", "E / Q", "ホイール", "R / L"),
             ("メニュー:決定", "Enter / Space / J", "左クリック", "A"),
             ("メニュー:もどる", "Esc / Backspace", "右クリック", "B"),
-            ("メニュー:前 / 次のタブ", "Q / E", "タブをクリック", "トリガー"),
+            ("メニュー:前 / 次のタブ", "Q / E", "タブをクリック", "L / R"),
             ("キャラクター:色", "R", "矢印をクリック", "Y"),
+            ("キャラクター:お気に入り", "N", "星をクリック", "左トリガー"),
+            ("キャラクター、ショップ:けんさく", "F", "ボタンをクリック", "X"),
+            ("おんがく:次の曲", "M", "", "右トリガー"),
             ("メニュー:リストをスクロール", "矢印キー", "マウスホイール", "左スティック / 十字キー"),
             ("フルスクリーン", "F11 / Alt + Enter", "", "Select"),
         ],
@@ -1345,7 +1376,8 @@ T_MORE = {
             ("ルピー", "緑:プレイ中に集めたルピー。赤:赤いルピー。ショップのお金で、プレイが終わっても残ります。"),
             ("武器とアイテム", "武器6枠とアイテム6枠、それぞれのレベル。"),
             ("レリック", "そのすぐ下の金色の枠:このプレイで装備しているレリック。"),
-            ("体力バー", "ボスは画面の上に、ミニボス・チャンピオン・どろぼうテレサは本体の下に表示されます。"),
+            ("のこりの命", "右上、たおした敵の数の下。あと何回、妖精が生き返らせてくれるか。"),
+            ("体力バー", "ボスは画面の上に(上に盾が2つ出ているあいだ、ボスは無敵)、ミニボス・チャンピオン・どろぼうテレサは本体の下に表示されます。"),
             ("画面はしの矢印", "宝箱(金)、さまようチャンピオン(紫)、テレサ(緑)、ボムへいの方向を示します。"),
         ],
         ch_run="4. ゲームの ながれ",
@@ -1366,6 +1398,7 @@ T_MORE = {
             "6つの武器は**手に入れる**必要があります。パチンコ、ロックの はね、ランタン、かぜの ツボ、ようせいの オカリナ、"
             "ディンの ほのおは、決まった**ボス**(ヒノックス、ランモーラ、ヘルマキング、アーガス、モルドーム、アグニム)を一度たおすと出るようになります。そのプレイの中でもすぐに出ることがあり、以後は毎回出ます。"
             "どのボスをたおせばいいかは記録画面でわかります。",
+            "どのボーナス(力、運、範囲など)にも**最大**があり、カード、ポーズ画面、じゅんび画面の**つよさ**ページで見られます。最大をこえた分は数えません。",
         ],
         chest_h="たからばこと しんか",
         chest=[
@@ -1382,15 +1415,16 @@ T_MORE = {
             ("fairy", "**妖精**:体力を全回復。"),
             ("magnet", "**むしとりあみ**:おちているルピーをどこにあってもすべて引きよせる。"),
             ("medallion", "**こおりの矢**:すべての敵をこおらせる(ボスは一しゅんだけ)。"),
-            ("star", "**スター**:10秒間むてきで移動が25%速くなり、さわった敵に100ダメージ。"),
+            ("star", "**スター**:5秒間むてきで移動が25%速くなり、さわった敵に100ダメージ。"),
             ("hammer", "**ハンマー**:画面の敵(ボスはのぞく)のたいりょくを半分にして、しびれさせる。"),
             ("arrows", "**ダブルアロー**:5秒間、たまの数が2倍、速さも2倍。"),
             ("shield", "**たて**:5秒間、ダメージを受けない。"),
+            ("mushroom", "**ケムリダケ**:5秒間、ほうしがまわりの敵をおそくして体力をけずり、敵の攻撃の半分がはずれます。"),
             ("bomb", "**ボムへい**(レア):敵をどこにいてもすべてふきとばす(ボスとチャンピオンはのぞく)。"),
         ],
-        drops_note="草むら、つぼ、そのほかの飾りはこわれて、ルピー、ハート、妖精、こおりの矢、スターがかくれていることがあります。",
+        drops_note="草むら、つぼ、そのほかの飾りはこわれて、ルピー、ハート、妖精、こおりの矢、スターがかくれていることがあります。アイテムはめずらしく、**運**が高いほど多く出ます(+100%で2倍)。",
         shots_h="てきの こうげき",
-        shots="弓兵、ライネル、魔法使い、ボスは弾をうちます。弾は赤く光り、当たり判定は見た目より少し小さいので、"
+        shots="弓兵、ライネル、魔法使い、ボスは弾をうちます。弾にははっきりしたふちどりがあり(オプションで3種類)、当たり判定は見た目より少し小さいので、"
               "かすっただけならセーフ。むかしのゲームと同じく、消える直前の弾は点滅します。"
               "矢とパチンコのタネは、ぶつかった敵の弾を消します(山なりに飛ぶ弾とボスの弾は消せません)。",
         encounters_h="であい",
@@ -1401,7 +1435,7 @@ T_MORE = {
               "ぜんぶ引きよせます!",
         merchant="**ぶきや**:プレイのはじめに、さいしょの武器をほかの6つの武器の1つと1回だけ交換してくれます(赤ルピーが必要)。すぐにいなくなるので急いで!",
         hyu="**ヒュー**:**8:30**に現れて、**9:00**に帰ります。時間内にたおすと、ラスボスの直前にスターを落とします。",
-        cave=("マッドバッターの どうくつ", "大妖精の祝福で見つかります。1回のプレイに1度だけ、**3:30**から30秒間ひらきます。中に入ると、そのプレイのあいだずっと続くボーナスがもらえます。ほうっておくと、ワンワンが出てきて... ごきげんななめです!"),
+        cave=("マッドバッターの どうくつ", "大妖精の祝福で見つかります。1回のプレイに1度だけ、**3:30**から15秒間ひらきます。中に入ると、9つのおくりもののうち1つが、そのプレイのあいだずっともらえます。ほうっておくと、ワンワンが出てきて... ごきげんななめです! たおせば、同じおくりものがもらえます。"),
         coop_h="いっしょに あそぶ:オンライン きょうりょく",
         coop=[
             "**2〜4人**で、それぞれ自分のコンピューター、スマホ、ブラウザから、同じバージョンのゲームで遊びます。"
@@ -1430,7 +1464,7 @@ T_MORE = {
                     "ものもあれば、ショップ(キャラ タブ)で買うものもあります。*Clair Obscur: Expedition 33* の一行も"
                     "そのひとつです。毎日、表の**おたずねもの**ページに、あまり使っていない解放ずみのキャラクター5人が"
                     "のります。その1人でプレイすると、赤ルピーが1.5倍になります。"
-                    "そのキャラで勝つと、はりがみに**つかまえた**のはんこが押され、べつのキャラに入れかわります。ステージに勝つたびに、どのキャラでも身につけられる色つきの光**オーラ**ももらえます。",
+                    "そのキャラで勝つと、はりがみに**つかまえた**のはんこが押され、べつのキャラに入れかわります。ステージに勝つたびに、どのキャラでも身につけられる色つきの光**オーラ**ももらえます。**カスタマイズ**では、オーラ、ほかの能力値、ほかの最初の武器をあたえられます。**けんさく**は、名前、ボーナス、最初の武器、お気に入りでキャラをさがし、5つまでおぼえます。",
         unlocked="さいしょから つかえる。",
         ch_stages="7. ステージ",
         stages_intro="ステージは1つずつ開きます:クリアすると次が開きます。どのステージにも、それぞれの天気、音楽、中ボス、"
@@ -1442,7 +1476,7 @@ T_MORE = {
         meta_intro="プレイが終わると、集めた緑のルピーの一部が**赤いルピー**になり、ずっとたまります(クリアすると多め)。"
                    "タイトル画面のショップで使いましょう。",
         shop_h="カカリコの ショップ",
-        shop_intro="レベルごとに買う、永続的な強化。",
+        shop_intro="レベルごとに買う、永続的な強化。買った曲は**おんがく**で、1曲ずつでもシャッフルでも聞けます。",
         fairy_h="だいようせい",
         fairy_intro="一度買えばずっと続く祝福。**おそなえ**で、オンラインランキングの名前が変わります。3つの色のあとに、だんだん高くなる5つの**きんのがくぶち**（最大100億ルピー）。どれも泉の小さな場面でささげます。",
         relics_h="レリック",
@@ -1461,14 +1495,15 @@ T_MORE = {
                 "トロフィー、武器、アイテム、フィギュア(赤いルピーで購入)、解放したキャラクターの像のあいだをリンクが"
                 "歩きます。台座の前で決定するとカードが開きます(ダッシュで部屋をすばやく移動できます)。奥にいる大妖精が"
                 "進み具合を教えてくれます。じっせきには、トロフィー(銅・銀・金:クリア、ボス、コレクションなど)と記録が"
-                "まとまっています。オプションのセーブでは、すべての進行状況をテキストのコードとして書き出し、別の"
-                "コンピューターやブラウザに貼りつけられます。また、**デバイスをオンラインでリンク**すれば、6文字のコードで"
-                "コンピューター、スマホ、ブラウザのあいだで同じ進行状況を共有できます。オンラインセーブを切る前に、セーブ タブが何が起きるかを説明します:オンラインのコピーは消え、リンクしたデバイスは同期しなくなり、それぞれの進行状況はそのまま残ります。",
+                "まとまっています。**オンラインセーブ**は、プレイと買いもののたびに自動で行われます。妖精がくれる5つの"
+                "ことば(**ずっと つかえる コード**)があれば、どのデバイスでもすべての進行状況がもどります。ノートに書いて、"
+                "だれにも見せないでください。オプションのセーブ タブで、いつでも見られます。**デバイスをリンク**する6文字の"
+                "コードと、テキストでの書き出しもそこにあります。オンラインセーブを切る前に、セーブ タブが何が起きるかを説明します:オンラインのコピーは消え、リンクしたデバイスは同期しなくなり、それぞれの進行状況はそのまま残ります。",
         ch_scores="9. スコアと ランキング",
         score_h="スコア",
         score=[
             "クリアしても負けても、プレイごとにスコアがつきます:",
-            "たおした敵1体につき**20点**、生きのびた1秒につき**10点**。ボスとクリアの点は むずかしさで かわります: やさしいは**2,500点**と**15,000点**、ふつうは**5,000点**と**15,000点**、むずかしいは**10,000点**と**30,000点**、ゆうしゃは**20,000点**と**50,000点**(ガノンの封印 1つごとに ボス**5,000点**、クリア やく**8,000点**ふえる)。すべてに**むずかしさ**と、使っている**ガノンの封印**の倍率がかかります。",
+            "たおした敵1体につき**20点**、生きのびた1秒につき**10点**(勝ったプレイの時間の点は、いつも**10,000点**)。ボスとクリアの点は むずかしさで かわります: やさしいは**2,500点**と**15,000点**、ふつうは**5,000点**と**15,000点**、むずかしいは**10,000点**と**30,000点**、ゆうしゃは**20,000点**と**50,000点**(ガノンの封印 1つごとに ボス**5,000点**、クリア やく**8,000点**ふえる)。すべてに**むずかしさ**と、使っている**ガノンの封印**の倍率がかかります。さいごに、ひろった**ルピー**1つにつき**10点**がふえます。",
             "**最後のボス**が出たら、たおした敵と時間はもう数えません。ボスを早くたおすと 時間・ボス・クリアの点に**ボーナス**:5秒未満で+100%、5秒ごとに8%ずつ減り、1分をこえるとなし。",
             "**一度もたおれずに勝つ**と、さいごに やさしい **50 000点**、ふつう **100 000点**、むずかしい **150 000点**、ゆうしゃ **250 000点** がくわわります。たおれたのが1回(妖精にたすけられた)なら **20 000**、**40 000**、**60 000**、**100 000点**。封印はこのボーナスをかえません。さいごのまとめと、ランキングの各プレイのウィンドウで点のうちわけが、ランキングでたおれた回数が見られます。",
             "倍率:やさしい x0.5、ふつう x1、むずかしい x2、ゆうしゃ x4。封印1つごとに +25% (ゆうしゃで封印6つすべてなら最大 x10)。ためるルピーも同じ考え方です:やさしいが ふつうより多くもらえることは"

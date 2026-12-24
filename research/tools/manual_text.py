@@ -64,11 +64,11 @@ T = {
             ("ui.coop", "Jouer en ligne à plusieurs (2 à 4) : créer une salle ou en rejoindre une avec son code."),
             ("ui.player_item", "Le joueur actif (nom et avatar). Ouvre l'écran des joueurs."),
             ("ui.shop", "Dépenser les rubis rouges : améliorations de Cocorico, bénédictions de la Grande Fée, personnages, tenues, musiques."),
-            ("ui.collection", "Bestiaire, armes, objets et fusions découverts par le joueur actif."),
-            ("ui.gallery", "La salle de la collection : Link s'y promène parmi trophées, armes, objets, figurines et statues."),
+            ("ui.custom", "Donner aux personnages de votre choix d'autres statistiques, une autre arme de départ ou une aura."),
+            ("ui.collection", "Bestiaire, armes, objets et fusions découverts par le joueur actif, et la **Galerie**, où Link se promène parmi trophées, armes, objets, figurines et statues."),
             ("ui.exploits", "Trophées (bronze, argent, or) et statistiques du joueur actif."),
             ("ui.scores", "Les meilleurs scores de chaque stage : les vôtres, ceux des autres joueurs, le monde."),
-            ("ui.options", "Son, image, filtres rétro (écran titre compris), mode performances (cinq réglages, dont un qui retire seulement les chiffres de dégâts), langue, commandes, mises à jour et sauvegarde."),
+            ("ui.options", "Son, image, filtres rétro (écran titre compris), mode performances (cinq réglages, dont un qui retire seulement les chiffres de dégâts), contour des tirs ennemis (3 styles), langue, commandes, mises à jour et sauvegarde."),
             ("ui.about", "Crédits et liens (site, Discord, code source), et le générique de fin à revoir."),
         ],
         players_h="L'écran des joueurs",
@@ -80,7 +80,7 @@ T = {
             "enregistré qu'une fois les deux choisis.",
             "Choisissez un emplacement libre pour **créer** un joueur, ou un autre joueur pour **jouer avec lui**. "
             "Sur le joueur actif, validez pour le **renommer** et utilisez Gauche/Droite pour changer d'**avatar**.",
-            "**Supprimer** efface le joueur actif et toute sa progression, après une seconde confirmation. "
+            "**Supprimer** efface le joueur actif et toute sa progression, après trois confirmations. "
             "Attention : c'est définitif.",
         ],
         name_h="Saisir un nom",
@@ -103,8 +103,11 @@ T = {
             ("Rapprocher / éloigner (4 niveaux)", "E / A", "Molette", "R / L"),
             ("Menus : valider", "Entrée / Espace / J", "Clic gauche", "A"),
             ("Menus : retour", "Échap / Retour arrière", "Clic droit", "B"),
-            ("Menus : onglet précédent / suivant", "A / E", "Clic sur l'onglet", "Gâchettes"),
+            ("Menus : onglet précédent / suivant", "A / E", "Clic sur l'onglet", "L / R"),
             ("Personnages : couleur", "R", "Clic sur les flèches", "Y"),
+            ("Personnages : favori", "N", "Clic sur l'étoile", "Gâchette gauche"),
+            ("Personnages, boutique : rechercher", "F", "Clic sur le bouton", "X"),
+            ("Juke-box : musique suivante", "M", "", "Gâchette droite"),
             ("Menus : faire défiler une liste", "Flèches", "Molette", "Stick gauche / croix"),
             ("Plein écran", "F11 / Alt + Entrée", "", "Select"),
         ],
@@ -129,7 +132,8 @@ T = {
                       "boutique, que vous gardez à la fin de la partie."),
             ("Armes et objets", "Vos 6 emplacements d'armes et vos 6 emplacements d'objets, avec leur niveau."),
             ("Reliques", "Juste en dessous, dans des cases dorées : les reliques équipées pour cette partie."),
-            ("Barres de vie", "En haut de l'écran pour les boss ; sous les mini-boss, les champions et le Boo voleur."),
+            ("Vies en réserve", "En haut à droite, sous les ennemis vaincus : le nombre de fées qui peuvent encore vous relever."),
+            ("Barres de vie", "En haut de l'écran pour les boss (deux boucliers au-dessus : le boss est immunisé) ; sous les mini-boss, les champions et le Boo voleur."),
             ("Flèches au bord", "Elles montrent la direction des coffres (or), des champions errants (violet), du Boo (vert) et de la Bob-omb."),
         ],
         # 4. Deroulement
@@ -152,6 +156,7 @@ T = {
             "Six armes se **méritent** : le lance-pierre, la plume de Roc, le fanal, la jarre magique, l'ocarina et "
             "le Feu de Din n'apparaissent qu'après avoir vaincu une première fois le **boss** précis (Hinox, Lanmola, Roi Helmasaur, Arrghus, Moldorm, Agahnim). L'arme est proposée dès la même partie, "
             "puis dans toutes les suivantes ; le recueil indique quel boss vaincre.",
+            "Chaque bonus (puissance, chance, zone...) a un **maximum**, affiché sur les cartes, dans la pause et dans la page **Stats** des Préparatifs. Au-delà, il ne compte pas.",
         ],
         chest_h="Coffres et évolutions",
         chest=[
@@ -170,15 +175,16 @@ T = {
             ("fairy", "**Fée** : rend toute la vie."),
             ("magnet", "**Filet à papillons** : attire tous les rubis tombés, où qu'ils soient."),
             ("medallion", "**Flèche de glace** : gèle tous les ennemis (les boss un instant)."),
-            ("star", "**Étoile** : 10 secondes d'invincibilité et de vitesse (+25 %), et chaque ennemi touché prend 100 dégâts."),
+            ("star", "**Étoile** : 5 secondes d'invincibilité et de vitesse (+25 %), et chaque ennemi touché prend 100 dégâts."),
             ("hammer", "**Marteau** : retire la moitié de leur vie aux ennemis à l'écran (sauf les boss) et les étourdit."),
             ("arrows", "**Flèches doubles** : pendant 5 secondes, deux fois plus de tirs, deux fois plus vite."),
             ("shield", "**Bouclier** : aucun dégât pendant 5 secondes."),
+            ("mushroom", "**Puffshroom** : pendant 5 secondes, ses spores ralentissent et rongent les ennemis autour de vous, et la moitié de leurs coups vous rate."),
             ("bomb", "**Bob-omb** (rare) : souffle tous les ennemis, où qu'ils soient (sauf les boss et les champions)."),
         ],
-        drops_note="Les buissons, pots et autres décors se cassent et cachent parfois rubis, cœurs, fées, flèches de glace ou étoiles.",
+        drops_note="Les buissons, pots et autres décors se cassent et cachent parfois rubis, cœurs, fées, flèches de glace ou étoiles. Ces objets sont rares : la **Chance** en donne plus, jusqu'à deux fois plus à +100 %.",
         shots_h="Les tirs ennemis",
-        shots="Les archers, Lynels, sorciers et boss tirent. Leurs projectiles sont entourés d'un halo rouge, et leur "
+        shots="Les archers, Lynels, sorciers et boss tirent. Leurs projectiles ont un contour bien net (trois styles dans les Options), et leur "
               "zone de contact est un peu plus petite que leur dessin : un frôlement ne compte pas. Comme dans les jeux "
               "d'autrefois, un projectile qui va disparaître clignote. "
               "Les flèches et les graines du lance-pierre détruisent les tirs ennemis qu'elles croisent, sauf ceux "
@@ -192,7 +198,7 @@ T = {
               "il **rend ce qu'il a volé** et vous attire tous les rubis encore au sol !",
         merchant="**Marchand d'armes** : en début de partie, il propose une seule fois d'échanger votre arme de départ contre l'une de six autres, contre des rubis rouges. Il ne reste pas longtemps !",
         hyu="**Hyu** : il passe à **8:30** et repart à **9:00**. Battez-le à temps : il laisse une étoile, juste avant le boss final.",
-        cave=("Caverne du Mad Batter", "Une bénédiction de la Grande Fée la révèle : une fois par partie, à **3:30**, elle s'ouvre pendant 30 secondes. Entrez-y pour recevoir un bonus qui dure toute la partie. Si vous l'ignorez, un Chain Chomp en sort... et il n'est pas content !"),
+        cave=("Caverne du Mad Batter", "Une bénédiction de la Grande Fée la révèle : une fois par partie, à **3:30**, elle s'ouvre pendant 15 secondes. Entrez-y pour recevoir l'un de ses neuf cadeaux, qui dure toute la partie. Si vous l'ignorez, un Chain Chomp en sort... et il n'est pas content ! Le vaincre donne aussi le cadeau."),
         coop_h="Jouer à plusieurs : la coop en ligne",
         coop=[
             "De **2 à 4 joueurs**, chacun sur son ordinateur, son téléphone ou son navigateur, avec la même version du "
@@ -225,7 +231,7 @@ T = {
                     "l'équipe de *Clair Obscur: Expedition 33*. "
                     "Chaque jour, l'**Avis de recherche** (une page de la grille) désigne les 5 personnages débloqués "
                     "que vous jouez le moins : une partie avec l'un d'eux rapporte x1,5 rubis rouges en banque. "
-                    "Gagnez avec lui : son affiche est tamponnée **Capturé** et un autre prend sa place. Chaque stage gagné offre aussi une **aura**, un halo de couleur à porter autour de n'importe quel personnage.",
+                    "Gagnez avec lui : son affiche est tamponnée **Capturé** et un autre prend sa place. Chaque stage gagné offre aussi une **aura**, un halo de couleur à porter autour de n'importe quel personnage. Le menu **Personnalisation** lui donne cette aura, d'autres statistiques ou une autre arme de départ. **Rechercher** retrouve un personnage par nom, bonus, arme de départ ou favoris, et garde vos 5 recherches préférées.",
         unlocked="Disponible dès le début.",
         # 7. Stages
         ch_stages="7. Les stages",
@@ -239,7 +245,7 @@ T = {
         meta_intro="À la fin d'une partie, une partie des rubis verts ramassés devient des **rubis rouges**, mis en banque "
                    "(plus si vous gagnez). Ils se dépensent depuis l'écran titre, dans la Boutique.",
         shop_h="Boutique de Kakariko",
-        shop_intro="Des améliorations permanentes, achetées niveau par niveau.",
+        shop_intro="Des améliorations permanentes, achetées niveau par niveau. Les musiques achetées se jouent dans le **Juke-box**, une par une ou au hasard.",
         fairy_h="La Grande Fée",
         fairy_intro="Des bénédictions achetées une fois pour toutes. Les **offrandes** changent l'allure de votre nom dans les classements en ligne : trois couleurs, puis cinq **cadres dorés** de plus en plus chers (jusqu'à 10 milliards de rubis), chacun offert à la fontaine dans une petite scène.",
         relics_h="Reliques",
@@ -259,16 +265,17 @@ T = {
                 "(niveau 1 et niveau maximal, effets, fusions). Dans la **Galerie**, Link se promène parmi les trophées, "
                 "les armes, les objets, les figurines (à acheter en rubis rouges) et les statues des personnages "
                 "débloqués (le dash permet d'y courir plus vite) : validez devant un socle pour ouvrir sa fiche ; la Grande Fée, au fond, donne l'avancement. Les Exploits rassemblent les trophées (bronze, "
-                "argent, or : victoires, boss, collections...) et les statistiques. Dans les Options, la Sauvegarde "
-                "exporte toute la progression sous forme de code texte, à recoller sur un autre ordinateur ou dans "
-                "le navigateur, ou **lie vos appareils** en ligne : un code de 6 lettres partage la même progression "
-                "entre ordinateur, téléphone et navigateur. Avant de désactiver la sauvegarde en ligne, l'onglet Sauvegarde explique ce qui se passe : la copie en ligne est effacée, les appareils liés ne se synchronisent plus, et chacun garde sa progression.",
+                "argent, or : victoires, boss, collections...) et les statistiques. **La sauvegarde en ligne** se fait "
+                "toute seule, après chaque partie et chaque achat. Son **code permanent**, cinq mots donnés par la fée, rend toute "
+                "votre progression sur n'importe quel appareil : notez-le dans un carnet et ne le montrez à personne. Vous le "
+                "retrouverez dans Options, onglet Sauvegarde, avec un code de 6 lettres qui **lie vos appareils**, et l'export de la "
+                "progression sous forme de texte. Avant de désactiver la sauvegarde en ligne, l'onglet Sauvegarde explique ce qui se passe : la copie en ligne est effacée, les appareils liés ne se synchronisent plus, et chacun garde sa progression.",
         # 9. Score et classements
         ch_scores="9. Score et classements",
         score_h="Le score",
         score=[
             "Chaque partie, gagnée ou perdue, reçoit un score :",
-            "**20 points** par ennemi vaincu, **10 points** par seconde de survie, et pour chaque boss et la victoire des points qui suivent la difficulté : **2 500** et **15 000** en Facile, **5 000** et **15 000** en Normal, **10 000** et **30 000** en Difficile, **20 000** et **50 000** en Héros (chaque Sceau de Ganon y ajoute **5 000** par boss et environ **8 000** pour la victoire). Le tout est multiplié par la **difficulté** et les **Sceaux de Ganon** actifs.",
+            "**20 points** par ennemi vaincu, **10 points** par seconde de survie (une partie gagnée vaut toujours **10 000** points de temps), et pour chaque boss et la victoire des points qui suivent la difficulté : **2 500** et **15 000** en Facile, **5 000** et **15 000** en Normal, **10 000** et **30 000** en Difficile, **20 000** et **50 000** en Héros (chaque Sceau de Ganon y ajoute **5 000** par boss et environ **8 000** pour la victoire). Le tout est multiplié par la **difficulté** et les **Sceaux de Ganon** actifs. Enfin, chaque **rubis** ramassé ajoute **10 points**.",
             "Quand le **boss final** apparaît, les ennemis vaincus et le temps ne comptent plus : le vaincre vite ajoute un **bonus** aux points du temps, des boss et de la victoire : +100 % en moins de 5 secondes, 8 % de moins par tranche de 5 secondes, plus rien après 1 minute.",
             "Une **victoire sans chute** ajoute à la fin **50 000** points en Facile, **100 000** en Normal, **150 000** en Difficile et **250 000** en Héros ; avec une seule chute (relevé par une fée) : **20 000**, **40 000**, **60 000** et **100 000**. Les Sceaux ne changent pas ce bonus. Le bilan de fin de partie et la fenêtre de chaque partie des classements détaillent le score, et les classements montrent les chutes.",
             "Multiplicateur : x0,5 en Facile, x1 en Normal, x2 en Difficile, x4 en Héros ; chaque Sceau ajoute 25 % (jusqu'à x10 en Héros avec les six Sceaux). Les rubis gagnés suivent la même idée : "
@@ -384,11 +391,11 @@ T = {
             ("ui.coop", "Play online together (2 to 4): create a room or join one with its code."),
             ("ui.player_item", "The active player (name and avatar). Opens the players screen."),
             ("ui.shop", "Spend your red rupees: Kakariko upgrades, Great Fairy blessings, characters, outfits, music."),
-            ("ui.collection", "Bestiary, weapons, items and fusions found by the active player."),
-            ("ui.gallery", "The collection room: Link walks among trophies, weapons, items, figurines and statues."),
+            ("ui.custom", "Give the characters of your choice other stats, another starting weapon or an aura."),
+            ("ui.collection", "Bestiary, weapons, items and fusions found by the active player, and the **Gallery**, where Link walks among trophies, weapons, items, figurines and statues."),
             ("ui.exploits", "Trophies (bronze, silver, gold) and statistics of the active player."),
             ("ui.scores", "The best scores of every stage: yours, the other players', the world's."),
-            ("ui.options", "Sound, video, retro filters (title screen included), performance mode (five settings, one of which only hides damage numbers), language, controls, updates and save."),
+            ("ui.options", "Sound, video, retro filters (title screen included), performance mode (five settings, one of which only hides damage numbers), enemy shot outline (3 styles), language, controls, updates and save."),
             ("ui.about", "Credits and links (website, Discord, source code), and the end credits to watch again."),
         ],
         players_h="The players screen",
@@ -400,7 +407,7 @@ T = {
             "once both are chosen.",
             "Pick an empty slot to **create** a player, or another player to **play as them**. On the active player, "
             "confirm to **rename** and use Left/Right to change the **avatar**.",
-            "**Delete** erases the active player and all their progress, after a second confirmation. Careful: "
+            "**Delete** erases the active player and all their progress, after three confirmations. Careful: "
             "there is no way back.",
         ],
         name_h="Entering a name",
@@ -421,8 +428,11 @@ T = {
             ("Zoom in / out (4 levels)", "E / Q", "Wheel", "R / L"),
             ("Menus: confirm", "Enter / Space / J", "Left click", "A"),
             ("Menus: back", "Esc / Backspace", "Right click", "B"),
-            ("Menus: previous / next tab", "Q / E", "Click the tab", "Triggers"),
+            ("Menus: previous / next tab", "Q / E", "Click the tab", "L / R"),
             ("Characters: color", "R", "Click the arrows", "Y"),
+            ("Characters: favorite", "N", "Click the star", "Left trigger"),
+            ("Characters, shop: search", "F", "Click the button", "X"),
+            ("Jukebox: next track", "M", "", "Right trigger"),
             ("Menus: scroll a list", "Arrows", "Mouse wheel", "Left stick / D-pad"),
             ("Fullscreen", "F11 / Alt + Enter", "", "Select"),
         ],
@@ -444,7 +454,8 @@ T = {
                         "which you keep at the end of the run."),
             ("Weapons and items", "Your 6 weapon slots and 6 item slots, with their levels."),
             ("Relics", "Just below, in golden slots: the relics equipped for this run."),
-            ("Health bars", "At the top of the screen for bosses; under mini-bosses, champions and the thief Boo."),
+            ("Spare lives", "At the top right, under the enemies defeated: how many fairies can still bring you back."),
+            ("Health bars", "At the top of the screen for bosses (two shields above it: the boss is immune); under mini-bosses, champions and the thief Boo."),
             ("Edge arrows", "They point toward chests (gold), wandering champions (purple), the Boo (green) and the Bob-omb."),
         ],
         ch_run="4. How a Run Goes",
@@ -465,6 +476,7 @@ T = {
             "Six weapons must be **earned**: the slingshot, Roc's feather, lantern, gust jar, ocarina and Din's fire "
             "only appear after you defeat a given **boss** once (Hinox, Lanmola, Helmasaur King, Arrghus, Moldorm, Agahnim). The weapon can be offered in that same run, then in every run after; the records "
             "tell you which boss to defeat.",
+            "Every bonus (might, luck, area...) has a **maximum**, shown on the cards, in the pause menu and on the **Stats** page of the Preparations. Anything beyond it doesn't count.",
         ],
         chest_h="Chests and evolutions",
         chest=[
@@ -482,15 +494,16 @@ T = {
             ("fairy", "**Fairy**: restores all your life."),
             ("magnet", "**Bug-Catching Net**: pulls every dropped rupee, wherever it is."),
             ("medallion", "**Ice Arrow**: freezes every enemy (bosses only for a moment)."),
-            ("star", "**Star**: 10 seconds of invincibility and speed (+25%), and every enemy you touch takes 100 damage."),
+            ("star", "**Star**: 5 seconds of invincibility and speed (+25%), and every enemy you touch takes 100 damage."),
             ("hammer", "**Hammer**: takes away half the health of the enemies on screen (except bosses) and stuns them."),
             ("arrows", "**Twin arrows**: for 5 seconds, twice as many shots, twice as fast."),
             ("shield", "**Shield**: no damage for 5 seconds."),
+            ("mushroom", "**Puffshroom**: for 5 seconds, its spores slow and wear down the enemies around you, and half of their hits miss you."),
             ("bomb", "**Bob-omb** (rare): blows away every enemy, wherever it is (except bosses and champions)."),
         ],
-        drops_note="Bushes, pots and other scenery break, and sometimes hide rupees, hearts, fairies, ice arrows or stars.",
+        drops_note="Bushes, pots and other scenery break, and sometimes hide rupees, hearts, fairies, ice arrows or stars. These items are rare: **Luck** gives more of them, up to twice as many at +100%.",
         shots_h="Enemy shots",
-        shots="Archers, Lynels, wizards and bosses shoot. Their projectiles glow with a red halo, and their hitbox is a "
+        shots="Archers, Lynels, wizards and bosses shoot. Their projectiles have a clear outline (three styles in the Options), and their hitbox is a "
               "little smaller than their drawing: a graze doesn't count. As in the games of old, a projectile about to "
               "vanish blinks. "
               "Arrows and slingshot seeds destroy the enemy shots they cross, except lobbed ones and bosses' shots.",
@@ -502,7 +515,7 @@ T = {
               "**gives back what it stole** and pulls in every rupee still on the ground!",
         merchant="**Weapon Merchant**: at the start of a run he offers, once, to trade your starting weapon for one of six others, for red rupees. He doesn't stay long!",
         hyu="**Hyu**: it shows up at **8:30** and leaves at **9:00**. Beat it in time and it leaves a star, right before the final boss.",
-        cave=("Mad Batter's Cave", "Revealed by a Great Fairy blessing: once per run, at **3:30**, it opens for 30 seconds. Step inside for a bonus that lasts the whole run. Ignore it, and a Chain Chomp comes out... and it isn't happy!"),
+        cave=("Mad Batter's Cave", "Revealed by a Great Fairy blessing: once per run, at **3:30**, it opens for 15 seconds. Step inside for one of its nine gifts, which lasts the whole run. Ignore it, and a Chain Chomp comes out... and it isn't happy! Beating it gives you the gift too."),
         coop_h="Playing together: online co-op",
         coop=[
             "From **2 to 4 players**, each on their own computer, phone or browser, with the same game version. In "
@@ -532,7 +545,7 @@ T = {
                     "feats, the rest are bought in the shop (Characters tab), like the *Clair Obscur: Expedition 33* "
                     "party. Every day, the **Wanted** page of the grid names the 5 unlocked characters you play the "
                     "least: a run with one of them banks x1.5 red rupees. "
-                    "Win with one: their poster is stamped **Captured** and another takes their place. Each stage won also gives an **aura**, a colored glow to wear around any character.",
+                    "Win with one: their poster is stamped **Captured** and another takes their place. Each stage won also gives an **aura**, a colored glow to wear around any character. The **Customize** menu gives them that aura, other stats or another starting weapon. **Search** finds a character by name, bonus, starting weapon or favorites, and keeps your 5 favorite searches.",
         unlocked="Available from the start.",
         ch_stages="7. Stages",
         stages_intro="Stages open one after the other: win one to open the next. Each has its own weather, music, mid-boss "
@@ -544,7 +557,7 @@ T = {
         meta_intro="At the end of a run, part of the green rupees you collected becomes **red rupees**, banked for good "
                    "(more if you win). Spend them from the title screen, in the Shop.",
         shop_h="Kakariko Shop",
-        shop_intro="Permanent upgrades, bought level by level.",
+        shop_intro="Permanent upgrades, bought level by level. The music you buy plays in the **Jukebox**, one track at a time or shuffled.",
         fairy_h="The Great Fairy",
         fairy_intro="Blessings bought once and for all. **Offerings** change how your name looks on the online leaderboards: three colors, then five **golden frames**, each pricier than the last (up to 10 billion rupees), each given at the fountain in a short scene.",
         relics_h="Relics",
@@ -563,14 +576,15 @@ T = {
                 "and max level, effects, fusions). In the **Gallery**, Link walks among the trophies, weapons, items, "
                 "figurines (bought with red rupees) and the statues of unlocked characters: confirm in front of a "
                 "plinth to open its card (dash to cross the room faster); the Great Fairy, at the back, shows your progress. Achievements gather the trophies (bronze, silver, gold: "
-                "wins, bosses, collections...) and the statistics. In the Options, Save exports all progress "
-                "as a text code, to paste on another computer or in the browser, or **links your devices** online: a "
-                "6-letter code shares the same progress between computer, phone and browser. Before you turn online save off, the Save tab explains what happens: the online copy is deleted, linked devices stop syncing, and each one keeps its progress.",
+                "wins, bosses, collections...) and the statistics. The **online save** takes care of "
+                "itself, after every run and every purchase. Its **permanent code**, five words given by the fairy, brings all your "
+                "progress back on any device: write it down in a notebook and show it to no one. You will find it in Options, Save "
+                "tab, with a 6-letter code that **links your devices** and the export of your progress as text. Before you turn online save off, the Save tab explains what happens: the online copy is deleted, linked devices stop syncing, and each one keeps its progress.",
         ch_scores="9. Score and Leaderboards",
         score_h="The score",
         score=[
             "Every run, won or lost, gets a score:",
-            "**20 points** per enemy defeated, **10 points** per second survived, and points for each boss and the victory that depend on the difficulty: **2,500** and **15,000** on Easy, **5,000** and **15,000** on Normal, **10,000** and **30,000** on Hard, **20,000** and **50,000** on Hero (each Ganon's Seal adds **5,000** per boss and about **8,000** for the victory). Everything is multiplied by the **difficulty** and the active **Ganon's Seals**.",
+            "**20 points** per enemy defeated, **10 points** per second survived (a won run is always worth **10,000** time points), and points for each boss and the victory that depend on the difficulty: **2,500** and **15,000** on Easy, **5,000** and **15,000** on Normal, **10,000** and **30,000** on Hard, **20,000** and **50,000** on Hero (each Ganon's Seal adds **5,000** per boss and about **8,000** for the victory). Everything is multiplied by the **difficulty** and the active **Ganon's Seals**. Last, every **rupee** you picked up adds **10 points**.",
             "When the **final boss** appears, enemies defeated and time stop counting: beating it fast adds a **bonus** to the time, bosses and victory points: +100% under 5 seconds, 8% less for every 5 seconds, nothing after 1 minute.",
             "A **victory without a fall** adds, at the end, **50,000** points on Easy, **100,000** on Normal, **150,000** on Hard and **250,000** on Hero; with a single fall (saved by a fairy): **20,000**, **40,000**, **60,000** and **100,000**. Seals do not change this bonus. The end-of-run summary and each run's window in the leaderboards break the score down, and the leaderboards show the falls.",
             "Multiplier: x0.5 on Easy, x1 on Normal, x2 on Hard, x4 on Hero; each Seal adds 25% (up to x10 on Hero with all six Seals). Banked rupees follow the same idea: Easy never pays more than "
