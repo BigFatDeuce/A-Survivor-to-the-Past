@@ -38,7 +38,7 @@ pub enum Phase {
 }
 
 fn card(icon: AnimId, name: String, tag: String, ok: bool, desc: String) -> OfferInfo {
-    OfferInfo { icon, name, tag, is_new: ok, desc, level: 0, max: 0, evo: Vec::new(), evo_label: String::new(), keep: false, fusion: 0, clash: String::new(), note: String::new(), prio: false, boosts: Vec::new() }
+    OfferInfo { icon, name, tag, is_new: ok, desc, level: 0, max: 0, evo: Vec::new(), evo_label: String::new(), keep: false, fusion: 0, clash: String::new(), note: String::new(), prio: false, boosts: Vec::new(), stats: Vec::new() }
 }
 
 /// Cartes du menu : jeu des coffres, quitte ou double, partir. `played` : jeux deja faits.

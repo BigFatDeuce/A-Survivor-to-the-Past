@@ -2,14 +2,15 @@
 //! parties de vrais joueurs.
 use super::pilots::{Kind, Pilot, HUMANS};
 use super::trace::{Meter, Trace};
-use super::arms::{still, Scene};
-use super::{lite, par, short, table, Lab};
+use super::bench::{Bench, Scene, Setup};
+use super::run::{par, short, table, Lab};
+use super::lite;
 use crate::reward::{self, Reward};
 use crate::soak;
 use serde_json::{json, Value};
 use sim::defs::{Content, Stat};
 use sim::mods::RunMods;
-use sim::{Event, World, DT};
+use sim::World;
 
 /// Une partie a jouer.
 #[derive(Clone)]
@@ -150,8 +151,7 @@ pub fn loot(lab: &Lab) -> Value {
 pub fn items(lab: &Lab) -> Value {
     let c = &lab.c;
     let kits = [["bow", "sword", "fire_rod", "bombs"], ["boomerang", "hammer", "ice_rod", "byrna"]];
-    let kits: Vec<Vec<u16>> = kits.iter().map(|k| k.iter().filter_map(|w| c.weapon_index(w)).collect()).collect();
-    let stats: Vec<(&str, Stat, f32)> = vec![
+    let stats: [(&str, Stat, f32); 9] = [
         ("degats +20 %", Stat::Might, 0.2),
         ("zone +20 %", Stat::Area, 0.2),
         ("recharge -10 %", Stat::Cooldown, -0.1),
@@ -162,53 +162,34 @@ pub fn items(lab: &Lab) -> Value {
         ("armure +3", Stat::Armor, 3.0),
         ("chance +50 %", Stat::Luck, 0.5),
     ];
-    type Cell = (String, Option<u16>, Option<(Stat, f32)>);
-    let mut cells: Vec<Cell> = vec![("rien".into(), None, None)];
-    cells.extend((0..c.passives.len()).map(|k| (c.passive_ids[k].clone(), Some(k as u16), None)));
-    cells.extend(stats.iter().map(|&(n, s, v)| (n.to_string(), None, Some((s, v)))));
+    type Cell = (String, Vec<(String, u32)>, Vec<(Stat, f32)>);
+    let mut cells: Vec<Cell> = vec![("rien".into(), vec![], vec![])];
+    cells.extend(c.passive_ids.iter().map(|p| (p.clone(), vec![(p.clone(), 0)], vec![])));
+    cells.extend(stats.iter().map(|&(n, s, v)| (n.to_string(), vec![], vec![(s, v)])));
     // en vrai, chaque partie diverge des le premier ecart : beaucoup de graines, les memes avec et sans l'objet
     let seeds = lab.seeds.1;
     let jobs: Vec<(usize, u64)> = (0..cells.len()).flat_map(|i| (1..=seeds).map(move |s| (i, s))).collect();
     let runs = par(&jobs, |&(i, seed)| {
-        let (_, passive, stat) = &cells[i];
-        let build = |w: &mut World, kit: &[u16]| {
-            let items: Vec<(u16, u32)> = passive.map(|p| (p, c.passives[p as usize].max_level())).into_iter().collect();
-            crate::balance::equip(w, kit, &items);
-            w.add_run_stats(&stat.map(|s| vec![s]).unwrap_or_default());
-        };
         let mut sum = [0.0f64; 5];
         for (n, kit) in kits.iter().enumerate() {
+            let base = Setup { weapons: kit.iter().map(|k| (k.to_string(), 0)).collect(), items: cells[i].1.clone(), stats: cells[i].2.clone(), seed, enemy_hp: 2.0, ..Default::default() };
+            let of = |s: Setup, secs| {
+                let (mut w, mut b) = Bench::new(c, &lab.shot_hit, &s, false);
+                b.run(&mut w, secs);
+                b.meter
+            };
             // degats : cibles immobiles, sans hasard de deplacement
-            let [crowd, lone] = [Scene::Ring, Scene::Lone(60.0)].map(|s| still(lab, s, seed, 12.0, |w| build(w, kit)));
-            (sum[0], sum[1]) = (sum[0] + crowd, sum[1] + lone);
-            for (map, at, secs) in [("swamp", 330.0f32, 60.0f32), ("pyramid", 400.0, 60.0)] {
-                let mut w = lab.world(c, "link", map, seed * 10 + n as u64);
-                (w.player.base_hp, w.player.hp) = (1e9, 1e9);
-                w.mods.enemy_hp = 2.0;
-                build(&mut w, kit);
-                w.skip_to(at);
-                let mut pilot = Pilot::new(Kind::Expert, seed);
-                for _ in 0..((secs + 15.0) / DT) as u32 {
-                    let input = pilot.input(&w);
-                    w.tick(&input);
-                    let on = w.time > at + 15.0;
-                    for e in std::mem::take(&mut w.events) {
-                        match e {
-                            _ if !on => {}
-                            Event::EnemyKilled { .. } => sum[2] += 1.0,
-                            Event::PlayerHurt { damage, .. } => sum[3] += damage as f64,
-                            Event::Pickup { value, kind, .. } if kind.is_rupee() => sum[4] += value as f64,
-                            _ => {}
-                        }
-                    }
-                    w.pending_levels = 0;
-                    w.pending_chests.clear();
-                    w.pending_rewards = 0;
+            sum[0] += of(Setup { scene: Scene::Grid, ..base.clone() }, 12.0).dps() / 2.0;
+            sum[1] += of(Setup { scene: Scene::Target, ..base.clone() }, 12.0).dps() / 2.0;
+            // le reste, dans de vraies hordes, par minute
+            for (map, at) in [("swamp", 330.0f32), ("pyramid", 400.0)] {
+                let m = of(Setup { scene: Scene::Stage, map: map.into(), at, seed: seed * 10 + n as u64, ..base.clone() }, 60.0);
+                for (s, v) in sum[2..].iter_mut().zip([m.kills as f64, m.taken as f64, m.rupees as f64]) {
+                    *s += v / 4.0;
                 }
             }
         }
-        // par seconde (degats) ou par minute, moyenne des situations
-        vec![sum[0] / 2.0, sum[1] / 2.0, sum[2] / 4.0, sum[3] / 4.0, sum[4] / 4.0]
+        sum.to_vec()
     });
     let rows = cells.iter().zip(runs.chunks(seeds as usize));
     json!({ "metrics": ["dps", "boss_dps", "kills", "taken", "rupees"], "cells": rows.map(|(c, r)| json!({ "id": c.0, "runs": table(r) })).collect::<Vec<_>>() })
@@ -247,7 +228,7 @@ pub fn habits(lab: &Lab) -> Value {
     let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
     files.sort();
     // `LAB_EACH=3` : une partie sur trois (reglage des robots) ; `-3` : les autres (verification sur des parties jamais vues)
-    let each: i64 = super::env("LAB_EACH", "1").parse().unwrap();
+    let each: i64 = super::run::env("LAB_EACH", "1").parse().unwrap();
     let files: Vec<_> = files.into_iter().enumerate().filter(|(i, _)| (*i as i64 % each.abs() == 0) == (each > 0)).map(|f| f.1).collect();
     let games: Vec<(crate::replay::Replay, Value)> = files
         .iter()

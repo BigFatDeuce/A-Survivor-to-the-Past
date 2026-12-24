@@ -2,7 +2,8 @@
 //! abusent d'une seule idee (une partie gagnee sans jouer est une faille), relecture des donnees.
 use super::games::{invariants, play, random_play, Play};
 use super::pilots::{Kind, HUMANS, ODD};
-use super::{lite, par, short, Lab};
+use super::run::{par, short, Lab};
+use super::lite;
 use serde_json::{json, Value};
 use sim::defs::{Behavior, BossAction, DropDef};
 use sim::{Event, World, DT};
@@ -133,7 +134,7 @@ pub fn hunt(lab: &Lab) -> Value {
     let maps = crate::stages::stage_ids(&lab.full);
     let mut chars: Vec<&String> = lab.full.characters.keys().collect();
     chars.sort();
-    let games: u64 = super::env("LAB_GAMES", "72").parse().unwrap();
+    let games: u64 = super::run::env("LAB_GAMES", "72").parse().unwrap();
     // 1. parties au hasard sous surveillance : robots d'anomalie et humains en alternance
     let seeds: Vec<u64> = (0..games).collect();
     let hook = std::panic::take_hook();

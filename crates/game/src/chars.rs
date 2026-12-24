@@ -2286,6 +2286,8 @@ mod tests {
         let soldier = c.enemy_index("soldier_green").unwrap();
         let world = |weapon: &str| {
             let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+            // une volee tres fournie, au-dela du cap de Quantite (des cartes de champion y menent encore)
+            w.content.rules.caps.clear();
             w.spawning = false;
             w.player.god = true;
             w.weapons.clear();

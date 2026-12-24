@@ -1,9 +1,33 @@
 //! Progression d'une partie : statistiques du joueur, armes et objets passifs possedes,
 //! choix de niveau (1 parmi 3) et coffres (evolutions).
-use crate::defs::{Mod, Stat, WeaponDef, WeaponKind, WeaponStats};
+use crate::defs::{Mod, RulesDef, Stat, WeaponDef, WeaponKind, WeaponStats};
+use crate::mods::RunMods;
 use crate::world::World;
 
-/// Statistiques du joueur (somme des objets passifs).
+/// 1.5.1 : somme des bonus et des malus d'un joueur, avant les maximums (`RulesDef::caps`) : ce qui depasse d'un cote
+/// rattrape un malus de l'autre.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Bonus([f32; Stat::COUNT]);
+
+impl Bonus {
+    /// Au depart d'une partie : le personnage, la progression du joueur et les Sceaux.
+    pub fn start(own: &[(Stat, f32)], mods: &RunMods) -> Bonus {
+        let mut b = Bonus::default();
+        own.iter().chain(&mods.stats).for_each(|&x| b.add(x));
+        b.add((Stat::Growth, mods.seal_growth));
+        b
+    }
+
+    pub fn add(&mut self, (s, v): (Stat, f32)) {
+        self.0[s as usize] += v;
+    }
+
+    pub fn get(&self, s: Stat) -> f32 {
+        self.0[s as usize]
+    }
+}
+
+/// Statistiques du joueur : la somme de ses bonus, chacune arretee a son maximum.
 #[derive(Clone, Copy, Debug)]
 pub struct Stats {
     pub might: f32,
@@ -47,22 +71,25 @@ impl Default for Stats {
 }
 
 impl Stats {
-    pub fn add(&mut self, s: Stat, v: f32) {
-        match s {
-            Stat::Might => self.might += v,
-            Stat::Area => self.area += v,
-            Stat::Cooldown => self.cooldown += v,
-            Stat::Amount => self.amount += v.max(0.0) as u32,
-            Stat::Duration => self.duration += v,
-            Stat::Speed => self.speed += v,
-            Stat::MoveSpeed => self.move_speed += v,
-            Stat::MaxHp => self.max_hp += v,
-            Stat::Armor => self.armor += v,
-            Stat::Magnet => self.magnet += v,
-            Stat::DashCooldown => self.dash_cd += v,
-            Stat::Regen => self.regen += v,
-            Stat::Luck => self.luck += v,
-            Stat::Growth => self.growth += v,
+    pub fn new(b: &Bonus, rules: &RulesDef) -> Stats {
+        let v = |s| rules.capped(s, b.get(s));
+        Stats {
+            might: 1.0 + rules.damage_bonus + v(Stat::Might),
+            area: 1.0 + v(Stat::Area),
+            cooldown: 1.0 + v(Stat::Cooldown),
+            amount: v(Stat::Amount).max(0.0) as u32,
+            duration: 1.0 + v(Stat::Duration),
+            speed: 1.0 + v(Stat::Speed),
+            move_speed: 1.0 + v(Stat::MoveSpeed),
+            max_hp: v(Stat::MaxHp),
+            armor: v(Stat::Armor),
+            magnet: 1.0 + v(Stat::Magnet),
+            dash_cd: 1.0 + v(Stat::DashCooldown),
+            regen: v(Stat::Regen),
+            luck: 1.0 + v(Stat::Luck),
+            // tous les malus d'experience a la fois : jamais moins d'un dixieme
+            growth: (1.0 + v(Stat::Growth)).max(0.1),
+            rapid: false,
         }
     }
 }
@@ -121,9 +148,12 @@ impl WeaponSlot {
     }
 
     /// Positions des objets en orbite de cette arme (angle `phase`).
+    /// 1.5.1 : chaque objet a une etincelle plus pres du joueur, qui tourne dans l'autre sens (deuxieme moitie de la liste) : un
+    /// ennemi colle au joueur passait sous l'anneau, sans jamais etre touche par la Ronde des fees.
     pub fn orbit_points(&self, center: glam::Vec2, phase: f32) -> Vec<glam::Vec2> {
         let n = self.stats.amount.max(1);
-        (0..n).map(|k| center + glam::Vec2::from_angle(phase + k as f32 * std::f32::consts::TAU / n as f32) * self.stats.area).collect()
+        let ring = |r: f32, turn: f32| (0..n).map(move |k| center + glam::Vec2::from_angle(turn + k as f32 * std::f32::consts::TAU / n as f32) * r);
+        ring(self.stats.area, phase).chain(ring(self.stats.area * INNER_RING, -phase)).collect()
     }
 }
 
@@ -161,10 +191,11 @@ pub struct ChestReward {
 /// pour la zone, la duree et la vitesse, `IDLE_AMOUNT` par projectile en plus.
 pub const IDLE_SHARE: f32 = 0.5;
 pub const IDLE_AMOUNT: f32 = 0.15;
-/// Recharge la plus courte (part de celle de l'arme), tous bonus du joueur compris.
-pub const MIN_COOLDOWN: f32 = 0.55;
 /// 1.5.0 : pause minimale entre deux lancers (s) des armes qui protegent ou entourent le joueur (orbites, saut).
 pub const MIN_PAUSE: f32 = 0.25;
+/// Orbite : distance des etincelles interieures, en part du rayon de l'anneau. Leur disque touche celui de l'anneau d'un cote et
+/// couvre le joueur de l'autre.
+const INNER_RING: f32 = 0.42;
 
 /// Projectiles que l'arme gagne vraiment avec la quantite du joueur.
 fn extra_shots(def: &WeaponDef, st: &Stats) -> u32 {
@@ -176,10 +207,7 @@ fn idle_power(def: &WeaponDef, st: &Stats) -> f32 {
     for (s, v) in [(Stat::Area, st.area), (Stat::Duration, st.duration), (Stat::Speed, st.speed)] {
         p += (v - 1.0) * IDLE_SHARE * (1.0 - def.share(s));
     }
-    p += (st.amount - extra_shots(def, st)) as f32 * IDLE_AMOUNT;
-    // recharge au-dela du plafond : pas perdue non plus
-    p += (MIN_COOLDOWN - st.cooldown).max(0.0) * IDLE_SHARE;
-    p
+    p + (st.amount - extra_shots(def, st)) as f32 * IDLE_AMOUNT
 }
 
 /// Caracteristiques d'une arme a un niveau donne, avec les statistiques du joueur et les ameliorations speciales.
@@ -207,7 +235,7 @@ pub fn resolve(def: &WeaponDef, level: u32, st: &Stats, boost: &WeaponBoost) -> 
     }
     // et un bonus que l'arme ne peut pas utiliser devient de la puissance
     w.damage *= (st.might + idle_power(def, st)).max(0.1);
-    w.cooldown *= cdm.max(0.2) * st.cooldown.max(MIN_COOLDOWN);
+    w.cooldown *= cdm.max(0.2) * st.cooldown.max(0.2);
     w.amount += extra_shots(def, st);
     // orbite : le bonus grossit les objets (`update_orbits`) et les eloigne un peu ; tout en distance, un ennemi
     // colle au joueur passait dessous
@@ -268,25 +296,19 @@ impl World {
         self.recompute_stats();
     }
 
-    /// Recalcule les statistiques du joueur et des armes.
-    pub fn recompute_stats(&mut self) {
-        let mut st = Stats::default();
-        st.might += self.content.rules.damage_bonus;
-        st.rapid = self.player.rapid > 0.0;
-        for &(s, v) in &self.char_stats {
-            st.add(s, v);
-        }
-        for &(s, v) in &self.mods.stats {
-            st.add(s, v);
-        }
+    /// Tous les bonus du joueur en ce moment, avant les maximums.
+    pub fn bonus(&self) -> Bonus {
+        let mut b = Bonus::start(&self.char_stats, &self.mods);
         for p in &self.passives {
             let def = &self.content.passives[p.id as usize];
-            for lv in def.levels.iter().take(p.level as usize) {
-                for &(s, v) in lv {
-                    st.add(s, v);
-                }
-            }
+            def.levels.iter().take(p.level as usize).flatten().for_each(|&x| b.add(x));
         }
+        b
+    }
+
+    /// Recalcule les statistiques du joueur et des armes.
+    pub fn recompute_stats(&mut self) {
+        let st = Stats { rapid: self.player.rapid > 0.0, ..Stats::new(&self.bonus(), &self.content.rules) };
         let pl = &mut self.player;
         let old_max = pl.max_hp;
         pl.stats = st;

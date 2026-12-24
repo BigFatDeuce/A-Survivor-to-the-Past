@@ -135,6 +135,10 @@ pub enum Stat {
     Growth,
 }
 
+impl Stat {
+    pub const COUNT: usize = Stat::Growth as usize + 1;
+}
+
 /// Objet passif : bonus de statistiques par niveau.
 #[derive(Clone, Debug, Deserialize)]
 pub struct PassiveDef {
@@ -800,6 +804,10 @@ pub struct RulesDef {
     /// Chance : points de critique ajoutes par +1 de chance (0.3 : +10 % de chance = +3 points).
     #[serde(default = "luck_crit_default")]
     pub luck_crit: f32,
+    /// 1.5.1 : maximum de chaque bonus du joueur, toutes sources additionnees (personnage, boutique, Grande Fee, reliques, objets,
+    /// gains de la partie, malus compris). Ce qui depasse ne compte pas ; absent : sans maximum.
+    #[serde(default)]
+    pub caps: Vec<(Stat, f32)>,
     /// Rencontres : champion errant (elite renforcee) a aller chercher ; vaincu, il donne une recompense.
     #[serde(default)]
     pub encounter: EncounterRules,
@@ -821,6 +829,26 @@ pub struct RulesDef {
     /// 1.5.0 : Hyu, le visiteur de la fin de partie.
     #[serde(default)]
     pub hyu: HyuRules,
+}
+
+impl RulesDef {
+    pub fn cap(&self, s: Stat) -> Option<f32> {
+        self.caps.iter().find(|c| c.0 == s).map(|c| c.1)
+    }
+
+    /// `v` arrete a son maximum (recharges : un maximum negatif, elles descendent).
+    pub fn capped(&self, s: Stat, v: f32) -> f32 {
+        match self.cap(s) {
+            Some(c) if c < 0.0 => v.max(c),
+            Some(c) => v.min(c),
+            None => v,
+        }
+    }
+
+    /// `v` est-il au maximum ?
+    pub fn maxed(&self, s: Stat, v: f32) -> bool {
+        self.cap(s).is_some_and(|c| if c < 0.0 { v < c + 1e-4 } else { v > c - 1e-4 })
+    }
 }
 
 /// Reglages de Hyu (sim/hyu.rs).

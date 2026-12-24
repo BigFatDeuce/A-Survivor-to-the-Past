@@ -435,7 +435,7 @@ impl Game {
                         self.set_map(ctx, &map);
                         if self.coop.as_ref().is_some_and(|s| !s.is_host()) {
                             // coop : le stage est choisi par l'hote
-                            State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW }
+                            State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW, stats: None }
                         } else {
                             State::StageSelect { sel: stages::suggested(&self.stage_ids, &self.profile) }
                         }
@@ -608,7 +608,7 @@ impl Game {
                     self.sfx(ctx, "confirm");
                     let id = self.stage_ids[k].clone();
                     self.set_map(ctx, &id);
-                    State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW }
+                    State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW, stats: None }
                 }
                 Some(_) => {
                     self.sfx(ctx, "error");

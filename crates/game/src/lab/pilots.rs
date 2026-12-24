@@ -297,7 +297,7 @@ impl Pilot {
     /// Choix d'un niveau : reflechi (fusions) ou au hasard.
     pub fn pick(&mut self, w: &World, offers: &[Offer]) -> Offer {
         if HUMANS.contains(&self.kind) && self.rng.chance(self.skill.smart) {
-            offers.iter().copied().max_by_key(|&o| crate::soak::wish(w, o)).unwrap()
+            offers.iter().copied().max_by_key(|&o| wish(w, o)).unwrap()
         } else {
             offers[self.rng.below(offers.len() as u32) as usize]
         }
@@ -305,6 +305,21 @@ impl Pilot {
 
     pub fn rng(&mut self) -> &mut Rng {
         &mut self.rng
+    }
+}
+
+/// Note d'un choix pour un joueur qui vise ses fusions : fusion, arme bientot au maximum, objet partenaire
+/// d'une arme possedee, puis le reste.
+pub fn wish(w: &World, o: Offer) -> u32 {
+    let partner = |id: u16| w.weapons.iter().any(|s| w.recipes_of(s.id).iter().any(|e| w.content.passive_index(&e.passive) == Some(id)));
+    match o {
+        Offer::Evolve(_) => 100,
+        Offer::UpgradeWeapon(id) => 20 + w.weapon_level(id).unwrap_or(0) * 5,
+        Offer::NewPassive(id) if partner(id) => 30,
+        Offer::NewWeapon(_) => if w.weapons.len() < 3 { 28 } else { 12 },
+        Offer::UpgradePassive(id) if partner(id) => 22 + w.passive_level(id).unwrap_or(0) * 5,
+        Offer::UpgradePassive(_) => 10,
+        _ => 5,
     }
 }
 

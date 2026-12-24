@@ -5,6 +5,10 @@ edition.workspace = true
 
 # Regles du jeu, sans rendu ni plateforme : deterministe, testable, compilable en WASM.
 # Trigonometrie par `libm` (aussi dans glam) : memes resultats sur toutes les plateformes (coop en ligne).
+[features]
+# labo : note chaque forme comparee aux ennemis (`probe.rs`) ; jamais dans le jeu publie
+probe = []
+
 [dependencies]
 glam = { workspace = true, features = ["libm"] }
 libm = "0.2.16"

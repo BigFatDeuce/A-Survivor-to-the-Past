@@ -3,7 +3,7 @@
 //! les choix de niveau et coffres dans `upgrades.rs`.
 use crate::arsenal::{EnemyShot, Projectile, Zone};
 use crate::defs::{CharacterDef, Content, DashDef, DropDef, MapDef, Pattern, Stat, StatusDef, WeaponKind};
-use crate::grid::Grid;
+use crate::grid::{Grid, BODY};
 use crate::horde::{face_from, HitBy, Horde, FACE_DOWN, HIT_SLOTS, MAX_HEROES, SAME_TARGET};
 use crate::pickups::{PickupKind, Pickups};
 use crate::rng::Rng;
@@ -19,9 +19,9 @@ const PULL_FAR: f32 = 600.0;
 pub const MIN_DASH: f32 = 1.0;
 
 /// Temps entre deux dashs (s) : `m`, recharge du dash du joueur (1 : sans bonus). La jauge sous le heros et les fiches
-/// montrent ce nombre.
+/// montrent ce nombre. 1.5.1 : le bonus compte en entier, son maximum (`RulesDef::caps`) empeche le dash permanent.
 pub fn dash_delay(base: f32, m: f32) -> f32 {
-    (base * if m < 1.0 { 1.0 / (2.0 - m) } else { m }).max(MIN_DASH)
+    (base * m).max(MIN_DASH)
 }
 /// 1.5.0 : part des apparitions en petit groupe (`PACK` ennemis), et ecart entre voisins (pixels).
 const PACK_CHANCE: f32 = 0.75;
@@ -310,8 +310,6 @@ impl Player {
     }
 
     /// Recharge effective du dash.
-    /// 1.5.0 : chaque reduction compte un peu moins que la precedente (-40 % : x0,71 ; -95 % : x0,51), sinon
-    /// les cumuls donnaient un dash permanent, donc un joueur toujours intouchable.
     pub fn dash_cooldown(&self) -> f32 {
         dash_delay(self.dash.cooldown, self.stats.dash_cd)
     }
@@ -853,7 +851,7 @@ impl World {
 
         let center = self.hero_center();
         let z = &self.horde.z;
-        self.grid.rebuild(center, &self.horde.pos, |i| z[i] < 0.0);
+        self.grid.rebuild(center, &self.horde.pos, &self.horde.radius, |i| z[i] < 0.0);
         let mut hits = (Vec::new(), Vec::new());
         for s in 0..n {
             self.front(s as u8);
@@ -980,6 +978,7 @@ impl World {
         m.spawn_rate = self.mods.spawn_rate;
         m.spawn_ramp = self.mods.spawn_ramp;
         m.xp_rate = self.mods.xp_rate;
+        m.seal_growth = self.mods.seal_growth;
         m.slots_off = self.mods.slots_off;
         m.heal = self.mods.heal;
         m.witch = false;
@@ -1171,7 +1170,7 @@ impl World {
         }
         let (pp, r) = (p.pos, p.radius);
         let mut near = Vec::new();
-        self.grid.query(pp, r + 24.0, |i| near.push(i));
+        self.grid.query(pp, r + BODY, |i| near.push(i));
         for i in near {
             let d = self.horde.pos[i] - pp;
             if self.horde.hp[i] > 0.0 && d.length() < r + self.horde.radius[i] {
@@ -1253,6 +1252,17 @@ impl World {
         }
     }
 
+    /// Delai de touche d'un emplacement : chaque joueur a les siens (sinon les armes d'un allie bloqueraient les siennes).
+    fn hit_slot(&self, slot: usize) -> usize {
+        slot.min(HIT_SLOTS - 1) + (self.player.slot as usize % MAX_HEROES) * HIT_SLOTS
+    }
+
+    /// Cet ennemi a-t-il deja pris ce coup d'epee ?
+    pub(crate) fn had_blow(&self, i: usize, slot: usize, k: u8) -> bool {
+        let cd = self.hit_slot(slot);
+        self.horde.hit_cd[i][cd] > 0 && self.horde.hit_by[i][cd] == k as u32
+    }
+
     /// Touche un ennemi avec une source (emplacement) : respecte l'intervalle entre deux
     /// touches, tire le critique, applique recul et effet d'etat. Renvoie vrai si touche.
     #[allow(clippy::too_many_arguments)]
@@ -1269,8 +1279,7 @@ impl World {
         status: Option<StatusDef>,
         by: HitBy,
     ) -> bool {
-        // chaque joueur a ses propres delais de touche (sinon les armes d'un allie bloqueraient les siennes)
-        let cd = slot.min(HIT_SLOTS - 1) + (self.player.slot as usize % MAX_HEROES) * HIT_SLOTS;
+        let cd = self.hit_slot(slot);
         if self.horde.hp[i] <= 0.0 {
             return false;
         }
@@ -1591,7 +1600,7 @@ impl World {
             let w = self.weapons[slot];
             match self.content.weapons[w.id as usize].kind {
                 WeaponKind::Orbit if w.active > 0.0 => {
-                    for pt in w.orbit_points(pp - Vec2::new(0.0, 6.0), w.phase) {
+                    for pt in w.orbit_points(pp, w.phase) {
                         hits.1.push((pt, 8.0 * self.player.stats.area));
                     }
                 }
@@ -1913,7 +1922,7 @@ impl World {
 
     pub(crate) fn gain_xp(&mut self, value: u32) {
         self.player.rupees += value;
-        self.player.xp += value as f32 * self.mods.xp * self.mods.xp_rate * self.map.xp * self.player.stats.growth;
+        self.player.xp += value as f32 * self.mods.xp_rate * self.map.xp * self.player.stats.growth;
         while self.player.xp >= self.player.xp_next {
             self.player.xp -= self.player.xp_next;
             self.player.level += 1;

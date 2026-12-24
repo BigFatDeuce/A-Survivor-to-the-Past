@@ -1,8 +1,10 @@
 //! Les armes du joueur : declenchement selon la famille, projectiles, zones au sol,
 //! orbites, explosions. Toutes les touches passent par `World::strike`.
 use crate::defs::{Stat, StatusDef, WeaponKind};
+use crate::grid::BODY;
 use crate::horde::{HitBy, SLOT_MISC, SLOT_ZONE};
 use crate::pickups::PickupKind;
+use crate::probe::{self, Shape, Touch};
 use crate::world::{Event, PlayerInput, Swing, World, DT};
 use glam::Vec2;
 use std::f32::consts::{FRAC_PI_4, PI, TAU};
@@ -35,6 +37,12 @@ pub const FAIRY_HEAL: f32 = 10.0;
 /// Volee (`WeaponDef::fan`) : nombre de projectiles qui remplit son ouverture. Graine : rayon de contact.
 const FAN_FULL: usize = 5;
 const SEED_RADIUS: f32 = 4.0;
+/// Hauteur d'un projectile, d'une fee ou d'un ennemi au-dessus du sol : dessines a mi-corps, ils se touchent aux pieds, 6 px plus
+/// bas. 1.5.1 : le depart (8 px) et la visee (4 px) s'alignent dessus ; avant, tout touchait plus loin en haut qu'en bas.
+const LIFT: Vec2 = Vec2::new(0.0, 6.0);
+/// Orbite : degats des etincelles interieures. Un ennemi colle au joueur en reste touche plus longtemps : a cette part, il recoit
+/// autant que sur l'anneau.
+const INNER_DAMAGE: f32 = 0.7;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Projectile {
@@ -161,7 +169,12 @@ impl World {
             if horde.hp[i] <= 0.0 {
                 return;
             }
-            let d = (horde.pos[i] - from).length_squared();
+            let mut d = (horde.pos[i] - from).length_squared();
+            // 1.5.1 : un corps large est a portee des que son bord l'est ; mesuree au centre, l'epee ne partait qu'avec Link
+            // deja dans le boss
+            if horde.radius[i] > BODY {
+                d = (d.sqrt() - horde.radius[i] + BODY).max(0.0).powi(2);
+            }
             if d > r2 {
                 return;
             }
@@ -200,12 +213,18 @@ impl World {
     fn enemies_in(&self, at: Vec2, r: f32) -> Vec<usize> {
         let mut out = Vec::new();
         let horde = &self.horde;
-        self.grid.query(at, r + 12.0, |i| {
+        self.grid.query(at, r + BODY, |i| {
             if horde.hp[i] > 0.0 && (horde.pos[i] - at).length() < r + horde.radius[i] {
                 out.push(i);
             }
         });
         out
+    }
+
+    /// Ennemis dans un disque frappe par cette arme.
+    fn struck(&self, weapon: u16, at: Vec2, r: f32, touch: Touch) -> Vec<usize> {
+        probe::seen(Shape { weapon, at, r, arc: None, touch });
+        self.enemies_in(at, r)
     }
 
     pub(crate) fn update_weapons(&mut self, input: &PlayerInput) {
@@ -281,11 +300,14 @@ impl World {
         let Some(dir) = dir else { return false };
         let dir = if dir.length_squared() > 1e-6 { dir.normalize() } else { self.player.facing };
         self.player.swing_queue = w.stats.amount.saturating_sub(1);
-        self.start_swing(slot, ang(dir));
+        // 1.5.1 : une attaque sur deux part de l'autre cote (avec un coup devant et un derriere, c'etait toujours le meme)
+        let sign = self.player.swing_sign;
+        self.player.swing_sign = -sign;
+        self.start_swing(slot, ang(dir), sign);
         true
     }
 
-    fn start_swing(&mut self, slot: usize, angle: f32) {
+    fn start_swing(&mut self, slot: usize, angle: f32, sign: f32) {
         let w = self.weapons[slot];
         let def = &self.content.weapons[w.id as usize];
         let dir = Vec2::from_angle(angle);
@@ -303,19 +325,18 @@ impl World {
             dir: angle,
             arc: def.arc.to_radians(),
             radius: w.stats.area,
-            sign: p.swing_sign,
+            sign,
             hits: 0,
         });
         p.next_swing = p.next_swing.wrapping_add(1);
-        p.swing_sign = -p.swing_sign;
         let pos = p.pos;
         self.events.push(Event::Swing { pos, angle, weapon: w.id });
         // faisceau de l'Epee de legende
         if let Some(b) = def.beam.clone() {
             let speed = b.speed * self.player.stats.speed;
             self.projectiles.push(Projectile {
-                pos: pos - Vec2::new(0.0, 8.0) + dir * 10.0,
-                prev: pos - Vec2::new(0.0, 8.0),
+                pos: pos - LIFT + dir * 10.0,
+                prev: pos - LIFT,
                 vel: dir * speed,
                 kind: ProjKind::Straight,
                 weapon: w.id,
@@ -351,13 +372,16 @@ impl World {
             self.player.swing = None;
             return;
         };
-        let a_start = sw.angle_at(0.0);
-        let a_now = sw.angle_at(sw.t);
-        let (lo, hi) = if a_start < a_now { (a_start, a_now) } else { (a_now, a_start) };
-        let tol = 0.2;
+        let part = |to: f32| {
+            let (a, b) = (sw.angle_at(0.0), sw.angle_at(to));
+            (a.min(b) - 0.2, a.max(b) + 0.2)
+        };
+        let (done, whole) = (part(sw.t), part(sw.dur));
         let pp = self.player.pos;
-        let reach = sw.radius + 12.0;
-        let mut cands: Vec<(f32, usize)> = Vec::new();
+        probe::seen(Shape { weapon: w.id, at: pp, r: sw.radius, arc: Some(done), touch: Touch::Contact });
+        let reach = sw.radius + BODY;
+        // (distance, ennemi, deja atteint par la lame) dans tout l'arc du coup
+        let mut cands: Vec<(f32, usize, bool)> = Vec::new();
         {
             let horde = &self.horde;
             self.grid.query(pp, reach, |i| {
@@ -378,21 +402,22 @@ impl World {
                     rel += TAU;
                 }
                 let aa = sw.dir + rel;
-                if close || (aa >= lo - tol && aa <= hi + tol) {
-                    cands.push((dist, i));
+                let within = |(lo, hi): (f32, f32)| close || (lo..=hi).contains(&aa);
+                if within(whole) {
+                    cands.push((dist, i, within(done)));
                 }
             });
         }
-        // le boss puis les plus proches : la limite de cibles protege le devant de Link
+        let max_hits = if w.stats.pierce == 0 { u32::MAX } else { w.stats.pierce };
+        // le boss puis les plus proches : la limite de cibles protege le devant de Link. 1.5.1 : choisis dans tout l'arc ; au fil de
+        // la lame, la limite s'epuisait du cote ou le coup commence
+        cands.retain(|c| !self.had_blow(c.1, slot, sw.id as u8));
         let enemies = &self.content.enemies;
         let horde = &self.horde;
-        cands.sort_by_key(|&(d, i)| (!enemies[horde.kind[i] as usize].boss, (d * 16.0) as u32));
-        let max_hits = if w.stats.pierce == 0 { u32::MAX } else { w.stats.pierce };
+        cands.sort_by_key(|&(d, i, _)| (!enemies[horde.kind[i] as usize].boss, (d * 16.0) as u32));
+        cands.truncate((max_hits - sw.hits) as usize);
         let interval = sw.dur + 0.02;
-        for (_, i) in cands {
-            if sw.hits >= max_hits {
-                break;
-            }
+        for (_, i, _) in cands.into_iter().filter(|c| c.2) {
             let d = self.horde.pos[i] - pp;
             let dir = if d.length_squared() > 1e-6 { d.normalize() } else { Vec2::from_angle(sw.dir) };
             let status = self.content.weapons[w.id as usize].status;
@@ -405,7 +430,7 @@ impl World {
             if self.player.swing_queue > 0 {
                 self.player.swing_queue -= 1;
                 // coup suivant : derriere Link
-                self.start_swing(slot, sw.dir + PI);
+                self.start_swing(slot, sw.dir + PI, -sw.sign);
             }
         } else {
             self.player.swing = Some(sw);
@@ -450,26 +475,25 @@ impl World {
         let w = self.weapons[slot];
         let def = &self.content.weapons[w.id as usize];
         let (range, spread) = (def.range, def.arc.to_radians());
-        let origin = self.player.pos - Vec2::new(0.0, 8.0);
+        let origin = self.player.pos - LIFT;
         let n = w.stats.amount.max(1) as usize;
         let (fan, burst) = (def.fan, def.burst);
         // volee : le plus proche, meme avec un boss (toute partie au boss, elle laisserait la horde au contact)
         let targets = if fan { self.nearest_enemies(self.player.pos, range, 1) } else { self.nearest_boss_first(self.player.pos, range, n) };
         let Some(&first) = targets.first() else { return false };
-        let base_dir = (self.horde.pos[first] - Vec2::new(0.0, 4.0) - origin).normalize_or(self.player.facing);
+        let base_dir = (self.horde.pos[first] - self.player.pos).normalize_or(self.player.facing);
         // cinq projectiles remplissent l'ouverture, les suivants se serrent
         let step = spread / (n.max(FAN_FULL) - 1) as f32;
+        // 1.5.1 : en nombre pair, le projectile de trop change de cote a chaque volee (l'Arc d'argent en tirait toujours deux a gauche
+        // et un a droite)
+        let first_side = if (w.shots as usize / n).is_multiple_of(2) { -1.0 } else { 1.0 };
         for k in 0..n {
             // le premier droit sur la cible, les autres de part et d'autre
-            let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+            let side = if k % 2 == 0 { -first_side } else { first_side };
             let dir = fan.then(|| Vec2::from_angle(ang(base_dir) + side * k.div_ceil(2) as f32 * step));
             let dir = dir.unwrap_or_else(|| match targets.get(k) {
-                Some(&i) => (self.horde.pos[i] - Vec2::new(0.0, 4.0) - origin).normalize_or(base_dir),
-                None => {
-                    let side = if k % 2 == 0 { 1.0 } else { -1.0 };
-                    let step = k.div_ceil(2) as f32;
-                    Vec2::from_angle(ang(base_dir) + side * step * spread.max(0.15))
-                }
+                Some(&i) => (self.horde.pos[i] - self.player.pos).normalize_or(base_dir),
+                None => Vec2::from_angle(ang(base_dir) + side * k.div_ceil(2) as f32 * spread.max(0.15)),
             });
             let mut p = self.base_projectile(slot, origin + dir * 6.0, dir * w.stats.speed, ProjKind::Straight);
             if burst {
@@ -495,19 +519,22 @@ impl World {
         if targets.is_empty() {
             return false;
         }
-        let origin = self.player.pos - Vec2::new(0.0, 8.0);
+        let origin = self.player.pos - LIFT;
         let p = &self.player;
         let ahead = if p.vel.length_squared() > 1.0 { p.vel.normalize() } else { p.facing };
+        let chain = self.content.weapons[w.id as usize].chain;
         for k in 0..n {
             let dir = if k < own {
                 Vec2::from_angle(ang(ahead) + (k as f32 - (own as f32 - 1.0) * 0.5) * spread)
             } else {
                 match targets.get(k - own) {
-                    Some(&i) => (self.horde.pos[i] - origin).normalize_or(self.player.facing),
+                    Some(&i) => (self.horde.pos[i] - self.player.pos).normalize_or(self.player.facing),
                     None => Vec2::from_angle(ang(self.player.facing) + k as f32 * TAU / n as f32),
                 }
             };
-            let p = self.base_projectile(slot, origin, dir * w.stats.speed, ProjKind::Boomerang);
+            let mut p = self.base_projectile(slot, origin, dir * w.stats.speed, ProjKind::Boomerang);
+            // 1.5.1 : un boomerang passe son premier pas dans la main : il touche tout ce qui colle le joueur, derriere lui aussi
+            p.age = if chain { 0.0 } else { -DT };
             self.projectiles.push(p);
         }
         true
@@ -563,15 +590,16 @@ impl World {
             let def = &self.content.weapons[w.id as usize];
             (def.status, def.zone)
         };
-        let mut flames = 0;
-        for i in hit {
+        // au plus 8 flammes par frappe (la foule en laisserait des dizaines). 1.5.1 : reparties ; les huit premieres de la grille
+        // tombaient toutes en haut
+        let every = hit.len().div_ceil(8).max(1);
+        probe::seen(Shape { weapon: w.id, at: pp, r, arc: None, touch: Touch::Blow });
+        for (n, i) in hit.into_iter().enumerate() {
             let d = self.horde.pos[i] - pp;
             let dir = d.normalize_or(Vec2::Y);
             let f = 1.0 - 0.4 * (d.length() / r).min(1.0);
             if self.strike(i, slot, w.id, w.stats.damage * f, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback * f, 0.1, status, HitBy::Weapon) {
-                // au plus 8 flammes par frappe (la foule en laisserait des dizaines)
-                if let Some(z) = zone.filter(|_| flames < 8) {
-                    flames += 1;
+                if let Some(z) = zone.filter(|_| n.is_multiple_of(every)) {
                     self.add_flame(self.horde.pos[i], z.radius, z.time, z.dps, w.id);
                 }
             }
@@ -626,10 +654,10 @@ impl World {
         if targets.is_empty() {
             return false;
         }
-        let origin = self.player.pos - Vec2::new(0.0, 6.0);
+        let origin = self.player.pos - LIFT;
         for k in 0..n {
             let dir = match targets.get(k) {
-                Some(&i) => (self.horde.pos[i] - origin).normalize_or(self.player.facing),
+                Some(&i) => (self.horde.pos[i] - self.player.pos).normalize_or(self.player.facing),
                 None => self.rng.dir(),
             };
             let mut p = self.base_projectile(slot, origin + dir * 8.0, dir * w.stats.speed, ProjKind::Tornado);
@@ -717,11 +745,11 @@ impl World {
     /// Poudre magique : blesse tout ce qui est dans le nuage autour du joueur.
     fn fire_aura(&mut self, slot: usize) -> bool {
         let w = self.weapons[slot];
-        let pp = self.player.pos - Vec2::new(0.0, 4.0);
+        let pp = self.player.pos;
         let status = self.content.weapons[w.id as usize].status;
         // 1.5.0 : la recharge fait le rythme ; un delai de touche plus long qu'elle perdait un coup sur deux
         let interval = w.stats.hit_interval.min(w.stats.cooldown * 0.9);
-        for i in self.enemies_in(pp, w.stats.area) {
+        for i in self.struck(w.id, pp, w.stats.area, Touch::Blow) {
             let dir = (self.horde.pos[i] - pp).normalize_or(Vec2::Y);
             // 1.5.1 : un boss n'est ni repousse ni etourdi par une jarre (ni par un nuage) ; degats et brulure restent
             let boss = self.content.enemies[self.horde.kind[i] as usize].boss;
@@ -746,7 +774,7 @@ impl World {
                 None => self.player.pos + self.rng.dir() * self.rng.range(30.0, 70.0),
             };
             // le point de touche est 6 px sous la position : le bloc couvre l'ennemi
-            let mut p = self.base_projectile(slot, at - Vec2::new(0.0, 6.0), Vec2::ZERO, ProjKind::Block);
+            let mut p = self.base_projectile(slot, at - LIFT, Vec2::ZERO, ProjKind::Block);
             p.rot = 0.0;
             // 1.5.1 : la zone d'une carte de champion compte aussi
             p.radius = SOMARIA_BLOCK * (self.player.stats.area * (1.0 + w.boost.area)).sqrt();
@@ -803,7 +831,7 @@ impl World {
         if self.nearest_enemies(self.player.pos, range, 1).is_empty() {
             return false;
         }
-        let origin = self.player.pos - Vec2::new(0.0, 8.0);
+        let origin = self.player.pos - LIFT;
         for _ in 0..w.stats.amount.max(1) {
             let dir = self.rng.dir();
             let mut p = self.base_projectile(slot, origin + dir * 4.0, dir * w.stats.speed * 0.7, ProjKind::Homing);
@@ -824,13 +852,16 @@ impl World {
                 continue;
             }
             let status = def.status;
-            let center = self.player.pos - Vec2::new(0.0, 6.0);
+            let center = self.player.pos;
             let pts = w.orbit_points(center, w.phase);
             let hit_r = w.orb_radius(self.player.stats.area);
+            // un objet et son etincelle interieure sont une seule source : une touche par delai a eux deux
+            let n = pts.len() / 2;
             for (k, pt) in pts.into_iter().enumerate() {
-                for i in self.enemies_in(pt, hit_r) {
+                let (k, part) = (k % n, if k < n { 1.0 } else { INNER_DAMAGE });
+                for i in self.struck(w.id, pt, hit_r, Touch::Contact) {
                     let dir = (self.horde.pos[i] - center).normalize_or(Vec2::Y);
-                    self.strike(i, slot, w.id, w.stats.damage, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, w.stats.hit_interval, status, HitBy::Shot(k as u8));
+                    self.strike(i, slot, w.id, w.stats.damage * part, (w.stats.crit_chance, w.stats.crit_mult), dir, w.stats.knockback, w.stats.hit_interval, status, HitBy::Shot(k as u8));
                 }
             }
         }
@@ -838,7 +869,7 @@ impl World {
 
     pub(crate) fn update_projectiles(&mut self) {
         let mut list = std::mem::take(&mut self.projectiles);
-        let pp = self.player.pos - Vec2::new(0.0, 8.0);
+        let pp = self.player.pos - LIFT;
         for p in list.iter_mut() {
             p.prev = p.pos;
             p.age += DT;
@@ -856,7 +887,9 @@ impl World {
                     if !p.returning {
                         // ralentit jusqu'a l'arret, puis revient
                         let u = (p.age / p.life.max(0.05)).min(1.0);
-                        p.pos += p.vel * (1.0 - u) * 1.6 * DT;
+                        if p.age > 0.0 {
+                            p.pos += p.vel * (1.0 - u) * 1.6 * DT;
+                        }
                         if u >= 1.0 {
                             p.returning = true;
                             p.age = 0.0;
@@ -908,7 +941,7 @@ impl World {
                     p.pos += p.vel * DT;
                     let px = self.player.pos.x;
                     if p.blast > 0.0 && (p.prev.x - px) * (p.pos.x - px) <= 0.0 {
-                        let pos = p.pos + Vec2::new(0.0, 6.0);
+                        let pos = p.pos + LIFT;
                         self.pickups.spawn(PickupKind::Fairy, p.blast as u32, pos, Vec2::ZERO, 50.0);
                         p.blast = 0.0;
                     }
@@ -918,10 +951,12 @@ impl World {
                 }
                 ProjKind::Homing => {
                     // 1.5.0 : une abeille sur deux vise le boss, les autres la horde
-                    let near = if p.key & 1 == 0 { self.nearest_boss_first(p.pos, 150.0, 1) } else { self.nearest_enemies(p.pos, 150.0, 1) };
+                    // 1.5.1 : la plus proche de ses pieds a elle ; vue de 6 px plus haut, elle remontait toujours vers le haut de la horde
+                    let from = p.pos + LIFT;
+                    let near = if p.key & 1 == 0 { self.nearest_boss_first(from, 150.0, 1) } else { self.nearest_enemies(from, 150.0, 1) };
                     let fwd = p.vel.normalize_or(Vec2::X);
                     let want = match near.first() {
-                        Some(&i) => (self.horde.pos[i] - Vec2::new(0.0, 6.0) - p.pos).normalize_or(fwd),
+                        Some(&i) => (self.horde.pos[i] - LIFT - p.pos).normalize_or(fwd),
                         None => fwd,
                     };
                     let wob = Vec2::from_angle(ang(want) + libm::sinf(p.age * 9.0 + p.target.x) * 0.8);
@@ -945,23 +980,20 @@ impl World {
                 }
             }
             // touches
-            let mut hits: Vec<usize> = Vec::new();
-            {
-                let horde = &self.horde;
-                let (pos, r) = (p.pos + Vec2::new(0.0, 6.0), p.radius);
-                self.grid.query(pos, r + 12.0, |i| {
-                    if horde.hp[i] > 0.0 && (horde.pos[i] - pos).length() < r + horde.radius[i] {
-                        hits.push(i);
-                    }
-                });
+            let pos = p.pos + LIFT;
+            let mut hits = self.struck(p.weapon, pos, p.radius, Touch::Contact);
+            // 1.5.1 : le plus proche d'abord ; dans l'ordre de la grille, une fleche prenait l'ennemi du haut, puis de gauche
+            if p.pierce != u32::MAX {
+                let at = &self.horde.pos;
+                hits.sort_by(|&a, &b| at[a].distance_squared(pos).total_cmp(&at[b].distance_squared(pos)));
             }
             // graine, eclat du blizzard : eclate sur le premier ennemi touche (lui compris), au lieu de traverser
             if p.kind == ProjKind::Straight && p.blast > 0.0 {
                 if !hits.is_empty() {
                     p.dead = true;
-                    let at = p.pos + Vec2::new(0.0, 6.0);
+                    let at = p.pos + LIFT;
                     let status = self.content.weapons[p.weapon as usize].status;
-                    for i in self.enemies_in(at, p.blast) {
+                    for i in self.struck(p.weapon, at, p.blast, Touch::Blow) {
                         let dir = (self.horde.pos[i] - at).normalize_or(Vec2::Y);
                         self.strike(i, p.slot as usize, p.weapon, p.damage, p.crit, dir, p.knockback, p.interval, status, HitBy::Shot(p.key));
                     }
@@ -1002,7 +1034,7 @@ impl World {
             return;
         }
         if let Some(z) = self.content.weapons[p.weapon as usize].zone {
-            self.add_flame(p.pos + Vec2::new(0.0, 6.0), z.radius, z.time * 0.6, z.dps, p.weapon);
+            self.add_flame(p.pos + LIFT, z.radius, z.time * 0.6, z.dps, p.weapon);
         }
     }
 
@@ -1035,7 +1067,7 @@ impl World {
     #[allow(clippy::too_many_arguments)]
     fn explode(&mut self, pos: Vec2, r: f32, dmg: f32, kb: f32, weapon: u16, slot: usize, crit: (f32, f32), by: HitBy) {
         let status = self.content.weapons[weapon as usize].status;
-        for i in self.enemies_in(pos, r) {
+        for i in self.struck(weapon, pos, r, Touch::Blow) {
             let d = self.horde.pos[i] - pos;
             let dir = d.normalize_or(Vec2::Y);
             let f = 1.0 - 0.35 * (d.length() / r).min(1.0);
@@ -1046,13 +1078,13 @@ impl World {
 
     pub(crate) fn update_zones(&mut self) {
         let mut zones = std::mem::take(&mut self.zones);
-        let tick_burn = self.ticks.is_multiple_of(15);
+        let tick_burn = self.ticks.is_multiple_of(probe::BURN);
         for z in zones.iter_mut() {
             z.age += DT;
             if !z.fired && z.age >= z.delay {
                 z.fired = true;
                 if z.blast > 0.0 {
-                    for i in self.enemies_in(z.pos, z.radius) {
+                    for i in self.struck(z.weapon, z.pos, z.radius, Touch::Blow) {
                         let dir = (self.horde.pos[i] - z.pos).normalize_or(Vec2::Y);
                         self.strike(i, z.slot as usize, z.weapon, z.blast, z.crit, dir, z.knockback, 0.3, z.status, HitBy::Shot(z.key));
                     }
@@ -1060,7 +1092,7 @@ impl World {
                 }
             }
             if z.fired && z.dps > 0.0 && tick_burn {
-                for i in self.enemies_in(z.pos, z.radius * 0.8) {
+                for i in self.struck(z.weapon, z.pos, z.radius * 0.8, Touch::Burn) {
                     self.strike(i, SLOT_ZONE, z.weapon, z.dps * 0.25, (0.0, 1.0), Vec2::ZERO, 0.0, 0.24, None, HitBy::Weapon);
                 }
             }

@@ -5,6 +5,7 @@ impl Game {
     pub(super) fn draw_hub(&self, ctx: &Ctx, list: &mut DrawList) {
         let lang = &self.lang;
         hub::set_luck(self.opts.map != stages::RUSH && matches!(self.state, State::Prep { .. }));
+        hub::set_stats(matches!(self.state, State::Prep { .. }));
         let (title, tabs, tab, sel, rows, details, corner) = match self.state {
             State::Shop { tab, sel } => {
                 let (r, mut d, map) = self.shop_rows(ctx, tab, &self.shop_query);
@@ -18,9 +19,29 @@ impl Game {
                 let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
                 (lang.get("ui.shop"), &shop::TABS[shop::SHOP], tab - shop::SHOP.start, sel, r, d, corner)
             }
-            State::Prep { tab, sel } => {
+            State::Prep { tab, sel, stats } => {
                 let book = self.prep_book();
                 let tab = if book.contains(&tab) { tab } else { book.start };
+                // page Stats : le cadre commun, et le tableau des bonus a la place de l'onglet
+                if let Some(cur) = stats {
+                    let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
+                    let tabs: Vec<String> = shop::TABS[book.clone()].iter().map(|k| lang.get(k).to_string()).collect();
+                    let go = self.prep_go();
+                    let go = hub::Go {
+                        label: &go.0,
+                        value: &go.1,
+                        max: self.meta.is_max(&self.rules()),
+                        luck: (lang.get("seal.luck.name"), self.meta.luck_on(&self.profile).is_some()),
+                        stats: (lang.get("ui.stats"), true),
+                    };
+                    hub::set_detail(false);
+                    hub::draw(list, ctx, "", corner, &tabs, hub::NO_TAB, &[], cur, "", lang.get("ui.back"), Some(go), None);
+                    hub::set_detail(true);
+                    let l = hub::layout(ctx.view, tabs.len(), 0, cur, true, None);
+                    let top = l.tabs.first().map_or(44.0, |t| t.0.y + t.1.y + 6.0);
+                    crate::statview::View { lang, rules: &self.content.rules, now: self.prep_bonus(), item: &[] }.page(list, ctx, top, l.back.0.y - 6.0);
+                    return;
+                }
                 let (r, d) = shop::rows(&self.meta, &self.content, &self.profile, lang, &ctx.atlas, tab);
                 let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
                 (lang.get("ui.prep"), &shop::TABS[book.clone()], tab - book.start, sel, r, d, corner)
@@ -99,6 +120,8 @@ impl Game {
             lang.get("ui.gallery_detail")
         } else if let (hub::LUCK_ROW, State::Prep { .. }) = (sel, &self.state) {
             luck_detail.as_str()
+        } else if sel == hub::STATS_ROW {
+            lang.get("ui.stats.desc")
         } else if let (hub::TABS_ROW, State::Scores { tab, .. }) = (sel, &self.state) {
             scores::TAB_ABOUT.get(*tab).map_or("", |k| lang.get(k))
         } else {
@@ -107,9 +130,10 @@ impl Game {
         let max = self.meta.is_max(&self.rules());
         let luck = (lang.get("seal.luck.name"), self.meta.luck_on(&self.profile).is_some());
         let visit = matches!(self.state, State::Records { tab: records::TAB_GALLERY, .. });
+        let stats = (lang.get("ui.stats"), false);
         let go_btn = match &go {
-            Some(g) => Some(hub::Go { label: &g.0, value: &g.1, max, luck }),
-            None => visit.then(|| hub::Go { label: lang.get("ui.gallery_visit"), value: "", max: false, luck }),
+            Some(g) => Some(hub::Go { label: &g.0, value: &g.1, max, luck, stats }),
+            None => visit.then(|| hub::Go { label: lang.get("ui.gallery_visit"), value: "", max: false, luck, stats }),
         };
         let title = if matches!(self.state, State::Shop { .. }) && !self.shop_query.is_empty() {
             format!("{title} : {}", self.shop_query)

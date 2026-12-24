@@ -158,9 +158,14 @@ pub fn info(world: &World, vis: &Vis, atlas: &Atlas, lang: &Lang, meta: &Meta, r
         note: String::new(),
         prio: false,
         boosts: Vec::new(),
+        stats: Vec::new(),
     };
     match r {
-        Reward::Blessing(s, v) => blank(blessing_icon(world, vis, s), stat_text(lang, s, v), lang.get("ui.reward.blessing"), lang.get("ui.reward.blessing_desc").to_string()),
+        Reward::Blessing(s, v) => {
+            let mut o = blank(blessing_icon(world, vis, s), stat_text(lang, s, v), lang.get("ui.reward.blessing"), lang.get("ui.reward.blessing_desc").to_string());
+            o.stats = vec![(s, v)];
+            o
+        }
         Reward::Boost { slot, boost } => {
             let id = world.weapons[slot].id as usize;
             let wid = &world.content.weapon_ids[id];
@@ -183,6 +188,7 @@ pub fn info(world: &World, vis: &Vis, atlas: &Atlas, lang: &Lang, meta: &Meta, r
                 format!("{}. {}", fx.join(", "), lang.get("ui.reward.relic_desc")),
             );
             o.keep = true;
+            o.stats = rel.stats.clone();
             o
         }
     }

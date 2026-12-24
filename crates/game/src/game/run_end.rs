@@ -51,6 +51,7 @@ impl Game {
                 && same(m.spawn_rate, want.spawn_rate)
                 && same(m.spawn_ramp, want.spawn_ramp)
                 && same(m.xp_rate, want.xp_rate)
+                && same(m.seal_growth, want.seal_growth)
                 && m.slots_off == want.slots_off
                 && same(m.boss_tempo, want.boss_tempo)
         });

@@ -196,20 +196,11 @@ impl Game {
             watch_back: None,
             replay_wait: None,
             seek_test: 0,
-            #[cfg(feature = "film")]
-            film: None,
+            #[cfg(feature = "banc")]
+            live: None,
+            #[cfg(feature = "banc")]
+            live_out: 0.0,
         };
-        #[cfg(feature = "film")]
-        if let Some([weapon, scene, zoom]) = g.opts.film.clone() {
-            let (w, b) = crate::lab::arms::film(&weapon, &scene, 4.0);
-            (g.opts.map, g.opts.play) = (w.map_id.clone(), true);
-            (g.world, g.film) = (w, Some(b));
-            g.world.view_half = SIM_HALF;
-            // pluie et eclairs : decor seulement, ils genent la lecture
-            g.world.map.weather = Default::default();
-            g.settings.zoom = zoom.parse().unwrap_or(0);
-            g.zoom = ZOOMS[g.settings.zoom as usize % ZOOMS.len()];
-        }
         #[cfg(feature = "test_unlock")]
         unlock_everything(&mut g.profile, &g.content, &g.meta);
         g.shot_hit = g
@@ -222,6 +213,12 @@ impl Game {
             })
             .collect();
         g.world.shot_hit = g.shot_hit.clone();
+        #[cfg(feature = "banc")]
+        if let Some(text) = g.opts.banc.take() {
+            let (setup, view) = crate::lab::live::first(&text);
+            g.live = Some(g.bench_load(ctx, setup, view));
+            return g;
+        }
         g.stage_ids = stages::stage_ids(&g.content);
         g.meta.complete_wardrobe(&g.content);
         g.slots = profiles::all_slots(&ctx.root);
@@ -481,6 +478,12 @@ impl Game {
                 }
                 State::LevelUp { offers, sel: 0, t: 1.0 }
             }
+            // 1.5.1 : objets a choisir, curseur sur le 1er, le 2e ou le 3e : bonus et maximums a cote des cartes (captures)
+            Some(m @ ("levelup_items" | "levelup_items2" | "levelup_items3")) => {
+                let c = g.world.content.clone();
+                let offers = ["power_glove", "pegasus_boots", "half_magic"].iter().filter_map(|id| c.passive_index(id)).map(Offer::NewPassive).collect();
+                State::LevelUp { offers, sel: m[13..].parse::<usize>().map_or(0, |k| k - 1), t: 1.0 }
+            }
             // objets dont un partenaire de fusion n'est pas encore debloque : « ??? » (captures)
             Some("levelup_locked") => {
                 let c = g.world.content.clone();
@@ -641,7 +644,10 @@ impl Game {
             }
             Some("shop") => State::Shop { tab: 0, sel: 0 },
             // onglets de la boutique et fiche du bestiaire (captures)
-            Some("prep") => State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW },
+            Some("prep") => State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW, stats: None },
+            // 1.5.1 : page Stats, et le curseur sur son bouton (captures)
+            Some("prep_stats") => State::Prep { tab: shop::TAB_RELICS, sel: 0, stats: Some(0) },
+            Some("prep_stats_button") => State::Prep { tab: shop::TAB_RELICS, sel: hub::STATS_ROW, stats: None },
             // 1.3.3 : recompenses du defi du jour (captures) : podium (2e) ou participation (daily_party_0)
             Some(m) if m.starts_with("daily_party") => {
                 let podium = if m.ends_with("_0") { None } else { Some(2) };
@@ -650,24 +656,24 @@ impl Game {
                 g.daily_party = Some((p, ctx.real_time));
                 State::Title { sel: 0 }
             }
-            Some("prep_seals") => State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() },
+            Some("prep_seals") => State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len(), stats: None },
             // 1.3.3 : effet du maximum (Heros et tous les Sceaux) sur « Partir ! » (captures)
             Some("prep_max") => {
                 g.profile.difficulty = g.meta.difficulties.len() - 1;
                 g.profile.seals = g.meta.seals.iter().map(|s| s.id.clone()).collect();
-                State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() - 1 }
+                State::Prep { tab: shop::TAB_CHALLENGES, sel: g.meta.difficulties.len() - 1, stats: None }
             }
             // Sceau du hasard selectionne, page de l'Avis de recherche (captures)
             Some("chance") => {
                 g.profile.seals.insert("luck".into());
-                State::Prep { tab: shop::TAB_CHALLENGES, sel: hub::LUCK_ROW }
+                State::Prep { tab: shop::TAB_CHALLENGES, sel: hub::LUCK_ROW, stats: None }
             }
             Some("wanted") => {
                 chars::refresh_wanted(&g.content, &mut g.profile, crate::profile::today());
                 chars::apply_skins(&mut g.content, &g.profile, &g.meta);
                 State::CharSelect { page: chars::WANTED_PAGE, sel: 0 }
             }
-            Some(m) if m.starts_with("prep") => State::Prep { tab: shop::PREP.start + m[4..].parse::<usize>().unwrap_or(0).min(shop::PREP.len() - 1), sel: 0 },
+            Some(m) if m.starts_with("prep") => State::Prep { tab: shop::PREP.start + m[4..].parse::<usize>().unwrap_or(0).min(shop::PREP.len() - 1), sel: 0, stats: None },
             Some(m) if m.starts_with("shop") => State::Shop { tab: m[4..].parse::<usize>().unwrap_or(0).min(shop::SHOP.len() - 1), sel: 1 },
             Some(m) if m.starts_with("beast") => {
                 let k = m[5..].parse().unwrap_or(0);

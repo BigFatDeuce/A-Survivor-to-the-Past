@@ -331,7 +331,7 @@ impl Game {
                         reward::Reward::Relic(_) => CHAMPION,
                     })
                     .collect();
-                menus::draw_cards_themed(list, ctx, &self.vis, lang, (lang.get("ui.reward.title"), lang.get("ui.reward.sub"), CHAMPION), &infos, *sel, *t, CHAMPION, &themes);
+                menus::draw_cards_themed(list, ctx, &self.world, &self.vis, lang, (lang.get("ui.reward.title"), lang.get("ui.reward.sub"), CHAMPION), &infos, *sel, *t, CHAMPION, &themes);
             }
             State::Fortune { phase, sel, t } => self.draw_fortune(ctx, list, phase, *sel, *t),
             State::Witch { sel, t } => self.draw_witch(ctx, list, *sel, *t),
@@ -783,6 +783,7 @@ impl Game {
         self.hud.busy = !matches!(self.state, State::Playing | State::Dying(_));
         self.hud.replay = self.watch.is_some();
         self.hud.paused = matches!(self.state, State::Paused { .. } | State::QuitAsk { .. });
+        self.hud.cards = matches!(self.state, State::LevelUp { .. } | State::EvoChoice { .. } | State::Reward { .. } | State::Witch { .. });
         let hud_from = list.instances.len();
         // resume du defi du jour : pas encore de partie a suivre, son titre prend le haut de l'ecran
         if !matches!(self.state, State::DailyIntro { .. } | State::ChanceReveal { .. } | State::Chance { .. } | State::Arrival { .. }) {

@@ -612,7 +612,21 @@ pub struct Hud {
     /// Replay en lecture : ni mode d'attaque ni raccourcis en bas a gauche (bandeau du lecteur).
     pub replay: bool,
     pub paused: bool,
+    /// 1.5.1 : cartes a choisir : la colonne des bonus prend le bas a gauche (`menus::draw_card_columns`).
+    pub cards: bool,
 }
+
+/// Bas des coeurs, des rubis et des cases d'armes et d'objets, en haut a gauche (sans les reliques, dessous).
+pub fn left_bottom(world: &World) -> f32 {
+    12.0 + heart_rows(world) as f32 * 16.0 + 4.0 + 22.0 + 2.0 * (SLOT + 2.0)
+}
+
+fn heart_rows(world: &World) -> i32 {
+    ((world.player.max_hp / 10.0).ceil() as i32 - 1) / 10 + 1
+}
+
+/// Case d'une arme ou d'un objet.
+const SLOT: f32 = 20.0;
 
 /// Bulle « ! » (PNJ de passage, Chain Chomp apeure) : contour sombre, fond blanc, point d'exclamation rouge, petite pointe.
 /// `top` : son milieu, `k` : taille d'un pixel.
@@ -638,6 +652,7 @@ impl Hud {
             busy: false,
             replay: false,
             paused: false,
+            cards: false,
             banner: None,
             hp_trail: 0.0,
             boss_trail: 1.0,
@@ -708,7 +723,8 @@ impl Hud {
     /// Jauges sous Link (dans le monde) : vie en cases (1 case = 1 coeur) et recharge du dash.
     pub fn draw_under_player(&self, list: &mut DrawList, world: &World, vis: &Vis, feet: Vec2) {
         let p = &world.player;
-        if !p.alive {
+        // labo : le heros a une vie sans fin
+        if !p.alive || cfg!(feature = "banc") {
             return;
         }
         let white = &vis.white;
@@ -797,8 +813,8 @@ impl Hud {
         let white = &vis.white;
         let p = &world.player;
         list.set(Space::Ui, Blend::Alpha);
-        // labo filme : le combat, et la barre du boss
-        if cfg!(feature = "film") {
+        // labo a l'ecran : le combat, et la barre du boss
+        if cfg!(feature = "banc") {
             return self.draw_boss(list, view, main, white, world, lang);
         }
 
@@ -836,8 +852,7 @@ impl Hud {
             }
             list.frame(atlas.frame(id, 0.0), pos, &Params::default().scale(Vec2::splat(sc)));
         }
-        let rows = (hearts - 1) / 10 + 1;
-        let mut y = 12.0 + rows as f32 * 16.0 + 4.0;
+        let mut y = 12.0 + heart_rows(world) as f32 * 16.0 + 4.0;
 
         // rubis
         // 1.5.0 : rubis de l'interface d'ALttP, sans animation ; le rouge est le meme, repeint
@@ -846,15 +861,19 @@ impl Hud {
         let txt = format!("{:03}", self.shown_rupees as u32);
         let tw = text(list, hudf, &txt, Vec2::new(26.0, y + 1.0), 2.0, WHITE, Align::Left);
         // rubis rouges gagnes pour la boutique (au moins ce montant, plus en cas de victoire)
-        let rx = (26.0 + tw + 6.0).max(78.0);
-        list.frame(atlas.frame(vis.hud_rupee[1], 0.0), Vec2::new(rx, y), &twice);
-        text(list, hudf, &format!("{:03}", self.banked), Vec2::new(rx + 18.0, y + 1.0), 2.0, rgb(255, 150, 150), Align::Left);
+        // choix des cartes dans un ecran etroit : leur phrase prend la place, comme les cartes celle de ce qui suit
+        let covered = self.cards && crate::menus::narrow_cards(view);
+        if !covered {
+            let rx = (26.0 + tw + 6.0).max(78.0);
+            list.frame(atlas.frame(vis.hud_rupee[1], 0.0), Vec2::new(rx, y), &twice);
+            text(list, hudf, &format!("{:03}", self.banked), Vec2::new(rx + 18.0, y + 1.0), 2.0, rgb(255, 150, 150), Align::Left);
+        }
         y += 22.0;
 
         // armes puis objets : cases vides visibles (la place est comptee)
         let rules = &world.content.rules;
-        let slot = 20.0;
-        for row in 0..2 {
+        let slot = SLOT;
+        for row in (0..2).filter(|_| !covered) {
             let (n, open) = if row == 0 { (rules.max_weapons, world.weapon_slots()) } else { (rules.max_passives, world.passive_slots()) };
             for k in 0..n {
                 let pos = Vec2::new(8.0 + k as f32 * (slot + 2.0), y);
@@ -915,8 +934,9 @@ impl Hud {
             y += slot + 2.0;
         }
 
-        // reliques actives (equipees) : cases dorees, plus petites, sous les objets
-        if !self.relics.is_empty() {
+        // reliques actives (equipees) : cases dorees, plus petites, sous les objets ; en pause, leur panneau les remplace, et
+        // au choix des cartes la colonne des bonus passe d'abord
+        if !(self.relics.is_empty() || self.paused || covered || (self.cards && heart_rows(world) > 4)) {
             let rs = 18.0;
             for (k, ic) in self.relics.iter().enumerate() {
                 let pos = Vec2::new(8.0 + k as f32 * (rs + 2.0), y + 1.0);
@@ -935,15 +955,19 @@ impl Hud {
 
         // niveau et ennemis vaincus
         let lv = format!("{} {}", lang.get("ui.level"), p.level);
-        text(list, main, &lv, Vec2::new(view.x - 8.0, 9.0), 2.0, GOLD, Align::Right);
-        let k = format!("{}", p.kills);
-        let w = text(list, hudf, &k, Vec2::new(view.x - 8.0, 40.0), 2.0, WHITE, Align::Right);
-        let skull = with_alpha(WHITE, 0.85);
-        let sx = view.x - 20.0 - w;
-        list.rect(white, Vec2::new(sx, 41.0), Vec2::new(7.0, 6.0), skull);
-        list.rect(white, Vec2::new(sx + 1.0, 47.0), Vec2::new(5.0, 3.0), skull);
-        list.rect(white, Vec2::new(sx + 1.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
-        list.rect(white, Vec2::new(sx + 4.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
+        // la colonne des bonus passe juste dessous dans un ecran etroit : niveau en petit, sans les ennemis vaincus
+        let (y, scale) = if covered { (3.0, 1.0) } else { (9.0, 2.0) };
+        text(list, main, &lv, Vec2::new(view.x - 8.0, y), scale, GOLD, Align::Right);
+        if !covered {
+            let k = format!("{}", p.kills);
+            let w = text(list, hudf, &k, Vec2::new(view.x - 8.0, 40.0), 2.0, WHITE, Align::Right);
+            let skull = with_alpha(WHITE, 0.85);
+            let sx = view.x - 20.0 - w;
+            list.rect(white, Vec2::new(sx, 41.0), Vec2::new(7.0, 6.0), skull);
+            list.rect(white, Vec2::new(sx + 1.0, 47.0), Vec2::new(5.0, 3.0), skull);
+            list.rect(white, Vec2::new(sx + 1.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
+            list.rect(white, Vec2::new(sx + 4.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
+        }
 
         self.draw_boss(list, view, main, white, world, lang);
 
@@ -953,8 +977,9 @@ impl Hud {
             text(list, main, &s, Vec2::new(view.x * 0.5, 38.0), 1.0, with_alpha(rgb(255, 200, 200), 0.85), Align::Center);
         }
 
-        // mode d'attaque et raccourcis (pas en replay : le bandeau du lecteur prend le bas de l'ecran)
-        if !self.replay {
+        // mode d'attaque et raccourcis (pas en replay : le bandeau du lecteur prend le bas de l'ecran ; ni sous les panneaux
+        // de la pause et des cartes)
+        if !(self.replay || self.paused || self.cards) {
             // mode d'attaque
             let mode = if p.auto_attack { lang.get("ui.auto") } else { lang.get("ui.manual") };
             let a = if self.mode_banner > 0.0 { 1.0 } else { 0.7 };

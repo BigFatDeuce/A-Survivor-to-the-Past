@@ -153,8 +153,8 @@ impl Game {
                 Some(s) => s,
                 None => return,
             },
-            State::Shop { tab, sel } => self.update_shop(ctx, nav, tab, sel, false).unwrap_or(State::Title { sel: TITLE_SHOP }),
-            State::Prep { tab, sel } => match self.update_shop(ctx, nav, tab, sel, true) {
+            State::Shop { tab, sel } => self.update_shop(ctx, nav, tab, sel, None, false).unwrap_or(State::Title { sel: TITLE_SHOP }),
+            State::Prep { tab, sel, stats } => match self.update_shop(ctx, nav, tab, sel, stats, true) {
                 Some(s) => s,
                 // partie lancee : l'etat est deja celui de la partie
                 None => return,

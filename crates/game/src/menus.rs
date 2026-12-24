@@ -332,6 +332,8 @@ pub struct OfferInfo {
     pub prio: bool,
     /// 1.5.0 : armes possedees qui se servent vraiment des bonus de cet objet (`WeaponDef::share`).
     pub boosts: Vec<AnimId>,
+    /// 1.5.1 : bonus et malus que la carte donne au joueur (`statview` : ce qu'ils changeraient, et les maximums).
+    pub stats: Vec<(Stat, f32)>,
 }
 
 pub const EVO_OK: u8 = 0;
@@ -455,6 +457,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 note,
                 prio,
                 boosts: Vec::new(),
+                stats: Vec::new(),
             }
         }
         Offer::NewPassive(id) | Offer::UpgradePassive(id) => {
@@ -527,6 +530,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 note: String::new(),
                 prio,
                 boosts,
+                stats: def.levels.get(level as usize - 1).cloned().unwrap_or_default(),
             }
         }
         Offer::Heal => OfferInfo {
@@ -545,6 +549,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             note: String::new(),
             prio: false,
             boosts: Vec::new(),
+            stats: Vec::new(),
         },
         Offer::Rupees => OfferInfo {
             icon: vis.icon_rupees,
@@ -562,6 +567,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             note: String::new(),
             prio: false,
             boosts: Vec::new(),
+            stats: Vec::new(),
         },
         Offer::Evolve(into) => {
             let id = &c.weapon_ids[into as usize];
@@ -598,6 +604,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 note: String::new(),
                 prio: false,
                 boosts: Vec::new(),
+                stats: Vec::new(),
             }
         }
     }
@@ -611,9 +618,51 @@ pub fn card_rects(view: Vec2, n: usize) -> Vec<(Vec2, Vec2)> {
     card_rects_ex(view, n, 0.0)
 }
 
+/// Largeur des cartes de choix, et leur ecart avec les colonnes des bonus.
+const CARD_W: f32 = 400.0;
+const SIDE_GAP: f32 = 12.0;
+
+/// Ecran trop etroit pour une colonne de bonus de chaque cote des cartes (4:3).
+pub fn narrow_cards(view: Vec2) -> bool {
+    view.x < CARD_W + 2.0 * (SIDE_GAP + crate::statview::CELL.x + 4.0)
+}
+
+/// 1.5.1 : colonnes des bonus autour des cartes (`statview`) : une de chaque cote ; ecran etroit : une seule, a droite.
+/// Rend le bord gauche des cartes, leur largeur, et le bord gauche de chaque colonne.
+fn card_columns(view: Vec2) -> (f32, f32, Vec<f32>) {
+    use crate::statview::CELL;
+    let (w, gap) = (CARD_W, SIDE_GAP);
+    if !narrow_cards(view) {
+        let x = ((view.x - w) * 0.5).round();
+        return (x, w, vec![x - gap - CELL.x, x + w + gap]);
+    }
+    let w = w.min(view.x - 10.0 - gap - CELL.x);
+    let x = ((view.x - w - gap - CELL.x) * 0.5).round();
+    (x, w, vec![x + w + gap])
+}
+
+/// Bonus du joueur et maximums autour des cartes, avec ce que changerait la carte visee.
+/// Rend la phrase qui dit que la carte visee ne servirait a rien (bonus deja au maximum).
+fn draw_card_columns(list: &mut DrawList, ctx: &Ctx, world: &World, lang: &Lang, infos: &[OfferInfo], sel: usize, a: f32) -> Option<String> {
+    use crate::statview::{View, CELL, HERO, WEAPON};
+    let item = infos.get(sel).map_or(&[][..], |i| &i.stats);
+    let v = View { lang, rules: &world.content.rules, now: world.bonus(), item };
+    let (x, w, at) = card_columns(ctx.view);
+    // en bas de l'ecran, sous les armes et les objets, a la meme hauteur ; une seule : du niveau jusqu'en bas
+    let sides = if at.len() == 1 { vec![v.all()] } else { vec![v.capped(&WEAPON), v.capped(&HERO)] };
+    let n = sides.iter().map(Vec::len).max().unwrap_or(0);
+    let top = ctx.view.y - if at.len() == 1 { 0.0 } else { 6.0 } - CELL.y * n as f32;
+    for (left, stats) in at.iter().zip(&sides).filter(|s| !s.1.is_empty()) {
+        v.column(list, ctx, stats, Vec2::new(*left, top), a);
+    }
+    // la phrase est centree sur l'ecran, entre les rubis (`hud` : les verts seuls dans un ecran etroit) et le bord des cartes
+    let mid = ctx.view.x * 0.5;
+    v.full(ctx, 2.0 * (mid - if at.len() == 1 { 96.0 } else { 182.0 }).min(x + w - mid))
+}
+
 /// Cartes de choix avec `extra` pixels reserves dessous (boutons Relancer / Passer).
 pub fn card_rects_ex(view: Vec2, n: usize, extra: f32) -> Vec<(Vec2, Vec2)> {
-    let w = (view.x - 40.0).min(400.0).round();
+    let (x, w, _) = card_columns(view);
     let gap = 12.0;
     let place = |h: f32| {
         let total = n as f32 * h + (n.saturating_sub(1)) as f32 * gap + extra;
@@ -631,7 +680,7 @@ pub fn card_rects_ex(view: Vec2, n: usize, extra: f32) -> Vec<(Vec2, Vec2)> {
         .into_iter()
         .find(|&(h, g)| fits(h, g))
         .unwrap_or_else(|| (((room - n.saturating_sub(1) as f32 * 6.0) / n.max(1) as f32).floor().max(54.0), 6.0));
-    (0..n).map(|k| (Vec2::new(((view.x - w) * 0.5).round(), y0 + k as f32 * (h + gap)), Vec2::new(w, h))).collect()
+    (0..n).map(|k| (Vec2::new(x, y0 + k as f32 * (h + gap)), Vec2::new(w, h))).collect()
 }
 
 #[cfg(test)]
@@ -682,7 +731,7 @@ pub fn draw_levelup(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, la
     } else {
         lang.get("ui.choose").to_string()
     };
-    draw_cards_ex(list, ctx, vis, lang, (lang.get("ui.levelup"), &sub, GOLD), &infos, sel, t, LEVELUP_EXTRA, None);
+    draw_cards_ex(list, ctx, world, vis, lang, (lang.get("ui.levelup"), &sub, GOLD), &infos, sel, t, LEVELUP_EXTRA, None);
     // Relancer / Passer : nombre restant dans la partie ; grise quand il n'en reste plus
     let main = ctx.atlas.font("main");
     let white = &vis.white;
@@ -744,11 +793,12 @@ pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis,
                 note: String::new(),
                 prio: false,
                 boosts: Vec::new(),
+                stats: Vec::new(),
             }
         })
         .collect();
     let sub = lang.get("ui.evo_choose").replace("{a}", &crate::hud::hl(&partner));
-    draw_cards(list, ctx, vis, lang, (lang.get("ui.evolution"), &sub, rgb(255, 160, 255)), &infos, sel, t);
+    draw_cards(list, ctx, world, vis, lang, (lang.get("ui.evolution"), &sub, rgb(255, 160, 255)), &infos, sel, t);
 }
 
 /// Cote de la pastille « deja possede » (bord dore compris) ; 1.4.2 : 8 (etait 10, jugee trop grosse).
@@ -772,20 +822,20 @@ fn owned_check(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2, a: f
 
 /// Cartes de choix (montee de niveau, recompense de rencontre) : titre, sous-titre et couleur du titre.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_cards(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (&str, &str, Color), infos: &[OfferInfo], sel: usize, t: f32) {
-    draw_cards_ex(list, ctx, vis, lang, head, infos, sel, t, 0.0, None);
+pub fn draw_cards(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, head: (&str, &str, Color), infos: &[OfferInfo], sel: usize, t: f32) {
+    draw_cards_ex(list, ctx, world, vis, lang, head, infos, sel, t, 0.0, None);
 }
 
 /// Cartes d'un choix a part (butin d'un champion) : fond, bordure, coins ornes et etiquettes a la
 /// couleur de chaque carte (`themes`, une par carte : le genre de butin), fond de l'ecran teinte de
 /// `theme` ; on ne les confond pas avec une montee de niveau.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_cards_themed(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (&str, &str, Color), infos: &[OfferInfo], sel: usize, t: f32, theme: Color, themes: &[Color]) {
-    draw_cards_ex(list, ctx, vis, lang, head, infos, sel, t, 0.0, Some((theme, themes)));
+pub fn draw_cards_themed(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, head: (&str, &str, Color), infos: &[OfferInfo], sel: usize, t: f32, theme: Color, themes: &[Color]) {
+    draw_cards_ex(list, ctx, world, vis, lang, head, infos, sel, t, 0.0, Some((theme, themes)));
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (&str, &str, Color), infos: &[OfferInfo], sel: usize, t: f32, extra: f32, themes: Option<(Color, &[Color])>) {
+fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, head: (&str, &str, Color), infos: &[OfferInfo], sel: usize, t: f32, extra: f32, themes: Option<(Color, &[Color])>) {
     let theme = themes.map(|t| t.0);
     let view = ctx.view;
     let atlas = &ctx.atlas;
@@ -794,6 +844,7 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
     // choix a part : l'ecran entier prend un voile de sa couleur
     let veil = theme.map_or(DIM, |c| [c[0] * 0.12, c[1] * 0.06, c[2] * 0.16, DIM[3]]);
     dim(list, vis, view, with_alpha(veil, (t / 0.15).min(1.0)));
+    let full = draw_card_columns(list, ctx, world, lang, infos, sel, (t / 0.2).min(1.0));
     let rects = card_rects_ex(view, infos.len(), extra);
     // bandeau a cheval sur le haut de la premiere carte (8 px au-dessus) : titre et sous-titre remontent (1.3.0)
     let lift = if infos.first().is_some_and(|i| i.keep || i.fusion > 0) { 13.0 } else { 0.0 };
@@ -801,7 +852,8 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
     let big = crate::hud::title_scale(main, head.0, view.x, 2.0);
     let pop = if t < 0.1 { big + 1.0 } else { big };
     text(list, main, head.0, Vec2::new(view.x * 0.5, y0 - 54.0 - (pop - 2.0) * 7.0 + (2.0 - big) * 7.0), pop, head.2, Align::Center);
-    text(list, main, head.1, Vec2::new(view.x * 0.5, y0 - 19.0), 1.0, SOFT, Align::Center);
+    let (sub, ink) = full.as_deref().map_or((head.1, SOFT), |f| (f, CLASH));
+    text(list, main, sub, Vec2::new(view.x * 0.5, y0 - 19.0), 1.0, ink, Align::Center);
     let locked = t < LEVELUP_LOCK;
     let rt = ctx.real_time as f32;
     for (k, ((pos, size), info)) in rects.into_iter().zip(infos).enumerate() {
@@ -914,7 +966,9 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
         }
         // icone x2 dans sa case
         let ib = Vec2::new(44.0, 44.0);
-        let ip = pos + Vec2::new(10.0, (size.y - ib.y) * 0.5);
+        // carte etroite (4:3) : moins de marge, les descriptions gardent leurs deux lignes
+        let pad = if size.x < 400.0 { 6.0 } else { 10.0 };
+        let ip = pos + Vec2::new(pad, (size.y - ib.y) * 0.5);
         list.rect(white, ip, ib, [0.0, 0.0, 0.0, 0.5 * a]);
         frame_rect(list, white, ip, ib, [1.0, 1.0, 1.0, 0.25 * a]);
         let mut icon_at = ip + ib * 0.5;
@@ -936,7 +990,7 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
         }
         // touche directe
         text(list, atlas.font("hud"), &(k + 1).to_string(), pos + Vec2::new(4.0, 4.0), 1.0, [1.0, 1.0, 1.0, 0.4 * a], Align::Left);
-        let tx = ip.x + ib.x + 10.0;
+        let tx = ip.x + ib.x + pad;
         let name_c = if keep || star == 2 { KEEP } else if star == 1 { FUSION_LIGHT } else if selected { WHITE } else { SOFT };
         text(list, main, &info.name, Vec2::new(tx, pos.y + 4.0), 1.0, with_alpha(name_c, a), Align::Left);
         let mut tag_w = 0.0;
@@ -961,7 +1015,7 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
                 list.rect(white, Vec2::new(px, pos.y + 8.0), Vec2::new(4.0, 4.0), c);
             }
         }
-        let width = size.x - (tx - pos.x) - 10.0;
+        let width = size.x - (tx - pos.x) - pad;
         let lines = wrap(main, &info.desc, width, 1.0);
         // lignes qui tiennent au-dessus du partenaire d'evolution (ou du bas de la carte)
         let floor = if info.evo.is_empty() { size.y - 3.0 } else { size.y - 17.0 - 3.0 };
@@ -1014,7 +1068,9 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, head: (
                     _ => [1.0, 1.0, 1.0, 0.55],
                 };
                 // l'objet deja possede sautille ; inconnu : silhouette sombre ; deja pris : grise
-                let hop = if *owned && *state == EVO_OK { (2.0 * (rt * 6.0).sin().abs()).round() } else { 0.0 };
+                // (carte etroite : la 2e ligne de la description peut passer juste au-dessus, l'icone descend d'un pixel)
+                let under = lines.iter().take(fit).nth(1).is_some_and(|l| tx + main.measure(l) as f32 > x - 8.0);
+                let hop = if under { -1.0 } else if *owned && *state == EVO_OK { (2.0 * (rt * 6.0).sin().abs()).round() } else { 0.0 };
                 let ic = match *state {
                     EVO_HIDDEN => [0.05, 0.05, 0.1, 0.9],
                     EVO_TAKEN | EVO_WAIT => [0.35, 0.35, 0.4, 0.8],
@@ -1803,6 +1859,13 @@ fn pause_y(view: Vec2, k: usize) -> f32 {
     (view.y * 0.36).round() + k as f32 * 22.0
 }
 
+/// 1.5.1 : ecran etroit : le bonus de niveau de la pause sur deux lignes, le tableau des bonus garde sa place.
+fn pause_two_lines(view: Vec2) -> bool {
+    view.x < 600.0
+}
+
+/// 1.5.1 : bonus du joueur et leurs maximums a droite du menu, reliques a gauche, fusions dessous (en bas de l'ecran quand
+/// elles sont trop nombreuses pour tenir entre les deux).
 #[allow(clippy::too_many_arguments)]
 pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: usize, world: &World, known: &std::collections::BTreeSet<String>, fallback: Option<Offer>, relics: &[&crate::meta::Relic]) {
     let view = ctx.view;
@@ -1811,67 +1874,112 @@ pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: u
     text(list, main, lang.get("ui.paused"), Vec2::new(view.x * 0.5, (view.y * 0.12).round()), 3.0, WHITE, Align::Center);
     // bonus de niveau garde (tout est au maximum) : une ligne de plus, qui l'inverse
     let mut items: Vec<String> = PAUSE_ITEMS.iter().map(|k| lang.get(k).to_string()).collect();
+    let mut below = None;
     if let Some(f) = fallback {
         let name = lang.get(if f == Offer::Heal { "ui.heal" } else { "ui.rupees" });
-        items.push(lang.get("ui.fallback_row").replace("{a}", &crate::hud::hl(name)));
+        let row = lang.get("ui.fallback_row");
+        if pause_two_lines(view) {
+            items.push(row.replace("{a}", "").trim_end().to_string());
+            below = Some(crate::hud::hl(name));
+        } else {
+            items.push(row.replace("{a}", &crate::hud::hl(name)));
+        }
     }
+    // ecran etroit : cadre du choix plus court, la place va aux panneaux
+    let narrow = pause_two_lines(view);
+    let frame = |label: &str| (main.measure(label) as f32 + 48.0).max(if narrow { 120.0 } else { 160.0 });
     for (k, label) in items.iter().enumerate() {
         let y = pause_y(view, k);
         let c = if k == sel { GOLD } else { SOFT };
+        let second = below.as_deref().filter(|_| k == PAUSE_ITEMS.len());
         if k == sel {
-            let w = main.measure(label) as f32;
-            let bw = (w + 48.0).max(160.0);
-            crate::hub::focus_frame(list, ctx, Vec2::new(((view.x - bw) * 0.5).round(), y - 3.0), Vec2::new(bw, 20.0));
+            let bw = frame(label).max(second.map_or(0.0, |s| main.measure(s) as f32 + 12.0));
+            crate::hub::focus_frame(list, ctx, Vec2::new(((view.x - bw) * 0.5).round(), y - 3.0), Vec2::new(bw, if second.is_some() { 35.0 } else { 20.0 }));
+        }
+        if let Some(s) = second {
+            text(list, main, s, Vec2::new(view.x * 0.5, y + 15.0), 1.0, c, Align::Center);
         }
         let w = text(list, main, label, Vec2::new(view.x * 0.5, y), 1.0, c, Align::Center);
         if k == sel {
             text(list, main, "▶", Vec2::new(((view.x - w) * 0.5 - 14.0).round(), y), 1.0, GOLD, Align::Left);
         }
     }
-    let y0 = pause_y(view, items.len()) + 16.0;
-    // reliques a droite du menu ; elles s'arretent au-dessus des fusions (ou de l'aide) qui les croisent
-    let x0 = (view.x * 0.5 + items.iter().map(|l| (main.measure(l) as f32 + 48.0).max(160.0)).fold(0.0, f32::max) * 0.5 + 8.0).round();
-    // fusions possibles avec les armes en main (a la place de l'aide des commandes)
-    let fusions = draw_fusions(list, ctx, vis, lang, world, known, y0);
-    let bottom = if fusions.is_none_or(|right| right > x0) { y0 - 6.0 } else { view.y - 8.0 };
-    draw_relics(list, ctx, vis, lang, relics, x0, bottom);
-    if fusions.is_some() {
+    let mid = (view.x * 0.5).round();
+    let edge = if narrow { 4.0 } else { 8.0 };
+    // moitie de la place du menu entre les panneaux ; ecran large : au moins quatre petites cartes de fusion cote a cote
+    let half = (items.iter().map(|l| frame(l)).fold(0.0, f32::max) * 0.5 + edge).max(if narrow { 0.0 } else { 98.0 }).round();
+    // les deux panneaux a la meme hauteur, sous les armes et les objets du joueur
+    let top = crate::hud::left_bottom(world) + 4.0;
+    let v = crate::statview::View { lang, rules: &world.content.rules, now: world.bonus(), item: &[] };
+    // fusions possibles avec les armes en main (a la place de l'aide des commandes) : sous le menu en une ligne, sinon en
+    // petites cartes sur une ou deux lignes, sinon en bas de l'ecran, sous les panneaux
+    let cards = fusion_cards(world);
+    let under = pause_y(view, items.len()) + if below.is_some() { 31.0 } else { 16.0 };
+    let free = 2.0 * (half - 4.0);
+    let per = ((free + FUSION_SMALL.2) / (FUSION_SMALL.0 + FUSION_SMALL.2)).floor() as usize;
+    let one_row = cards.len() as f32 * (FUSION_BIG.0 + FUSION_BIG.2) - FUSION_BIG.2 <= free;
+    let rows = cards.len().div_ceil(per.max(1));
+    let low = !one_row && (rows > 2 || under + 16.0 + rows as f32 * (FUSION_SMALL.1 + 3.0) > view.y);
+    let band = view.y - 18.0 - FUSION_SMALL.1;
+    let (tp, ts) = v.table(list, ctx, (mid + half, view.x - edge), (top, if low { band + 14.0 } else { view.y - 4.0 }));
+    draw_relics(list, ctx, vis, lang, relics, Vec2::new(edge, top), mid - half, (tp.y + ts.y, if low { band - 2.0 } else { view.y - 8.0 }));
+    if !cards.is_empty() {
+        let y = if low { band } else { under };
+        text(list, main, &crate::hud::hl_fusion(lang.get("ui.fusions_title")), Vec2::new(mid, y), 1.0, WHITE, Align::Center);
+        let (line, size) = if one_row {
+            (cards.len(), FUSION_BIG)
+        } else {
+            (if low { cards.len() } else { cards.len().div_ceil(rows) }, FUSION_SMALL)
+        };
+        for (k, c) in cards.chunks(line).enumerate() {
+            draw_fusions(list, ctx, vis, world, known, c, y + 16.0 + k as f32 * (size.1 + 3.0), size);
+        }
         return;
     }
+    // aide des commandes : en bas, entre les panneaux ; decalee ou sur plus de lignes si elle les toucherait
+    let (l, r) = (if relics.is_empty() { edge } else { mid - half + 4.0 }, tp.x - 4.0);
     let help = ["ui.help.move", "ui.help.attack", "ui.help.dash", "ui.help.auto", "ui.help.keys"];
-    for (k, h) in help.iter().enumerate() {
-        text(list, main, lang.get(h), Vec2::new(view.x * 0.5, y0 + k as f32 * 13.0), 1.0, [0.75, 0.75, 0.85, 0.8], Align::Center);
+    let mut lines: Vec<String> = help.iter().flat_map(|h| wrap(main, lang.get(h), r - l, 1.0)).collect();
+    lines.truncate(((view.y - 5.0 - under) / 13.0) as usize);
+    let w = lines.iter().map(|s| main.measure(s)).max().unwrap_or(0) as f32;
+    let cx = mid.min(r - w * 0.5).max(l + w * 0.5).round();
+    for (k, s) in lines.iter().enumerate() {
+        let y = view.y - 5.0 - (lines.len() - k) as f32 * 13.0;
+        text(list, main, s, Vec2::new(cx, y), 1.0, [0.75, 0.75, 0.85, 0.8], Align::Center);
     }
+}
+
+/// Carte de fusion de la pause : largeur, hauteur, ecart ; la petite quand elles sont nombreuses.
+const FUSION_BIG: (f32, f32, f32) = (52.0, 48.0, 6.0);
+const FUSION_SMALL: (f32, f32, f32) = (44.0, 40.0, 4.0);
+
+/// Fusions possibles avec les armes en main : arme, objet partenaire, arme obtenue.
+fn fusion_cards(world: &World) -> Vec<(u16, u16, u16)> {
+    let c = &world.content;
+    world
+        .weapons
+        .iter()
+        .flat_map(|w| world.recipes_of(w.id).into_iter().filter_map(move |e| Some((w.id, c.passive_index(&e.passive)?, c.weapon_index(&e.into)?))))
+        // 1.4.2 : fusion normale mise de cote pour l'ultime de la meme arme : pas montree
+        .filter(|&(id, pid, _)| !world.normal_set_aside(id, pid))
+        .collect()
 }
 
 /// Une carte par arme qui peut evoluer : arme + objet partenaire, et l'arme evoluee en dessous
 /// (silhouette tant qu'elle n'a jamais ete obtenue). Rose qui pulse : prete pour le prochain coffre ;
 /// partenaire manquant : grise ; partenaire deja utilise par une autre fusion : barree.
-/// Rend le bord droit des cartes (aucune carte : None).
-fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, world: &World, known: &std::collections::BTreeSet<String>, y0: f32) -> Option<f32> {
+#[allow(clippy::too_many_arguments)]
+fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, world: &World, known: &std::collections::BTreeSet<String>, cards: &[(u16, u16, u16)], y: f32, (cw, ch, gap): (f32, f32, f32)) {
     let c = &world.content;
     let atlas = &ctx.atlas;
-    let main = atlas.font("main");
     let white = &vis.white;
     let rt = ctx.real_time as f32;
-    let cards: Vec<(u16, u16, u16)> = world
-        .weapons
-        .iter()
-        .flat_map(|w| {
-            world.recipes_of(w.id).into_iter().filter_map(move |e| Some((w.id, c.passive_index(&e.passive)?, c.weapon_index(&e.into)?)))
-        })
-        // 1.4.2 : fusion normale mise de cote pour l'ultime de la meme arme : pas montree
-        .filter(|&(id, pid, _)| !world.normal_set_aside(id, pid))
-        .collect();
-    if cards.is_empty() {
-        return None;
-    }
     let cx = (ctx.view.x * 0.5).round();
-    text(list, main, &crate::hud::hl_fusion(lang.get("ui.fusions_title")), Vec2::new(cx, y0), 1.0, WHITE, Align::Center);
-    let (cw, ch, gap) = (52.0, 48.0, 6.0);
     let n = cards.len() as f32;
+    // icones : arme et objet en haut, arme obtenue en bas
+    let small = ch < FUSION_BIG.1;
+    let (left, right, up, low) = if small { (11.0, cw - 11.0, 10.0, 30.0) } else { (14.0, 38.0, 12.0, 36.0) };
     let x0 = (cx - (n * cw + (n - 1.0) * gap) * 0.5).round();
-    let y = y0 + 16.0;
     for (k, &(id, pid, into)) in cards.iter().enumerate() {
         let p = Vec2::new(x0 + k as f32 * (cw + gap), y);
         let wl = world.weapon_level(id).unwrap_or(0);
@@ -1890,46 +1998,47 @@ fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, world: &
         };
         frame_rect(list, white, p, Vec2::new(cw, ch), border);
         let dimc = [0.45, 0.45, 0.5, 0.7];
-        list.frame(atlas.frame(vis.weapons[id as usize].icon, 0.0), p + Vec2::new(14.0, 12.0), &Params::default());
+        list.frame(atlas.frame(vis.weapons[id as usize].icon, 0.0), p + Vec2::new(left, up), &Params::default());
         let pc = if pl.is_some() && !used { [1.0, 1.0, 1.0, 1.0] } else { dimc };
-        list.frame(atlas.frame(vis.passives[pid as usize], 0.0), p + Vec2::new(38.0, 12.0), &Params::default().color(pc));
+        list.frame(atlas.frame(vis.passives[pid as usize], 0.0), p + Vec2::new(right, up), &Params::default().color(pc));
         // signe plus dessine (pas du texte : il est dans la carte)
         let pc2 = if ready { FUSION_PINK } else { SOFT };
-        list.rect(white, p + Vec2::new(24.0, 11.0), Vec2::new(5.0, 1.0), pc2);
-        list.rect(white, p + Vec2::new(26.0, 9.0), Vec2::new(1.0, 5.0), pc2);
+        let c0 = p + Vec2::new(cw * 0.5, up - 1.0);
+        list.rect(white, c0 + Vec2::new(-2.0, 0.0), Vec2::new(5.0, 1.0), pc2);
+        list.rect(white, c0 + Vec2::new(0.0, -2.0), Vec2::new(1.0, 5.0), pc2);
         if used {
             // partenaire deja pris par une autre fusion : barre en travers
-            list.rect(white, p + Vec2::new(29.0, 11.0), Vec2::new(18.0, 2.0), [1.0, 0.4, 0.4, 0.9]);
+            list.rect(white, p + Vec2::new(right - 9.0, up - 1.0), Vec2::new(18.0, 2.0), [1.0, 0.4, 0.4, 0.9]);
         }
         let ic = if known.contains(&c.weapon_ids[into as usize]) { [1.0, 1.0, 1.0, 1.0] } else { [0.05, 0.05, 0.1, 0.9] };
         let bob = if ready { ((rt * 4.0).sin() * 1.5).round() } else { 0.0 };
-        list.frame(atlas.frame(vis.weapons[into as usize].icon, 0.0), p + Vec2::new(26.0, 36.0 + bob), &Params::default().color(ic));
+        list.frame(atlas.frame(vis.weapons[into as usize].icon, 0.0), p + Vec2::new(cw * 0.5, low + bob), &Params::default().color(ic));
         if ready {
             list.set(Space::Ui, Blend::Add);
             for s in 0..4 {
                 let a = rt * 2.0 + s as f32 * std::f32::consts::FRAC_PI_2;
-                spark(list, white, p + Vec2::new(26.0 + a.cos() * 12.0, 36.0 + a.sin() * 7.0), 2.0, [1.0, 0.8, 1.0, 0.9]);
+                spark(list, white, p + Vec2::new(cw * 0.5 + a.cos() * 12.0, low + a.sin() * 7.0), 2.0, [1.0, 0.8, 1.0, 0.9]);
             }
             list.set(Space::Ui, Blend::Alpha);
         }
         list.probe_block(p, Vec2::new(cw, ch), "carte de fusion");
     }
-    Some(x0 + n * cw + (n - 1.0) * gap)
 }
 
-/// Reliques actives de la partie (1.1.1), dans un cadre entre `x0` et le bord droit : icone, nom et
-/// bonus de chacune. Pas la place pour tout : les bonus seuls, sans les noms.
-fn draw_relics(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, relics: &[&crate::meta::Relic], x0: f32, bottom: f32) {
+/// Reliques actives de la partie (1.1.1), dans un cadre entre `at` et `x1` : icone, nom et bonus de chacune ; pas la place
+/// pour tout au-dessus de `bottom` : les bonus seuls. Le cadre descend au moins a `least` (bas du tableau des bonus en face).
+#[allow(clippy::too_many_arguments)]
+fn draw_relics(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, relics: &[&crate::meta::Relic], at: Vec2, x1: f32, (least, bottom): (f32, f32)) {
     if relics.is_empty() {
         return;
     }
     let atlas = &ctx.atlas;
     let main = atlas.font("main");
-    let (x1, top, lh) = (ctx.view.x - 8.0, 58.0, crate::hud::LINE);
+    let (x0, top, lh) = (at.x, at.y, crate::hud::LINE);
     let fx: Vec<Vec<String>> = relics.iter().map(|r| wrap(main, &crate::meta::relic_fx(lang, r).join(", "), x1 - x0 - 30.0, 1.0)).collect();
     let height = |names: bool| 24.0 + fx.iter().map(|l| (l.len() + names as usize) as f32 * lh + 4.0).sum::<f32>();
     let names = top + height(true) <= bottom;
-    let (p, s) = (Vec2::new(x0, top), Vec2::new(x1 - x0, height(names).min(bottom - top)));
+    let (p, s) = (Vec2::new(x0, top), Vec2::new(x1 - x0, height(names).max(least - top).min(bottom - top)));
     list.rect(&vis.white, p, s, with_alpha(BACK, 0.85));
     frame_rect(list, &vis.white, p, s, with_alpha(GOLD, 0.6));
     list.probe_panel(p, s, "reliques");
@@ -2026,7 +2135,13 @@ pub fn input_rects(nav: &NavIn, rects: &[(Vec2, Vec2)], sel: &mut usize) -> (Opt
 }
 
 pub fn input_pause(nav: &NavIn, view: Vec2, sel: &mut usize, fallback: bool) -> (Option<usize>, bool) {
-    input_menu(nav, view, PAUSE_ITEMS.len() + fallback as usize, sel, |k| pause_y(view, k), 260.0)
+    // pas plus large que la place entre les panneaux ; la ligne du bonus de niveau est parfois double
+    let width = (view.x - 400.0).clamp(140.0, 240.0);
+    let mut rects: Vec<(Vec2, Vec2)> = (0..PAUSE_ITEMS.len() + fallback as usize).map(|k| item_rect(view, pause_y(view, k), width)).collect();
+    if let (true, Some(r)) = (pause_two_lines(view), rects.get_mut(PAUSE_ITEMS.len())) {
+        r.1.y += 14.0;
+    }
+    input_rects(nav, &rects, sel)
 }
 
 /// Lignes du menu Options.

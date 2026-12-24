@@ -57,6 +57,8 @@ pub struct Layout {
     pub go: Option<(Vec2, Vec2)>,
     /// 1.5.0 : case « Tentez votre chance », a gauche du grand bouton.
     pub luck: Option<(Vec2, Vec2)>,
+    /// 1.5.1 : bouton « Stats », a droite du grand bouton, avant les rubis.
+    pub stats: Option<(Vec2, Vec2)>,
     pub tabs: Vec<(Vec2, Vec2)>,
     /// Lignes visibles : (indice, position, taille).
     pub rows: Vec<(usize, Vec2, Vec2)>,
@@ -88,6 +90,12 @@ thread_local! {
     /// 1.4.1 : panneau de detail dessine (non : l'ecran dessine lui-meme sa liste, onglet Monde).
     static DETAIL: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     static LUCK: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    static STATS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// 1.5.1 : bouton « Stats » a cote du grand bouton (Preparatifs seulement ; pas la galerie) ; comme `set_cols`.
+pub fn set_stats(on: bool) {
+    STATS.with(|x| x.set(on));
 }
 
 /// Case « Tentez votre chance » des Preparatifs (non : Boss Rush, memes regles pour tous) ; comme `set_cols`.
@@ -139,7 +147,16 @@ pub const TABS_ROW: usize = usize::MAX;
 pub const GO_ROW: usize = usize::MAX - 1;
 /// Valeur de `sel` quand le curseur est sur « Tentez votre chance » (`Layout::luck`).
 pub const LUCK_ROW: usize = usize::MAX - 3;
+/// Valeur de `sel` quand le curseur est sur « Stats » (`Layout::stats`).
+pub const STATS_ROW: usize = usize::MAX - 4;
+/// Onglet donne a `input` et `draw` quand la page Stats est ouverte : aucun des onglets n'est allume.
+pub const NO_TAB: usize = usize::MAX;
 const LUCK_W: f32 = 118.0;
+
+/// Le bouton « Stats » donne aussi sa touche quand l'ecran est assez large.
+fn stats_hint(view: Vec2) -> bool {
+    view.x >= 600.0
+}
 
 /// Lignes visibles a la fois.
 /// panneau de detail : trois lignes de texte avec une marge egale en haut et en bas, cadre dore compris
@@ -158,9 +175,11 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     // 1.3.3 : 3 comme le choix du personnage (a 10, le titre en double taille touchait les onglets)
     let title_y = 3.0;
     // de la place a droite pour les rubis, a gauche pour « Tentez votre chance »
-    let gw = (view.x - 2.0 * (x0 + LUCK_W + 6.0)).min(300.0).round();
+    let with_stats = go && STATS.with(|x| x.get());
+    let gw = (view.x - 2.0 * (x0 + LUCK_W + 6.0)).min(if with_stats { 284.0 } else { 300.0 }).round();
     let luck = (go && LUCK.with(|x| x.get())).then(|| (Vec2::new(x0, 8.0), Vec2::new(LUCK_W, 22.0)));
     let go = go.then(|| (Vec2::new(((view.x - gw) * 0.5).round(), 4.0), Vec2::new(gw, 30.0)));
+    let stats = go.filter(|_| with_stats).map(|(p, s)| (Vec2::new(p.x + s.x + 6.0, 8.0), Vec2::new(if stats_hint(view) { 58.0 } else { 40.0 }, 22.0)));
     let tab_y = 40.0;
     let tw = (w / ntabs.max(1) as f32).floor();
     // Preparatifs avec un seul onglet (Boss Rush, invite de coop) : rien a choisir, pas de bandeau d'onglet
@@ -187,7 +206,7 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let detail = (Vec2::new(x0, list_bottom + 4.0), Vec2::new(w, detail_h));
     let bw = 140.0;
     let back = (Vec2::new(((view.x - bw) * 0.5).round(), view.y - back_h - 8.0), Vec2::new(bw, back_h));
-    Layout { title_y, go, luck, tabs, rows, back, detail, head }
+    Layout { title_y, go, luck, stats, tabs, rows, back, detail, head }
 }
 
 /// Cases de la grille, chaque ligne centree. shortcut: une ligne trop longue retrecit ses cases au lieu
@@ -246,18 +265,20 @@ pub enum Input {
     Go,
     /// « Tentez votre chance » coche ou decoche.
     Luck,
+    /// « Stats » : ouvre ou referme la page.
+    Stats,
     Left(usize),
     Right(usize),
     Back,
 }
 
 /// `sel` va de 0 a `nrows` (la derniere valeur est le bouton Retour), ou vaut `TABS_ROW` (onglets :
-/// gauche / droite changent d'onglet), `GO_ROW` (grand bouton du haut, avec `go`) ou `LUCK_ROW` (a sa gauche). Les gachettes
-/// (Q / E) changent d'onglet de partout.
+/// gauche / droite changent d'onglet), `GO_ROW` (grand bouton du haut, avec `go`), `LUCK_ROW` (a sa gauche) ou `STATS_ROW` (a
+/// sa droite). Les gachettes (Q / E) changent d'onglet de partout, Y (R) ouvre « Stats » de partout.
 #[allow(clippy::too_many_arguments)]
 pub fn input(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, sel: &mut usize, go: bool, grid: Option<&Grid>) -> Input {
     use crate::menus::{bar_scroll, dragging, keep_scroll, wheel_scroll, List};
-    if grid.is_some() {
+    if grid.is_some() || tab == NO_TAB {
         return input_rows(nav, view, ntabs, tab, nrows, sel, go, grid);
     }
     let fit = fit(view);
@@ -278,11 +299,16 @@ pub fn input(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, se
 fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, sel: &mut usize, go: bool, grid: Option<&Grid>) -> Input {
     let l = layout(view, ntabs, nrows, *sel, go, grid);
     let n = nrows + 1;
-    let ntabs = ntabs.max(1);
+    // page Stats ouverte : les onglets se cliquent, le curseur va du haut a Retour ; les gachettes la referment
+    let open = tab == NO_TAB;
+    let ntabs = if open { 1 } else { ntabs.max(1) };
     // haut de la boucle de navigation : le grand bouton, sinon les onglets, sinon la premiere ligne
     let top = if go { GO_ROW } else if ntabs > 1 { TABS_ROW } else { 0 };
-    if nav.back {
+    if nav.back || (open && (nav.tab_prev || nav.tab_next)) {
         return Input::Back;
+    }
+    if nav.skin && l.stats.is_some() {
+        return Input::Stats;
     }
     if nav.tab_prev || nav.tab_next {
         let d = if nav.tab_next { 1 } else { ntabs - 1 };
@@ -306,7 +332,16 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
             return Input::Moved;
         }
     }
-    if *sel == GO_ROW || *sel == LUCK_ROW {
+    if let Some((p, s)) = l.stats {
+        if nav.click && inside(nav.mouse, p, s) {
+            return Input::Stats;
+        }
+        if nav.hover.is_some_and(|m| inside(m, p, s)) && *sel != STATS_ROW {
+            *sel = STATS_ROW;
+            return Input::Moved;
+        }
+    }
+    if [GO_ROW, LUCK_ROW, STATS_ROW].contains(sel) {
         if let Some(m) = nav.hover {
             let back = inside(m, l.back.0, l.back.1).then_some(nrows);
             if let Some(k) = l.rows.iter().find(|r| inside(m, r.1, r.2)).map(|r| r.0).or(back) {
@@ -325,11 +360,17 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
             }
         }
         if nav.confirm {
-            return if *sel == GO_ROW { Input::Go } else { Input::Luck };
+            return match *sel {
+                GO_ROW => Input::Go,
+                LUCK_ROW => Input::Luck,
+                _ => Input::Stats,
+            };
         }
-        // sans la case de chance (Boss Rush, galerie) : rien a cote
-        if (nav.left || nav.right) && l.luck.is_some() {
-            *sel = if *sel == GO_ROW { LUCK_ROW } else { GO_ROW };
+        // de gauche a droite ; pas de case de chance au Boss Rush, rien a cote dans la galerie
+        let line: Vec<usize> = [l.luck.map(|_| LUCK_ROW), Some(GO_ROW), l.stats.map(|_| STATS_ROW)].into_iter().flatten().collect();
+        if (nav.left || nav.right) && line.len() > 1 {
+            let k = line.iter().position(|k| k == sel).unwrap_or(0) + if nav.left { line.len() - 1 } else { 1 };
+            *sel = line[k % line.len()];
             return Input::Moved;
         }
         if nav.up || nav.down {
@@ -471,6 +512,8 @@ pub struct Go<'a> {
     pub value: &'a str,
     pub max: bool,
     pub luck: (&'a str, bool),
+    /// « Stats », page ouverte ou non.
+    pub stats: (&'a str, bool),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -498,9 +541,12 @@ pub fn draw(
     let l = layout(view, tabs.len(), rows.len(), sel, go.is_some(), grid);
     match (l.go, go) {
         // grand bouton vert a la place du titre : libelle en grand, puis la valeur (le stage)
-        (Some((p, s)), Some(Go { label, value, max, luck })) => {
+        (Some((p, s)), Some(Go { label, value, max, luck, stats })) => {
             if let Some(r) = l.luck {
                 draw_luck(list, ctx, r, luck, sel == LUCK_ROW);
+            }
+            if let Some(r) = l.stats {
+                draw_stats(list, ctx, r, stats, sel == STATS_ROW);
             }
             let on = sel == GO_ROW;
             let t = ctx.real_time as f32;
@@ -729,6 +775,27 @@ fn draw_luck(list: &mut DrawList, ctx: &Ctx, (p, s): (Vec2, Vec2), (label, on): 
     }
     let x = b.x + 12.0;
     text(list, main, label, Vec2::new((x + (p.x + s.x - x) * 0.5).round(), mid_y(main, p.y, s.y, 1.0)), 1.0, if on || sel { GOLD } else { SOFT }, Align::Center);
+}
+
+/// « Stats » : comme un onglet, allume quand sa page est ouverte ; sa touche a cote (Y a la manette, R au clavier).
+fn draw_stats(list: &mut DrawList, ctx: &Ctx, (p, s): (Vec2, Vec2), (label, open): (&str, bool), sel: bool) {
+    use engine::input::Device;
+    let white = &ctx.atlas.white;
+    let main = ctx.atlas.font("main");
+    list.rect(white, p, s, with_alpha(PANEL, 0.94));
+    if sel {
+        focus_frame(list, ctx, p, s);
+    } else {
+        frame_rect(list, white, p, s, with_alpha(if open { GOLD } else { SOFT }, if open { 0.9 } else { 0.55 }));
+    }
+    list.probe_panel(p, s, "stats");
+    let key = match ctx.input.last_device {
+        Device::Gamepad => " (Y)",
+        Device::Touch => "",
+        _ => " (R)",
+    };
+    let label = if stats_hint(ctx.view) { format!("{label}{key}") } else { label.to_string() };
+    text(list, main, &label, Vec2::new((p.x + s.x * 0.5).round(), mid_y(main, p.y, s.y, 1.0)), 1.0, if open || sel { GOLD } else { SOFT }, Align::Center);
 }
 
 fn check(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, c: Color) {
@@ -1048,6 +1115,31 @@ mod tests {
         assert_eq!(sel, TABS_ROW);
         input_rows(&up, view, 2, 0, 3, &mut sel, false, None);
         assert_eq!(sel, 3);
+    }
+
+    /// 1.5.1 : « Stats » : a droite du grand bouton sans toucher ni lui ni les rubis, au clavier, a la manette (Y) et au doigt ;
+    /// page ouverte : Retour, A ou les gachettes la referment.
+    #[test]
+    fn stats_button_reachable() {
+        set_stats(true);
+        for view in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 270.0), Vec2::new(568.0, 320.0), Vec2::new(853.0, 480.0)] {
+            let l = layout(view, 4, 3, 0, true, None);
+            let (go, (p, s)) = (l.go.unwrap(), l.stats.unwrap());
+            assert!(p.x >= go.0.x + go.1.x && p.x + s.x <= view.x - 60.0, "{view} : {p} {s}");
+            let press = |sel: &mut usize, tab, nav: NavIn| input_rows(&nav, view, 4, tab, 3, sel, true, None);
+            let mut sel = GO_ROW;
+            assert!(matches!(press(&mut sel, 0, NavIn { right: true, ..NavIn::default() }), Input::Moved) && sel == STATS_ROW);
+            assert!(matches!(press(&mut sel, 0, NavIn { confirm: true, ..NavIn::default() }), Input::Stats));
+            assert!(matches!(press(&mut 2, 0, NavIn { skin: true, ..NavIn::default() }), Input::Stats));
+            assert!(matches!(press(&mut 2, 0, NavIn { click: true, mouse: p + s * 0.5, ..NavIn::default() }), Input::Stats));
+            assert!(matches!(press(&mut 0, NO_TAB, NavIn { back: true, ..NavIn::default() }), Input::Back));
+            assert!(matches!(press(&mut 0, NO_TAB, NavIn { tab_next: true, ..NavIn::default() }), Input::Back));
+        }
+        // hors des Preparatifs : ni bouton, ni touche
+        set_stats(false);
+        assert!(layout(Vec2::new(640.0, 360.0), 4, 3, 0, true, None).stats.is_none());
+        let nav = NavIn { skin: true, ..NavIn::default() };
+        assert!(!matches!(input_rows(&nav, Vec2::new(640.0, 360.0), 4, 0, 3, &mut 0, true, None), Input::Stats));
     }
 
     /// Grille (reliques) : haut / bas vont a la case la plus proche de la ligne voisine, gauche / droite

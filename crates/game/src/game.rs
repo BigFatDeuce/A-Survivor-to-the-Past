@@ -43,6 +43,8 @@ use sim::{Event, PlayerInput, World, DT};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 
 // Outil de developpement (--uicheck) : a part, il a acces aux champs prives du jeu.
+#[cfg(feature = "banc")]
+mod bench_view;
 mod cloud;
 mod coop_play;
 mod customize;
@@ -74,7 +76,6 @@ pub struct Options {
     /// Essais : vagues de monstres multipliees (`--spawn 0.1` : le boss presque seul a l'ecran).
     pub spawn: Option<f32>,
     /// Essais : dessine les vraies zones de touche des armes (rouge) et les pieds des ennemis (jaune).
-    pub hits: bool,
     /// Deplacement et choix automatiques (captures, essais).
     pub demo: bool,
     /// Bande-annonce : le pilote automatique lisse sa direction (pas d'allers-retours a chaque image).
@@ -112,9 +113,9 @@ pub struct Options {
     pub verify: bool,
     /// `--rules <difficulte> <sceaux,...>` : ceux de l'envoi, pour les replays qui ne les gardent pas (1.4.0).
     pub verify_rules: Option<(usize, Vec<String>)>,
-    /// Le labo a l'ecran : arme, scene du banc, zoom (0 a 3).
-    #[cfg(feature = "film")]
-    pub film: Option<[String; 3]>,
+    /// Le labo a l'ecran : panoplie et affichage de depart (`lab::live::first`).
+    #[cfg(feature = "banc")]
+    pub banc: Option<String>,
 }
 
 /// Niveaux de zoom en partie : la vue la plus large (celle d'avant la 0.8) puis deux plus proches.
@@ -228,7 +229,8 @@ enum State {
     Shop { tab: usize, sel: usize },
     /// Preparatifs (0.8), entre le choix du stage et la partie : ligne 0 = « Partir ! », puis les
     /// onglets Reliques et Defis (`shop::PREP`).
-    Prep { tab: usize, sel: usize },
+    /// `stats` : page Stats ouverte par-dessus l'onglet `tab`, et son propre curseur.
+    Prep { tab: usize, sel: usize, stats: Option<usize> },
     /// Profil (bestiaire, armurerie, statistiques, sauvegarde) ; `armed` : import a confirmer.
     Records { tab: usize, sel: usize, armed: bool },
     /// Commandes (depuis les options) ; `wait` : action en attente d'une touche et temps restant.
@@ -629,9 +631,11 @@ pub struct Game {
     replay_wait: Option<(String, (usize, usize, usize, usize))>,
     /// Essai --replay-in : sauts faits (en avant au 1/5, en arriere aux 3/4).
     seek_test: u8,
-    /// Banc du labo montre a l'ecran.
-    #[cfg(feature = "film")]
-    film: Option<crate::lab::arms::Bench>,
+    /// Banc du labo montre a l'ecran, et prochain bilan pour la page (temps reel).
+    #[cfg(feature = "banc")]
+    live: Option<crate::lab::live::Live>,
+    #[cfg(feature = "banc")]
+    live_out: f64,
 }
 
 /// Avant un replay : le profil du spectateur (jamais touche), ses options et l'ecran des classements.
@@ -696,6 +700,10 @@ impl Game {
 impl GameTrait for Game {
     fn frame(&mut self, ctx: &mut Ctx, dt: f32) {
         self.frame_dt = dt;
+        #[cfg(feature = "banc")]
+        if self.live.is_some() {
+            return self.bench_frame(ctx, dt);
+        }
         // web : la page ne passe pas en plein ecran au triple tape pendant qu'on joue (window.astpPlaying)
         #[cfg(target_arch = "wasm32")]
         {
@@ -858,6 +866,10 @@ impl GameTrait for Game {
     }
 
     fn tick(&mut self, ctx: &mut Ctx) {
+        #[cfg(feature = "banc")]
+        if self.live.is_some() {
+            return self.bench_step(ctx);
+        }
         if self.coop_run() {
             self.coop_tick(ctx);
             return;
@@ -878,6 +890,8 @@ impl GameTrait for Game {
         crate::hud::set_text_time(ctx.real_time as f32);
         crate::hud::set_text_white(self.vis.white);
         hub::set_cols(self.hub_cols(ctx.view));
+        #[cfg(feature = "banc")]
+        let alpha = self.bench_alpha(alpha);
         let f = self.draw_scene(ctx, alpha, list);
         self.draw_cursor(ctx, list);
         f

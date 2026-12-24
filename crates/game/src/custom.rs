@@ -11,6 +11,7 @@ use crate::visuals::Vis;
 use engine::assets::Atlas;
 use sim::defs::{CharacterDef, Content};
 use sim::mods::RunMods;
+use sim::upgrades::Bonus;
 use std::borrow::Cow;
 
 pub const TABS: [&str; 3] = ["ui.custom.stats", "ui.char_weapon", "ui.auras"];
@@ -80,6 +81,12 @@ pub fn aura(p: &Profile, char: &str) -> Option<usize> {
 pub fn dress(content: &Content, meta: &Meta, p: &Profile, char: &str, m: &mut RunMods) {
     m.own_stats = set_of(meta, p, char).map(|s| s.stats.clone());
     m.own_weapon = weapon_of(content, p, char).cloned();
+}
+
+/// Bonus au debut d'une partie de `char` avec ces modificateurs (page Stats des Preparatifs).
+pub fn start_bonus(content: &Content, char: &str, m: &RunMods) -> Bonus {
+    let own = m.own_stats.as_deref().or_else(|| content.characters.get(char).map(|c| &c.stats[..]));
+    Bonus::start(own.unwrap_or(&[]), m)
 }
 
 /// Verification d'une partie : un des lots du jeu, une arme qui se donne.
@@ -385,6 +392,27 @@ mod tests {
         toggle(&content, &mut p, &red, "link");
         assert_eq!(toggle(&content, &mut p, &fit(AURA, "blue"), "link"), Some(true));
         assert!(p.auras.is_empty(), "comme tous les autres : rien a retenir");
+    }
+
+    /// Page Stats des Preparatifs : les memes totaux que la partie qui commence, avec tout ce qu'un profil peut porter.
+    #[test]
+    fn stats_page_matches_the_run() {
+        let (content, meta) = load();
+        let mut p = Profile::new();
+        p.shop.extend(meta.shop.iter().map(|s| (s.id.clone(), s.max)));
+        p.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
+        p.equipped = meta.relics.iter().take(4).map(|r| r.id.clone()).collect();
+        p.relics.extend(p.equipped.clone());
+        p.seals.extend(["seal_swarm".to_string()]);
+        for (ch, own) in [("link", false), ("ganondorf", false), ("link", true)] {
+            for profile in [&Profile::new(), &p] {
+                let mut m = meta.run_mods(profile);
+                m.own_stats = own.then(|| meta.custom.stats[0].stats.clone());
+                let mut w = sim::world::World::new(content.clone(), ch, "hyrule_field", 7);
+                w.set_mods(m.clone());
+                assert_eq!(start_bonus(&content, ch, &m), w.bonus(), "{ch}");
+            }
+        }
     }
 
     /// Partie : les statistiques et l'arme du joueur remplacent celles du personnage, sauf l'arme sur un stage qui impose les siennes.

@@ -94,11 +94,19 @@ fn dps_at(c: &Content, weapons: &[u16], stats: &[(Stat, f32)], top: u32) -> Vec<
 
 /// Degats par seconde sur une cible seule (comme un boss), a 26 px : a portee de toutes les armes.
 fn lone(c: &Content, k: u16, stats: &[(Stat, f32)]) -> f64 {
-    // deux graines : les tornades et les fees errent au hasard, une seule partie mesure surtout la chance
-    (1..=2).map(|seed| lone_run(c, seed, k, stats)).sum::<f64>() * 0.5
+    lone_at(c, k, stats, 26.0)
 }
 
-fn lone_run(c: &Content, seed: u64, k: u16, stats: &[(Stat, f32)]) -> f64 {
+fn lone_at(c: &Content, k: u16, stats: &[(Stat, f32)], x: f32) -> f64 {
+    // deux graines : les tornades et les fees errent au hasard, une seule partie mesure surtout la chance
+    (1..=2).map(|seed| lone_run(c, seed, k, stats, Vec2::new(x, 0.0))).sum::<f64>() * 0.5
+}
+
+fn lone_from(c: &Content, k: u16, at: Vec2) -> f64 {
+    lone_run(c, 1, k, &[], at)
+}
+
+fn lone_run(c: &Content, seed: u64, k: u16, stats: &[(Stat, f32)], at: Vec2) -> f64 {
     let mut w = ring(c, seed, &[k], stats, u32::MAX);
     while w.horde.len() > 1 {
         let last = w.horde.len() - 1;
@@ -106,7 +114,7 @@ fn lone_run(c: &Content, seed: u64, k: u16, stats: &[(Stat, f32)]) -> f64 {
     }
     let mut sum = 0.0;
     for _ in 0..3600 {
-        w.horde.pos[0] = w.player.pos + Vec2::new(26.0, 0.0);
+        w.horde.pos[0] = w.player.pos + at;
         w.horde.knock[0] = Vec2::ZERO;
         w.tick(&PlayerInput::default());
         for e in w.events.drain(..) {
@@ -557,8 +565,14 @@ fn no_bonus_is_a_malus() {
     let adds = [(Stat::Cooldown, -0.3), (Stat::Area, 0.5), (Stat::Amount, 2.0), (Stat::Duration, 0.5), (Stat::Speed, 0.5), (Stat::Might, 0.5)];
     let ids: Vec<u16> = (0..c.weapons.len() as u16).collect();
     let bad: Vec<String> = par(&ids, |&k| {
-        let base = lone(&c, k, &[]);
-        adds.iter().map(|&a| (a, lone(&c, k, &[a]) / base)).filter(|x| x.1 < 0.9).map(|(a, g)| format!("{} {:?} x{g:.2}", c.weapon_ids[k as usize], a.0)).collect::<Vec<_>>()
+        // a trois distances, celle du milieu : au ras de la portee, un projectile effleure la cible ou non selon sa vitesse
+        let base = [20.0, 26.0, 32.0].map(|x| (x, lone_at(&c, k, &[], x)));
+        let gain = |a: (Stat, f32)| {
+            let mut g: Vec<f64> = base.iter().filter(|b| b.1 > 0.0).map(|&(x, b)| lone_at(&c, k, &[a], x) / b).collect();
+            g.sort_by(f64::total_cmp);
+            g[g.len() / 2]
+        };
+        adds.iter().map(|&a| (a, gain(a))).filter(|x| x.1 < 0.9).map(|(a, g)| format!("{} {:?} x{g:.2}", c.weapon_ids[k as usize], a.0)).collect::<Vec<_>>()
     })
     .concat();
     assert!(bad.is_empty(), "bonus qui affaiblissent : {bad:?}");
@@ -830,6 +844,88 @@ fn weapon_bugs_stay_fixed() {
     w.horde.freeze[b] = 0.0;
     w.apply_status(b, StatusDef::Freeze { time: 2.0 });
     assert!(w.horde.freeze[b] == 0.0, "boss : immunite perdue");
+}
+
+/// 1.5.1 : aucune arme ne favorise un cote (l'epee fusionnee et l'arc d'argent frappaient surtout a gauche, et presque toutes plus
+/// loin en haut qu'en bas) ; un ennemi colle au joueur est touche ; un corps large l'est des que son bord est a portee.
+#[test]
+fn weapons_hit_all_around() {
+    let c = content();
+    let soldier = c.enemy_index("soldier_green").expect("ennemi");
+    // `turn` : direction du plus proche ennemi, donc des attaques ; les autres par paires, de part et d'autre
+    let sides = |k: u16, turn: f32| -> [f64; 2] {
+        let mut out = [0.0; 2];
+        // chaque partie deux fois, la seconde en miroir : le hasard des places ne penche d'aucun cote
+        for (seed, flip) in (1..=3).flat_map(|k| [(k, 1.0), (k, -1.0)]) {
+            let mut w = ring(&c, seed, &[k], &[], u32::MAX);
+            // un boomerang part devant le joueur
+            w.player.facing = Vec2::from_angle(turn);
+            while !w.horde.is_empty() {
+                w.horde.remove(w.horde.len() - 1);
+            }
+            let pairs = [22.0, 34.0, 48.0, 64.0, 84.0, 110.0].into_iter().flat_map(|r| (1..=8).flat_map(move |a| [(r, a as f32 * 0.35), (r, a as f32 * -0.35)]));
+            let home: Vec<(f32, f32)> = std::iter::once((16.0, 0.0)).chain(pairs).collect();
+            for _ in &home {
+                let i = w.spawn_enemy(soldier, Vec2::ZERO);
+                (w.horde.hp[i], w.horde.max_hp[i]) = (1e9, 1e9);
+            }
+            // places un peu au hasard, changees trois fois par seconde : a distance egale, une arme prend le premier venu
+            let mut rng = sim::rng::Rng::new(seed);
+            let mut at = vec![Vec2::ZERO; home.len()];
+            for t in 0..1800 {
+                if t % 20 == 0 {
+                    let near = |x: f32, rng: &mut sim::rng::Rng| x + rng.range(-0.16, 0.16);
+                    at.iter_mut().zip(&home).skip(1).for_each(|(p, &(r, a))| *p = Vec2::from_angle(turn + flip * near(a, &mut rng)) * r * near(1.0, &mut rng));
+                    at[0] = Vec2::from_angle(turn) * 15.0;
+                }
+                w.horde.pos.copy_from_slice(&at);
+                w.horde.knock.fill(Vec2::ZERO);
+                w.tick(&PlayerInput::default());
+                for e in w.events.drain(..) {
+                    if let Event::EnemyHit { pos, damage, .. } = e {
+                        let side = Vec2::from_angle(turn).perp_dot(pos);
+                        if side.abs() > 2.0 {
+                            out[(side > 0.0) as usize] += damage as f64;
+                        }
+                    }
+                }
+            }
+        }
+        out
+    };
+    let ids: Vec<u16> = (0..c.weapons.len() as u16).collect();
+    let bad: Vec<String> = par(&ids, |&k| {
+        [0.0, std::f32::consts::FRAC_PI_2].into_iter().filter_map(|turn| {
+            let [a, b] = sides(k, turn);
+            (a.max(b) > 1.4 * a.min(b)).then(|| format!("{} vers {:.0} degres : {a:.0} d'un cote, {b:.0} de l'autre", c.weapon_ids[k as usize], turn.to_degrees()))
+        }).collect::<Vec<_>>()
+    })
+    .concat();
+    assert!(bad.is_empty(), "{bad:#?}");
+    // colle au joueur
+    for k in ["byrna", "fairy_ring", "boomerang", "magic_boomerang"] {
+        let k = c.weapon_index(k).expect("arme");
+        for at in [Vec2::new(5.0, 0.0), Vec2::new(-9.0, 0.0), Vec2::new(0.0, 12.0)] {
+            assert!(lone_from(&c, k, at) > 0.0, "{} : rien sur un ennemi a {at:?}", c.weapon_ids[k as usize]);
+        }
+    }
+    // le bord d'un boss large : son centre est hors de portee
+    let wide = (0..c.enemies.len()).max_by(|&a, &b| c.enemies[a].radius.total_cmp(&c.enemies[b].radius)).expect("ennemi");
+    let k = c.weapon_index("quake").expect("arme");
+    let mut w = ring(&c, 1, &[k], &[], u32::MAX);
+    while w.horde.len() > 1 {
+        w.horde.remove(w.horde.len() - 1);
+    }
+    let i = w.spawn_enemy(wide as u16, Vec2::ZERO);
+    (w.horde.hp[i], w.horde.max_hp[i]) = (1e9, 1e9);
+    let at = Vec2::new(-(w.weapons[0].stats.area + w.horde.radius[i] - 3.0), 0.0);
+    let mut hit = false;
+    for _ in 0..900 {
+        (w.horde.pos[0], w.horde.pos[i]) = (Vec2::new(20.0, 0.0), at);
+        w.tick(&PlayerInput::default());
+        hit |= w.events.drain(..).any(|e| matches!(e, Event::EnemyHit { pos, .. } if pos.x < -20.0));
+    }
+    assert!(hit, "bord d'un corps de {} px manque", w.horde.radius[i]);
 }
 
 /// 1.5.1 : chaque fusion (normale et ultime) s'obtient par sa recette, au niveau comme au coffre, garde les cartes

@@ -170,13 +170,15 @@ impl Game {
     }
 
     /// Boutique, ou Preparatifs (`prep`) : memes onglets ; les Preparatifs ont en plus le grand bouton
-    /// « Partir ! » en haut (`hub::GO_ROW`). None : la partie vient d'etre lancee.
-    pub(super) fn update_shop(&mut self, ctx: &mut Ctx, nav: &NavIn, tab: usize, mut sel: usize, prep: bool) -> Option<State> {
+    /// « Partir ! » en haut (`hub::GO_ROW`) et la page Stats (`stats` : ouverte, avec son curseur ; l'onglet et `sel` attendent
+    /// dessous). None : la partie vient d'etre lancee.
+    pub(super) fn update_shop(&mut self, ctx: &mut Ctx, nav: &NavIn, tab: usize, mut sel: usize, mut stats: Option<usize>, prep: bool) -> Option<State> {
         hub::set_luck(self.opts.map != stages::RUSH);
+        hub::set_stats(prep);
         let book = if prep { self.prep_book() } else { shop::SHOP };
         let mut tab = if book.contains(&tab) { tab } else { book.start };
         let ntabs = book.len();
-        let make = |tab, sel| if prep { State::Prep { tab, sel } } else { State::Shop { tab, sel } };
+        let make = |tab, sel| if prep { State::Prep { tab, sel, stats: None } } else { State::Shop { tab, sel } };
         let q = if prep { String::new() } else { self.shop_query.clone() };
         let (rows, _, map) = self.shop_rows(ctx, tab, &q);
         let n = rows.len();
@@ -209,7 +211,26 @@ impl Game {
             None => {}
         }
         let grid = shop::grid(&self.meta, &self.profile, &self.lang, &ctx.atlas, tab);
-        let input = hub::input(nav, ctx.view, ntabs, rel, n, &mut sel, prep, grid.as_ref());
+        let input = match &mut stats {
+            Some(cur) => hub::input(nav, ctx.view, ntabs, hub::NO_TAB, 0, cur, prep, None),
+            None => hub::input(nav, ctx.view, ntabs, rel, n, &mut sel, prep, grid.as_ref()),
+        };
+        match input {
+            // page Stats : meme bouton, Retour ou un onglet la referment, le curseur de l'onglet n'a pas bouge
+            hub::Input::Stats => {
+                self.sfx(ctx, "confirm");
+                return Some(State::Prep { tab, sel, stats: if stats.is_none() { Some(0) } else { None } });
+            }
+            hub::Input::Back | hub::Input::Tab(_) if stats.is_some() => {
+                self.sfx(ctx, "confirm");
+                return Some(match input {
+                    hub::Input::Tab(k) if k != rel => make(book.start + k, 0),
+                    _ => make(tab, sel),
+                });
+            }
+            hub::Input::Left(_) | hub::Input::Right(_) if stats.is_some() => return Some(State::Prep { tab, sel, stats }),
+            _ => {}
+        }
         if let hub::Input::Left(_) | hub::Input::Right(_) = input {
             let dir = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
             rel = (rel as i32 + dir).rem_euclid(ntabs as i32) as usize;
@@ -240,7 +261,7 @@ impl Game {
             hub::Input::Tab(k) => {
                 if k != rel {
                     tab = book.start + k;
-                    if ![hub::TABS_ROW, hub::GO_ROW, hub::LUCK_ROW].contains(&sel) {
+                    if ![hub::TABS_ROW, hub::GO_ROW, hub::LUCK_ROW, hub::STATS_ROW].contains(&sel) {
                         sel = 0;
                     }
                     self.sfx(ctx, "cursor");
@@ -255,7 +276,7 @@ impl Game {
                     self.hub_toast.1 = 0.0;
                     self.profile.save(&ctx.root);
                 }
-                sel = hub::LUCK_ROW;
+                *stats.as_mut().unwrap_or(&mut sel) = hub::LUCK_ROW;
             }
             hub::Input::Go if self.coop.is_some() => {
                 self.sfx(ctx, "confirm");
@@ -289,7 +310,17 @@ impl Game {
             self.play_music(ctx, "great_fairys_fountain", 0.4);
             return Some(State::Offering { tier, t: 0.0, before, price, sel });
         }
-        Some(make(tab, sel))
+        Some(if prep { State::Prep { tab, sel, stats } } else { State::Shop { tab, sel } })
+    }
+
+    /// Bonus du debut de la prochaine partie (page Stats) : personnage, boutique, offrandes, reliques, Sceaux et chance.
+    pub(super) fn prep_bonus(&self) -> sim::upgrades::Bonus {
+        let mut m = self.hero_mods();
+        // invite en coop : les Sceaux de l'hote comptent, pas les siens
+        if self.coop.as_ref().is_some_and(|s| !s.is_host()) {
+            m.seal_growth = 0.0;
+        }
+        crate::custom::start_bonus(&self.content, &self.opts.character, &m)
     }
 
     /// Extrait d'une musique du juke-box (la musique du menu reprend ensuite, voir `tick_preview`).
@@ -588,7 +619,7 @@ impl Game {
                 self.sfx(ctx, "confirm");
                 return State::NameEntry { purpose: NamePurpose::Link, text: String::new(), sel: 0 };
             }
-            hub::Input::Pick(_) | hub::Input::None | hub::Input::Luck => {}
+            hub::Input::Pick(_) | hub::Input::None | hub::Input::Luck | hub::Input::Stats => {}
         }
         State::Records { tab, sel, armed }
     }
@@ -662,7 +693,7 @@ impl Game {
                 self.hub_toast.1 = 0.0;
                 wait = Some((k, controls::WAIT));
             }
-            hub::Input::None | hub::Input::Go | hub::Input::Luck => {}
+            hub::Input::None | hub::Input::Go | hub::Input::Luck | hub::Input::Stats => {}
         }
         State::Controls { tab, sel, wait, from_title }
     }

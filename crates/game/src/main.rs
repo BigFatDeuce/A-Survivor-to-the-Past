@@ -27,8 +27,7 @@
 mod abuse;
 mod arrival;
 mod aura;
-#[cfg(any(test, feature = "film"))]
-#[cfg_attr(not(test), allow(dead_code, unused_imports))]
+#[cfg(test)]
 mod balance;
 mod bossvis;
 mod buildview;
@@ -56,8 +55,8 @@ mod game;
 mod hub;
 mod hud;
 mod juice;
-#[cfg(any(test, feature = "film"))]
-#[cfg_attr(not(test), allow(dead_code, unused_imports))]
+#[cfg(any(test, feature = "banc"))]
+#[cfg_attr(not(test), allow(dead_code))]
 mod lab;
 mod lang;
 mod menus;
@@ -77,10 +76,10 @@ mod rush;
 mod scores;
 mod settings;
 mod shop;
-#[cfg(any(test, feature = "film"))]
-#[cfg_attr(not(test), allow(dead_code, unused_imports))]
+#[cfg(test)]
 mod soak;
 mod stages;
+mod statview;
 mod storage;
 mod title;
 mod touch;
@@ -110,7 +109,6 @@ fn default_options() -> game::Options {
         god: false,
         boss_hp: None,
         spawn: None,
-        hits: false,
         demo: false,
         cinematic: false,
         seed: 0x5eed,
@@ -131,8 +129,8 @@ fn default_options() -> game::Options {
         replay_in: None,
         verify: false,
         verify_rules: None,
-        #[cfg(feature = "film")]
-        film: None,
+        #[cfg(feature = "banc")]
+        banc: None,
     }
 }
 
@@ -246,12 +244,12 @@ fn main() {
                 opts.boss_hp = Some(num(args.get(i + 1)));
                 i += 1;
             }
-            "--hits" => opts.hits = true,
-            // le labo a l'ecran (`lab.py film`) : --film <arme> <scene> <zoom>
-            #[cfg(feature = "film")]
-            "--film" => {
-                opts.film = Some([1, 2, 3].map(|k| args.get(i + k).cloned().unwrap_or_default()));
-                i += 3;
+            // le labo a l'ecran : --banc '{"setup": {...}, "view": {...}}'
+            #[cfg(feature = "banc")]
+            "--banc" => {
+                opts.banc = args.get(i + 1).cloned();
+                opts.scripted = true;
+                i += 1;
             }
             "--bench" => {
                 opts.bench = Some(num(args.get(i + 1)) as u32);
@@ -470,6 +468,10 @@ fn main() {
             return;
         }
     }
+    #[cfg(feature = "banc")]
+    if web_sys::window().is_none() {
+        return lab::live::page::worker();
+    }
     let root = engine::assets::find_root();
     // premiere visite : langue du navigateur
     if storage::read(&root, "settings.ron").is_none() {
@@ -485,6 +487,12 @@ fn main() {
     cfg.aspect = set.aspect;
     let mut opts = default_options();
     opts.lang = web::query("lang");
+    #[cfg(feature = "banc")]
+    {
+        opts.lang = Some("fr".into());
+        opts.banc = web::text("astpBanc");
+        lab::live::page::screen();
+    }
     engine::app::run(cfg, move |ctx| game::Game::new(ctx, opts));
 }
 
@@ -539,8 +547,15 @@ mod web {
         }));
     }
 
+    /// Texte pose par la page (`window[name]`).
+    #[cfg(feature = "banc")]
+    pub fn text(name: &str) -> Option<String> {
+        js_sys::Reflect::get(&js_sys::global(), &name.into()).ok()?.as_string()
+    }
+
     pub fn take_pak() -> Option<Vec<u8>> {
-        let w = web_sys::window()?;
+        // la page, ou un fil du navigateur (labo)
+        let w = js_sys::global();
         let key = JsValue::from_str("astpPak");
         let v = js_sys::Reflect::get(&w, &key).ok()?;
         let a: js_sys::Uint8Array = v.dyn_into().ok()?;

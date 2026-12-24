@@ -40,7 +40,7 @@
         (id: "witch",   icon: "icon_witch_hood",   cost: 10000, effect: Witch),
         (id: "fairy",   icon: "icon_fairy_bottle", cost: 800,  effect: Revive),
         (id: "fairy2",  icon: "icon_bottled_fairy", cost: 2500, effect: Revive, requires: Some("fairy")),
-        (id: "wisdom",  icon: "icon_seeds",        cost: 1200, effect: Xp(0.15)),
+        (id: "wisdom",  icon: "icon_seeds",        cost: 1200, effect: Stat(Growth, 0.15)),
         (id: "healing", icon: "icon_secret_medicine", cost: 900,  effect: Heal(0.5)),
         // 1.0 : bonus permanents de la Grande Fee (puissance, recharge, +1 projectile)
         (id: "power",   icon: "icon_fairy_sword",  cost: 3000,  effect: Stat(Might, 0.1)),
@@ -217,12 +217,12 @@
     // Sceaux de Ganon : defis optionnels, chacun augmente les rubis mis en banque (bonus) et le score (score)
     seals: [
         (id: "seal_might",  icon: "icon_sage_spirit",     enemy_hp: 1.3,     bonus: 0.75, score: 0.25),
-        (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  xp: 0.7, bonus: 0.5, score: 0.25),
+        (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  growth: -0.3, bonus: 0.5, score: 0.25),
         (id: "seal_fury",   icon: "icon_sage_fire",       enemy_damage: 1.5, bonus: 0.75, score: 0.25),
         (id: "seal_haste",  icon: "icon_sage_water",      enemy_speed: 1.2,  bonus: 0.5, score: 0.25),
         (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.25,        bonus: 0.75, score: 0.25),
         // 1.5.0 : une arme et un objet de moins (`slots`)
-        (id: "seal_negativity", icon: "icon_sage_light", slots: 1, xp: 0.9, bonus: 0.75, score: 0.25),
+        (id: "seal_negativity", icon: "icon_sage_light", slots: 1, growth: -0.1, bonus: 0.75, score: 0.25),
     ],
     // « Tentez votre chance » (Sceau du hasard avant la 1.5.0) : un avantage et un defaut tires au sort (stats du
     // personnage), sans effet sur le score ni les rubis ; nouveau tirage apres une partie d'au moins 1 min 30 avec lui.

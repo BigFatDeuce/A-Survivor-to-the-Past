@@ -66,8 +66,8 @@ impl Game {
         list.frame(blade, hand + Vec2::from_angle(a) * 4.0, &prm);
     }
 
-    /// Objets en orbite autour d'un joueur (Canne de Byrna, fees) : ceux du haut de l'orbite sont au
-    /// second plan (`under` : dessines sous les personnages), les autres par-dessus.
+    /// Objets en orbite autour d'un joueur (Canne de Byrna, fees) et, plus pres, les etincelles de la canne : ceux du haut de
+    /// l'orbite sont au second plan (`under` : dessines sous les personnages), les autres par-dessus.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_orbit(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, wt: f32, alpha: f32, ws: &sim::upgrades::WeaponSlot, (pp, size): (Vec2, f32), under: bool) {
         let def = &self.content.weapons[ws.id as usize];
@@ -79,12 +79,15 @@ impl Game {
         let a = (ws.active / 0.3).min(1.0);
         let center = pp - Vec2::new(0.0, 6.0);
         list.set(Space::World, Blend::Alpha);
-        for (k, q) in ws.orbit_points(center, phase).into_iter().enumerate() {
+        let pts = ws.orbit_points(center, phase);
+        let ring = pts.len() / 2;
+        for (k, q) in pts.into_iter().enumerate() {
             if (q.y < center.y) != under {
                 continue;
             }
+            let (anim, big, al) = if k < ring { (anim, 1.0, a) } else { (self.vis.orbit_spark, 0.8, a * 0.85) };
             let f = atlas.frame(anim, wt + k as f32 * 0.13);
-            list.frame(f, q, &Params::default().scale(Vec2::splat(size * (1.0 + ws.boost.area))).color([1.0, 1.0, 1.0, a]));
+            list.frame(f, q, &Params::default().scale(Vec2::splat(big * size * (1.0 + ws.boost.area))).color([1.0, 1.0, 1.0, al]));
         }
     }
 
@@ -123,62 +126,6 @@ impl Game {
         dot(list, at(a0 + 0.2, 16.5), c, al);
     }
 
-    /// Essais (`--hits`) : zones de touche telles que la simulation les teste (memes centres et rayons que
-    /// arsenal.rs), pour verifier que chaque effet est dessine la ou il blesse.
-    pub(super) fn draw_hit_zones(&self, list: &mut DrawList, white: &assetkit::meta::Frame, w: &World, alpha: f32) {
-        let red = [1.0, 0.15, 0.15, 0.9];
-        let circle = |list: &mut DrawList, c: Vec2, r: f32, col: [f32; 4]| {
-            let n = ((r * 0.6) as usize).clamp(12, 96);
-            for k in 0..n {
-                let q = c + Vec2::from_angle(k as f32 / n as f32 * TAU) * r;
-                list.rect(white, q.round(), Vec2::ONE, col);
-            }
-        };
-        let pp = w.player.prev.lerp(w.player.pos, alpha);
-        for p in &w.projectiles {
-            let pos = p.prev.lerp(p.pos, alpha);
-            if p.kind == ProjKind::Lob {
-                circle(list, p.target, p.blast, [1.0, 0.5, 0.1, 0.7]);
-            } else if p.radius > 0.0 {
-                circle(list, pos + Vec2::new(0.0, 6.0), p.radius, red);
-            }
-        }
-        for z in &w.zones {
-            circle(list, z.pos, if z.fired { z.radius * 0.8 } else { z.radius }, red);
-        }
-        for ws in &w.weapons {
-            let def = &self.content.weapons[ws.id as usize];
-            match def.kind {
-                WeaponKind::Aura => circle(list, pp - Vec2::new(0.0, 4.0), ws.stats.area, red),
-                WeaponKind::Orbit if ws.active > 0.0 => {
-                    for q in ws.orbit_points(pp - Vec2::new(0.0, 6.0), ws.phase) {
-                        circle(list, q, ws.orb_radius(w.player.stats.area), red);
-                    }
-                }
-                // marteau, medaillons : le cercle ou ils frappent, plein a l'instant du coup
-                WeaponKind::Slam => {
-                    let (r, hot) = (ws.stats.area, ((ws.cd - ws.stats.cooldown + 0.35) / 0.35).clamp(0.0, 1.0));
-                    for y in -(r as i32)..=r as i32 {
-                        let x = (r * r - (y * y) as f32).max(0.0).sqrt().round();
-                        let at = pp.round() + Vec2::new(-x, y as f32);
-                        list.rect(white, at, Vec2::new(2.0 * x, 1.0), [1.0, 0.15, 0.15, 0.12 + 0.45 * hot]);
-                        list.rect(white, at, Vec2::splat(2.0), red);
-                        list.rect(white, at + Vec2::new(2.0 * x - 2.0, 0.0), Vec2::splat(2.0), red);
-                    }
-                }
-                _ => {}
-            }
-        }
-        if let Some(sw) = w.player.swing {
-            circle(list, pp, sw.radius, [1.0, 0.15, 0.15, 0.5]);
-        }
-        let h = &w.horde;
-        for i in 0..h.len() {
-            let p = h.prev[i].lerp(h.pos[i], alpha);
-            list.rect(white, p.round(), Vec2::ONE, [1.0, 1.0, 0.2, 1.0]);
-        }
-    }
-
     /// Nuage autour d'un joueur (arme Aura) : poudre magique, fanal, jarre.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_aura(&self, list: &mut DrawList, atlas: &engine::assets::Atlas, white: &assetkit::meta::Frame, rt: f32, ws: &sim::upgrades::WeaponSlot, pp: Vec2, under: bool) {
@@ -212,7 +159,7 @@ impl Game {
             if !shown(a) {
                 continue;
             }
-            // meme disque que les degats (sim : fire_aura, centre 4 px au-dessus des pieds)
+            // le disque des degats (sim : fire_aura) est au sol, aux pieds ; le nuage, a hauteur des corps
             let q = pp - Vec2::new(0.0, 4.0) + Vec2::new(a.cos(), a.sin()) * r;
             let al = 0.45 + 0.25 * (rt * 2.0 + s as f32 * 0.7).sin();
             list.rect(white, q.round(), Vec2::splat(2.0), [edge[0], edge[1], edge[2], al]);
@@ -270,15 +217,6 @@ impl Game {
         }
     }
 
-    /// Labo filme sur le damier : les ennemis sont des cases (`film.py`).
-    pub(super) fn field(&self) -> bool {
-        #[cfg(feature = "film")]
-        let on = self.film.as_ref().is_some_and(|b| !b.touched.is_empty());
-        #[cfg(not(feature = "film"))]
-        let on = false;
-        on
-    }
-
     pub(super) fn draw_world(&mut self, ctx: &Ctx, alpha: f32, list: &mut DrawList, cam: Vec2) {
         let atlas = &ctx.atlas;
         let w = &self.world;
@@ -305,17 +243,8 @@ impl Game {
 
         // zones au sol : flammes, annonces des colonnes de feu
         let white = self.vis.white;
-        let field = self.field();
-        #[cfg(feature = "film")]
-        if let (true, Some(b)) = (field, &self.film) {
-            // damier du labo : une case par ennemi, rouge quand il est touche, orange ensuite
-            list.rect(&white, cam - half, ctx.view, [0.007, 0.008, 0.012, 1.0]);
-            for &(p, t) in &b.touched {
-                let hot = (1.0 - (w.time - t) / 0.25).clamp(0.0, 1.0);
-                let c = if t.is_finite() { [0.55 + 0.45 * hot, 0.16 - 0.13 * hot, 0.01 + 0.03 * hot, 1.0] } else { [0.018, 0.021, 0.03, 1.0] };
-                list.rect(&white, p.round() - Vec2::splat(7.0), Vec2::splat(15.0), c);
-            }
-        }
+        #[cfg(feature = "banc")]
+        self.draw_bench_under(list, &white, w.player.pos);
         for z in &w.zones {
             if !in_view(z.pos) {
                 continue;
@@ -361,7 +290,7 @@ impl Game {
         let h = &w.horde;
         for i in 0..h.len() {
             let p = h.prev[i].lerp(h.pos[i], alpha);
-            if !in_view(p) || field {
+            if !in_view(p) {
                 continue;
             }
             if h.z[i] < 0.0 {
@@ -508,7 +437,7 @@ impl Game {
         self.sort.clear();
         for i in 0..h.len() {
             let p = h.prev[i].lerp(h.pos[i], alpha);
-            if !in_view(p) || field {
+            if !in_view(p) {
                 continue;
             }
             self.sort.push((((p.y + 65536.0) * 16.0) as u32, i as u32));
@@ -976,9 +905,8 @@ impl Game {
                 self.draw_aura(list, atlas, &white, rt, ws, pp, false);
             }
         }
-        if self.opts.hits {
-            self.draw_hit_zones(list, &white, w, alpha);
-        }
+        #[cfg(feature = "banc")]
+        self.draw_bench_over(ctx, list, &white, w.player.pos);
 
         // tirs ennemis
         for s in &w.shots {

@@ -2,6 +2,39 @@
 //! ecran dans toutes les langues et plusieurs formats de vue, et signale chevauchements, textes
 //! qui depassent et caracteres manquants. Sorti de game.rs (outil de developpement).
 use super::*;
+use sim::defs::Stat;
+
+/// Bonus pousses a l'extreme (ecrans `caps_<sorte>_...`) : aucun, tout en malus, au maximum, au-dela.
+const CAPS: [&str; 4] = ["rien", "malus", "max", "plus"];
+
+/// Bonus de partie qui amenent chaque caracteristique du joueur a cet extreme. Au-dela : les plus gros totaux possibles
+/// (boutique, offrandes, reliques et objets au complet).
+fn caps_test(w: &World, kind: &str) -> Vec<(Stat, f32)> {
+    let far = [
+        (Stat::Might, -0.3, 1.47),
+        (Stat::Area, -0.25, 1.27),
+        (Stat::Cooldown, 0.2, -0.36),
+        (Stat::Amount, -2.0, 4.0),
+        (Stat::Duration, -0.25, 1.6),
+        (Stat::Speed, -0.25, 1.05),
+        (Stat::MoveSpeed, -0.2, 1.03),
+        (Stat::MaxHp, -15.0, 155.0),
+        (Stat::Armor, -2.5, 17.5),
+        (Stat::Magnet, -0.5, 3.92),
+        (Stat::DashCooldown, 0.2, -0.95),
+        (Stat::Regen, -0.1, 1.3),
+        (Stat::Luck, -0.3, 1.5),
+        (Stat::Growth, -0.6, 0.92),
+    ];
+    let now = w.bonus();
+    let to = |(s, low, high): (Stat, f32, f32)| match kind {
+        "malus" => low,
+        "max" => w.content.rules.cap(s).unwrap_or(high),
+        "plus" => high,
+        _ => 0.0,
+    };
+    w.mods.stats.iter().copied().chain(far.map(|f| (f.0, to(f) - now.get(f.0)))).collect()
+}
 
 impl Game {
     /// Verification des placements : tous les ecrans, toutes les langues, plusieurs formats de vue.
@@ -300,8 +333,9 @@ impl Game {
                     screens.push((format!("stages_leve_{k}"), State::StageSelect { sel: k }));
                 }
                 for sel in [hub::GO_ROW, 1] {
-                    screens.push((format!("boss_rush_preparatifs_{}", if sel == 1 { "ligne" } else { "partir" }), State::Prep { tab: shop::TAB_RELICS, sel }));
+                    screens.push((format!("boss_rush_preparatifs_{}", if sel == 1 { "ligne" } else { "partir" }), State::Prep { tab: shop::TAB_RELICS, sel, stats: None }));
                 }
+                screens.push(("boss_rush_stats".into(), State::Prep { tab: shop::TAB_RELICS, sel: 1, stats: Some(0) }));
                 for name in ["rush_fin", "rush_record"] {
                     screens.push((name.into(), State::Victory { t: 12.0, sel: 0 }));
                 }
@@ -367,6 +401,27 @@ impl Game {
                 for n in [3, 6, self.meta.relics.len()] {
                     screens.push((format!("pause_reliques_{n}"), State::Paused { sel: 0 }));
                 }
+                // 1.5.1 : bonus et maximums : rien, tout en malus, tout au maximum, bien au-dela (pause, cartes, sorciere)
+                let items: Vec<Offer> = (0..c.passives.len() as u16).map(Offer::NewPassive).collect();
+                for kind in CAPS {
+                    for sel in [0, menus::PAUSE_ITEMS.len()] {
+                        screens.push((format!("caps_{kind}_pause_{sel}"), State::Paused { sel }));
+                    }
+                    for (k, chunk) in items.chunks(3).enumerate() {
+                        for sel in 0..chunk.len() {
+                            screens.push((format!("caps_{kind}_choix_{k}_{sel}"), State::LevelUp { offers: chunk.to_vec(), sel, t: 1.0 }));
+                        }
+                    }
+                    for sel in 0..3 {
+                        screens.push((format!("caps_{kind}_sorciere_{sel}"), State::Witch { sel, t: 1.0 }));
+                    }
+                }
+                // page Stats des Preparatifs : tous les Sceaux et rien d'achete, puis tout achete ; curseur partout
+                for kind in ["rien", "plus"] {
+                    for (k, cur) in [0, hub::GO_ROW, hub::LUCK_ROW, hub::STATS_ROW].into_iter().enumerate() {
+                        screens.push((format!("stats_{kind}_{k}"), State::Prep { tab: shop::TAB_RELICS, sel: 0, stats: Some(cur) }));
+                    }
+                }
                 // resume du defi du jour : de 1 a tous les Sceaux possibles, d'autres reliques a chaque fois
                 let seals: Vec<&str> = self.meta.seals.iter().map(|s| s.id.as_str()).collect();
                 for k in 1..=seals.len() {
@@ -376,9 +431,10 @@ impl Game {
                     screens.push((format!("boutique_{tab}"), State::Shop { tab, sel: 1 }));
                 }
                 for tab in shop::PREP {
-                    screens.push((format!("preparatifs_{tab}"), State::Prep { tab, sel: hub::GO_ROW }));
-                    screens.push((format!("preparatifs_{tab}_ligne"), State::Prep { tab, sel: 1 }));
-                    screens.push((format!("preparatifs_{tab}_chance"), State::Prep { tab, sel: hub::LUCK_ROW }));
+                    screens.push((format!("preparatifs_{tab}"), State::Prep { tab, sel: hub::GO_ROW, stats: None }));
+                    screens.push((format!("preparatifs_{tab}_ligne"), State::Prep { tab, sel: 1, stats: None }));
+                    screens.push((format!("preparatifs_{tab}_chance"), State::Prep { tab, sel: hub::LUCK_ROW, stats: None }));
+                    screens.push((format!("preparatifs_{tab}_bouton_stats"), State::Prep { tab, sel: hub::STATS_ROW, stats: None }));
                 }
                 screens.push(("boutique_retour".into(), State::Shop { tab: 0, sel: 99 }));
                 for tab in 0..records::TABS.len() {
@@ -629,9 +685,37 @@ impl Game {
                             self.chance_roll = Some(roll);
                         }
                     }
+                    // 1.5.1 : bonus du joueur pousses a l'extreme
+                    let (own, bag) = (self.world.mods.clone(), self.profile.clone());
+                    if let Some(kind) = CAPS.iter().find(|k| name.starts_with(&format!("caps_{k}_"))) {
+                        self.world.mods.stats = caps_test(&self.world, kind);
+                        self.world.player.max_hp = if *kind == "plus" { 300.0 } else { 30.0 };
+                        self.run_relics = self.meta.relics.iter().take(6).map(|r| r.id.clone()).collect();
+                    }
+                    self.fallback = (name.starts_with("caps_") && name.contains("_pause_") && !name.ends_with("_0")).then_some(Offer::Heal);
+                    if name.starts_with("stats_") {
+                        // rubis : les plus longs que quelqu'un puisse avoir, le bouton ne doit pas les toucher
+                        self.profile.rupees = 20_480_000;
+                        self.profile.relics = self.meta.relics.iter().map(|r| r.id.clone()).collect();
+                        let plus = name.starts_with("stats_plus");
+                        self.profile.shop = self.meta.shop.iter().filter(|_| plus).map(|i| (i.id.clone(), i.max)).collect();
+                        self.profile.blessings = self.meta.blessings.iter().filter(|_| plus).map(|b| b.id.clone()).collect();
+                        self.profile.seals = self.meta.seals.iter().filter(|_| !plus).map(|s| s.id.clone()).collect();
+                        self.profile.equipped.clear();
+                        for r in self.meta.relics.iter().filter(|_| plus) {
+                            if self.meta.equip_refusal(&self.profile, &r.id).is_none() {
+                                self.profile.equipped.push(r.id.clone());
+                            }
+                        }
+                    }
                     let mut list = DrawList::default();
                     list.probe = Some(Vec::new());
                     self.draw(ctx, 1.0, &mut list);
+                    if name.starts_with("caps_") || name.starts_with("stats_") {
+                        (self.world.mods, self.profile) = (own, bag);
+                        self.world.recompute_stats();
+                        self.fallback = None;
+                    }
                     (self.profile.seals, self.profile.chance_seed) = chance;
                     ctx.input.last_device = device;
                     if let Some(p) = kept {

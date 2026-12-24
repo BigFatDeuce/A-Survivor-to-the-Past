@@ -53,8 +53,6 @@ pub enum Perk {
 pub enum BlessingEffect {
     /// Une fee en bouteille de plus.
     Revive,
-    /// Experience en plus (+0.15 = +15 %).
-    Xp(f32),
     /// Soin des coeurs en plus (+0.5 = +50 %).
     Heal(f32),
     /// La sorciere passe une fois par chaque partie et vend ses potions.
@@ -116,9 +114,9 @@ pub struct Seal {
     pub spawn_rate: f32,
     #[serde(default = "one")]
     pub heal: f32,
-    /// 1.5.0 : experience (Sceau de la horde : plus d'ennemis, moins par ennemi).
-    #[serde(default = "one")]
-    pub xp: f32,
+    /// 1.5.1 : Croissance en moins (Sceau de la horde : plus d'ennemis, moins d'experience par ennemi).
+    #[serde(default)]
+    pub growth: f32,
     /// 1.5.0 : armes et objets en moins (Sceau de la negativite).
     #[serde(default)]
     pub slots: u32,
@@ -337,7 +335,6 @@ impl Meta {
             }
             match b.effect {
                 BlessingEffect::Revive => m.revives += 1,
-                BlessingEffect::Xp(x) => m.xp += x,
                 BlessingEffect::Heal(h) => m.heal += h,
                 BlessingEffect::Witch => m.witch = true,
                 BlessingEffect::Cave => m.cave = true,
@@ -367,7 +364,7 @@ impl Meta {
             m.enemy_speed *= s.enemy_speed;
             m.spawn_rate *= s.spawn_rate;
             m.heal *= s.heal;
-            m.xp_rate *= s.xp;
+            m.seal_growth += s.growth;
             m.slots_off += s.slots;
         }
         if let Some(l) = self.luck_on(profile) {
@@ -411,7 +408,6 @@ impl Meta {
         stats_ok
             && m.boss_hp == 1.0
             && m.heal <= top.heal + 1e-3
-            && m.xp <= top.xp + 1e-3
             && m.revives <= top.revives
             && m.rerolls <= top.rerolls + extra(|r| r.rerolls)
             && m.skips <= top.skips + extra(|r| r.skips)
@@ -669,7 +665,59 @@ mod tests {
         bad(|x| x.boss_hp = 0.1);
         bad(|x| x.rerolls = 99);
         bad(|x| x.revives = 9);
-        bad(|x| x.xp = 3.0);
+        bad(|x| x.stats.push((Stat::Growth, 2.0)));
+    }
+
+    /// 1.5.1 : un bonus de trop ne compte pas mais rattrape un malus ; l'experience retiree par les Sceaux se regagne avec la
+    /// Croissance, jusqu'a repasser au-dessus de zero.
+    #[test]
+    fn bonuses_stop_at_their_maximum_and_make_up_for_penalties() {
+        use sim::upgrades::{Bonus, Stats};
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let (meta, rules) = (Meta::load(&root), crate::content::load_content(&root).rules.clone());
+        let near = |a: f32, b: f32, what: &str| assert!((a - b).abs() < 1e-4, "{what} : {a} au lieu de {b}");
+        let total = |s: Stat, all: &[f32]| {
+            let mut b = Bonus::default();
+            all.iter().for_each(|&x| b.add((s, x)));
+            let t = Stats::new(&b, &rules);
+            match s {
+                Stat::Might => t.might - 1.0 - rules.damage_bonus,
+                Stat::Area => t.area - 1.0,
+                Stat::Cooldown => t.cooldown - 1.0,
+                Stat::Amount => t.amount as f32,
+                Stat::Duration => t.duration - 1.0,
+                Stat::Speed => t.speed - 1.0,
+                Stat::MoveSpeed => t.move_speed - 1.0,
+                Stat::DashCooldown => t.dash_cd - 1.0,
+                Stat::Magnet => t.magnet - 1.0,
+                Stat::Luck => t.luck - 1.0,
+                Stat::Growth => t.growth - 1.0,
+                Stat::MaxHp => t.max_hp,
+                Stat::Armor => t.armor,
+                Stat::Regen => t.regen,
+            }
+        };
+        assert_eq!(rules.caps.len(), 11);
+        for &(s, c) in &rules.caps {
+            let what = format!("{s:?}");
+            near(total(s, &[c]), c, &what);
+            near(total(s, &[c, c, c]), c, &what);
+            // malus de deux fois le maximum, bonus de deux fois et un tiers : il reste un tiers
+            near(total(s, &[-c * 2.0, c, c, c / 3.0]), c / 3.0, &what);
+            near(total(s, &[-c, c, c]), c, &what);
+        }
+        for s in [Stat::MaxHp, Stat::Armor, Stat::Regen] {
+            near(total(s, &[100.0, 100.0]), 200.0, "sans maximum");
+        }
+        let growth = |relics: &[&str], seals: &[&str]| {
+            let ids = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+            let p = Profile { relics: ids(relics).into_iter().collect(), equipped: ids(relics), seals: ids(seals).into_iter().collect(), ..Default::default() };
+            Stats::new(&Bonus::start(&[], &meta.run_mods(&p)), &rules).growth
+        };
+        let both = ["seal_swarm", "seal_negativity"];
+        near(growth(&[], &both), 0.6, "deux Sceaux");
+        near(growth(&["pendant_wisdom", "shovel"], &both), 0.9, "deux Sceaux, deux reliques");
+        near(growth(&["pendant_wisdom", "shovel", "green_tunic"], &both[..1]), 1.1, "un Sceau, trois reliques");
     }
 
     /// Sceau du hasard : deux profils neufs n'ont pas la meme graine, et les tirages couvrent tous les

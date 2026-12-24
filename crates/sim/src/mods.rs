@@ -16,8 +16,6 @@ pub struct RunMods {
     pub spawn_rate: f32,
     /// Soin des coeurs ramasses (0 = aucun soin).
     pub heal: f32,
-    /// Gain d'experience.
-    pub xp: f32,
     /// Fees en bouteille : Link se releve avec la moitie de sa vie.
     pub revives: u32,
     /// Montee de niveau : relances (nouveaux choix) et passes (niveau sans recompense) restantes.
@@ -28,9 +26,13 @@ pub struct RunMods {
     /// 1.4.1 : rythme d'attaque des boss selon la difficulte (absent des replays d'avant : 1).
     #[serde(default = "one")]
     pub boss_tempo: f32,
-    /// 1.5.0 : gain d'experience de la partie (difficulte, Sceau de la horde), le meme pour toute l'equipe.
+    /// 1.5.0 : gain d'experience de la partie (difficulte), le meme pour toute l'equipe.
     #[serde(default = "one")]
     pub xp_rate: f32,
+    /// 1.5.1 : Croissance retiree par les Sceaux (-0.3 = -30 % d'experience), a toute l'equipe : elle s'ajoute aux bonus de
+    /// chacun, qui peuvent la rattraper.
+    #[serde(default)]
+    pub seal_growth: f32,
     /// 1.5.0 : apparitions en plus par minute de partie (0.02 = +2 % par minute), selon la difficulte.
     #[serde(default)]
     pub spawn_ramp: f32,
@@ -62,7 +64,6 @@ impl Default for RunMods {
             boss_hp: 1.0,
             spawn_rate: 1.0,
             heal: 1.0,
-            xp: 1.0,
             revives: 0,
             // 2 de chaque par partie, plus la boutique et les reliques
             rerolls: 2,
@@ -70,6 +71,7 @@ impl Default for RunMods {
             witch: false,
             boss_tempo: 1.0,
             xp_rate: 1.0,
+            seal_growth: 0.0,
             spawn_ramp: 0.0,
             cave: false,
             slots_off: 0,

@@ -433,9 +433,10 @@ impl Game {
             note: String::new(),
             prio: false,
             boosts: Vec::new(),
+            stats: Vec::new(),
         });
         let sub = lang.get("ui.witch.sub").replace("{n}", &rupees.to_string());
-        menus::draw_cards(list, ctx, &self.vis, lang, (lang.get("ui.witch.title"), &sub, WITCH), &infos, sel, t);
+        menus::draw_cards(list, ctx, &self.world, &self.vis, lang, (lang.get("ui.witch.title"), &sub, WITCH), &infos, sel, t);
     }
 
     /// PNJ dans le monde (apres les objets au sol) : ombre, sprite et bulle « ! » qui sautille.

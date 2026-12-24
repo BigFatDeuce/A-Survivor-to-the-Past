@@ -10,8 +10,9 @@ path = "src/main.rs"
 [features]
 # copie de test servie sur le reseau local (make_web.py --test) : tout est debloque ; jamais publiee
 test_unlock = []
-# le labo a l'ecran (`research/tools/lab.py film`) : ses bancs joues par le vrai jeu ; jamais publie
-film = []
+# le labo dans la page (`research/tools/lab.py page`) : le vrai jeu joue le banc d'essai et montre ce que la simulation teste ;
+# jamais publie
+banc = ["sim/probe"]
 
 [dependencies]
 engine.workspace = true
