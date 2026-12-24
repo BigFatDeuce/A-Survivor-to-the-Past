@@ -12,13 +12,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;
 <body><canvas id="game" tabindex="0"></canvas><div id="say">Chargement du jeu…</div>
 <script type="module">
 // Le vrai jeu (feature `banc`), dans la page du labo : `window.banc` recoit les reglages et rend l'etat, en texte JSON.
-const v=new URLSearchParams(location.search).get('v')||'', say=t=>{const d=document.getElementById('say');d.textContent=t;d.hidden=!t;d.style.display=t?'':'none'};
+const ask=new URLSearchParams(location.search), v=ask.get('v')||'', dir=ask.has('avant')?'/avant/':'/bench/', say=t=>{const d=document.getElementById('say');d.textContent=t;d.hidden=!t;d.style.display=t?'':'none'};
 window.astpCrash=m=>{say('Le banc s’est arrêté.\n'+m);window.dead=m};
 window.astpBanc=window.first||new URLSearchParams(location.hash.slice(1)).get('s')||'{}';
 try{
- const [pak,game]=await Promise.all([fetch('/bench/game.pak?v='+v).then(r=>{if(!r.ok)throw Error('game.pak '+r.status);return r.arrayBuffer()}),import('/bench/game.js?v='+v)]);
+ const [pak,game]=await Promise.all([fetch(dir+'game.pak?v='+v).then(r=>{if(!r.ok)throw Error('game.pak '+r.status);return r.arrayBuffer()}),import(dir+'game.js?v='+v)]);
  window.astpPak=new Uint8Array(pak);
- await game.default({module_or_path:'/bench/game_bg.wasm?v='+v});
+ await game.default({module_or_path:dir+'game_bg.wasm?v='+v});
 }catch(e){if(!window.banc)window.astpCrash(e.message||String(e))}
 // le jeu rend la main aussitot lance : pret des que son premier etat arrive
 const wait=setInterval(()=>{if(window.dead)clearInterval(wait);else if(window.banc?.state('')){clearInterval(wait);say('')}},30);

@@ -43,8 +43,8 @@ class Bench:
         gen = list((ROOT / 'assets/gen').iterdir()) + list((ROOT / 'assets/audio/sfx').iterdir())
         return max(game.source_time(), *(p.stat().st_mtime for p in [*code, *gen, ROOT / 'Cargo.lock']))
 
-    def built(self):
-        f = [lab.WEB / n for n in LIVE]
+    def built(self, where=lab.WEB):
+        f = [where / n for n in LIVE]
         return min(p.stat().st_mtime for p in f) if all(p.exists() for p in f) else 0
 
     def check(self):
@@ -62,7 +62,9 @@ class Bench:
 
     def public(self):
         busy = bool(self.work and self.work.is_alive())
-        return {'v': f'{int(self.built()):x}' if self.built() else '', 'busy': busy, 'secs': time.time() - self.since if busy else 0, 'error': self.error}
+        name = lambda t: f'{int(t):x}' if t else ''
+        # `old` : la version gardee pour comparer (`lab.py avant`)
+        return {'v': name(self.built()), 'old': name(self.built(lab.OLD)), 'busy': busy, 'secs': time.time() - self.since if busy else 0, 'error': self.error}
 
 
 BENCH = Bench()
@@ -254,9 +256,10 @@ class Page(BaseHTTPRequestHandler):
             return self.send((HERE / 'page.html').read_bytes(), 'text/html')
         if len(part) == 1 and part[0] in FILES:
             return self.send((HERE / part[0]).read_bytes(), FILES[part[0]])
-        if part[0] == 'bench' and len(part) == 2 and part[1] in LIVE and (lab.WEB / part[1]).exists():
+        where = {'bench': lab.WEB, 'avant': lab.OLD}.get(part[0])
+        if where and len(part) == 2 and part[1] in LIVE and (where / part[1]).exists():
             # l'adresse change a chaque version (`?v=`)
-            return self.send((lab.WEB / part[1]).read_bytes(), LIVE[part[1]], keep=30 * 86400 if q.get('v') else 0)
+            return self.send((where / part[1]).read_bytes(), LIVE[part[1]], keep=30 * 86400 if q.get('v') else 0)
         if u.path == '/api/setup':
             BENCH.check()
             return self.send({**game.facts(), 'sections': rs.LABEL, 'all': rs.ALL, 'arms': rs.ARMS, 'precision': [p[0] for p in rs.PRECISION], 'estimate': rs.estimate(), 'history': rs.history(), 'kept': kept(), 'bench': BENCH.public()})

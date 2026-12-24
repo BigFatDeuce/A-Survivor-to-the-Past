@@ -2,8 +2,8 @@
 // des questions `{what, ask}` -> `{got}` ou `{error}`, dans l'ordre.
 let begin;
 const ready=new Promise(r=>begin=r);
-async function open({v,module}){
- const [pak,game]=await Promise.all([fetch('/bench/data.pak?v='+v).then(r=>r.arrayBuffer()),import('/bench/game.js?v='+v)]);
+async function open({v,module,dir}){
+ const [pak,game]=await Promise.all([fetch(`/${dir}/data.pak?v=${v}`).then(r=>r.arrayBuffer()),import(`/${dir}/game.js?v=${v}`)]);
  self.astpPak=new Uint8Array(pak);
  await game.default({module_or_path:module});
 }

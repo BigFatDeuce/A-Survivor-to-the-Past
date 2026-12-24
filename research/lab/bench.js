@@ -3,19 +3,19 @@
 // fils du navigateur (measure.js) avec le meme code. `S`, `$`, `esc`, `icon`, `fr`... viennent de page.js.
 
 /* ---- mesures sans image ---- */
-const Pool={hands:[],queue:[],done:new Map(),v:'',failed:'',
- open(v){
+const pool=()=>({hands:[],queue:[],done:new Map(),v:'',failed:'',
+ open(v,dir='bench'){
   if(!v||this.v===v)return;
   this.hands.forEach(h=>h.w.terminate());this.done.clear();this.queue=[];this.failed='';this.v=v;
   // un fil par paire de coeurs : le jeu a l'ecran garde les siens
   const n=Math.max(1,Math.min(4,Math.floor((navigator.hardwareConcurrency||4)/2)));
-  const code=WebAssembly.compileStreaming(fetch('/bench/game_bg.wasm?v='+v));
+  const code=WebAssembly.compileStreaming(fetch(`/${dir}/game_bg.wasm?v=${v}`));
   this.hands=Array.from({length:n},()=>{
    const h={w:new Worker('/measure.js',{type:'module'}),job:null};
    h.w.onmessage=({data:d})=>{const j=h.job;h.job=null;d.error?(this.failed=d.error,this.done.delete(j.key),j.no(Error(d.error))):j.ok(d.got);this.pump()};
    h.w.onerror=e=>{this.failed=e.message||'mesure impossible'};
    return h});
-  code.then(module=>this.hands.forEach(h=>h.w.postMessage({open:{v,module}}))).catch(e=>this.failed=String(e.message||e));
+  code.then(module=>this.hands.forEach(h=>h.w.postMessage({open:{v,module,dir}}))).catch(e=>this.failed=String(e.message||e));
  },
  ask(what,q,prio=1,group='banc'){
   const key=what+JSON.stringify(q), had=this.done.get(key);
@@ -28,7 +28,9 @@ const Pool={hands:[],queue:[],done:new Map(),v:'',failed:'',
   let k=0;this.queue.forEach((j,i)=>{if(j.prio>this.queue[k].prio)k=i});
   const j=h.job=this.queue.splice(k,1)[0];h.w.postMessage({what:j.what,ask:j.q})}},
  // les questions pas encore posees d'un reglage abandonne
- drop(group){this.queue=this.queue.filter(j=>{if(j.group!==group)return true;this.done.delete(j.key);j.no(Error('abandon'));return false})}};
+ drop(group){this.queue=this.queue.filter(j=>{if(j.group!==group)return true;this.done.delete(j.key);j.no(Error('abandon'));return false})}});
+// `Past` : la version du jeu gardee avant les derniers changements (`lab.py avant`), ouverte quand on s'y compare
+const Pool=pool(), Past=pool();
 
 const Bench=(()=>{
 const clone=x=>JSON.parse(JSON.stringify(x)), sum=(a,b)=>a+b, mean=L=>L.length?L.reduce(sum,0)/L.length:0;
@@ -74,13 +76,16 @@ const setup=(b,over)=>{
  return{weapons:[[b.w,b.lv],...b.extra],items:Object.entries(g.items).filter(x=>x[1]),stats:Object.entries(gather([...others(g),...Object.entries(g.bonus)])).filter(x=>x[1]),
   card:{damage:.3*k.damage,area:.2*k.area,cooldown:.08*k.cooldown,amount:k.amount},caps:g.caps,tweak:moved(b.tweak),
   scene:b.scene,who:b.who,boss:b.boss,map:b.map,at:b.at,crowd:b.crowd,enemy_hp:b.hp,foe:b.foe,distance:b.distance,angle:b.angle,big:b.big,seed:b.seed,...over}};
+/** Tout se compare au meme reglage dans la version d'avant. */
+const before=()=>B.ref==='old'&&!!S.bench.old;
 /** Le reglage auquel tout se compare. */
 function ref(){
+ if(before())return B;
  const bare={...B,mode:'none',extra:[],tweak:{}};
  if(B.ref==='pin'&&pin)return{...B,...clone(pin)};
  const o=levels(B);
  return B.ref==='bare'?bare:{...bare,w:o.id,lv:B.ref==='max'?o.levels:1}}
-const refName=()=>B.ref==='pin'&&pin?`épinglé : ${pinName()}`:{bare:'sans bonus',max:`${levels(B).name}, dernier niveau, sans bonus`,one:'niveau 1, sans bonus'}[B.ref];
+const refName=()=>before()?'avant les changements':B.ref==='pin'&&pin?`épinglé : ${pinName()}`:{bare:'sans bonus',max:`${levels(B).name}, dernier niveau, sans bonus`,one:'niveau 1, sans bonus'}[B.ref];
 const MODE={none:'sans bonus',cap:'bonus au cap',free:'sans cap',mine:'ma panoplie'};
 const pinName=()=>`${arm(pin.w).name}${arm(pin.w).fusion?'':` niv. ${pin.lv}`}, ${MODE[pin.mode]}`;
 
@@ -96,16 +101,17 @@ const watch=new ResizeObserver(L=>L.forEach(e=>{const s=shots.find(s=>s.el===e.t
 function screens(){
  const box=$('#screens'), n=side?2:1;if(!box)return;
  if(!S.bench.v){box.innerHTML=`<div class="shot"><div class="wait">${S.bench.error?`<b>Le jeu du banc ne se prépare pas.</b><pre style="text-align:left">${esc(S.bench.error.slice(-700))}</pre>`:`${icon('link/walk_side')}<span>Le jeu se prépare pour cette page.<br>Quelques minutes, seulement quand il a changé.</span>`}</div></div>`;shots=[];return}
- if(shots.length!==n||shots.v!==S.bench.v){
-  watch.disconnect();box.innerHTML='';shots=[];shots.v=S.bench.v;
+ const past=side&&before();
+ if(shots.length!==n||shots.v!==S.bench.v||shots.past!==past){
+  watch.disconnect();box.innerHTML='';shots=[];shots.v=S.bench.v;shots.past=past;
   for(let k=0;k<n;k++){
    const el=document.createElement('div'), f=document.createElement('iframe'), sent=text(k);
    el.className='shot';f.title='Le jeu';f.allow='autoplay; fullscreen; gamepad';f.onload=()=>f.contentWindow.addEventListener('keydown',leave,true);
-   f.src=`/live.html?v=${S.bench.v}#s=`+encodeURIComponent(JSON.stringify({setup:JSON.parse(sent),view:VIEW}));
+   f.src=`/live.html?${k&&past?'avant&v='+S.bench.old:'v='+S.bench.v}#s=`+encodeURIComponent(JSON.stringify({setup:JSON.parse(sent),view:VIEW}));
    el.append(f);el.insertAdjacentHTML('beforeend',`<span class="name ${k?'r':''}"></span>`);
    box.append(el);shots.push({el,f,sent,ready:false});watch.observe(el);fit(shots[k])}}
  box.className='screens'+(side?' two':'')+(B.who==='me'?' play':'');names()}
-function names(){shots.forEach((s,k)=>{const b=k?ref():B;$('.name',s.el).textContent=(k?'Référence : ':'')+`${arm(b.w).name}${arm(b.w).fusion?'':`, niveau ${b.lv}`}${b.mode==='none'?'':', '+MODE[b.mode]}`})}
+function names(){shots.forEach((s,k)=>{const b=k?ref():B;$('.name',s.el).textContent=(k?before()?'Avant : ':'Référence : ':before()&&side?'Maintenant : ':'')+`${arm(b.w).name}${arm(b.w).fusion?'':`, niveau ${b.lv}`}${b.mode==='none'?'':', '+MODE[b.mode]}`})}
 /** Envoie au jeu ce qui a change ; `force` recommence la scene. */
 function send(force){shots.forEach((s,k)=>{const t=text(k);if(s.ready&&(force||t!==s.sent)){s.sent=t;api(s)?.set(t)}});names()}
 const look=()=>shots.forEach(s=>s.ready&&api(s)?.view(JSON.stringify({...VIEW,paused:VIEW.paused||!live})));
@@ -225,30 +231,31 @@ const extraPanel=()=>`${B.extra.length?`<div class="kept">${B.extra.map(([i,l],k
 /* ---- mesures sur une minute ---- */
 let turn=0, M={now:{},ref:{},area:[],sheet:[],gain:[],base:null}, frame=0;
 const finals=()=>S.bosses.filter(b=>b.final);
-const ask=(what,q,p)=>Pool.ask(what,q,p,'banc');
+const ask=(what,q,p,from=Pool)=>from.ask(what,q,p,'banc');
 /** Les dix boss de fin, un par un : le DPS au boss de chacun. */
-const duels=(b,p,group)=>Promise.all(finals().map((x,k)=>Pool.ask('measure',{setup:setup(b,{...STD,scene:'boss',boss:x.id,seed:k+1}),secs:60,seeds:1},p,group).then(r=>r.boss)));
-function gauge(b,put,p){
- const s=o=>setup(b,{...STD,...o}), one=(k,o,seeds,f,q)=>ask('measure',{setup:s(o),secs:60,seeds},p+q).then(r=>put(k,f(r),r),()=>{});
+const duels=(b,p,group,from=Pool)=>Promise.all(finals().map((x,k)=>from.ask('measure',{setup:setup(b,{...STD,scene:'boss',boss:x.id,seed:k+1}),secs:60,seeds:1},p,group).then(r=>r.boss)));
+function gauge(b,put,p,from){
+ const s=o=>setup(b,{...STD,...o}), one=(k,o,seeds,f,q)=>ask('measure',{setup:s(o),secs:60,seeds},p+q,from).then(r=>put(k,f(r),r),()=>{});
  one('foule',{scene:'crowd'},3,r=>r.dps,5);
- duels(b,p+4,'banc').then(L=>put('boss',mean(L),L),()=>{});
+ duels(b,p+4,'banc',from).then(L=>put('boss',mean(L),L),()=>{});
  one('cible',{scene:'target',distance:0},1,r=>r.dps,4);
  one('melee',{scene:'boss_crowd'},2,r=>r.boss,3);
- ask('distances',{setup:s({}),ways:4},p+3).then(r=>put('loin',0,r),()=>{});
+ ask('distances',{setup:s({}),ways:4},p+3,from).then(r=>put('loin',0,r),()=>{});
  one('vague',{scene:'stage'},2,r=>r.kills,2)}
 /** Le DPS de la situation a l'ecran, sur une minute : moyenne de trois parties, donnee des la premiere. `P` : priorites. */
-function minute(b,P,group,put){
+function minute(b,P,group,put,from=Pool){
  const who=b.who==='me'?'robot':b.who, k=bossy()?'boss':'dps', got=[];
- P.forEach((p,i)=>Pool.ask('measure',{setup:setup(b,{who,seed:b.seed+i}),secs:60,seeds:1},p,group).then(r=>{got.push(r[k]);put(mean(got),got.length)},()=>{}))}
+ P.forEach((p,i)=>from.ask('measure',{setup:setup(b,{who,seed:b.seed+i}),secs:60,seeds:1},p,group).then(r=>{got.push(r[k]);put(mean(got),got.length)},()=>{}))}
 const soon=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;results();grid()})};
 function measures(){
  if(!S.bench.v)return;
  const t=++turn, R=ref();
- Pool.drop('banc');Pool.drop('grille');
+ if(before())Past.open(S.bench.old,'avant');
+ for(const from of[Pool,Past]){from.drop('banc');from.drop('grille')}
  const put=(where)=>(k,v,r)=>{if(t===turn){M[where][k]={v,r,t};soon()}};
- for(const[w,b,p]of[['now',B,10],['ref',R,4]]){
-  gauge(b,put(w),p);
-  minute(b,[p+6,p+1.5,p+1.5],'banc',(v,n)=>put(w)('ecran',v,n))}
+ for(const[w,b,p,from]of[['now',B,10,Pool],['ref',R,4,before()?Past:Pool]]){
+  gauge(b,put(w),p,from);
+  minute(b,[p+6,p+1.5,p+1.5],'banc',(v,n)=>put(w)('ecran',v,n),from)}
  if(B.all)everyone();
  // la zone et la fiche de chaque niveau, avec les bonus du moment
  const L=steps(B);M.area.length=M.sheet.length=L.length;
@@ -266,14 +273,15 @@ function gains(t){
 
 /* ---- toutes les armes, memes reglages ---- */
 // une valeur ne vaut que pour le reglage qui l'a donnee (`key`) ; `set` : nombre de reglages vus, `sorted` : ce que l'ordre montre
-const All={vals:{},key:{},order:[],set:0,sorted:''};
+const All={vals:{},was:{},key:{},order:[],set:0,sorted:''};
 const levelIn=w=>Math.min(B.all,w.levels);
 function everyone(){
  let fresh=false;
  for(const w of S.weapons){
-  const b=worn(w.id,levelIn(w)), key=JSON.stringify([setup(b),bossy()]);
+  const b=worn(w.id,levelIn(w)), key=JSON.stringify([setup(b),bossy(),before()]);
   if(All.key[w.id]!==key){All.key[w.id]=key;fresh=true}
-  minute(b,[15.5,11.5,11.4],'grille',(v,n)=>{if(All.key[w.id]===key){All.vals[w.id]={v,n,key};soon()}})}
+  minute(b,[15.5,11.5,11.4],'grille',(v,n)=>{if(All.key[w.id]===key){All.vals[w.id]={v,n,key};soon()}});
+  if(before())minute(b,[15.5,11.5,11.4],'grille',(v,n)=>{if(All.key[w.id]===key){All.was[w.id]={v,n,key};soon()}},Past)}
  if(fresh)All.set++}
 /** La situation en mots. */
 function place(){
@@ -284,16 +292,16 @@ function grid(){
  const el=$('#all');if(!el)return;
  el.hidden=!S.bench.v||!!Pool.failed;
  if(!B.all){el.innerHTML='<button class="btn every" data-b="all">Comparer toutes les armes avec ces réglages</button>';return}
- const W=S.weapons, now=w=>{const x=All.vals[w.id];return x&&x.key===All.key[w.id]?x:null}, N=W.map(w=>now(w)?.n||0), least=Math.min(...N);
+ const W=S.weapons, past=before(), got=(L,w)=>{const x=L[w.id];return x&&x.key===All.key[w.id]?x:null}, now=w=>{const x=got(All.vals,w);return x&&(!past||got(All.was,w))?x:null}, N=W.map(w=>Math.min(now(w)?.n||0,past?All.was[w.id]?.n||0:3)), least=Math.min(...N);
  // l'ordre ne change que deux fois par reglage : tout a une valeur, puis tout est precis ; jamais sous le doigt entre les deux
  const sign=All.set+(least===3?'b':'a');
  if(!All.order.length)All.order=W.map(w=>w.id);
- if(least&&All.sorted!==sign){All.sorted=sign;All.order=W.map(w=>w.id).sort((a,b)=>All.vals[b].v-All.vals[a].v)}
+ if(least&&All.sorted!==sign){All.sorted=sign;const big=i=>past?Math.abs(Math.log((All.vals[i].v||1e-9)/(All.was[i].v||1e-9))):0,d=i=>big(i)<.01?0:big(i);All.order=W.map(w=>w.id).sort((a,b)=>d(b)-d(a)||All.vals[b].v-All.vals[a].v)}
  const mine=All.vals[B.w]?.v, top=Math.max(1e-9,...W.map(w=>All.vals[w.id]?.v||0)), n1=v=>fr(v,v<100?1:0), most=Math.max(...W.map(w=>w.levels)), full=N.reduce(sum,0);
- el.innerHTML=`<div class="every"><div class="bar1"><h3>${bossy()?'DPS au boss':'DPS'} de toutes les armes</h3><span class="soft small num">${full<3*W.length?`${least?'affinage':'mesure'} ${fr(100*full/(3*W.length))} %`:''}</span><span class="push links" style="gap:8px"><span class="soft small">Niveau des armes</span>${seg('allLv',Array.from({length:most},(_,k)=>[k+1,k+1]),Math.min(B.all,most))}<button class="btn mini" data-b="all">Fermer</button></span></div>
- <p class="soft small">Mêmes réglages pour toutes : ${esc(place())}. L’écart se lit par rapport à l’arme à l’écran.${W.some(w=>moved(w.id===B.w?B.tweak:B.tuned[w.id]||{}).length)?' <span class="try">En doré : équilibrage à l’essai.</span>':''}</p>
- <div class="cells">${All.order.map(i=>{const w=arm(i),x=All.vals[i],on=i===B.w,ok=now(w),t=moved(on?B.tweak:B.tuned[i]||{}).length;
-  return`<button class="cell ${ok?'':'busy'}" data-b="cell" data-v="${i}" aria-pressed="${on}" ><span class="nm ${t?'try':''}">${esc(w.name)}</span>${icon(w.icon)}<b class="num">${x?n1(x.v):'…'}</b><span class="g num ${on||!x||!mine||Math.abs(x.v/mine-1)<.01?'soft':x.v>mine?'up':'down'}">${on?'à l’écran':x&&mine?gapText(x.v,mine):''}</span><s style="width:${x?100*x.v/top:0}%"></s></button>`}).join('')}</div></div>`}
+ el.innerHTML=`<div class="every"><div class="bar1"><h3>${bossy()?'DPS au boss':'DPS'} de toutes les armes</h3><span class="soft small num">${full<3*W.length?`${least?'affinage':'mesure'} ${fr(100*full/(3*W.length))} %`:''}</span><span class="push links" style="gap:8px">${S.bench.old?`<span class="soft small">Écart avec</span>${seg('gap',{one:'l’arme à l’écran',old:'avant'},past?'old':'one')}`:''}<span class="soft small">Niveau des armes</span>${seg('allLv',Array.from({length:most},(_,k)=>[k+1,k+1]),Math.min(B.all,most))}<button class="btn mini" data-b="all">Fermer</button></span></div>
+ <p class="soft small">Mêmes réglages pour toutes : ${esc(place())}. ${past?'L’écart se lit par rapport à la même arme avant les derniers changements, les plus changées d’abord.':'L’écart se lit par rapport à l’arme à l’écran.'}${W.some(w=>moved(w.id===B.w?B.tweak:B.tuned[w.id]||{}).length)?' <span class="try">En doré : équilibrage à l’essai.</span>':''}</p>
+ <div class="cells">${All.order.map(i=>{const w=arm(i),x=All.vals[i],on=i===B.w,ok=now(w),o=past?got(All.was,w)?.v:mine,same=past?false:on,t=moved(on?B.tweak:B.tuned[i]||{}).length;
+  return`<button class="cell ${ok?'':'busy'}" data-b="cell" data-v="${i}" aria-pressed="${on}" ><span class="nm ${t?'try':''}">${esc(w.name)}</span>${icon(w.icon)}<b class="num">${x?n1(x.v):'…'}</b><span class="g num ${same||!x||!o||Math.abs(x.v/o-1)<.01?'soft':x.v>o?'up':'down'}">${same?'à l’écran':x&&o?gapText(x.v,o):''}${past&&x&&o&&Math.abs(x.v/o-1)>=.01?`<small>avant ${n1(o)}</small>`:''}</span><s style="width:${x?100*x.v/top:0}%"></s></button>`}).join('')}</div></div>`}
 
 const gapText=(a,b)=>{if(!b||!a)return'';const g=100*(a/b-1);return Math.abs(g)<1?'<span class="soft">=</span>':Math.abs(g)>=300?`×${fr(a/b,1)}`:`${g>0?'+':'−'}${fr(Math.abs(g))} %`};
 function results(){
@@ -301,11 +309,11 @@ function results(){
  $('#minute').hidden=!S.bench.v;
  if(Pool.failed){$('#minute').innerHTML=`Les mesures ne marchent pas dans ce navigateur : ${esc(Pool.failed)}`;el.innerHTML='';return}
  if(!S.bench.v){el.innerHTML='';return}
- const same=M.same=JSON.stringify(setup(B,STD))===JSON.stringify(setup(ref(),STD)), n=M.now, r=M.ref;
+ const same=M.same=!before()&&JSON.stringify(setup(B,STD))===JSON.stringify(setup(ref(),STD)), n=M.now, r=M.ref;
  const top=Math.max(1e-9,...['foule','boss','melee','cible'].flatMap(x=>[n[x]?.v||0,same?0:r[x]?.v||0])), line=(k,t,sub,max=top,d=1)=>{const a=n[k],b=same?null:r[k];if(!a)return`<div class="line busy"><span>${t}<small>${sub}</small></span><span></span><span class="v">…</span><span></span></div>`;
   return`<div class="line ${a.t!==turn?'busy':''}"><span>${t}<small>${sub}</small></span><span class="pair"><i style="width:${100*a.v/max}%"></i>${b?`<i style="width:${100*b.v/max}%"></i>`:''}</span><span class="v num">${fr(a.v,a.v<100?d:0)}</span><span class="g num ${b&&Math.abs(a.v/b.v-1)>=.01?a.v>b.v?'up':'down':'soft'}">${b?gapText(a.v,b.v):''}</span></div>`};
  const topV=Math.max(1,n.vague?.v||0,same?0:r.vague?.v||0), bosses=n.boss?.r||[], other=same?null:r.boss?.r, topB=Math.max(1,...bosses,...(other||[]));
- $('#minute').innerHTML=`<div class="head"><h2>DPS sur 1 minute</h2><span class="soft small push">comparé à</span>${seg('ref',{one:'Niveau 1 nu',...arm(B.w).fusion?{max:'Avant fusion'}:{},bare:'Sans bonus',...pin?{pin:'Épinglé'}:{}},B.ref)}<button class="btn mini" data-b="pin" title="Tout se comparera à ce réglage">Épingler ce réglage</button>
+ $('#minute').innerHTML=`<div class="head"><h2>DPS sur 1 minute</h2><span class="soft small push">comparé à</span>${seg('ref',{one:'Niveau 1 nu',...arm(B.w).fusion?{max:'Avant fusion'}:{},bare:'Sans bonus',...S.bench.old?{old:'Avant'}:{},...pin?{pin:'Épinglé'}:{}},B.ref)}<button class="btn mini" data-b="pin" title="Tout se comparera à ce réglage">Épingler ce réglage</button>
  <p class="soft small">Dégâts par seconde, 60 secondes jouées par un robot, hasard compris. <span class="key" style="display:inline-flex"><span><i style="background:var(--boss)"></i>maintenant</span>${same?'':`<span><i style="background:var(--ref)"></i>${esc(refName())}</span>`}</span></p></div>
  ${line('foule','Dans la foule','120 ennemis qui poursuivent')}${line('boss','Contre un boss, 1 contre 1','moyenne des 10 boss de fin')}${line('melee','Contre un boss dans la foule','dégâts au boss seulement')}${line('cible','Sur une cible immobile','à la bonne distance')}${line('vague','Vraie vague','ennemis vaincus par minute',topV,0)}
  <details data-k="duel" ${open.duel?'open':''} style="margin-top:8px"><summary>Boss par boss<span>${bosses.length?`de ${fr(Math.min(...bosses),1)} à ${fr(Math.max(...bosses),1)}`:''}</span></summary><div style="gap:0">${finals().map((b,k)=>`<div class="duel">${icon(b.icon)}<span class="pair" data-name="${esc(b.name)}"><i style="width:${100*(bosses[k]||0)/topB}%"></i>${other?`<i style="width:${100*other[k]/topB}%"></i>`:''}</span><b class="num">${bosses.length?fr(bosses[k],1):'…'}</b></div>`).join('')}</div></details>`;
@@ -329,8 +337,8 @@ function gainList(){
  return`<div class="gains">${H.repeat(innerWidth>1080?4:innerWidth>720?2:1)}${L.map(g=>`<button class="gain" data-b="add" data-v="${g.stat?'stat':'item'}:${g.id}" title="Ajouter à la panoplie">${g.icon?icon(g.icon):'<span></span>'}<span>${esc(g.name)}</span><b class="num ${c(g.v[0])}">${t(g.v[0])}</b><b class="num ${c(g.v[1])}">${t(g.v[1])}</b></button>`).join('')}</div>`}
 function sheetTable(){
  const L=steps(B), C=M.sheet;if(!C.some(Boolean))return'<p class="soft">…</p>';
- const pc=v=>`${fr(100*v)} %`, sec=v=>`${fr(v,2)} s`, F=[['damage','Dégâts par coup',v=>fr(v,1)],['cooldown','Temps entre deux attaques',sec],['amount','Projectiles ou coups',v=>fr(v)],['area','Taille',v=>`${fr(v,1)} px`],['speed','Vitesse',v=>`${fr(v)} px/s`],['duration','Durée',sec],['pierce','Ennemis traversés',v=>v>90?'tous':fr(v)],['interval','Touche le même ennemi toutes les',sec],['knockback','Recul',v=>fr(v)],['crit','Chance de coup critique',pc]];
- const rows=F.filter(([k])=>C.some(c=>c&&c[k]>0));
+ const pc=v=>`${fr(100*v)} %`, sec=v=>`${fr(v,2)} s`, F=[['damage','Dégâts par coup',v=>fr(v,1)],['cooldown','Temps entre deux attaques',sec],['amount','Projectiles ou coups',v=>fr(v)],['area','Taille',v=>`${fr(v,1)} px`],['speed','Vitesse',v=>`${fr(v)} px/s`],['duration','Durée',sec],['pierce','Ennemis touchés au plus',v=>v>90?'tous':fr(v)],['pierced','Dégâts après le premier ennemi',v=>`×${fr(v,2)}`],['boss','Dégâts aux boss',v=>`×${fr(v,2)}`],['interval','Touche le même ennemi toutes les',sec],['knockback','Recul',v=>fr(v)],['crit','Chance de coup critique',pc],['crit_mult','Coup critique',v=>`×${fr(v,1)}`]];
+ const rows=F.filter(([k])=>C.some(c=>c&&c[k]>0&&(k!=='pierced'||c[k]!==1)));
  return`<div class="scroll"><table><tr><th></th>${L.map(s=>`<th class="r ${s.w===B.w&&s.lv===B.lv?'on':''}"><button data-b="step" data-v="${s.w}:${s.lv}">${esc(stepName(s))}</button></th>`).join('')}</tr>${rows.map(([k,t,f])=>`<tr><td>${t}</td>${L.map((s,i)=>{const v=C[i]?.[k],p=i&&!arm(s.w).fusion?C[i-1]?.[k]:arm(s.w).fusion?C[levels(B).levels-1]?.[k]:v;return`<td class="r num ${s.w===B.w&&s.lv===B.lv?'on':''}">${v==null?'…':v!==p?`<b>${f(v)}</b>`:`<span class="soft">${f(v)}</span>`}</td>`}).join('')}</tr>`).join('')}</table></div><p class="soft small" style="margin-top:8px">En blanc : ce qui change par rapport au niveau d’avant (pour une fusion : par rapport au dernier niveau).</p>`}
 /** Terrain couvert, releve par la simulation : quatre paliers, du plus sombre au plus clair. */
 const HEAT=[[0,0,0,0],[107,36,16,255],[176,67,26,255],[232,112,58,255],[255,196,143,255]], hero=new Image();
@@ -375,7 +383,7 @@ function take(o){
  // un reglage qui ne dit rien de la grille la laisse comme elle est
  b.all=o?.all==null?B.all:Math.max(0,Math.min(99,Math.round(n(b.all))));
  b.mine={items:only(m.items,item),bonus:only(m.bonus,stat),caps:!!m.caps,char:has(S.chars,m.char)?m.char:'',set:has(S.sets,m.set)?m.set:'',shop:!!m.shop,fairy:!!m.fairy,relics:[].concat(m.relics).filter(i=>has(S.relics,i)).slice(0,6),card:{...BARE.card,...only(m.card,k=>CARD[k])}};
- if((b.ref==='pin'&&!pin)||(b.ref==='max'&&!arm(b.w).fusion)||!['one','max','bare','pin'].includes(b.ref))b.ref='one';
+ if((b.ref==='pin'&&!pin)||(b.ref==='max'&&!arm(b.w).fusion)||(b.ref==='old'&&!S.bench.old)||!['one','max','bare','pin','old'].includes(b.ref))b.ref='one';
  B=b}
 /** Les boutons du moment deviennent une panoplie a soi, modifiable. */
 function adopt(){if(B.mode==='mine')return B.mine;B.mine=Object.assign(clone(BARE),clone(gear(B)));B.mode='mine';return B.mine}
@@ -389,7 +397,7 @@ const DO={
  allLv(v){B.all=+v===Math.max(...S.weapons.map(w=>w.levels))?99:+v;if(!arm(B.w).fusion)B.lv=levelIn(arm(B.w));cycle=0},
  mode(v){B.mode=v},scene(v){B.scene=v;if(v==='boss'&&!S.bosses.some(b=>b.id===B.boss))B.boss=DEF.boss},
  who(v){B.who=v;if(v==='me')setTimeout(()=>shots[0]?.f.contentWindow.focus(),50)},
- ref(v){B.ref=v},
+ ref(v){B.ref=v},gap(v){B.ref=v},
  item(v){const g=adopt(),l=g.items[v]||0,n=item(v).levels.length;note='';if(!l&&Object.values(g.items).filter(Boolean).length>=S.limits[1]){note=`${S.limits[1]} objets au plus, comme en jeu.`;return}if(l>=n)delete g.items[v];else g.items[v]=l+1},
  add(v){const[k,id]=v.split(':'),g=adopt();if(k==='item'){if(!g.items[id]&&Object.values(g.items).filter(Boolean).length>=S.limits[1]){note=`${S.limits[1]} objets au plus, comme en jeu.`;return}g.items[id]=item(id).levels.length}else g.bonus[id]=(g.bonus[id]||0)+stat(id).cap-(totals(g)[id]||0)},
  relic(v){const g=adopt();g.relics=g.relics.includes(v)?g.relics.filter(x=>x!==v):[...g.relics,v]},

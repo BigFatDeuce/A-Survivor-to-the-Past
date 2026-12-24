@@ -137,6 +137,7 @@ div.every{display:grid;gap:8px}
 .cell[aria-pressed=true] .nm{color:var(--ink)}
 .cell b{font-size:17px;line-height:1.2}
 .cell .g{font-size:13px;text-align:right;white-space:nowrap}
+.cell .g small{display:block;font-size:11.5px;line-height:1.2;color:var(--soft)}
 .cell s{position:absolute;left:0;bottom:0;height:3px;background:var(--boss)}
 .try,.cell .nm.try{color:var(--gold)}
 /* banc : compteur en direct */

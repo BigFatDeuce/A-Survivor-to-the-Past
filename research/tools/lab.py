@@ -2,6 +2,8 @@
 
     python research/tools/lab.py page [port]            la page : banc d'essai en direct, DPS, interactions, tests a lancer (reseau local)
 
+    python research/tools/lab.py avant                  garde le jeu du banc d'essai comme version « avant », a comparer apres un changement
+
     python research/tools/lab.py                        tout mesurer
     python research/tools/lab.py rapide                 la meme chose, moins precise, pour un premier avis
     python research/tools/lab.py intensif               en plus : combinaisons extremes et parties au hasard (avant une version)
@@ -32,6 +34,8 @@ import results as rs  # noqa: E402 : research/lab/results.py
 
 # le jeu de la page (`make_web.py --lab`)
 WEB = ROOT / 'dist/web-lab'
+# et celui d'avant les derniers changements, pour comparer
+OLD = ROOT / 'dist/web-lab-avant'
 
 
 def clock(s):
@@ -178,6 +182,12 @@ def main():
     opt.graines = opt.graines or ('2,3' if quick else '3,8')
     opt.parties = opt.parties or (36 if quick else 144)
     now = datetime.datetime.now().strftime('%Y-%m-%d_%Hh%M')
+    if what[0] == 'avant':
+        if not WEB.exists():
+            sys.exit('Le banc d\'essai n\'est pas encore prepare : ouvre la page une fois.')
+        shutil.rmtree(OLD, ignore_errors=True)
+        shutil.copytree(WEB, OLD)
+        return print('Gardé : dans la page, « Avant » montre maintenant cette version.')
     if what[0] == 'page':
         import serve  # research/lab/serve.py
         return serve.main(int(what[1]) if len(what) > 1 else 8770)

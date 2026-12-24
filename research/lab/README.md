@@ -6,6 +6,7 @@ Tout tourne sans profil et sans serveur de jeu, et rien ne modifie le jeu.
 ```
 python research/tools/lab.py page             la page : tout se fait d'ici
 python research/tools/lab.py                  tout mesurer (une demi-heure environ)
+python research/tools/lab.py avant            garde la version du jeu du moment, pour la comparer après un changement
 python research/tools/lab.py rapide           la même chose, moins précise
 python research/tools/lab.py armes --seul bow,silver_bow
 python research/tools/lab.py comparer HEAD~3 armes butin      les données d'un commit contre celles du dossier
@@ -46,6 +47,10 @@ Hors des cibles immobiles, un joueur simulé dirige le héros. Avec un boss, il 
 (moyenne de trois parties d'une minute) ; un clic sur une case met cette arme à l'écran, rien d'autre ne change. Un essai
 d'équilibrage reste à l'arme pour laquelle il a été fait : on en règle plusieurs, la grille suit. Dans une vraie vague, un coup
 compte en entier même si l'ennemi avait moins de vie.
+
+« Avant » compare au même réglage dans une version gardée du jeu : `python research/tools/lab.py avant` garde celle du moment
+(dans `dist/web-lab-avant`), à lancer avant de changer l'équilibrage. La grille donne alors l'écart de chaque arme avec elle-même,
+et « Côte à côte » montre les deux versions en direct.
 
 ## Les mesures rangées
 
