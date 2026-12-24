@@ -22,7 +22,9 @@ def replay(game, run, tmp):
     if run.get("difficulty") is not None and json.loads(run["replay"]).get("difficulty") is None:
         args += ["--rules", str(run["difficulty"]), run.get("seals") or ""]  # replays d'avant 1.4.1
     try:
-        out = subprocess.run(args, capture_output=True, text=True, timeout=900).stdout.strip().splitlines()
+        # le jeu n'a rien a demander au serveur : sans adresse, il n'y cree pas de sauvegarde en ligne a chaque partie rejouee
+        env = {**os.environ, "ASTP_SERVER": "http://127.0.0.1:9"}
+        out = subprocess.run(args, capture_output=True, text=True, timeout=900, env=env).stdout.strip().splitlines()
         return json.loads(out[-1]) if out else None
     except (subprocess.TimeoutExpired, json.JSONDecodeError):
         return None
