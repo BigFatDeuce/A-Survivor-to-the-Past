@@ -501,6 +501,8 @@ impl Game {
                 let offers = ["power_glove", "pegasus_boots", "half_magic"].iter().filter_map(|id| c.passive_index(id)).map(Offer::NewPassive).collect();
                 State::LevelUp { offers, sel: m[13..].parse::<usize>().map_or(0, |k| k - 1), t: 1.0 }
             }
+            // tout est au maximum : soin ou rubis (captures)
+            Some("levelup_full") => State::LevelUp { offers: vec![Offer::Heal, Offer::Rupees], sel: 1, t: 1.0 },
             // objets dont un partenaire de fusion n'est pas encore debloque : « ??? » (captures)
             Some("levelup_locked") => {
                 let c = g.world.content.clone();

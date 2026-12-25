@@ -405,6 +405,17 @@ pub fn stat_parts(lang: &Lang, s: Stat, v: f32) -> (&str, String) {
     (lang.get(k), val)
 }
 
+/// 1.5.2 : bourse de rubis : ses points au score sont ecrits (Boss Rush : le score est un temps, les rubis n'y comptent pas).
+fn rupees_desc(world: &World, lang: &Lang) -> String {
+    let n = world.content.rules.fallback_rupees;
+    let s = lang.get("ui.rupees_desc").replace("{n}", &n.to_string());
+    if !world.map.rush.is_empty() {
+        return s;
+    }
+    let p = crate::scores::fmt_score(n as u64 * crate::profile::RUPEE_POINTS);
+    format!("{s}\n{}", crate::hud::hl_good(&lang.get("ui.rupees_points").replace("{p}", &p)))
+}
+
 pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo {
     let c = &world.content;
     let new_tag = lang.get("ui.new").to_string();
@@ -570,7 +581,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             name: lang.get("ui.rupees").to_string(),
             tag: String::new(),
             is_new: false,
-            desc: lang.get("ui.rupees_desc").to_string(),
+            desc: rupees_desc(world, lang),
             level: 0,
             max: 0,
             evo: Vec::new(),
