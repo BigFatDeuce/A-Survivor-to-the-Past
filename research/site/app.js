@@ -107,8 +107,10 @@
 
   // ---------------------------------------------------------------- musique : douce, au premier geste du visiteur (regle des navigateurs)
   const music = (() => {
-    const b = $('#music'), VOL = 0.16;
-    let on = keep.get('music') !== 'off', cx = null, gain = null, src = null, hush = false;
+    const b = $('#music'), box = b.parentNode, dial = $('#volume'), FULL = 0.16;
+    dial.value = keep.get('volume') || 50; // une valeur abimee est ramenee entre 0 et 100 par le curseur lui-meme
+    let on = keep.get('music') !== 'off', vol = +dial.value || 50, cx = null, gain = null, src = null, hush = false;
+    dial.value = on ? vol : 0;
     async function start() {
       if (cx) return;
       cx = new (window.AudioContext || window.webkitAudioContext)();
@@ -125,36 +127,53 @@
         } catch (e) { /* format suivant */ }
       }
     }
-    function fade() {
+    function fade(pace) {
       if (!src) return;
-      const go = on && !hush && !document.hidden, t = cx.currentTime;
-      gain.gain.cancelScheduledValues(t);
-      gain.gain.setValueAtTime(gain.gain.value, t);
-      gain.gain.linearRampToValueAtTime(go ? VOL : 0, t + (go ? 1.6 : 0.4));
+      const go = on && !hush && !document.hidden;
+      gain.gain.setTargetAtTime(go ? FULL * dial.value / 100 : 0, cx.currentTime, pace || (go ? 0.5 : 0.12));
       clearTimeout(fade.wait);
       if (go) cx.resume(); else fade.wait = setTimeout(() => { if (!on || hush || document.hidden) cx.suspend(); }, 500);
     }
     function label() {
       const s = T ? T.b[on ? 'music_on' : 'music_off'] : '';
-      b.title = s; b.setAttribute('aria-label', s); b.setAttribute('aria-pressed', on);
+      b.setAttribute('aria-label', s); b.setAttribute('aria-pressed', on);
       b.firstElementChild.className = 'ic i-' + (on ? 'note' : 'mute');
+      dial.setAttribute('aria-label', T ? T.b.music : '');
+      dial.style.setProperty('--v', dial.value / 100);
+      dial.nextElementSibling.textContent = dial.value + '\u00a0%';
     }
     // sur un iPhone, le son n'est permis qu'au doigt releve : on redemande a chaque geste, jusqu'a ce qu'il joue
     const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], enough = () => GESTURES.forEach((n) => removeEventListener(n, first));
+    const wait = () => GESTURES.forEach((n) => addEventListener(n, first, { passive: true }));
     function first(e) {
       if (e.target.closest && e.target.closest('#music')) return; // le bouton s'en charge
       if (!on) return enough();
       start();
       cx.resume().then(() => { if (cx.state === 'running') enough(); }, () => {});
     }
-    GESTURES.forEach((n) => addEventListener(n, first, { passive: true }));
-    document.addEventListener('visibilitychange', fade);
+    wait();
+    document.addEventListener('visibilitychange', () => fade());
     b.addEventListener('click', () => {
       if (!(on && !cx)) on = !on; // premier geste sur le bouton : la musique, attendue, commence
       keep.set('music', on ? 'on' : 'off');
+      dial.value = on ? vol : 0;
       if (on) start();
       fade(); label();
     });
+    dial.addEventListener('input', () => { // a zero, la musique est coupee ; le curseur la rallume
+      on = dial.value > 0;
+      keep.set('music', on ? 'on' : 'off');
+      if (on) { wait(); start(); }
+      fade(0.04); label();
+    });
+    dial.addEventListener('change', () => { if (on) keep.set('volume', vol = dial.value); });
+    // le reglage se deroule au survol, au clavier ou au doigt, et se range des qu'on va ailleurs
+    const open = (v) => box.classList.toggle('open', v);
+    for (const n of ['pointerenter', 'focusin']) box.addEventListener(n, () => open(true));
+    box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !e.buttons) open(false); });
+    box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) open(false); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { b.focus(); open(false); } });
+    addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) open(false); });
     label();
     return { label, hush(v) { hush = v; fade(); } };
   })();

@@ -43,7 +43,10 @@
     <a href="{{home}}#get"><i class="ic i-chest"></i><span data-i="ui_download">{{ui_download}}</span></a>
   </nav>
   <div class="tools">
-    <button id="music" class="tool" type="button" aria-pressed="false"><i class="ic i-mute"></i></button>
+    <div class="sound">
+      <button id="music" class="tool" type="button" aria-pressed="false"><i class="ic i-mute"></i></button>
+      <div class="vol"><input id="volume" type="range" step="5"><b></b></div>
+    </div>
     <label class="lang"><span class="sr" data-i="ui_lang">{{ui_lang}}</span><select id="lang">{{lang_options}}</select></label>
   </div>
 </header>

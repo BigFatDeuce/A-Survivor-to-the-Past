@@ -149,8 +149,23 @@ body::after {
 @keyframes hop { 40% { transform: translateY(-9px); } }
 .tabs a[aria-current] { color: #fff; }
 .tabs a[aria-current]::before { content: ""; position: absolute; inset: -2px 0; z-index: -1; border: 12px solid transparent; border-image: url(img/box.png?v=60fbde61) 8 fill / 24px; image-rendering: pixelated; }
-.tools { display: flex; align-items: center; gap: 10px; }
+.tools { position: relative; display: flex; align-items: center; gap: 10px; }
 .tool { width: 60px; min-height: 54px; }
+/* volume de la musique : se deroule sous le bouton (app.js?v=f3360a3b) ; le ::before fait un pont, pour que le pointeur passe de l'un a l'autre */
+.vol {
+  position: absolute; z-index: 1; right: 0; top: calc(100% + 30px); display: none; align-items: center; gap: 8px; border: solid transparent; border-width: 15px 15px 18px;
+  border-image: url(img/b-night.png?v=58ec359e) 5 5 6 5 fill / 15px 15px 18px; image-rendering: pixelated;
+}
+.open > .vol { display: flex; }
+.vol::before { content: ""; position: absolute; inset: -50px 0 100%; }
+.vol b { min-width: 76px; font: 700 var(--t2)/36px var(--px); text-align: right; text-shadow: var(--edge2); }
+#volume {
+  -webkit-appearance: none; appearance: none; width: 180px; height: 36px; margin: 0; border: 12px solid transparent; border-image: url(img/slot.png?v=94aeaa8f) 4 / 12px; cursor: url(img/pointer-on.png?v=b0e073fd) 1 1, pointer;
+  background: linear-gradient(#a8f078 3px, #40b048 3px 9px, #187828 9px) 0 0 / calc(16px + (100% - 32px) * var(--v, .5)) 100% no-repeat padding-box #0c0c24;
+}
+#volume::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; background: url(img/b-gold.png?v=078d6c62) 0 0 / 32px; }
+#volume::-moz-range-thumb { width: 32px; height: 32px; border: 0; border-radius: 0; background: url(img/b-gold.png?v=078d6c62) 0 0 / 32px; }
+#volume::-moz-range-track { background: none; }
 .lang select { background: none; min-height: 54px; height: 64px; padding: 0 22px 0 2px; font: var(--t2)/31px var(--px); appearance: none; -webkit-appearance: none; }
 .lang { position: relative; }
 .lang::after { content: ""; position: absolute; right: 16px; top: 27px; border: solid transparent; border-width: 9px 7px 0; border-top-color: var(--gold); pointer-events: none; }
@@ -193,7 +208,7 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 @keyframes open { from { clip-path: inset(0 38.06% 0 61.94%); } to { clip-path: inset(0); } }
 @keyframes drop { from { transform: translateY(-100vh); } to { transform: none; } }
 @keyframes thud { 0% { transform: translateY(9px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(3px); } 75% { transform: translateY(-3px); } 100% { transform: none; } }
-/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=12d1301e) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
+/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=f3360a3b) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
 .fay { position: absolute; left: -5.2493%; top: -8.1967%; width: 110.4987%; height: auto; image-rendering: pixelated; pointer-events: none; }
 .tagline { max-width: 980px; margin: 22px auto 26px; font: 700 var(--t2)/40px var(--px); color: #fff; text-shadow: var(--edge2); }
 .tagline b { color: var(--gold); }

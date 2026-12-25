@@ -344,6 +344,12 @@ def table(cols, rows):
     return f"<table><thead>{line('th', cols)}</thead><tbody>{''.join(line('td', r) for r in rows)}</tbody></table>"
 
 
+def whole(s):
+    """Un nom de jeu ne se coupe jamais en bout de ligne, un « : » n'en commence jamais une. Fichiers et commandes a copier gardent leurs vraies espaces."""
+    s = re.sub(r"A (Link|Survivor) to the Past(?!\.(exe|app))", lambda m: m[0].replace(" ", "\u00a0"), s)
+    return re.sub(r" (?=[:;!?»])", "\u00a0", s)
+
+
 def strings(code, **count):
     """Textes poses tels quels dans la page (attribut data-i). count : n personnages, b boss, m monstres."""
     t, u, d, own, more = rd.T[code], UI[code], lang_dict(code), TEXT[code], ft.MORE[code]
@@ -363,7 +369,7 @@ def strings(code, **count):
         s[f"f_{i}_t"], s[f"f_{i}"] = (md(x) for x in by[code])
     for i, _, by in ft.DOWNLOADS:
         s["s_" + i.lower()] = md(by[code])
-    return s
+    return {k: whole(v) for k, v in s.items()}
 
 
 def words(code, base, fusions, bosses, beasts, cups):
@@ -377,7 +383,7 @@ def words(code, base, fusions, bosses, beasts, cups):
         Win="ui.unlock_win", Kills="ui.unlock_kills", Bosses="ui.unlock_bosses", Level="ui.unlock_level", Slain="ui.unlock_slain", Shop="ui.unlock_shop",
         Late="ui.unlock_shop_ending", AllOthers="ui.unlock_all_others", hp="ui.beast_hp", harm="ui.beast_damage", mini="ui.miniboss", last="ui.final_boss",
         lv="ui.level", relics="ui.tab.relics", given="ui.relic_hint_encounter", score_up="ui.score_bonus", rupee_up="ui.rupee_bonus", tier0="ui.tier.0", tier1="ui.tier.1",
-        tier2="ui.tier.2", reroll="stat.rerolls", pass_="stat.skips").items()}
+        tier2="ui.tier.2", music="ui.music", reroll="stat.rerolls", pass_="stat.skips").items()}
     b.update({k: own[k] for k in ("zones", "ends", "music_on", "music_off", "all", "gear", "none_yet", "moves", "gains", "seals_t", "shop_r", "stage_r", "champ_r")})
     # 1.5.0 : page d'archives : le nom que la fee lui donne (fairy.news.4)
     b["archive"] = re.search(r"\*([^*]*1\.5\.0[^*]*)\*", d["fairy.news.4"]).group(1)
@@ -631,7 +637,7 @@ def page(base, fusions, locks, order, total, icons, places, bosses, beasts, cups
                     f'<p data-i="s_{i.lower()}">{en["t"]["s_" + i.lower()]}</p><div class="row">{links}</div></article>\n')
     told = lambda what: re.search(rf"(\d+) {what}", " ".join(" ".join(by["en"]) for _, _, by in ft.FEATS)).group(1)  # noqa: E731
     values = dict(en["t"], site=rd.SITE, home="", discord=rd.DISCORD, repo=rd.REPO, trailer=TRAILER, trailer_t=en["t"]["trailer"],
-                  desc=html.escape(re.sub(r"<[^>]+>", "", en["t"]["tagline"])), lang_options="".join(f'<option value="{c}">{n}</option>' for c, n in rd.LANGS),
+                  desc=html.escape(re.sub(r"<[^>]+>", "", rd.T["en"]["tagline"])), lang_options="".join(f'<option value="{c}">{n}</option>' for c, n in rd.LANGS),
                   n_weapons=len(base), n_fusions=len(fusions), n_chars=total, n_stages=len(stage_ids()),
                   n_bosses=len(bosses), n_trophies=sum(g > 0 for _, goals in cups for g in goals), feats=feats, systems=systems,
                   boss_list="".join(f'<li><a href="#foes/{b[0]}" data-w="{b[0]}"><i class="face face-{b[0]}"></i><span>{html.escape(en["foes"][b[0]])}</span></a></li>' for b in bosses),
