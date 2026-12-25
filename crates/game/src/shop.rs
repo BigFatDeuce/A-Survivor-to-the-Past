@@ -4,7 +4,7 @@
 //! Preparatifs (0.8) : memes onglets, autre ecran. Contenu des onglets et achats.
 use crate::hub::{Row, DIMMED, GREEN, RED};
 use crate::lang::Lang;
-use crate::meta::{perk_text, relic_fx, stat_text, Meta};
+use crate::meta::{perk_text, relic_fx, stat_fx, BlessingEffect, Meta};
 use crate::profile::Profile;
 use engine::assets::Atlas;
 use engine::draw::{rgb, Color};
@@ -181,7 +181,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 });
                 let effect = match (it.stat, it.perk) {
                     (_, Some(pk)) => perk_text(lang, pk, it.per_level.round() as u32),
-                    (Some(s), None) => stat_text(lang, s, it.per_level),
+                    (Some(s), None) => stat_fx(lang, s, it.per_level),
                     (None, None) => format!("+{} % {}", (it.per_level * 100.0).round(), lang.get("stat.greed")),
                 };
                 let mut d = format!("{} {}", lang.get(&format!("shop.{}.desc", it.id)), lang.get("ui.per_level").replace("{v}", &effect));
@@ -196,7 +196,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 let owned = p.blessings.contains(&b.id);
                 let open = meta.blessing_open(b, p);
                 // la sorciere (en tete de la boutique) : son portrait et son nom en rose chatoyant
-                let witch = matches!(b.effect, crate::meta::BlessingEffect::Witch);
+                let witch = matches!(b.effect, BlessingEffect::Witch);
                 let name = lang.get(&format!("blessing.{}.name", b.id));
                 rows.push(Row {
                     tint: None,
@@ -217,6 +217,9 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     mark: owned,
                 });
                 let mut d = lang.get(&format!("blessing.{}.desc", b.id)).to_string();
+                if let BlessingEffect::Stat(s, v) = b.effect {
+                    d = crate::meta::stat_mark(s, v, &d);
+                }
                 if let (false, Some(r)) = (open, b.requires.as_ref()) {
                     d = format!("{d} {}", lang.get("ui.requires").replace("{s}", lang.get(&format!("blessing.{r}.name"))));
                 }
@@ -451,7 +454,7 @@ fn mult_text(m: f32) -> String {
 /// « Tentez votre chance » (panneau de detail des Preparatifs) : la regle, le tirage en cours, quand il change.
 pub fn luck_detail(meta: &Meta, p: &Profile, lang: &Lang) -> String {
     let Some([g, b]) = meta.luck.as_ref().and_then(|l| crate::meta::chance_draw(l, p.chance_seed)) else { return String::new() };
-    let draw = lang.get("ui.chance_draw").replace("{a}", &crate::menus::stat_text(lang, g.0, g.1)).replace("{b}", &crate::menus::stat_text(lang, b.0, b.1));
+    let draw = lang.get("ui.chance_draw").replace("{a}", &crate::menus::stat_fx(lang, g.0, g.1)).replace("{b}", &crate::menus::stat_fx(lang, b.0, b.1));
     let renew = lang.get("ui.chance_renew").replace("{n}", &crate::stages::fmt_time(crate::meta::CHANCE_RUN_TIME));
     format!("{}\n{draw}\n{renew}", lang.get("seal.luck.desc"))
 }

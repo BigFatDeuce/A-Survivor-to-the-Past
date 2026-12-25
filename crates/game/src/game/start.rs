@@ -325,6 +325,11 @@ impl Game {
                 g.run_relics = g.meta.relics.iter().take(4).map(|r| r.id.clone()).chain(["red_mail".into(), "golden_sword".into()]).collect();
                 State::Paused { sel: 1 }
             }
+            // les six aux plus longues listes de bonus : celles qu'on peut equiper ensemble, ou (_all) sans cette limite
+            Some(m @ ("pause_relics_max" | "pause_relics_all")) => {
+                g.run_relics = crate::meta::longest_relics(&g.meta.relics, 6, m == "pause_relics_max");
+                State::Paused { sel: 1 }
+            }
             Some("options") => State::Options { sel: 1, from_title: false },
             Some("title_options") => State::Options { sel: 1, from_title: true },
             Some("gameover") => State::Dead { t: 1.0, sel: 0 },

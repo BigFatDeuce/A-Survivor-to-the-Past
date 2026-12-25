@@ -370,12 +370,17 @@ fn mod_text(lang: &Lang, m: &Mod, kind: WeaponKind) -> String {
         Mod::Knockback(k) => ("stat.knockback", pct(k)),
         Mod::Crit(c) => ("stat.crit", pct(c)),
     };
-    format!("{} {v}", lang.get(k))
+    crate::hud::tag(crate::card::mod_code(m), &format!("{} {v}", lang.get(k)))
 }
 
 pub fn stat_text(lang: &Lang, s: Stat, v: f32) -> String {
     let (name, val) = stat_parts(lang, s, v);
     format!("{name} {val}")
+}
+
+/// Le meme texte dans la couleur de la caracteristique, en rouge si c'est un malus.
+pub fn stat_fx(lang: &Lang, s: Stat, v: f32) -> String {
+    crate::meta::stat_mark(s, v, &stat_text(lang, s, v))
 }
 
 /// Nom d'une statistique et sa valeur, a part.
@@ -477,7 +482,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             let is_new = cur.is_none();
             let mut desc = if is_new { lang.get(&format!("passive.{pid}.desc")).to_string() } else { String::new() };
             if let Some(stats) = def.levels.get(level as usize - 1) {
-                let s = stats.iter().map(|&(st, v)| stat_text(lang, st, v)).collect::<Vec<_>>().join(", ");
+                let s = stats.iter().map(|&(st, v)| stat_fx(lang, st, v)).collect::<Vec<_>>().join(", ");
                 if is_new {
                     desc = format!("{desc} ({s})");
                 } else {
@@ -1576,18 +1581,19 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
         let new = ws.stats;
         let fd = &c.weapons[from as usize];
         let old = sim::upgrades::resolve(fd, fd.max_level(), &world.player.stats, &ws.boost);
+        use crate::hud::{tag, C_AREA, C_COOLDOWN, C_COUNT, C_DAMAGE};
         let mut lines: Vec<(String, String, String)> = Vec::new();
         if (new.damage - old.damage).abs() >= 0.5 {
-            lines.push((lang.get("stat.damage").to_string(), format!("{:.0}", old.damage), format!("{:.0}", new.damage)));
+            lines.push((tag(C_DAMAGE, lang.get("stat.damage")), format!("{:.0}", old.damage), format!("{:.0}", new.damage)));
         }
         if new.amount != old.amount {
-            lines.push((lang.get("stat.amount").to_string(), old.amount.to_string(), new.amount.to_string()));
+            lines.push((tag(C_COUNT, lang.get("stat.amount")), old.amount.to_string(), new.amount.to_string()));
         }
         if (new.cooldown - old.cooldown).abs() >= 0.05 {
-            lines.push((lang.get("stat.cooldown").to_string(), format!("{:.1} s", old.cooldown), format!("{:.1} s", new.cooldown)));
+            lines.push((tag(C_COOLDOWN, lang.get("stat.cooldown")), format!("{:.1} s", old.cooldown), format!("{:.1} s", new.cooldown)));
         }
         if (new.area - old.area).abs() >= 1.0 {
-            lines.push((lang.get("stat.area").to_string(), format!("{:.0}", old.area), format!("{:.0}", new.area)));
+            lines.push((tag(C_AREA, lang.get("stat.area")), format!("{:.0}", old.area), format!("{:.0}", new.area)));
         }
         for (k, (l, o, n)) in lines.iter().take(4).enumerate() {
             let a = fade(0.4 + k as f32 * 0.12);
@@ -1898,8 +1904,9 @@ fn pause_two_lines(view: Vec2) -> bool {
     view.x < 600.0
 }
 
-/// 1.5.1 : bonus du joueur et leurs maximums a droite du menu, reliques a gauche, fusions dessous (en bas de l'ecran quand
-/// elles sont trop nombreuses pour tenir entre les deux). `top` : haut des deux panneaux, sous les armes et les objets du joueur.
+/// 1.5.1 : bonus du joueur et leurs maximums a droite du menu, reliques a gauche (1.5.2 : deux cadres de meme taille), fusions
+/// dessous (en bas de l'ecran quand elles sont trop nombreuses pour tenir entre les deux). `top` : haut des deux cadres, sous les
+/// armes et les objets du joueur.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: usize, world: &World, top: f32, known: &std::collections::BTreeSet<String>, fallback: Option<Offer>, relics: &[&crate::meta::Relic]) {
     let view = ctx.view;
@@ -1948,20 +1955,26 @@ pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: u
     let cards = fusion_cards(world);
     let under = pause_y(view, items.len()) + if below.is_some() { 31.0 } else { 16.0 };
     let free = 2.0 * (half - 4.0);
-    let per = ((free + FUSION_SMALL.2) / (FUSION_SMALL.0 + FUSION_SMALL.2)).floor() as usize;
+    let per = |c: (f32, f32, f32)| ((free + c.2) / (c.0 + c.2)).floor().max(1.0) as usize;
+    // petites cartes sur deux lignes au plus ; 1.5.2 : plus petites encore avant de prendre le bas de l'ecran aux deux cadres
+    let small = if cards.len().div_ceil(per(FUSION_SMALL)) > 2 { FUSION_TINY } else { FUSION_SMALL };
     let one_row = cards.len() as f32 * (FUSION_BIG.0 + FUSION_BIG.2) - FUSION_BIG.2 <= free;
-    let rows = cards.len().div_ceil(per.max(1));
-    let low = !one_row && (rows > 2 || under + 16.0 + rows as f32 * (FUSION_SMALL.1 + 3.0) > view.y);
+    let rows = cards.len().div_ceil(per(small));
+    let low = !one_row && (rows > 2 || under + 16.0 + rows as f32 * (small.1 + 3.0) > view.y);
     let band = view.y - 18.0 - FUSION_SMALL.1;
-    let (tp, ts) = v.table(list, ctx, (mid + half, view.x - edge), (top, if low { band + 14.0 } else { view.y - 4.0 }));
-    draw_relics(list, ctx, vis, lang, relics, Vec2::new(edge, top), mid - half, (tp.y + ts.y, if low { band - 2.0 } else { view.y - 8.0 }));
+    let bottom = if low { band + 14.0 } else { view.y - 4.0 };
+    let w = (mid - half - edge).min(232.0);
+    // trop de coeurs sur un petit ecran : le tableau des bonus, sans rien au-dessus de lui, remonte pour rester lisible
+    let up = top.min(bottom - v.least());
+    v.table(list, ctx, lang.get("ui.caps.title"), Vec2::new(view.x - edge - w, up), Vec2::new(w, bottom - up));
+    draw_relics(list, ctx, lang, relics, Vec2::new(edge, top), Vec2::new(w, bottom - top));
     if !cards.is_empty() {
         let y = if low { band } else { under };
         text(list, main, &crate::hud::hl_fusion(lang.get("ui.fusions_title")), Vec2::new(mid, y), 1.0, WHITE, Align::Center);
         let (line, size) = if one_row {
             (cards.len(), FUSION_BIG)
         } else {
-            (if low { cards.len() } else { cards.len().div_ceil(rows) }, FUSION_SMALL)
+            (if low { cards.len() } else { cards.len().div_ceil(rows) }, if low { FUSION_SMALL } else { small })
         };
         for (k, c) in cards.chunks(line).enumerate() {
             draw_fusions(list, ctx, vis, world, known, c, y + 16.0 + k as f32 * (size.1 + 3.0), size);
@@ -1969,7 +1982,7 @@ pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: u
         return;
     }
     // aide des commandes : en bas, entre les panneaux ; decalee ou sur plus de lignes si elle les toucherait
-    let (l, r) = (if relics.is_empty() { edge } else { mid - half + 4.0 }, tp.x - 4.0);
+    let (l, r) = (if relics.is_empty() { edge } else { edge + w + 4.0 }, view.x - edge - w - 4.0);
     let help = ["ui.help.move", "ui.help.attack", "ui.help.dash", "ui.help.auto", "ui.help.keys"];
     let mut lines: Vec<String> = help.iter().flat_map(|h| wrap(main, lang.get(h), r - l, 1.0)).collect();
     lines.truncate(((view.y - 5.0 - under) / 13.0) as usize);
@@ -1984,6 +1997,7 @@ pub fn draw_pause(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel: u
 /// Carte de fusion de la pause : largeur, hauteur, ecart ; la petite quand elles sont nombreuses.
 const FUSION_BIG: (f32, f32, f32) = (52.0, 48.0, 6.0);
 const FUSION_SMALL: (f32, f32, f32) = (44.0, 40.0, 4.0);
+const FUSION_TINY: (f32, f32, f32) = (38.0, 36.0, 3.0);
 
 /// Fusions possibles avec les armes en main : arme, objet partenaire, arme obtenue.
 fn fusion_cards(world: &World) -> Vec<(u16, u16, u16)> {
@@ -2010,7 +2024,8 @@ fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, world: &World, known:
     let n = cards.len() as f32;
     // icones : arme et objet en haut, arme obtenue en bas
     let small = ch < FUSION_BIG.1;
-    let (left, right, up, low) = if small { (11.0, cw - 11.0, 10.0, 30.0) } else { (14.0, 38.0, 12.0, 36.0) };
+    let tiny = ch < FUSION_SMALL.1;
+    let (left, right, up, low) = if tiny { (10.0, cw - 10.0, 9.0, 27.0) } else if small { (11.0, cw - 11.0, 10.0, 30.0) } else { (14.0, 38.0, 12.0, 36.0) };
     let x0 = (cx - (n * cw + (n - 1.0) * gap) * 0.5).round();
     for (k, &(id, pid, into)) in cards.iter().enumerate() {
         let p = Vec2::new(x0 + k as f32 * (cw + gap), y);
@@ -2036,8 +2051,10 @@ fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, world: &World, known:
         // signe plus dessine (pas du texte : il est dans la carte)
         let pc2 = if ready { FUSION_PINK } else { SOFT };
         let c0 = p + Vec2::new(cw * 0.5, up - 1.0);
-        list.rect(white, c0 + Vec2::new(-2.0, 0.0), Vec2::new(5.0, 1.0), pc2);
-        list.rect(white, c0 + Vec2::new(0.0, -2.0), Vec2::new(1.0, 5.0), pc2);
+        if !tiny {
+            list.rect(white, c0 + Vec2::new(-2.0, 0.0), Vec2::new(5.0, 1.0), pc2);
+            list.rect(white, c0 + Vec2::new(0.0, -2.0), Vec2::new(1.0, 5.0), pc2);
+        }
         if used {
             // partenaire deja pris par une autre fusion : barre en travers
             list.rect(white, p + Vec2::new(right - 9.0, up - 1.0), Vec2::new(18.0, 2.0), [1.0, 0.4, 0.4, 0.9]);
@@ -2057,39 +2074,122 @@ fn draw_fusions(list: &mut DrawList, ctx: &Ctx, vis: &Vis, world: &World, known:
     }
 }
 
-/// Reliques actives de la partie (1.1.1), dans un cadre entre `at` et `x1` : icone, nom et bonus de chacune ; pas la place
-/// pour tout au-dessus de `bottom` : les bonus seuls. Le cadre descend au moins a `least` (bas du tableau des bonus en face).
-#[allow(clippy::too_many_arguments)]
-fn draw_relics(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, relics: &[&crate::meta::Relic], at: Vec2, x1: f32, (least, bottom): (f32, f32)) {
+/// Bonus les uns a la suite des autres, chacun entier sur sa ligne (coupe seulement s'il est plus large que la place).
+fn pack(font: &Font, parts: &[String], width: f32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for part in parts {
+        match lines.last_mut() {
+            Some(l) if font.measure(&format!("{l}, {part}")) as f32 <= width => *l = format!("{l}, {part}"),
+            _ => lines.extend(wrap(font, part, width, 1.0)),
+        }
+    }
+    lines
+}
+
+/// Reliques actives de la partie (1.1.1), dans le cadre `p`, `s` (1.5.2) : l'icone, ses bonus dessous, un trait fin entre deux
+/// reliques. Trop de bonus pour la hauteur : deux colonnes, un bonus par ligne, puis des noms plus courts (le tableau d'en
+/// face a les noms entiers, dans les memes couleurs). Trop encore (beaucoup de reliques gagnees dans la partie) : toutes les icones,
+/// puis le total de leurs bonus.
+fn draw_relics(list: &mut DrawList, ctx: &Ctx, lang: &Lang, relics: &[&crate::meta::Relic], p: Vec2, s: Vec2) {
     if relics.is_empty() {
         return;
     }
+    // icone et premiere ligne ; ecart minimal entre deux reliques, le trait au milieu
+    const ONE: f32 = 31.0;
+    const GAP: f32 = 4.0;
+    const TIGHT: f32 = 15.0;
     let atlas = &ctx.atlas;
     let main = atlas.font("main");
-    let (x0, top, lh) = (at.x, at.y, crate::hud::LINE);
-    let fx: Vec<Vec<String>> = relics.iter().map(|r| wrap(main, &crate::meta::relic_fx(lang, r).join(", "), x1 - x0 - 30.0, 1.0)).collect();
-    let height = |names: bool| 24.0 + fx.iter().map(|l| (l.len() + names as usize) as f32 * lh + 4.0).sum::<f32>();
-    let names = top + height(true) <= bottom;
-    let (p, s) = (Vec2::new(x0, top), Vec2::new(x1 - x0, height(names).max(least - top).min(bottom - top)));
-    list.rect(&vis.white, p, s, with_alpha(BACK, 0.85));
-    frame_rect(list, &vis.white, p, s, with_alpha(GOLD, 0.6));
+    crate::statview::panel(list, ctx, lang.get("ui.tab.relics"), "", p, s);
     list.probe_panel(p, s, "reliques");
-    text(list, main, lang.get("ui.tab.relics"), Vec2::new((x0 + s.x * 0.5).round(), top + 5.0), 1.0, WHITE, Align::Center);
-    let mut y = top + 22.0;
-    for (r, lines) in relics.iter().zip(&fx) {
-        let name = names.then(|| (lang.get(&format!("relic.{}.name", r.id)).to_string(), GOLD));
-        let rows: Vec<(String, Color)> = name.into_iter().chain(lines.iter().map(|l| (l.clone(), SOFT))).collect();
-        if y + rows.len() as f32 * lh > p.y + s.y {
-            break;
-        }
+    let (y0, room) = (p.y + crate::statview::HEAD, s.y - crate::statview::HEAD - 4.0);
+    let mid = p.x + s.x * 0.5;
+    let half = ((s.x - 10.0) * 0.5).floor();
+    let icon = |list: &mut DrawList, r: &crate::meta::Relic, c: Vec2| {
         if let Some(a) = atlas.find(&r.icon, "0") {
-            crate::daily_intro::icon_at(list, atlas, a, Vec2::new(x0 + 13.0, (y + main.line_height as f32 * 0.5).round()), 1.0, 1.0);
+            crate::daily_intro::icon_at(list, atlas, a, c.round(), 1.0, 1.0);
         }
-        for (line, c) in rows {
-            text(list, main, &line, Vec2::new(x0 + 24.0, y), 1.0, c, Align::Left);
-            y += lh;
+    };
+    let rule = |list: &mut DrawList, c: Vec2, w: f32| list.rect(&atlas.white, (c - Vec2::new(w * 0.5, 0.0)).floor(), Vec2::new(w.round(), 1.0), with_alpha(GOLD, 0.3));
+    let named = |r: &crate::meta::Relic, short: bool| -> Vec<String> {
+        let mut fx = crate::meta::relic_fx(lang, r);
+        for (long, brief) in [("stat.move_speed", "stat.short.move_speed"), ("stat.dash_cd", "stat.short.dash_cd"), ("stat.speed", "stat.short.speed")] {
+            fx.iter_mut().filter(|_| short).for_each(|f| *f = f.replace(lang.get(long), lang.get(brief)));
         }
-        y += 4.0;
+        fx
+    };
+    let split = |parts: &[String]| parts.iter().flat_map(|b| wrap(main, b, half, 1.0)).collect::<Vec<String>>();
+    const LH: f32 = crate::hud::LINE;
+    for (cols, lh, short) in [(1, LH, false), (1, TIGHT, false), (2, LH, false), (2, 16.0, false), (2, LH, true), (2, 16.0, true), (2, TIGHT, true)] {
+        let mut all: Vec<(&crate::meta::Relic, Vec<String>)> = relics
+            .iter()
+            .map(|&r| {
+                let fx = named(r, short);
+                (r, if cols == 1 { pack(main, &fx, s.x - 12.0) } else { split(&fx) })
+            })
+            .collect();
+        let high = |lines: &[String]| ONE + (lines.len().max(1) - 1) as f32 * lh;
+        // deux colonnes : les plus longues d'abord, chacune dans la colonne la moins haute
+        let mut columns: Vec<(f32, Vec<(&crate::meta::Relic, Vec<String>)>)> = vec![(0.0, Vec::new()); cols];
+        if cols > 1 {
+            all.sort_by_key(|(_, l)| std::cmp::Reverse(l.len()));
+        }
+        for (r, lines) in all {
+            let k = if cols > 1 && columns[1].0 < columns[0].0 { 1 } else { 0 };
+            columns[k].0 += high(&lines) + GAP;
+            columns[k].1.push((r, lines));
+        }
+        // un mot plus large que sa colonne : noms courts
+        let wide = |l: &String| cols > 1 && !short && main.measure(l) as f32 > half;
+        if columns.iter().any(|c| c.0 - GAP > room || c.1.iter().any(|r| r.1.iter().any(wide))) {
+            continue;
+        }
+        for (k, (used, col)) in columns.iter().enumerate() {
+            let n = col.len() as f32;
+            let free = room - (used - GAP * n);
+            let gap = (free / n).floor().clamp(GAP, 16.0);
+            let x = if cols == 1 { mid } else { mid + (half + 2.0) * (k as f32 - 0.5) }.round();
+            let mut y = y0 + ((free - gap * (n - 1.0)) * 0.5).floor();
+            for (i, (r, lines)) in col.iter().enumerate() {
+                if i > 0 {
+                    rule(list, Vec2::new(x, y - gap * 0.5), if cols == 1 { s.x } else { half } * 0.4);
+                }
+                icon(list, r, Vec2::new(x, y + 7.0));
+                for (l, line) in lines.iter().enumerate() {
+                    text(list, main, line, Vec2::new(x, y + 16.0 + l as f32 * lh), 1.0, SOFT, Align::Center);
+                }
+                y += high(lines) + gap;
+            }
+        }
+        return;
+    }
+    // toutes les icones, puis le total
+    let per = ((s.x - 12.0) / 18.0).floor() as usize;
+    let mut y = y0;
+    for row in relics.chunks(per) {
+        for (k, r) in row.iter().enumerate() {
+            icon(list, r, Vec2::new(mid + (k as f32 - (row.len() - 1) as f32 * 0.5) * 18.0, y + 8.0));
+        }
+        y += 18.0;
+    }
+    rule(list, Vec2::new(mid, y + 1.0), s.x * 0.4);
+    y += 4.0;
+    let mut sum = crate::meta::Relic { stats: Vec::new(), rerolls: 0, skips: 0, ..relics[0].clone() };
+    for r in relics {
+        for &(stat, v) in &r.stats {
+            match sum.stats.iter_mut().find(|x| x.0 == stat) {
+                Some(x) => x.1 += v,
+                None => sum.stats.push((stat, v)),
+            }
+        }
+        sum.rerolls += r.rerolls;
+        sum.skips += r.skips;
+    }
+    sum.stats.retain(|x| x.1.abs() > 0.001);
+    let lines = pack(main, &named(&sum, true), s.x - 12.0);
+    let lh = ((p.y + s.y - 4.0 - y) / lines.len() as f32).floor().clamp(TIGHT, 20.0);
+    for (l, line) in lines.iter().enumerate() {
+        text(list, main, line, Vec2::new(mid.round(), y + l as f32 * lh), 1.0, SOFT, Align::Center);
     }
 }
 
@@ -2168,7 +2268,7 @@ pub fn input_rects(nav: &NavIn, rects: &[(Vec2, Vec2)], sel: &mut usize) -> (Opt
 
 pub fn input_pause(nav: &NavIn, view: Vec2, sel: &mut usize, fallback: bool) -> (Option<usize>, bool) {
     // pas plus large que la place entre les panneaux ; la ligne du bonus de niveau est parfois double
-    let width = (view.x - 400.0).clamp(140.0, 240.0);
+    let width = (view.x - 444.0).clamp(140.0, 240.0);
     let mut rects: Vec<(Vec2, Vec2)> = (0..PAUSE_ITEMS.len() + fallback as usize).map(|k| item_rect(view, pause_y(view, k), width)).collect();
     if let (true, Some(r)) = (pause_two_lines(view), rects.get_mut(PAUSE_ITEMS.len())) {
         r.1.y += 14.0;

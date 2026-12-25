@@ -411,27 +411,15 @@ fn auto_desc_with(lang: &Lang, def: &CharacterDef, goods: usize, keep_bad: bool)
         .replace("{b}", bad.as_deref().unwrap_or(""))
 }
 
-/// Fiche courte (boutique) : coeurs, vitesse, puis avantages en vert et defauts en rouge.
+/// Fiche courte (boutique) : coeurs, vitesse, puis avantages dans leur couleur et defauts en rouge.
 pub fn stats_line(lang: &Lang, def: &CharacterDef) -> String {
     let (hp, speed, _) = effective(def);
     let mut parts = vec![
-        format!("{} {}", lang.get("ui.char_health"), hp / 10.0),
-        format!("{} {}", lang.get("ui.char_speed"), speed.round() as u32),
+        crate::hud::tag(crate::hud::C_HP, &format!("{} {}", lang.get("ui.char_health"), hp / 10.0)),
+        crate::hud::tag(crate::hud::C_MOVE, &format!("{} {}", lang.get("ui.char_speed"), speed.round() as u32)),
     ];
-    parts.extend(def.stats.iter().map(|&(s, v)| stat_colored(lang, s, v)));
+    parts.extend(def.stats.iter().map(|&(s, v)| menus::stat_fx(lang, s, v)));
     parts.join(", ")
-}
-
-/// Bonus de depart en vert (avantage) ou en rouge (defaut) ; une recharge plus courte est un avantage
-/// (meme regle que la fiche du choix du personnage).
-pub fn stat_colored(lang: &Lang, s: Stat, v: f32) -> String {
-    good_or_bad(s, v, &menus::stat_text(lang, s, v))
-}
-
-/// En vert un avantage, en rouge un defaut.
-pub fn good_or_bad(s: Stat, v: f32, line: &str) -> String {
-    let good = if matches!(s, Stat::Cooldown | Stat::DashCooldown) { v < 0.0 } else { v > 0.0 };
-    if good { crate::hud::hl_good(line) } else { crate::hud::hl_bad(line) }
 }
 
 /// Personnages qui viennent d'etre debloques (entre deux etats du profil).
@@ -1153,7 +1141,7 @@ pub fn draw_select(
     let mut rows: Vec<(String, String)> = vec![
         // memes couleurs que les fiches de la Collection (coeurs, vitesse)
         (crate::hud::tag(crate::hud::C_HP, lang.get("ui.char_health")), crate::hud::tag(crate::hud::C_HP, &format!("{}", hp / 10.0))),
-        (crate::hud::tag(crate::hud::C_SPEED, lang.get("ui.char_speed")), crate::hud::tag(crate::hud::C_SPEED, &format!("{}", speed.round() as u32))),
+        (crate::hud::tag(crate::hud::C_MOVE, lang.get("ui.char_speed")), crate::hud::tag(crate::hud::C_MOVE, &format!("{}", speed.round() as u32))),
     ];
     let weapon = lang.get(&format!("weapon.{}.name", def.weapon)).to_string();
     rows.push((lang.get("ui.char_weapon").to_string(), weapon));
@@ -1178,15 +1166,7 @@ pub fn draw_select(
         y += crate::hud::LINE;
     }
     // bonus sur deux colonnes quand ils y tiennent (la description garde sa place, 1.3.0)
-    let stats: Vec<(String, Color)> = def
-        .stats
-        .iter()
-        .map(|&(s, v)| {
-            // vert pour les avantages, rouge des malus (le meme partout, 1.4.1) pour les defauts
-            let good = crate::meta::stat_good(s, v);
-            (menus::stat_text(lang, s, v), if good { rgb(150, 230, 150) } else { crate::hud::MALUS })
-        })
-        .collect();
+    let stats: Vec<String> = def.stats.iter().map(|&(s, v)| menus::stat_fx(lang, s, v)).collect();
     // le lot que le joueur lui a donne (ou lui essaie)
     let set = match fit.filter(|f| f.tab == custom::STATS) {
         Some(f) => Some(custom::fit_name(lang, f)),
@@ -1197,13 +1177,13 @@ pub fn draw_select(
         y += crate::hud::LINE;
     }
     let half = ((w - 8.0) * 0.5).floor();
-    let cols = if stats.len() > 1 && stats.iter().all(|(s, _)| main.measure(s) as f32 <= half) { 2 } else { 1 };
+    let cols = if stats.len() > 1 && stats.iter().all(|s| main.measure(s) as f32 <= half) { 2 } else { 1 };
     for row in stats.chunks(cols) {
         if y + 12.0 > bottom {
             return;
         }
-        for (k, (line, c)) in row.iter().enumerate() {
-            text(list, main, line, Vec2::new(x + k as f32 * (half + 8.0), y), 1.0, *c, Align::Left);
+        for (k, line) in row.iter().enumerate() {
+            text(list, main, line, Vec2::new(x + k as f32 * (half + 8.0), y), 1.0, WHITE, Align::Left);
         }
         y += crate::hud::LINE;
     }

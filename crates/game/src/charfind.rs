@@ -389,6 +389,8 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
                 text(list, main, lang.get("ui.find.open"), Vec2::new(p.x + 22.0, ty), 1.0, c, Align::Left);
             }
             Item::Stat(k) => {
+                // 1.5.2 : dans sa couleur (choisie : le cadre et le fond verts suffisent)
+                let c = crate::hud::stat_col(crate::card::stat_code(STATS[k].0)).unwrap_or(c);
                 text(list, main, &clip(lang.get(STATS[k].1), s.x - 6.0), center, 1.0, c, Align::Center);
             }
             Item::Weapon(k) => {

@@ -240,7 +240,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, c: &Cave, al
             text(list, font, l, Vec2::new(view.x * 0.5, y0 + j as f32 * (lh + 3.0)), 1.0, with_alpha(WHITE, a), Align::Center);
         }
         let y = y0 + lines.len() as f32 * (lh + 3.0) + 4.0;
-        text(list, font, &crate::meta::stat_text(lang, s, v), Vec2::new(view.x * 0.5, y), 2.0, with_alpha(GOLD, a), Align::Center);
+        text(list, font, &crate::meta::stat_fx(lang, s, v), Vec2::new(view.x * 0.5, y), 2.0, with_alpha(WHITE, a), Align::Center);
     }
 
     // la salle sort du noir, puis s'y referme

@@ -538,6 +538,19 @@ pub fn relic_power(r: &Relic) -> f32 {
     stats + 5.0 * (r.rerolls + r.skips) as f32
 }
 
+/// Essais d'affichage : les `n` reliques qui ont le plus de bonus ; `worn` : seulement ce qu'on peut equiper ensemble.
+pub fn longest_relics(all: &[Relic], n: usize, worn: bool) -> Vec<String> {
+    let mut v: Vec<&Relic> = all.iter().collect();
+    v.sort_by_key(|r| std::cmp::Reverse(r.stats.len()));
+    let mut used = [0; 3];
+    v.retain(|r| {
+        let t = relic_tier(r);
+        used[t] += 1;
+        !worn || TIER_MAX.get(t).is_none_or(|&m| used[t] <= m)
+    });
+    v.into_iter().take(n).map(|r| r.id.clone()).collect()
+}
+
 /// Reliques equipees a la fois, au plus, par rang : une legendaire, deux rares (communes : sans limite).
 pub const TIER_MAX: [usize; 2] = [1, 2];
 
@@ -557,17 +570,17 @@ pub fn stat_good(s: Stat, v: f32) -> bool {
 
 /// 1.4.1 : un bonus dans la couleur de sa caracteristique, un malus en rouge (Sorciere, Sceau du hasard).
 pub fn stat_fx(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
-    let t = stat_text(lang, s, v);
-    if stat_good(s, v) { crate::hud::tag(crate::card::stat_code(s), &t) } else { crate::hud::hl_bad(&t) }
+    stat_mark(s, v, &stat_text(lang, s, v))
 }
 
-/// Effets d'une relique ; 1.3.1 : les malus en rouge (en jeu et dans les menus).
+/// `t` dans la couleur de la caracteristique, en rouge si `v` est un malus.
+pub fn stat_mark(s: Stat, v: f32, t: &str) -> String {
+    if stat_good(s, v) { crate::hud::tag(crate::card::stat_code(s), t) } else { crate::hud::hl_bad(t) }
+}
+
+/// Effets d'une relique, chacun dans sa couleur ; 1.3.1 : les malus en rouge (en jeu et dans les menus).
 pub fn relic_fx(lang: &crate::lang::Lang, r: &Relic) -> Vec<String> {
-    let mut fx: Vec<String> = r
-        .stats
-        .iter()
-        .map(|&(s, v)| if stat_good(s, v) { stat_text(lang, s, v) } else { crate::hud::hl_bad(&stat_text(lang, s, v)) })
-        .collect();
+    let mut fx: Vec<String> = r.stats.iter().map(|&(s, v)| stat_fx(lang, s, v)).collect();
     if r.rerolls > 0 {
         fx.push(perk_text(lang, Perk::Reroll, r.rerolls));
     }
@@ -600,10 +613,10 @@ fn percent(v: f32) -> String {
 /// Texte court d'un bonus de statistique (« +10 % Puissance »), noms `stat.<nom>`.
 pub fn stat_text(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
     let (key, val) = match s {
-        Stat::MaxHp => ("stat.max_hp", format!("+{}", v / 10.0)),
-        Stat::Armor => ("stat.armor", format!("+{v}")),
-        Stat::Amount => ("stat.amount", format!("+{v}")),
-        Stat::Regen => ("stat.regen", format!("+{v:.1}")),
+        Stat::MaxHp => ("stat.max_hp", format!("{:+}", v / 10.0)),
+        Stat::Armor => ("stat.armor", format!("{v:+}")),
+        Stat::Amount => ("stat.amount", format!("{v:+}")),
+        Stat::Regen => ("stat.regen", format!("{v:+.1}")),
         Stat::Luck | Stat::Growth => (if s == Stat::Luck { "stat.luck" } else { "stat.growth" }, percent(v)),
         _ => {
             let k = match s {

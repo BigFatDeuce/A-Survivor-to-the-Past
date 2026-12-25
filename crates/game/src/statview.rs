@@ -2,7 +2,7 @@
 //! zero, verte au-dessus, bleue au maximum), le nom dans la couleur de la caracteristique. En tableau dans la pause et a la
 //! page Stats des Preparatifs ; en colonnes autour des cartes a choisir, ou la carte visee montre ce qu'elle changerait. Sans
 //! maximum (coeurs, armure, regeneration) : leur montant seul, sans jauge.
-use crate::hud::{frame_rect, mid_y, one_line, stat_col, tag, text, BACK, C_DAMAGE, C_HP, C_LUCK, GOLD};
+use crate::hud::{frame_rect, mid_y, one_line, stat_col, tag, text, BACK, C_GAIN, C_LESS, C_OVER, GOLD};
 use crate::lang::Lang;
 use crate::meta::stat_good;
 use engine::app::Ctx;
@@ -13,7 +13,7 @@ use sim::defs::{RulesDef, Stat};
 use sim::upgrades::Bonus;
 
 /// Ordre d'affichage : ce qui sert aux armes, puis au heros.
-pub const WEAPON: [Stat; 6] = [Stat::Might, Stat::Cooldown, Stat::Area, Stat::Amount, Stat::Speed, Stat::Duration];
+pub const WEAPON: [Stat; 6] = [Stat::Might, Stat::Area, Stat::Cooldown, Stat::Amount, Stat::Speed, Stat::Duration];
 pub const HERO: [Stat; 5] = [Stat::Luck, Stat::Magnet, Stat::Growth, Stat::MoveSpeed, Stat::DashCooldown];
 /// Sans maximum : un petit dessin et le montant.
 const PLAIN: [Stat; 3] = [Stat::MaxHp, Stat::Armor, Stat::Regen];
@@ -21,6 +21,11 @@ const PLAIN: [Stat; 3] = [Stat::MaxHp, Stat::Armor, Stat::Regen];
 /// Case d'une colonne : le nom, et la jauge dessous (moins haute, un jambage ou un accent toucherait la ligne voisine).
 pub const CELL: Vec2 = Vec2::new(102.0, 31.0);
 const GAUGE_H: f32 = 13.0;
+/// Tableau : marge de chaque cote, et hauteur des bonus sans maximum quand le nom est au-dessus du montant.
+const PAD: f32 = 8.0;
+const STACK: f32 = 30.0;
+/// Ecart de deux lignes au plus serre : rien ne se touche.
+const PITCH: f32 = 15.0;
 
 const SOFT: Color = rgb(200, 200, 230);
 /// Les trois couleurs d'une jauge : sous zero, au-dessus, au maximum (l'ecran les eclaircit) ; cadre et « MAX » de la pleine.
@@ -30,6 +35,25 @@ const FULL: Color = rgb(9, 44, 213);
 const FULL_LIGHT: Color = rgb(150, 200, 255);
 /// Ce que la carte visee ajouterait (clignote) ; ce qu'elle retirerait est en rouge.
 const GAIN: Color = rgb(175, 255, 160);
+
+/// 1.5.2 : hauteur du titre d'un cadre et de son trait, jusqu'a la premiere ligne.
+pub const HEAD: f32 = 24.0;
+
+/// Cadre de la pause (bonus, reliques) : son titre au milieu, `more` en plus pale a sa suite, puis un trait.
+pub fn panel(list: &mut DrawList, ctx: &Ctx, title: &str, more: &str, p: Vec2, s: Vec2) {
+    let white = &ctx.atlas.white;
+    let main = ctx.atlas.font("main");
+    list.rect(white, p, s, BACK);
+    frame_rect(list, white, p, s, with_alpha(GOLD, 0.6));
+    let gap = if more.is_empty() { 0.0 } else { 8.0 };
+    let w = main.measure(title) as f32 + gap + main.measure(more) as f32;
+    let at = Vec2::new((p.x + (s.x - w) * 0.5).round(), p.y + 3.0);
+    let tw = text(list, main, title, at, 1.0, GOLD, Align::Left);
+    if !more.is_empty() {
+        text(list, main, more, at + Vec2::new(tw + gap, 0.0), 1.0, with_alpha(SOFT, 0.75), Align::Left);
+    }
+    list.rect(white, p + Vec2::new(8.0, 19.0), Vec2::new(s.x - 16.0, 1.0), with_alpha(GOLD, 0.45));
+}
 
 /// Nom d'une caracteristique (cle de langue).
 fn stat_key(s: Stat) -> &'static str {
@@ -148,7 +172,7 @@ impl View<'_> {
         let (now, to) = self.change(s);
         let mut t = signed(shown(s, now).0);
         if to != now {
-            let code = if !stat_good(s, to - now) { C_HP } else if self.rules.maxed(s, now) { C_DAMAGE } else { C_LUCK };
+            let code = if !stat_good(s, to - now) { C_LESS } else if self.rules.maxed(s, now) { C_OVER } else { C_GAIN };
             t = format!("{t} ▶ {}", tag(code, &signed(shown(s, to).0)));
         }
         if let Some(c) = self.rules.cap(s) {
@@ -163,8 +187,9 @@ impl View<'_> {
     }
 
     /// Jauge remplie vers le maximum, « total / maximum » par-dessus ; pleine : bleue, un reflet y passe de temps en temps, avec
-    /// « MAX » s'il y a la place.
-    fn gauge(&self, list: &mut DrawList, ctx: &Ctx, s: Stat, p: Vec2, w: f32, a: f32) {
+    /// « MAX » s'il y a la place. `mid` : « total / maximum » au milieu, sinon contre la droite.
+    #[allow(clippy::too_many_arguments)]
+    fn gauge(&self, list: &mut DrawList, ctx: &Ctx, s: Stat, p: Vec2, w: f32, a: f32, mid: bool) {
         let white = &ctx.atlas.white;
         let main = ctx.atlas.font("main");
         let (now, to) = self.change(s);
@@ -196,21 +221,21 @@ impl View<'_> {
         }
         let color = if f1 < 0.0 { crate::hub::RED } else if to == 0.0 && to == now { SOFT } else { WHITE };
         let y = mid_y(main, p.y, GAUGE_H, 1.0);
-        let tw = text(list, main, &self.value(s), Vec2::new(p.x + w - 4.0, y), 1.0, with_alpha(color, a), Align::Right);
-        let word = self.lang.get("ui.max");
-        if max && p.x + 4.0 + main.measure(word) as f32 + 6.0 <= p.x + w - 4.0 - tw {
-            text(list, main, word, Vec2::new(p.x + 4.0, y), 1.0, with_alpha(FULL_LIGHT, a), Align::Left);
+        let (value, word) = (self.value(s), self.lang.get("ui.max"));
+        let (tw, ww) = (main.measure(&value) as f32, main.measure(word) as f32);
+        let word = Some(word).filter(|_| max && 4.0 + ww + 6.0 + tw + 4.0 <= w);
+        // au milieu : « MAX » et la valeur ensemble
+        let right = if mid { ((w + tw + word.map_or(0.0, |_| ww + 6.0)) * 0.5).round() } else { w - 4.0 };
+        text(list, main, &value, Vec2::new(p.x + right, y), 1.0, with_alpha(color, a), Align::Right);
+        if let Some(word) = word {
+            let x = if mid { right - tw - 6.0 - ww } else { 4.0 };
+            text(list, main, word, Vec2::new(p.x + x, y), 1.0, with_alpha(FULL_LIGHT, a), Align::Left);
         }
     }
 
     fn names_w(&self, ctx: &Ctx) -> f32 {
         let main = ctx.atlas.font("main");
-        self.all().iter().chain(&PLAIN).map(|&s| main.measure(self.name(s))).max().unwrap_or(0) as f32
-    }
-
-    /// Lignes du tableau, son titre compris ; `flat` : celles sans maximum sur une seule ligne.
-    fn lines(&self, flat: bool) -> f32 {
-        (self.all().len() + if flat { 1 } else { PLAIN.len() } + 1) as f32
+        self.all().iter().map(|&s| main.measure(self.name(s))).max().unwrap_or(0) as f32
     }
 
     /// Montant d'une caracteristique sans maximum, avec ce qui est vise : or s'il monte, rouge s'il baisse ou reste sous zero.
@@ -251,67 +276,63 @@ impl View<'_> {
         }
     }
 
-    /// Lignes « nom, jauge » sous un titre (`head` a gauche, « actuel / max » a droite), dans un cadre ; `flat` : voir `lines`.
-    #[allow(clippy::too_many_arguments)]
-    fn rows(&self, list: &mut DrawList, ctx: &Ctx, head: &str, p: Vec2, w: f32, gauge: f32, pitch: f32, flat: bool) -> Vec2 {
-        let white = &ctx.atlas.white;
+    /// Tableau dans le cadre `p`, `s` : titre (`head`, « actuel / max »), une ligne « nom, jauge » par bonus, aussi espacees que la
+    /// hauteur le permet, et les bonus sans maximum cote a cote dessous.
+    pub fn table(&self, list: &mut DrawList, ctx: &Ctx, head: &str, p: Vec2, s: Vec2) {
         let main = ctx.atlas.font("main");
+        panel(list, ctx, head, self.lang.get("ui.caps.head"), p, s);
         let stats = self.all();
-        let s = Vec2::new(w, pitch * self.lines(flat) + 6.0);
-        list.rect(white, p, s, BACK);
-        frame_rect(list, white, p, s, with_alpha(GOLD, 0.6));
-        let gx = p.x + w - 4.0 - gauge;
-        text(list, main, head, Vec2::new(p.x + 5.0, p.y + 3.0), 1.0, GOLD, Align::Left);
-        text(list, main, self.lang.get("ui.caps.head"), Vec2::new(p.x + w - 8.0, p.y + 3.0), 1.0, GOLD, Align::Right);
+        let n = stats.len() as f32;
+        let inner = s.x - 2.0 * PAD;
+        // bonus sans maximum : le nom, le montant dessous ; les montants seuls si les noms ne tiennent pas cote a cote
+        let tail: Vec<(Stat, String, Color)> = PLAIN.iter().map(|&k| (k, self.amount(k))).map(|(k, (l, c, _))| (k, l, c)).collect();
+        let vw = |l: &str| MARK.x + 4.0 + main.measure(l) as f32;
+        let stack: Vec<f32> = tail.iter().map(|(k, l, _)| vw(l).max(main.measure(self.name(*k)) as f32)).collect();
+        let names = stack.iter().sum::<f32>() + 6.0 * (stack.len() - 1) as f32 <= s.x - 8.0;
+        let cells = if names { stack } else { tail.iter().map(|(_, l, _)| vw(l)).collect() };
+        let room = s.y - HEAD - 1.0;
+        let pitch = ((room - STACK) / n).floor().clamp(PITCH, 20.0);
+        let top = p.y + HEAD + ((room - pitch * n - STACK) * 0.5).floor().max(0.0);
+        let gauge = (inner - self.names_w(ctx) - 8.0).clamp(63.0, 200.0);
+        let gx = (p.x + s.x - PAD - gauge).round();
         for (k, &stat) in stats.iter().enumerate() {
-            let y = p.y + 4.0 + (k + 1) as f32 * pitch;
-            let name = one_line(main, self.name(stat), gx - p.x - 7.0);
-            text(list, main, &name, Vec2::new(p.x + 5.0, mid_y(main, y, GAUGE_H, 1.0)), 1.0, Self::ink(stat), Align::Left);
-            self.gauge(list, ctx, stat, Vec2::new(gx, y), gauge, 1.0);
+            let y = top + k as f32 * pitch;
+            let name = one_line(main, self.name(stat), gx - p.x - PAD - 2.0);
+            // lignes serrees : une capitale accentuee (« Área ») toucherait le nom du dessus
+            let dy = if pitch < 16.0 && name.starts_with(['Á', 'À', 'É', 'È', 'Ü', 'Ä', 'Ö']) { 1.0 } else { 0.0 };
+            text(list, main, &name, Vec2::new(p.x + PAD, mid_y(main, y, GAUGE_H, 1.0) + dy), 1.0, Self::ink(stat), Align::Left);
+            self.gauge(list, ctx, stat, Vec2::new(gx, y), gauge, 1.0, true);
         }
-        for (k, stat) in PLAIN.into_iter().enumerate() {
-            let y = mid_y(main, p.y + 4.0 + (stats.len() + if flat { 0 } else { k } + 1) as f32 * pitch, GAUGE_H, 1.0);
-            let (label, c, _) = self.amount(stat);
-            if flat {
-                // dessin, nom et montant, a gauche, au milieu et a droite
-                let gap = 5.0;
-                let nw = main.measure(self.name(stat)) as f32;
-                let full = MARK.x + gap + nw + gap + main.measure(&label) as f32;
-                let x = p.x + 5.0 + ((w - 10.0 - full) * 0.5 * k as f32).round();
-                mark(list, ctx, stat, Vec2::new(x, y + 4.0), 1.0);
-                text(list, main, self.name(stat), Vec2::new(x + MARK.x + gap, y), 1.0, Self::ink(stat), Align::Left);
-                text(list, main, &label, Vec2::new(x + MARK.x + gap + nw + gap, y), 1.0, c, Align::Left);
-                continue;
+        // la place qui reste, partagee entre les cases
+        let side = if names { 4.0 } else { PAD };
+        let gap = (s.x - 2.0 * side - cells.iter().sum::<f32>()) / cells.len() as f32;
+        let y = mid_y(main, top + n * pitch, GAUGE_H, 1.0) + 1.0;
+        let mut x = p.x + side + gap * 0.5;
+        for ((stat, label, c), w) in tail.iter().zip(&cells) {
+            let vy = y + if names { STACK - GAUGE_H - 1.0 } else { 6.0 };
+            if names {
+                text(list, main, self.name(*stat), Vec2::new((x + w * 0.5).round(), y), 1.0, Self::ink(*stat), Align::Center);
             }
-            text(list, main, self.name(stat), Vec2::new(p.x + 5.0, y), 1.0, Self::ink(stat), Align::Left);
-            let tw = text(list, main, &label, Vec2::new(gx + gauge - 4.0, y), 1.0, c, Align::Right);
-            mark(list, ctx, stat, Vec2::new(gx + gauge - 4.0 - tw - 3.0 - MARK.x, y + 4.0), 1.0);
+            let at = (x + (w - vw(label)) * 0.5).round();
+            mark(list, ctx, *stat, Vec2::new(at, vy + 4.0), 1.0);
+            text(list, main, label, Vec2::new(at + MARK.x + 4.0, vy), 1.0, *c, Align::Left);
+            x += w + gap;
         }
-        s
     }
 
-    /// Tableau de la pause, contre `x1`, sans depasser `x0` a gauche ni `y1` en bas (il remonte alors). Rend son cadre.
-    pub fn table(&self, list: &mut DrawList, ctx: &Ctx, (x0, x1): (f32, f32), (top, y1): (f32, f32)) -> (Vec2, Vec2) {
-        // la jauge garde la place de « +135 / 200 % », et de « MAX » quand l'ecran est assez large
-        let names = self.names_w(ctx) + 12.0;
-        let gauge = (x1 - x0 - names).clamp(63.0, 92.0);
-        let w = (names + gauge).min(x1 - x0).round();
-        let pitch = 16.0;
-        let p = Vec2::new(x1 - w, top.min(y1 - pitch * self.lines(false) - 6.0));
-        let s = self.rows(list, ctx, self.lang.get("ui.caps.title"), p, w, gauge, pitch, false);
-        (p, s)
+    /// Hauteur du plus petit tableau lisible.
+    pub fn least(&self) -> f32 {
+        HEAD + 1.0 + STACK + PITCH * self.all().len() as f32
     }
 
     /// Page Stats des Preparatifs : le meme tableau en grand entre `top` et `bottom`, et ce que devient un bonus de trop.
     pub fn page(&self, list: &mut DrawList, ctx: &Ctx, top: f32, bottom: f32) {
         let main = ctx.atlas.font("main");
         let w = (ctx.view.x - 32.0).min(420.0);
-        let n = self.lines(true);
         let note = 20.0;
-        let pitch = ((bottom - top - note - 6.0) / n).floor().clamp(15.0, 19.0);
-        let h = pitch * n + 6.0;
+        let h = (HEAD + 1.0 + STACK + 19.0 * self.all().len() as f32).min(bottom - top - note).floor();
         let p = Vec2::new(((ctx.view.x - w) * 0.5).round(), (top + (bottom - top - h - note) * 0.5).round());
-        self.rows(list, ctx, self.lang.get("ui.stats.start"), p, w, w - 12.0 - self.names_w(ctx), pitch, true);
+        self.table(list, ctx, self.lang.get("ui.stats.start"), p, Vec2::new(w, h));
         text(list, main, self.lang.get("ui.stats.over"), Vec2::new(ctx.view.x * 0.5, p.y + h + 4.0), 1.0, SOFT, Align::Center);
     }
 
@@ -328,7 +349,7 @@ impl View<'_> {
             }
             let name = one_line(main, self.name(stat), CELL.x - 5.0);
             text(list, main, &name, Vec2::new(q.x + 4.0, q.y - 1.0), 1.0, with_alpha(Self::ink(stat), a), Align::Left);
-            self.gauge(list, ctx, stat, q + Vec2::new(2.0, 15.0), CELL.x - 4.0, a);
+            self.gauge(list, ctx, stat, q + Vec2::new(2.0, 15.0), CELL.x - 4.0, a, false);
             if hot {
                 frame_rect(list, white, q, CELL, with_alpha(GOLD, 0.9 * a));
             }

@@ -740,7 +740,7 @@ impl Game {
                     // vaincu : le bonus de la caverne, comme si on y etait entre
                     if let Some((s, v)) = gift {
                         self.sfx(ctx, "cave_gift");
-                        let bonus = crate::meta::stat_text(&self.lang, s, v);
+                        let bonus = crate::meta::stat_fx(&self.lang, s, v);
                         let line = self.lang.get("ui.cave.beaten").replace("{bonus}", &bonus);
                         self.hud.banner(&line, GOLD, 3.2);
                     }

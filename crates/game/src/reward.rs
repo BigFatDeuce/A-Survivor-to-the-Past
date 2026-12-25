@@ -4,7 +4,8 @@
 //! - relique de rencontre : son bonus s'applique tout de suite et elle rejoint la collection
 //!   si la partie est gagnee.
 use crate::lang::Lang;
-use crate::menus::{stat_text, OfferInfo};
+use crate::hud::{tag, C_AREA, C_COOLDOWN, C_COUNT, C_DAMAGE};
+use crate::menus::{stat_fx, OfferInfo};
 use crate::meta::Meta;
 use crate::profile::Profile;
 use crate::visuals::Vis;
@@ -116,16 +117,16 @@ pub fn apply(world: &mut World, meta: &Meta, r: Reward) -> Option<String> {
 fn boost_text(lang: &Lang, b: &WeaponBoost) -> String {
     let mut parts = Vec::new();
     if b.damage != 0.0 {
-        parts.push(format!("{} {:+}%", lang.get("stat.damage"), (b.damage * 100.0).round() as i32));
+        parts.push(tag(C_DAMAGE, &format!("{} {:+}%", lang.get("stat.damage"), (b.damage * 100.0).round() as i32)));
     }
     if b.amount != 0 {
-        parts.push(format!("{} +{}", lang.get("stat.amount"), b.amount));
+        parts.push(tag(C_COUNT, &format!("{} +{}", lang.get("stat.amount"), b.amount)));
     }
     if b.area != 0.0 {
-        parts.push(format!("{} {:+}%", lang.get("stat.area"), (b.area * 100.0).round() as i32));
+        parts.push(tag(C_AREA, &format!("{} {:+}%", lang.get("stat.area"), (b.area * 100.0).round() as i32)));
     }
     if b.cooldown != 0.0 {
-        parts.push(format!("{} {:+}%", lang.get("stat.cooldown"), (-b.cooldown * 100.0).round() as i32));
+        parts.push(tag(C_COOLDOWN, &format!("{} {:+}%", lang.get("stat.cooldown"), (-b.cooldown * 100.0).round() as i32)));
     }
     parts.join(", ")
 }
@@ -162,7 +163,7 @@ pub fn info(world: &World, vis: &Vis, atlas: &Atlas, lang: &Lang, meta: &Meta, r
     };
     match r {
         Reward::Blessing(s, v) => {
-            let mut o = blank(blessing_icon(world, vis, s), stat_text(lang, s, v), lang.get("ui.reward.blessing"), lang.get("ui.reward.blessing_desc").to_string());
+            let mut o = blank(blessing_icon(world, vis, s), stat_fx(lang, s, v), lang.get("ui.reward.blessing"), lang.get("ui.reward.blessing_desc").to_string());
             o.stats = vec![(s, v)];
             o
         }

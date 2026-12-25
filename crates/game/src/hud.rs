@@ -51,37 +51,77 @@ pub fn frame_mark(tier: u32) -> char {
     char::from_u32(FRAME_1 as u32 + tier.clamp(1, 5) - 1).unwrap_or(FRAME_1)
 }
 
-/// 1.4.0 : une couleur par sorte de caracteristique, la meme sur toutes les fiches (Collection, bestiaire),
-/// calme (sans reflet ni etincelle) : le joueur reconnait d'un coup d'oeil ce qu'est chaque nombre.
-pub const C_HP: char = '\u{15}';
-pub const C_DAMAGE: char = '\u{16}';
-pub const C_TIME: char = '\u{17}';
-pub const C_AREA: char = '\u{18}';
-pub const C_SPEED: char = '\u{19}';
-pub const C_COUNT: char = '\u{1a}';
-pub const C_CRIT: char = '\u{1b}';
-pub const C_FORCE: char = '\u{1c}';
-pub const C_LUCK: char = '\u{1d}';
-/// Dans l'ordre des codes : coeurs/PV (rose), degats (orange), durees (bleu), zone et portee (vert),
-/// vitesse (turquoise), nombre de coups (violet), critique (magenta), recul (sable), chance et rubis (or).
-const STAT_COLORS: [Color; 9] = [
+/// 1.5.2 : une couleur par caracteristique, a elle seule (avant : une par famille), la meme partout ; calme, sans reflet ni
+/// etincelle. Choisies par calcul, loin les unes des autres (ecart CIEDE2000 d'au moins 16 entre les 14 de la pause), et loin du
+/// jaune et du blanc des textes et du rouge des malus. L'ecran les eclaircit : une valeur d'ici parait plus claire en jeu.
+/// Puissance, degats : orange.
+pub const C_DAMAGE: char = '\u{86}';
+/// Recharge : bleu.
+pub const C_COOLDOWN: char = '\u{87}';
+/// Zone : vert de jade.
+pub const C_AREA: char = '\u{88}';
+/// Quantite : rose clair.
+pub const C_COUNT: char = '\u{89}';
+/// Vitesse des tirs : corail.
+pub const C_SHOT: char = '\u{8a}';
+/// Duree : sable (sablier).
+pub const C_DURATION: char = '\u{8b}';
+/// Chance : vert trefle, presque citron.
+pub const C_LUCK: char = '\u{8c}';
+/// Attraction : magenta.
+pub const C_MAGNET: char = '\u{8d}';
+/// Croissance : violet.
+pub const C_GROWTH: char = '\u{8e}';
+/// Vitesse de course : turquoise vif.
+pub const C_MOVE: char = '\u{8f}';
+/// Recharge du dash : bleu glace, comme sa jauge en jeu.
+pub const C_DASH: char = '\u{90}';
+/// Coeurs, PV : rose.
+pub const C_HP: char = '\u{91}';
+/// Armure : gris acier.
+pub const C_ARMOR: char = '\u{92}';
+/// Regeneration : vert.
+pub const C_REGEN: char = '\u{93}';
+/// Critique : framboise.
+pub const C_CRIT: char = '\u{94}';
+/// Recul : olive.
+pub const C_FORCE: char = '\u{95}';
+/// Perforation, cibles : menthe.
+pub const C_PIERCE: char = '\u{96}';
+/// Total montre par une jauge : il monterait (or), baisserait (rouge clair), ne monterait plus (orange).
+pub const C_GAIN: char = '\u{97}';
+pub const C_LESS: char = '\u{98}';
+pub const C_OVER: char = '\u{99}';
+/// Dans l'ordre des codes.
+const STAT_COLORS: [Color; 20] = [
+    rgb(255, 135, 30),
+    rgb(22, 82, 245),
+    rgb(44, 123, 87),
+    rgb(238, 142, 223),
+    rgb(253, 58, 30),
+    rgb(141, 90, 58),
+    rgb(128, 254, 7),
+    rgb(248, 20, 186),
+    rgb(110, 74, 236),
+    rgb(23, 254, 240),
+    rgb(74, 179, 255),
+    rgb(245, 61, 95),
+    rgb(101, 105, 107),
+    rgb(4, 144, 9),
+    rgb(252, 4, 61),
+    rgb(98, 105, 19),
+    rgb(97, 231, 113),
+    rgb(248, 216, 88),
     rgb(255, 70, 95),
     rgb(255, 135, 30),
-    rgb(70, 150, 255),
-    rgb(60, 215, 75),
-    rgb(20, 215, 215),
-    rgb(165, 105, 255),
-    rgb(255, 70, 205),
-    rgb(215, 170, 100),
-    rgb(248, 216, 88),
 ];
 
 /// 1.4.1 : rouge des malus (defauts, reliques, potions, Sceau du hasard), plus sombre que le rose des coeurs.
 pub const MALUS: Color = rgb(170, 20, 25);
 
-/// Couleur d'un code de caracteristique (`C_HP`...).
+/// Couleur d'un code de caracteristique (`C_DAMAGE`...).
 pub fn stat_col(c: char) -> Option<Color> {
-    (c as u32).checked_sub(C_HP as u32).and_then(|i| STAT_COLORS.get(i as usize)).copied()
+    (c as u32).checked_sub(C_DAMAGE as u32).and_then(|i| STAT_COLORS.get(i as usize)).copied()
 }
 
 /// Texte dans la couleur d'une caracteristique.

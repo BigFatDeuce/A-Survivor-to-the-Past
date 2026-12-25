@@ -237,7 +237,7 @@ pub fn goods(content: &Content, meta: &Meta, art: (&Vis, &Atlas), p: &Profile, l
     if tab == STATS {
         let stats = meta.custom.stats[k].stats.iter().map(|&(s, v)| {
             let (n, x) = crate::menus::stat_parts(lang, s, v);
-            (n.to_string(), chars::good_or_bad(s, v, &x))
+            (crate::meta::stat_mark(s, v, n), crate::meta::stat_mark(s, v, &x))
         });
         return Goods { title: lang.get("ui.custom.ask_stats").to_string(), name, icon, about: String::new(), stats: stats.collect() };
     }
@@ -258,7 +258,7 @@ pub fn rows(content: &Content, meta: &Meta, art: (&Vis, &Atlas), p: &Profile, la
         let closed = it.boss.is_some();
         let (icon, label) = look(content, meta, art, lang, tab, k);
         let about = if tab == STATS {
-            meta.custom.stats[k].stats.iter().map(|&(s, v)| chars::stat_colored(lang, s, v)).collect::<Vec<_>>().join("  ")
+            meta.custom.stats[k].stats.iter().map(|&(s, v)| crate::menus::stat_fx(lang, s, v)).collect::<Vec<_>>().join("  ")
         } else {
             lang.get(&format!("weapon.{}.desc", it.id)).to_string()
         };

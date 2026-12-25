@@ -420,8 +420,8 @@ impl Game {
                 // 1.3.0 : arrivee du heros : etincelles, puis bandeau stage / personnage / arme
                 screens.push(("arrivee_etincelles".into(), State::Arrival { t: 0.9 }));
                 screens.push(("arrivee_bandeau".into(), State::Arrival { t: 3.0 }));
-                // reliques de la partie dans la pause : quelques-unes, puis toutes (place trop juste : sans les noms)
-                for n in [3, 6, self.meta.relics.len()] {
+                // reliques de la partie dans la pause : quelques-unes, six aux plus longs bonus, puis bien plus (icones et total)
+                for n in [3, 6, 12] {
                     screens.push((format!("pause_reliques_{n}"), State::Paused { sel: 0 }));
                 }
                 // 1.5.1 : bonus et maximums : rien, tout en malus, tout au maximum, bien au-dela (pause, cartes, sorciere)
@@ -623,7 +623,7 @@ impl Game {
                         DailyRun { day: 0, rules }
                     });
                     let n = name.strip_prefix("pause_reliques_").and_then(|n| n.parse().ok()).unwrap_or(0);
-                    self.run_relics = self.meta.relics.iter().take(n).map(|r| r.id.clone()).collect();
+                    self.run_relics = crate::meta::longest_relics(&self.meta.relics, n, n < 7);
                     // fiche ouverte (« fiche_<onglet>_<element> » ; onglet 0 : bestiaire)
                     self.card = None;
                     self.beast = None;

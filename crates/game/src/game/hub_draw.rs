@@ -319,12 +319,12 @@ impl Game {
         let (w, h) = (fw as f32 * sc, fh as f32 * sc);
         let name = self.lang.get(&format!("enemy.{}", self.content.enemy_ids[k])).to_string();
         // une couleur par sorte de nombre (la meme sur toutes les fiches) : PV, degats, vitesse
-        use crate::hud::{tag, C_DAMAGE, C_HP, C_SPEED};
+        use crate::hud::{tag, C_DAMAGE, C_HP, C_MOVE};
         let stats = format!(
             "{}  {}  {}",
             tag(C_HP, &format!("{} {}", self.lang.get("ui.beast_hp"), e.hp.round())),
             tag(C_DAMAGE, &format!("{} {}", self.lang.get("ui.beast_damage"), (e.damage / 10.0 * 2.0).round() / 2.0)),
-            tag(C_SPEED, &format!("{} {}", self.lang.get("ui.beast_speed"), e.speed.round()))
+            tag(C_MOVE, &format!("{} {}", self.lang.get("ui.beast_speed"), e.speed.round()))
         );
         let id = &self.content.enemy_ids[k];
         let owned = self.profile.figurines.contains(id);

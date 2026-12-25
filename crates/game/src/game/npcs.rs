@@ -232,12 +232,12 @@ impl Game {
                 let at = self.world.player.pos - Vec2::new(0.0, 12.0);
                 self.juice.ring(at, 4.0, 60.0, 0.6, col);
                 self.juice.debris(at, Vec2::new(0.0, -1.0), 30, col, 90.0, true);
-                let bonus: Vec<String> = p.bonus.iter().map(|&(s, v)| menus::stat_text(&self.lang, s, v)).collect();
+                let bonus: Vec<String> = p.bonus.iter().map(|&(s, v)| menus::stat_fx(&self.lang, s, v)).collect();
                 self.hud.toasts.push(crate::hud::Toast {
                     icon: self.vis.potions[p.color],
                     title: self.lang.get("ui.witch.drunk").to_string(),
                     name: bonus.join(", "),
-                    sub: format!("{} {}", self.lang.get("ui.witch.malus"), menus::stat_text(&self.lang, p.malus.0, p.malus.1)),
+                    sub: format!("{} {}", self.lang.get("ui.witch.malus"), menus::stat_fx(&self.lang, p.malus.0, p.malus.1)),
                     t: 0.0,
                     life: 4.5,
                 });
