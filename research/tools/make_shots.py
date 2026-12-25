@@ -10,8 +10,7 @@
         les autres --demo --menu coop_auto_<CODE>, le code est dans le journal de l'hote)
 
 Le jeu tourne sans fenetre dans un dossier temporaire (jonctions vers data/ et assets/), avec des joueurs et un serveur de
-classements inventes : ni le vrai profil, ni les vrais joueurs n'apparaissent. L'exe ne doit pas etre a cote d'un dossier data/
-(il prendrait le profil qui s'y trouve). ffmpeg doit etre dans le PATH.
+classements inventes : ni le vrai profil, ni les vrais joueurs n'apparaissent. ffmpeg doit etre dans le PATH.
 """
 import http.server
 import json
@@ -107,7 +106,11 @@ def drop(root):
 
 def play(exe, root, env, args, shots=(), seconds=0.0, film=None, start=0.0, size="1280x720", video="none"):
     """Une partie sans fenetre : images aux instants demandes, ou film a partir de `start`."""
-    cmd = [str(exe), "--novsync", "--lang", "en", "--window", size, "--video", video, "--record", str(film or root / "rien.mp4"),
+    # le jeu prend le premier dossier data/ en remontant depuis son exe : lance d'ailleurs, il ouvrirait le profil qui s'y trouve
+    own = root / Path(exe).name
+    if not own.exists():
+        shutil.copy(exe, own)
+    cmd = [str(own), "--novsync", "--lang", "en", "--window", size, "--video", video, "--record", str(film or root / "rien.mp4"),
            "--record-from", str(start if film else 99999), "--seconds", str(seconds or max(t for _, t in shots) + 0.1), *args]
     for f, t in shots:
         cmd += ["--shot", str(f), str(t)]
