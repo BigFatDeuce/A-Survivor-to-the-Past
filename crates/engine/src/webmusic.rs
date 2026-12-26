@@ -246,7 +246,7 @@ impl Voice {
         }
     }
 
-    fn fade_to(&mut self, target: f32, time: f32) {
+    pub fn fade_to(&mut self, target: f32, time: f32) {
         self.target = target;
         self.speed = (self.target - self.vol).abs() / time.max(0.01);
     }

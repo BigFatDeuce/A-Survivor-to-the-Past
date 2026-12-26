@@ -222,6 +222,7 @@ impl Game {
                 }
                 self.rec_act(Act::Witch { p: Some(p.clone()) });
                 self.world.player.rupees -= p.price;
+                self.world.player.potion += p.price;
                 self.world.add_run_stats(&witch::effects(&p));
                 self.witch_offer.clear();
                 self.world.remove_npc(NpcKind::Witch);

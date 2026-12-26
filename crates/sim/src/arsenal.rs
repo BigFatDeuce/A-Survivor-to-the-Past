@@ -136,6 +136,9 @@ pub struct EnemyShot {
     pub split: u8,
     /// 1.4.1 : tire par un boss (mi-parcours ou final) : les tirs des personnages ne le detruisent pas.
     pub boss: bool,
+    /// 1.5.2 : magie de Kammy (`kammy`) : laisse un cercle au sol ; virage vers le joueur (radians par seconde).
+    pub magic: bool,
+    pub homing: f32,
 }
 
 /// 1.4.1 : duree de chute d'un tir qui tombe du ciel (temps pour s'ecarter de son ombre).
@@ -293,8 +296,9 @@ impl World {
         let p = &self.player;
         let dir = if p.auto_attack {
             let range = def.range.max(w.stats.area);
-            let near = self.nearest_boss_first(p.pos, range, 1);
-            near.first().map(|&i| self.horde.pos[i] - p.pos)
+            // 1.5.2 : Kammy en vol est hors de portee des epees
+            let near = self.nearest_boss_first(p.pos, range, 2);
+            near.iter().find(|&&i| !self.aloft(i)).map(|&i| self.horde.pos[i] - p.pos)
         } else if input.attack {
             Some(input.aim.filter(|a| a.length_squared() > 0.01).unwrap_or(p.facing))
         } else {
@@ -415,7 +419,7 @@ impl World {
         let max_hits = if w.stats.pierce == 0 { u32::MAX } else { w.stats.pierce };
         // le boss puis les plus proches : la limite de cibles protege le devant de Link. 1.5.1 : choisis dans tout l'arc ; au fil de
         // la lame, la limite s'epuisait du cote ou le coup commence
-        cands.retain(|c| !self.had_blow(c.1, slot, sw.id as u8));
+        cands.retain(|c| !self.had_blow(c.1, slot, sw.id as u8) && !self.aloft(c.1));
         let enemies = &self.content.enemies;
         let horde = &self.horde;
         cands.sort_by_key(|&(d, i, _)| (!enemies[horde.kind[i] as usize].boss, (d * 16.0) as u32));

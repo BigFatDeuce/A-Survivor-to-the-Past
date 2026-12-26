@@ -121,6 +121,9 @@ pub struct Submission {
     /// 1.2.3 : chutes de la partie (bonus sans chute, `profile::CLEAN_BONUS`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub falls: Option<u32>,
+    /// 1.5.2 : Kammy Koopa vaincue a temps.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub kammy: bool,
     /// 1.5.1 : rubis a la fin de la partie, instant de la mort du boss final ; Boss Rush : de chaque boss.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rupees: Option<u32>,
@@ -1076,6 +1079,7 @@ mod tests {
             fast: None,
             falls: None,
             rupees: Some(100),
+            kammy: false,
             down: None,
             marks: Vec::new(),
             title: 0,
@@ -1167,6 +1171,7 @@ mod tests {
             fast: None,
             falls: None,
             rupees: Some(100),
+            kammy: false,
             down: None,
             marks: Vec::new(),
             title: 0,

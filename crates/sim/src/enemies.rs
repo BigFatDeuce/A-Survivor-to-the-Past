@@ -3,6 +3,7 @@
 use crate::arsenal::{EnemyShot, FALL_TIME, SPLIT_TIME};
 use crate::defs::{Behavior, BossAction, Content, ShotDef};
 use crate::horde::{face_from, ST_ACT, ST_MOVE, ST_REST, ST_WINDUP};
+use crate::kammy::KammyPhase;
 use crate::spores::{BOSS_SLOW, SLOW};
 use crate::world::{Event, World, DT};
 use glam::Vec2;
@@ -94,6 +95,8 @@ impl World {
             None => Vec::new(),
         };
         let final_speed = self.content.rules.final_boss_speed;
+        // 1.5.2 : Kammy qui tombe ou s'en va ne blesse personne
+        let harmless = self.kammy.filter(|k| matches!(k.phase, KammyPhase::Fall | KammyPhase::Leave)).map(|k| k.uid);
         {
             let h = &mut self.horde;
             let grid = &self.grid;
@@ -230,6 +233,7 @@ impl World {
                                 }
                             }
                         }
+                        Behavior::Guided => h.vel[i],
                         Behavior::Boss { actions, .. } => {
                             if actions.is_empty() {
                                 dirp * def.speed
@@ -323,7 +327,7 @@ impl World {
                                         }
                                     },
                                     // 1.4.1 : sous terre, z < 0 : ni touche ni touchable (absent de la grille)
-                                    BossAction::Burrow { windup, time, speed } => match h.state[i] {
+                                    BossAction::Burrow { windup, time, speed, still } => match h.state[i] {
                                         ST_MOVE => {
                                             h.state[i] = ST_WINDUP;
                                             h.timer[i] = *windup;
@@ -333,7 +337,7 @@ impl World {
                                         ST_WINDUP => {
                                             if h.timer[i] <= 0.0 {
                                                 h.state[i] = ST_ACT;
-                                                h.timer[i] = *time;
+                                                h.timer[i] = *time + *still;
                                                 h.z[i] = -1.0;
                                                 digs.push((x, kind, true));
                                             }
@@ -346,7 +350,7 @@ impl World {
                                                 slams.push((x, h.radius[i] * 2.0, def.damage * h.power[i], blind));
                                                 next = true;
                                             }
-                                            dirp * *speed
+                                            if h.timer[i] > *still { dirp * *speed } else { Vec2::ZERO }
                                         }
                                     },
                                     BossAction::Flail { windup, time, radius, damage, spin } => match h.state[i] {
@@ -462,7 +466,7 @@ impl World {
                 // contact avec les joueurs ; les volants (Keese, vautours, Bari) planent a hauteur de tete :
                 // leur altitude est visuelle, ils touchent toujours (avant 1.1.1, jamais : z >= 7)
                 let low = (h.z[i] >= 0.0 && h.z[i] < 6.0) || matches!(def.behavior, Behavior::Flutter { .. });
-                if low && h.freeze[i] <= 0.0 {
+                if low && h.freeze[i] <= 0.0 && harmless != Some(h.uid[i]) {
                     let dmg = def.damage * h.power[i];
                     let contact = &mut contact[blind as usize];
                     for (k, tg) in targets.iter().enumerate() {
@@ -687,6 +691,7 @@ impl World {
         let mut hurt: Vec<Option<f32>> = vec![None; targets.len()];
         let mut blasts: Vec<(Vec2, f32)> = Vec::new();
         let mut shards: Vec<EnemyShot> = Vec::new();
+        let mut hexes: Vec<(Vec2, f32)> = Vec::new();
         for s in self.shots.iter_mut() {
             s.prev = s.pos;
             s.age += DT;
@@ -720,6 +725,13 @@ impl World {
                     s.vel = -s.vel;
                     s.turn = 0.0;
                 }
+                if s.homing > 0.0 {
+                    let to = nearest(&targets, s.pos).pos - Vec2::new(0.0, 6.0) - s.pos;
+                    let turn = s.vel.angle_to(to).clamp(-s.homing * DT, s.homing * DT);
+                    if turn.is_finite() {
+                        s.vel = Vec2::new(libm::cosf(turn), libm::sinf(turn)).rotate(s.vel);
+                    }
+                }
                 s.pos += s.vel * DT;
                 if s.split > 0 && s.age >= s.life && !s.dead {
                     let n = s.split as usize;
@@ -738,10 +750,16 @@ impl World {
                 if s.age >= s.life {
                     s.dead = true;
                 }
+                if s.dead && s.magic {
+                    hexes.push((s.pos + Vec2::new(0.0, 6.0), s.damage));
+                }
             }
         }
         self.shots.retain(|s| !s.dead);
         self.shots.extend(shards);
+        for (pos, damage) in hexes {
+            self.open_hex(pos, damage);
+        }
         for (pos, radius) in blasts {
             self.events.push(Event::ShotBlast { pos, radius });
         }

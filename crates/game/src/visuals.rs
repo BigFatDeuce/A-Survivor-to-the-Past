@@ -173,6 +173,7 @@ pub struct Vis {
     pub cave_room: AnimId,
     pub chomp: [AnimId; 2],
     pub hyu_spark: AnimId,
+    pub kammy: crate::kammy::Look,
     pub chain_link: AnimId,
     pub fx_appear: AnimId,
     /// Rubis de l'interface (vert : partie, rouge : boutique).
@@ -272,6 +273,7 @@ impl Vis {
             ice_shatter: atlas.get("fx_ice_shatter", "0"),
             specials: [atlas.get("pickup_net", "0"), atlas.get("fairy", "0"), atlas.get("pickup_ice_arrow", "0"), atlas.get("pickup_star", "0"), atlas.get("pickup_hammer", "0"), atlas.get("pickup_arrows", "0"), atlas.get("pickup_shield", "0"), atlas.get("pickup_puffshroom", "0")],
             hyu_spark: atlas.get("hyu", "spark"),
+            kammy: crate::kammy::Look::new(atlas),
             cucco: [atlas.get("fx_cucco", "0"), atlas.get("fx_cucco_fly", "0")],
             prop_break: map.props.iter().map(|p| (!p.break_fx.is_empty()).then(|| atlas.get(&p.break_fx, "0"))).collect(),
             bomb_red: atlas.find("bobomb", "red"),

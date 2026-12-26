@@ -15,6 +15,8 @@
     ], 1),
     ("credits.music", [
         "Koji Kondo",
+        "Yuka Tsujiyoko",
+        "Taishi Senda",
         "Nintendo",
     ], 1),
     ("credits.rips", [
@@ -57,6 +59,10 @@
         "Solink",
         "SpriterTrooper",
         "KaSurigan",
+        "Crashi",
+        "Mageker",
+        "megamario1234",
+        "Ridge Troopa",
         "Rogult",
         "Shynkz Diablos",
         "Tanman",
@@ -230,7 +236,7 @@
     ], 1),
     ("credits.owners", [
         "# Nintendo",
-        "Super Mario: Mario, Luigi, Princess Peach, Toad, Toadette, Captain Toadette, Yoshi, Birdo, Wario, Bowser, Bowsette, Roy Koopa, Boo, Cat Boo, Goomba, Lakitu, Bullet Bill, Cheep Cheep, Piranha Plant, Bandit, Shy Guy, Shy Gal, Vivian, Geno, Mario and Cappy, Tanooki Mario, the mushroom",
+        "Super Mario: Mario, Luigi, Princess Peach, Toad, Toadette, Captain Toadette, Yoshi, Birdo, Wario, Bowser, Bowsette, Roy Koopa, Kammy Koopa, Boo, Cat Boo, Goomba, Lakitu, Bullet Bill, Cheep Cheep, Piranha Plant, Bandit, Shy Guy, Shy Gal, Vivian, Geno, Mario and Cappy, Tanooki Mario, the mushroom",
         "Metroid: Samus, Zero Suit Samus, Baby Metroid",
         "Kirby: Kirby, Kirby Falcon, Kirby Game & Watch, Gooey, with HAL Laboratory",
         "F-Zero: Blue Falcon",

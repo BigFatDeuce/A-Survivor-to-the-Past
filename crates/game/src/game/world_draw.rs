@@ -29,6 +29,16 @@ impl Game {
         }
         let pp = w.player.prev.lerp(w.player.pos, alpha) - Vec2::new(0.0, 8.0);
         let ui = self.to_ui(pp, cam, ctx.view);
+        if self.kammy_veil > 0.0 {
+            // un decor deja sombre n'a pas besoin de tout le voile
+            let dark = w.map.tint.map_or(0.0, |t| t.3) + match w.map.weather {
+                sim::defs::Weather::Dark => 0.55,
+                sim::defs::Weather::Rain | sim::defs::Weather::Fog => 0.25,
+                _ => 0.0,
+            };
+            let at = w.kammy_seen(alpha).map(|p| self.to_ui(p - Vec2::new(0.0, 18.0), cam, ctx.view));
+            crate::kammy::draw_veil(list, &white, ctx.view, at, self.kammy_veil, dark, crate::settings::reduced(ctx.perf), ctx.real_time as f32);
+        }
         weather::draw(list, ctx, &self.weather_vis, &white, w.map.weather, w.map.tint, cam, ui, w.time, crate::settings::reduced(ctx.perf));
         self.draw_drink(ctx, list, ui);
     }
@@ -282,6 +292,11 @@ impl Game {
         }
 
         crate::spores::draw(list, &white, &w.spores, (lo, hi), rt, crate::settings::reduced(self.settings.perf));
+        // 1.5.2 : cercles de magie de Kammy
+        let zone = self.content.rules.kammy.zone;
+        for x in w.hexes.iter().filter(|x| in_view(x.pos)) {
+            crate::kammy::draw_hex(list, &white, x, zone.0, zone.1, rt);
+        }
 
         // ombres
         let shadow = atlas.frame(self.vis.shadow, 0.0);
@@ -582,6 +597,14 @@ impl Game {
             // 1.4.1 : boss enfoui : seul le sable qu'il souleve en filant sous terre se voit
             if h.z[i] < 0.0 {
                 let dust = &self.vis.dust;
+                // 1.5.2 : arrete, il va jaillir : le sable gicle en anneau a la place exacte ou il sort
+                if h.state[i] == ST_ACT && h.timer[i] <= 0.25 {
+                    let r = h.radius[i] * 2.0;
+                    for j in 0..20 {
+                        let q = p + Vec2::from_angle(j as f32 * TAU / 20.0 + rt * 4.0) * r;
+                        list.rect(&white, q.round(), Vec2::splat(2.0), if (rt * 16.0) as i32 % 2 == 0 { rgb(255, 235, 170) } else { rgb(200, 150, 80) });
+                    }
+                }
                 for j in 0..4 {
                     let u = (rt * 3.0 + j as f32 * 0.25).fract();
                     let q = p + Vec2::new(((j as f32 * 2.4 + rt * 7.0).sin() * 9.0).round(), (j as f32 - 1.5) * 3.0);
@@ -632,7 +655,8 @@ impl Game {
                 // annonce d'attaque : tremble et clignote
                 p.x += ((rt * 50.0 + phase * 10.0).sin()).round();
                 if (rt * 12.0).fract() < 0.5 {
-                    prm = prm.flash([1.0, 1.0, 1.0], 0.55);
+                    // Kammy, deja cernee de clair, disparaitrait dans le blanc
+                    prm = if Some(h.kind[i]) == w.kammy_kind { prm.flash([1.0, 0.6, 0.95], 0.3) } else { prm.flash([1.0, 1.0, 1.0], 0.55) };
                 }
             }
             if self.content.enemies[h.kind[i] as usize].boss && h.cc_lock[i] > 0.0 && !h.held(i) {
@@ -657,6 +681,10 @@ impl Game {
                 prm.scale = Vec2::new(prm.scale.x * (1.0 + 0.25 * u), 1.0 - 0.2 * u);
             }
             prm.scale *= es;
+            if let Some(ky) = w.kammy_phase(i) {
+                crate::kammy::draw(list, atlas, &white, &self.vis.kammy, &ky, (h.face[i], h.state[i], h.timer[i]), p, h.z[i], rt, prm.flip(false));
+                continue;
+            }
             let pos = p - Vec2::new(0.0, h.z[i].round());
             // rencontres (Bob-omb, Pikit voleur) : grand anneau au sol, colonne de lumiere, halo et contour
             let special = if Some(k as u16) == w.bomb_kind {
@@ -932,6 +960,12 @@ impl Game {
                 }
                 continue;
             }
+            if s.magic {
+                if !expiring(s.life - s.age, 0.3) {
+                    crate::kammy::draw_shot(list, atlas, &white, &self.vis.kammy, pos, s.vel, s.age, self.settings.shots);
+                }
+                continue;
+            }
             let Some(&(anim, orient)) = self.vis.shots.get(s.sprite as usize) else { continue };
             let mut prm = Params::default();
             if let Orient::Angle(up) = orient {
@@ -989,7 +1023,7 @@ impl Game {
             }
             let frac = (h.hp[i] / h.max_hp[i].max(1.0)).clamp(0.0, 1.0);
             let es = self.vis.enemy_scale[k];
-            let bw = if boss { 44.0 } else { (18.0 * es).max(20.0) };
+            let bw = if boss || Some(h.kind[i]) == w.kammy_kind { 44.0 } else { (18.0 * es).max(20.0) };
             let at = Vec2::new((p.x - bw * 0.5).round(), (p.y + 4.0 + 2.0 * es).round());
             let edge = if w.is_champion(i) {
                 CHAMPION
@@ -1001,6 +1035,8 @@ impl Game {
                 crate::cave::CHOMP
             } else if Some(h.kind[i]) == w.hyu_kind {
                 HYU
+            } else if Some(h.kind[i]) == w.kammy_kind {
+                crate::kammy::COLOR
             } else if boss {
                 rgb(255, 110, 110)
             } else {

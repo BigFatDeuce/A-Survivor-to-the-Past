@@ -126,6 +126,12 @@
         hp: 30.0, speed: 34.0, damage: 8.0, radius: 8.0, mass: 2.0, xp: 5,
         behavior: Chase, shadow: 1, scale: 1.5,
     ),
+    // 1.5.2 : Kammy Koopa (rules.ron, kammy) : mouvements et vie reelle dans sim/kammy.rs ; `speed` : sur son balai
+    "kammy": (
+        sprite: "kammy", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("raise")),
+        hp: 30.0, speed: 78.0, damage: 14.0, radius: 11.0, mass: 6.0, xp: 0,
+        behavior: Guided, shadow: 2, flying: true,
+    ),
     // Lynel (Montagne de la Mort) : robuste, crache des boules de feu a distance.
     "lynel": (
         sprite: "lynel", anims: Dir4(prefix: "walk", side_faces_left: false),
@@ -218,11 +224,11 @@
         boss: true, shadow: 1, scale: 3.0,
         behavior: Boss(actions: [
             Walk(1.5),
-            // 1.4.1 : comme dans ALttP, il plonge dans le sable, file sous terre et jaillit sous le joueur
-            Burrow(windup: 0.6, time: 2.0, speed: 95.0),
+            // 1.4.1 : comme dans ALttP, il plonge dans le sable, file sous terre et jaillit sous le joueur ; 1.5.2 : 0,25 s arrete avant
+            Burrow(windup: 0.6, time: 2.0, speed: 95.0, still: 0.25),
             Throw(windup: 0.05, shot: (sprite: "shot_lanmola_rock", speed: 100.0, damage: 15.0, count: 14, ring: true)),
             Walk(1.2),
-            Burrow(windup: 0.5, time: 1.6, speed: 115.0),
+            Burrow(windup: 0.5, time: 1.6, speed: 115.0, still: 0.25),
             Throw(windup: 0.05, shot: (sprite: "shot_lanmola_rock", speed: 90.0, damage: 15.0, count: 18, ring: true)),
             Summon(enemy: "vulture", count: 6),
         ]),

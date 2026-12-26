@@ -466,8 +466,15 @@ pub enum BossAction {
     /// Disparait (annonce) puis reapparait a `range` pixels du joueur.
     Teleport { windup: f32, range: f32 },
     /// 1.4.1 : s'enfouit (annonce), file sous terre vers le joueur pendant `time` (ni touche ni touchable),
-    /// puis jaillit : ses degats de contact autour de lui (Lanmola).
-    Burrow { windup: f32, time: f32, speed: f32 },
+    /// puis jaillit : ses degats de contact autour de lui (Lanmola). `still` (1.5.2) : arrete sous le sable, juste avant de
+    /// jaillir, le temps de s'ecarter.
+    Burrow {
+        windup: f32,
+        time: f32,
+        speed: f32,
+        #[serde(default)]
+        still: f32,
+    },
     /// 1.4.1 : fait tourner son fleau autour de lui pendant `time` (rayon, degats, tours par seconde en
     /// radians, negatif : sens inverse) en avancant lentement (Chevalier au fleau).
     Flail { windup: f32, time: f32, radius: f32, damage: f32, spin: f32 },
@@ -493,6 +500,8 @@ pub enum Behavior {
     Boss {
         actions: Vec<BossAction>,
     },
+    /// 1.5.2 : mouvements decides ailleurs (Kammy, `kammy`) : suit sa vitesse propre.
+    Guided,
 }
 
 impl EnemyDef {
@@ -832,6 +841,9 @@ pub struct RulesDef {
     /// 1.5.0 : Hyu, le visiteur de la fin de partie.
     #[serde(default)]
     pub hyu: HyuRules,
+    /// 1.5.2 : Kammy Koopa, entre le boss de mi-parcours et Hyu.
+    #[serde(default)]
+    pub kammy: KammyRules,
 }
 
 impl RulesDef {
@@ -864,6 +876,32 @@ pub struct HyuRules {
     pub leave: f32,
     /// Vie, en ennemis ordinaires du stage.
     pub hp: f32,
+    /// 1.5.2 : vaincu, rubis rouges : `red` x rang du stage (10 au plus) ; Boss Rush : `rush_red` a chaque fois.
+    pub red: u32,
+    pub rush_red: u32,
+}
+
+/// Reglages de Kammy Koopa (sim/kammy.rs).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct KammyRules {
+    pub enemy: String,
+    /// Arrivee, fin de ses recompenses, depart (s de partie).
+    pub at: f32,
+    pub bonus: f32,
+    pub leave: f32,
+    /// Vie, en chevaliers d'elite du stage.
+    pub hp: f32,
+    /// Sorts : secondes entre deux (sur le balai), degats, vitesse, duree du vol, virage vers le joueur (radians par seconde),
+    /// ecart entre les trois sorts lances a pied (degres).
+    pub every: f32,
+    pub damage: f32,
+    pub speed: f32,
+    pub life: f32,
+    pub homing: f32,
+    pub fan: f32,
+    /// Cercle au sol : rayon, duree, degats toutes les demi-secondes.
+    pub zone: (f32, f32, f32),
 }
 
 /// Reglages de la caverne du Mad Batter (sim/cave.rs).

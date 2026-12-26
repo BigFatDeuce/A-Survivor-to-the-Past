@@ -93,6 +93,7 @@ pub fn draw_hammer(list: &mut DrawList, atlas: &Atlas, vis: &Vis, (at, side, t):
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sim::kammy::KammyPhase;
     use sim::pickups::PickupKind;
     use sim::{Event, PlayerInput, DT};
     use std::path::Path;
@@ -116,7 +117,7 @@ mod tests {
         panic!("{kind:?} pas ramasse");
     }
 
-    /// Hyu : a 8:30, quatre fois la vie d'un ennemi ordinaire, un objet quand il approche, une etoile s'il est vaincu, sinon
+    /// Hyu : a 8:30, quatre fois la vie d'un ennemi ordinaire, un objet quand il approche, un Puffshroom s'il est vaincu, sinon
     /// il part a 9:00 ; une seule fois, seul ou a plusieurs.
     #[test]
     fn hyu_visits_every_run() {
@@ -150,7 +151,10 @@ mod tests {
                             if kill {
                                 let i = w.horde.uid.iter().position(|&u| u == w.hyu.unwrap().uid).unwrap();
                                 w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
-                                assert_eq!(w.pickups.kind.last(), Some(&PickupKind::Star));
+                                // 1.5.2 : plus d'etoile ; 1 000 rubis rouges par rang du stage (ici le premier)
+                                assert_eq!(w.pickups.kind.last(), Some(&PickupKind::Puff));
+                                assert!(!w.pickups.kind.contains(&PickupKind::Star));
+                                assert_eq!(w.player.red, 1000);
                                 down += 1;
                             }
                         }
@@ -165,7 +169,7 @@ mod tests {
         assert_eq!(gifts.len(), 3, "les trois objets sortent : {gifts:?}");
     }
 
-    /// Boss Rush : Hyu vient a trois etapes et ne repart jamais de lui-meme : vaincu, meme tard, il laisse son etoile.
+    /// Boss Rush : Hyu vient a trois etapes et ne repart jamais de lui-meme : vaincu, meme tard, 5 000 rubis rouges.
     #[test]
     fn hyu_never_leaves_the_boss_rush() {
         let c = world(1).content.clone();
@@ -189,12 +193,186 @@ mod tests {
                     if w.time > t + wait {
                         let i = w.horde.uid.iter().position(|&u| u == uid).unwrap();
                         w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
-                        assert!(w.pickups.kind.contains(&PickupKind::Star));
+                        assert!(w.pickups.kind.contains(&PickupKind::Puff) && w.player.red == 5000);
                     }
                 }
             }
             assert!(came.is_some() && down == 1, "attente {wait} : {came:?} {down}");
         }
+    }
+
+    /// 1.5.2 : Lanmola s'arrete un quart de seconde sous le sable avant de jaillir : le temps de s'ecarter.
+    #[test]
+    fn lanmola_waits_before_it_strikes() {
+        let mut w = stage("desert", 3);
+        w.spawning = false;
+        let k = w.content.enemy_index("lanmola").unwrap();
+        let i = w.spawn_enemy(k, Vec2::new(90.0, 0.0));
+        let uid = w.horde.uid[i];
+        w.horde.hp[i] = 1e9;
+        let (mut still, mut rises, mut under) = (0, 0, 0);
+        for t in 0..60 * 60 {
+            let before = w.horde.uid.iter().position(|&u| u == uid).map(|i| (w.horde.pos[i], w.horde.z[i])).unwrap();
+            w.tick(&PlayerInput { move_dir: Vec2::from_angle(t as f32 / 90.0), ..Default::default() });
+            let i = w.horde.uid.iter().position(|&u| u == uid).unwrap();
+            if w.horde.z[i] < 0.0 {
+                under += 1;
+                still = if (w.horde.pos[i] - before.0).length() < 0.05 { still + 1 } else { 0 };
+            } else if before.1 < 0.0 {
+                rises += 1;
+                assert!((13..=17).contains(&still), "immobile {still} images");
+            }
+        }
+        println!("Lanmola : {rises} sorties par minute, {:.0} % du temps sous terre", under as f32 / 36.0);
+        assert!(rises >= 8);
+    }
+
+    fn stage(map: &str, seed: u64) -> World {
+        let mut w = World::new(world(1).content.clone(), "link", map, seed);
+        w.player.god = true;
+        w.weapons.clear();
+        w
+    }
+
+    fn kammy_at(w: &World) -> usize {
+        w.horde.uid.iter().position(|&u| u == w.kammy.unwrap().uid).unwrap()
+    }
+
+    /// Avance jusqu'a `until` ; vrai si `f` a vu son evenement.
+    fn run(w: &mut World, until: f32, mut f: impl FnMut(&Event) -> bool) -> bool {
+        let mut seen = false;
+        while w.time < until {
+            w.tick(&PlayerInput::default());
+            seen |= std::mem::take(&mut w.events).iter().any(&mut f);
+        }
+        seen
+    }
+
+    /// 1.5.2 : Kammy vient a 7:00 dans chaque stage, avec 1,5 fois la vie du chevalier d'elite, et s'en va a 8:30.
+    #[test]
+    fn kammy_visits_every_stage() {
+        for map in world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH).cloned().collect::<Vec<_>>() {
+            let mut w = stage(&map, 4);
+            w.skip_to(419.0);
+            w.boss_uid = None;
+            assert!(w.kammy.is_none(), "{map} : trop tot");
+            assert!(run(&mut w, 421.0, |e| matches!(e, Event::KammySpawned { .. })), "{map} : pas venue");
+            let i = kammy_at(&w);
+            let c = w.content.clone();
+            let best = w.map.elites.iter().filter_map(|e| c.enemy_index(&e.enemy)).map(|k| c.enemies[k as usize].hp).fold(0.0, f32::max);
+            let want = 1.5 * c.rules.elite_hp * best * w.map.enemy_hp * (1.0 + 7.0 * c.rules.hp_growth);
+            assert!((w.horde.max_hp[i] / want - 1.0).abs() < 0.03, "{map} : vie {} pour {want}", w.horde.max_hp[i]);
+            assert!(run(&mut w, 514.0, |e| matches!(e, Event::KammyLeft { .. })), "{map} : restee");
+            assert!(w.kammy.is_none() && !w.kammy_won && !w.horde.kind.contains(&w.kammy_kind.unwrap()));
+        }
+    }
+
+    /// Elle attend la mort du boss de mi-parcours, ne vient plus apres 8:00, ni au Boss Rush.
+    #[test]
+    fn kammy_waits_for_the_boss() {
+        for (free, comes) in [(450.0, true), (481.0, false)] {
+            let mut w = stage("hyrule_field", 7);
+            w.skip_to(419.0);
+            w.boss_uid = Some(u32::MAX);
+            assert!(!run(&mut w, free, |e| matches!(e, Event::KammySpawned { .. })));
+            w.boss_uid = None;
+            assert_eq!(run(&mut w, free + 40.0, |e| matches!(e, Event::KammySpawned { .. })), comes, "libre a {free}");
+        }
+        let mut w = stage(crate::stages::RUSH, 7);
+        w.skip_to(415.0);
+        assert!(!run(&mut w, 485.0, |e| matches!(e, Event::KammySpawned { .. })));
+    }
+
+    /// Sur son balai, les epees ne la touchent pas ; a la moitie de sa vie elle tombe, ni touchable ni dangereuse, puis elle se bat a pied.
+    #[test]
+    fn kammy_falls_at_half_life() {
+        let mut w = stage("hyrule_field", 9);
+        w.skip_to(420.0);
+        w.boss_uid = None;
+        run(&mut w, 421.0, |_| false);
+        w.spawning = false;
+        let sword = w.content.weapon_index("sword").unwrap();
+        w.add_weapon(sword);
+        let hold = |w: &mut World, secs: f32| {
+            let mut shots = 0;
+            for _ in 0..(secs * 60.0) as u32 {
+                let (i, pp) = (kammy_at(w), w.player.pos);
+                w.horde.pos[i] = pp + Vec2::new(18.0, 0.0);
+                w.tick(&PlayerInput::default());
+                shots += w.events.drain(..).filter(|e| matches!(e, Event::KammyCast { .. })).count();
+            }
+            shots
+        };
+        let full = w.horde.hp[kammy_at(&w)];
+        assert!(hold(&mut w, 8.0) >= 2, "elle attaque sur son balai");
+        assert_eq!(w.horde.hp[kammy_at(&w)], full, "l'epee la touche en vol");
+        // un coup enorme ne la tue pas : elle tombe
+        w.weapons.clear();
+        let i = kammy_at(&w);
+        w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
+        let half = w.horde.max_hp[i] * 0.5;
+        assert_eq!((w.horde.hp[i], w.kammy.unwrap().phase), (half, KammyPhase::Fall));
+        w.shots.clear();
+        w.hexes.clear();
+        // les autres ennemis, loin de la
+        for j in (0..w.horde.len()).filter(|&j| j != i).collect::<Vec<_>>() {
+            w.horde.hp[j] = 0.0;
+        }
+        w.tick(&PlayerInput::default());
+        w.player.god = false;
+        let hp = w.player.hp;
+        for _ in 0..115 {
+            let i = kammy_at(&w);
+            w.player.pos = w.horde.pos[i];
+            w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
+            w.tick(&PlayerInput::default());
+            assert_eq!(w.horde.hp[kammy_at(&w)], half, "touchee pendant sa chute");
+        }
+        assert!(w.player.hp >= hp && w.shots.is_empty(), "elle blesse pendant sa chute");
+        hold(&mut w, 0.3);
+        assert_eq!(w.kammy.unwrap().phase, KammyPhase::Walk);
+        w.player.god = true;
+        w.add_weapon(sword);
+        hold(&mut w, 3.0);
+        assert!(w.horde.hp[kammy_at(&w)] < half, "a pied, l'epee la touche");
+    }
+
+    /// Vaincue avant 8:00 : etoile, points et prix de la potion ; apres : quelques rubis bleus seulement.
+    #[test]
+    fn kammy_rewards_in_time() {
+        for (at, ok) in [(470.0, true), (485.0, false)] {
+            let mut w = stage("hyrule_field", 11);
+            w.skip_to(420.0);
+            w.boss_uid = None;
+            run(&mut w, at, |_| false);
+            (w.player.potion, w.player.rupees) = (250, 40);
+            for _ in 0..2 {
+                let until = w.time + 2.2;
+                run(&mut w, until, |_| false);
+                let i = kammy_at(&w);
+                w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
+            }
+            let (kinds, blue) = (&w.pickups.kind, w.pickups.kind.iter().filter(|k| **k == PickupKind::RupeeBlue).count());
+            assert_eq!((w.kammy_won, kinds.contains(&PickupKind::Star), w.player.rupees), (ok, ok, if ok { 290 } else { 40 }));
+            assert!(w.kammy.is_none() && blue >= 6);
+        }
+    }
+
+    /// Un sort au bout de sa course laisse un cercle qui blesse ceux qui y restent, puis disparait.
+    #[test]
+    fn kammy_magic_burns_the_ground() {
+        let mut w = stage("hyrule_field", 13);
+        w.spawning = false;
+        let pos = w.player.pos;
+        w.player.god = false;
+        w.shots.push(sim::arsenal::EnemyShot { pos, prev: pos, radius: 8.0, life: 0.05, damage: 14.0, magic: true, ..Default::default() });
+        let (mut stung, hp) = (0, w.player.hp);
+        for _ in 0..60 * 5 {
+            w.tick(&PlayerInput::default());
+            stung += w.events.drain(..).filter(|e| matches!(e, Event::Stung { .. })).count();
+        }
+        assert!((4..=8).contains(&stung) && w.player.hp < hp, "{stung} brulures");
+        assert!(w.hexes.is_empty());
     }
 
     /// Marteau : moitie de la vie et deux secondes d'etourdissement, pour les ennemis ordinaires a l'ecran seulement.

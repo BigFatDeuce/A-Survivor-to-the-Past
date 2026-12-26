@@ -241,3 +241,34 @@ pub fn random_play(lab: &Lab, seed: u64, kind: Kind, maps: &[String], chars: &[&
 pub fn invariants(w: &World, peaks: &mut [usize; 4]) {
     soak::check(w, peaks);
 }
+
+/// 1.5.2 : combien de temps Kammy Koopa resiste, stage par stage, aux joueurs de `stages` (parties arretees a 8:45).
+/// LAB_ONLY=desert LAB_SEEDS=3 cargo test -p game kammy_times -- --ignored --nocapture
+#[test]
+#[ignore]
+fn kammy_times() {
+    let lab = Lab::load();
+    let all = crate::stages::stage_ids(&lab.c);
+    let who = [(Kind::Novice, false, 1), (Kind::Medium, false, 1), (Kind::Medium, true, 1), (Kind::Expert, true, 3)];
+    let maps = stage_list(&lab);
+    let jobs: Vec<(usize, usize, u64)> = (0..maps.len()).flat_map(|m| (0..who.len()).flat_map(move |k| (0..lab_seeds()).map(move |s| (m, k, s)))).collect();
+    let runs = par(&jobs, |&(m, k, seed)| {
+        let (kind, full, difficulty) = who[k];
+        let far = all.iter().position(|a| *a == maps[m]).unwrap_or(0) as f32 / 9.0;
+        let (mods, locked) = lab.progress(if full { 1.0 } else { far }, difficulty);
+        play(&lab, &lab.c, &Play { minutes: 8.75, map: maps[m].clone(), character: "link".into(), seed: 100 + seed, kind, mods: RunMods { revives: u32::MAX, ..mods }, locked }).trace
+    });
+    println!("stage : debutant | moyen (en route) | moyen (tout) | expert Heros (tout) ; s : arrivee > chute > fin (= vaincue a temps, ~ en retard, x envolee, - pas venue)");
+    for (m, r) in maps.iter().zip(runs.chunks(who.len() * lab_seeds() as usize)) {
+        let cell = |t: &Trace| match t.kammy {
+            None => "-".to_string(),
+            Some(k) => format!("{:.0}>{:.0}>{:.0}{} b{}", k.at, (k.fell - k.at).max(0.0), k.end - k.at, if k.in_time { "=" } else if k.dead { "~" } else { "x" }, k.stung),
+        };
+        println!("{m:<16} {}", r.chunks(lab_seeds() as usize).map(|g| g.iter().map(cell).collect::<Vec<_>>().join(", ")).collect::<Vec<_>>().join(" | "));
+    }
+}
+
+#[cfg(test)]
+fn lab_seeds() -> u64 {
+    std::env::var("LAB_SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(2)
+}

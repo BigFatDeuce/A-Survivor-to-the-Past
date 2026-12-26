@@ -82,6 +82,12 @@
     cave: (open: 210.0, close: 225.0, land: (340.0, 250.0),
            gifts: [(Luck, 0.10), (Duration, 0.05), (Speed, 0.10), (Cooldown, -0.05), (Area, 0.05), (Might, 0.05), (Armor, 1.0), (Regen, 0.5), (MaxHp, 10.0)],
            enemy: "chain_chomp", hp: 6.0, hearts: 2, blast: (110.0, 250.0)),
-    // 1.5.0 : Hyu, a chaque partie : de 8:30 a 9:00 ; vie de 4 ennemis ordinaires. Approche, il laisse un objet ; vaincu, une etoile
-    hyu: (enemy: "hyu", at: 510.0, leave: 540.0, hp: 4.0),
+    // 1.5.0 : Hyu, a chaque partie : de 8:30 a 9:00 ; vie de 4 ennemis ordinaires. Approche, il laisse un objet ; vaincu
+    // (1.5.2 ; avant : une etoile), un Puffshroom et des rubis rouges : `red` x rang du stage (1 a 10), `rush_red` au Boss Rush
+    hyu: (enemy: "hyu", at: 510.0, leave: 540.0, hp: 4.0, red: 1000, rush_red: 5000),
+    // 1.5.2 : Kammy Koopa, a chaque partie : arrive a 7:00 (ou a la mort du boss de mi-parcours, avant 8:00), s'envole a 8:30 ;
+    // vaincue avant 8:00, etoile, points (profile.rs, KAMMY_POINTS) et rubis de la potion. Vie : 1,5 chevalier d'elite du stage.
+    // A pied (moitie de vie) : deux fois plus lente. Cercle au sol : rayon, secondes, degats par demi-seconde
+    kammy: (enemy: "kammy", at: 420.0, bonus: 480.0, leave: 510.0, hp: 1.5,
+            every: 2.4, damage: 14.0, speed: 96.0, life: 2.0, homing: 1.1, fan: 28.0, zone: (24.0, 4.0, 4.0)),
 )

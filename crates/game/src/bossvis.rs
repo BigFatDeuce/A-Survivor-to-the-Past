@@ -47,7 +47,7 @@ pub fn build(atlas: &Atlas, ids: &[String]) -> Vec<BossVis> {
         }),
         one("helmasaur_king", &|| {
             let h = |n| a("helmasaur_parts", n);
-            Some(Parts::Helmasaur { body: h("body")?, seg: h("seg")?, end: h("end")? })
+            Some(Parts::Helmasaur { body: a("helmasaur_body", "0")?, seg: h("seg")?, end: h("end")? })
         }),
     ]
     .into_iter()
@@ -184,7 +184,7 @@ pub fn draw(bv: &BossVis, st: &mut State, list: &mut DrawList, atlas: &Atlas, f:
             // queue dressee derriere le corps : 16 anneaux, ondulation qui s'amplifie vers le bout
             // (plus vive pendant l'annonce d'une attaque)
             let speed = if state == ST_WINDUP { 4.0 } else { 1.6 };
-            let mut q = pos + Vec2::new(-9.0, -72.0) * s;
+            let mut q = pos + Vec2::new(0.0, -72.0) * s;
             let mut pts = Vec::with_capacity(17);
             for k in 0..17 {
                 pts.push(q);

@@ -55,6 +55,7 @@ mod game;
 mod hub;
 mod hud;
 mod juice;
+mod kammy;
 #[cfg(any(test, feature = "banc"))]
 #[cfg_attr(not(test), allow(dead_code))]
 mod lab;

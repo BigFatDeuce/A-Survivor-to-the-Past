@@ -20,7 +20,7 @@ impl Game {
         ctx.audio.duck_music(1.0, 0.2);
         self.boss_music = false;
         // navigateur : les musiques des boss sont telechargees et decodees des maintenant
-        for id in [self.world.map.boss_music.clone(), self.world.map.final_music.clone()] {
+        for id in [self.world.map.boss_music.clone(), self.world.map.final_music.clone(), KAMMY_MUSIC.to_string()] {
             if let Some(def) = self.audio_cfg.music_def(&id) {
                 ctx.audio.prefetch(&def);
             }
@@ -775,14 +775,82 @@ impl Game {
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 22.0, 2.0, 0.4, HYU);
                     self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 14, HYU, 80.0, true);
                 }
-                Event::HyuDefeated { pos } => {
+                Event::HyuDefeated { pos, red } => {
                     self.sfx(ctx, "hyu_down");
-                    let s = self.lang.get("ui.hyu.down").to_string();
+                    let s = self.lang.get("ui.hyu.down").replace("{n}", &crate::scores::fmt_score(red as u64));
                     self.hud.banner(&s, GOLD, 2.6);
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 90.0, 0.5, HYU);
                     self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 22, HYU, 150.0, true);
                     self.juice.flash([1.0, 0.9, 0.5, 0.25], 0.3);
                     self.juice.add_trauma(0.3, 0.5);
+                }
+                // 1.5.2 : Kammy Koopa
+                Event::KammySpawned { .. } => {
+                    self.sfx(ctx, "kammy_spawn");
+                    let s = self.lang.get("ui.kammy.arrived").to_string();
+                    self.hud.banner(&s, crate::kammy::COLOR, 3.4);
+                    self.juice.flash([0.5, 0.15, 0.8, 0.35], 0.6);
+                    if let Some(def) = self.audio_cfg.music_def(KAMMY_MUSIC) {
+                        let root = ctx.root.clone();
+                        ctx.audio.play_over(KAMMY_MUSIC, &def, &root, crate::kammy::FADE);
+                    }
+                }
+                Event::KammyCast { pos } => {
+                    self.sfx(ctx, "kammy_cast");
+                    self.juice.ring(pos - Vec2::new(0.0, 24.0), 4.0, 26.0, 0.25, crate::kammy::COLOR);
+                }
+                Event::HexOpened { pos, radius } => {
+                    self.sfx(ctx, "kammy_hex");
+                    self.juice.ring(pos, 4.0, radius + 6.0, 0.3, crate::kammy::COLOR);
+                    for (k, c) in crate::kammy::MAGIC.into_iter().enumerate() {
+                        self.juice.debris(pos, Vec2::from_angle(k as f32 * TAU / 4.0), 3, c, 70.0, true);
+                    }
+                }
+                Event::KammyFell { pos } => {
+                    self.sfx(ctx, "kammy_fall");
+                    self.sfx(ctx, "boss_hit");
+                    self.juice.hitstop(0.12);
+                    self.juice.add_trauma(0.45, 0.6);
+                    self.juice.flash([1.0, 0.85, 1.0, 0.45], 0.3);
+                    self.juice.ring(pos - Vec2::new(0.0, 24.0), 4.0, 70.0, 0.4, WHITE);
+                    // au sol au bout de la chute
+                    self.juice.ring_late(pos, 4.0, 44.0, 0.35, crate::kammy::COLOR, sim::kammy::DROP);
+                }
+                Event::KammyLeft { .. } => {
+                    self.sfx(ctx, "encounter_fled");
+                    let s = self.lang.get("ui.kammy.left").to_string();
+                    self.hud.banner(&s, crate::kammy::COLOR, 2.2);
+                    ctx.audio.stop_over(crate::kammy::FADE);
+                }
+                Event::KammyDefeated { pos, in_time, refund } => {
+                    self.sfx(ctx, "boss_die");
+                    ctx.audio.stop_over(crate::kammy::FADE);
+                    let s = if !in_time {
+                        self.lang.get("ui.kammy.late").to_string()
+                    } else {
+                        if refund > 0 {
+                            let back = self.lang.get("ui.kammy.refund").replace("{n}", &crate::scores::fmt_score(refund as u64));
+                            self.juice.word(pos - Vec2::new(0.0, 44.0), back, rgb(120, 240, 130));
+                        }
+                        self.lang.get("ui.kammy.down").replace("{n}", &crate::scores::fmt_score(crate::profile::KAMMY_POINTS))
+                    };
+                    self.hud.banner(&s, if in_time { GOLD } else { crate::kammy::COLOR }, 3.6);
+                    self.juice.flash([1.0, 1.0, 1.0, 0.55], 0.45);
+                    for (k, r) in [46.0, 90.0].into_iter().enumerate() {
+                        self.juice.ring(pos - Vec2::new(0.0, 12.0), 4.0 + k as f32 * 8.0, r, 0.5 + k as f32 * 0.15, if k == 0 { WHITE } else { crate::kammy::COLOR });
+                    }
+                    for c in crate::kammy::MAGIC {
+                        self.juice.debris(pos - Vec2::new(0.0, 12.0), Vec2::ZERO, 9, c, 160.0, true);
+                    }
+                    self.juice.add_trauma(0.5, 0.7);
+                }
+                Event::Stung { pos, slot, .. } => {
+                    if slot == self.world.local {
+                        self.sfx(ctx, "kammy_sting");
+                        self.juice.flash([0.7, 0.1, 0.7, 0.16], 0.18);
+                        self.hud.heart_shake = 0.6;
+                    }
+                    self.juice.debris(pos - Vec2::new(0.0, 6.0), Vec2::ZERO, 5, crate::kammy::COLOR, 80.0, true);
                 }
                 Event::Blocked { pos } => {
                     self.sfx(ctx, "blocked");

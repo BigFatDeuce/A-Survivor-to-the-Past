@@ -99,6 +99,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Clair Obscur: Expedition 33 party (pixel art sheets) | Gustave, Maelle, Lune, Sciel, Monoco, Verso, Esquie (reduced to the game's size) | the game's author |
 | Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone, Bomb Bag, Flame Rod, Blizzard Rod, Megaton Hammer, Ice Arrow (freeze pickup), Crystal Ball and Emerald relics (1.3.3), Stopwatch relic and hammer, net, twin arrows and shield pickups (1.5.0); slingshot seed; Powder Keg (barrel ripped by A.J. Nitro) | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
 | TotK Mushrooms (The Minish Cap-style) | Puffshroom pickup (1.5.1) | KaSurigan |
+| Kammy Koopa (Mario & Luigi 3-Style) | Kammy Koopa, her broom and her magic (1.5.2) | Crashi, Mageker, megamario1234, Ridge Troopa |
 | Super Smash Bros. portraits | Player portraits (1.3.3; each reduced and reframed by `research/tools/gen_avatars.py`). The characters belong to their owners (Nintendo, SEGA, Capcom, Konami, Square Enix, Bandai Namco, SNK, Microsoft and others) | OMEGA |
 
 ## Project files

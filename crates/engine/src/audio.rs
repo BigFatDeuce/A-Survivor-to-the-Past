@@ -66,6 +66,8 @@ const SEQUENCE_FADE_IN: f32 = 0.15;
 struct Voice {
     id: String,
     handle: StreamingSoundHandle<FromFileError>,
+    /// Son volume dans les donnees (musique mise en sourdine puis reprise : `play_over`).
+    volume: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -140,6 +142,9 @@ pub struct Audio {
     jingle_until: f64,
     #[cfg(not(target_arch = "wasm32"))]
     music: Option<Voice>,
+    /// 1.5.2 : musique jouee par-dessus celle du stage, qui continue en silence (`play_over`).
+    #[cfg(not(target_arch = "wasm32"))]
+    over: Option<Voice>,
     /// Ambiance sonore (pluie, vent), sur la piste des effets.
     #[cfg(not(target_arch = "wasm32"))]
     ambience: Option<Voice>,
@@ -147,6 +152,8 @@ pub struct Audio {
     /// (vrai = musique), attenuation de la musique (actuelle, cible, vitesse).
     #[cfg(target_arch = "wasm32")]
     web_music: Option<crate::webmusic::Voice>,
+    #[cfg(target_arch = "wasm32")]
+    web_over: Option<crate::webmusic::Voice>,
     #[cfg(target_arch = "wasm32")]
     web_amb: Option<crate::webmusic::Voice>,
     #[cfg(target_arch = "wasm32")]
@@ -274,9 +281,13 @@ impl Audio {
             #[cfg(not(target_arch = "wasm32"))]
             music: None,
             #[cfg(not(target_arch = "wasm32"))]
+            over: None,
+            #[cfg(not(target_arch = "wasm32"))]
             ambience: None,
             #[cfg(target_arch = "wasm32")]
             web_music: None,
+            #[cfg(target_arch = "wasm32")]
+            web_over: None,
             #[cfg(target_arch = "wasm32")]
             web_amb: None,
             #[cfg(target_arch = "wasm32")]
@@ -372,6 +383,9 @@ impl Audio {
         if let Some(m) = self.web_music.as_mut() {
             m.update(dt, gm);
         }
+        if let Some(m) = self.web_over.as_mut() {
+            m.update(dt, gm);
+        }
         if let Some(a) = self.web_amb.as_mut() {
             a.update(dt, ga);
         }
@@ -421,12 +435,34 @@ impl Audio {
 
     #[cfg(target_arch = "wasm32")]
     pub fn play_music(&mut self, id: &str, def: &MusicDef, _root: &Path, fade: f32) {
+        self.stop_over(fade);
         self.web_start(true, id, def, fade, None);
     }
 
     #[cfg(target_arch = "wasm32")]
     pub fn blend_music(&mut self, id: &str, def: &MusicDef, _root: &Path, out: f32, start: (f32, f32)) {
+        self.stop_over(out);
         self.web_start(true, id, def, out, Some(start));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn play_over(&mut self, id: &str, def: &MusicDef, _root: &Path, fade: f32) {
+        if self.web_over.as_ref().is_some_and(|v| v.id == id) {
+            return;
+        }
+        if let Some(m) = self.web_music.as_mut() {
+            m.fade_to(0.0, fade);
+        }
+        self.web_over = Some(crate::webmusic::Voice::start(id, def, crate::webmusic::url_of(&def.file), fade * 0.4, fade));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn stop_over(&mut self, fade: f32) {
+        let Some(old) = self.web_over.take() else { return };
+        self.web_fading.push((old.stop(fade), true));
+        if let Some(m) = self.web_music.as_mut() {
+            m.fade_to(1.0, fade);
+        }
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -436,6 +472,7 @@ impl Audio {
 
     #[cfg(target_arch = "wasm32")]
     pub fn stop_music(&mut self, fade: f32) {
+        self.stop_over(fade);
         self.web_stop(true, fade);
     }
 
@@ -492,7 +529,7 @@ impl Audio {
         let Some(track) = track else { return };
         match Self::open(&path, def, delay, fade_in) {
             Ok(data) => match track.play(data) {
-                Ok(handle) => *slot = Some(Voice { id: id.to_string(), handle }),
+                Ok(handle) => *slot = Some(Voice { id: id.to_string(), handle, volume: def.volume }),
                 Err(e) => log::error!("{id} : {e}"),
             },
             Err(e) => log::error!("{} : {e}", path.display()),
@@ -594,6 +631,7 @@ impl Audio {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn play_music(&mut self, id: &str, def: &MusicDef, root: &Path, fade: f32) {
         self.log_music(id, def);
+        self.stop_over(fade);
         let path = root.join("assets/audio/music").join(&def.file);
         Self::start_voice(&mut self.music, self.music_track.as_mut(), id, def, path, fade, true, None);
     }
@@ -613,6 +651,7 @@ impl Audio {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn blend_music(&mut self, id: &str, def: &MusicDef, root: &Path, out: f32, start: (f32, f32)) {
         self.log_music(id, def);
+        self.stop_over(out);
         let path = root.join("assets/audio/music").join(&def.file);
         Self::start_voice(&mut self.music, self.music_track.as_mut(), id, def, path, out, true, Some(start));
     }
@@ -625,7 +664,39 @@ impl Audio {
 
 #[cfg(not(target_arch = "wasm32"))]
     pub fn stop_music(&mut self, fade: f32) {
+        Self::stop_voice(&mut self.over, fade);
         Self::stop_voice(&mut self.music, fade);
+    }
+
+    /// 1.5.2 : `id` prend la place de la musique en cours, qui s'eteint en `fade` secondes mais continue en silence : `stop_over`
+    /// la ramene la ou elle en est.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn play_over(&mut self, id: &str, def: &MusicDef, root: &Path, fade: f32) {
+        if self.over.as_ref().is_some_and(|v| v.id == id) {
+            return;
+        }
+        if let Some(log) = self.log.as_mut() {
+            log.push((self.clock, format!("over:{}", def.file), 1.0, fade));
+        }
+        if let Some(m) = self.music.as_mut() {
+            m.handle.set_volume(amp_to_db(0.0), Tween { duration: Duration::from_secs_f32(fade.max(0.01)), ..Default::default() });
+        }
+        let path = root.join("assets/audio/music").join(&def.file);
+        Self::start_voice(&mut self.over, self.music_track.as_mut(), id, def, path, fade, false, Some((fade * 0.4, fade)));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn stop_over(&mut self, fade: f32) {
+        if self.over.is_none() {
+            return;
+        }
+        if let Some(log) = self.log.as_mut() {
+            log.push((self.clock, "over:".to_string(), 0.0, fade));
+        }
+        Self::stop_voice(&mut self.over, fade);
+        if let Some(m) = self.music.as_mut() {
+            m.handle.set_volume(amp_to_db(m.volume), Tween { duration: Duration::from_secs_f32(fade.max(0.01)), ..Default::default() });
+        }
     }
 
     /// Volume temporaire de la musique (ex. assourdie en pause), 0..1.

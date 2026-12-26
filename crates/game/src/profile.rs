@@ -83,6 +83,9 @@ pub struct ScoreRecord {
     /// 1.5.1 : rubis a la fin de la partie (coop : la bourse la mieux remplie) ; absent : score calcule comme avant.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rupees: Option<u32>,
+    /// 1.5.2 : Kammy Koopa vaincue a temps.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kammy: bool,
     /// 1.5.1 : instant de la mort du boss final ; Boss Rush : de chacun des douze boss (secondes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub down: Option<f32>,
@@ -95,6 +98,7 @@ impl ScoreRecord {
     pub fn parts(&self, seals: Option<usize>) -> ScoreParts {
         let mut p = score_parts(self.kills, self.time, self.bosses, self.won, self.mult, self.kw, self.boss, self.falls, self.difficulty, seals);
         p.add_rupees(self.rupees);
+        p.kammy = kammy_points(self.kammy);
         if let (Some((_, at, _)), Some(down)) = (self.boss, self.down) {
             (p.down, p.fight) = (down, down - at);
         }
@@ -1056,6 +1060,9 @@ pub struct ScoreParts {
     /// 1.5.1 : points des rubis, ajoutes apres le multiplicateur.
     #[serde(default)]
     pub rupees: u64,
+    /// 1.5.2 : points de Kammy Koopa, ajoutes apres le multiplicateur.
+    #[serde(default)]
+    pub kammy: u64,
     /// 1.5.1 : instant de la mort du boss final et duree du combat (secondes) ; 0 : inconnus.
     #[serde(default)]
     pub down: f32,
@@ -1068,6 +1075,13 @@ pub struct ScoreParts {
 pub const RUPEE_POINTS: u64 = 10;
 pub const WON_TIME: u64 = 10_000;
 
+/// 1.5.2 : Kammy Koopa vaincue avant 8:00 : toujours autant, sans multiplicateur. Le serveur a les memes (KAMMY_POINTS).
+pub const KAMMY_POINTS: u64 = 25_000;
+
+pub fn kammy_points(won: bool) -> u64 {
+    if won { KAMMY_POINTS } else { 0 }
+}
+
 impl ScoreParts {
     pub fn total(&self) -> u64 {
         let base = if self.flat {
@@ -1075,7 +1089,7 @@ impl ScoreParts {
         } else {
             (self.kills + self.time + self.bosses + self.won) * (100 + self.fast as u64) / 100
         };
-        (base as f64 * self.mult.max(0.0) as f64).round() as u64 + self.rupees + self.clean
+        (base as f64 * self.mult.max(0.0) as f64).round() as u64 + self.rupees + self.kammy + self.clean
     }
 
     /// Regles de la 1.5.1 (`rupees` connus) : les rubis comptent, et le temps d'une partie gagnee vaut toujours autant.
@@ -1122,6 +1136,7 @@ pub fn score_parts(
         mult,
         flat: seals.is_some(),
         rupees: 0,
+        kammy: 0,
         down: 0.0,
         fight: 0.0,
     }
@@ -1297,6 +1312,11 @@ mod tests {
         // perdue : 10 points par seconde, les rubis comptent aussi
         let lost = ScoreRecord { won: false, time: 420.7, kills: 900, bosses: 1, boss: None, down: None, ..run(Some(1234)) };
         assert_eq!(lost.parts(Some(0)).total(), 18_000 + 4_200 + 5_000 + 12_340);
+        // 1.5.2 : Kammy Koopa, vaincue a temps : 25 000 points, jamais multiplies
+        for mult in [1.0, 2.5] {
+            let (with, without) = (ScoreRecord { kammy: true, mult, ..run(Some(1234)) }, ScoreRecord { mult, ..run(Some(1234)) });
+            assert_eq!(with.parts(Some(0)).total(), without.parts(Some(0)).total() + 25_000);
+        }
     }
 
     /// 1.2.2 : la cle de l'autre appareil (et celles qu'il gardait) reste connue apres la reunion,

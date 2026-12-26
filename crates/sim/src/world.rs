@@ -144,7 +144,17 @@ pub enum Event {
     HyuSpawned { pos: Vec2 },
     HyuGift { pos: Vec2 },
     HyuLeft { pos: Vec2 },
-    HyuDefeated { pos: Vec2 },
+    HyuDefeated { pos: Vec2, red: u32 },
+    /// 1.5.2 : Kammy Koopa : arrive, lance un sort, tombe de son balai, s'envole, ou vaincue (`in_time` : recompenses, dont
+    /// `refund` rubis de potion).
+    KammySpawned { pos: Vec2 },
+    KammyCast { pos: Vec2 },
+    KammyFell { pos: Vec2 },
+    KammyLeft { pos: Vec2 },
+    KammyDefeated { pos: Vec2, in_time: bool, refund: u32 },
+    /// Cercle de magie au sol, et joueur blesse en y restant.
+    HexOpened { pos: Vec2, radius: f32 },
+    Stung { pos: Vec2, damage: f32, slot: u8 },
     /// Coup arrete par le bouclier ramasse.
     Blocked { pos: Vec2 },
     /// 1.5.1 : coup d'un ennemi aveugle par les spores, passe a cote du joueur `slot`.
@@ -223,6 +233,8 @@ pub struct Player {
     pub rupees: u32,
     /// 1.5.2 : rubis rouges gagnes tels quels (bourse de rubis) : ils vont en banque avec ceux de la partie.
     pub red: u32,
+    /// 1.5.2 : prix de la potion achetee a la sorciere : Kammy, vaincue a temps, le rend.
+    pub potion: u32,
     pub kills: u32,
     /// Chutes de la partie (vie a 0, relevee par une fee ou non) : bonus du score sans chute (1.2.3).
     pub falls: u32,
@@ -287,6 +299,7 @@ impl Player {
             xp_next: 1.0,
             rupees: 0,
             red: 0,
+            potion: 0,
             kills: 0,
             falls: 0,
             alive: true,
@@ -449,6 +462,12 @@ pub struct World {
     pub hyu_kind: Option<u16>,
     pub hyu: Option<crate::hyu::Hyu>,
     pub(crate) hyu_done: bool,
+    /// Kammy Koopa : type d'ennemi, Kammy en cours, deja venue, vaincue a temps (points), ses cercles de magie au sol.
+    pub kammy_kind: Option<u16>,
+    pub kammy: Option<crate::kammy::Kammy>,
+    pub(crate) kammy_done: bool,
+    pub kammy_won: bool,
+    pub hexes: Vec<crate::kammy::Hex>,
     /// Premier evenement du pas en cours.
     ev0: usize,
     wave_acc: Vec<f32>,
@@ -553,6 +572,11 @@ impl World {
             hyu_kind: None,
             hyu: None,
             hyu_done: false,
+            kammy_kind: None,
+            kammy: None,
+            kammy_done: false,
+            kammy_won: false,
+            hexes: Vec::new(),
             ev0: 0,
             accel: Vec::new(),
             others: Vec::new(),
@@ -581,6 +605,7 @@ impl World {
         w.thief_t = w.content.rules.thief.first;
         w.chomp_kind = w.content.enemy_index(&w.content.rules.cave.enemy);
         w.hyu_kind = w.content.enemy_index(&w.content.rules.hyu.enemy);
+        w.kammy_kind = w.content.enemy_index(&w.content.rules.kammy.enemy);
         w.recompute_stats();
         w.player.hp = w.player.max_hp;
         w.arm(&c.weapon);
@@ -863,6 +888,8 @@ impl World {
             }
         }
 
+        // avant la grille : elle peut quitter la horde
+        self.update_kammy();
         let center = self.hero_center();
         let z = &self.horde.z;
         self.grid.rebuild(center, &self.horde.pos, &self.horde.radius, |i| z[i] < 0.0);
@@ -1345,10 +1372,13 @@ impl World {
     }
 
     pub fn apply_status(&mut self, i: usize, st: StatusDef) {
+        if self.kammy_safe(i) {
+            return;
+        }
         let boss = self.content.enemies[self.horde.kind[i] as usize].boss;
         let resist = if boss {
             0.25
-        } else if self.horde.elite[i] {
+        } else if self.horde.elite[i] || self.kammy_phase(i).is_some() {
             0.6
         } else {
             1.0
@@ -1393,7 +1423,7 @@ impl World {
     fn can_control(&mut self, i: usize, boss: bool, secs: f32) -> bool {
         // 1.5.1 : un controle nettement plus long passe : un etourdissement d'un dixieme de seconde (Jarre de Vaati) privait
         // l'Ether ou le Seisme de leur fenetre. Jamais deux fois : la barre monte avec lui
-        if self.horde.cc_lock[i] > 0.0 && secs < self.horde.cc_power[i] * 1.5 {
+        if (self.horde.cc_lock[i] > 0.0 && secs < self.horde.cc_power[i] * 1.5) || self.kammy_safe(i) {
             return false;
         }
         self.horde.cc_power[i] = secs;
@@ -1403,8 +1433,8 @@ impl World {
 
     /// Inflige des degats ; la mort est traitee en fin de pas.
     pub fn damage_enemy(&mut self, i: usize, dmg: f32, crit: bool, dir: Vec2, knockback: f32, weapon: u16) {
-        // 1.4.1 : sous terre, intouchable
-        if self.horde.hp[i] <= 0.0 || self.horde.z[i] < 0.0 {
+        // 1.4.1 : sous terre, intouchable ; 1.5.2 : Kammy qui tombe ou s'en va aussi
+        if self.horde.hp[i] <= 0.0 || self.horde.z[i] < 0.0 || self.kammy_safe(i) {
             return;
         }
         let k = self.horde.kind[i];
@@ -1416,9 +1446,9 @@ impl World {
             dmg
         };
         let dmg = dmg * self.content.weapons.get(weapon as usize).map_or(1.0, |w| if boss { w.boss } else { 1.0 });
-        self.horde.hp[i] -= dmg;
-        self.horde.hurt[i] = 0.0;
         let mass = if boss { def.mass * 8.0 } else { def.mass * if self.horde.elite[i] { 2.5 } else { 1.0 } };
+        self.horde.hp[i] = self.kammy_floor(i, self.horde.hp[i] - dmg);
+        self.horde.hurt[i] = 0.0;
         self.horde.knock[i] += dir * knockback / mass;
         let pos = self.horde.pos[i];
         self.events.push(Event::EnemyHit { pos, kind: k, damage: dmg, crit, dir, weapon });
@@ -1540,15 +1570,17 @@ impl World {
             } else if Some(k) == self.hyu_kind {
                 self.drop_loot(k, pos, dir);
                 self.hyu_defeated(pos);
+            } else if Some(k) == self.kammy_kind {
+                self.kammy_defeated(pos);
             } else {
                 self.drop_loot(k, pos, dir);
             }
         }
     }
 
-    /// Ennemi de passage, annonce a l'ecran : voleur, Bob-omb, Chain Chomp ou Hyu.
+    /// Ennemi de passage, annonce a l'ecran : voleur, Bob-omb, Chain Chomp, Hyu ou Kammy.
     pub fn is_visitor(&self, kind: u16) -> bool {
-        [self.thief_kind, self.bomb_kind, self.chomp_kind, self.hyu_kind].contains(&Some(kind))
+        [self.thief_kind, self.bomb_kind, self.chomp_kind, self.hyu_kind, self.kammy_kind].contains(&Some(kind))
     }
 
     /// Ennemi a barre de vie : boss, champion (`elite`) ou visiteur.
@@ -1815,7 +1847,29 @@ impl World {
         self.events.push(Event::PlayerHurt { pos, damage: dmg, slot });
         // repousse les ennemis proches pour laisser respirer
         self.push_back(pos, 40.0, 160.0);
+        self.fall();
+    }
+
+    /// 1.5.2 : degats d'un cercle de magie : petits et reguliers, sans l'invulnerabilite d'un coup (sinon y rester protegerait).
+    pub(crate) fn sting_player(&mut self, dmg: f32) {
         let p = &mut self.player;
+        if !p.alive || p.invuln > 0.0 || p.god || p.star > 0.0 || p.guard > 0.0 || p.shielded() {
+            return;
+        }
+        let dmg = (dmg * Self::ARMOR_K / (Self::ARMOR_K + p.stats.armor.max(-Self::ARMOR_K * 0.5))).max(1.0);
+        p.hp = (p.hp - dmg).max(0.0);
+        if p.hp <= 0.0 {
+            p.falls += 1;
+        }
+        let (pos, slot) = (p.pos, p.slot);
+        self.events.push(Event::Stung { pos, damage: dmg, slot });
+        self.fall();
+    }
+
+    /// Le joueur n'a plus de vie : une fee en bouteille le releve, sinon il tombe.
+    fn fall(&mut self) {
+        let p = &mut self.player;
+        let (pos, slot) = (p.pos, p.slot);
         if p.hp <= 0.0 && self.mods.revives > 0 {
             // fee en bouteille : Link se releve
             self.mods.revives -= 1;
@@ -2131,7 +2185,7 @@ impl World {
         for i in 0..self.horde.len() {
             let d = gap(self.horde.pos[i]);
             if d.x > lim.x || d.y > lim.y {
-                if self.content.enemies[self.horde.kind[i] as usize].boss || self.is_champion(i) || [self.thief_kind, self.hyu_kind].contains(&Some(self.horde.kind[i])) {
+                if self.content.enemies[self.horde.kind[i] as usize].boss || self.is_champion(i) || [self.thief_kind, self.hyu_kind, self.kammy_kind].contains(&Some(self.horde.kind[i])) {
                     continue;
                 }
                 // 1.5.0 : ils reviennent aussi par petits groupes

@@ -57,6 +57,18 @@ pub struct Trace {
     /// Ce que chaque arme portee a fait.
     pub weapons: Vec<Used>,
     pub bosses: Vec<Fight>,
+    /// 1.5.2 : Kammy Koopa : arrivee, chute de son balai, fin (s) ; vaincue ; vaincue a temps ; brulures de ses cercles.
+    pub kammy: Option<KammyFight>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct KammyFight {
+    pub at: f32,
+    pub fell: f32,
+    pub end: f32,
+    pub dead: bool,
+    pub in_time: bool,
+    pub stung: u32,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -156,7 +168,10 @@ impl Meter {
             match *e {
                 Event::PropBroken { pos, .. } => props.push(pos),
                 Event::EnemyKilled { pos, .. } => kills.push(pos),
-                Event::PlayerHurt { damage, .. } => {
+                Event::PlayerHurt { damage, .. } | Event::Stung { damage, .. } => {
+                    if let (Event::Stung { .. }, Some(k)) = (*e, self.t.kammy.as_mut()) {
+                        k.stung += 1;
+                    }
                     self.hurts += 1;
                     self.taken += damage as f64;
                     if let Some(f) = self.t.bosses.last_mut().filter(|f| !f.dead) {
@@ -179,6 +194,16 @@ impl Meter {
                     let id = &w.content.enemy_ids[kind as usize];
                     if let Some(f) = self.t.bosses.iter_mut().find(|f| !f.dead && f.id == *id) {
                         (f.dead, f.secs) = (true, w.time - f.at);
+                    }
+                }
+                Event::KammySpawned { .. } => self.t.kammy = Some(KammyFight { at: w.time, ..Default::default() }),
+                Event::KammyFell { .. } | Event::KammyLeft { .. } | Event::KammyDefeated { .. } => {
+                    if let Some(k) = self.t.kammy.as_mut() {
+                        match *e {
+                            Event::KammyFell { .. } => k.fell = w.time,
+                            Event::KammyDefeated { in_time, .. } => (k.end, k.dead, k.in_time) = (w.time, true, in_time),
+                            _ => k.end = w.time,
+                        }
                     }
                 }
                 Event::Dash { .. } => self.dashes += 1,

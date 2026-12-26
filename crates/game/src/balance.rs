@@ -177,7 +177,7 @@ fn measure(c: &Content, s: Setup, weapons: &[u16], level: u32, passives: &[(u16,
                         boss_dmg += damage as f64;
                     }
                 }
-                Event::PlayerHurt { damage, .. } if counting => {
+                Event::PlayerHurt { damage, .. } | Event::Stung { damage, .. } if counting => {
                     taken += damage as f64;
                     if near {
                         shots.1 += 1.0;

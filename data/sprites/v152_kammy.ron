@@ -1,0 +1,41 @@
+// Version 1.5.2 : Kammy Koopa, son balai et les formes de sa magie. Genere par research/tools/gen_kammy_v152.py.
+// Planche de Crashi, Mageker, megamario1234 et Ridge Troopa. Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - kammy.png",
+            sprites: {
+                "kammy": {
+                    "walk_side": (frames: [(0, 0, 80, 64), (80, 0, 80, 64), (160, 0, 80, 64), (240, 0, 80, 64)], fps: 6, pivot: (0, 26), align: Center),
+                    "walk_down": (frames: [(320, 0, 80, 64), (400, 0, 80, 64), (480, 0, 80, 64), (400, 0, 80, 64)], fps: 6, pivot: (0, 26), align: Center),
+                    "walk_up": (frames: [(560, 0, 80, 64), (640, 0, 80, 64), (720, 0, 80, 64), (800, 0, 80, 64)], fps: 6, pivot: (0, 26), align: Center),
+                    "raise_side": (frames: [(880, 0, 80, 64), (0, 64, 80, 64), (80, 64, 80, 64)], fps: 10, pivot: (0, 26), align: Center),
+                    "raise_down": (frames: [(160, 64, 80, 64), (240, 64, 80, 64), (320, 64, 80, 64)], fps: 10, pivot: (0, 26), align: Center),
+                    "raise_up": (frames: [(400, 64, 80, 64), (480, 64, 80, 64), (560, 64, 80, 64)], fps: 10, pivot: (0, 26), align: Center),
+                    "cast_side": (frames: [(640, 64, 80, 64), (720, 64, 80, 64), (800, 64, 80, 64)], fps: 12, mode: Once, pivot: (0, 26), align: Center),
+                    "cast_down": (frames: [(880, 64, 80, 64), (0, 128, 80, 64), (80, 128, 80, 64)], fps: 12, mode: Once, pivot: (0, 26), align: Center),
+                    "cast_up": (frames: [(160, 128, 80, 64), (240, 128, 80, 64), (320, 128, 80, 64)], fps: 12, mode: Once, pivot: (0, 26), align: Center),
+                    "fly_side": (frames: [(400, 128, 80, 64), (480, 128, 80, 64), (560, 128, 80, 64)], fps: 8, pivot: (0, 26), align: Center),
+                    "fly_down": (frames: [(640, 128, 80, 64), (720, 128, 80, 64), (800, 128, 80, 64)], fps: 8, pivot: (0, 26), align: Center),
+                    "fly_up": (frames: [(880, 128, 80, 64), (0, 192, 80, 64)], fps: 8, pivot: (0, 26), align: Center),
+                    "fly_raise_side": (frames: [(80, 192, 80, 64), (160, 192, 80, 64), (240, 192, 80, 64)], fps: 10, pivot: (0, 26), align: Center),
+                    "fly_raise_down": (frames: [(320, 192, 80, 64), (400, 192, 80, 64), (480, 192, 80, 64)], fps: 10, pivot: (0, 26), align: Center),
+                    "fly_raise_up": (frames: [(560, 192, 80, 64), (640, 192, 80, 64), (720, 192, 80, 64)], fps: 10, pivot: (0, 26), align: Center),
+                    "fly_cast_side": (frames: [(800, 192, 80, 64), (880, 192, 80, 64), (0, 256, 80, 64)], fps: 12, mode: Once, pivot: (0, 26), align: Center),
+                    "fly_cast_down": (frames: [(80, 256, 80, 64), (160, 256, 80, 64), (240, 256, 80, 64)], fps: 12, mode: Once, pivot: (0, 26), align: Center),
+                    "fly_cast_up": (frames: [(320, 256, 80, 64), (400, 256, 80, 64), (480, 256, 80, 64)], fps: 12, mode: Once, pivot: (0, 26), align: Center),
+                    "hit": (frames: [(560, 256, 80, 64)], fps: 8, pivot: (0, 26), align: Center),
+                    "drop": (frames: [(640, 256, 80, 64)], fps: 8, pivot: (0, 26), align: Center),
+                    "downed": (frames: [(720, 256, 80, 64)], fps: 8, pivot: (0, 26), align: Center),
+                    "mount": (frames: [(800, 256, 80, 64), (880, 256, 80, 64), (0, 320, 80, 64), (80, 320, 80, 64), (160, 320, 80, 64), (240, 320, 80, 64), (320, 320, 80, 64)], fps: 9, mode: Once, pivot: (0, 26), align: Center),
+                    "broom": (frames: [(160, 384, 38, 21)], pivot: (0, 0), align: Center),
+                },
+                "kammy_magic": {
+                    "square": (frames: [(0, 384, 8, 8), (12, 384, 8, 8), (24, 384, 8, 8), (36, 384, 8, 8)], fps: 6, pivot: (0, 0), align: Center),
+                    "circle": (frames: [(48, 384, 8, 8), (60, 384, 8, 8), (72, 384, 8, 8), (84, 384, 8, 8)], fps: 6, pivot: (0, 0), align: Center),
+                    "triangle": (frames: [(96, 384, 9, 8), (108, 384, 9, 8), (120, 384, 9, 8), (132, 384, 9, 8)], fps: 6, pivot: (0, 0), align: Center),
+                },
+            },
+        ),
+    ],
+)

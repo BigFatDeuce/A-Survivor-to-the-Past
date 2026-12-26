@@ -1,7 +1,7 @@
 //! 1.5.0 : Hyu (A Link to the Past, Monde des Tenebres), a chaque partie, seul ou a plusieurs. Il arrive a 8:30, hors de
 //! l'ecran, et trottine vers le joueur. Des qu'il est a une demi-largeur d'ecran, il laisse tomber un objet (filet, fleche de
-//! glace ou marteau). Vaincu avant 9:00, il laisse une etoile ; sinon il s'en va. Boss Rush : il vient trois fois et reste
-//! jusqu'a ce qu'on le batte : toujours une etoile.
+//! glace ou marteau). Vaincu avant 9:00, il laisse un Puffshroom et des rubis rouges (1.5.2 ; avant : une etoile) ; sinon il s'en va. Boss Rush : il vient trois fois et reste
+//! jusqu'a ce qu'on le batte.
 use crate::pickups::PickupKind;
 use crate::world::{Event, World};
 use glam::Vec2;
@@ -66,13 +66,18 @@ impl World {
         self.events.push(Event::HyuGift { pos });
     }
 
-    /// Hyu vaincu : une etoile (et son objet, s'il n'a pas eu le temps de le laisser).
+    /// Hyu vaincu : un Puffshroom et des rubis rouges a chaque joueur (et son objet, s'il n'a pas eu le temps de le laisser).
     pub(crate) fn hyu_defeated(&mut self, pos: Vec2) {
         if self.hyu.take().is_some_and(|h| !h.gave) {
             let v = self.rng.dir() * 45.0;
             self.hyu_gift(pos, v);
         }
-        self.pickups.spawn(PickupKind::Star, 0, pos, Vec2::ZERO, 130.0);
-        self.events.push(Event::HyuDefeated { pos });
+        self.pickups.spawn(PickupKind::Puff, 0, pos, Vec2::ZERO, 130.0);
+        let r = &self.content.rules.hyu;
+        let red = if self.map.rush.is_empty() { r.red * self.map.order.clamp(1, 10) as u32 } else { r.rush_red };
+        for p in std::iter::once(&mut self.player).chain(self.others.iter_mut().map(|h| &mut h.player)) {
+            p.red += red;
+        }
+        self.events.push(Event::HyuDefeated { pos, red });
     }
 }

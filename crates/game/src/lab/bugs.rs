@@ -47,7 +47,7 @@ impl Watch {
             self.note("compteur qui recule", format!("niveau {} vers {}, vaincus {} vers {}", self.level, p.level, self.kills, p.kills));
         }
         (self.level, self.kills) = (p.level, p.kills);
-        self.hurt = w.events.iter().any(|e| matches!(e, Event::PlayerHurt { .. } | Event::Revived { .. })) || self.hurt && p.invuln > 0.0;
+        self.hurt = w.events.iter().any(|e| matches!(e, Event::PlayerHurt { .. } | Event::Stung { .. } | Event::Revived { .. })) || self.hurt && p.invuln > 0.0;
         if self.hurt {
             // touche : il n'est pas a l'abri
         } else if p.invuln > 0.0 || p.star > 0.0 || p.guard > 0.0 || p.dashing() || p.jump > 0.0 {
@@ -198,7 +198,7 @@ fn data(lab: &Lab) -> Vec<String> {
     let c = &lab.full;
     let mut out = vec![];
     // ennemis qu'aucun stage ni aucune regle n'appelle
-    let mut used: BTreeSet<&str> = [&c.rules.bomb_enemy, &c.rules.thief.enemy, &c.rules.encounter.enemy, &c.rules.cave.enemy, &c.rules.hyu.enemy].iter().map(|s| s.as_str()).collect();
+    let mut used: BTreeSet<&str> = [&c.rules.bomb_enemy, &c.rules.thief.enemy, &c.rules.encounter.enemy, &c.rules.cave.enemy, &c.rules.hyu.enemy, &c.rules.kammy.enemy].iter().map(|s| s.as_str()).collect();
     for m in c.maps.values() {
         used.extend(m.waves.iter().map(|w| w.enemy.as_str()));
         used.extend(m.bursts.iter().map(|b| b.enemy.as_str()));

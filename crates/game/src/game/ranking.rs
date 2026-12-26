@@ -225,6 +225,7 @@ impl Game {
             fast: rec.boss.map(|b| b.2),
             falls: rec.falls,
             rupees: rec.rupees,
+            kammy: rec.kammy,
             down: rec.down,
             marks: rec.marks.clone(),
             title: if rec.team.is_empty() { self.profile.badge() } else { 0 },

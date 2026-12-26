@@ -110,14 +110,20 @@
             },
         ),
         (
-            // Palais des tenebres : le Roi Helmasaure, masque intact, la queue qui balance
+            // Palais des tenebres : le Roi Helmasaure, masque intact (1.5.2 : research/tools/gen_helmasaur_v152.py)
+            source: "Derived - helmasaur_king.png",
+            sprites: {
+                "helmasaur_king": { "walk": (frames: [(150, 0, 91, 100), (242, 0, 91, 101)], fps: 3, pivot: (0, -1), align: Bottom) },
+                // en jeu (bossvis.rs) : le corps sans sa queue figee
+                "helmasaur_body": { "0": (frames: [(0, 0, 74, 75), (75, 0, 74, 75)], fps: 3, pivot: (0, -1), align: Bottom) },
+            },
+        ),
+        (
             source: "Bosses - Helmasaur King.png",
             transparent: ["#ff00ff", "#f880f8"],
             sprites: {
-                "helmasaur_king": { "walk": (frames: [(296, 356, 91, 100), (518, 355, 90, 101)], fps: 3, pivot: (0, -1), align: Bottom) },
-                // en jeu (bossvis.rs) : le corps sans sa queue figee, la queue (16 anneaux + bout) ondule
+                // la queue (16 anneaux + bout) ondule (bossvis.rs)
                 "helmasaur_parts": {
-                    "body": (frames: [(296, 381, 91, 75), (518, 381, 90, 75)], fps: 3, pivot: (0, -1), align: Bottom),
                     "seg": (frames: [(302, 203, 16, 14)], pivot: (0, 0), align: Center),
                     "end": (frames: [(302, 240, 16, 16)], pivot: (0, 0), align: Center),
                 },

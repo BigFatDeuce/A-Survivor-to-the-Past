@@ -259,7 +259,7 @@ impl Meter {
                     any = true;
                 }
                 Event::EnemyKilled { .. } => self.kills += 1,
-                Event::PlayerHurt { damage, .. } => {
+                Event::PlayerHurt { damage, .. } | Event::Stung { damage, .. } => {
                     self.hurts += 1;
                     self.taken += damage;
                 }

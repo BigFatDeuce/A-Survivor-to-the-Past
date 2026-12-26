@@ -179,7 +179,7 @@ impl Game {
         }
         self.last_score = Some((9_876_543, true));
         self.last_parts =
-            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 10_000, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false, rupees: 999_990, down: 599.99, fight: 29.99 });
+            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 10_000, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false, rupees: 999_990, kammy: 25_000, down: 599.99, fight: 29.99 });
         self.slots = (0..profiles::SLOTS)
             .map(|k| {
                 let mut p = Profile::fresh(k, "WWWWWWWWWWWW", k * 3);
@@ -218,6 +218,7 @@ impl Game {
                     mult: 8.75,
                     flat: true,
                     rupees: if r % 3 == 0 { 0 } else { 999_990 },
+                    kammy: if r % 2 == 0 { 25_000 } else { 0 },
                     down: if r % 3 == 0 { 0.0 } else { 659.99 },
                     fight: if r % 3 == 0 { 0.0 } else { 89.99 },
                 }),
