@@ -28,7 +28,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Always something to win</h3>Kakariko shop, Great Fairy blessings, a relic on every stage, 4 difficulties, Ganon's Seals, colored auras, 62 trophies, and a Gallery where Link walks among everything you have won.</td>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>A challenge every day</h3>Same character, same stage, same Seals and same luck for everyone, on Hard or Hero. Red rupees and a medal for the top three.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>A challenge every day</h3>Same character, same stage, same Seals, same luck and every upgrade for everyone, on Hard or Hero. Red rupees and a medal for the top three.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Verified leaderboards</h3>A world top 100 per stage, solo and co-op. Every run is played again from its recording to confirm it, and you can watch them all, at the speed you like and with the player's full build.</td>

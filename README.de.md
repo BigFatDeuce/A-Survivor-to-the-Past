@@ -28,7 +28,7 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Immer etwas zu gewinnen</h3>Laden von Kakariko, Segen der Großen Fee, ein Relikt pro Stage, 4 Schwierigkeitsgrade, Ganons Siegel, farbige Auren, 62 Trophäen und eine Galerie, in der Link zwischen allem umhergeht, was du gewonnen hast.</td>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Jeden Tag eine Aufgabe</h3>Gleiche Figur, gleiche Stage, gleiche Siegel und gleiches Glück für alle, auf Schwer oder Held. Rote Rubine und eine Medaille für die ersten drei.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Jeden Tag eine Aufgabe</h3>Gleiche Figur, gleiche Stage, gleiche Siegel, gleiches Glück und alle Verbesserungen für alle, auf Schwer oder Held. Rote Rubine und eine Medaille für die ersten drei.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Geprüfte Ranglisten</h3>Eine Welt-Top-100 pro Stage, solo und im Koop. Jeder Lauf wird aus seiner Aufzeichnung nachgespielt und so bestätigt, und du kannst alle ansehen, im Tempo deiner Wahl und mit der ganzen Ausrüstung des Spielers.</td>

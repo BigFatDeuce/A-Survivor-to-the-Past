@@ -28,7 +28,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Toujours quelque chose à gagner</h3>Boutique de Cocorico, bénédictions de la Grande Fée, une relique par stage, 4 difficultés, les Sceaux de Ganon, des auras de couleur, 62 trophées, et une Galerie où Link se promène parmi tout ce que vous avez gagné.</td>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un défi chaque jour</h3>Même personnage, même stage, mêmes Sceaux et même hasard pour tous, en Difficile ou en Héros. Des rubis rouges et une médaille pour les trois premiers.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un défi chaque jour</h3>Même personnage, même stage, mêmes Sceaux, même hasard et toutes les améliorations pour tous, en Difficile ou en Héros. Des rubis rouges et une médaille pour les trois premiers.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Des classements vérifiés</h3>Un top 100 mondial par stage, en solo et en coop. Chaque partie est rejouée depuis son enregistrement pour être confirmée, et toutes se regardent, à la vitesse de votre choix et avec l'équipement complet du joueur.</td>

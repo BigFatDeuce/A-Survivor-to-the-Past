@@ -25,7 +25,7 @@ impl Game {
 
     /// Parties qui restent a ce jeu de la diseuse (0 : coffres, 1 : quitte ou double).
     pub(super) fn fortune_left(&self, game: usize) -> u32 {
-        self.meta.fortune_plays(&self.profile).saturating_sub(self.fortune_played[game])
+        self.meta.fortune_plays(&self.rules()).saturating_sub(self.fortune_played[game])
     }
 
     /// Diseuse de bonne aventure : `None` quand la partie reprend (l'etat est deja pose).
@@ -406,7 +406,7 @@ impl Game {
         let head = (lang.get("ui.fortune.title"), lang.get("ui.fortune.sub"), fortune::PURPLE);
         match phase {
             Phase::Menu => {
-                let infos = fortune::menu_infos(vis, lang, [0, 1].map(|k| self.fortune_left(k)), self.meta.fortune_plays(&self.profile), self.run_bank_if_won());
+                let infos = fortune::menu_infos(vis, lang, [0, 1].map(|k| self.fortune_left(k)), self.meta.fortune_plays(&self.rules()), self.run_bank_if_won());
                 let on = [self.fortune_left(0) > 0, self.fortune_left(1) > 0, true];
                 fortune::draw_row(list, ctx, vis, head.0, head.1, &infos, &on, sel, t);
             }

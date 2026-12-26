@@ -28,7 +28,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre qualcosa da vincere</h3>Negozio di Calbarico, benedizioni della Grande Fata, una reliquia per stage, 4 difficoltà, i Sigilli di Ganon, aure colorate, 62 trofei e una Galleria dove Link passeggia tra tutto ciò che hai vinto.</td>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Una sfida al giorno</h3>Stesso personaggio, stesso stage, stessi Sigilli e stessa fortuna per tutti, a Difficile o Eroe. Rupie rosse e una medaglia per i primi tre.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Una sfida al giorno</h3>Stesso personaggio, stesso stage, stessi Sigilli, stessa fortuna e tutti i potenziamenti per tutti, a Difficile o Eroe. Rupie rosse e una medaglia per i primi tre.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Classifiche verificate</h3>Una top 100 mondiale per stage, in singolo e in cooperativa. Ogni partita viene rigiocata dalla sua registrazione per confermarla, e puoi guardarle tutte, alla velocità che vuoi e con l'equipaggiamento completo del giocatore.</td>

@@ -26,10 +26,10 @@ impl Game {
         rules.seals = d.seals.iter().filter(|id| self.meta.seals.iter().any(|s| s.id == **id)).cloned().collect();
         rules.equipped = self.meta.daily_relics(d.seed);
         rules.relics = rules.equipped.iter().cloned().collect();
-        // 1.1.2 : achats de Kakariko et faveurs de la Grande Fee du joueur comptent (sans eux, trop dur) ;
-        // 1.4.2 : seuls les achats font une difference : toutes les armes a debloquer le sont, pour tous
-        rules.shop = self.profile.shop.clone();
-        rules.blessings = self.profile.blessings.clone();
+        // 1.5.2 : toute la boutique et toutes les benedictions pour tous, a la place de celles du joueur (rien ne se
+        // cumule) ; 1.4.2 : toutes les armes a debloquer le sont aussi
+        let all = self.meta.all_bought();
+        (rules.shop, rules.blessings) = (all.shop, all.blessings);
         rules.weapons = self.content.weapon_ids.iter().zip(&self.content.weapons).filter(|(_, w)| w.unlock.is_some()).map(|(id, _)| id.clone()).collect();
         self.opts.character = d.character.clone();
         self.set_map(ctx, &d.map);

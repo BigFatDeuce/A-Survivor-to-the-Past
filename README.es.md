@@ -28,7 +28,7 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Siempre hay algo que ganar</h3>Tienda de Kakariko, bendiciones de la Gran Hada, una reliquia por fase, 4 dificultades, los Sellos de Ganon, auras de colores, 62 trofeos y una Galería donde Link pasea entre todo lo que has ganado.</td>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un reto cada día</h3>Mismo personaje, misma fase, mismos Sellos y misma suerte para todos, en Difícil o Héroe. Rupias rojas y una medalla para los tres primeros.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un reto cada día</h3>Mismo personaje, misma fase, mismos Sellos, misma suerte y todas las mejoras para todos, en Difícil o Héroe. Rupias rojas y una medalla para los tres primeros.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Clasificaciones verificadas</h3>Un top 100 mundial por fase, en solitario y en cooperativo. Cada partida se vuelve a jugar desde su grabación para confirmarla, y puedes verlas todas, a la velocidad que quieras y con el equipo completo del jugador.</td>

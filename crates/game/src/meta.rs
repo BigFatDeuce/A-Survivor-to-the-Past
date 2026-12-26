@@ -384,15 +384,20 @@ impl Meta {
         m
     }
 
+    /// Toute la boutique de Cocorico et toutes les benedictions de la Grande Fee (celles du defi du jour, pour tous).
+    pub fn all_bought(&self) -> Profile {
+        Profile {
+            shop: self.shop.iter().map(|i| (i.id.clone(), i.max)).collect(),
+            blessings: self.blessings.iter().map(|b| b.id.clone()).collect(),
+            ..Default::default()
+        }
+    }
+
     /// Modificateurs qu'un joueur peut avoir (`--verify`) : pas mieux que toute la boutique et toutes les
     /// benedictions, avec les reliques `relics` ; None (coop : reliques inconnues) : les six meilleures par stat.
     /// Les ennemis se comparent a part (`Game::verify_report`).
     pub fn mods_possible(&self, m: &RunMods, seals: &std::collections::BTreeSet<String>, relics: Option<&[String]>) -> bool {
-        let mut best = Profile {
-            shop: self.shop.iter().map(|i| (i.id.clone(), i.max)).collect(),
-            blessings: self.blessings.iter().map(|b| b.id.clone()).collect(),
-            ..Default::default()
-        };
+        let mut best = self.all_bought();
         if let Some(r) = relics {
             best.equipped = r.to_vec();
             best.relics = r.iter().cloned().collect();
@@ -690,6 +695,19 @@ mod tests {
         p.blessings.insert("harmony".into());
         assert_eq!(meta.run_mods(&p).kin, 0.1);
         p.blessings.insert("gambling".into());
+        assert_eq!(meta.fortune_plays(&p), 3);
+    }
+
+    /// 1.5.2 : defi du jour : chaque objet au maximum (jamais au-dela) et chaque benediction, une seule fois.
+    #[test]
+    fn all_bought_is_the_whole_shop() {
+        let meta = Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let p = meta.all_bought();
+        assert!(meta.shop.iter().all(|i| p.shop_level(&i.id) == i.max && meta.shop_cost(i, i.max).is_none()));
+        assert!(meta.blessings.iter().all(|b| p.blessings.contains(&b.id)));
+        let m = meta.run_mods(&p);
+        let base = meta.run_mods(&Profile::default());
+        assert_eq!((m.revives, m.rerolls - base.rerolls, m.skips - base.skips, m.witch, m.cave, m.kin), (2, 3, 3, true, true, 0.1));
         assert_eq!(meta.fortune_plays(&p), 3);
     }
 

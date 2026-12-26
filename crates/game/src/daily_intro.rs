@@ -97,8 +97,15 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
         text(list, main, &crate::chars::name(lang, character), Vec2::new(px, py + 8.0), 1.0, with_alpha(GOLD, u), Align::Center);
     }
 
-    // regles, une ligne apres l'autre
     let x0 = (cx - view.x * 0.04).round();
+    // 1.5.2 : tous les bonus de la boutique pour tous, sous le personnage
+    let u = ramp(t, LINE_AT[2], 0.3);
+    let half = (x0 - 12.0 - px).min(px - 12.0);
+    for (k, line) in wrap(main, lang.get("ui.daily_bonus"), half * 2.0, 1.0).iter().enumerate() {
+        text(list, main, line, Vec2::new(px, py + 28.0 + k as f32 * crate::hud::LINE), 1.0, with_alpha(SOFT, u), Align::Center);
+    }
+
+    // regles, une ligne apres l'autre
     let x1 = (view.x - 16.0).round();
     let seals: Vec<_> = meta.seals.iter().filter(|s| rules.seals.contains(&s.id)).collect();
     let diff = meta.difficulties.get(rules.difficulty).map_or(String::new(), |d| lang.get(&format!("difficulty.{}.name", d.id)).to_string());
