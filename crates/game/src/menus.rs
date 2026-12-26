@@ -2174,7 +2174,8 @@ fn draw_relics(list: &mut DrawList, ctx: &Ctx, lang: &Lang, relics: &[&crate::me
             .collect();
         let high = |lines: &[String]| ONE + (lines.len().max(1) - 1) as f32 * lh;
         // deux colonnes : les plus longues d'abord, chacune dans la colonne la moins haute
-        let mut columns: Vec<(f32, Vec<(&crate::meta::Relic, Vec<String>)>)> = vec![(0.0, Vec::new()); cols];
+        type Column<'a> = (f32, Vec<(&'a crate::meta::Relic, Vec<String>)>);
+        let mut columns: Vec<Column> = vec![(0.0, Vec::new()); cols];
         if cols > 1 {
             all.sort_by_key(|(_, l)| std::cmp::Reverse(l.len()));
         }

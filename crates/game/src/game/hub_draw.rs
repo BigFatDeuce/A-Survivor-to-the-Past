@@ -304,13 +304,14 @@ impl Game {
         let (anim, flip) = self.vis.enemies[k].pick(face, 0.0, false);
         let f = atlas.frame(anim, t);
         // cadre fixe : la plus grande image de l'ennemi (toutes directions, toute l'animation)
-        let (mut fw, mut fh) = (0u32, 0u32);
+        let (mut fw, mut fh, mut under) = (0u32, 0u32, 0.0f32);
         for d in [FACE_DOWN, FACE_RIGHT, FACE_UP, FACE_LEFT] {
             let a = self.vis.enemies[k].pick(d, 0.0, false).0;
             for i in 0..12 {
                 let g = atlas.frame(a, i as f32 * 0.09);
                 fw = fw.max(g.w as u32);
                 fh = fh.max(g.h as u32);
+                under = under.max(g.h as f32 - g.py as f32);
             }
         }
         // tres grand ennemi : reduit pour que ses lignes (traits, stats, achat, aide) ne passent pas dessus
@@ -395,7 +396,8 @@ impl Game {
         let cx = (view.x * 0.5).round();
         crate::hud::text(list, main, &name, Vec2::new(cx, pos.y + 8.0), 1.0, if e.boss { rgb(255, 170, 170) } else { GOLD }, engine::draw::Align::Center);
         // sol : ombre, puis le sprite pose dessus ; figurine achetee : socle dore qui scintille
-        let floor = (pos.y + 26.0 + h + ((size.y - 104.0 - extra - h) * 0.5).max(0.0)).round();
+        // 1.5.2 : ce qui descend sous les pieds (pattes du Gardien) reste au-dessus des lignes, 26 px plus bas
+        let floor = (pos.y + 26.0 + h + ((size.y - 104.0 - extra - h) * 0.5).max(0.0) - (under * sc - 20.0).max(0.0)).round();
         if owned {
             let pw = (w * 0.8 + 16.0).round();
             list.rect(white, Vec2::new(cx - pw * 0.5, floor - 2.0).round(), Vec2::new(pw, 5.0), rgb(240, 200, 80));

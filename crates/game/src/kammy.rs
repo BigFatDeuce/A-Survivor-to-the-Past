@@ -36,7 +36,7 @@ pub struct Gaze {
 impl Gaze {
     pub fn follow(&mut self, w: &sim::world::World) {
         let (Some(g), Some(i)) = (&w.guest, w.guest_index()) else { return };
-        let (face, at, hero, tick) = (w.horde.face[i], w.horde.pos[i], w.player.pos, w.ticks as u64);
+        let (face, at, hero, tick) = (w.horde.face[i], w.horde.pos[i], w.player.pos, w.ticks);
         let steps = tick.wrapping_sub(self.tick);
         // elle arrive, tombe ou s'en va : ses gestes ont leur propre sens
         if g.uid != self.uid || steps > 30 || !matches!(g.phase, Phase::First | Phase::Second) {
@@ -218,6 +218,7 @@ fn shapes(list: &mut DrawList, atlas: &Atlas, look: &Look, at: Vec2, r: f32, tur
 }
 
 /// Un sort en vol, et ses etincelles.
+#[allow(clippy::too_many_arguments)]
 pub fn draw_shot(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, pos: Vec2, vel: Vec2, age: f32, style: u8) {
     for j in 1..5 {
         let u = j as f32 / 5.0;

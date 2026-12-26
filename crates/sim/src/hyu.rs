@@ -74,7 +74,7 @@ impl World {
         }
         self.pickups.spawn(PickupKind::Puff, 0, pos, Vec2::ZERO, 130.0);
         let r = &self.content.rules.hyu;
-        let red = if self.map.rush.is_empty() { r.red * self.map.order.clamp(1, 10) as u32 } else { r.rush_red };
+        let red = if self.map.rush.is_empty() { r.red * self.map.order.clamp(1, 10) } else { r.rush_red };
         for p in std::iter::once(&mut self.player).chain(self.others.iter_mut().map(|h| &mut h.player)) {
             p.red += red;
         }

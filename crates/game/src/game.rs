@@ -1137,7 +1137,7 @@ mod tests {
         told(&mut maps);
         let ids = stages::stage_ids(&c);
         for s in &ids[..=stages::LAST] {
-            maps.stages.insert(s.clone(), crate::profile::StageRecord { wins: 1, runs: 1, best_time: 600.0, best_difficulty: 0, ..Default::default() });
+            maps.stages.insert(s.clone(), crate::profile::StageRecord { wins: 1, runs: 1, best_time: 600.0, best_difficulty: 0 });
         }
         (maps.totals.runs, maps.totals.wins) = (10, 10);
         for p in [&all, &maps] {

@@ -238,7 +238,7 @@ impl World {
     fn stun_around(&mut self, at: Vec2, radius: f32, secs: f32) {
         for i in 0..self.horde.len() {
             if self.horde.hp[i] > 0.0 && (self.horde.pos[i] - at).length() < radius {
-                let boss = self.content.enemies[self.horde.kind[i] as usize].boss;
+                let boss = self.steadfast(i);
                 self.horde.stun[i] = self.horde.stun[i].max(if boss { secs * 0.25 } else { secs });
             }
         }

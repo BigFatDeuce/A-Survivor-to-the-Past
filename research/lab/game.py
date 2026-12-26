@@ -51,7 +51,7 @@ def read():
     items = [{'id': i, 'name': name('passive', i), 'desc': N.get(f'passive.{i}.desc', ''), 'icon': p['icon'], 'levels': p['levels']} for i, p in P.items()]
     maps = {p.stem: ron.load(p) for p in (DATA / 'maps').glob('*.ron')}
     final = {m['final_boss']['enemy'] for m in maps.values() if m.get('final_boss')}
-    bosses = [{'id': i, 'name': name('enemy', i), 'icon': e['sprite'], 'final': i in final} for i, e in E.items() if e.get('boss')]
+    bosses = [{'id': i, 'name': name('enemy', i), 'icon': e['sprite'], 'final': i in final} for i, e in E.items() if e.get('boss') or i in R['guests']['list']]
     stages = [{'id': i, 'name': name('map', i), 'secs': m['duration']} for i, m in sorted(maps.items(), key=lambda x: x[1].get('order', 99)) if m.get('final_boss') and i not in ('pyramid_wtf', 'boss_rush', 'arena_test')]
     C = {p.stem: ron.load(p) for p in (DATA / 'characters').glob('*.ron')} | ron.load(DATA / 'zspr_characters.ron')
     chars = [{'id': i, 'name': N.get(f'char.{i}.name') or c['name'], 'icon': c['sprite'], 'weapon': c['weapon'], 'stats': c.get('stats') or []} for i, c in sorted(C.items(), key=lambda x: x[1].get('order', 0))]

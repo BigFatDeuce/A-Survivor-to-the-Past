@@ -982,6 +982,47 @@ mod tests {
         assert_eq!(w[0].checksum(), w[1].checksum());
     }
 
+    /// 1.5.2 : chaque mini-boss a deux : l'hote et l'invite voient le meme combat, dans ses deux phases, et chacun retrouve sa potion.
+    #[test]
+    fn coop_guests_stay_in_step() {
+        let c = content();
+        for map in ["hyrule_field", "swamp", "ice_lake", "pyramid", "pyramid_wtf"] {
+            let start = Start { map: map.into(), ..two_start(&c) };
+            let mut w = [build_world(&c, &start, 0), build_world(&c, &start, 1)];
+            for x in &mut w {
+                x.skip_to(419.0);
+                x.boss_uid = None;
+                for slot in 0..2 {
+                    x.front(slot);
+                    (x.player.god, x.player.potion, x.player.rupees) = (true, 100, 0);
+                }
+                x.front(x.local);
+            }
+            let mut won = [0; 2];
+            for t in 0..60 * 60 {
+                let inputs: Vec<_> = (0..2).map(|g| PlayerInput { move_dir: Vec2::from_angle(t as f32 * 0.013 + g as f32 * 2.0), ..Default::default() }).collect();
+                for (x, won) in w.iter_mut().zip(&mut won) {
+                    if let Some(i) = x.guest_index().filter(|_| t % 60 == 0 && t > 600) {
+                        x.damage_enemy(i, x.horde.max_hp[i] * 0.05, false, Vec2::ZERO, 0.0, u16::MAX);
+                    }
+                    // aucun choix, chez aucun des deux
+                    for slot in 0..2 {
+                        x.front(slot);
+                        (x.pending_levels, x.pending_rewards) = (0, 0);
+                        x.pending_chests.clear();
+                    }
+                    x.front(x.local);
+                    x.tick_all(&inputs);
+                    *won += x.events.iter().filter(|e| matches!(e, sim::Event::GuestDefeated { refund: 200, .. })).count();
+                    x.events.clear();
+                }
+                assert_eq!(w[0].guest_pos(), w[1].guest_pos(), "{map}, pas {t}");
+                assert_eq!(w[0].checksum(), w[1].checksum(), "{map}, pas {t}");
+            }
+            assert_eq!(won, [1; 2], "{map} : vaincu une fois, deux potions rendues");
+        }
+    }
+
     /// 1.4.1 : replay de coop enregistre par l'invite (heros 1) : commandes de tous, choix, depart ; relu
     /// depuis son texte, il rejoue la meme partie vue par l'hote (heros 0), empreinte apres empreinte.
     #[test]

@@ -238,7 +238,7 @@ impl Meter {
         for e in events {
             match *e {
                 Event::EnemyHit { damage, pos, kind, crit, weapon, .. } => {
-                    let boss = if w.content.enemies[kind as usize].boss { damage } else { 0.0 };
+                    let boss = if w.content.enemies[kind as usize].boss || Some(kind) == w.guest_kind { damage } else { 0.0 };
                     let k = self.rows.iter().position(|r| r.weapon == weapon).unwrap_or_else(|| {
                         self.rows.push(Row { weapon, dmg: 0.0, boss: 0.0, hits: 0, crits: 0, best: 0.0 });
                         self.rows.len() - 1
@@ -469,7 +469,10 @@ impl Bench {
                 }
                 let i = dummy(&mut w, &s.boss, pp + way * 130.0);
                 let uid = w.horde.uid[i];
-                w.boss_uid = Some(uid);
+                // 1.5.2 : un mini-boss a ses propres combats (sim/guest.rs)
+                if !w.duel_guest(&s.boss, i) {
+                    w.boss_uid = Some(uid);
+                }
                 // un boss de fin de stage est plus rapide que les autres
                 if c.maps.values().any(|m| m.final_boss.as_ref().is_some_and(|b| b.enemy == s.boss)) {
                     w.final_uid = Some(uid);
@@ -504,6 +507,10 @@ impl Bench {
             (_, Who::Circle) => go(Vec2::from_angle(self.t as f32 * 0.02)),
             _ => self.pilot.input(w),
         });
+        if w.guest.is_some() {
+            // a son heure il s'en irait
+            w.time = w.time.min(w.content.rules.guests.at);
+        }
         w.tick(&input);
         let (n, at, came) = &mut self.around;
         while self.scene == Scene::Around && w.horde.pos.len() < *n as usize {
@@ -747,6 +754,17 @@ mod tests {
         })
         .concat();
         assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    /// Chaque mini-boss se bat : il blesse un heros immobile, et ses degats comptent comme ceux d'un boss.
+    #[test]
+    fn guests_fight_on_the_bench() {
+        let c = content();
+        for id in c.rules.guests.list.keys() {
+            let s = Setup { boss: id.clone(), who: Who::Still, at: 560.0, ..Setup::of("bow", 1, Scene::Boss) };
+            let r = measure(&c, &[], &s, 40.0, 1, false);
+            assert!(r["hurts"].as_f64().unwrap() > 0.0 && r["boss"].as_f64().unwrap() > 0.0, "{id} : {r}");
+        }
     }
 
     /// L'arc d'un coup d'epee, une tranche a cheval sur pi, un disque.

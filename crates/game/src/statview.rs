@@ -223,7 +223,7 @@ impl View<'_> {
         let y = mid_y(main, p.y, GAUGE_H, 1.0);
         let (value, word) = (self.value(s), self.lang.get("ui.max"));
         let (tw, ww) = (main.measure(&value) as f32, main.measure(word) as f32);
-        let word = Some(word).filter(|_| max && 4.0 + ww + 6.0 + tw + 4.0 <= w);
+        let word = (max && 4.0 + ww + 6.0 + tw + 4.0 <= w).then_some(word);
         // au milieu : « MAX » et la valeur ensemble
         let right = if mid { ((w + tw + word.map_or(0.0, |_| ww + 6.0)) * 0.5).round() } else { w - 4.0 };
         text(list, main, &value, Vec2::new(p.x + right, y), 1.0, with_alpha(color, a), Align::Right);

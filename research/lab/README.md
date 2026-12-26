@@ -37,7 +37,7 @@ La simulation étant la même au bit près partout, les chiffres le sont aussi.
 | Ennemis autour | des ennemis immobiles tous les 24 px : la zone se lit d'un coup d'œil |
 | Une cible | un ennemi (ou un boss) immobile, à la distance et du côté choisis |
 | Foule | 120 ennemis d'un stage, qui poursuivent le héros et ne meurent jamais |
-| Boss | le boss se bat pour de vrai, avec une vie sans fin ; le DPS « 1 contre 1 » est la moyenne des dix boss de fin |
+| Boss | le boss (ou un des cinq mini-boss) se bat pour de vrai, avec une vie sans fin ; le DPS « 1 contre 1 » est la moyenne des dix boss de fin |
 | Boss et foule | les deux à la fois ; compte les dégâts au boss |
 | Vraie vague | la horde d'un stage à un instant donné : elle arrive, meurt et revient |
 

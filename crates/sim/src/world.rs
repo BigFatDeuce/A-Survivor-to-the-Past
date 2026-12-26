@@ -1391,14 +1391,19 @@ impl World {
         true
     }
 
+    /// Resiste au gel et a l'etourdissement comme un boss ; 1.5.2 : les mini-boss aussi (sinon figes jusqu'a 63 % du temps).
+    pub(crate) fn steadfast(&self, i: usize) -> bool {
+        self.content.enemies[self.horde.kind[i] as usize].boss || self.guest_of(i).is_some()
+    }
+
     pub fn apply_status(&mut self, i: usize, st: StatusDef) {
         if self.guest_safe(i) {
             return;
         }
-        let boss = self.content.enemies[self.horde.kind[i] as usize].boss;
+        let boss = self.steadfast(i);
         let resist = if boss {
             0.25
-        } else if self.horde.elite[i] || self.guest_of(i).is_some() {
+        } else if self.horde.elite[i] {
             0.6
         } else {
             1.0
@@ -1675,7 +1680,7 @@ impl World {
             if self.horde.hp[j] <= 0.0 || d.x > lim.x || d.y > lim.y {
                 continue;
             }
-            let boss = self.content.enemies[self.horde.kind[j] as usize].boss;
+            let boss = self.steadfast(j);
             let secs = if boss { 1.5 } else { 6.0 };
             if self.can_control(j, boss, secs) {
                 self.horde.freeze[j] = self.horde.freeze[j].max(secs);

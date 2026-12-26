@@ -431,6 +431,7 @@ fn abuse_control() {
 }
 
 /// Le mini-boss de `map`, seul avec un joueur immobile, dans sa premiere ou sa seconde phase ; il ne meurt pas et ne part pas.
+#[allow(clippy::too_many_arguments)]
 fn guest_duel(c: &Content, map: &str, second: bool, arm: Option<u16>, stats: &[(Stat, f32)], power: f32, secs: usize, mut each: impl FnMut(&mut World, usize)) {
     let mut w = World::new(c.clone(), "link", map, 7);
     w.player.god = true;
@@ -522,7 +523,7 @@ fn abuse_guests() {
             println!("{g:16} phase {} : {:30} | {}", second as u8 + 1, txt[0], txt[1]);
         }
     }
-    assert!(worst < 50.0, "un mini-boss reste fige {worst:.0} % du temps");
+    assert!(worst <= 25.0, "un mini-boss reste fige {worst:.0} % du temps");
 }
 
 #[test]

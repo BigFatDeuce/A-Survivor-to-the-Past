@@ -52,7 +52,7 @@ impl World {
         let damage = self.guest_def.damage * self.horde.power[i];
         let shots: &[(f32, f32)] = if first {
             &[(0.0, 0.0)]
-        } else if k.count % 2 == 0 {
+        } else if k.count.is_multiple_of(2) {
             &[(0.0, -0.3), (0.0, 0.0), (0.0, 0.3)]
         } else {
             &[(0.0, 0.0), (0.55, 0.0), (1.1, 0.0)]

@@ -113,7 +113,7 @@ impl World {
             self.guest_walks(i, k, pp, 30.0 * big, if first { 1.0 } else { 1.2 });
             if self.guest_ready(i, k) {
                 // deuxieme phase : un tourbillon toutes les deux attaques
-                if !first && k.count % 2 == 0 && dist < 150.0 {
+                if !first && k.count.is_multiple_of(2) && dist < 150.0 {
                     self.guest_winds(i, k, Act::Spin, dir);
                 } else if dist < SLASH * big {
                     self.guest_winds(i, k, Act::Slash, dir);

@@ -646,7 +646,9 @@ pub fn draw_avatars(list: &mut DrawList, ctx: &Ctx, lang: &Lang, name: &str, sel
     list.rect(white, pp, ps, with_alpha(BACK, 0.95));
     frame_rect(list, white, pp, ps, with_alpha(GOLD, 0.9));
     draw_avatar(list, atlas, sel, pp + ps * 0.5, 66.0, t, WHITE);
-    text(list, main, name, Vec2::new(pp.x + ps.x * 0.5, pp.y + ps.y + 4.0), 1.0, GOLD, Align::Center);
+    // nom tres large sur un petit ecran : decale plutot que coupe au bord
+    let mid = (pp.x + ps.x * 0.5).max((main.measure(name) as f32 * 0.5).ceil() + 4.0);
+    text(list, main, name, Vec2::new(mid, pp.y + ps.y + 4.0), 1.0, GOLD, Align::Center);
     for &(k, p, s) in &l.cells {
         // les autres un peu assombris : le portrait choisi ressort
         let c = if k == sel { WHITE } else { [0.72, 0.72, 0.78, 1.0] };

@@ -273,12 +273,29 @@ impl World {
             self.horde.hp[i] = hp;
         }
         self.horde.max_hp[i] = self.horde.hp[i];
+        self.seat_guest(i, who);
+        self.events.push(Event::GuestSpawned { pos });
+    }
+
+    fn seat_guest(&mut self, i: usize, who: Who) {
         let kammy = who == Who::Kammy;
         self.horde.z[i] = if kammy { ALOFT } else { 0.0 };
         let side = if self.rng.chance(0.5) { 1.0 } else { -1.0 };
         let phase = if kammy { Phase::First } else { Phase::Arrive };
         self.guest = Some(Guest { who, uid: self.horde.uid[i], phase, t: 0.0, walked: false, act: Act::None, aim: Vec2::Y, cd: if kammy { 1.8 } else { 0.7 }, rest: 0.0, side, count: 0 });
-        self.events.push(Event::GuestSpawned { pos });
+    }
+
+    /// Banc d'essai du labo : le mini-boss `id` se bat deja, a cote du heros. Faux : `id` n'en est pas un.
+    pub fn duel_guest(&mut self, id: &str, i: usize) -> bool {
+        let Some(def) = self.content.rules.guests.list.get(id).cloned() else { return false };
+        (self.guest_kind, self.guest_done) = (Some(self.horde.kind[i]), true);
+        let who = def.who;
+        self.guest_def = def;
+        self.seat_guest(i, who);
+        if let Some(k) = self.guest.as_mut() {
+            k.phase = Phase::First;
+        }
+        true
     }
 
     /// Vaincu : l'etoile, les points (`guest_won`) et, a chacun, le prix de sa potion.
