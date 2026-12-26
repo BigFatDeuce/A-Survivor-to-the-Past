@@ -11,7 +11,7 @@
 
 **A Survivor to the Past** は、楽しみのために作られた非公式のファンゲームです。*サバイバーライク*のルール（武器は自動で攻撃し、敵の波は止まらず、レベルアップのたびに新しい力が手に入る）と、*ゼルダの伝説 神々のトライフォース*（スーパーファミコン、1991年）のスプライト・音楽・効果音を組み合わせています。
 
-増え続ける大群の中でリンクを動かし、ルピーを集めてレベルアップ。3つの強化から1つを選び、エリートが落とす宝箱を開けて、武器を伝説の姿へ進化させましょう。各ステージは約10分。4:30 に中ボス、9:30 にラスボスが現れ、倒すと出口が開きます。プレイの合間には、ルピーで永続的な強化を買いましょう。
+増え続ける大群の中でリンクを動かし、ルピーを集めてレベルアップ。3つの強化から1つを選び、エリートが落とす宝箱を開けて、武器を伝説の姿へ進化させましょう。各ステージは約10分。4:30 に中ボス、7:00 にミニボス、9:30 にラスボスが現れ、倒すと出口が開きます。プレイの合間には、ルピーで永続的な強化を買いましょう。
 
 <p align="center"><a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><img src="media/trailer.png" width="70%" alt="トレーラー"></a></p>
 
@@ -23,8 +23,8 @@
 <td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19の武器、21の合体</h3>武器の枠は6つ、アイテムの枠も6つ。武器と相性のよいアイテムを最大レベルにすると、宝箱が伝説の姿に変えてくれます。ぎんのやから、マスターソードまで。</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12のステージ、16体のボス</h3>ハイラル平原から力のピラミッドまで、ステージごとに天候、音楽、中ボス、ボスが変わります。ボスの攻撃は原作のまま、アグニム、そしてガノンへ。赤いカーテンの向こうには、隠しステージが2つ。</td>
-<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>384人のキャラクター</h3>リンクやゼルダはもちろん、マリオ、サムス、ビビ、ルフィ、そしてRandomizerコミュニティの300以上のスプライト。それぞれに武器と長所と短所があり、カスタマイズメニューで別のステータス、最初の武器、オーラを付けられます。</td>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12のステージ、16体のボス</h3>ハイラル平原から力のピラミッドまで、ステージごとに天候、音楽、中ボス、ボスが変わります。ボスの攻撃は原作のまま、アグニム、そしてガノンへ。赤いカーテンの向こうには、隠しステージが2つ。7:00にはミニボスが挑んできます。去る前に倒しましょう。</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>402人のキャラクター</h3>リンクやゼルダはもちろん、マリオ、サムス、ビビ、ルフィ、そしてRandomizerコミュニティの300以上のスプライト。それぞれに武器と長所と短所があり、カスタマイズメニューで別のステータス、最初の武器、オーラを付けられます。</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>いつも何かが手に入る</h3>カカリコのショップ、大妖精の祝福、ステージごとのレリック、4段階の難易度、ガノンの封印、色とりどりのオーラ、62個のトロフィー。手に入れたものの間をリンクが歩くギャラリーも。</td>
@@ -158,9 +158,9 @@ Linux では ALSA と udev の開発パッケージ（`libasound2-dev`、`libude
 
 スプライトを抽出・制作した方々（Barack Obama、Mister Man、Nemau、Aztec Warrior、Deathbringer、Barubary、Vaati、Mister Mike、Ragnarockerbunny ほか）の名前は **[CREDITS.md](CREDITS.md)** に掲載しています。そのほかのキャラクターは、それぞれの権利者に帰属します。
 
-- **Nintendo**: *Super Mario* (Mario, Luigi, Princess Peach, Toad, Toadette, Captain Toadette, Yoshi, Birdo, Wario, Bowser, Bowsette, Roy Koopa, Boo, Cat Boo, Goomba, Lakitu, Bullet Bill, Cheep Cheep, Piranha Plant, Bandit, Shy Guy, Shy Gal, Vivian, Geno, Mario and Cappy, Tanooki Mario, the mushroom), *Metroid* (Samus, Zero Suit Samus, Baby Metroid), *Kirby* (Kirby, Kirby Falcon, Kirby Game & Watch, Gooey, with HAL Laboratory), *F-Zero* (Blue Falcon), *Star Fox* (Arwing), *Game & Watch* (Mr. Game & Watch), *EarthBound* (Ness, Paula), *Animal Crossing* (Beau, Rover), *Splatoon* (Inkling), *StarTropics* (Mike Jones), *Xenoblade Chronicles* (Nia, with Monolith Soft)
-- **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, MissingNo.)
-- **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest, Fujin, Mog), *Chrono Trigger* (Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Brain Lord* (Remeer), *Kingdom Hearts* (Sora, with Disney)
+- **Nintendo**: *Super Mario* (Mario, Luigi, Princess Peach, Toad, Toadette, Captain Toadette, Yoshi, Birdo, Wario, Bowser, Bowsette, Roy Koopa, Kammy Koopa, Koopa Bros., Boo, Cat Boo, Goomba, Lakitu, Bullet Bill, Cheep Cheep, Piranha Plant, Bandit, Shy Guy, Shy Gal, Vivian, Geno, Mario and Cappy, Tanooki Mario, the mushroom), *Metroid* (Samus, Zero Suit Samus, Baby Metroid), *Kirby* (Kirby, Kirby Falcon, Kirby Game & Watch, Gooey, with HAL Laboratory), *F-Zero* (Blue Falcon), *Star Fox* (Arwing), *Advance Wars* (Orange Star, Blue Moon, Yellow Comet, Green Earth, Black Hole, with Intelligent Systems), *Game & Watch* (Mr. Game & Watch), *EarthBound* (Ness, Paula), *Animal Crossing* (Beau, Rover), *Splatoon* (Inkling), *StarTropics* (Mike Jones), *Xenoblade Chronicles* (Nia, with Monolith Soft)
+- **The Pokémon Company** (Nintendo, Creatures, Game Freak): *Pokémon* (Pikachu, Charizard, Squirtle, Psyduck, Slowpoke, Lapras, Vaporeon, Dragonite, Lucario, Kecleon, Bronzor, Shuppet, Decidueye, Celebi, Gengar, Haunter, Gastly, MissingNo.)
+- **Square Enix**: *Final Fantasy* (Vivi, Black Mage, White Mage, Red Mage, Boco the Chocobo, Cactuar, Celes, Locke, Figaro Merchant, Terra, Kefka, Ultros, Shadow, Freya Crescent, Kain, Rydia, Squall, Lest, Fujin, Mog), *Chrono Trigger* (Crono, Marle, Lucca, Frog, Robo, Ayla, Magus), *Secret of Mana* (Primm, Popoi), *Dragon Quest* (Slime), *Terranigma* (Ark), *Illusion of Gaia* (Will), *Soul Blazer* (Blazer), *Brain Lord* (Remeer), *Kingdom Hearts* (Sora, with Disney)
 - **SEGA**: *Sonic the Hedgehog* (Sonic); **Atlus**: *Shin Megami Tensei* (Jack Frost), *Odin Sphere* (Cornelius, with Vanillaware)
 - **Konami**: *Castlevania* (Simon Belmont); **Riot Games**: *League of Legends* (Shaco, Ashe)
 - **Capcom**: *Mega Man X* (X), *Street Fighter* (Ryu), *Ace Attorney* (Phoenix Wright, Ema Skye), *Monster Hunter Stories* (Navirou)

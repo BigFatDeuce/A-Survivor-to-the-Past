@@ -492,6 +492,12 @@ impl Bench {
         let mut b = Bench { scene: s.scene, who: s.who, around: (s.crowd, s.at, s.crowd), home, pilot, t: 0, meter: Meter::default(), shapes: vec![], field: field.then(Field::default) };
         probe::record(field);
         b.run(&mut w, s.scene.warmup());
+        // films du site (`site_sync.py`) : la vraie vie d'un mini-boss, reglee par `enemy_hp`, pour montrer aussi ses attaques d'apres la mi-vie
+        if s.enemy_hp != 1.0 {
+            if let (Some(i), Some(hp)) = (w.guest_index(), w.guest_life()) {
+                (w.horde.hp[i], w.horde.max_hp[i]) = (hp, hp);
+            }
+        }
         b.meter = Meter::default();
         b.field = field.then(Field::default);
         (w, b)
@@ -507,9 +513,10 @@ impl Bench {
             (_, Who::Circle) => go(Vec2::from_angle(self.t as f32 * 0.02)),
             _ => self.pilot.input(w),
         });
-        if w.guest.is_some() {
-            // a son heure il s'en irait
-            w.time = w.time.min(w.content.rules.guests.at);
+        let g = &w.content.rules.guests;
+        if w.guest.is_some() && !(g.at..g.leave - 1.0).contains(&w.time) {
+            // il ne s'en va jamais : son compte a rebours reprend
+            w.time = g.at;
         }
         w.tick(&input);
         let (n, at, came) = &mut self.around;

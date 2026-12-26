@@ -247,7 +247,7 @@ impl World {
     }
 
     /// Vie du mini-boss du stage (rien : pas de mini-boss ici).
-    pub(crate) fn guest_life(&self) -> Option<f32> {
+    pub fn guest_life(&self) -> Option<f32> {
         self.guest_kind?;
         let boss = self.map.boss.as_ref()?;
         let full = boss.hp.or_else(|| self.content.enemy_index(&boss.enemy).map(|k| self.content.enemies[k as usize].hp))?;

@@ -19,8 +19,8 @@
     { "binding": "DB", "database_name": "astp-scores", "database_id": "c0bf6b92-8290-451b-8abe-daa81d5be966" }
   ],
   "vars": {
-    "LATEST": "1.5.1",
-    "MIN_VERSION": "1.5.1",
+    "LATEST": "1.5.2",
+    "MIN_VERSION": "1.5.2",
     "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid,pyramid_wtf,boss_rush",
     "MAX_MULT": "10.0",
     "FINAL_AT": "570",
