@@ -151,7 +151,7 @@ body::after {
 .tabs a[aria-current]::before { content: ""; position: absolute; inset: -2px 0; z-index: -1; border: 12px solid transparent; border-image: url(img/box.png?v=60fbde61) 8 fill / 24px; image-rendering: pixelated; }
 .tools { position: relative; display: flex; align-items: center; gap: 10px; }
 .tool { width: 60px; min-height: 54px; }
-/* volume de la musique : se deroule sous le bouton (app.js?v=bf55db1f) ; le ::before fait un pont, pour que le pointeur passe de l'un a l'autre */
+/* volume de la musique : se deroule sous le bouton (app.js?v=552fad84) ; le ::before fait un pont, pour que le pointeur passe de l'un a l'autre */
 .vol {
   position: absolute; z-index: 1; right: 0; top: calc(100% + 30px); display: none; align-items: center; gap: 8px; border: solid transparent; border-width: 15px 15px 18px;
   border-image: url(img/b-night.png?v=58ec359e) 5 5 6 5 fill / 15px 15px 18px; image-rendering: pixelated;
@@ -208,7 +208,7 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 @keyframes open { from { clip-path: inset(0 38.06% 0 61.94%); } to { clip-path: inset(0); } }
 @keyframes drop { from { transform: translateY(-100vh); } to { transform: none; } }
 @keyframes thud { 0% { transform: translateY(9px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(3px); } 75% { transform: translateY(-3px); } 100% { transform: none; } }
-/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=bf55db1f) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
+/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=552fad84) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
 .fay { position: absolute; left: -5.2493%; top: -8.1967%; width: 110.4987%; height: auto; image-rendering: pixelated; pointer-events: none; }
 .tagline { max-width: 980px; margin: 22px auto 26px; font: 700 var(--t2)/40px var(--px); color: #fff; text-shadow: var(--edge2); }
 .tagline b { color: var(--gold); }
