@@ -1,6 +1,33 @@
 //! Deroulement d'une partie : preparation, pas de simulation, commandes du joueur, menus en attente, retour au titre.
 use super::*;
 
+/// Ce que portait le joueur d'un record : essais des boss avec un vrai equipement.
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct Gear {
+    pub mods: sim::mods::RunMods,
+    pub relics: Vec<String>,
+    /// Armes et objets, avec leur niveau.
+    pub gear: Vec<(String, u32)>,
+}
+
+impl Gear {
+    pub fn wear(&self, w: &mut World) {
+        w.set_mods(self.mods.clone());
+        w.weapons.clear();
+        w.passives.clear();
+        for (id, level) in &self.gear {
+            let (new, up) = match (w.content.weapon_index(id), w.content.passive_index(id)) {
+                (Some(k), _) => (Offer::NewWeapon(k), Offer::UpgradeWeapon(k)),
+                (_, Some(k)) => (Offer::NewPassive(k), Offer::UpgradePassive(k)),
+                _ => continue,
+            };
+            w.apply_offer(new);
+            (1..*level).for_each(|_| w.apply_offer(up));
+        }
+        w.player.hp = w.player.max_hp;
+    }
+}
+
 impl Game {
     /// 1.4.1 : marchand de depart debloque (7e stage gagne une fois) : il vient alors sur tous les stages.
     pub(super) fn merchant_open(&self) -> bool {
@@ -9,6 +36,9 @@ impl Game {
 
     /// Essais (--boss-hp, --spawn) : par-dessus les modificateurs de la partie, demo comprise.
     pub(super) fn test_mods(&mut self) {
+        if let Some(g) = self.opts.gear.as_ref().filter(|_| self.opts.demo) {
+            g.wear(&mut self.world);
+        }
         if self.opts.boss_hp.is_some() || self.opts.spawn.is_some() {
             let mut m = self.world.mods.clone();
             m.boss_hp *= self.opts.boss_hp.unwrap_or(1.0);
@@ -613,6 +643,11 @@ impl Game {
     pub(super) fn check_pending(&mut self, ctx: &mut Ctx) -> bool {
         // test de charge et bande-annonce : choix automatiques, sans ecran (aucun menu au milieu d'un plan filme)
         if self.opts.bench.is_some() || self.opts.cinematic {
+            if self.opts.gear.is_some() {
+                // equipement fixe : rien ne s'y ajoute
+                (self.world.pending_levels, self.world.pending_rewards) = (0, 0);
+                self.world.pending_chests.clear();
+            }
             while self.world.pending_levels > 0 {
                 self.world.pending_levels -= 1;
                 let o = self.world.roll_offers();

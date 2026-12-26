@@ -58,6 +58,7 @@ mod overlay;
 mod ranking;
 mod replays;
 mod run;
+pub use run::Gear;
 mod run_end;
 mod run_menus;
 mod start;
@@ -92,6 +93,8 @@ pub struct Options {
     pub start_time: f32,
     /// Armes et objets donnes au depart (essais) : identifiants de `weapons.ron` / `passives.ron`.
     pub give: Vec<String>,
+    /// Essais (--gear, avec --demo) : modificateurs, armes et objets d'un record, fixes pour toute la partie (`Gear`).
+    pub gear: Option<Gear>,
     /// Ouvrir un ecran des le depart (captures) : title, about, pause, options, gameover.
     pub menu: Option<String>,
     /// Langue imposee pour cette session (non enregistree).

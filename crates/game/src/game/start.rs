@@ -253,6 +253,9 @@ impl Game {
             // captures : trois reliques dans le HUD, sans toucher au profil
             g.hud.relics = g.meta.relics.iter().take(3).filter_map(|r| ctx.atlas.find(&r.icon, "0")).collect();
         }
+        if let Some(gear) = &g.opts.gear {
+            g.hud.relics = g.meta.relics.iter().filter(|r| gear.relics.contains(&r.id)).filter_map(|r| ctx.atlas.find(&r.icon, "0")).collect();
+        }
         let o = &g.opts;
         // essai --replay-in : par l'ecran titre (le replay s'y lance), meme avec --give
         let direct = (o.play || o.demo || o.bench.is_some() || o.start_time > 0.0 || !o.give.is_empty()) && o.replay_in.is_none();

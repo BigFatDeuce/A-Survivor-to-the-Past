@@ -319,6 +319,76 @@ fn record_guest_times() {
     }
 }
 
+/// Le mini-boss de chaque carte contre l'equipement complet du record (`<carte>.gear`), joueur invincible, foule comprise.
+/// LAB_FOE=0 : le mini-boss seul, qui ne repart plus (son vrai temps) ; LAB_SHARE=0.5 : sa part de la vie du boss de mi-parcours.
+/// LAB_RECORDS=dossier LAB_SEEDS=10 cargo test -p game record_gear_kills -- --ignored --nocapture
+#[test]
+#[ignore]
+fn record_gear_kills() {
+    use sim::Event;
+    let lab = Lab::load();
+    let dir = std::path::PathBuf::from(std::env::var("LAB_RECORDS").expect("LAB_RECORDS"));
+    let list: Vec<(String, String, crate::game::Gear)> = lab.full.maps.keys().filter_map(|m| {
+        let text = std::fs::read_to_string(dir.join(format!("{m}.gear"))).ok()?;
+        let v: Value = serde_json::from_str(&text).unwrap();
+        Some((m.clone(), v["character"].as_str().unwrap().into(), serde_json::from_value(v).unwrap()))
+    }).collect();
+    let seeds = lab_seeds();
+    // mini-boss, puis boss de mi-parcours et boss final pour comparer
+    let alone = std::env::var("LAB_FOE").is_ok();
+    let share = std::env::var("LAB_SHARE").ok().map(|s| s.parse::<f32>().unwrap());
+    let foes = if alone { 1 } else { 3 };
+    let jobs: Vec<(usize, u8, u64)> = (0..list.len()).flat_map(|m| (0..foes).flat_map(move |b| (0..seeds).map(move |s| (m, b, s)))).collect();
+    let runs = par(&jobs, |&(m, foe, seed)| {
+        let (map, who, gear) = &list[m];
+        let mut c = lite(&lab.full, &[who]);
+        if let Some(s) = share {
+            c.rules.guests.list.values_mut().for_each(|g| g.hp = s);
+        }
+        if alone {
+            c.rules.guests.leave = 1e6;
+            c.maps.get_mut(map).unwrap().final_boss = None;
+        }
+        let mut w = lab.world(&c, who, map, 100 + seed);
+        let from = match foe {
+            0 => 420.0,
+            1 => c.maps[map].boss.as_ref().unwrap().at,
+            _ => c.maps[map].final_boss.as_ref().unwrap().at,
+        };
+        w.skip_to(from - 40.0);
+        gear.wear(&mut w);
+        w.player.god = true;
+        let worn = (w.weapons.iter().map(|x| (x.id, x.level)).collect::<Vec<_>>(), w.passives.len());
+        assert_eq!(worn.0.len() + worn.1, gear.gear.len(), "{map} : equipement incomplet");
+        let mut pilot = Pilot::new(Kind::Expert, seed);
+        let (mut at, mut life, mut turned, mut dead) = (0.0, 0.0, None, None);
+        while w.time < from + if alone { 175.0 } else { 95.0 } && dead.is_none() {
+            let input = pilot.input(&w);
+            w.tick(&input);
+            for e in &w.events {
+                match e {
+                    Event::BossSpawned { .. } if foe > 0 && at == 0.0 => at = w.time,
+                    Event::BossDied { .. } if foe > 0 => dead = Some(w.time - at),
+                    Event::GuestSpawned { .. } => at = w.time,
+                    Event::GuestTurned { .. } => turned = Some(w.time - at),
+                    Event::GuestDefeated { .. } => dead = Some(w.time - at),
+                    _ => {}
+                }
+            }
+            if let Some(i) = if foe == 0 { w.guest_index() } else { (0..w.horde.pos.len()).find(|&i| w.content.enemies[w.horde.kind[i] as usize].boss) } {
+                life = w.horde.hp[i].max(life);
+            }
+            w.events.clear();
+            (w.pending_levels, w.pending_rewards) = (0, 0);
+            w.pending_chests.clear();
+        }
+        (at, life, turned, dead)
+    });
+    for (k, g) in runs.chunks(seeds as usize).enumerate() {
+        println!("{} {} : arrive a {:.0} s, {:.0} de vie | {}", list[k / foes as usize].0, ["mini-boss", "mi-parcours", "final"][k % foes as usize], g[0].0, g[0].1, g.iter().map(|r| format!("{}/{}", r.2.map_or("-".into(), |t| format!("{t:.1}")), r.3.map_or("reste".into(), |t| format!("{t:.1}")))).collect::<Vec<_>>().join(", "));
+    }
+}
+
 #[cfg(test)]
 fn lab_seeds() -> u64 {
     std::env::var("LAB_SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(2)

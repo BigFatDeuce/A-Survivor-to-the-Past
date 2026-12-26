@@ -202,6 +202,9 @@ impl Pilot {
         let mut foes: Vec<(Vec2, Vec2, f32, f32)> = Vec::with_capacity(64);
         let mut mass = Vec2::ZERO;
         let h = &w.horde;
+        // boss, ou mini-boss de 7:00
+        let guest = w.guest_index();
+        let foe = w.boss_index().or(guest);
         let mut prey = (f32::MAX, Vec2::ZERO);
         for i in 0..h.len() {
             let d = h.pos[i] - pp;
@@ -213,7 +216,7 @@ impl Pilot {
                 continue;
             }
             mass -= d / l2.max(400.0) * 20.0;
-            let boss = w.content.enemies[h.kind[i] as usize].boss;
+            let boss = w.content.enemies[h.kind[i] as usize].boss || guest == Some(i);
             if (l2 < 130.0 * 130.0 || boss) && !self.rng.chance(s.blind) {
                 let vel = if h.held(i) { Vec2::ZERO } else { ((h.pos[i] - h.prev[i]) / DT).clamp_length_max(220.0) };
                 foes.push((h.pos[i], vel, h.radius[i], if boss { 1.6 } else { 1.0 }));
@@ -253,7 +256,7 @@ impl Pilot {
                 want += (at - pp).normalize_or_zero() * s.bush;
             }
             let gap = prey.0.sqrt();
-            if gap < 600.0 && w.boss_index().is_none() {
+            if gap < 600.0 && foe.is_none() {
                 want += prey.1.normalize_or_zero() * s.hunt * ((gap - 70.0) / 60.0).clamp(0.0, 1.0);
             }
         }
@@ -262,7 +265,7 @@ impl Pilot {
         if loot > 0.0 && (30.0..180.0).contains(&gap) && w.weapons.iter().any(|q| q.cd < 0.3 && w.content.weapons[q.id as usize].forward) {
             want += prey.1 / gap * 1.5;
         }
-        if let Some(b) = w.boss_index() {
+        if let Some(b) = foe {
             let to = h.pos[b] - pp;
             want += to.normalize_or_zero() * ((to.length() - s.boss) / 40.0).clamp(-1.0, 1.0) * 0.8;
         }

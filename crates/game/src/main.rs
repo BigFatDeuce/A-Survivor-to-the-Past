@@ -121,6 +121,7 @@ fn default_options() -> game::Options {
         character: "link".into(),
         skin: None,
         start_time: 0.0,
+        gear: None,
         give: Vec::new(),
         menu: None,
         lang: None,
@@ -315,6 +316,10 @@ fn main() {
                 if let Some(list) = args.get(i + 1) {
                     opts.give.extend(list.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
                 }
+                i += 1;
+            }
+            "--gear" => {
+                opts.gear = args.get(i + 1).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok());
                 i += 1;
             }
             "--menu" => {
