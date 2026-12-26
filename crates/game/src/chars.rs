@@ -1328,6 +1328,15 @@ mod tests {
                 p.totals.bosses += 1;
                 assert!(open(&p, id));
             }
+            // Gengar : un Gibdo ; Celebi et les Subrosiens : une victoire aux Bois perdus, a la Montagne de la Mort
+            for id in ["gengar", "celebi", "subrosian"] {
+                assert!(!open(&p, id) && c.characters[id].order >= 1000);
+            }
+            p.bestiary.insert("gibdo".into(), 1);
+            for m in ["lost_woods", "death_mountain"] {
+                p.stages.entry(m.into()).or_default().wins = 1;
+            }
+            assert!(["gengar", "celebi", "subrosian"].iter().all(|id| open(&p, id)));
         }
         let c = content();
         let ids = super::roster(&c);

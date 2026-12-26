@@ -1,0 +1,20 @@
+// Celebi (Pokemon Donjon Mystere, 1.5.2) : gardien de la foret qui voyage dans le temps : il se soigne et a de la chance, mais frappe
+// moins fort. Debloque en gagnant les Bois perdus. Il vole : gen_visitors_v152.py.
+(
+    name: "Celebi",
+    sprite: "celebi",
+    side_faces_left: true,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "ocarina",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Regen, 0.2), (Luck, 0.26), (MaxHp, 10.0), (Might, -0.2)],
+    order: 1811,
+    group: "nintendo",
+    unlock: Some(Win("lost_woods")),
+    skins: [("celebi", "green")],
+    credit: "MufasaKong",
+)
