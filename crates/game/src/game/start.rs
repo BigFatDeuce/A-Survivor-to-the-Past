@@ -503,6 +503,13 @@ impl Game {
             }
             // tout est au maximum : soin ou rubis (captures)
             Some("levelup_full") => State::LevelUp { offers: vec![Offer::Heal, Offer::Rupees], sel: 1, t: 1.0 },
+            // tout est au maximum : coffre, seul et avec une fusion (captures)
+            Some(m @ ("chest_full" | "chest_full_evo")) => {
+                let c = &g.world.content;
+                let evolution = if m == "chest_full_evo" { c.weapon_index("bow").zip(c.weapon_index("silver_bow")) } else { None };
+                let upgrades = vec![Offer::Rupees, Offer::Heal, Offer::Rupees];
+                State::Chest { reward: ChestReward { evolution, upgrades }, big: true, t: menus::EVO_DONE + 0.5 }
+            }
             // objets dont un partenaire de fusion n'est pas encore debloque : « ??? » (captures)
             Some("levelup_locked") => {
                 let c = g.world.content.clone();

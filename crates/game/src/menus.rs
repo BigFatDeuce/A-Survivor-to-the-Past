@@ -743,6 +743,15 @@ pub enum LevelPick {
     Skip,
 }
 
+/// 1.5.2 : image de la bourse de rubis : un vert et un rouge cote a cote, centres sur `at` (18 px de large a l'echelle 1).
+fn rupee_pair(list: &mut DrawList, ctx: &Ctx, vis: &Vis, at: Vec2, scale: f32, a: f32) {
+    let params = Params::default().scale(Vec2::splat(scale)).color([1.0, 1.0, 1.0, a]);
+    // leur pied est en bas : descendus d'une demi-hauteur
+    for (k, dx) in [(0, -4.5), (2, 4.5)] {
+        list.frame(ctx.atlas.frame(vis.rupees[k], 0.0), at + Vec2::new(dx, 6.0) * scale, &params);
+    }
+}
+
 /// Tout est au maximum : il ne reste que le soin et les rubis (sans Relancer ni Passer).
 pub fn only_fallback(offers: &[Offer]) -> bool {
     offers.iter().all(|o| matches!(o, Offer::Heal | Offer::Rupees))
@@ -1043,10 +1052,7 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
         }
         let twice = Params::default().scale(Vec2::splat(2.0)).color([1.0, 1.0, 1.0, a]);
         if info.icon == vis.rupees[0] {
-            // 1.5.2 : bourse de rubis : un vert et un rouge, cote a cote (leur pied est en bas)
-            for (k, dx) in [(0, -9.0), (2, 9.0)] {
-                list.frame(atlas.frame(vis.rupees[k], 0.0), icon_at + Vec2::new(dx, 12.0), &twice);
-            }
+            rupee_pair(list, ctx, vis, icon_at, 2.0, a);
         } else {
             list.frame(atlas.frame(info.icon, 0.0), icon_at, &twice);
         }
@@ -1397,12 +1403,19 @@ pub fn draw_chest(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
             Offer::Evolve(id) => (vis.weapons[id as usize].icon, lang.get(&format!("weapon.{}.name", world.content.weapon_ids[id as usize])).to_string(), 0),
         };
         let line = if lv > 0 { format!("{name}  {} {lv}", lang.get("ui.level")) } else { name };
-        let w = main.measure(&line) as f32 + 22.0;
+        // bourse : deux rubis, la ligne s'elargit
+        let pair = o == Offer::Rupees;
+        let left = if pair { 29.0 } else { 20.0 };
+        let w = main.measure(&line) as f32 + left + 2.0;
         let x = ((view.x - w) * 0.5).round();
         let yy = y + (1.0 - uu) * 8.0;
         list.rect(white, Vec2::new(x - 6.0, yy - 4.0), Vec2::new(w + 12.0, 20.0), with_alpha(BACK, uu * 0.8));
-        list.frame(atlas.frame(icon, 0.0), Vec2::new(x + 6.0, yy + 6.0), &Params::default().color([1.0, 1.0, 1.0, uu]));
-        text(list, main, &line, Vec2::new(x + 20.0, crate::hud::mid_y(main, yy - 4.0, 20.0, 1.0)), 1.0, with_alpha(WHITE, uu), Align::Left);
+        if pair {
+            rupee_pair(list, ctx, vis, Vec2::new(x + 10.5, yy + 6.0), 1.0, uu);
+        } else {
+            list.frame(atlas.frame(icon, 0.0), Vec2::new(x + 6.0, yy + 6.0), &Params::default().color([1.0, 1.0, 1.0, uu]));
+        }
+        text(list, main, &line, Vec2::new(x + left, crate::hud::mid_y(main, yy - 4.0, 20.0, 1.0)), 1.0, with_alpha(WHITE, uu), Align::Left);
         y += 24.0;
     }
     if t >= CHEST_DONE && (ctx.real_time * 2.0).fract() < 0.7 {
@@ -1650,7 +1663,11 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
             };
             let p = Vec2::new(x0 + k as f32 * 28.0, y + 8.0);
             list.rect(white, p - Vec2::splat(11.0), Vec2::splat(22.0), with_alpha(BACK, 0.8 * a));
-            list.frame(atlas.frame(icon, 0.0), p, &Params::default().color([1.0, 1.0, 1.0, a]));
+            if o == Offer::Rupees {
+                rupee_pair(list, ctx, vis, p - Vec2::new(0.5, 0.0), 1.0, a);
+            } else {
+                list.frame(atlas.frame(icon, 0.0), p, &Params::default().color([1.0, 1.0, 1.0, a]));
+            }
         }
     }
     if t >= EVO_DONE && (ctx.real_time * 2.0).fract() < 0.7 {
