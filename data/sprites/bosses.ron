@@ -13,8 +13,8 @@
             source: "Bosses - Mothula.png",
             transparent: ["#ff00ff", "#f880f8"],
             sprites: {
-                // battements d'ailes : ouvertes, mi-closes, fermees, mi-closes
-                "mothula": { "fly": (frames: [(12, 26, 64, 32), (103, 30, 48, 32), (183, 28, 24, 32), (103, 30, 48, 32)], fps: 10, pivot: (0, -1), align: Bottom) },
+                // 1.5.2 : cases assez larges pour toutes les etincelles ; battements d'ailes : ouvertes, mi-closes, fermees, mi-closes
+                "mothula": { "fly": (frames: [(12, 26, 64, 32), (97, 30, 60, 32), (180, 28, 30, 32), (97, 30, 60, 32)], fps: 10, pivot: (0, -1), align: Bottom) },
                 "shot_moth_ring": { "0": (frames: [(234, 58, 12, 12), (258, 58, 12, 12)], fps: 8, pivot: (0, 0), align: Center) },
             },
         ),
@@ -136,9 +136,9 @@
             transparent: ["#11ff11"],
             sprites: {
                 "blind": {
-                    "walk": (frames: [(312, 25, 48, 39), (373, 25, 46, 39), (433, 25, 54, 39), (373, 25, 46, 39)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "walk": (frames: [(311, 25, 50, 39), (370, 25, 52, 39), (433, 25, 54, 39), (370, 25, 52, 39)], fps: 5, pivot: (0, -1), align: Bottom),
                     // 1.4.1 : la tete envolee (SplitDef), le corps continue sans elle
-                    "split": (frames: [(712, 29, 48, 35), (773, 28, 46, 36), (833, 28, 52, 36), (773, 28, 46, 36)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "split": (frames: [(711, 29, 50, 35), (770, 28, 52, 36), (833, 28, 54, 36), (770, 28, 52, 36)], fps: 5, pivot: (0, -1), align: Bottom),
                 },
                 // 1.4.1 : tete autonome qui vole et tire (« Autonomous Head firing Bullets »)
                 "blind_head": { "0": (frames: [(632, 376, 16, 16), (655, 376, 16, 16), (678, 376, 15, 16), (701, 376, 15, 16), (723, 376, 15, 16), (744, 376, 16, 16), (767, 376, 16, 16), (790, 376, 16, 16), (813, 376, 15, 16), (836, 376, 15, 16), (858, 376, 15, 16), (879, 376, 16, 16)], fps: 10, pivot: (0, -1), align: Bottom) },

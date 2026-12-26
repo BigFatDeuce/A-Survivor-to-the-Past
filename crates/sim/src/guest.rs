@@ -242,6 +242,14 @@ impl World {
         }
     }
 
+    /// Vie du mini-boss du stage (rien : pas de mini-boss ici).
+    pub(crate) fn guest_life(&self) -> Option<f32> {
+        self.guest_kind?;
+        let boss = self.map.boss.as_ref()?;
+        let full = boss.hp.or_else(|| self.content.enemy_index(&boss.enemy).map(|k| self.content.enemies[k as usize].hp))?;
+        Some(full * self.guest_def.hp * self.mods.boss_hp * self.mods.enemy_hp)
+    }
+
     fn guest_comes(&mut self) {
         let r = &self.content.rules.guests;
         let due = (r.at..r.bonus).contains(&self.time) && self.map.rush.is_empty();
@@ -257,9 +265,8 @@ impl World {
         };
         let i = self.spawn_enemy(kind, pos);
         // sa vie : une part de celle du boss de mi-parcours, qui monte de stage en stage (difficulte et coop comprises)
-        if let Some(boss) = &self.map.boss {
-            let full = boss.hp.or_else(|| self.content.enemy_index(&boss.enemy).map(|k| self.content.enemies[k as usize].hp)).unwrap_or(0.0);
-            self.horde.hp[i] = full * self.guest_def.hp * self.mods.boss_hp * self.mods.enemy_hp;
+        if let Some(hp) = self.guest_life() {
+            self.horde.hp[i] = hp;
         }
         self.horde.max_hp[i] = self.horde.hp[i];
         let kammy = who == Who::Kammy;

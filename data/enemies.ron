@@ -174,7 +174,7 @@
     ),
     "stalfos": (
         sprite: "stalfos", anims: Dir4(prefix: "walk", side_faces_left: false),
-        hp: 34.0, speed: 32.0, damage: 15.0, radius: 6.0, mass: 1.2, xp: 3,
+        hp: 34.0, speed: 32.0, damage: 13.5, radius: 6.0, mass: 1.2, xp: 3,
         behavior: Charger(range: 90.0, windup: 0.3, speed: 110.0, time: 0.5, rest: 0.5), shadow: 1,
     ),
     "vulture": (
@@ -243,13 +243,14 @@
     "lanmola": (
         sprite: "lanmola", anims: Single("head"),
         hp: 6500.0, speed: 62.0, damage: 20.0, radius: 12.0, mass: 10.0, xp: 0,
-        boss: true, shadow: 1, scale: 3.0,
+        boss: true, shadow: 1, scale: 3.0, daze: 3.0,
         behavior: Boss(actions: [
-            Walk(1.5),
-            // 1.4.1 : comme dans ALttP, il plonge dans le sable, file sous terre et jaillit sous le joueur ; 1.5.2 : 0,25 s arrete avant
+            Walk(2.6),
+            // 1.4.1 : comme dans ALttP, il plonge dans le sable, file sous terre et jaillit sous le joueur ; 1.5.2 : 0,25 s arrete avant, marche
+            // plus longtemps entre deux plongeons, etourdi 3 s a mi-vie (`daze`)
             Burrow(windup: 0.6, time: 2.0, speed: 95.0, still: 0.25),
             Throw(windup: 0.05, shot: (sprite: "shot_lanmola_rock", speed: 100.0, damage: 15.0, count: 14, ring: true)),
-            Walk(1.2),
+            Walk(2.25),
             Burrow(windup: 0.5, time: 1.6, speed: 115.0, still: 0.25),
             Throw(windup: 0.05, shot: (sprite: "shot_lanmola_rock", speed: 90.0, damage: 15.0, count: 18, ring: true)),
             Summon(enemy: "vulture", count: 6),

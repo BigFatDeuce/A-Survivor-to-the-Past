@@ -106,6 +106,8 @@ pub struct Pilot {
     wait: u32,
     t: u32,
     dash: bool,
+    /// Armes et objets vises (tout ce qui mene a l'equipement d'un record) ; vide : comme d'habitude.
+    pub want: Vec<String>,
 }
 
 const DIRS: usize = 16;
@@ -143,7 +145,7 @@ impl Pilot {
                 }
             }
         }
-        Pilot { kind, skill, rng, dir, wait: 0, t: 0, dash: false }
+        Pilot { kind, skill, rng, dir, wait: 0, t: 0, dash: false, want: vec![] }
     }
 
     pub fn input(&mut self, w: &World) -> PlayerInput {
@@ -296,6 +298,21 @@ impl Pilot {
 
     /// Choix d'un niveau : reflechi (fusions) ou au hasard.
     pub fn pick(&mut self, w: &World, offers: &[Offer]) -> Offer {
+        if !self.want.is_empty() {
+            let has = |ids: &[String], k: u16| self.want.contains(&ids[k as usize]);
+            let (arms, items) = (&w.content.weapon_ids, &w.content.passive_ids);
+            return offers
+                .iter()
+                .copied()
+                .max_by_key(|&o| match o {
+                    Offer::Evolve(_) => 2000,
+                    Offer::NewWeapon(k) | Offer::UpgradeWeapon(k) if has(arms, k) => 1000 + wish(w, o),
+                    Offer::NewPassive(k) | Offer::UpgradePassive(k) if has(items, k) => 1000 + wish(w, o),
+                    Offer::NewWeapon(_) | Offer::NewPassive(_) => 0,
+                    _ => wish(w, o),
+                })
+                .unwrap();
+        }
         if HUMANS.contains(&self.kind) && self.rng.chance(self.skill.smart) {
             offers.iter().copied().max_by_key(|&o| wish(w, o)).unwrap()
         } else {

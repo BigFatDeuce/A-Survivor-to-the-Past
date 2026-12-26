@@ -22,8 +22,8 @@ pub struct Beam {
 pub const AIM: f32 = 0.9;
 pub const LOCK: f32 = 0.45;
 pub const FIRE: f32 = 0.35;
-/// Longueur et demi-largeur du rayon.
-pub const LENGTH: f32 = 560.0;
+/// Longueur et demi-largeur du rayon : il tire de tres loin, bien au-dela de l'ecran.
+pub const LENGTH: f32 = 1200.0;
 pub const WIDTH: f32 = 8.0;
 /// Hauteur de l'oeil au-dessus du sol, et du corps du joueur vise.
 pub const EYE: f32 = 37.0;

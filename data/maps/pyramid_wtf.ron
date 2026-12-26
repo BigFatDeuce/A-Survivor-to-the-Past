@@ -17,6 +17,8 @@
     power: 2.08,
     enemy_hp: 2.08,
     cast: true,
+    // les personnages qui chargent (squelettes : deja baisses dans enemies.ron) frappent 10 % moins fort
+    soft: [("crow", 0.9)],
     waves: [
         (enemy: "stalfos", from: 0.0, to: 900.0, rate: (0.9, 5.0), cap: 400),
         (enemy: "keese", from: 15.0, to: 900.0, rate: (0.5, 4.0), cap: 300),

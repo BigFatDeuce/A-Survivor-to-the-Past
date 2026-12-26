@@ -272,7 +272,7 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
             stars(list, pos, 44.0, rt, white, |j| rainbow(j * 0.13 + rt * 0.5));
         }
         if dizzy {
-            daze(list, white, pos - Vec2::new(0.0, 50.0), 18.0, rt);
+            daze(list, white, pos - Vec2::new(0.0, 50.0), 18.0, 1.0, rt);
         }
         return;
     }
@@ -301,7 +301,7 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
         weapon(list, atlas, white, look, k, m, hands, since);
     }
     if dizzy {
-        daze(list, white, pos - Vec2::new(0.0, 36.0), 13.0, rt);
+        daze(list, white, pos - Vec2::new(0.0, 36.0), 13.0, 1.0, rt);
     }
     if fighting && m.state == ST_WINDUP && matches!(k.act, Act::Fire | Act::Spin) {
         // la magie se rassemble dans ses mains
@@ -394,12 +394,12 @@ fn blade(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &Gue
     list.frame(f, (hand + d * 10.0).round(), &Params::default().rot(a).scale(Vec2::new((r - 10.0) / f.w as f32, 2.5)));
 }
 
-fn daze(list: &mut DrawList, white: &Frame, at: Vec2, r: f32, rt: f32) {
+pub fn daze(list: &mut DrawList, white: &Frame, at: Vec2, r: f32, size: f32, rt: f32) {
     for j in 0..3 {
         let a = rt * 6.0 + j as f32 * TAU / 3.0;
         let q = at + Vec2::new(a.cos() * r, a.sin() * 4.0);
-        dot(list, white, q, 3.0, rgb(255, 222, 40));
-        dot(list, white, q, 1.0, rgb(255, 255, 230));
+        dot(list, white, q, 3.0 * size, rgb(255, 222, 40));
+        dot(list, white, q, size, rgb(255, 255, 230));
     }
 }
 

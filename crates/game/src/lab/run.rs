@@ -172,7 +172,7 @@ fn simulated_players_are_coherent() {
     let lab = Lab::load();
     let (mods, locked) = lab.progress(0.0, 1);
     let one = |(kind, map): (pilots::Kind, &str)| {
-        let p = games::Play { map: map.into(), character: "link".into(), seed: 5, kind, mods: RunMods { revives: u32::MAX, ..mods.clone() }, locked: locked.clone(), minutes: 2.0 };
+        let p = games::Play { map: map.into(), character: "link".into(), seed: 5, kind, mods: RunMods { revives: u32::MAX, ..mods.clone() }, locked: locked.clone(), minutes: 2.0, want: vec![] };
         games::play(&lab, &lab.c, &p)
     };
     use pilots::Kind::{Breaker, Expert, Still};

@@ -89,11 +89,11 @@
     // s'en va a 8:30 ; vaincu avant 8:00, etoile, points (profile.rs, GUESTS) et rubis de la potion. `hp` : part de la vie
     // du boss de mi-parcours ; `every` : secondes entre deux attaques ; `damage` : 10 = un coeur
     guests: (at: 420.0, bonus: 480.0, leave: 510.0, list: {
-        "shadow_link": (who: Link, hp: 0.6, music: "shadow_link_battle", every: 2.2, damage: 12.0),
-        "shadow_zelda": (who: Zelda, hp: 0.6, music: "shadow_link_battle", every: 2.6, damage: 14.0),
-        "kammy": (who: Kammy, hp: 0.55, music: "kammy_koopa", every: 2.4, damage: 14.0),
-        "guardian_stalker": (who: Guardian, hp: 0.6, music: "guardian", every: 3.2, damage: 22.0),
-        "gay_link": (who: GayLink, hp: 0.7, music: "rainbow_road", every: 1.9, damage: 18.0),
+        "shadow_link": (who: Link, hp: 1.0, music: "shadow_link_battle", every: 2.2, damage: 12.0),
+        "shadow_zelda": (who: Zelda, hp: 1.0, music: "shadow_link_battle", every: 2.6, damage: 14.0),
+        "kammy": (who: Kammy, hp: 1.0, music: "kammy_koopa", every: 2.4, damage: 14.0),
+        "guardian_stalker": (who: Guardian, hp: 1.0, music: "guardian", every: 3.2, damage: 22.0),
+        "gay_link": (who: GayLink, hp: 1.0, music: "rainbow_road", every: 1.9, damage: 18.0),
     }),
     // Magie de Kammy : vol des sorts ; cercle au sol : rayon, secondes, degats par demi-seconde
     kammy: (speed: 96.0, life: 2.0, homing: 1.1, fan: 28.0, zone: (24.0, 4.0, 4.0)),

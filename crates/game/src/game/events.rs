@@ -529,7 +529,7 @@ impl Game {
                     self.sfx_p(ctx, "reward_rise", 0.45, 1.0);
                     self.director.request(Moment::Reward);
                     let s = self.lang.get("ui.encounter_won").to_string();
-                    self.hud.banner(&s, CHAMPION, 2.6);
+                    self.juice.say(pos - Vec2::new(0.0, 34.0), s, CHAMPION);
                     self.juice.ring(pos - Vec2::new(0.0, 10.0), 4.0, 70.0, 0.55, CHAMPION);
                     self.juice.ring(pos - Vec2::new(0.0, 10.0), 2.0, 40.0, 0.4, WHITE);
                     self.juice.flash([0.9, 0.7, 1.0, 0.25], 0.3);
@@ -605,7 +605,7 @@ impl Game {
                 Event::ThiefLooted { pos, count } => {
                     self.sfx(ctx, "thief_loot");
                     let s = self.lang.get("ui.thief_looted").replace("{n}", &count.to_string());
-                    self.hud.banner(&s, THIEF, 2.6);
+                    self.juice.say(pos - Vec2::new(0.0, 28.0), s, THIEF);
                     self.juice.flash([0.7, 1.0, 0.8, 0.25], 0.3);
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 90.0, 0.5, THIEF);
                     self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 18, rgb(140, 255, 140), 120.0, true);
@@ -748,7 +748,7 @@ impl Game {
                         self.sfx(ctx, "cave_gift");
                         let bonus = crate::meta::stat_fx(&self.lang, s, v);
                         let line = self.lang.get("ui.cave.beaten").replace("{bonus}", &bonus);
-                        self.hud.banner(&line, GOLD, 3.2);
+                        self.juice.say(pos - Vec2::new(0.0, 34.0), line, GOLD);
                     }
                     self.sfx(ctx, "explosion");
                     self.sfx(ctx, "screen_rumble");
@@ -784,7 +784,7 @@ impl Game {
                 Event::HyuDefeated { pos, red } => {
                     self.sfx(ctx, "hyu_down");
                     let s = self.lang.get("ui.hyu.down").replace("{n}", &crate::scores::fmt_score(red as u64));
-                    self.hud.banner(&s, GOLD, 2.6);
+                    self.juice.say(pos - Vec2::new(0.0, 28.0), s, rgb(255, 150, 150));
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 90.0, 0.5, HYU);
                     self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 22, HYU, 150.0, true);
                     self.juice.flash([1.0, 0.9, 0.5, 0.25], 0.3);
@@ -854,6 +854,16 @@ impl Game {
                     // Kammy : au sol au bout de sa chute
                     self.juice.ring_late(pos, 4.0, 44.0, 0.35, color, sim::kammy::DROP);
                 }
+                Event::BossDazed { pos, .. } => {
+                    // a la moitie de sa vie, il reste sonne : c'est le moment de frapper
+                    self.sfx(ctx, "guest_turn");
+                    self.sfx(ctx, "boss_hit");
+                    self.juice.hitstop(0.12);
+                    self.juice.add_trauma(0.5, 0.7);
+                    self.juice.flash([1.0, 0.95, 0.6, 0.4], 0.3);
+                    self.juice.ring(pos - Vec2::new(0.0, 12.0), 4.0, 80.0, 0.45, GOLD);
+                    self.juice.debris(pos - Vec2::new(0.0, 12.0), Vec2::ZERO, 20, GOLD, 170.0, true);
+                }
                 Event::GuestLeft { .. } => {
                     let who = self.world.guest_def.who;
                     self.sfx(ctx, if who == Who::Kammy { "encounter_fled" } else { "guest_sink" });
@@ -867,30 +877,46 @@ impl Game {
                     self.sfx(ctx, "boss_die");
                     ctx.audio.stop_over(crate::kammy::FADE);
                     let s = if !in_time {
-                        self.guest_text("ui.guest.late")
+                        self.lang.get("ui.guest.late").to_string()
                     } else {
                         if refund > 0 {
                             let back = self.lang.get("ui.guest.refund").replace("{n}", &crate::scores::fmt_score(refund as u64));
-                            self.juice.word(pos - Vec2::new(0.0, 44.0), back, rgb(120, 240, 130));
+                            self.juice.say(pos - Vec2::new(0.0, 30.0), back, rgb(120, 240, 130));
                         }
                         let points = crate::profile::guest_points(&self.world.map_id, true).unwrap_or(0);
-                        self.guest_text("ui.guest.down").replace("{p}", &crate::scores::fmt_score(points))
+                        self.lang.get("ui.guest.down").replace("{p}", &crate::scores::fmt_score(points))
                     };
-                    self.hud.banner(&s, if in_time { GOLD } else { color }, 3.6);
-                    self.juice.flash([1.0, 1.0, 1.0, 0.55], 0.45);
+                    self.juice.say(pos - Vec2::new(0.0, 44.0), s, if in_time { GOLD } else { color });
+                    // plus qu'un champion, moins qu'un boss : arret sur image, ralenti, explosions en chaine, derniere onde
+                    self.juice.hitstop(0.14);
+                    self.director.request(Moment::Guest);
+                    self.juice.flash([1.0, 1.0, 1.0, 0.35], 0.3);
                     let wide = if who == Who::Guardian { 1.6 } else { 1.0 };
+                    let heart = pos - Vec2::new(0.0, 14.0 * wide);
                     for (k, r) in [46.0, 90.0].into_iter().enumerate() {
-                        self.juice.ring(pos - Vec2::new(0.0, 12.0), 4.0 + k as f32 * 8.0, r * wide, 0.5 + k as f32 * 0.15, if k == 0 { WHITE } else { color });
+                        self.juice.ring(heart, 4.0 + k as f32 * 8.0, r * wide, 0.5 + k as f32 * 0.15, if k == 0 { WHITE } else { color });
                     }
+                    for k in 0..6 {
+                        let late = k as f32 * 0.07;
+                        let d = Vec2::from_angle(k as f32 * 2.4 + 0.6) * if k == 0 { 0.0 } else { 20.0 * wide };
+                        self.juice.anim_ex(self.vis.explosion, heart + d, 0.4, 0.0, 1.0, if k % 2 == 0 { WHITE } else { color }, false);
+                        self.juice.delay_last(late);
+                        self.juice.ring_late(heart + d, 2.0, 26.0 * wide, 0.3, color, late);
+                    }
+                    for (k, r) in [150.0, 210.0].into_iter().enumerate() {
+                        self.juice.ring_late(heart, 10.0, r * wide, 0.6, if k == 0 { WHITE } else { color }, 0.45 + k as f32 * 0.1);
+                    }
+                    self.sfx(ctx, "guest_burst");
+                    self.sfx(ctx, "screen_rumble");
                     let shards = match who {
                         Who::Kammy => crate::kammy::MAGIC,
                         Who::GayLink => [0.0, 0.25, 0.5, 0.75].map(crate::worldrec::rainbow),
                         _ => [color, WHITE, crate::guests::veil(who, 0.0).1[1], color],
                     };
                     for c in shards {
-                        self.juice.debris(pos - Vec2::new(0.0, 12.0), Vec2::ZERO, 9, c, 160.0 * wide, true);
+                        self.juice.debris(heart, Vec2::ZERO, 14, c, 210.0 * wide, true);
                     }
-                    self.juice.add_trauma(0.5, 0.7);
+                    self.juice.add_trauma(0.7, 0.85);
                 }
                 Event::Stung { pos, slot, .. } => {
                     if slot == self.world.local {

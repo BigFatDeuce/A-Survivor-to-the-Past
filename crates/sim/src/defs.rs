@@ -567,6 +567,9 @@ pub struct EnemyDef {
     /// 1.4.1 : sous une part de sa vie, le boss se separe (tete de Blind, yeux de Kholdstare).
     #[serde(default)]
     pub split: Option<SplitDef>,
+    /// 1.5.2 : a la moitie de sa vie (une fois), le boss reste etourdi n secondes : immobile, ne blesse pas au contact.
+    #[serde(default)]
+    pub daze: f32,
 }
 
 /// 1.4.1 : sous `at` (part de sa vie), `count` x `enemy` sortent du boss, chacun avec `hp` x sa vie
@@ -753,6 +756,9 @@ pub struct MapDef {
     /// 1.5.0 : les ennemis ordinaires prennent l'apparence des personnages jouables (affichage seulement).
     #[serde(default)]
     pub cast: bool,
+    /// 1.5.2 : degats de certains ennemis de ce stage (identifiant, part).
+    #[serde(default)]
+    pub soft: Vec<(String, f32)>,
 }
 
 fn default_duration() -> f32 {
@@ -987,7 +993,7 @@ pub struct EncounterRules {
     pub dist: (f32, f32),
     /// Le champion attend sur place tant que le joueur est plus loin que cette distance.
     pub engage: f32,
-    /// Vie (multiplie la vie d'elite) et degats de contact (multiplicateur d'elite).
+    /// Vie (en chevaliers d'elite du stage, 1.5.2 ; avant : 3 fois celle d'une elite) et degats de contact (multiplicateur d'elite).
     pub hp: f32,
     pub damage: f32,
     /// Pas de rencontre dans les dernieres secondes du stage.
@@ -1003,7 +1009,7 @@ impl Default for EncounterRules {
             life: 70.0,
             dist: (60.0, 180.0),
             engage: 170.0,
-            hp: 3.0,
+            hp: 1.1,
             damage: 1.3,
             quiet_end: 40.0,
         }

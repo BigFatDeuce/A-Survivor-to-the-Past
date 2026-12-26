@@ -97,6 +97,8 @@ impl World {
         let final_speed = self.content.rules.final_boss_speed;
         // 1.5.2 : mini-boss qui arrive, change de phase ou s'en va : il ne blesse personne ; le Gardien ne bouge jamais
         let rooted = self.guest.filter(|k| k.who == Who::Guardian).map(|k| k.uid);
+        // ni la foule ni les coups ne le deplacent : il marcherait a reculons
+        let steady = self.guest.map(|k| k.uid);
         let harmless = self.guest.filter(|k| !matches!(k.phase, Phase::First | Phase::Second)).map(|k| k.uid);
         {
             let h = &mut self.horde;
@@ -420,6 +422,9 @@ impl World {
                 if blind {
                     want *= if def.boss { BOSS_SLOW } else { SLOW };
                 }
+                if steady == Some(h.uid[i]) {
+                    h.knock[i] = Vec2::ZERO;
+                }
                 // sonne par un coup : ralenti
                 let kl = h.knock[i].length();
                 if kl > 25.0 {
@@ -448,7 +453,7 @@ impl World {
                                 if d2 < sep * sep && d2 > 1e-4 {
                                     let d = d2.sqrt();
                                     // le boss pousse sans etre pousse
-                                    let w = if def.boss { 0.1 } else { 11.0 };
+                                    let w = if steady == Some(h.uid[i]) { 0.0 } else if def.boss { 0.1 } else { 11.0 };
                                     a += s * ((sep - d) * w / d);
                                 }
                                 checked += 1;
@@ -467,7 +472,7 @@ impl World {
                 // contact avec les joueurs ; les volants (Keese, vautours, Bari) planent a hauteur de tete :
                 // leur altitude est visuelle, ils touchent toujours (avant 1.1.1, jamais : z >= 7)
                 let low = (h.z[i] >= 0.0 && h.z[i] < 6.0) || matches!(def.behavior, Behavior::Flutter { .. });
-                if low && h.freeze[i] <= 0.0 && harmless != Some(h.uid[i]) {
+                if low && h.freeze[i] <= 0.0 && harmless != Some(h.uid[i]) && !(def.daze > 0.0 && h.stun[i] > 0.0) {
                     let dmg = def.damage * h.power[i];
                     let contact = &mut contact[blind as usize];
                     for (k, tg) in targets.iter().enumerate() {
@@ -491,7 +496,7 @@ impl World {
                 if solid {
                     let def = &defs[h.kind[i] as usize];
                     // les volants passent au-dessus, les boss renversent tout
-                    if !def.flying && !def.boss {
+                    if !def.flying && !def.boss && steady != Some(h.uid[i]) {
                         let side = if h.seed[i] & 2 == 0 { 1.0 } else { -1.0 };
                         let pp = nearest(&targets, h.pos[i]).pos;
                         h.pos[i] = crate::props::resolve(props, self.prop_seed, h.pos[i], h.radius[i] * 0.8, pp - h.pos[i], side);

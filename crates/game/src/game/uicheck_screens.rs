@@ -581,7 +581,7 @@ impl Game {
                     }
                 }
                 // annonces des mini-boss (ligne, puis stage du mini-boss)
-                for key in ["arrived", "left", "late", "down"] {
+                for key in ["arrived", "left"] {
                     for (g, ..) in crate::profile::GUESTS {
                         screens.push((format!("jeu_invite_{key}_{g}"), State::Playing));
                     }
@@ -664,9 +664,8 @@ impl Game {
                     if let Some((key, g)) = name.strip_prefix("jeu_invite_").and_then(|r| r.split_once('_')) {
                         let mut w = World::new(self.content.clone(), "link", "hyrule_field", 3);
                         boss_test(&mut w, 1, 99_999);
-                        let points = crate::profile::GUESTS.iter().find(|x| x.0 == g).map_or(0, |x| x.1);
                         let line = self.lang.get(&format!("ui.guest.{key}")).replace("{n}", self.lang.get(&format!("enemy.{g}")));
-                        self.hud.banner(&line.replace("{p}", &scores::fmt_score(points)), GOLD, 5.0);
+                        self.hud.banner(&line, GOLD, 5.0);
                         self.hud.update(0.3, &w);
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }

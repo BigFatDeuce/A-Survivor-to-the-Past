@@ -37,7 +37,7 @@ impl World {
         let pull = ((dist - keep) / 40.0).clamp(-1.0, 1.0);
         let catch = if fly && dist > 230.0 { 2.4 } else { 1.0 };
         let busy = self.horde.state[i] != ST_MOVE;
-        let speed = self.content.enemies[self.horde.kind[i] as usize].speed * slow * catch * if busy { 0.3 } else { 1.0 };
+        let speed = self.content.enemies[self.horde.kind[i] as usize].speed * slow * catch * if busy { 0.0 } else { 1.0 };
         self.horde.vel[i] = (dir * pull + dir.perp() * k.side * (1.0 - pull.abs() * 0.7)).normalize_or_zero() * speed;
         let h = &mut self.horde;
         if busy {

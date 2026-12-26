@@ -4,7 +4,7 @@
 use crate::arsenal::{EnemyShot, Projectile, Zone};
 use crate::defs::{CharacterDef, Content, DashDef, DropDef, MapDef, Pattern, Stat, StatusDef, WeaponKind};
 use crate::grid::{Grid, BODY};
-use crate::horde::{face_from, HitBy, Horde, FACE_DOWN, HIT_SLOTS, MAX_HEROES, SAME_TARGET};
+use crate::horde::{face_from, HitBy, Horde, FACE_DOWN, HIT_SLOTS, MAX_HEROES, SAME_TARGET, ST_MOVE};
 use crate::pickups::{PickupKind, Pickups};
 use crate::rng::Rng;
 use crate::upgrades::{PassiveSlot, Stats, WeaponSlot};
@@ -154,6 +154,8 @@ pub enum Event {
     BeamFired { pos: Vec2, dir: Vec2 },
     BlazeBurst { pos: Vec2 },
     GuestTurned { pos: Vec2 },
+    /// Un boss a la moitie de sa vie reste etourdi.
+    BossDazed { pos: Vec2, secs: f32 },
     GuestLeft { pos: Vec2 },
     GuestDefeated { pos: Vec2, in_time: bool, refund: u32 },
     /// Cercle de magie au sol, et joueur blesse en y restant.
@@ -415,6 +417,8 @@ pub struct World {
     /// Boss en vie (identifiant unique).
     pub boss_uid: Option<u32>,
     /// 1.4.1 : boss separes (`SplitDef`) : (son identifiant, ceux qui sont sortis de lui).
+    /// Boss deja etourdis a mi-vie (`daze`).
+    pub dazed: Vec<u32>,
     pub splits: Vec<(u32, Vec<u32>)>,
     pub boss_defeated: bool,
     /// Boss final (identifiant) et etat de la fin de partie.
@@ -548,6 +552,7 @@ impl World {
             pending_chests: Vec::new(),
             boss_uid: None,
             splits: Vec::new(),
+            dazed: Vec::new(),
             boss_defeated: false,
             final_uid: None,
             final_at: None,
@@ -759,7 +764,8 @@ impl World {
         // stages frappaient 7 fois plus fort qu'en Normal)
         let (stage, life) = if def.boss { (1.0, 1.0) } else { (self.map.power, self.map.enemy_hp) };
         let i = self.horde.spawn(kind, pos, def.hp * grow * self.mods.enemy_hp * life, def.radius, seed);
-        self.horde.power[i] = self.mods.enemy_damage * stage_damage(stage);
+        let soft = self.map.soft.iter().find(|s| s.0 == self.content.enemy_ids[kind as usize]).map_or(1.0, |s| s.1);
+        self.horde.power[i] = self.mods.enemy_damage * stage_damage(stage) * soft;
         self.horde.born[i] = self.ticks;
         i
     }
@@ -1470,7 +1476,25 @@ impl World {
             self.on_death(i, dir);
         } else {
             self.try_split(i);
+            self.try_daze(i);
         }
+    }
+
+    /// 1.5.2 : boss a la moitie de sa vie (`daze`, une fois) : etourdi, puis il repart de sa premiere action (Lanmola : il marche
+    /// au lieu de replonger).
+    fn try_daze(&mut self, i: usize) {
+        let secs = self.content.enemies[self.horde.kind[i] as usize].daze;
+        let h = &mut self.horde;
+        if secs <= 0.0 || h.hp[i] > h.max_hp[i] * 0.5 || self.dazed.contains(&h.uid[i]) {
+            return;
+        }
+        self.dazed.push(h.uid[i]);
+        (h.state[i], h.timer[i], h.step[i]) = (ST_MOVE, 0.0, 0);
+        h.stun[i] = h.stun[i].max(secs);
+        h.cc_lock[i] = h.cc_lock[i].max(secs + Self::BOSS_CC_IMMUNE);
+        h.cc_power[i] = h.cc_power[i].max(secs);
+        let pos = h.pos[i];
+        self.events.push(Event::BossDazed { pos, secs });
     }
 
     /// 1.4.1 : boss sous le seuil de sa `SplitDef` (une fois) : ce qui sort de lui apparait autour.

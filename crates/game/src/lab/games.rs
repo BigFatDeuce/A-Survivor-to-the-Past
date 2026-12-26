@@ -23,6 +23,8 @@ pub struct Play {
     pub locked: Vec<u16>,
     /// Duree maximale (min) ; la partie s'arrete aussi a la victoire ou a la mort.
     pub minutes: f32,
+    /// Armes et objets vises (vide : au gre du robot).
+    pub want: Vec<String>,
 }
 
 /// Resultat : bilan, empreinte finale, incoherences.
@@ -38,6 +40,7 @@ pub fn play(lab: &Lab, c: &Content, p: &Play) -> Outcome {
     w.set_mods(p.mods.clone());
     w.locked_weapons = p.locked.clone();
     let mut pilot = Pilot::new(p.kind, p.seed);
+    pilot.want = p.want.clone();
     let mut m = Meter::new(&w);
     let mut watch = super::bugs::Watch::default();
     // reliques deja toutes trouvees : les champions donnent des benedictions et des cartes d'arme
@@ -115,7 +118,7 @@ pub fn stages(lab: &Lab) -> Value {
         for (kind, share, profil) in [(Kind::Novice, far, "en route"), (Kind::Medium, far, "en route"), (Kind::Medium, 1.0, "complet"), (Kind::Expert, 1.0, "heros")] {
             let (mods, locked) = lab.progress(share, if profil == "heros" { 3 } else { 1 });
             let tag = json!({ "map": map, "pilot": kind.name(), "profil": profil });
-            list.push((tag, Play { minutes: full_time(lab, &map), map: map.clone(), character: "link".into(), seed: 0, kind, mods: RunMods { revives: u32::MAX, ..mods }, locked }));
+            list.push((tag, Play { minutes: full_time(lab, &map), map: map.clone(), character: "link".into(), seed: 0, kind, mods: RunMods { revives: u32::MAX, ..mods }, locked, want: vec![] }));
         }
     }
     groups(lab, list, lab.seeds.1)
@@ -136,7 +139,7 @@ pub fn loot(lab: &Lab) -> Value {
                 let own: f32 = lab.c.characters["link"].stats.iter().chain(&mods.stats).filter(|s| s.0 == Stat::Luck).map(|s| s.1).sum();
                 mods.stats.push((Stat::Luck, luck - own));
                 let tag = json!({ "map": map, "pilot": kind.name(), "luck": luck });
-                list.push((tag, Play { minutes: full_time(lab, &map), map: map.clone(), character: "link".into(), seed: 0, kind, mods, locked }));
+                list.push((tag, Play { minutes: full_time(lab, &map), map: map.clone(), character: "link".into(), seed: 0, kind, mods, locked, want: vec![] }));
             }
         }
         if let Value::Array(a) = groups(lab, list, seeds) {
@@ -217,7 +220,7 @@ pub fn habits(lab: &Lab) -> Value {
         let r = &games[i].0;
         let c = lite(&lab.full, &[&r.character]);
         let mods = RunMods { revives: u32::MAX, ..r.mods.clone().unwrap_or_default() };
-        pack(&play(lab, &c, &Play { map: r.map.clone(), character: r.character.clone(), seed: r.seed, kind, mods, locked: r.locked.clone(), minutes: full_time(lab, &r.map) }).trace)
+        pack(&play(lab, &c, &Play { map: r.map.clone(), character: r.character.clone(), seed: r.seed, kind, mods, locked: r.locked.clone(), minutes: full_time(lab, &r.map), want: vec![] }).trace)
     });
     json!(games.iter().zip(runs.chunks(HUMANS.len())).map(|((_, real), r)| json!({ "reel": real, "expert": r[0], "moyen": r[1], "debutant": r[2] })).collect::<Vec<_>>())
 }
@@ -234,6 +237,7 @@ pub fn random_play(lab: &Lab, seed: u64, kind: Kind, maps: &[String], chars: &[&
         mods: RunMods { revives: u32::MAX, ..mods },
         locked,
         minutes: 12.0,
+        want: vec![],
     }
 }
 
@@ -256,15 +260,62 @@ fn guest_times() {
         let (kind, full, difficulty) = who[k];
         let far = all.iter().position(|a| *a == maps[m]).unwrap_or(0) as f32 / 9.0;
         let (mods, locked) = lab.progress(if full { 1.0 } else { far }, difficulty);
-        play(&lab, &lab.c, &Play { minutes: 8.75, map: maps[m].clone(), character: "link".into(), seed: 100 + seed, kind, mods: RunMods { revives: u32::MAX, ..mods }, locked }).trace
+        play(&lab, &lab.c, &Play { minutes: 8.75, map: maps[m].clone(), character: "link".into(), seed: 100 + seed, kind, mods: RunMods { revives: u32::MAX, ..mods }, locked, want: vec![] }).trace
     });
     println!("stage : debutant | moyen (en route) | moyen (tout) | expert Heros (tout) ; s : arrivee > mi-vie > fin (= vaincue a temps, ~ en retard, x parti, - pas venu ; b : coups recus)");
     for (m, r) in maps.iter().zip(runs.chunks(who.len() * lab_seeds() as usize)) {
-        let cell = |t: &Trace| match t.guest {
-            None => "-".to_string(),
-            Some(k) => format!("{:.0}>{:.0}>{:.0}{} b{}", k.at, (k.fell - k.at).max(0.0), k.end - k.at, if k.in_time { "=" } else if k.dead { "~" } else { "x" }, k.stung),
-        };
+        let cell = guest_cell;
         println!("{m:<16} {}", r.chunks(lab_seeds() as usize).map(|g| g.iter().map(cell).collect::<Vec<_>>().join(", ")).collect::<Vec<_>>().join(" | "));
+    }
+}
+
+#[cfg(test)]
+fn guest_cell(t: &Trace) -> String {
+    match t.guest {
+        None => "-".to_string(),
+        Some(k) => format!("{:.0}>{:.0}>{:.0}{} b{}", k.at, (k.fell - k.at).max(0.0), k.end - k.at, if k.in_time { "=" } else if k.dead { "~" } else { "x" }, k.stung),
+    }
+}
+
+/// 1.5.2 : la meme mesure dans les conditions du meilleur record de chaque carte (`LAB_RECORDS` : `carte.rep`, le replay, et
+/// `carte.build`, son equipement et ses sceaux) : personnage, achats, reliques et sceaux du record, et un robot expert qui vise
+/// ses armes et ses objets.
+#[test]
+#[ignore]
+fn record_guest_times() {
+    let lab = Lab::load();
+    let dir = std::path::PathBuf::from(std::env::var("LAB_RECORDS").expect("LAB_RECORDS"));
+    let list: Vec<(crate::replay::Replay, Value, Vec<String>)> = lab.full.maps.keys().filter_map(|m| {
+        let rep = crate::replay::Replay::from_text(&std::fs::read_to_string(dir.join(format!("{m}.rep"))).ok()?).expect("replay");
+        let build: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(format!("{m}.build"))).ok()?).unwrap();
+        let ids = |k: &str| build["build"][k].as_array().unwrap().iter().map(|x| x[0].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        let mut want = ids("weapons");
+        want.extend(ids("items"));
+        // ce qui mene a chaque fusion : l'arme de depart et l'objet partenaire
+        for _ in 0..3 {
+            for (k, d) in lab.full.weapons.iter().enumerate() {
+                for r in d.recipes().filter(|r| want.contains(&r.into)).collect::<Vec<_>>() {
+                    want.extend([lab.full.weapon_ids[k].clone(), r.passive.clone()]);
+                }
+            }
+        }
+        Some((rep, build, want))
+    }).collect();
+    assert!(!list.is_empty());
+    let seeds = lab_seeds();
+    let jobs: Vec<(usize, u64)> = (0..list.len()).flat_map(|m| (0..seeds).map(move |s| (m, s))).collect();
+    let runs = par(&jobs, |&(m, seed)| {
+        let (r, build, want) = &list[m];
+        let c = lite(&lab.full, &[&r.character]);
+        let mut mods = RunMods { revives: u32::MAX, ..r.mods.clone().unwrap_or_default() };
+        if build["seals"].as_array().unwrap().iter().any(|s| s == "seal_fury") {
+            // parties d'avant la 1.5.2 : le Sceau de fureur donnait 50 % de degats en plus, 30 % maintenant
+            mods.enemy_damage *= 1.3 / 1.5;
+        }
+        play(&lab, &c, &Play { minutes: 8.75, map: r.map.clone(), character: r.character.clone(), seed: 100 + seed, kind: Kind::Expert, mods, locked: r.locked.clone(), want: want.clone() }).trace
+    });
+    for ((r, build, _), g) in list.iter().zip(runs.chunks(seeds as usize)) {
+        println!("{:<16} {} sceaux | {}", r.map, build["seals"].as_array().unwrap().len(), g.iter().map(guest_cell).collect::<Vec<_>>().join(", "));
     }
 }
 

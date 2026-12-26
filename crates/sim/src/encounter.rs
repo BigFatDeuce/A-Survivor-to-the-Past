@@ -75,7 +75,12 @@ impl World {
         let i = self.spawn_enemy(k, at);
         let rules = &self.content.rules;
         self.horde.elite[i] = true;
-        self.horde.hp[i] *= rules.elite_hp * r.hp;
+        // 1.5.2 : un peu plus de vie que le plus robuste des chevaliers d'elite du stage au meme instant, moins que son mini-boss
+        let hp_of = |k: u16| self.content.enemies[k as usize].hp;
+        let best = self.map.elites.iter().filter_map(|e| self.content.enemy_index(&e.enemy)).map(hp_of).fold(0.0, f32::max);
+        let best = if best > 0.0 { best / hp_of(k).max(0.1) } else { 1.0 };
+        let hp = self.horde.hp[i] * rules.elite_hp * r.hp * best;
+        self.horde.hp[i] = self.guest_life().map_or(hp, |g| hp.min(g * 0.95));
         self.horde.max_hp[i] = self.horde.hp[i];
         self.horde.power[i] = rules.elite_damage * r.damage * self.mods.enemy_damage * crate::world::stage_damage(self.map.power);
         self.encounter = Some(Encounter { uid: self.horde.uid[i], anchor: at, t: r.life, engaged: false });

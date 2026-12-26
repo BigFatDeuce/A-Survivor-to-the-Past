@@ -792,6 +792,10 @@ impl Game {
             }
             if let Some(bv) = self.vis.bosses.iter().find(|b| b.kind == k) {
                 crate::bossvis::draw(bv, &mut self.boss_parts, list, atlas, f, i, p, h.z[i].round(), h.state[i], pp, rt, &prm, w.has_split(i));
+                if h.stun[i] > 0.0 && self.content.enemies[k].daze > 0.0 {
+                    // sonne a mi-vie : on le voit de loin
+                    crate::guests::daze(list, &white, pos - Vec2::new(0.0, f.h as f32 * es * 0.5 + 18.0), 26.0, 2.0, rt);
+                }
                 continue;
             }
             list.frame(f, pos, &prm);

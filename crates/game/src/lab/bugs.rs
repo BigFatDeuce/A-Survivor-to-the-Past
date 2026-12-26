@@ -178,7 +178,7 @@ fn cheese(lab: &Lab) -> Value {
     let jobs: Vec<(usize, usize, u64)> = (0..kinds.len()).flat_map(|k| (0..maps.len()).flat_map(move |m| (1..=n).map(move |s| (k, m, s)))).collect();
     let (mods, locked) = lab.progress(0.0, 1);
     let runs = par(&jobs, |&(k, m, seed)| {
-        let p = Play { map: maps[m].into(), character: "link".into(), seed, kind: kinds[k], mods: mods.clone(), locked: locked.clone(), minutes: 12.0 };
+        let p = Play { map: maps[m].into(), character: "link".into(), seed, kind: kinds[k], mods: mods.clone(), locked: locked.clone(), minutes: 12.0, want: vec![] };
         let t = play(lab, &lab.c, &p).trace;
         (t.secs, t.kills * t.secs / 60.0, t.won)
     });

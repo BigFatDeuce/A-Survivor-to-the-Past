@@ -201,6 +201,47 @@ mod tests {
         }
     }
 
+    /// 1.5.2 : un mini-boss avance dans le sens ou il regarde (jamais a reculons), meme pousse par la foule ou en lancant un sort.
+    #[test]
+    fn a_guest_walks_where_it_looks() {
+        for map in ["hyrule_field", "swamp", "ice_lake", "pyramid_wtf"] {
+            for seed in [3, 8] {
+                let mut w = stage(map, seed);
+                w.skip_to(405.0);
+                w.boss_uid = None;
+                let (mut moved, mut back, mut states) = (0, 0, [0; 4]);
+                let mut last = None;
+                for t in 0..60 * 75 {
+                    // le joueur court en rond, change de sens
+                    let a = t as f32 / 60.0 * if (t / 400) % 2 == 0 { 0.9 } else { -1.3 };
+                    w.tick(&PlayerInput { move_dir: Vec2::from_angle(a), ..Default::default() });
+                    let Some(i) = w.guest_index() else { last = None; continue };
+                    if t == 2400 {
+                        w.horde.hp[i] = w.horde.max_hp[i] * 0.5;
+                    }
+                    let look = match w.horde.face[i] {
+                        sim::horde::FACE_LEFT => -Vec2::X,
+                        sim::horde::FACE_RIGHT => Vec2::X,
+                        sim::horde::FACE_UP => -Vec2::Y,
+                        _ => Vec2::Y,
+                    };
+                    let p = w.horde.pos[i];
+                    if let Some(q) = last.replace(p) {
+                        let step: Vec2 = p - q;
+                        if step.length() > 0.25 {
+                            moved += 1;
+                            if step.normalize().dot(look) < -0.3 {
+                                back += 1;
+                                states[w.horde.state[i] as usize % 4] += 1;
+                            }
+                        }
+                    }
+                }
+                assert!(moved > 1000 && back * 100 <= moved, "{map} {seed} : {back} images a reculons sur {moved} ({states:?})");
+            }
+        }
+    }
+
     /// 1.5.2 : Lanmola s'arrete un quart de seconde sous le sable avant de jaillir : le temps de s'ecarter.
     #[test]
     fn lanmola_waits_before_it_strikes() {
@@ -224,7 +265,76 @@ mod tests {
             }
         }
         println!("Lanmola : {rises} sorties par minute, {:.0} % du temps sous terre", under as f32 / 36.0);
-        assert!(rises >= 8);
+        assert!(rises >= 8 && (1360..=1520).contains(&under), "{rises} sorties, {under} images sous terre");
+    }
+
+    /// 1.5.2 : a la moitie de sa vie, Lanmola reste etourdi trois secondes en surface, une seule fois, sans blesser au contact.
+    #[test]
+    fn lanmola_is_dazed_at_half_life() {
+        let mut w = stage("desert", 3);
+        w.spawning = false;
+        let k = w.content.enemy_index("lanmola").unwrap();
+        let i = w.spawn_enemy(k, Vec2::new(60.0, 0.0));
+        let (uid, half) = (w.horde.uid[i], w.horde.max_hp[i] * 0.5);
+        let at = |w: &World| w.horde.uid.iter().position(|&u| u == uid).unwrap();
+        run(&mut w, 1.0, |_| false);
+        let i = at(&w);
+        w.horde.hp[i] = half + 5.0;
+        w.damage_enemy(i, 20.0, false, Vec2::X, 0.0, 0);
+        assert!(w.events.iter().any(|e| matches!(e, Event::BossDazed { .. })));
+        (w.player.god, w.player.hp, w.player.max_hp) = (false, 1e6, 1e6);
+        let (start, t0) = (w.horde.pos[i], w.time);
+        while w.time < t0 + 2.9 {
+            let i = at(&w);
+            w.player.pos = w.horde.pos[i];
+            w.tick(&PlayerInput::default());
+            let i = at(&w);
+            assert!(w.horde.held(i) && w.horde.z[i] >= 0.0 && w.horde.pos[i].distance(start) < 2.0);
+        }
+        assert_eq!(w.player.hp, 1e6, "il blesse encore au contact");
+        // il marche d'abord, puis replonge ; plus jamais sonne
+        let i = at(&w);
+        w.events.clear();
+        w.damage_enemy(i, 20.0, false, Vec2::X, 0.0, 0);
+        assert!(!w.events.iter().any(|e| matches!(e, Event::BossDazed { .. })));
+        let until = w.time + 1.5;
+        run(&mut w, until, |_| false);
+        let i = at(&w);
+        assert!(!w.horde.held(i) && w.horde.z[i] >= 0.0);
+    }
+
+    /// 1.5.2 : il touche de tres loin, hors de l'ecran, un joueur qui ne bouge pas ; il ne le suit pas.
+    #[test]
+    fn the_guardian_hits_from_far_away() {
+        let mut w = duel("pyramid");
+        let home = w.horde.pos[guest_at(&w)];
+        w.player.pos = home + Vec2::new(1000.0, 300.0);
+        w.player.prev = w.player.pos;
+        (w.player.god, w.player.hp, w.player.max_hp) = (false, 1e6, 1e6);
+        let until = w.time + 8.0;
+        run(&mut w, until, |_| false);
+        assert!(w.player.hp < 1e6, "le rayon ne porte pas jusqu'a lui");
+        assert!(w.horde.pos[guest_at(&w)].distance(home) < 1.0);
+    }
+
+    /// 1.5.2 : partout, chevalier d'elite < champion errant < mini-boss, qui a la vie du boss de mi-parcours.
+    #[test]
+    fn champions_stand_between_knights_and_guests() {
+        for map in world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test").cloned().collect::<Vec<_>>() {
+            let mut w = stage(&map, 6);
+            w.skip_to(424.0);
+            w.boss_uid = None;
+            (w.encounter, w.encounter_t) = (None, 0.0);
+            let until = w.time + 1.0;
+            run(&mut w, until, |_| false);
+            let c = w.content.clone();
+            let champion = (0..w.horde.len()).find(|&i| w.is_champion(i)).map(|i| w.horde.max_hp[i]).expect("champion");
+            let knight = w.map.elites.iter().filter_map(|e| c.enemy_index(&e.enemy)).map(|k| c.enemies[k as usize].hp).fold(0.0, f32::max);
+            let knight = knight * c.rules.elite_hp * w.map.enemy_hp * (1.0 + w.time / 60.0 * c.rules.hp_growth);
+            let guest = w.horde.max_hp[guest_at(&w)];
+            println!("{map} : elite {knight:.0} champion {champion:.0} mini-boss {guest:.0}");
+            assert!(knight < champion && champion < guest && guest == w.map.boss.as_ref().unwrap().hp.unwrap(), "{map}");
+        }
     }
 
     fn stage(map: &str, seed: u64) -> World {
@@ -433,8 +543,11 @@ mod tests {
     /// Vaincue avant 8:00 : etoile, points et prix de la potion ; apres : quelques rubis bleus seulement.
     #[test]
     fn a_guest_rewards_in_time() {
-        for (at, ok) in [(470.0, true), (485.0, false)] {
-            let mut w = stage(if ok { "desert" } else { "lost_woods" }, 11);
+        // toutes les cartes, donc les cinq mini-boss, a temps puis en retard
+        let maps: Vec<String> = world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test").cloned().collect();
+        let mut met = std::collections::BTreeSet::new();
+        for (map, (at, ok)) in maps.iter().flat_map(|m| [(m, (470.0, true)), (m, (485.0, false))]) {
+            let mut w = stage(map, 11);
             w.skip_to(420.0);
             w.boss_uid = None;
             run(&mut w, at, |_| false);
@@ -443,12 +556,14 @@ mod tests {
                 let until = w.time + 2.6;
                 run(&mut w, until, |_| false);
                 let i = guest_at(&w);
+                met.insert(w.horde.kind[i]);
                 w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
             }
             let (kinds, blue) = (&w.pickups.kind, w.pickups.kind.iter().filter(|k| **k == PickupKind::RupeeBlue).count());
-            assert_eq!((w.guest_won, kinds.contains(&PickupKind::Star), w.player.rupees), (ok, ok, if ok { 290 } else { 40 }));
-            assert!(w.guest.is_none() && blue >= 6);
+            assert_eq!((w.guest_won, kinds.contains(&PickupKind::Star), w.player.rupees), (ok, ok, if ok { 290 } else { 40 }), "{map}");
+            assert!(w.guest.is_none() && blue >= 6, "{map}");
         }
+        assert_eq!(met.len(), 5, "les cinq mini-boss");
     }
 
     /// Un sort au bout de sa course laisse un cercle qui blesse ceux qui y restent, puis disparait.

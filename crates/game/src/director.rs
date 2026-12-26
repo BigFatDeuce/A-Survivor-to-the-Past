@@ -25,6 +25,8 @@ pub enum Moment {
     Boss,
     /// 1.3.1 : champion vaincu, sa relique (ou son bonus) arrive : toujours accorde, le menu s'ouvre a la fin.
     Reward,
+    /// 1.5.2 : mini-boss vaincu : toujours accorde, plus court que pour un boss.
+    Guest,
 }
 
 impl Moment {
@@ -35,6 +37,7 @@ impl Moment {
             Moment::MassKill => (0.3, 0.12, 0.22, 14.0),
             Moment::Boss => (0.15, 0.5, 0.8, 0.0),
             Moment::Reward => (0.2, 0.55, 0.25, 0.0),
+            Moment::Guest => (0.18, 0.35, 0.55, 0.0),
         }
     }
 }
@@ -49,7 +52,7 @@ struct Slow {
 pub struct Director {
     kills: VecDeque<f32>,
     /// Temps reel restant avant de pouvoir accorder chaque type de moment.
-    cool: [f32; 4],
+    cool: [f32; 5],
     /// Ralenti deja consomme dans la fenetre (se vide avec le temps).
     spent: f32,
     slow: Option<Slow>,
@@ -59,7 +62,7 @@ pub struct Director {
 
 impl Director {
     pub fn new() -> Director {
-        Director { kills: VecDeque::with_capacity(256), cool: [0.0; 4], spent: 0.0, slow: None, stats: (0, 0) }
+        Director { kills: VecDeque::with_capacity(256), cool: [0.0; 5], spent: 0.0, slow: None, stats: (0, 0) }
     }
 
     /// Note un ennemi vaincu ; renvoie vrai quand une grosse vague vient d'etre atteinte.
@@ -80,7 +83,7 @@ impl Director {
         let (factor, hold, ramp, gap) = m.shape();
         let idx = m as usize;
         let cost = hold + ramp * 0.5;
-        let forced = matches!(m, Moment::Boss | Moment::Reward);
+        let forced = matches!(m, Moment::Boss | Moment::Reward | Moment::Guest);
         if !forced && (self.cool[idx] > 0.0 || self.spent + cost > BUDGET || self.slow.is_some()) {
             self.stats.1 += 1;
             return false;

@@ -58,6 +58,7 @@ struct Word {
     text: String,
     pos: Vec2,
     t: f32,
+    life: f32,
     color: Color,
 }
 
@@ -299,8 +300,13 @@ impl Juice {
 
     pub fn word(&mut self, pos: Vec2, text: String, color: Color) {
         if !self.no_numbers {
-            self.words.push(Word { text, pos, t: 0.0, color });
+            self.words.push(Word { text, pos, t: 0.0, life: WORD_LIFE, color });
         }
+    }
+
+    /// 1.5.2 : petite annonce breve sur place (ce qu'un ennemi vaincu rapporte), meme sans les nombres de degats.
+    pub fn say(&mut self, pos: Vec2, text: String, color: Color) {
+        self.words.push(Word { text, pos, t: 0.0, life: 1.2, color });
     }
 
     pub fn ring(&mut self, pos: Vec2, r0: f32, r1: f32, life: f32, color: Color) {
@@ -361,7 +367,7 @@ impl Juice {
         self.words.retain_mut(|w| {
             w.t += dt;
             w.pos.y -= 22.0 * dt;
-            w.t < WORD_LIFE
+            w.t < w.life
         });
         self.rings.retain_mut(|r| {
             r.t += dt;
@@ -460,7 +466,7 @@ impl Juice {
         let font = atlas.font("hud");
         list.set(Space::World, Blend::Alpha);
         for w in &self.words {
-            let a = ((WORD_LIFE - w.t) / 0.2).min(1.0);
+            let a = ((w.life - w.t) / 0.2).min(1.0);
             list.text_shadow(atlas.font("main"), &w.text, w.pos.round(), with_alpha(w.color, a), Align::Center);
         }
         for n in &self.numbers {
