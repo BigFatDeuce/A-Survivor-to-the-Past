@@ -28,6 +28,16 @@ impl Game {
         self.meta.fortune_plays(&self.rules()).saturating_sub(self.fortune_played[game])
     }
 
+    /// Ce jeu peut encore se jouer : il reste une partie et, pour les coffres, de quoi payer la plus petite mise.
+    pub(super) fn fortune_open(&self, game: usize) -> bool {
+        self.fortune_left(game) > 0 && (game != 0 || self.profile.rupees >= fortune::STAKES[0])
+    }
+
+    /// Carte choisie en arrivant au menu de la diseuse : le premier jeu ouvert, sinon Partir.
+    pub(super) fn fortune_first(&self) -> usize {
+        (0..2).find(|&k| self.fortune_open(k)).unwrap_or(2)
+    }
+
     /// Diseuse de bonne aventure : `None` quand la partie reprend (l'etat est deja pose).
     pub(super) fn update_fortune(&mut self, ctx: &mut Ctx, nav: &NavIn, phase: Phase, mut sel: usize, t: f32, dt: f32) -> Option<State> {
         let view = ctx.view;
@@ -50,7 +60,7 @@ impl Game {
                     });
                 }
                 match pick {
-                    Some(k) if k < 2 && self.fortune_left(k) == 0 => {
+                    Some(k) if k < 2 && !self.fortune_open(k) => {
                         self.sfx(ctx, "error");
                         State::Fortune { phase, sel, t }
                     }
@@ -178,7 +188,7 @@ impl Game {
                 }
                 if t >= lock && (nav.confirm || nav.click || nav.back || self.opts.demo) {
                     self.sfx(ctx, "confirm");
-                    let sel = (0..2).find(|&k| self.fortune_left(k) > 0).unwrap_or(2);
+                    let sel = self.fortune_first();
                     State::Fortune { phase: Phase::Menu, sel, t: 0.0 }
                 } else {
                     State::Fortune { phase, sel, t }
@@ -406,8 +416,8 @@ impl Game {
         let head = (lang.get("ui.fortune.title"), lang.get("ui.fortune.sub"), fortune::PURPLE);
         match phase {
             Phase::Menu => {
-                let infos = fortune::menu_infos(vis, lang, [0, 1].map(|k| self.fortune_left(k)), self.meta.fortune_plays(&self.rules()), self.run_bank_if_won());
-                let on = [self.fortune_left(0) > 0, self.fortune_left(1) > 0, true];
+                let infos = fortune::menu_infos(vis, lang, [0, 1].map(|k| self.fortune_left(k)), self.meta.fortune_plays(&self.rules()), self.profile.rupees, self.run_bank_if_won());
+                let on = [self.fortune_open(0), self.fortune_open(1), true];
                 fortune::draw_row(list, ctx, vis, head.0, head.1, &infos, &on, sel, t);
             }
             Phase::Stake => {

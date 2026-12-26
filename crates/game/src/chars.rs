@@ -1746,6 +1746,34 @@ mod tests {
         assert!(w.horde.hp[foe] <= 0.0, "les autres meurent");
     }
 
+    /// La diseuse vient a la mort du boss final en solo ; en coop personne ne peut lui parler : ni elle, ni son annonce.
+    #[test]
+    fn fortune_teller_comes_in_solo_only() {
+        let c = content();
+        for coop in [false, true] {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
+            w.player.god = true;
+            if coop {
+                w.add_hero(1, "link", Default::default(), 5);
+            }
+            w.time = w.map.final_boss.as_ref().unwrap().at - 0.05;
+            let still = [sim::PlayerInput::default(); 2];
+            for _ in 0..30 {
+                w.tick_all(&still[..1 + coop as usize]);
+            }
+            let uid = w.final_uid.expect("boss de fin apparu");
+            let i = w.horde.uid.iter().position(|&u| u == uid).unwrap();
+            w.events.clear();
+            w.damage_enemy(i, 1.0e9, false, Vec2::X, 0.0, 0);
+            for _ in 0..5 {
+                w.tick_all(&still[..1 + coop as usize]);
+            }
+            assert!(w.final_down.is_some() && w.portal_pending.is_some(), "boss vaincu, porte prevue (coop {coop})");
+            let told = w.events.iter().any(|e| matches!(e, sim::world::Event::NpcArrived { kind: sim::npc::NpcKind::Fortune, .. }));
+            assert_eq!((w.npcs.len(), told), (!coop as usize, !coop), "coop {coop}");
+        }
+    }
+
     /// 1.4.1 : le boss de fin de stage avance plus vite (rules.ron final_boss_speed).
     #[test]
     fn final_boss_is_faster() {

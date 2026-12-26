@@ -1572,7 +1572,10 @@ impl World {
                     }
                     self.final_down = Some(self.time);
                     self.spawning = false;
-                    self.add_npc(crate::npc::NpcKind::Fortune, pos + Vec2::new(0.0, 12.0));
+                    // coop : elle ne vient pas (menus de passage en solo seulement), donc pas d'annonce non plus
+                    if !self.coop() {
+                        self.add_npc(crate::npc::NpcKind::Fortune, pos + Vec2::new(0.0, 12.0));
+                    }
                     self.portal_pending = Some((pos - Vec2::new(0.0, 30.0), Self::PORTAL_DELAY));
                 } else {
                     self.pickups.spawn(PickupKind::BigChest, 0, pos, Vec2::ZERO, 120.0);

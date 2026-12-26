@@ -41,15 +41,16 @@ fn card(icon: AnimId, name: String, tag: String, ok: bool, desc: String) -> Offe
     OfferInfo { icon, name, tag, is_new: ok, desc, level: 0, max: 0, evo: Vec::new(), evo_label: String::new(), keep: false, fusion: 0, clash: String::new(), note: String::new(), prio: false, boosts: Vec::new(), stats: Vec::new() }
 }
 
-/// Cartes du menu : jeu des coffres, quitte ou double, partir. `left` : parties qui restent a chaque jeu, sur `plays`.
-pub fn menu_infos(vis: &Vis, lang: &Lang, left: [u32; 2], plays: u32, run_bank: u64) -> Vec<OfferInfo> {
+/// Cartes du menu : jeu des coffres, quitte ou double, partir. `left` : parties qui restent a chaque jeu, sur `plays` ; `bank` : rubis pour miser.
+pub fn menu_infos(vis: &Vis, lang: &Lang, left: [u32; 2], plays: u32, bank: u64, run_bank: u64) -> Vec<OfferInfo> {
     let tag = |n: u32| match n {
         0 => lang.get("ui.fortune.played").to_string(),
         n if plays > 1 => lang.get("ui.fortune.tries").replace("{n}", &n.to_string()),
         _ => String::new(),
     };
+    let chests = if left[0] > 0 && bank < STAKES[0] { lang.get("ui.fortune.too_poor").to_string() } else { tag(left[0]) };
     vec![
-        card(vis.fortune_chest[0], lang.get("ui.fortune.chests").to_string(), tag(left[0]), false, lang.get("ui.fortune.chests_desc").to_string()),
+        card(vis.fortune_chest[0], lang.get("ui.fortune.chests").to_string(), chests, false, lang.get("ui.fortune.chests_desc").to_string()),
         card(
             vis.icon_rupees,
             lang.get("ui.fortune.double").to_string(),

@@ -718,7 +718,7 @@ impl Game {
             self.sfx(ctx, "pause");
             match kind {
                 sim::npc::NpcKind::Fortune => {
-                    let sel = (0..2).find(|&k| self.fortune_left(k) > 0).unwrap_or(2);
+                    let sel = self.fortune_first();
                     self.state = State::Fortune { phase: crate::fortune::Phase::Menu, sel, t: 0.0 };
                     self.play_music(ctx, "fortune_teller", 0.5);
                 }
