@@ -74,12 +74,12 @@
         (id: "pendant_power",   icon: "icon_pendant_power",   stage: "lost_woods",   stats: [(MaxHp, 10.0), (Might, 0.1)]),
         (id: "pendant_wisdom",  icon: "icon_pendant_wisdom",  stage: "desert",       stats: [(Cooldown, -0.05), (Growth, 0.2)]),
         (id: "moon_pearl",      icon: "icon_silver_scale",           stage: "ice_lake",     stats: [(MoveSpeed, 0.2), (Armor, 1.5)]),
-        (id: "crystal",         icon: "icon_crystal",         stage: "pyramid",      stats: [(Amount, 1.0), (Duration, 0.4), (Luck, 0.25)]),
+        (id: "crystal",         icon: "icon_crystal",         stage: "pyramid",      stats: [(Amount, 1.0), (Might, 0.1), (Duration, 0.4), (Luck, 0.25)]),
         (id: "magic_mirror",    icon: "icon_magic_mirror",    stage: "death_mountain", stats: [(Area, 0.1), (Duration, 0.2)]),
         // reliques des rencontres (1.3.1, demande du joueur : Gant de Titan Might 0.06 -> 0.1, Bouclier de feu
         // 1 -> 2 coeurs et Speed 0.05 -> 0.1 ; Pendentif du Courage Might 0.25 -> 0.3)
         // 1.4.1 : bonus x1,5 pour les reliques sans puissance ni recharge (choix du joueur) ; Epee doree : malus 0.05 -> 0.08
-        (id: "big_key",      icon: "icon_big_key",      encounter: true, stats: [(Luck, 0.25)]),
+        (id: "big_key",      icon: "icon_big_key",      encounter: true, stats: [(Luck, 0.25), (Might, 0.05)]),
         (id: "titan_mitt",   icon: "icon_titan_mitt",   encounter: true, stats: [(Amount, 1.0), (Might, 0.2), (Armor, 2.0)]),
         (id: "red_mail",     icon: "icon_red_mail",     encounter: true, stats: [(Armor, 4.0), (MaxHp, 10.0), (MoveSpeed, -0.1)]),
         (id: "shovel",       icon: "icon_shovel",       encounter: true, stats: [(Magnet, 0.45), (Growth, 0.1)]),
