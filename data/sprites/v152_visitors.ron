@@ -1,4 +1,4 @@
-// Gengar, Celebi et Subrosiens (1.5.2). Genere par research/tools/gen_visitors_v152.py, ne pas modifier.
+// Gengar, Celebi, Subrosiens et Frog (1.5.2). Genere par research/tools/gen_visitors_v152.py, ne pas modifier.
 (
     sheets: [
         (
@@ -67,6 +67,70 @@
                     "walk_down": (frames: [(0, 217, 14, 21), (45, 217, 14, 21), (0, 217, 14, 21), (60, 217, 14, 21)], fps: 8, pivot: (0, -1), align: Bottom),
                     "walk_side": (frames: [(15, 217, 14, 20), (75, 217, 14, 20), (90, 217, 14, 20), (75, 217, 14, 20)], fps: 8, pivot: (0, -1), align: Bottom),
                     "walk_up": (frames: [(30, 217, 14, 21), (105, 217, 14, 21), (30, 217, 14, 21), (120, 217, 14, 21)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+                "frog": {
+                    "idle_down": (frames: [(0, 248, 20, 24)], pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(21, 248, 22, 24)], pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(44, 248, 18, 24)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(63, 248, 20, 24), (84, 248, 20, 24), (105, 248, 20, 24), (126, 248, 20, 24), (147, 248, 20, 24), (168, 248, 20, 24)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(189, 248, 22, 24), (212, 248, 22, 24), (235, 248, 22, 24), (258, 248, 22, 24), (281, 248, 22, 24), (304, 248, 22, 24)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(327, 248, 18, 24), (346, 248, 18, 24), (365, 248, 18, 24), (384, 248, 18, 24), (403, 248, 18, 24), (365, 248, 18, 24)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "frog_pepe": {
+                    "idle_down": (frames: [(0, 279, 20, 27)], pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(21, 279, 22, 25)], pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(44, 279, 18, 27)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(63, 279, 20, 27), (84, 279, 20, 27), (105, 279, 20, 27), (126, 279, 20, 27), (147, 279, 20, 27), (168, 279, 20, 27)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(189, 279, 22, 25), (212, 279, 22, 25), (235, 279, 22, 25), (258, 279, 22, 25), (281, 279, 22, 25), (304, 279, 22, 25)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(327, 279, 18, 27), (346, 279, 18, 27), (365, 279, 18, 27), (384, 279, 18, 27), (403, 279, 18, 27), (365, 279, 18, 27)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "crono": {
+                    "idle_down": (frames: [(0, 310, 17, 30)], pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(18, 310, 19, 29)], pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(38, 310, 17, 30)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(56, 310, 17, 30), (74, 310, 17, 30), (92, 310, 17, 30), (110, 310, 17, 30), (128, 310, 17, 30), (146, 310, 17, 30)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(164, 310, 19, 29), (184, 310, 19, 29), (204, 310, 19, 29), (224, 310, 19, 29), (244, 310, 19, 29), (264, 310, 19, 29)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(284, 310, 17, 30), (302, 310, 17, 30), (320, 310, 17, 30), (338, 310, 17, 30), (356, 310, 17, 30), (374, 310, 17, 30)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "marle": {
+                    "idle_down": (frames: [(0, 341, 15, 30)], pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(16, 341, 17, 27)], pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(34, 341, 15, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(50, 341, 15, 30), (66, 341, 15, 30), (82, 341, 15, 30), (98, 341, 15, 30), (114, 341, 15, 30), (130, 341, 15, 30)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(146, 341, 17, 27), (164, 341, 17, 27), (182, 341, 17, 27), (200, 341, 17, 27), (218, 341, 17, 27), (236, 341, 17, 27)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(254, 341, 15, 28), (270, 341, 15, 28), (286, 341, 15, 28), (302, 341, 15, 28), (318, 341, 15, 28), (334, 341, 15, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "lucca": {
+                    "idle_down": (frames: [(0, 372, 14, 28)], pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(15, 372, 14, 28)], pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(30, 372, 14, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(45, 372, 14, 28), (60, 372, 14, 28), (75, 372, 14, 28), (90, 372, 14, 28), (105, 372, 14, 28), (120, 372, 14, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(135, 372, 14, 28), (150, 372, 14, 28), (165, 372, 14, 28), (180, 372, 14, 28), (195, 372, 14, 28), (210, 372, 14, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(225, 372, 14, 28), (240, 372, 14, 28), (255, 372, 14, 28), (270, 372, 14, 28), (285, 372, 14, 28), (300, 372, 14, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "ayla": {
+                    "idle_down": (frames: [(0, 403, 14, 28)], pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(15, 403, 18, 28)], pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(34, 403, 16, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(51, 403, 14, 28), (66, 403, 14, 28), (81, 403, 14, 28), (96, 403, 14, 28), (111, 403, 14, 28), (126, 403, 14, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(141, 403, 18, 28), (160, 403, 18, 28), (179, 403, 18, 28), (198, 403, 18, 28), (217, 403, 18, 28), (236, 403, 18, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(255, 403, 16, 28), (272, 403, 16, 28), (289, 403, 16, 28), (306, 403, 16, 28), (323, 403, 16, 28), (340, 403, 16, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "robo": {
+                    "idle_down": (frames: [(0, 434, 22, 28)], pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(23, 434, 26, 28)], pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(50, 434, 22, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(73, 434, 22, 28), (96, 434, 22, 28), (119, 434, 22, 28), (142, 434, 22, 28), (165, 434, 22, 28), (188, 434, 22, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(211, 434, 26, 28), (238, 434, 26, 28), (265, 434, 26, 28), (292, 434, 26, 28), (319, 434, 26, 28), (346, 434, 26, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(373, 434, 22, 28), (396, 434, 22, 28), (419, 434, 22, 28), (442, 434, 22, 28), (465, 434, 22, 28), (488, 434, 22, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "magus": {
+                    "idle_down": (frames: [(0, 465, 22, 28)], pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(23, 465, 24, 28)], pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(48, 465, 22, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(71, 465, 22, 28), (94, 465, 22, 28), (117, 465, 22, 28), (140, 465, 22, 28), (163, 465, 22, 28), (186, 465, 22, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(209, 465, 24, 28), (234, 465, 24, 28), (259, 465, 24, 28), (284, 465, 24, 28), (309, 465, 24, 28), (334, 465, 24, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(359, 465, 22, 28), (382, 465, 22, 28), (405, 465, 22, 28), (428, 465, 22, 28), (451, 465, 22, 28), (474, 465, 22, 28)], fps: 10, pivot: (0, -1), align: Bottom),
                 },
             },
         ),

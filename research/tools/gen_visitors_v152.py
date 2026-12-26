@@ -6,7 +6,7 @@ data/sprites/v152_visitors.ron.
 """
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "assets/source"
@@ -88,6 +88,133 @@ def fly(cells, lift, swing):
     return [c.crop((0, top, c.width, c.height)) for c in out]
 
 
+# Frog : au repos, puis six images de marche (x, y, largeur, hauteur)
+FROG = {
+    "down": [(5, 1, 16, 24), (25, 2, 16, 23), (44, 2, 18, 23), (64, 1, 16, 24), (83, 2, 16, 23), (102, 2, 18, 23), (124, 1, 16, 24)],
+    "up": [(6, 30, 15, 24), (25, 30, 15, 24), (44, 31, 16, 23), (64, 30, 16, 24), (85, 30, 15, 24), (105, 31, 16, 23), (124, 30, 16, 24)],
+    "side": [(7, 59, 13, 24), (23, 59, 15, 24), (41, 60, 21, 23), (65, 59, 16, 24), (84, 59, 14, 24), (102, 60, 19, 23), (127, 59, 14, 24)],
+}
+# Chrono Trigger : (premier y, dernier y, x de fin) de chaque rangee, combien d'images avant la marche ; tournes vers la droite sur la
+# planche sauf Robo et Magus. Robo et Magus ont leur repos a part (rangee du haut).
+CHRONO = {
+    "crono": ("Crono", {"down": (12, 52), "up": (55, 94), "side": (96, 134)}, 56, 262),
+    "marle": ("Marle", {"down": (12, 52), "up": (57, 94), "side": (97, 134)}, 56, 250),
+    "lucca": ("Lucca", {"down": (4, 40), "up": (47, 83), "side": (87, 123)}, 56, 215),
+    "ayla": ("Ayla", {"down": (4, 40), "up": (47, 83), "side": (87, 123)}, 56, 238),
+    "robo": ("Robo", {"down": (38, 72), "side": (75, 110), "up": (109, 144)}, 0, 168),
+    "magus": ("Magus", {"down": (50, 85), "side": (89, 125), "up": (129, 164)}, 0, 166),
+}
+
+
+def smaller(cells, k):
+    """Un peu reduits, avec leurs propres couleurs : a leur taille d'origine (32 a 35 px) ils depassaient les autres (24 px)."""
+    pal = sorted({c[1][:3] for cell in cells for c in cell.getcolors(9999) if c[1][3]})
+    out = []
+    for cell in cells:
+        s = cell.convert("RGBa").resize((round(cell.width * k), round(cell.height * k)), Image.LANCZOS).convert("RGBA")
+        s.putdata([min(pal, key=lambda m: sum((u - v) ** 2 for u, v in zip(m, p))) + (255,) if p[3] > 120 else (0, 0, 0, 0) for p in s.getdata()])
+        out.append(s)
+    return out
+
+
+def walkers(file, rows, x0, x1):
+    """{sens: [repos, six images de marche]} : regard a gauche de profil, calees sur le milieu du buste."""
+    sheet, out = Image.open(SRC / f"SNES - Chrono Trigger - {file}.png").convert("RGB"), {}
+
+    def row(y0, y1, xa, xb):
+        band = clear(sheet.crop((xa, y0, xb, y1)), {(255, 0, 255)})
+        full = [band.crop((x, 0, x + 1, band.height)).getbbox() is not None for x in range(band.width)] + [False]
+        cuts, start = [], None
+        for x, on in enumerate(full):
+            if on and start is None:
+                start = x
+            elif not on and start is not None:
+                # un ruban qui depasse va avec l'image qui le suit
+                if cuts and cuts[-1][1] - cuts[-1][0] < 8:
+                    start = cuts.pop()[0]
+                cuts.append((start, x))
+                start = None
+        return [band.crop((a, 0, b, band.height)) for a, b in cuts]
+
+    for d, (y0, y1) in rows.items():
+        cells = row(y0, y1, x0, x1)
+        if x0 == 0:
+            rest = row(2, 39, 0, 85 if file == "Robo" else 80)
+            cells = [rest[{"down": 0, "side": 1, "up": 2}[d]]] + cells[:6]
+        else:
+            cells = [cells[0]] + cells[-6:]
+        assert len(cells) == 7, (file, d, len(cells))
+        done = []
+        for c in cells:
+            c = c.crop(c.getbbox())
+            top = c.crop((0, 0, c.width, c.height * 3 // 5)).getchannel("A").point(lambda v: v > 0 and 1)
+            mass = [sum(top.crop((x, 0, x + 1, top.height)).getdata()) for x in range(c.width)]
+            mid = round(sum(x * m for x, m in enumerate(mass)) / sum(mass))
+            cell = Image.new("RGBA", (64, 48))
+            cell.paste(c, (32 - mid, 48 - c.height))
+            done.append(ImageOps.mirror(cell) if d == "side" and x0 else cell)
+        out[d] = done
+    return out
+
+
+# tetes de Pepe : place sur la planche du joueur (x, largeur, hauteur), largeur dans le jeu
+PEPE = {"down": (0, 83, 68, 19), "up": (84, 78, 64, 18), "side": (168, 67, 50, 18)}
+
+
+def frog_walk(boxes):
+    """[(image, haut de la tete)] : toutes calees sur le milieu de la tete, les pieds en bas."""
+    src, out = Image.open(SRC / "SNES - Chrono Trigger - Frog.png").convert("RGB"), []
+    for x, y, w, h in boxes:
+        c = clear(src.crop((x, y, x + w, y + h)), {(0, 0, 72)})
+        l, _, r, _ = c.crop((0, 2, w, 8)).getbbox()
+        cell = Image.new("RGBA", (40, 32))
+        cell.paste(c, (20 - (l + r) // 2, 32 - h))
+        out.append((cell, 32 - h))
+    return out
+
+
+# vert median de sa tete de profil, une fois reduite
+PEPE_GREEN = (89, 151, 60)
+
+
+def is_green(p):
+    return p[3] and p[1] > 45 and p[1] > p[0] * 1.1 and p[1] > p[2] * 1.1
+
+
+def skin_green(head):
+    px = [p for p in head.getdata() if is_green(p)]
+    return tuple(sorted(p[k] for p in px)[len(px) // 2] for k in range(3))
+
+
+def pepe(cell, top, d):
+    """Garde-robe : le corps de Frog avec la tete de Pepe (planche du joueur), reduite telle quelle."""
+    x, w, h, wide = PEPE[d]
+    head = Image.open(SRC / "Custom - Pepe heads (for Frog).png").convert("RGBA").crop((x, 0, x + w, h))
+    px = head.load()
+    for j in range(h):
+        for i in range(w):
+            r, g, b, a = px[i, j]
+            if (g > 150 and b < 90) or (g > r * 1.9 and b < 60 < g):
+                px[i, j] = (0, 0, 0, 0)  # le col de son costume
+    head = head.crop(head.getchannel("A").point(lambda v: 255 * (v > 128)).getbbox())
+    head = head.convert("RGBa").resize((wide, round(head.height * wide / head.width)), Image.BOX).convert("RGBA")
+    alpha = head.getchannel("A").point(lambda v: 255 * (v > 100))
+    head = ImageEnhance.Contrast(head.convert("RGB").filter(ImageFilter.UnsharpMask(1, 90, 0))).enhance(1.15)
+    head.putalpha(alpha)
+    # le vert du profil partout (choix de l'auteur du jeu) : le vert median de la face et du dos y est ramene
+    if d != "side":
+        mid = skin_green(head)[1]
+        # sa teinte exacte, et les plis du visage par la clarte seulement, adoucie comme de profil
+        head.putdata([tuple(min(255, round(v * (0.4 + 0.6 * p[1] / mid))) for v in PEPE_GREEN) + (p[3],) if is_green(p) else p for p in head.getdata()])
+    if d == "side":
+        head = ImageOps.mirror(head)
+    out = Image.new("RGBA", cell.size)
+    neck = top + 11
+    out.paste(cell.crop((0, neck, cell.width, cell.height)), (0, neck))
+    out.alpha_composite(head, (20 - wide // 2 - (1 if d == "side" else 0), neck + 2 - head.height))
+    return out
+
+
 def main():
     heroes = {}
     mons = Image.open(SRC / "Nintendo DS - Pokemon Mystery Dungeon - Gastly, Haunter, Gengar.png").convert("RGB")
@@ -107,6 +234,18 @@ def main():
     for skin, x, y in (("", 3, 2), ("_blue", 72, 2), ("_red", 141, 2), ("_yellow", 3, 78)):
         w = {d: tidy([clear(sub.crop((x + 17 * k, y + 25 * r, x + 17 * k + 16, y + 25 * r + 24)), {(64, 176, 136), (32, 89, 68)}) for k in range(4)]) for r, d in enumerate(("down", "side", "up"))}
         heroes[f"subrosian{skin}"] = {**{f"idle_{d}": (w[d][:1], "") for d in DIRS}, **{f"walk_{d}": (w[d], "fps: 8, ") for d in DIRS}}
+    frog = {d: frog_walk(r) for d, r in FROG.items()}
+    for name, cells in (("frog", {d: [c for c, _ in frog[d]] for d in DIRS}), ("frog_pepe", {d: [pepe(c, neck, d) for c, neck in frog[d]] for d in DIRS})):
+        w = {d: tidy(cells[d]) for d in DIRS}
+        heroes[name] = {**{f"idle_{d}": (w[d][:1], "") for d in DIRS}, **{f"walk_{d}": (w[d][1:], "fps: 10, ") for d in DIRS}}
+
+    for name, spec in CHRONO.items():
+        cut = walkers(*spec)
+        # reduits d'un huitieme, un peu plus pour les grandes coiffures (`TALL`) ; l'ombre peinte sous leurs pieds reste, le jeu
+        # n'ajoute pas la sienne (`own_shadow`)
+        k = min(0.875, TALL / max(c.getbbox()[3] - c.getbbox()[1] for cells in cut.values() for c in cells))
+        w = {d: tidy(smaller(cells, k)) for d, cells in cut.items()}
+        heroes[name] = {**{f"idle_{d}": (w[d][:1], "") for d in DIRS}, **{f"walk_{d}": (w[d][1:], "fps: 10, ") for d in DIRS}}
 
     tall = max(c.height for h in heroes.values() for cells, _ in h.values() for c in cells) + 1
     sheet, blocks, y, wide = Image.new("RGBA", (1400, tall * len(heroes))), [], 0, 0
@@ -127,7 +266,7 @@ def main():
     assert wide <= sheet.width
     sheet.crop((0, 0, wide, y)).save(SRC / OUT)
     (ROOT / "data/sprites/v152_visitors.ron").write_text(
-        "// Gengar, Celebi et Subrosiens (1.5.2). Genere par research/tools/gen_visitors_v152.py, ne pas modifier.\n(\n    sheets: [\n        (\n"
+        "// Gengar, Celebi, Subrosiens et Frog (1.5.2). Genere par research/tools/gen_visitors_v152.py, ne pas modifier.\n(\n    sheets: [\n        (\n"
         f'            source: "{OUT}",\n            sprites: {{\n{"".join(blocks)}            }},\n        ),\n    ],\n)\n', encoding="utf-8", newline="\n")
     return heroes
 

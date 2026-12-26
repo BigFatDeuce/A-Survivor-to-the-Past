@@ -105,6 +105,10 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Pokemon Mystery Dungeon - Gengar, Haunter, Gastly | Gengar and its two outfits (1.5.2) | ripped by redblueyellow |
 | Pokemon Mystery Dungeon - Celebi | Celebi (1.5.2) | ripped by MufasaKong |
 | Subrosians (Minish Cap Style) | Subrosian and its colors (1.5.2) | custom made by Sonikku |
+| Chrono Trigger - Crono, Marle, Lucca, Ayla | the four characters (1.5.2) | captured by Tonberry2k |
+| Chrono Trigger - Robo, Magus | the two characters (1.5.2) | ripped by Ryan914 (Robo with Tonberry2k) |
+| Chrono Trigger - Frog | Frog and the body of his Pepe outfit (1.5.2) | captured by Toadkarter |
+| Pepe sheet (author unknown) | head of Frog's Pepe outfit (1.5.2) | Pepe the Frog created by Matt Furie |
 | Shadow Link and Shadow Zelda (*Cadence of Hyrule*) | Shadow Link and Shadow Zelda, their weapons and magic (1.5.2) | ripped by Random Talking Bush; art by Nintendo, Brace Yourself Games, Lucas "Midio" Carvalho, Paul Veer, Ted Martens and Tyriq Plummer |
 | Guardian Stalker (A Link to the Past-Style) | Guardian Stalker (1.5.2) | Peardian |
 | Pride Link (A Link to the Past Randomizer) | Sword swings of Gay Link (1.5.2) | proximitysound |

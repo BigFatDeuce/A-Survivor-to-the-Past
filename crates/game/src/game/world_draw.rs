@@ -326,7 +326,9 @@ impl Game {
         let pp = w.player.prev.lerp(w.player.pos, alpha);
         // caverne du Mad Batter : le heros tombe dans l'entree, ou retombe du ciel
         let fall = w.cave.as_ref().filter(|_| w.in_cave());
-        if fall.is_none_or(|c| c.step == sim::cave::CaveStep::Land) {
+        let own = self.content.characters.get(&self.opts.character).is_some_and(|d| d.own_shadow);
+        let aloft = w.player.jump > 0.0 || fall.is_some() || matches!(self.state, State::Arrival { .. });
+        if fall.is_none_or(|c| c.step == sim::cave::CaveStep::Land) && (!own || aloft) {
             list.frame(shadow, pp, &sh);
         }
         for p in &w.projectiles {

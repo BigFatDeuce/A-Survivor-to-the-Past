@@ -1,6 +1,6 @@
 //! 1.5.0 : auras : une flamme de couleur autour du personnage, purement visuelle (profil, coop, replays). Onglet du menu
 //! Personnalisation (1.5.1) ; une couleur par stage gagne, deux pour les stages caches, et 38 de plus, vomies par Gay Link,
-//! quand tout est gagne.
+//! quand tout est gagne. 1.5.2 : gardees au prestige, qui en revele dix autres : plusieurs couleurs melees et un effet.
 use crate::hub::{focus_frame, inside};
 use crate::hud::{frame_rect, mid_y, text, wrap, BACK, GOLD};
 use crate::lang::Lang;
@@ -20,12 +20,27 @@ enum Paint {
     Rainbow,
     /// Rouge sombre au coeur, noir au bord.
     Blood,
+    /// Auras de prestige (1.5.2) : ces couleurs se fondent l'une dans l'autre, avec un effet en plus.
+    Mix(&'static [(u8, u8, u8)], Fx),
+}
+
+/// Effet des auras de prestige.
+#[derive(Clone, Copy, PartialEq)]
+enum Fx {
+    /// Etoiles qui scintillent autour du corps.
+    Stars,
+    /// Cadran au sol dont les aiguilles tournent a l'envers.
+    Clock,
+    /// Lueurs en orbite.
+    Orbit,
+    /// La Triforce au sol, trois triangles en orbite et des etoiles.
+    Triforce,
 }
 use Paint::*;
 
 /// Dans l'ordre du menu ; la couleur `k` (moins de 9) se gagne sur le stage `k`.
 #[rustfmt::skip]
-const AURAS: [(&str, Paint); 49] = [
+const AURAS: [(&str, Paint); 59] = [
     ("green", One(56, 200, 72)), ("blue", One(48, 112, 255)), ("red", One(236, 40, 40)), ("yellow", One(255, 224, 40)), ("purple", One(152, 56, 232)),
     ("orange", One(255, 136, 24)), ("pink", One(255, 120, 184)), ("white", One(240, 244, 255)), ("black", One(26, 22, 38)), ("rainbow", Rainbow),
     ("blood", Blood),
@@ -38,17 +53,33 @@ const AURAS: [(&str, Paint); 49] = [
     ("ivory", One(255, 246, 214)), ("peach", One(255, 198, 156)), ("apricot", One(252, 172, 100)), ("plum", One(116, 30, 94)), ("burgundy", One(110, 10, 36)),
     ("fuchsia", One(244, 50, 136)), ("cerulean", One(40, 140, 206)), ("ultramarine", One(38, 20, 236)), ("celadon", One(156, 208, 160)), ("vermilion", One(236, 70, 24)),
     ("ochre", One(204, 128, 32)), ("puce", One(140, 78, 88)), ("goose", One(150, 142, 0)),
+    // 1.5.2 : prestige : l'espace, le temps, et les legendes d'Hyrule
+    ("mirror", Mix(&[(60, 230, 255), (238, 244, 255), (255, 64, 214), (70, 30, 190)], Fx::Clock)),
+    ("golden_land", Mix(&[(255, 206, 56), (255, 122, 150), (150, 52, 220), (255, 160, 60)], Fx::Orbit)),
+    ("song_of_time", Mix(&[(24, 60, 230), (40, 196, 255), (255, 246, 206), (64, 24, 170)], Fx::Clock)),
+    ("hourglass", Mix(&[(255, 214, 110), (20, 176, 168), (90, 40, 170), (240, 140, 40)], Fx::Clock)),
+    ("majora", Mix(&[(120, 30, 200), (230, 24, 60), (255, 150, 20), (150, 220, 40)], Fx::Orbit)),
+    ("twilight", Mix(&[(24, 18, 44), (0, 214, 190), (255, 120, 24), (70, 40, 110)], Fx::Orbit)),
+    ("hebra", Mix(&[(40, 240, 130), (30, 200, 255), (150, 70, 255), (20, 60, 150)], Fx::Stars)),
+    ("wind_fish", Mix(&[(255, 130, 200), (110, 200, 255), (255, 240, 140), (120, 240, 190)], Fx::Stars)),
+    ("cosmos", Mix(&[(20, 20, 110), (124, 40, 220), (250, 70, 190), (40, 120, 255)], Fx::Stars)),
+    // l'ultime : au troisieme prestige
+    ("triforce", Mix(&[(255, 206, 40), (255, 250, 214), (255, 150, 24), (255, 236, 110)], Fx::Triforce)),
 ];
 /// Couleurs a gagner stage par stage, puis avec les deux stages caches ; le reste vient avec la surprise.
 const JOURNEY: usize = 9;
 const BASE: usize = 11;
+/// Premiere aura de prestige ; la derniere (Triforce) demande les trois prestiges.
+const SPACE: usize = 49;
+const LAST: usize = AURAS.len() - 1;
 
 pub fn find(id: &str) -> Option<usize> {
     AURAS.iter().position(|a| a.0 == id)
 }
 
+/// Un prestige se fait tous les stages gagnes : les auras de stage restent a celui qui l'a passe.
 fn won(p: &Profile, map: &str) -> bool {
-    p.stages.get(map).is_some_and(|r| r.wins > 0)
+    p.prestige > 0 || p.stages.get(map).is_some_and(|r| r.wins > 0)
 }
 
 /// Stage a gagner pour l'aura `k` (aucun : celles de la surprise).
@@ -62,6 +93,9 @@ fn stage_of(k: usize, stages: &[String]) -> Option<&str> {
 }
 
 pub fn open(k: usize, p: &Profile, stages: &[String]) -> bool {
+    if k >= SPACE {
+        return p.prestige >= if k == LAST { crate::profile::PRESTIGE_MAX } else { 1 };
+    }
     stage_of(k, stages).map_or(p.aura_party, |s| won(p, s))
 }
 
@@ -85,9 +119,13 @@ pub fn news(p: &Profile, stages: &[String]) -> bool {
     party_due(p, stages) || owned(p, stages) > p.auras_seen
 }
 
-/// Cases du menu : « Aucune », puis les couleurs connues.
+/// Cases du menu : « Aucune », puis les couleurs connues (celles de prestige n'apparaissent qu'une fois un prestige passe).
 pub fn count(p: &Profile) -> usize {
-    1 + if p.aura_party { AURAS.len() } else { BASE }
+    1 + match (p.prestige > 0, p.aura_party) {
+        (true, _) => AURAS.len(),
+        (_, true) => SPACE,
+        _ => BASE,
+    }
 }
 
 pub fn id(k: usize) -> &'static str {
@@ -119,7 +157,104 @@ pub fn tone(k: usize, depth: f32, h: f32) -> Color {
             let c = rainbow(h);
             auto([c[0], c[1], c[2]])
         }
+        Mix(colors, _) => {
+            // le coeur et le bord n'ont pas la meme couleur au meme moment
+            let x = (h + d * 0.35).rem_euclid(1.0) * colors.len() as f32;
+            let u = x.fract() * x.fract() * (3.0 - 2.0 * x.fract());
+            let c = |k: usize| lin(<[u8; 3]>::from(colors[k % colors.len()]));
+            let (a, b) = (c(x as usize), c(x as usize + 1));
+            let m = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+            // couleurs franches jusqu'au coeur, pour qu'on voie le melange
+            three(m.map(|v| v + (1.0 - v) * 0.15), m, m.map(|v| v * 0.6))
+        }
         Blood => three(lin([236, 28, 34]), lin([128, 6, 18]), lin([10, 2, 8])),
+    }
+}
+
+/// Triangle plein, pointe en haut, de `n` rangees de `k` px (sa base sous `at`) ; `flat` : rangees par pas en largeur.
+fn triangle(list: &mut DrawList, white: &Frame, at: Vec2, n: i32, flat: f32, k: f32, c: Color) {
+    for r in 0..n {
+        let hw = (r as f32 * flat).round();
+        list.rect(white, at + Vec2::new(-hw, (r - n) as f32) * k, Vec2::new(hw * 2.0 + 1.0, 1.0) * k, c);
+    }
+}
+
+/// Effet en plus des auras de prestige ; `w`, `h` : taille du personnage en pixels d'ecran, `k` : son echelle.
+#[allow(clippy::too_many_arguments)]
+fn extra(list: &mut DrawList, white: &Frame, at: Vec2, (w, h): (f32, f32), aura: usize, t: f32, k: f32, front: bool) {
+    let Mix(_, fx) = AURAS[aura].1 else { return };
+    // sur la grille de pixels du personnage
+    let snap = |v: Vec2| (v / k).round() * k;
+    let dot = |list: &mut DrawList, v: Vec2, s: f32, c: Color| list.rect(white, at + snap(v), Vec2::splat(s * k), c);
+    let (rx, ry) = (w * 0.5 + 9.0 * k, (w * 0.5 + 9.0 * k) * 0.42);
+    let ring = |a: f32| Vec2::new(a.sin() * rx, -a.cos() * ry);
+    if fx == Fx::Clock && !front {
+        for n in 0..12 {
+            let u = n as f32 / 12.0;
+            dot(list, ring(u * TAU), if n % 3 == 0 { 3.0 } else { 2.0 }, tone(aura, 0.3, u + t * 0.2));
+        }
+        // le temps repart en arriere
+        for (speed, long) in [(-2.6, 0.85), (-0.4, 0.55)] {
+            for j in 2..12 {
+                dot(list, ring(t * speed) * long * j as f32 / 11.0, if long > 0.6 { 1.0 } else { 2.0 }, tone(aura, 0.0, t * 0.2 + long + 0.5));
+            }
+        }
+    }
+    if fx == Fx::Triforce && !front {
+        // au sol, couchee, elle respire
+        let a = 0.75 + 0.2 * (t * 3.0).sin();
+        let n = (w / k * 0.3).round().max(5.0) as i32;
+        let foot = at + Vec2::new(0.0, (n as f32 * 0.7).round() * k);
+        for (dx, dy, u) in [(0.0, -1.0, 0.0), (-1.0, 0.0, 0.33), (1.0, 0.0, 0.66)] {
+            let c = with_alpha(tone(aura, 0.3, t * 0.25 + u), a);
+            triangle(list, white, foot + Vec2::new(dx * (n as f32 * 1.8).round(), dy * n as f32) * k, n, 1.8, k, c);
+        }
+    }
+    if matches!(fx, Fx::Orbit | Fx::Triforce) {
+        let n = if fx == Fx::Orbit { 4 } else { 3 };
+        for m in 0..n {
+            let u = m as f32 / n as f32;
+            // la tete, puis sa trainee
+            for j in (0..5).rev() {
+                let a = t * 2.4 + u * TAU - j as f32 * 0.14;
+                if (a.cos() < 0.0) != front {
+                    continue;
+                }
+                let v = ring(a) + Vec2::new(0.0, -h * 0.45 + (a * 2.0 + u * 9.0).sin() * 2.0 * k);
+                let c = with_alpha(tone(aura, 0.3, u + t * 0.2), 1.0 - j as f32 * 0.18);
+                match (j, fx) {
+                    (0, Fx::Triforce) => {
+                        // or borde de brun, bien net sur tous les sols
+                        let foot = at + snap(v) + Vec2::new(0.0, 3.0 * k);
+                        triangle(list, white, foot + Vec2::new(0.0, k), 7, 1.0, k, rgb(120, 62, 0));
+                        triangle(list, white, foot, 5, 1.0, k, rgb(255, 214, 60));
+                        triangle(list, white, foot - Vec2::new(0.0, k), 2, 1.0, k, rgb(255, 250, 214));
+                    }
+                    (0, _) => dot(list, v, 3.0, c),
+                    (1 | 2, _) => dot(list, v, 2.0, c),
+                    _ => dot(list, v, 1.0, c),
+                }
+            }
+        }
+    }
+    if matches!(fx, Fx::Stars | Fx::Triforce) {
+        let n = if fx == Fx::Stars { 9 } else { 6 };
+        for m in (0..n).filter(|m| (m % 3 == 0) == front) {
+            let v = |j: u32| hash(m * 17 + j);
+            let life = t * (0.55 + 0.4 * v(0)) + v(1);
+            // chaque eclat renait ailleurs
+            let (born, u) = (life.floor() as u32, life.fract());
+            let r = |j: u32| hash(m * 131 + born * 7 + j);
+            let side = r(0) * 2.0 - 1.0;
+            let side = if front { side.signum() * (0.6 + 0.4 * side.abs()) } else { side };
+            let p = Vec2::new(side * (w * 0.5 + 8.0 * k), -r(1) * (h + 8.0 * k));
+            let glow = (u * PI).sin();
+            let c = tone(aura, 0.0, r(2));
+            let c = [c[0] * 0.4 + 0.6, c[1] * 0.4 + 0.6, c[2] * 0.4 + 0.6, glow];
+            let arm = (glow * if m % 2 == 0 { 2.4 } else { 1.4 }).floor();
+            list.rect(white, at + snap(p) - Vec2::new(arm, 0.0) * k, Vec2::new(arm * 2.0 + 1.0, 1.0) * k, c);
+            list.rect(white, at + snap(p) - Vec2::new(0.0, arm) * k, Vec2::new(1.0, arm * 2.0 + 1.0) * k, c);
+        }
     }
 }
 
@@ -146,6 +281,7 @@ pub fn draw_hero(list: &mut DrawList, space: Space, white: &Frame, f: &Frame, at
                 y += k;
             }
         }
+        extra(list, white, at, (w, h), aura, t, k, false);
         // dash : silhouettes laissees derriere
         if let Some(d) = dash {
             for j in (1..=8).rev() {
@@ -159,7 +295,9 @@ pub fn draw_hero(list: &mut DrawList, space: Space, white: &Frame, f: &Frame, at
             let sway = ((t * 9.0 + j as f32 * 1.4).sin() * u * 1.6).round();
             let lift = (j as f32 * 1.7 + (t * 13.0 + j as f32).sin() * 0.8).round();
             let back = dash.map_or(Vec2::ZERO, |d| -d * j as f32 * 2.0);
-            shape(list, (Vec2::new(sway, -lift) + back).round() * k, tone(aura, 0.35 + 0.65 * u, t * 0.6 + u * 0.3), 0.5 - 0.3 * u);
+            // auras de prestige : flamme plus dense
+            let a = if aura >= SPACE { 0.75 - 0.35 * u } else { 0.5 - 0.3 * u };
+            shape(list, (Vec2::new(sway, -lift) + back).round() * k, tone(aura, 0.35 + 0.65 * u, t * 0.6 + u * 0.3), a);
         }
         // contour net : bord a deux pixels, coeur a un pixel
         for (r, depth, a) in [(2.0, 0.8, 0.35), (1.0, 0.4, 0.95)] {
@@ -185,6 +323,9 @@ pub fn draw_hero(list: &mut DrawList, space: Space, white: &Frame, f: &Frame, at
         let p = (p / k).round() * k;
         let c = with_alpha(tone(aura, u * 1.1, t * 0.6 + v(4)), (1.0 - u * u) * 0.95);
         list.rect(white, at + p - Vec2::new((s * 0.5).floor(), s) * k, Vec2::new(s, s + if s > 1.0 { 1.0 } else { 0.0 }) * k, c);
+    }
+    if front {
+        extra(list, white, at, (w, h), aura, t, k, true);
     }
     list.set(space, Blend::Alpha);
 }
@@ -235,7 +376,7 @@ fn layout(view: Vec2, n: usize) -> Layout {
     let h = crate::hub::layout(view, crate::custom::TABS.len(), 0, 0, false, None);
     let top = h.tabs[0].0.y + h.tabs[0].1.y + 8.0;
     let room = h.back.0.y - 8.0 - top;
-    // rangees toujours pleines : 4 x 3, puis 10 x 5
+    // rangees toujours pleines : 4 x 3, puis 10 x 5, et 10 x 6 apres un prestige
     let cols = if n > 12 { 10 } else { 4 };
     let rows = n.div_ceil(cols);
     let size = (((gw + gap) / cols as f32).min((room + gap) / rows as f32) - gap).floor().min(56.0);
@@ -365,7 +506,19 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[
                     list.rect(white, (mid + Vec2::new(v, -v)).round(), Vec2::ONE, rgb(150, 150, 180));
                 }
             }
-            Some(k) => flame(list, white, Vec2::new(mid.x.round(), at.y + s.y - (s.y * 0.16).round()), s.y * 0.68, have.then_some(k), t + j as f32 * 0.37),
+            Some(k) => {
+                let foot = Vec2::new(mid.x.round(), at.y + s.y - (s.y * 0.16).round());
+                flame(list, white, foot, s.y * 0.68, have.then_some(k), t + j as f32 * 0.37);
+                if k == LAST {
+                    // la Triforce au coeur de la flamme
+                    let n = (s.y * 0.14).round().max(3.0) as i32;
+                    let c = if have { with_alpha(rgb(255, 252, 226), 0.85 + 0.15 * (t * 3.0).sin()) } else { rgb(96, 94, 116) };
+                    let foot = foot - Vec2::new(0.0, (s.y * 0.06).round());
+                    for (dx, dy) in [(0, -n), (-n, 0), (n, 0)] {
+                        triangle(list, white, foot + Vec2::new(dx as f32, dy as f32), n, 1.0, 1.0, c);
+                    }
+                }
+            }
         }
         if !have {
             crate::stages::padlock(list, white, at + Vec2::new(s.x - 10.0, 2.0), rgb(140, 136, 160));
@@ -393,12 +546,14 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[
     let have = k.is_none_or(|k| open(k, p, stages));
     let title = k.map_or_else(|| lang.get("ui.aura_none").to_string(), |k| name(lang, k));
     let status = match k {
+        Some(LAST) if !have => marks(lang.get("ui.aura_triforce")),
         Some(k) if !have => stage_of(k, stages).map(|s| marks(lang.get("ui.aura_hint")).replace("{s}", &crate::stages::stage_name(lang, s))).unwrap_or_default(),
         _ => given(k.map_or("", id)).unwrap_or_else(|| lang.get("ui.custom.choose").to_string()),
     };
     let lines = wrap(main, &status, ps.x - 20.0, 1.0);
     let ts = if main.measure(&title) as f32 * 2.0 <= ps.x - 16.0 { 2.0 } else { 1.0 };
-    let below = 17.0 * ts + 2.0 * crate::hud::LINE + 14.0;
+    let rows = lines.len().clamp(2, 3);
+    let below = 17.0 * ts + rows as f32 * crate::hud::LINE + 14.0;
     let (gp, gs) = (pp + Vec2::splat(6.0), Vec2::new(ps.x - 12.0, ps.y - 6.0 - below));
     let (face, flip, dir, dash, way) = demo(t);
     ground(list, atlas.tiles("grass"), gp, gs, way);
@@ -420,7 +575,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[
     let c = if have { WHITE } else { rgb(150, 146, 170) };
     text(list, main, &title, Vec2::new(pp.x + ps.x * 0.5, y), ts, c, Align::Center);
     y += 17.0 * ts + 2.0;
-    for line in lines.iter().take(2) {
+    for line in lines.iter().take(rows) {
         text(list, main, line, Vec2::new(pp.x + ps.x * 0.5, y), 1.0, rgb(210, 210, 236), Align::Center);
         y += crate::hud::LINE;
     }
@@ -571,7 +726,7 @@ pub fn draw_party(list: &mut DrawList, ctx: &Ctx, lang: &Lang, t: f32) {
     let cols = 13;
     let top = 10.0 + 17.0 * ts + 10.0;
     let step = Vec2::new(((view.x * 0.56) / cols as f32).floor(), ((floor - 34.0 - top) / 3.0).clamp(16.0, 30.0).floor());
-    for k in 0..AURAS.len() - BASE {
+    for k in 0..SPACE - BASE {
         let born = SPEW + 0.4 + k as f32 * 0.09;
         if t < born {
             break;
@@ -604,7 +759,7 @@ mod tests {
     /// Cinquante choix avec « Aucune », des noms uniques, et tout s'ouvre dans l'ordre prevu.
     #[test]
     fn fifty_choices_unlock_in_order() {
-        assert_eq!(AURAS.len() + 1, 50);
+        assert_eq!((SPACE + 1, AURAS.len() + 1), (50, 60));
         let ids: std::collections::BTreeSet<_> = AURAS.iter().map(|a| a.0).collect();
         assert_eq!(ids.len(), AURAS.len());
         let mut stages: Vec<String> = (0..10).map(|k| format!("s{k}")).collect();
@@ -621,13 +776,27 @@ mod tests {
         p.aura_party = true;
         assert_eq!((owned(&p, &stages), count(&p)), (49, 50));
         assert!(!party_due(&p, &stages));
+        // prestige : les stages repartent de zero, pas les auras ; dix de plus, la derniere au troisieme
+        p.auras_seen = 49;
+        p.aura = "blood".into();
+        p.auras.insert("link".into(), "gold".into());
+        p.ascend(1);
+        assert!(p.stages.is_empty() && p.aura == "blood" && p.auras["link"] == "gold" && news(&p, &stages));
+        assert_eq!((owned(&p, &stages), count(&p)), (58, 60));
+        assert!(!party_due(&p, &stages) && !open(LAST, &p, &stages));
+        p.ascend(3);
+        assert_eq!((owned(&p, &stages), count(&p)), (59, 60));
+        assert!(find("triforce") == Some(LAST) && AURAS[SPACE..].iter().all(|a| matches!(a.1, Mix(..))));
+        // prestige passe avant la 1.5.2 : tout revient, et la surprise si elle n'avait pas ete vue
+        let old = Profile { prestige: 1, ..Default::default() };
+        assert!(party_due(&old, &stages) && open(0, &old, &stages) && count(&old) == 60);
     }
 
     /// Fleches et souris atteignent chaque case et Retour, a toutes les tailles d'ecran.
     #[test]
     fn grid_reaches_everything() {
         for view in [Vec2::new(480.0, 270.0), Vec2::new(480.0, 360.0), Vec2::new(640.0, 360.0), Vec2::new(860.0, 360.0)] {
-            for n in [12, 50] {
+            for n in [12, 50, 60] {
                 let l = layout(view, n);
                 assert_eq!(l.cells.len(), n);
                 assert!(l.cells.iter().all(|c| c.0.x >= 0.0 && c.0.x + c.1.x <= l.panel.0.x && c.0.y + c.1.y <= l.back.0.y), "{view} {n}");

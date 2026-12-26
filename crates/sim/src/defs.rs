@@ -34,6 +34,9 @@ pub struct CharacterDef {
     /// Les images de profil regardent a gauche (retournees pour aller a droite).
     #[serde(default)]
     pub side_faces_left: bool,
+    /// Son ombre est deja sur ses images : le jeu n'ajoute la sienne que quand il quitte le sol.
+    #[serde(default)]
+    pub own_shadow: bool,
     /// Bonus de depart (meme format que les objets passifs).
     #[serde(default)]
     pub stats: Vec<(Stat, f32)>,

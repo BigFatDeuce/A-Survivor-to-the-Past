@@ -654,7 +654,7 @@ impl Profile {
 
     /// Prestige : tout recommence de zero (stages, personnages, boutique, reliques, rubis, trophees...). Restent le joueur
     /// (nom, portrait, cles et sauvegarde en ligne), le titre offert a la Grande Fee avec son cadre, les meilleures
-    /// parties, les recompenses du defi pas encore reclamees, et ce que la fee a deja explique.
+    /// parties, les recompenses du defi pas encore reclamees, les auras (1.5.2), et ce que la fee a deja explique.
     pub fn ascend(&mut self, level: u32) {
         let old = std::mem::replace(self, Profile::new());
         self.prestige = level.min(PRESTIGE_MAX);
@@ -689,6 +689,11 @@ impl Profile {
         self.merchant_told = old.merchant_told;
         self.fav_chars = old.fav_chars;
         self.char_presets = old.char_presets;
+        // 1.5.2 : les auras restent, et a qui elles sont donnees
+        self.aura = old.aura;
+        self.auras = old.auras;
+        self.aura_party = old.aura_party;
+        self.auras_seen = old.auras_seen;
         // Triforce entiere : la musique cachee du juke-box devient celle de l'ecran titre (il peut en changer)
         if self.prestige >= PRESTIGE_MAX {
             self.title_music = PRESTIGE_MUSIC.into();

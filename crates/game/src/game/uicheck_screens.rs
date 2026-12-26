@@ -376,6 +376,9 @@ impl Game {
                 for k in [0usize, 13, 49, 50] {
                     screens.push((format!("auras_toutes_{k}"), State::Custom { tab: crate::custom::AURA, sel: k }));
                 }
+                for (p, k) in [(1, 50usize), (1, 59), (3, 59), (3, 60)] {
+                    screens.push((format!("auras_prestige_{p}_{k}"), State::Custom { tab: crate::custom::AURA, sel: k }));
+                }
                 screens.push(("auras_surprise".into(), State::AuraParty { t: 9.0 }));
                 // 1.5.1 : recherche de personnages : chaque case vide, puis tout choisi, puis aucun resultat ; grille filtree
                 let boxes = crate::charfind::layout(ctx.atlas.font("main"), &self.lang, view, crate::charfind::weapons(&self.content, &self.profile).len(), None).items.len();
@@ -403,7 +406,7 @@ impl Game {
                 }
                 screens.push(("perso_porte".into(), State::CharSelect { page: 0, sel: 0 }));
                 screens.push(("perso_porte_2".into(), State::CharSelect { page: 0, sel: 1 }));
-                for k in [0usize, 1, 30, 44, 49] {
+                for k in [0usize, 1, 30, 44, 49, 53, 59] {
                     screens.push((format!("perso_qui_{}_{k}", crate::custom::AURA), State::CharSelect { page: 0, sel: if k == 0 { hub::AURA_ROW } else { k % 2 } }));
                 }
                 screens.push((format!("perso_plein_{}_1", crate::custom::AURA), State::Custom { tab: crate::custom::AURA, sel: 1 }));
@@ -671,6 +674,9 @@ impl Game {
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }
                     self.profile.aura_party = name.starts_with("auras_toutes");
+                    if let Some(p) = name.strip_prefix("auras_prestige_") {
+                        self.profile.prestige = p[..1].parse().unwrap_or(1);
+                    }
                     self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;
                     self.profile.curtains = true;
                     self.last_aura = (name == "victoire").then_some(8);
@@ -719,7 +725,7 @@ impl Game {
                         }
                     }
                     // Personnalisation : « vide » rien d'achete, « sur » l'achat demande confirmation, sinon tout est a lui
-                    let kept = (name.starts_with("perso_") || name.starts_with("hasard_musiques")).then(|| self.profile.clone());
+                    let kept = (name.starts_with("perso_") || name.starts_with("auras_prestige") || name.starts_with("hasard_musiques")).then(|| self.profile.clone());
                     if name.starts_with("hasard_musiques") {
                         self.random_music();
                     }

@@ -1335,6 +1335,17 @@ mod tests {
                 p.totals.bosses += 1;
                 assert!(open(&p, id));
             }
+            // Chrono Trigger : cinq stages, 26 boss, 22 000 ennemis
+            let team = [("crono", "hyrule_castle"), ("marle", "ice_lake"), ("frog", "swamp"), ("ayla", "desert"), ("magus", "dark_palace")];
+            let mut q = Profile::default();
+            for (id, stage) in team {
+                assert!(!open(&q, id) && c.characters[id].order >= 1000);
+                q.stages.entry(stage.into()).or_default().wins = 1;
+                assert!(open(&q, id));
+            }
+            assert!(!open(&q, "robo") && !open(&q, "lucca"));
+            (q.totals.bosses, q.totals.kills) = (26, 22_000);
+            assert!(open(&q, "robo") && open(&q, "lucca"));
             // Gengar : un Gibdo ; Celebi et les Subrosiens : une victoire aux Bois perdus, a la Montagne de la Mort
             for id in ["gengar", "celebi", "subrosian"] {
                 assert!(!open(&p, id) && c.characters[id].order >= 1000);

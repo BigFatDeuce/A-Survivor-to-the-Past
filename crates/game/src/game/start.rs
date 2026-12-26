@@ -350,6 +350,15 @@ impl Game {
                 }
                 State::StageSelect { sel: k }
             }
+            // auras_prestige<n>_<k> : apres n prestiges
+            Some(m) if m.starts_with("auras_prestige") => {
+                let mut v = m["auras_prestige".len()..].split('_').filter_map(|x| x.parse::<usize>().ok());
+                g.profile.prestige = v.next().unwrap_or(1) as u32;
+                g.profile.aura_party = true;
+                let sel = v.next().unwrap_or(50);
+                g.profile.aura = sel.checked_sub(1).map_or("", crate::aura::id).to_string();
+                State::Custom { tab: crate::custom::AURA, sel }
+            }
             // captures : auras (debut), auras_<k> (tout gagne, curseur sur k, portee), auras_party (la surprise)
             Some("auras") => {
                 for s in g.stage_ids.iter().take(4) {

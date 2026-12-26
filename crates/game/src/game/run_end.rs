@@ -221,7 +221,8 @@ impl Game {
             }
         }
         if first_win {
-            self.last_aura = crate::aura::of_stage(&w.map_id, &self.stage_ids);
+            // deja a lui apres un prestige
+            self.last_aura = crate::aura::of_stage(&w.map_id, &self.stage_ids).filter(|_| p.prestige == 0);
             if let Some(k) = self.stage_ids.iter().position(|s| *s == w.map_id) {
                 self.last_unlocked = self.stage_ids.get(k + 1).filter(|_| k < stages::LAST).cloned();
                 self.curtains_up = k == stages::LAST;
