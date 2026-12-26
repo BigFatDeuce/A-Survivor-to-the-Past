@@ -985,7 +985,7 @@ fn expiring(left: f32, window: f32) -> bool {
 /// Copie de test seulement (`make_web.py --test`, servie sur le reseau local ; jamais publiee) : a chaque
 /// chargement, tout est debloque (stages gagnes en Heros, armes, fusions, personnages, tenues, juke-box,
 /// reliques, figurines) et la banque est pleine. La Boutique et la Grande Fee restent a acheter.
-#[cfg(feature = "test_unlock")]
+#[cfg(any(feature = "test_unlock", test))]
 pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &crate::meta::Meta) {
     for s in stages::stage_ids(c) {
         let r = p.stages.entry(s).or_default();
@@ -1055,10 +1055,10 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
 }
 
 /// Copie de test : emplacement et nom des joueurs qui revoient Magikarp : offert par la fee, achete a la boutique.
-#[cfg(feature = "test_unlock")]
+#[cfg(any(feature = "test_unlock", test))]
 pub(crate) const CARP_PLAYERS: [(usize, &str); 2] = [(3, "CADEAU"), (4, "BOUTIQUE")];
 
-#[cfg(feature = "test_unlock")]
+#[cfg(any(feature = "test_unlock", test))]
 const PRESTIGE_PLAYER: (usize, &str) = (2, "PRESTIGE");
 
 /// Copie de test : cree ces joueurs dans leurs emplacements, s'ils sont libres.
@@ -1091,6 +1091,54 @@ fn bolt(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, seed: i32)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Sauvegardes d'essai (`notes/outils/jeu/essai.py`) : tout debloque et achete ; toutes les cartes ouvertes, rien d'achete.
+    /// ESSAI_OUT=dossier cargo test -p game write_trial_saves -- --ignored
+    #[test]
+    #[ignore]
+    fn write_trial_saves() {
+        let out = std::path::PathBuf::from(std::env::var("ESSAI_OUT").expect("ESSAI_OUT"));
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let c = crate::content::load_content(&root);
+        let mut m = crate::meta::Meta::load(&root);
+        m.complete_wardrobe(&c);
+        // la fee a deja tout explique : ces joueurs ne commencent pas
+        let told = |p: &mut Profile| {
+            (p.fairy_intro, p.fairy_tip, p.daily_told, p.keg_told, p.merchant_told) = (true, true, true, true, true);
+            (p.gift, p.curtains, p.ending, p.words_told, p.prestige_told) = (true, true, true, true, true);
+        };
+        let mut all = Profile::fresh(0, "TOUT", 0);
+        unlock_everything(&mut all, &c, &m);
+        told(&mut all);
+        all.shop.extend(m.shop.iter().map(|s| (s.id.clone(), s.max)));
+        all.blessings.extend(m.blessings.iter().map(|b| b.id.clone()));
+        all.stat_sets.extend(m.custom.stats.iter().map(|s| s.id.clone()));
+        all.start_weapons.extend(crate::custom::weapons(&c).into_iter().map(|k| c.weapon_ids[k].clone()));
+        all.armory.extend(c.weapon_ids.iter().chain(&c.passive_ids).map(|id| (id.clone(), 1)));
+        all.chars_bought.insert(crate::carp::ID.into());
+        (all.carp_given, all.aura_party, all.title, all.prestige) = (true, true, m.titles.len() as u32, profiles::PRESTIGE_MAX);
+        let t = &mut all.totals;
+        (t.runs, t.wins, t.time, t.banked, t.best_score) = (500, 200, 200_000.0, 1_000_000, 1_000_000);
+        all.new_chars.clear();
+        let closed: Vec<_> = c.characters.values().filter(|d| !chars::unlocked(&c, d, &all)).map(|d| d.id.clone()).collect();
+        let missing: Vec<_> = crate::trophies::families(&c, &m, &all).iter().filter(|f| f.goals.iter().any(|&g| f.value < g)).map(|f| f.id).collect();
+        assert!(closed.is_empty() && missing.is_empty(), "personnages fermes {closed:?}, trophees manquants {missing:?}");
+
+        let mut maps = Profile::fresh(0, "CARTES", 0);
+        told(&mut maps);
+        let ids = stages::stage_ids(&c);
+        for s in &ids[..=stages::LAST] {
+            maps.stages.insert(s.clone(), crate::profile::StageRecord { wins: 1, runs: 1, best_time: 600.0, best_difficulty: 0, ..Default::default() });
+        }
+        (maps.totals.runs, maps.totals.wins) = (10, 10);
+        for p in [&all, &maps] {
+            assert!((0..ids.len()).all(|k| stages::unlocked(&ids, p, k)));
+        }
+        assert!(maps.rupees == 0 && maps.shop.is_empty() && maps.blessings.is_empty() && maps.chars_bought.is_empty() && maps.relics.is_empty());
+        for (name, p) in [("tout", &all), ("cartes", &maps)] {
+            std::fs::write(out.join(format!("{name}.ron")), p.to_text()).unwrap();
+        }
+    }
 
     #[test]
     fn edge_arrow_fades_over_hud_only() {

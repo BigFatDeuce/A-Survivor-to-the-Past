@@ -6,9 +6,10 @@ Contenu :
   assets/audio/music/      les musiques utilisees (lues en streaming par le navigateur)
   index.html, play.js, play.css   page de lancement (telechargement, puis clic pour jouer)
 
-Usage : python research/tools/make_web.py [--no-build] [--page] [--test | --lab]
+Usage : python research/tools/make_web.py [--no-build] [--page] [--test | --essai | --lab]
   --page : refait seulement la page de lancement ; le jeu deja compile reste tel quel
   --test : copie de test (dist/web-test, tout debloque, feature test_unlock) pour le reseau local ; jamais publiee
+  --essai : le jeu normal, a part (dist/web-essai), pour l'essayer sur le reseau local avant une sortie ; jamais publie
   --lab  : banc d'essai du labo (dist/web-lab, feature banc), montre par `lab.py page` ; jamais publie
 Necessite la cible wasm32-unknown-unknown et wasm-bindgen-cli de la meme version que la crate.
 """
@@ -471,7 +472,7 @@ def launch(out):
     (out / "index.html").write_text(PAGE.replace("{v}", v), encoding="utf-8", newline="\n")
     (out / "play.css").write_text(CSS, encoding="utf-8", newline="\n")
     loader = build_loader(out / "loader.png")
-    if out.name == "web-test":  # servie seule, sans le site : ses images et sa police viennent avec elle
+    if out.name in ("web-test", "web-essai"):  # servie seule, sans le site : ses images et sa police viennent avec elle
         for f in set(re.findall(r"\.\./((?:img|fonts)/[\w.-]+)", PAGE + CSS)):
             (out / f).parent.mkdir(exist_ok=True)
             shutil.copy(ROOT / "site" / f, out / f)
@@ -486,6 +487,7 @@ def main():
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--page", action="store_true")
     ap.add_argument("--test", action="store_true")
+    ap.add_argument("--essai", action="store_true")
     ap.add_argument("--lab", action="store_true")
     a = ap.parse_args()
     if a.lab:
@@ -493,6 +495,8 @@ def main():
     feats = ["--features", "test_unlock"] if a.test else []
     if a.test:
         OUT = ROOT / "dist" / "web-test"
+    if a.essai:
+        OUT = ROOT / "dist" / "web-essai"
     if a.page:
         return print(launch(OUT))
     if not a.no_build:
