@@ -1,5 +1,6 @@
 //! Effets des objets ramasses de cinq secondes, autour du heros : deux fleches (projectiles et vitesse d'attaque doubles),
-//! bouclier (aucun degat) et Puffshroom (il seme des spores, voir `spores`). Regles : `World::POWER_TIME`, `World::collect`,
+//! bouclier (aucun degat) et Puffshroom (il seme des spores, voir `spores`) ; l'etoile n'a ici que son temps restant (ses couleurs :
+//! `world_draw`). Regles : `World::POWER_TIME`, `World::collect`,
 //! `World::hurt_player`.
 use crate::visuals::Vis;
 use engine::assets::Atlas;
@@ -14,9 +15,21 @@ pub const SHIELD: Color = [0.5, 0.82, 1.0, 1.0];
 /// Rayon de la bulle du bouclier.
 const DOME: f32 = 17.0;
 
-/// `front` : ce qui passe devant le heros (sinon derriere lui). `feet` : ses pieds.
-pub fn draw(list: &mut DrawList, atlas: &Atlas, vis: &Vis, p: &Player, feet: Vec2, rt: f32, front: bool) {
+/// `front` : ce qui passe devant le heros (sinon derriere lui). `feet` : ses pieds. `star` : duree d'une etoile sur cette carte.
+pub fn draw(list: &mut DrawList, atlas: &Atlas, vis: &Vis, (p, star): (&Player, f32), feet: Vec2, rt: f32, front: bool) {
     let mut row = 0.0;
+    // temps restant, au-dessus de la tete : une barre par effet, l'une sur l'autre
+    let mut bar = |list: &mut DrawList, part: f32, col: Color| {
+        let at = (feet - Vec2::new(9.0, 34.0 + row * 5.0)).round();
+        list.rect(&vis.white, at - Vec2::ONE, Vec2::new(20.0, 4.0), [0.0, 0.0, 0.0, 0.7]);
+        list.rect(&vis.white, at, Vec2::new((18.0 * part.min(1.0)).ceil(), 2.0), col);
+        row += 1.0;
+    };
+    // 1.5.2 : etoile : la barre passe par les couleurs de l'arc-en-ciel, comme le heros
+    if front && p.star > 0.0 && p.alive {
+        list.set(Space::World, Blend::Alpha);
+        bar(list, p.star / star, crate::worldrec::rainbow(rt * 1.3));
+    }
     for (left, col, icon) in [(p.rapid, ARROWS, vis.specials[5]), (p.guard, SHIELD, vis.specials[6]), (p.spores, crate::spores::COLOR, vis.specials[7])] {
         if left <= 0.0 || !p.alive {
             continue;
@@ -65,11 +78,7 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, vis: &Vis, p: &Player, feet: Vec
             }
         }
         if front {
-            // temps restant, au-dessus de la tete
-            let at = (feet - Vec2::new(9.0, 34.0 + row * 5.0)).round();
-            list.rect(&vis.white, at - Vec2::ONE, Vec2::new(20.0, 4.0), [0.0, 0.0, 0.0, 0.7]);
-            list.rect(&vis.white, at, Vec2::new((18.0 * left / World::POWER_TIME).ceil(), 2.0), col);
-            row += 1.0;
+            bar(list, left / World::POWER_TIME, col);
         }
     }
 }

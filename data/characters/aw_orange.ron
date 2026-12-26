@@ -1,0 +1,21 @@
+// Infanterie Orange Star (Advance Wars 2, 1.5.2) : la premiere armee du jeu : solide et reguliere, sans coup de chance.
+// Debloquee apres 10 boss vaincus. Petite marche de la planche d'AzRaezel / Dan ; Monde des Tenebres :
+// l'infanterie au bazooka (planche d'Amyd). gen_heroes_v152.py.
+(
+    name: "Orange Star",
+    sprite: "aw_orange",
+    side_faces_left: true,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "bow",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Might, 0.15), (Cooldown, -0.03), (Luck, -0.3), (MaxHp, -10.0)],
+    order: 1801,
+    group: "nintendo",
+    unlock: Some(Bosses(10)),
+    skins: [("aw_orange", "red"), ("aw_orange_blue", "blue"), ("aw_orange_green", "green"), ("aw_orange_yellow", "yellow"), ("aw_orange_black", "black"), ("aw_orange_dark", "dark")],
+    credit: "AzRaezel / Dan, Amyd",
+)

@@ -592,9 +592,9 @@ impl Game {
                         }
                     };
                     halo(list, false);
-                    crate::powers::draw(list, atlas, &self.vis, player, at, rt, false);
+                    crate::powers::draw(list, atlas, &self.vis, (player, w.star_time()), at, rt, false);
                     list.frame(&pframe, at, &prm);
-                    crate::powers::draw(list, atlas, &self.vis, player, at, rt, true);
+                    crate::powers::draw(list, atlas, &self.vis, (player, w.star_time()), at, rt, true);
                     halo(list, true);
                 }
                 continue;

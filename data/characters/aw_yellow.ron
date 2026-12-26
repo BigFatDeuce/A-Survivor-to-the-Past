@@ -1,0 +1,21 @@
+// Infanterie Yellow Comet (Advance Wars 2, 1.5.2) : l'armee a l'ame de samourai : forte et tenace, mais ses coups se font attendre.
+// Debloquee apres 30 boss vaincus. Petite marche de la planche d'AzRaezel / Dan ; Monde des Tenebres :
+// l'infanterie au bazooka (planche d'Amyd). gen_heroes_v152.py.
+(
+    name: "Yellow Comet",
+    sprite: "aw_yellow",
+    side_faces_left: true,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "fire_rod",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Might, 0.05), (MaxHp, 10.0), (Cooldown, 0.14)],
+    order: 1803,
+    group: "nintendo",
+    unlock: Some(Bosses(30)),
+    skins: [("aw_yellow", "yellow"), ("aw_yellow_blue", "blue"), ("aw_yellow_green", "green"), ("aw_yellow_orange", "red"), ("aw_yellow_black", "black"), ("aw_yellow_dark", "dark")],
+    credit: "AzRaezel / Dan, Amyd",
+)

@@ -100,6 +100,8 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Items (The Minish Cap-style) | Icons of the slingshot, Roc's Feather and Cape, lantern, Gust Jar, ocarinas, Din's Fire, Longshot, Lens of Truth, Kinstone, Bomb Bag, Flame Rod, Blizzard Rod, Megaton Hammer, Ice Arrow (freeze pickup), Crystal Ball and Emerald relics (1.3.3), Stopwatch relic and hammer, net, twin arrows and shield pickups (1.5.0); slingshot seed; Powder Keg (barrel ripped by A.J. Nitro) | ChaosMiles07 (the sheet also credits Xfixium, sinkin, Pakkun, Zelda Dungeon, Eternal Light and Dany36 for some of its other items) |
 | TotK Mushrooms (The Minish Cap-style) | Puffshroom pickup (1.5.1) | KaSurigan |
 | Kammy Koopa (Mario & Luigi 3-Style) | Kammy Koopa, her broom and her magic (1.5.2) | Crashi, Mageker, megamario1234, Ridge Troopa |
+| Advance Wars 2: Black Hole Rising infantry (Orange Star, Blue Moon, Yellow Comet, Green Earth, Black Hole) | Five playable armies and their colors (1.5.2) | ripped by AzRaezel / Dan and Amyd (bazooka infantry); art by Intelligent Systems |
+| Koopa Bros. (Mario & Luigi 3-Style) | Koopa Bros., their colors and the Toad (1.5.2) | Parakoopa (original Koopa Troopa), edited by A.J. Nitro |
 | Shadow Link and Shadow Zelda (*Cadence of Hyrule*) | Shadow Link and Shadow Zelda, their weapons and magic (1.5.2) | ripped by Random Talking Bush; art by Nintendo, Brace Yourself Games, Lucas "Midio" Carvalho, Paul Veer, Ted Martens and Tyriq Plummer |
 | Guardian Stalker (A Link to the Past-Style) | Guardian Stalker (1.5.2) | Peardian |
 | Pride Link (A Link to the Past Randomizer) | Sword swings of Gay Link (1.5.2) | proximitysound |

@@ -688,7 +688,7 @@ mod tests {
         assert_eq!(meta.blessings.len() % 2, 0);
         assert_eq!(meta.run_mods(&p).kin, 0.0);
         p.blessings.insert("harmony".into());
-        assert_eq!(meta.run_mods(&p).kin, 0.15);
+        assert_eq!(meta.run_mods(&p).kin, 0.1);
         p.blessings.insert("gambling".into());
         assert_eq!(meta.fortune_plays(&p), 3);
     }

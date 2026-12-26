@@ -50,7 +50,7 @@
         (id: "plenty",  icon: "icon_gold_leaf",    cost: 15000, effect: Stat(Amount, 1.0)),
         // les nouvelles s'ajoutent a la fin, juste avant les offrandes (`titles`)
         // 1.5.2 : harmonie : partenaires de fusion plus souvent proposes ; jeu : trois parties a chaque jeu de la diseuse au lieu d'une
-        (id: "harmony", icon: "icon_linked_rings", cost: 30000, effect: Kin(0.15)),
+        (id: "harmony", icon: "icon_linked_rings", cost: 30000, effect: Kin(0.1)),
         (id: "gambling", icon: "icon_mystery",      cost: 250000, effect: Gamble(2)),
     ],
     // Reliques : la premiere victoire d'un stage donne la sienne ; `max_relics` equipees a la fois.

@@ -1317,6 +1317,17 @@ mod tests {
             p.bestiary.insert("ganon".into(), 1);
             let new = super::newly_unlocked(&c, &before, &p);
             assert!(["link_gothic", "zelda_gothic"].iter().all(|id| new.iter().any(|n| n == id)), "{new:?}");
+            // Koopa Bros. : Kammy ; armees d'Advance Wars : de 10 en 10 boss ; sans rien ajouter a la condition de Ganondorf (rang < 1000)
+            let open = |p: &Profile, id: &str| super::unlocked(&c, &c.characters[id], p);
+            assert!(!open(&p, "koopa_bros"));
+            p.bestiary.insert("kammy".into(), 1);
+            assert!(open(&p, "koopa_bros") && c.characters["koopa_bros"].order >= 1000);
+            for (k, id) in ["aw_orange", "aw_blue", "aw_yellow", "aw_green", "aw_black"].iter().enumerate() {
+                p.totals.bosses = 10 * k as u32 + 9;
+                assert!(!open(&p, id) && c.characters[*id].order >= 1000);
+                p.totals.bosses += 1;
+                assert!(open(&p, id));
+            }
         }
         let c = content();
         let ids = super::roster(&c);

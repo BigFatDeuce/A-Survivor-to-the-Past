@@ -599,9 +599,9 @@ impl Game {
             }
         };
         halo(list, false);
-        crate::powers::draw(list, atlas, &self.vis, p, pos, rt, false);
+        crate::powers::draw(list, atlas, &self.vis, (p, self.world.star_time()), pos, rt, false);
         list.frame(f, pos, &prm);
-        crate::powers::draw(list, atlas, &self.vis, p, pos, rt, true);
+        crate::powers::draw(list, atlas, &self.vis, (p, self.world.star_time()), pos, rt, true);
         halo(list, true);
         if let Some(sw) = p.swing {
             self.draw_swing(list, atlas, cv, &sw, pos - Vec2::new(0.0, 9.0), alpha);
