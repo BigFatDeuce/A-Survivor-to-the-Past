@@ -376,7 +376,7 @@ impl Game {
                 for k in [0usize, 13, 49, 50] {
                     screens.push((format!("auras_toutes_{k}"), State::Custom { tab: crate::custom::AURA, sel: k }));
                 }
-                for (p, k) in [(1, 50usize), (1, 59), (3, 59), (3, 60)] {
+                for (p, k) in [(1, 50usize), (1, 60), (1, 69), (3, 69), (3, 70)] {
                     screens.push((format!("auras_prestige_{p}_{k}"), State::Custom { tab: crate::custom::AURA, sel: k }));
                 }
                 screens.push(("auras_surprise".into(), State::AuraParty { t: 9.0 }));
