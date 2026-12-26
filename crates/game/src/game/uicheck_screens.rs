@@ -346,6 +346,7 @@ impl Game {
                     for k in 0..nc + 2 {
                         screens.push((format!("persos_{page}_{k}"), State::CharSelect { page, sel: k }));
                     }
+                    screens.push((format!("persos_perso_{page}"), State::CharSelect { page, sel: hub::AURA_ROW }));
                     // choix de la couleur (personnage valide) : clavier et souris
                     let ids = chars::page_roster(&self.content, page);
                     if let Some(k) = ids.iter().position(|id| self.content.characters[id].skins.len() > 1) {

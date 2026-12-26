@@ -726,6 +726,7 @@ impl Game {
                         &self.char_query,
                         self.tab_keys(ctx),
                         self.fit.as_ref(),
+                        &self.news_label("ui.custom"),
                     );
                 }
                 State::CharFind { cur, .. } => {
@@ -748,6 +749,7 @@ impl Game {
                         &self.char_query,
                         self.tab_keys(ctx),
                         self.fit.as_ref(),
+                        &self.news_label("ui.custom"),
                     );
                     let ids = self.grid_ids(*page);
                     let q = fairy_tip::question(ctx, &self.skin_question(&ids[*sel], *skin));

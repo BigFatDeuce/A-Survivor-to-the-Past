@@ -439,7 +439,7 @@ pub struct GridLayout {
     /// Cases visibles : la case `k` est le personnage `first + k`.
     pub cells: Vec<(Vec2, Vec2)>,
     pub first: usize,
-    /// Rangee du bas : Aura, Retour au centre, Rechercher (Aura et Rechercher de meme largeur).
+    /// Rangee du bas : « Tous » (aura) ou « Personnalisation », Retour au centre, Rechercher (les deux de cote de meme largeur).
     pub back: (Vec2, Vec2),
     pub aura: (Vec2, Vec2),
     pub search: (Vec2, Vec2),
@@ -517,7 +517,7 @@ pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
         })
         .collect();
     let by = GRID_TOP + fit as f32 * (cell.y + gap) + 6.0;
-    // Tous (donner une aura), Retour, Rechercher : Retour au centre de la grille
+    // Tous (donner une aura) ou Personnalisation, Retour, Rechercher : Retour au centre de la grille
     let side = ((gw - 12.0 - 52.0) * 0.5).floor().min(96.0);
     let bw = (gw - 12.0 - 2.0 * side).min(120.0);
     let bx = (m + (gw - bw) * 0.5).round();
@@ -824,6 +824,7 @@ fn draw_tabs(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, pro
 /// `top` : premiere ligne visible de la grille ; `lock` : personnage valide, choix de sa couleur.
 /// `keys` : touches univers precedent / suivant de l'appareil utilise (rien au tactile).
 /// `fit` : la grille sert a choisir a qui le donner (`crate::custom`) ; ceux qui le portent sont encadres en vert.
+/// `custom_label` : bouton du menu Personnalisation (raccourci, absent quand on en vient avec `fit`).
 #[allow(clippy::too_many_arguments)]
 pub fn draw_select(
     list: &mut DrawList,
@@ -838,6 +839,7 @@ pub fn draw_select(
     query: &Filter,
     keys: Option<(String, String)>,
     fit: Option<&custom::Fit>,
+    custom_label: &str,
 ) {
     let ids = &visible(content, meta, lang, profile, page, query);
     let view = ctx.view;
@@ -937,9 +939,14 @@ pub fn draw_select(
     let ty = crate::hud::mid_y(main, bp.y, bs.y, 1.0);
     text(list, main, lang.get("ui.back"), Vec2::new(bp.x + bs.x * 0.5, ty), 1.0, if on { GOLD } else { SOFT }, Align::Center);
     crate::hub::draw_search(list, ctx, lang.get("ui.search"), l.search, sel == crate::hub::SEARCH_ROW);
-    if let Some(f) = fit.filter(|f| f.tab == custom::AURA) {
-        let all = profile.auras.is_empty() && profile.aura == f.id;
-        crate::aura::draw_button(list, ctx, lang, l.aura, sel == crate::hub::AURA_ROW, all);
+    let side_on = sel == crate::hub::AURA_ROW;
+    match fit {
+        Some(f) if f.tab == custom::AURA => {
+            let all = profile.auras.is_empty() && profile.aura == f.id;
+            crate::aura::draw_button(list, ctx, lang.get("ui.custom.all"), l.aura, side_on, all);
+        }
+        Some(_) => {}
+        None => crate::aura::draw_button(list, ctx, custom_label, l.aura, side_on, false),
     }
     if page == WANTED_PAGE && query.is_empty() {
         // la page ne remplit jamais l'ecran : la regle s'affiche sous les boutons

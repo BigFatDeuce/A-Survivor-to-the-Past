@@ -426,7 +426,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, p: &Profile, stages: &[
     }
 }
 
-/// Bouton « Tous » de la grille des personnages (donner une aura a tous) : souris, clavier et manette (gauche depuis Retour, `back_sel`), pendant de `hub::search_nav`.
+/// Bouton a gauche de Retour dans la grille des personnages (« Tous » : donner une aura a tous ; sinon « Personnalisation ») : souris, clavier et manette (gauche depuis Retour, `back_sel`), pendant de `hub::search_nav`.
 pub fn nav(nav: &NavIn, (p, s): Rect, sel: &mut usize, back_sel: usize) -> Option<crate::hub::Search> {
     use crate::hub::{Search, AURA_ROW};
     if nav.click && inside(nav.mouse, p, s) {
@@ -454,8 +454,8 @@ pub fn nav(nav: &NavIn, (p, s): Rect, sel: &mut usize, back_sel: usize) -> Optio
     Some(Search::Stay)
 }
 
-/// `all` : ils la portent deja tous.
-pub fn draw_button(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (p, s): Rect, on: bool, all: bool) {
+/// `all` (bouton « Tous ») : ils la portent deja tous.
+pub fn draw_button(list: &mut DrawList, ctx: &Ctx, label: &str, (p, s): Rect, on: bool, all: bool) {
     let main = ctx.atlas.font("main");
     let white = &ctx.atlas.white;
     list.rect(white, p, s, with_alpha(BACK, if on { 0.95 } else { 0.75 }));
@@ -466,7 +466,7 @@ pub fn draw_button(list: &mut DrawList, ctx: &Ctx, lang: &Lang, (p, s): Rect, on
         focus_frame(list, ctx, p, s);
     }
     list.probe_panel(p, s, "tous");
-    text(list, main, lang.get("ui.custom.all"), Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, if on { GOLD } else { rgb(210, 210, 236) }, Align::Center);
+    text(list, main, label, Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, if on { GOLD } else { rgb(210, 210, 236) }, Align::Center);
 }
 
 // ------------------------------------------------------------------------------------------

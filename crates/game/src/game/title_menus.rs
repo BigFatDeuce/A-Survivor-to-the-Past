@@ -223,8 +223,15 @@ impl Game {
             if !self.char_lock {
                 let n = self.grid_ids(page).len();
                 let l = chars::grid_layout(view, n, self.char_top);
-                let all = self.fit.as_ref().filter(|f| f.tab == crate::custom::AURA).and_then(|_| crate::aura::nav(nav, l.aura, &mut sel, n));
-                match all {
+                // a gauche de Retour : « Tous » quand on donne une aura, sinon le menu Personnalisation
+                let side = self.fit.as_ref().is_none_or(|f| f.tab == crate::custom::AURA).then(|| crate::aura::nav(nav, l.aura, &mut sel, n)).flatten();
+                match side {
+                    Some(hub::Search::Open) if self.fit.is_none() => {
+                        self.sfx(ctx, "confirm");
+                        self.hub_toast.1 = 0.0;
+                        self.custom_from = Some(page);
+                        break 'cs self.custom_tab(ctx, crate::custom::STATS, hub::TABS_ROW);
+                    }
                     Some(hub::Search::Open) => {
                         self.fit_all(ctx);
                         break 'cs State::CharSelect { page, sel: hub::AURA_ROW };

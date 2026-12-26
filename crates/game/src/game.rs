@@ -632,6 +632,8 @@ pub struct Game {
     /// fenetre d'achat ouverte (0 : non, 1 : acheter).
     fit: Option<crate::custom::Fit>,
     custom_ask: Option<usize>,
+    /// Personnalisation ouverte depuis le choix du personnage : la page ou Retour ramene.
+    custom_from: Option<usize>,
     shop_query: String,
     /// 1.3.3 : Boutique, Personnages et Garde-robe : seulement ce qui n'est pas encore achete.
     shop_unowned: bool,

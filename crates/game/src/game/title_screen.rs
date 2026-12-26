@@ -284,6 +284,7 @@ impl Game {
             TitleItem::Custom => {
                 self.sfx(ctx, "confirm");
                 self.hub_toast.1 = 0.0;
+                self.custom_from = None;
                 self.custom_tab(ctx, crate::custom::STATS, hub::TABS_ROW)
             }
             TitleItem::Exploits => {

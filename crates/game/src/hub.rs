@@ -1182,6 +1182,14 @@ mod tests {
         // ailleurs dans la liste, droite ne va pas sur Rechercher
         sel = 2;
         assert!(search_nav(&nav(|n| n.right = true), btn, &mut sel, 5).is_none() && sel == 2);
+        // son pendant a gauche de Retour (« Tous », « Personnalisation »)
+        let side = (Vec2::new(0.0, 200.0), Vec2::new(94.0, 20.0));
+        sel = 5;
+        assert!(crate::aura::nav(&nav(|n| n.left = true), side, &mut sel, 5).is_some() && sel == AURA_ROW);
+        assert!(matches!(crate::aura::nav(&nav(|n| n.confirm = true), side, &mut sel, 5), Some(Search::Open)));
+        assert!(matches!(crate::aura::nav(&nav(|n| n.right = true), side, &mut sel, 5), Some(Search::Moved)) && sel == 5);
+        let click = NavIn { click: true, mouse: side.0 + Vec2::ONE, ..NavIn::default() };
+        assert!(matches!(crate::aura::nav(&click, side, &mut 0, 5), Some(Search::Open)));
     }
 
     /// Grand bouton du haut : dans la boucle clavier / manette (haut de la liste, sous Retour), et A le valide.

@@ -113,7 +113,11 @@ impl Game {
         let k = match input {
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
-                return State::Title { sel: TITLE_CUSTOM };
+                // ouvert depuis le choix du personnage : il y retourne
+                return match self.custom_from.take() {
+                    Some(page) => State::CharSelect { page, sel: hub::AURA_ROW },
+                    None => State::Title { sel: TITLE_CUSTOM },
+                };
             }
             hub::Input::Moved => {
                 self.sfx(ctx, "cursor");

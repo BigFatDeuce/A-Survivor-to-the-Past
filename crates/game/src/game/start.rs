@@ -190,6 +190,7 @@ impl Game {
             char_draft: Default::default(),
             fit: None,
             custom_ask: None,
+            custom_from: None,
             shop_query: String::new(),
             shop_unowned: false,
             char_lock: false,
