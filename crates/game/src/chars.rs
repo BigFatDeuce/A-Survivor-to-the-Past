@@ -1489,6 +1489,22 @@ mod tests {
         assert_eq!(kills(wide), 3);
     }
 
+    /// Un coffre ne donne jamais de fee : tout au maximum, ce sont des rubis.
+    #[test]
+    fn full_chest_gives_rupees_never_a_fairy() {
+        use sim::upgrades::Offer;
+        let mut w = World::new(content(), "link", "hyrule_field", 3);
+        let last = (0..100)
+            .map(|_| {
+                let r = w.open_chest(true);
+                assert!(!r.upgrades.contains(&Offer::Heal), "{r:?}");
+                r
+            })
+            .last()
+            .unwrap();
+        assert!(last.upgrades.len() == 3 && last.upgrades.iter().all(|o| *o == Offer::Rupees), "{last:?}");
+    }
+
     /// 1.5.2 : bourse de rubis : autant de verts que de rouges ; les rouges vont en banque sans les bonus de fin de partie.
     #[test]
     fn rupee_pouch_gives_green_and_red() {

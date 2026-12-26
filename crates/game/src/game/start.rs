@@ -507,7 +507,7 @@ impl Game {
             Some(m @ ("chest_full" | "chest_full_evo")) => {
                 let c = &g.world.content;
                 let evolution = if m == "chest_full_evo" { c.weapon_index("bow").zip(c.weapon_index("silver_bow")) } else { None };
-                let upgrades = vec![Offer::Rupees, Offer::Heal, Offer::Rupees];
+                let upgrades = vec![Offer::Rupees; 3];
                 State::Chest { reward: ChestReward { evolution, upgrades }, big: true, t: menus::EVO_DONE + 0.5 }
             }
             // objets dont un partenaire de fusion n'est pas encore debloque : « ??? » (captures)
