@@ -156,7 +156,7 @@ impl Game {
             rec.best_difficulty = rec.best_difficulty.max(difficulty as i32);
         }
         // quitte ou double de la diseuse ; coop : multiplicateurs de l'hote
-        let banked = (bank_amount(w.player.rupees, won, mult) as f32 * self.run_bank_mult).round() as u64;
+        let banked = (bank_amount(w.player.rupees, w.player.red, won, mult) as f32 * self.run_bank_mult).round() as u64;
         p.rupees += banked;
         // 1.5.0 : cadeau de la Grande Fee a un nouveau joueur (seul)
         if self.coop_rules.is_none() && self.daily.is_none() && stages::gift_due(&self.stage_ids, &before, &w.map_id, won || !w.player.alive) {

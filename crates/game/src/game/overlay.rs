@@ -795,7 +795,7 @@ impl Game {
             State::Fortune { phase: crate::fortune::Phase::Double { win }, t, .. } if t < crate::fortune::DOUBLE_GAZE => self.run_bank_mult / if win { 2.0 } else { 0.5 },
             _ => self.run_bank_mult,
         };
-        self.hud.banked = (bank_amount(self.world.player.rupees, false, mult) as f32 * shown).round() as u64;
+        self.hud.banked = (bank_amount(self.world.player.rupees, self.world.player.red, false, mult) as f32 * shown).round() as u64;
         self.hud.busy = !matches!(self.state, State::Playing | State::Dying(_));
         self.hud.replay = self.watch.is_some();
         self.hud.paused = matches!(self.state, State::Paused { .. } | State::QuitAsk { .. });

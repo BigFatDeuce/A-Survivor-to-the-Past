@@ -221,6 +221,8 @@ pub struct Player {
     pub xp: f32,
     pub xp_next: f32,
     pub rupees: u32,
+    /// 1.5.2 : rubis rouges gagnes tels quels (bourse de rubis) : ils vont en banque avec ceux de la partie.
+    pub red: u32,
     pub kills: u32,
     /// Chutes de la partie (vie a 0, relevee par une fee ou non) : bonus du score sans chute (1.2.3).
     pub falls: u32,
@@ -284,6 +286,7 @@ impl Player {
             xp: 0.0,
             xp_next: 1.0,
             rupees: 0,
+            red: 0,
             kills: 0,
             falls: 0,
             alive: true,

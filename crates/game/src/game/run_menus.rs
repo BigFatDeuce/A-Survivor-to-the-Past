@@ -232,7 +232,9 @@ impl Game {
         let view = ctx.view;
         let next = {
             let t = t + dt;
-            let avail = [self.world.mods.rerolls > 0, self.world.mods.skips > 0];
+            // 1.5.2 : soin ou rubis : rien a relancer ni a passer (les replays d'avant l'ont pu)
+            let free = self.watch.is_some() || !menus::only_fallback(&offers);
+            let avail = [free && self.world.mods.rerolls > 0, free && self.world.mods.skips > 0];
             let (mut pick, moved) = menus::input_levelup_ex(nav, view, offers.len(), &mut sel, t, avail);
             if moved {
                 self.sfx(ctx, "cursor");

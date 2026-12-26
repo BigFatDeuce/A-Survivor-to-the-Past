@@ -577,7 +577,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
             stats: Vec::new(),
         },
         Offer::Rupees => OfferInfo {
-            icon: vis.icon_rupees,
+            icon: vis.rupees[0], // dessine avec un rouge (`draw_cards_ex`)
             name: lang.get("ui.rupees").to_string(),
             tag: String::new(),
             is_new: false,
@@ -743,6 +743,11 @@ pub enum LevelPick {
     Skip,
 }
 
+/// Tout est au maximum : il ne reste que le soin et les rubis (sans Relancer ni Passer).
+pub fn only_fallback(offers: &[Offer]) -> bool {
+    offers.iter().all(|o| matches!(o, Offer::Heal | Offer::Rupees))
+}
+
 /// Boutons Relancer et Passer, sous les cartes.
 pub fn levelup_buttons(view: Vec2, n: usize) -> [(Vec2, Vec2); 2] {
     let rects = card_rects_ex(view, n, LEVELUP_EXTRA);
@@ -758,12 +763,15 @@ pub fn draw_levelup(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, la
     // une fusion est proposee : le sous-titre l'annonce
     let sub = if infos.iter().any(|i| i.fusion > 0) {
         crate::hud::hl_fusion(lang.get("ui.choose_fusion"))
-    } else if offers.iter().all(|o| matches!(o, Offer::Heal | Offer::Rupees)) {
+    } else if only_fallback(offers) {
         lang.get("ui.choose_fallback").to_string()
     } else {
         lang.get("ui.choose").to_string()
     };
     draw_cards_ex(list, ctx, world, vis, lang, (lang.get("ui.levelup"), &sub, GOLD), &infos, sel, t, LEVELUP_EXTRA, None);
+    if only_fallback(offers) {
+        return;
+    }
     // Relancer / Passer : nombre restant dans la partie ; grise quand il n'en reste plus
     let main = ctx.atlas.font("main");
     let white = &vis.white;
@@ -1033,7 +1041,15 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
             list.set(Space::Ui, Blend::Alpha);
             icon_at.y -= (1.5 * (rt * 3.0).sin()).round();
         }
-        list.frame(atlas.frame(info.icon, 0.0), icon_at, &Params::default().scale(Vec2::splat(2.0)).color([1.0, 1.0, 1.0, a]));
+        let twice = Params::default().scale(Vec2::splat(2.0)).color([1.0, 1.0, 1.0, a]);
+        if info.icon == vis.rupees[0] {
+            // 1.5.2 : bourse de rubis : un vert et un rouge, cote a cote (leur pied est en bas)
+            for (k, dx) in [(0, -9.0), (2, 9.0)] {
+                list.frame(atlas.frame(vis.rupees[k], 0.0), icon_at + Vec2::new(dx, 12.0), &twice);
+            }
+        } else {
+            list.frame(atlas.frame(info.icon, 0.0), icon_at, &twice);
+        }
         // 1.4.2 : deja possede (montee de niveau) : coche verte dans le coin haut droit de la case
         if !info.is_new && info.level >= 2 {
             owned_check(list, white, ip + Vec2::new(ib.x - 2.0 - OWNED_BOX, 2.0), a);

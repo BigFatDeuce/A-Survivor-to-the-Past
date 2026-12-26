@@ -480,6 +480,8 @@ impl World {
             Offer::Rupees => {
                 let r = self.content.rules.fallback_rupees;
                 self.player.rupees += r;
+                // 1.5.2 : autant de rouges
+                self.player.red += r;
             }
             Offer::Evolve(into) => {
                 if let Some((slot, _, _)) = self.evolutions_ready().into_iter().find(|e| e.1 == into) {

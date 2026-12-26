@@ -66,7 +66,7 @@
     "ui.heal": "Bénédiction de fée",
     "ui.heal_desc": "Rend 2 coeurs.",
     "ui.rupees": "Bourse de rubis",
-    "ui.rupees_desc": "Gagne {n} rubis verts.",
+    "ui.rupees_desc": "Gagne {n} rubis verts et {n} rouges.",
     "ui.rupees_points": "+{p} points au score.",
     "ui.fallback_row": "Chaque niveau : {a}",
     "ui.choose_fallback": "Choix gardé pour la suite (modifiable en pause)",

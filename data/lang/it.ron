@@ -66,7 +66,7 @@
     "ui.heal": "Benedizione della fata",
     "ui.heal_desc": "Recupera 2 cuori.",
     "ui.rupees": "Borsa di rupie",
-    "ui.rupees_desc": "Ottieni {n} rupie verdi.",
+    "ui.rupees_desc": "Ottieni {n} rupie verdi e {n} rosse.",
     "ui.rupees_points": "+{p} punti.",
     "ui.fallback_row": "Ogni livello: {a}",
     "ui.choose_fallback": "Resta per i prossimi livelli (modificabile in pausa)",

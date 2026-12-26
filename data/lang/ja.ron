@@ -66,7 +66,7 @@
     "ui.heal": "ようせいの いのり",
     "ui.heal_desc": "ハートが 2つ かいふく。",
     "ui.rupees": "ルピーの ふくろ",
-    "ui.rupees_desc": "みどりの ルピーを {n}こ てにいれる。",
+    "ui.rupees_desc": "みどりと あかの ルピーを {n}こずつ てにいれる。",
     "ui.rupees_points": "スコア +{p}。",
     "ui.fallback_row": "レベルアップ：{a}",
     "ui.choose_fallback": "つぎから じどうで えらぶ（ポーズで かえられる）",

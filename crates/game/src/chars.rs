@@ -1489,6 +1489,20 @@ mod tests {
         assert_eq!(kills(wide), 3);
     }
 
+    /// 1.5.2 : bourse de rubis : autant de verts que de rouges ; les rouges vont en banque sans les bonus de fin de partie.
+    #[test]
+    fn rupee_pouch_gives_green_and_red() {
+        let mut w = World::new(content(), "link", "hyrule_field", 3);
+        let n = w.content.rules.fallback_rupees;
+        w.apply_offer(sim::upgrades::Offer::Rupees);
+        w.apply_offer(sim::upgrades::Offer::Heal);
+        assert_eq!((w.player.rupees, w.player.red), (n, n));
+        let bank = |red| crate::game::bank_amount(1000, red, true, 2.0);
+        assert_eq!(bank(n) - bank(0), n as u64);
+        assert!(crate::menus::only_fallback(&[sim::upgrades::Offer::Heal, sim::upgrades::Offer::Rupees]));
+        assert!(!crate::menus::only_fallback(&[sim::upgrades::Offer::Heal, sim::upgrades::Offer::NewPassive(0)]));
+    }
+
     #[test]
     fn last_rupees_collected_before_portal() {
         let c = content();
