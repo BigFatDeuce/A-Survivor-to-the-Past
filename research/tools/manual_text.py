@@ -197,7 +197,8 @@ T = {
               "Il s'enfuit par bonds quand vous approchez et repart avec son butin au bout de 45 secondes. Rattrapez-le et vainquez-le : "
               "il **rend ce qu'il a volé** et vous attire tous les rubis encore au sol !",
         merchant="**Marchand d'armes** : en début de partie, il propose une seule fois d'échanger votre arme de départ contre l'une de six autres, contre des rubis rouges. Il ne reste pas longtemps !",
-        hyu="**Hyu** : il passe à **8:30** et repart à **9:00**. Battez-le à temps : il laisse une étoile, juste avant le boss final.",
+        hyu="**Hyu** : il passe à **8:30** et repart à **9:00**. Battez-le à temps : il laisse un Puffshroom et des rubis rouges, juste avant le boss final.",
+        guest=("Mini-boss", "Chaque stage a le sien : il arrive à **7:00**, avec sa musique et ses attaques, qui changent à la moitié de sa vie. Battez-le avant **8:30** : il laisse une étoile, un gros bonus de score, et le prix de la potion de la Sorcière vous est rendu."),
         cave=("Caverne du Mad Batter", "Une bénédiction de la Grande Fée la révèle : une fois par partie, à **3:30**, elle s'ouvre pendant 15 secondes. Entrez-y pour recevoir l'un de ses neuf cadeaux, qui dure toute la partie. Si vous l'ignorez, un Chain Chomp en sort... et il n'est pas content ! Le vaincre donne aussi le cadeau."),
         coop_h="Jouer à plusieurs : la coop en ligne",
         coop=[
@@ -514,7 +515,8 @@ T = {
               "It darts away when you get close and leaves with its loot after 45 seconds. Catch it and defeat it: it "
               "**gives back what it stole** and pulls in every rupee still on the ground!",
         merchant="**Weapon Merchant**: at the start of a run he offers, once, to trade your starting weapon for one of six others, for red rupees. He doesn't stay long!",
-        hyu="**Hyu**: it shows up at **8:30** and leaves at **9:00**. Beat it in time and it leaves a star, right before the final boss.",
+        hyu="**Hyu**: it shows up at **8:30** and leaves at **9:00**. Beat it in time and it leaves a Puffshroom and red rupees, right before the final boss.",
+        guest=("Mini-boss", "Every stage has its own: it arrives at **7:00**, with its own music and attacks, which change at half life. Beat it before **8:30**: it leaves a star and a big score bonus, and the price of your Witch's potion is refunded."),
         cave=("Mad Batter's Cave", "Revealed by a Great Fairy blessing: once per run, at **3:30**, it opens for 15 seconds. Step inside for one of its nine gifts, which lasts the whole run. Ignore it, and a Chain Chomp comes out... and it isn't happy! Beating it gives you the gift too."),
         coop_h="Playing together: online co-op",
         coop=[

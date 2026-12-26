@@ -187,7 +187,8 @@ T_MORE = {
               "(bis zu 30 %). Er flitzt davon, wenn du näherkommst, und verschwindet nach 45 Sekunden mit seiner Beute. "
               "Fang ihn und besiege ihn: er **gibt zurück, was er gestohlen hat**, und zieht alle Rubine am Boden an!",
         merchant="**Waffenhändler**: zu Beginn einer Runde bietet er einmal an, deine Startwaffe gegen eine von sechs anderen zu tauschen, für rote Rubine. Er bleibt nicht lange!",
-        hyu="**Hyu**: erscheint um **8:30** und geht um **9:00**. Besiegst du ihn rechtzeitig, lässt er einen Stern zurück, kurz vor dem Endboss.",
+        hyu="**Hyu**: erscheint um **8:30** und geht um **9:00**. Besiegst du ihn rechtzeitig, lässt er einen Puffshroom und rote Rubine zurück, kurz vor dem Endboss.",
+        guest=("Mini-Boss", "Jede Stage hat ihren eigenen: Er kommt um **7:00**, mit eigener Musik und eigenen Angriffen, die sich bei halbem Leben ändern. Besiege ihn vor **8:30**: Er lässt einen Stern und einen großen Punktebonus zurück, und der Preis für den Trank der Hexe wird erstattet."),
         cave=("Höhle des Mad Batter", "Ein Segen der Großen Fee enthüllt sie: einmal pro Lauf, um **3:30**, öffnet sie sich für 15 Sekunden. Geh hinein und erhalte eines ihrer neun Geschenke für den ganzen Lauf. Ignorierst du sie, kommt ein Kettenhund heraus... und er ist nicht froh! Besiegst du ihn, bekommst du das Geschenk auch."),
         coop_h="Zusammen spielen: Online-Koop",
         coop=[
@@ -502,7 +503,8 @@ T_MORE = {
               "Huye cuando te acercas y se marcha con su botín a los 45 segundos. Atrápalo y derrótalo: **devuelve lo "
               "robado** y atrae todas las rupias que quedan en el suelo.",
         merchant="**Mercader de armas**: al empezar la partida ofrece, una sola vez, cambiar tu arma inicial por una de otras seis, a cambio de rupias rojas. ¡No se queda mucho!",
-        hyu="**Hyu**: aparece a las **8:30** y se va a las **9:00**. Véncelo a tiempo y deja una estrella, justo antes del jefe final.",
+        hyu="**Hyu**: aparece a las **8:30** y se va a las **9:00**. Véncelo a tiempo y deja un Puffshroom y rupias rojas, justo antes del jefe final.",
+        guest=("Minijefe", "Cada fase tiene el suyo: llega a las **7:00**, con su música y sus ataques, que cambian a la mitad de su vida. Véncelo antes de las **8:30**: deja una estrella y un gran bonus de puntuación, y se te devuelve el precio de la poción de la Bruja."),
         cave=("Cueva del Mad Batter", "Una bendición de la Gran Hada la revela: una vez por partida, a las **3:30**, se abre durante 15 segundos. Entra y recibe uno de sus nueve regalos, para toda la partida. Si la ignoras, sale un Chomp Cadenas... ¡y no está contento! Vencerlo también da el regalo."),
         coop_h="Jugar juntos: cooperativo en línea",
         coop=[
@@ -817,7 +819,8 @@ T_MORE = {
               "Scappa quando ti avvicini e se ne va col bottino dopo 45 secondi. Prendilo e sconfiggilo: **restituisce "
               "quanto rubato** e attira tutte le rupie rimaste a terra!",
         merchant="**Mercante d'armi**: all'inizio della partita propone, una sola volta, di scambiare la tua arma iniziale con una di altre sei, per rupie rosse. Non resta a lungo!",
-        hyu="**Hyu**: arriva alle **8:30** e se ne va alle **9:00**. Battilo in tempo e lascia una stella, proprio prima del boss finale.",
+        hyu="**Hyu**: arriva alle **8:30** e se ne va alle **9:00**. Battilo in tempo e lascia un Puffshroom e rupie rosse, proprio prima del boss finale.",
+        guest=("Mini-boss", "Ogni stage ha il suo: arriva alle **7:00**, con la sua musica e i suoi attacchi, che cambiano a metà della sua vita. Battilo prima delle **8:30**: lascia una stella e un grande bonus di punteggio, e il prezzo della pozione della Strega ti viene restituito."),
         cave=("Grotta del Mad Batter", "Una benedizione della Grande Fata la rivela: una volta per partita, alle **3:30**, si apre per 15 secondi. Entra per ricevere uno dei suoi nove doni, che dura tutta la partita. Se la ignori, ne esce un Categnaccio... e non è contento! Anche sconfiggerlo dà il dono."),
         coop_h="Giocare insieme: cooperativa online",
         coop=[
@@ -1130,7 +1133,8 @@ T_MORE = {
               "Ele foge quando você se aproxima e vai embora com o saque depois de 45 segundos. Pegue-o e derrote-o: "
               "ele **devolve o que roubou** e puxa todas as rupias que ainda estão no chão!",
         merchant="**Mercador de armas**: no início da partida ele oferece, uma única vez, trocar sua arma inicial por uma de outras seis, por rupias vermelhas. Ele não fica muito tempo!",
-        hyu="**Hyu**: aparece às **8:30** e vai embora às **9:00**. Vença-o a tempo e ele deixa uma estrela, logo antes do chefe final.",
+        hyu="**Hyu**: aparece às **8:30** e vai embora às **9:00**. Vença-o a tempo e ele deixa um Puffshroom e rupias vermelhas, logo antes do chefe final.",
+        guest=("Minichefe", "Cada fase tem o seu: ele chega às **7:00**, com sua música e seus ataques, que mudam na metade da vida. Vença-o antes das **8:30**: ele deixa uma estrela e um grande bônus de pontos, e o preço da poção da Bruxa é devolvido."),
         cave=("Caverna do Mad Batter", "Uma bênção da Grande Fada a revela: uma vez por partida, às **3:30**, ela se abre por 15 segundos. Entre e receba um dos seus nove presentes, que dura a partida toda. Se ignorar, um Chain Chomp sai de lá... e ele não está feliz! Vencê-lo também dá o presente."),
         coop_h="Jogar juntos: cooperativo online",
         coop=[
@@ -1434,7 +1438,8 @@ T_MORE = {
               "にげて、45秒たつと獲物を持って去ります。つかまえてたおせば、**ぬすんだ分を返し**、地面に残ったルピーも"
               "ぜんぶ引きよせます!",
         merchant="**ぶきや**:プレイのはじめに、さいしょの武器をほかの6つの武器の1つと1回だけ交換してくれます(赤ルピーが必要)。すぐにいなくなるので急いで!",
-        hyu="**ヒュー**:**8:30**に現れて、**9:00**に帰ります。時間内にたおすと、ラスボスの直前にスターを落とします。",
+        hyu="**ヒュー**:**8:30**に現れて、**9:00**に帰ります。時間内にたおすと、ラスボスの直前にケムリダケと赤いルピーを落とします。",
+        guest=("ミニボス", "どのステージにも1体。**7:00**に専用の曲とともに現れ、体力が半分になると攻撃が変わります。**8:30**までにたおすと、スターと大きなスコアボーナスがもらえ、まじょの薬の代金も戻ってきます。"),
         cave=("マッドバッターの どうくつ", "大妖精の祝福で見つかります。1回のプレイに1度だけ、**3:30**から15秒間ひらきます。中に入ると、9つのおくりもののうち1つが、そのプレイのあいだずっともらえます。ほうっておくと、ワンワンが出てきて... ごきげんななめです! たおせば、同じおくりものがもらえます。"),
         coop_h="いっしょに あそぶ:オンライン きょうりょく",
         coop=[

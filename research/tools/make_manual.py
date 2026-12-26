@@ -106,12 +106,22 @@ def enemies():
             m = re.search(rf'\b{key}: Some\(\(at: [\d.]+, enemy: "(\w+)", hp: Some\(([\d.]+)\)', f.read_text(encoding="utf-8"))
             if m:
                 hp.setdefault(m.group(1), float(m.group(2)))
+    # 1.5.2 : mini-boss de passage : la vie du boss de mi-parcours de leur premier stage (rules.ron, `guests`) ; ceux des stages caches n'y sont pas
+    rules, guests = read("data/rules.ron"), {}
+    for eid, part, hit in re.findall(r'"(\w+)": \(who: \w+, hp: ([\d.]+),[^)]*damage: ([\d.]+)', rules[rules.index("guests: ("):]):
+        guests[eid] = None
+        for f, _ in stage_files():
+            s = f.read_text(encoding="utf-8")
+            m = re.search(r'\bboss: Some\(\(at: [\d.]+, enemy: "\w+", hp: Some\(([\d.]+)\)', s)
+            if f'guest: "{eid}"' in s and m and f.stem not in HIDDEN:
+                guests[eid] = (float(m.group(1)) * float(part), float(hit))
+                break
     out = []
     for eid, b in blocks(read("data/enemies.ron")):
-        if "bestiary: false" in b:
+        if "bestiary: false" in b or guests.get(eid, True) is None:
             continue
-        out.append(dict(id=eid, sprite=field(b, "sprite"), boss="boss: true" in b,
-                        hp=hp.get(eid, float(field(b, "hp", "0"))), damage=float(field(b, "damage", "0")), speed=float(field(b, "speed", "0"))))
+        life, hit = guests.get(eid) or (hp.get(eid, float(field(b, "hp", "0"))), float(field(b, "damage", "0")))
+        out.append(dict(id=eid, sprite=field(b, "sprite"), boss="boss: true" in b, guest=eid in guests, hp=life, damage=hit, speed=float(field(b, "speed", "0"))))
     return out
 
 
@@ -679,6 +689,7 @@ def build(lang, atlas):
     b.item(b.sprite("boo", max_mm=9), ename("boo"), t["thief"])
     b.item(b.sprite("npc_merchant", max_mm=9), b.get("ui.merchant.title"), t["merchant"])
     b.item(b.sprite("icon_mad_batter", max_mm=9), *t["cave"])
+    b.item(b.sprite("kammy", max_mm=9), *t["guest"])
     b.item(b.sprite("hyu", max_mm=9), ename("hyu"), t["hyu"])
     b.bar(t["coop_h"])
     for s in t["coop"]:
@@ -789,9 +800,9 @@ def build(lang, atlas):
     # 10. bestiaire
     b.chapter("bestiary", t["ch_bestiary"])
     b.para(t["bestiary_intro"])
-    for e in sorted(E, key=lambda e: (e["boss"], e["hp"])):
+    for e in sorted(E, key=lambda e: (e["boss"], e["guest"], e["hp"])):
         stats = f'{t["stat_hp"]} {e["hp"]:g} - {t["stat_dmg"]} {e["damage"]:g} - {t["stat_speed"]} {e["speed"]:g}'
-        title = ename(e["id"]) + (f' ({t["boss_tag"]})' if e["boss"] else "")
+        title = ename(e["id"]) + (f' ({t["boss_tag"]})' if e["boss"] else f' ({t["guest"][0]})' if e["guest"] else "")
         b.cell(b.sprite(e["sprite"], max_mm=11, k=0.45), title, stats)
 
     # 11. conseils
