@@ -5,6 +5,8 @@
     python research/tools/make_shots.py <exe normal> shop                            (la version de test montre des milliards de rubis)
     python research/tools/make_shots.py icons | banner                               (sans le jeu)
     python research/tools/make_shots.py trailer <image de la bande-annonce>          (ajoute le bouton de lecture)
+    python research/tools/make_shots.py <exe> instants horde <planche.png> 20 23 26   (la meme partie a ces secondes, pour choisir : une regle
+        d'equilibrage changee deplace tout, l'instant de SHOTS est alors a revoir)
     python research/tools/make_shots.py <exe> replay|coop <replay.json> [seconde]
         (partie du robot : --headless --demo --replay-out ; a plusieurs, serveur local : un hote --demo --menu coop_auto --replay-out,
         les autres --demo --menu coop_auto_<CODE>, le code est dans le journal de l'hote)
@@ -44,7 +46,7 @@ HORDE[-1] += ",pegasus_boots"
 # nom : (arguments, seconde de la capture, zoom du jeu)
 SHOTS = {
     "title": (["--menu", "title"], 16.0, 0),
-    "horde": (HORDE, 26.0, 1),
+    "horde": (HORDE, 32.0, 1),
     "mountain": (run("death_mountain", "zelda", 4, 262, "bow,bow,ocarina,ocarina,hookshot,hookshot,slingshot,slingshot,din_fire"), 18.0, 0),
     "boss": (run("pyramid", "link", 4, 560, "master_sword,silver_bow,magic_boomerang,longshot,golden_bees", 2, "--boss-hp", "3"), 22.0, 1),
     "chars": (["--menu", "chars"], 2.0, 0),
@@ -58,7 +60,7 @@ SHOTS = {
     "words": (["--menu", "words_gift"], 3.0, 0),
 }
 SHOTS["boss"][0][SHOTS["boss"][0].index("--give") + 1] += ",pegasus_boots"
-# vues des stages pour les classements du site : (instant de la horde, hasard, armes)
+# vues des stages pour les classements du site : (instant de la horde, hasard, armes) ; un stage sans entree : `view_of`
 VIEWS = {
     "hyrule_field": (300, 21, "din_wrath,golden_bees"), "desert": (240, 5, "magic_boomerang,din_fire"), "death_mountain": (240, 7, "ether,bow"),
     "hyrule_castle": (250, 4, "master_sword,bow"), "dark_palace": (300, 4, "master_sword,fairy_ring"), "swamp": (250, 3, "fairy_ring,hookshot"),
@@ -202,17 +204,26 @@ def trailer(src):
     print("ok : media/trailer.png")
 
 
+def view_of(stage):
+    return VIEWS.get(stage, (250, 4, "master_sword,bow"))
+
+
 def views(exe, root, env, *wanted):
     """Une vue de chaque stage, sans compteurs : research/site/stages/<stage>.webp (make_site.py)."""
-    for stage, (at, seed, give) in VIEWS.items():
-        if not wanted or stage in wanted:
-            world(root, 3)
-            png = root / f"{stage}.png"
-            play(exe, root, env, run(stage, "link", seed, at, give, 3, "--cinematic"), [(png, 15.0)], size="960x540")
-            # recadree sous les compteurs (vie, armes, niveau)
-            view = Image.open(png).convert("RGB").crop((112, 104, 848, 518)).resize((640, 360), Image.LANCZOS)
-            view.save(ROOT / f"research/site/stages/{stage}.webp", quality=82, method=6)
-            print("  ", stage, flush=True)
+    for stage in wanted or VIEWS:
+        at, seed, give = view_of(stage)
+        world(root, 3)
+        png = root / f"{stage}.png"
+        play(exe, root, env, run(stage, "link", seed, at, give, 3, "--cinematic"), [(png, 15.0)], size="960x540")
+        # recadree sous les compteurs (vie, armes, niveau)
+        view = Image.open(png).convert("RGB").crop((112, 104, 848, 518)).resize((640, 360), Image.LANCZOS)
+        view.save(ROOT / f"research/site/stages/{stage}.webp", quality=82, method=6)
+        print("  ", stage, flush=True)
+
+
+def shoot_views(exe, stages):
+    """Les vues de ces stages, depuis un autre outil (site_sync.py)."""
+    subprocess.run([sys.executable, __file__, str(exe), "views", *stages], check=True)
 
 
 def runs(frames):
@@ -224,6 +235,20 @@ def runs(frames):
         else:
             out.append([f])
     return out
+
+
+def moments(exe, root, env, name, dest, *at):
+    """La meme partie a plusieurs secondes, sur une planche ; le cadre montre ce que gardent les filtres."""
+    args, _, zoom = SHOTS[name]
+    world(root, zoom)
+    shots = [(root / f"i{t}.png", float(t)) for t in at]
+    play(exe, root, env, args, shots)
+    sheet = Image.new("RGB", (1280, 360 * ((len(shots) + 1) // 2)))
+    for k, (f, _) in enumerate(shots):
+        im = Image.open(f).convert("RGB")
+        ImageDraw.Draw(im).rectangle((420, 180, 847, 420), outline=(255, 255, 0), width=2)
+        sheet.paste(im.resize((640, 360), Image.LANCZOS), (k % 2 * 640, k // 2 * 360))
+    sheet.save(dest)
 
 
 def filters(exe, root, env):
@@ -289,6 +314,8 @@ def main():
     try:
         if wanted[:1] == ["views"]:
             return views(exe, root, env, *wanted[1:])
+        if wanted[:1] == ["instants"]:
+            return moments(exe, root, env, *wanted[1:])
         for name, (a, at, zoom) in SHOTS.items():
             if not wanted or name in wanted:
                 world(root, zoom)

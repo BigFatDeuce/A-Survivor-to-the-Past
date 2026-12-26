@@ -61,15 +61,15 @@ body::after {
 .ic, .it, .who, .sand { display: inline-block; flex: none; image-rendering: pixelated; background-repeat: no-repeat; }
 .ic, .it { width: calc(16px * var(--z)); height: calc(16px * var(--z)); background-position: calc(var(--x, 0) * var(--z) * -16px) 0; background-size: auto 100%; }
 .ic { background-image: url(img/ui.png?v=172db727); }
-.it { background-image: url(img/items.png?v=3b4c52d6); }
+.it { background-image: url(img/items.png?v=5c9e27b8); }
 .who {
-  width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/heroes.webp?v=6eccef12);
+  width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/heroes.webp?v=d77eb09a);
   background-size: calc(720px * var(--z)) auto; background-position: calc(var(--x, 0) * var(--z) * -36px) calc(var(--y, 0) * var(--z) * -36px);
 }
 .who.none { background: none; position: relative; }
 .who.none::before { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font: 700 32px/1 var(--px); color: #7880b8; }
 .who.walk {
-  background-image: url(img/walk.webp?v=ab6b958f); background-size: calc(1440px * var(--z)) auto;
+  background-image: url(img/walk.webp?v=ad7cf809); background-size: calc(1440px * var(--z)) auto;
   animation: walk .72s steps(4) infinite;
   background-position: calc(var(--wx) * var(--z) * -144px) calc(var(--wy) * var(--z) * -36px);
 }
@@ -151,7 +151,7 @@ body::after {
 .tabs a[aria-current]::before { content: ""; position: absolute; inset: -2px 0; z-index: -1; border: 12px solid transparent; border-image: url(img/box.png?v=60fbde61) 8 fill / 24px; image-rendering: pixelated; }
 .tools { position: relative; display: flex; align-items: center; gap: 10px; }
 .tool { width: 60px; min-height: 54px; }
-/* volume de la musique : se deroule sous le bouton (app.js?v=f3360a3b) ; le ::before fait un pont, pour que le pointeur passe de l'un a l'autre */
+/* volume de la musique : se deroule sous le bouton (app.js?v=bf55db1f) ; le ::before fait un pont, pour que le pointeur passe de l'un a l'autre */
 .vol {
   position: absolute; z-index: 1; right: 0; top: calc(100% + 30px); display: none; align-items: center; gap: 8px; border: solid transparent; border-width: 15px 15px 18px;
   border-image: url(img/b-night.png?v=58ec359e) 5 5 6 5 fill / 15px 15px 18px; image-rendering: pixelated;
@@ -208,7 +208,7 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 @keyframes open { from { clip-path: inset(0 38.06% 0 61.94%); } to { clip-path: inset(0); } }
 @keyframes drop { from { transform: translateY(-100vh); } to { transform: none; } }
 @keyframes thud { 0% { transform: translateY(9px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(3px); } 75% { transform: translateY(-3px); } 100% { transform: none; } }
-/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=f3360a3b) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
+/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=bf55db1f) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
 .fay { position: absolute; left: -5.2493%; top: -8.1967%; width: 110.4987%; height: auto; image-rendering: pixelated; pointer-events: none; }
 .tagline { max-width: 980px; margin: 22px auto 26px; font: 700 var(--t2)/40px var(--px); color: #fff; text-shadow: var(--edge2); }
 .tagline b { color: var(--gold); }
@@ -300,11 +300,11 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 /* ---------------------------------------------------------------- bestiaire */
 .foe, .face { display: block; flex: none; image-rendering: pixelated; background-repeat: no-repeat; animation: .84s steps(4) infinite; }
 .foe {
-  width: calc(var(--w) * var(--z) * 1px); height: calc(var(--h) * var(--z) * 1px); background-image: url(img/foes.webp?v=61584844); background-size: calc(512px * var(--z)) auto;
+  width: calc(var(--w) * var(--z) * 1px); height: calc(var(--h) * var(--z) * 1px); background-image: url(img/foes.webp?v=6fc5fefe); background-size: calc(512px * var(--z)) auto;
   background-position: calc(var(--x) * var(--z) * -1px) calc(var(--y) * var(--z) * -1px); animation-name: foe;
 }
 @keyframes foe { to { background-position-x: calc((var(--x) + var(--w) * 4) * var(--z) * -1px); } }
-.face { width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/faces.webp?v=12aa38fc); background-size: calc(144px * var(--z)) auto; background-position: 0 calc(var(--y) * var(--z) * -36px); }
+.face { width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/faces.webp?v=6a48f58f); background-size: calc(144px * var(--z)) auto; background-position: 0 calc(var(--y) * var(--z) * -36px); }
 a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
 @keyframes face { to { background-position-x: calc(-144px * var(--z)); } }
 .nb { white-space: nowrap; }
@@ -592,4 +592,4 @@ a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
 }
 .i-castle{--x:0}.i-sword{--x:1}.i-fusion{--x:2}.i-hero{--x:3}.i-cup{--x:4}.i-scroll{--x:5}.i-chest{--x:6}.i-note{--x:7}.i-chat{--x:8}.i-code{--x:9}.i-book{--x:10}.i-skull{--x:11}.i-crown{--x:12}.i-windows{--x:13}.i-linux{--x:14}.i-mac{--x:15}.i-handheld{--x:16}.i-phone{--x:17}.i-globe{--x:18}.i-heart{--x:19}.i-slime{--x:20}.i-star{--x:21}.i-bottle{--x:22}.i-leap{--x:23}.i-charge{--x:24}.i-teleport{--x:25}.i-burrow{--x:26}.i-halves{--x:27}.i-play{--x:28}.i-zone{--x:29}.i-lens{--x:30}.i-clock{--x:31}.i-gold{--x:32}.i-silver{--x:33}.i-bronze{--x:34}.i-lock{--x:35}.i-mute{--x:36}
 .it-sword{--x:0}.it-combat_sword{--x:1}.it-master_sword{--x:2}.it-bow{--x:3}.it-silver_bow{--x:4}.it-boomerang{--x:5}.it-magic_boomerang{--x:6}.it-fire_rod{--x:7}.it-bombos{--x:8}.it-ice_rod{--x:9}.it-ether{--x:10}.it-hammer{--x:11}.it-quake{--x:12}.it-bombs{--x:13}.it-super_bomb{--x:14}.it-powder_keg{--x:15}.it-byrna{--x:16}.it-fairy_ring{--x:17}.it-hookshot{--x:18}.it-longshot{--x:19}.it-magic_powder{--x:20}.it-witch_powder{--x:21}.it-cane_of_somaria{--x:22}.it-great_somaria{--x:23}.it-bees{--x:24}.it-golden_bees{--x:25}.it-slingshot{--x:26}.it-hyper_slingshot{--x:27}.it-roc_feather{--x:28}.it-roc_cape{--x:29}.it-lantern{--x:30}.it-blue_lantern{--x:31}.it-gust_jar{--x:32}.it-vaati_jar{--x:33}.it-ocarina{--x:34}.it-ocarina_of_time{--x:35}.it-din_fire{--x:36}.it-din_wrath{--x:37}.it-flute{--x:38}.it-great_flight{--x:39}.it-pegasus_boots{--x:40}.it-heart_container{--x:41}.it-power_glove{--x:42}.it-mirror_shield{--x:43}.it-quiver{--x:44}.it-half_magic{--x:45}.it-lamp{--x:46}.it-bug_net{--x:47}.it-book_of_mudora{--x:48}.it-mushroom{--x:49}.it-magic_cape{--x:50}.it-flippers{--x:51}.it-bomb_bag{--x:52}.it-cucco{--x:53}.it-apple{--x:54}.it-fighter_shield{--x:55}.it-magic_jar{--x:56}.it-rupee_pouch{--x:57}.it-green_tunic{--x:58}.it-bottle{--x:59}.it-pendant_courage{--x:60}.it-pendant_power{--x:61}.it-pendant_wisdom{--x:62}.it-moon_pearl{--x:63}.it-crystal{--x:64}.it-magic_mirror{--x:65}.it-big_key{--x:66}.it-titan_mitt{--x:67}.it-red_mail{--x:68}.it-shovel{--x:69}.it-small_key{--x:70}.it-golden_sword{--x:71}.it-fire_shield{--x:72}.it-lens_of_truth{--x:73}.it-kinstone{--x:74}.it-element_earth{--x:75}.it-element_water{--x:76}.it-element_fire{--x:77}.it-element_wind{--x:78}.it-crystal_ball{--x:79}.it-emerald{--x:80}.it-seal_might{--x:81}.it-seal_swarm{--x:82}.it-seal_fury{--x:83}.it-seal_haste{--x:84}.it-seal_famine{--x:85}.it-seal_negativity{--x:86}.it-t-wins{--x:87}.it-t-stages{--x:88}.it-t-bosses{--x:89}.it-t-ganon{--x:90}.it-t-master_sword{--x:91}.it-t-difficulty{--x:92}.it-t-score{--x:93}.it-t-kills{--x:94}.it-t-elites{--x:95}.it-t-level{--x:96}.it-t-characters{--x:97}.it-t-fusions{--x:98}.it-t-bestiary{--x:99}.it-t-figurines{--x:100}.it-t-relics{--x:101}.it-t-wardrobe{--x:102}.it-t-titles{--x:103}.it-t-banked{--x:104}.it-t-chests{--x:105}.it-t-captured{--x:106}.it-t-runs{--x:107}.it-t-time{--x:108}.it-rupee{--x:109}.it-luck{--x:110}
-.face-hinox{--y:0}.face-armos_knight{--y:1}.face-stalfos_knight{--y:2}.face-lanmola{--y:3}.face-lynel_king{--y:4}.face-moldorm{--y:5}.face-flail_knight{--y:6}.face-agahnim{--y:7}.face-helmasaur_king{--y:8}.face-arrghus{--y:9}.face-mothula{--y:10}.face-blind{--y:11}.face-vitreous{--y:12}.face-kholdstare{--y:13}.face-trinexx{--y:14}.face-ganon{--y:15}
+.face-hinox{--y:0}.face-armos_knight{--y:1}.face-stalfos_knight{--y:2}.face-lanmola{--y:3}.face-lynel_king{--y:4}.face-moldorm{--y:5}.face-flail_knight{--y:6}.face-agahnim{--y:7}.face-helmasaur_king{--y:8}.face-arrghus{--y:9}.face-mothula{--y:10}.face-blind{--y:11}.face-vitreous{--y:12}.face-kholdstare{--y:13}.face-trinexx{--y:14}.face-ganon{--y:15}.face-shadow_link{--y:16}.face-shadow_zelda{--y:17}.face-kammy{--y:18}.face-guardian_stalker{--y:19}.face-gay_link{--y:20}

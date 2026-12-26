@@ -381,14 +381,16 @@
     const [x, y, w, h] = D.places[id];
     return el('i.foe', { 'aria-hidden': 'true', '--x': x, '--y': y, '--w': w, '--h': h, '--z': z || (Math.max(w, h) > 40 ? 1 : 2) });
   }
+  const pic = (k, what) => (D.places[what] ? foe(what) : !what || what.startsWith('ic-') ? ic(what ? what.slice(3) : k) : it(what));
   const life = (hp) => el('span.nb', null, `${say('hp')} ${num(hp)}`), harm = (n) => el('span.nb', { title: say('harm') }, ic('heart'), num(n));
   function duel(id, sheet, lair) {
-    const [, places, moves, won, hearts] = D.bosses.find((b) => b[0] === id);
+    const [, places, moves, won, hearts, points] = D.bosses.find((b) => b[0] === id);
     sheet.replaceChildren(el('header', null, el('span.slot', null, el('i.face.face-' + id)), el('div', null, el('h3.gm', null, T.foes[id]), harm(hearts))),
-      el('div.mix.moves', null, el('span', null, say('moves')), moves.map(([k, what]) => el('div', null, el('i.pic', null, what ? foe(what) : ic(k)), el('span', null, T.m[k].replace('{s}', T.foes[what]))))),
-      el('div.mix.won', null, el('span', null, say('gains')), won.map(([k, i]) => el('a', { href: `#${k}/${i}` }, k === 'chars' ? who(i) : it(i), el('span.gm', null, k === 'chars' ? T.chars[i] : k === 'items' ? T.r[i] : T.w[i][0])))));
-    lair.replaceChildren(...places.map(([m, last, hp]) => el('div', null, el('img', { src: `img/stage/${m}.webp?v=${D.vt}`, alt: '', width: 176, height: 99 }),
-      el('div', null, el('h3.gm', null, T.maps[m]), el('span', null, say(last ? 'last' : 'mini')), life(hp)))));
+      el('div.mix.moves', null, el('span', null, say('moves')), moves.filter(([k]) => T.m[k]).map(([k, what]) => el('div', null, el('i.pic', null, pic(k, what)), el('span', null, T.m[k].replace('{s}', T.foes[what]))))),
+      el('div.mix.won', null, el('span', null, say('gains')), points ? el('div', null, ic('star'), el('span.gm', null, say('points', { p: num(points) }).replace(/^¡|\s?[!！]$/g, ''))) : null,
+        points ? el('div', null, it('rupee'), el('span.gm', null, say('refund').split(/\s?[:：]/)[0])) : null, won.map(([k, i]) => el('a', { href: `#${k}/${i}` }, k === 'chars' ? who(i) : it(i), el('span.gm', null, k === 'chars' ? T.chars[i] : k === 'items' ? T.r[i] : T.w[i][0])))));
+    lair.replaceChildren(...places.map(([m, last, hp]) => el('div', null, el('img', { src: D.curtain.includes(m) ? 'img/curtain.png' : `img/stage/${m}.webp?v=${D.vt}`, alt: '', width: 176, height: 99 }),
+      el('div', null, el('h3.gm', null, T.maps[m]), el('span', null, say(['mini', 'last', 'guest'][last])), life(hp)))));
   }
   const foes = (() => {
     const bosses = arsenal('foes'), herd = $('.beasts');
@@ -416,7 +418,7 @@
     }
     const relic = ([id, tier, stats, rerolls, skips, price, stage]) => cell(id, id, T.r[id], el('p.tier' + tier, null, say('tier' + tier)),
       el('ul.stats', null, stats.map(stat), rerolls ? el('li.Luck', null, el('b', null, '+' + rerolls), say('reroll')) : null, skips ? el('li.Luck', null, el('b', null, '+' + skips), say('pass_')) : null),
-      price ? el('p', null, it('rupee'), num(price)) : null, stage ? el('p', null, el('a', { href: '#foes/' + D.bosses.find((b) => b[1].some(([m, last]) => m === stage && last))[0] }, T.maps[stage])) : null);
+      price ? el('p', null, it('rupee'), num(price)) : null, stage ? el('p', null, el('a', { href: '#foes/' + D.bosses.find((b) => b[1].some(([m, last]) => m === stage && last === 1))[0] }, T.maps[stage])) : null);
     const seal = ([id, score, rupees]) => cell(id, id, T.s[id][0], el('p.gm', null, T.s[id][1]), score ? el('p.up', null, el('span.nb', null, say('score_up', { n: score })), ' ', el('span.nb', null, say('rupee_up', { n: rupees }))) : null);
     function trophy([id, goals]) {
       const [a, b] = T.cups[id][1].split('{n}');

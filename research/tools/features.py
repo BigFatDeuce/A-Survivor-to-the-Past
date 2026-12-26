@@ -1,7 +1,9 @@
 """Points forts, telechargements et textes courts, en 7 langues : partages par le README (make_readme.py) et le site
 (make_site.py). Les noms d'armes, de menus et de lieux sont ceux du jeu (data/lang)."""
+import re
+from pathlib import Path
 
-# (id, image de media/, {langue: (titre, texte)})
+# (id, image de media/, {langue: (titre, texte)}) ; {chars}, {weapons}... : nombres comptes dans data/ (`counts`)
 FEATS = [
     ("hordes", "horde", dict(
         en=("Hordes in 16 bits", "Your weapons attack on their own and the waves never stop. Dodge, pick up rupees, choose one upgrade out of three at every level and hold out ten minutes against hundreds of Hyrule's monsters."),
@@ -12,37 +14,37 @@ FEATS = [
         pt=("Hordas em 16 bits", "Suas armas atacam sozinhas e as ondas nunca param. Desvie, colete rupias, escolha uma melhoria entre três a cada nível e aguente dez minutos contra centenas de monstros de Hyrule."),
         ja=("16ビットの大群", "武器は自動で攻撃し、敵の波は止まりません。よけて、ルピーを集め、レベルアップのたびに3つの強化から1つを選び、ハイラルの何百もの魔物を相手に10分間生きのびましょう。"))),
     ("fusions", "evolution", dict(
-        en=("19 weapons, 21 fusions", "Six weapon slots, six item slots. Take a weapon and its matching item to their last level, and a chest turns them into a legendary form, from the Silver Arrows to the Master Sword."),
-        fr=("19 armes, 21 fusions", "Six emplacements d'armes, six d'objets. Menez une arme et l'objet qui lui répond à leur dernier niveau : un coffre en fait une forme légendaire, des Flèches d'argent à l'Épée de légende."),
-        de=("19 Waffen, 21 Fusionen", "Sechs Plätze für Waffen, sechs für Gegenstände. Bring eine Waffe und den passenden Gegenstand auf die letzte Stufe, und eine Truhe macht daraus eine legendäre Form, von den Silberpfeilen bis zum Master-Schwert."),
-        es=("19 armas, 21 fusiones", "Seis huecos para armas y seis para objetos. Lleva un arma y el objeto que le corresponde a su último nivel, y un cofre los convierte en una forma legendaria, de las Flechas de plata a la Espada Maestra."),
-        it=("19 armi, 21 fusioni", "Sei posti per le armi, sei per gli oggetti. Porta un'arma e l'oggetto giusto all'ultimo livello, e un forziere li trasforma in una forma leggendaria, dalle Frecce d'argento alla Spada Suprema."),
-        pt=("19 armas, 21 fusões", "Seis espaços para armas, seis para itens. Leve uma arma e o item que combina com ela ao último nível, e um baú os transforma em uma forma lendária, das Flechas de prata à Espada Mestra."),
-        ja=("19の武器、21の合体", "武器の枠は6つ、アイテムの枠も6つ。武器と相性のよいアイテムを最大レベルにすると、宝箱が伝説の姿に変えてくれます。ぎんのやから、マスターソードまで。"))),
+        en=("{weapons} weapons, {fusions} fusions", "Six weapon slots, six item slots. Take a weapon and its matching item to their last level, and a chest turns them into a legendary form, from the Silver Arrows to the Master Sword."),
+        fr=("{weapons} armes, {fusions} fusions", "Six emplacements d'armes, six d'objets. Menez une arme et l'objet qui lui répond à leur dernier niveau : un coffre en fait une forme légendaire, des Flèches d'argent à l'Épée de légende."),
+        de=("{weapons} Waffen, {fusions} Fusionen", "Sechs Plätze für Waffen, sechs für Gegenstände. Bring eine Waffe und den passenden Gegenstand auf die letzte Stufe, und eine Truhe macht daraus eine legendäre Form, von den Silberpfeilen bis zum Master-Schwert."),
+        es=("{weapons} armas, {fusions} fusiones", "Seis huecos para armas y seis para objetos. Lleva un arma y el objeto que le corresponde a su último nivel, y un cofre los convierte en una forma legendaria, de las Flechas de plata a la Espada Maestra."),
+        it=("{weapons} armi, {fusions} fusioni", "Sei posti per le armi, sei per gli oggetti. Porta un'arma e l'oggetto giusto all'ultimo livello, e un forziere li trasforma in una forma leggendaria, dalle Frecce d'argento alla Spada Suprema."),
+        pt=("{weapons} armas, {fusions} fusões", "Seis espaços para armas, seis para itens. Leve uma arma e o item que combina com ela ao último nível, e um baú os transforma em uma forma lendária, das Flechas de prata à Espada Mestra."),
+        ja=("{weapons}の武器、{fusions}の合体", "武器の枠は6つ、アイテムの枠も6つ。武器と相性のよいアイテムを最大レベルにすると、宝箱が伝説の姿に変えてくれます。ぎんのやから、マスターソードまで。"))),
     ("stages", "boss", dict(
-        en=("12 stages, 16 bosses", "From Hyrule Field to the Pyramid of Power, each stage has its weather, its music, its mid-boss and its boss, with their attacks from the original game, up to Agahnim and Ganon. Two of them hide behind red curtains."),
-        fr=("12 stages, 16 boss", "De la Plaine d'Hyrule à la Pyramide de la Puissance, chaque stage a sa météo, sa musique, son mini-boss et son boss, avec leurs attaques du jeu d'origine, jusqu'à Agahnim et Ganon. Deux d'entre eux se cachent derrière des rideaux rouges."),
-        de=("12 Stages, 16 Bosse", "Von der Hyrule-Ebene bis zur Pyramide der Macht hat jede Stage ihr Wetter, ihre Musik, ihren Zwischenboss und ihren Boss, mit den Angriffen aus dem Original, bis zu Agahnim und Ganon. Zwei davon verstecken sich hinter roten Vorhängen."),
-        es=("12 fases, 16 jefes", "De la Llanura de Hyrule a la Pirámide del Poder, cada fase tiene su clima, su música, su minijefe y su jefe, con sus ataques del juego original, hasta Agahnim y Ganon. Dos de ellas se esconden tras telones rojos."),
-        it=("12 stage, 16 boss", "Dalla Piana di Hyrule alla Piramide del Potere, ogni stage ha il suo meteo, la sua musica, il suo miniboss e il suo boss, con gli attacchi del gioco originale, fino ad Agahnim e Ganon. Due si nascondono dietro sipari rossi."),
-        pt=("12 fases, 16 chefes", "Da Planície de Hyrule à Pirâmide do Poder, cada fase tem seu clima, sua música, seu mini-chefe e seu chefe, com os ataques do jogo original, até Agahnim e Ganon. Duas delas se escondem atrás de cortinas vermelhas."),
-        ja=("12のステージ、16体のボス", "ハイラル平原から力のピラミッドまで、ステージごとに天候、音楽、中ボス、ボスが変わります。ボスの攻撃は原作のまま、アグニム、そしてガノンへ。赤いカーテンの向こうには、隠しステージが2つ。"))),
+        en=("{stages} stages, {bosses} bosses", "From Hyrule Field to the Pyramid of Power, each stage has its weather, its music, its mid-boss and its boss, with their attacks from the original game, up to Agahnim and Ganon. Two of them hide behind red curtains. At 7:00, a mini-boss comes to test you: beat it before it leaves."),
+        fr=("{stages} stages, {bosses} boss", "De la Plaine d'Hyrule à la Pyramide de la Puissance, chaque stage a sa météo, sa musique, son boss de mi-parcours et son boss, avec leurs attaques du jeu d'origine, jusqu'à Agahnim et Ganon. Deux d'entre eux se cachent derrière des rideaux rouges. À 7:00, un mini-boss vient vous défier : battez-le avant qu'il ne reparte."),
+        de=("{stages} Stages, {bosses} Bosse", "Von der Hyrule-Ebene bis zur Pyramide der Macht hat jede Stage ihr Wetter, ihre Musik, ihren Zwischenboss und ihren Boss, mit den Angriffen aus dem Original, bis zu Agahnim und Ganon. Zwei davon verstecken sich hinter roten Vorhängen. Um 7:00 fordert dich ein Mini-Boss heraus: Besiege ihn, bevor er verschwindet."),
+        es=("{stages} fases, {bosses} jefes", "De la Llanura de Hyrule a la Pirámide del Poder, cada fase tiene su clima, su música, su subjefe y su jefe, con sus ataques del juego original, hasta Agahnim y Ganon. Dos de ellas se esconden tras telones rojos. A las 7:00, un minijefe viene a retarte: véncelo antes de que se vaya."),
+        it=("{stages} stage, {bosses} boss", "Dalla Piana di Hyrule alla Piramide del Potere, ogni stage ha il suo meteo, la sua musica, il suo boss di metà percorso e il suo boss, con gli attacchi del gioco originale, fino ad Agahnim e Ganon. Due si nascondono dietro sipari rossi. Alle 7:00 un mini-boss viene a sfidarti: battilo prima che se ne vada."),
+        pt=("{stages} fases, {bosses} chefes", "Da Planície de Hyrule à Pirâmide do Poder, cada fase tem seu clima, sua música, seu subchefe e seu chefe, com os ataques do jogo original, até Agahnim e Ganon. Duas delas se escondem atrás de cortinas vermelhas. Às 7:00, um minichefe vem desafiar você: vença-o antes que ele vá embora."),
+        ja=("{stages}のステージ、{bosses}体のボス", "ハイラル平原から力のピラミッドまで、ステージごとに天候、音楽、中ボス、ボスが変わります。ボスの攻撃は原作のまま、アグニム、そしてガノンへ。赤いカーテンの向こうには、隠しステージが2つ。7:00にはミニボスが挑んできます。去る前に倒しましょう。"))),
     ("chars", "chars", dict(
-        en=("384 characters", "Link and Zelda, but also Mario, Samus, Vivi or Luffy, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura."),
-        fr=("384 personnages", "Link et Zelda, mais aussi Mario, Samus, Vivi ou Luffy, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura."),
-        de=("384 Figuren", "Link und Zelda, aber auch Mario, Samus, Vivi oder Luffy und über 300 Sprites der Randomizer-Community. Jede hat ihre Waffe, ihre Stärken und Schwächen, und das Menü Anpassen gibt ihnen andere Werte, eine andere Startwaffe oder eine Aura."),
-        es=("384 personajes", "Link y Zelda, pero también Mario, Samus, Vivi o Luffy, y más de 300 sprites de la comunidad del Randomizer. Cada uno tiene su arma, sus virtudes y sus defectos, y el menú Personalizar les da otras estadísticas, otra arma inicial o un aura."),
-        it=("384 personaggi", "Link e Zelda, ma anche Mario, Samus, Vivi o Luffy, e più di 300 sprite della comunità del Randomizer. Ognuno ha la sua arma, i suoi pregi e i suoi difetti, e il menu Personalizza gli dà altre statistiche, un'altra arma iniziale o un'aura."),
-        pt=("384 personagens", "Link e Zelda, mas também Mario, Samus, Vivi ou Luffy, e mais de 300 sprites da comunidade do Randomizer. Cada um tem sua arma, suas forças e seus defeitos, e o menu Personalizar dá a eles outros atributos, outra arma inicial ou uma aura."),
-        ja=("384人のキャラクター", "リンクやゼルダはもちろん、マリオ、サムス、ビビ、ルフィ、そしてRandomizerコミュニティの300以上のスプライト。それぞれに武器と長所と短所があり、カスタマイズメニューで別のステータス、最初の武器、オーラを付けられます。"))),
+        en=("{chars} characters", "Link and Zelda, but also Mario, Samus, Vivi or Luffy, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura."),
+        fr=("{chars} personnages", "Link et Zelda, mais aussi Mario, Samus, Vivi ou Luffy, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura."),
+        de=("{chars} Figuren", "Link und Zelda, aber auch Mario, Samus, Vivi oder Luffy und über 300 Sprites der Randomizer-Community. Jede hat ihre Waffe, ihre Stärken und Schwächen, und das Menü Anpassen gibt ihnen andere Werte, eine andere Startwaffe oder eine Aura."),
+        es=("{chars} personajes", "Link y Zelda, pero también Mario, Samus, Vivi o Luffy, y más de 300 sprites de la comunidad del Randomizer. Cada uno tiene su arma, sus virtudes y sus defectos, y el menú Personalizar les da otras estadísticas, otra arma inicial o un aura."),
+        it=("{chars} personaggi", "Link e Zelda, ma anche Mario, Samus, Vivi o Luffy, e più di 300 sprite della comunità del Randomizer. Ognuno ha la sua arma, i suoi pregi e i suoi difetti, e il menu Personalizza gli dà altre statistiche, un'altra arma iniziale o un'aura."),
+        pt=("{chars} personagens", "Link e Zelda, mas também Mario, Samus, Vivi ou Luffy, e mais de 300 sprites da comunidade do Randomizer. Cada um tem sua arma, suas forças e seus defeitos, e o menu Personalizar dá a eles outros atributos, outra arma inicial ou uma aura."),
+        ja=("{chars}人のキャラクター", "リンクやゼルダはもちろん、マリオ、サムス、ビビ、ルフィ、そしてRandomizerコミュニティの300以上のスプライト。それぞれに武器と長所と短所があり、カスタマイズメニューで別のステータス、最初の武器、オーラを付けられます。"))),
     ("progress", "gallery", dict(
-        en=("Always something to win", "Kakariko shop, Great Fairy blessings, a relic on every stage, 4 difficulties, Ganon's Seals, colored auras, 62 trophies, and a Gallery where Link walks among everything you have won."),
-        fr=("Toujours quelque chose à gagner", "Boutique de Cocorico, bénédictions de la Grande Fée, une relique par stage, 4 difficultés, les Sceaux de Ganon, des auras de couleur, 62 trophées, et une Galerie où Link se promène parmi tout ce que vous avez gagné."),
-        de=("Immer etwas zu gewinnen", "Laden von Kakariko, Segen der Großen Fee, ein Relikt pro Stage, 4 Schwierigkeitsgrade, Ganons Siegel, farbige Auren, 62 Trophäen und eine Galerie, in der Link zwischen allem umhergeht, was du gewonnen hast."),
-        es=("Siempre hay algo que ganar", "Tienda de Kakariko, bendiciones de la Gran Hada, una reliquia por fase, 4 dificultades, los Sellos de Ganon, auras de colores, 62 trofeos y una Galería donde Link pasea entre todo lo que has ganado."),
-        it=("Sempre qualcosa da vincere", "Negozio di Calbarico, benedizioni della Grande Fata, una reliquia per stage, 4 difficoltà, i Sigilli di Ganon, aure colorate, 62 trofei e una Galleria dove Link passeggia tra tutto ciò che hai vinto."),
-        pt=("Sempre algo para ganhar", "Loja de Kakariko, bênçãos da Grande Fada, uma relíquia por fase, 4 dificuldades, os Selos de Ganon, auras coloridas, 62 troféus e uma Galeria onde Link passeia entre tudo o que você ganhou."),
-        ja=("いつも何かが手に入る", "カカリコのショップ、大妖精の祝福、ステージごとのレリック、4段階の難易度、ガノンの封印、色とりどりのオーラ、62個のトロフィー。手に入れたものの間をリンクが歩くギャラリーも。"))),
+        en=("Always something to win", "Kakariko shop, Great Fairy blessings, a relic on every stage, 4 difficulties, Ganon's Seals, colored auras, {trophies} trophies, and a Gallery where Link walks among everything you have won."),
+        fr=("Toujours quelque chose à gagner", "Boutique de Cocorico, bénédictions de la Grande Fée, une relique par stage, 4 difficultés, les Sceaux de Ganon, des auras de couleur, {trophies} trophées, et une Galerie où Link se promène parmi tout ce que vous avez gagné."),
+        de=("Immer etwas zu gewinnen", "Laden von Kakariko, Segen der Großen Fee, ein Relikt pro Stage, 4 Schwierigkeitsgrade, Ganons Siegel, farbige Auren, {trophies} Trophäen und eine Galerie, in der Link zwischen allem umhergeht, was du gewonnen hast."),
+        es=("Siempre hay algo que ganar", "Tienda de Kakariko, bendiciones de la Gran Hada, una reliquia por fase, 4 dificultades, los Sellos de Ganon, auras de colores, {trophies} trofeos y una Galería donde Link pasea entre todo lo que has ganado."),
+        it=("Sempre qualcosa da vincere", "Negozio di Calbarico, benedizioni della Grande Fata, una reliquia per stage, 4 difficoltà, i Sigilli di Ganon, aure colorate, {trophies} trofei e una Galleria dove Link passeggia tra tutto ciò che hai vinto."),
+        pt=("Sempre algo para ganhar", "Loja de Kakariko, bênçãos da Grande Fada, uma relíquia por fase, 4 dificuldades, os Selos de Ganon, auras coloridas, {trophies} troféus e uma Galeria onde Link passeia entre tudo o que você ganhou."),
+        ja=("いつも何かが手に入る", "カカリコのショップ、大妖精の祝福、ステージごとのレリック、4段階の難易度、ガノンの封印、色とりどりのオーラ、{trophies}個のトロフィー。手に入れたものの間をリンクが歩くギャラリーも。"))),
     ("daily", "daily", dict(
         en=("A challenge every day", "Same character, same stage, same Seals and same luck for everyone, on Hard or Hero. Red rupees and a medal for the top three."),
         fr=("Un défi chaque jour", "Même personnage, même stage, mêmes Sceaux et même hasard pour tous, en Difficile ou en Héros. Des rubis rouges et une médaille pour les trois premiers."),
@@ -84,6 +86,25 @@ FEATS = [
         pt=("Fiel ao Super Nintendo", "Gráficos, músicas e sons de A Link to the Past, filtros SNES, CRT, Scanlines e Game Boy, modo 4:3 e jukebox. No teclado, mouse, controle ou tela de toque, em 7 idiomas."),
         ja=("スーパーファミコンそのまま", "『神々のトライフォース』のグラフィック・音楽・効果音。SNES、CRT、スキャンライン、ゲームボーイのフィルター、4:3モード、ジュークボックス。キーボード、マウス、コントローラー、タッチ操作に対応、7か国語。"))),
 ]
+
+
+def counts():
+    """Nombres annonces, comptes dans les donnees du jeu : rien a retoucher quand on y ajoute quelque chose."""
+    root = Path(__file__).resolve().parents[2]
+    read = lambda p: (root / p).read_text(encoding="utf-8")  # noqa: E731
+    entries = lambda t: re.split(r'^    "\w+": \(', t, flags=re.M)[1:]  # noqa: E731
+    arms = ["evolved: true" in t for t in entries(read("data/weapons.ron"))]
+    goals = re.findall(r'Family::new\("\w+", "\w+", \[(.+?)\], ', read("crates/game/src/trophies.rs"))
+    return dict(
+        # le personnage secret (AllTrophies) n'est jamais annonce
+        chars=sum("AllTrophies" not in f.read_text(encoding="utf-8") for f in (root / "data/characters").glob("*.ron")) + len(entries(read("data/zspr_characters.ron"))),
+        weapons=arms.count(False), fusions=arms.count(True), bosses=sum("boss: true" in t for t in entries(read("data/enemies.ron"))),
+        stages=sum(bool(re.search(r"\border: [1-9]", f.read_text(encoding="utf-8"))) for f in (root / "data/maps").glob("*.ron")),
+        trophies=sum(g != "0" for row in goals for g in row.split(", ")))
+
+
+_N = counts()
+FEATS = [(i, shot, {c: tuple(t.format(**_N) for t in by) for c, by in texts.items()}) for i, shot, texts in FEATS]
 
 # (systeme, fichiers de la page des versions, {langue: comment faire}) ; « web » : la version navigateur
 DOWNLOADS = [
