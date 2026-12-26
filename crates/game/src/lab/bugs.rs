@@ -198,7 +198,7 @@ fn data(lab: &Lab) -> Vec<String> {
     let c = &lab.full;
     let mut out = vec![];
     // ennemis qu'aucun stage ni aucune regle n'appelle
-    let mut used: BTreeSet<&str> = [&c.rules.bomb_enemy, &c.rules.thief.enemy, &c.rules.encounter.enemy, &c.rules.cave.enemy, &c.rules.hyu.enemy, &c.rules.kammy.enemy].iter().map(|s| s.as_str()).collect();
+    let mut used: BTreeSet<&str> = [&c.rules.bomb_enemy, &c.rules.thief.enemy, &c.rules.encounter.enemy, &c.rules.cave.enemy, &c.rules.hyu.enemy, ].into_iter().chain(c.rules.guests.list.keys()).map(|s| s.as_str()).collect();
     for m in c.maps.values() {
         used.extend(m.waves.iter().map(|w| w.enemy.as_str()));
         used.extend(m.bursts.iter().map(|b| b.enemy.as_str()));

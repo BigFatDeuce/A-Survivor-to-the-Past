@@ -7,6 +7,7 @@
     order: 10,
     music: "dark_golden_land",
     boss_music: "anger_of_the_guardians",
+    guest: "guardian_stalker",
     final_music: "the_prince_of_darkness",
     ground: "dark",
     weather: Dark,

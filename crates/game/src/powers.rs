@@ -93,7 +93,7 @@ pub fn draw_hammer(list: &mut DrawList, atlas: &Atlas, vis: &Vis, (at, side, t):
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sim::kammy::KammyPhase;
+    use sim::guest::Phase;
     use sim::pickups::PickupKind;
     use sim::{Event, PlayerInput, DT};
     use std::path::Path;
@@ -234,8 +234,8 @@ mod tests {
         w
     }
 
-    fn kammy_at(w: &World) -> usize {
-        w.horde.uid.iter().position(|&u| u == w.kammy.unwrap().uid).unwrap()
+    fn guest_at(w: &World) -> usize {
+        w.horde.uid.iter().position(|&u| u == w.guest.unwrap().uid).unwrap()
     }
 
     /// Avance jusqu'a `until` ; vrai si `f` a vu son evenement.
@@ -248,45 +248,138 @@ mod tests {
         seen
     }
 
-    /// 1.5.2 : Kammy vient a 7:00 dans chaque stage, avec 1,5 fois la vie du chevalier d'elite, et s'en va a 8:30.
+    /// 1.5.2 : un mini-boss vient a 7:00 dans chaque stage, avec une part de la vie du boss de mi-parcours, et s'en va a 8:30.
     #[test]
-    fn kammy_visits_every_stage() {
-        for map in world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH).cloned().collect::<Vec<_>>() {
+    fn a_guest_visits_every_stage() {
+        for map in world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test").cloned().collect::<Vec<_>>() {
             let mut w = stage(&map, 4);
             w.skip_to(419.0);
             w.boss_uid = None;
-            assert!(w.kammy.is_none(), "{map} : trop tot");
-            assert!(run(&mut w, 421.0, |e| matches!(e, Event::KammySpawned { .. })), "{map} : pas venue");
-            let i = kammy_at(&w);
+            assert!(w.guest.is_none(), "{map} : trop tot");
+            assert!(run(&mut w, 421.0, |e| matches!(e, Event::GuestSpawned { .. })), "{map} : pas venu");
+            let i = guest_at(&w);
             let c = w.content.clone();
-            let best = w.map.elites.iter().filter_map(|e| c.enemy_index(&e.enemy)).map(|k| c.enemies[k as usize].hp).fold(0.0, f32::max);
-            let want = 1.5 * c.rules.elite_hp * best * w.map.enemy_hp * (1.0 + 7.0 * c.rules.hp_growth);
-            assert!((w.horde.max_hp[i] / want - 1.0).abs() < 0.03, "{map} : vie {} pour {want}", w.horde.max_hp[i]);
-            assert!(run(&mut w, 514.0, |e| matches!(e, Event::KammyLeft { .. })), "{map} : restee");
-            assert!(w.kammy.is_none() && !w.kammy_won && !w.horde.kind.contains(&w.kammy_kind.unwrap()));
+            assert_eq!(c.enemy_ids[w.horde.kind[i] as usize], w.map.guest);
+            let want = w.guest_def.hp * w.map.boss.as_ref().unwrap().hp.unwrap();
+            assert!((w.horde.max_hp[i] - want).abs() < 1.0, "{map} : vie {} pour {want}", w.horde.max_hp[i]);
+            assert!(run(&mut w, 514.0, |e| matches!(e, Event::GuestLeft { .. })), "{map} : reste");
+            assert!(w.guest.is_none() && !w.guest_won && !w.horde.kind.contains(&w.guest_kind.unwrap()));
+            assert!(w.blazes.is_empty() && w.beams.is_empty());
         }
+    }
+
+    /// Un stage a 7:02, le mini-boss arrive, tout seul avec le joueur (qui n'est plus invincible).
+    fn duel(map: &str) -> World {
+        let mut w = stage(map, 9);
+        w.skip_to(420.0);
+        w.boss_uid = None;
+        run(&mut w, 421.0, |_| false);
+        w.spawning = false;
+        let i = guest_at(&w);
+        for j in (0..w.horde.len()).filter(|&j| j != i) {
+            w.horde.hp[j] = 0.0;
+        }
+        let until = w.time + 1.2;
+        run(&mut w, until, |_| false);
+        w.shots.clear();
+        (w.player.god, w.player.hp, w.player.max_hp) = (false, 1e6, 1e6);
+        w
+    }
+
+    /// Chacun attaque, blesse un joueur immobile, change de phase a la moitie de sa vie sans etre ni touchable ni dangereux.
+    #[test]
+    fn each_guest_fights_in_two_phases() {
+        for map in ["desert", "swamp", "pyramid", "pyramid_wtf"] {
+            let mut w = duel(map);
+            let hp = w.player.hp;
+            let until = w.time + 12.0;
+            assert!(run(&mut w, until, |e| matches!(e, Event::GuestStrike { .. } | Event::BeamFired { .. })), "{map} : aucune attaque");
+            assert!(w.player.hp < hp, "{map} : inoffensif");
+            let i = guest_at(&w);
+            assert_eq!(w.guest.unwrap().phase, Phase::First, "{map}");
+            w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
+            let half = w.horde.max_hp[i] * 0.5;
+            assert_eq!((w.horde.hp[i], w.guest.unwrap().phase), (half, Phase::Switch), "{map}");
+            let hp = w.player.hp;
+            // au dernier pas, il se bat de nouveau
+            while w.guest.is_some_and(|k| k.phase == Phase::Switch && k.t < k.who.switch() - 0.03) {
+                let i = guest_at(&w);
+                w.player.pos = w.horde.pos[i];
+                // un champion a pu passer par la
+                w.shots.clear();
+                for j in (0..w.horde.len()).filter(|&j| j != i) {
+                    w.horde.hp[j] = 0.0;
+                }
+                w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
+                assert_eq!(w.horde.hp[i], half, "{map} : touche entre ses deux phases");
+                w.tick(&PlayerInput::default());
+            }
+            assert!(w.player.hp >= hp, "{map} : blesse entre ses deux phases");
+            let until = w.time + 0.1;
+            run(&mut w, until, |_| false);
+            let i = guest_at(&w);
+            w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
+            w.tick(&PlayerInput::default());
+            assert!(w.guest_won && w.guest.is_none(), "{map} : pas vaincu");
+        }
+    }
+
+    /// Le Gardien ne bouge jamais ; ses pattes comptent comme son corps ; son laser rate celui qui s'ecarte une fois le trait fige.
+    #[test]
+    fn the_guardian_stands_still() {
+        let mut w = duel("pyramid");
+        let at = w.horde.pos[guest_at(&w)];
+        let (mut fired, mut hits) = (0, 0);
+        w.player.pos = at + Vec2::new(110.0, 30.0);
+        for _ in 0..60 * 20 {
+            let i = guest_at(&w);
+            w.damage_enemy(i, 0.01, false, Vec2::X, 400.0, 0);
+            // reste sur place pendant que le trait suit, puis fait un pas de cote
+            let locked = w.beams.first().is_some_and(|b| b.age > sim::guardian::AIM);
+            w.tick(&PlayerInput { move_dir: if locked { Vec2::Y } else { Vec2::ZERO }, ..Default::default() });
+            for e in w.events.drain(..) {
+                fired += matches!(e, Event::BeamFired { .. }) as u32;
+                hits += matches!(e, Event::PlayerHurt { .. }) as u32;
+            }
+            assert_eq!(w.horde.pos[guest_at(&w)], at);
+            if w.beams.is_empty() {
+                w.player.pos = at + Vec2::new(110.0, 30.0);
+            }
+        }
+        assert!(fired >= 5 && hits == 0, "{fired} tirs, {hits} touches");
+        // au bout de ses pattes, l'epee touche ; le contact, lui, ne blesse pas
+        let sword = w.content.weapon_index("sword").unwrap();
+        w.add_weapon(sword);
+        let hp = w.horde.hp[guest_at(&w)];
+        for _ in 0..180 {
+            w.beams.clear();
+            w.player.pos = at + Vec2::new(62.0, 4.0);
+            w.tick(&PlayerInput::default());
+        }
+        assert!(w.horde.hp[guest_at(&w)] < hp, "l'epee rate ses pattes");
+        assert!(!w.events.drain(..).any(|e| matches!(e, Event::PlayerHurt { .. })));
     }
 
     /// Elle attend la mort du boss de mi-parcours, ne vient plus apres 8:00, ni au Boss Rush.
     #[test]
-    fn kammy_waits_for_the_boss() {
+    fn a_guest_waits_for_the_boss() {
         for (free, comes) in [(450.0, true), (481.0, false)] {
             let mut w = stage("hyrule_field", 7);
             w.skip_to(419.0);
             w.boss_uid = Some(u32::MAX);
-            assert!(!run(&mut w, free, |e| matches!(e, Event::KammySpawned { .. })));
+            assert!(!run(&mut w, free, |e| matches!(e, Event::GuestSpawned { .. })));
             w.boss_uid = None;
-            assert_eq!(run(&mut w, free + 40.0, |e| matches!(e, Event::KammySpawned { .. })), comes, "libre a {free}");
+            assert_eq!(run(&mut w, free + 40.0, |e| matches!(e, Event::GuestSpawned { .. })), comes, "libre a {free}");
         }
         let mut w = stage(crate::stages::RUSH, 7);
         w.skip_to(415.0);
-        assert!(!run(&mut w, 485.0, |e| matches!(e, Event::KammySpawned { .. })));
+        assert!(!run(&mut w, 485.0, |e| matches!(e, Event::GuestSpawned { .. })));
     }
 
     /// Sur son balai, les epees ne la touchent pas ; a la moitie de sa vie elle tombe, ni touchable ni dangereuse, puis elle se bat a pied.
     #[test]
     fn kammy_falls_at_half_life() {
-        let mut w = stage("hyrule_field", 9);
+        let mut w = stage("ice_lake", 9);
         w.skip_to(420.0);
         w.boss_uid = None;
         run(&mut w, 421.0, |_| false);
@@ -296,22 +389,22 @@ mod tests {
         let hold = |w: &mut World, secs: f32| {
             let mut shots = 0;
             for _ in 0..(secs * 60.0) as u32 {
-                let (i, pp) = (kammy_at(w), w.player.pos);
+                let (i, pp) = (guest_at(w), w.player.pos);
                 w.horde.pos[i] = pp + Vec2::new(18.0, 0.0);
                 w.tick(&PlayerInput::default());
                 shots += w.events.drain(..).filter(|e| matches!(e, Event::KammyCast { .. })).count();
             }
             shots
         };
-        let full = w.horde.hp[kammy_at(&w)];
+        let full = w.horde.hp[guest_at(&w)];
         assert!(hold(&mut w, 8.0) >= 2, "elle attaque sur son balai");
-        assert_eq!(w.horde.hp[kammy_at(&w)], full, "l'epee la touche en vol");
+        assert_eq!(w.horde.hp[guest_at(&w)], full, "l'epee la touche en vol");
         // un coup enorme ne la tue pas : elle tombe
         w.weapons.clear();
-        let i = kammy_at(&w);
+        let i = guest_at(&w);
         w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
         let half = w.horde.max_hp[i] * 0.5;
-        assert_eq!((w.horde.hp[i], w.kammy.unwrap().phase), (half, KammyPhase::Fall));
+        assert_eq!((w.horde.hp[i], w.guest.unwrap().phase), (half, Phase::Switch));
         w.shots.clear();
         w.hexes.clear();
         // les autres ennemis, loin de la
@@ -322,46 +415,46 @@ mod tests {
         w.player.god = false;
         let hp = w.player.hp;
         for _ in 0..115 {
-            let i = kammy_at(&w);
+            let i = guest_at(&w);
             w.player.pos = w.horde.pos[i];
             w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
             w.tick(&PlayerInput::default());
-            assert_eq!(w.horde.hp[kammy_at(&w)], half, "touchee pendant sa chute");
+            assert_eq!(w.horde.hp[guest_at(&w)], half, "touchee pendant sa chute");
         }
         assert!(w.player.hp >= hp && w.shots.is_empty(), "elle blesse pendant sa chute");
         hold(&mut w, 0.3);
-        assert_eq!(w.kammy.unwrap().phase, KammyPhase::Walk);
+        assert_eq!(w.guest.unwrap().phase, Phase::Second);
         w.player.god = true;
         w.add_weapon(sword);
         hold(&mut w, 3.0);
-        assert!(w.horde.hp[kammy_at(&w)] < half, "a pied, l'epee la touche");
+        assert!(w.horde.hp[guest_at(&w)] < half, "a pied, l'epee la touche");
     }
 
     /// Vaincue avant 8:00 : etoile, points et prix de la potion ; apres : quelques rubis bleus seulement.
     #[test]
-    fn kammy_rewards_in_time() {
+    fn a_guest_rewards_in_time() {
         for (at, ok) in [(470.0, true), (485.0, false)] {
-            let mut w = stage("hyrule_field", 11);
+            let mut w = stage(if ok { "desert" } else { "lost_woods" }, 11);
             w.skip_to(420.0);
             w.boss_uid = None;
             run(&mut w, at, |_| false);
             (w.player.potion, w.player.rupees) = (250, 40);
             for _ in 0..2 {
-                let until = w.time + 2.2;
+                let until = w.time + 2.6;
                 run(&mut w, until, |_| false);
-                let i = kammy_at(&w);
+                let i = guest_at(&w);
                 w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
             }
             let (kinds, blue) = (&w.pickups.kind, w.pickups.kind.iter().filter(|k| **k == PickupKind::RupeeBlue).count());
-            assert_eq!((w.kammy_won, kinds.contains(&PickupKind::Star), w.player.rupees), (ok, ok, if ok { 290 } else { 40 }));
-            assert!(w.kammy.is_none() && blue >= 6);
+            assert_eq!((w.guest_won, kinds.contains(&PickupKind::Star), w.player.rupees), (ok, ok, if ok { 290 } else { 40 }));
+            assert!(w.guest.is_none() && blue >= 6);
         }
     }
 
     /// Un sort au bout de sa course laisse un cercle qui blesse ceux qui y restent, puis disparait.
     #[test]
     fn kammy_magic_burns_the_ground() {
-        let mut w = stage("hyrule_field", 13);
+        let mut w = stage("ice_lake", 13);
         w.spawning = false;
         let pos = w.player.pos;
         w.player.god = false;

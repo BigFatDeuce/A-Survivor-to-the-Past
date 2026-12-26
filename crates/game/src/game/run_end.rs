@@ -93,7 +93,7 @@ impl Game {
             false => {
                 let mut p = profiles::score_parts(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seal_n);
                 p.add_rupees(Some(purse(w)));
-                p.kammy = profiles::kammy_points(w.kammy_won);
+                p.guest = profiles::guest_points(&rep.map, w.guest_won).unwrap_or(0);
                 p.total()
             }
         };
@@ -104,7 +104,7 @@ impl Game {
             "custom": heroes.iter().any(|m| m.own_stats.is_some() || m.own_weapon.is_some()),
             "bosses": self.run_bosses, "won": w.won, "falls": falls, "mult": mult, "checksum": format!("{:x}", w.checksum()),
             // 1.5.1 : montres dans la fenetre de la partie, compares a ceux envoyes avec elle
-            "kammy": w.kammy_won, "down": w.final_down, "marks": rush.then_some(&self.run_marks),
+            "guest": w.guest_won, "down": w.final_down, "marks": rush.then_some(&self.run_marks),
         })
         .to_string()
     }
@@ -294,7 +294,7 @@ impl Game {
                 }
             }
         };
-        let mut rec = ScoreRecord { rupees: Some(purse(w)), kammy: w.kammy_won, down: w.final_down, ..rec };
+        let mut rec = ScoreRecord { rupees: Some(purse(w)), guest: profiles::guest_points(&w.map_id, w.guest_won), down: w.final_down, ..rec };
         if rush {
             let mut marks = self.run_marks.clone();
             if let (Some(m), true) = (marks.last_mut(), won) {

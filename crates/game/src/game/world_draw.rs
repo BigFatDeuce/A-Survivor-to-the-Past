@@ -29,15 +29,15 @@ impl Game {
         }
         let pp = w.player.prev.lerp(w.player.pos, alpha) - Vec2::new(0.0, 8.0);
         let ui = self.to_ui(pp, cam, ctx.view);
-        if self.kammy_veil > 0.0 {
+        if self.guest_veil > 0.0 {
             // un decor deja sombre n'a pas besoin de tout le voile
             let dark = w.map.tint.map_or(0.0, |t| t.3) + match w.map.weather {
                 sim::defs::Weather::Dark => 0.55,
                 sim::defs::Weather::Rain | sim::defs::Weather::Fog => 0.25,
                 _ => 0.0,
             };
-            let at = w.kammy_seen(alpha).map(|p| self.to_ui(p - Vec2::new(0.0, 18.0), cam, ctx.view));
-            crate::kammy::draw_veil(list, &white, ctx.view, at, self.kammy_veil, dark, crate::settings::reduced(ctx.perf), ctx.real_time as f32);
+            let at = w.guest_seen(alpha).map(|p| self.to_ui(p - Vec2::new(0.0, 18.0), cam, ctx.view));
+            crate::kammy::draw_veil(list, &white, crate::guests::veil(w.guest_def.who, ctx.real_time as f32), ctx.view, at, self.guest_veil, dark, crate::settings::reduced(ctx.perf), ctx.real_time as f32);
         }
         weather::draw(list, ctx, &self.weather_vis, &white, w.map.weather, w.map.tint, cam, ui, w.time, crate::settings::reduced(ctx.perf));
         self.draw_drink(ctx, list, ui);
@@ -296,6 +296,14 @@ impl Game {
         let zone = self.content.rules.kammy.zone;
         for x in w.hexes.iter().filter(|x| in_view(x.pos)) {
             crate::kammy::draw_hex(list, &white, x, zone.0, zone.1, rt);
+        }
+        // coups annonces des autres mini-boss, feux de Shadow Zelda
+        for b in &w.blazes {
+            crate::guests::draw_blaze_mark(list, &white, b, rt);
+        }
+        if let (Some(k), Some(i)) = (w.guest, w.horde.uid.iter().position(|&u| w.guest.is_some_and(|k| k.uid == u))) {
+            let h = &w.horde;
+            crate::guests::draw_warning(list, &white, &k, h.prev[i].lerp(h.pos[i], alpha), h.state[i], h.timer[i], rt);
         }
 
         // ombres
@@ -656,7 +664,7 @@ impl Game {
                 p.x += ((rt * 50.0 + phase * 10.0).sin()).round();
                 if (rt * 12.0).fract() < 0.5 {
                     // Kammy, deja cernee de clair, disparaitrait dans le blanc
-                    prm = if Some(h.kind[i]) == w.kammy_kind { prm.flash([1.0, 0.6, 0.95], 0.3) } else { prm.flash([1.0, 1.0, 1.0], 0.55) };
+                    prm = if Some(h.kind[i]) == w.guest_kind { prm.flash([1.0, 0.6, 0.95], 0.3) } else { prm.flash([1.0, 1.0, 1.0], 0.55) };
                 }
             }
             if self.content.enemies[h.kind[i] as usize].boss && h.cc_lock[i] > 0.0 && !h.held(i) {
@@ -674,15 +682,22 @@ impl Game {
                 prm = prm.flash([crate::spores::COLOR[0], crate::spores::COLOR[1], crate::spores::COLOR[2]], 0.35);
             }
             if hurt < 0.1 {
-                prm = prm.flash([1.0, 1.0, 1.0], 1.0 - hurt / 0.1 * 0.5);
+                // mini-boss frappe sans arret : eclair leger, son dessin reste lisible
+                let most = if Some(h.kind[i]) == w.guest_kind { 0.45 } else { 1.0 };
+                prm = prm.flash([1.0, 1.0, 1.0], most * (1.0 - hurt / 0.1 * 0.5));
             }
             if hurt < 0.15 {
                 let u = 1.0 - hurt / 0.15;
                 prm.scale = Vec2::new(prm.scale.x * (1.0 + 0.25 * u), 1.0 - 0.2 * u);
             }
             prm.scale *= es;
-            if let Some(ky) = w.kammy_phase(i) {
-                crate::kammy::draw(list, atlas, &white, &self.vis.kammy, &ky, (h.face[i], h.state[i], h.timer[i]), p, h.z[i], rt, prm.flip(false));
+            if let Some(ky) = w.guest_of(i) {
+                if ky.who == sim::guest::Who::Kammy {
+                    crate::kammy::draw(list, atlas, &white, &self.vis.kammy, &ky, (h.face[i], h.state[i], h.timer[i]), p, h.z[i], rt, prm.flip(false));
+                } else {
+                    let m = crate::guests::Moment { face: h.face[i], state: h.state[i], timer: h.timer[i], moving: h.vel[i].length_squared() > 1.0 };
+                    crate::guests::draw(list, atlas, &white, &self.vis.guests, &ky, &m, p, rt, prm.flip(false));
+                }
                 continue;
             }
             let pos = p - Vec2::new(0.0, h.z[i].round());
@@ -940,6 +955,14 @@ impl Game {
         #[cfg(feature = "banc")]
         self.draw_bench_over(ctx, list, &white, w.player.pos);
 
+        // feux de Shadow Zelda, lasers du Gardien
+        for b in &w.blazes {
+            crate::guests::draw_blaze(list, atlas, &white, &self.vis.guests, b, rt);
+        }
+        for b in &w.beams {
+            crate::guests::draw_beam(list, &white, b, rt);
+        }
+
         // tirs ennemis
         for s in &w.shots {
             let pos = s.prev.lerp(s.pos, alpha);
@@ -1023,8 +1046,10 @@ impl Game {
             }
             let frac = (h.hp[i] / h.max_hp[i].max(1.0)).clamp(0.0, 1.0);
             let es = self.vis.enemy_scale[k];
-            let bw = if boss || Some(h.kind[i]) == w.kammy_kind { 44.0 } else { (18.0 * es).max(20.0) };
-            let at = Vec2::new((p.x - bw * 0.5).round(), (p.y + 4.0 + 2.0 * es).round());
+            let bw = if boss || Some(h.kind[i]) == w.guest_kind { 44.0 } else { (18.0 * es).max(20.0) };
+            // le Gardien : sous son corps, entre ses pattes
+            let low = if w.guest_of(i).is_some_and(|k| k.who == sim::guest::Who::Guardian) { 20.0 } else { 4.0 + 2.0 * es };
+            let at = Vec2::new((p.x - bw * 0.5).round(), (p.y + low).round());
             let edge = if w.is_champion(i) {
                 CHAMPION
             } else if thief {
@@ -1035,8 +1060,8 @@ impl Game {
                 crate::cave::CHOMP
             } else if Some(h.kind[i]) == w.hyu_kind {
                 HYU
-            } else if Some(h.kind[i]) == w.kammy_kind {
-                crate::kammy::COLOR
+            } else if Some(h.kind[i]) == w.guest_kind {
+                crate::guests::color(w.guest_def.who, rt)
             } else if boss {
                 rgb(255, 110, 110)
             } else {

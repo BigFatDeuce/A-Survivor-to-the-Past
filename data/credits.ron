@@ -15,6 +15,9 @@
     ], 1),
     ("credits.music", [
         "Koji Kondo",
+        "Asuka Ohta",
+        "Manaka Kataoka",
+        "Soyo Oka",
         "Yuka Tsujiyoko",
         "Taishi Senda",
         "Nintendo",
@@ -31,6 +34,7 @@
         "Vaati",
         "Mister Mike",
         "The Deku Butler",
+        "Random Talking Bush",
     ], 2),
     ("credits.custom", [
         "Ragnarockerbunny",
@@ -63,6 +67,7 @@
         "Mageker",
         "megamario1234",
         "Ridge Troopa",
+        "Peardian",
         "Rogult",
         "Shynkz Diablos",
         "Tanman",

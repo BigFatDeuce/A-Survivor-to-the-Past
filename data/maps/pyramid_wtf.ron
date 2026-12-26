@@ -6,6 +6,7 @@
     order: 11,
     music: "hyrule_field_main_theme",
     boss_music: "anger_of_the_guardians",
+    guest: "gay_link",
     final_music: "the_prince_of_darkness",
     ground: "grass",
     weather: Clear,

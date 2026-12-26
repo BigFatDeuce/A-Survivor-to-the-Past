@@ -242,11 +242,11 @@ pub fn invariants(w: &World, peaks: &mut [usize; 4]) {
     soak::check(w, peaks);
 }
 
-/// 1.5.2 : combien de temps Kammy Koopa resiste, stage par stage, aux joueurs de `stages` (parties arretees a 8:45).
-/// LAB_ONLY=desert LAB_SEEDS=3 cargo test -p game kammy_times -- --ignored --nocapture
+/// 1.5.2 : combien de temps le mini-boss resiste, stage par stage, aux joueurs de `stages` (parties arretees a 8:45).
+/// LAB_ONLY=desert LAB_SEEDS=3 cargo test -p game guest_times -- --ignored --nocapture
 #[test]
 #[ignore]
-fn kammy_times() {
+fn guest_times() {
     let lab = Lab::load();
     let all = crate::stages::stage_ids(&lab.c);
     let who = [(Kind::Novice, false, 1), (Kind::Medium, false, 1), (Kind::Medium, true, 1), (Kind::Expert, true, 3)];
@@ -258,9 +258,9 @@ fn kammy_times() {
         let (mods, locked) = lab.progress(if full { 1.0 } else { far }, difficulty);
         play(&lab, &lab.c, &Play { minutes: 8.75, map: maps[m].clone(), character: "link".into(), seed: 100 + seed, kind, mods: RunMods { revives: u32::MAX, ..mods }, locked }).trace
     });
-    println!("stage : debutant | moyen (en route) | moyen (tout) | expert Heros (tout) ; s : arrivee > chute > fin (= vaincue a temps, ~ en retard, x envolee, - pas venue)");
+    println!("stage : debutant | moyen (en route) | moyen (tout) | expert Heros (tout) ; s : arrivee > mi-vie > fin (= vaincue a temps, ~ en retard, x parti, - pas venu ; b : coups recus)");
     for (m, r) in maps.iter().zip(runs.chunks(who.len() * lab_seeds() as usize)) {
-        let cell = |t: &Trace| match t.kammy {
+        let cell = |t: &Trace| match t.guest {
             None => "-".to_string(),
             Some(k) => format!("{:.0}>{:.0}>{:.0}{} b{}", k.at, (k.fell - k.at).max(0.0), k.end - k.at, if k.in_time { "=" } else if k.dead { "~" } else { "x" }, k.stung),
         };

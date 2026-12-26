@@ -7,6 +7,7 @@
     order: 4,
     music: "majestic_castle",
     boss_music: "anger_of_the_guardians",
+    guest: "shadow_zelda",
     final_music: "priest_of_the_dark_order",
     ground: "castle",
     weather: Clear,

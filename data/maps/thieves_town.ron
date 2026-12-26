@@ -7,6 +7,7 @@
     order: 8,
     music: "soldiers_of_kakariko_village",
     boss_music: "anger_of_the_guardians",
+    guest: "kammy",
     final_music: "anger_of_the_guardians",
     ground: "village",
     weather: Fog,

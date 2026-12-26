@@ -996,12 +996,16 @@ impl Hud {
             y += slot + 2.0;
         }
 
+        // coin bas droit des cases (une longue annonce passe dessous)
+        let mut corner = Vec2::new(8.0 + rules.max_weapons.max(rules.max_passives) as f32 * pitch, y);
+
         // reliques actives (equipees) : cases dorees, plus petites, sous les objets ; en pause, leur panneau les remplace, et
         // au choix des cartes la colonne des bonus passe d'abord
         if !(self.relics.is_empty() || self.paused || covered || (self.cards && heart_rows(world) > 4)) {
             let rs = 18.0;
             for (k, ic) in self.relics.iter().enumerate() {
                 let pos = Vec2::new(8.0 + k as f32 * (rs + 2.0), y + 1.0);
+                corner = corner.max(pos + Vec2::splat(rs + 2.0));
                 list.rect(white, pos, Vec2::splat(rs), [0.16, 0.11, 0.02, 0.75]);
                 frame_rect(list, white, pos, Vec2::splat(rs), with_alpha(GOLD, 0.8));
                 list.frame(atlas.frame(*ic, 0.0), pos + Vec2::splat(rs * 0.5), &Params::default());
@@ -1145,14 +1149,21 @@ impl Hud {
             let open = ease(b.t / 0.25);
             let out = ease((b.t - (b.life - 0.35)) / 0.35);
             let a = open * (1.0 - out);
-            let sc = if main.measure(&b.text) as f32 * 2.0 <= view.x - 48.0 { 2.0 } else { 1.0 };
             // bandeau centre sur l'encre des majuscules (lettre A de la police : decalage `nudge` et hauteur,
             // ombre comprise) ; les jambages des p, g... descendent dans la marge du bas (mesure au pixel)
             let (ink_top, ink_h) = main.glyph('A').map_or((0.0, main.line_height as f32), |g| ((main.nudge + g.oy) as f32, g.h as f32));
             let pad = 6.0;
+            // au tiers haut de l'ecran ; trop longue pour tenir a cote des cases, elle descend dessous (en petit si c'est trop bas)
+            let high = (view.y * 0.26).round() + 6.0;
+            let place = |sc: f32| {
+                let beside = (view.x - main.measure(&b.text) as f32 * sc - 48.0) * 0.5 > corner.x + 4.0;
+                if beside { high } else { high.max(corner.y + 5.0 + pad - ink_top * sc) }
+            };
+            let fits = main.measure(&b.text) as f32 * 2.0 <= view.x - 48.0 && place(2.0) <= view.y * 0.37;
+            let sc = if fits { 2.0 } else { 1.0 };
+            let cy = place(sc).round();
             let th = (ink_h + 1.0) * sc + pad * 2.0;
             let tw = main.measure(&b.text) as f32 * sc;
-            let cy = (view.y * 0.26).round() + 6.0;
             let bw = ((tw + 48.0) * open).round();
             let bp = Vec2::new(((view.x - bw) * 0.5).round(), (cy + ink_top * sc - pad - out * 6.0).round());
             list.rect(white, bp, Vec2::new(bw, th), [0.0, 0.0, 0.0, 0.45 * a]);

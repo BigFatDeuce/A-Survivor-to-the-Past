@@ -696,6 +696,9 @@ pub struct MapDef {
     /// Boss final : a sa mort, la porte de sortie s'ouvre. Sans boss final, elle s'ouvre a `duration`.
     #[serde(default)]
     pub final_boss: Option<SpawnAt>,
+    /// 1.5.2 : mini-boss de passage (`rules.guests`) ; aucun au Boss Rush.
+    #[serde(default)]
+    pub guest: String,
     /// Musique du boss final (sinon `boss_music`).
     #[serde(default)]
     pub final_music: String,
@@ -841,7 +844,9 @@ pub struct RulesDef {
     /// 1.5.0 : Hyu, le visiteur de la fin de partie.
     #[serde(default)]
     pub hyu: HyuRules,
-    /// 1.5.2 : Kammy Koopa, entre le boss de mi-parcours et Hyu.
+    /// 1.5.2 : mini-boss de chaque stage (`MapDef::guest`), entre le boss de mi-parcours et Hyu.
+    #[serde(default)]
+    pub guests: GuestRules,
     #[serde(default)]
     pub kammy: KammyRules,
 }
@@ -881,21 +886,35 @@ pub struct HyuRules {
     pub rush_red: u32,
 }
 
-/// Reglages de Kammy Koopa (sim/kammy.rs).
+/// Mini-boss de passage (sim/guest.rs) : arrivee, fin des recompenses, depart (s de partie), et chacun d'eux par son ennemi.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct KammyRules {
-    pub enemy: String,
-    /// Arrivee, fin de ses recompenses, depart (s de partie).
+pub struct GuestRules {
     pub at: f32,
     pub bonus: f32,
     pub leave: f32,
-    /// Vie, en chevaliers d'elite du stage.
+    pub list: BTreeMap<String, GuestDef>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct GuestDef {
+    pub who: crate::guest::Who,
+    /// Vie, en part de celle du boss de mi-parcours du stage.
     pub hp: f32,
-    /// Sorts : secondes entre deux (sur le balai), degats, vitesse, duree du vol, virage vers le joueur (radians par seconde),
-    /// ecart entre les trois sorts lances a pied (degres).
+    /// Musique jouee par-dessus celle du stage.
+    pub music: String,
+    /// Secondes entre deux attaques, et leurs degats (10 : un coeur).
     pub every: f32,
     pub damage: f32,
+}
+
+/// Magie de Kammy Koopa (sim/kammy.rs).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct KammyRules {
+    /// Sorts : vitesse, duree du vol, virage vers le joueur (radians par seconde),
+    /// ecart entre les trois sorts lances a pied (degres).
     pub speed: f32,
     pub life: f32,
     pub homing: f32,

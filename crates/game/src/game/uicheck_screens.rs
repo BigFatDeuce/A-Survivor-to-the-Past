@@ -179,7 +179,7 @@ impl Game {
         }
         self.last_score = Some((9_876_543, true));
         self.last_parts =
-            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 10_000, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false, rupees: 999_990, kammy: 25_000, down: 599.99, fight: 29.99 });
+            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 10_000, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false, rupees: 999_990, guest: 676_767, down: 599.99, fight: 29.99 });
         self.slots = (0..profiles::SLOTS)
             .map(|k| {
                 let mut p = Profile::fresh(k, "WWWWWWWWWWWW", k * 3);
@@ -218,7 +218,7 @@ impl Game {
                     mult: 8.75,
                     flat: true,
                     rupees: if r % 3 == 0 { 0 } else { 999_990 },
-                    kammy: if r % 2 == 0 { 25_000 } else { 0 },
+                    guest: if r % 2 == 0 { 150_000 } else { 0 },
                     down: if r % 3 == 0 { 0.0 } else { 659.99 },
                     fight: if r % 3 == 0 { 0.0 } else { 89.99 },
                 }),
@@ -580,6 +580,12 @@ impl Game {
                         screens.push((format!("jeu_boss_{rows}_{count}"), State::Playing));
                     }
                 }
+                // annonces des mini-boss (ligne, puis stage du mini-boss)
+                for key in ["arrived", "left", "late", "down"] {
+                    for (g, ..) in crate::profile::GUESTS {
+                        screens.push((format!("jeu_invite_{key}_{g}"), State::Playing));
+                    }
+                }
                 // coop en ligne : menu, code, salon (en connexion, plein), partie (allie qui choisit, a terre)
                 screens.push(("coop_menu".into(), State::Coop { sel: 0 }));
                 screens.push(("coop_code".into(), State::NameEntry { purpose: NamePurpose::Room, text: "KXQZ".into(), sel: 0 }));
@@ -652,6 +658,15 @@ impl Game {
                         let mut w = World::new(self.content.clone(), "link", "hyrule_field", 3);
                         boss_test(&mut w, rows.parse().unwrap_or(1), count.parse().unwrap_or(0));
                         self.hud.banner(&boss, GOLD, 5.0);
+                        self.hud.update(0.3, &w);
+                        solo_world = Some(std::mem::replace(&mut self.world, w));
+                    }
+                    if let Some((key, g)) = name.strip_prefix("jeu_invite_").and_then(|r| r.split_once('_')) {
+                        let mut w = World::new(self.content.clone(), "link", "hyrule_field", 3);
+                        boss_test(&mut w, 1, 99_999);
+                        let points = crate::profile::GUESTS.iter().find(|x| x.0 == g).map_or(0, |x| x.1);
+                        let line = self.lang.get(&format!("ui.guest.{key}")).replace("{n}", self.lang.get(&format!("enemy.{g}")));
+                        self.hud.banner(&line.replace("{p}", &scores::fmt_score(points)), GOLD, 5.0);
                         self.hud.update(0.3, &w);
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }

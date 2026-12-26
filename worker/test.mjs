@@ -155,15 +155,17 @@ test("1.5.1 : rubis, temps d'une victoire, instant de la mort du boss final", ()
   assert.equal(scoreParts(won({ version: "1.5.0", rupees: undefined, down: undefined })).time, 5700);
   assert.equal(check(won({ rupees: undefined }), e), "bad_request");
   for (const o of [{ rupees: -1 }, { rupees: 2400 * 30 + 20001 }, { down: 560 }, { down: 601 }]) assert.equal(check(won(o), e), "implausible", JSON.stringify(o));
-  // 1.5.2 : Kammy Koopa : 25 000 points apres le multiplicateur ; jamais avant 7:00, ni au Boss Rush, ni en 1.5.1
-  const kammy = (o = {}) => won({ version: "1.5.2", kammy: true, ...o });
-  assert.equal(expectedScore(kammy({ mult: 2 })), expectedScore(won({ mult: 2 })) + 25000);
-  assert.equal(scoreParts(kammy()).kammy, 25000);
-  assert.equal(check(kammy(), { ...e, LATEST: "1.5.2" }), null);
-  assert.equal(check(kammy({ kammy: false }), { ...e, LATEST: "1.5.2" }), null);
-  assert.equal(check(kammy({ kammy: 3 }), { ...e, LATEST: "1.5.2" }), "bad_request");
+  // 1.5.2 : mini-boss : ses points apres le multiplicateur ; jamais avant 7:00, ni au Boss Rush, ni en 1.5.1
+  const guest = (o = {}) => won({ version: "1.5.2", guest: true, ...o });
+  for (const [map, n] of [["desert", 25000], ["swamp", 50000], ["ice_lake", 100000], ["pyramid", 150000], ["pyramid_wtf", 676767]]) {
+    assert.equal(expectedScore(guest({ map, mult: 2 })), expectedScore(won({ map, mult: 2 })) + n);
+    assert.equal(scoreParts(guest({ map })).guest, n);
+  }
+  assert.equal(check(guest(), { ...e, LATEST: "1.5.2" }), null);
+  assert.equal(check(guest({ guest: false }), { ...e, LATEST: "1.5.2" }), null);
+  assert.equal(check(guest({ guest: 3 }), { ...e, LATEST: "1.5.2" }), "bad_request");
   for (const o of [{ version: "1.5.1" }, { won: false, time: 400, kills: 900, bosses: 1, level: 30, bk: undefined, bt: undefined, fast: undefined, down: undefined }])
-    assert.equal(check(kammy(o), { ...e, LATEST: "1.5.2" }), "implausible", JSON.stringify(o));
+    assert.equal(check(guest(o), { ...e, LATEST: "1.5.2" }), "implausible", JSON.stringify(o));
   // Boss Rush : instant de la mort de chaque boss, espaces d'au moins 60 s, le dernier est le temps
   const marks = [104.5, ...Array.from({ length: 11 }, (_, k) => 200 + k * 70)];
   const rush = (o = {}) => run({ map: "boss_rush", version: "1.5.1", time: 900, bosses: 12, mult: 1, seals: [], kills: 6000, level: 60, marks, ...o });

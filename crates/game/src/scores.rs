@@ -130,8 +130,8 @@ pub fn parts_line(lang: &Lang, p: &crate::profile::ScoreParts) -> String {
         s += ", ";
         s += &lang.get("ui.score_rupees").replace("{n}", &fmt_score(p.rupees));
     }
-    if p.kammy > 0 {
-        s += &format!(", {} +{}", lang.get("enemy.kammy"), fmt_score(p.kammy));
+    if p.guest > 0 {
+        s += &format!(", {} +{}", lang.get(&crate::profile::guest_name(p.guest)), fmt_score(p.guest));
     }
     if p.clean > 0 {
         s += ", ";
@@ -173,8 +173,8 @@ pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: u32, score
     if p.rupees > 0 {
         r.push((lang.get("ui.rupees_collected").to_string(), fmt_score(p.rupees / crate::profile::RUPEE_POINTS), plus(p.rupees)));
     }
-    if p.kammy > 0 {
-        r.push((lang.get("enemy.kammy").to_string(), String::new(), plus(p.kammy)));
+    if p.guest > 0 {
+        r.push((lang.get(&crate::profile::guest_name(p.guest)).to_string(), String::new(), plus(p.guest)));
     }
     if p.clean > 0 {
         r.push((lang.get("ui.parts_clean").to_string(), String::new(), plus(p.clean)));

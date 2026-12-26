@@ -132,6 +132,28 @@
         hp: 30.0, speed: 78.0, damage: 14.0, radius: 11.0, mass: 6.0, xp: 0,
         behavior: Guided, shadow: 2, flying: true,
     ),
+    // 1.5.2 : les autres mini-boss de passage (rules.ron, guests) ; combats dans sim/duel.rs et sim/guardian.rs
+    "shadow_link": (
+        sprite: "shadow_link_boss", anims: Dir4(prefix: "walk", side_faces_left: false),
+        hp: 30.0, speed: 74.0, damage: 10.0, radius: 9.0, mass: 6.0, xp: 0,
+        behavior: Guided, shadow: 1,
+    ),
+    "shadow_zelda": (
+        sprite: "shadow_zelda", anims: Dir4(prefix: "walk", side_faces_left: false),
+        hp: 30.0, speed: 66.0, damage: 10.0, radius: 9.0, mass: 6.0, xp: 0,
+        behavior: Guided, shadow: 1,
+    ),
+    // Immobile ; `radius` : jusqu'au bout de ses pattes (le contact ne blesse qu'au corps)
+    "guardian_stalker": (
+        sprite: "guardian_stalker", anims: Single("full"),
+        hp: 30.0, speed: 0.0, damage: 20.0, radius: 50.0, mass: 50.0, xp: 0,
+        behavior: Guided, shadow: 0,
+    ),
+    "gay_link": (
+        sprite: "zspr_pridelink", anims: Dir4(prefix: "walk", side_faces_left: false),
+        hp: 30.0, speed: 78.0, damage: 14.0, radius: 15.0, mass: 8.0, xp: 0,
+        behavior: Guided, shadow: 1, scale: 2.0,
+    ),
     // Lynel (Montagne de la Mort) : robuste, crache des boules de feu a distance.
     "lynel": (
         sprite: "lynel", anims: Dir4(prefix: "walk", side_faces_left: false),

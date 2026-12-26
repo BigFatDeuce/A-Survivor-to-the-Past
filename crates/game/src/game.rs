@@ -418,8 +418,8 @@ pub struct Game {
     /// Reste de molette pour le zoom (pave tactile : fractions de cran).
     zoom_wheel: f32,
     boss_music: bool,
-    /// 1.5.2 : voile violet de Kammy (0 a 1), en fondu.
-    kammy_veil: f32,
+    /// 1.5.2 : voile du mini-boss (0 a 1), en fondu.
+    guest_veil: f32,
     /// Ganon vaincu pour la premiere fois dans cette partie : generique au portail.
     ending_run: bool,
     /// Generique vu : la fee felicite le joueur au retour sur l'ecran titre.
@@ -703,8 +703,6 @@ const ICE: [f32; 4] = [0.7, 0.88, 1.0, 1.0];
 /// Couleur des champions errants (rencontres).
 /// Duree de l'ecrasement du heros quand il retombe (caverne du Mad Batter).
 const LAND_SQUASH: f32 = 0.3;
-/// 1.5.2 : musique de Kammy Koopa (`data/audio.ron`).
-const KAMMY_MUSIC: &str = "kammy_koopa";
 const CHAMPION: [f32; 4] = [0.85, 0.5, 1.0, 1.0];
 /// Couleur du voleur de rubis (Boo).
 const THIEF: [f32; 4] = [0.47, 1.0, 0.63, 1.0];

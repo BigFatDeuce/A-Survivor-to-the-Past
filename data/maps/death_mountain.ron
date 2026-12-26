@@ -8,6 +8,7 @@
     order: 3,
     music: "lost_ancient_ruins",
     boss_music: "anger_of_the_guardians",
+    guest: "shadow_link",
     final_music: "anger_of_the_guardians",
     ground: "mountain",
     weather: Clear,

@@ -57,12 +57,12 @@ pub struct Trace {
     /// Ce que chaque arme portee a fait.
     pub weapons: Vec<Used>,
     pub bosses: Vec<Fight>,
-    /// 1.5.2 : Kammy Koopa : arrivee, chute de son balai, fin (s) ; vaincue ; vaincue a temps ; brulures de ses cercles.
-    pub kammy: Option<KammyFight>,
+    /// 1.5.2 : mini-boss : arrivee, changement de phase, fin (s) ; vaincu ; vaincu a temps ; coups recus par le joueur pendant ce temps.
+    pub guest: Option<GuestFight>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-pub struct KammyFight {
+pub struct GuestFight {
     pub at: f32,
     pub fell: f32,
     pub end: f32,
@@ -169,7 +169,7 @@ impl Meter {
                 Event::PropBroken { pos, .. } => props.push(pos),
                 Event::EnemyKilled { pos, .. } => kills.push(pos),
                 Event::PlayerHurt { damage, .. } | Event::Stung { damage, .. } => {
-                    if let (Event::Stung { .. }, Some(k)) = (*e, self.t.kammy.as_mut()) {
+                    if let Some(k) = self.t.guest.as_mut().filter(|k| k.end <= 0.0) {
                         k.stung += 1;
                     }
                     self.hurts += 1;
@@ -196,12 +196,12 @@ impl Meter {
                         (f.dead, f.secs) = (true, w.time - f.at);
                     }
                 }
-                Event::KammySpawned { .. } => self.t.kammy = Some(KammyFight { at: w.time, ..Default::default() }),
-                Event::KammyFell { .. } | Event::KammyLeft { .. } | Event::KammyDefeated { .. } => {
-                    if let Some(k) = self.t.kammy.as_mut() {
+                Event::GuestSpawned { .. } => self.t.guest = Some(GuestFight { at: w.time, ..Default::default() }),
+                Event::GuestTurned { .. } | Event::GuestLeft { .. } | Event::GuestDefeated { .. } => {
+                    if let Some(k) = self.t.guest.as_mut() {
                         match *e {
-                            Event::KammyFell { .. } => k.fell = w.time,
-                            Event::KammyDefeated { in_time, .. } => (k.end, k.dead, k.in_time) = (w.time, true, in_time),
+                            Event::GuestTurned { .. } => k.fell = w.time,
+                            Event::GuestDefeated { in_time, .. } => (k.end, k.dead, k.in_time) = (w.time, true, in_time),
                             _ => k.end = w.time,
                         }
                     }

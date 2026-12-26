@@ -170,17 +170,18 @@ impl Game {
         if let Some((c, d)) = self.world.chomp_pos().and_then(|p| Self::edge_point(view, self.to_ui(p, cam, view))) {
             self.edge_arrow(ctx, list, over, c, d, crate::cave::CHOMP, true);
         }
-        // Kammy : fleche ; en vue, secondes pour ses recompenses, puis avant son depart (en gris)
-        if let Some(p) = self.world.kammy_seen(1.0).filter(|_| self.world.kammy.is_some_and(|k| k.phase != sim::kammy::KammyPhase::Leave)) {
+        // mini-boss : fleche ; en vue, secondes pour ses recompenses, puis avant son depart (en gris)
+        if let Some(p) = self.world.guest_seen(1.0).filter(|_| self.world.guest.is_some_and(|k| k.phase != sim::guest::Phase::Leave)) {
             let ui = self.to_ui(p, cam, view);
             match Self::edge_point(view, ui) {
-                Some((c, d)) => self.edge_arrow(ctx, list, over, c, d, crate::kammy::COLOR, true),
+                Some((c, d)) => self.edge_arrow(ctx, list, over, c, d, crate::guests::color(self.world.guest_def.who, ctx.real_time as f32), true),
                 None => {
-                    let (bonus, leave) = self.world.kammy_left();
-                    let (left, col) = if bonus > 0.0 { (bonus, crate::kammy::COLOR) } else { (leave, rgb(190, 180, 205)) };
+                    let (bonus, leave) = self.world.guest_left();
+                    let (left, col) = if bonus > 0.0 { (bonus, crate::guests::color(self.world.guest_def.who, ctx.real_time as f32)) } else { (leave, rgb(190, 180, 205)) };
                     let s = format!("{}s", left.max(0.0).ceil() as i32);
-                    let ground = self.world.kammy_pos().map_or(ui, |g| self.to_ui(g, cam, view));
-                    let off = Vec2::new(0.0, 12.0 * self.view_zoom - 3.0);
+                    let ground = self.world.guest_pos().map_or(ui, |g| self.to_ui(g, cam, view));
+                    let low = if self.world.guest_def.who == sim::guest::Who::Guardian { 26.0 } else { 12.0 };
+                    let off = Vec2::new(0.0, low * self.view_zoom - 3.0);
                     crate::hud::text(list, font, &s, ground + off, 1.0, with_alpha(col, if blink { 1.0 } else { 0.7 }), engine::draw::Align::Center);
                 }
             }
@@ -790,8 +791,8 @@ impl Game {
             self.world.zones.extend(z);
             self.proj_ends.push(self.world.projectiles.len());
         }
-        let veil = self.world.kammy.is_some_and(|k| k.phase != sim::kammy::KammyPhase::Leave) as u8 as f32;
-        self.kammy_veil += (veil - self.kammy_veil).clamp(-self.frame_dt / crate::kammy::FADE, self.frame_dt / crate::kammy::FADE);
+        let veil = self.world.guest.is_some_and(|k| k.phase != sim::guest::Phase::Leave) as u8 as f32;
+        self.guest_veil += (veil - self.guest_veil).clamp(-self.frame_dt / crate::kammy::FADE, self.frame_dt / crate::kammy::FADE);
         self.draw_world(ctx, alpha, list, cam_shaken);
         self.world.projectiles.truncate(own.0);
         self.world.zones.truncate(own.1);

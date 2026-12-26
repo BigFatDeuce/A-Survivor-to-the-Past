@@ -1,5 +1,6 @@
 //! Evenements de la simulation : sons, effets, annonces et musique.
 use super::*;
+use sim::guest::{Act, Who};
 
 impl Game {
     pub(super) fn play_music(&mut self, ctx: &mut Ctx, id: &str, fade: f32) {
@@ -20,11 +21,16 @@ impl Game {
         ctx.audio.duck_music(1.0, 0.2);
         self.boss_music = false;
         // navigateur : les musiques des boss sont telechargees et decodees des maintenant
-        for id in [self.world.map.boss_music.clone(), self.world.map.final_music.clone(), KAMMY_MUSIC.to_string()] {
+        for id in [self.world.map.boss_music.clone(), self.world.map.final_music.clone(), self.world.guest_def.music.clone()] {
             if let Some(def) = self.audio_cfg.music_def(&id) {
                 ctx.audio.prefetch(&def);
             }
         }
+    }
+
+    /// Annonce d'un mini-boss, avec son nom.
+    fn guest_text(&self, key: &str) -> String {
+        self.lang.get(key).replace("{n}", self.lang.get(&format!("enemy.{}", self.world.map.guest)))
     }
 
     pub(super) fn sfx(&mut self, ctx: &mut Ctx, event: &str) {
@@ -784,16 +790,46 @@ impl Game {
                     self.juice.flash([1.0, 0.9, 0.5, 0.25], 0.3);
                     self.juice.add_trauma(0.3, 0.5);
                 }
-                // 1.5.2 : Kammy Koopa
-                Event::KammySpawned { .. } => {
-                    self.sfx(ctx, "kammy_spawn");
-                    let s = self.lang.get("ui.kammy.arrived").to_string();
-                    self.hud.banner(&s, crate::kammy::COLOR, 3.4);
-                    self.juice.flash([0.5, 0.15, 0.8, 0.35], 0.6);
-                    if let Some(def) = self.audio_cfg.music_def(KAMMY_MUSIC) {
-                        let root = ctx.root.clone();
-                        ctx.audio.play_over(KAMMY_MUSIC, &def, &root, crate::kammy::FADE);
+                // 1.5.2 : mini-boss de passage
+                Event::GuestSpawned { pos } => {
+                    let who = self.world.guest_def.who;
+                    let color = crate::guests::color(who, ctx.real_time as f32);
+                    self.sfx(ctx, if who == Who::Kammy { "kammy_spawn" } else { "guest_rise" });
+                    let s = self.guest_text("ui.guest.arrived");
+                    self.hud.banner(&s, color, 3.4);
+                    self.juice.flash([color[0] * 0.5, color[1] * 0.3, color[2] * 0.7, 0.35], 0.6);
+                    if who != Who::Kammy {
+                        self.juice.ring(pos, 4.0, if who == Who::Guardian { 90.0 } else { 46.0 }, 0.6, color);
                     }
+                    if let Some(def) = self.audio_cfg.music_def(&self.world.guest_def.music) {
+                        let root = ctx.root.clone();
+                        ctx.audio.play_over(&self.world.guest_def.music, &def, &root, crate::kammy::FADE);
+                    }
+                }
+                Event::GuestStrike { act, .. } => {
+                    self.sfx(
+                        ctx,
+                        match act {
+                            Act::Lunge => "guest_lunge",
+                            Act::Spin => "guest_spin",
+                            Act::Fire => "guest_fire",
+                            Act::Thrust => "guest_thrust",
+                            _ => "guest_slash",
+                        },
+                    );
+                    if act == Act::Spin {
+                        self.juice.add_trauma(0.2, 0.4);
+                    }
+                }
+                Event::BeamFired { pos, dir } => {
+                    self.sfx(ctx, "guest_beam");
+                    self.juice.add_trauma(0.35, 0.5);
+                    self.juice.debris(pos - Vec2::new(0.0, sim::guardian::EYE) + dir * 14.0, dir, 12, rgb(120, 215, 255), 190.0, true);
+                }
+                Event::BlazeBurst { pos } => {
+                    self.sfx(ctx, "guest_burst");
+                    self.juice.add_trauma(0.25, 0.45);
+                    self.juice.ring(pos, 6.0, sim::duel::BLAST + 6.0, 0.35, crate::guests::color(Who::Zelda, 0.0));
                 }
                 Event::KammyCast { pos } => {
                     self.sfx(ctx, "kammy_cast");
@@ -806,41 +842,53 @@ impl Game {
                         self.juice.debris(pos, Vec2::from_angle(k as f32 * TAU / 4.0), 3, c, 70.0, true);
                     }
                 }
-                Event::KammyFell { pos } => {
-                    self.sfx(ctx, "kammy_fall");
+                Event::GuestTurned { pos } => {
+                    let who = self.world.guest_def.who;
+                    let color = crate::guests::color(who, ctx.real_time as f32);
+                    self.sfx(ctx, if who == Who::Kammy { "kammy_fall" } else { "guest_turn" });
                     self.sfx(ctx, "boss_hit");
                     self.juice.hitstop(0.12);
                     self.juice.add_trauma(0.45, 0.6);
                     self.juice.flash([1.0, 0.85, 1.0, 0.45], 0.3);
                     self.juice.ring(pos - Vec2::new(0.0, 24.0), 4.0, 70.0, 0.4, WHITE);
-                    // au sol au bout de la chute
-                    self.juice.ring_late(pos, 4.0, 44.0, 0.35, crate::kammy::COLOR, sim::kammy::DROP);
+                    // Kammy : au sol au bout de sa chute
+                    self.juice.ring_late(pos, 4.0, 44.0, 0.35, color, sim::kammy::DROP);
                 }
-                Event::KammyLeft { .. } => {
-                    self.sfx(ctx, "encounter_fled");
-                    let s = self.lang.get("ui.kammy.left").to_string();
-                    self.hud.banner(&s, crate::kammy::COLOR, 2.2);
+                Event::GuestLeft { .. } => {
+                    let who = self.world.guest_def.who;
+                    self.sfx(ctx, if who == Who::Kammy { "encounter_fled" } else { "guest_sink" });
+                    let s = self.guest_text("ui.guest.left");
+                    self.hud.banner(&s, crate::guests::color(who, ctx.real_time as f32), 2.2);
                     ctx.audio.stop_over(crate::kammy::FADE);
                 }
-                Event::KammyDefeated { pos, in_time, refund } => {
+                Event::GuestDefeated { pos, in_time, refund } => {
+                    let who = self.world.guest_def.who;
+                    let color = crate::guests::color(who, ctx.real_time as f32);
                     self.sfx(ctx, "boss_die");
                     ctx.audio.stop_over(crate::kammy::FADE);
                     let s = if !in_time {
-                        self.lang.get("ui.kammy.late").to_string()
+                        self.guest_text("ui.guest.late")
                     } else {
                         if refund > 0 {
-                            let back = self.lang.get("ui.kammy.refund").replace("{n}", &crate::scores::fmt_score(refund as u64));
+                            let back = self.lang.get("ui.guest.refund").replace("{n}", &crate::scores::fmt_score(refund as u64));
                             self.juice.word(pos - Vec2::new(0.0, 44.0), back, rgb(120, 240, 130));
                         }
-                        self.lang.get("ui.kammy.down").replace("{n}", &crate::scores::fmt_score(crate::profile::KAMMY_POINTS))
+                        let points = crate::profile::guest_points(&self.world.map_id, true).unwrap_or(0);
+                        self.guest_text("ui.guest.down").replace("{p}", &crate::scores::fmt_score(points))
                     };
-                    self.hud.banner(&s, if in_time { GOLD } else { crate::kammy::COLOR }, 3.6);
+                    self.hud.banner(&s, if in_time { GOLD } else { color }, 3.6);
                     self.juice.flash([1.0, 1.0, 1.0, 0.55], 0.45);
+                    let wide = if who == Who::Guardian { 1.6 } else { 1.0 };
                     for (k, r) in [46.0, 90.0].into_iter().enumerate() {
-                        self.juice.ring(pos - Vec2::new(0.0, 12.0), 4.0 + k as f32 * 8.0, r, 0.5 + k as f32 * 0.15, if k == 0 { WHITE } else { crate::kammy::COLOR });
+                        self.juice.ring(pos - Vec2::new(0.0, 12.0), 4.0 + k as f32 * 8.0, r * wide, 0.5 + k as f32 * 0.15, if k == 0 { WHITE } else { color });
                     }
-                    for c in crate::kammy::MAGIC {
-                        self.juice.debris(pos - Vec2::new(0.0, 12.0), Vec2::ZERO, 9, c, 160.0, true);
+                    let shards = match who {
+                        Who::Kammy => crate::kammy::MAGIC,
+                        Who::GayLink => [0.0, 0.25, 0.5, 0.75].map(crate::worldrec::rainbow),
+                        _ => [color, WHITE, crate::guests::veil(who, 0.0).1[1], color],
+                    };
+                    for c in shards {
+                        self.juice.debris(pos - Vec2::new(0.0, 12.0), Vec2::ZERO, 9, c, 160.0 * wide, true);
                     }
                     self.juice.add_trauma(0.5, 0.7);
                 }

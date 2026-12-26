@@ -7,6 +7,7 @@
     order: 2,
     music: "dank_dungeons",
     boss_music: "anger_of_the_guardians",
+    guest: "shadow_link",
     final_music: "anger_of_the_guardians",
     ground: "desert",
     weather: Sand,

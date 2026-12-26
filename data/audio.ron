@@ -50,6 +50,10 @@
         "gerudo_valley": (file: "36_gerudo_valley.ogg", loop_start: 50.371219, loop_end: Some(122.370000)),
         // 1.5.2 : Kammy Koopa (Paper Mario ; research/tools/add_music.py)
         "kammy_koopa": (file: "37_kammy_koopa.ogg", loop_start: 11.901969, loop_end: Some(31.184000)),
+        // 1.5.2 : les autres mini-boss : Four Swords Adventures, Breath of the Wild et Super Mario Kart
+        "shadow_link_battle": (file: "38_shadow_link_battle.ogg", loop_start: 18.028719, loop_end: Some(66.822000)),
+        "guardian": (file: "39_guardian.ogg", loop_start: 60.241937, loop_end: Some(147.500000)),
+        "rainbow_road": (file: "41_rainbow_road.ogg", loop_start: 12.178000, loop_end: Some(61.330000)),
         "staff_roll": (file: "35_staff_roll.ogg", loop_start: 113.1873, loop_end: Some(230.096)),
         // galerie (piste fournie) : boucle de presque tout le morceau, l'intro de harpe (3,5 s) jouee une fois
         "great_fairys_fountain": (file: "40_great_fairys_fountain.ogg", loop_start: 3.561219, loop_end: Some(28.176000)),
@@ -329,6 +333,20 @@
         "blocked":       ["tink"],
         // 1.5.2 : Kammy Koopa : arrivee, baguette levee, sort, cercle au sol, brulure du cercle, chute du balai
         "kammy_spawn":   ["teleport"],
+        "guest_rise":    ["warp"],
+        "guest_turn":    ["crystal"],
+        "guest_sink":    ["teleport"],
+        "guest_slash":   ["fighter_sword_1", "fighter_sword_2"],
+        "guest_lunge":   ["pegasus_boots"],
+        "guest_spin":    ["spin_attack"],
+        "guest_fire":    ["fire"],
+        "guest_thrust":  ["sword_beam"],
+        "guest_burst":   ["bomb_explode"],
+        "guest_beam":    ["large_beam"],
+        "windup.shadow_link":      ["sword_shine_1"],
+        "windup.shadow_zelda":     ["magic_powder_1"],
+        "windup.guardian_stalker": ["spin_energy"],
+        "windup.gay_link":         ["sword_shine_2"],
         "windup.kammy":  ["agahnim_charge"],
         "kammy_cast":    ["cane"],
         "kammy_hex":     ["magic_powder_2"],

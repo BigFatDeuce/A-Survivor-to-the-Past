@@ -6,7 +6,8 @@ use engine::draw::{rgb, with_alpha, Color, Params};
 use engine::gfx::{Blend, DrawList, Space};
 use engine::Vec2;
 use sim::horde::{FACE_DOWN, FACE_RIGHT, FACE_UP, ST_ACT, ST_WINDUP};
-use sim::kammy::{Hex, Kammy, KammyPhase, ALOFT, DOWN, DROP, MOUNT};
+use sim::guest::{Guest, Phase, Who};
+use sim::kammy::{Hex, ALOFT, DROP, MOUNT};
 use std::f32::consts::TAU;
 
 /// Fleche, barre de vie, bandeaux.
@@ -53,7 +54,7 @@ impl Look {
     }
 
     /// Image, retournee ou non, et decalage. `timer` : temps restant du geste (`ST_ACT`).
-    fn pose<'a>(&self, atlas: &'a Atlas, k: &Kammy, face: u8, state: u8, timer: f32, rt: f32) -> (&'a Frame, bool, Vec2) {
+    fn pose<'a>(&self, atlas: &'a Atlas, k: &Guest, face: u8, state: u8, timer: f32, rt: f32) -> (&'a Frame, bool, Vec2) {
         let d = match face {
             FACE_DOWN => 1,
             FACE_UP => 2,
@@ -62,8 +63,8 @@ impl Look {
         let flip = d == 0 && face == FACE_RIGHT;
         let act = (0.35 - timer).max(0.0);
         match k.phase {
-            KammyPhase::Fly | KammyPhase::Walk => {
-                let fly = k.phase == KammyPhase::Fly;
+            Phase::Arrive | Phase::First | Phase::Second => {
+                let fly = k.phase == Phase::First;
                 let (set, t) = match state {
                     ST_WINDUP => (if fly { &self.fly_raise } else { &self.raise }, rt),
                     ST_ACT => (if fly { &self.fly_cast } else { &self.cast }, act),
@@ -72,27 +73,27 @@ impl Look {
                 };
                 (atlas.frame(set[d], t), flip, Vec2::ZERO)
             }
-            KammyPhase::Fall if k.t < 0.2 => (atlas.frame(self.hit, 0.0), face == FACE_RIGHT, Vec2::new((k.t * 60.0).sin().round(), 0.0)),
+            Phase::Switch if k.t < 0.2 => (atlas.frame(self.hit, 0.0), face == FACE_RIGHT, Vec2::new((k.t * 60.0).sin().round(), 0.0)),
             // elle bascule d'un cote puis de l'autre en tombant
-            KammyPhase::Fall if k.t < DROP => (atlas.frame(self.drop, 0.0), (k.t * 9.0) as i32 % 2 == 1, Vec2::ZERO),
-            KammyPhase::Fall => {
+            Phase::Switch if k.t < DROP => (atlas.frame(self.drop, 0.0), (k.t * 9.0) as i32 % 2 == 1, Vec2::ZERO),
+            Phase::Switch => {
                 let t = k.t - DROP;
                 // un petit rebond, puis assise et sonnee ; elle se releve en brandissant sa baguette
                 let hop = if t < 0.3 { -(t / 0.3 * std::f32::consts::PI).sin() * 7.0 } else { 0.0 };
-                if k.t > DOWN - 0.4 {
+                if k.t > Who::Kammy.switch() - 0.4 {
                     return (atlas.frame(self.raise[1], rt), false, Vec2::ZERO);
                 }
                 (atlas.frame(self.downed, 0.0), t > 0.3 && (t * 3.0) as i32 % 2 == 1, Vec2::new(0.0, hop.round()))
             }
-            KammyPhase::Leave if k.walked && k.t < MOUNT => (atlas.frame(self.mount, k.t), face == FACE_RIGHT, Vec2::ZERO),
-            KammyPhase::Leave => (atlas.frame(self.fly[0], rt), face == FACE_RIGHT, Vec2::ZERO),
+            Phase::Leave if k.walked && k.t < MOUNT => (atlas.frame(self.mount, k.t), face == FACE_RIGHT, Vec2::ZERO),
+            Phase::Leave => (atlas.frame(self.fly[0], rt), face == FACE_RIGHT, Vec2::ZERO),
         }
     }
 }
 
 /// Kammy : `p` au sol, `z` sa hauteur ; `prm` : couleurs du moment (coup recu, gel...), sans retournement.
 #[allow(clippy::too_many_arguments)]
-pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &Kammy, (face, state, timer): (u8, u8, f32), p: Vec2, z: f32, rt: f32, prm: Params) {
+pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &Guest, (face, state, timer): (u8, u8, f32), p: Vec2, z: f32, rt: f32, prm: Params) {
     let (f, flip, off) = look.pose(atlas, k, face, state, timer, rt);
     let pos = (p - Vec2::new(0.0, z.round()) + off).round();
     let prm = prm.flip(flip);
@@ -107,7 +108,7 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
         list.frame(f, pos + d, &edge);
     }
     // le balai lui echappe et s'en va en tournoyant
-    if k.phase == KammyPhase::Fall && k.t > 0.2 && k.t < 1.5 {
+    if k.phase == Phase::Switch && k.t > 0.2 && k.t < 1.5 {
         let t = k.t - 0.2;
         let side = if flip { -1.0 } else { 1.0 };
         let q = p + Vec2::new(side * (10.0 + 62.0 * t), -ALOFT - 60.0 * t + 34.0 * t * t);
@@ -119,8 +120,8 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
     }
     list.frame(f, pos, &prm);
     // sonnee : etoiles qui tournent ; elle se releve : etincelles qui montent
-    if k.phase == KammyPhase::Fall && k.t > DROP {
-        let rise = k.t > DOWN - 0.4;
+    if k.phase == Phase::Switch && k.t > DROP {
+        let rise = k.t > Who::Kammy.switch() - 0.4;
         for j in 0..if rise { 8 } else { 3 } {
             if rise {
                 let u = (rt * 2.4 + j as f32 * 0.137).fract();
@@ -134,7 +135,7 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
         }
     }
     // baguette levee : ses trois formes se rassemblent au-dessus d'elle
-    if state == ST_WINDUP && matches!(k.phase, KammyPhase::Fly | KammyPhase::Walk) {
+    if state == ST_WINDUP && matches!(k.phase, Phase::First | Phase::Second) {
         let u = (1.0 - timer / 0.7).clamp(0.0, 1.0);
         shapes(list, atlas, look, pos - Vec2::new(0.0, 46.0), 20.0 - 13.0 * u, rt * 9.0, rt, 1);
     }
@@ -202,14 +203,15 @@ pub fn draw_hex(list: &mut DrawList, white: &Frame, h: &Hex, radius: f32, life: 
     }
 }
 
-/// Voile violet sur tout l'ecran, plus clair autour d'elle (`at`, en pixels de l'interface) ; par lignes de gros pixels.
+/// Voile sur tout l'ecran (couleurs : `guests::veil`), plus clair autour du mini-boss (`at`, en pixels de l'interface) ; par lignes de gros pixels.
 /// `power` : 0 a 1 ; un decor deja sombre n'en recoit qu'une partie (`map_dark`).
-pub fn draw_veil(list: &mut DrawList, white: &Frame, view: Vec2, at: Option<Vec2>, power: f32, map_dark: f32, lite: bool, t: f32) {
+#[allow(clippy::too_many_arguments)]
+pub fn draw_veil(list: &mut DrawList, white: &Frame, (tint, dust): (Color, [Color; 2]), view: Vec2, at: Option<Vec2>, power: f32, map_dark: f32, lite: bool, t: f32) {
     if power <= 0.0 {
         return;
     }
-    let a = 0.30 * power * (1.0 - map_dark).clamp(0.35, 1.0);
-    let veil = |k: f32| [0.24, 0.03, 0.42, a * k];
+    let a = tint[3] * power * (1.0 - map_dark).clamp(0.35, 1.0);
+    let veil = |k: f32| [tint[0], tint[1], tint[2], a * k];
     list.set(Space::Ui, Blend::Alpha);
     let px = if lite { 8.0 } else { 4.0 };
     // de l'exterieur vers elle : trois paliers
@@ -255,6 +257,6 @@ pub fn draw_veil(list: &mut DrawList, white: &Frame, view: Vec2, at: Option<Vec2
         let u = (t * (0.035 + 0.03 * s.fract()) + s * 3.7).fract();
         let q = Vec2::new((s * 7.31).fract() * view.x + (t * 0.8 + s * 9.0).sin() * 9.0, view.y * (1.05 - 1.1 * u));
         let glow = (0.5 + 0.5 * (t * 2.6 + s * 17.0).sin()) * 0.6 * power;
-        list.rect(white, q.round(), Vec2::splat(if j % 3 == 0 { 2.0 } else { 1.0 }), with_alpha(MAGIC[j % 2], glow));
+        list.rect(white, q.round(), Vec2::splat(if j % 3 == 0 { 2.0 } else { 1.0 }), with_alpha(dust[j % 2], glow));
     }
 }

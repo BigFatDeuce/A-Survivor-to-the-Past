@@ -3,7 +3,7 @@
 use crate::arsenal::{EnemyShot, FALL_TIME, SPLIT_TIME};
 use crate::defs::{Behavior, BossAction, Content, ShotDef};
 use crate::horde::{face_from, ST_ACT, ST_MOVE, ST_REST, ST_WINDUP};
-use crate::kammy::KammyPhase;
+use crate::guest::{Phase, Who};
 use crate::spores::{BOSS_SLOW, SLOW};
 use crate::world::{Event, World, DT};
 use glam::Vec2;
@@ -95,8 +95,9 @@ impl World {
             None => Vec::new(),
         };
         let final_speed = self.content.rules.final_boss_speed;
-        // 1.5.2 : Kammy qui tombe ou s'en va ne blesse personne
-        let harmless = self.kammy.filter(|k| matches!(k.phase, KammyPhase::Fall | KammyPhase::Leave)).map(|k| k.uid);
+        // 1.5.2 : mini-boss qui arrive, change de phase ou s'en va : il ne blesse personne ; le Gardien ne bouge jamais
+        let rooted = self.guest.filter(|k| k.who == Who::Guardian).map(|k| k.uid);
+        let harmless = self.guest.filter(|k| !matches!(k.phase, Phase::First | Phase::Second)).map(|k| k.uid);
         {
             let h = &mut self.horde;
             let grid = &self.grid;
@@ -470,7 +471,8 @@ impl World {
                     let dmg = def.damage * h.power[i];
                     let contact = &mut contact[blind as usize];
                     for (k, tg) in targets.iter().enumerate() {
-                        let rr = tg.radius + h.radius[i] * 0.75;
+                        // le Gardien : son corps, pas ses pattes
+                        let rr = tg.radius + h.radius[i] * if rooted == Some(h.uid[i]) { 0.5 } else { 0.75 };
                         if tg.can_hurt && dmg > 0.0 && (tg.pos - x).length().max(0.001) < rr && contact[k].is_none_or(|d| dmg > d) {
                             contact[k] = Some(dmg);
                         }
@@ -480,6 +482,10 @@ impl World {
             let props = &self.map.props;
             let solid = props.iter().any(|p| p.solid);
             for i in 0..n {
+                if rooted == Some(h.uid[i]) {
+                    h.knock[i] = Vec2::ZERO;
+                    continue;
+                }
                 h.pos[i] += self.accel[i] * DT;
                 h.knock[i] *= 0.84;
                 if solid {

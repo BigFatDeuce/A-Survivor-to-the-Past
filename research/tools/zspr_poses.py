@@ -39,6 +39,18 @@ BUNNY = {
     "bunny_walk_up": [(448, 194, 16, 23), (465, 193, 16, 24), (482, 194, 16, 23), (465, 193, 16, 24)],
 }
 
+# 1.5.2 : le coup d'epee (Gay Link, mini-boss), range a part : `python research/tools/zspr_poses.py <negativelink.zspr> epee`.
+# Le Link d'origine ne se telecharge plus : « Negative Link » a les memes tuiles, avec d'autres couleurs (INDEX, verifie sur
+# toutes les images de marche)
+INDEX = {(40, 40, 40): 5, (80, 144, 16): 11, (120, 184, 32): 12, (248, 120, 0): 6, (240, 160, 104): 4, (232, 96, 176): 8, (184, 104, 32): 3, (248, 248, 248): 1,
+         (64, 216, 112): 10, (56, 144, 104): 9, (136, 88, 40): 14, (224, 144, 80): 13, (240, 216, 64): 2, (192, 24, 32): 7}
+SWORD_OUT = ROOT / "research" / "zspr_sword.json"
+SWORD = {
+    "swing_down": [(1, 32, 16, 24), (18, 33, 16, 23), (35, 34, 16, 22), (52, 37, 16, 19), (69, 34, 16, 22), (86, 33, 16, 23)],
+    "swing_side": [(1, 85, 17, 23), (19, 85, 17, 23), (37, 86, 19, 22), (57, 86, 23, 22), (81, 86, 19, 22), (101, 85, 16, 23)],
+    "swing_up": [(1, 141, 16, 24), (18, 140, 16, 25), (35, 139, 16, 26), (52, 136, 16, 29), (69, 139, 16, 26), (86, 141, 16, 24)],
+}
+
 
 def target(im, pal, box):
     """Indices de couleur de l'image (-1 : transparent), couleur la plus proche de la palette."""
@@ -70,7 +82,7 @@ def blocks(sheet):
     return out
 
 
-def solve(t, cands):
+def solve(t, cands, big=False):
     """Couverture gloutonne : a chaque tour, le bloc qui explique le plus de pixels encore libres.
     Un bloc peut differer de l'image la ou un bloc deja choisi (dessine par-dessus) la couvre."""
     h, w = t.shape
@@ -79,7 +91,7 @@ def solve(t, cands):
     pad = 16
     tp = np.full((h + 2 * pad, w + 2 * pad), -1, dtype=np.int32)
     tp[pad:pad + h, pad:pad + w] = t
-    for _ in range(8):
+    for turn in range(8):
         cov = np.ones_like(tp, dtype=bool)
         cov[pad:pad + h, pad:pad + w] = covered
         free = (tp > 0) & ~cov
@@ -87,6 +99,9 @@ def solve(t, cands):
             break
         best = None
         for (size, bx, by, flip, b) in cands:
+            # la tete puis le corps d'abord : de grands blocs
+            if big and size == 8 and turn < 2:
+                continue
             nz = b > 0
             # toutes les positions (dx, dy) ou le bloc chevauche l'image
             win = np.lib.stride_tricks.sliding_window_view(tp, (size, size))
@@ -122,15 +137,24 @@ def main():
     cands = blocks(sheet)
     print(f"{len(cands)} blocs candidats")
     out = {}
-    for anim, boxes in list(FRAMES.items()) + list(BUNNY.items()):
+    sword = sys.argv[2:3] == ["epee"]
+    for anim, boxes in [(a, b) for a, b in SWORD.items() if len(sys.argv) < 4 or a == sys.argv[3]] if sword else list(FRAMES.items()) + list(BUNNY.items()):
         out[anim] = []
         for box in boxes:
-            t = target(im, pals[3 if anim in BUNNY else 0], box)
-            picks, miss = solve(t, cands)
+            if sword:
+                x, y, w, h = box
+                t = np.array([[INDEX.get(im.getpixel((x + i, y + j)), -1) for i in range(w)] for j in range(h)], dtype=np.int32)
+            else:
+                t = target(im, pals[3 if anim in BUNNY else 0], box)
+            picks, miss = solve(t, cands, sword)
             out[anim].append({"w": box[2], "h": box[3], "pieces": picks, "missing": miss})
-            print(f"{anim} {box} : {len(picks)} blocs, {miss} pixels non expliques (bouclier, epee...)")
-    OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")
-    print(f"ecrit {OUT}")
+            print(f"{anim} {box} : {len(picks)} blocs, {miss} pixels non expliques (bouclier, epee...)", flush=True)
+    path = SWORD_OUT if sword else OUT
+    if sword and path.exists():
+        # une animation a la fois (`epee swing_up`) : garde les autres
+        out = {**json.loads(path.read_text(encoding="utf-8")), **out}
+    path.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    print(f"ecrit {path}")
 
 
 if __name__ == "__main__":

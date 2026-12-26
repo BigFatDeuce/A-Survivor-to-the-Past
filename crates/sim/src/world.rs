@@ -147,11 +147,15 @@ pub enum Event {
     HyuDefeated { pos: Vec2, red: u32 },
     /// 1.5.2 : Kammy Koopa : arrive, lance un sort, tombe de son balai, s'envole, ou vaincue (`in_time` : recompenses, dont
     /// `refund` rubis de potion).
-    KammySpawned { pos: Vec2 },
+    GuestSpawned { pos: Vec2 },
     KammyCast { pos: Vec2 },
-    KammyFell { pos: Vec2 },
-    KammyLeft { pos: Vec2 },
-    KammyDefeated { pos: Vec2, in_time: bool, refund: u32 },
+    /// Coup d'epee, bond, tourbillon, estoc ou sort d'un mini-boss (au moment ou il part), tir du laser, feu qui eclate.
+    GuestStrike { pos: Vec2, act: crate::guest::Act },
+    BeamFired { pos: Vec2, dir: Vec2 },
+    BlazeBurst { pos: Vec2 },
+    GuestTurned { pos: Vec2 },
+    GuestLeft { pos: Vec2 },
+    GuestDefeated { pos: Vec2, in_time: bool, refund: u32 },
     /// Cercle de magie au sol, et joueur blesse en y restant.
     HexOpened { pos: Vec2, radius: f32 },
     Stung { pos: Vec2, damage: f32, slot: u8 },
@@ -462,12 +466,16 @@ pub struct World {
     pub hyu_kind: Option<u16>,
     pub hyu: Option<crate::hyu::Hyu>,
     pub(crate) hyu_done: bool,
-    /// Kammy Koopa : type d'ennemi, Kammy en cours, deja venue, vaincue a temps (points), ses cercles de magie au sol.
-    pub kammy_kind: Option<u16>,
-    pub kammy: Option<crate::kammy::Kammy>,
-    pub(crate) kammy_done: bool,
-    pub kammy_won: bool,
+    /// 1.5.2, mini-boss du stage : type d'ennemi, celui en cours, reglages, deja venu, vaincu a temps (points) ; cercles de Kammy.
+    pub guest_kind: Option<u16>,
+    pub guest: Option<crate::guest::Guest>,
+    pub guest_def: crate::defs::GuestDef,
+    pub(crate) guest_done: bool,
+    pub guest_won: bool,
     pub hexes: Vec<crate::kammy::Hex>,
+    /// Feux de Shadow Zelda et lasers du Gardien.
+    pub blazes: Vec<crate::duel::Blaze>,
+    pub beams: Vec<crate::guardian::Beam>,
     /// Premier evenement du pas en cours.
     ev0: usize,
     wave_acc: Vec<f32>,
@@ -572,11 +580,14 @@ impl World {
             hyu_kind: None,
             hyu: None,
             hyu_done: false,
-            kammy_kind: None,
-            kammy: None,
-            kammy_done: false,
-            kammy_won: false,
+            guest_kind: None,
+            guest: None,
+            guest_def: Default::default(),
+            guest_done: false,
+            guest_won: false,
             hexes: Vec::new(),
+            blazes: Vec::new(),
+            beams: Vec::new(),
             ev0: 0,
             accel: Vec::new(),
             others: Vec::new(),
@@ -605,7 +616,10 @@ impl World {
         w.thief_t = w.content.rules.thief.first;
         w.chomp_kind = w.content.enemy_index(&w.content.rules.cave.enemy);
         w.hyu_kind = w.content.enemy_index(&w.content.rules.hyu.enemy);
-        w.kammy_kind = w.content.enemy_index(&w.content.rules.kammy.enemy);
+        if let Some(d) = w.content.rules.guests.list.get(&w.map.guest) {
+            w.guest_def = d.clone();
+            w.guest_kind = w.content.enemy_index(&w.map.guest);
+        }
         w.recompute_stats();
         w.player.hp = w.player.max_hp;
         w.arm(&c.weapon);
@@ -889,7 +903,7 @@ impl World {
         }
 
         // avant la grille : elle peut quitter la horde
-        self.update_kammy();
+        self.update_guest();
         let center = self.hero_center();
         let z = &self.horde.z;
         self.grid.rebuild(center, &self.horde.pos, &self.horde.radius, |i| z[i] < 0.0);
@@ -1372,13 +1386,13 @@ impl World {
     }
 
     pub fn apply_status(&mut self, i: usize, st: StatusDef) {
-        if self.kammy_safe(i) {
+        if self.guest_safe(i) {
             return;
         }
         let boss = self.content.enemies[self.horde.kind[i] as usize].boss;
         let resist = if boss {
             0.25
-        } else if self.horde.elite[i] || self.kammy_phase(i).is_some() {
+        } else if self.horde.elite[i] || self.guest_of(i).is_some() {
             0.6
         } else {
             1.0
@@ -1423,7 +1437,7 @@ impl World {
     fn can_control(&mut self, i: usize, boss: bool, secs: f32) -> bool {
         // 1.5.1 : un controle nettement plus long passe : un etourdissement d'un dixieme de seconde (Jarre de Vaati) privait
         // l'Ether ou le Seisme de leur fenetre. Jamais deux fois : la barre monte avec lui
-        if (self.horde.cc_lock[i] > 0.0 && secs < self.horde.cc_power[i] * 1.5) || self.kammy_safe(i) {
+        if (self.horde.cc_lock[i] > 0.0 && secs < self.horde.cc_power[i] * 1.5) || self.guest_safe(i) {
             return false;
         }
         self.horde.cc_power[i] = secs;
@@ -1434,7 +1448,7 @@ impl World {
     /// Inflige des degats ; la mort est traitee en fin de pas.
     pub fn damage_enemy(&mut self, i: usize, dmg: f32, crit: bool, dir: Vec2, knockback: f32, weapon: u16) {
         // 1.4.1 : sous terre, intouchable ; 1.5.2 : Kammy qui tombe ou s'en va aussi
-        if self.horde.hp[i] <= 0.0 || self.horde.z[i] < 0.0 || self.kammy_safe(i) {
+        if self.horde.hp[i] <= 0.0 || self.horde.z[i] < 0.0 || self.guest_safe(i) {
             return;
         }
         let k = self.horde.kind[i];
@@ -1447,7 +1461,7 @@ impl World {
         };
         let dmg = dmg * self.content.weapons.get(weapon as usize).map_or(1.0, |w| if boss { w.boss } else { 1.0 });
         let mass = if boss { def.mass * 8.0 } else { def.mass * if self.horde.elite[i] { 2.5 } else { 1.0 } };
-        self.horde.hp[i] = self.kammy_floor(i, self.horde.hp[i] - dmg);
+        self.horde.hp[i] = self.guest_floor(i, self.horde.hp[i] - dmg);
         self.horde.hurt[i] = 0.0;
         self.horde.knock[i] += dir * knockback / mass;
         let pos = self.horde.pos[i];
@@ -1570,8 +1584,8 @@ impl World {
             } else if Some(k) == self.hyu_kind {
                 self.drop_loot(k, pos, dir);
                 self.hyu_defeated(pos);
-            } else if Some(k) == self.kammy_kind {
-                self.kammy_defeated(pos);
+            } else if Some(k) == self.guest_kind {
+                self.guest_defeated(pos);
             } else {
                 self.drop_loot(k, pos, dir);
             }
@@ -1580,7 +1594,7 @@ impl World {
 
     /// Ennemi de passage, annonce a l'ecran : voleur, Bob-omb, Chain Chomp, Hyu ou Kammy.
     pub fn is_visitor(&self, kind: u16) -> bool {
-        [self.thief_kind, self.bomb_kind, self.chomp_kind, self.hyu_kind, self.kammy_kind].contains(&Some(kind))
+        [self.thief_kind, self.bomb_kind, self.chomp_kind, self.hyu_kind, self.guest_kind].contains(&Some(kind))
     }
 
     /// Ennemi a barre de vie : boss, champion (`elite`) ou visiteur.
@@ -2185,7 +2199,7 @@ impl World {
         for i in 0..self.horde.len() {
             let d = gap(self.horde.pos[i]);
             if d.x > lim.x || d.y > lim.y {
-                if self.content.enemies[self.horde.kind[i] as usize].boss || self.is_champion(i) || [self.thief_kind, self.hyu_kind, self.kammy_kind].contains(&Some(self.horde.kind[i])) {
+                if self.content.enemies[self.horde.kind[i] as usize].boss || self.is_champion(i) || [self.thief_kind, self.hyu_kind, self.guest_kind].contains(&Some(self.horde.kind[i])) {
                     continue;
                 }
                 // 1.5.0 : ils reviennent aussi par petits groupes

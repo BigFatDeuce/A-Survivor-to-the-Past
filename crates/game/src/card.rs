@@ -275,8 +275,14 @@ pub fn enemy_traits(content: &Content, lang: &Lang, k: usize) -> Vec<String> {
         Behavior::Wander { .. } => out.push(lang.get("card.b.wander").to_string()),
         Behavior::Charger { .. } => out.push(lang.get("card.b.charger").to_string()),
         Behavior::Shooter { shot, .. } => out.push(lang.get("card.b.shooter").replace("{d}", &hearts(shot.damage))),
-        // Kammy Koopa (rules.ron)
-        Behavior::Guided => out.push(lang.get("card.b.shooter").replace("{d}", &hearts(content.rules.kammy.damage))),
+        // mini-boss de passage (rules.ron, guests) : tous attaquent de loin, sauf les deux epeistes
+        Behavior::Guided => {
+            use sim::guest::Who;
+            if let Some(g) = content.rules.guests.list.get(&content.enemy_ids[k]) {
+                let key = if matches!(g.who, Who::Link | Who::GayLink) { "card.b.charger" } else { "card.b.shooter" };
+                out.push(lang.get(key).replace("{d}", &hearts(g.damage)));
+            }
+        }
         Behavior::Boss { actions, .. } => {
             let mut seen = Vec::new();
             for a in actions {

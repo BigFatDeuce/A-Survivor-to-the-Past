@@ -83,9 +83,9 @@ pub struct ScoreRecord {
     /// 1.5.1 : rubis a la fin de la partie (coop : la bourse la mieux remplie) ; absent : score calcule comme avant.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rupees: Option<u32>,
-    /// 1.5.2 : Kammy Koopa vaincue a temps.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub kammy: bool,
+    /// 1.5.2 : points du mini-boss du stage, vaincu a temps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guest: Option<u64>,
     /// 1.5.1 : instant de la mort du boss final ; Boss Rush : de chacun des douze boss (secondes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub down: Option<f32>,
@@ -98,7 +98,7 @@ impl ScoreRecord {
     pub fn parts(&self, seals: Option<usize>) -> ScoreParts {
         let mut p = score_parts(self.kills, self.time, self.bosses, self.won, self.mult, self.kw, self.boss, self.falls, self.difficulty, seals);
         p.add_rupees(self.rupees);
-        p.kammy = kammy_points(self.kammy);
+        p.guest = self.guest.unwrap_or(0);
         if let (Some((_, at, _)), Some(down)) = (self.boss, self.down) {
             (p.down, p.fight) = (down, down - at);
         }
@@ -1060,9 +1060,9 @@ pub struct ScoreParts {
     /// 1.5.1 : points des rubis, ajoutes apres le multiplicateur.
     #[serde(default)]
     pub rupees: u64,
-    /// 1.5.2 : points de Kammy Koopa, ajoutes apres le multiplicateur.
+    /// 1.5.2 : points du mini-boss, ajoutes apres le multiplicateur.
     #[serde(default)]
-    pub kammy: u64,
+    pub guest: u64,
     /// 1.5.1 : instant de la mort du boss final et duree du combat (secondes) ; 0 : inconnus.
     #[serde(default)]
     pub down: f32,
@@ -1075,11 +1075,22 @@ pub struct ScoreParts {
 pub const RUPEE_POINTS: u64 = 10;
 pub const WON_TIME: u64 = 10_000;
 
-/// 1.5.2 : Kammy Koopa vaincue avant 8:00 : toujours autant, sans multiplicateur. Le serveur a les memes (KAMMY_POINTS).
-pub const KAMMY_POINTS: u64 = 25_000;
+/// 1.5.2 : mini-boss (ennemi) vaincu avant 8:00 : points, sans multiplicateur, et ses stages. Le serveur a les memes (GUESTS).
+pub const GUESTS: [(&str, u64, &[&str]); 5] = [
+    ("shadow_link", 25_000, &["hyrule_field", "desert", "death_mountain"]),
+    ("shadow_zelda", 50_000, &["hyrule_castle", "dark_palace", "swamp"]),
+    ("kammy", 100_000, &["lost_woods", "thieves_town", "ice_lake"]),
+    ("guardian_stalker", 150_000, &["pyramid"]),
+    ("gay_link", 676_767, &["pyramid_wtf"]),
+];
 
-pub fn kammy_points(won: bool) -> u64 {
-    if won { KAMMY_POINTS } else { 0 }
+pub fn guest_points(map: &str, won: bool) -> Option<u64> {
+    GUESTS.iter().find(|g| won && g.2.contains(&map)).map(|g| g.1)
+}
+
+/// Texte du nom du mini-boss qui vaut `points` (chacun a les siens).
+pub fn guest_name(points: u64) -> String {
+    format!("enemy.{}", GUESTS.iter().find(|g| g.1 == points).map_or("kammy", |g| g.0))
 }
 
 impl ScoreParts {
@@ -1089,7 +1100,7 @@ impl ScoreParts {
         } else {
             (self.kills + self.time + self.bosses + self.won) * (100 + self.fast as u64) / 100
         };
-        (base as f64 * self.mult.max(0.0) as f64).round() as u64 + self.rupees + self.kammy + self.clean
+        (base as f64 * self.mult.max(0.0) as f64).round() as u64 + self.rupees + self.guest + self.clean
     }
 
     /// Regles de la 1.5.1 (`rupees` connus) : les rubis comptent, et le temps d'une partie gagnee vaut toujours autant.
@@ -1136,7 +1147,7 @@ pub fn score_parts(
         mult,
         flat: seals.is_some(),
         rupees: 0,
-        kammy: 0,
+        guest: 0,
         down: 0.0,
         fight: 0.0,
     }
@@ -1312,10 +1323,16 @@ mod tests {
         // perdue : 10 points par seconde, les rubis comptent aussi
         let lost = ScoreRecord { won: false, time: 420.7, kills: 900, bosses: 1, boss: None, down: None, ..run(Some(1234)) };
         assert_eq!(lost.parts(Some(0)).total(), 18_000 + 4_200 + 5_000 + 12_340);
-        // 1.5.2 : Kammy Koopa, vaincue a temps : 25 000 points, jamais multiplies
-        for mult in [1.0, 2.5] {
-            let (with, without) = (ScoreRecord { kammy: true, mult, ..run(Some(1234)) }, ScoreRecord { mult, ..run(Some(1234)) });
-            assert_eq!(with.parts(Some(0)).total(), without.parts(Some(0)).total() + 25_000);
+        // 1.5.2 : mini-boss vaincu a temps : ses points, jamais multiplies ; chaque stage a le sien, sauf le Boss Rush
+        for (mult, map, n) in [(1.0, "desert", 25_000), (2.5, "swamp", 50_000), (2.5, "ice_lake", 100_000), (1.0, "pyramid", 150_000), (2.5, "pyramid_wtf", 676_767)] {
+            let (with, without) = (ScoreRecord { guest: guest_points(map, true), mult, ..run(Some(1234)) }, ScoreRecord { mult, ..run(Some(1234)) });
+            assert_eq!(with.parts(Some(0)).total(), without.parts(Some(0)).total() + n);
+        }
+        assert_eq!((guest_points("boss_rush", true), guest_points("desert", false)), (None, None));
+        let content = crate::content::load_content(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        for (map, def) in &content.maps {
+            let g = GUESTS.iter().find(|g| g.2.contains(&map.as_str())).map_or("", |g| g.0);
+            assert_eq!(def.guest, g, "{map}");
         }
     }
 

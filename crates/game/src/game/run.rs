@@ -575,6 +575,12 @@ impl Game {
                 target = Some((0.0, n.pos - me));
             }
         }
+        // mini-boss : tourne autour de lui au lieu de le laisser derriere
+        if let Some(i) = w.guest_index() {
+            let d = w.horde.pos[i] - me;
+            let l = d.length().max(1.0);
+            target = Some((0.0, d / l * (l - 75.0) / 30.0 + d.perp() / l * 0.6));
+        }
         // boss final vaincu : sort par le portail (essais jusqu'a l'ecran de victoire)
         if let Some(p) = w.portal {
             target = Some((0.0, p - me));

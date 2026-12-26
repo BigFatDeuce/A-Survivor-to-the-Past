@@ -208,10 +208,15 @@ function bonusOf(s) {
 const RUPEES_AFTER = "1.5.0";
 const RUPEE_POINTS = 10;
 const WON_TIME = 10000;
-/// 1.5.2 : Kammy Koopa vaincue avant 8:00 (elle arrive a 7:00) : toujours autant, sans multiplicateur (profile::KAMMY_POINTS).
-const KAMMY_AFTER = "1.5.1";
-const KAMMY_POINTS = 25000;
-const KAMMY_AT = 420;
+/// 1.5.2 : mini-boss du stage vaincu avant 8:00 (il arrive a 7:00) : ses points, sans multiplicateur (profile::GUESTS).
+const GUEST_AFTER = "1.5.1";
+const GUEST_AT = 420;
+const GUESTS = {
+  hyrule_field: 25000, desert: 25000, death_mountain: 25000,
+  hyrule_castle: 50000, dark_palace: 50000, swamp: 50000,
+  lost_woods: 100000, thieves_town: 100000, ice_lake: 100000,
+  pyramid: 150000, pyramid_wtf: 676767,
+};
 const cent = (x) => Math.round(x * 100) / 100;
 
 function scoreParts(s) {
@@ -234,7 +239,7 @@ function scoreParts(s) {
     mult: s.mult,
     ...(flat ? { flat: true } : {}),
     ...(s.rupees !== undefined ? { rupees: s.rupees * RUPEE_POINTS } : {}),
-    ...(s.kammy ? { kammy: KAMMY_POINTS } : {}),
+    ...(s.guest ? { guest: GUESTS[s.map] || 0 } : {}),
     // instant de la mort du boss final, et duree du combat
     ...(boss && s.down !== undefined ? { down: cent(s.down), fight: cent(s.down - s.bt) } : {}),
   };
@@ -269,7 +274,7 @@ function expectedScore(s) {
   const base = p.flat
     ? p.kills + Math.floor(((p.time + p.bosses + p.won) * (100 + p.fast)) / 100)
     : Math.floor(((p.kills + p.time + p.bosses + p.won) * (100 + p.fast)) / 100);
-  return Math.round(base * Math.max(0, p.mult)) + (p.rupees || 0) + (p.kammy || 0) + p.clean;
+  return Math.round(base * Math.max(0, p.mult)) + (p.rupees || 0) + (p.guest || 0) + p.clean;
 }
 
 /// Detail garde en base (JSON) : celui du score, ou (Boss Rush) l'instant de la mort de chaque boss.
@@ -471,9 +476,9 @@ function check(s, env) {
   if (s.rupees === undefined ? s.map !== RUSH && cmpVersion(s.version, RUPEES_AFTER) > 0 : !int(s.rupees)) return "bad_request";
   if (s.rupees !== undefined && (s.rupees < 0 || s.rupees > s.kills * MAX_RUPEES + 20000)) return "implausible";
   if (s.down !== undefined && (!num(s.down) || bossKeys !== 3 || s.down < s.bt || s.down > s.time + 0.01)) return "implausible";
-  // 1.5.2 : Kammy Koopa, jamais avant 7:00, ni au Boss Rush, ni dans les versions d'avant
-  if (s.kammy !== undefined && typeof s.kammy !== "boolean") return "bad_request";
-  if (s.kammy && (cmpVersion(s.version, KAMMY_AFTER) <= 0 || s.map === RUSH || s.time < KAMMY_AT)) return "implausible";
+  // 1.5.2 : mini-boss, jamais avant 7:00, ni au Boss Rush, ni dans les versions d'avant
+  if (s.guest !== undefined && typeof s.guest !== "boolean") return "bad_request";
+  if (s.guest && (cmpVersion(s.version, GUEST_AFTER) <= 0 || !GUESTS[s.map] || s.time < GUEST_AT)) return "implausible";
   // boss final apparu (FINAL_AT, depuis data/maps par make_site.py) : ses champs sont obligatoires,
   // et le score s'arrete a son apparition
   const finalAt = Number(env.FINAL_AT) || 0;

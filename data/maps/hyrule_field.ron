@@ -8,6 +8,7 @@
     order: 1,
     music: "hyrule_field_main_theme",
     boss_music: "anger_of_the_guardians",
+    guest: "shadow_link",
     final_music: "anger_of_the_guardians",
     ground: "grass",
     weather: Rain,

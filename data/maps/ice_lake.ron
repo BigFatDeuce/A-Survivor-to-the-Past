@@ -7,6 +7,7 @@
     order: 9,
     music: "dungeon_of_shadows",
     boss_music: "anger_of_the_guardians",
+    guest: "kammy",
     final_music: "anger_of_the_guardians",
     ground: "ice",
     weather: Snow,
