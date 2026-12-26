@@ -19,6 +19,8 @@
 //! - `abuse_reach` : arme qui se declenche hors d'atteinte ; boomerang ou grappin qui ne revient pas.
 //! - `abuse_kits` : six fusions ensemble font la somme de ce qu'elles font seules.
 //! - `abuse_control_pairs` : deux armes qui figent ou etourdissent ne se genent pas.
+//! - `abuse_guests` : mini-boss de 7:00, un par un, dans leurs deux phases : arme qui ne les touche jamais, mini-boss fige trop longtemps
+//!   par un cumul, coups qui ne suivent pas la difficulte.
 //! - `abuse_collisions` : joueur et ennemis pris dans le decor, ennemis traverses, boss hors d'atteinte.
 use engine::Vec2;
 use sim::defs::{Content, Stat, WeaponKind};
@@ -426,6 +428,101 @@ fn abuse_control() {
             println!("{:18} {}", c.weapon_ids[*k as usize], r.map(|(m, b)| format!("{m:3.0} % / {b:3.0} %      ")).join("  "));
         }
     }
+}
+
+/// Le mini-boss de `map`, seul avec un joueur immobile, dans sa premiere ou sa seconde phase ; il ne meurt pas et ne part pas.
+fn guest_duel(c: &Content, map: &str, second: bool, arm: Option<u16>, stats: &[(Stat, f32)], power: f32, secs: usize, mut each: impl FnMut(&mut World, usize)) {
+    let mut w = World::new(c.clone(), "link", map, 7);
+    w.player.god = true;
+    w.mods.enemy_damage = power;
+    w.char_stats.clear();
+    w.char_stats.extend_from_slice(stats);
+    w.weapons.clear();
+    w.skip_to(420.0);
+    w.boss_uid = None;
+    while w.time < 422.0 {
+        w.tick(&PlayerInput::default());
+    }
+    w.spawning = false;
+    w.guest_index().expect("mini-boss");
+    if let Some(k) = arm {
+        max_weapon(&mut w, k, u32::MAX);
+    }
+    w.recompute_stats();
+    w.player.god = false;
+    if second {
+        let k = w.guest.as_mut().unwrap();
+        (k.phase, k.t) = (sim::guest::Phase::Second, 0.0);
+    }
+    for _ in 0..secs * 60 {
+        w.time = 425.0;
+        let i = w.guest_index().expect("mini-boss parti");
+        for j in (0..w.horde.len()).filter(|&j| j != i) {
+            w.horde.hp[j] = 0.0;
+        }
+        (w.horde.hp[i], w.horde.max_hp[i]) = (1e9, 1e9);
+        (w.player.hp, w.player.max_hp) = (1e6, 1e6);
+        (w.pending_levels, w.pending_rewards) = (0, 0);
+        w.events.clear();
+        w.tick(&PlayerInput::default());
+        let i = w.guest_index().expect("mini-boss parti");
+        each(&mut w, i);
+    }
+}
+
+#[test]
+#[ignore]
+fn abuse_guests() {
+    let c = &content();
+    // une carte par mini-boss
+    let mut maps = std::collections::BTreeMap::new();
+    for m in crate::stages::stage_ids(c) {
+        maps.entry(c.maps[&m].guest.clone()).or_insert(m);
+    }
+    maps.remove("");
+    assert_eq!(maps.len(), c.rules.guests.list.len());
+    let extreme = [(Stat::Cooldown, -0.65), (Stat::Duration, 1.0), (Stat::Amount, 4.0)];
+    let jobs: Vec<(&String, &String, bool, u16)> =
+        maps.iter().flat_map(|(g, m)| [false, true].into_iter().flat_map(move |s| (0..c.weapons.len() as u16).map(move |k| (g, m, s, k)))).collect();
+    let rows = par(&jobs, |&(_, map, second, k)| {
+        let mut hurt = 0.0;
+        guest_duel(c, map, second, Some(k), &[], 1.0, 20, |w, _| {
+            hurt += w.events.iter().map(|e| if let Event::EnemyHit { damage, .. } = e { *damage as f64 } else { 0.0 }).sum::<f64>();
+        });
+        let mut held = 0u32;
+        if c.weapons[k as usize].status.is_some() {
+            guest_duel(c, map, second, Some(k), &extreme, 1.0, 20, |w, i| held += w.horde.held(i) as u32);
+        }
+        (hurt / 20.0, held as f32 / 12.0)
+    });
+    println!("mini-boss, joueur immobile : armes qui ne les touchent pas en 20 s, et part du temps fige avec un cumul extreme");
+    let mut worst = 0.0f32;
+    for (g, second) in maps.keys().flat_map(|g| [(g, false), (g, true)]) {
+        let of = |f: &dyn Fn(&(f64, f32)) -> bool| -> Vec<String> {
+            jobs.iter().zip(&rows).filter(|(j, r)| j.0 == g && j.2 == second && f(r)).map(|(j, r)| format!("{} ({:.0}/s, {:.0} %)", c.weapon_ids[j.3 as usize], r.0, r.1)).collect()
+        };
+        worst = jobs.iter().zip(&rows).filter(|(j, _)| j.0 == g && j.2 == second).fold(worst, |m, (_, r)| m.max(r.1));
+        println!("{g:16} phase {} : sans effet {:?}\n{:26} fige plus de 25 % {:?}", second as u8 + 1, of(&|r| r.0 <= 0.0), "", of(&|r| r.1 > 25.0));
+    }
+    println!("\ncoups recus, Normal puis Heros (x2 attendu) : valeur x nombre");
+    for (g, map) in &maps {
+        for second in [false, true] {
+            let txt = [1.0, 2.0].map(|power| {
+                let mut hits = std::collections::BTreeMap::<u32, u32>::new();
+                guest_duel(c, map, second, None, &[], power, 40, |w, _| {
+                    for e in &w.events {
+                        if let Event::PlayerHurt { damage, .. } = e {
+                            *hits.entry(damage.round() as u32).or_default() += 1;
+                        }
+                    }
+                });
+                assert!(!hits.is_empty(), "{g} : ne blesse pas un joueur immobile");
+                hits.iter().map(|(v, n)| format!("{v}x{n}")).collect::<Vec<_>>().join(" ")
+            });
+            println!("{g:16} phase {} : {:30} | {}", second as u8 + 1, txt[0], txt[1]);
+        }
+    }
+    assert!(worst < 50.0, "un mini-boss reste fige {worst:.0} % du temps");
 }
 
 #[test]

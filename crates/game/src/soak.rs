@@ -19,6 +19,8 @@ pub struct Run {
     /// Boss apparus, boss vaincus.
     pub spawned: u32,
     pub bosses: u32,
+    /// 1.5.2 : mini-boss vaincu.
+    pub guest: bool,
     /// Chutes rattrapees par une fee (parties d'equilibrage a fees illimitees).
     pub falls: u32,
     /// 1.4.0 : secondes entre l'apparition et la mort de chaque boss vaincu (somme), et leur nombre.
@@ -83,6 +85,7 @@ pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u
                         run.boss_time += w.time - t0;
                     }
                 }
+                Event::GuestDefeated { .. } => run.guest = true,
                 Event::Victory { .. } => run.won = true,
                 Event::Revived { fairy: true, .. } => run.falls += 1,
                 _ => {}
@@ -202,6 +205,11 @@ pub(crate) fn check(w: &World, peaks: &mut [usize; 4]) {
     for k in 0..w.pickups.len() {
         assert!(w.pickups.pos[k].is_finite(), "objet au sol invalide a {:.1} s", w.time);
     }
+    // attaques des mini-boss
+    for v in w.hexes.iter().map(|h| (h.pos, h.damage)).chain(w.blazes.iter().map(|b| (b.to, b.damage))).chain(w.beams.iter().map(|b| (b.dir, b.damage))) {
+        assert!(v.0.is_finite() && v.1.is_finite() && v.1 >= 0.0, "attaque de mini-boss invalide a {:.1} s", w.time);
+    }
+    assert!(w.hexes.len() < 100 && w.blazes.len() < 100 && w.beams.len() < 100, "attaques de mini-boss sans fin a {:.1} s", w.time);
     for ws in &w.weapons {
         let s = &ws.stats;
         assert!(s.cooldown > 0.0 && s.cooldown.is_finite() && s.damage.is_finite() && s.damage >= 0.0 && s.area.is_finite() && s.area > 0.0 && s.duration >= 0.0 && s.speed.is_finite(), "arme {} : {s:?}", ws.id);
@@ -244,6 +252,13 @@ mod tests {
     #[ignore]
     fn soak_random() {
         let c = content();
+        // une partie sur deux avec toute la boutique et toutes les benedictions (harmonie, sorciere, seconde fee...)
+        let meta = crate::meta::Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let mut rich = crate::profile::Profile::default();
+        rich.shop.extend(meta.shop.iter().map(|s| (s.id.clone(), s.max)));
+        rich.blessings.extend(meta.blessings.iter().map(|b| b.id.clone()));
+        let full = meta.run_mods(&rich);
+        let guests = std::sync::atomic::AtomicU64::new(0);
         let runs: u64 = std::env::var("SOAK_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(48);
         let mut chars: Vec<&String> = c.characters.keys().collect();
         chars.sort();
@@ -260,14 +275,23 @@ mod tests {
                     }
                     let mut r = sim::rng::Rng::new(k ^ 0xab5e);
                     let (ch, map) = (chars[r.below(chars.len() as u32) as usize], &maps[r.below(maps.len() as u32) as usize]);
-                    if std::panic::catch_unwind(|| play(&c, ch, map, k, 14.0, true)).is_err() {
-                        bad.lock().unwrap().push(format!("{ch} / {map} graine {k}"));
+                    let run = std::panic::catch_unwind(|| {
+                        play_with(&c, ch, map, k, 14.0, |w| {
+                            w.player.god = true;
+                            if k % 2 == 1 {
+                                w.set_mods(full.clone());
+                            }
+                        })
+                    });
+                    match run {
+                        Ok(r) => _ = guests.fetch_add(r.guest as u64, std::sync::atomic::Ordering::Relaxed),
+                        Err(_) => bad.lock().unwrap().push(format!("{ch} / {map} graine {k}")),
                     }
                 });
             }
         });
         let bad = bad.into_inner().unwrap();
-        println!("{runs} parties, {} en erreur", bad.len());
+        println!("{runs} parties, {} en erreur, {} mini-boss vaincus", bad.len(), guests.into_inner());
         assert!(bad.is_empty(), "{bad:#?}");
     }
 

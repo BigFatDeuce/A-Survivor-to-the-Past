@@ -378,6 +378,10 @@ fn main() {
         log::error!("--demo --replay-out : ASTP_SERVER local seulement");
         return;
     }
+    if opts.verify {
+        // une partie rejouee ne parle a personne (sauvegarde en ligne, classements)
+        std::env::set_var("ASTP_SERVER", "http://127.0.0.1:9");
+    }
     if opts.verify || headless {
         // verificateur : sans fenetre ; 2 h de jeu au plus
         engine::app::run_headless(60 * 60 * 120, move |ctx| game::Game::new(ctx, opts));
