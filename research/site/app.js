@@ -237,7 +237,7 @@
     if (!way || e.altKey || e.ctrlKey || e.metaKey || at.matches('input, select, video')) return;
     const from = at.closest('.slots a, .grid a, .stages a') || (way[0] && $(`#${tab} :is(.slots, .grid) [aria-current]`));
     if (!from) return;
-    const box = from.closest('.slots, .grid, .stages'), a = from.getBoundingClientRect(), mid = (r) => [r.left + r.width / 2, r.top + r.height / 2], [x, y] = mid(a);
+    const box = from.closest('.lineup') || from.closest('.slots, .grid, .stages'), a = from.getBoundingClientRect(), mid = (r) => [r.left + r.width / 2, r.top + r.height / 2], [x, y] = mid(a);
     let best = null, score = 1e9;
     for (const l of $$('a', box)) {
       if (l === from) continue;
@@ -340,7 +340,7 @@
       const same = next === id;
       id = next;
       for (const a of $$('[data-w]', box)) { if (a.dataset.w === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }
-      const strip = $('.slots', box), on = $('[aria-current]', strip);
+      const on = $('.slots [aria-current]', box), strip = on.closest('.slots');
       strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2; // telephone : une seule rangee
       if (video.getBoundingClientRect().bottom < 200) box.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); // choisi dans les recettes, plus bas
       card();

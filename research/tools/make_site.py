@@ -387,7 +387,7 @@ def strings(code, **count):
          "updates": md(more["updates"]) + "<br>" + md(more["privacy"]), "books_h": u["manual"], "nav_game": u["nav_what"], "log_h": d["ui.changelog"],
          "nav_weapons": d["ui.tab.weapons"], "nav_fusions": d["ui.tab.fusions"], "nav_chars": d["ui.tab.characters"], "nav_scores": d["ui.scores"],
          "nav_foes": d["ui.tab.bestiary"], "nav_items": d["ui.tab.items"], "items_h": d["ui.build_items"], "n_trophies_t": d["ui.tab.trophies"], "search": d["ui.search"]}
-    for k in ("skip", "n_stages_t", "n_bosses_t", "trailer", "weapons_p", "fusions_p", "chars_p", "yours", "foes_p", "items_p", "beasts_h"):
+    for k in ("skip", "n_stages_t", "n_bosses_t", "trailer", "weapons_p", "fusions_p", "chars_p", "yours", "foes_p", "items_p", "beasts_h", "guests_h"):
         s[k] = own[k]
         for c, v in count.items():
             s[k] = s[k].replace("{%s}" % c, str(v))
@@ -665,12 +665,13 @@ def page(base, fusions, locks, order, total, icons, places, bosses, beasts, cups
         title = '<h3 data-i="ui_web">' + en["t"]["ui_web"] + "</h3>" if i == "web" else f"<h3>{i}</h3>"
         systems += (f'<article class="win sys" data-sys="{i.lower()}"><header>{icon(look[i], "ic")}{title}</header>'
                     f'<p data-i="s_{i.lower()}">{en["t"]["s_" + i.lower()]}</p><div class="row">{links}</div></article>\n')
+    faces = lambda some: "".join(f'<li><a href="#foes/{b[0]}" data-w="{b[0]}"><i class="face face-{b[0]}"></i><span>{html.escape(en["foes"][b[0]])}</span></a></li>' for b in some)  # noqa: E731
     told = lambda what: re.search(rf"(\d+) {what}", " ".join(" ".join(by["en"]) for _, _, by in ft.FEATS)).group(1)  # noqa: E731
     values = dict(en["t"], site=rd.SITE, home="", discord=rd.DISCORD, repo=rd.REPO, trailer=TRAILER, trailer_t=en["t"]["trailer"],
                   desc=html.escape(re.sub(r"<[^>]+>", "", rd.T["en"]["tagline"])), lang_options="".join(f'<option value="{c}">{n}</option>' for c, n in rd.LANGS),
                   n_weapons=len(base), n_fusions=len(fusions), n_chars=total, n_stages=len(stage_ids()),
                   n_bosses=sum(not b[5] for b in bosses), n_trophies=sum(g > 0 for _, goals in cups for g in goals), feats=feats, systems=systems,
-                  boss_list="".join(f'<li><a href="#foes/{b[0]}" data-w="{b[0]}"><i class="face face-{b[0]}"></i><span>{html.escape(en["foes"][b[0]])}</span></a></li>' for b in bosses),
+                  boss_list=faces(b for b in bosses if not b[5]), guest_list=faces(b for b in bosses if b[5]),
                   books="".join(f'<a class="book" href="manual/{f}" lang="{c}">{icon("book", "ic")}<span>{n}</span></a>' for (f, n), (c, _) in zip(MANUALS, rd.LANGS)),
                   weapon_list="".join(f'<li><a href="#weapons/{w}" data-w="{w}">{icon(w)}<span>{name(w)}</span></a></li>' for w in base),
                   fusion_slots="".join(f'<li><a href="#fusions/{f}" data-w="{f}">{icon(f)}<span>{name(f)}</span></a></li>' for f, _, _ in fusions),

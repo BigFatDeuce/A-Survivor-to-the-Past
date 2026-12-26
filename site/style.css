@@ -243,7 +243,8 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 /* ---------------------------------------------------------------- armes et fusions */
 /* l'ecran et la rangee d'armes tiennent ensemble dans la fenetre */
 .arsenal { display: grid; grid-template-columns: minmax(0, clamp(640px, (100vh - 540px) * 16 / 9 + 48px, 1008px)) minmax(370px, 1fr); gap: 24px 26px; scroll-margin-top: 112px; }
-.arsenal .slots { grid-column: 1 / 3; position: relative; }
+.arsenal > .slots, .lineup { grid-column: 1 / 3; } .arsenal .slots { position: relative; }
+.lineup { display: grid; gap: 24px; min-width: 0; } .lineup .win { border-image-source: url(img/window-green.png?v=5d722f63); }
 .arsenal .tv { align-self: start; }
 .arsenal video, .arsenal .tv canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
 .arsenal .tv canvas { position: absolute; inset: 0; image-rendering: pixelated; }
@@ -545,7 +546,7 @@ a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
   .rank .opt { display: none; }
 }
 @media (max-width: 1020px) {
-  .arsenal { grid-template-columns: 1fr; } .arsenal .slots { grid-column: 1; } .sheet .say { min-height: 72px; } .arsenal[data-kind=foes] .sheet { grid-row: auto; grid-column: 1; }
+  .arsenal { grid-template-columns: 1fr; } .arsenal > .slots, .lineup { grid-column: 1; } .sheet .say { min-height: 72px; } .arsenal[data-kind=foes] .sheet { grid-row: auto; grid-column: 1; }
   .tabs a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-height: 860px) and (min-width: 761px) { main { padding-top: 30px; } .head .title { margin-bottom: 10px; } .head p { margin: 0 auto 26px; padding: 4px 20px; } .slots:not(.recipes) { padding: 6px; } .arsenal { gap: 16px 26px; } }
