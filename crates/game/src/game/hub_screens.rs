@@ -150,6 +150,12 @@ impl Game {
         }
     }
 
+    /// Separation entre les benedictions et les offrandes (`hub::set_split`).
+    pub(super) fn hub_split(&self, ctx: &Ctx) -> Option<usize> {
+        let State::Shop { tab: shop::TAB_FAIRY, .. } = self.state else { return None };
+        shop::offerings_at(&self.meta, &self.shop_rows(ctx, shop::TAB_FAIRY, &self.shop_query).2)
+    }
+
     /// 1.3.3 : cases par ligne des listes du hub : 3 dans le Recueil (bestiaire, armes, objets, fusions),
     /// 2 dans sa galerie, la Boutique et la Personnalisation, 1 ailleurs (classements, options, Preparatifs...).
     /// Petits ecrans (liste de moins de 540 px) : une seule colonne, les noms y tiennent a peine deja.

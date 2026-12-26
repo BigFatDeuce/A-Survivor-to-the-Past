@@ -9,6 +9,7 @@ impl Game {
         let dt = if self.seeking() { SEEK_DT } else { dt };
         hub::set_cols(self.hub_cols(ctx.view));
         hub::set_wide(self.hub_wide());
+        hub::set_split(self.hub_split(ctx));
         let view = ctx.view;
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);

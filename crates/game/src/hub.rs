@@ -125,10 +125,18 @@ pub fn set_wide(on: bool) {
     WIDE.with(|x| x.set(on));
 }
 
-/// 1.5.2 : fine ligne au-dessus de la case `k` (Grande Fee : les offrandes, a part des benedictions) ; comme `set_cols`. La case commence
-/// une ligne de la grille.
+/// 1.5.2 : fine ligne au-dessus de la case `k`, dans un espace de `SPLIT_GAP` px de plus (Grande Fee : les offrandes, a part des
+/// benedictions) ; comme `set_cols`. Rien si la case ne commence pas une ligne de la grille (recherche).
 pub fn set_split(k: Option<usize>) {
     SPLIT.with(|x| x.set(k));
+}
+
+const SPLIT_GAP: f32 = 10.0;
+
+/// Case et ligne sous la separation.
+fn split_at() -> Option<(usize, usize)> {
+    let c = cols();
+    SPLIT.with(|x| x.get()).map(|k| (k, slot(k, c))).filter(|s| s.1 % c == 0).map(|(k, s)| (k, s / c))
 }
 
 /// Place de la case `k` dans la grille de `c` colonnes ; une premiere case large y compte pour toute sa ligne.
@@ -206,7 +214,7 @@ const DETAIL_H: f32 = 56.0;
 
 fn fit(view: Vec2) -> usize {
     let list_top = 40.0 + 28.0;
-    let list_bottom = view.y - 20.0 - DETAIL_H - 18.0;
+    let list_bottom = view.y - 20.0 - DETAIL_H - 18.0 - split_at().map_or(0.0, |_| SPLIT_GAP);
     (((list_bottom - list_top) / ROW_H).floor() as usize).max(3)
 }
 
@@ -237,12 +245,14 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let cw = ((w - GAP * (c as f32 - 1.0)) / c as f32).floor();
     let first = crate::menus::first_row(crate::menus::List::Hub, lines(nrows, c), fit, line_of(sel, nrows, c));
     let full = WIDE.with(|x| x.get());
+    let below = split_at().map(|s| s.1).filter(|&s| s > first);
     let rows = (0..nrows)
         .map(|k| (k, slot(k, c)))
         .filter(|s| (first..first + fit).contains(&(s.1 / c)))
         .map(|(k, s)| {
             let rw = if full && k == 0 { (cw + GAP) * c as f32 - GAP } else { cw };
-            (k, Vec2::new(x0 + (s % c) as f32 * (cw + GAP), list_top + (s / c - first) as f32 * ROW_H), Vec2::new(rw, ROW_H - 3.0))
+            let gap = if below.is_some_and(|b| s / c >= b) { SPLIT_GAP } else { 0.0 };
+            (k, Vec2::new(x0 + (s % c) as f32 * (cw + GAP), list_top + (s / c - first) as f32 * ROW_H + gap), Vec2::new(rw, ROW_H - 3.0))
         })
         .collect();
     let (rows, head) = match grid {
@@ -708,10 +718,10 @@ pub fn draw(
         }
     }
     // separation : au milieu de l'espace entre deux lignes, si la premiere case du dessous est a l'ecran avec celle d'au-dessus
-    if let Some(&(_, p, _)) = SPLIT.with(|x| x.get()).and_then(|k| l.rows.iter().find(|r| r.0 == k)) {
+    if let Some(&(_, p, _)) = split_at().and_then(|(k, _)| l.rows.iter().find(|r| r.0 == k)) {
         if p.y > l.rows[0].1.y {
             let w = l.rows.iter().map(|r| r.1.x + r.2.x).fold(0.0, f32::max) - p.x;
-            list.rect(white, Vec2::new(p.x, p.y - 2.0), Vec2::new(w, 1.0), with_alpha(GOLD, 0.8));
+            list.rect(white, Vec2::new(p.x, p.y - 7.0), Vec2::new(w, 1.0), with_alpha(GOLD, 0.8));
         }
     }
     // panneau de detail
@@ -1123,6 +1133,29 @@ mod tests {
             let mut sel = from;
             assert!(matches!(input_rows(&up, view, 5, 0, 3, &mut sel, go, None), Input::Back), "appui bref depuis {from}");
         }
+    }
+
+    /// Separation de la Grande Fee : l'espace suit le defilement, rien ne deborde sur le panneau du bas.
+    #[test]
+    fn split_leaves_a_gap() {
+        set_cols(2);
+        for view in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(960.0, 540.0)] {
+            for sel in 0..18 {
+                set_split(Some(10));
+                let l = layout(view, 5, 18, sel, false, None);
+                let y = |k: usize| l.rows.iter().find(|r| r.0 == k).map(|r| r.1.y);
+                if let (Some(a), Some(b)) = (y(8), y(10)) {
+                    assert_eq!(b - a, ROW_H + SPLIT_GAP);
+                }
+                assert!(y(sel).is_some() && l.rows.iter().all(|r| r.1.y + r.2.y <= l.detail.0.y), "{view:?} {sel}");
+            }
+        }
+        // recherche : la premiere offrande est a droite d'une benediction, pas de separation
+        set_split(Some(3));
+        let l = layout(Vec2::new(640.0, 360.0), 5, 6, 0, false, None);
+        assert_eq!(l.rows[4].1.y - l.rows[2].1.y, ROW_H);
+        set_split(None);
+        set_cols(1);
     }
 
     /// Premiere case sur toute la largeur : les autres suivent sur deux colonnes, chaque case est atteinte et rien ne se chevauche.

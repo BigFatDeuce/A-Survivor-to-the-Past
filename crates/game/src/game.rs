@@ -917,6 +917,7 @@ impl GameTrait for Game {
         crate::hud::set_text_white(self.vis.white);
         hub::set_cols(self.hub_cols(ctx.view));
         hub::set_wide(self.hub_wide());
+        hub::set_split(self.hub_split(ctx));
         #[cfg(feature = "banc")]
         let alpha = self.bench_alpha(alpha);
         let f = self.draw_scene(ctx, alpha, list);
