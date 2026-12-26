@@ -374,6 +374,13 @@ pub struct Profile {
     /// d'export.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub words: String,
+    /// 1.5.2 : joueur cree depuis cette version : la fee lui donne son code des que son nom est choisi (`words_told` ensuite). Les joueurs
+    /// d'avant l'ont deja vue.
+    #[serde(default)]
+    pub words_new: bool,
+    /// 1.5.2 : la fee a parle des difficultes au cinquieme stage ouvert.
+    #[serde(default)]
+    pub proud_told: bool,
     /// 1.5.1 : la fee a donne ce code au joueur ; sauvegarde en ligne coupee par lui (sinon chaque profil a la sienne).
     #[serde(default)]
     pub words_told: bool,
@@ -387,9 +394,9 @@ pub struct Profile {
     pub slot: usize,
 }
 
-/// Menus, onglets et lignes ajoutes par une mise a jour : leur nom brille en vert (`Game::news_label`) jusqu'a la premiere visite
+/// Menus, onglets et lignes ajoutes par la version en cours (a remplacer a chaque version : 1.5.2, plus rien d'ancien ne brille) : leur nom brille en vert (`Game::news_label`) jusqu'a la premiere visite
 /// (`Profile::seen`). Tout nouveau menu ou sous-menu s'ajoute ici.
-pub const NEW_MENUS: [&str; 6] = ["custom", "custom.stats", "custom.weapon", "prep.stats", "jukebox.random", "save.words"];
+pub const NEW_MENUS: [&str; 4] = ["shop", "shop.fairy", "blessing.harmony", "blessing.gambling"];
 
 /// Sauvegarde en ligne d'un joueur : identifiant et cle secrete (donnes par le serveur), version
 /// connue, et `dirty` tant qu'un changement (partie, achat...) n'a pas encore ete envoye.
@@ -662,6 +669,8 @@ impl Profile {
         self.cloud = old.cloud;
         self.words = old.words;
         self.words_told = old.words_told;
+        self.words_new = old.words_new;
+        self.proud_told = old.proud_told;
         self.cloud_off = old.cloud_off;
         self.seen = old.seen;
         self.auto_publish_off = old.auto_publish_off;
@@ -881,6 +890,7 @@ impl Profile {
         self.keg_told |= o.keg_told;
         self.merchant_told |= o.merchant_told;
         self.words_told |= o.words_told;
+        self.proud_told |= o.proud_told;
         self.gift |= o.gift;
         self.born = self.born.min(o.born);
         self.carp_given |= o.carp_given;
@@ -1075,7 +1085,7 @@ pub struct ScoreParts {
 pub const RUPEE_POINTS: u64 = 10;
 pub const WON_TIME: u64 = 10_000;
 
-/// 1.5.2 : mini-boss (ennemi) vaincu avant 8:00 : points, sans multiplicateur, et ses stages. Le serveur a les memes (GUESTS).
+/// 1.5.2 : mini-boss (ennemi) vaincu : points, sans multiplicateur, et ses stages. Le serveur a les memes (GUESTS).
 pub const GUESTS: [(&str, u64, &[&str]); 5] = [
     ("shadow_link", 25_000, &["hyrule_field", "desert", "death_mountain"]),
     ("shadow_zelda", 50_000, &["hyrule_castle", "dark_palace", "swamp"]),

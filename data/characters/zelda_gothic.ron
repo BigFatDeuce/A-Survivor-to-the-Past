@@ -1,0 +1,19 @@
+// Zelda gothique (1.5.2, idee de l'auteur du jeu) : robe noire, chaine d'argent, joyau violet. Une magie large qui dure, peu
+// d'armure. Debloquee en battant Ganon une premiere fois. Planche de Zelda (Myriachan) recoloree : gen_gothic_v152.py.
+(
+    name: "Gothic Zelda",
+    sprite: "zelda_gothic",
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "magic_powder",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Area, 0.1), (Duration, 0.2), (Armor, -3.0), (Might, -0.1)],
+    order: 9,
+    unlock: Some(Slain("ganon")),
+    // couleurs de cheveux : la premiere offerte, les autres sont des tenues de la garde-robe (`skin_cost`)
+    skins: [("zelda_gothic", "hair_blond"), ("zelda_gothic_red", "hair_red"), ("zelda_gothic_black", "hair_black"), ("zelda_gothic_purple", "hair_purple"), ("zelda_gothic_silver", "hair_silver"), ("zelda_gothic_blue", "hair_blue")],
+    credit: "Myriachan",
+)

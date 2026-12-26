@@ -310,7 +310,7 @@ impl Game {
                 let mut offer = vec![long];
                 offer.extend(crate::witch::roll(&mut Rng::new(5), 2.35, 1.8, 120.0).into_iter().take(2));
                 self.witch_offer = offer;
-                self.fortune_played = [true, false];
+                self.fortune_played = [1, 0];
                 screens.push(("sorciere".into(), State::Witch { sel: 0, t: 1.0 }));
                 screens.push(("sorciere_rien".into(), State::Witch { sel: 3, t: 1.0 }));
                 // 1.3.0 : marchand d'armes : toutes les armes passent dans la grille (six par ecran), curseur sur
@@ -552,7 +552,7 @@ impl Game {
                 // page suivante : tous les personnages d'un coup (bien plus qu'une page)
                 let all: Vec<menus::Unlock> = chars::roster(&c).into_iter().map(menus::Unlock::Char).collect();
                 screens.push(("deblocages_pages".into(), State::Unlocks { items: all, t: 20.0, next: menus::AfterUnlock::Victory }));
-                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_mise_a_jour", fairy_tip::Talk::News), ("fee_code", fairy_tip::Talk::Words)] {
+                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_mise_a_jour", fairy_tip::Talk::News), ("fee_code", fairy_tip::Talk::Words), ("fee_fiere", fairy_tip::Talk::Proud)] {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }

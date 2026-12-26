@@ -15,12 +15,12 @@ impl Game {
             }),
             (TitleItem::Coop, l.get("ui.coop").to_string()),
             (TitleItem::Players, l.get("ui.player_item").replace("{s}", &self.profile.shown_name())),
-            (TitleItem::Shop, l.get("ui.shop").to_string()),
+            (TitleItem::Shop, self.news_label("ui.shop")),
             (TitleItem::Custom, self.news_label("ui.custom")),
             (TitleItem::Collection, l.get("ui.collection").to_string()),
             (TitleItem::Exploits, l.get("ui.exploits").to_string()),
             (TitleItem::Scores, l.get("ui.scores").to_string()),
-            (TitleItem::Options, self.news_label("ui.options")),
+            (TitleItem::Options, l.get("ui.options").to_string()),
             (TitleItem::About, l.get("ui.about").to_string()),
         ];
         let upd = match self.updater.status() {
@@ -257,6 +257,7 @@ impl Game {
             }
             TitleItem::Shop => {
                 self.sfx(ctx, "confirm");
+                self.saw(ctx, "shop");
                 self.hub_toast.1 = 0.0;
                 State::Shop { tab: 0, sel: hub::TABS_ROW }
             }

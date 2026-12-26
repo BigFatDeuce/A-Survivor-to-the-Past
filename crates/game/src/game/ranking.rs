@@ -52,6 +52,12 @@ impl Game {
         self.profile.prestige > 0 || self.stage_ids.get(DAILY_UNLOCK_STAGE).is_some_and(|id| self.profile.won(id))
     }
 
+    /// Quatre premiers stages gagnes, pas encore le cinquieme, ni difficulte au-dessus du Normal ni Sceau.
+    pub(super) fn proud_due(&self) -> bool {
+        let p = &self.profile;
+        p.difficulty <= 1 && p.seals.is_empty() && !self.daily_open() && self.stage_ids.len() > 4 && self.stage_ids[..4].iter().all(|s| p.won(s))
+    }
+
     /// Nom du stage qui ouvre le defi du jour.
     pub(super) fn daily_stage_name(&self) -> String {
         self.stage_ids.get(DAILY_UNLOCK_STAGE).map_or_else(String::new, |id| self.lang.get(&format!("map.{id}.name")).to_string())

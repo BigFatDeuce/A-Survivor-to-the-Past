@@ -146,9 +146,6 @@ pub struct PassiveDef {
     pub icon: String,
     /// Bonus ajoutes a chaque niveau (entree 0 = niveau 1).
     pub levels: Vec<Vec<(Stat, f32)>>,
-    /// Poids dans le tirage des choix.
-    #[serde(default = "one")]
-    pub weight: f32,
 }
 
 impl PassiveDef {
@@ -324,8 +321,6 @@ pub struct WeaponDef {
     /// Rotation du sprite (radians/s ; 0 = oriente selon la vitesse).
     #[serde(default)]
     pub spin: f32,
-    #[serde(default = "one")]
-    pub weight: f32,
     /// Son de declenchement (cle d'evenement de `audio.ron`).
     #[serde(default)]
     pub sfx: String,
@@ -896,8 +891,9 @@ pub struct HyuRules {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct GuestRules {
+    /// Il arrive entre ces deux instants (des que le boss de mi-parcours est vaincu), et s'en va au troisieme.
     pub at: f32,
-    pub bonus: f32,
+    pub last: f32,
     pub leave: f32,
     pub list: BTreeMap<String, GuestDef>,
 }

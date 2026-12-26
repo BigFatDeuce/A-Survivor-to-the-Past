@@ -116,7 +116,7 @@ impl Game {
             run_new_weapons: Vec::new(),
             witch_offer: Vec::new(),
             merchant_offer: Vec::new(),
-            fortune_played: [false; 2],
+            fortune_played: [0; 2],
             run_bank_mult: 1.0,
             npc_met: None,
             drink: None,
@@ -538,6 +538,7 @@ impl Game {
                     "gift" => fairy_tip::Talk::Gift,
                     "news" => fairy_tip::Talk::News,
                     "words" => fairy_tip::Talk::Words,
+                    "proud" => fairy_tip::Talk::Proud,
                     _ => fairy_tip::Talk::Shop,
                 };
                 let page = page.parse::<usize>().unwrap_or(1).clamp(1, talk.pages()) - 1;
@@ -582,7 +583,7 @@ impl Game {
             // les cinq cadres a la boutique de la Grande Fee (captures ; profil en memoire seulement)
             Some("frames") => {
                 g.profile.title = 3 + 5;
-                State::Shop { tab: shop::TAB_FAIRY, sel: g.meta.blessings.len() + 7 }
+                State::Shop { tab: shop::TAB_FAIRY, sel: g.shop_rows(ctx, shop::TAB_FAIRY, "").2.len() - 1 }
             }
             Some("shop_search") => State::Shop { tab: shop::TAB_FAIRY, sel: hub::SEARCH_ROW },
             // tout le roster d'un coup : plusieurs pages (captures)
@@ -767,8 +768,15 @@ impl Game {
                 g.online.set_tops(1, online::Tops { stages });
                 State::Scores { tab: scores::WORLD, sel: crate::worldboard::FIRST + 4, stage: 0, players: 1 }
             }
-            Some("world_stage") => {
+            Some(m) if m.starts_with("world_stage") => {
                 g.world_open = true;
+                // captures : podium d'essai, avec cadres dores et prestiges
+                if m == "world_stage_demo" {
+                    let who = [("Zelda123", 0x38, "link"), ("Kokiri_Forever", 0x17, "zspr_whitemage"), ("Ravio", 0x24, "ashe"), ("Tingle", 0x36, "zelda"), ("Malon", 0x02, "link")];
+                    let line = |(k, &(name, title, character)): (usize, &(&str, u32, &str))| serde_json::json!({"rank": k + 1, "name": name, "score": 9_837_440 / (k + 1), "character": character, "title": title, "won": true, "time": 594.0, "kills": 12_000});
+                    let b = serde_json::json!({"scores": who.iter().enumerate().map(line).collect::<Vec<_>>()});
+                    g.online.force(&g.stage_ids[1], 1, online::Status::Done(serde_json::from_value(b).expect("podium d'essai")));
+                }
                 State::Scores { tab: scores::WORLD, sel: crate::worldboard::FIRST, stage: 1, players: 1 }
             }
             // 1.2.1 : Nouveautes, et fenetre d'une partie avec un equipement d'exemple (captures)

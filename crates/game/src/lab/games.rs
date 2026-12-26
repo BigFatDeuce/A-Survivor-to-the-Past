@@ -262,7 +262,7 @@ fn guest_times() {
         let (mods, locked) = lab.progress(if full { 1.0 } else { far }, difficulty);
         play(&lab, &lab.c, &Play { minutes: 8.75, map: maps[m].clone(), character: "link".into(), seed: 100 + seed, kind, mods: RunMods { revives: u32::MAX, ..mods }, locked, want: vec![] }).trace
     });
-    println!("stage : debutant | moyen (en route) | moyen (tout) | expert Heros (tout) ; s : arrivee > mi-vie > fin (= vaincue a temps, ~ en retard, x parti, - pas venu ; b : coups recus)");
+    println!("stage : debutant | moyen (en route) | moyen (tout) | expert Heros (tout) ; s : arrivee > mi-vie > fin (= vaincu, x parti, - pas venu ; b : coups recus)");
     for (m, r) in maps.iter().zip(runs.chunks(who.len() * lab_seeds() as usize)) {
         let cell = guest_cell;
         println!("{m:<16} {}", r.chunks(lab_seeds() as usize).map(|g| g.iter().map(cell).collect::<Vec<_>>().join(", ")).collect::<Vec<_>>().join(" | "));
@@ -273,7 +273,7 @@ fn guest_times() {
 fn guest_cell(t: &Trace) -> String {
     match t.guest {
         None => "-".to_string(),
-        Some(k) => format!("{:.0}>{:.0}>{:.0}{} b{}", k.at, (k.fell - k.at).max(0.0), k.end - k.at, if k.in_time { "=" } else if k.dead { "~" } else { "x" }, k.stung),
+        Some(k) => format!("{:.0}>{:.0}>{:.0}{} b{}", k.at, (k.fell - k.at).max(0.0), k.end - k.at, if k.dead { "=" } else { "x" }, k.stung),
     }
 }
 

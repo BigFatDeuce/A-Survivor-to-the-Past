@@ -90,6 +90,7 @@ thread_local! {
 
 thread_local! {
     /// 1.4.1 : panneau de detail dessine (non : l'ecran dessine lui-meme sa liste, onglet Monde).
+    static SPLIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     static DETAIL: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     static LUCK: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     static STATS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -122,6 +123,12 @@ fn cols() -> usize {
 /// 1.5.1 : premiere case sur toute la largeur (juke-box : « Aleatoire ») ; comme `set_cols`.
 pub fn set_wide(on: bool) {
     WIDE.with(|x| x.set(on));
+}
+
+/// 1.5.2 : fine ligne au-dessus de la case `k` (Grande Fee : les offrandes, a part des benedictions) ; comme `set_cols`. La case commence
+/// une ligne de la grille.
+pub fn set_split(k: Option<usize>) {
+    SPLIT.with(|x| x.set(k));
 }
 
 /// Place de la case `k` dans la grille de `c` colonnes ; une premiere case large y compte pour toute sa ligne.
@@ -698,6 +705,13 @@ pub fn draw(
         if !r.value.is_empty() {
             let vc = r.value_color.unwrap_or(if r.dim { DIMMED } else { WHITE });
             text(list, main, &r.value, Vec2::new(p.x + s.x - 6.0, ty), 1.0, vc, Align::Right);
+        }
+    }
+    // separation : au milieu de l'espace entre deux lignes, si la premiere case du dessous est a l'ecran avec celle d'au-dessus
+    if let Some(&(_, p, _)) = SPLIT.with(|x| x.get()).and_then(|k| l.rows.iter().find(|r| r.0 == k)) {
+        if p.y > l.rows[0].1.y {
+            let w = l.rows.iter().map(|r| r.1.x + r.2.x).fold(0.0, f32::max) - p.x;
+            list.rect(white, Vec2::new(p.x, p.y - 2.0), Vec2::new(w, 1.0), with_alpha(GOLD, 0.8));
         }
     }
     // panneau de detail

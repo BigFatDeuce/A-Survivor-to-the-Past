@@ -1,7 +1,7 @@
 //! 1.5.2 : mini-boss de passage, un par stage (`MapDef::guest`) sauf au Boss Rush. Il arrive a 7:00 (apres la mort du boss de
-//! mi-parcours s'il est encore la ; jamais apres 8:00). A la moitie de sa vie, il change de phase : ni touchable ni dangereux
-//! pendant ce temps-la. Vaincu avant 8:00 : une etoile, des points et les rubis de la potion de la sorciere ; apres, quelques
-//! rubis bleus seulement. Il s'en va a 8:30. Combats : `kammy`, `duel` (Shadow Link, Shadow Zelda, Gay Link), `guardian`.
+//! mi-parcours s'il est encore la ; jamais apres 8:00) et reste jusqu'a 8:30. A la moitie de sa vie, il change de phase : ni touchable ni dangereux
+//! pendant ce temps-la. Vaincu : une etoile, des points et les rubis de la potion de la sorciere. Les armes le blessent comme un
+//! boss (`WeaponDef::boss`). Combats : `kammy`, `duel` (Shadow Link, Shadow Zelda, Gay Link), `guardian`.
 use crate::horde::ST_MOVE;
 use crate::kammy::{ALOFT, DROP, MOUNT, SOAR};
 use crate::pickups::PickupKind;
@@ -101,10 +101,14 @@ impl World {
         self.guest.filter(|k| self.horde.uid.get(i) == Some(&k.uid))
     }
 
-    /// Secondes qui restent pour ses recompenses (negatif : trop tard), et avant son depart.
-    pub fn guest_left(&self) -> (f32, f32) {
-        let r = &self.content.rules.guests;
-        (r.bonus - self.time, r.leave - self.time)
+    /// Un mini-boss viendra encore dans cette partie (la sorciere le dit : le vaincre rembourse sa potion).
+    pub fn guest_ahead(&self) -> bool {
+        self.guest_kind.is_some() && !self.guest_done && self.map.rush.is_empty() && self.time < self.content.rules.guests.last
+    }
+
+    /// Secondes avant son depart.
+    pub fn guest_left(&self) -> f32 {
+        self.content.rules.guests.leave - self.time
     }
 
     /// En vol (Kammy) : les epees passent dessous.
@@ -252,7 +256,7 @@ impl World {
 
     fn guest_comes(&mut self) {
         let r = &self.content.rules.guests;
-        let due = (r.at..r.bonus).contains(&self.time) && self.map.rush.is_empty();
+        let due = (r.at..r.last).contains(&self.time) && self.map.rush.is_empty();
         let Some(kind) = self.guest_kind.filter(|_| due && !self.guest_done && self.spawning && self.boss_uid.is_none() && self.any_alive()) else { return };
         self.guest_done = true;
         let who = self.guest_def.who;
@@ -277,7 +281,7 @@ impl World {
         self.events.push(Event::GuestSpawned { pos });
     }
 
-    /// Vaincu. A temps : l'etoile, les points (`guest_won`) et, a chacun, le prix de sa potion.
+    /// Vaincu : l'etoile, les points (`guest_won`) et, a chacun, le prix de sa potion.
     pub(crate) fn guest_defeated(&mut self, pos: Vec2) {
         self.guest = None;
         self.dispel();
@@ -285,16 +289,13 @@ impl World {
             let v = self.rng.dir() * self.rng.range(40.0, 100.0);
             self.pickups.spawn(PickupKind::RupeeBlue, 5, pos, v, self.rng.range(80.0, 130.0));
         }
-        let in_time = self.guest_left().0 > 0.0;
         let mut refund = 0;
-        if in_time {
-            self.guest_won = true;
-            self.pickups.spawn(PickupKind::Star, 0, pos, Vec2::ZERO, 130.0);
-            for p in std::iter::once(&mut self.player).chain(self.others.iter_mut().map(|h| &mut h.player)) {
-                p.rupees += p.potion;
-                refund += std::mem::take(&mut p.potion);
-            }
+        self.guest_won = true;
+        self.pickups.spawn(PickupKind::Star, 0, pos, Vec2::ZERO, 130.0);
+        for p in std::iter::once(&mut self.player).chain(self.others.iter_mut().map(|h| &mut h.player)) {
+            p.rupees += p.potion;
+            refund += std::mem::take(&mut p.potion);
         }
-        self.events.push(Event::GuestDefeated { pos, in_time, refund });
+        self.events.push(Event::GuestDefeated { pos, refund });
     }
 }

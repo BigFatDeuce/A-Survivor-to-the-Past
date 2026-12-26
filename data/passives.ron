@@ -25,7 +25,6 @@
     ),
     "quiver": (
         icon: "icon_quiver",
-        weight: 0.8,
         levels: [[(Amount, 1.0)], [(Speed, 0.15)], [(Amount, 1.0)]],
     ),
     "half_magic": (

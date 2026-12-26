@@ -57,7 +57,7 @@ pub struct Trace {
     /// Ce que chaque arme portee a fait.
     pub weapons: Vec<Used>,
     pub bosses: Vec<Fight>,
-    /// 1.5.2 : mini-boss : arrivee, changement de phase, fin (s) ; vaincu ; vaincu a temps ; coups recus par le joueur pendant ce temps.
+    /// 1.5.2 : mini-boss : arrivee, changement de phase, fin (s) ; vaincu ; coups recus par le joueur pendant ce temps.
     pub guest: Option<GuestFight>,
 }
 
@@ -67,7 +67,6 @@ pub struct GuestFight {
     pub fell: f32,
     pub end: f32,
     pub dead: bool,
-    pub in_time: bool,
     pub stung: u32,
 }
 
@@ -201,7 +200,7 @@ impl Meter {
                     if let Some(k) = self.t.guest.as_mut() {
                         match *e {
                             Event::GuestTurned { .. } => k.fell = w.time,
-                            Event::GuestDefeated { in_time, .. } => (k.end, k.dead, k.in_time) = (w.time, true, in_time),
+                            Event::GuestDefeated { .. } => (k.end, k.dead) = (w.time, true),
                             _ => k.end = w.time,
                         }
                     }

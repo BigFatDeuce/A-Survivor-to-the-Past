@@ -540,13 +540,13 @@ mod tests {
         assert!(w.horde.hp[guest_at(&w)] < half, "a pied, l'epee la touche");
     }
 
-    /// Vaincue avant 8:00 : etoile, points et prix de la potion ; apres : quelques rubis bleus seulement.
+    /// Vaincu, meme a la derniere minute : etoile, points et prix de la potion.
     #[test]
-    fn a_guest_rewards_in_time() {
-        // toutes les cartes, donc les cinq mini-boss, a temps puis en retard
+    fn a_guest_rewards() {
+        // toutes les cartes, donc les cinq mini-boss, au debut puis juste avant le depart
         let maps: Vec<String> = world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test").cloned().collect();
         let mut met = std::collections::BTreeSet::new();
-        for (map, (at, ok)) in maps.iter().flat_map(|m| [(m, (470.0, true)), (m, (485.0, false))]) {
+        for (map, at) in maps.iter().flat_map(|m| [(m, 440.0), (m, 502.0)]) {
             let mut w = stage(map, 11);
             w.skip_to(420.0);
             w.boss_uid = None;
@@ -560,10 +560,27 @@ mod tests {
                 w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
             }
             let (kinds, blue) = (&w.pickups.kind, w.pickups.kind.iter().filter(|k| **k == PickupKind::RupeeBlue).count());
-            assert_eq!((w.guest_won, kinds.contains(&PickupKind::Star), w.player.rupees), (ok, ok, if ok { 290 } else { 40 }), "{map}");
+            assert_eq!((w.guest_won, kinds.contains(&PickupKind::Star), w.player.rupees), (true, true, 290), "{map}");
             assert!(w.guest.is_none() && blue >= 6, "{map}");
         }
         assert_eq!(met.len(), 5, "les cinq mini-boss");
+    }
+
+    /// Les armes blessent le mini-boss comme un boss : le Grand Envol y garde son bonus.
+    #[test]
+    fn weapons_hit_a_guest_like_a_boss() {
+        let mut w = stage("ice_lake", 11);
+        w.skip_to(420.0);
+        w.boss_uid = None;
+        run(&mut w, 424.0, |_| false);
+        let i = guest_at(&w);
+        for id in ["great_flight", "golden_bees", "master_sword"] {
+            let k = w.content.weapon_index(id).unwrap();
+            let before = w.horde.hp[i];
+            w.damage_enemy(i, 100.0, false, Vec2::X, 0.0, k);
+            let want = 100.0 * World::BOSS_FREE_DAMAGE * w.content.weapons[k as usize].boss;
+            assert!((before - w.horde.hp[i] - want).abs() < 0.5, "{id}");
+        }
     }
 
     /// Un sort au bout de sa course laisse un cercle qui blesse ceux qui y restent, puis disparait.

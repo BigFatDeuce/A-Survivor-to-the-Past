@@ -88,7 +88,7 @@
     // 1.5.2 : mini-boss de chaque stage (`guest` de sa carte) : arrive a 7:00 (ou a la mort du boss de mi-parcours, avant 8:00),
     // s'en va a 8:30 ; vaincu avant 8:00, etoile, points (profile.rs, GUESTS) et rubis de la potion. `hp` : part de la vie
     // du boss de mi-parcours ; `every` : secondes entre deux attaques ; `damage` : 10 = un coeur
-    guests: (at: 420.0, bonus: 480.0, leave: 510.0, list: {
+    guests: (at: 420.0, last: 480.0, leave: 510.0, list: {
         "shadow_link": (who: Link, hp: 1.0, music: "shadow_link_battle", every: 2.2, damage: 12.0),
         "shadow_zelda": (who: Zelda, hp: 1.0, music: "shadow_link_battle", every: 2.6, damage: 14.0),
         "kammy": (who: Kammy, hp: 1.0, music: "kammy_koopa", every: 2.4, damage: 14.0),

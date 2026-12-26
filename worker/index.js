@@ -208,7 +208,7 @@ function bonusOf(s) {
 const RUPEES_AFTER = "1.5.0";
 const RUPEE_POINTS = 10;
 const WON_TIME = 10000;
-/// 1.5.2 : mini-boss du stage vaincu avant 8:00 (il arrive a 7:00) : ses points, sans multiplicateur (profile::GUESTS).
+/// 1.5.2 : mini-boss du stage vaincu (il arrive a 7:00) : ses points, sans multiplicateur (profile::GUESTS).
 const GUEST_AFTER = "1.5.1";
 const GUEST_AT = 420;
 const GUESTS = {

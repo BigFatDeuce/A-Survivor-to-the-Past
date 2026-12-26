@@ -163,9 +163,6 @@ impl Game {
         // achetee pendant son extrait : elle continue sans repartir du debut
         let tried = self.jukebox_try.take().map(|t| t.0 + 1);
         self.jukebox_playing = false;
-        if k == 0 {
-            self.saw(ctx, "jukebox.random");
-        }
         if self.profile.shuffle && k == 0 {
             return self.next_music(ctx, SKIP);
         }

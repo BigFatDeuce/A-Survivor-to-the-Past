@@ -413,7 +413,7 @@ impl Game {
         };
         self.witch_visits = 0;
         log::info!("partie : graine {:x}, marchand {:x}", self.opts.seed, self.merchant_salt);
-        self.fortune_played = [false; 2];
+        self.fortune_played = [0; 2];
         // Avis de recherche : rubis en plus pour toute la partie (la diseuse multiplie ensuite)
         self.run_bank_mult = if self.daily.is_none() && self.profile.wanted.contains(&self.opts.character) { chars::WANTED_BANK } else { 1.0 };
         self.npc_met = None;
@@ -718,7 +718,7 @@ impl Game {
             self.sfx(ctx, "pause");
             match kind {
                 sim::npc::NpcKind::Fortune => {
-                    let sel = (0..2).find(|&k| !self.fortune_played[k]).unwrap_or(2);
+                    let sel = (0..2).find(|&k| self.fortune_left(k) > 0).unwrap_or(2);
                     self.state = State::Fortune { phase: crate::fortune::Phase::Menu, sel, t: 0.0 };
                     self.play_music(ctx, "fortune_teller", 0.5);
                 }

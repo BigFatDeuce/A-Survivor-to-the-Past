@@ -34,6 +34,17 @@ pub fn has_unowned_filter(tab: usize) -> bool {
 pub fn owned_row(r: &Row) -> bool {
     r.value_color == Some(GREEN)
 }
+
+/// Nom d'une benediction parmi les nouveautes (`profile::NEW_MENUS`).
+pub fn blessing_news(id: &str) -> String {
+    format!("blessing.{id}")
+}
+
+/// Grande Fee : lignes de l'onglet montrees (`map`) qui sont des benedictions ; les offrandes suivent, sous une ligne fine.
+pub fn offerings_at(meta: &Meta, map: &[usize]) -> Option<usize> {
+    let n = map.iter().filter(|&&k| k < meta.blessings.len()).count();
+    (n > 0 && n < map.len()).then_some(n)
+}
 pub const PREP: std::ops::Range<usize> = TAB_RELICS..TABS.len();
 
 /// Couleurs des rangs de reliques : legendaire, rare, commune.
@@ -203,7 +214,13 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     label_color: None,
                     icon: if witch { atlas.find("npc_witch", "0") } else { icon(atlas, &b.icon) },
                     icon_dim: !open && !owned,
-                    label: if witch && !owned { crate::hud::hl_fusion(name) } else { name.to_string() },
+                    label: if witch && !owned {
+                        crate::hud::hl_fusion(name)
+                    } else if p.is_new(&blessing_news(&b.id)) {
+                        crate::hud::hl_new(name)
+                    } else {
+                        name.to_string()
+                    },
                     key: String::new(),
                     value: if owned { lang.get("ui.owned").to_string() } else { b.cost.to_string() },
                     value_color: Some(if owned {

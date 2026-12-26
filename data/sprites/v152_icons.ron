@@ -1,0 +1,15 @@
+// Version 1.5.2 : benedictions d'harmonie et du jeu, Ecaille d'argent, Bouclier du combattant. Genere par research/tools/gen_icons_v152.py.
+// Planche « Items (The Minish Cap-Style) », ChaosMiles07 et contributeurs. Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - icons_v152.png",
+            sprites: {
+                "icon_linked_rings": { "0": (frames: [(0, 0, 19, 13)], pivot: (0, 0), align: Center) },
+                "icon_mystery": { "0": (frames: [(20, 0, 12, 16)], pivot: (0, 0), align: Center) },
+                "icon_silver_scale": { "0": (frames: [(33, 0, 16, 16)], pivot: (0, 0), align: Center) },
+                "icon_blue_shield": { "0": (frames: [(50, 0, 12, 14)], pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

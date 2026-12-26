@@ -2,11 +2,6 @@
 use super::*;
 
 impl Game {
-    /// Le logo se met encore en place (une fois par lancement).
-    pub(super) fn title_intro(&self, ctx: &Ctx) -> bool {
-        self.title_since.is_some_and(|s| ctx.real_time - s < title::DONE as f64)
-    }
-
     /// Ecran titre.
     pub(super) fn update_title(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize) -> State {
         let view = ctx.view;
@@ -46,9 +41,8 @@ impl Game {
             // pendant le fondu d'ouverture : pas de choix par un appui reste enfonce
             pick = None;
         }
-        // 1.5.1 : la fee attend la fin de l'introduction pour donner le code permanent ; un appui l'abrege, et elle arrive
-        if pick.is_some() && self.words_due() && self.title_intro(ctx) {
-            self.title_since = Some(ctx.real_time - title::DONE as f64);
+        // 1.5.2 : nouveau joueur : la fee arrive avec son code permanent des la reponse du serveur ; deux secondes au plus
+        if pick.is_some() && self.profile.words_new && !self.profile.words_told && self.online.cloud_busy() && self.menu_t < 2.0 {
             pick = None;
         }
         if pick.is_some() {

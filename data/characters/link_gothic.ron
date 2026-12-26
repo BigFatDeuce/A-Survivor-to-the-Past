@@ -1,0 +1,18 @@
+// Link gothique (1.5.2, idee de l'auteur du jeu) : capuche noire, chaine d'argent, avant-bras tatoues. Riche et chanceux, mais
+// il ne fait pas attention a sa sante. Debloque en battant Ganon une premiere fois. Planche de Link recoloree : gen_gothic_v152.py.
+(
+    name: "Gothic Link",
+    sprite: "link_gothic",
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "bombs",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Might, 0.15), (Luck, 0.26), (MaxHp, -15.0)],
+    order: 9,
+    unlock: Some(Slain("ganon")),
+    // couleurs de cheveux : la premiere offerte, les autres sont des tenues de la garde-robe (`skin_cost`)
+    skins: [("link_gothic", "hair_blond"), ("link_gothic_red", "hair_red"), ("link_gothic_black", "hair_black"), ("link_gothic_purple", "hair_purple"), ("link_gothic_silver", "hair_silver"), ("link_gothic_blue", "hair_blue")],
+)

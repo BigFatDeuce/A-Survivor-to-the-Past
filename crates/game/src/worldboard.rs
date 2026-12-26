@@ -24,7 +24,12 @@ const GAP: f32 = 4.0;
 const CARD_MIN_H: f32 = 61.0;
 const CELL_H: f32 = 20.0;
 /// Bas du podium (sous la barre du stage) : le podium du 1er fait 92 px.
-const PODIUM_H: [f32; 3] = [92.0, 84.0, 78.0];
+const PODIUM_H: [f32; 3] = [92.0, 86.0, 80.0];
+/// Du nom au bas de la marche, et du nom au score : le cadre dore du nom (4 pixels de plus que la ligne) ne touche ni l'un ni l'autre.
+const NAME_UP: f32 = 39.0;
+const SCORE_DOWN: f32 = 20.0;
+/// Place des personnages : la meme sur les trois marches, pour que tous y aient la meme taille.
+pub const HERO_ROOM: f32 = PODIUM_H[2] - NAME_UP - 9.0;
 
 /// Une place : rang, nom, score, personnage (image de face), victoire, le joueur lui-meme.
 pub struct Place {
@@ -372,17 +377,16 @@ fn arrow_box(list: &mut DrawList, ctx: &Ctx, (p, s): (Vec2, Vec2), label: &str, 
     text(list, main, label, Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, c, Align::Center);
 }
 
-/// Echelle des personnages sur une marche du podium haute de `room` : la meme pour tous (un personnage ordinaire fait 26 px).
-pub fn podium_scale(h: f32, room: f32) -> f32 {
-    let want = [2.0, 1.5, 1.0].into_iter().find(|s| 26.0 * s <= room).unwrap_or(0.5);
-    crate::chars::list_scale(h, room, want)
+/// Echelle des personnages du podium : leur taille d'origine, celle du choix du personnage (1.5.2 ; agrandis avant).
+pub fn podium_scale(h: f32) -> f32 {
+    crate::chars::list_scale(h, HERO_ROOM, 1.0)
 }
 
-/// Image d'un personnage centree en x sur `foot.x`, posee sur `foot.y`, dans `room` pixels de haut.
-fn sprite(list: &mut DrawList, ctx: &Ctx, a: AnimId, foot: Vec2, room: f32, t: f32) {
+/// Image d'un personnage centree en x sur `foot.x`, posee sur `foot.y`.
+fn sprite(list: &mut DrawList, ctx: &Ctx, a: AnimId, foot: Vec2, t: f32) {
     let f = ctx.atlas.frame(a, t);
     let (w, h) = (f.w as f32, f.h as f32);
-    let sc = podium_scale(crate::chars::tallest(ctx.atlas.anim(a)), room);
+    let sc = podium_scale(crate::chars::tallest(ctx.atlas.anim(a)));
     // l'image est posee par son point d'ancrage (px, py)
     let pos = Vec2::new(foot.x - (w * 0.5 - f.px as f32) * sc, foot.y - (h - f.py as f32) * sc);
     list.frame(f, pos.round(), &Params::default().scale(Vec2::splat(sc)));
@@ -512,11 +516,14 @@ pub fn draw_stage(list: &mut DrawList, ctx: &Ctx, stage: &str, places: &[Place],
         }
         list.probe_panel(p, s, "podium");
         text(list, main, &format!("{}", e.rank), Vec2::new(p.x + 6.0, p.y + 3.0), 1.0, c, Align::Left);
-        let name_y = p.y + s.y - 32.0;
+        let name_y = p.y + s.y - NAME_UP;
         if let Some(a) = e.icon {
-            sprite(list, ctx, a, Vec2::new(p.x + s.x * 0.5, name_y - 2.0), name_y - p.y - 6.0, if on { t } else { 0.0 });
+            sprite(list, ctx, a, Vec2::new(p.x + s.x * 0.5, name_y - 7.0), if on { t } else { 0.0 });
         }
-        let name = clip(main, &e.name, s.x - 10.0);
+        // 1.5.2 : la Triforce d'un prestige des deux cotes : le nom reste au milieu
+        let (bare, mark) = crate::hud::split_prestige(&e.name);
+        let mw = main.measure(mark) as f32;
+        let name = clip(main, bare, s.x - 10.0 - 2.0 * mw);
         let nc = if e.me {
             GOLD
         } else if e.won {
@@ -524,8 +531,15 @@ pub fn draw_stage(list: &mut DrawList, ctx: &Ctx, stage: &str, places: &[Place],
         } else {
             LOST
         };
-        text(list, main, &name, Vec2::new(p.x + s.x * 0.5, name_y), 1.0, if on { WHITE } else { nc }, Align::Center);
-        text(list, main, &e.score, Vec2::new(p.x + s.x * 0.5, name_y + 15.0), 1.0, c, Align::Center);
+        let (cx, half) = (p.x + s.x * 0.5, main.measure(&name) as f32 * 0.5);
+        text(list, main, &name, Vec2::new(cx, name_y), 1.0, if on { WHITE } else { nc }, Align::Center);
+        if mw > 0.0 {
+            // le signe porte deja son ecart a gauche
+            let gap = assetkit::meta::PRESTIGE_GAP as f32;
+            text(list, main, mark, Vec2::new((cx + half).round(), name_y), 1.0, WHITE, Align::Left);
+            text(list, main, mark, Vec2::new((cx - half).round() - mw - gap, name_y), 1.0, WHITE, Align::Left);
+        }
+        text(list, main, &e.score, Vec2::new(cx, name_y + SCORE_DOWN), 1.0, c, Align::Center);
     }
     for (i, (p, s)) in cell_rects(view, places.len(), top) {
         let on = sel == FIRST + i;

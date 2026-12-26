@@ -1299,15 +1299,25 @@ mod tests {
                     }
                 }
                 check(super::list_scale(h, 33.0, 1.0), 1.0, "apercu de la recherche");
-                for (room, want) in [(54.0, 2.0), (46.0, 1.5), (40.0, 1.5)] {
-                    check(crate::worldboard::podium_scale(h, room), want, "podium");
-                }
+                check(crate::worldboard::podium_scale(h), 1.0, "podium");
             }
         }
     }
 
     #[test]
     fn characters_load_and_unlock() {
+        // 1.5.2 : Link et Zelda gothiques : des la premiere victoire sur Ganon
+        {
+            let c = content();
+            let mut p = Profile::default();
+            for id in ["link_gothic", "zelda_gothic"] {
+                assert!(!super::unlocked(&c, &c.characters[id], &p));
+            }
+            let before = p.clone();
+            p.bestiary.insert("ganon".into(), 1);
+            let new = super::newly_unlocked(&c, &before, &p);
+            assert!(["link_gothic", "zelda_gothic"].iter().all(|id| new.iter().any(|n| n == id)), "{new:?}");
+        }
         let c = content();
         let ids = super::roster(&c);
         assert_eq!(ids.first().map(String::as_str), Some("link"));

@@ -75,6 +75,7 @@ DNA = {
     "link_awakening": ("magic_powder", "LCK MAG", "MIG"),
     "link_capless": ("bombs", "MIG ARE ARM", "CD MOV"),
     "link_fsa": ("sword", "CD", "MIG"),
+    "link_gothic": ("bombs", "MIG LCK", "HP"),
     "link_minish": ("boomerang", "LCK MOV", "HP"),
     "link_nes": ("bow", "CD PSP", "MIG ARE"),
     "link_ooa": ("fire_rod", "ARE DUR", "PSP"),
@@ -103,6 +104,7 @@ DNA = {
     "vivi": ("fire_rod", "ARE CD", "HP"),
     "zabuza": ("sword", "MIG HP", "CD"),
     "zelda": ("cane_of_somaria", "DUR XP CD", "MIG"),
+    "zelda_gothic": ("magic_powder", "ARE DUR", "ARM MIG"),
     "zspr_abigail": ("magic_powder", "DUR ARE", "MOV"),  # (inconnu : sens gardes)
     "zspr_adol": ("sword", "MIG MOV", "ARM"),
     "zspr_aggretsuko": ("ocarina", "MIG ARE", "ARM"),

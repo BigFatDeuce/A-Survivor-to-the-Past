@@ -39,15 +39,19 @@
     blessings: [
         // 0.6.3 : la sorciere (poudre magique) passe dans chaque partie et vend ses potions ; en tete (0.6.4)
         (id: "witch",   icon: "icon_witch_hood",   cost: 10000, effect: Witch),
+        // 1.5.0 : remplace la benediction de celerite (recharge -10 %, trop forte) ; ses proprietaires la recoivent (profile.rs)
+        (id: "batter",  icon: "icon_mad_batter",   cost: 4000,  effect: Cave),
         (id: "fairy",   icon: "icon_fairy_bottle", cost: 800,  effect: Revive),
         (id: "fairy2",  icon: "icon_bottled_fairy", cost: 2500, effect: Revive, requires: Some("fairy")),
         (id: "wisdom",  icon: "icon_seeds",        cost: 1200, effect: Stat(Growth, 0.15)),
         (id: "healing", icon: "icon_secret_medicine", cost: 900,  effect: Heal(0.5)),
         // 1.0 : bonus permanents de la Grande Fee (puissance, recharge, +1 projectile)
         (id: "power",   icon: "icon_fairy_sword",  cost: 3000,  effect: Stat(Might, 0.1)),
-        // 1.5.0 : remplace la benediction de celerite (recharge -10 %, trop forte) ; ses proprietaires la recoivent (profile.rs)
-        (id: "batter",  icon: "icon_mad_batter",   cost: 4000,  effect: Cave),
         (id: "plenty",  icon: "icon_gold_leaf",    cost: 15000, effect: Stat(Amount, 1.0)),
+        // les nouvelles s'ajoutent a la fin, juste avant les offrandes (`titles`)
+        // 1.5.2 : harmonie : partenaires de fusion plus souvent proposes ; jeu : trois parties a chaque jeu de la diseuse au lieu d'une
+        (id: "harmony", icon: "icon_linked_rings", cost: 30000, effect: Kin(0.15)),
+        (id: "gambling", icon: "icon_mystery",      cost: 250000, effect: Gamble(2)),
     ],
     // Reliques : la premiere victoire d'un stage donne la sienne ; `max_relics` equipees a la fois.
     // `encounter: true` : relique proposee par les champions errants (rencontres), gardee si la partie est gagnee.
@@ -60,43 +64,43 @@
         // 0.7.1 : reliques a acheter dans la boutique (`cost`) : cinq bon marche en tete (par prix), puis le Flacon ;
         // environ 20 % des reliques, les autres se trouvent toujours dans les stages et les rencontres
         (id: "apple",          icon: "icon_apple",          cost: 50, stats: [(MaxHp, 10.0)]),
-        (id: "fighter_shield", icon: "icon_fighter_shield", cost: 100, stats: [(Armor, 2.0)]),
-        (id: "magic_jar",      icon: "icon_stopwatch",      cost: 100, stats: [(Cooldown, -0.03), (Duration, 0.1)]),
+        (id: "fighter_shield", icon: "icon_blue_shield", cost: 100, stats: [(Armor, 2.0)]),
+        (id: "magic_jar",      icon: "icon_stopwatch",      cost: 100, stats: [(Cooldown, -0.05), (Duration, 0.1)]),
         // 1.1.1 : chaque icone ne sert qu'a une seule chose (test trophies::tests::icons_are_unique)
-        (id: "rupee_pouch",    icon: "icon_wallet",         cost: 150, stats: [(Magnet, 0.32)]),
+        (id: "rupee_pouch",    icon: "icon_wallet",         cost: 150, stats: [(Magnet, 0.3)]),
         (id: "green_tunic",    icon: "icon_green_mail",     cost: 150, stats: [(Growth, 0.1)]),
-        (id: "bottle",         icon: "icon_bottle",         cost: 400, stats: [(Regen, 0.3)]),
+        (id: "bottle",         icon: "icon_bottle",         cost: 400, stats: [(Regen, 0.5)]),
         (id: "pendant_courage", icon: "icon_pendant_courage", stage: "hyrule_field", stats: [(Amount, 1.0), (Might, 0.3)]),
-        (id: "pendant_power",   icon: "icon_pendant_power",   stage: "lost_woods",   stats: [(MaxHp, 10.0), (Might, 0.07)]),
-        (id: "pendant_wisdom",  icon: "icon_pendant_wisdom",  stage: "desert",       stats: [(Cooldown, -0.04), (Growth, 0.18)]),
-        (id: "moon_pearl",      icon: "icon_pearl",           stage: "ice_lake",     stats: [(MoveSpeed, 0.2), (Armor, 1.5)]),
+        (id: "pendant_power",   icon: "icon_pendant_power",   stage: "lost_woods",   stats: [(MaxHp, 10.0), (Might, 0.1)]),
+        (id: "pendant_wisdom",  icon: "icon_pendant_wisdom",  stage: "desert",       stats: [(Cooldown, -0.05), (Growth, 0.2)]),
+        (id: "moon_pearl",      icon: "icon_silver_scale",           stage: "ice_lake",     stats: [(MoveSpeed, 0.2), (Armor, 1.5)]),
         (id: "crystal",         icon: "icon_crystal",         stage: "pyramid",      stats: [(Amount, 1.0), (Duration, 0.4), (Luck, 0.25)]),
-        (id: "magic_mirror",    icon: "icon_magic_mirror",    stage: "death_mountain", stats: [(Area, 0.12), (Duration, 0.15)]),
+        (id: "magic_mirror",    icon: "icon_magic_mirror",    stage: "death_mountain", stats: [(Area, 0.1), (Duration, 0.2)]),
         // reliques des rencontres (1.3.1, demande du joueur : Gant de Titan Might 0.06 -> 0.1, Bouclier de feu
         // 1 -> 2 coeurs et Speed 0.05 -> 0.1 ; Pendentif du Courage Might 0.25 -> 0.3)
         // 1.4.1 : bonus x1,5 pour les reliques sans puissance ni recharge (choix du joueur) ; Epee doree : malus 0.05 -> 0.08
         (id: "big_key",      icon: "icon_big_key",      encounter: true, stats: [(Luck, 0.25)]),
         (id: "titan_mitt",   icon: "icon_titan_mitt",   encounter: true, stats: [(Amount, 1.0), (Might, 0.2), (Armor, 2.0)]),
-        (id: "red_mail",     icon: "icon_red_mail",     encounter: true, stats: [(Armor, 4.0), (MaxHp, 10.0), (MoveSpeed, -0.08)]),
-        (id: "shovel",       icon: "icon_shovel",       encounter: true, stats: [(Magnet, 0.4), (Growth, 0.12)]),
-        (id: "small_key",    icon: "icon_small_key",    encounter: true, stats: [(DashCooldown, -0.25), (MoveSpeed, 0.06)]),
-        (id: "golden_sword", icon: "icon_golden_sword", encounter: true, stats: [(Might, 0.15), (Cooldown, 0.04)]),
+        (id: "red_mail",     icon: "icon_red_mail",     encounter: true, stats: [(Armor, 4.0), (MaxHp, 10.0), (MoveSpeed, -0.1)]),
+        (id: "shovel",       icon: "icon_shovel",       encounter: true, stats: [(Magnet, 0.45), (Growth, 0.1)]),
+        (id: "small_key",    icon: "icon_small_key",    encounter: true, stats: [(DashCooldown, -0.25), (MoveSpeed, 0.05)]),
+        (id: "golden_sword", icon: "icon_golden_sword", encounter: true, stats: [(Might, 0.15), (Cooldown, 0.05)]),
         (id: "fire_shield",  icon: "icon_fire_shield",  encounter: true, stats: [(Amount, 1.0), (MaxHp, 20.0), (Speed, 0.1)]),
         // 0.6.2 : une relance / une passe de plus pour toute la partie (choix de la montee de niveau)
-        (id: "lens_of_truth", icon: "icon_lens_of_truth", encounter: true, stats: [], rerolls: 1),
-        (id: "kinstone",      icon: "icon_kinstone",      encounter: true, stats: [], skips: 1),
+        (id: "lens_of_truth", icon: "icon_lens_of_truth", encounter: true, stats: [(Speed, 0.15)], rerolls: 1),
+        (id: "kinstone",      icon: "icon_kinstone",      encounter: true, stats: [(Might, 0.05)], skips: 1),
         // 1.0 : les quatre Elements, chacun un style de jeu (rangs calcules par meta::relic_tier) :
         // Terre et Eau rares (encaisser, durer), Feu et Vent legendaires (frapper fort mais fragile, vitesse)
         // 1.1.0 : toutes les legendaires donnent +1 projectile, plus des bonus de meme valeur (valeurs mesurees
         // par balance_stats, research/tools/char_power.py) : aucune nettement plus forte ou plus faible
-        (id: "element_earth", icon: "icon_element_earth", encounter: true, stats: [(Armor, 1.5), (MaxHp, 15.0), (MoveSpeed, -0.08)]),
-        (id: "element_water", icon: "icon_element_water", encounter: true, stats: [(Regen, 0.4), (Duration, 0.2)]),
+        (id: "element_earth", icon: "icon_element_earth", encounter: true, stats: [(Armor, 1.5), (MaxHp, 15.0), (MoveSpeed, -0.05)]),
+        (id: "element_water", icon: "icon_element_water", encounter: true, stats: [(Regen, 0.5), (Duration, 0.2)]),
         (id: "element_fire",  icon: "icon_element_fire",  encounter: true, stats: [(Amount, 1.0), (Might, 0.25), (Area, 0.2), (MaxHp, -10.0)]),
         (id: "element_wind",  icon: "icon_element_wind",  encounter: true, stats: [(Amount, 1.0), (MoveSpeed, 0.15), (DashCooldown, -0.3), (Might, 0.1), (Cooldown, -0.05)]),
         // 1.3.3 (choisies par le joueur) : Boule de cristal legendaire (magie : projectile, zone, recharge ; 3 effets, la ligne tient a 480 px),
         // meme valeur que Feu et Vent ; Joyau d'emeraude rare (attaque, ni armure ni vie), meme valeur que Terre et Eau
-        (id: "crystal_ball",  icon: "icon_crystal_ball",  encounter: true, stats: [(Amount, 1.0), (Area, 0.2), (Might, 0.05), (Cooldown, -0.04)]),
-        (id: "emerald",       icon: "icon_emerald",       encounter: true, stats: [(Cooldown, -0.03), (Might, 0.1), (Speed, 0.3)]),
+        (id: "crystal_ball",  icon: "icon_crystal_ball",  encounter: true, stats: [(Amount, 1.0), (Area, 0.2), (Might, 0.05), (Cooldown, -0.05)]),
+        (id: "emerald",       icon: "icon_emerald",       encounter: true, stats: [(Cooldown, -0.05), (Might, 0.1), (Speed, 0.3)]),
     ],
     // 0.6.3 : de quoi depenser les rubis une fois tout debloque, sans rendre les personnages plus forts.
     // Garde-robe : tenues achetees une fois (couleurs du personnage, voir `skins`).
@@ -221,7 +225,7 @@
         (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  growth: -0.3, bonus: 0.5, score: 0.25),
         (id: "seal_fury",   icon: "icon_sage_fire",       enemy_damage: 1.3, bonus: 0.75, score: 0.25),
         (id: "seal_haste",  icon: "icon_sage_water",      enemy_speed: 1.2,  bonus: 0.5, score: 0.25),
-        (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.25,        bonus: 0.75, score: 0.25),
+        (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.5,         bonus: 0.75, score: 0.25),
         // 1.5.0 : une arme et un objet de moins (`slots`)
         (id: "seal_negativity", icon: "icon_sage_light", slots: 1, growth: -0.1, bonus: 0.75, score: 0.25),
     ],

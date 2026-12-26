@@ -234,7 +234,6 @@
         kind: Aura, icon: "icon_magic_powder", sprite: "fx_powder",
         // cooldown = rythme des touches ; pas de son (le nuage est permanent)
         base: (damage: 12.0, cooldown: 0.56, area: 30.0, knockback: 12.0, hit_interval: 0.45),
-        weight: 0.9,
         levels: [
             [Area(0.15), Damage(1.5)],
             [Area(0.15), Cooldown(-0.1)],

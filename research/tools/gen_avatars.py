@@ -4,7 +4,7 @@ rangee). Chaque portrait est reduit une fois pour toutes en quatre tailles nette
 floue en jeu) : `big` 56 x 66, `mid` 38 x 44, `card` 28 x 34 (cartes de joueur)
 et `small` 18 x 22.
 L'ordre est celui de la planche ; l'indice est garde dans le profil (les 30 premiers remplacent les PNJ d'avant).
-Le 87e est Magikarp (1.5.0, planche de Pokemon Donjon Mystere) : son portrait de 40 x 40, a sa taille, au centre.
+Le 87e est Magikarp (1.5.0, planche de Pokemon Donjon Mystere) : son portrait de 40 x 40, qui remplit le cadre.
 Usage : python -I research/tools/gen_avatars.py .  ->  Derived - avatars.png + data/sprites/avatars.ron
 """
 import sys
@@ -27,7 +27,7 @@ INSET = 3
 # (assez clair pour que la forge ne le prenne pas pour un contour a harmoniser : il changeait d'un portrait a l'autre)
 EDGE = (54, 54, 58, 255)
 CARP = ROOT / "assets/source/Custom - Magikarp (Pokemon Mystery Dungeon).png"
-CARP_BOX, CARP_BG = (4, 4, 44, 44), (122, 191, 216)
+CARP_BOX = (4, 4, 44, 44)
 # fond uni de chaque portrait : semi-transparent (le decor se voit au travers, le personnage reste opaque)
 BG_ALPHA = 0.4
 
@@ -57,18 +57,20 @@ def see_through(tile):
 
 
 def carp(w, h):
-    """Magikarp : jamais agrandi ni reduit tant que la case le permet (rogne de 2 px au plus), centre sur un fond uni."""
+    """Magikarp : il remplit tout le cadre, comme les autres (1.5.2) ; rogne a droite, ou il n'y a que le bout d'une moustache."""
     face = Image.open(CARP).convert("RGB").crop(CARP_BOX)
-    room = w - 2
-    if room < 36:
-        face = face.resize((room, room), Image.LANCZOS)
-    elif room < face.width:
-        cut = (face.width - room) // 2
-        face = face.crop((cut, 0, cut + room, face.height))
-    out = Image.new("RGBA", (w, h), EDGE)
-    out.paste((*CARP_BG, round(255 * BG_ALPHA)), (1, 1, w - 1, h - 1))
-    out.paste(face, ((w - face.width) // 2, (h - face.height) // 2))
-    return out
+    rw, rh = w - 2, h - 2
+    if rw == 36:
+        # presque a sa taille : pixels d'origine, premiere et derniere lignes doublees
+        out = Image.new("RGB", (rw, rh))
+        for dy in (0, rh - 40, (rh - 40) // 2):
+            out.paste(face.crop((0, 0, rw, 40)), (0, dy))
+    else:
+        cut = round(40 * rw / rh)
+        out = face.crop((0, 0, cut, 40)).resize((cut * 8, 320), Image.NEAREST).resize((rw, rh), Image.BOX if rw > 40 else Image.LANCZOS)
+    full = Image.new("RGBA", (w, h), EDGE)
+    full.paste(out, (1, 1))
+    return full
 
 
 def main():

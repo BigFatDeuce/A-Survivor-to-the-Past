@@ -326,7 +326,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Words, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Words | fairy_tip::Talk::Proud, .. }
         )
     }
 }
@@ -497,7 +497,8 @@ pub struct Game {
     witch_offer: Vec<crate::witch::Potion>,
     /// 1.3.0 : armes du marchand (tirees quand on lui parle)
     merchant_offer: Vec<u16>,
-    fortune_played: [bool; 2],
+    /// Parties jouees chez la diseuse : coffres, quitte ou double (`Meta::fortune_plays`).
+    fortune_played: [u32; 2],
     run_bank_mult: f32,
     npc_met: Option<sim::npc::NpcKind>,
     drink: Option<(usize, f64)>,

@@ -23,6 +23,11 @@ impl Game {
         (bank_amount(self.world.player.rupees, self.world.player.red, true, self.meta.bank_mult(&self.rules())) as f32 * self.run_bank_mult).round() as u64
     }
 
+    /// Parties qui restent a ce jeu de la diseuse (0 : coffres, 1 : quitte ou double).
+    pub(super) fn fortune_left(&self, game: usize) -> u32 {
+        self.meta.fortune_plays(&self.profile).saturating_sub(self.fortune_played[game])
+    }
+
     /// Diseuse de bonne aventure : `None` quand la partie reprend (l'etat est deja pose).
     pub(super) fn update_fortune(&mut self, ctx: &mut Ctx, nav: &NavIn, phase: Phase, mut sel: usize, t: f32, dt: f32) -> Option<State> {
         let view = ctx.view;
@@ -45,7 +50,7 @@ impl Game {
                     });
                 }
                 match pick {
-                    Some(k) if k < 2 && self.fortune_played[k] => {
+                    Some(k) if k < 2 && self.fortune_left(k) == 0 => {
                         self.sfx(ctx, "error");
                         State::Fortune { phase, sel, t }
                     }
@@ -54,10 +59,12 @@ impl Game {
                         State::Fortune { phase: Phase::Stake, sel: 0, t: 0.0 }
                     }
                     Some(1) => {
-                        self.fortune_played[1] = true;
+                        self.fortune_played[1] += 1;
                         // au hasard partout, defi du jour compris (il se rejoue : la diseuse ne doit pas etre previsible)
                         let win = self.rng.chance(fortune::DOUBLE_WIN);
                         self.run_bank_mult *= if win { 2.0 } else { 0.5 };
+                        // enregistre tout de suite : quitter ne rattrape pas une perte
+                        self.checkpoint_at = 0.0;
                         self.sfx(ctx, "confirm");
                         State::Fortune { phase: Phase::Double { win }, sel: 0, t: 0.0 }
                     }
@@ -90,7 +97,7 @@ impl Game {
                         } else {
                             // la mise quitte la banque tout de suite (enregistree : pas de triche en quittant)
                             self.profile.rupees -= stake;
-                            self.fortune_played[0] = true;
+                            self.fortune_played[0] += 1;
                             let root = ctx.root.clone();
                             self.profile.save(&root);
                             self.checkpoint_at = 0.0;
@@ -171,7 +178,7 @@ impl Game {
                 }
                 if t >= lock && (nav.confirm || nav.click || nav.back || self.opts.demo) {
                     self.sfx(ctx, "confirm");
-                    let sel = (0..2).find(|&k| !self.fortune_played[k]).unwrap_or(2);
+                    let sel = (0..2).find(|&k| self.fortune_left(k) > 0).unwrap_or(2);
                     State::Fortune { phase: Phase::Menu, sel, t: 0.0 }
                 } else {
                     State::Fortune { phase, sel, t }
@@ -399,8 +406,8 @@ impl Game {
         let head = (lang.get("ui.fortune.title"), lang.get("ui.fortune.sub"), fortune::PURPLE);
         match phase {
             Phase::Menu => {
-                let infos = fortune::menu_infos(vis, lang, self.fortune_played, self.run_bank_if_won());
-                let on = [!self.fortune_played[0], !self.fortune_played[1], true];
+                let infos = fortune::menu_infos(vis, lang, [0, 1].map(|k| self.fortune_left(k)), self.meta.fortune_plays(&self.profile), self.run_bank_if_won());
+                let on = [self.fortune_left(0) > 0, self.fortune_left(1) > 0, true];
                 fortune::draw_row(list, ctx, vis, head.0, head.1, &infos, &on, sel, t);
             }
             Phase::Stake => {
@@ -418,6 +425,10 @@ impl Game {
         let lang = &self.lang;
         let rupees = self.world.player.rupees;
         let mut infos: Vec<menus::OfferInfo> = self.witch_offer.iter().map(|p| witch::info(&self.vis, lang, p, rupees)).collect();
+        // 1.5.2 : sur la potion choisie : le mini-boss de la carte la rembourse
+        if let Some(i) = infos.get_mut(sel).filter(|_| self.world.guest_ahead()) {
+            i.desc = format!("{}\n{}", i.desc, crate::hud::hl_new(&self.guest_text("ui.witch.refund")));
+        }
         infos.push(menus::OfferInfo {
             icon: self.vis.potions[3],
             name: lang.get("ui.witch.none").to_string(),

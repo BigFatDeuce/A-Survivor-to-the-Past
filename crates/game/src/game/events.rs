@@ -29,7 +29,7 @@ impl Game {
     }
 
     /// Annonce d'un mini-boss, avec son nom.
-    fn guest_text(&self, key: &str) -> String {
+    pub(super) fn guest_text(&self, key: &str) -> String {
         self.lang.get(key).replace("{n}", self.lang.get(&format!("enemy.{}", self.world.map.guest)))
     }
 
@@ -871,22 +871,17 @@ impl Game {
                     self.hud.banner(&s, crate::guests::color(who, ctx.real_time as f32), 2.2);
                     ctx.audio.stop_over(crate::kammy::FADE);
                 }
-                Event::GuestDefeated { pos, in_time, refund } => {
+                Event::GuestDefeated { pos, refund } => {
                     let who = self.world.guest_def.who;
                     let color = crate::guests::color(who, ctx.real_time as f32);
                     self.sfx(ctx, "boss_die");
                     ctx.audio.stop_over(crate::kammy::FADE);
-                    let s = if !in_time {
-                        self.lang.get("ui.guest.late").to_string()
-                    } else {
-                        if refund > 0 {
-                            let back = self.lang.get("ui.guest.refund").replace("{n}", &crate::scores::fmt_score(refund as u64));
-                            self.juice.say(pos - Vec2::new(0.0, 30.0), back, rgb(120, 240, 130));
-                        }
-                        let points = crate::profile::guest_points(&self.world.map_id, true).unwrap_or(0);
-                        self.lang.get("ui.guest.down").replace("{p}", &crate::scores::fmt_score(points))
-                    };
-                    self.juice.say(pos - Vec2::new(0.0, 44.0), s, if in_time { GOLD } else { color });
+                    if refund > 0 {
+                        let back = self.lang.get("ui.guest.refund").replace("{n}", &crate::scores::fmt_score(refund as u64));
+                        self.juice.say(pos - Vec2::new(0.0, 30.0), back, rgb(120, 240, 130));
+                    }
+                    let points = crate::profile::guest_points(&self.world.map_id, true).unwrap_or(0);
+                    self.juice.say(pos - Vec2::new(0.0, 44.0), self.lang.get("ui.guest.down").replace("{p}", &crate::scores::fmt_score(points)), GOLD);
                     // plus qu'un champion, moins qu'un boss : arret sur image, ralenti, explosions en chaine, derniere onde
                     self.juice.hitstop(0.14);
                     self.director.request(Moment::Guest);

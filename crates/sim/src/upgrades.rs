@@ -352,14 +352,14 @@ impl World {
         self.passives.iter().find(|p| p.id == id).map(|p| p.level)
     }
 
-    /// Toutes les propositions possibles avec leur poids.
-    fn candidates(&self) -> Vec<(Offer, f32)> {
+    /// Toutes les propositions possibles, toutes a egalite (1.5.2 ; avant : ameliorations favorisees, Carquois et Poudre magique plus rares).
+    fn candidates(&self) -> Vec<Offer> {
         let c = &self.content;
         let mut out = Vec::new();
         for w in &self.weapons {
             let def = &c.weapons[w.id as usize];
             if w.level < def.max_level() {
-                out.push((Offer::UpgradeWeapon(w.id), def.weight * 1.3));
+                out.push(Offer::UpgradeWeapon(w.id));
             }
         }
         if self.weapons.len() < self.weapon_slots() {
@@ -372,55 +372,67 @@ impl World {
                 if self.weapons.iter().any(|w| def.recipes().any(|e| c.weapon_ids[w.id as usize] == e.into)) {
                     continue;
                 }
-                out.push((Offer::NewWeapon(id), def.weight));
+                out.push(Offer::NewWeapon(id));
             }
         }
         for p in &self.passives {
             let def = &c.passives[p.id as usize];
             if p.level < def.max_level() {
-                out.push((Offer::UpgradePassive(p.id), def.weight * 1.1));
+                out.push(Offer::UpgradePassive(p.id));
             }
         }
         if self.passives.len() < self.passive_slots() {
-            for (i, def) in c.passives.iter().enumerate() {
+            for i in 0..c.passives.len() {
                 let id = i as u16;
                 if !self.passives.iter().any(|p| p.id == id) {
-                    out.push((Offer::NewPassive(id), def.weight * 0.9));
+                    out.push(Offer::NewPassive(id));
                 }
             }
         }
         // fusions pretes (une est toujours proposee, voir `draw_offers`)
-        for (slot, into, _) in self.evolutions_ready() {
-            if !out.iter().any(|(o, _)| *o == Offer::Evolve(into)) {
-                out.push((Offer::Evolve(into), c.weapons[self.weapons[slot].id as usize].weight));
+        for (_, into, _) in self.evolutions_ready() {
+            if !out.contains(&Offer::Evolve(into)) {
+                out.push(Offer::Evolve(into));
             }
         }
         out
     }
 
-    /// Tire `n` propositions differentes (ponderees).
+    /// Nouveaute qui fusionne avec l'equipement : objet partenaire d'une arme en main, arme dont le partenaire est en main.
+    fn is_kin(&self, o: Offer) -> bool {
+        let c = &self.content;
+        let pairs = |w: u16, p: u16| self.recipes_of(w).iter().any(|e| c.passive_index(&e.passive) == Some(p));
+        match o {
+            Offer::NewPassive(p) => self.partner_free(p) && self.weapons.iter().any(|w| pairs(w.id, p)),
+            Offer::NewWeapon(w) => self.passives.iter().any(|p| self.partner_free(p.id) && pairs(w, p.id)),
+            _ => false,
+        }
+    }
+
+    /// Tire `n` propositions differentes.
     fn draw_offers(&mut self, n: usize, owned_only: bool) -> Vec<Offer> {
         let mut pool = self.candidates();
         if owned_only {
-            pool.retain(|(o, _)| matches!(o, Offer::UpgradeWeapon(_) | Offer::UpgradePassive(_)));
+            pool.retain(|o| matches!(o, Offer::UpgradeWeapon(_) | Offer::UpgradePassive(_)));
         }
         let mut out = Vec::new();
         // 1.5.0 : une fusion prete est toujours proposee, en premier (avant : une chance sur plusieurs niveaux)
-        if let Some(k) = pool.iter().position(|(o, _)| matches!(o, Offer::Evolve(_))) {
-            out.push(pool.swap_remove(k).0);
+        if let Some(k) = pool.iter().position(|o| matches!(o, Offer::Evolve(_))) {
+            out.push(pool.swap_remove(k));
+        }
+        // 1.5.2 : benediction d'harmonie : chaque partenaire de fusion a cette chance de venir d'office, le reste au hasard
+        let kin = self.mods.kin;
+        if kin > 0.0 {
+            for o in pool.clone() {
+                if out.len() < n && self.is_kin(o) && self.menu_rng().chance(kin) {
+                    pool.retain(|&x| x != o);
+                    out.push(o);
+                }
+            }
         }
         while out.len() < n && !pool.is_empty() {
-            let total: f32 = pool.iter().map(|p| p.1).sum();
-            let mut r = self.menu_rng().f() * total;
-            let mut pick = pool.len() - 1;
-            for (k, p) in pool.iter().enumerate() {
-                if r < p.1 {
-                    pick = k;
-                    break;
-                }
-                r -= p.1;
-            }
-            out.push(pool.swap_remove(pick).0);
+            let pick = self.menu_rng().below(pool.len() as u32) as usize;
+            out.push(pool.swap_remove(pick));
         }
         out
     }
@@ -447,7 +459,7 @@ impl World {
 
     /// Carte que le jeu pourrait proposer maintenant.
     pub fn can_take(&self, o: Offer) -> bool {
-        matches!(o, Offer::Heal | Offer::Rupees) || self.candidates().iter().any(|c| c.0 == o)
+        matches!(o, Offer::Heal | Offer::Rupees) || self.candidates().contains(&o)
     }
 
     pub fn apply_offer(&mut self, o: Offer) {

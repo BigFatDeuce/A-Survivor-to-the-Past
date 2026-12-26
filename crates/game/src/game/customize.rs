@@ -8,12 +8,8 @@ impl Game {
     pub(super) fn news_label(&self, key: &str) -> String {
         let s = self.lang.get(key);
         let menu = match key {
-            "ui.custom" => "custom",
-            "ui.custom.stats" => "custom.stats",
-            "ui.char_weapon" => "custom.weapon",
-            "ui.stats" => "prep.stats",
-            "ui.tab.jukebox" => "jukebox.random",
-            "ui.options" | "ui.tab.save" => "save.words",
+            "ui.shop" => "shop",
+            "ui.tab.fairy" => "shop.fairy",
             _ => "",
         };
         let aura = matches!(key, "ui.custom" | "ui.auras") && crate::aura::news(&self.profile, &self.stage_ids);
@@ -55,8 +51,6 @@ impl Game {
     /// seule fois.
     pub(super) fn custom_tab(&mut self, ctx: &mut Ctx, tab: usize, sel: usize) -> State {
         self.custom_ask = None;
-        self.saw(ctx, "custom");
-        self.saw(ctx, ["custom.stats", "custom.weapon", ""][tab]);
         if tab == custom::AURA && crate::aura::news(&self.profile, &self.stage_ids) {
             let party = crate::aura::party_due(&self.profile, &self.stage_ids);
             self.profile.aura_party |= party;

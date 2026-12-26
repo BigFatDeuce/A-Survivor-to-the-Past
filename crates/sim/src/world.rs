@@ -145,8 +145,8 @@ pub enum Event {
     HyuGift { pos: Vec2 },
     HyuLeft { pos: Vec2 },
     HyuDefeated { pos: Vec2, red: u32 },
-    /// 1.5.2 : Kammy Koopa : arrive, lance un sort, tombe de son balai, s'envole, ou vaincue (`in_time` : recompenses, dont
-    /// `refund` rubis de potion).
+    /// 1.5.2 : Kammy Koopa : arrive, lance un sort, tombe de son balai, s'envole, ou vaincue (`refund` : rubis
+    /// de potion rendus).
     GuestSpawned { pos: Vec2 },
     KammyCast { pos: Vec2 },
     /// Coup d'epee, bond, tourbillon, estoc ou sort d'un mini-boss (au moment ou il part), tir du laser, feu qui eclate.
@@ -157,7 +157,7 @@ pub enum Event {
     /// Un boss a la moitie de sa vie reste etourdi.
     BossDazed { pos: Vec2, secs: f32 },
     GuestLeft { pos: Vec2 },
-    GuestDefeated { pos: Vec2, in_time: bool, refund: u32 },
+    GuestDefeated { pos: Vec2, refund: u32 },
     /// Cercle de magie au sol, et joueur blesse en y restant.
     HexOpened { pos: Vec2, radius: f32 },
     Stung { pos: Vec2, damage: f32, slot: u8 },
@@ -1459,13 +1459,15 @@ impl World {
         }
         let k = self.horde.kind[i];
         let def = &self.content.enemies[k as usize];
+        // 1.5.2 : le mini-boss prend les coups comme un boss
         let boss = def.boss;
-        let dmg = if boss {
+        let tough = boss || Some(k) == self.guest_kind;
+        let dmg = if tough {
             dmg * if self.horde.held(i) { Self::BOSS_HELD_DAMAGE } else { Self::BOSS_FREE_DAMAGE }
         } else {
             dmg
         };
-        let dmg = dmg * self.content.weapons.get(weapon as usize).map_or(1.0, |w| if boss { w.boss } else { 1.0 });
+        let dmg = dmg * self.content.weapons.get(weapon as usize).map_or(1.0, |w| if tough { w.boss } else { 1.0 });
         let mass = if boss { def.mass * 8.0 } else { def.mass * if self.horde.elite[i] { 2.5 } else { 1.0 } };
         self.horde.hp[i] = self.guest_floor(i, self.horde.hp[i] - dmg);
         self.horde.hurt[i] = 0.0;

@@ -47,9 +47,9 @@ impl Game {
         sent
     }
 
-    /// Le code permanent est connu et la fee ne l'a pas encore donne.
+    /// Nouveau joueur dont le code permanent est connu et que la fee n'a pas encore donne.
     pub(super) fn words_due(&self) -> bool {
-        !self.profile.words_told && self.profile.cloud.is_some() && !self.profile.words.is_empty()
+        self.profile.words_new && !self.profile.words_told && self.profile.cloud.is_some() && !self.profile.words.is_empty()
     }
 
     /// Sauvegarde en ligne : reponses du serveur (lues hors partie), creation pour un profil qui n'en a pas (1.5.1 ; sauf s'il
@@ -66,7 +66,7 @@ impl Game {
             return;
         }
         let Some(c) = self.profile.cloud.clone() else {
-            if !self.profile.cloud_off && matches!(self.state, State::Title { .. }) {
+            if !self.profile.cloud_off && (matches!(self.state, State::Title { .. }) || (self.profile.words_new && matches!(self.state, State::Players { .. }))) {
                 self.cloud_create(true);
             }
             return;

@@ -61,6 +61,10 @@ pub enum BlessingEffect {
     Cave,
     /// Bonus de statistique pour toutes les parties.
     Stat(Stat, f32),
+    /// 1.5.2 : chance en plus qu'un partenaire de fusion soit propose (`RunMods::kin`).
+    Kin(f32),
+    /// 1.5.2 : parties en plus a chaque jeu de la diseuse, en fin de partie.
+    Gamble(u32),
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -314,6 +318,11 @@ impl Meta {
         b.requires.as_ref().is_none_or(|r| profile.blessings.contains(r))
     }
 
+    /// Parties a chaque jeu de la diseuse.
+    pub fn fortune_plays(&self, profile: &Profile) -> u32 {
+        1 + self.blessings.iter().filter(|b| profile.blessings.contains(&b.id)).map(|b| if let BlessingEffect::Gamble(n) = b.effect { n } else { 0 }).sum::<u32>()
+    }
+
     /// Modificateurs de la prochaine partie.
     pub fn run_mods(&self, profile: &Profile) -> RunMods {
         let mut m = RunMods::default();
@@ -339,6 +348,8 @@ impl Meta {
                 BlessingEffect::Witch => m.witch = true,
                 BlessingEffect::Cave => m.cave = true,
                 BlessingEffect::Stat(s, v) => m.stats.push((s, v)),
+                BlessingEffect::Kin(v) => m.kin += v,
+                BlessingEffect::Gamble(_) => {}
             }
         }
         for k in self.active_relics(profile) {
@@ -409,6 +420,7 @@ impl Meta {
             && m.boss_hp == 1.0
             && m.heal <= top.heal + 1e-3
             && m.revives <= top.revives
+            && m.kin <= top.kin + 1e-3
             && m.rerolls <= top.rerolls + extra(|r| r.rerolls)
             && m.skips <= top.skips + extra(|r| r.skips)
     }
@@ -558,7 +570,7 @@ pub const TIER_MAX: [usize; 2] = [1, 2];
 pub fn relic_tier(r: &Relic) -> usize {
     match relic_power(r) {
         p if p >= 25.0 => 0,
-        p if p >= 10.0 => 1,
+        p if p > 10.0 => 1,
         _ => 2,
     }
 }
@@ -639,6 +651,48 @@ pub fn stat_text(lang: &crate::lang::Lang, s: Stat, v: f32) -> String {
 mod tests {
     use super::*;
 
+    /// 1.5.2 : toutes les armes et tous les objets sortent aussi souvent ; la benediction d'harmonie ajoute sa chance aux seuls
+    /// partenaires de fusion de l'equipement (arc : carquois).
+    #[test]
+    fn harmony_brings_fusion_partners() {
+        use sim::upgrades::Offer;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        const N: usize = 20_000;
+        let rates = |kin: f32| {
+            let mut w = sim::world::World::new(crate::content::load_content(&root), "link", "hyrule_field", 3);
+            w.set_mods(RunMods { kin, ..Default::default() });
+            w.apply_offer(Offer::NewWeapon(w.content.weapon_index("bow").unwrap()));
+            let mut n: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+            for _ in 0..N {
+                let o = w.roll_offers();
+                assert_eq!(o.len(), w.content.rules.choices);
+                assert!((1..o.len()).all(|k| !o[..k].contains(&o[k])), "deux fois la meme carte");
+                o.iter().for_each(|o| *n.entry(format!("{o:?}")).or_default() += 1);
+            }
+            let q = format!("{:?}", Offer::NewPassive(w.content.passive_index("quiver").unwrap()));
+            (n.values().map(|&v| v as f32 / N as f32).collect::<Vec<_>>(), n[&q] as f32 / N as f32)
+        };
+        let (all, base) = rates(0.0);
+        let mean = all.iter().sum::<f32>() / all.len() as f32;
+        assert!(all.iter().all(|v| (v / mean - 1.0).abs() < 0.12), "tirages inegaux : {all:?}");
+        let (_, more) = rates(0.15);
+        assert!((more - base - 0.15).abs() < 0.03, "carquois : {base} puis {more}");
+    }
+
+    /// 1.5.2 : un nombre pair de benedictions (les offrandes commencent une rangee, sous leur ligne), et l'effet des deux nouvelles.
+    #[test]
+    fn harmony_and_gambling_blessings() {
+        let meta = Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let mut p = Profile::default();
+        assert_eq!(meta.fortune_plays(&p), 1);
+        assert_eq!(meta.blessings.len() % 2, 0);
+        assert_eq!(meta.run_mods(&p).kin, 0.0);
+        p.blessings.insert("harmony".into());
+        assert_eq!(meta.run_mods(&p).kin, 0.15);
+        p.blessings.insert("gambling".into());
+        assert_eq!(meta.fortune_plays(&p), 3);
+    }
+
     /// `--verify` : la progression la plus complete passe (chaque relique, chaque tirage du Sceau du hasard) ; un
     /// bonus de trop est refuse.
     #[test]
@@ -678,6 +732,7 @@ mod tests {
         bad(|x| x.boss_hp = 0.1);
         bad(|x| x.rerolls = 99);
         bad(|x| x.revives = 9);
+        bad(|x| x.kin = 0.5);
         bad(|x| x.stats.push((Stat::Growth, 2.0)));
     }
 

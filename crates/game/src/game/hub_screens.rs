@@ -190,6 +190,13 @@ impl Game {
         // indice dans la liste complete de l'onglet
         let full = |k: usize| map.get(k).copied().unwrap_or(usize::MAX);
         let mut rel = tab - book.start;
+        // nouveautes de la Grande Fee : vues avec l'onglet, puis chacune quand le curseur y passe
+        if tab == shop::TAB_FAIRY {
+            self.saw(ctx, "shop.fairy");
+            if let Some(b) = self.meta.blessings.get(full(sel)) {
+                self.saw(ctx, &shop::blessing_news(&b.id));
+            }
+        }
         // filtre « pas encore achetes » : sa touche ou un clic sur son bouton (a gauche de Retour)
         if !prep && shop::has_unowned_filter(tab) {
             let main = ctx.atlas.font("main");
@@ -234,7 +241,6 @@ impl Game {
             // page Stats : meme bouton, Retour ou un onglet la referment, le curseur de l'onglet n'a pas bouge
             hub::Input::Stats => {
                 self.sfx(ctx, "confirm");
-                self.saw(ctx, "prep.stats");
                 return Some(State::Prep { tab, sel, stats: if stats.is_none() { Some(0) } else { None } });
             }
             hub::Input::Back | hub::Input::Tab(_) if stats.is_some() => {
@@ -1009,6 +1015,7 @@ impl Game {
             }
             players::AvatarAction::Pick => {
                 self.profile.avatar = sel;
+                self.profile.words_new |= setup;
                 self.profile.save(&ctx.root);
                 profiles::set_active(&ctx.root, self.profile.slot);
                 self.slots = profiles::all_slots(&ctx.root);
@@ -1077,7 +1084,8 @@ impl Game {
             NamePurpose::Search(SearchIn::Shop { tab, sel }) => State::Shop { tab, sel },
             NamePurpose::Create(k) => {
                 self.profile.save(&root);
-                let p = Profile::fresh(k, &name, self.free_avatar(k));
+                let mut p = Profile::fresh(k, &name, self.free_avatar(k));
+                p.words_new = true;
                 p.save_synced(&root);
                 self.profile = p;
                 profiles::set_active(&root, k);
@@ -1137,8 +1145,7 @@ impl Game {
             perf: self.settings.perf,
             shots: self.settings.shots,
             updates: self.settings.updates,
-            // en pleine partie, la sauvegarde ne s'ouvre pas : rien ne brille
-            save: if self.run_open { self.lang.get("ui.tab.save").to_string() } else { self.news_label("ui.tab.save") },
+            save: self.lang.get("ui.tab.save").to_string(),
         }
     }
 }

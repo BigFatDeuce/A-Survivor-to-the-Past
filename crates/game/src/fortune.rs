@@ -1,5 +1,5 @@
 //! Diseuse de bonne aventure (0.6.3) : apparait a la place du grand coffre du boss final. Deux jeux,
-//! une fois chacun, pendant que la partie (et son chrono) est en pause :
+//! une fois chacun (trois avec la benediction du jeu), pendant que la partie (et son chrono) est en pause :
 //! - jeu des coffres : une mise prise dans la banque, trois coffres (x3, x1, rien) ;
 //! - quitte ou double : les rubis que la partie mettra en banque sont doubles... ou divises par deux.
 use crate::hud::{frame_rect, text, wrap, GOLD};
@@ -41,15 +41,19 @@ fn card(icon: AnimId, name: String, tag: String, ok: bool, desc: String) -> Offe
     OfferInfo { icon, name, tag, is_new: ok, desc, level: 0, max: 0, evo: Vec::new(), evo_label: String::new(), keep: false, fusion: 0, clash: String::new(), note: String::new(), prio: false, boosts: Vec::new(), stats: Vec::new() }
 }
 
-/// Cartes du menu : jeu des coffres, quitte ou double, partir. `played` : jeux deja faits.
-pub fn menu_infos(vis: &Vis, lang: &Lang, played: [bool; 2], run_bank: u64) -> Vec<OfferInfo> {
-    let tag = |done: bool| if done { lang.get("ui.fortune.played").to_string() } else { String::new() };
+/// Cartes du menu : jeu des coffres, quitte ou double, partir. `left` : parties qui restent a chaque jeu, sur `plays`.
+pub fn menu_infos(vis: &Vis, lang: &Lang, left: [u32; 2], plays: u32, run_bank: u64) -> Vec<OfferInfo> {
+    let tag = |n: u32| match n {
+        0 => lang.get("ui.fortune.played").to_string(),
+        n if plays > 1 => lang.get("ui.fortune.tries").replace("{n}", &n.to_string()),
+        _ => String::new(),
+    };
     vec![
-        card(vis.fortune_chest[0], lang.get("ui.fortune.chests").to_string(), tag(played[0]), false, lang.get("ui.fortune.chests_desc").to_string()),
+        card(vis.fortune_chest[0], lang.get("ui.fortune.chests").to_string(), tag(left[0]), false, lang.get("ui.fortune.chests_desc").to_string()),
         card(
             vis.icon_rupees,
             lang.get("ui.fortune.double").to_string(),
-            tag(played[1]),
+            tag(left[1]),
             false,
             lang.get("ui.fortune.double_desc").replace("{n}", &run_bank.to_string()),
         ),

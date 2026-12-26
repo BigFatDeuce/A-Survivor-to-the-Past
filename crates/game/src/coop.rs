@@ -934,8 +934,8 @@ mod tests {
                     let input = PlayerInput { move_dir: Vec2::from_angle(t * 0.01 + g as f32), attack: true, dash: (t as u32).is_multiple_of(200), ..Default::default() };
                     r[g].local_input(&input);
                     let inputs = r[g].step.pop();
-                    // a la 20e seconde, un Puffshroom aux pieds de chacun : deux trainees de spores dans la horde
-                    if w[g].ticks == 1200 {
+                    // toutes les 5 s des la 20e seconde, un Puffshroom aux pieds de chacun : deux trainees de spores dans la horde
+                    if w[g].ticks >= 1200 && w[g].ticks.is_multiple_of(300) {
                         for slot in 0..2 {
                             w[g].front(slot);
                             let at = w[g].player.pos;
@@ -1081,7 +1081,7 @@ mod tests {
     /// Regles ou contenu changes volontairement : recopier la nouvelle valeur affichee.
     #[test]
     fn cross_platform_fingerprint() {
-        const GOLDEN: u64 = 0xe480_af93_f5ec_31c2;
+        const GOLDEN: u64 = 0x4570_01ef_d561_62d6;
         let c = content();
         let start = two_start(&c);
         let mut w = build_world(&c, &start, 0);

@@ -36,6 +36,8 @@ pub enum Talk {
     PrestigeAgain,
     /// 1.5.1 : la sauvegarde en ligne du profil et son code permanent (`State::Words` ensuite).
     Words,
+    /// 1.5.2 : cinquieme stage ouvert, toujours en Normal : la fee, fiere, montre les difficultes et les Sceaux.
+    Proud,
 }
 
 /// 1.5.0 : rubis offerts a la premiere defaite ou victoire d'un nouveau joueur sur le premier stage.
@@ -57,7 +59,7 @@ impl Talk {
             Talk::News => 6,
             Talk::Prestige => 5,
             Talk::PrestigeAgain => 2,
-            Talk::Words => 3,
+            Talk::Words | Talk::Proud => 3,
         }
     }
     fn prefix(self) -> &'static str {
@@ -75,6 +77,7 @@ impl Talk {
             Talk::Prestige => "prestige",
             Talk::PrestigeAgain => "prestige_again",
             Talk::Words => "words",
+            Talk::Proud => "proud",
         }
     }
     /// Premiere page ou la fee montre le plus beau cadre et la Triforce entiere, avec le pseudo du joueur.

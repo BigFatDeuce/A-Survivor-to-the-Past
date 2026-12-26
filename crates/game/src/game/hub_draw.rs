@@ -149,7 +149,11 @@ impl Game {
             State::Prep { tab, .. } => shop::grid(&self.meta, &self.profile, lang, &ctx.atlas, tab),
             _ => None,
         };
+        if let State::Shop { tab: shop::TAB_FAIRY, .. } = self.state {
+            hub::set_split(shop::offerings_at(&self.meta, &self.shop_rows(ctx, shop::TAB_FAIRY, &self.shop_query).2));
+        }
         hub::draw(list, ctx, &title, corner, &tabs, tab, &rows, sel, detail, lang.get("ui.back"), go_btn, grid.as_ref());
+        hub::set_split(None);
         if matches!(self.state, State::Shop { .. }) {
             let back = hub::layout(ctx.view, tabs.len(), rows.len(), sel, false, None).back;
             hub::draw_search(list, ctx, lang.get("ui.search"), hub::search_button(back), sel == hub::SEARCH_ROW);
