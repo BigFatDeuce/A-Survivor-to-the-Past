@@ -17,6 +17,66 @@ pub const MAGIC: [Color; 4] = [rgb(90, 214, 255), rgb(255, 150, 200), rgb(255, 2
 /// Voile : fondu a l'arrivee et au depart (s), comme la musique.
 pub const FADE: f32 = 1.6;
 
+/// Sens a l'ecran. La camera suit un heros souvent plus rapide qu'elle : elle peut avancer vers la droite et glisser vers la
+/// gauche de l'ecran. Quand les deux se contredisent, elle se montre de face ou de dos : jamais a reculons.
+#[derive(Default)]
+pub struct Gaze {
+    pub face: u8,
+    uid: u32,
+    tick: u64,
+    /// Temps avant de pouvoir se retourner encore.
+    hold: f32,
+    at: Vec2,
+    hero: Vec2,
+    /// Vitesses adoucies : sur le terrain, a l'ecran.
+    ground: Vec2,
+    screen: Vec2,
+}
+
+impl Gaze {
+    pub fn follow(&mut self, w: &sim::world::World) {
+        let (Some(g), Some(i)) = (&w.guest, w.guest_index()) else { return };
+        let (face, at, hero, tick) = (w.horde.face[i], w.horde.pos[i], w.player.pos, w.ticks as u64);
+        let steps = tick.wrapping_sub(self.tick);
+        // elle arrive, tombe ou s'en va : ses gestes ont leur propre sens
+        if g.uid != self.uid || steps > 30 || !matches!(g.phase, Phase::First | Phase::Second) {
+            *self = Gaze { face, uid: g.uid, tick, at, hero, ..Default::default() };
+            return;
+        }
+        if steps == 0 {
+            return;
+        }
+        let dt = steps as f32 / 60.0;
+        let k = 1.0 - (-dt / 0.1).exp();
+        let (step, drift) = ((at - self.at) / dt, (hero - self.hero) / dt);
+        self.ground += (step - self.ground) * k;
+        self.screen += (step - drift - self.screen) * k;
+        self.hold -= dt;
+        (self.at, self.hero, self.tick) = (at, hero, tick);
+        // 1 : elle regarde ou elle va ; -1 : a reculons
+        let score = |f: u8| {
+            let look = match f {
+                FACE_DOWN => Vec2::Y,
+                FACE_UP => -Vec2::Y,
+                FACE_RIGHT => Vec2::X,
+                _ => -Vec2::X,
+            };
+            [self.ground, self.screen].into_iter().filter(|v| v.length() > 12.0).map(|v| v.normalize().dot(look)).fold(1.0, f32::min)
+        };
+        let next = if score(face) > -0.3 {
+            face
+        } else {
+            // a egalite, celui qu'elle a deja, puis celui du heros
+            let toward = sim::horde::face_from(hero - at, face);
+            let rank = |f: u8| score(f) + if f == self.face { 0.15 } else { 0.0 } + if f == toward { 0.1 } else { 0.0 };
+            (0..4).max_by(|&a, &b| rank(a).total_cmp(&rank(b))).unwrap_or(face)
+        };
+        if next != self.face && (self.hold <= 0.0 || score(self.face) < -0.3) {
+            (self.face, self.hold) = (next, 0.25);
+        }
+    }
+}
+
 /// Images par sens : cote (vers la gauche), bas, haut.
 pub struct Look {
     walk: [AnimId; 3],

@@ -1291,6 +1291,12 @@ mod tests {
         for d in c.characters.values() {
             for s in std::iter::once(&d.sprite).chain(d.skins.iter().map(|x| &x.0)) {
                 let h = super::tallest(&atlas.sprites[s]["walk_down"]);
+                // les pieds restent au sol et la tete rebondit : des images de hauteurs differentes calees par le haut dans la
+                // planche derivee donnent l'inverse
+                for a in ["walk_down", "walk_side", "walk_up"] {
+                    let f = &atlas.sprites[s][a].frames;
+                    assert!(f.iter().all(|x| x.h == f[0].h) || f.iter().any(|x| x.py != f[0].py), "{s} {a} : tete fixe en marchant");
+                }
                 let check = |sc: f32, want: f32, place: &str| {
                     assert!(sc == want || h * sc >= 26.0 * want * 0.85, "{s} ({h} px) : x{sc} au lieu de x{want}, {place}");
                     // les flammes d'une aura demandent de la place : un grand personnage y perd une demi-echelle

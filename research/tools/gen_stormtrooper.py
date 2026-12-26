@@ -84,7 +84,10 @@ def main():
         "idle_side": [cell(0, 2)],
         "walk_side": [cell(3, k) for k in range(8)],
     }
-    # une boite commune par animation (bas commun : les pieds restent poses)
+    # 1.5.2 : la planche aligne les images par la tete ; pieds au sol, c'est la tete qui rebondit
+    low = lambda f: np.nonzero(f[..., 3].any(axis=1))[0].max()
+    anims = {k: [np.roll(f, max(map(low, fr)) - low(f), axis=0) for f in fr] for k, fr in anims.items()}
+    # une boite commune par animation
     boxes, x = {}, 0
     strips = []
     for name, fr in anims.items():

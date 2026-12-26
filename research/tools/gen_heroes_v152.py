@@ -112,8 +112,11 @@ def main():
         for anim, (cells, more) in anims.items():
             at = []
             for c in cells:
-                sheet.paste(c, (x, y))
-                at.append(f"({x}, {y}, {c.width}, {c.height})")
+                # calee en bas : forge pose les pieds sur le bas commun, d'ou le rebond de la marche
+                top = y + 28 - c.height
+                assert top >= y, name
+                sheet.paste(c, (x, top))
+                at.append(f"({x}, {top}, {c.width}, {c.height})")
                 x += c.width + 1
             assert x <= sheet.width
             lines.append(f'                    "{anim}": (frames: [{", ".join(at)}], {more}pivot: (0, -1), align: Bottom),\n')

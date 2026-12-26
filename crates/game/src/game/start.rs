@@ -75,6 +75,7 @@ impl Game {
             zoom_wheel: 0.0,
             boss_music: false,
             guest_veil: 0.0,
+            kammy_gaze: Default::default(),
             ending_run: false,
             congrats: false,
             credits: None,

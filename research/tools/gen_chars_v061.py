@@ -2,7 +2,7 @@
 Usage : python gen_chars_v061.py <racine du projet> <dossier scratchpad>"""
 import os
 import sys
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 
 ROOT, SCR = sys.argv[1], sys.argv[2]
 SRC = os.path.join(ROOT, 'assets', 'source')
@@ -162,6 +162,8 @@ rows = {
 }
 # contour facon ALttP : liseré gris (68, 68, 68) retire, traits bruns (46, 17, 0) en gris tres fonce
 rows = {k: [shrink(c, drop=[(68, 68, 68)], ink=[(46, 17, 0)]) for c in v] for k, v in rows.items()}
+# 1.5.2 : la planche aligne les images par la tete ; pieds au sol, c'est la tete qui rebondit
+rows = {k: [ImageChops.offset(c, 0, c.height - c.getbbox()[3]) for c in v] for k, v in rows.items()}
 preview(rows, 'toon_link')
 f, cs = pack('toon_link', rows)
 sheets.append((f, [sprite_block('toon_link', cs, 12)]))

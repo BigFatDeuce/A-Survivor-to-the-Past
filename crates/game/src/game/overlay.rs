@@ -794,6 +794,7 @@ impl Game {
         }
         let veil = self.world.guest.is_some_and(|k| k.phase != sim::guest::Phase::Leave) as u8 as f32;
         self.guest_veil += (veil - self.guest_veil).clamp(-self.frame_dt / crate::kammy::FADE, self.frame_dt / crate::kammy::FADE);
+        self.kammy_gaze.follow(&self.world);
         self.draw_world(ctx, alpha, list, cam_shaken);
         self.world.projectiles.truncate(own.0);
         self.world.zones.truncate(own.1);

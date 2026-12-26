@@ -423,6 +423,8 @@ pub struct Game {
     boss_music: bool,
     /// 1.5.2 : voile du mini-boss (0 a 1), en fondu.
     guest_veil: f32,
+    /// Sens dans lequel Kammy est dessinee.
+    kammy_gaze: crate::kammy::Gaze,
     /// Ganon vaincu pour la premiere fois dans cette partie : generique au portail.
     ending_run: bool,
     /// Generique vu : la fee felicite le joueur au retour sur l'ecran titre.

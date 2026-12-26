@@ -93,8 +93,9 @@ def main():
             cut = im.crop((f[0], f[1], f[0] + f[2], f[1] + f[3]))
             anim = next(l for l in body.splitlines() if str(f) in l)
             paint(cut, base == "zelda", re.search(r"_(down|side|up)", anim).group(1), hair)
-            row.paste(cut, (x, 0))
-            at[f] = (x, y, f[2], f[3])
+            # calee en bas, comme sur la planche : forge pose les pieds sur le bas commun, d'ou le rebond de la marche
+            row.paste(cut, (x, 28 - f[3]))
+            at[f] = (x, y + 28 - f[3], f[2], f[3])
             x += f[2] + 1
         sheets.append((row, y))
         y += 28

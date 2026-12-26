@@ -251,6 +251,50 @@ mod tests {
         }
     }
 
+    /// 1.5.2 : a l'ecran non plus, Kammy ne recule pas, meme si le heros court bien plus vite qu'elle (la camera le suit).
+    #[test]
+    fn kammy_never_slides_backwards_on_screen() {
+        for (map, boost) in [("ice_lake", 1.0), ("lost_woods", 1.6), ("thieves_town", 1.6)] {
+            for seed in [3, 8] {
+                let mut w = stage(map, seed);
+                w.skip_to(405.0);
+                let mut gaze = crate::kammy::Gaze::default();
+                let (mut last, mut seen, mut back, mut turns) = (None, [0; 2], [0; 2], 0);
+                for t in 0..60 * 104 {
+                    w.boss_uid = None;
+                    let a = t as f32 / 60.0;
+                    // en rond, puis des allers et retours
+                    let dir = if (t / 600) % 2 == 0 { Vec2::from_angle(a * 0.9) } else if (t / 150) % 2 == 0 { Vec2::X } else { -Vec2::X };
+                    let from = w.player.pos;
+                    w.tick(&PlayerInput { move_dir: dir, ..Default::default() });
+                    w.player.pos = from + (w.player.pos - from) * boost;
+                    let before = gaze.face;
+                    gaze.follow(&w);
+                    let Some(i) = w.guest_index() else { last = None; continue };
+                    if t == 60 * 60 {
+                        w.horde.hp[i] = w.horde.max_hp[i] * 0.5 + 1.0;
+                        w.damage_enemy(i, 5.0, false, Vec2::X, 0.0, 0);
+                    }
+                    let fights = matches!(w.guest.unwrap().phase, sim::guest::Phase::First | sim::guest::Phase::Second);
+                    let look = [Vec2::Y, Vec2::X, -Vec2::Y, -Vec2::X][gaze.face as usize];
+                    let now = (w.horde.pos[i], w.player.pos);
+                    if let (Some((p, q)), true) = (last.replace(now), fights) {
+                        turns += (gaze.face != before) as i32;
+                        let step: Vec2 = now.0 - p;
+                        for (k, v) in [step, step - (now.1 - q)].into_iter().enumerate() {
+                            if v.length() > 0.25 {
+                                seen[k] += 1;
+                                back[k] += (v.normalize().dot(look) < -0.5) as i32;
+                            }
+                        }
+                    }
+                }
+                println!("{map} {seed} : a reculons {back:?} sur {seen:?} (terrain, ecran), {turns} changements de sens");
+                assert!(seen[1] > 2000 && back.iter().zip(seen).all(|(b, s)| b * 100 <= s * 4), "{map} {seed} : {back:?} sur {seen:?}");
+            }
+        }
+    }
+
     /// 1.5.2 : Lanmola s'arrete un quart de seconde sous le sable avant de jaillir : le temps de s'ecarter.
     #[test]
     fn lanmola_waits_before_it_strikes() {
