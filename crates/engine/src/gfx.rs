@@ -74,8 +74,23 @@ pub enum Aspect {
     /// Toute la fenetre (16:9 et plus large).
     #[default]
     Wide,
-    /// Image 4:3 centree, bordure ou bandes noires sur les cotes (champ de vision reduit).
+    /// 1.5.3 : image 21:9 ou 16:9 centree, pour un ecran plus large.
+    Ultra,
+    Hd,
+    /// Image 4:3 centree, contours ou bandes noires sur les cotes (champ de vision reduit).
     Classic,
+}
+
+impl Aspect {
+    /// Largeur / hauteur de l'image (None : celle de la fenetre).
+    pub fn ratio(self) -> Option<f32> {
+        match self {
+            Aspect::Wide => None,
+            Aspect::Ultra => Some(64.0 / 27.0),
+            Aspect::Hd => Some(16.0 / 9.0),
+            Aspect::Classic => Some(4.0 / 3.0),
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -336,18 +351,41 @@ struct PostUniform {
 const POST_SHADER: &str = include_str!("post.wgsl");
 const BEZEL_SHADER: &str = include_str!("bezel.wgsl");
 
-/// 1.5.3 : bordures du format 4:3 (`assets/gen/bezels/*.png`), dans l'ordre des Options ; numero 0 : bandes noires.
-pub const BEZELS: [&str; 3] = ["forest", "tunnel", "triforce"];
+/// 1.5.3 : contours de l'ecran autour d'une image plus etroite que lui, dans l'ordre des Options ; numero 0 : bandes noires.
+/// Le premier est anime (`scenery.rs`), les autres sont des illustrations (`assets/gen/bezels/*.png`).
+pub const BEZELS: [&str; 4] = ["scenery", "forest", "tunnel", "triforce"];
+/// Bord interieur de la partie de chaque illustration a montrer en 16:9 (gauche, droite ; `edges` de `bezel.wgsl`).
+const BEZEL_EDGES: [[f32; 2]; 4] = [[0.0; 2], [273.0, 294.0], [768.0, 768.0], [471.0, 343.0]];
+/// Le paysage anime avance a cette cadence (images par seconde).
+const SCENERY_FPS: f32 = 20.0;
 
 /// Bordure chargee : son numero, et de quoi la dessiner (rien si son fichier manque).
 struct Bezel {
     id: u8,
-    draw: Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer, f32)>,
+    draw: Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer)>,
+    anim: Option<Scenery>,
 }
 
-/// Les bandes de cote du 4:3 sont-elles assez larges pour une bordure (jamais sur un ecran deja 4:3 ou presque) ?
-pub fn side_bars(screen: Vec2) -> bool {
-    (screen.x - screen.y * 4.0 / 3.0) * 0.5 >= screen.y * 0.05
+/// Paysage anime : sa feuille, sa petite toile (360 points de haut) et la derniere image peinte.
+struct Scenery {
+    sheet: crate::scenery::Sheet,
+    atlas: wgpu::BindGroup,
+    canvas: wgpu::TextureView,
+    view: wgpu::BindGroup,
+    insts: wgpu::Buffer,
+    cap: usize,
+    list: DrawList,
+    width: f32,
+    /// Fenetre pour laquelle la toile a ete faite.
+    size: (u32, u32),
+    /// (image, largeur d'une bande) peinte ; `fresh` : a envoyer a la carte graphique.
+    shown: Option<(u32, u32)>,
+    fresh: bool,
+}
+
+/// Ce format laisse-t-il des bandes de cote assez larges pour des contours (jamais sur un ecran deja de ce format, ou presque) ?
+pub fn side_bars(screen: Vec2, aspect: Aspect) -> bool {
+    aspect.ratio().is_some_and(|r| (screen.x - screen.y * r) * 0.5 >= screen.y * 0.05)
 }
 
 /// Texture intermediaire ou le jeu est dessine avant le filtre video.
@@ -370,6 +408,7 @@ pub struct Gfx {
     pipe_add: wgpu::RenderPipeline,
     view_bufs: [wgpu::Buffer; 2],
     view_groups: [wgpu::BindGroup; 2],
+    view_layout: wgpu::BindGroupLayout,
     tex_layout: wgpu::BindGroupLayout,
     tex_group: Option<wgpu::BindGroup>,
     inst_buf: wgpu::Buffer,
@@ -402,6 +441,8 @@ pub struct Gfx {
     /// Taille de l'image de jeu (pixels ecran).
     region: (u32, u32),
     bezel: Option<Bezel>,
+    /// Temps du paysage anime (s) ; il ne bouge pas en mode performances.
+    pub scenery_t: f32,
 }
 
 impl Gfx {
@@ -633,6 +674,7 @@ impl Gfx {
             pipe_add,
             view_bufs,
             view_groups,
+            view_layout,
             tex_layout,
             tex_group: None,
             inst_buf,
@@ -656,6 +698,7 @@ impl Gfx {
             origin: Vec2::ZERO,
             region: (1, 1),
             bezel: None,
+            scenery_t: 0.0,
         };
         g.update_scale();
         g
@@ -670,17 +713,94 @@ impl Gfx {
         }
     }
 
-    /// Bordure voulue (numero dans `BEZELS` + 1, 0 : aucune) : chargee au premier besoin, liberee quand elle ne sert plus.
+    /// Contours voulus (numero dans `BEZELS` + 1, 0 : aucun) : charges au premier besoin, liberes quand ils ne servent plus.
     pub fn set_bezel(&mut self, id: u8, root: &std::path::Path) {
         let (w, h) = self.size();
-        let id = if self.aspect == Aspect::Classic && side_bars(Vec2::new(w as f32, h as f32)) { id } else { 0 };
-        if self.bezel.as_ref().map_or(0, |b| b.id) == id {
+        let id = if side_bars(Vec2::new(w as f32, h as f32), self.aspect) { id } else { 0 };
+        // la toile du paysage suit la taille de la fenetre
+        let same = |b: &Bezel| b.id == id && b.anim.as_ref().is_none_or(|a| a.size == (w, h));
+        if self.bezel.as_ref().map_or(id == 0, same) {
             return;
         }
-        self.bezel = (id > 0).then(|| Bezel { id, draw: self.load_bezel(id, root) });
+        self.bezel = match id {
+            0 => None,
+            1 => {
+                let anim = self.load_scenery(root);
+                Some(Bezel { id, draw: anim.as_ref().map(|a| self.bezel_pipe(&a.canvas, "fs_crt")), anim })
+            }
+            _ => Some(Bezel { id, draw: self.load_bezel(id, root), anim: None }),
+        };
     }
 
-    fn load_bezel(&self, id: u8, root: &std::path::Path) -> Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer, f32)> {
+    fn load_scenery(&self, root: &std::path::Path) -> Option<Scenery> {
+        let dir = root.join("assets/gen");
+        let sheet = crate::vfs::read_string(&dir.join("scenery.ron")).and_then(|t| ron::from_str(&t).map_err(|e| log::warn!("scenery.ron : {e}")).ok());
+        let img = crate::vfs::read(&dir.join("scenery.png")).and_then(|b| image::load_from_memory(&b).ok());
+        let (Some(sheet), Some(img)) = (sheet, img.map(|i| i.to_rgba8())) else {
+            log::warn!("paysage illisible : {}", dir.join("scenery.png").display());
+            return None;
+        };
+        let (sw, sh) = self.size();
+        let h = crate::scenery::H;
+        let w = (sw as f32 * h / sh as f32).round().min(2048.0);
+        let canvas = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("scenery"),
+            size: wgpu::Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.target,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let u = ViewUniform { origin: [0.0; 2], offset: [0.0; 2], screen: [w, h], scale: 1.0, _p: 0.0 };
+        let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("scenery"),
+            size: std::mem::size_of::<ViewUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        self.queue.write_buffer(&buf, 0, bytemuck::bytes_of(&u));
+        let view = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.view_layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() }],
+        });
+        let cap = 4096;
+        Some(Scenery {
+            sheet,
+            atlas: self.sheet_group(&img, img.width(), img.height()),
+            canvas: canvas.create_view(&Default::default()),
+            view,
+            insts: Self::make_inst_buf(&self.device, cap),
+            cap,
+            list: DrawList::default(),
+            width: w,
+            size: (sw, sh),
+            shown: None,
+            fresh: false,
+        })
+    }
+
+    /// Fait avancer le paysage, `SCENERY_FPS` fois par seconde au plus.
+    fn move_scenery(&mut self) {
+        let (bar, height, t) = (self.origin.x, self.config.height as f32, self.scenery_t);
+        let Some(a) = self.bezel.as_mut().and_then(|b| b.anim.as_mut()) else { return };
+        let want = (Some(((t * SCENERY_FPS) as u32, bar as u32)), a.width.min(bar * crate::scenery::H / height));
+        if a.shown == want.0 {
+            return;
+        }
+        a.shown = want.0;
+        crate::scenery::paint(&a.sheet, &mut a.list, a.width, want.1, t);
+        if a.list.instances.len() > a.cap {
+            a.cap = a.list.instances.len().next_power_of_two();
+            a.insts = Self::make_inst_buf(&self.device, a.cap);
+        }
+        self.queue.write_buffer(&a.insts, 0, bytemuck::cast_slice(&a.list.instances));
+        a.fresh = true;
+    }
+
+    fn load_bezel(&self, id: u8, root: &std::path::Path) -> Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer)> {
         let path = root.join("assets/gen/bezels").join(format!("{}.png", BEZELS.get(id as usize - 1)?));
         let img = crate::vfs::read(&path).and_then(|b| image::load_from_memory(&b).ok());
         let Some(img) = img.map(|i| i.to_rgba8()) else {
@@ -700,6 +820,11 @@ impl Gfx {
         });
         let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * size.width), rows_per_image: Some(size.height) };
         self.queue.write_texture(tex.as_image_copy(), &img, layout, size);
+        Some(self.bezel_pipe(&tex.create_view(&Default::default()), "fs"))
+    }
+
+    /// Dessin des contours a partir d'une image : illustration (`fs`) ou paysage sur un televiseur cathodique (`fs_crt`).
+    fn bezel_pipe(&self, view: &wgpu::TextureView, entry: &str) -> (wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer) {
         let smp = self.device.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, ..Default::default() });
         let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("bezel"),
@@ -714,7 +839,7 @@ impl Gfx {
             vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some("fs"),
+                entry_point: Some(entry),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState { format: self.target, blend: None, write_mask: wgpu::ColorWrites::ALL })],
             }),
@@ -728,12 +853,12 @@ impl Gfx {
             label: None,
             layout: &pipe.get_bind_group_layout(0),
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&tex.create_view(&Default::default())) },
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&smp) },
                 wgpu::BindGroupEntry { binding: 2, resource: buf.as_entire_binding() },
             ],
         });
-        Some((pipe, group, buf, size.width as f32 * 0.5 / size.height as f32))
+        (pipe, group, buf)
     }
 
     /// (Re)cree la texture intermediaire a la taille de l'image de jeu.
@@ -774,6 +899,11 @@ impl Gfx {
 
     /// Charge l'atlas (RGBA8, sRGB).
     pub fn set_atlas(&mut self, rgba: &[u8], w: u32, h: u32) {
+        self.tex_group = Some(self.sheet_group(rgba, w, h));
+    }
+
+    /// Feuille de sprites (RGBA8, sRGB) prete a dessiner.
+    fn sheet_group(&self, rgba: &[u8], w: u32, h: u32) -> wgpu::BindGroup {
         let size = wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 };
         let tex = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("atlas"),
@@ -792,18 +922,20 @@ impl Gfx {
             size,
         );
         let view = tex.create_view(&Default::default());
-        self.tex_group = Some(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &self.tex_layout,
             entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }],
-        }));
+        })
     }
 
     fn update_scale(&mut self) {
         let (sw, sh) = (self.config.width as f32, self.config.height as f32);
         let (w, h) = match self.aspect {
-            Aspect::Wide => (sw, sh),
-            Aspect::Classic => {
+            // l'ecran n'est pas plus large que ce format : toute la fenetre
+            a if a == Aspect::Wide || a != Aspect::Classic && !side_bars(Vec2::new(sw, sh), a) => (sw, sh),
+            Aspect::Ultra | Aspect::Hd => ((sh * self.aspect.ratio().unwrap_or(1.0)).round(), sh),
+            _ => {
                 let w = sw.min((sh * 4.0 / 3.0).round());
                 (w, sh.min((w * 3.0 / 4.0).round()))
             }
@@ -885,10 +1017,12 @@ impl Gfx {
             _q: [0.0; 3],
         };
         self.queue.write_buffer(&self.post_buf, 0, bytemuck::bytes_of(&post));
-        if let Some((_, _, buf, half)) = self.bezel.as_ref().and_then(|b| b.draw.as_ref()) {
-            let u = [self.origin.x, self.origin.y, self.region.0 as f32, self.region.1 as f32, *half, 0.0, 0.0, 0.0];
+        if let Some((id, (_, _, buf))) = self.bezel.as_ref().and_then(|b| Some((b.id, b.draw.as_ref()?))) {
+            let [el, er] = BEZEL_EDGES[id as usize - 1];
+            let u = [self.origin.x, self.origin.y, self.region.0 as f32, self.region.1 as f32, el, er, self.config.width as f32, self.config.height as f32];
             self.queue.write_buffer(buf, 0, bytemuck::cast_slice(&u));
         }
+        self.move_scenery();
         let (w, h) = (size.0 as f32, size.1 as f32);
         let s = self.scale as f32 / d as f32;
         let world = ViewUniform {
@@ -924,7 +1058,14 @@ impl Gfx {
         };
         let mut enc = self.device.create_command_encoder(&Default::default());
         let scene = self.scene.as_ref().expect("scene");
-        self.encode(&mut enc, &scene.view, list, clear);
+        let sprites = |rp: &mut wgpu::RenderPass| {
+            let Some(tex) = &self.tex_group else { return };
+            self.sprites(rp, tex, &self.inst_buf, [&self.view_groups[0], &self.view_groups[1]], list);
+        };
+        Self::pass(&mut enc, &scene.view, clear, sprites);
+        if let Some(a) = self.bezel.as_ref().and_then(|b| b.anim.as_ref()).filter(|a| a.fresh) {
+            Self::pass(&mut enc, &a.canvas, [0.0; 3], |rp| self.sprites(rp, &a.atlas, &a.insts, [&a.view; 2], &a.list));
+        }
         if let Some(frame) = &frame {
             let target = frame.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(self.target), ..Default::default() });
             self.post(&mut enc, &target);
@@ -964,6 +1105,9 @@ impl Gfx {
             readback = Some((buf, bpr, path));
         }
         self.queue.submit([enc.finish()]);
+        if let Some(a) = self.bezel.as_mut().and_then(|b| b.anim.as_mut()) {
+            a.fresh = false;
+        }
         if let Some(frame) = frame {
             self.queue.present(frame);
         }
@@ -975,7 +1119,7 @@ impl Gfx {
         }
     }
 
-    fn encode(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, list: &DrawList, clear: [f32; 3]) {
+    fn pass(enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, clear: [f32; 3], draw: impl FnOnce(&mut wgpu::RenderPass)) {
         let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: None,
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -997,15 +1141,19 @@ impl Gfx {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        let Some(tex_group) = &self.tex_group else { return };
-        rp.set_bind_group(1, tex_group, &[]);
-        rp.set_vertex_buffer(0, self.inst_buf.slice(..));
+        draw(&mut rp);
+    }
+
+    /// Dessine une liste avec sa feuille de sprites ; `views` : reperes du monde et de l'interface.
+    fn sprites(&self, rp: &mut wgpu::RenderPass, tex: &wgpu::BindGroup, insts: &wgpu::Buffer, views: [&wgpu::BindGroup; 2], list: &DrawList) {
+        rp.set_bind_group(1, tex, &[]);
+        rp.set_vertex_buffer(0, insts.slice(..));
         for b in &list.batches {
             rp.set_pipeline(match b.blend {
                 Blend::Alpha => &self.pipe_alpha,
                 Blend::Add => &self.pipe_add,
             });
-            rp.set_bind_group(0, &self.view_groups[if b.space == Space::World { 0 } else { 1 }], &[]);
+            rp.set_bind_group(0, views[if b.space == Space::World { 0 } else { 1 }], &[]);
             rp.draw(0..4, b.start..b.start + b.count);
         }
     }
@@ -1026,7 +1174,7 @@ impl Gfx {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        if let Some((pipe, group, ..)) = self.bezel.as_ref().and_then(|b| b.draw.as_ref()) {
+        if let Some((pipe, group, _)) = self.bezel.as_ref().and_then(|b| b.draw.as_ref()) {
             rp.set_pipeline(pipe);
             rp.set_bind_group(0, group, &[]);
             rp.draw(0..3, 0..1);
@@ -1085,11 +1233,16 @@ impl Gfx {
 mod tests {
     use super::*;
 
-    /// 1.5.3 : bordures en 16:9, 16:10, 3:2 et 21:9 ; ni en 4:3, ni en 5:4, ni a la verticale.
+    /// 1.5.3 : contours du 4:3 en 16:9, 16:10, 3:2 et 21:9 ; ni en 4:3, ni en 5:4, ni a la verticale. Ceux du 16:9 et du 21:9 :
+    /// sur un ecran nettement plus large seulement. Image de toute la fenetre : jamais.
     #[test]
     fn bezels_need_side_bars() {
-        let on = |w: u32, h: u32| side_bars(Vec2::new(w as f32, h as f32));
-        assert!(on(1920, 1080) && on(1280, 800) && on(1500, 1000) && on(3440, 1440));
-        assert!(!on(1024, 768) && !on(1440, 1080) && !on(1280, 1024) && !on(1080, 1920) && !on(1060, 768));
+        let on = |w: u32, h: u32, a: Aspect| side_bars(Vec2::new(w as f32, h as f32), a);
+        let c = |w, h| on(w, h, Aspect::Classic);
+        assert!(c(1920, 1080) && c(1280, 800) && c(1500, 1000) && c(3440, 1440));
+        assert!(!c(1024, 768) && !c(1440, 1080) && !c(1280, 1024) && !c(1080, 1920) && !c(1060, 768));
+        assert!(on(2560, 1080, Aspect::Hd) && on(3440, 1440, Aspect::Hd) && !on(1920, 1080, Aspect::Hd) && !on(1280, 800, Aspect::Hd));
+        assert!(on(3840, 1080, Aspect::Ultra) && !on(3440, 1440, Aspect::Ultra) && !on(2560, 1080, Aspect::Ultra));
+        assert!(!on(3840, 1080, Aspect::Wide));
     }
 }

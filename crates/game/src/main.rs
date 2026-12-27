@@ -367,8 +367,18 @@ fn main() {
                 opts.video = Some(cfg.video);
                 i += 1;
             }
+            "--scenery" => {
+                cfg.scenery_from = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                i += 1;
+            }
             "--aspect" => {
-                cfg.aspect = if args.get(i + 1).is_some_and(|s| s == "4:3") { engine::gfx::Aspect::Classic } else { engine::gfx::Aspect::Wide };
+                use engine::gfx::Aspect as A;
+                cfg.aspect = match args.get(i + 1).map(|s| s.as_str()) {
+                    Some("4:3") => A::Classic,
+                    Some("16:9") => A::Hd,
+                    Some("21:9") => A::Ultra,
+                    _ => A::Wide,
+                };
                 i += 1;
             }
             other => log::warn!("option inconnue : {other}"),

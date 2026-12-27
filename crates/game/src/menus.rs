@@ -2327,6 +2327,8 @@ pub enum Opt {
     Language,
     Video,
     Aspect,
+    /// 1.5.3 : contours de l'ecran autour d'une image plus etroite que lui.
+    Bezel,
     Filter,
     Master,
     Music,
@@ -2346,10 +2348,11 @@ pub enum Opt {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub const OPTIONS: [Opt; 14] = [
+pub const OPTIONS: [Opt; 15] = [
     Opt::Language,
     Opt::Video,
     Opt::Aspect,
+    Opt::Bezel,
     Opt::Filter,
     Opt::Master,
     Opt::Music,
@@ -2365,10 +2368,11 @@ pub const OPTIONS: [Opt; 14] = [
 
 /// Navigateur : pas de mises a jour (le site sert la derniere version).
 #[cfg(target_arch = "wasm32")]
-pub const OPTIONS: [Opt; 13] = [
+pub const OPTIONS: [Opt; 14] = [
     Opt::Language,
     Opt::Video,
     Opt::Aspect,
+    Opt::Bezel,
     Opt::Filter,
     Opt::Master,
     Opt::Music,
@@ -2382,7 +2386,10 @@ pub const OPTIONS: [Opt; 13] = [
 ];
 
 pub fn options_y(view: Vec2, k: usize) -> f32 {
-    (view.y * 0.17).round() + k as f32 * 21.0
+    let top = (view.y * 0.17).round();
+    // 1.5.3 : une ligne de plus, un peu plus serrees sur les ecrans bas
+    let step = ((view.y - top - 20.0) / (OPTIONS.len() - 1) as f32).min(21.0);
+    (top + k as f32 * step).round()
 }
 
 const OPT_W: f32 = 360.0;
@@ -2391,7 +2398,7 @@ pub struct OptValues<'a> {
     pub lang_name: &'a str,
     pub video: engine::gfx::VideoFilter,
     pub aspect: engine::gfx::Aspect,
-    /// Bordure du 4:3 (None : l'ecran n'a pas de bandes a decorer).
+    /// Contours de l'ecran (None : l'image le remplit deja).
     pub bezel: Option<u8>,
     pub filter: engine::audio::AudioFilter,
     pub master: f32,
@@ -2425,6 +2432,7 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
             Opt::Language => "ui.language",
             Opt::Video => "ui.video_filter",
             Opt::Aspect => "ui.screen_format",
+            Opt::Bezel => "ui.bezel",
             Opt::Filter => "ui.audio_filter",
             Opt::Master => "ui.master",
             Opt::Music => "ui.music",
@@ -2478,21 +2486,26 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
     }
 }
 
-/// Nom d'une bordure (0 : bandes noires).
+/// Nom des contours (0 : bandes noires).
 fn bezel_name(k: u8) -> String {
     format!("ui.bezel.{}", (k as usize).checked_sub(1).and_then(|k| engine::gfx::BEZELS.get(k)).unwrap_or(&"none"))
 }
 
-/// Format d'image suivant : large, 4:3 avec chaque bordure, 4:3 a bandes noires ; ecran sans bandes (`bars` faux) : large ou 4:3.
-pub fn next_format(cur: (engine::gfx::Aspect, u8), step: i32, bars: bool) -> (engine::gfx::Aspect, u8) {
-    use engine::gfx::{Aspect, BEZELS};
-    if !bars {
-        return (if cur.0 == Aspect::Wide { Aspect::Classic } else { Aspect::Wide }, cur.1);
-    }
-    let mut all = vec![(Aspect::Wide, cur.1)];
-    all.extend((1..=BEZELS.len() as u8).chain([0]).map(|k| (Aspect::Classic, k)));
-    let at = if cur.0 == Aspect::Wide { 0 } else { all.iter().skip(1).position(|f| f.1 == cur.1).map_or(0, |k| k + 1) };
+/// Format d'image suivant : large, 21:9, 16:9, 4:3 ; seulement ceux plus etroits que l'ecran (le 4:3, toujours).
+pub fn next_format(cur: engine::gfx::Aspect, step: i32, screen: Vec2) -> engine::gfx::Aspect {
+    use engine::gfx::{side_bars, Aspect};
+    let mut all = vec![Aspect::Wide];
+    all.extend([Aspect::Ultra, Aspect::Hd].into_iter().filter(|&a| side_bars(screen, a)));
+    all.push(Aspect::Classic);
+    let at = all.iter().position(|&a| a == cur).unwrap_or(0);
     all[(at as i32 + step).rem_euclid(all.len() as i32) as usize]
+}
+
+/// Contours suivants : le paysage anime, les illustrations, puis les bandes noires.
+pub fn next_bezel(cur: u8, step: i32) -> u8 {
+    let n = engine::gfx::BEZELS.len() as i32 + 1;
+    // les bandes noires (0) ferment la marche
+    ((cur as i32 + step).rem_euclid(n)) as u8
 }
 
 /// Texte de la valeur d'une option a choix (None : barre de volume, sous-menu, Retour).
@@ -2512,11 +2525,12 @@ pub fn opt_value(lang: &Lang, o: Opt, v: &OptValues) -> Option<String> {
         },
         Opt::Aspect => match v.aspect {
             Aspect::Wide => "ui.aspect.wide",
-            Aspect::Classic => match v.bezel {
-                None => "ui.aspect.classic",
-                Some(k) => return Some(format!("{}, {}", lang.get("ui.aspect.classic"), lang.get(&bezel_name(k)))),
-            },
+            Aspect::Ultra => return Some("21:9".into()),
+            Aspect::Hd => return Some("16:9".into()),
+            Aspect::Classic => "ui.aspect.classic",
         },
+        // rien autour de l'image : pas de choix a montrer
+        Opt::Bezel => return Some(v.bezel.map_or("-".to_string(), |k| lang.get(&bezel_name(k)).to_string())),
         Opt::Filter => match v.filter {
             AudioFilter::Off => "ui.filter.off",
             AudioFilter::Soft => "ui.filter.soft",

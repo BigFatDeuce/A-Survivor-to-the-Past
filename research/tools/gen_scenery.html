@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- 1.5.3 : couches du paysage anime des contours de l'ecran (crates/engine/src/scenery.rs).
+     Le decor « l'aube sur la vallee » du site (site/scene.js) est peint une fois, sans etre affiche, puis ses couches et quelques sprites
+     de l'atlas sont ranges dans assets/gen/scenery.png + scenery.ron. Lancer `python research/tools/gen_scenery.py`, puis ouvrir la page indiquee. -->
+<meta charset="utf-8"><body style="background:#223;color:#fff;font:14px sans-serif"><pre id="log"></pre>
+<script type="module">
+const say = t => document.getElementById('log').textContent += t + '\n';
+let src = await (await fetch('/site/scene.js')).text();
+const mark = '  // ---------------------------------------------------------------- boucle';
+const need = (a, b) => { if (!src.includes(a)) throw new Error('scene.js a change : ' + a); src = src.replace(a, b); };
+// les couches passent toutes par `put` : on les note au passage
+need('function put(l, x, y) {', 'var spy = null; function put(l, x, y) { if (spy) spy.push([l, x, y]);');
+need("var flock = birds('#4a4f94'", "kept = { far: far, mid: mid, castle: ch, hill: hill, trees: trees, land: land, ruin: ruin, curve: curve, bt: bt, c1: c1, c2: c2 }; var flock = birds('#4a4f94'");
+need(mark, `var kept = null;
+  window.Gen = function () {
+    W = 772; H = 360; S = 3; cv = layer(W, H).c; cx = cv.getContext('2d'); scenes.game();
+    var out = { far: kept.far, mid: kept.mid, castle: kept.castle, hill: kept.hill, trees: kept.trees, land: kept.land, ruin: kept.ruin };
+    [[kept.c1, 'cloud_a'], [kept.c2, 'cloud_b']].forEach(function (c) { spy = []; c[0](0, 0); spy.forEach(function (p, i) { out[c[1] + i] = p[0]; }); spy = null; });
+    spy = []; kept.bt(0, 0, 0); // [tronc, feuillage]
+    var a = spy[0], b = spy[1], x0 = Math.min(a[1], b[1]), y0 = Math.min(a[2], b[2]); spy = null;
+    var tree = layer(Math.max(a[1] + a[0].w, b[1] + b[0].w) - x0, Math.max(a[2] + a[0].h, b[2] + b[0].h) - y0);
+    tree.g.drawImage(a[0].c, Math.round(a[1] - x0), Math.round(a[2] - y0)); out.trunk = tree;
+    out.crown = b[0]; out.crown.at = [Math.round(b[1] - x0), Math.round(b[2] - y0)];
+    out.sky_dawn = sky(64, 218, ['#26357f', '#3f56ad', '#6f80d0', '#a894d4', '#e3a3bd', '#ffc3a0', '#ffe3a6', '#fff3c8'], [0, 0.2, 0.42, 0.58, 0.72, 0.84, 0.94, 1]);
+    out.sky_day = sky(64, 218, ['#2b62c4', '#4484dc', '#6fabee', '#a2d0f6', '#d2ecfa', '#f2f8e8'], [0, 0.25, 0.5, 0.72, 0.9, 1]);
+    out.sky_dusk = sky(64, 218, ['#1f1c5a', '#432a7c', '#7c3f8e', '#c25c8c', '#f58a84', '#ffc48c'], [0, 0.26, 0.48, 0.68, 0.85, 1]);
+    out.sky_night = sky(64, 218, ['#070a26', '#0d1644', '#182862', '#2a4482', '#4866a2'], [0, 0.3, 0.58, 0.82, 1]);
+    out.halo = glow(58, '#ffffff'); out.glow = glow(18, '#ffffff');
+    var d = layer(39, 39); d.g.fillStyle = '#ffffff'; disc(d.g, 19, 19, 13); out.sun = d;
+    var m = layer(39, 39); m.g.fillStyle = '#fff2dc'; disc(m.g, 19, 19, 15); m.g.fillStyle = '#e4cdbd'; disc(m.g, 13, 15, 4); disc(m.g, 25, 23, 4); disc(m.g, 16, 27, 2); out.moon = m;
+    var w = layer(kept.castle.w, kept.castle.h); // ses fenetres, a part : elles s'allument le soir
+    var im = kept.castle.g.getImageData(0, 0, w.w, w.h);
+    for (var i = 0; i < im.data.length; i += 4) if (!(im.data[i] === 255 && im.data[i + 1] === 228 && im.data[i + 2] === 138)) im.data[i + 3] = 0;
+    w.g.putImageData(im, 0, 0); out.windows = w;
+    var p = layer(3, 3); p.g.fillStyle = '#ffffff'; p.g.fillRect(0, 0, 3, 3); out.white = p;
+    out.land.curve = []; for (i = 0; i < kept.land.w; i += 8) out.land.curve.push(Math.round(kept.curve(i)));
+    return out;
+  };
+` + mark);
+new Function(src)();
+const L = Gen();
+// sprites du jeu : meme atlas, memes reperes
+const atlas = await (await fetch('/assets/gen/atlas.ron')).text(), img = new Image(); img.src = '/assets/gen/atlas.png'; await img.decode();
+const frames = (s, a) => {
+  const at = atlas.indexOf(`        "${s}": {`), from = atlas.indexOf(`"${a}": (frames: [`, at), txt = atlas.slice(from, atlas.indexOf(']', from));
+  if (at < 0 || from < 0) throw new Error('sprite absent : ' + s + '/' + a);
+  return [...txt.matchAll(/x: (\d+), y: (\d+), w: (\d+), h: (\d+), px: (-?\d+), py: (-?\d+)/g)].map(m => m.slice(1).map(Number));
+};
+const items = [];
+for (const [n, l] of Object.entries(L)) {
+  const g = l.c.getContext('2d'), d = g.getImageData(0, 0, l.w, l.h).data; // lignes vides retirees en haut et en bas, colonnes aussi
+  let x0 = l.w, x1 = -1, y0 = l.h, y1 = -1;
+  for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) if (d[(y * l.w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (n === 'white') { x0 = y0 = 1; x1 = y1 = 1; }
+  const o = l.at || [0, 0];
+  items.push({ n, k: 0, im: l.c, sx: x0, sy: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, px: -x0 - o[0], py: -y0 - o[1], fps: 1 });
+}
+for (const [n, s, a, fps] of [['link', 'link', 'idle_up', 1], ['zelda', 'zelda', 'idle_up', 1], ['cucco', 'zspr_cucco', 'idle_side', 1], ['cucco_walk', 'zspr_cucco', 'walk_side', 8], ['bird', 'fx_flute_bird', '0', 5], ['fairy', 'fairy', '0', 8], ['sword', 'icon_master_sword', '0', 1]])
+  frames(s, a).forEach((f, k) => items.push({ n, k, im: img, sx: f[0], sy: f[1], w: f[2], h: f[3], px: f[4], py: f[5], fps }));
+// rangement par etageres
+const SW = 1024, order = [...items].sort((a, b) => b.h - a.h); let x = 0, y = 0, sh = 0;
+for (const i of order) { if (x + i.w + 1 > SW) { x = 0; y += sh + 1; sh = 0; } i.x = x; i.y = y; x += i.w + 1; sh = Math.max(sh, i.h); }
+const out = document.createElement('canvas'); out.width = SW; out.height = y + sh; const og = out.getContext('2d');
+for (const i of items) og.drawImage(i.im, i.sx, i.sy, i.w, i.h, i.x, i.y, i.w, i.h);
+const names = [...new Set(items.map(i => i.n))];
+const ron = '// fait par research/tools/gen_scenery.py\n(\n    curve: [' + L.land.curve.join(', ') + '],\n    sprites: {\n' + names.map(n => `        "${n}": (frames: [${items.filter(i => i.n === n).map(i => `(x: ${i.x}, y: ${i.y}, w: ${i.w}, h: ${i.h}, px: ${i.px}, py: ${i.py})`).join(', ')}], fps: ${items.find(i => i.n === n).fps.toFixed(1)}, mode: Loop),\n`).join('') + '    },\n)\n';
+document.body.append(out);
+await fetch('/save?scenery.ron', { method: 'POST', body: ron });
+await fetch('/save?scenery.png', { method: 'POST', body: await new Promise(r => out.toBlob(r, 'image/png')) });
+say(names.length + ' images, feuille ' + SW + 'x' + out.height + ' : enregistre'); window.done = 1;
+</script>

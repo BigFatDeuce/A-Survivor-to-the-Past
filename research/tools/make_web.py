@@ -39,6 +39,7 @@ def pak_files():
     meta = (ROOT / "assets/gen/atlas.ron").read_text(encoding="utf-8")
     image = re.search(r'image:\s*"([^"]+)"', meta).group(1)
     files += ["assets/gen/atlas.ron", f"assets/gen/{image}"]
+    files += ["assets/gen/scenery.ron", "assets/gen/scenery.png"]
     files += [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "assets/gen/bezels").glob("*.png"))]
     for p in sorted((ROOT / "assets/audio/sfx").iterdir()):
         if p.suffix in (".ogg", ".wav"):

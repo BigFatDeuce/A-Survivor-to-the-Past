@@ -119,6 +119,8 @@
     "ui.screen_format": "Formato immagine",
     "ui.aspect.wide": "Panoramico",
     "ui.aspect.classic": "4:3",
+    "ui.bezel": "Bordi dello schermo",
+    "ui.bezel.scenery": "paesaggio animato",
     "ui.bezel.none": "bande nere",
     "ui.bezel.forest": "foresta",
     "ui.bezel.tunnel": "tunnel",

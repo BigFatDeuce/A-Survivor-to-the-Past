@@ -6,6 +6,7 @@ pub mod assets;
 pub mod audio;
 pub mod draw;
 pub mod gfx;
+mod scenery;
 pub mod input;
 pub mod lofi;
 pub mod vfs;

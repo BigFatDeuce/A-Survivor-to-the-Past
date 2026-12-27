@@ -80,8 +80,13 @@ impl Game {
                 ctx.set_video(s.video, s.aspect);
             }
             Opt::Aspect => {
-                (s.aspect, s.bezel) = menus::next_format((s.aspect, s.bezel), step, engine::gfx::side_bars(ctx.screen));
+                s.aspect = menus::next_format(s.aspect, step, ctx.screen);
                 ctx.set_video(s.video, s.aspect);
+            }
+            Opt::Bezel => {
+                if engine::gfx::side_bars(ctx.screen, s.aspect) {
+                    s.bezel = menus::next_bezel(s.bezel, step);
+                }
             }
             Opt::Filter => {
                 let all = AudioFilter::ALL;
@@ -1172,7 +1177,7 @@ impl Game {
             lang_name: &self.lang_names[code_idx],
             video: ctx.video,
             aspect: ctx.aspect,
-            bezel: engine::gfx::side_bars(ctx.screen).then_some(self.settings.bezel),
+            bezel: engine::gfx::side_bars(ctx.screen, ctx.aspect).then_some(self.settings.bezel),
             filter: self.settings.filter,
             master: self.settings.master,
             music: self.settings.music,

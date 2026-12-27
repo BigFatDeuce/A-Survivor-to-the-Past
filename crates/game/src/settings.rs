@@ -44,10 +44,10 @@ pub struct Settings {
     /// Filtre video (aucun par defaut), applique a tous les ecrans, titre compris.
     #[serde(default)]
     pub video: VideoFilter,
-    /// Format d'image : large ou 4:3.
+    /// Format d'image : large, 21:9, 16:9 ou 4:3.
     #[serde(default)]
     pub aspect: Aspect,
-    /// 1.5.3 : bordure du format 4:3 sur un ecran plus large : 0 = bandes noires, sinon `engine::gfx::BEZELS`.
+    /// 1.5.3 : contours de l'ecran autour d'une image plus etroite que lui : 0 = bandes noires, sinon `engine::gfx::BEZELS`.
     #[serde(default = "d_bezel")]
     pub bezel: u8,
     /// Touches remplacees par le joueur (action -> touches). Vide = `data/input.ron`.

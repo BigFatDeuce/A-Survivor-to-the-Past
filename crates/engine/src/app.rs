@@ -39,6 +39,8 @@ pub struct Config {
     pub exit_after: Option<f32>,
     pub video: VideoFilter,
     pub aspect: Aspect,
+    /// Essais : heure de depart du paysage des contours (s).
+    pub scenery_from: f32,
     /// Icone de la fenetre (PNG).
     pub icon: Option<&'static [u8]>,
     /// Enregistrement video (bande-annonce) : pas fixe de 1/60 s quel que soit le temps reel, chaque
@@ -63,6 +65,7 @@ impl Default for Config {
             exit_after: None,
             video: VideoFilter::default(),
             aspect: Aspect::default(),
+            scenery_from: 0.0,
             icon: None,
             record: None,
             script: Vec::new(),
@@ -109,7 +112,7 @@ pub struct Ctx {
     pub perf: u8,
     /// Arc-en-ciel de tout l'ecran (rotation des teintes, force 0..1), remis par le jeu a chaque image.
     pub rainbow: (f32, f32),
-    /// 1.5.3 : bordure du format 4:3 (reglage du jeu : 0 = bandes noires, sinon `gfx::BEZELS`).
+    /// 1.5.3 : contours de l'ecran autour d'une image plus etroite (reglage du jeu : 0 = bandes noires, sinon `gfx::BEZELS`).
     pub bezel: u8,
     /// Taille de la fenetre (pixels ecran).
     pub screen: Vec2,
@@ -762,6 +765,8 @@ impl<G: Game> Running<G> {
         }
         self.gfx.lowres = matches!(ctx.perf, 1 | 2);
         self.gfx.rainbow = ctx.rainbow;
+        // mode performances : le paysage des contours ne bouge pas
+        self.gfx.scenery_t = if ctx.perf > 0 { 0.0 } else { ctx.real_time as f32 } + cfg.scenery_from;
         self.gfx.set_bezel(ctx.bezel, &ctx.root);
         ctx.screen = Vec2::new(self.gfx.size().0 as f32, self.gfx.size().1 as f32);
         self.gfx.render(&self.list, fr.camera, fr.zoom, fr.clear);
