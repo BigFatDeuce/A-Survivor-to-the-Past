@@ -220,12 +220,12 @@ impl Game {
     }
 
     /// 1.5.3 : objets rares hors champ (surtout quand le joueur a zoome) : une pastille au bord de l'ecran, avec le dessin et la
-    /// couleur de l'objet, et une pointe vers lui. Seulement pres du heros (`item_zone`), en fondu a la limite.
+    /// couleur de l'objet, et une pointe vers lui (pas la petite fee du Grand Envol, qui ne vaut qu'un coeur). Seulement pres du heros (`item_zone`), en fondu a la limite.
     pub(super) fn draw_item_markers(&self, ctx: &Ctx, list: &mut DrawList, cam: Vec2, over: &[(Vec2, Vec2)]) {
         let (view, white, pk) = (ctx.view, &self.vis.white, &self.world.pickups);
         list.set(Space::Ui, Blend::Alpha);
         let mut placed: Vec<Vec2> = Vec::new();
-        for i in (0..pk.len()).filter(|&i| pk.kind[i].is_special()) {
+        for i in (0..pk.len()).filter(|&i| pk.kind[i].is_special() && pk.value[i] == 0) {
             let near = item_zone(pk.pos[i] - self.world.player.pos, view);
             let Some((mut c, _)) = Self::edge_point(view, self.to_ui(pk.pos[i], cam, view)).filter(|_| near > 0.0) else { continue };
             c = c.round();

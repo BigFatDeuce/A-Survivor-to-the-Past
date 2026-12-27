@@ -391,8 +391,10 @@ impl Game {
                 let ground = pos;
                 pos.y -= (4.0 + 2.0 * (rt * 4.0 + i as f32).sin()).round();
                 let pulse = 0.5 + 0.5 * (rt * 5.0 + i as f32).sin();
-                // petite fee du Grand Envol (un coeur) : plus petite que la fee du decor
-                let sc = if pk.value[i] > 0 { 1.0 } else { 1.5 };
+                // petite fee du Grand Envol (un coeur) : plus petite que la fee du decor ; 1.5.3 : ni onde ni colonne de lumiere,
+                // et elle porte un coeur, pour ne pas la prendre pour celle qui rend toute la vie
+                let small = pk.value[i] > 0;
+                let sc = if small { 1.0 } else { 1.5 };
                 // la fee (sprite de l'Anneau de fees) est centree, les autres objets sont poses par le bas
                 if k == PickupKind::Fairy {
                     pos.y -= (f.h as f32 * 0.5 * sc).round();
@@ -412,7 +414,7 @@ impl Game {
                 // onde qui s'elargit toutes les 1,2 s
                 let wave = ((rt + i as f32 * 0.3) / 1.2).fract();
                 let wr = 6.0 + 16.0 * wave;
-                for j in 0..28 {
+                for j in 0..if small { 0 } else { 28 } {
                     let ang = j as f32 * TAU / 28.0;
                     let q = ground + Vec2::new(ang.cos() * wr, ang.sin() * wr * 0.45);
                     list.rect(&white, q.round(), Vec2::splat(2.0), [col[0], col[1], col[2], 0.9 * (1.0 - wave)]);
@@ -424,11 +426,14 @@ impl Game {
                     PickupKind::Medallion => pos.y - (f.h as f32 - 4.0) * sc,
                     _ => pos.y - f.h as f32 * sc,
                 };
-                for s in 0..10 {
+                for s in 0..if small { 0 } else { 10 } {
                     let y = top - s as f32 * 4.0;
                     list.rect(&white, Vec2::new((pos.x - 3.0).round(), y.round()), Vec2::new(6.0, 4.0), [col[0], col[1], col[2], (0.4 - s as f32 * 0.035) * (0.6 + 0.4 * pulse)]);
                 }
                 list.set(Space::World, Blend::Alpha);
+                if small {
+                    list.frame(atlas.frame(self.vis.heart_small, 0.0), Vec2::new(pos.x.round(), (top - 1.0).round()), &Params::default());
+                }
                 let base = Params::default().scale(Vec2::splat(sc));
                 list.frame(f, pos, &base);
                 list.set(Space::World, Blend::Add);

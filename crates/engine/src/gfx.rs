@@ -353,9 +353,9 @@ const BEZEL_SHADER: &str = include_str!("bezel.wgsl");
 
 /// 1.5.3 : contours de l'ecran autour d'une image plus etroite que lui, dans l'ordre des Options ; numero 0 : bandes noires.
 /// Le premier est anime (`scenery.rs`), les autres sont des illustrations (`assets/gen/bezels/*.png`).
-pub const BEZELS: [&str; 4] = ["scenery", "forest", "tunnel", "triforce"];
+pub const BEZELS: [&str; 5] = ["scenery", "forest", "sword", "tunnel", "triforce"];
 /// Bord interieur de la partie de chaque illustration a montrer en 16:9 (gauche, droite ; `edges` de `bezel.wgsl`).
-const BEZEL_EDGES: [[f32; 2]; 4] = [[0.0; 2], [273.0, 294.0], [768.0, 768.0], [471.0, 343.0]];
+const BEZEL_EDGES: [[f32; 2]; 5] = [[0.0; 2], [273.0, 294.0], [273.0, 768.0], [768.0, 768.0], [471.0, 343.0]];
 /// Le paysage anime avance a cette cadence (images par seconde).
 const SCENERY_FPS: f32 = 20.0;
 

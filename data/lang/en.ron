@@ -123,6 +123,7 @@
     "ui.bezel.scenery": "animated landscape",
     "ui.bezel.none": "black bars",
     "ui.bezel.forest": "forest",
+    "ui.bezel.sword": "Master Sword",
     "ui.bezel.tunnel": "tunnel",
     "ui.bezel.triforce": "Triforce",
     "ui.filter.gba": "GBA",

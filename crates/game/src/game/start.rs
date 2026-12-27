@@ -707,7 +707,7 @@ impl Game {
             Some("item_arrows") => {
                 use sim::pickups::PickupKind as P;
                 let me = g.world.player.pos;
-                for (k, v, x, y) in [(P::Magnet, 0, 250.0, -60.0), (P::Fairy, 0, -240.0, 30.0), (P::Fairy, 10, -260.0, 34.0), (P::Star, 0, 60.0, 150.0), (P::Shield, 0, -90.0, -170.0), (P::Puff, 0, 376.0, 90.0), (P::Medallion, 0, 230.0, 140.0), (P::Hammer, 0, -500.0, -120.0)] {
+                for (k, v, x, y) in [(P::Magnet, 0, 250.0, -60.0), (P::Fairy, 0, -240.0, 30.0), (P::Arrows, 0, -260.0, 34.0), (P::Fairy, 0, -40.0, 40.0), (P::Fairy, 10, 40.0, 40.0), (P::Star, 0, 60.0, 150.0), (P::Shield, 0, -90.0, -170.0), (P::Puff, 0, 376.0, 90.0), (P::Medallion, 0, 230.0, 140.0), (P::Hammer, 0, -500.0, -120.0)] {
                     g.world.pickups.spawn(k, v, me + Vec2::new(x, y), Vec2::ZERO, 0.0);
                 }
                 State::Playing
