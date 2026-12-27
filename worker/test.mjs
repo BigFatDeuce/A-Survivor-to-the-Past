@@ -97,7 +97,10 @@ test("titre de la Grande Fee", () => {
   assert.equal(check(run({ title: 48 }), env), null);
   assert.equal(check(run({ title: 56 }), env), null);
   assert.equal(check(run({ title: 57 }), env), "bad_request");
-  assert.equal(check(run({ title: 64 }), env), "bad_request");
+  // 1.5.3 : Triforce rouge
+  assert.equal(check(run({ title: 72 }), env), null);
+  assert.equal(check(run({ title: 73 }), env), "bad_request");
+  assert.equal(check(run({ title: 80 }), env), "bad_request");
   assert.equal(check(run({ title: "or" }), env), "bad_request");
 });
 test("stage inconnu refuse", () => assert.equal(check(run({ map: "arena_test" }), env), "bad_request"));
@@ -615,7 +618,7 @@ test("renommage : les parties et le pseudo des anciennes cles rejoignent le prof
     assert.equal((await call({ key: a, name: "Holy C", title })).status, 200);
     assert.equal(await shown(), title);
   }
-  for (const title of [9, -1, 64, "2"]) assert.equal((await call({ key: a, name: "Holy C", title })).status, 400);
+  for (const title of [9, -1, 80, "2"]) assert.equal((await call({ key: a, name: "Holy C", title })).status, 400);
   // un autre joueur ne change pas l'effet de ce pseudo
   assert.equal((await call({ key: "c".repeat(32), name: "Holy C", title: 1 })).status, 409);
   assert.equal(await shown(), 16 + 5);

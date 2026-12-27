@@ -673,8 +673,9 @@ pub fn draw(
     if let (Some(g), Some((hp, hs))) = (grid, l.head) {
         draw_head(list, ctx, g, hp, hs);
     }
+    let narrow = l.rows.iter().map(|r| r.2.x).fold(f32::INFINITY, f32::min);
     for &(k, p, s) in l.rows.iter().filter(|_| grid.is_some()) {
-        draw_cell(list, ctx, &rows[k], k == sel, p, s);
+        draw_cell(list, ctx, &rows[k], k == sel, p, s, narrow);
     }
     // 1.2.1 : barre de defilement a droite de la liste quand elle ne tient pas
     if let (None, Some((x, top, h)), Some(&(first, ..))) = (grid, list_bar(&l), l.rows.first()) {
@@ -873,12 +874,12 @@ pub fn check(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, c: Co
     }
 }
 
-/// Icone centree sur `c` dans un carre de `room` pixels : grands sprites (boss) reduits, petits agrandis
-/// d'un nombre entier de fois ; pas encore obtenue (`dim`) : silhouette sombre.
+/// Icone centree sur `c` dans un carre de `room` pixels : grands sprites (boss) reduits, petits agrandis d'un nombre entier
+/// de fois, le meme pour toutes les icones d'une grille (1.5.3 : 16 pixels au moins comptes) ; pas encore obtenue (`dim`) : silhouette sombre.
 fn draw_icon(list: &mut DrawList, ctx: &Ctx, icon: AnimId, dim: bool, c: Vec2, room: f32) {
     let f = ctx.atlas.frame(icon, 0.0);
     let m = f.w.max(f.h).max(1) as f32;
-    let k = if m <= room { (room / m).floor() } else { 1.0 / (m / room).ceil() };
+    let k = if m <= room { (room / m.max(16.0)).floor().max(1.0) } else { 1.0 / (m / room).ceil() };
     let at = c + Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * k;
     let pr = Params::default().scale(Vec2::splat(k));
     let pr = if dim { pr.flash([0.1, 0.1, 0.16], 1.0) } else { pr };
@@ -886,8 +887,9 @@ fn draw_icon(list: &mut DrawList, ctx: &Ctx, icon: AnimId, dim: bool, c: Vec2, r
 }
 
 /// Case de la grille : bord a la couleur du libelle (rang), icone, libelle si la case est large, valeur
-/// (prix, bonus) en bas, coche si equipee ou choisie.
-fn draw_cell(list: &mut DrawList, ctx: &Ctx, r: &Row, on: bool, p: Vec2, s: Vec2) {
+/// (prix, bonus) en bas, coche si equipee ou choisie. `narrow` : largeur de la case la plus etroite de la grille, pour que
+/// toutes les icones aient la meme taille.
+fn draw_cell(list: &mut DrawList, ctx: &Ctx, r: &Row, on: bool, p: Vec2, s: Vec2, narrow: f32) {
     let white = &ctx.atlas.white;
     let main = ctx.atlas.font("main");
     list.rect(white, p, s, with_alpha(PANEL, if on { 1.0 } else { 0.94 }));
@@ -905,7 +907,7 @@ fn draw_cell(list: &mut DrawList, ctx: &Ctx, r: &Row, on: bool, p: Vec2, s: Vec2
     let label = s.x >= 60.0 && !r.label.is_empty();
     let line = crate::hud::LINE;
     let texts = (label as u8 + !r.value.is_empty() as u8) as f32 * line;
-    let mut room = if r.icon.is_some() { (s.y - 6.0 - texts).min(s.x - 6.0).max(8.0) } else { 0.0 };
+    let mut room = if r.icon.is_some() { (s.y - 6.0 - texts).min(narrow - 2.0).max(8.0) } else { 0.0 };
     let mut cx = p.x + s.x * 0.5;
     // case basse mais large : l'icone a gauche des textes plutot que reduite au-dessus (1.3.0)
     if let (Some(icon), true) = (r.icon, room < 16.0 && s.x >= 120.0 && texts > 0.0) {

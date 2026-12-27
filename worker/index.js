@@ -430,9 +430,9 @@ export function readBuild(text) {
   }
 }
 
-/// Effet du pseudo (0 a 8), plus 16 par prestige (3 au plus).
+/// Effet du pseudo (0 a 8), plus 16 par prestige (3 au plus ; jeu 1.5.3 : 4, la Triforce rouge).
 function titleOk(t) {
-  return Number.isInteger(t) && t >= 0 && (t & 15) <= 8 && t >> 4 <= 3;
+  return Number.isInteger(t) && t >= 0 && (t & 15) <= 8 && t >> 4 <= 4;
 }
 
 /// Partie vraisemblable ? Renvoie un code d'erreur, ou null.
@@ -462,7 +462,7 @@ function check(s, env) {
   if (typeof s.won !== "boolean") return "bad_request";
   if (s.key !== undefined && (typeof s.key !== "string" || !KEY_RE.test(s.key))) return "bad_request";
   // 0.6.3 : titre offert a la Grande Fee (absent des versions precedentes)
-  // titres 1 a 3 (pseudo en couleur), 4 a 8 : cadres dores (jeu 1.1.5) ; + 16 par prestige, 3 au plus (jeu 1.5.0)
+  // titres 1 a 3 (pseudo en couleur), 4 a 8 : cadres dores (jeu 1.1.5) ; + 16 par prestige (jeu 1.5.0)
   if (s.title !== undefined && !titleOk(s.title)) return "bad_request";
   if (s.kw !== undefined && !num(s.kw)) return "bad_request";
   if (s.falls !== undefined && (!int(s.falls) || s.falls < 0 || s.falls > 99)) return "bad_request";

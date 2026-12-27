@@ -137,6 +137,10 @@ pub struct TitleVis {
     pub champion: Option<f32>,
     /// 1.5.0 : troisieme prestige : l'orage est fini depuis ce temps (soleil et arc-en-ciel), le decor est seul, sans logo.
     pub sun: Option<f32>,
+    /// 1.5.3 : Triforce rouge : lune de sang et fumee du Fleau autour du logo, a la place des cristaux.
+    pub dark: bool,
+    /// Fin de sa scene : le decor seul, sans logo, sous la lune de sang, depuis ce temps.
+    pub gloom: Option<f32>,
 }
 
 impl TitleVis {
@@ -157,6 +161,8 @@ impl TitleVis {
             rain: 0.0,
             champion: None,
             sun: None,
+            dark: false,
+            gloom: None,
         }
     }
 }
@@ -331,11 +337,13 @@ fn draw_scene(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, t: f32) 
     let white = &atlas.white;
     let calm = v.sun.map_or(0.0, |s| (s / 1.2).clamp(0.0, 1.0));
     let f = flash(t) * (1.0 - calm);
-    list.rect(white, Vec2::ZERO, ctx.view, [0.03, 0.05, 0.14, 0.42 * (1.0 - f * 0.8) * (1.0 - calm)]);
+    let evil = v.dark || v.gloom.is_some();
+    let night = if evil { [0.024, 0.001, 0.005, 0.87] } else { [0.03, 0.05, 0.14, 0.42] };
+    list.rect(white, Vec2::ZERO, ctx.view, [night[0], night[1], night[2], night[3] * (1.0 - f * if evil { 0.35 } else { 0.8 }) * (1.0 - calm)]);
     if f > 0.0 {
         // l'eclair illumine le decor (le logo reste net)
         list.set(Space::Ui, Blend::Add);
-        list.rect(white, Vec2::ZERO, ctx.view, [0.7, 0.75, 1.0, 0.22 * f]);
+        list.rect(white, Vec2::ZERO, ctx.view, if evil { [0.9, 0.03, 0.05, 0.22 * f] } else { [0.7, 0.75, 1.0, 0.22 * f] });
         list.set(Space::Ui, Blend::Alpha);
     }
     if let Some(s) = v.sun {
@@ -345,10 +353,32 @@ fn draw_scene(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, t: f32) 
         }
         return;
     }
+    if evil {
+        list.set(Space::Ui, Blend::Add);
+        list.rect(white, Vec2::ZERO, ctx.view, [0.20, 0.002, 0.008, 0.28 + 0.06 * (t * 0.9).sin()]);
+        list.set(Space::Ui, Blend::Alpha);
+    }
+    if v.gloom.is_some() {
+        draw_rain(list, ctx, v, l, t);
+        return;
+    }
     let bob = ((t * 1.4).sin() * 1.5).round();
     let logo_pos = l.logo + Vec2::new(0.0, bob);
     // Ganon vaincu : les cristaux viennent une fois l'epee plantee
     let won = v.champion.map(|c| c.min(v.intro - SWORD_SET));
+    if v.dark {
+        // l'epee plantee, la lune se leve derriere elle et la fumee pousse
+        let since = v.intro - SWORD_SET;
+        crate::malice::moon(list, white, logo_pos + Vec2::new(0.0, -8.0) * l.k, 60.0 * l.k, l.k, (since / 1.5).clamp(0.0, 1.0));
+        let grow = (since / 2.5).clamp(0.0, 1.0);
+        let smoke = |list: &mut DrawList, front: bool| crate::malice::swirl(list, white, logo_pos, l.k, 62.0, t, front, grow);
+        smoke(list, false);
+        draw_logo(list, ctx, v, l.k, logo_pos, v.intro);
+        smoke(list, true);
+        draw_rain(list, ctx, v, l, t);
+        crate::malice::embers(list, white, ctx.view, t, 90, 1.0);
+        return;
+    }
     draw_crystals(list, ctx, v, l.k, logo_pos, won, false);
     draw_logo(list, ctx, v, l.k, logo_pos, v.intro);
     draw_crystals(list, ctx, v, l.k, logo_pos, won, true);
@@ -447,6 +477,8 @@ fn draw_crystals(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec
 type Pal = ([f32; 3], [f32; 3]);
 /// Or (248, 208, 0) et brun (104, 80, 0) de la planche.
 const GOLDEN: Pal = ([0.941, 0.639, 0.0], [0.139, 0.078, 0.0]);
+/// 1.5.3 : Triforce rouge.
+const CURSED: Pal = ([0.23, 0.004, 0.012], [0.035, 0.001, 0.004]);
 /// Triangle eteint (prestige pas encore gagne).
 const ASLEEP: Pal = ([0.105, 0.1, 0.13], [0.022, 0.02, 0.03]);
 
@@ -533,11 +565,14 @@ pub struct Tri {
     /// Tour sur place des trois triangles.
     pub turn: f32,
     pub alpha: f32,
+    /// 1.5.3 : l'or tourne au rouge sombre (0 a 1), et le souffle et l'eblouissement sont rouges.
+    pub blood: f32,
+    pub evil: bool,
 }
 
 impl Default for Tri {
     fn default() -> Tri {
-        Tri { n: 10, k: 1.0, lit: [0.0; 3], breath: None, glow: 0.0, turn: 0.0, alpha: 1.0 }
+        Tri { n: 10, k: 1.0, lit: [0.0; 3], breath: None, glow: 0.0, turn: 0.0, alpha: 1.0, blood: 0.0, evil: false }
     }
 }
 
@@ -570,7 +605,7 @@ pub fn prestige_triforce(list: &mut DrawList, ctx: &Ctx, c: Vec2, v: &Tri) {
         for r in 1..=5 {
             let n = 2 * v.n + 1 + r * 2;
             let h = (2 * n + 1) as f32 * k;
-            let tint = [0.5, 0.45, 0.75];
+            let tint = if v.evil { [0.9, 0.01, 0.04] } else { [0.5, 0.45, 0.75] };
             gold_triangle(list, white, cx, (top + 2.0 * rows - h + 2.0 * r as f32 * k).round(), (n, even), k, 0.0, 0.05 * b * v.alpha, (tint, tint));
         }
         list.set(Space::Ui, Blend::Alpha);
@@ -580,7 +615,9 @@ pub fn prestige_triforce(list: &mut DrawList, ctx: &Ctx, c: Vec2, v: &Tri) {
         let wake = 0.75 * b * (0.85 + 0.15 * (v.breath.unwrap_or(0.0) * 9.0 + j as f32 * 2.0).sin());
         let grey = (mix(ASLEEP.0, [0.42, 0.4, 0.5], wake), mix(ASLEEP.1, [0.1, 0.09, 0.14], wake));
         let l = v.lit[j].clamp(0.0, 1.0);
-        let pal = (mix(mix(grey.0, GOLDEN.0, l), [1.0; 3], v.glow), mix(mix(grey.1, GOLDEN.1, l), [1.0, 0.9, 0.6], v.glow));
+        let on = (mix(GOLDEN.0, CURSED.0, v.blood), mix(GOLDEN.1, CURSED.1, v.blood));
+        let hot = if v.evil { ([1.0, 0.10, 0.10], [0.8, 0.02, 0.05]) } else { ([1.0; 3], [1.0, 0.9, 0.6]) };
+        let pal = (mix(mix(grey.0, on.0, l), hot.0, v.glow), mix(mix(grey.1, on.1, l), hot.1, v.glow));
         gold_triangle(list, white, cx + at.x, top + at.y, (v.n, even), k, v.turn, v.alpha, pal);
     }
 }
@@ -609,6 +646,8 @@ fn draw_logo(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec2, t
         };
         // image de largeur impaire retournee : un pixel de decalage, a rattraper (les pointes tombent sur les coins)
         let (f, flip) = (&steps[step.min(last)], (n == 2) != back);
+        // 1.5.3 : Triforce rouge : l'or du logo aussi
+        let one = if v.dark { one.color([0.34, 0.012, 1.0, 1.0]) } else { one };
         list.frame(f, at(pos + Vec2::new(if flip { (f.w % 2) as f32 } else { 0.0 }, 0.0)), &one.flip(flip));
     }
     let shine = |list: &mut DrawList, id: AnimId, p: Vec2, a: f32| {
@@ -803,9 +842,9 @@ pub fn draw_title(
     list.rect(white, box_pos, box_size, with_alpha(BACK, 0.82));
     // 1.5.0 : Triforce du prestige a droite du nom du jeu : eteinte, elle s'eveille une fois le jeu termine
     let (pp, side) = triforce_rect(view, main, items.len());
-    let tri = Tri { n: if l.big { 14 } else { 9 }, lit: crate::prestige::lit_of(prestige), breath: awake.then_some(t), ..Default::default() };
+    let tri = Tri { n: if l.big { 14 } else { 9 }, lit: crate::prestige::lit_of(prestige), breath: (awake || prestige > 3).then_some(t), evil: prestige >= 3, blood: (prestige > 3) as u8 as f32, ..Default::default() };
     prestige_triforce(list, ctx, pp + side * 0.5, &tri);
-    if prestige >= 3 {
+    if prestige == 3 {
         glitter(list, white, pp + side * 0.5, tri.n as f32, t);
     }
     list.probe_panel(pp, side, "triforce du prestige");

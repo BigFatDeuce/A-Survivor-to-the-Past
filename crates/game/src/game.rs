@@ -1007,6 +1007,7 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
         r.wins = r.wins.max(1);
         r.runs = r.runs.max(1);
         r.best_difficulty = r.best_difficulty.max(3);
+        r.sealed = true;
         if r.best_time <= 0.0 {
             r.best_time = 600.0;
         }
@@ -1046,9 +1047,9 @@ pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &cra
     p.fairy_intro = true;
     p.fairy_tip = true;
     p.daily_told = true;
-    // joueur pour revoir le prestige : la fee en reparle a chaque chargement, et apres le troisieme il revient au premier
+    // joueur pour revoir le prestige : la fee en reparle a chaque chargement, et apres le dernier il revient au premier
     if p.name == PRESTIGE_PLAYER.1 {
-        if p.prestige >= profiles::PRESTIGE_MAX {
+        if p.prestige >= profiles::PRESTIGE_DARK {
             p.prestige = 0;
         }
         p.prestige_told = false;
@@ -1143,7 +1144,7 @@ mod tests {
         told(&mut maps);
         let ids = stages::stage_ids(&c);
         for s in &ids[..=stages::LAST] {
-            maps.stages.insert(s.clone(), crate::profile::StageRecord { wins: 1, runs: 1, best_time: 600.0, best_difficulty: 0 });
+            maps.stages.insert(s.clone(), crate::profile::StageRecord { wins: 1, runs: 1, best_time: 600.0, best_difficulty: 0, sealed: false });
         }
         (maps.totals.runs, maps.totals.wins) = (10, 10);
         for p in [&all, &maps] {

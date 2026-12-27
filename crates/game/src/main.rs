@@ -61,6 +61,7 @@ mod kammy;
 #[cfg_attr(not(test), allow(dead_code))]
 mod lab;
 mod lang;
+mod malice;
 mod menus;
 mod merchant;
 mod meta;

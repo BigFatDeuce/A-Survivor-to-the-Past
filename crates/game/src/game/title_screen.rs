@@ -85,7 +85,7 @@ impl Game {
         }
         // troisieme prestige : l'orage s'en va
         if let (State::Prestige { t }, Some(l)) = (&self.state, &self.prestige_fx) {
-            if prestige::party(l.level, *t) {
+            if l.level == 3 && prestige::party(l.level, *t) {
                 ctx.audio.stop_ambience(0.8);
                 return;
             }

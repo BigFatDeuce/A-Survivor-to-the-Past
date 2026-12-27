@@ -595,9 +595,12 @@ impl Game {
             let (back, logo) = prestige::clock(*t);
             if prestige::backdrop(lost.level, *t) {
                 (self.title_vis.intro, self.title_vis.champion) = (logo, None);
-                self.title_vis.sun = prestige::party(lost.level, *t).then_some(*t - prestige::PARTY);
+                let since = prestige::party(lost.level, *t).then_some(*t - prestige::PARTY);
+                // quatrieme : la lune de sang au lieu du soleil
+                (self.title_vis.sun, self.title_vis.gloom) = if lost.level > 3 { (None, since) } else { (since, None) };
+                self.title_vis.dark = false;
                 title::draw_backdrop(list, ctx, &self.title_vis, back);
-                self.title_vis.sun = None;
+                (self.title_vis.sun, self.title_vis.gloom) = (None, None);
             }
             prestige::draw(list, ctx, &self.lang, &self.vis.white, lost, &self.profile.shown_name(), title::logo_at(ctx.view), *t);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
@@ -625,6 +628,7 @@ impl Game {
             let champion = last.is_some_and(|r| r.wins > 0) || self.opts.menu.as_deref() == Some("champion");
             self.champion_since = champion.then(|| self.champion_since.unwrap_or(ctx.real_time));
             self.title_vis.champion = self.champion_since.map(|s| (ctx.real_time - s) as f32);
+            self.title_vis.dark = self.profile.prestige >= profiles::PRESTIGE_DARK;
             let white = self.vis.white;
             match &self.state {
                 State::Changelog { scroll } => {

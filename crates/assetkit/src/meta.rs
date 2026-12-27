@@ -86,9 +86,9 @@ pub struct Font {
     pub nudge: i16,
 }
 
-/// 1.5.0 : signes de prestige (1 a 3) a la suite d'un pseudo : une petite Triforce dessinee par le jeu (`hud`), la seule
+/// 1.5.0 : signes de prestige (1 a 3 ; 1.5.3 : 4, la Triforce rouge) a la suite d'un pseudo : une petite Triforce dessinee par le jeu (`hud`), la seule
 /// balise qui prend de la place : `PRESTIGE_GAP` pixels d'ecart, puis 13 de dessin.
-pub const PRESTIGE: [char; 3] = ['\u{e}', '\u{f}', '\u{1e}'];
+pub const PRESTIGE: [char; 4] = ['\u{e}', '\u{f}', '\u{1e}', '\u{1d}'];
 pub const PRESTIGE_GAP: i32 = 5;
 pub const PRESTIGE_W: i32 = PRESTIGE_GAP + 13;
 

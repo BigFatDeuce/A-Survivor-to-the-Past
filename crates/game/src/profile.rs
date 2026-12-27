@@ -154,6 +154,9 @@ pub struct StageRecord {
     /// Plus haute difficulte gagnee (indice, -1 = aucune).
     #[serde(default = "minus_one")]
     pub best_difficulty: i32,
+    /// 1.5.3 : gagne en Heros avec les six Sceaux (Triforce rouge, `Profile::sealed`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sealed: bool,
 }
 
 fn minus_one() -> i32 {
@@ -376,7 +379,7 @@ pub struct Profile {
     /// 1.5.0 : la fee a presente la mise a jour et offert Magikarp (joueurs d'avant la 1.5.0, `carp_due`).
     #[serde(default)]
     pub carp_given: bool,
-    /// 1.5.0 : prestiges (0 a `PRESTIGE_MAX`) : le jeu entier termine puis recommence de zero (`ascend`).
+    /// 1.5.0 : prestiges (0 a `PRESTIGE_MAX` ; 1.5.3 : puis `PRESTIGE_DARK`) : le jeu entier termine puis recommence de zero (`ascend`).
     #[serde(default)]
     pub prestige: u32,
     /// La fee a annonce que la Triforce s'eveille, depuis le dernier prestige.
@@ -452,7 +455,9 @@ pub fn now() -> u64 {
 const FRESH_START: &str = "1.5.0";
 /// 1.5.0 : trois triangles, trois prestiges.
 pub const PRESTIGE_MAX: u32 = 3;
-/// Musique cachee du juke-box, offerte au dernier prestige.
+/// 1.5.3 : prestige cache, une fois la Triforce entiere : elle devient rouge (`Game::prestige_ready`).
+pub const PRESTIGE_DARK: u32 = 4;
+/// Musique cachee du juke-box, offerte au troisieme prestige.
 pub const PRESTIGE_MUSIC: &str = "gerudo_valley";
 
 fn d_difficulty() -> usize {
@@ -666,7 +671,7 @@ impl Profile {
 
     /// Titre envoye au classement : l'effet porte (0 a 8), et le prestige au-dessus (x16).
     pub fn badge(&self) -> u32 {
-        self.worn_title() | self.prestige.min(PRESTIGE_MAX) << 4
+        self.worn_title() | self.prestige.min(PRESTIGE_DARK) << 4
     }
 
     /// Pseudo tel qu'il s'affiche partout : suivi de la Triforce de prestige.
@@ -684,12 +689,21 @@ impl Profile {
         self.is_new(menu) && self.seen.insert(menu.to_string())
     }
 
+    /// 1.5.3 : stage gagne en Heros avec tous les Sceaux depuis le dernier prestige ; Boss Rush, aux regles fixes : gagne. Avant
+    /// la 1.5.3 rien ne le retenait : une des meilleures parties, sans date, en fait foi si le stage est a nouveau gagne en Heros.
+    pub fn sealed(&self, id: &str, meta: &crate::meta::Meta) -> bool {
+        let Some(r) = self.stages.get(id).filter(|r| r.wins > 0) else { return false };
+        let top = meta.difficulties.len().saturating_sub(1);
+        let old = |s: &ScoreRecord| s.at == 0 && s.won && s.difficulty >= top && s.seals.as_ref().is_some_and(|v| meta.seals.iter().all(|m| v.contains(&m.id)));
+        id == crate::stages::RUSH || r.sealed || (r.best_difficulty >= top as i32 && self.scores.get(id).is_some_and(|l| l.iter().any(old)))
+    }
+
     /// Prestige : tout recommence de zero (stages, personnages, boutique, reliques, rubis, trophees...). Restent le joueur
     /// (nom, portrait, cles et sauvegarde en ligne), le titre offert a la Grande Fee avec son cadre, les meilleures
     /// parties, les recompenses du defi pas encore reclamees, les auras (1.5.2), et ce que la fee a deja explique.
     pub fn ascend(&mut self, level: u32) {
         let old = std::mem::replace(self, Profile::new());
-        self.prestige = level.min(PRESTIGE_MAX);
+        self.prestige = level.min(PRESTIGE_DARK);
         self.slot = old.slot;
         // portrait de Magikarp : il part avec le personnage
         self.avatar = if old.avatar < crate::players::CARP_AVATAR { old.avatar } else { 0 };
@@ -856,6 +870,7 @@ impl Profile {
                 m.best_time = s.best_time;
             }
             m.best_difficulty = m.best_difficulty.max(s.best_difficulty);
+            m.sealed |= s.sealed;
         }
         self.rupees = match self.cloud.as_ref().and_then(|c| c.rupees).filter(|_| !crossed) {
             Some(base) => (self.rupees as i128 + o.rupees as i128 - base as i128).max(0) as u64,
@@ -1479,7 +1494,7 @@ mod tests {
         a.rupees = 900;
         a.chars_bought.insert("ashe".into());
         a.shop.insert("hearts".into(), 2);
-        a.stages.insert("hyrule".into(), StageRecord { wins: 1, runs: 4, best_time: 500.0, best_difficulty: 1 });
+        a.stages.insert("hyrule".into(), StageRecord { wins: 1, runs: 4, best_time: 500.0, best_difficulty: 1, sealed: false });
         a.totals.kills = 1000;
         a.add_score("hyrule", rec(50));
         a.daily_days.insert(10);
@@ -1488,7 +1503,7 @@ mod tests {
         b.rupees = 300;
         b.chars_bought.insert("shaco".into());
         b.shop.insert("hearts".into(), 3);
-        b.stages.insert("hyrule".into(), StageRecord { wins: 2, runs: 3, best_time: 450.0, best_difficulty: 0 });
+        b.stages.insert("hyrule".into(), StageRecord { wins: 2, runs: 3, best_time: 450.0, best_difficulty: 0, sealed: false });
         b.stages.insert("desert".into(), StageRecord { runs: 1, ..Default::default() });
         b.totals.kills = 700;
         b.add_score("hyrule", rec(80));
@@ -1552,8 +1567,40 @@ mod tests {
             assert_eq!((m.prestige, m.rupees, m.title), (1, 40, 8));
             assert!(m.stages.is_empty() && m.shop.is_empty() && m.chars_bought.is_empty());
         }
-        p.ascend(9);
+        p.ascend(3);
         assert_eq!((p.prestige, p.title_music.as_str()), (PRESTIGE_MAX, PRESTIGE_MUSIC));
+        // Triforce rouge : apres elle, plus rien
+        p.ascend(9);
+        assert_eq!((p.prestige, p.badge()), (PRESTIGE_DARK, 8 + 64));
+    }
+
+    /// Triforce rouge : Heros et tous les Sceaux, sur chaque stage, depuis le dernier prestige.
+    #[test]
+    fn sealed_stages() {
+        let meta = crate::meta::Meta::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let all: Vec<String> = meta.seals.iter().map(|s| s.id.clone()).collect();
+        let mut p = Profile::new();
+        assert!(!p.sealed("desert", &meta) && !p.sealed(crate::stages::RUSH, &meta));
+        p.stages.insert("desert".into(), StageRecord { wins: 1, best_difficulty: 3, ..Default::default() });
+        p.stages.insert(crate::stages::RUSH.into(), StageRecord { wins: 1, ..Default::default() });
+        assert!(!p.sealed("desert", &meta) && p.sealed(crate::stages::RUSH, &meta));
+        // partie d'avant la 1.5.3 : il faut tous les Sceaux ; une partie datee passe par `StageRecord::sealed`
+        let mut won = ScoreRecord { won: true, difficulty: 3, seals: Some(all[1..].to_vec()), ..Default::default() };
+        p.scores.insert("desert".into(), vec![won.clone()]);
+        assert!(!p.sealed("desert", &meta));
+        won.seals = Some(all);
+        p.scores.insert("desert".into(), vec![won.clone()]);
+        assert!(p.sealed("desert", &meta));
+        won.at = 5;
+        p.scores.insert("desert".into(), vec![won]);
+        assert!(!p.sealed("desert", &meta));
+        p.stages.get_mut("desert").unwrap().sealed = true;
+        assert!(p.sealed("desert", &meta));
+        let mut q = Profile::new();
+        q.merge(&p);
+        assert!(q.sealed("desert", &meta));
+        p.ascend(1);
+        assert!(!p.sealed("desert", &meta));
     }
 
     #[test]

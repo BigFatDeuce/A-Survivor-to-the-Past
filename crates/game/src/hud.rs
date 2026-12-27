@@ -168,7 +168,7 @@ fn glitch_letter(list: &mut DrawList, font: &Font, c: char, i: u32, at: Vec2, sc
 pub fn with_prestige(name: &str, level: u32) -> String {
     match level {
         0 => name.to_string(),
-        n => format!("{name}{}", PRESTIGE[n.min(3) as usize - 1]),
+        n => format!("{name}{}", PRESTIGE[n.min(4) as usize - 1]),
     }
 }
 
@@ -191,7 +191,7 @@ pub fn one_line(font: &Font, s: &str, w: f32) -> String {
 }
 
 /// Triforce de 13 x 12 px, contour compris : les triangles gagnes en or (en bas a gauche, en bas a droite, en haut), les
-/// autres eteints ; au troisieme prestige, un reflet passe dessus de temps en temps.
+/// autres eteints ; au troisieme prestige, un reflet passe dessus de temps en temps. 1.5.3 : quatrieme, toute rouge sombre.
 fn prestige_mark(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, level: u32, k: f32, t: f32, alpha: f32) {
     const ROWS: [f32; 5] = [1.0, 1.0, 3.0, 3.0, 5.0];
     let at = at.round();
@@ -201,20 +201,34 @@ fn prestige_mark(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, l
         let w = if r < 5 { ROWS[r] } else { 6.0 + ROWS[r - 5] };
         px(6.0 - (w - 1.0) * 0.5 - 1.0, r as f32, w + 2.0, 3.0, [0.012, 0.008, 0.02, 1.0]);
     }
+    let evil = level >= 4;
+    if evil {
+        // lueur qui bat, juste hors du contour
+        let a = 0.16 + 0.14 * (t * 2.2).sin();
+        for r in 0..12 {
+            let w = if r < 6 { ROWS[r.min(4)] } else { 6.0 + ROWS[(r - 6).min(4)] };
+            px(6.0 - (w - 1.0) * 0.5 - 2.0, r as f32, w + 4.0, 1.0, [1.0, 0.03, 0.06, a]);
+        }
+        for r in 0..10 {
+            let w = if r < 5 { ROWS[r] } else { 6.0 + ROWS[r - 5] };
+            px(6.0 - (w - 1.0) * 0.5 - 1.0, r as f32, w + 2.0, 3.0, [0.012, 0.002, 0.006, 1.0]);
+        }
+    }
+    let [face, light, low] = if evil { [rgb(176, 16, 28), rgb(255, 84, 72), rgb(104, 4, 18)] } else { [rgb(250, 208, 32), rgb(255, 240, 150), rgb(214, 158, 16)] };
     let sweep = (t % 4.5) * 34.0 - 3.0;
     for (n, (cx, y0)) in [(3.0, 6.0), (9.0, 6.0), (6.0, 1.0)].into_iter().enumerate() {
         let on = level > n as u32;
         for (r, w) in ROWS.into_iter().enumerate() {
             let (x, y) = (cx - (w - 1.0) * 0.5, y0 + r as f32);
-            px(x, y, w, 1.0, if on { rgb(250, 208, 32) } else { rgb(92, 88, 104) });
+            px(x, y, w, 1.0, if on { face } else { rgb(92, 88, 104) });
             if on {
                 // arete claire a gauche, ombre en bas
-                px(x, y, 1.0, 1.0, rgb(255, 240, 150));
+                px(x, y, 1.0, 1.0, light);
                 if r == 4 {
-                    px(x + 1.0, y, w - 1.0, 1.0, rgb(214, 158, 16));
+                    px(x + 1.0, y, w - 1.0, 1.0, low);
                 }
             }
-            if level >= 3 {
+            if level == 3 {
                 let g = sweep - y;
                 if g >= x - 1.0 && g < x + w {
                     let a = g.max(x);
@@ -225,7 +239,7 @@ fn prestige_mark(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, l
     }
     // petite etoile a la pointe quand le reflet a fini de passer
     let s = (t % 4.5 - 0.55) / 0.5;
-    if level >= 3 && (0.0..1.0).contains(&s) {
+    if level == 3 && (0.0..1.0).contains(&s) {
         let a = (s * std::f32::consts::PI).sin();
         px(4.0, 1.0, 5.0, 1.0, [1.0, 1.0, 0.85, a]);
         px(6.0, -1.0, 1.0, 5.0, [1.0, 1.0, 0.85, a]);

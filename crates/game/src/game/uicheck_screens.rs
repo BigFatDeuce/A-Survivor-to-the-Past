@@ -585,7 +585,10 @@ impl Game {
                 screens.push(("prestige_sur".into(), State::PrestigeAsk { sel: 1, t: 9.0, sure: true }));
                 for t in [2.0, 5.0, 13.0, 21.0] {
                     screens.push((format!("prestige_temps_{t}"), State::Prestige { t }));
+                    screens.push((format!("prestige_rouge_temps_{t}"), State::Prestige { t }));
                 }
+                screens.push(("prestige_rouge_menu".into(), State::Title { sel: title::TRIFORCE }));
+                screens.push(("prestige_rouge_voix".into(), State::PrestigeAsk { sel: 1, t: 60.0, sure: false }));
                 screens.push(("magikarp_offert".into(), State::Carp { t: 10.1, shop: None }));
                 screens.push(("magikarp_achete".into(), State::Carp { t: 10.1, shop: Some(0) }));
                 // 1.5.3 : generique : au clavier, au doigt (en cours, a la fin)
@@ -762,7 +765,12 @@ impl Game {
                         }
                     }
                     // Personnalisation : « vide » rien d'achete, « sur » l'achat demande confirmation, sinon tout est a lui
-                    let kept = (name.starts_with("perso_") || name.starts_with("auras_prestige") || name.starts_with("hasard_musiques")).then(|| self.profile.clone());
+                    let kept = (name.starts_with("perso_") || name.starts_with("auras_prestige") || name.starts_with("hasard_musiques") || name.starts_with("prestige_rouge")).then(|| self.profile.clone());
+                    let scene = self.prestige_fx.as_ref().map(|l| l.level);
+                    if name.starts_with("prestige_rouge") {
+                        self.profile.prestige = if name.ends_with("voix") { 3 } else { 4 };
+                        self.prestige_fx.iter_mut().for_each(|l| l.level = 4);
+                    }
                     if name.starts_with("hasard_musiques") {
                         self.random_music();
                     }
@@ -853,6 +861,9 @@ impl Game {
                     }
                     (self.profile.seals, self.profile.chance_seed) = chance;
                     ctx.input.last_device = device;
+                    if let (Some(l), Some(level)) = (&mut self.prestige_fx, scene) {
+                        l.level = level;
+                    }
                     if let Some(p) = kept {
                         self.profile = p;
                     }

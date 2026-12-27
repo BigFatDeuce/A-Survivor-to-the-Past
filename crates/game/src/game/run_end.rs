@@ -145,6 +145,9 @@ impl Game {
         self.curtains_up = false;
         self.last_aura = None;
         let w = &self.world;
+        // 1.5.3 : Heros et tous les Sceaux (coop : ceux de l'hote)
+        let seals = if self.coop_rules.is_some() { self.meta.seals.iter().all(|s| self.coop_seals.contains(&s.id)) } else { self.meta.all_seals(&rules) };
+        let sealed = seals && difficulty + 1 >= self.meta.difficulties.len();
         let p = &mut self.profile;
         let rec = p.stages.entry(w.map_id.clone()).or_default();
         rec.runs += 1;
@@ -155,6 +158,7 @@ impl Game {
                 rec.best_time = time;
             }
             rec.best_difficulty = rec.best_difficulty.max(difficulty as i32);
+            rec.sealed |= sealed;
         }
         // quitte ou double de la diseuse ; coop : multiplicateurs de l'hote
         let banked = (bank_amount(w.player.rupees, w.player.red, won, mult) as f32 * self.run_bank_mult).round() as u64;

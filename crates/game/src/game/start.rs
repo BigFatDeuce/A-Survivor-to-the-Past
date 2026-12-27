@@ -573,9 +573,13 @@ impl Game {
                 g.after_talk = Some(State::Title { sel: 0 });
                 State::WorldRec { t: 0.0 }
             }
-            // Triforce du menu : eteinte, qui respire, un, deux ou trois triangles ; sa fenetre ; la remise a zero
+            // Triforce du menu : eteinte, qui respire (`eveil`), un, deux ou trois triangles, rouge (4) ; sa fenetre ; la remise a zero
             Some(m) if m.starts_with("prestige") => {
-                g.profile.prestige = m[m.len() - 1..].parse().unwrap_or(0u32).min(3);
+                g.profile.prestige = m[m.len() - 1..].parse().unwrap_or(0u32).min(profiles::PRESTIGE_DARK);
+                if m.starts_with("prestige_eveil") {
+                    let r = crate::profile::StageRecord { wins: 1, best_time: 600.0, best_difficulty: 3, sealed: true, ..Default::default() };
+                    g.profile.stages = g.stage_ids.iter().map(|s| (s.clone(), r.clone())).collect();
+                }
                 g.profile.prestige_told = true;
                 if m.starts_with("prestige_scene") {
                     g.begin_prestige(ctx, false);
@@ -583,7 +587,8 @@ impl Game {
                 } else if m.starts_with("prestige_ask") || m.starts_with("prestige_sure") {
                     State::PrestigeAsk { sel: 0, t: 0.0, sure: m.starts_with("prestige_sure") }
                 } else {
-                    State::Title { sel: title::TRIFORCE }
+                    let on = m.starts_with("prestige_eveil") || g.profile.prestige > 3;
+                    State::Title { sel: if on { 0 } else { title::TRIFORCE } }
                 }
             }
             Some("carp") => State::Carp { t: 0.0, shop: None },
@@ -812,7 +817,7 @@ impl Game {
                 g.world_open = true;
                 // captures : podium d'essai, avec cadres dores et prestiges
                 if m == "world_stage_demo" {
-                    let who = [("Zelda123", 0x38, "link"), ("Kokiri_Forever", 0x17, "zspr_whitemage"), ("Ravio", 0x24, "ashe"), ("Tingle", 0x36, "zelda"), ("Malon", 0x02, "link")];
+                    let who = [("Zelda123", 0x48, "link"), ("Kokiri_Forever", 0x17, "zspr_whitemage"), ("Ravio", 0x24, "ashe"), ("Tingle", 0x46, "zelda"), ("Malon", 0x02, "link")];
                     let line = |(k, &(name, title, character)): (usize, &(&str, u32, &str))| serde_json::json!({"rank": k + 1, "name": name, "score": 9_837_440 / (k + 1), "character": character, "title": title, "won": true, "time": 594.0, "kills": 12_000});
                     let b = serde_json::json!({"scores": who.iter().enumerate().map(line).collect::<Vec<_>>()});
                     g.online.force(&g.stage_ids[1], 1, online::Status::Done(serde_json::from_value(b).expect("podium d'essai")));
@@ -825,7 +830,7 @@ impl Game {
             Some("title_daily") | Some("title_records") => {
                 g.title_net = false;
                 let daily = serde_json::json!({"day": 1, "map": "hyrule_castle", "character": "link", "seed": 1, "scores": [
-                    {"rank": 1, "name": "Ravio", "score": 3749288, "time": 547.0, "title": 8},
+                    {"rank": 1, "name": "Ravio", "score": 3749288, "time": 547.0, "title": 72},
                     {"rank": 2, "name": "Tingle", "score": 2105440, "time": 600.0, "title": 6},
                     {"rank": 3, "name": "Saria", "score": 982310, "time": 498.0, "title": 4},
                     {"rank": 4, "name": "Kokiri_Forever", "score": 455020, "time": 311.0},

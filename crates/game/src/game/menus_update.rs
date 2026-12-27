@@ -109,8 +109,8 @@ impl Game {
             self.profile.save_synced(&ctx.root);
             self.state = State::Fairy { talk: fairy_tip::Talk::Roamer, page: 0, t: 0.0, ask: None };
         }
-        // les douze stages gagnes : la fee annonce que la Triforce s'eveille (une fois par prestige)
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.prestige_told && self.prestige_ready() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+        // les douze stages gagnes : la fee annonce que la Triforce s'eveille (une fois par prestige ; 1.5.3 : pas un mot de la Triforce rouge)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.prestige_told && self.profile.prestige < profiles::PRESTIGE_MAX && self.prestige_ready() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
             self.sfx(ctx, "fairy");
             self.profile.prestige_told = true;
             self.profile.save_synced(&ctx.root);

@@ -60,7 +60,11 @@ impl Game {
                     self.play_music(ctx, prestige::voice_music(self.profile.prestige), 0.5);
                     State::PrestigeAsk { sel: 0, t: 0.0, sure: false }
                 } else {
-                    self.sfx(ctx, if self.profile.prestige >= profiles::PRESTIGE_MAX { "arrive_twinkle" } else { "error" });
+                    match self.profile.prestige {
+                        0..profiles::PRESTIGE_MAX => self.sfx(ctx, "error"),
+                        profiles::PRESTIGE_MAX => self.sfx(ctx, "arrive_twinkle"),
+                        _ => self.sfx_p(ctx, "roll_rumble", 0.8, 0.6),
+                    }
                     State::Title { sel }
                 }
             }
@@ -93,9 +97,15 @@ impl Game {
         }
     }
 
-    /// Jeu termine (les douze stages gagnes) et encore un triangle a allumer.
+    /// Jeu termine (les douze stages gagnes) et encore un triangle a allumer ; 1.5.3 : Triforce entiere, tous les stages gagnes en
+    /// Heros avec tous les Sceaux : elle respire de nouveau, sans que rien ne l'annonce.
     pub(super) fn prestige_ready(&self) -> bool {
-        self.profile.prestige < profiles::PRESTIGE_MAX && !self.stage_ids.is_empty() && self.stage_ids.iter().all(|s| self.profile.won(s))
+        !self.stage_ids.is_empty()
+            && match self.profile.prestige {
+                0..profiles::PRESTIGE_MAX => self.stage_ids.iter().all(|s| self.profile.won(s)),
+                profiles::PRESTIGE_MAX => self.stage_ids.iter().all(|s| self.profile.sealed(s, &self.meta)),
+                _ => false,
+            }
     }
 
     /// Ce que le joueur perdrait, compte pour le dernier avertissement.
@@ -167,7 +177,7 @@ impl Game {
         // une cinquantaine au plus, pris dans tout le roster
         let step = heroes.len().div_ceil(50).max(1);
         heroes = heroes.into_iter().step_by(step).collect();
-        let level = (self.profile.prestige + 1).min(profiles::PRESTIGE_MAX);
+        let level = (self.profile.prestige + 1).min(profiles::PRESTIGE_DARK);
         let stages = self.stage_ids.iter().filter(|s| self.profile.won(s)).count() as u32;
         self.prestige_fx = Some(prestige::Lost { level, rupees: self.profile.rupees, stages, heroes, from: p + s * 0.5 });
         if save {
@@ -196,10 +206,10 @@ impl Game {
             ctx.audio.play_jingle("time_rewind");
         }
         if cross(prestige::MUSIC) {
-            self.play_music(ctx, prestige::LIGHT_MUSIC, 0.0);
+            self.play_music(ctx, prestige::light_music(level), 0.0);
         }
         if level >= 3 && cross(prestige::PARTY) {
-            self.play_music(ctx, prestige::PARTY_MUSIC, 0.1);
+            self.play_music(ctx, prestige::party_music(level), 0.1);
         }
         if t2 < prestige::end(level) && !(t2 > prestige::ready(level) && (nav.confirm || nav.click || nav.back)) {
             return State::Prestige { t: t2 };

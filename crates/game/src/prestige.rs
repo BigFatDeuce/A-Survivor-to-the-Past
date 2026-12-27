@@ -2,16 +2,18 @@
 //! parle, d'une voix brouillee, et demande au joueur s'il veut tout recommencer (`Profile::ascend`). Oui : elle eblouit
 //! l'ecran, le temps repart en arriere (le logo se defait, la pluie remonte, les heros et les rubis s'envolent), puis un
 //! de ses triangles devient d'or. Trois prestiges, trois triangles ; au dernier, tout se remet en ordre : l'orage s'en va,
-//! les heros reviennent et font la fete (`draw_party`).
+//! les heros reviennent et font la fete (`draw_party`). 1.5.3 : un quatrieme, cache (`Game::prestige_ready`) : la Triforce
+//! entiere ment au joueur, devient rouge, et la meme scene finit sous la lune de sang (`draw_gloom`, `malice`).
 use crate::hud::{frame_rect, text, wrap, GOLD, HL_END, HL_GLITCH};
 use crate::lang::Lang;
+use crate::malice::{self, BLOOD, GLOW};
 use crate::menus::{rays, spark, NavIn};
 use crate::title::{prestige_triforce, Tri};
 use crate::worldrec::hash;
 use assetkit::meta::Frame;
 use engine::app::Ctx;
 use engine::assets::AnimId;
-use engine::draw::{rgb, with_alpha, Align, Params, WHITE};
+use engine::draw::{rgb, with_alpha, Align, Color, Params, WHITE};
 use engine::gfx::{Blend, DrawList, Space};
 use engine::Vec2;
 use std::f32::consts::TAU;
@@ -22,11 +24,21 @@ const RED: [f32; 4] = rgb(255, 96, 84);
 
 /// Musique de la fenetre (le message telepathique de Ganon) et de la Triforce qui s'illumine (la Master Sword descellee).
 /// Avant le dernier triangle, la voix est heureuse : la fontaine des fees ; puis la fete (la grande victoire).
-pub const LIGHT_MUSIC: &str = "unsealing_the_master_sword";
-pub const PARTY_MUSIC: &str = "great_victory";
+/// Triforce rouge : la voix d'Agahnim, le reveil de Ganon, puis le donjon des ombres.
+pub fn light_music(level: u32) -> &'static str {
+    if level > 3 { "release_of_ganon" } else { "unsealing_the_master_sword" }
+}
+
+pub fn party_music(level: u32) -> &'static str {
+    if level > 3 { "dungeon_of_shadows" } else { "great_victory" }
+}
 
 pub fn voice_music(level: u32) -> &'static str {
-    if level >= 2 { "great_fairys_fountain" } else { "ganon_s_message" }
+    match level {
+        0 | 1 => "ganon_s_message",
+        2 => "great_fairys_fountain",
+        _ => "priest_of_the_dark_order",
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -53,6 +65,8 @@ pub struct Window {
     answers: [String; 2],
     /// Dernier triangle : fenetre d'or, voix presque claire.
     joy: bool,
+    /// Triforce entiere qui veut etre rouge : fenetre de sang.
+    evil: bool,
 }
 
 /// Lettres par seconde de la voix ; un appui la montre en entier.
@@ -72,7 +86,7 @@ pub fn window(ctx: &Ctx, lang: &Lang, level: u32, stake: Option<&Stake>) -> Wind
         return warning(ctx, lang.get("prestige.sure"), &lines, lang.get("prestige.sure.keep"), [lang.get("prestige.no"), lang.get("prestige.sure.yes")]);
     }
     // `*mots*` : seuls brouilles (la derniere fois, la voix se retrouve) ; sans etoile, toute la voix l'est
-    let voice = lang.get(&format!("prestige.voice.{}", level.min(2) + 1));
+    let voice = lang.get(&format!("prestige.voice.{}", level.min(3) + 1));
     let all = !voice.contains('*');
     let voice: String =
         voice.split('*').enumerate().map(|(k, s)| if all || k % 2 == 1 { format!("{HL_GLITCH}{s}{HL_END}") } else { s.to_string() }).collect();
@@ -80,8 +94,8 @@ pub fn window(ctx: &Ctx, lang: &Lang, level: u32, stake: Option<&Stake>) -> Wind
     let facts: Vec<String> = ["prestige.lost", "prestige.kept"].iter().flat_map(|k| wrap(main, &marked(lang.get(k), *k == "prestige.kept"), w - 32.0, 1.0)).collect();
     let h = 62.0 + LINE_H * (voice.len() + facts.len() + 2) as f32;
     let pos = Vec2::new((ctx.view.x - w) * 0.5, (ctx.view.y - h) * 0.5).round();
-    let answers = ["prestige.no", "prestige.yes"].map(|k| lang.get(k).to_string());
-    Window { pos, size: Vec2::new(w, h), voice, facts, warn: String::new(), answers, joy: level >= 2 }
+    let answers = ["prestige.no", if level > 2 { "prestige.yes.dark" } else { "prestige.yes" }].map(|k| lang.get(k).to_string());
+    Window { pos, size: Vec2::new(w, h), voice, facts, warn: String::new(), answers, joy: level == 2, evil: level > 2 }
 }
 
 impl Stake {
@@ -109,7 +123,7 @@ pub fn warning(ctx: &Ctx, title: &str, lines: &[String], keep: &str, answers: [&
     }
     let h = 48.0 + LINE_H * (facts.len() + 2) as f32;
     let pos = Vec2::new((ctx.view.x - w) * 0.5, (ctx.view.y - h) * 0.5).round();
-    Window { pos, size: Vec2::new(w, h), voice: Vec::new(), facts, warn: title.to_string(), answers: answers.map(String::from), joy: false }
+    Window { pos, size: Vec2::new(w, h), voice: Vec::new(), facts, warn: title.to_string(), answers: answers.map(String::from), joy: false, evil: false }
 }
 
 /// `*mot*` : en rouge ce qui est perdu, en vert ce qui reste (`keep`), sans etincelles : les nombres doivent se lire.
@@ -171,12 +185,15 @@ pub fn draw_window(list: &mut DrawList, ctx: &Ctx, white: &Frame, w: &Window, fr
     list.rect(white, Vec2::ZERO, ctx.view, [0.004, 0.0, 0.012, if sure { 0.72 } else { 0.72 * (t / 0.3).min(1.0) }]);
     // eclair violet : le menu disparait dedans (rouge au dernier avertissement)
     let flash = (1.0 - t / 0.35).max(0.0).powi(2);
-    list.rect(white, Vec2::ZERO, ctx.view, if sure { [0.35, 0.01, 0.02, 0.45 * flash] } else if w.joy { [1.0, 0.85, 0.40, 0.85 * flash] } else { [0.40, 0.25, 0.85, 0.85 * flash] });
+    list.rect(white, Vec2::ZERO, ctx.view, if sure { [0.35, 0.01, 0.02, 0.45 * flash] } else if w.evil { [0.5, 0.0, 0.02, 0.85 * flash] } else if w.joy { [1.0, 0.85, 0.40, 0.85 * flash] } else { [0.40, 0.25, 0.85, 0.85 * flash] });
     let e = 1.0 - (1.0 - (t / OPEN).clamp(0.0, 1.0)).powi(3);
-    let edge = if sure { RED } else if w.joy { GOLD } else { rgb(196, 160, 255) };
+    let edge = if sure { RED } else if w.evil { rgb(214, 24, 44) } else if w.joy { GOLD } else { rgb(196, 160, 255) };
     let size = (w.size * Vec2::new(e, e * e)).max(Vec2::splat(4.0)).round();
     let pos = (from.lerp(w.pos + w.size * 0.5, e) - size * 0.5).round();
-    list.rect(white, pos, size, [0.008, 0.002, 0.02, 0.97]);
+    if w.evil {
+        malice::embers(list, white, ctx.view, t, 60, (t / 0.8).min(1.0));
+    }
+    list.rect(white, pos, size, if w.evil { [0.014, 0.001, 0.005, 0.97] } else { [0.008, 0.002, 0.02, 0.97] });
     // cadre qui tremble par tranches, comme une image mal captee
     for k in 0..(size.y / 6.0).ceil() as u32 {
         let y = pos.y + k as f32 * 6.0;
@@ -187,7 +204,7 @@ pub fn draw_window(list: &mut DrawList, ctx: &Ctx, white: &Frame, w: &Window, fr
             list.rect(white, Vec2::new(x, y), Vec2::new(1.0, h), edge);
         }
         if dx != 0.0 {
-            list.rect(white, Vec2::new(pos.x + dx, y), Vec2::new(size.x, 1.0), [0.35, 0.2, 0.6, 0.25]);
+            list.rect(white, Vec2::new(pos.x + dx, y), Vec2::new(size.x, 1.0), if w.evil { [0.6, 0.02, 0.06, 0.25] } else { [0.35, 0.2, 0.6, 0.25] });
         }
     }
     for y in [pos.y, pos.y + size.y - 1.0] {
@@ -197,7 +214,7 @@ pub fn draw_window(list: &mut DrawList, ctx: &Ctx, white: &Frame, w: &Window, fr
         return;
     }
     list.probe_panel(pos, size, "fenetre du prestige");
-    frame_rect(list, white, pos + Vec2::splat(3.0), size - Vec2::splat(6.0), if sure { rgb(110, 24, 30) } else if w.joy { rgb(130, 92, 24) } else { rgb(74, 52, 120) });
+    frame_rect(list, white, pos + Vec2::splat(3.0), size - Vec2::splat(6.0), if sure || w.evil { rgb(110, 24, 30) } else if w.joy { rgb(130, 92, 24) } else { rgb(74, 52, 120) });
     if sure {
         let beat = 0.75 + 0.25 * (t * 5.0).sin();
         let c = Vec2::new(pos.x + size.x * 0.5, pos.y + 11.0);
@@ -211,7 +228,7 @@ pub fn draw_window(list: &mut DrawList, ctx: &Ctx, white: &Frame, w: &Window, fr
     }
     // la Triforce qui respire, en tete de la fenetre
     let tc = Vec2::new(pos.x + size.x * 0.5, pos.y + 24.0);
-    prestige_triforce(list, ctx, tc, &Tri { n: 5, lit: lit_of(lit), breath: Some(t), ..Default::default() });
+    prestige_triforce(list, ctx, tc, &Tri { n: 5, lit: lit_of(lit), breath: Some(t), evil: w.evil, ..Default::default() });
     let x = w.pos.x + 16.0;
     let mut y = w.pos.y + 42.0;
     for l in crate::fairy_tip::reveal(&w.voice, w.said(t)) {
@@ -253,7 +270,7 @@ pub fn lit_of(level: u32) -> [f32; 3] {
 /// Ce qui s'en va pendant la scene (`Game::prestige_fx`).
 #[derive(Default)]
 pub struct Lost {
-    /// Prestige atteint (1 a 3).
+    /// Prestige atteint (1 a 4).
     pub level: u32,
     pub rupees: u64,
     pub stages: u32,
@@ -291,7 +308,8 @@ const ROCKETS: f32 = 0.42;
 
 /// Sons entre deux instants : (son, volume, hauteur).
 pub fn sounds(level: u32, t0: f32, t1: f32) -> impl Iterator<Item = (&'static str, f32, f32)> {
-    let last = level >= 3;
+    let last = level == 3;
+    let evil = level > 3;
     let rockets = (0..24u32).map(|n| (PARTY + 0.8 + n as f32 * ROCKETS, "explosion", 0.26 / (1.0 + n as f32 * 0.08), 1.1 + hash(n + 5) * 0.5));
     let party = [
         (LIGHT + 0.5, "roll_energy", 0.8, 1.2),
@@ -302,6 +320,18 @@ pub fn sounds(level: u32, t0: f32, t1: f32) -> impl Iterator<Item = (&'static st
         (PARTY + 1.2, "arrive_twinkle", 0.7, 1.1),
         (PARTY + 1.9, "arrive_twinkle", 0.6, 1.3),
         (PARTY + 2.6, "arrive_twinkle", 0.6, 1.5),
+    ];
+    // Triforce rouge : tonnerre et grondements, comme un coeur qui bat de plus en plus lentement
+    let gloom = [
+        (LIGHT + 0.05, "roll_thunder", 1.0, 0.7),
+        (LIGHT + 0.9, "roll_rumble", 0.9, 0.7),
+        (LIGHT + 1.7, "roll_energy", 0.8, 0.55),
+        (LIGHT + 2.2, "roll_energy", 0.9, 0.45),
+        (PARTY - 0.1, "roll_thunder", 1.0, 0.55),
+        (PARTY + 1.4, "roll_rumble", 0.7, 0.5),
+        (PARTY + 3.4, "storm_thunder", 0.8, 0.8),
+        (PARTY + 5.2, "roll_rumble", 0.6, 0.45),
+        (PARTY + 8.0, "storm_thunder", 0.6, 0.7),
     ];
     [
         (0.0, "roll_charge", 0.9, 0.8),
@@ -324,7 +354,10 @@ pub fn sounds(level: u32, t0: f32, t1: f32) -> impl Iterator<Item = (&'static st
         (LIGHT + 1.2, "arrive_twinkle", 0.6, 1.2),
     ]
     .into_iter()
+    // les tintements clairs du triangle qui s'allume, trois fois plus graves et sourds
+    .map(move |s| if evil && s.0 > MUSIC { (s.0, s.1, s.2 * 0.7, s.3 * 0.4) } else { s })
     .chain(party.into_iter().chain(rockets).filter(move |_| last))
+    .chain(gloom.into_iter().filter(move |_| evil))
     .filter(move |s| t0 <= s.0 && s.0 < t1)
     .map(|s| (s.1, s.2, s.3))
 }
@@ -352,6 +385,21 @@ pub fn backdrop(level: u32, t: f32) -> bool {
 /// Demi-base des triangles de la grande Triforce.
 const N: i32 = 17;
 
+/// Couleurs de la scene : lumiere, son coeur, et l'eblouissement (or et blanc ; rouges pour le Fleau).
+fn tones(level: u32) -> (Color, Color, [f32; 3]) {
+    if level > 3 { (GLOW, [1.0, 0.22, 0.14, 1.0], [0.55, 0.004, 0.02]) } else { (GOLD, WHITE, [1.0, 0.98, 0.86]) }
+}
+
+/// Lumiere qui tourne : toutes les couleurs, ou du sang.
+fn hue(level: u32, x: f32) -> Color {
+    if level > 3 { with_alpha(if x.rem_euclid(1.0) < 0.5 { GLOW } else { BLOOD }, 1.0) } else { crate::worldrec::rainbow(x) }
+}
+
+fn dazzle(list: &mut DrawList, white: &Frame, view: Vec2, level: u32, a: f32) {
+    let c = tones(level).2;
+    list.rect(white, Vec2::ZERO, view, [c[0], c[1], c[2], a]);
+}
+
 /// Par-dessus le decor du titre (`logo` : centre du logo). `name` : pseudo deja suivi de sa nouvelle Triforce.
 #[allow(clippy::too_many_arguments)]
 pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost: &Lost, name: &str, logo: Vec2, t: f32) {
@@ -363,6 +411,8 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost: &L
         draw_rewind(list, ctx, lang, white, lost, logo, t);
     } else if !party(lost.level, t) {
         draw_light(list, ctx, white, lost, mid, t);
+    } else if lost.level > 3 {
+        draw_gloom(list, ctx, white, lost, mid, t - PARTY);
     } else {
         draw_party(list, ctx, white, lost, mid, t - PARTY);
     }
@@ -374,51 +424,54 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost: &L
 /// La Triforce quitte sa place et vient au centre ; elle tremble, aspire la lumiere, puis eblouit.
 fn draw_awaken(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: Vec2, t: f32) {
     let view = ctx.view;
+    let (hot, core, _) = tones(lost.level);
+    let evil = lost.level > 3;
     let u = ease(t / 1.4);
     let heat = ((t - 0.6) / (FLASH - 0.6)).clamp(0.0, 1.0);
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.01, 0.35 + 0.5 * u]);
     let step = (t * 60.0) as u32;
     let shake = (Vec2::new(hash(step) - 0.5, hash(step + 9999) - 0.5) * 7.0 * heat * heat).round();
     let c = lost.from.lerp(mid, u) + shake;
-    rays(list, white, c, view.x * (0.1 + 0.6 * heat), 16, t * (0.4 + heat * 1.6), 0.9 * heat * heat, GOLD, WHITE);
+    rays(list, white, c, view.x * (0.1 + 0.6 * heat), 16, t * (0.4 + heat * 1.6), 0.9 * heat * heat, hot, core);
     if lost.level >= 3 {
         // la derniere fois, toutes les couleurs sont de la fete
-        let hue = crate::worldrec::rainbow(t * 0.8);
-        rays(list, white, c, view.x * (0.1 + 0.7 * heat), 10, -t * (0.6 + heat * 2.0), 0.9 * heat, hue, WHITE);
+        rays(list, white, c, view.x * (0.1 + 0.7 * heat), 10, -t * (0.6 + heat * 2.0), 0.9 * heat, hue(lost.level, t * 0.8), core);
     }
     list.set(Space::Ui, Blend::Add);
     for k in 0..60u32 {
         let ph = (t * (0.5 + 0.4 * hash(k + 70)) + hash(k)).fract();
         let an = hash(k + 300) * TAU + t * 0.5;
         let r = (1.0 - ph) * (1.0 - ph) * view.x * 0.5 + 18.0;
-        spark(list, white, c + Vec2::new(an.cos(), an.sin() * 0.7) * r, 2.0, with_alpha(GOLD, ph * heat));
+        spark(list, white, c + Vec2::new(an.cos(), an.sin() * 0.7) * r, 2.0, with_alpha(hot, ph * heat));
     }
     list.set(Space::Ui, Blend::Alpha);
-    let tri = Tri { n: N, k: 0.6 + 0.4 * u + 0.12 * heat, lit: lit_of(lost.level - 1), breath: Some(t), glow: heat * 0.75, ..Default::default() };
+    let tri = Tri { n: N, k: 0.6 + 0.4 * u + 0.12 * heat, lit: lit_of(lost.level - 1), breath: Some(t), glow: heat * 0.75, evil, ..Default::default() };
     prestige_triforce(list, ctx, c, &tri);
     let f = ((t - FLASH + 0.35) / 0.35).clamp(0.0, 1.0);
-    list.rect(white, Vec2::ZERO, view, [1.0, 0.98, 0.86, f * f]);
+    dazzle(list, white, view, lost.level, f * f);
 }
 
 /// Le noir, puis la Triforce seule : la lumiere des etoiles s'y rassemble, un triangle devient d'or.
 fn draw_light(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: Vec2, t: f32) {
     let view = ctx.view;
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.0, 1.0]);
+    let (hot, core, _) = tones(lost.level);
+    let evil = lost.level > 3;
     let since = t - LIGHT;
     let on = (t - MUSIC).clamp(0.0, 1.0);
     for k in 0..70u32 {
         let p = Vec2::new(hash(k * 3) * view.x, hash(k * 3 + 1) * view.y).round();
         let a = on * (0.25 + 0.35 * (t * (0.8 + hash(k)) + k as f32).sin().max(0.0));
-        list.rect(white, p, Vec2::splat(if k % 7 == 0 { 2.0 } else { 1.0 }), [0.6, 0.65, 1.0, a]);
+        list.rect(white, p, Vec2::splat(if k % 7 == 0 { 2.0 } else { 1.0 }), if evil { [0.8, 0.05, 0.08, a] } else { [0.6, 0.65, 1.0, a] });
     }
     let rows = (2 * N + 1) as f32;
     let new = [1, 2, 0][lost.level.clamp(1, 3) as usize - 1];
     // centre du triangle (voir `prestige_triforce` : un pixel de plus d'ecart quand le milieu tombe entre deux colonnes)
     let off = N as f32 + if mid.x.fract() == 0.0 { 1.0 } else { 0.0 };
-    let target = mid + [Vec2::new(0.0, -rows * 0.4), Vec2::new(-off, rows * 0.6), Vec2::new(off, rows * 0.6)][new];
+    let target = if evil { mid } else { mid + [Vec2::new(0.0, -rows * 0.4), Vec2::new(-off, rows * 0.6), Vec2::new(off, rows * 0.6)][new] };
     if since > 0.0 {
         let u = (since / 0.5).min(1.0);
-        rays(list, white, mid, view.x * 0.5 * u, 18, t * 0.35, (1.1 - since * 0.12).clamp(0.45, 1.0) * u, GOLD, WHITE);
+        rays(list, white, mid, view.x * 0.5 * u, 18, t * 0.35, (1.1 - since * 0.12).clamp(0.45, 1.0) * u, hot, core);
     }
     // des etoiles deviennent d'or, tournoient et plongent toutes dans le triangle endormi
     let gather = ((t - MUSIC - 0.2) / (LIGHT - MUSIC - 0.2)).clamp(0.0, 1.0);
@@ -432,7 +485,7 @@ fn draw_light(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: V
                 }
                 let far = (1.0 - e * e) * view.x * (0.18 + 0.36 * hash(k + 990));
                 let an = hash(k + 1080) * TAU + e * e * 2.6;
-                let c = with_alpha(if k % 4 == 0 { WHITE } else { GOLD }, (e * 5.0).min(1.0) * (1.0 - g as f32 * 0.19));
+                let c = with_alpha(if k % 4 == 0 { core } else { hot }, (e * 5.0).min(1.0) * (1.0 - g as f32 * 0.19));
                 list.rect(white, (target + Vec2::new(an.cos(), an.sin() * 0.8) * far).round(), Vec2::splat(if g == 0 { 3.0 } else { 2.0 }), c);
             }
         }
@@ -440,7 +493,12 @@ fn draw_light(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: V
     }
     // le nouveau triangle passe du gris a l'or ; au dernier, la Triforce entiere fait un tour sur elle-meme
     let mut lit = lit_of(lost.level - 1);
-    lit[new] = if since < 0.0 { 0.45 * gather.powi(4) } else { 0.45 + 0.55 * ease(since / 0.45) };
+    let fill = if since < 0.0 { 0.45 * gather.powi(4) } else { 0.45 + 0.55 * ease(since / 0.45) };
+    // Triforce rouge : l'or des trois triangles est ronge d'un coup
+    let blood = if evil { fill } else { 0.0 };
+    if !evil {
+        lit[new] = fill;
+    }
     let turn = if lost.level >= 3 { ease((since - 0.5) / 1.6) * TAU } else { 0.0 };
     let pop = if since > 0.0 { 0.16 * (1.0 - (since / 0.5).min(1.0)) } else { 0.0 };
     let mut glow = if since > 0.0 { (1.0 - since).max(0.0) } else { 0.0 };
@@ -449,11 +507,17 @@ fn draw_light(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: V
     if swell > 0.0 {
         glow = swell;
         for k in 0..3 {
-            let hue = crate::worldrec::rainbow(k as f32 / 3.0 + t * 0.5);
-            rays(list, white, mid, view.x * 0.6 * swell, 9, t * (0.8 + k as f32 * 0.5), swell, hue, WHITE);
+            rays(list, white, mid, view.x * 0.6 * swell, 9, t * (0.8 + k as f32 * 0.5), swell, hue(lost.level, k as f32 / 3.0 + t * 0.5), core);
         }
     }
-    prestige_triforce(list, ctx, mid, &Tri { n: N, k: 1.0 + pop + 0.25 * swell, lit, breath: (since < 0.0).then_some(t), glow, turn, alpha: on });
+    let smoke = if evil { ease(since / 2.0) } else { 0.0 };
+    if smoke > 0.0 {
+        malice::swirl(list, white, mid, 1.0, 50.0, t, false, smoke);
+    }
+    prestige_triforce(list, ctx, mid, &Tri { n: N, k: 1.0 + pop + 0.25 * swell, lit, breath: (since < 0.0).then_some(t), glow, turn, alpha: on, blood, evil });
+    if smoke > 0.0 {
+        malice::swirl(list, white, mid, 1.0, 50.0, t, true, smoke);
+    }
     if since > 0.0 {
         list.set(Space::Ui, Blend::Add);
         // eclats qui jaillissent du triangle, puis poussiere d'or
@@ -462,34 +526,32 @@ fn draw_light(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: V
             if v < 1.0 {
                 let an = hash(k + 40) * TAU;
                 let d = Vec2::new(an.cos(), an.sin()) * (1.0 - (1.0 - v).powi(3)) * (40.0 + 130.0 * hash(k + 80));
-                spark(list, white, target + d + Vec2::new(0.0, 26.0 * v * v), 3.0, with_alpha(if k % 3 == 0 { WHITE } else { GOLD }, 1.0 - v));
+                spark(list, white, target + d + Vec2::new(0.0, 26.0 * v * v), 3.0, with_alpha(if k % 3 == 0 { core } else { hot }, 1.0 - v));
             }
         }
         for k in 0..36u32 {
             let ph = (t * 0.16 + hash(k + 500)).fract();
             let x = hash(k + 700) * view.x + (t + k as f32).sin() * 5.0;
             let a = (ph * std::f32::consts::PI).sin() * 0.7 * (since / 1.5).min(1.0);
-            list.rect(white, Vec2::new(x, ph * view.y).round(), Vec2::splat(if k % 3 == 0 { 2.0 } else { 1.0 }), with_alpha(GOLD, a));
+            list.rect(white, Vec2::new(x, ph * view.y).round(), Vec2::splat(if k % 3 == 0 { 2.0 } else { 1.0 }), with_alpha(hot, a));
         }
         // onde de lumiere
         let v = since / 0.8;
         if v < 1.0 {
             for s in 0..72 {
                 let an = s as f32 / 72.0 * TAU;
-                spark(list, white, target + Vec2::new(an.cos(), an.sin()) * v * view.x * 0.55, 3.0, with_alpha(WHITE, 1.0 - v));
+                spark(list, white, target + Vec2::new(an.cos(), an.sin()) * v * view.x * 0.55, 3.0, with_alpha(core, 1.0 - v));
             }
         }
-        list.rect(white, Vec2::ZERO, view, [1.0, 0.95, 0.75, 0.8 * (1.0 - since / 0.45).max(0.0)]);
+        let c = if evil { [0.6, 0.01, 0.03] } else { [1.0, 0.95, 0.75] };
+        list.rect(white, Vec2::ZERO, view, [c[0], c[1], c[2], 0.8 * (1.0 - since / 0.45).max(0.0)]);
         list.set(Space::Ui, Blend::Alpha);
-        list.rect(white, Vec2::ZERO, view, [1.0, 0.98, 0.86, swell.powi(6)]);
+        dazzle(list, white, view, lost.level, swell.powi(6));
     }
 }
 
-/// Troisieme prestige, `v` s apres l'ouverture : le noir s'ecarte sur le lac (soleil et arc-en-ciel : `TitleVis::sun`), les
-/// heros ressortent de la Triforce, reprennent leur place en rang et sautent de joie, sous les fusees et les papillotes.
-fn draw_party(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: Vec2, v: f32) {
-    let view = ctx.view;
-    // le noir s'ouvre en cercle
+/// Le noir s'ouvre en cercle.
+fn open(list: &mut DrawList, white: &Frame, view: Vec2, mid: Vec2, level: u32, v: f32) {
     let r = ease(v / 1.1) * view.length() * 0.62;
     if v < 1.1 {
         for y in (0..view.y as i32).step_by(2) {
@@ -499,10 +561,49 @@ fn draw_party(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: V
             list.rect(white, Vec2::new(x, y as f32), Vec2::new(view.x - x, 2.0), [0.0, 0.0, 0.0, 1.0]);
         }
         for s in 0..90 {
-            let hue = crate::worldrec::rainbow(s as f32 / 90.0 + v);
-            spark(list, white, mid + Vec2::from_angle(s as f32 / 90.0 * TAU) * r, 3.0, hue);
+            spark(list, white, mid + Vec2::from_angle(s as f32 / 90.0 * TAU) * r, 3.0, hue(level, s as f32 / 90.0 + v));
         }
     }
+}
+
+/// Triforce rouge, `v` s apres l'ouverture : le meme lac, sous la lune de sang ; la fumee du Fleau s'enroule autour de la
+/// Triforce, les braises montent. Les heros reprennent leur place en rang, mais eteints et immobiles ; la matiere noire
+/// les gagne, ils ne sont plus que des ombres.
+fn draw_gloom(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: Vec2, v: f32) {
+    let view = ctx.view;
+    let at = Vec2::new(view.x * 0.5, mid.y - 6.0).round();
+    malice::moon(list, white, at, (view.y * 0.27).round(), 2.0, ease(v / 1.6));
+    // les heros, du milieu vers les bords : ils reviennent lentement
+    let cols = ((view.x - 16.0) / 24.0) as usize;
+    let n = lost.heroes.len().min(cols);
+    let fade = ease((v - 3.2) / 3.5);
+    for (i, &h) in lost.heroes.iter().take(n).enumerate() {
+        let go = ((v - 0.6 - i as f32 * 0.07) / 1.6).clamp(0.0, 1.0);
+        if go <= 0.0 {
+            continue;
+        }
+        let out = (i as f32 / 2.0).ceil() * if i % 2 == 1 { 1.0 } else { -1.0 };
+        let x = view.x * 0.5 + (out + if n.is_multiple_of(2) { -0.5 } else { 0.0 }) * 24.0;
+        let p = Vec2::new(x, view.y - 27.0 + 6.0 * fade).round();
+        let pale = [0.62, 0.40, 0.44, ease(go)];
+        list.frame(ctx.atlas.frame(h, 0.0), p, &Params::default().color(pale).flash([0.03, 0.001, 0.006], 0.92 * fade));
+    }
+    malice::ooze(list, white, view, v, 26.0 * ease(v / 5.0));
+    malice::swirl(list, white, mid, 1.0, 50.0, v + PARTY, false, 1.0);
+    let k = 1.0 + 0.25 * (1.0 - v / 0.5).max(0.0);
+    let tri = Tri { n: N, k, lit: [1.0; 3], glow: (1.0 - v / 0.8).max(0.0), breath: Some(v), blood: 1.0, evil: true, ..Default::default() };
+    prestige_triforce(list, ctx, mid, &tri);
+    malice::swirl(list, white, mid, 1.0, 50.0, v + PARTY, true, 1.0);
+    malice::embers(list, white, view, v + 20.0, 150, (v / 1.5).min(1.0));
+    open(list, white, view, mid, lost.level, v);
+    dazzle(list, white, view, lost.level, (1.0 - v / 0.45).clamp(0.0, 1.0));
+}
+
+/// Troisieme prestige, `v` s apres l'ouverture : le noir s'ecarte sur le lac (soleil et arc-en-ciel : `TitleVis::sun`), les
+/// heros ressortent de la Triforce, reprennent leur place en rang et sautent de joie, sous les fusees et les papillotes.
+fn draw_party(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: Vec2, v: f32) {
+    let view = ctx.view;
+    open(list, white, view, mid, lost.level, v);
     crate::worldrec::magic(list, &ctx.atlas, view, v, false);
     for n in 0..24u32 {
         let age = v - 0.8 - n as f32 * ROCKETS;
@@ -558,11 +659,16 @@ fn draw_words(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost: 
         list.probe_layer();
     }
     // titre, pseudo et sa Triforce, un mot de la fin
+    let evil = lost.level > 3;
     let a = ((since - 0.7) / 0.5).clamp(0.0, 1.0);
     if a > 0.0 {
-        let title = lang.get("prestige.done").replace("{n}", &lost.level.to_string());
+        // le quatrieme ne dit pas son numero
+        let title = if evil { lang.get("prestige.done.dark").to_string() } else { lang.get("prestige.done").replace("{n}", &lost.level.to_string()) };
         let ts = crate::hud::title_scale(main, &title, view.x, 3.0);
-        if last {
+        if evil {
+            let beat = 0.8 + 0.2 * (since * 2.2).sin();
+            text(list, main, &title, Vec2::new(mid.x, 12.0), ts, [0.85 * beat, 0.02, 0.035, a], Align::Center);
+        } else if last {
             crate::worldrec::rainbow_text(list, main, &title, Vec2::new(mid.x, 12.0), ts, since, a);
         } else {
             text(list, main, &title, Vec2::new(mid.x, 12.0), ts, with_alpha(GOLD, a), Align::Center);
@@ -591,9 +697,10 @@ fn draw_rewind(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost:
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     let u = ((t - REWIND) / (REWIND_END - REWIND)).clamp(0.0, 1.0);
+    let (hot, core, _) = tones(lost.level);
     let spin = -(u * u * 9.0 + u * 2.0) * TAU;
     // monde delave
-    list.rect(white, Vec2::ZERO, view, [0.03, 0.02, 0.09, 0.35]);
+    list.rect(white, Vec2::ZERO, view, if lost.level > 3 { [0.07, 0.002, 0.01, 0.55] } else { [0.03, 0.02, 0.09, 0.35] });
     list.set(Space::Ui, Blend::Add);
     let r0 = (view.y * 0.42).min(150.0);
     let show = (u * 6.0).min(1.0);
@@ -602,7 +709,7 @@ fn draw_rewind(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost:
         let d = Vec2::new(an.cos(), an.sin());
         let (long, s) = if k % 5 == 0 { (12, 2.0) } else { (5, 1.0) };
         for j in 0..long {
-            list.rect(white, (logo + d * (r0 - j as f32)).round(), Vec2::splat(s), with_alpha(GOLD, 0.7 * show));
+            list.rect(white, (logo + d * (r0 - j as f32)).round(), Vec2::splat(s), with_alpha(hot, 0.7 * show));
         }
     }
     // deux aiguilles et leur trainee
@@ -611,7 +718,7 @@ fn draw_rewind(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost:
             let an = spin * speed + g as f32 * 0.05 * (1.0 + u * 3.0) - TAU * 0.25;
             let d = Vec2::new(an.cos(), an.sin());
             for j in 3..(r0 * len / 2.0) as i32 {
-                let c = with_alpha(if g == 0 { WHITE } else { GOLD }, show * 0.6 / (1.0 + g as f32 * 1.6));
+                let c = with_alpha(if g == 0 { core } else { hot }, show * 0.6 / (1.0 + g as f32 * 1.6));
                 list.rect(white, (logo + d * j as f32 * 2.0).round(), Vec2::splat(2.0), c);
             }
         }
@@ -622,7 +729,7 @@ fn draw_rewind(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost:
         let r = (1.0 - ph) * view.x * 0.6;
         for s in 0..64 {
             let an = s as f32 / 64.0 * TAU + spin * 0.1;
-            list.rect(white, (logo + Vec2::new(an.cos(), an.sin()) * r).round(), Vec2::splat(2.0), [0.45, 0.65, 1.0, 0.5 * ph * show]);
+            list.rect(white, (logo + Vec2::new(an.cos(), an.sin()) * r).round(), Vec2::splat(2.0), if lost.level > 3 { [0.8, 0.03, 0.06, 0.5 * ph * show] } else { [0.45, 0.65, 1.0, 0.5 * ph * show] });
         }
     }
     list.set(Space::Ui, Blend::Alpha);
@@ -657,7 +764,7 @@ fn draw_rewind(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost:
     }
     text(list, main, &s, Vec2::new(x + 14.0, crate::hud::mid_y(main, y + 16.0, 16.0, 1.0)), 1.0, with_alpha(GOLD, a), Align::Left);
     // sortie de l'eblouissement, puis tout s'eteint
-    list.rect(white, Vec2::ZERO, view, [1.0, 0.98, 0.86, (1.0 - (t - REWIND) / 0.7).clamp(0.0, 1.0)]);
+    dazzle(list, white, view, lost.level, (1.0 - (t - REWIND) / 0.7).clamp(0.0, 1.0));
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.0, ((u - 0.88) / 0.12).clamp(0.0, 1.0)]);
 }
 
@@ -705,7 +812,7 @@ mod tests {
         }
         assert_eq!(clock(REWIND_END).1, 0.0);
         // chaque son une seule fois, quel que soit le pas
-        for level in 1..=3 {
+        for level in 1..=4 {
             let n: usize = (0..3000).map(|k| sounds(level, k as f32 / 60.0, (k + 1) as f32 / 60.0).count()).sum();
             assert_eq!(n, sounds(level, 0.0, 99.0).count());
             assert!(sounds(level, end(level), 99.0).count() == 0 && ready(level) < end(level));
