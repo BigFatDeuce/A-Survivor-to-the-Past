@@ -393,7 +393,7 @@ impl Game {
                 pos.y -= (4.0 + 2.0 * (rt * 4.0 + i as f32).sin()).round();
                 let pulse = 0.5 + 0.5 * (rt * 5.0 + i as f32).sin();
                 // petite fee du Grand Envol (un coeur) : plus petite que la fee du decor ; 1.5.3 : ni onde ni colonne de lumiere,
-                // et elle porte un coeur, a d'autres couleurs, pour ne pas la prendre pour celle qui rend toute la vie
+                // et elle a d'autres couleurs et un coeur au bout de sa baguette, pour ne pas la prendre pour celle qui rend toute la vie
                 let small = pk.value[i] > 0;
                 let sc = if small { 1.0 } else { 1.5 };
                 // la fee (sprite de l'Anneau de fees) est centree, les autres objets sont poses par le bas
@@ -432,13 +432,18 @@ impl Game {
                     list.rect(&white, Vec2::new((pos.x - 3.0).round(), y.round()), Vec2::new(6.0, 4.0), [col[0], col[1], col[2], (0.4 - s as f32 * 0.035) * (0.6 + 0.4 * pulse)]);
                 }
                 list.set(Space::World, Blend::Alpha);
-                if small {
-                    list.frame(atlas.frame(self.vis.heart_small, 0.0), Vec2::new(pos.x.round(), (top - 1.0).round()), &Params::default());
-                }
                 let base = Params::default().scale(Vec2::splat(sc));
                 list.frame(f, pos, &base);
                 list.set(Space::World, Blend::Add);
                 list.frame(f, pos, &base.color([col[0], col[1], col[2], 0.25 + 0.35 * pulse]));
+                if small {
+                    // juste au bout de sa baguette (point 0, 7 du dessin de 16 x 16, le meme aux deux battements d'ailes)
+                    list.set(Space::World, Blend::Alpha);
+                    let h = atlas.frame(self.vis.heart_small, 0.0);
+                    let at = pos.round() + Vec2::new(-15.0 + h.px as f32, -7.0 + h.py as f32);
+                    list.frame(h, at, &Params::default());
+                    list.set(Space::World, Blend::Add);
+                }
                 // etincelles : montent en tournant et s'eteignent
                 for s in 0..5 {
                     let life = (rt * 0.8 + s as f32 / 5.0 + i as f32 * 0.13).fract();
