@@ -430,6 +430,11 @@ export function readBuild(text) {
   }
 }
 
+/// Effet du pseudo (0 a 8), plus 16 par prestige (3 au plus).
+function titleOk(t) {
+  return Number.isInteger(t) && t >= 0 && (t & 15) <= 8 && t >> 4 <= 3;
+}
+
 /// Partie vraisemblable ? Renvoie un code d'erreur, ou null.
 function check(s, env) {
   const num = (v) => typeof v === "number" && Number.isFinite(v);
@@ -458,7 +463,7 @@ function check(s, env) {
   if (s.key !== undefined && (typeof s.key !== "string" || !KEY_RE.test(s.key))) return "bad_request";
   // 0.6.3 : titre offert a la Grande Fee (absent des versions precedentes)
   // titres 1 a 3 (pseudo en couleur), 4 a 8 : cadres dores (jeu 1.1.5) ; + 16 par prestige, 3 au plus (jeu 1.5.0)
-  if (s.title !== undefined && (!int(s.title) || s.title < 0 || (s.title & 15) > 8 || s.title >> 4 > 3)) return "bad_request";
+  if (s.title !== undefined && !titleOk(s.title)) return "bad_request";
   if (s.kw !== undefined && !num(s.kw)) return "bad_request";
   if (s.falls !== undefined && (!int(s.falls) || s.falls < 0 || s.falls > 99)) return "bad_request";
   if (s.kw === undefined && s.map !== RUSH && cmpVersion(s.version, KW_AFTER) > 0) return "bad_request";
@@ -544,7 +549,7 @@ async function board(request, env, url) {
   if (hit) return withMe(hit, "scores", me, () => worldMe(env, map, players, me));
   const rows = await env.DB.prepare(
     `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
-            CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
+            CASE WHEN x.players = 1 THEN COALESCE(t.title, x.title) ELSE x.title END AS title
      FROM (
        SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
        FROM scores WHERE map = ?1 AND players = ?2 AND COALESCE(verified, 1) = 1
@@ -586,7 +591,7 @@ function entryOf(r) {
 async function worldMe(env, map, players, me) {
   const r = await env.DB.prepare(
     `SELECT x.name, x.score, x.created, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
-            CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
+            CASE WHEN x.players = 1 THEN COALESCE(t.title, x.title) ELSE x.title END AS title
      FROM scores x LEFT JOIN titles t ON t.name = lower(x.name)
      WHERE x.map = ?1 AND x.players = ?2 AND ' + ' || lower(x.name) || ' + ' LIKE ?3 AND COALESCE(x.verified, 1) = 1
      ORDER BY x.score DESC, x.created ASC LIMIT 1`
@@ -678,7 +683,7 @@ async function records(env) {
   if (hit) return hit;
   const rows = await env.DB.prepare(
     `SELECT x.name, x.map, x.score, x.players, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
-            CASE WHEN x.players = 1 THEN max(x.title, COALESCE(t.title, 0)) ELSE x.title END AS title
+            CASE WHEN x.players = 1 THEN COALESCE(t.title, x.title) ELSE x.title END AS title
      FROM scores x LEFT JOIN titles t ON t.name = lower(x.name)
      WHERE x.record = 1 AND COALESCE(x.verified, 1) = 1
      ORDER BY x.created DESC, x.id DESC LIMIT 5`
@@ -767,7 +772,7 @@ async function submit(request, env) {
     .prepare(`SELECT COUNT(*) AS n FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND score >= ?3 AND players = ?4 AND COALESCE(verified, 1) = 1`)
     .bind(s.map, name, s.score, players)
     .first();
-  const writes = players === 1 && s.title > 0 ? [saveTitle(db, name, s.title)] : [];
+  const writes = players === 1 && s.title !== undefined ? [saveTitle(db, name, s.title)] : [];
   const rid = rep ? hex(crypto.getRandomValues(new Uint8Array(8))) : null;
   if (!dup && (kept?.n || 0) < KEEP_PER_NAME) writes.push(
     ...(rid ? [db.prepare(`INSERT INTO replays (id, data, created) VALUES (?1, ?2, ?3)`).bind(rid, await pack(rep), now)] : []),
@@ -821,6 +826,8 @@ async function rename(request, env) {
   // 1.2.2 : cles d'autres appareils du meme profil (sauvegarde en ligne adoptee ou reunie)
   const old = b.old === undefined ? [] : b.old;
   if (!Array.isArray(old) || old.length > 8 || !old.every((k) => typeof k === "string" && KEY_RE.test(k))) return refuse("bad_request");
+  // 1.5.3 : effet du pseudo choisi par le joueur (absent des jeux precedents)
+  if (b.title !== undefined && !titleOk(b.title)) return refuse("bad_request");
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
   if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
@@ -846,6 +853,7 @@ async function rename(request, env) {
        HAVING max(title) IS NOT NULL
        ON CONFLICT (name) DO UPDATE SET title = max(title, excluded.title)`
     ),
+    ...(b.title === undefined ? [] : [saveTitle(db, name, b.title)]),
     bind(`UPDATE scores SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all}) AND players = 1`),
     // meme jour joue sur deux appareils : la ligne de l'autre cle reste a elle (cle primaire jour + cle)
     bind(`UPDATE OR IGNORE daily SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all})`),

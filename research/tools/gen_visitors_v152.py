@@ -6,7 +6,7 @@ data/sprites/v152_visitors.ron.
 """
 from pathlib import Path
 
-from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "assets/source"
@@ -160,6 +160,9 @@ def walkers(file, rows, x0, x1):
 # tetes de Pepe : place sur la planche du joueur (x, largeur, hauteur), largeur dans le jeu
 PEPE = {"down": (0, 83, 68, 19), "up": (84, 78, 64, 18), "side": (168, 67, 50, 18)}
 
+# ligne ou commence le col
+COLLAR = {"down": 56, "up": 56, "side": 46}
+
 
 def frog_walk(boxes):
     """[(image, haut de la tete)] : toutes calees sur le milieu de la tete, les pieds en bas."""
@@ -176,6 +179,9 @@ def frog_walk(boxes):
 # vert median de sa tete de profil, une fois reduite
 PEPE_GREEN = (89, 151, 60)
 
+# contour, peau (pli, ombre, pleine), levres, yeux (gris, blanc)
+PEPE_INK = [(8, 12, 8), (44, 82, 32), (68, 120, 46), PEPE_GREEN, (166, 42, 22), (132, 132, 144), (248, 248, 248)]
+
 
 def is_green(p):
     return p[3] and p[1] > 45 and p[1] > p[0] * 1.1 and p[1] > p[2] * 1.1
@@ -191,11 +197,12 @@ def pepe(cell, top, d):
     x, w, h, wide = PEPE[d]
     head = Image.open(SRC / "Custom - Pepe heads (for Frog).png").convert("RGBA").crop((x, 0, x + w, h))
     px = head.load()
-    for j in range(h):
+    # le col de son costume : au bas de l'image seulement (1.5.3 : plus haut, la meme couleur est sa peau, elle etait percee)
+    for j in range(COLLAR[d], h):
         for i in range(w):
             r, g, b, a = px[i, j]
             if (g > 150 and b < 90) or (g > r * 1.9 and b < 60 < g):
-                px[i, j] = (0, 0, 0, 0)  # le col de son costume
+                px[i, j] = (0, 0, 0, 0)
     head = head.crop(head.getchannel("A").point(lambda v: 255 * (v > 128)).getbbox())
     head = head.convert("RGBa").resize((wide, round(head.height * wide / head.width)), Image.BOX).convert("RGBA")
     alpha = head.getchannel("A").point(lambda v: 255 * (v > 100))
@@ -206,12 +213,29 @@ def pepe(cell, top, d):
         mid = skin_green(head)[1]
         # sa teinte exacte, et les plis du visage par la clarte seulement, adoucie comme de profil
         head.putdata([tuple(min(255, round(v * (0.4 + 0.6 * p[1] / mid))) for v in PEPE_GREEN) + (p[3],) if is_green(p) else p for p in head.getdata()])
+    # 1.5.3 : couleurs franches, les memes des trois cotes : la reduction melangeait peau, bouche, yeux et contour
+    # (le gris est celui des yeux : jamais pour un melange colore), puis un contour sans breche autour de la peau
+    ink = lambda p: min(PEPE_INK[:-2] if max(p[:3]) - min(p[:3]) > 45 else PEPE_INK, key=lambda c: sum((u - v) ** 2 for u, v in zip(c, p)))
+    head.putdata([ink(p) + (255,) if p[3] else p for p in head.getdata()])
+    px, (hw, hh) = head.load(), head.size
+    edge = [(i, j) for j in range(hh - 3) for i in range(hw) if px[i, j][:3] in PEPE_INK[1:4]
+            and any(not (0 <= u < hw and 0 <= v) or not px[u, v][3] for u, v in ((i - 1, j), (i + 1, j), (i, j - 1)))]
+    for at in edge:
+        px[at] = PEPE_INK[0] + (255,)
     if d == "side":
         head = ImageOps.mirror(head)
     out = Image.new("RGBA", cell.size)
     neck = top + 11
     out.paste(cell.crop((0, neck, cell.width, cell.height)), (0, neck))
     out.alpha_composite(head, (20 - wide // 2 - (1 if d == "side" else 0), neck + 2 - head.height))
+    # menton : ce que le col laissait vide entre la tete et le corps
+    seen = Image.new("L", (out.width + 2, out.height + 2))
+    seen.paste(out.getchannel("A"), (1, 1))
+    ImageDraw.floodfill(seen, (0, 0), 128)
+    for j in range(neck + 2):
+        for i in range(out.width):
+            if not seen.getpixel((i + 1, j + 1)):
+                out.putpixel((i, j), PEPE_GREEN + (255,))
     return out
 
 

@@ -64,6 +64,7 @@ mod lang;
 mod menus;
 mod merchant;
 mod meta;
+mod namefx;
 mod offering;
 mod online;
 mod players;

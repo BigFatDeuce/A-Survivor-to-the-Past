@@ -45,6 +45,12 @@ pub fn offerings_at(meta: &Meta, map: &[usize]) -> Option<usize> {
     let n = map.iter().filter(|&&k| k < meta.blessings.len()).count();
     (n > 0 && n < map.len()).then_some(n)
 }
+
+/// Offrande deja achetee a la ligne `k` (liste complete de la Grande Fee) : son effet (1 a 8), a choisir dans `namefx`.
+pub fn owned_offering(meta: &Meta, p: &Profile, k: usize) -> Option<u32> {
+    let j = k.checked_sub(meta.blessings.len())? as u32;
+    (j < p.title).then_some(j + 1)
+}
 pub const PREP: std::ops::Range<usize> = TAB_RELICS..TABS.len();
 
 /// Couleurs des rangs de reliques : legendaire, rare, commune.
@@ -251,7 +257,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     icon: icon(atlas, OFFERING_ICON),
                     icon_dim: !open && !owned,
                     label: format!("{} {}", lang.get("ui.offering"), titled_name(j as u32 + 1 + (p.prestige << 4), name)),
-                    value: if owned { lang.get("ui.owned").to_string() } else { t.cost.to_string() },
+                    value: if owned { lang.get(if p.worn_title() as usize == j + 1 { "ui.equipped" } else { "ui.owned" }).to_string() } else { t.cost.to_string() },
                     value_color: Some(if owned {
                         GREEN
                     } else if open && t.cost <= p.rupees {
@@ -259,11 +265,14 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     } else {
                         RED
                     }),
-                    dim: owned || !open,
-                    mark: owned,
+                    dim: !open,
+                    mark: p.worn_title() as usize == j + 1,
                     ..Default::default()
                 });
                 let mut d = lang.get("ui.offering_desc").replace("{s}", &titled_name(j as u32 + 1 + (p.prestige << 4), name));
+                if owned {
+                    d = format!("{d} {}", lang.get("ui.name_fx.change"));
+                }
                 if j > 0 && !open {
                     d = format!("{d} {}", lang.get("ui.requires").replace("{s}", lang.get(&format!("title.{}", meta.titles[j - 1].id))));
                 }
@@ -519,6 +528,7 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
             }
             p.rupees -= t.cost;
             p.title = j as u32 + 1;
+            p.wear_title(p.title);
             Outcome::Done
         }
         TAB_FAIRY if dir == 0 => {
@@ -704,7 +714,7 @@ mod tests {
         let nb = meta.blessings.len();
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_FAIRY, nb + 1, 0), Outcome::Refused("ui.locked")));
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_FAIRY, nb, 0), Outcome::Done));
-        assert_eq!(p.title, 1);
+        assert_eq!((p.title, p.worn_title()), (1, 1));
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_FAIRY, nb, 0), Outcome::Refused("ui.owned")));
         // garde-robe : achetee une fois, puis seulement portee
         assert!(meta.skin_locked(&p, "link_blue"));

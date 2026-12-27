@@ -181,11 +181,14 @@ export async function ownName(db, name, kh) {
   return mine.results.length > 0;
 }
 
-/// 1.1.3 : offrande de la Grande Fee (titre 1 a 3) gardee par pseudo : jamais diminuee, elle s'affiche
-/// sur toutes les parties du joueur (classements des stages, defi du jour, palmares).
+/// 1.1.3 : effet du pseudo (offrandes de la Grande Fee) garde par pseudo : il s'affiche sur toutes les parties du joueur
+/// (classements des stages, defi du jour, palmares). 1.5.3 : le joueur le choisit, le dernier recu remplace le precedent ;
+/// 0 (nom simple) ne cree pas de ligne.
 export function saveTitle(db, name, title) {
   return db
-    .prepare(`INSERT INTO titles (name, title) VALUES (lower(?1), ?2) ON CONFLICT (name) DO UPDATE SET title = max(title, excluded.title)`)
+    .prepare(title > 0
+      ? `INSERT INTO titles (name, title) VALUES (lower(?1), ?2) ON CONFLICT (name) DO UPDATE SET title = excluded.title`
+      : `UPDATE titles SET title = ?2 WHERE name = lower(?1)`)
     .bind(name, title);
 }
 
@@ -310,7 +313,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
         )
         .bind(s.day, kh, shownName(s), s.score, s.time, s.kills, s.won ? 1 : 0, now, buildOf(s.build) || null, rid, s.falls ?? null, partsOf(s), s.version),
     ]);
-    if (s.title > 0) await saveTitle(db, shownName(s), s.title).run();
+    if (s.title !== undefined) await saveTitle(db, shownName(s), s.title).run();
     const me = await db
       .prepare(
         `SELECT score, created, name FROM daily WHERE day = ?1 AND key_hash = ?2

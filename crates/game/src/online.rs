@@ -839,10 +839,10 @@ impl Online {
     }
 
     /// Profil renomme : ses parties en ligne (solo, defi du jour) prennent le nom `name` ; celles des
-    /// cles `old` (autres appareils) passent a `key`.
-    pub fn rename(&self, key: &str, name: &str, old: &[String]) {
+    /// cles `old` (autres appareils) passent a `key`. 1.5.3 : `title`, l'effet du pseudo (`Profile::badge`).
+    pub fn rename(&self, key: &str, name: &str, old: &[String], title: u32) {
         if self.renamed.start(true) {
-            let body = serde_json::json!({ "key": key, "name": name, "old": old }).to_string();
+            let body = serde_json::json!({ "key": key, "name": name, "old": old, "title": title }).to_string();
             post_json::<Renamed>(format!("{}/api/name", base()), body, self.renamed.done());
         }
     }
@@ -1114,7 +1114,7 @@ mod tests {
         // 1.1.1 : profil renomme avec la cle recue, ses parties aussi
         let Status::Done(rep) = st else { unreachable!() };
         let key = rep.key.expect("cle du joueur");
-        o.rename(&key, "Renomme", &[]);
+        o.rename(&key, "Renomme", &[], 0);
         wait(&|| !matches!(o.renamed.get(), Status::Busy | Status::Idle));
         assert!(matches!(o.renamed.get(), Status::Done(r) if r.ok));
         o.refresh();
@@ -1201,7 +1201,7 @@ mod tests {
             confirm(&text);
             keys.push(r.key.expect("cle du joueur"));
         }
-        o.rename(&keys[0], "Profil uni", &keys[1..]);
+        o.rename(&keys[0], "Profil uni", &keys[1..], 0);
         wait_for(&|| !matches!(o.renamed.get(), Status::Busy | Status::Idle));
         assert!(matches!(o.renamed.get(), Status::Done(r) if r.ok), "{:?}", o.renamed.get());
         for map in ["lost_woods", "desert"] {
@@ -1213,7 +1213,7 @@ mod tests {
             assert!(!b.scores.iter().any(|e| e.name.starts_with("Appareil")), "{map} {b:?}");
         }
         // l'ancien pseudo de l'autre appareil est libre, le nouveau appartient a la cle du profil
-        o.rename(&keys[1], "Profil uni", &[]);
+        o.rename(&keys[1], "Profil uni", &[], 0);
         wait_for(&|| !matches!(o.renamed.get(), Status::Busy | Status::Idle));
         assert!(matches!(o.renamed.get(), Status::Done(r) if !r.ok), "{:?}", o.renamed.get());
     }

@@ -466,6 +466,7 @@ impl Game {
                     screens.push((format!("preparatifs_{tab}_chance"), State::Prep { tab, sel: hub::LUCK_ROW, stats: None }));
                     screens.push((format!("preparatifs_{tab}_bouton_stats"), State::Prep { tab, sel: hub::STATS_ROW, stats: None }));
                 }
+                screens.push(("effet_nom".into(), State::Shop { tab: shop::TAB_FAIRY, sel: 1 }));
                 screens.push(("boutique_retour".into(), State::Shop { tab: 0, sel: 99 }));
                 // juke-box au hasard : la premiere ligne, une musique gardee, une retiree, une a vendre, la fin de la liste
                 for sel in [0, 1, 2, 9, 27, hub::TABS_ROW] {
@@ -643,6 +644,10 @@ impl Game {
                     // « _achat » : question d'achat de la figurine
                     let (short, ask) = name.strip_suffix("_achat").map_or((name.as_str(), false), |s| (s, true));
                     self.fig_ask = ask.then_some(0);
+                    self.name_ask = (name == "effet_nom").then_some(5);
+                    if name == "effet_nom" {
+                        self.profile.title = 8;
+                    }
                     if let Some((t, k)) = short.strip_prefix("fiche_").and_then(|r| r.split_once('_')).and_then(|(t, k)| Some((t.parse::<usize>().ok()?, k.parse::<usize>().ok()?))) {
                         if t == 0 {
                             self.beast = Some((k, ctx.real_time - 10.0));
@@ -842,6 +847,7 @@ impl Game {
         self.card = None;
         self.beast = None;
         self.fig_ask = None;
+        self.name_ask = None;
         self.hud.toasts.clear();
         self.state = State::Title { sel: 0 };
         let text = rep.print();

@@ -132,6 +132,7 @@ impl Game {
             boss_parts: Default::default(),
             beast_bought: f64::MIN,
             fig_ask: None,
+            name_ask: None,
             revive_fx: None,
             reward_fx: None,
             land_squash: 0.0,
@@ -178,6 +179,7 @@ impl Game {
             rename_wait: 0.0,
             rename_name: String::new(),
             rename_old: Vec::new(),
+            rename_title: 0,
             daily_claimed: false,
             coop_rerolls: 0,
             others_vis: Vec::new(),
@@ -595,6 +597,13 @@ impl Game {
             Some("frames") => {
                 g.profile.title = 3 + 5;
                 State::Shop { tab: shop::TAB_FAIRY, sel: g.shop_rows(ctx, shop::TAB_FAIRY, "").2.len() - 1 }
+            }
+            // choix de l'effet du pseudo, tous achetes
+            Some("name_fx") => {
+                g.profile.title = 8;
+                g.profile.title_worn = Some(3);
+                g.name_ask = Some(6);
+                State::Shop { tab: shop::TAB_FAIRY, sel: g.shop_rows(ctx, shop::TAB_FAIRY, "").2.len() - 3 }
             }
             Some("shop_search") => State::Shop { tab: shop::TAB_FAIRY, sel: hub::SEARCH_ROW },
             // tout le roster d'un coup : plusieurs pages (captures)

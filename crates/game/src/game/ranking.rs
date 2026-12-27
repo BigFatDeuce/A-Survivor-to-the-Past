@@ -100,15 +100,16 @@ impl Game {
         self.profile.save(root);
     }
 
-    /// Profil renomme depuis son dernier envoi, ou cles d'autres appareils a rattacher : ses parties en
+    /// Profil renomme depuis son dernier envoi, effet du pseudo change, ou cles d'autres appareils a rattacher : ses parties en
     /// ligne prennent le nom du profil. Refus (hors ligne, trop d'envois) : nouvel essai une minute apres.
     pub(super) fn sync_name(&mut self, ctx: &Ctx, dt: f32) {
         self.rename_wait -= dt;
         let p = &self.profile;
-        let due = p.named_online != p.name || !p.old_keys.is_empty();
+        let due = p.named_online != p.name || !p.old_keys.is_empty() || p.title_due;
         if self.rename_wait <= 0.0 && matches!(self.state, State::Title { .. }) && !p.player_key.is_empty() && due {
             self.rename_wait = f32::INFINITY;
-            self.online.rename(&p.player_key, &p.name, &p.old_keys);
+            self.online.rename(&p.player_key, &p.name, &p.old_keys, p.badge());
+            self.rename_title = p.badge();
             self.rename_name = p.name.clone();
             self.rename_old = p.old_keys.clone();
         }
@@ -119,6 +120,11 @@ impl Game {
                     self.profile.named_online = std::mem::take(&mut self.rename_name);
                     let sent = std::mem::take(&mut self.rename_old);
                     self.profile.old_keys.retain(|k| !sent.contains(k));
+                    if self.rename_title == self.profile.badge() {
+                        self.profile.title_due = false;
+                    }
+                    // les classements deja lus montrent l'ancien nom ou effet
+                    self.online.refresh();
                     self.profile.save(&ctx.root);
                     self.rename_wait = 0.0;
                 }

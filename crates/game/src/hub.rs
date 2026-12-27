@@ -867,7 +867,7 @@ fn draw_stats(list: &mut DrawList, ctx: &Ctx, (p, s): (Vec2, Vec2), (label, open
     text(list, main, &label, Vec2::new((p.x + s.x * 0.5).round(), mid_y(main, p.y, s.y, 1.0)), 1.0, if open || sel { GOLD } else { SOFT }, Align::Center);
 }
 
-fn check(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, c: Color) {
+pub fn check(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, c: Color) {
     for (dx, dy) in [(0.0, 4.0), (1.0, 5.0), (2.0, 6.0), (3.0, 5.0), (4.0, 4.0), (5.0, 3.0), (6.0, 2.0), (7.0, 1.0)] {
         list.rect(white, at + Vec2::new(dx, dy), Vec2::splat(2.0), c);
     }

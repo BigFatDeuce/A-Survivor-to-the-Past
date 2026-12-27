@@ -190,6 +190,28 @@ impl Game {
         let mut tab = if book.contains(&tab) { tab } else { book.start };
         let ntabs = book.len();
         let make = |tab, sel| if prep { State::Prep { tab, sel, stats: None } } else { State::Shop { tab, sel } };
+        // choix de l'effet du pseudo ouvert : il a toutes les touches
+        if let Some(mut cur) = self.name_ask {
+            let pick = crate::namefx::input(nav, ctx.view, self.profile.title as usize + 1, &mut cur);
+            self.name_ask = Some(cur);
+            match pick {
+                crate::namefx::Pick::None => {}
+                crate::namefx::Pick::Moved => self.sfx(ctx, "cursor"),
+                crate::namefx::Pick::Close => {
+                    self.name_ask = None;
+                    self.sfx(ctx, "dialog_close");
+                }
+                crate::namefx::Pick::Wear(k) => {
+                    self.name_ask = None;
+                    if self.profile.worn_title() != k as u32 {
+                        self.profile.wear_title(k as u32);
+                        self.profile.save(&ctx.root);
+                    }
+                    self.sfx(ctx, "equip");
+                }
+            }
+            return Some(make(tab, sel));
+        }
         let q = if prep { String::new() } else { self.shop_query.clone() };
         let (rows, _, map) = self.shop_rows(ctx, tab, &q);
         let n = rows.len();
@@ -325,6 +347,11 @@ impl Game {
                     && self.jukebox_try.map(|t| t.0 + 1) != Some(full(k)) =>
             {
                 self.preview_track(ctx, full(k) - 1);
+            }
+            // offrande deja achetee : choisir l'effet du pseudo
+            hub::Input::Pick(k) if k < n && tab == shop::TAB_FAIRY && shop::owned_offering(&self.meta, &self.profile, full(k)).is_some() => {
+                self.name_ask = shop::owned_offering(&self.meta, &self.profile, full(k)).map(|t| t as usize);
+                self.sfx(ctx, "dialog_open");
             }
             hub::Input::Pick(k) if k < n => self.shop_act(ctx, tab, full(k), 0),
             _ => {}

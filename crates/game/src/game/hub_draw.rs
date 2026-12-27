@@ -161,6 +161,9 @@ impl Game {
                 }
             }
         }
+        if let (State::Shop { .. }, Some(cur)) = (&self.state, self.name_ask) {
+            crate::namefx::draw(list, ctx, lang, &self.meta, &self.profile, cur);
+        }
         if let (State::Records { tab: 0, .. }, Some((k, t0))) = (&self.state, self.beast) {
             self.draw_beast(ctx, list, k, (ctx.real_time - t0) as f32);
         }

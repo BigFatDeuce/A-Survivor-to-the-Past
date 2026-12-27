@@ -608,6 +608,17 @@ test("renommage : les parties et le pseudo des anciennes cles rejoignent le prof
   assert.equal(DB.raw.prepare(`SELECT title FROM titles WHERE name = 'holy c'`).get().title, 3);
   // l'offrande ne reste pas au pseudo libere (qui le reprendrait en heriterait)
   assert.deepEqual(DB.raw.prepare(`SELECT name FROM titles`).all().map((x) => x.name), ["holy c"]);
+  // 1.5.3 : effet choisi par le joueur : il remplace le precedent, meme plus petit, jusqu'au nom simple ; visible au classement
+  const shown = async () => (await (await worker.fetch(new Request("http://x/api/scores?map=desert"), { DB })).json()).scores[0].title;
+  DB.raw.prepare(`UPDATE scores SET title = 3`).run();
+  for (const title of [8, 2, 0, 16 + 5]) {
+    assert.equal((await call({ key: a, name: "Holy C", title })).status, 200);
+    assert.equal(await shown(), title);
+  }
+  for (const title of [9, -1, 64, "2"]) assert.equal((await call({ key: a, name: "Holy C", title })).status, 400);
+  // un autre joueur ne change pas l'effet de ce pseudo
+  assert.equal((await call({ key: "c".repeat(32), name: "Holy C", title: 1 })).status, 409);
+  assert.equal(await shown(), 16 + 5);
   // cles mal formees : refusees
   assert.equal((await call({ key: a, name: "Holy C", old: ["zz"] })).status, 400);
 });

@@ -332,6 +332,14 @@ pub struct Profile {
     pub shuffle_off: BTreeSet<String>,
     #[serde(default)]
     pub title: u32,
+    /// 1.5.3 : effet porte par le pseudo en ligne, parmi ceux achetes (0 : nom simple ; None : le dernier achete), date du
+    /// choix, et choix pas encore connu du serveur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_worn: Option<u32>,
+    #[serde(default)]
+    pub title_at: u64,
+    #[serde(default)]
+    pub title_due: bool,
     #[serde(default)]
     pub figurines: BTreeSet<String>,
     /// Conseils de la fee (apres deux defaites) deja donnes.
@@ -632,9 +640,21 @@ impl Profile {
         self.born == 0 && !self.carp_given && self.totals.runs > 0
     }
 
-    /// Titre envoye au classement : celui de la Grande Fee (0 a 8), et le prestige au-dessus (x16).
+    /// Effet du pseudo en ligne : celui choisi a la Grande Fee, sinon le dernier achete (0 a 8).
+    pub fn worn_title(&self) -> u32 {
+        self.title_worn.map_or(self.title, |w| w.min(self.title))
+    }
+
+    /// Choisit l'effet du pseudo ; envoye au serveur au retour a l'ecran titre (`sync_name`).
+    pub fn wear_title(&mut self, title: u32) {
+        self.title_worn = Some(title);
+        self.title_at = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        self.title_due = true;
+    }
+
+    /// Titre envoye au classement : l'effet porte (0 a 8), et le prestige au-dessus (x16).
     pub fn badge(&self) -> u32 {
-        self.title | self.prestige.min(PRESTIGE_MAX) << 4
+        self.worn_title() | self.prestige.min(PRESTIGE_MAX) << 4
     }
 
     /// Pseudo tel qu'il s'affiche partout : suivi de la Triforce de prestige.
@@ -675,6 +695,9 @@ impl Profile {
         self.seen = old.seen;
         self.auto_publish_off = old.auto_publish_off;
         self.title = old.title;
+        self.title_worn = old.title_worn;
+        self.title_at = old.title_at;
+        self.title_due = old.title_due;
         self.scores = old.scores;
         self.coop_scores = old.coop_scores;
         self.daily_runs = old.daily_runs;
@@ -888,6 +911,11 @@ impl Profile {
             self.add_daily(r.clone());
         }
         self.title = self.title.max(o.title);
+        // effet du pseudo : le dernier choix l'emporte
+        if o.title_at > self.title_at {
+            (self.title_worn, self.title_at) = (o.title_worn, o.title_at);
+        }
+        self.title_due |= o.title_due;
         self.fairy_tip |= o.fairy_tip;
         self.fairy_intro |= o.fairy_intro;
         self.ending |= o.ending;
@@ -1492,6 +1520,15 @@ mod tests {
         assert!(p.stages.is_empty() && p.shop.is_empty() && p.chars_bought.is_empty() && p.relics.is_empty() && p.figurines.is_empty() && !p.ending);
         assert_eq!((p.name.as_str(), p.player_key.as_str(), p.avatar, p.scores["desert"][0].score), ("ZELDA", "cle", 0, 500));
         assert_eq!(p.badge(), 8 + 16);
+        // effet du pseudo choisi parmi ceux achetes : garde au prestige, le dernier choix l'emporte entre deux appareils
+        let mut q = p.clone();
+        q.wear_title(2);
+        assert_eq!((q.badge(), q.title, q.title_due), (2 + 16, 8, true));
+        q.ascend(2);
+        assert_eq!(q.badge(), 2 + 32);
+        let mut other = Profile { title: 8, title_worn: Some(5), title_at: 1, ..Profile::new() };
+        other.merge(&Profile { title: 3, title_worn: Some(0), title_at: 2, title_due: true, ..Profile::new() });
+        assert_eq!((other.title, other.worn_title(), other.title_due), (8, 0, true));
         assert!(p.title_music.is_empty());
         // l'autre appareil, reste au jeu d'avant : sa progression ne revient pas, dans un sens comme dans l'autre
         p.rupees = 40;

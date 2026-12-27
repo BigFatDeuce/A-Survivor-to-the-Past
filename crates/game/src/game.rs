@@ -523,6 +523,8 @@ pub struct Game {
     beast_bought: f64,
     /// Achat de la figurine de la fiche ouverte : question posee (reponse choisie, 0 = non).
     fig_ask: Option<usize>,
+    /// 1.5.3 : Grande Fee : choix de l'effet du pseudo ouvert, et la ligne montree (`namefx`).
+    name_ask: Option<usize>,
     /// Ecran de resurrection : (temps ecoule, fee ou allie, texte) ; voir `draw_revive`.
     revive_fx: Option<(f32, bool, String)>,
     /// 1.3.1 : champion vaincu (position du cadavre, temps reel ecoule) : ralenti, lumiere, puis le menu
@@ -608,6 +610,7 @@ pub struct Game {
     rename_wait: f32,
     rename_name: String,
     rename_old: Vec<String>,
+    rename_title: u32,
     /// Recompenses du defi du jour deja demandees depuis le lancement.
     daily_claimed: bool,
     /// Relances utilisees sur l'ecran de niveau en cours (envoyees avec le choix).
