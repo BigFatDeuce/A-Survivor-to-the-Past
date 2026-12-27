@@ -2,6 +2,7 @@
 //! (un avantage, un defaut) est devoile par deux rouleaux ; le joueur le garde ou relance la roulette contre
 //! des rubis rouges : un avantage et un defaut jamais encore sortis, et un prix qui double a chaque relance
 //! (5 000, 10 000, 20 000...), remis a 5 000 au depart suivant. Plus c'est cher, plus c'est dramatique.
+//! 1.5.3 : les caracteristiques du heros de chaque cote (`statview`) ; chaque rouleau qui s'arrete y montre ce qu'il change.
 use crate::hud::{frame_rect, mid_y, text, wrap, GOLD};
 use crate::hub::{focus_frame, GREEN, RED, SOFT};
 use crate::lang::Lang;
@@ -101,6 +102,11 @@ pub fn ready(spin: u32, t: f32) -> bool {
     t > spin_time(spin) + 0.4
 }
 
+/// Rouleaux deja arretes : autant du tirage est connu.
+fn landed(spin: u32, t: f32) -> usize {
+    (0..2).filter(|&r| t >= stop_at(spin, r)).count()
+}
+
 /// Cases qui defilent avant le resultat.
 fn passes(spin: u32) -> f32 {
     if spin == 0 {
@@ -154,28 +160,43 @@ pub fn sounds(spin: u32, price: u64, t0: f32, t1: f32) -> Vec<(&'static str, f32
     out
 }
 
-/// Fenetre d'un rouleau : la case du milieu et un bout de ses voisines.
+/// Fenetre d'un rouleau : la case du milieu et un bout de ses voisines (ecran etroit : la case seule).
 const REEL_H: f32 = 52.0;
+const REEL_LOW: f32 = 36.0;
+/// Ecart des colonnes de caracteristiques avec le cadre, et avec le bord de l'ecran au moins.
+const SIDE: f32 = 6.0;
 
 struct Lay {
     panel: (Vec2, Vec2),
     reels: [(Vec2, Vec2); 2],
     info_y: f32,
     buttons: [(Vec2, Vec2); 2],
+    /// Bord gauche de chaque colonne de caracteristiques.
+    sides: [f32; 2],
 }
 
 fn layout(view: Vec2) -> Lay {
-    let w = (view.x - 32.0).min(520.0);
-    let h = (view.y - 20.0).min(272.0);
+    let col = crate::statview::CELL.x;
+    let w = (view.x - 2.0 * (col + 2.0 * SIDE)).min(520.0);
+    // ecran etroit (4:3) : rouleaux et boutons l'un sous l'autre
+    let stacked = w < 360.0;
+    let h = (view.y - 20.0).min(if stacked { 340.0 } else { 272.0 });
     let p = (((view.x - w) * 0.5).round(), ((view.y - h) * 0.5).round());
     let panel = (Vec2::new(p.0, p.1), Vec2::new(w, h));
-    let rw = ((w - 48.0) / 2.0).floor();
+    let sides = [p.0 - SIDE - col, p.0 + w + SIDE];
     let ry = p.1 + 74.0;
+    if stacked {
+        let one = |y: f32, h: f32| (Vec2::new(p.0 + 10.0, y), Vec2::new(w - 20.0, h));
+        let low = ry + REEL_LOW + 18.0;
+        let by = p.1 + h - 34.0;
+        return Lay { panel, reels: [one(ry, REEL_LOW), one(low, REEL_LOW)], info_y: low + REEL_LOW + 8.0, buttons: [one(by - 26.0, 22.0), one(by, 22.0)], sides };
+    }
+    let rw = ((w - 48.0) / 2.0).floor();
     let reels = [(Vec2::new(p.0 + 16.0, ry), Vec2::new(rw, REEL_H)), (Vec2::new(p.0 + w - 16.0 - rw, ry), Vec2::new(rw, REEL_H))];
     let bw = ((w - 48.0) / 2.0).floor();
     let by = p.1 + h - 34.0;
     let buttons = std::array::from_fn(|k| (Vec2::new(p.0 + 16.0 + k as f32 * (bw + 16.0), by), Vec2::new(bw, 22.0)));
-    Lay { panel, reels, info_y: ry + REEL_H + 12.0, buttons }
+    Lay { panel, reels, info_y: ry + REEL_H + 12.0, buttons, sides }
 }
 
 /// Clavier, manette, souris : `sel` suit le curseur ; Some(bouton) quand un bouton est valide.
@@ -210,6 +231,9 @@ pub struct View<'a> {
     pub good: &'a [(Stat, f32)],
     pub bad: &'a [(Stat, f32)],
     pub draw: Draw,
+    pub rules: &'a sim::defs::RulesDef,
+    /// Bonus du heros sans ce tirage.
+    pub base: sim::upgrades::Bonus,
     pub roll: &'a Roll,
     pub rupees: u64,
     pub t: f32,
@@ -236,6 +260,12 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, v: &V
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.0, 0.62]);
     let lay = layout(view);
     let (pp, ps) = (lay.panel.0 + off, lay.panel.1);
+    // caracteristiques : celles du depart, puis ce que change chaque rouleau arrete
+    let stats = crate::statview::View { lang: l, rules: v.rules, now: v.base, item: &v.draw[..landed(spin, v.t)] };
+    for (x, side) in lay.sides.into_iter().zip(stats.sides()) {
+        let h = crate::statview::CELL.y * side.len() as f32;
+        stats.column(list, ctx, &side, Vec2::new(x, ((view.y - h) * 0.5).round()), 1.0);
+    }
     list.rect(white, pp, ps, [0.05, 0.035, 0.09, 0.97]);
     frame_rect(list, white, pp, ps, GOLD);
     list.probe_panel(pp, ps, "roulette");
@@ -323,6 +353,10 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, v: &V
     y += 6.0;
     let have = format!("{} {}", l.get("ui.chance_have"), crate::scores::fmt_score(v.rupees));
     text(list, main, &have, Vec2::new(cx, mid_y(main, y, 12.0, 1.0)), 1.0, WHITE, Align::Center);
+    // pas assez de rubis, sinon un avantage qui ne servirait a rien (deja au maximum)
+    if let Some(full) = stats.full(ctx, ps.x - 20.0).filter(|_| v.roll.poor <= 0.0) {
+        text(list, main, &full, Vec2::new(cx, mid_y(main, y + crate::hud::LINE, 12.0, 1.0)), 1.0, crate::hud::MALUS, Align::Center);
+    }
     if v.roll.poor > 0.0 {
         text(list, main, l.get("ui.not_enough"), Vec2::new(cx, mid_y(main, y + crate::hud::LINE, 12.0, 1.0)), 1.0, with_alpha(RED, v.roll.poor.min(1.0)), Align::Center);
     }
@@ -376,6 +410,22 @@ mod tests {
         for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
             let rects = layout(v).buttons;
             crate::menus::pad_touch::check("hasard", &rects, |nav, sel| input(nav, v, sel).0);
+        }
+    }
+
+    // 1.5.3 : les caracteristiques ne changent qu'a l'arret de chaque rouleau ; rien ne sort de l'ecran ni ne se touche
+    #[test]
+    fn stats_follow_reels() {
+        for spin in 0..6 {
+            assert_eq!(landed(spin, stop_at(spin, 0) - 0.01), 0);
+            assert_eq!(landed(spin, stop_at(spin, 0)), 1);
+            assert_eq!(landed(spin, stop_at(spin, 1)), 2);
+        }
+        for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
+            let l = layout(v);
+            let col = crate::statview::CELL.x;
+            assert!(l.sides[0] >= 0.0 && l.sides[0] + col < l.panel.0.x, "{v}");
+            assert!(l.sides[1] > l.panel.0.x + l.panel.1.x && l.sides[1] + col <= v.x, "{v}");
         }
     }
 

@@ -226,7 +226,7 @@
     "ui.chance_spinning": "A roleta está girando...",
     "ui.chance_play": "Jogar",
     "ui.chance_spin": "Girar de novo: {n}",
-    "ui.chance_info": "Não gostou? A roleta sorteia uma nova vantagem e um novo defeito, nunca vistos antes. Custa {n} rupias vermelhas, depois o dobro a cada vez. Na partida seguinte volta a custar {n}.",
+    "ui.chance_info": "Girar de novo sorteia uma vantagem e um defeito nunca vistos. O preço dobra a cada vez e volta a {n} na partida seguinte.",
     "ui.chance_have": "Suas rupias vermelhas:",
     "ui.wanted": "Procurados",
     "ui.wanted_bonus": "Procurado: rupias vermelhas x{m}",

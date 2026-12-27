@@ -136,6 +136,13 @@ impl View<'_> {
         of.iter().copied().filter(|&s| self.rules.cap(s).is_some()).collect()
     }
 
+    /// 1.5.3 : toutes, sans maximum comprises, en deux colonnes egales (roulette de « Tentez votre chance »).
+    pub fn sides(&self) -> [Vec<Stat>; 2] {
+        let mut left = [self.all(), PLAIN.to_vec()].concat();
+        let right = left.split_off(left.len().div_ceil(2));
+        [left, right]
+    }
+
     pub fn all(&self) -> Vec<Stat> {
         [self.capped(&WEAPON), self.capped(&HERO)].concat()
     }
@@ -245,6 +252,18 @@ impl View<'_> {
         (signed(shown(s, to).0), c, to != now)
     }
 
+    /// Sans maximum, a la place d'une jauge : le dessin, puis « +2 ▶ +3 » ; regeneration en coeurs par minute, comme les rouleaux.
+    fn plain(&self, list: &mut DrawList, ctx: &Ctx, s: Stat, p: Vec2, w: f32, a: f32) {
+        let main = ctx.atlas.font("main");
+        let (now, to) = self.change(s);
+        let (k, unit) = if s == Stat::Regen { (6.0, "/min") } else { (1.0, "") };
+        let show = |v: f32| signed(shown(s, v).0 * k);
+        let c = if to < 0.0 { crate::hub::RED } else if to == 0.0 && to == now { SOFT } else { WHITE };
+        let label = if to == now { show(now) } else { format!("{} ▶ {}", show(now), tag(if to > now { C_GAIN } else { C_LESS }, &show(to))) };
+        mark(list, ctx, s, p + Vec2::new(3.0, 3.0), a);
+        text(list, main, &format!("{label}{unit}"), Vec2::new(p.x + w - 4.0, mid_y(main, p.y, GAUGE_H, 1.0)), 1.0, with_alpha(c, a), Align::Right);
+    }
+
     /// Case de plus au bas d'une colonne : les caracteristiques sans maximum, un dessin et le montant dessous ; celles que l'objet
     /// vise change sont encadrees et montrent leur nouveau total.
     pub fn amounts(&self, list: &mut DrawList, ctx: &Ctx, p: Vec2, a: f32) {
@@ -349,7 +368,11 @@ impl View<'_> {
             }
             let name = one_line(main, self.name(stat), CELL.x - 5.0);
             text(list, main, &name, Vec2::new(q.x + 4.0, q.y - 1.0), 1.0, with_alpha(Self::ink(stat), a), Align::Left);
-            self.gauge(list, ctx, stat, q + Vec2::new(2.0, 15.0), CELL.x - 4.0, a, false);
+            if self.rules.cap(stat).is_some() {
+                self.gauge(list, ctx, stat, q + Vec2::new(2.0, 15.0), CELL.x - 4.0, a, false);
+            } else {
+                self.plain(list, ctx, stat, q + Vec2::new(2.0, 15.0), CELL.x - 4.0, a);
+            }
             if hot {
                 frame_rect(list, white, q, CELL, with_alpha(GOLD, 0.9 * a));
             }

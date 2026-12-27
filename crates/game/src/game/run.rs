@@ -143,6 +143,17 @@ impl Game {
         Some((s, crate::meta::chance_draw(s, p.chance_seed)?))
     }
 
+    /// 1.5.3 : bonus du heros au depart, sans le tirage de « Tentez votre chance » (deja compte dans la partie prete).
+    pub(super) fn bonus_without(&self, draw: &crate::chance_roll::Draw) -> sim::upgrades::Bonus {
+        let mut m = self.world.mods.clone();
+        for d in draw {
+            if let Some(k) = m.stats.iter().rposition(|x| x == d) {
+                m.stats.remove(k);
+            }
+        }
+        sim::upgrades::Bonus::start(&self.world.char_stats, &m)
+    }
+
     /// Icones des reliques actives (equipees et possedees) pour le HUD de la partie.
     pub(super) fn relic_icons(&self, atlas: &engine::assets::Atlas) -> Vec<engine::assets::AnimId> {
         if let Some(w) = &self.watch {

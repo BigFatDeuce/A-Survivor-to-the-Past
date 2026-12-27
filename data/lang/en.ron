@@ -226,7 +226,7 @@
     "ui.chance_spinning": "The wheel is spinning...",
     "ui.chance_play": "Play",
     "ui.chance_spin": "Spin again: {n}",
-    "ui.chance_info": "Not convinced? The wheel draws a new perk and a new flaw, never seen before. It costs {n} red rupees, then twice as much each time. The price goes back to {n} next run.",
+    "ui.chance_info": "Spinning again draws a perk and a flaw never seen before. The price doubles each time, then goes back to {n} next run.",
     "ui.chance_have": "Your red rupees:",
     "ui.wanted": "Wanted",
     "ui.wanted_bonus": "Wanted: red rupees x{m}",

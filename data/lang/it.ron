@@ -226,7 +226,7 @@
     "ui.chance_spinning": "La ruota gira...",
     "ui.chance_play": "Gioca",
     "ui.chance_spin": "Gira ancora: {n}",
-    "ui.chance_info": "Non ti convince? La ruota estrae un nuovo vantaggio e un nuovo difetto, mai usciti prima. Costa {n} rupie rosse, poi il doppio ogni volta. Alla partita successiva torna a {n}.",
+    "ui.chance_info": "Girare di nuovo estrae un vantaggio e un difetto mai usciti. Il prezzo raddoppia ogni volta, poi torna a {n} alla partita successiva.",
     "ui.chance_have": "Le tue rupie rosse:",
     "ui.wanted": "Ricercati",
     "ui.wanted_bonus": "Ricercato: rupie rosse x{m}",

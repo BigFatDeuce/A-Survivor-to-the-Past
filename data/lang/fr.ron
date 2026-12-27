@@ -226,7 +226,7 @@
     "ui.chance_spinning": "La roulette tourne...",
     "ui.chance_play": "Jouer",
     "ui.chance_spin": "Relancer : {n}",
-    "ui.chance_info": "Pas convaincu ? La roulette tire un nouvel avantage et un nouveau défaut, jamais encore sortis. Elle coûte {n} rubis rouges, puis le double à chaque fois. Le prix revient à {n} à la partie suivante.",
+    "ui.chance_info": "Relancer tire un avantage et un défaut jamais encore sortis. Le prix double à chaque fois, puis revient à {n} à la partie suivante.",
     "ui.chance_have": "Vos rubis rouges :",
     "ui.wanted": "Avis de recherche",
     "ui.wanted_bonus": "Recherché : rubis rouges x{m}",

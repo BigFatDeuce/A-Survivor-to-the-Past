@@ -315,6 +315,8 @@ impl Game {
                         good: &seal.good,
                         bad: &seal.bad,
                         draw,
+                        rules: &self.content.rules,
+                        base: self.bonus_without(&draw),
                         roll,
                         rupees: self.profile.rupees,
                         t: *t,

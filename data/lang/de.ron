@@ -226,7 +226,7 @@
     "ui.chance_spinning": "Das Rad dreht sich...",
     "ui.chance_play": "Spielen",
     "ui.chance_spin": "Neu drehen: {n}",
-    "ui.chance_info": "Nicht überzeugt? Das Rad zieht einen neuen Vorteil und einen neuen Nachteil, die noch nie kamen. Es kostet {n} rote Rubine, danach jedes Mal das Doppelte. Beim nächsten Lauf kostet es wieder {n}.",
+    "ui.chance_info": "Neu drehen bringt einen Vorteil und einen Nachteil, die noch nie kamen. Der Preis verdoppelt sich jedes Mal, beim nächsten Lauf sind es wieder {n}.",
     "ui.chance_have": "Deine roten Rubine:",
     "ui.wanted": "Steckbriefe",
     "ui.wanted_bonus": "Gesucht: rote Rubine x{m}",
