@@ -1352,6 +1352,17 @@ mod tests {
             assert!(!open(&q, "robo") && !open(&q, "lucca"));
             (q.totals.bosses, q.totals.kills) = (26, 22_000);
             assert!(open(&q, "robo") && open(&q, "lucca"));
+            // 1.5.3 : Dragon Quest III (homme et femme ensemble), elfes, pirates, Nayru, Ralph ; marchands, soeur et Paper Mario en boutique
+            let mut q = Profile::default();
+            let new: Vec<&String> = c.characters.iter().filter(|(_, d)| (1820..1850).contains(&d.order)).map(|x| x.0).collect();
+            assert!(new.len() == 28 && !new.iter().any(|id| open(&q, id)));
+            for m in ["pyramid", "thieves_town", "lost_woods", "swamp"] {
+                q.stages.entry(m.into()).or_default().wins = 1;
+            }
+            assert!(["dq_hero_m", "dq_hero_f", "dq_thief_m", "dq_thief_f", "dq_elf", "nayru"].iter().all(|id| open(&q, id)));
+            (q.totals.bosses, q.totals.kills, q.totals.best_level) = (35, 18_000, 40);
+            q.bestiary.insert("hinox".into(), 1);
+            assert_eq!(new.iter().filter(|id| !open(&q, id)).count(), 6, "restent ceux de la boutique");
             // Gengar : un Gibdo ; Celebi et les Subrosiens : une victoire aux Bois perdus, a la Montagne de la Mort
             for id in ["gengar", "celebi", "subrosian"] {
                 assert!(!open(&p, id) && c.characters[id].order >= 1000);

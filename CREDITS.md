@@ -69,7 +69,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Deku Link (A Link to the Past-style) | Deku Link | amh1010 |
 | Shy Guy (A Link to the Past-style) | Shy Guy | yesilovenachos |
 | Toon Link (Mario & Luigi: Superstar Saga-style) | Toon Link | Oldskoolmario |
-| Sea Zora (A Link to the Past-style) | Sea Zora | Toni |
+| Sea Zora (A Link to the Past-style) | Ocean outfit of the Sea Zora (1.5.3) | Toni |
 | Among Us Crewmate (A Link to the Past-style) | Crewmate and its colors | Spikira |
 | Sage Medallions (Ocarina of Time-style) | Seal icons (challenges) | not stated (signed with a monogram) |
 | Sheik (Minish Cap-style) | Sheik (since 1.2.3) | JoshR_691 |
@@ -109,6 +109,10 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Chrono Trigger - Robo, Magus | the two characters (1.5.2) | ripped by Ryan914 (Robo with Tonberry2k) |
 | Chrono Trigger - Frog | Frog and the body of his Pepe outfit (1.5.2) | captured by Toadkarter |
 | Pepe sheet (author unknown) | head of Frog's Pepe outfit (1.5.2) | Pepe the Frog created by Matt Furie |
+| Dragon Quest III (SNES) - heroes, heroines and their swimsuits; Elf Queen, Elf, Dwarf; Priest, Nun; Pirates | the twenty-five characters and their outfits (1.5.3) | ripper not stated (sheets supplied by the game's author); art by Chunsoft, Heartbeat, Enix |
+| Nayru and Veran (*Oracle of Ages*, custom) | Nayru, her possessed outfit and Veran's flame (1.5.3) | Epona4 |
+| Custom Ralph (*Oracle of Ages*) | Ralph and his second colors (1.5.3) | Pepeztyle |
+| Paper Mario (V2) Edits/Customs | Paper Mario and his six other colors (1.5.3) | Neweegee |
 | Shadow Link and Shadow Zelda (*Cadence of Hyrule*) | Shadow Link and Shadow Zelda, their weapons and magic (1.5.2) | ripped by Random Talking Bush; art by Nintendo, Brace Yourself Games, Lucas "Midio" Carvalho, Paul Veer, Ted Martens and Tyriq Plummer |
 | Guardian Stalker (A Link to the Past-Style) | Guardian Stalker (1.5.2) | Peardian |
 | Pride Link (A Link to the Past Randomizer) | Sword swings of Gay Link (1.5.2) | proximitysound |

@@ -1,0 +1,18 @@
+// Bouffon (Dragon Quest III, 1.5.3). Planche fournie par l'auteur du jeu : gen_visitors_v153.py.
+(
+    name: "Jester (M)",
+    sprite: "dq_jester_m",
+    side_faces_left: true,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "ocarina",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Luck, 0.26), (Duration, 0.35), (Might, -0.2)],
+    order: 1832,
+    group: "rpg",
+    unlock: Some(Shop(1500)),
+    skins: [("dq_jester_m", "dq")],
+)

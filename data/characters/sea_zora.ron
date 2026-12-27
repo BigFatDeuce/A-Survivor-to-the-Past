@@ -17,6 +17,6 @@
     // 0.6.5 : sprite du Randomizer (Zora), couleurs de ses palettes : gen_zspr_chars.py
     // 0.6.5 : sprite du Randomizer (Zora), couleurs de ses palettes : gen_zspr_chars.py
     // 0.6.5 : sprite du Randomizer (Zora), couleurs de ses palettes : gen_zspr_chars.py
-    skins: [("sea_zora", "green"), ("sea_zora_blue", "blue"), ("sea_zora_pink", "pink"), ("sea_zora_bunny", "dark")],
-    credit: "Zarby, InTheBeef",
+    skins: [("sea_zora", "green"), ("sea_zora_blue", "blue"), ("sea_zora_pink", "pink"), ("sea_zora_bunny", "dark"), ("sea_zora_toni", "ocean")],
+    credit: "Zarby, InTheBeef, Toni",
 )

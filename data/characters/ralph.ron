@@ -1,0 +1,19 @@
+// Ralph (Oracle of Ages, 1.5.3). Planche fournie par l'auteur du jeu : gen_visitors_v153.py.
+(
+    name: "Ralph",
+    sprite: "ralph",
+    side_faces_left: true,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "sword",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Might, 0.15), (Cooldown, -0.03), (Luck, -0.3), (MaxHp, -10.0)],
+    order: 1846,
+    group: "zelda",
+    unlock: Some(Kills(18000)),
+    skins: [("ralph", "blue"), ("ralph_cyan", "cyan")],
+    credit: "Pepeztyle",
+)

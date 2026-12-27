@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # personnages que les noms ne suffisent pas a ranger : identifiant -> serie
 SERIES = {
+    "asmongold": "Twitch", "magikarp": "Pokémon",
     "adolf": "History", "emperor": "History", "joseph": "History",
     "three_of_a_kind": "The Legend of Zelda: Link's Awakening",
     "zspr_mallow_cat": "Super Mario", "zspr_mushy": "Super Mario", "zspr_pokey": "EarthBound",
@@ -61,12 +62,12 @@ def main():
             groups[f.stem] = m.group(1) if m else "zelda"
     series, missing = {}, []
     for cid, g in sorted(groups.items()):
-        if g in ("zelda", "community"):
+        if g in ("zelda", "community") and cid not in SERIES:
             continue
         n = names.get(cid, cid)
         # le nom, puis sans variante (« Samus (Classic) », « Boo 2 », « Bowsette Red »), puis son premier mot
         base = re.sub(r" \(.*\)$| \d+$| (Red|Blue|Green|Mythic|Classic)$", "", n)
-        s = SERIES.get(cid) or by_name.get(norm(n)) or by_name.get(norm(base)) or by_name.get(norm(base.split(" ")[0]))
+        s = SERIES.get(cid) or (cid.startswith("dq_") and "Dragon Quest") or by_name.get(norm(n)) or by_name.get(norm(base)) or by_name.get(norm(base.split(" ")[0]))
         if s:
             series[cid] = s
         else:
