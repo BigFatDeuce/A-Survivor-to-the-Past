@@ -116,6 +116,8 @@ pub struct Ctx {
     pub bezel: u8,
     /// Taille de la fenetre (pixels ecran).
     pub screen: Vec2,
+    /// 1.5.3 : navigateur d'ordinateur, page dans une fenetre (pas en plein ecran) : le jeu y a son propre format d'image.
+    pub page_window: bool,
     req_quit: bool,
     req_video: Option<(VideoFilter, Aspect)>,
     req_fullscreen: Option<bool>,
@@ -328,6 +330,7 @@ pub fn run_headless<G: Game>(max_frames: u64, make: impl FnOnce(&mut Ctx) -> G) 
         rainbow: (0.0, 0.0),
         bezel: 0,
         screen: Vec2::new(1280.0, 720.0),
+        page_window: false,
         req_quit: false,
         req_video: None,
         req_fullscreen: None,
@@ -358,10 +361,36 @@ pub fn run_headless<G: Game>(max_frames: u64, make: impl FnOnce(&mut Ctx) -> G) 
 #[cfg(target_arch = "wasm32")]
 pub fn run<G: Game + 'static>(cfg: Config, make: impl FnOnce(&mut Ctx) -> G + 'static) {
     use winit::platform::web::EventLoopExtWebSys;
+    fit_page(cfg.aspect);
     let event_loop = EventLoop::new().expect("boucle d'evenements");
     event_loop.set_control_flow(ControlFlow::Poll);
     let r = Runner { cfg, make: Some(Box::new(make)), state: None, pending: Default::default(), started: false };
     event_loop.spawn_app(r);
+}
+
+/// Etat de la page (`window.astpPage`, make_web.py) : 1 = fenetre d'un ordinateur, 2 = plein ecran, 0 = autre (telephone).
+#[cfg(target_arch = "wasm32")]
+fn page_state() -> Option<u8> {
+    let v = web_sys::js_sys::Reflect::get(&web_sys::js_sys::global(), &"astpPage".into()).ok()?;
+    v.as_f64().map(|v| v as u8)
+}
+
+/// Le jeu est-il dans une page de navigateur d'ordinateur, hors plein ecran ?
+pub fn page_window() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    return page_state() == Some(1);
+    #[cfg(not(target_arch = "wasm32"))]
+    false
+}
+
+/// Donne a la page la forme voulue de l'image (`window.astpFit`) : elle taille le canevas pour elle, hors plein ecran.
+#[cfg(target_arch = "wasm32")]
+fn fit_page(aspect: Aspect) {
+    use wasm_bindgen::JsCast;
+    let f = web_sys::js_sys::Reflect::get(&web_sys::js_sys::global(), &"astpFit".into()).ok();
+    if let Some(f) = f.and_then(|f| f.dyn_into::<web_sys::js_sys::Function>().ok()) {
+        let _ = f.call1(&wasm_bindgen::JsValue::NULL, &aspect.ratio().unwrap_or(0.0).into());
+    }
 }
 
 /// Canevas de la page (`<canvas id="game">`).
@@ -404,6 +433,7 @@ impl<G: Game> Runner<G> {
             rainbow: (0.0, 0.0),
             bezel: 0,
             screen: Vec2::new(gfx.size().0 as f32, gfx.size().1 as f32),
+            page_window: page_window(),
             req_quit: false,
             req_video: None,
             req_fullscreen: None,
@@ -793,9 +823,17 @@ impl<G: Game> Running<G> {
         if let Some((f, a)) = ctx.req_video.take() {
             ctx.video = f;
             ctx.aspect = a;
+            #[cfg(target_arch = "wasm32")]
+            fit_page(a);
             self.gfx.set_video(f, a);
             ctx.view = self.gfx.view;
             ctx.scale = self.gfx.scale;
+        }
+        // la page peut entrer en plein ecran ou en sortir sans le jeu (Echap, triple tape)
+        #[cfg(target_arch = "wasm32")]
+        if let Some(p) = page_state() {
+            ctx.page_window = p == 1;
+            ctx.fullscreen = p == 2;
         }
         if let Some(on) = ctx.req_vsync.take() {
             ctx.vsync = on;

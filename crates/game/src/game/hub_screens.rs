@@ -77,14 +77,19 @@ impl Game {
                 let all = VideoFilter::ALL;
                 let cur = all.iter().position(|&f| f == s.video).unwrap_or(0) as i32;
                 s.video = all[(cur + step).rem_euclid(all.len() as i32) as usize];
-                ctx.set_video(s.video, s.aspect);
+                ctx.set_video(s.video, ctx.aspect);
             }
             Opt::Aspect => {
-                s.aspect = menus::next_format(s.aspect, step, ctx.screen);
-                ctx.set_video(s.video, s.aspect);
+                let a = menus::next_format(ctx.aspect, step, ctx.screen, ctx.page_window);
+                if ctx.page_window {
+                    s.page_aspect = Some(a);
+                } else {
+                    s.aspect = a;
+                }
+                ctx.set_video(s.video, a);
             }
             Opt::Bezel => {
-                if engine::gfx::side_bars(ctx.screen, s.aspect) {
+                if engine::gfx::side_bars(ctx.screen, ctx.aspect) {
                     s.bezel = menus::next_bezel(s.bezel, step);
                 }
             }

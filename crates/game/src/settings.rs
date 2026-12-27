@@ -47,6 +47,9 @@ pub struct Settings {
     /// Format d'image : large, 21:9, 16:9 ou 4:3.
     #[serde(default)]
     pub aspect: Aspect,
+    /// 1.5.3 : format d'image dans une page de navigateur, hors plein ecran (absent : 16:9, ou 4:3 s'il est choisi partout).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_aspect: Option<Aspect>,
     /// 1.5.3 : contours de l'ecran autour d'une image plus etroite que lui : 0 = bandes noires, sinon `engine::gfx::BEZELS`.
     #[serde(default = "d_bezel")]
     pub bezel: u8,
@@ -103,6 +106,7 @@ impl Default for Settings {
             fullscreen: false,
             video: VideoFilter::default(),
             aspect: Aspect::default(),
+            page_aspect: None,
             bezel: d_bezel(),
             bindings: BTreeMap::new(),
             updates: UpdateMode::default(),
@@ -116,6 +120,12 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Format d'image a montrer ; `page` : dans une page de navigateur, hors plein ecran (`Ctx::page_window`).
+    pub fn format(&self, page: bool) -> Aspect {
+        let first = if self.aspect == Aspect::Classic { Aspect::Classic } else { Aspect::Hd };
+        if page { self.page_aspect.unwrap_or(first) } else { self.aspect }
+    }
+
     pub fn load(root: &Path) -> Settings {
         let mut s = match crate::storage::read(root, "settings.ron") {
             Some(t) => ron::from_str(&t).unwrap_or_else(|e| {
@@ -174,6 +184,18 @@ impl Settings {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::Settings;
+    use engine::gfx::Aspect;
+
+    /// Navigateur, hors plein ecran : 16:9 sans rien regler, le 4:3 deja choisi reste, et chaque cas garde son propre choix.
+    #[test]
+    fn page_window_is_16_9() {
+        let mut s = Settings::default();
+        assert_eq!((s.format(true), s.format(false)), (Aspect::Hd, Aspect::Wide));
+        s.aspect = Aspect::Classic;
+        assert_eq!(s.format(true), Aspect::Classic);
+        s.page_aspect = Some(Aspect::Wide);
+        assert_eq!((s.format(true), s.format(false)), (Aspect::Wide, Aspect::Classic));
+    }
 
     /// Reglages illisibles : reglages par defaut, et le fichier abime est garde a cote.
     #[test]

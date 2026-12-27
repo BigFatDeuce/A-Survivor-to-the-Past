@@ -126,8 +126,10 @@ impl Game {
         // le filtre choisi s'applique partout, ecran titre compris
         ctx.bezel = self.settings.bezel;
         let want = self.settings.video;
-        if ctx.video != want {
-            ctx.set_video(want, ctx.aspect);
+        // navigateur : le format suit aussi le passage en plein ecran et le retour
+        let aspect = if cfg!(target_arch = "wasm32") { self.settings.format(ctx.page_window) } else { ctx.aspect };
+        if ctx.video != want || ctx.aspect != aspect {
+            ctx.set_video(want, aspect);
         }
     }
 

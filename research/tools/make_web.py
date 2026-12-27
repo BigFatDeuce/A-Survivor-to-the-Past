@@ -128,7 +128,8 @@ CSS = """@font-face { font-family: px; font-weight: 400; src: url(../fonts/px.wo
 @font-face { font-family: px; font-weight: 700; src: url(../fonts/px-b.woff) format("woff"); font-display: swap; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 [hidden] { display: none !important; }
-canvas#game { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+canvas#game { display: block; position: relative; width: 100vw; height: 100vh; outline: none; touch-action: none; transform-origin: 0 0; }
+body > #night { position: fixed; inset: 0; width: 100%; height: 100%; }
 #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: auto;
   gap: 14px; background: #08081c; color: #f8f8f8; font: 700 32px/32px px, system-ui, sans-serif; text-shadow: 2px 2px 0 rgba(8, 4, 24, .85);
   text-align: center; padding: 16px; box-sizing: border-box; }
@@ -222,6 +223,24 @@ function night() {
 }
 night();
 addEventListener('resize', night);
+// ordinateur, hors plein ecran : le jeu garde la forme voulue (16:9 d'origine), dessinee a sa vraie taille (360 points de haut fois un
+// nombre entier) puis ajustee a la fenetre. Trop large : le jeu remplit les cotes (contours) ; trop haute : ciel etoile dessus et dessous.
+let ratio = 0;
+function fit() {
+  const full = document.fullscreenElement || document.webkitFullscreenElement, c = $('game').style;
+  window.astpPage = full ? 2 : matchMedia('(pointer: coarse)').matches || matchMedia('(display-mode: fullscreen)').matches ? 0 : 1;
+  if (window.astpPage !== 1 || !ratio) { c.width = c.height = c.transform = ''; return; }
+  const w = innerWidth, h = innerHeight, d = devicePixelRatio || 1, high = Math.min(h, w / ratio);
+  const k = Math.max(1, Math.ceil(high * d / 360 - .08));
+  // zoom du navigateur a virgule : un point de marge, l'arrondi ne doit pas faire perdre un cran d'echelle
+  const H = (360 * k + (d % 1 ? 1 : 0)) / d, W = H * Math.max(ratio, w / h), s = Math.min(w / W, h / H);
+  c.width = W + 'px';
+  c.height = H + 'px';
+  c.transform = `translate(${(w - W * s) / 2}px, ${(h - H * s) / 2}px) scale(${s})`;
+}
+window.astpFit = (r) => { ratio = r; fit(); };
+fit();
+for (const e of ['resize', 'fullscreenchange', 'webkitfullscreenchange']) addEventListener(e, fit);
 const status = $('status'), fill = $('fill'), start = $('start'), overlay = $('overlay');
 status.textContent = t.load;
 start.textContent = t.play;
@@ -410,6 +429,7 @@ try {
       await init({ module_or_path: wasm });
       if (failed) return;  // l'erreur reste affichee
       overlay.hidden = true;
+      document.body.prepend($('night'));
       $('game').focus();
       // telephone : triple tape = plein ecran (le navigateur cache sinon des zones du jeu)
       let taps = [];

@@ -2491,11 +2491,12 @@ fn bezel_name(k: u8) -> String {
     format!("ui.bezel.{}", (k as usize).checked_sub(1).and_then(|k| engine::gfx::BEZELS.get(k)).unwrap_or(&"none"))
 }
 
-/// Format d'image suivant : large, 21:9, 16:9, 4:3 ; seulement ceux plus etroits que l'ecran (le 4:3, toujours).
-pub fn next_format(cur: engine::gfx::Aspect, step: i32, screen: Vec2) -> engine::gfx::Aspect {
+/// Format d'image suivant : large, 21:9, 16:9, 4:3 ; seulement ceux plus etroits que l'ecran (le 4:3, toujours). `page` : page de
+/// navigateur, tous (elle taille le canevas pour le format choisi).
+pub fn next_format(cur: engine::gfx::Aspect, step: i32, screen: Vec2, page: bool) -> engine::gfx::Aspect {
     use engine::gfx::{side_bars, Aspect};
     let mut all = vec![Aspect::Wide];
-    all.extend([Aspect::Ultra, Aspect::Hd].into_iter().filter(|&a| side_bars(screen, a)));
+    all.extend([Aspect::Ultra, Aspect::Hd].into_iter().filter(|&a| page || side_bars(screen, a)));
     all.push(Aspect::Classic);
     let at = all.iter().position(|&a| a == cur).unwrap_or(0);
     all[(at as i32 + step).rem_euclid(all.len() as i32) as usize]

@@ -509,7 +509,7 @@ fn main() {
     let set = settings::Settings::load(&root);
     let mut cfg = engine::app::Config::default();
     cfg.video = set.video;
-    cfg.aspect = set.aspect;
+    cfg.aspect = set.format(engine::app::page_window());
     let mut opts = default_options();
     opts.lang = web::query("lang");
     #[cfg(feature = "banc")]
