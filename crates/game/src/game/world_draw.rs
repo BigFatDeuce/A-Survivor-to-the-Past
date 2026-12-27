@@ -376,6 +376,7 @@ impl Game {
                 PickupKind::Heart => (self.vis.heart_small, 0.0),
                 PickupKind::Chest => (self.vis.chest[0], 0.0),
                 PickupKind::BigChest => (self.vis.chest[1], 0.0),
+                PickupKind::Fairy if pk.value[i] > 0 => (self.vis.fairy_small, wt),
                 k if k.is_special() => (special_look(&self.vis, k).0, wt),
                 k => (self.vis.rupees[k as usize], wt + i as f32 * 0.37),
             };
@@ -387,12 +388,12 @@ impl Game {
             if k.is_special() {
                 // objet rare (1.1.0 : plus gros, a sa couleur) : halo au sol, onde, colonne de lumiere,
                 // etincelles qui montent ; il flotte et brille. Filet : vert, fee : rose, medaillon : glace, etoile : or.
-                let col = special_look(&self.vis, k).1;
+                let col = if pk.value[i] > 0 { [0.45, 0.75, 1.0] } else { special_look(&self.vis, k).1 };
                 let ground = pos;
                 pos.y -= (4.0 + 2.0 * (rt * 4.0 + i as f32).sin()).round();
                 let pulse = 0.5 + 0.5 * (rt * 5.0 + i as f32).sin();
                 // petite fee du Grand Envol (un coeur) : plus petite que la fee du decor ; 1.5.3 : ni onde ni colonne de lumiere,
-                // et elle porte un coeur, pour ne pas la prendre pour celle qui rend toute la vie
+                // et elle porte un coeur, a d'autres couleurs, pour ne pas la prendre pour celle qui rend toute la vie
                 let small = pk.value[i] > 0;
                 let sc = if small { 1.0 } else { 1.5 };
                 // la fee (sprite de l'Anneau de fees) est centree, les autres objets sont poses par le bas

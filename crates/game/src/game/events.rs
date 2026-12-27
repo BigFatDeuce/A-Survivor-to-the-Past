@@ -210,7 +210,7 @@ impl Game {
                     // petite fee du Grand Envol : un coeur, sans bandeau ni eclair
                     PickupKind::Fairy if value > 0 => {
                         self.sfx(ctx, "heart");
-                        self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 22.0, 0.35, rgb(255, 170, 230));
+                        self.juice.ring(pos - Vec2::new(0.0, 8.0), 2.0, 22.0, 0.35, rgb(115, 190, 255));
                     }
                     PickupKind::Fairy => {
                         self.sfx(ctx, "fairy_pickup");

@@ -145,6 +145,8 @@ pub struct Vis {
     pub ice_shatter: AnimId,
     /// Objets rares du decor : filet, fee, medaillon, etoile, marteau, fleches, bouclier, Puffshroom.
     pub specials: [AnimId; 8],
+    /// 1.5.3 : petite fee du Grand Envol (un coeur), d'autres couleurs que la fee du decor.
+    pub fairy_small: AnimId,
     /// Cocotte qui suit le joueur : marche, vol (quand elle rattrape son retard).
     pub cucco: [AnimId; 2],
     /// Animation de casse de chaque element du decor (meme ordre que `MapDef::props`).
@@ -273,6 +275,7 @@ impl Vis {
             flame_fade: atlas.get("fx_flame_fade", "0"),
             ice_shatter: atlas.get("fx_ice_shatter", "0"),
             specials: [atlas.get("pickup_net", "0"), atlas.get("fairy", "0"), atlas.get("pickup_ice_arrow", "0"), atlas.get("pickup_star", "0"), atlas.get("pickup_hammer", "0"), atlas.get("pickup_arrows", "0"), atlas.get("pickup_shield", "0"), atlas.get("pickup_puffshroom", "0")],
+            fairy_small: atlas.get("fairy_small", "0"),
             hyu_spark: atlas.get("hyu", "spark"),
             kammy: crate::kammy::Look::new(atlas),
             guests: crate::guests::Look::new(atlas, CharVis::new(atlas, &content.characters["zspr_pridelink"])),
