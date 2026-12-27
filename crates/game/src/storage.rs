@@ -30,6 +30,12 @@ pub fn remove(root: &Path, name: &str) {
     let _ = std::fs::remove_file(root.join(name));
 }
 
+/// Date d'un fichier (secondes) ; le navigateur n'en garde pas.
+pub fn modified(root: &Path, name: &str) -> Option<u64> {
+    let at = std::fs::metadata(root.join(name)).ok()?.modified().ok()?;
+    at.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
+}
+
 #[cfg(target_arch = "wasm32")]
 pub fn remove(_root: &Path, name: &str) {
     if let Some(s) = store() {

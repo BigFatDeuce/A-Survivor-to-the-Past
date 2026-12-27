@@ -75,6 +75,7 @@ mod records;
 mod replay;
 mod replayui;
 mod reward;
+mod runs;
 mod rush;
 mod scores;
 mod settings;

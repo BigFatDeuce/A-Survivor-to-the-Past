@@ -309,6 +309,8 @@ impl Game {
                 if let Some(r) = found {
                     r.published = true;
                 }
+                crate::runs::published(&ctx.root, &self.profile, &rec);
+                self.runs = None;
                 self.profile.save(&ctx.root);
                 self.online.refresh();
             }
@@ -328,7 +330,8 @@ impl Game {
         let lang = &self.lang;
         let stage_id = match self.stage_ids.get(stage) {
             Some(s) => s.as_str(),
-            None if tab == scores::MINE => scores::DAILY_STAGE,
+            None if tab == scores::MINE && stage == self.stage_ids.len() => scores::DAILY_STAGE,
+            None if tab == scores::MINE => scores::ALL_STAGE,
             None => "",
         };
         let board = self.online.board();
@@ -340,6 +343,8 @@ impl Game {
             atlas: &ctx.atlas,
             stage: stage_id,
             profile: &self.profile,
+            near: if let State::Scores { sel, .. } = self.state { sel } else { 0 },
+            runs: self.runs.as_ref().filter(|r| r.0 == self.profile.slot).map_or(&[], |r| &r.1),
             difficulties: &diffs,
             titles: &titles,
             board: &board,
@@ -419,8 +424,11 @@ impl Game {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn update_scores(&mut self, ctx: &mut Ctx, nav: &NavIn, (mut tab, mut sel, mut stage): (usize, usize, usize), mut players: usize) -> State {
         let ns = self.stage_ids.len().max(1);
-        // 1.4.2 : « Mes parties » a une entree de plus apres les stages : les defis du jour
-        let ns = if tab == scores::MINE { ns + 1 } else { ns };
+        // 1.4.2 : « Mes parties » a deux entrees de plus apres les stages : les defis du jour, et (1.5.3) toutes les parties
+        let ns = if tab == scores::MINE { ns + 2 } else { ns };
+        if tab == scores::MINE && self.runs.as_ref().is_none_or(|r| r.0 != self.profile.slot) {
+            self.runs = Some((self.profile.slot, crate::runs::load(&ctx.root, &self.profile)));
+        }
         stage = stage.min(ns - 1);
         let stage_id = self.stage_ids.get(stage).cloned().unwrap_or_default();
         // appele a chaque image : la requete ne part que si la reponse manque ou a vieilli
@@ -445,15 +453,12 @@ impl Game {
                     self.hub_toast.1 = 0.0;
                     self.sfx(ctx, "confirm");
                 }
-                crate::buildview::Action::Publish if stage_id == scores::DAILY_STAGE => {
-                    // 1.4.2 : partie d'un defi du jour, publiee dans le classement de son stage
-                    let rec = self.profile.daily_runs.get(k.wrapping_sub(scores::head(tab))).cloned();
-                    let map = rec.as_ref().and_then(|r| r.daily.as_ref()).map(|d| d.1.clone()).unwrap_or_default();
-                    self.publish_record(ctx, &map, rec);
-                }
                 crate::buildview::Action::Publish => {
-                    let rec = self.profile.score_list(&stage_id, players).get(k.wrapping_sub(scores::head(tab))).cloned();
-                    self.publish_record(ctx, &stage_id, rec);
+                    // defi du jour ou historique : dans le classement du stage de la partie
+                    let run = self.with_scores_view(ctx, tab, stage, players, |v| scores::mine_run(v, k).map(|(m, r)| (m.to_string(), r.clone())));
+                    if let Some((map, rec)) = run {
+                        self.publish_record(ctx, &map, Some(rec));
+                    }
                 }
                 crate::buildview::Action::Moved => {
                     self.sfx(ctx, "cursor");
@@ -501,6 +506,7 @@ impl Game {
         let step_players = |p: usize, d: i32| (p as i32 - 1 + d).rem_euclid(scores::MAX_PLAYERS as i32) as usize + 1;
         let input = hub::input(nav, ctx.view, scores::TABS.len(), scores::shown_tab(tab), n, &mut sel, false, None);
         let head = scores::head(tab);
+        let all = tab == scores::MINE && stage + 1 == ns;
         match input {
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
@@ -537,7 +543,10 @@ impl Game {
                 if scores::has_stage(tab) && k == scores::STAGE_ROW {
                     stage = (stage as i32 + d).rem_euclid(ns as i32) as usize;
                 } else if scores::has_mode(tab) && k == scores::MODE_ROW {
-                    players = step_players(players, d);
+                    // l'historique melange solo et coop : rien a choisir
+                    if !all {
+                        players = step_players(players, d);
+                    }
                 } else {
                     tab = (scores::shown_tab(tab) as i32 + d).rem_euclid(scores::TABS.len() as i32) as usize;
                     sel = 0;
@@ -550,9 +559,11 @@ impl Game {
                 self.sfx(ctx, "cursor");
             }
             hub::Input::Pick(k) if scores::has_mode(tab) && k == scores::MODE_ROW => {
-                let d = self.score_click_side(ctx, nav, tab, sel, stage, players, k);
-                players = step_players(players, d);
-                self.sfx(ctx, "cursor");
+                if !all {
+                    let d = self.score_click_side(ctx, nav, tab, sel, stage, players, k);
+                    players = step_players(players, d);
+                    self.sfx(ctx, "cursor");
+                }
             }
             // 1.2.1 : une partie (toutes les listes) : sa fenetre ; « Mes parties » : Publier y est propose
             hub::Input::Pick(k) if k >= head && tab != scores::MEDALS => {

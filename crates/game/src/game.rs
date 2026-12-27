@@ -472,6 +472,8 @@ pub struct Game {
     stage_ids: Vec<String>,
     /// 1.4.1 : onglet Monde : classement d'un stage ouvert (sinon la grille des stages), premiere ligne visible.
     world_open: bool,
+    /// 1.5.3 : historique des parties (`runs`) du joueur de cet emplacement, lu a l'ouverture de « Mes parties ».
+    runs: Option<(usize, Vec<crate::runs::Run>)>,
     world_top: usize,
     /// Partie en cours pas encore comptee dans le profil.
     run_open: bool,

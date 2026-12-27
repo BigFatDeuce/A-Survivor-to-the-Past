@@ -259,6 +259,17 @@ impl Game {
             let rec = ScoreRecord { score: 99_999_999 - k as u64, time: 3599.0, kills: 99_999, level: 99, bosses: 9, won: true, character: team_chars.clone(), difficulty: 3, mult: 2.5, kw: Some(3.0), boss: None, falls: None, version: "10.20.30".into(), published: k == 1, team: team.clone(), ..Default::default() };
             self.profile.add_score(&first, rec);
         }
+        // 1.5.3 : historique : stage, defi du jour publie, coop, Boss Rush perdu
+        let widest = self.stage_ids.iter().max_by_key(|id| crate::stages::stage_name(&self.lang, id).len()).cloned().unwrap_or_default();
+        let old = ScoreRecord { score: 99_999_999, time: 3599.0, kills: 99_999, level: 99, won: true, character: self.opts.character.clone(), difficulty: 3, falls: Some(0), at: 1_800_000_000, ..Default::default() };
+        let runs = [
+            ScoreRecord { daily: Some((20_800, widest.clone())), published: true, seals: Some(all_seals.clone()), ..old.clone() },
+            ScoreRecord { character: team_chars.clone(), team: team.clone(), at: profiles::now(), ..old.clone() },
+            old.clone(),
+        ];
+        let mut runs: Vec<crate::runs::Run> = runs.into_iter().map(|rec| crate::runs::Run { map: widest.clone(), rec }).collect();
+        runs.push(crate::runs::Run { map: stages::RUSH.into(), rec: ScoreRecord { score: 0, won: false, at: 0, ..old } });
+        self.runs = Some((self.profile.slot, runs));
         // encre exacte des lettres : pixels de l'atlas
         let mut rep = Report::with_atlas(engine::assets::Atlas::load(&ctx.root).1);
         for code in LANGS {
@@ -525,6 +536,9 @@ impl Game {
                     screens.push((format!("fenetre_{k}"), State::Scores { tab: scores::WORLD, sel: k, stage: 0, players: 1 }));
                 }
                 screens.push(("fenetre_rush".into(), State::Scores { tab: scores::WORLD, sel: 1, stage: 0, players: 1 }));
+                for sel in [0, 1, 3, 4, 5, 6] {
+                    screens.push((format!("classement_tous_{sel}"), State::Scores { tab: scores::MINE, sel, stage: self.stage_ids.len() + 1, players: 1 }));
+                }
                 // coop a 4 : equipe dans le detail (Mes parties) et classement mondial a part
                 for tab in [scores::MINE, scores::WORLD] {
                     screens.push((format!("classement_coop_{tab}"), State::Scores { tab, sel: scores::head(tab), stage: 0, players: 4 }));

@@ -41,6 +41,8 @@ pub const MODE_ROW: usize = 1;
 pub const AUTO_ROW: usize = 2;
 /// 1.4.2 : « Mes parties » : apres le dernier stage, les defis du jour (la meilleure partie de chacun).
 pub const DAILY_STAGE: &str = "@daily";
+/// 1.5.3 : et apres eux, « Tous » : l'historique de toutes les parties (`runs`).
+pub const ALL_STAGE: &str = "@all";
 
 /// Date d'un jour (jours depuis le 1er janvier 1970) au format de la langue (`ui.date`).
 pub fn day_date(l: &Lang, day: u32) -> String {
@@ -244,6 +246,10 @@ pub struct View<'a> {
     pub stage: &'a str,
     /// Joueur actif (a jour).
     pub profile: &'a Profile,
+    /// Historique des parties (« Mes parties », `ALL_STAGE`).
+    pub runs: &'a [crate::runs::Run],
+    /// Ligne choisie : l'historique n'ecrit que les lignes autour d'elle (jusqu'a mille parties, a chaque image).
+    pub near: usize,
     /// Noms des difficultes (dans l'ordre de `meta.ron`).
     pub difficulties: &'a [String],
     /// Titres offerts a la Grande Fee (dans l'ordre de `meta.ron`).
@@ -441,12 +447,15 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     }
     rows.push(Row {
         label: l.get("ui.stage").to_string(),
-        value: format!("◀ {} ▶", if v.stage == DAILY_STAGE { l.get("ui.daily").to_string() } else if hidden(v.profile, v.stage) { "? ? ?".into() } else { stage_name(l, v.stage) }),
+        value: format!("◀ {} ▶", if v.stage == DAILY_STAGE { l.get("ui.daily").to_string() } else if v.stage == ALL_STAGE { l.get("ui.scores_all").to_string() } else if hidden(v.profile, v.stage) { "? ? ?".into() } else { stage_name(l, v.stage) }),
         value_color: Some(GOLD),
         ..Default::default()
     });
     details.push(format!("{}\n{}", l.get("ui.scores_stage_hint"), l.get("ui.scores_legend")));
-    if has_mode(tab) {
+    if v.stage == ALL_STAGE {
+        rows.push(Row { label: l.get("ui.score_mode").to_string(), value: l.get("ui.score_both").to_string(), value_color: Some(rgb(228, 228, 244)), ..Default::default() });
+        details.push(l.get("ui.scores_all_hint").to_string());
+    } else if has_mode(tab) {
         let mode = if v.players > 1 { l.get("ui.score_coop").replace("{n}", &v.players.to_string()) } else { l.get("ui.score_solo").to_string() };
         rows.push(Row { label: l.get("ui.score_mode").to_string(), value: format!("◀ {mode} ▶"), value_color: Some(GOLD), ..Default::default() });
         details.push(l.get("ui.score_mode_hint").to_string());
@@ -456,6 +465,34 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
             let on = if v.profile.auto_publish_off { l.get("ui.off") } else { l.get("ui.on") };
             rows.push(Row { label: l.get("ui.auto_publish").to_string(), value: format!("◀ {on} ▶"), value_color: Some(GOLD), ..Default::default() });
             details.push(l.get("ui.auto_publish_hint").to_string());
+            if v.stage == ALL_STAGE {
+                if v.runs.is_empty() {
+                    empty(&mut rows, &mut details, "ui.no_runs");
+                }
+                // hors de la liste (onglets) : le haut
+                let near = if v.near > head(MINE) + v.runs.len() { 0 } else { v.near };
+                for (k, h) in v.runs.iter().enumerate() {
+                    details.push(String::new());
+                    if near.abs_diff(head(MINE) + k) > 60 {
+                        rows.push(Row::default());
+                        continue;
+                    }
+                    let r = &h.rec;
+                    let place = if r.daily.is_some() { format!("{} ({})", l.get("ui.daily"), stage_name(l, &h.map)) } else { stage_name(l, &h.map) };
+                    // le temps meme si la partie est gagnee : c'est ici qu'on les compare
+                    let score = if h.map == crate::stages::RUSH { String::new() } else { format!(" - {}", fmt_score(r.score)) };
+                    rows.push(Row {
+                        icon: v.char_icon(&r.character),
+                        label: format!("{} - {place}{score}", run_date(v, r)),
+                        value: fmt_time(r.down.unwrap_or(r.time)),
+                        value_color: Some(if r.published { PUBLISHED } else { rgb(228, 228, 244) }),
+                        label_color: Some(if r.won { WON } else { LOST }),
+                        mark: r.published,
+                        ..Default::default()
+                    });
+                }
+                return (rows, details);
+            }
             if v.stage == DAILY_STAGE {
                 if v.profile.daily_runs.is_empty() {
                     empty(&mut rows, &mut details, "ui.no_daily_runs");
@@ -685,13 +722,50 @@ fn history_rows(v: &View) -> (Vec<Row>, Vec<String>) {
     std::iter::once(back).chain(history_lines(v).into_iter().map(|(_, r, d)| (r, d))).unzip()
 }
 
+/// Jour d'une partie (« Aujourd'hui », sa date, ou « ? » pour une partie d'avant l'historique).
+fn run_date(v: &View, r: &ScoreRecord) -> String {
+    match (r.at / 86_400) as u32 {
+        0 => "?".into(),
+        d if d == v.today => v.lang.get("ui.today").to_string(),
+        d => day_date(v.lang, d),
+    }
+}
+
+/// Partie de la ligne `k` de « Mes parties », avec son stage.
+pub fn mine_run<'a>(v: &View<'a>, k: usize) -> Option<(&'a str, &'a ScoreRecord)> {
+    let k = k.checked_sub(head(MINE))?;
+    match v.stage {
+        ALL_STAGE => v.runs.get(k).map(|h| (h.map.as_str(), &h.rec)),
+        DAILY_STAGE => v.profile.daily_runs.get(k).map(|r| (r.daily.as_ref().map_or("", |d| d.1.as_str()), r)),
+        _ => v.profile.score_list(v.stage, v.players).get(k).map(|r| (v.stage, r)),
+    }
+}
+
+/// Un Boss Rush perdu n'a pas de score : jamais publie.
+fn can_publish(map: &str, r: &ScoreRecord) -> bool {
+    !r.published && (r.won || map != crate::stages::RUSH)
+}
+
+/// Detail de la ligne `k` de l'historique.
+pub fn run_detail(v: &View, tab: usize, k: usize) -> Option<String> {
+    let (map, r) = mine_run(v, k).filter(|_| tab == MINE && v.stage == ALL_STAGE)?;
+    let hint = if r.published {
+        "ui.published_hint"
+    } else if can_publish(map, r) {
+        "ui.publish_hint"
+    } else {
+        "ui.run_hint"
+    };
+    Some(format!("{}\n{}", v.record_detail(r), v.lang.get(hint)))
+}
+
 /// 1.2.1 : fenetre de la partie de la ligne `k` (Valider ou clic) ; None : ligne sans partie.
 pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::BuildView> {
     use crate::buildview::{seals_text, BuildView};
     let l = v.lang;
-    let of_record = |r: &ScoreRecord, name: String, publish: bool| BuildView {
-        name,
-        score: points(v.stage, r.score),
+    let of_record = |map: &str, r: &ScoreRecord| BuildView {
+        name: r.team.first().cloned().unwrap_or_else(|| crate::shop::titled_name(v.profile.badge(), &v.profile.name)),
+        score: if map == crate::stages::RUSH && !r.won { fmt_time(r.time) } else { points(map, r.score) },
         points: r.score,
         character: r.character.clone(),
         detail: v.with_team(&r.team.join(TEAM_SEP), v.head(&r.character, r.time, r.won, r.difficulty)),
@@ -702,21 +776,13 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         time: r.time,
         kills: r.kills,
         build: r.build.clone(),
-        publish,
+        publish: can_publish(map, r),
         replay: r.replay.clone().map(crate::replay::Source::Local),
         sel: 0,
     };
     let of_entry = |e: &Entry, seals: Option<&[String]>| entry_view(v, e, seals);
     match tab {
-        MINE if v.stage == DAILY_STAGE => {
-            let r = v.profile.daily_runs.get(k.checked_sub(head(tab))?)?;
-            Some(of_record(r, crate::shop::titled_name(v.profile.badge(), &v.profile.name), !r.published))
-        }
-        MINE => {
-            let r = v.profile.score_list(v.stage, v.players).get(k.checked_sub(head(tab))?)?;
-            let name = r.team.first().cloned().unwrap_or_else(|| crate::shop::titled_name(v.profile.badge(), &v.profile.name));
-            Some(of_record(r, name, !r.published))
-        }
+        MINE => mine_run(v, k).map(|(map, r)| of_record(map, r)),
         WORLD => match v.board() {
             Some(Status::Done(b)) => with_me(&v.profile.name, &b.me, &b.scores, |e| &e.name).get(k.checked_sub(head(tab))?).map(|e| of_entry(e, None)),
             _ => None,

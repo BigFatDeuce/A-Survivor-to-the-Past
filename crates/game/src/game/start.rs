@@ -102,6 +102,7 @@ impl Game {
             profile: Profile::load(&ctx.root),
             stage_ids: Vec::new(),
             world_open: false,
+            runs: None,
             world_top: 0,
             run_open: false,
             run_kills: Vec::new(),
@@ -762,6 +763,8 @@ impl Game {
             Some("scores") => State::Scores { tab: 0, sel: 0, stage: 0, players: 1 },
             // 1.4.2 : « Mes parties », entree des defis du jour (apres le dernier stage)
             Some("scores_daily") => State::Scores { tab: scores::MINE, sel: 0, stage: g.stage_ids.len(), players: 1 },
+            // 1.5.3 : toutes les parties (apres les defis du jour)
+            Some("scores_all") => State::Scores { tab: scores::MINE, sel: 3, stage: g.stage_ids.len() + 1, players: 1 },
             // explication de l'onglet N (curseur sur les onglets)
             Some(m) if m.starts_with("scores_tab") => State::Scores { tab: m[10..].parse().unwrap_or(0), sel: hub::TABS_ROW, stage: 0, players: 1 },
             Some("scores_world") => State::Scores { tab: scores::WORLD, sel: 0, stage: 0, players: 1 },

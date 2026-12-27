@@ -104,7 +104,11 @@ impl Game {
                 return;
             }
             State::Scores { tab, sel, stage, players } => {
-                let (r, d) = self.score_rows(ctx, tab, stage, players);
+                let (r, mut d) = self.score_rows(ctx, tab, stage, players);
+                // historique : seul le detail de la ligne choisie est ecrit
+                if let (Some(x), Some(t)) = (d.get_mut(sel), self.with_scores_view(ctx, tab, stage, players, |v| scores::run_detail(v, tab, sel))) {
+                    *x = t;
+                }
                 (lang.get("ui.scores"), &scores::TABS[..], scores::shown_tab(tab), sel, r, d, None)
             }
             State::Controls { tab, sel, wait, .. } => {

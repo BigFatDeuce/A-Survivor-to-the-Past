@@ -91,6 +91,13 @@ pub struct ScoreRecord {
     pub down: Option<f32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<f32>,
+    /// 1.5.3 : fin de la partie (secondes depuis le 1er janvier 1970 ; 0 : inconnue, parties d'avant).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub at: u64,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 impl ScoreRecord {
@@ -433,7 +440,12 @@ pub fn code_hash(code: &str) -> u64 {
 
 /// Jour UTC (jours depuis 1970), aussi dans le navigateur.
 pub fn today() -> u32 {
-    web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as u32)
+    (now() / 86_400) as u32
+}
+
+/// Secondes depuis le 1er janvier 1970.
+pub fn now() -> u64 {
+    web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 /// Version dont les meilleures parties repartent de zero (`Profile::drop_old_runs`).

@@ -11,6 +11,8 @@
 /profile_*.ron
 /profiles.ron
 /profile_code.txt
+/runs_*.json
+/replay_*.json
 *.ron.tmp
 /saves/
 /uicheck.txt

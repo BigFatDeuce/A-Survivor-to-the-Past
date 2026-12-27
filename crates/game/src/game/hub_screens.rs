@@ -887,6 +887,8 @@ impl Game {
     fn delete_player(&mut self, ctx: &mut Ctx) {
         let root = ctx.root.clone();
         let active = self.profile.slot;
+        crate::runs::delete(&root, &self.profile, &self.slots);
+        self.runs = None;
         profiles::delete_slot(&root, active);
         let next = (0..profiles::SLOTS).find(|&k| k != active && self.slots.get(k).is_some_and(|s| s.is_some()));
         self.profile = match next.and_then(|k| Profile::load_slot(&root, k)) {

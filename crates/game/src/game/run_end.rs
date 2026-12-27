@@ -231,7 +231,9 @@ impl Game {
         // meilleurs scores du stage : ni les parties quittees (le joueur est encore en vie), ni
         // celles de moins de 30 s (retour 0.6.1) ; coop : score de l'equipe, a part
         let w = &self.world;
-        if (!won && (rush || w.player.alive)) || w.time < crate::profile::MIN_RUN_TIME {
+        // 1.5.3 : Boss Rush perdu : dans l'historique seulement (son score est un temps de victoire)
+        let lost_rush = rush && !won;
+        if (!won && w.player.alive) || w.time < crate::profile::MIN_RUN_TIME {
             self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);
             let new = self.reveal_secrets();
             self.last_chars.extend(new);
@@ -301,7 +303,7 @@ impl Game {
             if let (Some(m), true) = (marks.last_mut(), won) {
                 *m = time;
             }
-            rec = ScoreRecord { score: crate::rush::score(time), time, mult: 1.0, kw: None, boss: None, rupees: None, down: None, marks, ..rec };
+            rec = ScoreRecord { score: if won { crate::rush::score(time) } else { 0 }, time, mult: 1.0, kw: None, boss: None, rupees: None, down: None, marks, ..rec };
         } else {
             let seals = self.coop_rules.map_or_else(|| self.meta.seal_count(&rules), |r| r.seals as usize);
             rec.score = rec.parts(Some(seals)).total();
@@ -312,6 +314,7 @@ impl Game {
         }
         self.last_parts = if rush { None } else { profiles::parts_of(&rec) };
         rec.replay = replay_text.as_deref().map(replay::key_of);
+        rec.at = profiles::now();
         // 1.4.2 : partie du defi du jour : son jour et son stage (avant la publication automatique, qui la marque)
         rec.daily = self.daily.as_ref().map(|d| (d.day, w.map_id.clone()));
         // defi du jour : chaque partie d'au moins 3 min (mort ou victoire) est envoyee, la meilleure compte
@@ -327,20 +330,16 @@ impl Game {
             let name = rec.team.first().cloned().unwrap_or_else(|| self.profile.name.clone());
             self.auto_publish = Some((w.map_id.clone(), rec.clone(), name));
         }
+        // 1.5.3 : l'historique garde la partie et son replay, meme moins bonne que les autres
+        let run = crate::runs::Run { map: w.map_id.clone(), rec: rec.clone() };
+        let mut dropped: Vec<String> = Vec::new();
         // 1.4.2 : partie du defi du jour : a part, la meilleure de chaque jour (pas dans les meilleures du stage)
-        if rec.daily.is_some() {
-            let key = rec.replay.clone();
+        if lost_rush {
+        } else if rec.daily.is_some() {
             // 1.5.1 : « Nouveau record » aussi au defi du jour : mieux que ses parties de ce jour-la
             let had = self.profile.daily_runs.iter().any(|r| r.day() == rec.day());
             let (kept, drop) = self.profile.add_daily(rec);
-            if let (true, Some(t), Some(k)) = (kept, &replay_text, &key) {
-                if let Err(e) = storage::write(root, &replay::file(k), t) {
-                    log::warn!("replay non garde : {e}");
-                }
-            }
-            if let Some(k) = drop {
-                storage::remove(root, &replay::file(&k));
-            }
+            dropped.extend(drop);
             self.last_score = Some((score, had && kept));
         } else {
             let players = rec.team.len().max(1);
@@ -354,18 +353,13 @@ impl Game {
             let keys = |p: &Profile| p.score_list(&w.map_id, players).iter().filter_map(|r| r.replay.clone()).collect::<Vec<_>>();
             let before_keys = keys(&self.profile);
             let place = self.profile.add_score(&w.map_id, rec);
-            // fichiers des replays : celui de la partie si elle est gardee, plus celui de la partie sortie de la liste
-            // shortcut: navigateur (localStorage ~5 Mo) : un replay qui ne tient plus n'est pas garde (erreur ignoree)
             let after_keys = keys(&self.profile);
-            if let (Some(t), Some(k)) = (&replay_text, after_keys.iter().find(|k| !before_keys.contains(k))) {
-                if let Err(e) = storage::write(root, &replay::file(k), t) {
-                    log::warn!("replay non garde : {e}");
-                }
-            }
-            for k in before_keys.iter().filter(|k| !after_keys.contains(k)) {
-                storage::remove(root, &replay::file(k));
-            }
+            dropped.extend(before_keys.into_iter().filter(|k| !after_keys.contains(k)));
             self.last_score = Some((score, had && place == Some(0)));
+        }
+        if !self.checkpointing {
+            crate::runs::add(root, &self.profile, run, replay_text.as_deref(), &dropped);
+            self.runs = None;
         }
         self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);
         let new = self.reveal_secrets();
