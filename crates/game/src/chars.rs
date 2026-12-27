@@ -1942,6 +1942,64 @@ mod tests {
         }
     }
 
+    /// Un joueur file toujours tout droit et laisse ses rubis derriere lui : filet, porte de sortie ou `vacuum` (boss, Pikit),
+    /// tous le rejoignent, d'aussi loin que ce soit et meme s'il court encore ; aucune valeur perdue.
+    #[test]
+    fn rupees_left_far_behind_all_come_back() {
+        use sim::pickups::PickupKind;
+        let c = content();
+        let ground = |w: &World| (0..w.pickups.len()).filter(|&i| w.pickups.kind[i].is_rupee()).map(|i| w.pickups.value[i]).sum::<u32>();
+        let run = |how: usize, speed: f32| {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", 7);
+            let arms: Vec<u16> = ["master_sword", "silver_bow", "powder_keg"].iter().map(|k| c.weapon_index(k).unwrap()).collect();
+            crate::balance::equip(&mut w, &arms, &[]);
+            w.player.god = true;
+            w.player.base_magnet = 0.0;
+            w.recompute_stats();
+            let input = sim::PlayerInput { move_dir: engine::Vec2::X, ..Default::default() };
+            // en plus de sa marche : bottes, etoile, ruees
+            let step = |w: &mut World| {
+                w.tick(&input);
+                w.player.pos.x += speed / 60.0;
+                w.events.clear();
+            };
+            for _ in 0..60 * 150 {
+                step(&mut w);
+            }
+            // et quelques-uns bien plus loin qu'une partie ne le permet
+            for d in [5_000.0, 50_000.0, 200_000.0] {
+                w.pickups.spawn(PickupKind::RupeeBlue, 5, w.player.pos + engine::Vec2::new(-d, d * 0.3), engine::Vec2::ZERO, 0.0);
+            }
+            w.spawning = false;
+            while !w.horde.is_empty() {
+                w.horde.remove(0);
+            }
+            let (left, had) = (ground(&w), w.player.rupees);
+            let count = w.pickups.kind.iter().filter(|k| k.is_rupee()).count();
+            let far = (0..w.pickups.len() - 3).map(|i| (w.pickups.pos[i] - w.player.pos).length()).fold(0.0, f32::max);
+            match how {
+                0 => w.pickups.spawn(PickupKind::Magnet, 0, w.player.pos + engine::Vec2::new(150.0, 0.0), engine::Vec2::ZERO, 0.0),
+                1 => w.open_portal(w.player.pos + engine::Vec2::new(0.0, 200.0)),
+                _ => w.vacuum(),
+            }
+            // le filet se ramasse au contact
+            w.player.base_magnet = 40.0;
+            w.recompute_stats();
+            let mut t = 0;
+            while ground(&w) > 0 && t < 60 * 20 {
+                step(&mut w);
+                t += 1;
+            }
+            println!("cas {how}, +{speed} px/s : {count} rubis au sol (valeur {left}), le plus loin a {far:.0} px, tous arrives en {:.1} s", t as f32 / 60.0);
+            assert_eq!((ground(&w), w.player.rupees - had), (0, left), "cas {how}, +{speed} px/s");
+        };
+        std::thread::scope(|s| {
+            for (how, speed) in [(0, 0.0), (1, 0.0), (2, 0.0), (0, 250.0)] {
+                s.spawn(move || run(how, speed));
+            }
+        });
+    }
+
     #[test]
     fn encounter_champion_waits_then_gives_a_reward() {
         use crate::reward::{self, Reward};
