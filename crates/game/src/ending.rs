@@ -212,10 +212,106 @@ impl Credits {
     }
 }
 
+/// 1.5.3 : boutons du generique au doigt, sur le defile des personnages, dans le style de la galerie.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pad {
+    /// Retour a « A propos » (generique revu depuis le menu seulement).
+    Back,
+    /// Tenus : le rouleau recule, avance vite.
+    Rewind,
+    Fast,
+    /// Au message de fin, puis « Continuer ».
+    Skip,
+}
+
+const PAD_R: f32 = 20.0;
+/// Fond plein : les personnages passent derriere sans gener la lecture.
+const PAD_BACK: Color = rgb(4, 6, 14);
+
+/// Boutons montres et leur centre ; `replay` : generique revu depuis le menu ; `end` : rouleau arrete.
+pub fn pads(view: Vec2, replay: bool, end: bool) -> Vec<(Pad, Vec2)> {
+    let y = view.y - 52.0;
+    let x = view.x - 46.0;
+    [(Pad::Back, Vec2::new(46.0, y)), (Pad::Rewind, Vec2::new(x - 108.0, y)), (Pad::Fast, Vec2::new(x - 54.0, y)), (Pad::Skip, Vec2::new(x, y))]
+        .into_iter()
+        .filter(|(p, _)| match p {
+            Pad::Back => replay,
+            Pad::Fast => !end,
+            _ => true,
+        })
+        .collect()
+}
+
+/// Bouton sous le doigt (marge de 6 pixels, comme en partie).
+pub fn pad_at(pads: &[(Pad, Vec2)], p: Vec2) -> Option<Pad> {
+    pads.iter().find(|(_, c)| p.distance(*c) <= PAD_R + 6.0).map(|(b, _)| *b)
+}
+
+/// Vitesse du rouleau avec les boutons tenus : x5 en avant, x5 en arriere, sinon None.
+pub fn pad_speed(pads: &[(Pad, Vec2)], fingers: impl Iterator<Item = Vec2>) -> Option<f32> {
+    fingers.filter_map(|p| pad_at(pads, p)).find_map(|b| match b {
+        Pad::Fast => Some(5.0),
+        Pad::Rewind => Some(-5.0),
+        _ => None,
+    })
+}
+
+/// Triangle plein de 9 pixels de haut, pointe a droite (`dir` 1) ou a gauche (-1), a partir de `at` (base, milieu).
+fn wedge(list: &mut DrawList, white: &Frame, at: Vec2, dir: f32, color: Color) {
+    for i in 0..5 {
+        let h = 9.0 - i as f32 * 2.0;
+        let x = if dir > 0.0 { at.x + i as f32 } else { at.x - 1.0 - i as f32 };
+        list.rect(white, Vec2::new(x, at.y - 4.0 + i as f32), Vec2::new(1.0, h), color);
+    }
+}
+
+pub fn draw_pads(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, pads: &[(Pad, Vec2)], end: bool) {
+    let main = ctx.atlas.font("main");
+    let ink = with_alpha(WHITE, 0.95);
+    for &(b, c) in pads {
+        let c = c.round();
+        let on = ctx.input.touches.iter().any(|t| pad_at(&[(b, c)], t.pos / ctx.scale as f32).is_some());
+        crate::touch::disc(list, white, c, PAD_R, if on { rgb(26, 24, 44) } else { PAD_BACK });
+        crate::touch::ring(list, white, c, PAD_R, with_alpha(if on { GOLD } else { WHITE }, if on { 1.0 } else { 0.75 }));
+        let label = match b {
+            Pad::Back => {
+                wedge(list, white, c + Vec2::new(-1.0, 0.0), -1.0, ink);
+                list.rect(white, c + Vec2::new(-1.0, -1.0), Vec2::new(7.0, 3.0), ink);
+                "ui.back"
+            }
+            Pad::Rewind => {
+                for x in [0.0, 6.0] {
+                    wedge(list, white, c + Vec2::new(x, 0.0), -1.0, ink);
+                }
+                continue;
+            }
+            Pad::Fast => {
+                for x in [-6.0, 0.0] {
+                    wedge(list, white, c + Vec2::new(x, 0.0), 1.0, ink);
+                }
+                continue;
+            }
+            Pad::Skip => {
+                wedge(list, white, c + Vec2::new(if end { -2.0 } else { -4.0 }, 0.0), 1.0, ink);
+                if !end {
+                    list.rect(white, c + Vec2::new(2.0, -4.0), Vec2::new(2.0, 9.0), ink);
+                }
+                if end { "ui.continue" } else { "ui.skip" }
+            }
+        };
+        // fond sous le mot : les personnages passent derriere
+        let s = lang.get(label);
+        let w = main.measure(s) as f32;
+        let y = c.y + PAD_R + 4.0;
+        list.rect(white, Vec2::new((c.x - w * 0.5).round() - 4.0, y), Vec2::new(w + 8.0, 16.0), PAD_BACK);
+        text(list, main, s, Vec2::new(c.x, crate::hud::mid_y(main, y, 16.0, 1.0)), 1.0, WHITE, Align::Center);
+    }
+}
+
 /// Generique : ciel etoile, rouleau de noms (fondu en haut et en bas de sa zone), personnages qui
 /// courent de droite a gauche en bas. `scroll` : defilement du rouleau ; `t` : temps ecoule.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_credits(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, roster: &[String], white: &Frame, c: &Credits, t: f32, scroll: f32, done: bool) {
+pub fn draw_credits(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, roster: &[String], white: &Frame, c: &Credits, t: f32, scroll: f32, done: bool, touch: Option<&[(Pad, Vec2)]>) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let main = atlas.font("main");
@@ -267,9 +363,46 @@ pub fn draw_credits(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conte
             }
         }
     }
-    // aide
+    // aide, ou boutons au doigt, chacun sur un fond plein
+    list.probe_layer();
+    if let Some(pads) = touch {
+        draw_pads(list, ctx, lang, white, pads, scroll >= c.stop);
+        return;
+    }
     let hint = lang.get(if done { "credits.hint_end" } else { "credits.hint" });
+    let w = main.measure(hint) as f32;
+    list.rect(white, Vec2::new(view.x - 12.0 - w, view.y - 17.0), Vec2::new(w + 8.0, 16.0), PAD_BACK);
     if (t * 1.2).fract() < 0.8 || !done {
         text(list, main, hint, Vec2::new(view.x - 8.0, view.y - 14.0), 1.0, with_alpha(SOFT, if done { 0.9 } else { 0.5 }), Align::Right);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 1.5.3 : boutons du generique au doigt : dans l'ecran, sur le defile, sans se recouvrir ; chacun fait ce qu'il montre.
+    #[test]
+    fn credits_pads() {
+        for view in [Vec2::new(480.0, 360.0), Vec2::new(640.0, 360.0), Vec2::new(853.0, 360.0)] {
+            for (replay, end) in [(false, false), (false, true), (true, false), (true, true)] {
+                let all = pads(view, replay, end);
+                assert_eq!(all.iter().any(|b| b.0 == Pad::Back), replay);
+                assert_eq!(all.iter().any(|b| b.0 == Pad::Fast), !end);
+                assert!(all.iter().any(|b| b.0 == Pad::Rewind) && all.iter().any(|b| b.0 == Pad::Skip));
+                for (k, &(b, c)) in all.iter().enumerate() {
+                    assert_eq!(pad_at(&all, c), Some(b));
+                    assert!(c.x >= PAD_R && c.x + PAD_R <= view.x && c.y - PAD_R > view.y - parade_h(view) && c.y + PAD_R + 20.0 <= view.y);
+                    assert!(all[k + 1..].iter().all(|o| o.1.distance(c) > 2.0 * (PAD_R + 6.0)));
+                    let want = match b {
+                        Pad::Fast => Some(5.0),
+                        Pad::Rewind => Some(-5.0),
+                        _ => None,
+                    };
+                    assert_eq!(pad_speed(&all, [c].into_iter()), want);
+                }
+                assert_eq!(pad_at(&all, Vec2::new(view.x * 0.5, 60.0)), None);
+            }
+        }
     }
 }

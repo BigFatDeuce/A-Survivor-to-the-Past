@@ -720,13 +720,20 @@ impl Game {
         }
         let stop = self.credits.as_ref().map_or(0.0, |c| c.0.stop);
         let t2 = t + dt;
-        let fast = if ctx.input.action(&self.bindings, "confirm") { 5.0 } else { 1.0 };
-        let mut scroll = (scroll + dt * ending::SPEED * fast).min(stop);
-        if nav.back && t > 1.0 {
+        // 1.5.3 : au doigt, des boutons : tenus, ils font defiler ; les autres repondent au doigt leve
+        let touch = ctx.input.last_device == Device::Touch;
+        // (Avance rapide compte encore a la fin : le doigt qui la tenait se leve la, sans quitter)
+        let pads = if touch { ending::pads(ctx.view, self.credits_replay, false) } else { vec![] };
+        let held = ending::pad_speed(&pads, ctx.input.touches.iter().map(|p| p.pos / ctx.scale as f32));
+        let tapped = nav.click.then(|| ending::pad_at(&pads, nav.mouse)).flatten();
+        let speed = held.unwrap_or(if ctx.input.action(&self.bindings, "confirm") { 5.0 } else { 1.0 });
+        let mut scroll = (scroll + dt * ending::SPEED * speed).clamp(0.0, stop);
+        if (nav.back && t > 1.0) || (tapped == Some(ending::Pad::Skip) && scroll < stop) {
             scroll = stop;
         }
+        let click = nav.click && !matches!(tapped, Some(ending::Pad::Rewind | ending::Pad::Fast));
         let wait = if scroll >= stop { wait + dt } else { 0.0 };
-        if wait > 1.5 && (nav.confirm || nav.click || nav.back) && self.credits_replay {
+        if (tapped == Some(ending::Pad::Back) || (wait > 1.5 && (nav.confirm || click || nav.back))) && self.credits_replay {
             self.sfx(ctx, "confirm");
             self.credits_replay = false;
             self.credits = None;
@@ -734,7 +741,7 @@ impl Game {
             let m = self.menu_music();
             self.play_music(ctx, &m, 0.0);
             State::About { sel: title::ABOUT_CREDITS, toast: 0.0 }
-        } else if wait > 1.5 && (nav.confirm || nav.click || nav.back) {
+        } else if wait > 1.5 && (nav.confirm || click || nav.back) {
             self.sfx(ctx, "confirm");
             self.congrats = true;
             self.credits = None;

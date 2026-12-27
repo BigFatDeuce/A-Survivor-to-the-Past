@@ -587,6 +587,12 @@ impl Game {
             Some("carp") => State::Carp { t: 0.0, shop: None },
             Some("carp_shop") => State::Carp { t: 0.0, shop: Some(0) },
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
+            // au doigt : en cours de route, puis arrete a la fin (captures)
+            Some(m @ ("credits_touch" | "credits_touch_end")) => {
+                ctx.input.last_device = Device::Touch;
+                g.credits_replay = true;
+                State::Credits { t: 0.0, scroll: if m == "credits_touch" { 400.0 } else { 1e6 }, wait: 0.0 }
+            }
             // scene de l'offrande d'un cadre dore, palier 1 a 5 (captures)
             Some(m) if m.starts_with("offering") => {
                 let tier = m[8..].parse().unwrap_or(1u32).clamp(1, 5);

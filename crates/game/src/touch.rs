@@ -253,7 +253,7 @@ impl Touch {
 }
 
 /// Disque plein, ligne par ligne.
-fn disc(list: &mut DrawList, white: &assetkit::meta::Frame, c: Vec2, r: f32, color: Color) {
+pub fn disc(list: &mut DrawList, white: &assetkit::meta::Frame, c: Vec2, r: f32, color: Color) {
     let c = c.round();
     let n = r as i32;
     for dy in -n..n {
@@ -266,7 +266,7 @@ fn disc(list: &mut DrawList, white: &assetkit::meta::Frame, c: Vec2, r: f32, col
 }
 
 /// Cercle de 2 pixels d'epaisseur.
-fn ring(list: &mut DrawList, white: &assetkit::meta::Frame, c: Vec2, r: f32, color: Color) {
+pub fn ring(list: &mut DrawList, white: &assetkit::meta::Frame, c: Vec2, r: f32, color: Color) {
     let c = c.round();
     let n = r as i32;
     for dy in -n..n {

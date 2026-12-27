@@ -586,6 +586,11 @@ impl Game {
                 }
                 screens.push(("magikarp_offert".into(), State::Carp { t: 10.1, shop: None }));
                 screens.push(("magikarp_achete".into(), State::Carp { t: 10.1, shop: Some(0) }));
+                // 1.5.3 : generique : au clavier, au doigt (en cours, a la fin)
+                for n in ["generique", "generique_doigt", "generique_doigt_fin"] {
+                    let scroll = if n.ends_with("fin") { 1e6 } else { 400.0 };
+                    screens.push((n.into(), State::Credits { t: 20.0, scroll, wait: 0.0 }));
+                }
                 screens.push(("fin_ganon".into(), State::GanonDeath { t: 5.0, pos: Vec2::ZERO }));
                 screens.push(("fee_passer".into(), State::Fairy { talk: fairy_tip::Talk::Shop, page: 2, t: 30.0, ask: Some(1) }));
                 // choix entre deux armes qui partagent un objet partenaire (arc et lance-pierre : carquois)
@@ -718,6 +723,17 @@ impl Game {
                     let device = ctx.input.last_device;
                     if name.starts_with("persos_couleur_souris") {
                         ctx.input.last_device = engine::input::Device::Mouse;
+                    }
+                    if name.starts_with("generique") {
+                        let c = ending::Credits::new(ctx, &self.lang);
+                        if let State::Credits { scroll, .. } = &mut self.state {
+                            *scroll = scroll.min(c.stop);
+                        }
+                        self.credits = Some((c, chars::roster(&self.content)));
+                        self.credits_replay = true;
+                        if name.contains("doigt") {
+                            ctx.input.last_device = engine::input::Device::Touch;
+                        }
                     }
                     let (fav, presets) = (self.profile.fav_chars.clone(), std::mem::take(&mut self.profile.char_presets));
                     if name.starts_with("recherche") {
@@ -857,6 +873,7 @@ impl Game {
         }
         ctx.view = real_view;
         self.build_view = None;
+        (self.credits, self.credits_replay) = (None, false);
         self.gallery = None;
         self.card = None;
         self.beast = None;
