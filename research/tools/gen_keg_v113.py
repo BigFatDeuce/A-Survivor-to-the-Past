@@ -24,7 +24,7 @@ def main():
     for y in range(big.height):
         for x in range(big.width):
             q = px[x, y]
-            if all(abs(v - w) < 12 for v, w in zip(q[:3], BLUE)) or min(q[:3]) >= 230:
+            if all(abs(v - w) < 12 for v, w in zip(q[:3], BLUE)):  # le fond seul : le blanc est un reflet du baril
                 px[x, y] = (0, 0, 0, 0)
     big = big.crop(big.getbbox())
     small = big.resize((big.width // 2, big.height // 2), Image.BOX)
