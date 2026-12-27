@@ -124,6 +124,7 @@ impl Game {
             }
         }
         // le filtre choisi s'applique partout, ecran titre compris
+        ctx.bezel = self.settings.bezel;
         let want = self.settings.video;
         if ctx.video != want {
             ctx.set_video(want, ctx.aspect);

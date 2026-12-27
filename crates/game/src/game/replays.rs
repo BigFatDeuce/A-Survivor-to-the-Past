@@ -67,34 +67,9 @@ impl Game {
         }
     }
 
-    /// Replay : saut en cours (+/- 30 s, clic sur la barre).
+    /// Replay : partie calculee sans la montrer (`race`) : ni son, ni attente dans les menus.
     pub(super) fn seeking(&self) -> bool {
-        self.watch.as_ref().is_some_and(|w| w.seek.is_some())
-    }
-
-    /// Replay : saut vers le pas demande. En arriere, la partie reprend du debut ; les pas sont joues
-    /// sans image ni son (SEEK_STEPS par image), les menus se choisissent aussitot.
-    pub(super) fn seek_steps(&mut self, ctx: &mut Ctx) {
-        let Some(w) = self.watch.as_mut() else { return };
-        let Some(target) = w.seek else { return };
-        if target < w.tick {
-            let mut p = replay::Player::new(w.rep.clone());
-            (p.speed, p.paused, p.seek) = (w.speed, w.paused, Some(target));
-            self.watch = Some(p);
-            self.restart(ctx);
-        }
-        for _ in 0..SEEK_STEPS {
-            let at = self.watch.as_ref().map_or(0, |w| w.tick);
-            if at >= target || self.state.frozen() || !self.step(ctx) {
-                break;
-            }
-        }
-        let Some(w) = self.watch.as_mut() else { return };
-        if w.tick >= target || w.ended {
-            w.seek = None;
-            self.juice.clear();
-            self.hud.toasts.clear();
-        }
+        self.racing
     }
 
     /// Debut d'une partie solo : enregistrement du replay (pas en essai, demo, test ni replay).
@@ -180,6 +155,7 @@ impl Game {
         self.watch = Some(replay::Player::new(rep));
         log::info!("replay : lecture");
         self.restart(ctx);
+        self.ahead_start(ctx);
     }
 
     /// Fin du replay : le spectateur retrouve son profil et les Classements.
@@ -194,6 +170,7 @@ impl Game {
         }
         let Some(b) = self.watch_back.take() else { return };
         self.watch = None;
+        self.ahead = None;
         self.rec = None;
         // replay de coop : ses heros et les regles de son hote ne restent pas
         self.coop_rules = None;

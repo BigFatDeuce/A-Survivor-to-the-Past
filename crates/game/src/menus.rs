@@ -2391,6 +2391,8 @@ pub struct OptValues<'a> {
     pub lang_name: &'a str,
     pub video: engine::gfx::VideoFilter,
     pub aspect: engine::gfx::Aspect,
+    /// Bordure du 4:3 (None : l'ecran n'a pas de bandes a decorer).
+    pub bezel: Option<u8>,
     pub filter: engine::audio::AudioFilter,
     pub master: f32,
     pub music: f32,
@@ -2476,6 +2478,23 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
     }
 }
 
+/// Nom d'une bordure (0 : bandes noires).
+fn bezel_name(k: u8) -> String {
+    format!("ui.bezel.{}", (k as usize).checked_sub(1).and_then(|k| engine::gfx::BEZELS.get(k)).unwrap_or(&"none"))
+}
+
+/// Format d'image suivant : large, 4:3 avec chaque bordure, 4:3 a bandes noires ; ecran sans bandes (`bars` faux) : large ou 4:3.
+pub fn next_format(cur: (engine::gfx::Aspect, u8), step: i32, bars: bool) -> (engine::gfx::Aspect, u8) {
+    use engine::gfx::{Aspect, BEZELS};
+    if !bars {
+        return (if cur.0 == Aspect::Wide { Aspect::Classic } else { Aspect::Wide }, cur.1);
+    }
+    let mut all = vec![(Aspect::Wide, cur.1)];
+    all.extend((1..=BEZELS.len() as u8).chain([0]).map(|k| (Aspect::Classic, k)));
+    let at = if cur.0 == Aspect::Wide { 0 } else { all.iter().skip(1).position(|f| f.1 == cur.1).map_or(0, |k| k + 1) };
+    all[(at as i32 + step).rem_euclid(all.len() as i32) as usize]
+}
+
 /// Texte de la valeur d'une option a choix (None : barre de volume, sous-menu, Retour).
 pub fn opt_value(lang: &Lang, o: Opt, v: &OptValues) -> Option<String> {
     use crate::update::UpdateMode;
@@ -2493,7 +2512,10 @@ pub fn opt_value(lang: &Lang, o: Opt, v: &OptValues) -> Option<String> {
         },
         Opt::Aspect => match v.aspect {
             Aspect::Wide => "ui.aspect.wide",
-            Aspect::Classic => "ui.aspect.classic",
+            Aspect::Classic => match v.bezel {
+                None => "ui.aspect.classic",
+                Some(k) => return Some(format!("{}, {}", lang.get("ui.aspect.classic"), lang.get(&bezel_name(k)))),
+            },
         },
         Opt::Filter => match v.filter {
             AudioFilter::Off => "ui.filter.off",

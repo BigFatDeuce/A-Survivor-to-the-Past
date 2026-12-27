@@ -39,7 +39,7 @@ pub const ST_WINDUP: u8 = 1;
 pub const ST_ACT: u8 = 2;
 pub const ST_REST: u8 = 3;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Horde {
     pub pos: Vec<Vec2>,
     /// Position au pas precedent (interpolation de rendu).

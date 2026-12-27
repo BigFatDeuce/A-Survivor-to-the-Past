@@ -74,7 +74,7 @@ pub enum Aspect {
     /// Toute la fenetre (16:9 et plus large).
     #[default]
     Wide,
-    /// Image 4:3 centree, bandes noires sur les cotes (champ de vision reduit).
+    /// Image 4:3 centree, bordure ou bandes noires sur les cotes (champ de vision reduit).
     Classic,
 }
 
@@ -334,6 +334,21 @@ struct PostUniform {
 }
 
 const POST_SHADER: &str = include_str!("post.wgsl");
+const BEZEL_SHADER: &str = include_str!("bezel.wgsl");
+
+/// 1.5.3 : bordures du format 4:3 (`assets/gen/bezels/*.png`), dans l'ordre des Options ; numero 0 : bandes noires.
+pub const BEZELS: [&str; 3] = ["forest", "tunnel", "triforce"];
+
+/// Bordure chargee : son numero, et de quoi la dessiner (rien si son fichier manque).
+struct Bezel {
+    id: u8,
+    draw: Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer, f32)>,
+}
+
+/// Les bandes de cote du 4:3 sont-elles assez larges pour une bordure (jamais sur un ecran deja 4:3 ou presque) ?
+pub fn side_bars(screen: Vec2) -> bool {
+    (screen.x - screen.y * 4.0 / 3.0) * 0.5 >= screen.y * 0.05
+}
 
 /// Texture intermediaire ou le jeu est dessine avant le filtre video.
 struct Scene {
@@ -386,6 +401,7 @@ pub struct Gfx {
     pub origin: Vec2,
     /// Taille de l'image de jeu (pixels ecran).
     region: (u32, u32),
+    bezel: Option<Bezel>,
 }
 
 impl Gfx {
@@ -639,6 +655,7 @@ impl Gfx {
             aspect: Aspect::default(),
             origin: Vec2::ZERO,
             region: (1, 1),
+            bezel: None,
         };
         g.update_scale();
         g
@@ -651,6 +668,72 @@ impl Gfx {
             self.aspect = aspect;
             self.update_scale();
         }
+    }
+
+    /// Bordure voulue (numero dans `BEZELS` + 1, 0 : aucune) : chargee au premier besoin, liberee quand elle ne sert plus.
+    pub fn set_bezel(&mut self, id: u8, root: &std::path::Path) {
+        let (w, h) = self.size();
+        let id = if self.aspect == Aspect::Classic && side_bars(Vec2::new(w as f32, h as f32)) { id } else { 0 };
+        if self.bezel.as_ref().map_or(0, |b| b.id) == id {
+            return;
+        }
+        self.bezel = (id > 0).then(|| Bezel { id, draw: self.load_bezel(id, root) });
+    }
+
+    fn load_bezel(&self, id: u8, root: &std::path::Path) -> Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer, f32)> {
+        let path = root.join("assets/gen/bezels").join(format!("{}.png", BEZELS.get(id as usize - 1)?));
+        let img = crate::vfs::read(&path).and_then(|b| image::load_from_memory(&b).ok());
+        let Some(img) = img.map(|i| i.to_rgba8()) else {
+            log::warn!("bordure illisible : {}", path.display());
+            return None;
+        };
+        let size = wgpu::Extent3d { width: img.width(), height: img.height(), depth_or_array_layers: 1 };
+        let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("bezel"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * size.width), rows_per_image: Some(size.height) };
+        self.queue.write_texture(tex.as_image_copy(), &img, layout, size);
+        let smp = self.device.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, ..Default::default() });
+        let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("bezel"),
+            size: 32,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let shader = self.device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("bezel"), source: wgpu::ShaderSource::Wgsl(BEZEL_SHADER.into()) });
+        let pipe = self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("bezel"),
+            layout: None,
+            vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState { format: self.target, blend: None, write_mask: wgpu::ColorWrites::ALL })],
+            }),
+            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, ..Default::default() },
+            depth_stencil: None,
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipe.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&tex.create_view(&Default::default())) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&smp) },
+                wgpu::BindGroupEntry { binding: 2, resource: buf.as_entire_binding() },
+            ],
+        });
+        Some((pipe, group, buf, size.width as f32 * 0.5 / size.height as f32))
     }
 
     /// (Re)cree la texture intermediaire a la taille de l'image de jeu.
@@ -802,6 +885,10 @@ impl Gfx {
             _q: [0.0; 3],
         };
         self.queue.write_buffer(&self.post_buf, 0, bytemuck::bytes_of(&post));
+        if let Some((_, _, buf, half)) = self.bezel.as_ref().and_then(|b| b.draw.as_ref()) {
+            let u = [self.origin.x, self.origin.y, self.region.0 as f32, self.region.1 as f32, *half, 0.0, 0.0, 0.0];
+            self.queue.write_buffer(buf, 0, bytemuck::cast_slice(&u));
+        }
         let (w, h) = (size.0 as f32, size.1 as f32);
         let s = self.scale as f32 / d as f32;
         let world = ViewUniform {
@@ -923,7 +1010,7 @@ impl Gfx {
         }
     }
 
-    /// Filtre video : de la texture intermediaire vers la cible, bandes noires autour.
+    /// Filtre video : de la texture intermediaire vers la cible, bordure ou bandes noires autour.
     fn post(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
         let Some(scene) = &self.scene else { return };
         let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -939,6 +1026,11 @@ impl Gfx {
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        if let Some((pipe, group, ..)) = self.bezel.as_ref().and_then(|b| b.draw.as_ref()) {
+            rp.set_pipeline(pipe);
+            rp.set_bind_group(0, group, &[]);
+            rp.draw(0..3, 0..1);
+        }
         rp.set_viewport(self.origin.x, self.origin.y, self.region.0 as f32, self.region.1 as f32, 0.0, 1.0);
         rp.set_pipeline(&self.post_pipe);
         rp.set_bind_group(0, &scene.group, &[]);
@@ -986,5 +1078,18 @@ impl Gfx {
             Ok(_) => log::info!("capture enregistree : {}", path.display()),
             Err(e) => log::error!("capture impossible : {e}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 1.5.3 : bordures en 16:9, 16:10, 3:2 et 21:9 ; ni en 4:3, ni en 5:4, ni a la verticale.
+    #[test]
+    fn bezels_need_side_bars() {
+        let on = |w: u32, h: u32| side_bars(Vec2::new(w as f32, h as f32));
+        assert!(on(1920, 1080) && on(1280, 800) && on(1500, 1000) && on(3440, 1440));
+        assert!(!on(1024, 768) && !on(1440, 1080) && !on(1280, 1024) && !on(1080, 1920) && !on(1060, 768));
     }
 }

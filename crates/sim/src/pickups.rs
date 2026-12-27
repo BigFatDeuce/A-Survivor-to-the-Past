@@ -56,7 +56,7 @@ impl PickupKind {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Pickups {
     pub pos: Vec<Vec2>,
     pub prev: Vec<Vec2>,

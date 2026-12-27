@@ -60,6 +60,8 @@ impl Game {
         let c = self.content.clone();
         // Options : libelle le plus long du mode performances (« ... 30 FPS »)
         self.settings.perf = 2;
+        // format d'image : « 4:3, bandes noires »
+        (ctx.aspect, self.settings.bezel) = (engine::gfx::Aspect::Classic, 0);
         // monde rempli au maximum : 6 armes, 6 objets, gros compteurs, boss
         let mut picks = 0;
         for k in 0..c.weapons.len() as u16 {

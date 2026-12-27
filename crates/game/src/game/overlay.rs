@@ -1,5 +1,15 @@
 //! Par-dessus le monde : zoom, fleches et reperes hors champ, resurrection, menus en jeu, curseur.
+use super::world_draw::special_look;
 use super::*;
+
+/// Visibilite de la fleche d'un objet a `off` du heros : pleine dans la vue la plus large, elle s'eteint jusqu'a `ITEM_ZONE` fois
+/// cette vue, et rien au-dela.
+fn item_zone(off: Vec2, view: Vec2) -> f32 {
+    let far = (off.abs() / (view * 0.5 / ZOOMS[0])).max_element();
+    ((ITEM_ZONE - far) / 0.05).clamp(0.0, 1.0)
+}
+
+const ITEM_ZONE: f32 = 1.2;
 
 impl Game {
     /// Fleche d'indication (sprite de la police d'A Link to the Past) au bord de l'ecran, tournee d'un
@@ -207,6 +217,55 @@ impl Game {
                 }
             }
         }
+    }
+
+    /// 1.5.3 : objets rares hors champ (surtout quand le joueur a zoome) : une pastille au bord de l'ecran, avec le dessin et la
+    /// couleur de l'objet, et une pointe vers lui. Seulement pres du heros (`item_zone`), en fondu a la limite.
+    pub(super) fn draw_item_markers(&self, ctx: &Ctx, list: &mut DrawList, cam: Vec2, over: &[(Vec2, Vec2)]) {
+        let (view, white, pk) = (ctx.view, &self.vis.white, &self.world.pickups);
+        list.set(Space::Ui, Blend::Alpha);
+        let mut placed: Vec<Vec2> = Vec::new();
+        for i in (0..pk.len()).filter(|&i| pk.kind[i].is_special()) {
+            let near = item_zone(pk.pos[i] - self.world.player.pos, view);
+            let Some((mut c, _)) = Self::edge_point(view, self.to_ui(pk.pos[i], cam, view)).filter(|_| near > 0.0) else { continue };
+            c = c.round();
+            // deux objets du meme cote : cote a cote le long du bord
+            let side = c.x <= 22.0 || c.x >= view.x - 22.0;
+            let step = if side { Vec2::new(0.0, if c.y < view.y * 0.5 { 26.0 } else { -26.0 }) } else { Vec2::new(if c.x < view.x * 0.5 { 26.0 } else { -26.0 }, 0.0) };
+            while placed.iter().any(|q| (*q - c).abs().max_element() < 26.0) {
+                c += step;
+            }
+            placed.push(c);
+            let (anim, col) = special_look(&self.vis, pk.kind[i]);
+            let a = near * Self::ui_veil(over, c);
+            let d = self.to_ui(pk.pos[i], cam, view) - c;
+            let d = if d.x.abs() >= d.y.abs() { Vec2::new(d.x.signum(), 0.0) } else { Vec2::new(0.0, d.y.signum()) };
+            // pointe : avance et recule un peu, comme les autres fleches
+            let push = (2.0 * (ctx.real_time as f32 * 5.0).sin().abs()).round();
+            for (grow, color) in [(1.0, [0.0, 0.0, 0.0, 0.85 * a]), (0.0, [col[0], col[1], col[2], a])] {
+                for s in 0..(6 + grow as i32) {
+                    let (from, half) = (10.0 + push + s as f32, 6.0 - s as f32 + grow);
+                    let (p, q) = (c + d * from - d.perp().abs() * half, c + d * (from + 1.0) + d.perp().abs() * half);
+                    list.rect(white, p.min(q), (q - p).abs(), color);
+                }
+            }
+            crate::touch::disc(list, white, c, 12.0, [0.0, 0.0, 0.0, 0.85 * a]);
+            crate::touch::disc(list, white, c, 11.0, [col[0], col[1], col[2], a]);
+            crate::touch::disc(list, white, c, 9.0, [0.09, 0.07, 0.16, a]);
+            let f = ctx.atlas.frame(anim, self.world.time);
+            let k = (14.0 / f.w.max(f.h) as f32).min(1.0);
+            let pr = Params::default().scale(Vec2::splat(k)).color([1.0, 1.0, 1.0, a]);
+            let (lo, hi) = Self::frame_box(f, &pr);
+            list.frame(f, (c - (lo + hi) * 0.5).round(), &pr);
+        }
+    }
+
+    /// Boite (min, max) d'un dessin pose en (0, 0).
+    fn frame_box(f: &assetkit::meta::Frame, p: &Params) -> (Vec2, Vec2) {
+        let i = engine::draw::instance(f, Vec2::ZERO, p);
+        let size = Vec2::new(i.uv[2] * i.scale[0], i.uv[3] * i.scale[1]).abs();
+        let min = Vec2::from(i.pos) - Vec2::from(i.pivot) * Vec2::from(i.scale).abs();
+        (min, min + size)
     }
 
     /// Resurrection (fee, ou allie en coop) : voile sombre, la fee (ou un coeur) tourne au centre
@@ -833,6 +892,7 @@ impl Game {
         // fleches vers ce qui est hors champ : par-dessus l'interface, transparentes sur ses elements
         let over = Self::ui_rects(list, hud_from);
         if !in_cave {
+            self.draw_item_markers(ctx, list, cam_shaken, &over);
             self.draw_chest_markers(ctx, list, cam_shaken, &over);
             self.draw_portal_arrow(ctx, list, cam_shaken, &over);
             self.draw_npc_markers(ctx, list, cam_shaken, &over);
@@ -841,5 +901,18 @@ impl Game {
         self.draw_overlays(ctx, list);
         self.draw_choice_timer(ctx, list);
         Frame { camera: cam_shaken, zoom: self.view_zoom, clear: [0.0, 0.0, 0.0] }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 1.5.3 : fleche des objets : tout l'ecran le plus large et 20 % de plus, rien au-dela.
+    #[test]
+    fn item_arrow_zone() {
+        let v = Vec2::new(640.0, 360.0);
+        assert_eq!([item_zone(Vec2::new(300.0, 0.0), v), item_zone(Vec2::new(-360.0, 100.0), v), item_zone(Vec2::new(0.0, 206.0), v)], [1.0; 3]);
+        assert_eq!([item_zone(Vec2::new(385.0, 0.0), v), item_zone(Vec2::new(0.0, -217.0), v)], [0.0; 2]);
     }
 }

@@ -220,7 +220,8 @@ impl Replay {
 /// Lecture d'un replay : position dans les commandes, choix et empreintes.
 #[derive(Clone, Debug)]
 pub struct Player {
-    pub rep: Replay,
+    /// Partage : un point de reprise garde une copie du lecteur.
+    pub rep: std::sync::Arc<Replay>,
     /// 1.5.1 : partie d'une version d'avant (`loose`) : pas d'ecart a signaler, choix repris dans l'ordre.
     pub loose: bool,
     /// Les choix deja repris (`loose` seulement).
@@ -241,12 +242,14 @@ pub struct Player {
     pub ended: bool,
     /// Saut demande (+/- 30 s, clic sur la barre) : pas a atteindre, joues sans attendre.
     pub seek: Option<u64>,
+    /// 1.5.3 : pas deja calcules en avance (`Game::replay_ahead`) : un saut jusque-la est immediat.
+    pub ready: u64,
 }
 
 impl Player {
     pub fn new(rep: Replay) -> Player {
         let loose = loose(&rep.version, crate::title::VERSION);
-        Player { loose, used: vec![false; rep.acts.len()], rep, act: 0, cmd: 0, gone: 0, sum: 0, tick: 0, speed: SPEED_1, paused: false, desync: None, forged: false, ended: false, seek: None }
+        Player { loose, used: vec![false; rep.acts.len()], rep: rep.into(), act: 0, cmd: 0, gone: 0, sum: 0, tick: 0, speed: SPEED_1, paused: false, desync: None, forged: false, ended: false, seek: None, ready: 0 }
     }
 
     /// Commande du pas suivant (None : fin de l'enregistrement).

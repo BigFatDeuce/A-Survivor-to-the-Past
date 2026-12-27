@@ -711,6 +711,11 @@ impl Hud {
         self.banner = Some(Banner { text: text.to_string(), color: WHITE, t: 0.0, life, rainbow: true });
     }
 
+    /// Compteurs et trainees deja a leur valeur (arrivee d'un saut dans un replay).
+    pub fn settle(&mut self, world: &World) {
+        (self.shown_rupees, self.hp_trail, self.boss_trail) = (world.player.rupees as f32, world.player.hp, 0.0);
+    }
+
     pub fn update(&mut self, dt: f32, world: &World) {
         self.t += dt;
         let p = &world.player;

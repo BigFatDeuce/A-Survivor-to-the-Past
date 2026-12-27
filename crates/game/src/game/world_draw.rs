@@ -19,6 +19,21 @@ fn cover(at: Vec2, size: Vec2, behind: &[Vec2]) -> f32 {
     k / 5.0
 }
 
+/// Dessin et couleur d'un objet rare du decor (`PickupKind::is_special`), au sol et sur sa fleche.
+pub(super) fn special_look(vis: &Vis, k: PickupKind) -> (engine::assets::AnimId, [f32; 3]) {
+    let (i, col) = match k {
+        PickupKind::Magnet => (0, [0.55, 1.0, 0.45]),
+        PickupKind::Fairy => (1, [1.0, 0.55, 0.9]),
+        PickupKind::Star => (3, [1.0, 0.85, 0.3]),
+        PickupKind::Hammer => (4, [1.0, 0.7, 0.3]),
+        PickupKind::Arrows => (5, [1.0, 0.95, 0.6]),
+        PickupKind::Shield => (6, [1.0, 0.45, 0.35]),
+        PickupKind::Puff => (7, [crate::spores::COLOR[0], crate::spores::COLOR[1], crate::spores::COLOR[2]]),
+        _ => (2, [0.5, 0.85, 1.0]),
+    };
+    (vis.specials[i], col)
+}
+
 impl Game {
     /// Meteo, teinte de la carte et porte de sortie (apres le monde, avant l'interface).
     pub(super) fn draw_stage_fx(&self, ctx: &Ctx, alpha: f32, list: &mut DrawList, cam: Vec2) {
@@ -361,14 +376,7 @@ impl Game {
                 PickupKind::Heart => (self.vis.heart_small, 0.0),
                 PickupKind::Chest => (self.vis.chest[0], 0.0),
                 PickupKind::BigChest => (self.vis.chest[1], 0.0),
-                PickupKind::Magnet => (self.vis.specials[0], 0.0),
-                PickupKind::Fairy => (self.vis.specials[1], wt),
-                PickupKind::Medallion => (self.vis.specials[2], 0.0),
-                PickupKind::Star => (self.vis.specials[3], wt),
-                PickupKind::Hammer => (self.vis.specials[4], 0.0),
-                PickupKind::Arrows => (self.vis.specials[5], 0.0),
-                PickupKind::Shield => (self.vis.specials[6], 0.0),
-                PickupKind::Puff => (self.vis.specials[7], 0.0),
+                k if k.is_special() => (special_look(&self.vis, k).0, wt),
                 k => (self.vis.rupees[k as usize], wt + i as f32 * 0.37),
             };
             if pk.z[i] > 0.5 {
@@ -379,16 +387,7 @@ impl Game {
             if k.is_special() {
                 // objet rare (1.1.0 : plus gros, a sa couleur) : halo au sol, onde, colonne de lumiere,
                 // etincelles qui montent ; il flotte et brille. Filet : vert, fee : rose, medaillon : glace, etoile : or.
-                let col = match k {
-                    PickupKind::Magnet => [0.55, 1.0, 0.45],
-                    PickupKind::Fairy => [1.0, 0.55, 0.9],
-                    PickupKind::Star => [1.0, 0.85, 0.3],
-                    PickupKind::Hammer => [1.0, 0.7, 0.3],
-                    PickupKind::Arrows => [1.0, 0.95, 0.6],
-                    PickupKind::Shield => [1.0, 0.45, 0.35],
-                    PickupKind::Puff => [crate::spores::COLOR[0], crate::spores::COLOR[1], crate::spores::COLOR[2]],
-                    _ => [0.5, 0.85, 1.0],
-                };
+                let col = special_look(&self.vis, k).1;
                 let ground = pos;
                 pos.y -= (4.0 + 2.0 * (rt * 4.0 + i as f32).sin()).round();
                 let pulse = 0.5 + 0.5 * (rt * 5.0 + i as f32).sin();

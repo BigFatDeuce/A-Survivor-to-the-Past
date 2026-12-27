@@ -109,6 +109,10 @@ pub struct Ctx {
     pub perf: u8,
     /// Arc-en-ciel de tout l'ecran (rotation des teintes, force 0..1), remis par le jeu a chaque image.
     pub rainbow: (f32, f32),
+    /// 1.5.3 : bordure du format 4:3 (reglage du jeu : 0 = bandes noires, sinon `gfx::BEZELS`).
+    pub bezel: u8,
+    /// Taille de la fenetre (pixels ecran).
+    pub screen: Vec2,
     req_quit: bool,
     req_video: Option<(VideoFilter, Aspect)>,
     req_fullscreen: Option<bool>,
@@ -319,6 +323,8 @@ pub fn run_headless<G: Game>(max_frames: u64, make: impl FnOnce(&mut Ctx) -> G) 
         aspect: Aspect::default(),
         perf: 0,
         rainbow: (0.0, 0.0),
+        bezel: 0,
+        screen: Vec2::new(1280.0, 720.0),
         req_quit: false,
         req_video: None,
         req_fullscreen: None,
@@ -393,6 +399,8 @@ impl<G: Game> Runner<G> {
             aspect: self.cfg.aspect,
             perf: 0,
             rainbow: (0.0, 0.0),
+            bezel: 0,
+            screen: Vec2::new(gfx.size().0 as f32, gfx.size().1 as f32),
             req_quit: false,
             req_video: None,
             req_fullscreen: None,
@@ -754,6 +762,8 @@ impl<G: Game> Running<G> {
         }
         self.gfx.lowres = matches!(ctx.perf, 1 | 2);
         self.gfx.rainbow = ctx.rainbow;
+        self.gfx.set_bezel(ctx.bezel, &ctx.root);
+        ctx.screen = Vec2::new(self.gfx.size().0 as f32, self.gfx.size().1 as f32);
         self.gfx.render(&self.list, fr.camera, fr.zoom, fr.clear);
         if let Some(rec) = self.rec.as_mut() {
             let img = self.gfx.raw_frame.take().unwrap_or_default();

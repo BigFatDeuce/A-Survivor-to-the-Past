@@ -177,6 +177,10 @@ impl Game {
 
     /// Images du decor de la partie en cours (Boss Rush : il change a chaque etape).
     pub(super) fn step_vis(&mut self, ctx: &Ctx) {
+        // rien a montrer : `ahead::land` le refait a l'arrivee
+        if self.racing {
+            return;
+        }
         if let Some(ch) = self.content.characters.get(&self.opts.character) {
             self.vis = Vis::new(&ctx.atlas, &self.content, ch, &self.world.map);
         }

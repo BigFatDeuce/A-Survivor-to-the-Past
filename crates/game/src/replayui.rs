@@ -133,6 +133,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &assetkit::meta:
     let by = bp.y + ((ROW_H - 4.0) * 0.5).round();
     if bs.x > 10.0 {
         list.rect(white, Vec2::new(bp.x, by), Vec2::new(bs.x, 4.0), [1.0, 1.0, 1.0, 0.15]);
+        // partie deja calculee : un saut y est immediat
+        let ready = (w.ready.max(w.tick) as f32 / w.rep.ticks().max(1) as f32).min(1.0);
+        list.rect(white, Vec2::new(bp.x, by), Vec2::new((bs.x * ready).round(), 4.0), [1.0, 1.0, 1.0, 0.18]);
         if let Some(t) = w.seek {
             let f = t as f32 / w.rep.ticks().max(1) as f32;
             list.rect(white, Vec2::new(bp.x, by), Vec2::new((bs.x * f).round(), 4.0), with_alpha(GOLD, 0.35));
@@ -159,7 +162,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &assetkit::meta:
         }
     }
     // message au-dessus du bandeau : fin, ecart, aide
-    let msg = if w.ended {
+    let msg = if w.seek.is_some() {
+        Some((lang.get("ui.loading"), SOFT))
+    } else if w.ended {
         Some((lang.get("ui.replay_end"), GOLD))
     } else if w.desync.is_some() {
         Some((lang.get("ui.replay_desync"), rgb(255, 130, 120)))

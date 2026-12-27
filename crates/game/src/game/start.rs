@@ -208,6 +208,8 @@ impl Game {
             watch: None,
             watch_back: None,
             replay_wait: None,
+            ahead: None,
+            racing: false,
             seek_test: 0,
             #[cfg(feature = "banc")]
             live: None,
@@ -699,6 +701,15 @@ impl Game {
                 }
                 g.world.shots.extend(out);
                 g.world.player.xp_next = 1.0e9;
+                State::Playing
+            }
+            // 1.5.3 : objets rares hors champ et leurs fleches (captures, avec --zoom 3) ; le dernier est hors de la zone
+            Some("item_arrows") => {
+                use sim::pickups::PickupKind as P;
+                let me = g.world.player.pos;
+                for (k, v, x, y) in [(P::Magnet, 0, 250.0, -60.0), (P::Fairy, 0, -240.0, 30.0), (P::Fairy, 10, -260.0, 34.0), (P::Star, 0, 60.0, 150.0), (P::Shield, 0, -90.0, -170.0), (P::Puff, 0, 376.0, 90.0), (P::Medallion, 0, 230.0, 140.0), (P::Hammer, 0, -500.0, -120.0)] {
+                    g.world.pickups.spawn(k, v, me + Vec2::new(x, y), Vec2::ZERO, 0.0);
+                }
                 State::Playing
             }
             Some("shop") => State::Shop { tab: 0, sel: 0 },

@@ -6,6 +6,7 @@ pub const CELL: f32 = 16.0;
 /// Rayon d'un ennemi ordinaire, au plus : la marge a ajouter pour chercher ceux dont le bord est dans un disque.
 pub const BODY: f32 = 12.0;
 
+#[derive(Clone)]
 pub struct Grid {
     /// Coin haut-gauche de la cellule (0, 0) dans le monde.
     pub origin: Vec2,

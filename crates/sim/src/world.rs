@@ -348,6 +348,7 @@ impl Player {
 /// est toujours dans `World::player` et les champs voisins ; les autres attendent ici. Le pas de
 /// simulation fait passer chaque joueur au premier plan, dans l'ordre des places : tous les jeux
 /// calculent la meme chose, quel que soit le joueur local.
+#[derive(Clone)]
 pub struct Hero {
     pub player: Player,
     pub weapons: Vec<WeaponSlot>,
@@ -374,8 +375,10 @@ type PropHits = (Vec<(Vec2, f32)>, Vec<(Vec2, f32)>);
 pub const COOP_HP: f32 = 0.5;
 pub const COOP_SPAWN: f32 = 0.3;
 
+/// 1.5.3 : se copie (points de reprise des replays) ; le contenu, qui ne change pas en partie, est partage.
+#[derive(Clone)]
 pub struct World {
-    pub content: Content,
+    pub content: std::sync::Arc<Content>,
     /// Identifiant de la carte (nom du fichier).
     pub map_id: String,
     pub map: MapDef,
@@ -499,7 +502,8 @@ pub struct World {
 }
 
 impl World {
-    pub fn new(content: Content, character: &str, map_id: &str, seed: u64) -> World {
+    pub fn new(content: impl Into<std::sync::Arc<Content>>, character: &str, map_id: &str, seed: u64) -> World {
+        let content = content.into();
         let c = content.characters.get(character).unwrap_or_else(|| panic!("personnage inconnu : {character}")).clone();
         let map = content.maps.get(map_id).unwrap_or_else(|| panic!("carte inconnue : {map_id}")).clone();
         let mut player = Player::new(&c);

@@ -4,9 +4,6 @@ use super::*;
 impl Game {
     /// Logique des menus (temps reel).
     pub(super) fn update_menus(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32) {
-        // 1.4.1 : saut dans un replay : coffres, fusions, menus et recompenses finissent dans l'image (leurs
-        // minuteries passent d'un coup) ; seul l'affichage attendait, la partie rejouee est la meme
-        let dt = if self.seeking() { SEEK_DT } else { dt };
         hub::set_cols(self.hub_cols(ctx.view));
         hub::set_wide(self.hub_wide());
         hub::set_split(self.hub_split(ctx));
@@ -32,11 +29,112 @@ impl Game {
             self.exit_replay(ctx);
             return;
         }
+        if !self.menu_state(ctx, nav, pause, dt) {
+            return;
+        }
+        // 1.5.0 : premier combat d'un nouveau joueur : la Grande Fee lui offre des rubis, puis l'ecran de fin revient
+        if self.gift_talk && matches!(self.state, State::Dead { .. } | State::Victory { t: 0.0.., .. }) {
+            self.gift_talk = false;
+            self.sfx(ctx, "fairy");
+            let end = std::mem::replace(&mut self.state, State::Fairy { talk: fairy_tip::Talk::Gift, page: 0, t: 0.0, ask: None });
+            self.after_talk = Some(end);
+        }
+        // 1.5.0 : la partie envoyee est un record du monde : sa scene, puis l'ecran revient (le chrono du Boss Rush d'abord)
+        if !self.world_rec.is_empty() && self.watch.is_none() && self.daily_party.is_none() && self.build_view.is_none() {
+            let wait = if self.rush_end.is_some() { crate::rush::LOCK + 0.8 } else { 0.8 };
+            let quiet = match self.state {
+                State::Victory { t, .. } => t > wait,
+                State::Dead { t, .. } => t > 0.8,
+                State::Title { .. } | State::StageSelect { .. } | State::Scores { .. } => true,
+                _ => false,
+            };
+            if quiet {
+                log::info!("record du monde : {:?}", self.world_rec[0]);
+                ctx.audio.duck_music(0.25, 0.3);
+                self.after_talk = Some(std::mem::replace(&mut self.state, State::WorldRec { t: 0.0 }));
+            }
+        }
+        // generique vu : la fee felicite le joueur sur l'ecran titre
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.congrats {
+            self.congrats = false;
+            self.sfx(ctx, "fairy");
+            self.state = State::Fairy { talk: fairy_tip::Talk::Victory, page: 0, t: 0.0, ask: None };
+        }
+        // sauvegarde d'avant la 1.5.0 : la fee raconte la mise a jour, puis son cadeau (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.carp_due() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.state = State::Fairy { talk: fairy_tip::Talk::News, page: 0, t: 0.0, ask: None };
+        }
+        // 1.5.2 : nouveau joueur : la fee donne le code permanent de sa sauvegarde des que son nom est choisi (le temps de la reponse du serveur)
+        if matches!(self.state, State::Title { .. } | State::Players { .. }) && self.words_due() && !self.opts.uicheck && !self.opts.demo && (!self.opts.scripted || cloud::testing()) {
+            self.sfx(ctx, "fairy");
+            self.profile.words_told = true;
+            // pas d'introduction du titre derriere elle
+            self.title_since = Some(ctx.real_time - title::DONE as f64);
+            self.profile.save_synced(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Words, page: 0, t: 0.0, ask: None };
+        }
+        // 1.5.2 : 5e stage ouvert (4e gagne), encore en Normal et sans Sceau : la fee, fiere, montre les difficultes (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.proud_told && self.proud_due() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.profile.proud_told = true;
+            self.profile.save_synced(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Proud, page: 0, t: 0.0, ask: None };
+        }
+        // 5e stage gagne : la fee annonce le defi du jour (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.daily_told && self.daily_open() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.profile.daily_told = true;
+            self.profile.save_synced(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 0.0, ask: None };
+        }
+        // Arrghus vaincu : la fee explique la nouvelle fusion des bombes (une fois par profil)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.keg_told && self.profile.weapons.contains("powder_keg") && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.profile.keg_told = true;
+            self.profile.save_synced(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Keg, page: 0, t: 0.0, ask: None };
+        }
+        // 7e stage gagne : la fee annonce le marchand ambulant (une fois par profil)
+        if matches!(self.state, State::Title { .. })
+            && self.menu_t > 0.8
+            && !self.profile.merchant_told
+            && self.merchant_open()
+            && !self.opts.uicheck
+            && !self.opts.demo
+            && !self.opts.scripted
+        {
+            self.sfx(ctx, "fairy");
+            self.profile.merchant_told = true;
+            self.profile.save_synced(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Roamer, page: 0, t: 0.0, ask: None };
+        }
+        // les douze stages gagnes : la fee annonce que la Triforce s'eveille (une fois par prestige)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.prestige_told && self.prestige_ready() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            self.profile.prestige_told = true;
+            self.profile.save_synced(&ctx.root);
+            let talk = if self.profile.prestige == 0 { fairy_tip::Talk::Prestige } else { fairy_tip::Talk::PrestigeAgain };
+            self.state = State::Fairy { talk, page: 0, t: 0.0, ask: None };
+        }
+        // apres deux defaites, une fee vient parler de la Boutique (une fois, l'ecran titre installe)
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && fairy_tip::due(&self.profile) && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
+            self.sfx(ctx, "fairy");
+            // une seule fois par profil, meme si le jeu est quitte pendant qu'elle parle
+            self.profile.fairy_tip = true;
+            self.profile.save_synced(&ctx.root);
+            self.state = State::Fairy { talk: fairy_tip::Talk::Shop, page: 0, t: 0.0, ask: None };
+        }
+    }
+
+    /// L'ecran en cours, une image. Faux : la suite est deja posee.
+    pub(super) fn menu_state(&mut self, ctx: &mut Ctx, nav: &NavIn, pause: bool, dt: f32) -> bool {
+        let view = ctx.view;
         let state = std::mem::replace(&mut self.state, State::Playing);
         self.state = match state {
             State::Playing if self.watch.is_some() => match self.update_watch(ctx, nav, pause) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Title { sel } if self.opts.replay_in.is_some() && self.watch.is_none() => {
                 let rep = self.opts.replay_in.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| Replay::from_text(&t));
@@ -57,7 +155,7 @@ impl Game {
                     ctx.quit();
                     State::Title { sel }
                 } else {
-                    return;
+                    return false;
                 }
             }
             // 1.2.2 : fenetre d'une partie ouverte depuis le panneau
@@ -154,13 +252,13 @@ impl Game {
             }
             State::Victory { t, sel } => match self.update_victory(ctx, nav, dt, t, sel) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Shop { tab, sel } => self.update_shop(ctx, nav, tab, sel, None, false).unwrap_or(State::Title { sel: TITLE_SHOP }),
             State::Prep { tab, sel, stats } => match self.update_shop(ctx, nav, tab, sel, stats, true) {
                 Some(s) => s,
                 // partie lancee : l'etat est deja celui de la partie
-                None => return,
+                None => return false,
             },
             State::Records { tab, sel, armed } => self.update_records(ctx, nav, tab, sel, armed),
             State::Words { sel, gift, shown } => self.update_words(ctx, nav, sel, gift, shown),
@@ -187,45 +285,45 @@ impl Game {
             }
             State::Paused { sel } => match self.update_paused(ctx, nav, sel) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::QuitAsk { item, sel } => match self.update_quit_ask(ctx, nav, item, sel) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Options { sel, from_title } => self.update_options(ctx, nav, sel, from_title),
             State::LevelUp { offers, sel, t } => match self.update_level_up(ctx, nav, dt, offers, sel, t) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Reward { offers, sel, t } => match self.update_reward(ctx, nav, dt, offers, sel, t) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Fortune { phase, sel, t } => match self.update_fortune(ctx, nav, phase, sel, t + dt, dt) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Witch { sel, t } => match self.update_witch(ctx, nav, sel, t + dt) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Merchant { sel, t, warn } => match self.update_merchant(ctx, nav, sel, t + dt, (warn - dt).max(0.0)) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Swap { t, slot, old, new } => match self.update_swap(ctx, t, t + dt, slot, old, new) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::EvoChoice { options, big, sel, t } => self.update_evo_choice(ctx, nav, dt, options, big, sel, t),
             State::Unlocks { items, t, next } => match self.update_unlocks(ctx, nav, dt, items, t, next) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Chest { reward, big, t } => match self.update_chest(ctx, nav, dt, reward, big, t) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::Dying(t) => {
                 let t = t + dt;
@@ -239,7 +337,7 @@ impl Game {
             }
             State::Dead { t, sel } => match self.update_dead(ctx, nav, dt, t, sel) {
                 Some(s) => s,
-                None => return,
+                None => return false,
             },
             State::GanonDeath { t, pos } => {
                 let t2 = t + dt;
@@ -271,7 +369,7 @@ impl Game {
                 }
                 if t2 >= ending::DEATH {
                     self.resume(ctx);
-                    return;
+                    return false;
                 }
                 State::GanonDeath { t: t2, pos }
             }
@@ -360,104 +458,12 @@ impl Game {
                         fairy_tip::Talk::Gift => self.after_talk.take().unwrap_or(State::Title { sel: TITLE_SHOP }),
                         fairy_tip::Talk::Intro | fairy_tip::Talk::Merchant | fairy_tip::Talk::Helper => {
                             self.resume(ctx);
-                            return;
+                            return false;
                         }
                     }
                 }
             },
         };
-        // 1.5.0 : premier combat d'un nouveau joueur : la Grande Fee lui offre des rubis, puis l'ecran de fin revient
-        if self.gift_talk && matches!(self.state, State::Dead { .. } | State::Victory { t: 0.0.., .. }) {
-            self.gift_talk = false;
-            self.sfx(ctx, "fairy");
-            let end = std::mem::replace(&mut self.state, State::Fairy { talk: fairy_tip::Talk::Gift, page: 0, t: 0.0, ask: None });
-            self.after_talk = Some(end);
-        }
-        // 1.5.0 : la partie envoyee est un record du monde : sa scene, puis l'ecran revient (le chrono du Boss Rush d'abord)
-        if !self.world_rec.is_empty() && self.watch.is_none() && self.daily_party.is_none() && self.build_view.is_none() {
-            let wait = if self.rush_end.is_some() { crate::rush::LOCK + 0.8 } else { 0.8 };
-            let quiet = match self.state {
-                State::Victory { t, .. } => t > wait,
-                State::Dead { t, .. } => t > 0.8,
-                State::Title { .. } | State::StageSelect { .. } | State::Scores { .. } => true,
-                _ => false,
-            };
-            if quiet {
-                log::info!("record du monde : {:?}", self.world_rec[0]);
-                ctx.audio.duck_music(0.25, 0.3);
-                self.after_talk = Some(std::mem::replace(&mut self.state, State::WorldRec { t: 0.0 }));
-            }
-        }
-        // generique vu : la fee felicite le joueur sur l'ecran titre
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.congrats {
-            self.congrats = false;
-            self.sfx(ctx, "fairy");
-            self.state = State::Fairy { talk: fairy_tip::Talk::Victory, page: 0, t: 0.0, ask: None };
-        }
-        // sauvegarde d'avant la 1.5.0 : la fee raconte la mise a jour, puis son cadeau (une fois par profil)
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.carp_due() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
-            self.sfx(ctx, "fairy");
-            self.state = State::Fairy { talk: fairy_tip::Talk::News, page: 0, t: 0.0, ask: None };
-        }
-        // 1.5.2 : nouveau joueur : la fee donne le code permanent de sa sauvegarde des que son nom est choisi (le temps de la reponse du serveur)
-        if matches!(self.state, State::Title { .. } | State::Players { .. }) && self.words_due() && !self.opts.uicheck && !self.opts.demo && (!self.opts.scripted || cloud::testing()) {
-            self.sfx(ctx, "fairy");
-            self.profile.words_told = true;
-            // pas d'introduction du titre derriere elle
-            self.title_since = Some(ctx.real_time - title::DONE as f64);
-            self.profile.save_synced(&ctx.root);
-            self.state = State::Fairy { talk: fairy_tip::Talk::Words, page: 0, t: 0.0, ask: None };
-        }
-        // 1.5.2 : 5e stage ouvert (4e gagne), encore en Normal et sans Sceau : la fee, fiere, montre les difficultes (une fois par profil)
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.proud_told && self.proud_due() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
-            self.sfx(ctx, "fairy");
-            self.profile.proud_told = true;
-            self.profile.save_synced(&ctx.root);
-            self.state = State::Fairy { talk: fairy_tip::Talk::Proud, page: 0, t: 0.0, ask: None };
-        }
-        // 5e stage gagne : la fee annonce le defi du jour (une fois par profil)
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.daily_told && self.daily_open() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
-            self.sfx(ctx, "fairy");
-            self.profile.daily_told = true;
-            self.profile.save_synced(&ctx.root);
-            self.state = State::Fairy { talk: fairy_tip::Talk::Daily, page: 0, t: 0.0, ask: None };
-        }
-        // Arrghus vaincu : la fee explique la nouvelle fusion des bombes (une fois par profil)
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.keg_told && self.profile.weapons.contains("powder_keg") && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
-            self.sfx(ctx, "fairy");
-            self.profile.keg_told = true;
-            self.profile.save_synced(&ctx.root);
-            self.state = State::Fairy { talk: fairy_tip::Talk::Keg, page: 0, t: 0.0, ask: None };
-        }
-        // 7e stage gagne : la fee annonce le marchand ambulant (une fois par profil)
-        if matches!(self.state, State::Title { .. })
-            && self.menu_t > 0.8
-            && !self.profile.merchant_told
-            && self.merchant_open()
-            && !self.opts.uicheck
-            && !self.opts.demo
-            && !self.opts.scripted
-        {
-            self.sfx(ctx, "fairy");
-            self.profile.merchant_told = true;
-            self.profile.save_synced(&ctx.root);
-            self.state = State::Fairy { talk: fairy_tip::Talk::Roamer, page: 0, t: 0.0, ask: None };
-        }
-        // les douze stages gagnes : la fee annonce que la Triforce s'eveille (une fois par prestige)
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && !self.profile.prestige_told && self.prestige_ready() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
-            self.sfx(ctx, "fairy");
-            self.profile.prestige_told = true;
-            self.profile.save_synced(&ctx.root);
-            let talk = if self.profile.prestige == 0 { fairy_tip::Talk::Prestige } else { fairy_tip::Talk::PrestigeAgain };
-            self.state = State::Fairy { talk, page: 0, t: 0.0, ask: None };
-        }
-        // apres deux defaites, une fee vient parler de la Boutique (une fois, l'ecran titre installe)
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && fairy_tip::due(&self.profile) && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
-            self.sfx(ctx, "fairy");
-            // une seule fois par profil, meme si le jeu est quitte pendant qu'elle parle
-            self.profile.fairy_tip = true;
-            self.profile.save_synced(&ctx.root);
-            self.state = State::Fairy { talk: fairy_tip::Talk::Shop, page: 0, t: 0.0, ask: None };
-        }
+        true
     }
 }

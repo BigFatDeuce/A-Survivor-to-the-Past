@@ -1791,7 +1791,7 @@ mod tests {
         let c = content();
         let walk = |speed: f32| {
             let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
-            w.content.rules.final_boss_speed = speed;
+            std::sync::Arc::make_mut(&mut w.content).rules.final_boss_speed = speed;
             w.player.god = true;
             w.weapons.clear();
             w.recompute_stats();
@@ -2509,7 +2509,7 @@ mod tests {
         let world = |weapon: &str| {
             let mut w = World::new(c.clone(), "link", "hyrule_field", 3);
             // une volee tres fournie, au-dela du cap de Quantite (des cartes de champion y menent encore)
-            w.content.rules.caps.clear();
+            std::sync::Arc::make_mut(&mut w.content).rules.caps.clear();
             w.spawning = false;
             w.player.god = true;
             w.weapons.clear();

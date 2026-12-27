@@ -30,7 +30,7 @@ use crate::weather::{self, WeatherVis};
 use engine::app::{Ctx, Frame, Game as GameTrait};
 use engine::audio::AudioFilter;
 use engine::draw::{rgb, with_alpha, Color, Params, WHITE};
-use engine::gfx::{Aspect, Blend, DrawList, Space, VideoFilter};
+use engine::gfx::{Blend, DrawList, Space, VideoFilter};
 use engine::input::{Bindings, Device, KeyCode};
 use engine::Vec2;
 use sim::arsenal::ProjKind;
@@ -43,6 +43,7 @@ use sim::{Event, PlayerInput, World, DT};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 
 // Outil de developpement (--uicheck) : a part, il a acces aux champs prives du jeu.
+mod ahead;
 #[cfg(feature = "banc")]
 mod bench_view;
 mod cloud;
@@ -145,8 +146,6 @@ const REWARD_TICKS: u64 = 17;
 
 /// Points de reprise de la partie en cours (profil enregistre comme si elle etait abandonnee) la ou
 /// le jeu peut etre ferme sans prevenir : navigateur, Android.
-/// Replay : pas joues par image pendant un saut (30 s = 1800 pas, en quelques images).
-const SEEK_STEPS: usize = 300;
 /// Replay : un ecran de choix reste visible ce temps avant le choix enregistre.
 const WATCH_MENU: f32 = 0.45;
 /// 1.4.1 : pas de temps des ecrans et animations pendant un saut dans un replay (s) : tout finit dans l'image.
@@ -663,6 +662,9 @@ pub struct Game {
     watch_back: Option<WatchBack>,
     /// Replay demande au serveur : le joueur et l'ecran des Classements.
     replay_wait: Option<(String, (usize, usize, usize, usize))>,
+    /// 1.5.3 : replay calcule en avance (`ahead`) ; vrai pendant ce calcul.
+    ahead: Option<Box<ahead::Ahead>>,
+    racing: bool,
     /// Essai --replay-in : sauts faits (en avant au 1/5, en arriere aux 3/4).
     seek_test: u8,
     /// Banc du labo montre a l'ecran, et prochain bilan pour la page (temps reel).
@@ -800,6 +802,7 @@ impl GameTrait for Game {
         self.cloud_frame(ctx);
         self.coop_frame(ctx, dt);
         self.update_menus(ctx, &nav, dt);
+        self.replay_ahead(ctx);
         self.star_frame(ctx, dt);
         self.title_ambience(ctx);
         self.update_zoom(ctx, dt);
@@ -848,9 +851,7 @@ impl GameTrait for Game {
         }
         // replay : vitesse choisie (x8 : deux pas par pas, voir `tick`), arret en pause et a la fin
         if let Some(w) = &self.watch {
-            ctx.time_scale *= if w.seek.is_some() {
-                1.0
-            } else if w.paused || w.ended {
+            ctx.time_scale *= if w.seek.is_some() || w.paused || w.ended {
                 0.0
             } else {
                 replay::SPEEDS[w.speed].min(4.0)
@@ -905,8 +906,8 @@ impl GameTrait for Game {
             self.coop_tick(ctx);
             return;
         }
-        if self.seeking() {
-            self.seek_steps(ctx);
+        // saut demande : la partie attend, l'image reste (`replay_ahead`)
+        if self.watch.as_ref().is_some_and(|w| w.seek.is_some()) {
             return;
         }
         let steps = if self.watch.as_ref().is_some_and(|w| replay::SPEEDS[w.speed] > 4.0) { 2 } else { 1 };

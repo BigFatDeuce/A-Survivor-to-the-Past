@@ -128,6 +128,13 @@ impl AudioFilter {
     }
 }
 
+/// Musiques que la partie demande : la sienne, et celle qui la remplace un temps (`play_over`).
+#[derive(Clone, Debug, Default)]
+pub struct Scene {
+    music: Option<(String, MusicDef)>,
+    over: Option<(String, MusicDef)>,
+}
+
 pub struct Audio {
     manager: Option<AudioManager>,
     filters: Vec<FilterHandle>,
@@ -163,6 +170,9 @@ pub struct Audio {
     clock: f64,
     rng: u32,
     pub volumes: Volumes,
+    /// 1.5.3 : partie calculee sans la montrer (replay) : rien ne s'entend, seule `scene` suit.
+    pub hush: bool,
+    pub scene: Scene,
     /// Enregistrement : effets joues (temps, fichier, volume, vitesse), pour remixer le son a part.
     pub log: Option<Vec<(f64, String, f32, f32)>>,
 }
@@ -294,6 +304,8 @@ impl Audio {
             web_fading: Vec::new(),
             #[cfg(target_arch = "wasm32")]
             duck: (1.0, 1.0, 1.0),
+            hush: false,
+            scene: Scene::default(),
             clock: 0.0,
             rng: 0x9e37_79b9,
             volumes: Volumes::default(),
@@ -430,23 +442,38 @@ impl Audio {
 
     #[cfg(target_arch = "wasm32")]
     pub fn stop_ambience(&mut self, fade: f32) {
+        if self.hush {
+            return;
+        }
         self.web_stop(false, fade);
     }
 
     #[cfg(target_arch = "wasm32")]
     pub fn play_music(&mut self, id: &str, def: &MusicDef, _root: &Path, fade: f32) {
+        self.scene = Scene { music: Some((id.to_string(), def.clone())), over: None };
+        if self.hush {
+            return;
+        }
         self.stop_over(fade);
         self.web_start(true, id, def, fade, None);
     }
 
     #[cfg(target_arch = "wasm32")]
     pub fn blend_music(&mut self, id: &str, def: &MusicDef, _root: &Path, out: f32, start: (f32, f32)) {
+        self.scene = Scene { music: Some((id.to_string(), def.clone())), over: None };
+        if self.hush {
+            return;
+        }
         self.stop_over(out);
         self.web_start(true, id, def, out, Some(start));
     }
 
     #[cfg(target_arch = "wasm32")]
     pub fn play_over(&mut self, id: &str, def: &MusicDef, _root: &Path, fade: f32) {
+        self.scene.over = Some((id.to_string(), def.clone()));
+        if self.hush {
+            return;
+        }
         if self.web_over.as_ref().is_some_and(|v| v.id == id) {
             return;
         }
@@ -458,6 +485,10 @@ impl Audio {
 
     #[cfg(target_arch = "wasm32")]
     pub fn stop_over(&mut self, fade: f32) {
+        self.scene.over = None;
+        if self.hush {
+            return;
+        }
         let Some(old) = self.web_over.take() else { return };
         self.web_fading.push((old.stop(fade), true));
         if let Some(m) = self.web_music.as_mut() {
@@ -472,12 +503,19 @@ impl Audio {
 
     #[cfg(target_arch = "wasm32")]
     pub fn stop_music(&mut self, fade: f32) {
+        self.scene = Scene::default();
+        if self.hush {
+            return;
+        }
         self.stop_over(fade);
         self.web_stop(true, fade);
     }
 
     #[cfg(target_arch = "wasm32")]
     pub fn duck_music(&mut self, level: f32, time: f32) {
+        if self.hush {
+            return;
+        }
         self.duck.1 = level;
         self.duck.2 = (self.duck.0 - level).abs() / time.max(0.01);
     }
@@ -552,7 +590,24 @@ impl Audio {
 
 #[cfg(not(target_arch = "wasm32"))]
     pub fn stop_ambience(&mut self, fade: f32) {
+        if self.hush {
+            return;
+        }
         Self::stop_voice(&mut self.ambience, fade);
+    }
+
+    /// Apres un saut : les musiques de `scene`, sans toucher a celles qui passent deja.
+    pub fn sync(&mut self, root: &Path) {
+        let want = self.scene.clone();
+        match &want.music {
+            Some((id, _)) if self.music_id() == Some(id.as_str()) => {}
+            Some((id, def)) => self.play_music(id, def, root, 0.2),
+            None => self.stop_music(0.2),
+        }
+        match &want.over {
+            Some((id, def)) => self.play_over(id, def, root, 0.2),
+            None => self.stop_over(0.2),
+        }
     }
 
     fn rand(&mut self) -> f32 {
@@ -565,6 +620,9 @@ impl Audio {
     /// Jingle : joue l'effet `name` depuis le debut (remplace le precedent).
     /// Le jingle passe par-dessus les autres effets, baisses tant qu'il joue (la musique : au jeu de la baisser).
     pub fn play_jingle(&mut self, name: &str) {
+        if self.hush {
+            return;
+        }
         self.stop_jingle(0.05);
         let (Some(track), Some(s)) = (self.sfx_track.as_mut(), self.sfx.get(name)) else { return };
         if let Some(log) = self.log.as_mut() {
@@ -594,6 +652,9 @@ impl Audio {
     }
 
     pub fn stop_jingle(&mut self, fade: f32) {
+        if self.hush {
+            return;
+        }
         if let Some(mut h) = self.jingle.take() {
             h.stop(Tween { duration: Duration::from_secs_f32(fade.max(0.01)), ..Default::default() });
             self.jingle_until = 0.0;
@@ -602,6 +663,9 @@ impl Audio {
 
     /// Joue un effet. `pitch` multiplie la vitesse de lecture, `gain` le volume.
     pub fn play(&mut self, name: &str, gain: f32, pitch: f32) {
+        if self.hush {
+            return;
+        }
         let r = self.rand() * 2.0 - 1.0;
         let clock = self.clock;
         let gain = gain * if self.jingle_on() { 0.4 } else { 1.0 };
@@ -630,6 +694,10 @@ impl Audio {
     /// (comme dans le jeu d'origine). Ne fait rien si elle joue deja.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn play_music(&mut self, id: &str, def: &MusicDef, root: &Path, fade: f32) {
+        self.scene = Scene { music: Some((id.to_string(), def.clone())), over: None };
+        if self.hush {
+            return;
+        }
         self.log_music(id, def);
         self.stop_over(fade);
         let path = root.join("assets/audio/music").join(&def.file);
@@ -650,6 +718,10 @@ impl Audio {
     /// part apres `start.0` secondes en fondu de `start.1`.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn blend_music(&mut self, id: &str, def: &MusicDef, root: &Path, out: f32, start: (f32, f32)) {
+        self.scene = Scene { music: Some((id.to_string(), def.clone())), over: None };
+        if self.hush {
+            return;
+        }
         self.log_music(id, def);
         self.stop_over(out);
         let path = root.join("assets/audio/music").join(&def.file);
@@ -664,6 +736,10 @@ impl Audio {
 
 #[cfg(not(target_arch = "wasm32"))]
     pub fn stop_music(&mut self, fade: f32) {
+        self.scene = Scene::default();
+        if self.hush {
+            return;
+        }
         Self::stop_voice(&mut self.over, fade);
         Self::stop_voice(&mut self.music, fade);
     }
@@ -672,6 +748,10 @@ impl Audio {
     /// la ramene la ou elle en est.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn play_over(&mut self, id: &str, def: &MusicDef, root: &Path, fade: f32) {
+        self.scene.over = Some((id.to_string(), def.clone()));
+        if self.hush {
+            return;
+        }
         if self.over.as_ref().is_some_and(|v| v.id == id) {
             return;
         }
@@ -687,6 +767,10 @@ impl Audio {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn stop_over(&mut self, fade: f32) {
+        self.scene.over = None;
+        if self.hush {
+            return;
+        }
         if self.over.is_none() {
             return;
         }
@@ -702,6 +786,9 @@ impl Audio {
     /// Volume temporaire de la musique (ex. assourdie en pause), 0..1.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn duck_music(&mut self, level: f32, time: f32) {
+        if self.hush {
+            return;
+        }
         let v = self.volumes.master * self.volumes.music * level;
         if let Some(log) = self.log.as_mut() {
             log.push((self.clock, "duck".to_string(), level, time));

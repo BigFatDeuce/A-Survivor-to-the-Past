@@ -47,6 +47,9 @@ pub struct Settings {
     /// Format d'image : large ou 4:3.
     #[serde(default)]
     pub aspect: Aspect,
+    /// 1.5.3 : bordure du format 4:3 sur un ecran plus large : 0 = bandes noires, sinon `engine::gfx::BEZELS`.
+    #[serde(default = "d_bezel")]
+    pub bezel: u8,
     /// Touches remplacees par le joueur (action -> touches). Vide = `data/input.ron`.
     #[serde(default)]
     pub bindings: BTreeMap<String, Vec<Binding>>,
@@ -84,6 +87,10 @@ pub fn reduced(perf: u8) -> bool {
     matches!(perf, 1..=3)
 }
 
+fn d_bezel() -> u8 {
+    1
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -96,6 +103,7 @@ impl Default for Settings {
             fullscreen: false,
             video: VideoFilter::default(),
             aspect: Aspect::default(),
+            bezel: d_bezel(),
             bindings: BTreeMap::new(),
             updates: UpdateMode::default(),
             zoom: 0,

@@ -80,7 +80,7 @@ impl Game {
                 ctx.set_video(s.video, s.aspect);
             }
             Opt::Aspect => {
-                s.aspect = if s.aspect == Aspect::Wide { Aspect::Classic } else { Aspect::Wide };
+                (s.aspect, s.bezel) = menus::next_format((s.aspect, s.bezel), step, engine::gfx::side_bars(ctx.screen));
                 ctx.set_video(s.video, s.aspect);
             }
             Opt::Filter => {
@@ -1172,6 +1172,7 @@ impl Game {
             lang_name: &self.lang_names[code_idx],
             video: ctx.video,
             aspect: ctx.aspect,
+            bezel: engine::gfx::side_bars(ctx.screen).then_some(self.settings.bezel),
             filter: self.settings.filter,
             master: self.settings.master,
             music: self.settings.music,
