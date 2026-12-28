@@ -286,16 +286,12 @@ pub fn paint(sheet: &Sheet, list: &mut DrawList, w: f32, bar: f32, t: f32) {
     p.part("crown", tree + Vec2::new(((t * 0.6).sin() * 1.2).round(), 0.0), None, c);
     let foot = 304.0;
     p.part("ruin", Vec2::new(ruin_x - 21.0, foot - 33.0).round(), None, c);
-    // l'epee de legende, plantee dans la pierre du milieu
-    let sword = Vec2::new(ruin_x - 2.0, foot - 25.0).round();
-    if let Some(f) = sheet.sprites.get("sword").map(|a| a.frames[0]) {
-        // l'icone a la pointe en haut
-        p.l.frame(&f, sword, &Params::default().scale(Vec2::new(1.0, -1.0)).color(tint(mix(light, [1.0; 3], 0.35), 1.0)));
-    }
+    // la Master Sword, plantee dans la pierre du milieu (repere : bas de la lame)
+    let sword = Vec2::new(ruin_x - 2.0, foot - 19.0).round();
+    p.part("sword", sword, None, tint(mix(light, [1.0; 3], 0.35), 1.0));
     let gleam = (t * 0.5).fract();
     if gleam < 0.12 {
-        let y = sword.y - 7.0 + gleam / 0.12 * 11.0;
-        p.dot(sword.x - 1.0, y, 3.0, 1.0, [1.0, 1.0, 1.0, 0.9]);
+        p.dot(sword.x - 1.0, sword.y - 8.0 + gleam / 0.12 * 7.0, 2.0, 1.0, [1.0, 1.0, 1.0, 0.9]);
     }
     // herbes et fleurs que le vent couche
     let flowers = [[1.0, 1.0, 1.0], [1.0, 0.67, 0.82], [1.0, 0.75, 0.19], [0.58, 0.46, 1.0]];

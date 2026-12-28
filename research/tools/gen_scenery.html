@@ -55,8 +55,17 @@ for (const [n, l] of Object.entries(L)) {
   const o = l.at || [0, 0];
   items.push({ n, k: 0, im: l.c, sx: x0, sy: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, px: -x0 - o[0], py: -y0 - o[1], fps: 1 });
 }
-for (const [n, s, a, fps] of [['link', 'link', 'idle_up', 1], ['zelda', 'zelda', 'idle_up', 1], ['cucco', 'zspr_cucco', 'idle_side', 1], ['cucco_walk', 'zspr_cucco', 'walk_side', 8], ['bird', 'fx_flute_bird', '0', 5], ['fairy', 'fairy', '0', 8], ['sword', 'icon_master_sword', '0', 1]])
+for (const [n, s, a, fps] of [['link', 'link', 'idle_up', 1], ['zelda', 'zelda', 'idle_up', 1], ['cucco', 'zspr_cucco', 'idle_side', 1], ['cucco_walk', 'zspr_cucco', 'walk_side', 8], ['bird', 'fx_flute_bird', '0', 5], ['fairy', 'fairy', '0', 8]])
   frames(s, a).forEach((f, k) => items.push({ n, k, im: img, sx: f[0], sy: f[1], w: f[2], h: f[3], px: f[4], py: f[5], fps }));
+// la Master Sword plantee, garde et pommeau compris (l'icone des menus s'arrete a la garde) : fond et ombre de la planche retires,
+// repere au bas de la lame, au milieu
+{
+  const sheet = new Image(); sheet.src = '/assets/source/' + encodeURIComponent('SNES - The Legend of Zelda_ A Link to the Past - Miscellaneous - Items (Overworld).png'); await sheet.decode();
+  const c = document.createElement('canvas'); c.width = 10; c.height = 21; const g = c.getContext('2d'); g.drawImage(sheet, -69, -217);
+  const d = g.getImageData(0, 0, 10, 21);
+  for (let i = 0; i < 210; i++) if ((d.data[i * 4] === 128 && !d.data[i * 4 + 1]) || (i >= 150 && i % 10 < 3)) d.data[i * 4 + 3] = 0;
+  g.putImageData(d, 0, 0); items.push({ n: 'sword', k: 0, im: c, sx: 0, sy: 0, w: 10, h: 21, px: 5, py: 20, fps: 1 });
+}
 // rangement par etageres
 const SW = 1024, order = [...items].sort((a, b) => b.h - a.h); let x = 0, y = 0, sh = 0;
 for (const i of order) { if (x + i.w + 1 > SW) { x = 0; y += sh + 1; sh = 0; } i.x = x; i.y = y; x += i.w + 1; sh = Math.max(sh, i.h); }
