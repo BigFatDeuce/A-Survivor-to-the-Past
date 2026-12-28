@@ -1274,6 +1274,26 @@ mod tests {
         crate::content::load_content(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
     }
 
+    /// 1.5.4 : images d'une animation prises sur deux lignes de la planche : le heros sautait d'une ligne, hors de sa case.
+    #[test]
+    fn feet_stay_on_the_ground() {
+        let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/gen/atlas.ron")).unwrap();
+        let atlas: assetkit::meta::AtlasMeta = ron::from_str(&text).unwrap();
+        let mut bad = Vec::new();
+        for (id, d) in &content().characters {
+            for s in std::iter::once(&d.sprite).chain(d.skins.iter().map(|s| &s.0)) {
+                for (name, a) in atlas.sprites.get(s).into_iter().flatten().filter(|a| a.0.starts_with("walk_") || a.0.starts_with("idle_")) {
+                    let low = a.frames.iter().map(|f| f.h as i32 - f.py as i32);
+                    let (min, max) = (low.clone().min().unwrap_or(0), low.max().unwrap_or(0));
+                    if max - min > 14 {
+                        bad.push(format!("{id} : {s} {name} {min}..{max}"));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
     #[test]
     fn wanted_daily_and_after_win() {
         let mut c = content();

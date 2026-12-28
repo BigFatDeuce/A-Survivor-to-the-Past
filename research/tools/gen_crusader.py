@@ -384,16 +384,17 @@ def heroes():
 
 
 def main():
-    sheet, blocks, x, y = Image.new("RGBA", (29 * 36, 31 * 40)), [], 0, 0
+    sheet, blocks, x, y = Image.new("RGBA", (29 * 64, 31 * 40)), [], 0, 0
     for name, anims in heroes().items():
         lines, done = [], {}
         for anim, (cells, more) in anims.items():
             at = []
+            # une animation tient sur une seule ligne : `align: Bottom` garde l'ecart de hauteur entre ses images dans la planche
+            if x + len(cells) * (W + 1) > sheet.width:
+                x, y, done = 0, y + H + 1, {}
             for c in cells:
                 key = c.tobytes()
                 if key not in done:
-                    if x + W > sheet.width:
-                        x, y = 0, y + H + 1
                     sheet.paste(c, (x, y))
                     done[key] = f"({x}, {y}, {W}, {H})"
                     x += W + 1
