@@ -628,7 +628,7 @@ impl Game {
             let champion = last.is_some_and(|r| r.wins > 0) || self.opts.menu.as_deref() == Some("champion");
             self.champion_since = champion.then(|| self.champion_since.unwrap_or(ctx.real_time));
             self.title_vis.champion = self.champion_since.map(|s| (ctx.real_time - s) as f32);
-            self.title_vis.dark = self.profile.prestige >= profiles::PRESTIGE_DARK;
+            self.title_vis.dark = self.profile.dark_title();
             let white = self.vis.white;
             match &self.state {
                 State::Changelog { scroll } => {
@@ -644,8 +644,10 @@ impl Game {
                     let (rows, msg) = self.title_panel_rows();
                     let labels = [self.lang.get("ui.title_tab_daily"), self.lang.get("ui.title_tab_records")];
                     let age = (ctx.real_time - self.panel_anim.1) as f32;
+                    // ecran titre calme : la Triforce est doree, comme apres le troisieme prestige
+                    let tri = self.profile.prestige.min(if self.profile.title_calm { profiles::PRESTIGE_MAX } else { profiles::PRESTIGE_DARK });
                     let pv = title::PanelView { tab: self.title_panel, open: !self.settings.title_panel_closed, labels, rows: &rows, msg: &msg, age };
-                    title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, (self.profile.prestige, self.prestige_ready()), self.menu_t, locked, Some(&pv));
+                    title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, (tri, self.prestige_ready()), self.menu_t, locked, Some(&pv));
                     if self.title_note.1 > 0.0 {
                         title::draw_note(list, ctx, &white, &self.title_note.0, self.title_note.1);
                     }

@@ -88,6 +88,7 @@ impl Game {
             after_talk: None,
             title_vis: TitleVis::new(ctx),
             title_since: None,
+            tri_taps: (0, 0.0),
             prestige_fx: None,
             champion_since: None,
             weather_vis: WeatherVis::new(&ctx.atlas),
@@ -581,6 +582,7 @@ impl Game {
                     g.profile.stages = g.stage_ids.iter().map(|s| (s.clone(), r.clone())).collect();
                 }
                 g.profile.prestige_told = true;
+                g.profile.title_calm = m.starts_with("prestige_calme");
                 if m.starts_with("prestige_scene") {
                     g.begin_prestige(ctx, false);
                     State::Prestige { t: 0.0 }

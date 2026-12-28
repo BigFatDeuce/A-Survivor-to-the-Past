@@ -382,6 +382,9 @@ pub struct Profile {
     /// 1.5.0 : prestiges (0 a `PRESTIGE_MAX` ; 1.5.3 : puis `PRESTIGE_DARK`) : le jeu entier termine puis recommence de zero (`ascend`).
     #[serde(default)]
     pub prestige: u32,
+    /// 1.5.3 : apres le prestige cache, ecran titre remis comme avant, sans la menace (trois appuis rapides sur sa Triforce : `flip_title`).
+    #[serde(default)]
+    pub title_calm: bool,
     /// La fee a annonce que la Triforce s'eveille, depuis le dernier prestige.
     #[serde(default)]
     pub prestige_told: bool,
@@ -750,6 +753,20 @@ impl Profile {
             self.title_music = if self.prestige >= PRESTIGE_DARK { DARK_MUSIC } else { PRESTIGE_MUSIC }.into();
         }
         self.seed_chance();
+    }
+
+    /// Ecran titre du prestige cache : triforce noire et rouge autour.
+    pub fn dark_title(&self) -> bool {
+        self.prestige >= PRESTIGE_DARK && !self.title_calm
+    }
+
+    /// D'un ecran titre a l'autre ; la musique suit, sauf si le joueur en a choisi une autre au juke-box.
+    pub fn flip_title(&mut self) {
+        let songs = [DARK_MUSIC, PRESTIGE_MUSIC];
+        if self.title_music == songs[self.title_calm as usize] {
+            self.title_music = songs[!self.title_calm as usize].into();
+        }
+        self.title_calm = !self.title_calm;
     }
 
     pub fn take_carp(&mut self) {
@@ -1574,6 +1591,15 @@ mod tests {
         // Triforce rouge : apres elle, plus rien
         p.ascend(9);
         assert_eq!((p.prestige, p.badge(), p.title_music.as_str()), (PRESTIGE_DARK, 8 + 64, DARK_MUSIC));
+        // l'ecran titre se calme et redevient menacant ; une musique choisie au juke-box reste
+        assert!(p.dark_title());
+        p.flip_title();
+        assert_eq!((p.dark_title(), p.title_music.as_str(), p.badge()), (false, PRESTIGE_MUSIC, 8 + 64));
+        p.flip_title();
+        assert_eq!((p.dark_title(), p.title_music.as_str()), (true, DARK_MUSIC));
+        p.title_music = "staff_roll".into();
+        p.flip_title();
+        assert_eq!((p.dark_title(), p.title_music.as_str()), (false, "staff_roll"));
     }
 
     /// Triforce rouge : Heros et tous les Sceaux, sur chaque stage, depuis le dernier prestige.

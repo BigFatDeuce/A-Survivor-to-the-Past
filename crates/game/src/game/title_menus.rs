@@ -1,6 +1,9 @@
 //! Menus de l'ecran titre : choix d'une ligne, personnages, stages, options, a propos, generique.
 use super::*;
 
+/// Temps entre deux appuis de suite sur la Triforce, au plus (s).
+const TAP_GAP: f64 = 0.6;
+
 impl Game {
     /// Ecran titre.
     pub(super) fn update_title(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize) -> State {
@@ -59,6 +62,8 @@ impl Game {
                     self.sfx(ctx, "arrive_burst");
                     self.play_music(ctx, prestige::voice_music(self.profile.prestige), 0.5);
                     State::PrestigeAsk { sel: 0, t: 0.0, sure: false }
+                } else if self.tap_triforce(ctx) {
+                    State::Title { sel }
                 } else {
                     match self.profile.prestige {
                         0..profiles::PRESTIGE_MAX => self.sfx(ctx, "error"),
@@ -99,6 +104,23 @@ impl Game {
 
     /// Jeu termine (les douze stages gagnes) et encore un triangle a allumer ; 1.5.3 : Triforce entiere, tous les stages gagnes en
     /// Heros avec tous les Sceaux : elle respire de nouveau, sans que rien ne l'annonce.
+    /// 1.5.3 : secret (a ne dire nulle part) : apres le prestige cache, trois appuis rapides sur la Triforce font passer l'ecran
+    /// titre du menacant au dore, et retour.
+    fn tap_triforce(&mut self, ctx: &mut Ctx) -> bool {
+        let quick = ctx.real_time - self.tri_taps.1 < TAP_GAP;
+        self.tri_taps = (if quick { self.tri_taps.0 + 1 } else { 1 }, ctx.real_time);
+        if self.profile.prestige < profiles::PRESTIGE_DARK || self.tri_taps.0 < 3 {
+            return false;
+        }
+        self.tri_taps.0 = 0;
+        self.profile.flip_title();
+        self.profile.save(&ctx.root);
+        self.sfx(ctx, if self.profile.title_calm { "arrive_twinkle" } else { "arrive_burst" });
+        let id = self.menu_music();
+        self.play_music(ctx, &id, 0.8);
+        true
+    }
+
     pub(super) fn prestige_ready(&self) -> bool {
         !self.stage_ids.is_empty()
             && match self.profile.prestige {

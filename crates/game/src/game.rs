@@ -446,6 +446,8 @@ pub struct Game {
     title_vis: TitleVis,
     /// 1.5.0 : debut de l'introduction du logo, et depuis quand Ganon est vaincu (temps reel)
     title_since: Option<f64>,
+    /// Appuis de suite sur la Triforce de l'ecran titre, et l'heure du dernier (`tap_triforce`).
+    tri_taps: (u32, f64),
     /// 1.5.0 : ce que la remise a zero du temps emporte (scene du prestige).
     prestige_fx: Option<prestige::Lost>,
     champion_since: Option<f64>,
