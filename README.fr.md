@@ -24,19 +24,22 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 16 boss</h3>De la Plaine d'Hyrule à la Pyramide de la Puissance, chaque stage a sa météo, sa musique, son boss de mi-parcours et son boss, avec leurs attaques du jeu d'origine, jusqu'à Agahnim et Ganon. Deux d'entre eux se cachent derrière des rideaux rouges. À 7:00, un mini-boss vient vous défier : battez-le avant qu'il ne reparte.</td>
-<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>430 personnages</h3>Link et Zelda, mais aussi Mario, Samus, Vivi ou Luffy, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura.</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>430 personnages</h3>Link et Zelda, mais aussi Mario, Samus, Vivi, Luffy ou les héros de Dragon Quest III, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Toujours quelque chose à gagner</h3>Boutique de Cocorico, bénédictions de la Grande Fée, une relique par stage, 4 difficultés, les Sceaux de Ganon, des auras de couleur, 62 trophées, et une Galerie où Link se promène parmi tout ce que vous avez gagné.</td>
 <td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un défi chaque jour</h3>Même personnage, même stage, mêmes Sceaux, même hasard et toutes les améliorations pour tous, en Difficile ou en Héros. Des rubis rouges et une médaille pour les trois premiers.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Des classements vérifiés</h3>Un top 100 mondial par stage, en solo et en coop. Chaque partie est rejouée depuis son enregistrement pour être confirmée, et toutes se regardent, à la vitesse de votre choix et avec l'équipement complet du joueur.</td>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Des classements vérifiés</h3>Un top 100 mondial par stage, en solo et en coop. Chaque partie est rejouée depuis son enregistrement pour être confirmée, et toutes se regardent, à la vitesse de votre choix, en sautant au moment voulu, et avec l'équipement complet du joueur.</td>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Coop en ligne, de 2 à 4 joueurs</h3>Un code de 4 lettres ouvre la salle, sur ordinateur, sur téléphone ou dans le navigateur. Chacun joue son personnage, choisit ses améliorations sans arrêter les autres et peut relever un allié à terre.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Votre progression en cinq mots</h3>Le jeu sauvegarde en ligne tout seul. Cinq mots, donnés par une fée, rendent tout sur n'importe quel appareil : ordinateur, téléphone ou navigateur.</td>
-<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fidèle à la Super Nintendo</h3>Graphismes, musiques et sons de A Link to the Past, filtres SNES, CRT, Scanlines et Game Boy, mode 4:3 et juke-box. Au clavier, à la souris, à la manette ou au doigt, en 7 langues.</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fidèle à la Super Nintendo</h3>Graphismes, musiques et sons de A Link to the Past, filtres SNES, CRT, Scanlines et Game Boy, et un juke-box. Au clavier, à la souris, à la manette ou au doigt, en 7 langues.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule tout autour de l'écran</h3>4:3 comme sur les télévisions d'époque, 16:9 ou 21:9 : choisissez la forme de l'image. Un paysage animé d'Hyrule remplit les côtés vides, du matin à la nuit. Vous préférez une forêt, la Master Sword, un souterrain, la Triforce ou des bandes noires ? À vous de choisir.</td>
 </tr>
 </table>
 
