@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # personnages que les noms ne suffisent pas a ranger : identifiant -> serie
 SERIES = {
     "asmongold": "Twitch", "magikarp": "Pokémon",
-    "adolf": "History", "emperor": "History", "joseph": "History",
+    "crusader": "History", "adolf": "History", "emperor": "History", "joseph": "History",
     "three_of_a_kind": "The Legend of Zelda: Link's Awakening",
     "zspr_mallow_cat": "Super Mario", "zspr_mushy": "Super Mario", "zspr_pokey": "EarthBound",
     "zspr_megaman_x": "Mega Man X", "zspr_steamedhams": "The Simpsons", "zspr_tmnt": "Teenage Mutant Ninja Turtles",

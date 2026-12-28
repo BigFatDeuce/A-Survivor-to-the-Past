@@ -89,6 +89,7 @@ DNA = {
     "dq_pirate_m": ("bombs", "HP MIG", "LCK"),
     "nayru": ("ocarina", "REG DUR", "MIG"),
     "ralph": ("sword", "MIG CD", "LCK"),
+    "crusader": ("sword", "MIG ARM", "DCD"),
     "paper_mario": ("hammer", "ARM DCD", "HP"),
     "gengar": ("magic_powder", "MIG DCD", "HP"),
     "celebi": ("ocarina", "REG LCK", "MIG"),

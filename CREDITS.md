@@ -112,6 +112,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Dragon Quest III (SNES) - heroes, heroines and their swimsuits; Elf Queen, Elf, Dwarf; Priest, Nun; Pirates | the twenty-five characters and their outfits (1.5.3) | ripper not stated (sheets supplied by the game's author); art by Chunsoft, Heartbeat, Enix |
 | Nayru and Veran (*Oracle of Ages*, custom) | Nayru, her possessed outfit and Veran's flame (1.5.3) | Epona4 |
 | Custom Ralph (*Oracle of Ages*) | Ralph and his second colors (1.5.3) | Pepeztyle |
+| Solaire of Astora (A Link to the Past Randomizer) | walk of the Crusader and his outfits, SwaggerSouls included, redrawn for this game (1.5.4) | Knilip |
 | Paper Mario (V2) Edits/Customs | Paper Mario and his six other colors (1.5.3) | Neweegee |
 | Shadow Link and Shadow Zelda (*Cadence of Hyrule*) | Shadow Link and Shadow Zelda, their weapons and magic (1.5.2) | ripped by Random Talking Bush; art by Nintendo, Brace Yourself Games, Lucas "Midio" Carvalho, Paul Veer, Ted Martens and Tyriq Plummer |
 | Guardian Stalker (A Link to the Past-Style) | Guardian Stalker (1.5.2) | Peardian |

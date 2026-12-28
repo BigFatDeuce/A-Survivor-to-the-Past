@@ -684,6 +684,14 @@ fn skin_rgb(key: &str) -> Color {
         "gray" => rgb(150, 150, 160),
         "brown" => rgb(150, 96, 56),
         "dark" => rgb(120, 70, 170),
+        // 1.5.4 : tenues du Croise
+        "templar" => rgb(224, 64, 56),
+        "hospitaller" => rgb(70, 66, 84),
+        "teutonic" => rgb(236, 236, 244),
+        "jerusalem" => rgb(239, 196, 72),
+        "veteran" => rgb(190, 160, 116),
+        "dark_crusader" => rgb(150, 16, 28),
+        "swagger" => rgb(44, 52, 106),
         _ => rgb(220, 220, 220),
     }
 }
