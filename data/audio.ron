@@ -48,6 +48,8 @@
         "epilogue_beautiful_hyrule": (file: "34_epilogue_beautiful_hyrule.ogg", loop_start: 113.2061, loop_end: Some(217.04)),
         // 1.5.0 : musique cachee du troisieme prestige (Ocarina of Time ; research/tools/add_music.py)
         "gerudo_valley": (file: "36_gerudo_valley.ogg", loop_start: 50.371219, loop_end: Some(122.370000)),
+        // 1.5.3 : musique du prestige cache (Breath of the Wild ; research/tools/add_music.py)
+        "calamity_ganon": (file: "42_calamity_ganon.ogg", loop_start: 53.049781, loop_end: Some(123.638000)),
         // 1.5.2 : Kammy Koopa (Paper Mario ; research/tools/add_music.py)
         "kammy_koopa": (file: "37_kammy_koopa.ogg", loop_start: 11.901969, loop_end: Some(31.184000)),
         // 1.5.2 : les autres mini-boss : Four Swords Adventures, Breath of the Wild et Super Mario Kart

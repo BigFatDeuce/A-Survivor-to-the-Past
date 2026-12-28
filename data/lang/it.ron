@@ -2181,6 +2181,7 @@
     "prestige.sure.keep": "Tieni solo le tue *aure*, le tue *cornici dorate*, i tuoi *record online* e l'accesso alla *Sfida del giorno*.",
     "prestige.sure.yes": "Sì, accetto di perdere tutto",
     "ui.jukebox_secret": "Musica segreta del terzo prestigio. A: metterla nella schermata del titolo, o toglierla.",
+    "ui.jukebox_secret_dark": "Musica segreta del quarto prestigio. A: metterla nella schermata del titolo, o toglierla.",
     "prestige.stages": "Stage vinti: {n}",
     "prestige.done": "Prestigio {n}",
     "prestige.done.1": "Il tempo è tornato al suo primo mattino. Un triangolo si è svegliato e ora brilla accanto al tuo nome.",

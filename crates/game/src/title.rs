@@ -367,9 +367,8 @@ fn draw_scene(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, l: &Layout, t: f32) 
     // Ganon vaincu : les cristaux viennent une fois l'epee plantee
     let won = v.champion.map(|c| c.min(v.intro - SWORD_SET));
     if v.dark {
-        // l'epee plantee, la lune se leve derriere elle et la fumee pousse
+        // l'epee plantee, la fumee pousse autour de la Triforce, qui reste d'or
         let since = v.intro - SWORD_SET;
-        crate::malice::moon(list, white, logo_pos + Vec2::new(0.0, -8.0) * l.k, 60.0 * l.k, l.k, (since / 1.5).clamp(0.0, 1.0));
         let grow = (since / 2.5).clamp(0.0, 1.0);
         let smoke = |list: &mut DrawList, front: bool| crate::malice::swirl(list, white, logo_pos, l.k, 62.0, t, front, grow);
         smoke(list, false);
@@ -601,12 +600,13 @@ pub fn prestige_triforce(list: &mut DrawList, ctx: &Ctx, c: Vec2, v: &Tri) {
     let mix = |a: [f32; 3], b: [f32; 3], u: f32| -> [f32; 3] { std::array::from_fn(|i| a[i] + (b[i] - a[i]) * u) };
     if b > 0.0 {
         // halo pale autour d'elle, qui enfle avec le souffle
-        list.set(Space::Ui, Blend::Add);
-        for r in 1..=5 {
+        // rouge : pose, pas ajoute a la lumiere (il virait au rose devant le ciel)
+        list.set(Space::Ui, if v.evil { Blend::Alpha } else { Blend::Add });
+        for r in 1..=if v.evil && v.n < 8 { 2 } else { 5 } {
             let n = 2 * v.n + 1 + r * 2;
             let h = (2 * n + 1) as f32 * k;
-            let tint = if v.evil { [0.9, 0.01, 0.04] } else { [0.5, 0.45, 0.75] };
-            gold_triangle(list, white, cx, (top + 2.0 * rows - h + 2.0 * r as f32 * k).round(), (n, even), k, 0.0, 0.05 * b * v.alpha, (tint, tint));
+            let tint = if v.evil { [0.75, 0.0, 0.012] } else { [0.5, 0.45, 0.75] };
+            gold_triangle(list, white, cx, (top + 2.0 * rows - h + 2.0 * r as f32 * k).round(), (n, even), k, 0.0, if v.evil { 0.09 } else { 0.05 } * b * v.alpha, (tint, tint));
         }
         list.set(Space::Ui, Blend::Alpha);
     }
@@ -646,8 +646,6 @@ fn draw_logo(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec2, t
         };
         // image de largeur impaire retournee : un pixel de decalage, a rattraper (les pointes tombent sur les coins)
         let (f, flip) = (&steps[step.min(last)], (n == 2) != back);
-        // 1.5.3 : Triforce rouge : l'or du logo aussi
-        let one = if v.dark { one.color([0.34, 0.012, 1.0, 1.0]) } else { one };
         list.frame(f, at(pos + Vec2::new(if flip { (f.w % 2) as f32 } else { 0.0 }, 0.0)), &one.flip(flip));
     }
     let shine = |list: &mut DrawList, id: AnimId, p: Vec2, a: f32| {

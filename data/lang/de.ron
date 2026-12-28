@@ -2181,6 +2181,7 @@
     "prestige.sure.keep": "Du behältst nur deine *Auren*, deine *goldenen Rahmen*, deine *Online-Rekorde* und den Zugang zur *Tagesaufgabe*.",
     "prestige.sure.yes": "Ja, ich will alles verlieren",
     "ui.jukebox_secret": "Geheime Musik des dritten Prestiges. A: auf den Titelbildschirm legen oder wieder entfernen.",
+    "ui.jukebox_secret_dark": "Geheime Musik des vierten Prestiges. A: auf den Titelbildschirm legen oder wieder entfernen.",
     "prestige.stages": "Gewonnene Stages: {n}",
     "prestige.done": "Prestige {n}",
     "prestige.done.1": "Die Zeit steht wieder am ersten Morgen. Ein Dreieck ist erwacht und leuchtet nun neben deinem Namen.",

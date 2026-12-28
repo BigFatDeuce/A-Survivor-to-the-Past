@@ -459,6 +459,8 @@ pub const PRESTIGE_MAX: u32 = 3;
 pub const PRESTIGE_DARK: u32 = 4;
 /// Musique cachee du juke-box, offerte au troisieme prestige.
 pub const PRESTIGE_MUSIC: &str = "gerudo_valley";
+/// Celle du prestige cache (1.5.3).
+pub const DARK_MUSIC: &str = "calamity_ganon";
 
 fn d_difficulty() -> usize {
     1
@@ -745,7 +747,7 @@ impl Profile {
         self.auras_seen = old.auras_seen;
         // Triforce entiere : la musique cachee du juke-box devient celle de l'ecran titre (il peut en changer)
         if self.prestige >= PRESTIGE_MAX {
-            self.title_music = PRESTIGE_MUSIC.into();
+            self.title_music = if self.prestige >= PRESTIGE_DARK { DARK_MUSIC } else { PRESTIGE_MUSIC }.into();
         }
         self.seed_chance();
     }
@@ -1571,7 +1573,7 @@ mod tests {
         assert_eq!((p.prestige, p.title_music.as_str()), (PRESTIGE_MAX, PRESTIGE_MUSIC));
         // Triforce rouge : apres elle, plus rien
         p.ascend(9);
-        assert_eq!((p.prestige, p.badge()), (PRESTIGE_DARK, 8 + 64));
+        assert_eq!((p.prestige, p.badge(), p.title_music.as_str()), (PRESTIGE_DARK, 8 + 64, DARK_MUSIC));
     }
 
     /// Triforce rouge : Heros et tous les Sceaux, sur chaque stage, depuis le dernier prestige.

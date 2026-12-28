@@ -383,7 +383,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 let help = if p.shuffle && owned {
                     if kept { "ui.jukebox.remove" } else { "ui.jukebox.keep" }
                 } else if t.prestige > 0 {
-                    "ui.jukebox_secret"
+                    if t.prestige > 3 { "ui.jukebox_secret_dark" } else { "ui.jukebox_secret" }
                 } else if owned {
                     "ui.jukebox_play"
                 } else {
@@ -764,16 +764,19 @@ mod tests {
         p.rupees = 0;
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 6, 0), Outcome::Refused("ui.not_enough")));
         assert!(!p.jukebox.contains(&meta.jukebox[5].id));
-        // musique cachee : absente avant le troisieme prestige, puis offerte, a mettre et a enlever
-        let last = meta.jukebox.len() - 1;
+        // musiques cachees : absentes avant le troisieme prestige (le quatrieme pour la derniere), puis offertes, a mettre et a enlever
+        let last = meta.jukebox.len() - 2;
         assert!(meta.jukebox[..last].iter().all(|t| t.prestige == 0) && meta.jukebox[last].id == crate::profile::PRESTIGE_MUSIC);
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last + 1, 0), Outcome::Nothing));
         p.ascend(3);
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last + 2, 0), Outcome::Nothing));
         assert_eq!(title_music(&meta, &p), Some(crate::profile::PRESTIGE_MUSIC));
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last + 1, 0), Outcome::Selected));
         assert_eq!(title_music(&meta, &p), None);
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, last + 1, 0), Outcome::Selected));
         assert_eq!(title_music(&meta, &p), Some(crate::profile::PRESTIGE_MUSIC));
+        p.ascend(4);
+        assert_eq!((title_music(&meta, &p), meta.jukebox[last + 1].id.as_str()), (Some(crate::profile::DARK_MUSIC), crate::profile::DARK_MUSIC));
     }
 
     /// Mode aleatoire : chacune passe une fois avant de revenir, jamais deux fois de suite la meme ; seule, rien d'autre a jouer.

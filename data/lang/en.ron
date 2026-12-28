@@ -2181,6 +2181,7 @@
     "prestige.sure.keep": "You only keep your *auras*, your *golden frames*, your *online records* and access to the *Daily challenge*.",
     "prestige.sure.yes": "Yes, I accept losing everything",
     "ui.jukebox_secret": "Secret music of the third prestige. A: put it on the title screen, or take it off.",
+    "ui.jukebox_secret_dark": "Secret music of the fourth prestige. A: put it on the title screen, or take it off.",
     "prestige.stages": "Stages cleared: {n}",
     "prestige.done": "Prestige {n}",
     "prestige.done.1": "Time is back to its first morning. One triangle has awoken, and now shines next to your name.",
