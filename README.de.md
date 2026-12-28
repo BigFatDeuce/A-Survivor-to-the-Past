@@ -24,7 +24,7 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 Stages, 16 Bosse</h3>Von der Hyrule-Ebene bis zur Pyramide der Macht hat jede Stage ihr Wetter, ihre Musik, ihren Zwischenboss und ihren Boss, mit den Angriffen aus dem Original, bis zu Agahnim und Ganon. Zwei davon verstecken sich hinter roten Vorhängen. Um 7:00 fordert dich ein Mini-Boss heraus: Besiege ihn, bevor er verschwindet.</td>
-<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>430 Figuren</h3>Link und Zelda, aber auch Mario, Samus, Vivi, Luffy oder die Helden aus Dragon Quest III und über 300 Sprites der Randomizer-Community. Jede hat ihre Waffe, ihre Stärken und Schwächen, und das Menü Anpassen gibt ihnen andere Werte, eine andere Startwaffe oder eine Aura.</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 Figuren</h3>Link und Zelda, aber auch Mario, Samus, Vivi, Luffy oder die Helden aus Dragon Quest III und über 300 Sprites der Randomizer-Community. Jede hat ihre Waffe, ihre Stärken und Schwächen, und das Menü Anpassen gibt ihnen andere Werte, eine andere Startwaffe oder eine Aura.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Immer etwas zu gewinnen</h3>Laden von Kakariko, Segen der Großen Fee, ein Relikt pro Stage, 4 Schwierigkeitsgrade, Ganons Siegel, farbige Auren, 62 Trophäen und eine Galerie, in der Link zwischen allem umhergeht, was du gewonnen hast.</td>

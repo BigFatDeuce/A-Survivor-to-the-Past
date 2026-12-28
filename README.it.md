@@ -24,7 +24,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stage, 16 boss</h3>Dalla Piana di Hyrule alla Piramide del Potere, ogni stage ha il suo meteo, la sua musica, il suo boss di metà percorso e il suo boss, con gli attacchi del gioco originale, fino ad Agahnim e Ganon. Due si nascondono dietro sipari rossi. Alle 7:00 un mini-boss viene a sfidarti: battilo prima che se ne vada.</td>
-<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>430 personaggi</h3>Link e Zelda, ma anche Mario, Samus, Vivi, Luffy o gli eroi di Dragon Quest III, e più di 300 sprite della comunità del Randomizer. Ognuno ha la sua arma, i suoi pregi e i suoi difetti, e il menu Personalizza gli dà altre statistiche, un'altra arma iniziale o un'aura.</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personaggi</h3>Link e Zelda, ma anche Mario, Samus, Vivi, Luffy o gli eroi di Dragon Quest III, e più di 300 sprite della comunità del Randomizer. Ognuno ha la sua arma, i suoi pregi e i suoi difetti, e il menu Personalizza gli dà altre statistiche, un'altra arma iniziale o un'aura.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre qualcosa da vincere</h3>Negozio di Calbarico, benedizioni della Grande Fata, una reliquia per stage, 4 difficoltà, i Sigilli di Ganon, aure colorate, 62 trofei e una Galleria dove Link passeggia tra tutto ciò che hai vinto.</td>

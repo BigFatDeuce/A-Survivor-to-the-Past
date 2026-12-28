@@ -11,7 +11,8 @@ use engine::gfx::DrawList;
 use engine::Vec2;
 
 /// Versions, de la plus recente a la plus ancienne, avec leur nom de code (1.0.0 n'en avait pas).
-pub const VERSIONS: [(&str, &str); 31] = [
+pub const VERSIONS: [(&str, &str); 32] = [
+    ("1.5.4", "Mothula"),
     ("1.5.3", "Trinexx"),
     ("1.5.2", "Helmasaur"),
     ("1.5.1", "Vitreous"),

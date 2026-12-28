@@ -24,7 +24,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 16 bosses</h3>From Hyrule Field to the Pyramid of Power, each stage has its weather, its music, its mid-boss and its boss, with their attacks from the original game, up to Agahnim and Ganon. Two of them hide behind red curtains. At 7:00, a mini-boss comes to test you: beat it before it leaves.</td>
-<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>430 characters</h3>Link and Zelda, but also Mario, Samus, Vivi, Luffy or the heroes of Dragon Quest III, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura.</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 characters</h3>Link and Zelda, but also Mario, Samus, Vivi, Luffy or the heroes of Dragon Quest III, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Always something to win</h3>Kakariko shop, Great Fairy blessings, a relic on every stage, 4 difficulties, Ganon's Seals, colored auras, 62 trophies, and a Gallery where Link walks among everything you have won.</td>

@@ -24,7 +24,7 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 fases, 16 jefes</h3>De la Llanura de Hyrule a la Pirámide del Poder, cada fase tiene su clima, su música, su subjefe y su jefe, con sus ataques del juego original, hasta Agahnim y Ganon. Dos de ellas se esconden tras telones rojos. A las 7:00, un minijefe viene a retarte: véncelo antes de que se vaya.</td>
-<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>430 personajes</h3>Link y Zelda, pero también Mario, Samus, Vivi, Luffy o los héroes de Dragon Quest III, y más de 300 sprites de la comunidad del Randomizer. Cada uno tiene su arma, sus virtudes y sus defectos, y el menú Personalizar les da otras estadísticas, otra arma inicial o un aura.</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personajes</h3>Link y Zelda, pero también Mario, Samus, Vivi, Luffy o los héroes de Dragon Quest III, y más de 300 sprites de la comunidad del Randomizer. Cada uno tiene su arma, sus virtudes y sus defectos, y el menú Personalizar les da otras estadísticas, otra arma inicial o un aura.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Siempre hay algo que ganar</h3>Tienda de Kakariko, bendiciones de la Gran Hada, una reliquia por fase, 4 dificultades, los Sellos de Ganon, auras de colores, 62 trofeos y una Galería donde Link pasea entre todo lo que has ganado.</td>

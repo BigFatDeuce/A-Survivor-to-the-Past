@@ -24,7 +24,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 16 boss</h3>De la Plaine d'Hyrule à la Pyramide de la Puissance, chaque stage a sa météo, sa musique, son boss de mi-parcours et son boss, avec leurs attaques du jeu d'origine, jusqu'à Agahnim et Ganon. Deux d'entre eux se cachent derrière des rideaux rouges. À 7:00, un mini-boss vient vous défier : battez-le avant qu'il ne reparte.</td>
-<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>430 personnages</h3>Link et Zelda, mais aussi Mario, Samus, Vivi, Luffy ou les héros de Dragon Quest III, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura.</td>
+<td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personnages</h3>Link et Zelda, mais aussi Mario, Samus, Vivi, Luffy ou les héros de Dragon Quest III, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Toujours quelque chose à gagner</h3>Boutique de Cocorico, bénédictions de la Grande Fée, une relique par stage, 4 difficultés, les Sceaux de Ganon, des auras de couleur, 62 trophées, et une Galerie où Link se promène parmi tout ce que vous avez gagné.</td>
