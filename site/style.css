@@ -63,13 +63,13 @@ body::after {
 .ic { background-image: url(img/ui.png?v=172db727); }
 .it { background-image: url(img/items.png?v=a30c9488); }
 .who {
-  width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/heroes.webp?v=76584d5b);
+  width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/heroes.webp?v=44cbd41c);
   background-size: calc(720px * var(--z)) auto; background-position: calc(var(--x, 0) * var(--z) * -36px) calc(var(--y, 0) * var(--z) * -36px);
 }
 .who.none { background: none; position: relative; }
 .who.none::before { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font: 700 32px/1 var(--px); color: #7880b8; }
 .who.walk {
-  background-image: url(img/walk.webp?v=e9158fda); background-size: calc(1440px * var(--z)) auto;
+  background-image: url(img/walk.webp?v=62f52ec9); background-size: calc(1440px * var(--z)) auto;
   animation: walk .72s steps(4) infinite;
   background-position: calc(var(--wx) * var(--z) * -144px) calc(var(--wy) * var(--z) * -36px);
 }

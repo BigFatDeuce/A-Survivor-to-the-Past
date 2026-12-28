@@ -21,6 +21,7 @@ export const ROSTER = [
   "co_verso",
   "crewmate",
   "crono",
+  "crusader",
   "deku_link",
   "dq_dwarf",
   "dq_elf",
