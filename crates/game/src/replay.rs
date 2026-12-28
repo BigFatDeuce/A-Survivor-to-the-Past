@@ -371,7 +371,7 @@ mod tests {
         let of = |v: &str| Replay { format: FORMAT, version: v.into(), ..Default::default() };
         assert!(!of("1.4.2").playable("1.5.1", false));
         assert!(of("1.5.0").playable("1.5.1", false) && !of("1.5.0").playable("1.5.1", true) && of("1.5.0").playable("1.5.0", true));
-        assert!(!of("1.5.2").playable("1.5.1", false), "une partie plus recente que le jeu");
+        assert!(!of("9.0.0").playable("1.5.1", false), "une partie plus recente que le jeu");
         // version d'avant : les choix de chaque menu dans l'ordre, sans attendre leur pas
         let card = |k| Act::Level { a: LevelAct::Card(Offer::UpgradeWeapon(k)) };
         let mut p = Player::new(Replay { acts: vec![(900, card(1)), (950, Act::Fortune), (1000, card(2))], ..Default::default() });
