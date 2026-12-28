@@ -88,6 +88,7 @@ fn dust(list: &mut DrawList, white: &Frame, at: Vec2, rt: f32, n: usize) {
     list.set(Space::Ui, Blend::Alpha);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn put(list: &mut DrawList, ctx: &Ctx, sprite: &str, anim: &str, at: Vec2, sc: f32, t: f32, prm: Params) {
     if let Some(a) = ctx.atlas.find(sprite, anim) {
         list.frame(ctx.atlas.frame(a, t), at.round(), &prm.scale(Vec2::splat(sc)));
@@ -95,6 +96,7 @@ fn put(list: &mut DrawList, ctx: &Ctx, sprite: &str, anim: &str, at: Vec2, sc: f
 }
 
 /// Un heros de face, qui tient dans `room` pixels de haut.
+#[allow(clippy::too_many_arguments)]
 fn hero(list: &mut DrawList, ctx: &Ctx, content: &Content, id: &str, feet: Vec2, room: f32, want: f32, t: f32) {
     let Some(a) = content.characters.get(id).and_then(|d| ctx.atlas.find(&d.sprite, "walk_down")) else { return };
     let sc = chars::list_scale(chars::tallest(ctx.atlas.anim(a)), room, want);

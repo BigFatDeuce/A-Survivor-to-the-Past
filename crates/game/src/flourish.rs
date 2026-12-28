@@ -83,6 +83,7 @@ pub fn motes(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: Vec2, t: f32, n: u32, r
 }
 
 /// Lueurs attirees par `c` : chacune arrive d'ou elle veut (jusqu'a `reach`), tourne plus ou moins, dans un sens ou dans l'autre.
+#[allow(clippy::too_many_arguments)]
 pub fn comets(list: &mut DrawList, ctx: &Ctx, c: Vec2, reach: f32, t: f32, n: u32, a: f32, color: impl Fn(u32) -> Color) {
     list.set(Space::Ui, Blend::Add);
     for k in 0..n {

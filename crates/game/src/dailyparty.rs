@@ -123,6 +123,7 @@ fn fit(ctx: &Ctx, s: &str, most: f32) -> f32 {
 }
 
 /// Personnage pose sur `feet`, agrandi `sc` fois au plus (les grands restent sous 28 px d'origine).
+#[allow(clippy::too_many_arguments)]
 fn hero(list: &mut DrawList, ctx: &Ctx, anim: AnimId, flip: bool, feet: Vec2, sc: f32, t: f32, a: f32) {
     let sc = sc * (28.0 / crate::chars::tallest(ctx.atlas.anim(anim))).min(1.0);
     list.frame(ctx.atlas.frame(anim, t), feet.round(), &Params::default().scale(Vec2::splat(sc)).flip(flip).color([1.0, 1.0, 1.0, a]));
@@ -139,6 +140,7 @@ fn shade(list: &mut DrawList, ctx: &Ctx, shadow: AnimId, at: Vec2, sc: f32, a: f
 }
 
 /// Marche du podium, son numero sur la face ; `m` : en metal (celle du joueur), sinon en pierre sombre teintee.
+#[allow(clippy::too_many_arguments)]
 fn step(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: Vec2, num: u32, m: &Metal, lit: f32, fade: f32) {
     let white = &ctx.atlas.white;
     let dim = |c: Color, k: f32| [c[0] * k, c[1] * k, c[2] * k, fade];

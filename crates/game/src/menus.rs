@@ -1328,7 +1328,7 @@ pub fn draw_chest(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
     if open {
         let (since, at) = (t - CHEST_OPEN, center + Vec2::new(0.0, 4.0));
         let u = (since / 0.4).min(1.0);
-        let light = |k: u32| if k % 4 == 0 { WHITE } else { rgb(255, 226, 120) };
+        let light = |k: u32| if k.is_multiple_of(4) { WHITE } else { rgb(255, 226, 120) };
         crate::flourish::halo(list, ctx, at - Vec2::new(0.0, 8.0), Vec2::new(96.0, 62.0), GOLD, 0.40 * u);
         crate::flourish::fling(list, ctx, at, since, if big { 110 } else { 60 }, Vec2::new(210.0, 200.0), 7, 1.0, light);
         crate::flourish::motes(list, ctx, at - Vec2::new(38.0, 10.0), Vec2::new(76.0, 16.0), since + 1.2, if big { 60 } else { 36 }, 30.0, u, light);

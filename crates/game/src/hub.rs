@@ -891,7 +891,7 @@ fn draw_icon(list: &mut DrawList, ctx: &Ctx, icon: AnimId, dim: bool, c: Vec2, r
 /// Icone d'une ligne de liste (1.5.4) : personnages et monstres a leur vraie taille, comme les objets, jamais reduits de moitie a cote
 /// d'un plus petit reste net. Trop grands pour la ligne (`h`) : leur haut, coupe au bord ; au-dela (boss), reduits (`draw_icon`).
 fn draw_line_icon(list: &mut DrawList, ctx: &Ctx, icon: AnimId, (dim, crop): (bool, Option<(u16, u16, u16)>), c: Vec2, h: f32) {
-    let mut f = ctx.atlas.frame(icon, 0.0).clone();
+    let mut f = *ctx.atlas.frame(icon, 0.0);
     let mut k = 1.0;
     if let Some((x, y, less)) = crop {
         let (x, y) = (x.min(f.w - 1), y.min(f.h - 1));
