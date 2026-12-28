@@ -271,18 +271,16 @@ enum Shown {
 }
 
 fn seen(content: &Content, p: &Profile, e: Exhibit) -> Shown {
-    let armory = |id: &str| p.armory.get(id).copied().unwrap_or(0) > 0;
     match e {
         Exhibit::Weapon(k) | Exhibit::Fusion(k) => {
-            let id = &content.weapon_ids[k];
-            if armory(id) || p.evolutions.contains(id) {
+            if records::weapon_runs(content, p, k) > 0 {
                 Shown::Full
             } else {
                 Shown::Hidden
             }
         }
         Exhibit::Item(k) => {
-            if armory(&content.passive_ids[k]) {
+            if p.armory.get(&content.passive_ids[k]).is_some_and(|&n| n > 0) {
                 Shown::Full
             } else {
                 Shown::Hidden

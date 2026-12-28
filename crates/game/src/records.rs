@@ -48,6 +48,13 @@ pub fn boss_rank(content: &Content, boss: &str) -> u32 {
         .unwrap_or(u32::MAX)
 }
 
+/// Parties ou l'arme `k` a ete tenue. `Profile::armory` ne note que l'equipement de fin de partie : une arme fusionnee y est
+/// sous le nom de sa fusion, comptee ici aussi pour l'arme de base. Fusion connue d'un ancien profil : une fois au moins.
+pub fn weapon_runs(content: &Content, p: &Profile, k: usize) -> u32 {
+    let n = |id: &String| p.armory.get(id).copied().unwrap_or(0).max(p.evolutions.contains(id) as u32);
+    n(&content.weapon_ids[k]) + content.weapons[k].recipes().map(|e| n(&e.into)).sum::<u32>()
+}
+
 /// Armes de l'armurerie, dans l'ordre ou on les rencontre : armes de depart (ordre du fichier), puis
 /// celles des boss (ordre des stages). Fusions : dans l'ordre de leur arme de base.
 pub fn armory_weapons(content: &Content, fusions: bool) -> Vec<usize> {
@@ -91,8 +98,7 @@ pub fn card_items(content: &Content, meta: &crate::meta::Meta, p: &Profile, tab:
             if tab == TAB_ITEMS {
                 p.armory.get(&content.passive_ids[k]).copied().unwrap_or(0) > 0
             } else {
-                let id = &content.weapon_ids[k];
-                p.armory.get(id).copied().unwrap_or(0) > 0 || p.evolutions.contains(id)
+                weapon_runs(content, p, k) > 0
             }
         })
         .collect();
@@ -190,8 +196,8 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
             for k in armory_weapons(content, tab == TAB_FUSIONS) {
                 let id = &content.weapon_ids[k];
                 let w = &content.weapons[k];
-                let n = p.armory.get(id).copied().unwrap_or(0);
-                let known = n > 0 || p.evolutions.contains(id);
+                let n = weapon_runs(content, p, k);
+                let known = n > 0;
                 rows.push(Row {
                     tint: None,
                     label_color: None,
@@ -320,4 +326,29 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
         }
     }
     (rows, details)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fused_weapon_counts_as_picked_up() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let (c, m) = (crate::content::load_content(&root), crate::meta::Meta::load(&root));
+        let k = |id: &str| c.weapon_index(id).unwrap() as usize;
+        let known = |p: &Profile, tab, id| card_items(&c, &m, p, tab).1.contains(&k(id));
+        let mut p = Profile::default();
+        assert!(!known(&p, TAB_WEAPONS, "bow"));
+        // deux parties finies avec l'arc fusionne, une avec l'arc seul ; les bombes : leurs deux fusions
+        p.armory = [("silver_bow", 2), ("bow", 1), ("super_bomb", 1), ("powder_keg", 3)].map(|(i, n)| (i.to_string(), n)).into();
+        assert_eq!((weapon_runs(&c, &p, k("bow")), weapon_runs(&c, &p, k("silver_bow")), weapon_runs(&c, &p, k("bombs"))), (3, 2, 4));
+        assert!(known(&p, TAB_WEAPONS, "bow") && known(&p, TAB_WEAPONS, "bombs") && known(&p, TAB_FUSIONS, "powder_keg"));
+        // une arme jamais fusionnee ne revele pas sa fusion
+        p.armory = [("hookshot".to_string(), 5)].into();
+        assert!(known(&p, TAB_WEAPONS, "hookshot") && !known(&p, TAB_FUSIONS, "longshot") && !known(&p, TAB_WEAPONS, "bow"));
+        // ancien profil : fusion connue sans son nombre
+        p.evolutions.insert("longshot".into());
+        assert_eq!(weapon_runs(&c, &p, k("hookshot")), 6);
+    }
 }

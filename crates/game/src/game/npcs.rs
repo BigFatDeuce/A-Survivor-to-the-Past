@@ -345,6 +345,10 @@ impl Game {
         }
         if slot < self.world.weapons.len() {
             self.world.swap_weapon(slot, new);
+            // l'arme rendue n'est plus la en fin de partie : comptee dans la Collection des maintenant
+            if self.watch.is_none() {
+                *self.profile.armory.entry(self.content.weapon_ids[old as usize].clone()).or_default() += 1;
+            }
         }
         self.world.remove_npc(NpcKind::Merchant);
         let name = self.lang.get(&format!("weapon.{}.name", self.content.weapon_ids[new as usize])).to_string();
