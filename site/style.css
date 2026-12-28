@@ -61,15 +61,15 @@ body::after {
 .ic, .it, .who, .sand { display: inline-block; flex: none; image-rendering: pixelated; background-repeat: no-repeat; }
 .ic, .it { width: calc(16px * var(--z)); height: calc(16px * var(--z)); background-position: calc(var(--x, 0) * var(--z) * -16px) 0; background-size: auto 100%; }
 .ic { background-image: url(img/ui.png?v=172db727); }
-.it { background-image: url(img/items.png?v=5c9e27b8); }
+.it { background-image: url(img/items.png?v=a30c9488); }
 .who {
-  width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/heroes.webp?v=d77eb09a);
+  width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/heroes.webp?v=76584d5b);
   background-size: calc(720px * var(--z)) auto; background-position: calc(var(--x, 0) * var(--z) * -36px) calc(var(--y, 0) * var(--z) * -36px);
 }
 .who.none { background: none; position: relative; }
 .who.none::before { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font: 700 32px/1 var(--px); color: #7880b8; }
 .who.walk {
-  background-image: url(img/walk.webp?v=ad7cf809); background-size: calc(1440px * var(--z)) auto;
+  background-image: url(img/walk.webp?v=e9158fda); background-size: calc(1440px * var(--z)) auto;
   animation: walk .72s steps(4) infinite;
   background-position: calc(var(--wx) * var(--z) * -144px) calc(var(--wy) * var(--z) * -36px);
 }
@@ -151,7 +151,7 @@ body::after {
 .tabs a[aria-current]::before { content: ""; position: absolute; inset: -2px 0; z-index: -1; border: 12px solid transparent; border-image: url(img/box.png?v=60fbde61) 8 fill / 24px; image-rendering: pixelated; }
 .tools { position: relative; display: flex; align-items: center; gap: 10px; }
 .tool { width: 60px; min-height: 54px; }
-/* volume de la musique : se deroule sous le bouton (app.js?v=6ecf5fac) ; le ::before fait un pont, pour que le pointeur passe de l'un a l'autre */
+/* volume de la musique : se deroule sous le bouton (app.js?v=dda72a77) ; le ::before fait un pont, pour que le pointeur passe de l'un a l'autre */
 .vol {
   position: absolute; z-index: 1; right: 0; top: calc(100% + 30px); display: none; align-items: center; gap: 8px; border: solid transparent; border-width: 15px 15px 18px;
   border-image: url(img/b-night.png?v=58ec359e) 5 5 6 5 fill / 15px 15px 18px; image-rendering: pixelated;
@@ -208,7 +208,7 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 @keyframes open { from { clip-path: inset(0 38.06% 0 61.94%); } to { clip-path: inset(0); } }
 @keyframes drop { from { transform: translateY(-100vh); } to { transform: none; } }
 @keyframes thud { 0% { transform: translateY(9px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(3px); } 75% { transform: translateY(-3px); } 100% { transform: none; } }
-/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=6ecf5fac) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
+/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=dda72a77) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
 .fay { position: absolute; left: -5.2493%; top: -8.1967%; width: 110.4987%; height: auto; image-rendering: pixelated; pointer-events: none; }
 .tagline { max-width: 980px; margin: 22px auto 26px; font: 700 var(--t2)/40px var(--px); color: #fff; text-shadow: var(--edge2); }
 .tagline b { color: var(--gold); }
@@ -239,6 +239,11 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 .feat:first-child figure { border: 0; }
 .feat:first-child div { padding: 12px 34px; }
 .feat:first-child p { font-size: 19px; }
+/* la derniere fait face a la premiere : large elle aussi, image a droite */
+@media (min-width: 1181px) {
+  .feat:last-child { grid-column: 1 / 4; display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; }
+  .feat:last-child figure { order: 2; border: 0; } .feat:last-child div { padding: 12px 34px; } .feat:last-child p { font-size: 19px; }
+}
 
 /* ---------------------------------------------------------------- armes et fusions */
 /* l'ecran et la rangee d'armes tiennent ensemble dans la fenetre */
@@ -428,6 +433,7 @@ a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
 /* prestige : petite Triforce a droite du pseudo */
 .tri { flex: none; line-height: 0; filter: drop-shadow(0 0 1px #000); }
 .tri.full { animation: trishine 4s ease-in-out infinite; }
+.tri.red { filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 0 4px #ff0810); }
 @keyframes trishine { 0%, 80%, 100% { filter: drop-shadow(0 0 1px #000); } 90% { filter: brightness(1.5) drop-shadow(0 0 6px #ffe680); } }
 .rank { width: 100%; border-collapse: separate; border-spacing: 0 6px; }
 .rank td { padding: 4px 12px; height: 48px; background: rgba(80, 100, 200, .16); font: var(--t2)/32px var(--px); text-shadow: var(--thin); white-space: nowrap; }

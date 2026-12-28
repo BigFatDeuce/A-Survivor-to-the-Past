@@ -58,7 +58,10 @@ SHOTS = {
     "shop": (["--menu", "shop"], 2.0, 0),
     "daily": (["--menu", "daily"], 2.5, 0),
     "words": (["--menu", "words_gift"], 3.0, 0),
+    "screen": (run("desert", "link", 7, 240, "boomerang,bow,hookshot,bombs"), 16.0, 0),
 }
+# reglages propres a une capture : `screen`, image 4:3 dans le paysage anime des contours
+SETTINGS = {"screen": "aspect: Classic, bezel: 1, "}
 SHOTS["boss"][0][SHOTS["boss"][0].index("--give") + 1] += ",pegasus_boots"
 # vues des stages pour les classements du site : (instant de la horde, hasard, armes) ; un stage sans entree : `view_of`
 VIEWS = {
@@ -87,7 +90,7 @@ class Board(mm.Board):
         self.wfile.write(body)
 
 
-def world(root, zoom=0):
+def world(root, zoom=0, more=""):
     """Dossier de jeu temporaire : donnees par jonction, joueurs d'exemple, son coupe."""
     import _winapi
 
@@ -95,8 +98,20 @@ def world(root, zoom=0):
         if not (root / d).exists():
             _winapi.CreateJunction(str(ROOT / d), str(root / d))
     (root / "settings.ron").write_text(
-        f'(lang: "en", filter: Retro, master: 0.0, music: 0.0, sfx: 0.0, zoom: {zoom}, fullscreen: false, updates: Off, bindings: {{}})\n', encoding="utf-8")
+        f'(lang: "en", filter: Retro, master: 0.0, music: 0.0, sfx: 0.0, zoom: {zoom}, {more}fullscreen: false, updates: Off, bindings: {{}})\n', encoding="utf-8")
     mm.seed_players(root)
+
+
+def heroes(root):
+    """Le premier joueur a tous les personnages (sauf les secrets), meme avec le jeu normal : capture `chars`."""
+    ids = lambda d: [f.stem for f in sorted((ROOT / "data" / d).glob("*.ron"))]  # noqa: E731
+    foes = re.findall(r'^    "(\w+)":', (ROOT / "data/enemies.ron").read_text(encoding="utf-8"), re.M)
+    p = root / "profile_1.ron"
+    text = p.read_text(encoding="utf-8").replace("(version: 2,", "(version: 2, chars_bought: [%s], bestiary: {%s}," % (
+        ", ".join(f'"{c}"' for c in ids("characters") + re.findall(r'^    "(\w+)":', (ROOT / "data/zspr_characters.ron").read_text(encoding="utf-8"), re.M)), ", ".join(f'"{e}": 1' for e in foes)), 1)
+    text = re.sub(r"stages: \{.*?\}, totals: \(", "stages: {%s}, totals: (bosses: 1000, elites: 1000, best_level: 200, " % ", ".join(
+        f'"{s}": (wins: 2, runs: 9, best_time: 560.0)' for s in ids("maps")), text, count=1, flags=re.S)
+    p.write_text(re.sub(r"kills: \d+, time: [\d.]+\), scores", "kills: 1000000, time: 9000.0), scores", text, count=1), encoding="utf-8")
 
 
 def drop(root):
@@ -318,7 +333,9 @@ def main():
             return moments(exe, root, env, *wanted[1:])
         for name, (a, at, zoom) in SHOTS.items():
             if not wanted or name in wanted:
-                world(root, zoom)
+                world(root, zoom, SETTINGS.get(name, ""))
+                if name == "chars":
+                    heroes(root)
                 play(exe, root, env, a, [(MEDIA / f"{name}.png", at)])
                 print("  ", name, "ok" if (MEDIA / f"{name}.png").exists() else "ABSENTE", flush=True)
         for name, f in (("filters", filters), ("gif", gif)):

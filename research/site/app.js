@@ -505,10 +505,10 @@
 
     // pseudo dans la couleur de son titre ; titres 4 a 8 : cadre dore ; prestige : une Triforce qui se remplit
     function name(e) {
-      const title = e.title & 15, p = Math.min(e.title >> 4, 3), n = el('b' + (title > 3 ? '.frame.f' + Math.min(title - 3, 5) : title ? '.t' + title : ''), null, e.name), o = el('span.nm', null, n);
+      const title = e.title & 15, p = Math.min(e.title >> 4, 4), n = el('b' + (title > 3 ? '.frame.f' + Math.min(title - 3, 5) : title ? '.t' + title : ''), null, e.name), o = el('span.nm', null, n);
       if (p > 0) {
-        const tri = (x, y, on) => `<path d="M${x} ${y}l4 7h-8z" fill="${on ? '#ffd23c' : '#5c5868'}"/>`, s = el('span.tri' + (p > 2 ? '.full' : ''));
-        s.innerHTML = `<svg width="26" height="23" viewBox="0 0 17 15" role="img" aria-label="Prestige ${p}">${tri(8.5, 0, p > 2)}${tri(4, 8, true)}${tri(13, 8, p > 1)}</svg>`;
+        const tri = (x, y, on) => `<path d="M${x} ${y}l4 7h-8z" fill="${p > 3 ? '#b0101c' : on ? '#ffd23c' : '#5c5868'}"/>`, s = el('span.tri' + (p > 3 ? '.red' : p > 2 ? '.full' : ''));
+        s.innerHTML = `<svg width="26" height="23" viewBox="0 0 17 15" role="img" aria-label="Prestige${p > 3 ? '' : ' ' + p}">${tri(8.5, 0, p > 2)}${tri(4, 8, true)}${tri(13, 8, p > 1)}</svg>`;
         o.append(s);
       }
       return o;
