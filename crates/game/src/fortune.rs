@@ -409,7 +409,9 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
             for (r, a) in [(56.0, 0.16), (40.0, 0.26), (24.0, 0.45)] {
                 disc(list, vis, c, r * (0.5 + 0.6 * s) * (0.85 + 0.25 * p), with_alpha(GOLD, a * s));
             }
-            rays(list, vis, c, 30.0, 40.0 + 50.0 * s, rt * 2.0, 12, with_alpha(GOLD, 0.8 * s));
+            // la magie s'echappe par les fentes : eclairs mauves, poussiere d'or qui fuit
+            crate::flourish::arcs(list, ctx, c, 20.0, 34.0 + 44.0 * s, rt, 4 + (12.0 * s) as u32, s, |k| if k % 3 == 0 { WHITE } else { rgb(214, 140, 255) });
+            crate::flourish::motes(list, ctx, c - Vec2::new(26.0, 14.0), Vec2::new(52.0, 18.0), rt, 26, 24.0 + 30.0 * s, s, |_| GOLD);
             list.set(Space::Ui, Blend::Alpha);
         } else if chosen && opened.is_none() {
             let pulse = 0.6 + 0.4 * (rt * 6.0).sin();
@@ -491,20 +493,6 @@ pub fn h(i: u32) -> f32 {
     (x & 0xFFFF) as f32 / 65536.0
 }
 
-/// Rayons de lumiere pointilles autour de `c`, de `r0` a `r1`.
-#[allow(clippy::too_many_arguments)]
-pub fn rays(list: &mut DrawList, vis: &Vis, c: Vec2, r0: f32, r1: f32, spin: f32, n: u32, col: Color) {
-    for j in 0..n {
-        let ang = spin + j as f32 * std::f32::consts::TAU / n as f32;
-        let dir = Vec2::new(ang.cos(), ang.sin());
-        let mut d = r0;
-        while d < r1 {
-            list.rect(&vis.white, (c + dir * d).round(), Vec2::splat(2.0), with_alpha(col, col[3] * (1.0 - (d - r0) / (r1 - r0))));
-            d += 4.0;
-        }
-    }
-}
-
 /// Anneau de pixels de rayon `r`.
 pub fn ring(list: &mut DrawList, vis: &Vis, c: Vec2, r: f32, col: Color) {
     let n = (r * 0.8).max(12.0) as u32;
@@ -514,7 +502,7 @@ pub fn ring(list: &mut DrawList, vis: &Vis, c: Vec2, r: f32, col: Color) {
     }
 }
 
-/// Eclat a l'ouverture (`a` : secondes depuis) : onde de choc, rayons et pluie de rubis pour un
+/// Eclat a l'ouverture (`a` : secondes depuis) : onde de choc, gerbe et pluie de rubis pour un
 /// gain, simple bouffee grise pour un coffre vide. `m` : multiplicateur (0, 1, 3...), `seed` : graine.
 fn burst(list: &mut DrawList, ctx: &Ctx, vis: &Vis, c: Vec2, a: f32, m: u32, seed: u32) {
     if a > 2.5 {
@@ -532,12 +520,13 @@ fn burst(list: &mut DrawList, ctx: &Ctx, vis: &Vis, c: Vec2, a: f32, m: u32, see
         ring(list, vis, c, 10.0 + 90.0 * k, with_alpha(col, 0.8 * (1.0 - k)));
         ring(list, vis, c, 6.0 + 55.0 * k, with_alpha(col, 0.5 * (1.0 - k)));
     }
-    // colonne de lumiere et rayons pour un gain
+    // colonne de lumiere et gerbe pour un gain
     if m > 0 {
         let f = (1.0 - a / 1.4).max(0.0);
         let w = 26.0 * f + 4.0;
         list.rect(&vis.white, Vec2::new((c.x - w * 0.5).round(), 0.0), Vec2::new(w.round(), c.y), with_alpha(col, 0.3 * f));
-        rays(list, vis, c, 20.0, 50.0 + 60.0 * k, a * 1.2, if m > 1 { 16 } else { 8 }, with_alpha(col, 0.6 * f));
+        crate::flourish::fling(list, ctx, c, a, if m > 1 { 90 } else { 34 }, Vec2::new(200.0, 190.0), seed, 1.0, |k| if k % 4 == 0 { WHITE } else { col });
+        list.set(Space::Ui, Blend::Add);
     }
     // etincelles projetees qui retombent
     let n = if m > 1 { 40 } else { 18 };
@@ -599,16 +588,24 @@ pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, win: 
             let d = 90.0 * (1.0 - ph) + 10.0;
             list.rect(&vis.white, (c + Vec2::new(ang.cos(), ang.sin()) * d).round(), Vec2::splat(3.0), with_alpha(col, k * ph));
         }
-        rays(list, vis, c, 18.0, 40.0 + 30.0 * k, t * (1.5 + 3.0 * k), 8, with_alpha(col, 0.35 * k));
+        // la boule gresille, de plus en plus
+        crate::flourish::arcs(list, ctx, c, 16.0, 36.0 + 44.0 * k, t, 3 + (15.0 * k) as u32, 0.4 + 0.6 * k, |j| if j % 3 == 0 { WHITE } else { col });
     } else if a < 2.5 {
-        // revelation : onde de choc et rayons, dore pour un gain ; eclats rouges pour une perte
+        // revelation : onde de choc et bouquets, dores pour un gain ; eclats rouges pour une perte
         let q = (a / 0.6).min(1.0);
         if q < 1.0 {
             ring(list, vis, c, 12.0 + 140.0 * q, with_alpha(col, 0.9 * (1.0 - q)));
             ring(list, vis, c, 8.0 + 80.0 * q, with_alpha(col, 0.5 * (1.0 - q)));
         }
         if win {
-            rays(list, vis, c, 20.0, 60.0 + 80.0 * q, a * 0.8, 16, with_alpha(col, 0.6 * (1.0 - a / 2.5)));
+            // trois bouquets d'or, l'un apres l'autre
+            for (n, (at, x, y)) in [(0.0, 0.0, -30.0), (0.35, -96.0, -8.0), (0.65, 104.0, -22.0)].into_iter().enumerate() {
+                let age = a - at;
+                if (0.0..crate::flourish::WILLOW).contains(&age) {
+                    crate::flourish::willow(list, ctx, c + Vec2::new(x, y), n as u32 + 3, age, |k| if k % 3 == 0 { WHITE } else { col });
+                }
+            }
+            list.set(Space::Ui, Blend::Add);
         }
         for i in 0..36u32 {
             let ang = h(i * 3 + 1) * std::f32::consts::TAU;

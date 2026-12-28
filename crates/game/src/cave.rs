@@ -1,6 +1,6 @@
 //! Caverne du Mad Batter (1.5.0) : l'entree sur le stage, la chute, la salle et le retour. Les regles sont dans
 //! `sim::cave` ; ici, seulement le dessin. La salle couvre l'ecran, sous l'interface de la partie.
-use crate::fortune::{disc, h, rays, ring};
+use crate::fortune::{disc, h, ring};
 use crate::hud::{text, wrap, GOLD};
 use crate::lang::Lang;
 use crate::visuals::Vis;
@@ -209,7 +209,10 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, c: &Cave, al
         list.set(Space::Ui, Blend::Add);
         let a = ramp(t, 0.0, 0.3) * (1.0 - ramp(t, 2.7, 3.2));
         let mid = feet - Vec2::new(0.0, 9.0 * k);
-        rays(list, vis, mid, 12.0 * k, 44.0 * k, rt * 0.8, 14, with_alpha(LIGHT, 0.7 * a));
+        // le bonus vient a lui de tous les coins de la grotte
+        crate::flourish::comets(list, ctx, mid, 74.0 * k, t, 54, a, |j| if j % 3 == 0 { GOLD } else { LIGHT });
+        crate::flourish::motes(list, ctx, mid - Vec2::new(34.0, 14.0) * k, Vec2::new(68.0, 30.0) * k, t, 24, 12.0 * k, a, |_| LIGHT);
+        list.set(Space::Ui, Blend::Add);
         for j in 0..3 {
             let q = ramp(t, j as f32 * 0.18, j as f32 * 0.18 + 0.7);
             if q > 0.0 && q < 1.0 {

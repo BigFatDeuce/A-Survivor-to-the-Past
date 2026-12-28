@@ -2,7 +2,7 @@
 //! en courant, trois ennemis volants a ses trousses, saute sur sa marche ; la marche s'illumine (or, argent ou bronze selon la place),
 //! le choc emporte les poursuivants et les rubis pleuvent. Participation : il s'avance devant un bassin, la Grande Fee en sort
 //! et ses fees tournent autour de lui dans une neige de paillettes blanches.
-use crate::flourish::{fall, fling, meteors, motes, sprinkle, willow, WILLOW};
+use crate::flourish::{fall, fling, halo, meteors, motes, sprinkle, willow, WILLOW};
 use crate::hud::text;
 use crate::scores::fmt_score;
 use crate::worldrec::{confetti, hash};
@@ -114,23 +114,6 @@ fn sky(list: &mut DrawList, ctx: &Ctx, end: f32, [a, b]: [[f32; 3]; 2], fade: f3
         let c = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * u);
         list.rect(&ctx.atlas.white, Vec2::new(0.0, y0), Vec2::new(view.x, y1 - y0), [c[0], c[1], c[2], fade]);
     }
-}
-
-/// Halo rond et doux, additif.
-fn halo(list: &mut DrawList, ctx: &Ctx, c: Vec2, r: Vec2, col: Color, a: f32) {
-    list.set(Space::Ui, Blend::Add);
-    let rings = (r.y / 4.0).clamp(6.0, 40.0) as i32;
-    for k in 0..rings {
-        let r = r * (1.0 - k as f32 / rings as f32);
-        let rows = (r.y as i32).max(4);
-        for j in 0..rows {
-            let v = (j as f32 + 0.5) / rows as f32 * 2.0 - 1.0;
-            let w = r.x * (1.0 - v * v).sqrt();
-            let (y0, y1) = ((c.y + r.y * (j as f32 / rows as f32 * 2.0 - 1.0)).round(), (c.y + r.y * ((j + 1) as f32 / rows as f32 * 2.0 - 1.0)).round());
-            list.rect(&ctx.atlas.white, Vec2::new((c.x - w).round(), y0), Vec2::new((2.0 * w).round(), y1 - y0), with_alpha(col, a / rings as f32));
-        }
-    }
-    list.set(Space::Ui, Blend::Alpha);
 }
 
 /// Le plus grand agrandissement entier (jusqu'a `most`) qui tient dans l'ecran.

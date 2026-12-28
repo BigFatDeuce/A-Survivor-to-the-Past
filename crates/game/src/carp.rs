@@ -3,7 +3,7 @@
 //! d'un personnage, en grand, avec sa presentation parlee (`magikarp.ogg`).
 use crate::hud::{frame_rect, text, wrap, GOLD};
 use crate::lang::Lang;
-use crate::menus::{rays, spark};
+use crate::menus::{spark};
 use assetkit::meta::Frame;
 use engine::app::Ctx;
 use engine::draw::{rgb, with_alpha, Align, Params, WHITE};
@@ -65,7 +65,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, t: f32, 
     let sc = ((foot.y - 62.0) / 34.0).floor().clamp(2.0, 5.0);
     let lit = ((t - 0.1) / 0.5).clamp(0.0, 1.0);
     let landed = t >= LAND;
-    // colonne de lumiere sur le point de chute, puis rayons dores
+    // colonne de lumiere sur le point de chute
     list.set(Space::Ui, Blend::Add);
     let k = if landed { 0.35 } else { 1.0 };
     for s in 1..=9 {
@@ -78,8 +78,11 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, t: f32, 
         list.rect(white, Vec2::new((cx - r).round(), foot.y + (s as f32 - 3.0) * sc * 0.75), Vec2::new((r * 2.0).round(), (sc * 0.75).ceil()), [1.0, 0.85, 0.4, 0.22 * k * lit]);
     }
     if landed {
-        let u = ((t - LAND) / 0.4).min(1.0);
-        rays(list, white, foot - Vec2::new(0.0, 12.0 * sc), 38.0 * sc * u, 14, t * 0.5, u, GOLD, WHITE);
+        // il retombe dans une gerbe d'eau ; bulles et ronds dans la flaque de lumiere
+        let (since, box_) = (t - LAND, Vec2::new(30.0 * sc, 16.0 * sc));
+        crate::flourish::sprinkle(list, ctx, "fx_rain_splash", foot - Vec2::new(22.0 * sc, 3.0 * sc), Vec2::new(44.0 * sc, 5.0 * sc), t, 7, 2.0, 0.9);
+        crate::flourish::motes(list, ctx, foot - Vec2::new(box_.x, 12.0 * sc), Vec2::new(box_.x * 2.0, 12.0 * sc), since, 40, 9.0 * sc, 0.9, |k| if k % 3 == 0 { WHITE } else if k % 3 == 1 { GOLD } else { WATER });
+        crate::flourish::fling(list, ctx, foot, since, 90, Vec2::new(66.0 * sc, 62.0 * sc), 5, 1.0, |k| if k % 4 == 0 { WHITE } else { WATER });
         list.set(Space::Ui, Blend::Add);
         // etincelles qui montent
         for k in 0..14 {

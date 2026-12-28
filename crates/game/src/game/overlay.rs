@@ -269,9 +269,9 @@ impl Game {
     }
 
     /// Resurrection (fee, ou allie en coop) : voile sombre, la fee (ou un coeur) tourne au centre
-    /// dans un halo et des rayons, etincelles qui montent, texte en grand. `t` : 0 -> `REVIVE_FX`.
+    /// dans un halo, des lueurs la rejoignent, etincelles qui montent, texte en grand. `t` : 0 -> `REVIVE_FX`.
     pub(super) fn draw_revive(&self, ctx: &Ctx, list: &mut DrawList, t: f32, fairy: bool, msg: &str) {
-        use crate::fortune::{disc, h, rays, ring};
+        use crate::fortune::{disc, h, ring};
         let view = ctx.view;
         let white = &self.vis.white;
         let c = (view * 0.5 - Vec2::new(0.0, 16.0)).round();
@@ -285,7 +285,10 @@ impl Game {
         for (r, al) in [(70.0, 0.1), (48.0, 0.16), (30.0, 0.26)] {
             disc(list, &self.vis, c, r * (0.9 + 0.1 * pulse), with_alpha(col, al * a));
         }
-        rays(list, &self.vis, c, 36.0, 60.0 + 90.0 * (t / 0.6).min(1.0), t * 0.9, 16, with_alpha(col, 0.55 * a));
+        // la vie revient : des lueurs le rejoignent, coeurs ou feuilles s'envolent
+        crate::flourish::comets(list, ctx, c, view.x * 0.42, t + 0.6, 80, a, |k| if k % 3 == 0 { WHITE } else { col });
+        crate::flourish::fall(list, ctx, if fairy { "heart_small" } else { "fx_bush_break" }, view.y, t + 1.5, if fairy { 26 } else { 9 }, -120.0, if fairy { 3.0 } else { 2.0 }, 0.9 * a);
+        list.set(Space::Ui, Blend::Add);
         // ondes qui partent du centre, une toutes les 0,5 s
         for k in 0..4 {
             let q = (t - k as f32 * 0.5) / 0.9;

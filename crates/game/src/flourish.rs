@@ -1,4 +1,4 @@
-//! 1.5.4 : effets des grandes scenes (recompenses du defi, coffre des trois heros, prestige), a la place des rayons qui tournaient en
+//! 1.5.4 : effets des grandes scenes (recompenses, coffres, fusions, voyante, prestige...), a la place des rayons qui tournaient en
 //! etoile. Rien n'est regulier : chaque grain a sa trajectoire, sa vitesse et son moment, tires au hasard, et change a chaque passage.
 use crate::menus::spark;
 use crate::worldrec::hash;
@@ -18,6 +18,25 @@ fn life(t: f32, k: u32, short: f32, long: f32) -> Option<(u32, f32, f32)> {
     let period = short + (long - short) * hash(k * 13 + 5);
     let u = t / period - hash(k * 13 + 6);
     (u >= 0.0).then(|| (u as u32, u.fract(), period))
+}
+
+/// Halo rond et doux, additif.
+pub fn halo(list: &mut DrawList, ctx: &Ctx, c: Vec2, r: Vec2, col: Color, a: f32) {
+    list.set(Space::Ui, Blend::Add);
+    let rings = (r.y / 3.0).clamp(12.0, 40.0) as i32;
+    for k in 0..rings {
+        // les cercles du bord sont presque transparents : la lumiere s'eteint en douceur, aucun contour visible
+        let al = a * (k + 1) as f32 * 2.0 / (rings * (rings + 1)) as f32;
+        let r = r * (1.0 - (k as f32 / rings as f32).powf(0.7));
+        let rows = (r.y as i32).max(4);
+        for j in 0..rows {
+            let v = (j as f32 + 0.5) / rows as f32 * 2.0 - 1.0;
+            let w = r.x * (1.0 - v * v).sqrt();
+            let (y0, y1) = ((c.y + r.y * (j as f32 / rows as f32 * 2.0 - 1.0)).round(), (c.y + r.y * ((j + 1) as f32 / rows as f32 * 2.0 - 1.0)).round());
+            list.rect(&ctx.atlas.white, Vec2::new((c.x - w).round(), y0), Vec2::new((2.0 * w).round(), y1 - y0), with_alpha(col, al));
+        }
+    }
+    list.set(Space::Ui, Blend::Alpha);
 }
 
 /// Gerbe de poussiere jetee de `from` : chaque grain part quand il veut, vers le haut, retombe et laisse une courte trainee.
@@ -121,6 +140,31 @@ pub fn birds(list: &mut DrawList, ctx: &Ctx, y0: f32, y1: f32, t: f32, n: u32, a
         let at = Vec2::new((x + 40.0).rem_euclid(span) - 40.0, y);
         list.frame(ctx.atlas.frame(f, t * (0.7 + 0.6 * r(5)) + r(6)), at.round(), &Params::default().color([1.0, 1.0, 1.0, a]));
     }
+}
+
+/// Petits eclairs qui claquent autour de `c`, entre les rayons `r0` et `r1` : chacun son trajet brise, et ce n'est jamais le meme.
+#[allow(clippy::too_many_arguments)]
+pub fn arcs(list: &mut DrawList, ctx: &Ctx, c: Vec2, r0: f32, r1: f32, t: f32, n: u32, a: f32, color: impl Fn(u32) -> Color) {
+    list.set(Space::Ui, Blend::Add);
+    for k in 0..n {
+        let Some((turn, u, long)) = life(t, k + 310, 0.16, 0.75) else { continue };
+        if u * long > 0.13 {
+            continue;
+        }
+        let r = |j: u32| roll(k, turn, j);
+        let (mut an, far) = (r(0) * TAU, r0 + (r1 - r0) * (0.3 + 0.7 * r(1)));
+        let mut p = c + Vec2::from_angle(an) * r0;
+        let steps = ((far - r0) / 7.0).ceil().max(2.0) as u32;
+        for s in 0..steps {
+            an += (r(10 + s) - 0.5) * 1.5;
+            let q = p + Vec2::from_angle(an) * 7.0;
+            for g in 0..4 {
+                spark(list, &ctx.atlas.white, p.lerp(q, g as f32 / 4.0), if s * 2 < steps { 2.0 } else { 1.0 }, with_alpha(color(k), a * (1.0 - 0.6 * s as f32 / steps as f32)));
+            }
+            p = q;
+        }
+    }
+    list.set(Space::Ui, Blend::Alpha);
 }
 
 /// Un dessin du jeu seme au hasard dans le rectangle : il apparait, joue son animation et renait ailleurs.

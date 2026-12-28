@@ -987,6 +987,13 @@ impl Game {
                 g.hud.banner(&s, THIEF, 60.0);
                 State::Playing
             }
+            // caverne du Mad Batter, quand le bonus est donne (captures)
+            Some("cave_gift") => {
+                use sim::cave::{Cave, CaveStep, SLAB};
+                let gift = g.world.cave_gift();
+                g.world.cave = Some(Cave { pos: g.world.player.pos, step: CaveStep::Gift, t: 0.0, hero: SLAB, prev: SLAB, face: 0, walk_t: 0.0, moving: false, gift });
+                State::Playing
+            }
             // ecran de resurrection (fee, ou allie en coop)
             Some(m @ ("revive" | "revive_ally")) => {
                 let fairy = m == "revive";

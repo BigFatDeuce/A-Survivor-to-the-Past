@@ -1,6 +1,7 @@
 //! Fin du jeu (1.0) : premiere victoire sur Ganon. Mort epique (plein ecran, partie figee), puis au
 //! portail de sortie le generique (les personnages du jeu courent de droite a gauche en bas de
 //! l'ecran), et la fee felicite le joueur au retour sur l'ecran titre (`fairy_tip::Talk::Victory`).
+use crate::flourish;
 use crate::hub::SOFT;
 use crate::hud::{text, wrap, GOLD};
 use crate::lang::Lang;
@@ -62,7 +63,7 @@ fn smooth(a: f32, b: f32, x: f32) -> f32 {
 }
 
 /// Plein ecran pendant la mort de Ganon (`at` : Ganon, en pixels d'interface) : voile rouge sombre,
-/// rayons de lumiere qui tournent et grandissent, blanc total, puis « Ganon est vaincu ! ». `wtf` (Pyramid of WTF?) :
+/// lueur qui enfle, eclairs, explosions et chauves-souris de feu (1.5.4 : plus de rayons), blanc total, puis « Ganon est vaincu ! ». `wtf` (Pyramid of WTF?) :
 /// la meme scene, de toutes les couleurs.
 pub fn draw_death(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, at: Vec2, t: f32, wtf: bool) {
     use crate::worldrec::rainbow;
@@ -72,21 +73,28 @@ pub fn draw_death(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, at
     let veil = smooth(0.0, 1.0, t) * (1.0 - smooth(WHITE_AT, WHITE_AT + 0.4, t));
     let dark = if wtf { with_alpha(rainbow(t * 0.4), 0.3 * veil) } else { [0.22, 0.0, 0.06, 0.5 * veil] };
     list.rect(white, Vec2::ZERO, view, dark);
-    // rayons de lumiere depuis Ganon (additifs), de plus en plus longs, qui tournent
-    list.set(Space::Ui, Blend::Add);
+    // la lumiere le ronge : lueur qui enfle, eclairs qui claquent, explosions ca et la, ses chauves-souris de feu s'enfuient
     let grow = smooth(0.2, 3.2, t);
-    let fade = 1.0 - smooth(WHITE_AT + 0.2, WHITE_AT + 0.6, t);
-    let len = view.length() * (0.15 + 0.95 * grow);
-    for k in 0..20 {
-        let a = k as f32 / 20.0 * TAU + t * (0.5 + 0.4 * grow) + hash(k) * 0.2;
-        let flick = 0.6 + 0.4 * (t * 23.0 + k as f32 * 1.7).sin().abs();
-        let w = (2.0 + 6.0 * grow * hash(k + 40)).round();
-        let c: Color = if wtf {
-            rainbow(k as f32 / 20.0 + t * 0.3)
-        } else if k % 2 == 0 { GOLD } else { rgb(255, 250, 235) };
-        list.frame(white, at, &Params::default().scale(Vec2::new(len, w)).rot(a).color(with_alpha(c, 0.32 * flick * fade * smooth(0.05, 0.4, t))));
+    let fade = (1.0 - smooth(WHITE_AT + 0.2, WHITE_AT + 0.6, t)) * smooth(0.05, 0.4, t);
+    let tint = |k: u32| if wtf { rainbow(k as f32 * 0.137 + t * 0.3) } else { [GOLD, rgb(255, 250, 235), rgb(255, 120, 60)][k as usize % 3] };
+    flourish::halo(list, ctx, at, Vec2::new(60.0 + view.x * 0.5 * grow, 50.0 + view.y * 0.5 * grow), tint(0), (0.35 + 0.35 * grow) * fade);
+    flourish::arcs(list, ctx, at, 14.0, 60.0 + view.x * 0.34 * grow, t + 3.0, 8 + (34.0 * grow) as u32, fade, tint);
+    flourish::comets(list, ctx, at, view.x * 0.55, t, (90.0 * grow) as u32, fade, tint);
+    flourish::fling(list, ctx, at, t, 120, Vec2::new(420.0, 320.0), 3, fade, tint);
+    flourish::sprinkle(list, ctx, "fx_explosion", at - Vec2::new(70.0, 62.0), Vec2::new(140.0, 104.0), t, 8 + (10.0 * grow) as u32, 1.0 + (grow * 1.4).floor(), fade);
+    if let Some(b) = ctx.atlas.find("shot_fire_bat", "0") {
+        for k in 0..16u32 {
+            let r = |j: u32| hash(k * 41 + j + 7);
+            let age = t - 0.4 - 2.4 * r(0);
+            if age > 0.0 {
+                let way = Vec2::from_angle(r(1) * TAU) * Vec2::new(1.0, 0.7) * (50.0 + 90.0 * r(2)) * age;
+                let p = at + way + Vec2::new((age * (3.0 + 3.0 * r(3))).sin() * 16.0, (age * (4.0 + 3.0 * r(4)) + r(5) * TAU).sin() * 12.0);
+                let mut c = if wtf { rainbow(r(6)) } else { [1.0; 4] };
+                c[3] = (age * 4.0).min(1.0) * fade;
+                list.frame(ctx.atlas.frame(b, age + r(6)), p.round(), &Params::default().scale(Vec2::splat(if r(6) < 0.4 { 2.0 } else { 1.0 })).color(c));
+            }
+        }
     }
-    list.set(Space::Ui, Blend::Alpha);
     // eclair blanc au coup final, blanc total, retour
     let first = 1.0 - smooth(0.0, 0.25, t);
     let out = smooth(WHITE_AT - 0.3, WHITE_AT, t) * (1.0 - smooth(WHITE_AT + 0.5, DEATH - 0.3, t));

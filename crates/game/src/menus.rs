@@ -1324,21 +1324,15 @@ pub fn draw_chest(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
     let center = Vec2::new((view.x * 0.5).round(), (view.y * 0.4).round());
     let open = t >= CHEST_OPEN;
     let b = big as usize;
-    // rayons de lumiere une fois ouvert
+    // une fois ouvert : lueur, gerbe d'or, puis de la poussiere qui s'en echappe ; le grand coffre en a plus
     if open {
-        let u = ((t - CHEST_OPEN) / 0.4).min(1.0);
-        list.set(Space::Ui, Blend::Add);
-        let rays = 12;
-        for r in 0..rays {
-            let ang = r as f32 / rays as f32 * std::f32::consts::TAU + ctx.real_time as f32 * 0.6;
-            for s in 0..14 {
-                let d = 10.0 + s as f32 * 7.0 * u;
-                let p = center - Vec2::new(0.0, 12.0) + Vec2::from_angle(ang) * d;
-                let al = (1.0 - s as f32 / 14.0) * 0.35 * u;
-                list.rect(white, p.round(), Vec2::splat(3.0), [1.0, 0.9, 0.5, al]);
-            }
-        }
-        list.set(Space::Ui, Blend::Alpha);
+        let (since, at) = (t - CHEST_OPEN, center + Vec2::new(0.0, 4.0));
+        let u = (since / 0.4).min(1.0);
+        let light = |k: u32| if k % 4 == 0 { WHITE } else { rgb(255, 226, 120) };
+        crate::flourish::halo(list, ctx, at - Vec2::new(0.0, 8.0), Vec2::new(96.0, 62.0), GOLD, 0.40 * u);
+        crate::flourish::fling(list, ctx, at, since, if big { 110 } else { 60 }, Vec2::new(210.0, 200.0), 7, 1.0, light);
+        crate::flourish::motes(list, ctx, at - Vec2::new(38.0, 10.0), Vec2::new(76.0, 16.0), since + 1.2, if big { 60 } else { 36 }, 30.0, u, light);
+        crate::flourish::sprinkle(list, ctx, "fx_twinkle", at - Vec2::new(90.0, 46.0), Vec2::new(180.0, 60.0), since, if big { 10 } else { 5 }, 1.0, u);
     }
     // le coffre tremble de plus en plus avant de s'ouvrir
     let shake = if open { Vec2::ZERO } else { Vec2::new(((t * 60.0).sin() * (t / CHEST_OPEN) * 2.0).round(), 0.0) };
@@ -1439,23 +1433,6 @@ pub(crate) fn spark(list: &mut DrawList, white: &assetkit::meta::Frame, p: Vec2,
     list.rect(white, (p - Vec2::splat(size * 0.5)).round(), Vec2::splat(size), c);
 }
 
-/// Rayons de lumiere tournants autour d'un point.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn rays(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, len: f32, n: usize, rot: f32, a: f32, c1: Color, c2: Color) {
-    list.set(Space::Ui, Blend::Add);
-    for r in 0..n {
-        let ang = r as f32 / n as f32 * std::f32::consts::TAU + rot;
-        let c = if r % 2 == 0 { c1 } else { c2 };
-        let steps = (len / 6.0) as usize;
-        for s in 0..steps {
-            let d = 8.0 + s as f32 * 6.0;
-            let al = (1.0 - s as f32 / steps as f32) * 0.4 * a;
-            spark(list, white, at + Vec2::from_angle(ang) * d, 3.0, with_alpha(c, al));
-        }
-    }
-    list.set(Space::Ui, Blend::Alpha);
-}
-
 /// Ligne « Degats  24 ▶ 48 » centree : ancienne valeur grise, nouvelle en vert.
 #[allow(clippy::too_many_arguments)]
 fn stat_line(list: &mut DrawList, font: &Font, label: &str, old: &str, new: &str, cx: f32, y: f32, a: f32) {
@@ -1525,7 +1502,8 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
             let orbit = merge + Vec2::new(ang.cos() * r, ang.sin() * r * 0.55);
             chest_pos.lerp(orbit, (u / 0.18).min(1.0))
         };
-        rays(list, white, merge, 30.0 + 60.0 * u, 12, rt * 0.8, u, FUSION_PINK, GOLD);
+        // la fusion attire toute la lumiere autour d'elle
+        crate::flourish::comets(list, ctx, merge, 60.0 + 110.0 * u, t, 30 + (70.0 * u) as u32, u, |k| if k % 2 == 0 { FUSION_PINK } else { GOLD });
         // eclair entre les deux quand ils se rapprochent
         let pa = pos_at(u, -1.0);
         let pb = pos_at(u, 1.0);
@@ -1585,21 +1563,22 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
                 spark(list, white, merge + Vec2::new(ang.cos() * r, ang.sin() * r * 0.7), 3.0, with_alpha(col, a));
             }
         }
-        for s in 0..32 {
-            let ang = s as f32 * 2.399;
-            let speed = 120.0 + (s as f32 * 37.0) % 140.0;
-            let p = merge + Vec2::from_angle(ang) * speed * since + Vec2::new(0.0, 60.0 * since * since);
-            spark(list, white, p, 3.0, with_alpha(if s % 2 == 0 { FUSION_PINK } else { GOLD }, 1.0 - since / 0.9));
-        }
     }
     list.set(Space::Ui, Blend::Alpha);
-    // l'arme evoluee : rayons, halo d'etincelles qui tournent, legere oscillation
-    rays(list, white, merge + shake, 80.0, 16, rt * 0.5, 1.0, FUSION_PINK, GOLD);
+    crate::flourish::fling(list, ctx, merge, since, 110, Vec2::new(300.0, 210.0), from as u32 + 1, 1.0, |k| if k % 5 == 0 { WHITE } else if k % 2 == 0 { FUSION_PINK } else { GOLD });
+    // l'arme evoluee : lueur, deux rubans qui se croisent autour d'elle, encore charges d'electricite au debut
+    crate::flourish::halo(list, ctx, merge + shake, Vec2::new(62.0, 46.0), FUSION_PINK, 0.42 + 0.06 * (rt * 2.3).sin());
+    let calm = (1.0 - since / 2.2).clamp(0.12, 1.0);
+    crate::flourish::arcs(list, ctx, merge + shake, 22.0, 26.0 + 50.0 * calm, rt, 3 + (9.0 * calm) as u32, 0.9, |k| if k % 3 == 0 { WHITE } else { FUSION_PINK });
+    crate::flourish::motes(list, ctx, merge - Vec2::new(74.0, 26.0), Vec2::new(148.0, 56.0), rt, 44, 15.0, (since / 0.5).min(1.0), |k| if k % 2 == 0 { FUSION_PINK } else { GOLD });
+    let path = |k: f32, t: f32| merge + shake + Vec2::new((t * 2.1 + k * PI).cos() * (50.0 + 7.0 * (t * 1.3 + k).sin()), (t * 2.1 + k * PI).sin() * 15.0 + (t * 1.45 + k * 2.6).sin() * 13.0);
     list.set(Space::Ui, Blend::Add);
-    for k in 0..8 {
-        let ang = rt * 1.6 + k as f32 * TAU / 8.0;
-        let p = merge + Vec2::new(ang.cos() * 40.0, ang.sin() * 22.0);
-        spark(list, white, p, 2.0 + (rt * 5.0 + k as f32).sin().abs() * 2.0, [1.0, 0.85, 1.0, 0.9]);
+    for k in 0..2 {
+        for g in 0..40 {
+            let back = g as f32 * 0.02;
+            let c = if k == 0 { FUSION_PINK } else { GOLD };
+            spark(list, white, path(k as f32, rt - back), if g < 5 { 4.0 } else if g < 18 { 3.0 } else { 2.0 }, with_alpha(if g < 3 { WHITE } else { c }, (since / 0.4).min(1.0) * (1.0 - g as f32 / 40.0)));
+        }
     }
     list.set(Space::Ui, Blend::Alpha);
     let sc = if since < 0.12 { 5.0 } else { 4.0 };
@@ -1823,8 +1802,12 @@ pub fn draw_unlocks(list: &mut DrawList, ctx: &Ctx, content: &sim::defs::Content
             }
         }
         list.set(Space::Ui, Blend::Alpha);
-        // socle : ombre, rayons tournants, etincelles qui montent
-        rays(list, white, at - Vec2::new(0.0, 10.0 * sc / 3.0), 26.0 * sc, 10, rt * 0.7 + i as f32, (since / 0.3).min(1.0), col_main, WHITE);
+        // socle : lueur douce, ombre, etincelles qui montent, chaque case a son rythme
+        let (k, own) = (sc / 3.0, rt + i as f32 * 5.3);
+        let a = (since / 0.3).min(1.0);
+        crate::flourish::halo(list, ctx, at - Vec2::new(0.0, 14.0 * k), Vec2::new(52.0, 40.0) * k, col_main, a * (0.34 + 0.05 * (own * 1.9).sin()));
+        crate::flourish::motes(list, ctx, at - Vec2::new(48.0, 22.0) * k, Vec2::new(96.0, 26.0) * k, own, (8.0 + 16.0 * k) as u32, 22.0 * k, a, |j| if j % 3 == 0 { WHITE } else { col_main });
+        crate::flourish::fling(list, ctx, at - Vec2::new(0.0, 8.0), since, 26, Vec2::new(150.0, 130.0) * k, i as u32 + 1, 1.0, |j| if j % 3 == 0 { WHITE } else { col_main });
         list.rect(white, at + Vec2::new(-12.0 * sc / 3.0 * 2.0, 2.0), Vec2::new(16.0 * sc, 4.0), [0.0, 0.0, 0.0, 0.35]);
         list.set(Space::Ui, Blend::Add);
         for k in 0..4 {
