@@ -1,11 +1,11 @@
 //! 1.3.3 : recompenses du defi du jour, sur l'ecran titre. 1.5.4 : une ceremonie en plein ecran. Podium : le personnage du defi arrive
 //! en courant, trois ennemis volants a ses trousses, saute sur sa marche ; la marche s'illumine (or, argent ou bronze selon la place),
-//! l'onde de choc emporte les poursuivants et les rubis pleuvent. Participation : il s'avance devant un bassin, la Grande Fee en sort
+//! le choc emporte les poursuivants et les rubis pleuvent. Participation : il s'avance devant un bassin, la Grande Fee en sort
 //! et ses fees tournent autour de lui dans une neige de paillettes blanches.
+use crate::flourish::{fall, fling, meteors, motes, sprinkle, willow, WILLOW};
 use crate::hud::text;
-use crate::menus::{rays, spark};
 use crate::scores::fmt_score;
-use crate::worldrec::{confetti, hash, rocket, ROCKET};
+use crate::worldrec::{confetti, hash};
 use engine::app::Ctx;
 use engine::assets::AnimId;
 use engine::draw::{rgb, with_alpha, Align, Color, Params, WHITE};
@@ -119,28 +119,18 @@ fn sky(list: &mut DrawList, ctx: &Ctx, end: f32, [a, b]: [[f32; 3]; 2], fade: f3
 /// Halo rond et doux, additif.
 fn halo(list: &mut DrawList, ctx: &Ctx, c: Vec2, r: Vec2, col: Color, a: f32) {
     list.set(Space::Ui, Blend::Add);
-    for k in 0..24 {
-        let r = r * (1.0 - k as f32 / 24.0);
-        let rows = 36;
+    let rings = (r.y / 4.0).clamp(6.0, 40.0) as i32;
+    for k in 0..rings {
+        let r = r * (1.0 - k as f32 / rings as f32);
+        let rows = (r.y as i32).max(4);
         for j in 0..rows {
             let v = (j as f32 + 0.5) / rows as f32 * 2.0 - 1.0;
             let w = r.x * (1.0 - v * v).sqrt();
             let (y0, y1) = ((c.y + r.y * (j as f32 / rows as f32 * 2.0 - 1.0)).round(), (c.y + r.y * ((j + 1) as f32 / rows as f32 * 2.0 - 1.0)).round());
-            list.rect(&ctx.atlas.white, Vec2::new((c.x - w).round(), y0), Vec2::new((2.0 * w).round(), y1 - y0), with_alpha(col, a / 24.0));
+            list.rect(&ctx.atlas.white, Vec2::new((c.x - w).round(), y0), Vec2::new((2.0 * w).round(), y1 - y0), with_alpha(col, a / rings as f32));
         }
     }
     list.set(Space::Ui, Blend::Alpha);
-}
-
-/// Reflet en croix : `s` : longueur des branches.
-fn glint(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: f32, c: Color) {
-    let white = &ctx.atlas.white;
-    let (p, s) = (p.round(), s.round());
-    list.rect(white, p - Vec2::new(s, 0.0), Vec2::new(2.0 * s + 1.0, 1.0), c);
-    list.rect(white, p - Vec2::new(0.0, s), Vec2::new(1.0, 2.0 * s + 1.0), c);
-    if s >= 3.0 {
-        list.rect(white, p - Vec2::ONE, Vec2::splat(3.0), c);
-    }
 }
 
 /// Le plus grand agrandissement entier (jusqu'a `most`) qui tient dans l'ecran.
@@ -153,6 +143,12 @@ fn fit(ctx: &Ctx, s: &str, most: f32) -> f32 {
 fn hero(list: &mut DrawList, ctx: &Ctx, anim: AnimId, flip: bool, feet: Vec2, sc: f32, t: f32, a: f32) {
     let sc = sc * (28.0 / crate::chars::tallest(ctx.atlas.anim(anim))).min(1.0);
     list.frame(ctx.atlas.frame(anim, t), feet.round(), &Params::default().scale(Vec2::splat(sc)).flip(flip).color([1.0, 1.0, 1.0, a]));
+}
+
+fn put(list: &mut DrawList, ctx: &Ctx, sprite: &str, at: Vec2, sc: f32, t: f32, a: f32) {
+    if let Some(f) = ctx.atlas.find(sprite, "0") {
+        list.frame(ctx.atlas.frame(f, t), at.round(), &Params::default().scale(Vec2::splat(sc)).color([1.0, 1.0, 1.0, a]));
+    }
 }
 
 fn shade(list: &mut DrawList, ctx: &Ctx, shadow: AnimId, at: Vec2, sc: f32, a: f32) {
@@ -243,16 +239,11 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, rupee: AnimId, shadow: AnimId, p: &P
         }
         let c = [0, 1, 2, 3].map(|i| soft[i] + (1.0 - soft[i]) * pulse);
         text(list, main, &amount, Vec2::new(cx, crate::hud::mid_y(main, ay, 16.0 * big, big)), big, with_alpha(c, a), Align::Center);
-        // reflets de part et d'autre du nombre, jamais dessus
-        list.set(Space::Ui, Blend::Add);
-        for j in 0..10u32 {
-            let turn = t * 0.55 + hash(j + p.seed);
-            let (ph, n) = (turn.fract(), j * 7 + turn as u32 * 31);
-            let side = if j % 2 == 0 { -1.0 } else { 1.0 };
-            let q = Vec2::new(cx + side * (w * 0.5 + 14.0 * big + 6.0 + 54.0 * hash(n)), ay + hash(n + 1) * 15.0 * big);
-            glint(list, ctx, q, (ph * PI).sin() * 6.0, with_alpha(WHITE, a * (ph * PI).sin()));
+        // poussiere de fee de part et d'autre du nombre, jamais dessus
+        for side in [0.0, 1.0] {
+            let x = if side == 0.0 { cx - w * 0.5 - 15.0 * big - 66.0 } else { cx + w * 0.5 + 15.0 * big + 6.0 };
+            sprinkle(list, ctx, "fx_twinkle", Vec2::new(x, ay), Vec2::new(60.0, 14.0 * big), t + 7.3 * side, 4, 1.0, a);
         }
-        list.set(Space::Ui, Blend::Alpha);
     }
     if t >= p.done() {
         let blink = 0.55 + 0.45 * (t * 3.0).sin().abs();
@@ -278,19 +269,26 @@ fn draw_podium(list: &mut DrawList, ctx: &Ctx, shadow: AnimId, p: &Party, rank: 
     let heart = top - Vec2::new(0.0, 13.0 * sc);
     if on > 0.0 {
         halo(list, ctx, heart, Vec2::new(view.x * 0.42, view.y * 0.46), m.main, 0.42 * on * fade);
-        rays(list, white, heart, view.x * 0.55 * on, 20, t * 0.22, (0.75 + 0.15 * (t * 3.0).sin()) * on * fade, m.main, m.light);
     }
-    // fusees derriere le podium
-    if p.rockets().is_finite() {
-        list.set(Space::Ui, Blend::Add);
-        for n in 0..24u32 {
-            let age = since - 0.8 - n as f32 * p.rockets();
-            if (0.0..ROCKET).contains(&age) {
-                let side = if n % 2 == 0 { 0.06 + hash(n * 7) * 0.22 } else { 0.72 + hash(n * 7) * 0.22 };
-                rocket(list, white, Vec2::new(side * view.x, (0.34 + 0.24 * hash(n * 7 + 1)) * view.y), n, age, if n % 3 == 0 { m.light } else { m.main });
+    // le decor de chaque metal : artifices en saule et cuccos en fete, eclats de glace et comete, braseros et braises
+    match mine {
+        1 => {
+            for n in 0..24u32 {
+                let age = since - 0.7 - n as f32 * p.rockets();
+                if (0.0..WILLOW).contains(&age) {
+                    let side = if n % 2 == 0 { 0.05 + hash(n * 7) * 0.25 } else { 0.70 + hash(n * 7) * 0.25 };
+                    willow(list, ctx, Vec2::new(side * view.x, (0.26 + 0.28 * hash(n * 7 + 1)) * view.y), n + p.seed % 999, age, |k| with_alpha([m.main, m.light, WHITE][k as usize % 3], fade));
+                }
             }
         }
-        list.set(Space::Ui, Blend::Alpha);
+        2 => {
+            meteors(list, ctx, base.y, since, 7, fade, |k| if k % 3 == 0 { rgb(170, 205, 255) } else { WHITE });
+            fall(list, ctx, "fx_ice_shatter", base.y, since, 22, 46.0, 2.0, 0.9 * fade);
+            sprinkle(list, ctx, "fx_byrna", Vec2::new(0.0, view.y * 0.3), Vec2::new(view.x, base.y - view.y * 0.3), since, 16, 1.0, on * fade);
+        }
+        _ => {
+            motes(list, ctx, Vec2::new(0.0, view.y * 0.35), Vec2::new(view.x, base.y - view.y * 0.3), t, 90, 34.0, (0.35 + 0.65 * on) * fade, |k| if k % 3 == 0 { m.light } else { rgb(255, 122, 40) });
+        }
     }
     // sol brillant
     for k in 0..8 {
@@ -300,21 +298,21 @@ fn draw_podium(list: &mut DrawList, ctx: &Ctx, shadow: AnimId, p: &Party, rank: 
         list.rect(white, Vec2::new(0.0, y.round()), Vec2::new(view.x, ((view.y - base.y) / 8.0).ceil()), [c[0], c[1], c[2], fade]);
     }
     list.rect(white, Vec2::new(0.0, base.y), Vec2::new(view.x, 1.0), with_alpha(m.main, 0.6 * fade));
-    // deux projecteurs croises sur la marche gagnee
-    list.set(Space::Ui, Blend::Add);
-    for side in [-1.0f32, 1.0] {
-        let from = Vec2::new(base.x + side * view.x * 0.46, -10.0);
-        for k in 0..46 {
-            let u = k as f32 / 46.0;
-            let c = from.lerp(top + Vec2::new((t * 1.3 + side).sin() * 10.0 * (1.0 - on), 0.0), u);
-            let w = 10.0 + 74.0 * u;
-            list.rect(white, Vec2::new(c.x - w * 0.5, c.y).round(), Vec2::new(w, ((top.y + 10.0) / 46.0).ceil()), with_alpha(m.light, (0.05 + 0.07 * on) * fade));
-        }
-    }
-    list.set(Space::Ui, Blend::Alpha);
     for r in [2, 3, 1] {
         let h = heights[r as usize - 1];
         step(list, ctx, Vec2::new(mid(r) - w * 0.5, base.y - h).round(), Vec2::new(w, h), r, m, if r == mine { on } else { 0.0 }, fade);
+    }
+    if mine == 3 {
+        // braseros de part et d'autre : ils s'embrasent a l'atterrissage
+        for (i, x) in [0.07, 0.15, 0.23, 0.79, 0.86, 0.94].iter().enumerate() {
+            let at = Vec2::new(view.x * x, base.y + 4.0 + 5.0 * hash(i as u32 + 3)).round();
+            let grow = if since > hash(i as u32 + 9) * 0.4 { 3.0 } else { 1.0 };
+            halo(list, ctx, at - Vec2::new(0.0, 10.0 * grow), Vec2::new(24.0, 22.0) * grow * 0.7, rgb(255, 120, 40), 0.16 * grow * fade * (0.8 + 0.2 * (t * 9.0 + i as f32 * 2.0).sin()));
+            if let Some(f) = ctx.atlas.find("fx_flame", "0") {
+                let lean = if hash((t * 6.0) as u32 + i as u32 * 31) > 0.5 { -1.0 } else { 1.0 };
+                list.frame(ctx.atlas.frame(f, t * 0.9 + i as f32 * 0.07), at, &Params::default().scale(Vec2::splat(grow)).flip(lean > 0.0).color([1.0, 1.0, 1.0, fade]));
+            }
+        }
     }
     // reflet qui balaie la marche gagnee
     if on > 0.0 {
@@ -392,8 +390,34 @@ fn draw_podium(list: &mut DrawList, ctx: &Ctx, shadow: AnimId, p: &Party, rank: 
         };
         let at = Vec2::new((top.x + x).clamp(8.0, view.x - 8.0), y).round();
         list.frame(ctx.atlas.frame(g, if still { 0.0 } else { t + a }), at, &Params::default().scale(Vec2::splat(if view.y < 320.0 { 1.0 } else { 1.5 })).color([1.0, 1.0, 1.0, fade]));
-        if still && ((t * 0.7 + a * 9.0).fract() < 0.12) {
-            glint(list, ctx, at - Vec2::new(0.0, 14.0), 3.0, with_alpha(WHITE, fade));
+    }
+    if mine == 1 {
+        // la basse-cour fait la fete : chaque cucco traverse la scene a sa facon, en sautillant
+        if let Some(c) = ctx.atlas.find("fx_cucco", "0") {
+            for k in 0..7u32 {
+                let r = |j: u32| hash(k * 23 + j + p.seed % 777);
+                let (dir, speed) = (if r(0) < 0.5 { -1.0 } else { 1.0 }, 34.0 + 46.0 * r(1));
+                let x = ((k as f32 + 0.8 * r(2)) / 7.0 * view.x + (since - 0.3) * speed).rem_euclid(view.x + 60.0) - 30.0;
+                let x = if dir > 0.0 { x } else { view.x - x };
+                let hop = (since * (5.0 + 3.0 * r(3)) + r(4) * TAU).sin().abs() * (4.0 + 12.0 * r(5));
+                let a = ((since - 0.3 - r(6)) / 0.4).clamp(0.0, 1.0) * fade;
+                let at = Vec2::new(x, base.y + 12.0 + 12.0 * r(7));
+                shade(list, ctx, shadow, at, 1.0, a);
+                list.frame(ctx.atlas.frame(c, t + r(1)), (at - Vec2::new(0.0, hop)).round(), &Params::default().scale(Vec2::splat(2.0)).flip(dir > 0.0).color([1.0, 1.0, 1.0, a]));
+            }
+        }
+        // abeilles d'or
+        if let Some(b) = ctx.atlas.find("proj_golden_bee", "0") {
+            for k in 0..9u32 {
+                let r = |j: u32| hash(k * 19 + j + 60);
+                let path = |t: f32| heart + Vec2::new((t * (0.7 + r(0)) + r(1) * TAU).sin() * (60.0 + 120.0 * r(2)) + (t * 3.1 + r(3) * TAU).sin() * 14.0, (t * (0.9 + 1.2 * r(4)) + r(5) * TAU).cos() * (26.0 + 40.0 * r(6)) - 14.0);
+                for g in 1..9 {
+                    let q = path(t - g as f32 * 0.05);
+                    list.rect(white, q.round(), Vec2::splat(if g < 4 { 2.0 } else { 1.0 }), with_alpha(m.light, on * fade * (0.8 - g as f32 * 0.09)));
+                }
+                let left = path(t + 0.02).x < path(t).x;
+                list.frame(ctx.atlas.frame(b, t + r(1)), path(t).round(), &Params::default().scale(Vec2::splat(2.0)).flip(!left).color([1.0, 1.0, 1.0, on * fade]));
+            }
         }
     }
     confetti(list, white, view, since, [230, 160, 110][mine as usize - 1], |k| with_alpha([m.main, m.light, m.dark][k as usize % 3], fade));
@@ -403,22 +427,21 @@ fn draw_podium(list: &mut DrawList, ctx: &Ctx, shadow: AnimId, p: &Party, rank: 
         shade(list, ctx, shadow, top, sc, fade);
         hero(list, ctx, a, false, top - Vec2::new(0.0, hop), sc, t, fade);
     }
-    // eclat de l'atterrissage : eclair, anneau et gerbe de metal
-    list.set(Space::Ui, Blend::Add);
-    let u = since / 0.9;
-    if u < 1.0 {
-        for j in 0..72u32 {
-            let d = Vec2::from_angle(j as f32 / 72.0 * TAU);
-            spark(list, white, top + d * Vec2::new(1.0, 0.45) * (1.0 - (1.0 - u).powi(3)) * view.x * 0.5, 3.0, with_alpha(m.light, (1.0 - u) * fade));
-            let far = (1.0 - (1.0 - u).powi(2)) * (60.0 + 130.0 * hash(j + 11));
-            spark(list, white, top + d * far + Vec2::new(0.0, u * u * 60.0 - 40.0 * u), 3.0, with_alpha(if j % 3 == 0 { WHITE } else { m.main }, (1.0 - u) * fade));
+    // atterrissage : la poussiere roule au sol, une gerbe de metal part en l'air
+    if let Some(d) = ctx.atlas.find("fx_poof", "0") {
+        for k in 0..12u32 {
+            let r = |j: u32| hash(k * 29 + j + 5);
+            let age = since - 0.12 * r(0);
+            if (0.0..0.5).contains(&age) {
+                let side = if k % 2 == 0 { -1.0 } else { 1.0 };
+                let at = top + Vec2::new(side * (12.0 + (30.0 + 80.0 * r(1)) * (1.0 - (-4.0 * age).exp())), -4.0 - 26.0 * r(2) * age * 2.0);
+                list.frame(ctx.atlas.frame(d, age), at.round(), &Params::default().scale(Vec2::splat(if r(3) < 0.4 { 3.0 } else { 2.0 })).flash([m.light[0], m.light[1], m.light[2]], 0.6).color([1.0, 1.0, 1.0, 0.85 * fade]));
+            }
         }
     }
-    for k in 0..16u32 {
-        let ph = (t * 0.5 + hash(k + 60)).fract();
-        let q = heart + Vec2::new((hash(k + 90) - 0.5) * 150.0, (hash(k + 120) - 0.5) * 90.0);
-        glint(list, ctx, q, (ph * PI).sin() * 4.0, with_alpha(m.light, (ph * PI).sin() * on * fade));
-    }
+    fling(list, ctx, top, since, 90, Vec2::new(330.0, 270.0), p.seed % 500, fade, |k| if k % 4 == 0 { WHITE } else if k % 2 == 0 { m.light } else { m.main });
+    motes(list, ctx, heart - Vec2::new(95.0, 40.0), Vec2::new(190.0, 90.0), since, 26, 16.0, on * fade, |_| m.light);
+    list.set(Space::Ui, Blend::Add);
     let f = (1.0 - since / 0.3).max(0.0);
     list.rect(white, Vec2::ZERO, view, with_alpha(m.light, 0.75 * f * f * fade));
     list.set(Space::Ui, Blend::Alpha);
@@ -458,8 +481,13 @@ fn draw_fairies(list: &mut DrawList, ctx: &Ctx, shadow: AnimId, p: &Party, base:
     let body = feet - Vec2::new(0.0, 25.0 * tall);
     if up > 0.0 {
         halo(list, ctx, body, Vec2::new((view.x * 0.34).min(240.0), view.y * 0.36), rgb(170, 205, 255), 0.55 * up * fade);
-        rays(list, white, body, (view.x * 0.42).min(300.0) * up, 18, t * 0.16, (0.55 + 0.1 * (t * 2.0).sin()) * up * fade, WHITE, rgb(200, 225, 255));
     }
+    // buissons de la source, ronds dans l'eau, bulles qui montent
+    for (i, (x, y)) in [(-1.12, -18.0), (-1.0, 6.0), (-0.86, -30.0), (0.90, -29.0), (1.05, -8.0), (1.16, 10.0)].into_iter().enumerate() {
+        put(list, ctx, if i % 3 == 1 { "prop_bush_pride" } else { "prop_bush" }, pond + Vec2::new(x * r.x, y), sc, i as f32 * 0.2, fade);
+    }
+    sprinkle(list, ctx, "fx_rain_splash", pond - Vec2::new(r.x * 0.7, r.y * 0.6), Vec2::new(r.x * 1.4, r.y * 1.2), t, 9, 2.0, fade);
+    motes(list, ctx, pond - Vec2::new(r.x * 0.85, 10.0), Vec2::new(r.x * 1.7, 24.0), t, 44, 40.0, glow * fade, |k| if k % 3 == 0 { rgb(255, 205, 240) } else { rgb(190, 235, 255) });
     let ring = |k: usize| t * 0.85 + k as f32 / 8.0 * TAU;
     // les petites arrivent des bords et tournent autour du bassin : la moitie du tour derriere elle, l'autre devant
     let come = ease((t - 0.5) / 1.6);
@@ -505,6 +533,11 @@ fn draw_fairies(list: &mut DrawList, ctx: &Ctx, shadow: AnimId, p: &Party, base:
         _ => {}
     }
     tiny(list, true);
+    // petales, et les coeurs qu'elle seme en benissant
+    fall(list, ctx, "fx_bush_pride", base.y + 20.0, t, 7, 34.0, 1.0, 0.8 * fade);
+    if since > 0.0 {
+        fall(list, ctx, "heart_small", base.y - 30.0, since, 12, -44.0, 2.0, fade);
+    }
     // neige de paillettes blanches : fine partout, puis plus dense quand elle benit le joueur
     list.set(Space::Ui, Blend::Add);
     for k in 0..240u32 {
@@ -520,20 +553,13 @@ fn draw_fairies(list: &mut DrawList, ctx: &Ctx, shadow: AnimId, p: &Party, base:
         let q = Vec2::new(c * view.x + (t * (0.6 + a) + b * TAU).sin() * 18.0, y.rem_euclid(view.y + 16.0) - 8.0);
         let tw = (t * (3.0 + 4.0 * a) + k as f32).sin().max(0.0);
         let c = with_alpha(if k % 5 == 0 { rgb(255, 220, 245) } else { WHITE }, (0.25 + 0.75 * tw) * fade);
-        if k % 6 == 0 {
-            glint(list, ctx, q, 1.0 + 4.0 * tw, c);
-        } else {
-            list.rect(white, q.round(), Vec2::splat(if k % 3 == 0 { 2.0 } else { 1.0 }), c);
-        }
+        list.rect(white, q.round(), Vec2::splat(if k % 9 == 0 { 3.0 } else if k % 3 == 0 { 2.0 } else { 1.0 }), c);
     }
     // benediction : la lumiere eclate autour de lui
-    let u = since / 1.1;
-    if (0.0..1.0).contains(&u) {
-        for j in 0..80u32 {
-            let d = Vec2::from_angle(j as f32 / 80.0 * TAU + hash(j));
-            let far = (1.0 - (1.0 - u).powi(3)) * (50.0 + 170.0 * hash(j + 31));
-            spark(list, white, spot - Vec2::new(0.0, 20.0) + d * far * Vec2::new(1.0, 0.7), if j % 2 == 0 { 3.0 } else { 2.0 }, with_alpha(WHITE, (1.0 - u) * fade));
-        }
+    sprinkle(list, ctx, "fx_twinkle", Vec2::ZERO, view, t, 14, 2.0, 0.8 * fade);
+    if since > 0.0 {
+        fling(list, ctx, spot - Vec2::new(0.0, 24.0), since, 100, Vec2::new(300.0, 250.0), p.seed % 500, fade, |k| if k % 4 == 0 { rgb(255, 205, 240) } else { WHITE });
+        list.set(Space::Ui, Blend::Add);
         let f = (1.0 - since / 0.35).max(0.0);
         list.rect(white, Vec2::ZERO, view, [0.8, 0.9, 1.0, 0.45 * f * f * fade]);
     }

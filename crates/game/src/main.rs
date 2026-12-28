@@ -45,6 +45,7 @@ mod coop;
 mod custom;
 mod daily_intro;
 mod dailyparty;
+mod flourish;
 mod shelter;
 mod director;
 mod ending;

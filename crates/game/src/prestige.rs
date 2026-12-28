@@ -7,7 +7,8 @@
 use crate::hud::{frame_rect, text, wrap, GOLD, HL_END, HL_GLITCH};
 use crate::lang::Lang;
 use crate::malice::{self, BLOOD, GLOW};
-use crate::menus::{rays, spark, NavIn};
+use crate::flourish::{birds, comets, motes};
+use crate::menus::{spark, NavIn};
 use crate::title::{prestige_triforce, Tri};
 use crate::worldrec::hash;
 use assetkit::meta::Frame;
@@ -435,19 +436,11 @@ fn draw_awaken(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: 
     let step = (t * 60.0) as u32;
     let shake = (Vec2::new(hash(step) - 0.5, hash(step + 9999) - 0.5) * 7.0 * heat * heat).round();
     let c = lost.from.lerp(mid, u) + shake;
-    rays(list, white, c, view.x * (0.1 + 0.6 * heat), 16, t * (0.4 + heat * 1.6), 0.9 * heat * heat, hot, core);
+    comets(list, ctx, c, view.x * 0.55, t, 40 + (110.0 * heat) as u32, heat, |k| if k % 4 == 0 { core } else { hot });
     if lost.level >= 3 {
         // la derniere fois, toutes les couleurs sont de la fete
-        rays(list, white, c, view.x * (0.1 + 0.7 * heat), 10, -t * (0.6 + heat * 2.0), 0.9 * heat, hue(lost.level, t * 0.8), core);
+        comets(list, ctx, c, view.x * 0.6, t + 40.0, 80, heat, |k| hue(lost.level, k as f32 * 0.137 + t * 0.4));
     }
-    list.set(Space::Ui, Blend::Add);
-    for k in 0..60u32 {
-        let ph = (t * (0.5 + 0.4 * hash(k + 70)) + hash(k)).fract();
-        let an = hash(k + 300) * TAU + t * 0.5;
-        let r = (1.0 - ph) * (1.0 - ph) * view.x * 0.5 + 18.0;
-        spark(list, white, c + Vec2::new(an.cos(), an.sin() * 0.7) * r, 2.0, with_alpha(hot, ph * heat));
-    }
-    list.set(Space::Ui, Blend::Alpha);
     let tri = Tri { n: N, k: 0.6 + 0.4 * u + 0.12 * heat, lit: lit_of(lost.level - 1), breath: Some(t), glow: heat * 0.75, evil, ..Default::default() };
     prestige_triforce(list, ctx, c, &tri);
     let f = ((t - FLASH + 0.35) / 0.35).clamp(0.0, 1.0);
@@ -474,7 +467,36 @@ fn draw_light(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: V
     let target = if evil { mid } else { mid + [Vec2::new(0.0, -rows * 0.4), Vec2::new(-off, rows * 0.6), Vec2::new(off, rows * 0.6)][new] };
     if since > 0.0 {
         let u = (since / 0.5).min(1.0);
-        rays(list, white, mid, view.x * 0.5 * u, 18, t * 0.35, (1.1 - since * 0.12).clamp(0.45, 1.0) * u, hot, core);
+        if evil {
+            malice::embers(list, white, view, since + 9.0, 90, u);
+        } else {
+            // le premier matin : l'aube monte derriere la Triforce, des oiseaux passent, deux fees viennent voir
+            let dawn = ease(since / 2.4);
+            list.set(Space::Ui, Blend::Add);
+            let rows = 60;
+            for k in 0..rows {
+                let (y0, y1) = ((view.y * k as f32 / rows as f32).round(), (view.y * (k + 1) as f32 / rows as f32).round());
+                let u = (k as f32 / rows as f32 + 0.25 * dawn - 0.25).max(0.0);
+                let c = [0.015 * u + 0.62 * u.powi(5), 0.014 * u + 0.21 * u.powi(6), 0.085 * u + 0.05 * u.powi(3), dawn];
+                list.rect(white, Vec2::new(0.0, y0), Vec2::new(view.x, y1 - y0), c);
+            }
+            list.set(Space::Ui, Blend::Alpha);
+            birds(list, ctx, view.y * 0.16, view.y * 0.5, since - 0.8, 9, dawn);
+            motes(list, ctx, Vec2::ZERO, view, since + 2.0, 90, 20.0, dawn, |k| if k % 3 == 0 { core } else { hot });
+            if let Some(f) = ctx.atlas.find("fairy", "0") {
+                for k in 0..2 {
+                    let path = |t: f32| mid + Vec2::new((t * (0.8 + 0.23 * k as f32) + k as f32 * 2.4).sin() * (110.0 + 46.0 * k as f32), (t * (1.3 - 0.3 * k as f32) + k as f32).sin() * 34.0 - 8.0);
+                    let far = Vec2::new(view.x * if k == 0 { -0.6 } else { 0.6 }, -60.0) * (1.0 - ease((since - 0.5) / 1.6));
+                    for g in 1..16u32 {
+                        let back = g as f32 * 0.05;
+                        let q = path(since - back) + far + Vec2::new((hash(g + k as u32 * 30) - 0.5) * 7.0, back * 22.0);
+                        spark(list, white, q, if g < 7 { 2.0 } else { 1.0 }, with_alpha(core, dawn * (1.0 - g as f32 / 16.0)));
+                    }
+                    let q = path(since) + far;
+                    list.frame(ctx.atlas.frame(f, t + k as f32 * 0.1), q.round(), &Params::default().flip(path(since + 0.02).x > path(since).x).color(with_alpha(WHITE, dawn)));
+                }
+            }
+        }
     }
     // des etoiles deviennent d'or, tournoient et plongent toutes dans le triangle endormi
     let gather = ((t - MUSIC - 0.2) / (LIGHT - MUSIC - 0.2)).clamp(0.0, 1.0);
@@ -509,9 +531,7 @@ fn draw_light(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: V
     let swell = if lost.level >= 3 { ((t - PARTY + 1.4) / 1.4).clamp(0.0, 1.0) } else { 0.0 };
     if swell > 0.0 {
         glow = swell;
-        for k in 0..3 {
-            rays(list, white, mid, view.x * 0.6 * swell, 9, t * (0.8 + k as f32 * 0.5), swell, hue(lost.level, k as f32 / 3.0 + t * 0.5), core);
-        }
+        comets(list, ctx, mid, view.x * 0.6, t, 170, swell, |k| hue(lost.level, k as f32 * 0.137 + t * 0.5));
     }
     let smoke = if evil { ease(since / 2.0) } else { 0.0 };
     if smoke > 0.0 {
@@ -618,7 +638,7 @@ fn draw_party(list: &mut DrawList, ctx: &Ctx, white: &Frame, lost: &Lost, mid: V
     }
     crate::worldrec::confetti(list, white, view, v, 70, |k| crate::worldrec::rainbow(k as f32 * 0.137));
     let rise = (v / 0.6).min(1.0);
-    rays(list, white, mid, 90.0 + 8.0 * (v * 3.0).sin(), 16, v * 0.5, 0.8 * rise, GOLD, WHITE);
+    motes(list, ctx, mid - Vec2::new(120.0, 66.0), Vec2::new(240.0, 130.0), v + 2.0, 60, 18.0, rise, |k| if k % 3 == 0 { WHITE } else { GOLD });
     let k = 1.0 + 0.25 * (1.0 - v / 0.5).max(0.0) + 0.04 * (v * 5.0).sin();
     prestige_triforce(list, ctx, mid, &Tri { n: N, k, lit: [1.0; 3], glow: (1.0 - v / 0.8).max(0.0), ..Default::default() });
     // les heros : du milieu vers les bords, en un ou deux rangs
@@ -793,7 +813,9 @@ pub fn demo(list: &mut DrawList, ctx: &Ctx, white: &Frame, bottom: f32, name: &s
     let size = Vec2::new((nw * s + 40.0).max(180.0).min(view.x - 8.0), 34.0 + 18.0 * s).round();
     let pos = Vec2::new((view.x - size.x) * 0.5, ((bottom - size.y) * 0.5).max(4.0)).round();
     let c = pos + size * 0.5;
-    rays(list, white, c, size.x * 0.75, 16, ctx.real_time as f32 * 0.3, 0.55 * a, GOLD, WHITE);
+    let (pad, rt) = (Vec2::new(46.0, 26.0), ctx.real_time as f32);
+    motes(list, ctx, pos - pad, size + pad * 2.0, rt, 60, 14.0, a, |k| if k % 3 == 0 { WHITE } else { GOLD });
+    crate::flourish::sprinkle(list, ctx, "fx_twinkle", pos - pad, size + pad * 2.0, rt, 9, 1.0, a);
     list.set(Space::Ui, Blend::Alpha);
     list.rect(white, pos, size, [0.012, 0.01, 0.05, 0.95 * a]);
     frame_rect(list, white, pos, size, with_alpha(GOLD, a));

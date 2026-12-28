@@ -4,7 +4,8 @@
 use crate::chars;
 use crate::hud::{frame_rect, mid_y, text, wrap, BACK, GOLD};
 use crate::lang::Lang;
-use crate::menus::{rays, spark};
+use crate::flourish::{comets, fling, motes};
+use crate::menus::{spark};
 use crate::profile::Profile;
 use crate::title::{prestige_triforce, Tri};
 use crate::worldrec::hash;
@@ -169,8 +170,10 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, s: &
     let sy = pp.y + ps.y - 12.0 - chest - slot.y;
     if chest > 0.0 {
         let at = Vec2::new(cx, pp.y + ps.y - 10.0);
-        rays(list, white, at - Vec2::new(0.0, 34.0), 40.0 + 14.0 * s.picked.len() as f32, 10, rt * 0.3, 0.35 + 0.2 * s.picked.len() as f32, PINK, WHITE);
         put(list, ctx, "chest_big", "open", at, 2.0, 0.0, Params::default());
+        // plus il y a de heros, plus le coffre rayonne
+        let k = s.picked.len() as f32;
+        motes(list, ctx, at + Vec2::new(-28.0, -42.0), Vec2::new(56.0, 16.0), rt, 10 + 14 * k as u32, 10.0 + 3.0 * k, 0.9, |k| if k % 3 == 0 { GOLD } else { PINK });
         let f = at + Vec2::new(54.0, -30.0 + (rt * 2.6).sin() * 3.0);
         dust(list, white, f, rt, 5);
         put(list, ctx, "fairy", "0", f, 1.0, rt, Params::default());
@@ -292,7 +295,8 @@ pub fn draw_scene(list: &mut DrawList, ctx: &Ctx, lang: &Lang, guests: &[Guest],
     let inside = guests.iter().enumerate().filter(|(k, _)| t >= start(*k) + RUN + JUMP).count() as f32;
     let glow = if shut { (1.0 - (t - CLOSE) / 0.4).max(0.0) } else { ((t - OPEN) / 0.5).clamp(0.0, 1.0) };
     if glow > 0.0 {
-        rays(list, white, mouth, (90.0 + 34.0 * inside) * glow, 14, t * 0.4, 0.5 + 0.2 * inside, PINK, GOLD);
+        // l'air s'engouffre dans le coffre : un autre monde l'attend
+        comets(list, ctx, mouth, 150.0 + 40.0 * inside, t - OPEN, 26 + 14 * inside as u32, 0.85 * glow, |k| [PINK, GOLD, WHITE][k as usize % 3]);
         // colonne de lumiere qui sort du coffre
         list.set(Space::Ui, Blend::Add);
         for k in 0..8 {
@@ -336,18 +340,21 @@ pub fn draw_scene(list: &mut DrawList, ctx: &Ctx, lang: &Lang, guests: &[Guest],
         }
     }
     put(list, ctx, "chest_big", if (OPEN..CLOSE).contains(&t) { "open" } else { "closed" }, Vec2::new(cx, floor + if shut && t < CLOSE + 0.08 { 3.0 } else { 0.0 }), 3.0, 0.0, Params::default());
-    // chaque heros entre dans une gerbe d'etincelles ; son nom passe au-dessus
-    list.set(Space::Ui, Blend::Add);
+    // chaque heros entre dans une bouffee de poussiere, trois coeurs s'en echappent
     for k in 0..guests.len() {
         let age = t - start(k) - RUN - JUMP;
-        if (0.0..0.9).contains(&age) {
-            for j in 0..30u32 {
-                let d = Vec2::from_angle(j as f32 / 30.0 * TAU + k as f32) * (1.0 - (1.0 - age / 0.9).powi(3)) * (40.0 + 46.0 * hash(j + 7));
-                spark(list, white, mouth + d + Vec2::new(0.0, age * age * 40.0), 3.0, with_alpha(if j % 3 == 0 { WHITE } else { PINK }, 1.0 - age / 0.9));
+        if (0.0..2.2).contains(&age) {
+            fling(list, ctx, mouth, age, 46, Vec2::new(210.0, 230.0), k as u32 * 7 + 3, 1.0, |j| if j % 3 == 0 { WHITE } else if j % 3 == 1 { GOLD } else { PINK });
+            put(list, ctx, "fx_poof", "0", mouth, 3.0, age, Params::default().flash([PINK[0], PINK[1], PINK[2]], 0.6).color(with_alpha(WHITE, if age < 0.4 { 0.9 } else { 0.0 })));
+        }
+        if (0.0..1.3).contains(&age) {
+            for j in 0..3u32 {
+                let r = |n: u32| hash(j * 5 + n + k as u32 * 40 + 11);
+                let p = mouth + Vec2::new((r(0) - 0.5) * 90.0 + (age * 4.0 + r(1) * TAU).sin() * 5.0, -age * (34.0 + 34.0 * r(2)));
+                put(list, ctx, "heart_small", "0", p, 2.0, 0.0, Params::default().color(with_alpha(WHITE, (1.3 - age).min(1.0))));
             }
         }
     }
-    list.set(Space::Ui, Blend::Alpha);
     // la fee : au-dessus du coffre, puis elle en fait le tour et le scelle
     let v = ((t - CLOSE) / (SEAL + 0.5 - CLOSE)).clamp(0.0, 1.0);
     let home = Vec2::new(cx + 118.0, floor - 96.0);
@@ -360,13 +367,22 @@ pub fn draw_scene(list: &mut DrawList, ctx: &Ctx, lang: &Lang, guests: &[Guest],
     if seal > 0.0 {
         // sceau : la Triforce s'imprime sur le coffre, un anneau d'or se referme dessus
         let c = Vec2::new(cx, floor - 30.0);
-        rays(list, white, c, 120.0 * seal, 16, t * 0.3, 0.7 * seal, GOLD, WHITE);
+        // deux petites fees nouent un ruban d'or autour du coffre, devant puis derriere
+        let path = |k: f32, t: f32| c + Vec2::new((t * 2.6 + k * PI).cos() * (88.0 + 8.0 * (t * 1.7 + k).sin()), (t * 2.6 + k * PI).sin() * 24.0 + (t * 3.7 + k * 2.0).sin() * 9.0);
         list.set(Space::Ui, Blend::Add);
-        for j in 0..60 {
-            let d = Vec2::from_angle(j as f32 / 60.0 * TAU + t);
-            spark(list, white, c + d * Vec2::new(1.0, 0.75) * (150.0 - 78.0 * seal), 2.0, with_alpha(GOLD, seal));
+        for k in 0..2 {
+            for g in 1..46 {
+                let back = g as f32 * 0.022;
+                let q = path(k as f32, t - back) + Vec2::new(0.0, back * 14.0 + (hash(g + k * 60) - 0.5) * 5.0);
+                spark(list, white, q, if g < 16 { 3.0 } else { 2.0 }, with_alpha(if g % 5 == 0 { WHITE } else { GOLD }, seal * (1.0 - g as f32 / 46.0)));
+            }
         }
         list.set(Space::Ui, Blend::Alpha);
+        for k in 0..2 {
+            let (q, v) = (path(k as f32, t), path(k as f32, t + 0.02));
+            put(list, ctx, "fairy_small", "0", q, 2.0, rt + k as f32 * 0.05, Params::default().flip(v.x > q.x).color(with_alpha(WHITE, seal)));
+        }
+        motes(list, ctx, c - Vec2::new(150.0, 60.0), Vec2::new(300.0, 100.0), t - SEAL, 50, 26.0, seal, |k| if k % 4 == 0 { PINK } else { GOLD });
         prestige_triforce(list, ctx, c, &Tri { n: 8, k: 1.0 + 1.6 * (1.0 - seal), lit: [1.0; 3], glow: 1.0 - seal, alpha: seal, ..Default::default() });
     }
     // textes : le nom de celui qui saute, sous le coffre ; puis le mot de la fee, en haut
