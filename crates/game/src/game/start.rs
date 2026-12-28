@@ -775,6 +775,8 @@ impl Game {
                 g.beast = Some((k, 0.0));
                 State::Records { tab: 0, sel: 0, armed: false }
             }
+            // records_<onglet>[:<ligne>] : la Collection et le Profil, a cet onglet
+            Some(m) if m.starts_with("records_") => State::Records { tab: m["records_".len()..].split(':').next().and_then(|k| k.parse().ok()).unwrap_or(0), sel: m.split(':').nth(1).and_then(|k| k.parse().ok()).unwrap_or(0), armed: false },
             Some("profile") => State::Records { tab: 0, sel: 0, armed: false },
             Some("trophies") => State::Records { tab: records::TAB_TROPHIES, sel: 0, armed: false },
             // trophees_<rang> : liste descendue jusqu'a ce trophee (captures)
@@ -1009,6 +1011,10 @@ impl Game {
         };
         if g.state.in_title() && !g.opts.uicheck && g.settings.updates != UpdateMode::Off {
             g.updater.check();
+        }
+        // --menu title_update : le bouton d'une nouvelle version (captures)
+        if g.opts.menu.as_deref() == Some("title_update") {
+            g.updater.force_status(UpdateStatus::Available(update::Release::sample("1.6.0")));
         }
         if g.state.in_title() {
             g.menu_t = if g.opts.menu.is_some() { 1.0 } else { 0.0 };

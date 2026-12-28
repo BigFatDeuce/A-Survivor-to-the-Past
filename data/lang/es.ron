@@ -139,7 +139,7 @@
     "ui.updates": "Actualizaciones",
     "ui.update.auto": "Automáticas",
     "ui.update.ask": "Preguntar",
-    "ui.update.install": "Actualizar ahora",
+    "ui.update.install": "Actualizar a {v}",
     "ui.update.progress": "Descargando… {p} %",
     "ui.update.restart": "Reiniciar y actualizar",
     "ui.update.failed": "Error: página de descargas",

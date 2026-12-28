@@ -150,16 +150,7 @@ impl Game {
         let sealed = seals && difficulty + 1 >= self.meta.difficulties.len();
         let p = &mut self.profile;
         let rec = p.stages.entry(w.map_id.clone()).or_default();
-        rec.runs += 1;
-        let first_win = won && rec.wins == 0;
-        if won {
-            rec.wins += 1;
-            if rec.best_time <= 0.0 || time < rec.best_time {
-                rec.best_time = time;
-            }
-            rec.best_difficulty = rec.best_difficulty.max(difficulty as i32);
-            rec.sealed |= sealed;
-        }
+        let first_win = rec.played(won, self.daily.is_some(), time, difficulty as i32, sealed);
         // quitte ou double de la diseuse ; coop : multiplicateurs de l'hote
         let banked = (bank_amount(w.player.rupees, w.player.red, won, mult) as f32 * self.run_bank_mult).round() as u64;
         p.rupees += banked;

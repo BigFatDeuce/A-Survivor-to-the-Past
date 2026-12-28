@@ -853,10 +853,16 @@ pub fn draw_title(
     let is = if l.big { 2.0 } else { 1.0 };
     for (k, (item, label)) in items.iter().enumerate() {
         let (p, s) = l.items[k];
+        // 1.5.4 : mise a jour : un vrai bouton vert qui respire (le vert de « Partir ! »), pas une ligne comme les autres
+        if *item == TitleItem::Update {
+            let glow = 0.5 + 0.5 * (t * 3.0).sin();
+            list.rect(white, p, s, [0.16 + 0.10 * glow, 0.46 + 0.16 * glow, 0.28 + 0.10 * glow, 0.95]);
+            frame_rect(list, white, p, s, with_alpha(crate::hub::GREEN, 0.7 + 0.3 * glow));
+        }
         let c = if k == sel {
             GOLD
         } else if *item == TitleItem::Update {
-            rgb(150, 230, 150)
+            WHITE
         } else if locked.contains(item) {
             // 1.1.2 : entree pas encore debloquee (defi du jour), grisee
             rgb(110, 110, 125)

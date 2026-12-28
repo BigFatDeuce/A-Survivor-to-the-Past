@@ -139,7 +139,7 @@
     "ui.updates": "Mises à jour",
     "ui.update.auto": "Automatiques",
     "ui.update.ask": "Me demander",
-    "ui.update.install": "Mettre à jour",
+    "ui.update.install": "Mise à jour {v}",
     "ui.update.progress": "Téléchargement… {p} %",
     "ui.update.restart": "Redémarrer et installer",
     "ui.update.failed": "Échec : page de téléchargement",

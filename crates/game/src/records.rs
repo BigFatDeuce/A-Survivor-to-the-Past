@@ -114,6 +114,24 @@ pub fn fusion_recipe(content: &Content, lang: &Lang, evolved: usize) -> Option<S
     Some(lang.get("ui.evo_fusion").replace("{a}", &a).replace("{b}", &b))
 }
 
+/// Partie d'un grand dessin montree dans la liste du bestiaire (1.5.4 ; 22 x 23 pixels, ou le double reduit de moitie) : la tete ou le
+/// corps des plus gros, sinon un petit corps dans une grande image (epee tendue, tour de magie), au-dessus de ses pieds.
+fn beast_crop(id: &str, radius: f32, f: &assetkit::meta::Frame) -> Option<(u16, u16, u16)> {
+    match id {
+        "trinexx" => Some((0, 85, 1)),
+        "mothula" => Some((21, 0, 1)),
+        "kholdstare" => Some((18, 9, 2)),
+        "helmasaur_king" => Some((13, 50, 2)),
+        "guardian_stalker" => Some((59, 30, 2)),
+        _ if radius > 11.0 || f.w.max(f.h) <= 36 => None,
+        _ => {
+            // chevaliers : plus hauts que la ligne, leur tete et leur buste
+            let up = if id.starts_with("hyrulean") { 33 } else if id == "force_gem_knight" { 26 } else { 21 };
+            Some(((f.px - 11).max(0) as u16, (f.py - up).max(0) as u16, 1))
+        }
+    }
+}
+
 /// Lignes de l'onglet Sauvegarde.
 pub const SAVE_WORDS: usize = 0;
 pub const SAVE_EXPORT: usize = 1;
@@ -181,6 +199,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                     // 1.3.3 : boss en rose (comme le nom de sa fiche) et « Boss » devant le compte, meme inconnu
                     label_color: if fig { Some(crate::hud::GOLD) } else { e.boss.then_some(BOSS_PINK) },
                     icon: Some(vis.enemies[k].pick(FACE_DOWN, 0.0, false).0),
+                    icon_crop: beast_crop(id, e.radius, atlas.frame(vis.enemies[k].pick(FACE_DOWN, 0.0, false).0, 0.0)),
                     icon_dim: !known,
                     label: if known { lang.get(&format!("enemy.{id}")).to_string() } else { "???".into() },
                     key: String::new(),
@@ -205,6 +224,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                 let n = weapon_runs(content, p, k);
                 let known = n > 0;
                 rows.push(Row {
+                    icon_crop: None,
                     tint: None,
                     label_color: None,
                     icon: Some(vis.weapons[k].icon),
@@ -254,6 +274,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
             for (k, id) in content.passive_ids.iter().enumerate() {
                 let n = p.armory.get(id).copied().unwrap_or(0);
                 rows.push(Row {
+                    icon_crop: None,
                     tint: None,
                     label_color: None,
                     icon: Some(vis.passives[k]),

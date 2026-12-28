@@ -152,6 +152,7 @@ pub fn rows(content: &Content, meta: &Meta, atlas: &Atlas, p: &Profile, lang: &L
             }
             let ok = f.value >= goal;
             rows.push(Row {
+                icon_crop: None,
                 tint: None,
                 icon: atlas.find(f.icon, "0").or_else(|| atlas.find("icon_crystal", "0")),
                 icon_dim: !ok,

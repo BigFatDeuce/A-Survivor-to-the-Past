@@ -166,6 +166,24 @@ pub struct StageRecord {
     pub sealed: bool,
 }
 
+impl StageRecord {
+    /// Compte une partie finie ; vrai a la premiere victoire. 1.5.4 : gagner le defi du jour sur un stage jamais gagne n'y compte pas
+    /// comme une victoire (il ouvrait le stage, le suivant, et tout ce qui s'obtient en le gagnant).
+    pub fn played(&mut self, won: bool, daily: bool, time: f32, difficulty: i32, sealed: bool) -> bool {
+        self.runs += 1;
+        if !won || (daily && self.wins == 0) {
+            return false;
+        }
+        self.wins += 1;
+        if self.best_time <= 0.0 || time < self.best_time {
+            self.best_time = time;
+        }
+        self.best_difficulty = self.best_difficulty.max(difficulty);
+        self.sealed |= sealed;
+        self.wins == 1
+    }
+}
+
 fn minus_one() -> i32 {
     -1
 }
@@ -1426,6 +1444,20 @@ mod b64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn daily_win_opens_no_stage() {
+        let ids: Vec<String> = ["a", "b", "c", "d"].map(String::from).to_vec();
+        let mut p = Profile::new();
+        // defi du jour gagne sur un stage encore ferme : ni lui ni le suivant ne s'ouvrent
+        assert!(!p.stages.entry("c".into()).or_default().played(true, true, 600.0, 2, false));
+        assert!(!p.won("c") && [2, 3].iter().all(|&k| !crate::stages::unlocked(&ids, &p, k)));
+        // la vraie victoire est bien la premiere ; ensuite, le defi compte comme avant
+        let r = p.stages.get_mut("c").unwrap();
+        assert!(r.played(true, false, 700.0, 1, false) && !r.played(true, true, 650.0, 2, false) && !r.played(false, false, 9.0, 3, true));
+        assert_eq!((r.runs, r.wins, r.best_time, r.best_difficulty, r.sealed), (4, 2, 650.0, 2, false));
+        assert!(crate::stages::unlocked(&ids, &p, 3));
+    }
 
     #[test]
     fn boss_bonus_by_difficulty_and_seals() {

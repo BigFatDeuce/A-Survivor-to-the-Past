@@ -356,9 +356,10 @@ impl View<'_> {
 
 use crate::rush::points;
 
-/// Stage encore derriere son rideau pour ce joueur (choix du stage).
+/// Stage encore derriere son rideau pour ce joueur. 1.5.4 : apres un prestige il les connait, les classements les montrent (le
+/// choix du stage garde ses rideaux).
 fn hidden(p: &crate::profile::Profile, id: &str) -> bool {
-    [crate::stages::WTF, crate::stages::RUSH].contains(&id) && !p.won("pyramid")
+    [crate::stages::WTF, crate::stages::RUSH].contains(&id) && p.prestige == 0 && !p.won("pyramid")
 }
 
 /// 1.4.1 : onglet Monde ferme : une carte par stage (`ids`, `bosses` : boss final de chacun), ses 3 premiers.
@@ -844,6 +845,18 @@ mod tests {
         let note = super::version_note;
         assert!(note("").is_none() && note(crate::title::VERSION).is_none());
         assert!(["1.3.2", "1.4.2", "99.0.0"].iter().all(|v| note(v) == Some(super::UNREADABLE)));
+    }
+
+    #[test]
+    fn secret_stages_stay_known_after_a_prestige() {
+        let mut p = crate::profile::Profile::new();
+        assert!(super::hidden(&p, crate::stages::WTF) && super::hidden(&p, crate::stages::RUSH) && !super::hidden(&p, "pyramid"));
+        p.ascend(1);
+        assert!(!super::hidden(&p, crate::stages::WTF) && !super::hidden(&p, crate::stages::RUSH));
+        // le choix du stage garde ses rideaux
+        let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let ids = crate::stages::stage_ids(&crate::content::load_content(root));
+        assert!((1..ids.len()).all(|k| !crate::stages::unlocked(&ids, &p, k)));
     }
 
     #[test]

@@ -23,6 +23,8 @@ pub const PUBLISHED: Color = rgb(140, 200, 255);
 #[derive(Clone, Default)]
 pub struct Row {
     pub icon: Option<AnimId>,
+    /// Grand dessin : le coin (x, y) de la partie montree par l'icone, et de combien elle est reduite (1 : pas du tout).
+    pub icon_crop: Option<(u16, u16, u16)>,
     /// Icone assombrie (pas encore obtenue).
     pub icon_dim: bool,
     pub label: String,
@@ -696,7 +698,7 @@ pub fn draw(
         }
         x += 12.0;
         if let Some(icon) = r.icon {
-            draw_icon(list, ctx, icon, r.icon_dim, Vec2::new(x + 8.0, p.y + s.y * 0.5), 18.0);
+            draw_line_icon(list, ctx, icon, (r.icon_dim, r.icon_crop), Vec2::new(x + 8.0, p.y + s.y * 0.5), s.y);
             x += 22.0;
         }
         let vw = if r.value.is_empty() { 0.0 } else { main.measure(&r.value) as f32 + 12.0 };
@@ -885,6 +887,30 @@ fn draw_icon(list: &mut DrawList, ctx: &Ctx, icon: AnimId, dim: bool, c: Vec2, r
     let pr = if dim { pr.flash([0.1, 0.1, 0.16], 1.0) } else { pr };
     list.frame(f, at.round(), &pr);
 }
+
+/// Icone d'une ligne de liste (1.5.4) : personnages et monstres a leur vraie taille, comme les objets, jamais reduits de moitie a cote
+/// d'un plus petit reste net. Trop grands pour la ligne (`h`) : leur haut, coupe au bord ; au-dela (boss), reduits (`draw_icon`).
+fn draw_line_icon(list: &mut DrawList, ctx: &Ctx, icon: AnimId, (dim, crop): (bool, Option<(u16, u16, u16)>), c: Vec2, h: f32) {
+    let mut f = ctx.atlas.frame(icon, 0.0).clone();
+    let mut k = 1.0;
+    if let Some((x, y, less)) = crop {
+        let (x, y) = (x.min(f.w - 1), y.min(f.h - 1));
+        (f.x, f.y, f.w, f.h) = (f.x + x, f.y + y, (f.w - x).min(22 * less), (f.h - y).min(h as u16 * less));
+        k = 1.0 / less as f32;
+    } else if f.w.max(f.h) > LINE_ICON {
+        return draw_icon(list, ctx, icon, dim, c, 18.0);
+    }
+    let less = crop.map_or(1, |c| c.2);
+    let (w, h) = (f.w.min(22 * less), f.h.min(h as u16 * less));
+    f.x += (f.w - w) / 2;
+    (f.w, f.h, f.px, f.py) = (w, h, 0, 0);
+    let pr = Params::default().scale(Vec2::splat(k));
+    let pr = if dim { pr.flash([0.1, 0.1, 0.16], 1.0) } else { pr };
+    list.frame(&f, (c - Vec2::new(w as f32, h as f32) * 0.5 * k).round(), &pr);
+}
+
+/// Plus grand cote d'un dessin montre a sa vraie taille dans une ligne de liste.
+const LINE_ICON: u16 = 50;
 
 /// Case de la grille : bord a la couleur du libelle (rang), icone, libelle si la case est large, valeur
 /// (prix, bonus) en bas, coche si equipee ou choisie. `narrow` : largeur de la case la plus etroite de la grille, pour que

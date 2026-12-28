@@ -216,6 +216,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 let witch = matches!(b.effect, BlessingEffect::Witch);
                 let name = lang.get(&format!("blessing.{}.name", b.id));
                 rows.push(Row {
+                    icon_crop: None,
                     tint: None,
                     label_color: None,
                     icon: if witch { atlas.find("npc_witch", "0") } else { icon(atlas, &b.icon) },
@@ -402,6 +403,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 // grille (1.1.0) : le bord a la couleur du rang, le prix sous l'icone tant qu'elle est a vendre
                 let price = !found && r.cost > 0;
                 rows.push(Row {
+                    icon_crop: None,
                     tint: None,
                     label_color: Some(TIER_COLORS[tier]),
                     icon: icon(atlas, &r.icon),
