@@ -589,9 +589,9 @@ pub fn draw_credits(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conte
     let hint = lang.get(if done { "credits.hint_end" } else { "credits.hint" });
     let w = main.measure(hint) as f32;
     // plein jusqu'aux bords de l'ecran : rien du decor ne depasse dessous ni a droite
-    list.rect(white, Vec2::new(view.x - 14.0 - w, view.y - 18.0), Vec2::new(w + 14.0, 18.0), PAD_BACK);
+    list.rect(white, Vec2::new(view.x - 16.0 - w, view.y - 18.0), Vec2::new(w + 16.0, 18.0), PAD_BACK);
     if (t * 1.2).fract() < 0.8 || !done {
-        text(list, main, hint, Vec2::new(view.x - 8.0, view.y - 14.0), 1.0, with_alpha(SOFT, if done { 0.9 } else { 0.5 }), Align::Right);
+        text(list, main, hint, Vec2::new(view.x - 8.0, crate::hud::mid_y(main, view.y - 18.0, 18.0, 1.0)), 1.0, with_alpha(SOFT, if done { 0.9 } else { 0.5 }), Align::Right);
     }
 }
 
