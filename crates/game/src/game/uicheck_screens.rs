@@ -587,6 +587,20 @@ impl Game {
                     screens.push((format!("prestige_temps_{t}"), State::Prestige { t }));
                     screens.push((format!("prestige_rouge_temps_{t}"), State::Prestige { t }));
                 }
+                // 1.5.4 : la fee sauve trois heros (vide, plein, recherche, recherche sans resultat, chaque bouton) ; recompenses du defi
+                for page in 0..3 {
+                    screens.push((format!("abri_fee_{page}"), State::Fairy { talk: fairy_tip::Talk::Shelter, page, t: 30.0, ask: None }));
+                }
+                screens.push(("abri_fee_rouge".into(), State::Fairy { talk: fairy_tip::Talk::ShelterDark, page: 0, t: 30.0, ask: None }));
+                for (name, sel) in [("vide", 0), ("plein", hub::AURA_ROW), ("plein_liste", 150), ("plein_cherche", hub::SEARCH_ROW), ("un", 77), ("rien", 0)] {
+                    screens.push((format!("abri_choix_{name}"), State::Shelter { sel }));
+                }
+                for t in [2.4, 3.6, 4.9, 9.0] {
+                    screens.push((format!("abri_coffre_{t}"), State::ShelterScene { t }));
+                }
+                for r in 0..4 {
+                    screens.push((format!("defi_paye_{r}"), State::Title { sel: 0 }));
+                }
                 screens.push(("prestige_rouge_menu".into(), State::Title { sel: title::TRIFORCE }));
                 screens.push(("prestige_rouge_voix".into(), State::PrestigeAsk { sel: 1, t: 60.0, sure: false }));
                 screens.push(("magikarp_offert".into(), State::Carp { t: 10.1, shop: None }));
@@ -719,6 +733,14 @@ impl Game {
                         let score = if map == stages::RUSH { time(1267.46) } else { 3_749_288 };
                         self.world_record(map, score, shop::titled_name(4, "WWWWWWWWWWWW"), false)
                     }).into_iter().collect();
+                    if name.starts_with("abri_") {
+                        self.show_shelter(if name.ends_with("vide") { 0 } else if name.ends_with("un") { 1 } else { 3 });
+                        self.shelter.query = if name.ends_with("cherche") { "li" } else if name.ends_with("rien") { "WWWWWWWWWWWW" } else { "" }.into();
+                    }
+                    self.daily_party = name.strip_prefix("defi_paye_").and_then(|r| r.parse().ok()).map(|r: u32| {
+                        let who = self.opts.character.clone();
+                        (self.party(ctx, 9_876_543, (r > 0).then_some(r), &who), ctx.real_time - 6.0)
+                    });
                     // personnage encore verrouille : texte d'indice et avancement
                     let kills = self.profile.totals.kills;
                     if name == "persos_verrouille" {
@@ -886,6 +908,8 @@ impl Game {
         }
         ctx.view = real_view;
         self.build_view = None;
+        self.daily_party = None;
+        self.shelter = Default::default();
         (self.credits, self.credits_replay) = (None, false);
         self.gallery = None;
         self.card = None;

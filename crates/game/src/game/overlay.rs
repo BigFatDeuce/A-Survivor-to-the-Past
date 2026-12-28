@@ -484,6 +484,8 @@ impl Game {
             | State::NameEntry { .. }
             | State::Avatars { .. }
             | State::PrestigeAsk { .. }
+            | State::Shelter { .. }
+            | State::ShelterScene { .. }
             | State::Gallery { .. }
             | State::Coop { .. }
             | State::Lobby { .. }
@@ -647,7 +649,11 @@ impl Game {
                     // ecran titre calme : la Triforce est doree, comme apres le troisieme prestige
                     let tri = self.profile.prestige.min(if self.profile.title_calm { profiles::PRESTIGE_MAX } else { profiles::PRESTIGE_DARK });
                     let pv = title::PanelView { tab: self.title_panel, open: !self.settings.title_panel_closed, labels, rows: &rows, msg: &msg, age };
-                    title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, (tri, self.prestige_ready()), self.menu_t, locked, Some(&pv));
+                    // recompenses du defi : elles couvrent l'ecran, le menu dessous ne se dessine que pendant les fondus
+                    let covered = self.daily_party.as_ref().is_some_and(|p| (0.4..crate::dailyparty::SHOW - 0.5).contains(&((ctx.real_time - p.1) as f32)));
+                    if !covered {
+                        title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, (tri, self.prestige_ready()), self.menu_t, locked, Some(&pv));
+                    }
                     if self.title_note.1 > 0.0 {
                         title::draw_note(list, ctx, &white, &self.title_note.0, self.title_note.1);
                     }
@@ -670,10 +676,18 @@ impl Game {
                 State::PrestigeAsk { sel, t, sure } => {
                     // decor seul : la fenetre a avale le menu
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
-                    let stake = sure.then(|| self.prestige_stake());
+                    let stake = sure.then(|| self.prestige_loss());
                     let w = prestige::window(ctx, &self.lang, self.profile.prestige, stake.as_ref());
                     let (p, s) = title::triforce_rect(ctx.view, ctx.atlas.font("main"), self.title_items().len());
                     prestige::draw_window(list, ctx, &white, &w, p + s * 0.5, self.profile.prestige, *sel, *t);
+                }
+                State::Shelter { sel } => {
+                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    crate::shelter::draw(list, ctx, &self.lang, &self.content, &self.shelter, *sel);
+                }
+                State::ShelterScene { t } => {
+                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    crate::shelter::draw_scene(list, ctx, &self.lang, &self.shelter_guests(ctx), *t);
                 }
                 State::DeleteAsk { step, sel, t } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);

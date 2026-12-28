@@ -140,9 +140,14 @@ impl Game {
         }
     }
 
+    /// Ce qu'un prestige lui prendrait : les personnages presents des le debut et celui des trophees restent.
+    pub(super) fn prestige_loss(&self) -> prestige::Stake {
+        prestige::Stake { heroes: crate::shelter::Shelter::new(&self.content, &self.profile).ids.len(), ..self.prestige_stake() }
+    }
+
     /// La Triforce demande au joueur s'il veut tout recommencer, puis (`sure`) s'il en est vraiment certain.
     pub(super) fn update_prestige_ask(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, mut sel: usize, t: f32, sure: bool) -> State {
-        let stake = sure.then(|| self.prestige_stake());
+        let stake = sure.then(|| self.prestige_loss());
         let w = prestige::window(ctx, &self.lang, self.profile.prestige, stake.as_ref());
         let t2 = t + dt;
         if t2 < w.ready() {
@@ -170,13 +175,127 @@ impl Game {
                 self.sfx(ctx, "low_hp");
                 State::PrestigeAsk { sel: 0, t: 0.0, sure: true }
             }
+            // accepte : la fee s'interpose, le temps de sauver trois heros
             Some(1) => {
-                self.begin_prestige(ctx, true);
-                State::Prestige { t: 0.0 }
+                self.shelter = crate::shelter::Shelter::new(&self.content, &self.profile);
+                self.sfx(ctx, "fairy");
+                self.play_music(ctx, "great_fairys_fountain", 0.6);
+                let dark = self.profile.prestige >= profiles::PRESTIGE_MAX;
+                State::Fairy { talk: if dark { fairy_tip::Talk::ShelterDark } else { fairy_tip::Talk::Shelter }, page: 0, t: 0.0, ask: None }
             }
             Some(_) => self.leave_prestige_ask(ctx),
             None => State::PrestigeAsk { sel, t: t2, sure },
         }
+    }
+
+    /// Choix des trois heros ; Retour : la derniere question, rien n'est encore perdu.
+    pub(super) fn update_shelter(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize) -> State {
+        let ids = self.shelter.shown(&self.lang);
+        let n = ids.len();
+        let l = chars::grid_layout(ctx.view, n, self.shelter.top);
+        let find = |g: &Game| State::NameEntry { purpose: NamePurpose::Search(SearchIn::Shelter), text: g.shelter.query.clone(), sel: 0 };
+        match crate::aura::nav(nav, l.aura, &mut sel, n) {
+            Some(hub::Search::Open) if self.shelter.full() => {
+                self.sfx(ctx, "confirm");
+                ctx.audio.duck_music(0.6, 0.3);
+                return State::ShelterScene { t: 0.0 };
+            }
+            Some(hub::Search::Open) => {
+                self.sfx(ctx, "error");
+                return State::Shelter { sel };
+            }
+            Some(hub::Search::Moved) => {
+                self.sfx(ctx, "cursor");
+                return State::Shelter { sel };
+            }
+            Some(hub::Search::Stay) => return State::Shelter { sel },
+            None => {}
+        }
+        match hub::search_nav(nav, l.search, &mut sel, n) {
+            Some(hub::Search::Open) => {
+                self.sfx(ctx, "confirm");
+                return find(self);
+            }
+            Some(hub::Search::Moved) => {
+                self.sfx(ctx, "cursor");
+                return State::Shelter { sel };
+            }
+            Some(hub::Search::Stay) => return State::Shelter { sel },
+            None => {}
+        }
+        let on_bar = nav.click && hub::inside(nav.mouse, l.tabs.0, l.tabs.1);
+        if on_bar || (sel == n + 1 && nav.confirm) {
+            self.sfx(ctx, "confirm");
+            return find(self);
+        }
+        let (pick, moved, _) = chars::input_select(nav, ctx.view, n, &mut sel, &mut self.shelter.top, (0, &[]));
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        match pick {
+            Some(k) if k < n && !nav.back => match self.shelter.toggle(&ids[k]) {
+                Some(put) => {
+                    self.sfx(ctx, if put { "equip" } else { "dialog_close" });
+                    // coffre plein : le curseur va sur Valider
+                    if put && self.shelter.full() {
+                        self.sfx(ctx, "relic");
+                        return State::Shelter { sel: hub::AURA_ROW };
+                    }
+                    State::Shelter { sel: k }
+                }
+                None => {
+                    self.sfx(ctx, "error");
+                    State::Shelter { sel: k }
+                }
+            },
+            None if !nav.back => State::Shelter { sel },
+            // Retour pendant une recherche : toute la liste
+            _ if !self.shelter.query.is_empty() => {
+                self.sfx(ctx, "confirm");
+                self.shelter.query.clear();
+                self.shelter.top = 0;
+                State::Shelter { sel: 0 }
+            }
+            _ => {
+                self.sfx(ctx, "dialog_close");
+                self.play_music(ctx, prestige::voice_music(self.profile.prestige), 0.8);
+                State::PrestigeAsk { sel: 0, t: 0.0, sure: true }
+            }
+        }
+    }
+
+    /// Les trois heros entrent dans le coffre ; ensuite seulement, le prestige commence.
+    pub(super) fn update_shelter_scene(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, t: f32) -> State {
+        use crate::shelter;
+        let t2 = t + dt;
+        for (s, gain, pitch) in shelter::sounds(self.shelter.picked.len(), t, t2) {
+            self.sfx_p(ctx, s, gain, pitch);
+        }
+        if t2 > shelter::READY && t2 < shelter::END - 0.5 && (nav.confirm || nav.click || nav.back) {
+            return State::ShelterScene { t: shelter::END - 0.5 };
+        }
+        if t2 < shelter::END {
+            return State::ShelterScene { t: t2 };
+        }
+        ctx.audio.duck_music(1.0, 0.1);
+        self.begin_prestige(ctx, true);
+        State::Prestige { t: 0.0 }
+    }
+
+    pub(super) fn shelter_guests(&self, ctx: &Ctx) -> Vec<crate::shelter::Guest> {
+        let guest = |id: &String| {
+            let d = self.content.characters.get(id)?;
+            Some(crate::shelter::Guest { run: crate::visuals::CharVis::new(&ctx.atlas, d).pick(sim::horde::FACE_RIGHT, true), name: chars::name(&self.lang, id) })
+        };
+        self.shelter.picked.iter().filter_map(guest).collect()
+    }
+
+    /// Captures et controle des ecrans : tous les personnages au joueur, `k` deja choisis.
+    pub(super) fn show_shelter(&mut self, k: usize) {
+        let ids = chars::roster(&self.content);
+        let ids: Vec<String> = ids.into_iter().filter(|id| self.content.characters[id].unlock.is_some()).collect();
+        let picked = ids.iter().step_by(37).take(k.min(crate::shelter::COUNT)).cloned().collect();
+        self.shelter = crate::shelter::Shelter { ids, picked, ..Default::default() };
     }
 
     fn leave_prestige_ask(&mut self, ctx: &mut Ctx) -> State {
@@ -201,11 +320,16 @@ impl Game {
         heroes = heroes.into_iter().step_by(step).collect();
         let level = (self.profile.prestige + 1).min(profiles::PRESTIGE_DARK);
         let stages = self.stage_ids.iter().filter(|s| self.profile.won(s)).count() as u32;
-        self.prestige_fx = Some(prestige::Lost { level, rupees: self.profile.rupees, stages, heroes, from: p + s * 0.5 });
+        crate::trophies::keep(&self.content, &self.meta, &mut self.profile);
+        let trophies = self.prestige_stake().trophies;
+        self.prestige_fx = Some(prestige::Lost { level, rupees: self.profile.rupees, stages, trophies, heroes, from: p + s * 0.5 });
         if save {
             self.profile.backup_prestige(&ctx.root);
         }
         self.profile.ascend(level);
+        let content = &self.content;
+        self.profile.shelter(&self.shelter.picked, |id| content.characters.get(id).is_some_and(|d| matches!(d.unlock, Some(sim::defs::UnlockDef::Shop(_)))));
+        self.shelter = Default::default();
         if save {
             self.profile.save(&ctx.root);
         }

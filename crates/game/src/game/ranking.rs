@@ -196,24 +196,24 @@ impl Game {
                 let who = c.rewards.iter().rev().find_map(|r| r.character.clone()).unwrap_or_else(|| self.opts.character.clone());
                 let party = self.party(ctx, total, podium, &who);
                 self.daily_party = Some((party, ctx.real_time));
-                self.sfx(ctx, "reward");
             }
             self.profile.save(&ctx.root);
         }
     }
 
-    /// Ecran des recompenses du defi : le personnage `who` court, trois ennemis volants (pas des boss) au
-    /// hasard le poursuivent.
+    /// Ceremonie des recompenses du defi : le personnage `who`, et trois ennemis volants (pas des boss) au hasard a ses trousses.
     pub(super) fn party(&self, ctx: &Ctx, rupees: u64, podium: Option<u32>, who: &str) -> crate::dailyparty::Party {
         use sim::horde::FACE_RIGHT;
-        let runner = self.content.characters.get(who).map(|d| crate::visuals::CharVis::new(&ctx.atlas, d).pick(FACE_RIGHT, true));
+        let hero = self.content.characters.get(who).map(|d| crate::visuals::CharVis::new(&ctx.atlas, d));
+        let runner = hero.as_ref().map(|v| v.pick(FACE_RIGHT, true));
+        let face = hero.map(|v| v.pick(sim::horde::FACE_DOWN, true).0);
         let fliers: Vec<usize> = (0..self.content.enemies.len()).filter(|&k| self.content.enemies[k].flying && !self.content.enemies[k].boss).collect();
         let seed = (ctx.real_time * 1000.0) as u32 ^ rupees as u32;
         let chasers = (0..3usize.min(fliers.len()))
             .map(|i| fliers[(seed.wrapping_mul(2654435761).wrapping_add(i as u32 * 7919) >> 8) as usize % fliers.len()])
             .map(|k| self.vis.enemies[k].pick(FACE_RIGHT, 0.0, false))
             .collect();
-        crate::dailyparty::Party { rupees, podium, runner, chasers, seed }
+        crate::dailyparty::Party { rupees, podium, runner, face, chasers, seed }
     }
 
     /// Partie telle qu'envoyee au classement (`name` : pseudo ; coop : les pseudos sont dans la partie).

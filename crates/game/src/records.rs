@@ -149,7 +149,12 @@ pub fn bestiary_order(content: &Content, p: &Profile) -> Vec<usize> {
 /// Nom et compte des boss dans le bestiaire (le nom de leur fiche a la meme couleur).
 pub const BOSS_PINK: engine::draw::Color = engine::draw::rgb(255, 170, 170);
 
-/// Ennemis deja vaincus, dans l'ordre du bestiaire (ceux que la fiche peut montrer).
+/// L'ennemi a sa fiche : deja vaincu, ou sa figurine gardee d'avant un prestige.
+pub fn beast_open(p: &Profile, id: &str) -> bool {
+    p.bestiary.get(id).copied().unwrap_or(0) > 0 || p.figurines.contains(id)
+}
+
+/// Ennemis deja vaincus, dans l'ordre du bestiaire.
 pub fn bestiary_known(content: &Content, p: &Profile) -> Vec<usize> {
     bestiary_order(content, p).into_iter().filter(|&k| p.bestiary.get(&content.enemy_ids[k]).copied().unwrap_or(0) > 0).collect()
 }
@@ -170,20 +175,21 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                 let e = &content.enemies[k];
                 // figurine achetee : nom en or
                 let fig = p.figurines.contains(id);
+                let known = beast_open(p, id);
                 rows.push(Row {
                     tint: None,
                     // 1.3.3 : boss en rose (comme le nom de sa fiche) et « Boss » devant le compte, meme inconnu
                     label_color: if fig { Some(crate::hud::GOLD) } else { e.boss.then_some(BOSS_PINK) },
                     icon: Some(vis.enemies[k].pick(FACE_DOWN, 0.0, false).0),
-                    icon_dim: n == 0,
-                    label: if n > 0 { lang.get(&format!("enemy.{id}")).to_string() } else { "???".into() },
+                    icon_dim: !known,
+                    label: if known { lang.get(&format!("enemy.{id}")).to_string() } else { "???".into() },
                     key: String::new(),
                     value: if e.boss { format!("{} - {n}", lang.get("ui.boss_tag")) } else { n.to_string() },
                     value_color: Some(if e.boss { BOSS_PINK } else if n > 0 { GREEN } else { DIMMED }),
-                    dim: n == 0,
+                    dim: !known,
                     mark: false,
                 });
-                details.push(if n > 0 {
+                details.push(if known {
                     let kind = if e.boss { lang.get("ui.boss_tag") } else { "" };
                     let s = format!("{kind} {}", lang.get("ui.defeated_n").replace("{n}", &n.to_string()));
                     format!("{}\n{}  {figs}", s.trim(), lang.get(if fig { "ui.figurine_owned" } else { "ui.beast_open" }))

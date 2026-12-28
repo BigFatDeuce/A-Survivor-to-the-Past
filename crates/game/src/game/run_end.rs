@@ -377,6 +377,7 @@ impl Game {
     pub(super) fn reveal_secrets(&mut self) -> Vec<String> {
         let hidden = |c: &sim::defs::Content| c.characters.iter().filter(|(_, d)| d.hidden).map(|(id, _)| id.clone()).collect::<Vec<_>>();
         let before = hidden(&self.content);
+        crate::trophies::keep(&self.content, &self.meta, &mut self.profile);
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
         let after = hidden(&self.content);
         before.into_iter().filter(|id| !after.contains(id)).collect()

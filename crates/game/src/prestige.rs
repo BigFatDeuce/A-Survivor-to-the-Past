@@ -82,7 +82,7 @@ pub fn window(ctx: &Ctx, lang: &Lang, level: u32, stake: Option<&Stake>) -> Wind
     let w = (ctx.view.x - 40.0).min(430.0).round();
     if let Some(s) = stake {
         let mut lines = vec![lang.get("prestige.sure.lose").to_string()];
-        lines.extend(s.lines(lang));
+        lines.extend(s.lines(lang, &["rupees", "heroes", "stages", "buys", "album"]));
         return warning(ctx, lang.get("prestige.sure"), &lines, lang.get("prestige.sure.keep"), [lang.get("prestige.no"), lang.get("prestige.sure.yes")]);
     }
     // `*mots*` : seuls brouilles (la derniere fois, la voix se retrouve) ; sans etoile, toute la voix l'est
@@ -99,16 +99,17 @@ pub fn window(ctx: &Ctx, lang: &Lang, level: u32, stake: Option<&Stake>) -> Wind
 }
 
 impl Stake {
-    /// Une ligne par chose perdue.
-    pub fn lines(&self, lang: &Lang) -> Vec<String> {
-        let l = ["rupees", "heroes", "stages", "trophies", "shop"].map(|k| {
-            lang.get(&format!("prestige.sure.{k}"))
-                .replace("{r}", &crate::scores::fmt_score(self.rupees))
-                .replace("{h}", &self.heroes.to_string())
-                .replace("{s}", &self.stages.to_string())
-                .replace("{t}", &self.trophies.to_string())
-        });
-        l.into()
+    /// Une ligne par chose perdue (`prestige.sure.<cle>`).
+    pub fn lines(&self, lang: &Lang, what: &[&str]) -> Vec<String> {
+        what.iter()
+            .map(|k| {
+                lang.get(&format!("prestige.sure.{k}"))
+                    .replace("{r}", &crate::scores::fmt_score(self.rupees))
+                    .replace("{h}", &self.heroes.to_string())
+                    .replace("{s}", &self.stages.to_string())
+                    .replace("{t}", &self.trophies.to_string())
+            })
+            .collect()
     }
 }
 
@@ -274,6 +275,8 @@ pub struct Lost {
     pub level: u32,
     pub rupees: u64,
     pub stages: u32,
+    /// Trophees : gardes, le texte le dit pendant que le reste s'en va.
+    pub trophies: usize,
     pub heroes: Vec<AnimId>,
     /// Ou la Triforce se trouvait dans le menu.
     pub from: Vec2,
@@ -763,6 +766,13 @@ fn draw_rewind(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, lost:
         list.frame(ctx.atlas.frame(r, 0.0), Vec2::new(x + 4.0, y + 24.0), &Params::default().color([1.0, 1.0, 1.0, a]));
     }
     text(list, main, &s, Vec2::new(x + 14.0, crate::hud::mid_y(main, y + 16.0, 16.0, 1.0)), 1.0, with_alpha(GOLD, a), Align::Left);
+    // ce qui reste, lui, ne bouge pas
+    let line = lang.get("prestige.stays").replace("{t}", &lost.trophies.to_string());
+    let w = main.measure(&line) as f32 + 20.0;
+    let p = Vec2::new(((view.x - w) * 0.5).round(), 10.0);
+    list.rect(white, p, Vec2::new(w, 18.0), [0.0, 0.0, 0.02, 0.7 * a]);
+    frame_rect(list, white, p, Vec2::new(w, 18.0), with_alpha(GOLD, 0.8 * a));
+    text(list, main, &line, Vec2::new((view.x * 0.5).round(), crate::hud::mid_y(main, p.y, 18.0, 1.0)), 1.0, with_alpha(GOLD, a), Align::Center);
     // sortie de l'eblouissement, puis tout s'eteint
     dazzle(list, white, view, lost.level, (1.0 - (t - REWIND) / 0.7).clamp(0.0, 1.0));
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.0, ((u - 0.88) / 0.12).clamp(0.0, 1.0)]);

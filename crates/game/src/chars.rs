@@ -239,8 +239,14 @@ pub fn for_sale(content: &Content, ended: bool) -> Vec<(String, u64)> {
 /// Avancement vers le deblocage : (fait, objectif) ; `None` si deja disponible d'office.
 pub fn progress(content: &Content, def: &CharacterDef, p: &Profile) -> Option<(u64, u64)> {
     let t = &p.totals;
-    Some(match def.unlock.as_ref()? {
+    let how = def.unlock.as_ref()?;
+    // mis a l'abri par la fee au dernier prestige
+    if p.saved_chars.contains(&def.id) {
+        return None;
+    }
+    Some(match how {
         UnlockDef::Win(s) => (p.won(s) as u64, 1),
+        _ if waits(def, p) => (0, 1),
         UnlockDef::Kills(n) => (t.kills.min(*n), *n),
         UnlockDef::Bosses(n) => (t.bosses.min(*n) as u64, *n as u64),
         UnlockDef::Level(n) => (t.best_level.min(*n) as u64, *n as u64),
@@ -262,6 +268,18 @@ pub fn progress(content: &Content, def: &CharacterDef, p: &Profile) -> Option<(u
     })
 }
 
+/// Statistique gardee au prestige et deja suffisante : le personnage revient apres une partie jouee.
+fn waits(def: &CharacterDef, p: &Profile) -> bool {
+    let t = &p.totals;
+    !p.settled()
+        && match def.unlock {
+            Some(UnlockDef::Kills(n)) => t.kills >= n,
+            Some(UnlockDef::Bosses(n)) => t.bosses >= n,
+            Some(UnlockDef::Level(n)) => t.best_level >= n,
+            _ => false,
+        }
+}
+
 /// Couleur choisie (indice dans `skins`) ; la premiere si celle du profil n'est pas (ou plus) achetee.
 pub fn skin(def: &CharacterDef, p: &Profile, id: &str, meta: &crate::meta::Meta) -> usize {
     let k = p.skins.get(id).copied().unwrap_or(0).min(def.skins.len().saturating_sub(1));
@@ -281,7 +299,7 @@ pub fn owned_skins(def: &CharacterDef, p: &Profile, meta: &crate::meta::Meta) ->
 /// Remplace le sprite des personnages a couleurs par la couleur choisie dans le profil, et cache les
 /// personnages secrets tant que tous les trophees ne sont pas obtenus.
 pub fn apply_skins(content: &mut Content, p: &Profile, meta: &crate::meta::Meta) {
-    let all = crate::trophies::all_done(content, meta, p);
+    let all = p.trophies_done || crate::trophies::all_done(content, meta, p);
     for def in content.characters.values_mut() {
         def.hidden = def.unlock == Some(UnlockDef::AllTrophies) && !all;
     }
@@ -303,9 +321,10 @@ pub fn name(lang: &Lang, id: &str) -> String {
 }
 
 /// Phrase de deblocage (« Gagner la Plaine d'Hyrule »...).
-pub fn hint(lang: &Lang, def: &CharacterDef) -> String {
+pub fn hint(lang: &Lang, def: &CharacterDef, p: &Profile) -> String {
     match &def.unlock {
         None => String::new(),
+        _ if waits(def, p) => lang.get("ui.unlock_run").to_string(),
         Some(UnlockDef::Win(s)) => lang.get("ui.unlock_win").replace("{s}", &crate::hud::hl(&crate::stages::stage_name(lang, s))),
         Some(UnlockDef::Kills(n)) => lang.get("ui.unlock_kills").replace("{n}", &n.to_string()),
         Some(UnlockDef::Bosses(n)) => lang.get("ui.unlock_bosses").replace("{n}", &n.to_string()),
@@ -550,7 +569,7 @@ pub fn follow(view: Vec2, n: usize, sel: usize, top: usize) -> usize {
 }
 
 /// Barre de defilement entre la grille et le panneau : x, haut, hauteur (dessin et souris).
-fn grid_bar(l: &GridLayout) -> Option<(f32, f32, f32)> {
+pub fn grid_bar(l: &GridLayout) -> Option<(f32, f32, f32)> {
     let (&(c0, cs), &(cl, _)) = (l.cells.first()?, l.cells.last()?);
     let h = (GRID_TOP + l.fit as f32 * (cs.y + 4.0) - 4.0).max(cl.y + cs.y) - c0.y;
     let gx = l.cells.iter().map(|(p, s)| p.x + s.x).fold(0.0, f32::max);
@@ -1124,7 +1143,7 @@ pub fn draw_select(
     }
     let bottom = pp.y + ps.y - 10.0;
     if !open {
-        for line in wrap(main, &hint(lang, def), w, 1.0) {
+        for line in wrap(main, &hint(lang, def, profile), w, 1.0) {
             text(list, main, &line, Vec2::new(x, y), 1.0, SOFT, Align::Left);
             y += crate::hud::LINE;
         }

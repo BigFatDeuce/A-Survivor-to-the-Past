@@ -160,12 +160,22 @@ impl Game {
             }
             // 1.2.2 : fenetre d'une partie ouverte depuis le panneau
             State::Title { sel } if self.build_view.is_some() => self.title_window(ctx, nav, sel),
-            // 1.3.3 : recompenses du defi affichees : A, Retour ou un clic les ferment (seules au bout de SHOW s)
+            // 1.3.3 : recompenses du defi affichees : un premier appui va au bout de la scene, le suivant la ferme (seule au bout de SHOW s)
             State::Title { sel } if self.daily_party.is_some() => {
-                let t = self.daily_party.as_ref().map_or(0.0, |p| (ctx.real_time - p.1) as f32);
-                if (t > 0.4 && (nav.confirm || nav.back || nav.click)) || t > crate::dailyparty::SHOW {
-                    self.daily_party = None;
-                    self.sfx(ctx, "confirm");
+                let press = nav.confirm || nav.back || nav.click;
+                let mut sounds = Vec::new();
+                if let Some((p, t0)) = &mut self.daily_party {
+                    let t = (ctx.real_time - *t0) as f32;
+                    sounds = p.sounds(t - dt, t);
+                    if t > 0.4 && press && t < p.done() {
+                        *t0 = ctx.real_time - p.done() as f64;
+                    } else if (press && t >= p.done()) || t > crate::dailyparty::SHOW {
+                        self.daily_party = None;
+                        sounds = vec![("confirm", 1.0, 1.0)];
+                    }
+                }
+                for (s, gain, pitch) in sounds {
+                    self.sfx_p(ctx, s, gain, pitch);
                 }
                 State::Title { sel }
             }
@@ -405,6 +415,8 @@ impl Game {
                 }
             }
             State::PrestigeAsk { sel, t, sure } => self.update_prestige_ask(ctx, nav, dt, sel, t, sure),
+            State::Shelter { sel } => self.update_shelter(ctx, nav, sel),
+            State::ShelterScene { t } => self.update_shelter_scene(ctx, nav, dt, t),
             State::Prestige { t } => self.update_prestige(ctx, nav, dt, t),
             State::Carp { t, shop } => {
                 let t2 = t + dt;
@@ -440,6 +452,7 @@ impl Game {
                 fairy_tip::Step::Done => {
                     self.sfx(ctx, "fairy");
                     match talk {
+                        fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark => State::Shelter { sel: 0 },
                         fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
                         fairy_tip::Talk::Victory => State::Title { sel: 0 },
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },

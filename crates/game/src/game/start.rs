@@ -178,6 +178,7 @@ impl Game {
             daily: None,
             title_note: (String::new(), 0.0),
             daily_party: None,
+            shelter: Default::default(),
             rename_wait: 0.0,
             rename_name: String::new(),
             rename_old: Vec::new(),
@@ -244,6 +245,7 @@ impl Game {
         }
         // essais (demo, charge, depart avance) : directement en partie, sinon ecran titre
         // couleurs choisies (profil, ou --skin pour les essais) : sprite du personnage
+        crate::trophies::recover(&g.content, &g.meta, &mut g.profile, &ctx.root);
         let mut skins = g.profile.clone();
         if let Some(k) = g.opts.skin {
             skins.skins.insert(g.opts.character.clone(), k);
@@ -556,6 +558,8 @@ impl Game {
                     "news" => fairy_tip::Talk::News,
                     "words" => fairy_tip::Talk::Words,
                     "proud" => fairy_tip::Talk::Proud,
+                    "shelter" => fairy_tip::Talk::Shelter,
+                    "shelter_dark" => fairy_tip::Talk::ShelterDark,
                     _ => fairy_tip::Talk::Shop,
                 };
                 let page = page.parse::<usize>().unwrap_or(1).clamp(1, talk.pages()) - 1;
@@ -592,6 +596,12 @@ impl Game {
                     let on = m.starts_with("prestige_eveil") || g.profile.prestige > 3;
                     State::Title { sel: if on { 0 } else { title::TRIFORCE } }
                 }
+            }
+            // 1.5.4 : heros a sauver avant un prestige (shelter_<choisis>), et leur entree dans le coffre (captures)
+            Some(m) if m.starts_with("shelter") => {
+                let (scene, n) = (m == "shelter_scene", m.strip_prefix("shelter_").and_then(|n| n.parse().ok()).unwrap_or(3));
+                g.show_shelter(n);
+                if scene { State::ShelterScene { t: 0.0 } } else { State::Shelter { sel: 0 } }
             }
             Some("carp") => State::Carp { t: 0.0, shop: None },
             Some("carp_shop") => State::Carp { t: 0.0, shop: Some(0) },
@@ -727,11 +737,11 @@ impl Game {
             // 1.5.1 : page Stats, et le curseur sur son bouton (captures)
             Some("prep_stats") => State::Prep { tab: shop::TAB_RELICS, sel: 0, stats: Some(0) },
             Some("prep_stats_button") => State::Prep { tab: shop::TAB_RELICS, sel: hub::STATS_ROW, stats: None },
-            // 1.3.3 : recompenses du defi du jour (captures) : podium (2e) ou participation (daily_party_0)
+            // 1.3.3 : recompenses du defi du jour (captures) : daily_party_1 a 3 (podium), daily_party_0 (participation)
             Some(m) if m.starts_with("daily_party") => {
-                let podium = if m.ends_with("_0") { None } else { Some(2) };
+                let podium = m[m.len() - 1..].parse().ok().filter(|&r| r > 0).or((m == "daily_party").then_some(1));
                 let who = g.content.characters.keys().find(|k| k.as_str() == "zelda").cloned().unwrap_or_else(|| g.opts.character.clone());
-                let p = g.party(ctx, if podium.is_some() { 75_000 } else { 20_000 }, podium, &who);
+                let p = g.party(ctx, [20_000, 100_000, 75_000, 50_000][podium.unwrap_or(0).min(3) as usize], podium, &who);
                 g.daily_party = Some((p, ctx.real_time));
                 State::Title { sel: 0 }
             }

@@ -484,7 +484,8 @@ impl Game {
                 self.beast = None;
                 self.sfx(ctx, "confirm");
             } else if nav.left || nav.right || nav.up || nav.down {
-                let known = records::bestiary_known(&self.content, &self.profile);
+                let mut known = records::bestiary_order(&self.content, &self.profile);
+                known.retain(|&e| records::beast_open(&self.profile, &self.content.enemy_ids[e]));
                 if let Some(i) = known.iter().position(|&e| e == k) {
                     let d = if nav.left || nav.up { -1 } else { 1 };
                     let e = known[(i as i32 + d).rem_euclid(known.len() as i32) as usize];
@@ -552,7 +553,7 @@ impl Game {
             }
             hub::Input::Pick(k) if tab == 0 => {
                 let e = records::bestiary_order(&self.content, &self.profile).get(k).copied();
-                if let Some(e) = e.filter(|&e| self.profile.bestiary.get(&self.content.enemy_ids[e]).copied().unwrap_or(0) > 0) {
+                if let Some(e) = e.filter(|&e| records::beast_open(&self.profile, &self.content.enemy_ids[e])) {
                     self.beast = Some((e, ctx.real_time));
                     self.sfx(ctx, "confirm");
                 } else {
@@ -759,6 +760,7 @@ impl Game {
         self.profile = Profile::load_slot(root, slot).unwrap_or_else(|| Profile::fresh(slot, profiles::DEFAULT_NAME, 0));
         #[cfg(feature = "test_unlock")]
         unlock_everything(&mut self.profile, &self.content, &self.meta);
+        crate::trophies::recover(&self.content, &self.meta, &mut self.profile, root);
         profiles::set_active(root, slot);
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
         self.slots = profiles::all_slots(root);
@@ -823,7 +825,7 @@ impl Game {
         }
         if step == 2 {
             lines.push(l.get("delete.name").replace("{s}", &name));
-            lines.extend(self.prestige_stake().lines(l));
+            lines.extend(self.prestige_stake().lines(l, &["rupees", "heroes", "stages", "trophies", "shop"]));
             lines.push(l.get("delete.runs").to_string());
             keep = l.get(if cloud { "delete.keep.cloud" } else { "delete.keep" }).to_string();
         }
@@ -909,6 +911,7 @@ impl Game {
                 p
             }
         };
+        crate::trophies::recover(&self.content, &self.meta, &mut self.profile, &root);
         profiles::set_active(&root, self.profile.slot);
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
         self.slots = profiles::all_slots(&root);
@@ -942,6 +945,7 @@ impl Game {
                     NamePurpose::Link => State::Records { tab: records::TAB_SAVE, sel: records::SAVE_JOIN, armed: false },
                     NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharFind { page, sel, cur: 0 },
                     NamePurpose::Search(SearchIn::Shop { tab, sel }) => State::Shop { tab, sel },
+                    NamePurpose::Search(SearchIn::Shelter) => State::Shelter { sel: 0 },
                     // creation du profil : obligatoire
                     NamePurpose::Setup => {
                         self.sfx(ctx, "error");
@@ -1084,6 +1088,15 @@ impl Game {
         match from {
             // fenetre a part (`update_char_find`)
             SearchIn::Chars { page, sel } => Some(State::CharFind { page, sel, cur: 0 }),
+            SearchIn::Shelter => {
+                let before = std::mem::replace(&mut self.shelter.query, q.to_string());
+                self.shelter.top = 0;
+                if self.shelter.shown(&self.lang).is_empty() {
+                    self.shelter.query = before;
+                    return None;
+                }
+                Some(State::Shelter { sel: 0 })
+            }
             SearchIn::Shop { tab, .. } => {
                 let mut tabs = std::iter::once(tab).chain(shop::SHOP.filter(|&t| t != tab));
                 let t = tabs.find(|&t| !self.shop_rows(ctx, t, q).2.is_empty())?;
@@ -1127,6 +1140,7 @@ impl Game {
             // traitee par update_name
             NamePurpose::Search(SearchIn::Chars { page, sel }) => State::CharFind { page, sel, cur: 0 },
             NamePurpose::Search(SearchIn::Shop { tab, sel }) => State::Shop { tab, sel },
+            NamePurpose::Search(SearchIn::Shelter) => State::Shelter { sel: 0 },
             NamePurpose::Create(k) => {
                 self.profile.save(&root);
                 let mut p = Profile::fresh(k, &name, self.free_avatar(k));

@@ -48,7 +48,7 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let best_diff = p.stages.values().filter(|r| r.wins > 0).map(|r| r.best_difficulty.max(0) as u64).max().unwrap_or(0);
     let top_diff = meta.difficulties.len().saturating_sub(1) as u64;
     let n = |v: usize| v as u64;
-    vec![
+    let mut fams = vec![
         Family::new("wins", "icon_zora_sapphire", [1, 10, 50], n(t.wins as usize)),
         Family::new("stages", "icon_dungeon_map", [1, 5, stages], won),
         Family::new("bosses", "icon_odolwa_remains", [3, 12, n(bosses.len())], n(bosses.iter().filter(|b| seen(b)).count())),
@@ -73,7 +73,32 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
         Family::new("captured", "icon_wanted_caught", [5, 10, 25], n(t.captured as usize)),
         Family::new("runs", "icon_compass", [10, 100, 500], n(t.runs as usize)),
         Family { hours: true, ..Family::new("time", "icon_pocket_watch", [3_600, 36_000, crate::profile::LONG_TIME], t.time as u64) },
-    ]
+    ];
+    // ce qu'il avait atteint avant un prestige
+    for f in &mut fams {
+        f.value = f.value.max(p.trophy_best.get(f.id).copied().unwrap_or(0));
+    }
+    fams
+}
+
+/// Retient dans le profil jusqu'ou il est alle dans chaque famille : ses trophees traversent les prestiges.
+pub fn keep(content: &Content, meta: &Meta, p: &mut Profile) {
+    p.trophy_best = families(content, meta, p).into_iter().filter(|f| f.value > 0).map(|f| (f.id.to_string(), f.value)).collect();
+    p.trophies_done |= all_done(content, meta, p);
+}
+
+/// Trophees effaces par les prestiges d'avant la 1.5.4 : repris des copies.
+pub fn recover(content: &Content, meta: &Meta, p: &mut Profile, root: &std::path::Path) {
+    if !std::mem::take(&mut p.trophies_due) {
+        return;
+    }
+    for o in p.past(root) {
+        p.trophies_done |= all_done(content, meta, &o);
+        for f in families(content, meta, &o) {
+            let best = p.trophy_best.entry(f.id.to_string()).or_default();
+            *best = f.value.max(*best);
+        }
+    }
 }
 
 /// Tous les trophees obtenus (deblocage des personnages secrets).
@@ -198,5 +223,39 @@ mod tests {
         big.totals.kills = 1_000_000;
         let k = families(&content, &meta, &big).into_iter().find(|f| f.id == "kills").unwrap();
         assert!(k.goals.iter().all(|&g| k.value >= g));
+    }
+
+    /// 1.5.4 : les trophees restent au prestige ; effaces par un prestige d'avant, ils reviennent de sa copie, une seule fois.
+    #[test]
+    fn trophies_survive_prestige() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let content = crate::content::load_content(&root);
+        let meta = Meta::load(&root);
+        let got = |p: &Profile| count(&families(&content, &meta, p)).0.iter().sum::<usize>();
+        let mut p = Profile::fresh(0, "ZELDA", 0);
+        p.wardrobe.insert("tenue".into());
+        p.relics.extend(["a", "b", "c"].map(String::from));
+        p.bestiary.extend(content.enemy_ids.iter().map(|id| (id.clone(), 1)));
+        p.evolutions.insert("master_sword".into());
+        (p.totals.wins, p.totals.time) = (12, 1_000_000.0);
+        let n = got(&p);
+        assert!(n >= 5, "{n}");
+        let mut after = p.clone();
+        keep(&content, &meta, &mut after);
+        after.ascend(1);
+        assert!(after.relics.is_empty() && after.wardrobe.is_empty());
+        assert_eq!(got(&after), n);
+
+        let dir = std::env::temp_dir().join(format!("astp_trophies_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        p.backup_prestige(&dir);
+        let mut old = Profile { past_kept: false, prestige: 1, ..Profile::fresh(0, "ZELDA", 0) };
+        old.save(&dir);
+        old = Profile::load_slot(&dir, 0).unwrap();
+        assert!(old.trophies_due && got(&old) < n);
+        recover(&content, &meta, &mut old, &dir);
+        assert!(!old.trophies_due);
+        assert_eq!(got(&old), n);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

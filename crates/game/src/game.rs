@@ -196,6 +196,9 @@ enum State {
     /// 1.5.0 : la Triforce du menu demande au joueur s'il veut tout recommencer (prestige).
     /// `sure` : dernier avertissement, apres un premier « oui ».
     PrestigeAsk { sel: usize, t: f32, sure: bool },
+    /// 1.5.4 : prestige accepte : trois heros a sauver (`Game::shelter`), puis ils entrent dans le coffre de la fee.
+    Shelter { sel: usize },
+    ShelterScene { t: f32 },
     /// 1.5.0 : elle eblouit, le temps repart en arriere, un triangle devient d'or (`Game::prestige_fx`).
     Prestige { t: f32 },
     /// 1.5.0 : record du monde battu (`Game::world_rec`) ; l'ecran d'avant attend dans `after_talk`.
@@ -280,6 +283,7 @@ enum NamePurpose {
 enum SearchIn {
     Chars { page: usize, sel: usize },
     Shop { tab: usize, sel: usize },
+    Shelter,
 }
 
 /// Lettres qui se saisissent : un nom, le code d'une salle de coop, ou celui d'une sauvegarde en ligne (cinq mots ou six lettres).
@@ -303,6 +307,8 @@ impl State {
             self,
             State::Title { .. }
                 | State::PrestigeAsk { .. }
+                | State::Shelter { .. }
+                | State::ShelterScene { .. }
                 | State::About { .. }
                 | State::Changelog { .. }
                 | State::CharSelect { .. }
@@ -325,7 +331,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Words | fairy_tip::Talk::Proud, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark | fairy_tip::Talk::Words | fairy_tip::Talk::Proud, .. }
         )
     }
 }
@@ -608,6 +614,8 @@ pub struct Game {
     title_note: (String, f32),
     /// 1.3.3 : recompenses du defi du jour au centre de l'ecran titre, et l'instant de leur arrivee.
     daily_party: Option<(crate::dailyparty::Party, f64)>,
+    /// 1.5.4 : heros a sauver avant le prestige accepte.
+    shelter: crate::shelter::Shelter,
     /// Renommage en ligne : secondes avant le prochain essai (infini : reponse attendue, ou nom deja
     /// pris), nom et anciennes cles envoyes.
     rename_wait: f32,

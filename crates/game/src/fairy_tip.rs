@@ -36,6 +36,10 @@ pub enum Talk {
     PrestigeAgain,
     /// 1.5.1 : la sauvegarde en ligne du profil et son code permanent (`State::Words` ensuite).
     Words,
+    /// 1.5.4 : prestige accepte : elle propose de sauver trois heros (`State::Shelter` ensuite) ; `Dark` : la Triforce rouge lui a
+    /// demande de ne rien dire a la fee.
+    Shelter,
+    ShelterDark,
     /// 1.5.2 : cinquieme stage ouvert, toujours en Normal : la fee, fiere, montre les difficultes et les Sceaux.
     Proud,
 }
@@ -59,7 +63,7 @@ impl Talk {
             Talk::News => 6,
             Talk::Prestige => 5,
             Talk::PrestigeAgain => 2,
-            Talk::Words | Talk::Proud => 3,
+            Talk::Words | Talk::Proud | Talk::Shelter | Talk::ShelterDark => 3,
         }
     }
     fn prefix(self) -> &'static str {
@@ -78,6 +82,8 @@ impl Talk {
             Talk::PrestigeAgain => "prestige_again",
             Talk::Words => "words",
             Talk::Proud => "proud",
+            Talk::Shelter => "shelter",
+            Talk::ShelterDark => "shelter_dark",
         }
     }
     /// Premiere page ou la fee montre le plus beau cadre et la Triforce entiere, avec le pseudo du joueur.
@@ -111,6 +117,8 @@ pub fn due(p: &crate::profile::Profile) -> bool {
 
 /// Texte d'une page, `*mot*` remplace par la mise en valeur du jeu.
 fn page_text(lang: &Lang, talk: Talk, fill: &Fill, page: usize) -> String {
+    // seul son premier mot change
+    let talk = if talk == Talk::ShelterDark && page > 0 { Talk::Shelter } else { talk };
     let key = format!("fairy.{}.{}", talk.prefix(), page + 1);
     let touch = format!("{key}_touch");
     let mut s = lang.get(if fill.touch && lang.has(&touch) { &touch } else { &key }).to_string();

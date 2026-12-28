@@ -45,6 +45,7 @@ mod coop;
 mod custom;
 mod daily_intro;
 mod dailyparty;
+mod shelter;
 mod director;
 mod ending;
 mod fairy_tip;

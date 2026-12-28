@@ -389,9 +389,25 @@ pub struct Profile {
     /// 1.5.0 : prestiges (0 a `PRESTIGE_MAX` ; 1.5.3 : puis `PRESTIGE_DARK`) : le jeu entier termine puis recommence de zero (`ascend`).
     #[serde(default)]
     pub prestige: u32,
-    /// Le temps de jeu compte celui d'avant les prestiges (la 1.5.3 et les versions d'avant l'effacaient : `carry_time`).
+    /// Les compteurs (`Totals`) comptent ce qui s'est passe avant les prestiges (la 1.5.3 et les versions d'avant l'effacaient :
+    /// `recover_past`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub time_kept: bool,
+    pub past_kept: bool,
+    /// 1.5.4 : meilleure valeur de chaque famille de trophees : les succes restent au prestige. `trophies_due` : ceux des copies d'avant
+    /// la 1.5.4 sont encore a reprendre (`trophies::recover`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub trophy_best: BTreeMap<String, u64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trophies_due: bool,
+    /// 1.5.4 : parties jouees au dernier prestige : les personnages dus aux statistiques reviennent apres la suivante (`settled`).
+    #[serde(default)]
+    pub prestige_runs: u32,
+    /// 1.5.4 : heros mis a l'abri par la fee au dernier prestige (`SAVED`) : debloques quoi qu'il arrive.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub saved_chars: BTreeSet<String>,
+    /// 1.5.4 : tous les trophees obtenus une fois : leur personnage reste, prestiges compris.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trophies_done: bool,
     /// 1.5.3 : apres le prestige cache, ecran titre remis comme avant, sans la menace (trois appuis rapides sur sa Triforce : `flip_title`).
     #[serde(default)]
     pub title_calm: bool,
@@ -549,7 +565,7 @@ impl Profile {
             storage::remove(root, &crate::replay::file(&k));
         }
         p.slot = slot;
-        p.recover_time(root);
+        p.recover_past(root);
         p.migrate();
         p.seed_chance();
         p.slot = slot;
@@ -581,16 +597,48 @@ impl Profile {
         gone
     }
 
-    /// Temps de jeu efface par les prestiges d'avant la 1.5.4 : repris des copies faites juste avant (`backup_prestige`), si elles
-    /// sont sur cet appareil et bien a ce joueur.
-    fn recover_time(&mut self, root: &Path) {
-        if self.time_kept {
+    /// Ce que les prestiges d'avant la 1.5.4 ont efface et qui reste desormais (`keep_past`) : repris des copies faites juste avant
+    /// (`backup_prestige`), si elles sont sur cet appareil et bien a ce joueur.
+    fn recover_past(&mut self, root: &Path) {
+        if self.past_kept {
             return;
         }
+        let fresh = self.totals.runs == 0;
+        for o in self.past(root) {
+            self.keep_past(&o);
+            self.trophies_due = true;
+        }
+        // pas encore rejoue depuis : ses personnages l'attendent aussi au bout d'une partie
+        if fresh {
+            self.prestige_runs = self.totals.runs;
+        }
+    }
+
+    /// Copies faites avant chaque prestige, si elles sont sur cet appareil et bien a ce joueur.
+    pub fn past(&self, root: &Path) -> Vec<Profile> {
         let read = |k: u32| ron::from_str::<Profile>(&storage::read(root, &prestige_file(self.slot, k))?).ok();
         let mine = |o: &Profile| if self.player_key.is_empty() || o.player_key.is_empty() { o.name == self.name } else { o.player_key == self.player_key };
-        let past: f64 = (1..=self.prestige).filter_map(read).filter(mine).map(|o| o.totals.time).sum();
-        self.totals.time += past;
+        (1..=self.prestige).filter_map(read).filter(mine).collect()
+    }
+
+    /// Ce qu'un prestige n'efface pas : statistiques, musiques et figurines achetees (`o` : le profil d'avant).
+    fn keep_past(&mut self, o: &Profile) {
+        let (t, u) = (&mut self.totals, &o.totals);
+        t.time += u.time;
+        t.runs += u.runs;
+        t.wins += u.wins;
+        t.deaths += u.deaths;
+        t.kills += u.kills;
+        t.bosses += u.bosses;
+        t.elites += u.elites;
+        t.rupees += u.rupees;
+        t.banked += u.banked;
+        t.chests += u.chests;
+        t.captured += u.captured;
+        t.best_level = t.best_level.max(u.best_level);
+        t.best_score = t.best_score.max(u.best_score);
+        self.jukebox.extend(o.jukebox.iter().cloned());
+        self.figurines.extend(o.figurines.iter().cloned());
     }
 
     /// Met a jour un profil d'une version precedente.
@@ -598,10 +646,10 @@ impl Profile {
         self.drop_old_runs();
         // perdu pour une autre raison : un prestige demande douze victoires, bien plus d'une heure de jeu
         let lost = self.totals.time < 3600.0 * self.prestige as f64;
-        if self.prestige > 0 && (!self.time_kept || lost) {
+        if self.prestige > 0 && (!self.past_kept || lost) {
             self.totals.time = self.totals.time.max(LONG_TIME as f64);
         }
-        self.time_kept = true;
+        self.past_kept = true;
         if self.version < 3 {
             // 0.6.3 : l'ancienne fusion « Master Sword » (epee + receptacle) s'appelle l'Epee de combat ;
             // la Master Sword devient la fusion ultime, offerte a ceux qui ont deja vaincu Ganon.
@@ -684,7 +732,7 @@ impl Profile {
     }
 
     pub fn new() -> Profile {
-        Profile { version: VERSION, born: VERSION, time_kept: true, difficulty: d_difficulty(), ..Default::default() }
+        Profile { version: VERSION, born: VERSION, past_kept: true, difficulty: d_difficulty(), ..Default::default() }
     }
 
     /// Joueur d'avant la 1.5.0 qui n'a pas encore vu le message de la fee ni recu Magikarp.
@@ -733,14 +781,17 @@ impl Profile {
         id == crate::stages::RUSH || r.sealed || (r.best_difficulty >= top as i32 && self.scores.get(id).is_some_and(|l| l.iter().any(old)))
     }
 
-    /// Prestige : tout recommence de zero (stages, personnages, boutique, reliques, rubis, trophees...). Restent le joueur
+    /// Prestige : tout recommence de zero (stages, personnages, boutique, reliques, rubis...). Restent le joueur
     /// (nom, portrait, cles et sauvegarde en ligne), le titre offert a la Grande Fee avec son cadre, les meilleures
-    /// parties, les recompenses du defi pas encore reclamees, les auras (1.5.2), le temps de jeu (1.5.4), et ce que la fee a deja
-    /// explique.
+    /// parties, les recompenses du defi pas encore reclamees, les auras (1.5.2), `keep_past` et les trophees (1.5.4), et ce
+    /// que la fee a deja explique.
     pub fn ascend(&mut self, level: u32) {
         let old = std::mem::replace(self, Profile::new());
         self.prestige = level.min(PRESTIGE_DARK);
-        self.totals.time = old.totals.time;
+        self.keep_past(&old);
+        self.prestige_runs = old.totals.runs;
+        (self.trophies_done, self.trophies_due, self.trophy_best) = (old.trophies_done, old.trophies_due, old.trophy_best);
+        (self.title_music, self.shuffle, self.shuffle_off) = (old.title_music, old.shuffle, old.shuffle_off);
         self.slot = old.slot;
         // portrait de Magikarp : il part avec le personnage
         self.avatar = if old.avatar < crate::players::CARP_AVATAR { old.avatar } else { 0 };
@@ -785,6 +836,17 @@ impl Profile {
             self.title_music = if self.prestige >= PRESTIGE_DARK { DARK_MUSIC } else { PRESTIGE_MUSIC }.into();
         }
         self.seed_chance();
+    }
+
+    /// Heros mis a l'abri par la fee, juste apres `ascend` ; ceux de la boutique (`bought`) restent achetes.
+    pub fn shelter(&mut self, ids: &[String], bought: impl Fn(&str) -> bool) {
+        self.saved_chars = ids.iter().cloned().collect();
+        self.chars_bought.extend(ids.iter().filter(|id| bought(id)).cloned());
+    }
+
+    /// Une partie a ete jouee depuis le dernier prestige.
+    pub fn settled(&self) -> bool {
+        self.prestige == 0 || self.totals.runs > self.prestige_runs
     }
 
     /// Ecran titre du prestige cache : triforce noire et rouge autour.
@@ -940,6 +1002,7 @@ impl Profile {
             (&mut self.weapons, &o.weapons),
             (&mut self.wardrobe, &o.wardrobe),
             (&mut self.chars_bought, &o.chars_bought),
+            (&mut self.saved_chars, &o.saved_chars),
             (&mut self.jukebox, &o.jukebox),
             (&mut self.figurines, &o.figurines),
             (&mut self.fav_chars, &o.fav_chars),
@@ -983,6 +1046,10 @@ impl Profile {
         t.chests = t.chests.max(u.chests);
         t.captured = t.captured.max(u.captured);
         t.best_score = t.best_score.max(u.best_score);
+        self.prestige_runs = self.prestige_runs.max(o.prestige_runs);
+        self.trophies_done |= o.trophies_done;
+        self.trophies_due |= o.trophies_due;
+        top(&mut self.trophy_best, &o.trophy_best);
         scores(&mut self.scores, &o.scores);
         scores(&mut self.coop_scores, &o.coop_scores);
         for r in &o.daily_runs {
@@ -1558,7 +1625,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("astp_time_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // comme la 1.5.3 l'ecrivait : temps remis a zero a chaque prestige
-        let old = |name: &str, prestige: u32, h: f64| Profile { name: name.into(), prestige, time_kept: false, totals: Totals { time: h * H, ..Default::default() }, ..Profile::new() };
+        let old = |name: &str, prestige: u32, h: f64| Profile { name: name.into(), prestige, past_kept: false, totals: Totals { time: h * H, ..Default::default() }, ..Profile::new() };
         let hours = |now: Profile| {
             storage::write(&dir, &slot_file(0), &now.to_text()).unwrap();
             let p = Profile::load_slot(&dir, 0).unwrap();
@@ -1572,7 +1639,7 @@ mod tests {
         old("ZELDA", 1, 7.0).backup_prestige(&dir);
         assert_eq!(hours(old("ZELDA", 2, 3.0)), 40.0);
         // temps perdu apres coup, quelle qu'en soit la raison
-        assert_eq!(hours(Profile { time_kept: true, ..old("SHEIK", 3, 0.0) }), 25.0);
+        assert_eq!(hours(Profile { past_kept: true, ..old("SHEIK", 3, 0.0) }), 25.0);
         // copies d'un autre joueur ; joueur sans prestige
         assert_eq!(hours(old("LINK", 2, 3.0)), 25.0);
         assert_eq!(hours(old("ZELDA", 0, 3.0)), 3.0);
@@ -1628,6 +1695,10 @@ mod tests {
         p.relics.insert("r".into());
         p.figurines.insert("ganon".into());
         p.totals.kills = 10;
+        (p.totals.runs, p.totals.wins, p.trophies_done) = (4, 3, true);
+        p.trophy_best.insert("wins".into(), 3);
+        p.wardrobe.insert("tenue".into());
+        p.jukebox.insert("staff_roll".into());
         p.ending = true;
         p.title = 8;
         p.scores.insert("desert".into(), vec![ScoreRecord { score: 500, ..Default::default() }]);
@@ -1635,8 +1706,12 @@ mod tests {
         p.cloud = Some(CloudLink { rupees: Some(9000), ..Default::default() });
         let before = p.clone();
         p.ascend(1);
-        assert_eq!((p.prestige, p.rupees, p.totals.kills, p.slot, p.title), (1, 0, 0, 2, 8));
-        assert!(p.stages.is_empty() && p.shop.is_empty() && p.chars_bought.is_empty() && p.relics.is_empty() && p.figurines.is_empty() && !p.ending);
+        assert_eq!((p.prestige, p.rupees, p.totals.kills, p.totals.wins, p.slot, p.title), (1, 0, 10, 3, 2, 8));
+        assert!(p.stages.is_empty() && p.shop.is_empty() && p.chars_bought.is_empty() && p.relics.is_empty() && p.wardrobe.is_empty() && !p.ending);
+        // 1.5.4 : restent aussi les musiques, les figurines, et les trophees ; les personnages dus aux statistiques attendent une partie jouee
+        assert!(p.figurines.contains("ganon") && p.jukebox.contains("staff_roll") && p.trophies_done && p.trophy_best["wins"] == 3);
+        assert_eq!((p.totals.runs, p.prestige_runs, p.settled()), (4, 4, false));
+        assert!(Profile { totals: Totals { runs: 5, ..p.totals.clone() }, ..p.clone() }.settled());
         assert_eq!((p.name.as_str(), p.player_key.as_str(), p.avatar, p.scores["desert"][0].score), ("ZELDA", "cle", 0, 500));
         assert_eq!(p.badge(), 8 + 16);
         // effet du pseudo choisi parmi ceux achetes : garde au prestige, le dernier choix l'emporte entre deux appareils
