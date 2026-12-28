@@ -19,11 +19,18 @@ pub const KEEP_SCORES: usize = 10;
 pub const KEEP_DAILY: usize = 30;
 /// « Mes parties » : une partie plus courte n'est pas gardee (retour 0.6.1).
 pub const MIN_RUN_TIME: f32 = 30.0;
+/// Temps de jeu (s) du trophee d'or ; au moins autant pour un joueur dont un prestige l'avait efface.
+pub const LONG_TIME: u64 = 90_000;
 /// Nom par defaut (celui du heros d'A Link to the Past).
 pub const DEFAULT_NAME: &str = "LINK";
 
 fn slot_file(slot: usize) -> String {
     format!("profile_{}.ron", slot + 1)
+}
+
+/// Copie du profil d'avant le prestige `k`.
+fn prestige_file(slot: usize, k: u32) -> String {
+    format!("profile_{}.prestige{k}.ron", slot + 1)
 }
 
 /// Une partie notee (meilleurs scores par stage).
@@ -382,6 +389,9 @@ pub struct Profile {
     /// 1.5.0 : prestiges (0 a `PRESTIGE_MAX` ; 1.5.3 : puis `PRESTIGE_DARK`) : le jeu entier termine puis recommence de zero (`ascend`).
     #[serde(default)]
     pub prestige: u32,
+    /// Le temps de jeu compte celui d'avant les prestiges (la 1.5.3 et les versions d'avant l'effacaient : `carry_time`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub time_kept: bool,
     /// 1.5.3 : apres le prestige cache, ecran titre remis comme avant, sans la menace (trois appuis rapides sur sa Triforce : `flip_title`).
     #[serde(default)]
     pub title_calm: bool,
@@ -538,6 +548,8 @@ impl Profile {
         for k in gone {
             storage::remove(root, &crate::replay::file(&k));
         }
+        p.slot = slot;
+        p.recover_time(root);
         p.migrate();
         p.seed_chance();
         p.slot = slot;
@@ -569,9 +581,27 @@ impl Profile {
         gone
     }
 
+    /// Temps de jeu efface par les prestiges d'avant la 1.5.4 : repris des copies faites juste avant (`backup_prestige`), si elles
+    /// sont sur cet appareil et bien a ce joueur.
+    fn recover_time(&mut self, root: &Path) {
+        if self.time_kept {
+            return;
+        }
+        let read = |k: u32| ron::from_str::<Profile>(&storage::read(root, &prestige_file(self.slot, k))?).ok();
+        let mine = |o: &Profile| if self.player_key.is_empty() || o.player_key.is_empty() { o.name == self.name } else { o.player_key == self.player_key };
+        let past: f64 = (1..=self.prestige).filter_map(read).filter(mine).map(|o| o.totals.time).sum();
+        self.totals.time += past;
+    }
+
     /// Met a jour un profil d'une version precedente.
     fn migrate(&mut self) {
         self.drop_old_runs();
+        // perdu pour une autre raison : un prestige demande douze victoires, bien plus d'une heure de jeu
+        let lost = self.totals.time < 3600.0 * self.prestige as f64;
+        if self.prestige > 0 && (!self.time_kept || lost) {
+            self.totals.time = self.totals.time.max(LONG_TIME as f64);
+        }
+        self.time_kept = true;
         if self.version < 3 {
             // 0.6.3 : l'ancienne fusion « Master Sword » (epee + receptacle) s'appelle l'Epee de combat ;
             // la Master Sword devient la fusion ultime, offerte a ceux qui ont deja vaincu Ganon.
@@ -654,7 +684,7 @@ impl Profile {
     }
 
     pub fn new() -> Profile {
-        Profile { version: VERSION, born: VERSION, difficulty: d_difficulty(), ..Default::default() }
+        Profile { version: VERSION, born: VERSION, time_kept: true, difficulty: d_difficulty(), ..Default::default() }
     }
 
     /// Joueur d'avant la 1.5.0 qui n'a pas encore vu le message de la fee ni recu Magikarp.
@@ -705,10 +735,12 @@ impl Profile {
 
     /// Prestige : tout recommence de zero (stages, personnages, boutique, reliques, rubis, trophees...). Restent le joueur
     /// (nom, portrait, cles et sauvegarde en ligne), le titre offert a la Grande Fee avec son cadre, les meilleures
-    /// parties, les recompenses du defi pas encore reclamees, les auras (1.5.2), et ce que la fee a deja explique.
+    /// parties, les recompenses du defi pas encore reclamees, les auras (1.5.2), le temps de jeu (1.5.4), et ce que la fee a deja
+    /// explique.
     pub fn ascend(&mut self, level: u32) {
         let old = std::mem::replace(self, Profile::new());
         self.prestige = level.min(PRESTIGE_DARK);
+        self.totals.time = old.totals.time;
         self.slot = old.slot;
         // portrait de Magikarp : il part avec le personnage
         self.avatar = if old.avatar < crate::players::CARP_AVATAR { old.avatar } else { 0 };
@@ -1049,9 +1081,9 @@ impl Profile {
         self.shop.get(id).copied().unwrap_or(0)
     }
 
-    /// Copie de securite avant un prestige (`profile_1.prestige1.ron`) : rien ne la relit, elle sert en cas de regret.
+    /// Copie de securite avant un prestige (`profile_1.prestige1.ron`) : en cas de regret, et pour `recover_time`.
     pub fn backup_prestige(&self, root: &Path) {
-        if let Err(e) = storage::write(root, &format!("profile_{}.prestige{}.ron", self.slot + 1, self.prestige + 1), &self.to_text()) {
+        if let Err(e) = storage::write(root, &prestige_file(self.slot, self.prestige + 1), &self.to_text()) {
             log::warn!("copie d'avant le prestige impossible : {e}");
         }
     }
@@ -1504,6 +1536,47 @@ mod tests {
         let other = Profile { rupees: 3500, ..Profile::new() };
         c.merge_server(&other, &other.export_code());
         assert_eq!(c.rupees, 3100);
+    }
+
+    /// 1.5.4 : le temps de jeu traverse les prestiges ; efface par un prestige d'avant, il revient des copies, 25 h au moins.
+    #[test]
+    fn play_time_survives_prestige() {
+        const H: f64 = 3600.0;
+        let mut p = Profile::fresh(0, "ZELDA", 0);
+        p.totals.time = 12.0 * H;
+        p.ascend(1);
+        p.totals.time += H;
+        p.ascend(2);
+        p.migrate();
+        assert_eq!(p.totals.time, 13.0 * H);
+        // un appareil reste avant le prestige : le plus long des deux temps
+        let mut late = Profile::fresh(0, "ZELDA", 0);
+        late.totals.time = 14.0 * H;
+        p.merge(&late);
+        assert_eq!((p.prestige, p.totals.time), (2, 14.0 * H));
+
+        let dir = std::env::temp_dir().join(format!("astp_time_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // comme la 1.5.3 l'ecrivait : temps remis a zero a chaque prestige
+        let old = |name: &str, prestige: u32, h: f64| Profile { name: name.into(), prestige, time_kept: false, totals: Totals { time: h * H, ..Default::default() }, ..Profile::new() };
+        let hours = |now: Profile| {
+            storage::write(&dir, &slot_file(0), &now.to_text()).unwrap();
+            let p = Profile::load_slot(&dir, 0).unwrap();
+            // une seule fois : ecrit puis relu, il ne bouge plus
+            storage::write(&dir, &slot_file(0), &p.to_text()).unwrap();
+            assert_eq!(Profile::load_slot(&dir, 0).unwrap().totals.time, p.totals.time);
+            p.totals.time / H
+        };
+        assert_eq!(hours(old("ZELDA", 2, 3.0)), 25.0);
+        old("ZELDA", 0, 30.0).backup_prestige(&dir);
+        old("ZELDA", 1, 7.0).backup_prestige(&dir);
+        assert_eq!(hours(old("ZELDA", 2, 3.0)), 40.0);
+        // temps perdu apres coup, quelle qu'en soit la raison
+        assert_eq!(hours(Profile { time_kept: true, ..old("SHEIK", 3, 0.0) }), 25.0);
+        // copies d'un autre joueur ; joueur sans prestige
+        assert_eq!(hours(old("LINK", 2, 3.0)), 25.0);
+        assert_eq!(hours(old("ZELDA", 0, 3.0)), 3.0);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
