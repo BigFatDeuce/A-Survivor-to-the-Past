@@ -117,7 +117,7 @@ impl Links {
 }
 
 pub struct TitleVis {
-    bg: AnimId,
+    pub bg: AnimId,
     drop: AnimId,
     splash: AnimId,
     /// 1.5.0 : introduction d'ALttP sur le logo : triangle, Z, epee, Z et epee, reflet, eclats (+, x)
@@ -625,7 +625,7 @@ pub fn prestige_triforce(list: &mut DrawList, ctx: &Ctx, c: Vec2, v: &Tri) {
 /// Logo : l'introduction d'A Link to the Past, avec ses images. Les trois triangles d'or
 /// arrivent en tournant et forment la Triforce, le Z apparait, l'Epee de legende tombe et s'y plante ; ensuite, reflet
 /// sur la lame, tour des triangles et petits eclats. `t` : depuis le debut ; `k` : taille d'un pixel du decor.
-fn draw_logo(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec2, t: f32) {
+pub fn draw_logo(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, k: f32, logo: Vec2, t: f32) {
     let atlas = &ctx.atlas;
     let one = Params::default().scale(Vec2::splat(k));
     // positions au pixel du decor pres, comme sur la console

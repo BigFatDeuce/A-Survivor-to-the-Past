@@ -118,6 +118,14 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Pride Link (A Link to the Past Randomizer) | Sword swings of Gay Link (1.5.2) | proximitysound |
 | Super Smash Bros. portraits | Player portraits (1.3.3; each reduced and reframed by `research/tools/gen_avatars.py`). The characters belong to their owners (Nintendo, SEGA, Capcom, Konami, Square Enix, Bandai Namco, SNK, Microsoft and others) | OMEGA |
 
+## Music added to the *A Link to the Past* soundtrack
+
+| Track | Used for | From |
+|---|---|---|
+| Calamity Ganon (Phase 1) | hidden track (1.5.3) | *The Legend of Zelda: Breath of the Wild*, Manaka Kataoka and Yasuaki Iwata; Nintendo |
+
+The composers of the other tracks are named in the game's credits.
+
 ## Project files
 
 - `assets/source/Derived - *.png`: frames cut out of the sheets above and repacked by `research/tools/gen_chars.py`, `research/tools/gen_chars_v061.py`, `research/tools/gen_chars_v062.py` and `research/tools/gen_chars_v123.py`, so the walk cycles line up, item icons cut by `research/tools/gen_items_v062.py`, and the Frozen Lake props (ice floes and stakes cut out of the Dark World map, water removed) by `research/tools/gen_ice_props_v062.py`. The Flute bird, the Cucco and the Flute icon are cut by `research/tools/gen_flute.py` (Link removed from under the bird, the black box around the icon removed). The pixels are unchanged, with these exceptions: the Crewmate colors other than red are palette swaps using the colors of the original game; the shadows drawn under Sheik and Simon Belmont are removed (the game draws its own); the blue lantern and Vaati's Jar icons are hue shifts of the lantern and Gust Jar; the blue flame and the Fairy Ring sparks are palette swaps of effects on the Trinexx sheet (`research/tools/gen_blue_flame.py`, `research/tools/gen_fairy_ring.py`); Sheik's back and side poses are new drawings, added to a copy of the sheet (`assets/source/Custom - Sheik (Oldskoolmario, back and side added).png`).

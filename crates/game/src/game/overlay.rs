@@ -614,7 +614,7 @@ impl Game {
         if let (State::Credits { t, scroll, wait }, Some((c, roster))) = (&self.state, &self.credits) {
             let done = *wait > 1.5;
             let pads = (ctx.input.last_device == Device::Touch).then(|| ending::pads(ctx.view, self.credits_replay, *scroll >= c.stop));
-            ending::draw_credits(list, ctx, &self.lang, &self.content, roster, &self.vis.white, c, *t, *scroll, done, pads.as_deref());
+            ending::draw_credits(list, ctx, &self.lang, &self.content, roster, &self.title_vis, c, *t, *scroll, done, pads.as_deref());
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
         if self.state.in_title() {

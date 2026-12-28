@@ -594,6 +594,8 @@ impl Game {
             Some("carp") => State::Carp { t: 0.0, shop: None },
             Some("carp_shop") => State::Carp { t: 0.0, shop: Some(0) },
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
+            // plus loin dans le rouleau : credits_4000 (captures)
+            Some(m) if m.strip_prefix("credits_").is_some_and(|n| n.parse::<f32>().is_ok()) => State::Credits { t: 8.0, scroll: m[8..].parse().unwrap_or(0.0), wait: 0.0 },
             // au doigt : en cours de route, puis arrete a la fin (captures)
             Some(m @ ("credits_touch" | "credits_touch_end")) => {
                 ctx.input.last_device = Device::Touch;
