@@ -234,7 +234,7 @@ T_MORE = {
         shop_h="Laden von Kakariko",
         shop_intro="Dauerhafte Verbesserungen, Stufe für Stufe gekauft. Gekaufte Musik spielt in der **Jukebox**, Stück für Stück oder zufällig.",
         fairy_h="Die Große Fee",
-        fairy_intro="Segen, ein für alle Mal gekauft. **Opfergaben** verändern deinen Namen in den Online-Bestenlisten: drei Farben, dann fünf immer teurere **Goldrahmen** (bis zu 10 Milliarden Rubine), jeder in einer kleinen Szene am Brunnen geopfert.",
+        fairy_intro="Segen, ein für alle Mal gekauft. **Opfergaben** verändern deinen Namen in den Online-Bestenlisten: drei Farben, dann fünf immer teurere **Goldrahmen** (bis zu 10 Milliarden Rubine), jeder in einer kleinen Szene am Brunnen geopfert. Bestätige eine schon gekaufte Opfergabe, um den Effekt deines Namens oder den schlichten Namen zu wählen.",
         relics_h="Relikte",
         relics_intro="Der erste Sieg auf jeder Stage gibt ihr Relikt; Champions bieten weitere an. Fünf Relikte können "
                      "gleichzeitig ausgerüstet werden, davon **höchstens ein legendäres und zwei seltene**, im Bildschirm "
@@ -272,7 +272,7 @@ T_MORE = {
         ],
         boards_h="Der Bildschirm Bestenlisten",
         boards=[
-            ("ui.scores_mine", "Deine zehn besten Läufe auf der gewählten Stage. Bestätige einen Lauf, um sein Fenster zu öffnen: Ausrüstung, Ansehen (die Wiederholung) und Veröffentlichen. Nach den Stages behält der Eintrag Tagesaufgabe deinen besten Lauf jedes Tages, mit Datum."),
+            ("ui.scores_mine", "Deine zehn besten Läufe auf der gewählten Stage. Bestätige einen Lauf, um sein Fenster zu öffnen: Ausrüstung, Ansehen (die Wiederholung) und Veröffentlichen. Nach den Stages behält der Eintrag Tagesaufgabe deinen besten Lauf jedes Tages, mit Datum. Die Auswahl Alle sammelt jeden beendeten Lauf, gewonnen oder nicht. In einer Wiederholung springt ein Klick auf die Zeitleiste zu diesem Moment."),
             ("ui.score_mode", "Solo oder Koop mit 2, 3 oder 4 Spielern: jede Spielerzahl hat ihre eigenen Bestenlisten."),
             ("ui.scores_world", "Alle Stages auf einen Blick, mit ihren 3 Besten und deinem Platz. Bestätige eine Stage, um ihre weltweiten Top 100 zu öffnen, solo oder im Koop: das Podest, dann alle anderen. Bestätige einen Lauf, um seine Ausrüstung zu sehen und seine Wiederholung anzusehen (ein Koop-Replay folgt dem Spieler, der den Raum erstellt hat)."),
             ("ui.daily", "Öffnet sich, sobald du den Palast der Finsternis gewonnen hast. Gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle, je nach Tag auf Schwer oder Held, mit allen Verbesserungen "
@@ -549,7 +549,7 @@ T_MORE = {
         shop_h="Tienda de Kakariko",
         shop_intro="Mejoras permanentes, compradas nivel a nivel. La música comprada suena en la **Gramola**, una a una o en orden aleatorio.",
         fairy_h="La Gran Hada",
-        fairy_intro="Bendiciones compradas de una vez para siempre. Las **ofrendas** cambian el aspecto de tu nombre en las clasificaciones en línea: tres colores y luego cinco **marcos dorados** cada vez más caros (hasta 10 000 millones de rupias), cada uno entregado en la fuente en una pequeña escena.",
+        fairy_intro="Bendiciones compradas de una vez para siempre. Las **ofrendas** cambian el aspecto de tu nombre en las clasificaciones en línea: tres colores y luego cinco **marcos dorados** cada vez más caros (hasta 10 000 millones de rupias), cada uno entregado en la fuente en una pequeña escena. Confirma una ofrenda ya comprada para elegir el efecto de tu nombre, o el nombre simple.",
         relics_h="Reliquias",
         relics_intro="La primera victoria en cada nivel da su reliquia; los campeones ofrecen otras. Se pueden equipar cinco "
                      "reliquias a la vez, con **una legendaria y dos raras como máximo**, en la pantalla de **Preparativos** "
@@ -587,7 +587,7 @@ T_MORE = {
         ],
         boards_h="La pantalla de clasificaciones",
         boards=[
-            ("ui.scores_mine", "Tus diez mejores partidas en el nivel elegido. Confirma una partida para abrir su ventana: su equipo, Ver (la repetición) y Publicar. Tras las fases, la entrada Reto del día guarda tu mejor partida de cada día, con su fecha."),
+            ("ui.scores_mine", "Tus diez mejores partidas en el nivel elegido. Confirma una partida para abrir su ventana: su equipo, Ver (la repetición) y Publicar. Tras las fases, la entrada Reto del día guarda tu mejor partida de cada día, con su fecha. La opción Todas reúne todas tus partidas terminadas, ganadas o no. En una repetición, un clic en la barra de tiempo salta a ese momento."),
             ("ui.score_mode", "Solo, o cooperativo con 2, 3 o 4 jugadores: cada número de jugadores tiene sus propias clasificaciones."),
             ("ui.scores_world", "Todas las fases de un vistazo, con sus 3 primeros y tu puesto. Confirma una fase para abrir su top 100 mundial, en solitario o en cooperativo: el podio y luego todos los demás. Confirma una partida para ver su equipo y su repetición (la repetición de un cooperativo sigue al jugador que creó la sala)."),
             ("ui.daily", "Se abre al ganar el Palacio de la Oscuridad. Mismo personaje, nivel, Sellos, reliquias y misma suerte para todos, en Difícil o Héroe según el día, con todas las mejoras "
@@ -865,7 +865,7 @@ T_MORE = {
         shop_h="Negozio di Calbarico",
         shop_intro="Potenziamenti permanenti, comprati livello dopo livello. La musica comprata suona nel **Jukebox**, un brano alla volta o in ordine casuale.",
         fairy_h="La Grande Fata",
-        fairy_intro="Benedizioni comprate una volta per tutte. Le **offerte** cambiano l'aspetto del tuo nome nelle classifiche online: tre colori, poi cinque **cornici dorate** sempre più care (fino a 10 miliardi di rupie), ognuna donata alla fontana in una breve scena.",
+        fairy_intro="Benedizioni comprate una volta per tutte. Le **offerte** cambiano l'aspetto del tuo nome nelle classifiche online: tre colori, poi cinque **cornici dorate** sempre più care (fino a 10 miliardi di rupie), ognuna donata alla fontana in una breve scena. Conferma un'offerta già comprata per scegliere l'effetto del tuo nome, o il nome semplice.",
         relics_h="Reliquie",
         relics_intro="La prima vittoria in ogni stage dà la sua reliquia; i campioni ne offrono altre. Si possono equipaggiare "
                      "cinque reliquie alla volta, con **al massimo una leggendaria e due rare**, nella schermata **Preparativi** "
@@ -903,7 +903,7 @@ T_MORE = {
         ],
         boards_h="La schermata delle classifiche",
         boards=[
-            ("ui.scores_mine", "Le tue dieci migliori partite nello stage scelto. Conferma una partita per aprire la sua finestra: equipaggiamento, Guarda (il replay) e Pubblica. Dopo i livelli, la voce Sfida del giorno tiene la tua partita migliore di ogni giorno, con la data."),
+            ("ui.scores_mine", "Le tue dieci migliori partite nello stage scelto. Conferma una partita per aprire la sua finestra: equipaggiamento, Guarda (il replay) e Pubblica. Dopo i livelli, la voce Sfida del giorno tiene la tua partita migliore di ogni giorno, con la data. La scelta Tutti riunisce ogni partita finita, vinta o no. In un replay, un clic sulla barra del tempo salta a quel momento."),
             ("ui.score_mode", "Solo, o cooperativa a 2, 3 o 4 giocatori: ogni numero di giocatori ha le sue classifiche."),
             ("ui.scores_world", "Tutti i livelli a colpo d'occhio, con i loro primi 3 e il tuo posto. Conferma un livello per aprire la sua top 100 mondiale, in singolo o in cooperativa: il podio, poi tutti gli altri. Conferma una partita per vederne l'equipaggiamento e il replay (il replay di una cooperativa segue il giocatore che ha creato la stanza)."),
             ("ui.daily", "Si apre dopo aver vinto il Palazzo dell'Oscurità. Stesso personaggio, stage, Sigilli, reliquie e stessa fortuna per tutti, a Difficile o a Eroe secondo il giorno, con tutti i "
@@ -1179,7 +1179,7 @@ T_MORE = {
         shop_h="Loja de Kakariko",
         shop_intro="Melhorias permanentes, compradas nível por nível. As músicas compradas tocam no **Jukebox**, uma a uma ou em ordem aleatória.",
         fairy_h="A Grande Fada",
-        fairy_intro="Bênçãos compradas de uma vez por todas. As **oferendas** mudam o visual do seu nome nas classificações online: três cores e depois cinco **molduras douradas** cada vez mais caras (até 10 bilhões de rupias), cada uma entregue na fonte numa pequena cena.",
+        fairy_intro="Bênçãos compradas de uma vez por todas. As **oferendas** mudam o visual do seu nome nas classificações online: três cores e depois cinco **molduras douradas** cada vez mais caras (até 10 bilhões de rupias), cada uma entregue na fonte numa pequena cena. Confirme uma oferenda já comprada para escolher o efeito do seu nome, ou o nome simples.",
         relics_h="Relíquias",
         relics_intro="A primeira vitória em cada fase dá a relíquia dela; os campeões oferecem outras. Dá para equipar cinco "
                      "relíquias ao mesmo tempo, com **no máximo uma lendária e duas raras**, na tela de **Preparativos** "
@@ -1216,7 +1216,7 @@ T_MORE = {
         ],
         boards_h="A tela de classificações",
         boards=[
-            ("ui.scores_mine", "Suas dez melhores partidas na fase escolhida. Confirme uma partida para abrir sua janela: equipamento, Assistir (o replay) e Publicar. Depois das fases, a entrada Desafio do dia guarda a sua melhor partida de cada dia, com a data."),
+            ("ui.scores_mine", "Suas dez melhores partidas na fase escolhida. Confirme uma partida para abrir sua janela: equipamento, Assistir (o replay) e Publicar. Depois das fases, a entrada Desafio do dia guarda a sua melhor partida de cada dia, com a data. A opção Todas reúne todas as partidas terminadas, vencidas ou não. Em um replay, um clique na barra de tempo pula para o momento."),
             ("ui.score_mode", "Solo, ou cooperativo com 2, 3 ou 4 jogadores: cada número de jogadores tem suas classificações."),
             ("ui.scores_world", "Todas as fases num relance, com seus 3 primeiros e a sua posição. Confirme uma fase para abrir o top 100 mundial dela, solo ou em cooperativo: o pódio, depois todos os outros. Confirme uma partida para ver seu equipamento e seu replay (o replay de um cooperativo segue o jogador que criou a sala)."),
             ("ui.daily", "Abre ao vencer o Palácio das Trevas. Mesmo personagem, fase, Selos, relíquias e mesma sorte para todos, no Difícil ou no Herói conforme o dia, com todas as melhorias "
@@ -1483,7 +1483,7 @@ T_MORE = {
         shop_h="カカリコの ショップ",
         shop_intro="レベルごとに買う、永続的な強化。買った曲は**おんがく**で、1曲ずつでもシャッフルでも聞けます。",
         fairy_h="だいようせい",
-        fairy_intro="一度買えばずっと続く祝福。**おそなえ**で、オンラインランキングの名前が変わります。3つの色のあとに、だんだん高くなる5つの**きんのがくぶち**（最大100億ルピー）。どれも泉の小さな場面でささげます。",
+        fairy_intro="一度買えばずっと続く祝福。**おそなえ**で、オンラインランキングの名前が変わります。3つの色のあとに、だんだん高くなる5つの**きんのがくぶち**（最大100億ルピー）。どれも泉の小さな場面でささげます。買ったささげものを決定すると、名前の効果や普通の名前を選べます。",
         relics_h="レリック",
         relics_intro="各ステージの初クリアでそのレリックがもらえます。チャンピオンもほかのレリックをくれます。**じゅんび**画面"
                      "(ステージを選んだすぐあと)で同時に5つまで装備できます(**レジェンドは1つ、レアは2つまで**)。"
@@ -1517,7 +1517,7 @@ T_MORE = {
         ],
         boards_h="ランキング がめん",
         boards=[
-            ("ui.scores_mine", "選んだステージでの自分のベスト10。プレイを決定すると、そうび・リプレイ・公開のウィンドウが開きます。ステージのあとの「きょうの チャレンジ」には、毎日のベストが日付つきで残ります。"),
+            ("ui.scores_mine", "選んだステージでの自分のベスト10。プレイを決定すると、そうび・リプレイ・公開のウィンドウが開きます。ステージのあとの「きょうの チャレンジ」には、毎日のベストが日付つきで残ります。「すべて」では、勝ち負けに関係なく、終わったプレイが全部見られます。リプレイでは時間のバーをクリックすると、その場面へ飛びます。"),
             ("ui.score_mode", "ソロ、または2・3・4人のきょうりょく:人数ごとにランキングがあります。"),
             ("ui.scores_world", "すべての ステージと その 3いまで、じぶんの じゅんいが ひと目で わかります。ステージを決定すると 世界トップ100(ソロときょうりょくプレイ):ひょうしょうだい、そして ほかの みんな。プレイを決定すると、そうびとリプレイが見られます(きょうりょくプレイの リプレイは へやを つくった プレイヤーの してん)。"),
             ("ui.daily", "やみの しんでんを クリアすると あそべます。全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさは日によって むずかしい か ゆうしゃ。"

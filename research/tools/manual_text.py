@@ -248,7 +248,7 @@ T = {
         shop_h="Boutique de Kakariko",
         shop_intro="Des améliorations permanentes, achetées niveau par niveau. Les musiques achetées se jouent dans le **Juke-box**, une par une ou au hasard.",
         fairy_h="La Grande Fée",
-        fairy_intro="Des bénédictions achetées une fois pour toutes. Les **offrandes** changent l'allure de votre nom dans les classements en ligne : trois couleurs, puis cinq **cadres dorés** de plus en plus chers (jusqu'à 10 milliards de rubis), chacun offert à la fontaine dans une petite scène.",
+        fairy_intro="Des bénédictions achetées une fois pour toutes. Les **offrandes** changent l'allure de votre nom dans les classements en ligne : trois couleurs, puis cinq **cadres dorés** de plus en plus chers (jusqu'à 10 milliards de rubis), chacun offert à la fontaine dans une petite scène. Validez une offrande déjà achetée pour choisir l'effet de votre nom, ou le nom simple.",
         relics_h="Reliques",
         relics_intro="La première victoire de chaque stage donne sa relique ; les champions en proposent d'autres. "
                      "Cinq reliques peuvent être équipées à la fois, dont **une légendaire et deux rares au plus**, dans les "
@@ -286,7 +286,7 @@ T = {
         ],
         boards_h="L'écran Classements",
         boards=[
-            ("ui.scores_mine", "Vos dix meilleures parties sur le stage choisi. Validez une partie pour ouvrir sa fenêtre : son équipement, Revoir (le replay) et Publier. Après les stages, l'entrée Défi du jour garde votre meilleure partie de chaque jour, avec sa date."),
+            ("ui.scores_mine", "Vos dix meilleures parties sur le stage choisi. Validez une partie pour ouvrir sa fenêtre : son équipement, Revoir (le replay) et Publier. Après les stages, l'entrée Défi du jour garde votre meilleure partie de chaque jour, avec sa date. Le choix Tous réunit toutes vos parties finies, gagnées ou non. Dans un replay, un clic sur la barre du temps saute au bon moment."),
             ("ui.score_mode", "Solo, ou coop à 2, 3 ou 4 joueurs : chaque nombre de joueurs a ses propres classements."),
             ("ui.scores_world", "Tous les stages d'un coup d'œil, avec leurs 3 premiers et votre place. Validez un stage pour ouvrir son top 100 mondial, en solo ou en coop : le podium, puis tous les autres. Validez une partie pour voir son équipement et revoir son replay (le replay d'une coop suit le joueur qui a créé la salle)."),
             ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Difficile ou en Héros selon le jour, "
@@ -561,7 +561,7 @@ T = {
         shop_h="Kakariko Shop",
         shop_intro="Permanent upgrades, bought level by level. The music you buy plays in the **Jukebox**, one track at a time or shuffled.",
         fairy_h="The Great Fairy",
-        fairy_intro="Blessings bought once and for all. **Offerings** change how your name looks on the online leaderboards: three colors, then five **golden frames**, each pricier than the last (up to 10 billion rupees), each given at the fountain in a short scene.",
+        fairy_intro="Blessings bought once and for all. **Offerings** change how your name looks on the online leaderboards: three colors, then five **golden frames**, each pricier than the last (up to 10 billion rupees), each given at the fountain in a short scene. Confirm an offering you already bought to choose the effect of your name, or the plain name.",
         relics_h="Relics",
         relics_intro="The first win on each stage grants its relic; champions offer others. Five relics can be equipped at "
                      "once, with **at most one legendary and two rares**, in the **Preparations** screen (right after choosing "
@@ -596,7 +596,7 @@ T = {
         ],
         boards_h="The Leaderboards screen",
         boards=[
-            ("ui.scores_mine", "Your ten best runs on the chosen stage. Confirm a run to open its window: its build, Watch (the replay) and Publish. After the stages, the Daily Challenge entry keeps your best run of each day, with its date."),
+            ("ui.scores_mine", "Your ten best runs on the chosen stage. Confirm a run to open its window: its build, Watch (the replay) and Publish. After the stages, the Daily Challenge entry keeps your best run of each day, with its date. The All choice gathers every run you finished, won or not. In a replay, a click on the time bar jumps to that moment."),
             ("ui.score_mode", "Solo, or co-op with 2, 3 or 4 players: each number of players has its own leaderboards."),
             ("ui.scores_world", "Every stage at a glance, with its top 3 and your place. Confirm a stage to open its world top 100, solo or co-op: the podium, then everyone else. Confirm a run to see its build and watch its replay (a co-op replay follows the player who created the room)."),
             ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hard or Hero depending on the day, with every Kakariko "
