@@ -172,15 +172,15 @@ def cape(cell, side, r, step, p):
                 cell.put(*q, INK)
 
 
-def sword(cell, x, y, way, lean, p):
+def sword(cell, x, y, way, lean, p, hilt=True):
     """Epee levee, la poignee dans le gant (x, y) : pommeau dessous, garde au-dessus, lame qui penche de `way`, un pixel tous les `lean`."""
     gold, gold_s, wood = (232, 184, 72), (168, 116, 40), (112, 68, 40)
     blade = [(x + way * (1 + k // lean), y - 3 - k) for k in range(10)]
     tip = (blade[-1][0] + (way > 0), blade[-1][1] - 1)
-    guard = [(x + k, y - 2) for k in range(-2, 4)]
+    guard = [(x + k, y - 2) for k in range(-2, 4)] if hilt else []
     metal = [(bx + d, by) for bx, by in blade for d in (0, 1)] + [tip]
-    hilt = [(x, y - 1), (x + 1, y - 1), (x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)]
-    for q in metal + guard + hilt:
+    grip = [(x, y - 1), (x + 1, y - 1), (x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)] if hilt else []
+    for q in metal + guard + grip:
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
             cell.put(q[0] + dx, q[1] + dy, INK)
     for bx, by in blade:
@@ -189,7 +189,7 @@ def sword(cell, x, y, way, lean, p):
     cell.put(*tip, p["L"])
     for k, q in enumerate(guard):
         cell.put(*q, gold if 0 < k < 5 else gold_s)
-    for k, q in enumerate(hilt):
+    for k, q in enumerate(grip):
         cell.put(*q, wood if k < 2 else (p["L"] if k == 2 else p["M"]) if k < 4 else gold)
 
 
@@ -279,7 +279,15 @@ def draw(g, r, side, step, name, smoke=(4, 0, 1)):
     if not swag:
         if side != "up":
             cape(cell, side, r + OY, step, p)
+        # la main droite : a gauche de face, a droite de dos, la plus proche de nous de profil
+        own = [h for h in hands if (h[0] < 7 if side == "down" else h[0] > 9 if side == "up" else True)]
+        hx, hy = {"down": (2, r + 15), "side": (9, r + 15), "up": (13, r + 15)}[side]
+        if own:
+            hx, hy = min(h[0] for h in own), max(h[1] for h in own)
+        hx, hy = hx + OX, min(max(hy + OY, top + 14), top + 17)
         if side == "up":
+            # de dos, il la tient devant lui : son corps et sa cape cachent la poignee, la lame depasse de l'epaule
+            sword(cell, max(hx, 20), hy, 1, 4, p, hilt=False)
             cell.stamp([l[:5] for l in SHIELD], 3, top + 10, dict(S=INK, W=p["D"], X=p["D"], L=p["M"], D=p["M"]))
         if side == "side":
             cell.stamp(SHIELD_EDGE, 19, top + 10, dict(S=INK, W=p["t"], X=p["x"]))
@@ -299,12 +307,6 @@ def draw(g, r, side, step, name, smoke=(4, 0, 1)):
         else:
             for x in (4, 19):
                 cell.stamp([".###.", "#LLM#", "#LMD#", ".###."], x, top + 9, dict(p, **{"#": INK}))
-        # la main droite : a gauche de face, a droite de dos, la plus proche de nous de profil
-        own = [h for h in hands if (h[0] < 7 if side == "down" else h[0] > 9 if side == "up" else True)]
-        hx, hy = {"down": (2, r + 15), "side": (9, r + 15), "up": (13, r + 15)}[side]
-        if own:
-            hx, hy = min(h[0] for h in own), max(h[1] for h in own)
-        hx, hy = hx + OX, min(max(hy + OY, top + 14), top + 17)
         if side == "side":
             # bras tendu devant lui, sinon le heaume cache la lame ; la main avance et recule un peu avec le pas
             hx, hy = 19 + (hx > 17), top + 15
@@ -314,8 +316,6 @@ def draw(g, r, side, step, name, smoke=(4, 0, 1)):
             sword(cell, hx, hy, 1, 3, p)
         elif side == "down":
             sword(cell, min(hx, 7), hy, -1, 4, p)
-        else:
-            sword(cell, max(hx, 19), hy, 1, 4, p)
         if side == "down":
             cell.stamp(SHIELD, 18, top + 11 - (step % 4 == 2), dict(S=INK, W=p["t"], X=p["x"], L=p["L"], D=p["M"]))
             if p.get("worn"):
