@@ -29,6 +29,14 @@ FEATS = [
         it=("{stages} stage, {bosses} boss", "Dalla Piana di Hyrule alla Piramide del Potere, ogni stage ha il suo meteo, la sua musica, il suo boss di metà percorso e il suo boss, con gli attacchi del gioco originale, fino ad Agahnim e Ganon. Due si nascondono dietro sipari rossi. Alle 7:00 un mini-boss viene a sfidarti: battilo prima che se ne vada."),
         pt=("{stages} fases, {bosses} chefes", "Da Planície de Hyrule à Pirâmide do Poder, cada fase tem seu clima, sua música, seu subchefe e seu chefe, com os ataques do jogo original, até Agahnim e Ganon. Duas delas se escondem atrás de cortinas vermelhas. Às 7:00, um minichefe vem desafiar você: vença-o antes que ele vá embora."),
         ja=("{stages}のステージ、{bosses}体のボス", "ハイラル平原から力のピラミッドまで、ステージごとに天候、音楽、中ボス、ボスが変わります。ボスの攻撃は原作のまま、アグニム、そしてガノンへ。赤いカーテンの向こうには、隠しステージが2つ。7:00にはミニボスが挑んできます。去る前に倒しましょう。"))),
+    ("dlc", "dlc", dict(
+        en=('The "DLC": seven Minish Cap stages', 'It started as a joke, and it is free like the rest. Win the first three stages, click Ezlo on the title screen, and leave for the world of The Minish Cap: its monsters, its bosses, its music, its own leaderboards, and Vaati waiting at the end.'),
+        fr=('Le « DLC » : sept stages Minish Cap', "C'était une blague, et c'est gratuit comme le reste. Gagnez les trois premiers stages, cliquez sur Ezlo à l'écran titre, et partez dans l'univers de The Minish Cap : ses monstres, ses boss, ses musiques, ses propres classements, et Vaati qui vous attend au bout."),
+        de=('Der „DLC“: sieben Minish-Cap-Stages', 'Es war ein Scherz, und er ist kostenlos wie der Rest. Gewinne die ersten drei Stages, klicke im Titelbild auf Ezlo und reise in die Welt von The Minish Cap: ihre Monster, ihre Bosse, ihre Musik, eigene Ranglisten, und am Ende wartet Vaati.'),
+        es=('El «DLC»: siete fases de Minish Cap', 'Era una broma, y es gratis como lo demás. Gana las tres primeras fases, haz clic en Ezlo en la pantalla de título y viaja al mundo de The Minish Cap: sus monstruos, sus jefes, su música, sus propias clasificaciones y Vaati, que te espera al final.'),
+        it=('Il «DLC»: sette stage di Minish Cap', 'Era uno scherzo, ed è gratis come il resto. Vinci i primi tre stage, clicca su Ezlo nella schermata del titolo e parti per il mondo di The Minish Cap: i suoi mostri, i suoi boss, le sue musiche, le sue classifiche, e Vaati che ti aspetta alla fine.'),
+        pt=('O "DLC": sete fases de Minish Cap', 'Era uma piada, e é grátis como o resto. Vença as três primeiras fases, clique em Ezlo na tela de título e viaje ao mundo de The Minish Cap: seus monstros, seus chefes, suas músicas, seus próprios rankings, e Vaati à sua espera no final.'),
+        ja=('「DLC」：『ふしぎのぼうし』の7ステージ', '冗談から始まった、もちろん無料の追加ステージ。最初の3つのステージをクリアして、タイトル画面のエゼロを選ぶと、『ふしぎのぼうし』の世界へ。モンスターもボスも音楽も、専用のランキングも。最後に待つのはグフー。'))),
     ("chars", "chars", dict(
         en=("{chars} characters", "Link and Zelda, but also Mario, Samus, Vivi, Luffy or the heroes of Dragon Quest III, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura."),
         fr=("{chars} personnages", "Link et Zelda, mais aussi Mario, Samus, Vivi, Luffy ou les héros de Dragon Quest III, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura."),
@@ -46,13 +54,13 @@ FEATS = [
         pt=("Sempre algo para ganhar", "Loja de Kakariko, bênçãos da Grande Fada, uma relíquia por fase, 4 dificuldades, os Selos de Ganon, auras coloridas, {trophies} troféus e uma Galeria onde Link passeia entre tudo o que você ganhou."),
         ja=("いつも何かが手に入る", "カカリコのショップ、大妖精の祝福、ステージごとのレリック、4段階の難易度、ガノンの封印、色とりどりのオーラ、{trophies}個のトロフィー。手に入れたものの間をリンクが歩くギャラリーも。"))),
     ("daily", "daily", dict(
-        en=("A challenge every day", "Same character, same stage, same Seals, same luck and every upgrade for everyone, on Hard or Hero. Red rupees and a medal for the top three."),
-        fr=("Un défi chaque jour", "Même personnage, même stage, mêmes Sceaux, même hasard et toutes les améliorations pour tous, en Difficile ou en Héros. Des rubis rouges et une médaille pour les trois premiers."),
-        de=("Jeden Tag eine Aufgabe", "Gleiche Figur, gleiche Stage, gleiche Siegel, gleiches Glück und alle Verbesserungen für alle, auf Schwer oder Held. Rote Rubine und eine Medaille für die ersten drei."),
-        es=("Un reto cada día", "Mismo personaje, misma fase, mismos Sellos, misma suerte y todas las mejoras para todos, en Difícil o Héroe. Rupias rojas y una medalla para los tres primeros."),
-        it=("Una sfida al giorno", "Stesso personaggio, stesso stage, stessi Sigilli, stessa fortuna e tutti i potenziamenti per tutti, a Difficile o Eroe. Rupie rosse e una medaglia per i primi tre."),
-        pt=("Um desafio por dia", "Mesmo personagem, mesma fase, mesmos Selos, mesma sorte e todas as melhorias para todos, no Difícil ou no Herói. Rupias vermelhas e uma medalha para os três primeiros."),
-        ja=("毎日のチャレンジ", "キャラクターもステージも封印も運も、全員が同じ条件で、強化も全員にすべて付きます。難易度は「むずかしい」か「ゆうしゃ」。上位3人には赤ルピーとメダルが贈られます。"))),
+        en=("A challenge every day", "Same character, same stage, same Seals, same luck and every upgrade for everyone, on Hard or Hero. Rupees for everyone ranked, red ones and a medal for the top three."),
+        fr=("Un défi chaque jour", "Même personnage, même stage, mêmes Sceaux, même hasard et toutes les améliorations pour tous, en Difficile ou en Héros. Des rubis pour tous les classés, des rouges et une médaille pour les trois premiers."),
+        de=("Jeden Tag eine Aufgabe", "Gleiche Figur, gleiche Stage, gleiche Siegel, gleiches Glück und alle Verbesserungen für alle, auf Schwer oder Held. Rubine für alle in der Rangliste, rote und eine Medaille für die ersten drei."),
+        es=("Un reto cada día", "Mismo personaje, misma fase, mismos Sellos, misma suerte y todas las mejoras para todos, en Difícil o Héroe. Rupias para todos los clasificados, rojas y una medalla para los tres primeros."),
+        it=("Una sfida al giorno", "Stesso personaggio, stesso stage, stessi Sigilli, stessa fortuna e tutti i potenziamenti per tutti, a Difficile o Eroe. Rupie per tutti i classificati, rosse e una medaglia per i primi tre."),
+        pt=("Um desafio por dia", "Mesmo personagem, mesma fase, mesmos Selos, mesma sorte e todas as melhorias para todos, no Difícil ou no Herói. Rupias para todos os classificados, vermelhas e uma medalha para os três primeiros."),
+        ja=("毎日のチャレンジ", "キャラクターもステージも封印も運も、全員が同じ条件で、強化も全員にすべて付きます。難易度は「むずかしい」か「ゆうしゃ」。ランキングに入れば全員がルピーをもらえ、上位3人には赤ルピーとメダルが贈られます。"))),
     ("ranking", "replay", dict(
         en=("Verified leaderboards", "A world top 100 per stage, solo and co-op. Every run is played again from its recording to confirm it, and you can watch them all, at the speed you like, jumping to any moment, and with the player's full build."),
         fr=("Des classements vérifiés", "Un top 100 mondial par stage, en solo et en coop. Chaque partie est rejouée depuis son enregistrement pour être confirmée, et toutes se regardent, à la vitesse de votre choix, en sautant au moment voulu, et avec l'équipement complet du joueur."),
@@ -106,7 +114,7 @@ def counts():
     return dict(
         # le personnage secret (AllTrophies) n'est jamais annonce
         chars=sum("AllTrophies" not in f.read_text(encoding="utf-8") for f in (root / "data/characters").glob("*.ron")) + len(entries(read("data/zspr_characters.ron"))),
-        weapons=arms.count(False), fusions=arms.count(True), bosses=sum("boss: true" in t for t in entries(read("data/enemies.ron"))),
+        weapons=arms.count(False), fusions=arms.count(True), bosses=sum("boss: true" in t for t in entries(re.sub(r'(?ms)^    "mc_\w+": \(.*?(?=^    "\w+": \(|\Z)', "", read("data/enemies.ron")))),
         stages=sum(bool(re.search(r"\border: [1-9]", f.read_text(encoding="utf-8"))) for f in (root / "data/maps").glob("*.ron")),
         trophies=sum(g != "0" for row in goals for g in row.split(", ")))
 

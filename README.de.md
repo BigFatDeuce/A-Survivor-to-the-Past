@@ -24,21 +24,22 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 Stages, 16 Bosse</h3>Von der Hyrule-Ebene bis zur Pyramide der Macht hat jede Stage ihr Wetter, ihre Musik, ihren Zwischenboss und ihren Boss, mit den Angriffen aus dem Original, bis zu Agahnim und Ganon. Zwei davon verstecken sich hinter roten Vorhängen. Um 7:00 fordert dich ein Mini-Boss heraus: Besiege ihn, bevor er verschwindet.</td>
+<td width="50%" valign="top"><img src="media/dlc.png" alt=""><h3>Der „DLC“: sieben Minish-Cap-Stages</h3>Es war ein Scherz, und er ist kostenlos wie der Rest. Gewinne die ersten drei Stages, klicke im Titelbild auf Ezlo und reise in die Welt von The Minish Cap: ihre Monster, ihre Bosse, ihre Musik, eigene Ranglisten, und am Ende wartet Vaati.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 Figuren</h3>Link und Zelda, aber auch Mario, Samus, Vivi, Luffy oder die Helden aus Dragon Quest III und über 300 Sprites der Randomizer-Community. Jede hat ihre Waffe, ihre Stärken und Schwächen, und das Menü Anpassen gibt ihnen andere Werte, eine andere Startwaffe oder eine Aura.</td>
-</tr>
-<tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Immer etwas zu gewinnen</h3>Laden von Kakariko, Segen der Großen Fee, ein Relikt pro Stage, 4 Schwierigkeitsgrade, Ganons Siegel, farbige Auren, 62 Trophäen und eine Galerie, in der Link zwischen allem umhergeht, was du gewonnen hast.</td>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Jeden Tag eine Aufgabe</h3>Gleiche Figur, gleiche Stage, gleiche Siegel, gleiches Glück und alle Verbesserungen für alle, auf Schwer oder Held. Rote Rubine und eine Medaille für die ersten drei.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Jeden Tag eine Aufgabe</h3>Gleiche Figur, gleiche Stage, gleiche Siegel, gleiches Glück und alle Verbesserungen für alle, auf Schwer oder Held. Rubine für alle in der Rangliste, rote und eine Medaille für die ersten drei.</td>
 <td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Geprüfte Ranglisten</h3>Eine Welt-Top-100 pro Stage, solo und im Koop. Jeder Lauf wird aus seiner Aufzeichnung nachgespielt und so bestätigt, und du kannst alle ansehen, im Tempo deiner Wahl, mit Sprung zu jedem Moment und mit der ganzen Ausrüstung des Spielers.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Online-Koop für 2 bis 4 Spieler</h3>Ein Code aus 4 Buchstaben öffnet den Raum, am Computer, auf dem Handy oder im Browser. Jeder spielt seine eigene Figur, wählt Verbesserungen, ohne die anderen anzuhalten, und kann gefallene Mitspieler wiederbeleben.</td>
-</tr>
-<tr>
 <td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Dein Fortschritt in fünf Wörtern</h3>Das Spiel speichert von selbst online. Fünf Wörter, die dir eine Fee gibt, bringen alles auf jedem Gerät zurück: Computer, Handy oder Browser.</td>
-<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Ganz im Stil des Super Nintendo</h3>Grafik, Musik und Sounds aus A Link to the Past, Filter für SNES, CRT, Scanlines und Game Boy sowie eine Jukebox. Mit Tastatur, Maus, Controller oder Touchscreen, in 7 Sprachen.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Ganz im Stil des Super Nintendo</h3>Grafik, Musik und Sounds aus A Link to the Past, Filter für SNES, CRT, Scanlines und Game Boy sowie eine Jukebox. Mit Tastatur, Maus, Controller oder Touchscreen, in 7 Sprachen.</td>
 <td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule rund um den Bildschirm</h3>4:3 wie auf den Fernsehern von damals, 16:9 oder 21:9: Wähle die Form des Bildes. Eine animierte Landschaft aus Hyrule füllt die leeren Seiten, vom Morgen bis in die Nacht. Lieber ein Wald, das Master-Schwert, ein Tunnel, das Triforce oder schwarze Balken? Du hast die Wahl.</td>
 </tr>
 </table>

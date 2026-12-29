@@ -103,7 +103,7 @@ if newest.stat().st_mtime > atlas.stat().st_mtime + 1:
 # chaque caractere des textes existe dans la police (sinon un blanc a l'ecran) ; replis de base_letter
 # (crates/assetkit/src/meta.rs) inclus, `{x}` et prefixes du changelog exclus
 font = re.search(r'"main": \(\s*glyphs: \{(.*?)\},\s*line_height', atlas.read_text(encoding="utf-8"), re.S).group(1)
-glyphs = set(re.findall(r"'(\\'|[^'])': \(x", font)) | set(" '*\n") | set("àáâäãåÀÁÂÄÃÅéèêëÉÈÊËíìîïÍÌÎÏóòôöõÓÒÔÖÕúùûüÚÙÛÜçÇñÑÿ’‘«»“”？！（）／：")
+glyphs = set(re.findall(r"'(\\'|[^'])': \(x", font)) | set(" '*\n") | set("àáâäãåÀÁÂÄÃÅéèêëÉÈÊËíìîïÍÌÎÏóòôöõÓÒÔÖÕúùûüÚÙÛÜçÇñÑÿ’‘？！（）／：")
 for f in sorted((ROOT / "data/lang").glob("*.ron")):
     for key, val in re.findall(r'^\s*"([^"]+)": "((?:[^"\\]|\\.)*)"', f.read_text(encoding="utf-8"), re.M):
         val = re.sub(r"\{[a-z_0-9]*\}", "", val.replace("\\n", "\n").replace('\\"', '"'))

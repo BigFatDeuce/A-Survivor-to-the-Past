@@ -477,7 +477,7 @@ fn abuse_guests() {
     let c = &content();
     // une carte par mini-boss
     let mut maps = std::collections::BTreeMap::new();
-    for m in crate::stages::stage_ids(c) {
+    for m in crate::stages::stage_ids(c).into_iter().chain(crate::stages::dlc_ids(c)) {
         maps.entry(c.maps[&m].guest.clone()).or_insert(m);
     }
     maps.remove("");
@@ -555,7 +555,7 @@ fn abuse_pairs() {
 #[ignore]
 fn abuse_collisions() {
     let c = content();
-    let maps: Vec<String> = crate::stages::stage_ids(&c);
+    let maps: Vec<String> = crate::stages::stage_ids(&c).into_iter().chain(crate::stages::dlc_ids(&c)).collect();
     let rows = par(&maps, |map| {
         let mut w = World::new(c.clone(), "link", map, 11);
         w.player.god = true;

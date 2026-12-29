@@ -50,6 +50,47 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Four Swords Adventures (GameCube) - Enemies (GBA Palette) | Archer arrows, Stalfos Knight bones, Flail Knight iron balls, Hyrulean Knights, Force Gem Knight (`research/tools/gen_knights_v150.py`) | Vaati and Someone |
 | Oracle of Ages (Game Boy Color) - Link | Oracle of Ages Link | Mister Mike |
 
+## The Minish Cap stages (GBA, 1.6.0): rips
+
+Cut out and put together by `research/tools/gen_minish.py`, `research/tools/mc_title.py` and `research/tools/dlc_logo.py`; artwork by Nintendo and Capcom.
+
+| Sheet | Used for | Ripped by |
+|---|---|---|
+| Chuchu | Chuchus | Caffeine Ripper |
+| Octorok | Octorok | Sblaka |
+| Spear Moblin; Miscellaneous Objects | Spear Moblin; trees, stones and grass | Fear |
+| Bob-omb, Spiked Beetle | enemies of the Minish Cap stages | Robbydude |
+| Beetle, Crow, Ghini, Keese, Leever, Like Like, Moldorms, Moldworm, Peahat, Pesto, Puffstool, Rollobite, Rupee Like, Spark, Stalfos, Wisp, Cloud Piranha | enemies of the Minish Cap stages | Sonikku |
+| Big Blue Chuchu, Gyorg Pair, Vaati's Wrath | bosses | Sonikku |
+| Bound Chest | chests of the Minish Cap stages | Sonikku |
+| Lakitu, Witch's Hut | Lakitu; the Witch | the sheets ask that all credit go to Nintendo |
+| Acrobandits, Sluggula | enemies | BigGoron |
+| Deku Scrub | enemy | basse (shiMa) |
+| Tektike | enemy | EDGE |
+| Floormaster | enemy | Shadow Kami |
+| Royal Guards | enemy | ?UNKNOWN? (Am I Man or Hedgehog?) |
+| Darknut | mid-boss | Shred Mako |
+| Keaton | mid-boss | Gold Ghosty |
+| Eyegore Statue, Big Octorok | bosses | Bacon |
+| Gleerok | boss | Moon |
+| Mazaal | boss | Moosh, with P-Tux7 |
+| Vaati (sorcerer) | boss | Mister Mike |
+| Vaati Reborn | boss | Kenju |
+| Vaati Transfigured | boss | Vaati |
+| Vaati's Arms | ground and pieces of the last stage | not stated |
+| South Hyrule Field | ground and scenery | not stated |
+| Lon Lon Ranch | ground and scenery | Broojo02 |
+| Minish Village, Royal Crypt, Wind Shrine, Royal Valley NPCs | ground and scenery, crypt, ghosts of the Royal Valley | Bacon |
+| Minish Portals | magic stump of the Minish Cap menus | Bacon |
+| Minish Forest Path | forest scenery | Peltos |
+| Melari's Mine, Royal Valley, Items | ground and scenery, icons | EternalLight |
+| Castor Wilds, Home of the Wind Tribe | ground and scenery | Moon |
+| Hyrule Castle | ground and scenery | DarkPhantom |
+| Title Screen | title screen of the Minish Cap stages | Yue |
+| Title Screen (wide) | title screen of the Minish Cap stages | not stated |
+| Stained Glass | ending of the Minish Cap stages | Bacon, Vaati and Maneko |
+| Credits art | Ezlo of the DLC button, pictures of the stages | captured by Nemu |
+
 ## Other games: rips
 
 | Sheet | Used for | Ripped by |
@@ -123,6 +164,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 
 | Track | Used for | From |
 |---|---|---|
+| The Minish Cap: title screen, Hyrule Field, Minish Woods and Village, Mt. Crenel, Castor Wilds, Royal Valley, Wind Ruins, dungeons, bosses, Vaati, ending | the Minish Cap stages and the jukebox (1.6.0) | *The Legend of Zelda: The Minish Cap*, Mitsuhiko Takano; Nintendo, Capcom |
 | Calamity Ganon (Phase 1) | hidden track (1.5.3) | *The Legend of Zelda: Breath of the Wild*, Manaka Kataoka and Yasuaki Iwata; Nintendo |
 
 The composers of the other tracks are named in the game's credits.
