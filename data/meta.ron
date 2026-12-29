@@ -43,7 +43,7 @@
         (id: "batter",  icon: "icon_mad_batter",   cost: 4000,  effect: Cave),
         (id: "fairy",   icon: "icon_fairy_bottle", cost: 800,  effect: Revive),
         (id: "fairy2",  icon: "icon_bottled_fairy", cost: 2500, effect: Revive, requires: Some("fairy")),
-        (id: "wisdom",  icon: "icon_seeds",        cost: 1200, effect: Stat(Growth, 0.15)),
+        (id: "wisdom",  icon: "icon_seeds",        cost: 1200, effect: Stat(Growth, 0.25)),
         (id: "healing", icon: "icon_secret_medicine", cost: 900,  effect: Heal(0.5)),
         // 1.0 : bonus permanents de la Grande Fee (puissance, recharge, +1 projectile)
         (id: "power",   icon: "icon_fairy_sword",  cost: 3000,  effect: Stat(Might, 0.1)),
