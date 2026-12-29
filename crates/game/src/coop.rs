@@ -1122,7 +1122,7 @@ mod tests {
     /// Regles ou contenu changes volontairement : recopier la nouvelle valeur affichee.
     #[test]
     fn cross_platform_fingerprint() {
-        const GOLDEN: u64 = 0x4570_01ef_d561_62d6;
+        const GOLDEN: u64 = 0xc920_e040_b31e_2563;
         let c = content();
         let start = two_start(&c);
         let mut w = build_world(&c, &start, 0);

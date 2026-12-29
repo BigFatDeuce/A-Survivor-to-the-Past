@@ -46,7 +46,7 @@
     ),
     "mushroom": (
         icon: "icon_mushroom",
-        levels: [[(Luck, 0.15)], [(Luck, 0.15)], [(Luck, 0.2)]],
+        levels: [[(Luck, 0.15), (Growth, 0.05)], [(Luck, 0.15), (Growth, 0.1)], [(Luck, 0.2), (Growth, 0.1)]],
     ),
     "magic_cape": (
         icon: "icon_cape",
