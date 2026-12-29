@@ -441,7 +441,7 @@ pub struct Gfx {
     /// Taille de l'image de jeu (pixels ecran).
     region: (u32, u32),
     bezel: Option<Bezel>,
-    /// Temps du paysage anime (s) ; il ne bouge pas en mode performances.
+    /// Temps du paysage anime (s) ; il ne bouge pas avec les effets reduits.
     pub scenery_t: f32,
 }
 

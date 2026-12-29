@@ -97,7 +97,7 @@ pub struct Juice {
     time: f32,
     /// Animations en cours (nuages de mort, etincelles) : plafonnees a part.
     n_anims: usize,
-    /// Mode performances : pas de chiffres de degats ni d'images remanentes, bien moins de debris,
+    /// Effets reduits : ni images remanentes ni petits mots, bien moins de debris,
     /// de corps projetes et d'animations.
     pub lite: bool,
     /// Aucun chiffre de degats (tous les modes performances, y compris « sans chiffres » seul).
@@ -299,7 +299,7 @@ impl Juice {
     }
 
     pub fn word(&mut self, pos: Vec2, text: String, color: Color) {
-        if !self.no_numbers {
+        if !self.lite {
             self.words.push(Word { text, pos, t: 0.0, life: WORD_LIFE, color });
         }
     }
@@ -500,5 +500,20 @@ impl Juice {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// « Sans chiffres de degats » ne retire que les chiffres.
+    #[test]
+    fn no_numbers_hides_only_numbers() {
+        let mut j = Juice::new();
+        j.no_numbers = true;
+        j.number(Vec2::ZERO, 5.0, NumKind::Normal);
+        j.word(Vec2::ZERO, "Miss".into(), [1.0; 4]);
+        assert_eq!((j.numbers.len(), j.words.len()), (0, 1));
     }
 }

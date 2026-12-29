@@ -114,9 +114,9 @@ pub fn fusion_recipe(content: &Content, lang: &Lang, evolved: usize) -> Option<S
     Some(lang.get("ui.evo_fusion").replace("{a}", &a).replace("{b}", &b))
 }
 
-/// Partie d'un grand dessin montree dans la liste du bestiaire (1.5.4 ; 22 x 23 pixels, ou le double reduit de moitie) : la tete ou le
+/// Partie d'un grand dessin montree dans les listes du bestiaire et des statistiques (`custom`) (1.5.4 ; 22 x 23 pixels, ou le double reduit de moitie) : la tete ou le
 /// corps des plus gros, sinon un petit corps dans une grande image (epee tendue, tour de magie), au-dessus de ses pieds.
-fn beast_crop(id: &str, radius: f32, f: &assetkit::meta::Frame) -> Option<(u16, u16, u16)> {
+pub fn beast_crop(id: &str, radius: f32, f: &assetkit::meta::Frame) -> Option<(u16, u16, u16)> {
     match id {
         "trinexx" => Some((0, 85, 1)),
         "mothula" => Some((21, 0, 1)),

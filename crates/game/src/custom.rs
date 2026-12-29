@@ -262,8 +262,12 @@ pub fn rows(content: &Content, meta: &Meta, art: (&Vis, &Atlas), p: &Profile, la
         } else {
             lang.get(&format!("weapon.{}.desc", it.id)).to_string()
         };
+        // monstres : meme taille et meme cadrage qu'au bestiaire
+        let beast = (tab == STATS && meta.custom.stats[k].icon.is_none()).then(|| content.enemy_ids.iter().position(|e| e == it.id)).flatten();
+        let icon_crop = beast.zip(icon).and_then(|(e, i)| crate::records::beast_crop(it.id, content.enemies[e].radius, art.1.frame(i, 0.0)));
         out.0.push(Row {
             icon,
+            icon_crop,
             icon_dim: closed,
             label,
             value: if it.owned { lang.get("ui.owned").to_string() } else { crate::scores::fmt_score(price) },
