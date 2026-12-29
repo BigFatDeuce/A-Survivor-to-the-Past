@@ -611,7 +611,7 @@ pub fn input(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usiz
         }
     } else {
         if nav.left || nav.right {
-            *sel = crate::menus::row_step(*sel, n, l.cols, if nav.left { -1 } else { 1 });
+            *sel = crate::menus::row_nav(nav, *sel, n, l.cols);
         }
         if nav.up {
             *sel = if *sel >= l.cols { *sel - l.cols } else { TABS_ROW };

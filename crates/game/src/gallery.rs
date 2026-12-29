@@ -103,7 +103,7 @@ pub struct Room {
 /// Ailes de l'entree vers le fond : la Collection, puis un univers de personnages par aile (ceux qui en ont).
 pub fn kinds(content: &Content) -> Vec<WingKind> {
     let mut v: Vec<WingKind> = [records::TAB_TROPHIES, records::TAB_WEAPONS, records::TAB_FUSIONS, records::TAB_ITEMS, records::TAB_BESTIARY].into_iter().map(WingKind::Tab).collect();
-    v.extend((0..chars::GROUPS.len()).filter(|&g| !chars::page_roster(content, g).is_empty()).map(WingKind::Group));
+    v.extend((0..chars::GROUPS.len()).filter(|&g| !chars::group_roster(content, g).is_empty()).map(WingKind::Group));
     v
 }
 
@@ -125,7 +125,7 @@ impl Room {
                 WingKind::Tab(_) => count(records::bestiary_order(content, p).into_iter().map(Exhibit::Figurine).collect()),
                 WingKind::Group(g) => {
                     // seulement les personnages debloques : les univers en comptent des centaines
-                    let ids = chars::page_roster(content, g);
+                    let ids = chars::group_roster(content, g);
                     let total = ids.len();
                     let open: Vec<Exhibit> = ids
                         .into_iter()

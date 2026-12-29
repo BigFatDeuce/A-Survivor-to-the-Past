@@ -28,29 +28,77 @@ pub fn group_of(def: &CharacterDef) -> usize {
     GROUPS.iter().position(|g| *g == def.group).unwrap_or(0)
 }
 
-/// Page « Avis de recherche » (1.1.1), apres les univers : les personnages recherches du jour.
-pub const WANTED_PAGE: usize = GROUPS.len();
-pub const WANTED_COUNT: usize = 5;
+/// Page « Selection » (1.5.5), la premiere : recherches du jour, favoris, les plus joues. Les univers suivent (`1 + rang`).
+pub const PICK_PAGE: usize = 0;
+pub const PAGES: usize = 1 + GROUPS.len();
+/// Personnages recherches chaque jour.
+pub const WANTED_COUNT: usize = 8;
+/// Les plus joues montres dans la Selection.
+const MOST_COUNT: usize = 8;
 /// Rubis en banque d'une partie jouee avec un personnage recherche (le score ne change pas).
 pub const WANTED_BANK: f32 = 1.5;
 
-/// Personnages d'une page (univers, ou l'Avis de recherche). 1.3.3 : par serie puis par nom (Kirby, Kirby
-/// Falcon et Kirby Game & Watch cote a cote), ceux sans serie ensuite ; Link reste en tete.
-pub fn page_roster(content: &Content, page: usize) -> Vec<String> {
-    let mut v: Vec<String> = roster(content)
-        .into_iter()
-        .filter(|id| {
+/// Personnages d'un univers, tries par serie (la plus fournie d'abord), puis par nom ; les series d'un seul personnage et
+/// ceux sans serie ensuite. Zelda : les Link, puis Hyrule. Avec le titre de chaque serie : rang du premier, cle du texte.
+fn group_page(content: &Content, group: usize) -> (Vec<String>, Vec<(usize, String)>) {
+    let ids: Vec<String> = roster(content).into_iter().filter(|id| group_of(&content.characters[id]) == group).collect();
+    let mut size = std::collections::BTreeMap::<&str, usize>::new();
+    for id in &ids {
+        *size.entry(&content.characters[id].series).or_default() += 1;
+    }
+    let mut v: Vec<_> = ids
+        .iter()
+        .map(|id| {
             let c = &content.characters[id];
-            if page == WANTED_PAGE { c.wanted } else { group_of(c) == page }
+            let n = size[c.series.as_str()];
+            let (rank, key) = match () {
+                _ if group == 0 && c.name.contains("Link") => (0, "series.link".to_string()),
+                _ if group == 0 => (1, "series.hyrule".to_string()),
+                _ if c.series.is_empty() || n < 2 => (usize::MAX, "series.misc".to_string()),
+                _ => (usize::MAX - n, format!("series.{}", c.series)),
+            };
+            ((rank, key), c.order != 0, c.series.is_empty(), c.series.to_lowercase(), c.name.to_lowercase(), id.clone())
         })
         .collect();
-    if page != WANTED_PAGE {
-        v.sort_by_cached_key(|id| {
-            let c = &content.characters[id];
-            (c.order != 0, c.series.is_empty(), c.series.to_lowercase(), c.name.to_lowercase(), id.clone())
-        });
+    v.sort();
+    let mut heads: Vec<(usize, String)> = Vec::new();
+    for (k, x) in v.iter().enumerate() {
+        if heads.last().is_none_or(|h| h.1 != x.0 .1) {
+            heads.push((k, x.0 .1.clone()));
+        }
     }
-    v
+    if heads.len() < 2 {
+        heads.clear();
+    }
+    (v.into_iter().map(|x| x.5).collect(), heads)
+}
+
+pub fn group_roster(content: &Content, group: usize) -> Vec<String> {
+    group_page(content, group).0
+}
+
+/// Personnages d'une page et titres de ses parties (rang du premier, cle du texte).
+pub fn page_of(content: &Content, p: &Profile, page: usize) -> (Vec<String>, Vec<(usize, String)>) {
+    if page != PICK_PAGE {
+        return group_page(content, page - 1);
+    }
+    let all = roster(content);
+    let mut ids: Vec<String> = Vec::new();
+    let mut heads = Vec::new();
+    let mut most: Vec<&String> = all.iter().filter(|id| p.char_log.get(*id).is_some_and(|l| l.runs > 0) && unlocked(content, &content.characters[*id], p)).collect();
+    most.sort_by_key(|id| std::cmp::Reverse(p.char_log[*id].runs));
+    let wanted = all.iter().filter(|id| content.characters[*id].wanted).collect();
+    let fav = all.iter().filter(|id| p.fav_chars.contains(*id)).collect();
+    // un personnage n'y est qu'une fois
+    for (key, list, max) in [("ui.wanted_bonus", wanted, WANTED_COUNT), ("ui.find.fav", fav, usize::MAX), ("series.most", most, MOST_COUNT)] {
+        let list: Vec<&String> = list;
+        let new: Vec<String> = list.into_iter().filter(|id| !ids.contains(id)).take(max).cloned().collect();
+        if !new.is_empty() {
+            heads.push((ids.len(), key.to_string()));
+            ids.extend(new);
+        }
+    }
+    (ids, heads)
 }
 
 /// Avis de recherche : nouveau tirage au premier passage d'un nouveau jour (une horloge qui recule ne
@@ -210,15 +258,21 @@ fn transform(list: &mut DrawList, from: usize, anchor: Vec2, rot: f32, zoom: f32
 /// Personnages affiches : la page, ou (recherche en cours) tous ceux trouves.
 pub fn visible(content: &Content, meta: &crate::meta::Meta, lang: &Lang, profile: &Profile, page: usize, query: &Filter) -> Vec<String> {
     if query.is_empty() {
-        return page_roster(content, page);
+        return page_of(content, profile, page).0;
     }
     query.find(content, meta, lang, profile)
 }
 
-/// Page et rang d'un personnage.
+/// Forme de la grille affichee : la page avec ses titres, ou (recherche en cours) les personnages trouves, sans titre.
+pub fn shape(content: &Content, profile: &Profile, page: usize, query: &Filter, n: usize) -> Shape {
+    let starts = if query.is_empty() { page_of(content, profile, page).1.into_iter().map(|h| h.0).collect() } else { Vec::new() };
+    Shape { n, starts, cols: (page == PICK_PAGE && query.is_empty()).then_some(WANTED_COUNT) }
+}
+
+/// Page (univers) et rang d'un personnage.
 pub fn locate(content: &Content, id: &str) -> Option<(usize, usize)> {
-    let page = group_of(content.characters.get(id)?);
-    Some((page, page_roster(content, page).iter().position(|i| i == id)?))
+    let group = group_of(content.characters.get(id)?);
+    Some((1 + group, group_roster(content, group).iter().position(|i| i == id)?))
 }
 
 /// Personnages en vente (onglet de la boutique), du moins cher au plus cher ; ceux marques
@@ -454,6 +508,46 @@ pub fn newly_unlocked(content: &Content, before: &Profile, after: &Profile) -> V
 
 /// Grille des personnages (a gauche), fiche du personnage choisi (a droite), « Retour » sous la grille,
 /// choix de l'univers (page) au-dessus. Seules les lignes visibles ont une case (defilement).
+/// Nombre de cases, et rang de la premiere case sous chaque titre (aucun titre : une seule suite).
+#[derive(Clone, Default)]
+pub struct Shape {
+    pub n: usize,
+    pub starts: Vec<usize>,
+    /// Cases par ligne voulues, si la largeur le permet (Selection : 8 recherches sur une ligne).
+    pub cols: Option<usize>,
+}
+
+impl From<usize> for Shape {
+    fn from(n: usize) -> Shape {
+        Shape { n, ..Default::default() }
+    }
+}
+
+impl From<&Shape> for Shape {
+    fn from(s: &Shape) -> Shape {
+        s.clone()
+    }
+}
+
+/// Hauteur d'un titre de serie, au-dessus de sa premiere ligne.
+const HEAD: f32 = 18.0;
+
+/// Ligne de la grille : ses cases (debut, fin), et le titre au-dessus (rang dans `Shape::starts`).
+pub type Row = (usize, usize, Option<usize>);
+
+fn rows_of(s: &Shape, cols: usize) -> Vec<Row> {
+    let one = [0];
+    let starts = if s.starts.is_empty() { &one[..] } else { &s.starts };
+    let mut v = Vec::new();
+    for (h, &a) in starts.iter().enumerate() {
+        let b = starts.get(h + 1).copied().unwrap_or(s.n);
+        for (j, k) in (a..b).step_by(cols).enumerate() {
+            v.push((k, (k + cols).min(b), (j == 0 && !s.starts.is_empty()).then_some(h)));
+        }
+    }
+    v
+}
+
 pub struct GridLayout {
     /// Cases visibles : la case `k` est le personnage `first + k`.
     pub cells: Vec<(Vec2, Vec2)>,
@@ -465,8 +559,15 @@ pub struct GridLayout {
     pub tabs: (Vec2, Vec2),
     pub panel: (Vec2, Vec2),
     pub cols: usize,
-    /// Lignes visibles.
+    pub rows: Vec<Row>,
+    /// Premiere ligne visible.
+    pub top: usize,
+    /// Lignes visibles (tout en bas).
     pub fit: usize,
+    /// Titres visibles : place, rang dans `Shape::starts`.
+    pub heads: Vec<(Vec2, usize)>,
+    /// Bas et bord droit de la grille (barre de defilement).
+    end: Vec2,
     /// Echelle des personnages dans les cases.
     pub scale: f32,
 }
@@ -477,9 +578,9 @@ const GRID_TOP: f32 = TABS_Y + TABS_H + 8.0;
 const TABS_Y: f32 = 37.0;
 const TABS_H: f32 = 34.0;
 
-/// Nom de chaque page (univers, puis Avis de recherche).
+/// Nom de chaque page (Selection, puis les univers).
 pub fn page_names(lang: &Lang) -> Vec<String> {
-    GROUPS.iter().map(|g| lang.get(&format!("group.{g}")).to_string()).chain([lang.get("ui.wanted").to_string()]).collect()
+    std::iter::once("pick").chain(GROUPS).map(|g| lang.get(&format!("group.{g}")).to_string()).collect()
 }
 
 /// Onglets des univers : largeur selon le nom (la place en plus partagee), sinon tous egaux.
@@ -504,7 +605,9 @@ pub fn tab_rects(font: &assetkit::meta::Font, lang: &Lang, view: Vec2) -> Vec<(V
 }
 
 /// `top` : premiere ligne visible (voir `follow`).
-pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
+pub fn grid_layout(view: Vec2, shape: impl Into<Shape>, top: usize) -> GridLayout {
+    let shape = shape.into();
+    let n = shape.n;
     let m = 14.0;
     let gap = 4.0;
     let pw = (view.x * 0.42).clamp(190.0, 300.0).round();
@@ -513,29 +616,53 @@ pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
     // la plus grande case qui laisse tenir toute la grille : personnages x2 si possible, sinon x1
     let mut pick = (Vec2::new(30.0, 36.0), 1usize, 1.0);
     // la plus petite taille ne tient pas : la grille defile
-    for (cw, ch, sc) in [(52.0f32, 62.0f32, 2.0f32), (48.0, 58.0, 2.0), (40.0, 46.0, 1.0), (34.0, 40.0, 1.0)] {
-        let cols = (((gw + gap) / (cw + gap)).floor() as usize).max(1);
-        let rows = n.div_ceil(cols);
+    let sizes = [(52.0f32, 62.0f32, 2.0f32), (48.0, 58.0, 2.0), (40.0, 46.0, 1.0), (34.0, 40.0, 1.0)];
+    let per_row = |cw: f32| (((gw + gap) / (cw + gap)).floor() as usize).max(1);
+    let want = shape.cols.filter(|&c| per_row(34.0) >= c);
+    for (cw, ch, sc) in sizes.into_iter().filter(|s| want.is_none_or(|c| per_row(s.0) >= c)) {
+        let cols = want.unwrap_or(per_row(cw));
+        let rows = rows_of(&shape, cols).len();
         pick = (Vec2::new(cw, ch), cols, sc);
-        if rows as f32 * (ch + gap) - gap <= room {
+        if rows as f32 * (ch + gap) + shape.starts.len() as f32 * HEAD - gap <= room {
             break;
         }
     }
     let (cell, cols, scale) = pick;
     let cols = cols.min(n.max(1));
-    let rows = n.div_ceil(cols).max(1);
-    let fit = (((room + gap) / (cell.y + gap)).floor() as usize).clamp(1, rows);
-    let top = top.min(rows - fit);
-    let first = top * cols;
+    let rows = rows_of(&shape, cols);
+    let high = |r: &Row| cell.y + gap + if r.2.is_some() { HEAD } else { 0.0 };
+    // lignes qui tiennent, en partant du bas puis de la premiere visible (au moins une)
+    let count = |it: &mut dyn Iterator<Item = &Row>| {
+        let mut h = -gap;
+        it.take_while(|r| {
+            h += high(r);
+            h <= room
+        })
+        .count()
+        .max(1)
+    };
+    let fit = count(&mut rows.iter().rev());
+    let top = top.min(rows.len().saturating_sub(fit));
+    let seen = &rows[top..(top + count(&mut rows[top..].iter())).min(rows.len())];
+    let first = seen.first().map_or(0, |r| r.0);
     let used = cols as f32 * (cell.x + gap) - gap;
     let x0 = (m + (gw - used) * 0.5).round();
-    let cells = (first..n.min(first + fit * cols))
-        .map(|k| {
-            let (c, r) = ((k % cols) as f32, (k / cols - top) as f32);
-            (Vec2::new(x0 + c * (cell.x + gap), GRID_TOP + r * (cell.y + gap)), cell)
-        })
-        .collect();
-    let by = GRID_TOP + fit as f32 * (cell.y + gap) + 6.0;
+    let (mut cells, mut heads, mut y) = (Vec::new(), Vec::new(), GRID_TOP);
+    for r in seen {
+        if let Some(h) = r.2 {
+            heads.push((Vec2::new(x0, y), h));
+            y += HEAD;
+        }
+        cells.extend((r.0..r.1).map(|k| (Vec2::new(x0 + (k - r.0) as f32 * (cell.x + gap), y), cell)));
+        y += cell.y + gap;
+    }
+    // avec des titres, la hauteur changerait en defilant : les boutons restent en bas
+    let by = match () {
+        _ if !shape.starts.is_empty() && rows.len() > fit => GRID_TOP + room + gap,
+        _ => y.max(GRID_TOP + cell.y + gap),
+    };
+    let end = Vec2::new(x0 + used, by - gap);
+    let by = by + 6.0;
     // Tous (donner une aura) ou Personnalisation, Retour, Rechercher : Retour au centre de la grille
     let side = ((gw - 12.0 - 52.0) * 0.5).floor().min(96.0);
     let bw = (gw - 12.0 - 2.0 * side).min(120.0);
@@ -546,34 +673,36 @@ pub fn grid_layout(view: Vec2, n: usize, top: usize) -> GridLayout {
     let tabs = (Vec2::new(m, TABS_Y), Vec2::new(view.x - 2.0 * m, TABS_H));
     let px = m + gw + 10.0;
     let panel = (Vec2::new(px, GRID_TOP - 6.0), Vec2::new(view.x - px - m, view.y - GRID_TOP - 4.0));
-    GridLayout { cells, first, back, aura, search, tabs, panel, cols, fit, scale }
+    GridLayout { cells, first, back, aura, search, tabs, panel, cols, rows, top, fit, heads, end, scale }
 }
 
 /// Premiere ligne visible : celle d'avant, decalee juste assez pour montrer le personnage choisi
 /// (fleches, manette, molette). Le survol de la souris choisit une case deja visible : il ne fait
 /// jamais defiler la grille ; « Retour » et le choix de l'univers non plus.
-pub fn follow(view: Vec2, n: usize, sel: usize, top: usize) -> usize {
-    let l = grid_layout(view, n, top);
-    let top = l.first / l.cols.max(1);
-    if sel >= n {
-        return top;
+pub fn follow(view: Vec2, shape: impl Into<Shape>, sel: usize, top: usize) -> usize {
+    let shape = shape.into();
+    let mut l = grid_layout(view, &shape, top);
+    if sel >= shape.n {
+        return l.top;
     }
-    let row = sel / l.cols.max(1);
-    if row < top {
-        row
-    } else if row >= top + l.fit {
-        row + 1 - l.fit
-    } else {
-        top
+    if sel < l.first {
+        return row_at(&l.rows, sel);
     }
+    while sel >= l.first + l.cells.len() {
+        l = grid_layout(view, &shape, l.top + 1);
+    }
+    l.top
+}
+
+/// Ligne d'une case.
+fn row_at(rows: &[Row], sel: usize) -> usize {
+    rows.iter().position(|r| sel < r.1).unwrap_or(0)
 }
 
 /// Barre de defilement entre la grille et le panneau : x, haut, hauteur (dessin et souris).
 pub fn grid_bar(l: &GridLayout) -> Option<(f32, f32, f32)> {
-    let (&(c0, cs), &(cl, _)) = (l.cells.first()?, l.cells.last()?);
-    let h = (GRID_TOP + l.fit as f32 * (cs.y + 4.0) - 4.0).max(cl.y + cs.y) - c0.y;
-    let gx = l.cells.iter().map(|(p, s)| p.x + s.x).fold(0.0, f32::max);
-    Some((gx + 4.0, c0.y, h))
+    l.cells.first()?;
+    Some((l.end.x + 4.0, GRID_TOP, l.end.y - GRID_TOP))
 }
 
 /// Fleches : deplacement dans la grille (« Retour » sous la derniere ligne, choix de l'univers au-dessus
@@ -584,63 +713,66 @@ pub fn grid_bar(l: &GridLayout) -> Option<(f32, f32, f32)> {
 pub fn input_select(
     nav: &NavIn,
     view: Vec2,
-    n: usize,
+    shape: impl Into<Shape>,
     sel: &mut usize,
     top: &mut usize,
     (page, tab_rects): (usize, &[(Vec2, Vec2)]),
 ) -> (Option<usize>, bool, i32) {
-    *top = follow(view, n, *sel, *top);
-    let cols = grid_layout(view, n, *top).cols;
+    let shape = &shape.into();
+    let n = shape.n;
+    *top = follow(view, shape, *sel, *top);
     let before = *sel;
     // barre de defilement saisie : la grille suit la souris, le choix reste dans la partie visible
-    let l = grid_layout(view, n, *top);
-    if let Some(row) = grid_bar(&l).and_then(|b| crate::menus::bar_drag(nav, b, l.fit, n.div_ceil(cols))) {
+    let l = grid_layout(view, shape, *top);
+    if let Some(row) = grid_bar(&l).and_then(|b| crate::menus::bar_drag(nav, b, l.fit, l.rows.len())) {
         *top = row;
+        let l = grid_layout(view, shape, row);
         if *sel < n {
-            *sel = (*sel).clamp(row * cols, ((row + l.fit) * cols).min(n) - 1);
+            *sel = (*sel).clamp(l.first, l.first + l.cells.len() - 1);
         }
         return (None, *sel != before, 0);
     }
     let (back, tabs) = (n, n + 1);
+    // case de la ligne `r`, dans la colonne `c` ou la derniere
+    let at = |r: usize, c: usize| (l.rows[r].0 + c).min(l.rows[r].1 - 1);
+    let last = l.rows.len().saturating_sub(1);
     let cur = page;
     let mut page = 0;
     if *sel == tabs {
         page = nav.right as i32 - nav.left as i32;
         if nav.down {
-            *sel = if n > 0 { (cols / 2).min(n - 1) } else { back };
+            *sel = if n > 0 { at(0, l.cols / 2) } else { back };
         } else if nav.up {
             *sel = back;
         }
     } else if *sel >= n {
         // sur « Retour »
         if nav.up && n > 0 {
-            *sel = (n - 1) / cols * cols + (cols / 2).min((n - 1) % cols);
+            *sel = at(last, l.cols / 2);
         } else if nav.up || nav.down {
             *sel = tabs;
         }
     } else {
+        let r = row_at(&l.rows, *sel);
+        let (a, z, _) = l.rows[r];
+        let c = *sel - a;
         // 1.4.2 : gauche / droite restent sur la rangee
         if nav.left || nav.right {
-            *sel = crate::menus::row_step(*sel, n, cols, if nav.left { -1 } else { 1 });
+            *sel = a + crate::menus::row_nav(nav, c, z - a, z - a);
         }
+        let c = *sel - a;
         if nav.up {
-            *sel = if *sel >= cols { *sel - cols } else { tabs };
+            *sel = if r > 0 { at(r - 1, c) } else { tabs };
         } else if nav.down {
-            *sel = if *sel + cols < n {
-                *sel + cols
-            } else if *sel / cols < (n - 1) / cols {
-                n - 1
-            } else {
-                back
-            };
+            *sel = if r < last { at(r + 1, c) } else { back };
         }
         if nav.wheel != 0 {
             *top = (*top as i64 + nav.wheel as i64).max(0) as usize;
-            *sel = (*sel as i64 + nav.wheel as i64 * cols as i64).clamp(0, n as i64 - 1) as usize;
+            *sel = at((r as i64 + nav.wheel as i64).clamp(0, last as i64) as usize, c);
         }
     }
-    *top = follow(view, n, *sel, *top);
-    let l = grid_layout(view, n, *top);
+    *top = follow(view, shape, *sel, *top);
+    let l = grid_layout(view, shape, *top);
     let rects: Vec<(usize, (Vec2, Vec2))> = (0..l.cells.len()).map(|k| (l.first + k, l.cells[k])).chain([(back, l.back), (tabs, l.tabs)]).collect();
     let inside = |m: Vec2, (p, s): (Vec2, Vec2)| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y;
     if let Some(m) = nav.hover {
@@ -730,8 +862,8 @@ pub fn fav_button(l: &GridLayout) -> (Vec2, Vec2) {
 
 /// Choix de la couleur (personnage valide une premiere fois) : case de la grille sous la souris, ou
 /// `sel` si la souris est sur le portrait (valider). None : ailleurs.
-pub fn lock_click(view: Vec2, n: usize, top: usize, sel: usize, m: Vec2) -> Option<usize> {
-    let l = grid_layout(view, n, top);
+pub fn lock_click(view: Vec2, shape: impl Into<Shape>, top: usize, sel: usize, m: Vec2) -> Option<usize> {
+    let l = grid_layout(view, shape, top);
     let inside = |(p, s): (Vec2, Vec2)| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y;
     let (bp, bs, _) = portrait_box(&l);
     if inside((bp, bs)) {
@@ -823,7 +955,7 @@ fn draw_tabs(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, pro
             frame_rect(list, white, p, s, with_alpha(SOFT, 0.7));
         }
         list.probe_panel(p, s, "univers");
-        let ids = page_roster(content, k);
+        let ids = page_of(content, profile, k).0;
         let open = ids.iter().filter(|id| unlocked(content, &content.characters[*id], profile)).count();
         // coupe a la lettre (le japonais n'a pas d'espaces ou couper)
         let shown = crate::worldboard::clip(main, name, s.x - 6.0);
@@ -846,7 +978,7 @@ fn draw_tabs(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, pro
         text(
             list,
             main,
-            &format!("{open}/{}", ids.len()),
+            &if k == PICK_PAGE { ids.len().to_string() } else { format!("{open}/{}", ids.len()) },
             Vec2::new(cx, p.y + 1.0 + crate::hud::LINE - 2.0),
             1.0,
             if on { WHITE } else { DIMMED },
@@ -894,13 +1026,14 @@ pub fn draw_select(
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.55]);
-    let l = grid_layout(view, ids.len(), follow(view, ids.len(), sel, top));
+    let form = &shape(content, profile, page, query, ids.len());
+    let l = grid_layout(view, form, follow(view, form, sel, top));
     let title = fit.map_or_else(|| lang.get("ui.characters").to_string(), |f| lang.get("ui.custom.who").replace("{s}", &custom::fit_name(lang, f)));
     let big = main.measure(&title) as f32 * 2.0 <= view.x - 28.0;
     text(list, main, &title, Vec2::new(view.x * 0.5, if big { 3.0 } else { 9.0 }), if big { 2.0 } else { 1.0 }, WHITE, Align::Center);
     // 1.2.1 : barre de defilement entre la grille et le panneau
     if let Some((x, top, h)) = grid_bar(&l) {
-        crate::hub::scrollbar(list, white, x, top, h, l.first / l.cols, l.fit, ids.len().div_ceil(l.cols));
+        crate::hub::scrollbar(list, white, x, top, h, l.top, l.fit, l.rows.len());
     }
     let rt = ctx.real_time as f32;
     let on = sel == ids.len() + 1;
@@ -920,6 +1053,15 @@ pub fn draw_select(
         let all = format!("{} : {}", lang.get("ui.search"), query.summary(lang));
         let label = format!("{}{count}", crate::worldboard::clip(main, &all, ts.x - 16.0 - main.measure(&count) as f32));
         text(list, main, &label, Vec2::new(tp.x + ts.x * 0.5, crate::hud::mid_y(main, tp.y, ts.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+    }
+    // titres des series, suivis d'un filet
+    let heads = if l.heads.is_empty() { Vec::new() } else { page_of(content, profile, page).1 };
+    for &(p, h) in &l.heads {
+        let title = lang.get(&heads[h].1).replace("{m}", &format!("{WANTED_BANK}"));
+        let title = crate::worldboard::clip(main, &title, l.end.x - p.x);
+        text(list, main, &title, Vec2::new(p.x, crate::hud::mid_y(main, p.y, HEAD - 2.0, 1.0)), 1.0, GOLD, Align::Left);
+        let x = p.x + main.measure(&title) as f32 + 6.0;
+        list.rect(white, Vec2::new(x, p.y + 8.0), Vec2::new((l.end.x - x).max(0.0), 1.0), with_alpha(GOLD, 0.25));
     }
     // grille : chaque personnage de face ; celui sous le curseur marche
     for (j, &(p, s)) in l.cells.iter().enumerate() {
@@ -993,27 +1135,31 @@ pub fn draw_select(
         Some(_) => {}
         None => crate::aura::draw_button(list, ctx, custom_label, l.aura, side_on, false),
     }
-    if page == WANTED_PAGE && query.is_empty() {
-        // la page ne remplit jamais l'ecran : la regle s'affiche sous les boutons
+    if page == PICK_PAGE && query.is_empty() {
+        // la regle des recherches sous les boutons, et l'affiche du personnage choisi a cote ; chacune si elle tient
         let (x0, x1) = (12.0, l.panel.0.x - 12.0);
-        let mut y = (bp.y + bs.y + 16.0).round();
+        let top = (bp.y + bs.y + 8.0).round();
+        let room = view.y - 8.0 - top;
+        let shown = ids.get(sel).filter(|id| content.characters[*id].wanted).or(ids.first());
+        let poster = room >= POSTER.y && shown.is_some_and(|id| content.characters[id].wanted);
+        let x1 = if poster { x1 - POSTER.x - 12.0 } else { x1 };
         let rule = lang.get("ui.wanted_help").replace("{m}", &format!("{WANTED_BANK}")).replace("{n}", &WANTED_COUNT.to_string());
-        for line in wrap(main, &rule, x1 - x0, 1.0) {
-            text(list, main, &line, Vec2::new(((x0 + x1) * 0.5).round(), y), 1.0, SOFT, Align::Center);
-            y += crate::hud::LINE;
+        let lines = wrap(main, &rule, x1 - x0, 1.0);
+        let high = lines.len() as f32 * crate::hud::LINE;
+        if high <= room {
+            let mut y = if poster { (top + (room.min(POSTER.y) - high) * 0.5).round() } else { top };
+            for line in lines {
+                text(list, main, &line, Vec2::new(((x0 + x1) * 0.5).round(), y), 1.0, SOFT, Align::Center);
+                y += crate::hud::LINE;
+            }
         }
-        // 1.4.0 : l'affiche du personnage choisi dans la place libre dessous (x1 ou x2 ; rien si elle ne tient pas)
-        let top = y + 6.0;
-        let room = ctx.view.y - 8.0 - top;
-        let sc = (room / POSTER.y).min((x1 - x0) / POSTER.x).floor().min(2.0);
-        if sc >= 1.0 {
-            let c = Vec2::new(((x0 + x1) * 0.5).round(), (top + room * 0.5).round());
-            let shown = ids.get(sel.min(ids.len().saturating_sub(1))).map(String::as_str);
+        if poster {
+            let c = Vec2::new(x1 + 12.0 + POSTER.x * 0.5, top + POSTER.y * 0.5).round();
             // controle des ecrans : l'affiche est un bloc ; ses textes, ecrits dessus, n'y sont pas compares
             let probe = list.probe.take();
-            draw_poster(list, ctx, lang, content, shown, c, sc, 0.02 * (rt * 1.3).sin(), None);
+            draw_poster(list, ctx, lang, content, shown.map(String::as_str), c, 1.0, 0.02 * (rt * 1.3).sin(), None);
             list.probe = probe;
-            list.probe_block(c - POSTER * sc * 0.5, POSTER * sc, "affiche wanted");
+            list.probe_block(c - POSTER * 0.5, POSTER, "affiche wanted");
         }
     }
 
@@ -1283,10 +1429,48 @@ mod tests {
         let nav = NavIn { down: true, ..Default::default() };
         input_select(&nav, view, n, &mut sel, &mut top, (0, &[]));
         assert_eq!((sel, top), (low + l.cols, 1));
+        // 1.5.5 : bas et droite ensemble : une diagonale ; au bord, elle ne fait pas le tour de la rangee
+        for (from, right, to) in [(low, true, low + l.cols + 1), (low, false, low + l.cols)] {
+            let nav = NavIn { down: true, right, left: !right, ..Default::default() };
+            let (mut sel, mut top) = (from, 0);
+            input_select(&nav, view, n, &mut sel, &mut top, (0, &[]));
+            assert_eq!(sel, to);
+        }
         // molette : la grille et le choix descendent ensemble
         let nav = NavIn { wheel: 1, ..Default::default() };
         input_select(&nav, view, n, &mut sel, &mut top, (0, &[]));
         assert_eq!((sel, top), (low + 2 * l.cols, 2));
+    }
+
+    /// 1.5.5 : series titrees : chaque titre existe dans toutes les langues, fleches et defilement passent par toutes les cases.
+    #[test]
+    fn series_titles_and_moves() {
+        let c = content();
+        let p = Profile::default();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/lang");
+        let langs: Vec<String> = ["fr", "en", "es", "de", "it", "pt", "ja"].iter().map(|l| std::fs::read_to_string(root.join(format!("{l}.ron"))).unwrap()).collect();
+        for page in 1..super::PAGES {
+            let (ids, heads) = super::page_of(&c, &p, page);
+            for (_, key) in &heads {
+                assert!(langs.iter().all(|t| t.contains(&format!("\"{key}\":"))), "{key}");
+            }
+            let shape = super::Shape { n: ids.len(), starts: heads.iter().map(|h| h.0).collect(), cols: None };
+            for (x, y) in crate::uicheck::VIEWS {
+                let view = Vec2::new(x, y);
+                let (mut sel, mut top, mut seen) = (0, 0, 0);
+                loop {
+                    let l = grid_layout(view, &shape, top);
+                    assert!(sel >= l.first && sel < l.first + l.cells.len(), "page {page} {x}x{y} : case {sel} visible");
+                    assert!(l.cells.iter().all(|(p, s)| p.y + s.y <= l.back.0.y) && l.back.0.y + 20.0 <= y, "page {page} {x}x{y}");
+                    seen += 1;
+                    input_select(&NavIn { down: true, ..Default::default() }, view, &shape, &mut sel, &mut top, (0, &[]));
+                    if sel >= shape.n {
+                        break;
+                    }
+                }
+                assert_eq!(seen, grid_layout(view, &shape, 0).rows.len(), "page {page} {x}x{y}");
+            }
+        }
     }
     use sim::{Event, World};
     use std::path::Path;
@@ -1344,7 +1528,13 @@ mod tests {
         assert_eq!(p.wanted.len(), super::WANTED_COUNT);
         assert!(!p.wanted.contains(&won) && p.wanted[2] != won);
         super::apply_skins(&mut c, &p, &Default::default());
-        assert_eq!(super::page_roster(&c, super::WANTED_PAGE).len(), super::WANTED_COUNT);
+        // Selection : les recherches d'abord, puis les favoris et les plus joues, chacun une fois
+        let (fav, most) = (p.wanted[0].clone(), open.iter().find(|id| !p.wanted.contains(id)).unwrap().clone());
+        p.fav_chars.extend([fav, "mario".into()]);
+        p.char_log.insert(most.clone(), crate::charstats::CharStats { runs: 9, wins: 1, best: 5 });
+        let (ids, heads) = super::page_of(&c, &p, super::PICK_PAGE);
+        assert_eq!((ids.len(), heads.iter().map(|h| h.0).collect::<Vec<_>>()), (super::WANTED_COUNT + 2, vec![0, 8, 9]));
+        assert_eq!((ids[8].as_str(), &ids[9]), ("mario", &most));
         assert!(super::refresh_wanted(&c, &mut p, 101));
     }
 
@@ -1494,9 +1684,9 @@ mod tests {
         let sale = super::for_sale(&c, true);
         assert!(super::for_sale(&c, false).len() < sale.len(), "personnages caches avant la fin du jeu");
         assert!(sale.len() > 50 && sale.windows(2).all(|w| w[0].1 <= w[1].1), "{}", sale.len());
-        let paged: usize = (0..super::GROUPS.len()).map(|g| super::page_roster(&c, g).len()).sum();
+        let paged: usize = (0..super::GROUPS.len()).map(|g| super::group_roster(&c, g).len()).sum();
         assert_eq!(paged, ids.len());
-        assert_eq!(super::locate(&c, "mario").map(|l| l.0), Some(1));
+        assert_eq!(super::locate(&c, "mario").map(|l| l.0), Some(2));
         let atlas = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/gen/atlas.ron")).unwrap();
         for d in c.characters.values() {
             for (s, _) in d.skins.iter().chain([(d.sprite.clone(), String::new())].iter()) {

@@ -230,7 +230,7 @@ T = {
                     "se rangent par univers (gauche / droite sur le nom de l'univers, en haut de la grille) : certains se "
                     "débloquent par des exploits, les autres s'achètent à la boutique (onglet Personnages), comme "
                     "l'équipe de *Clair Obscur: Expedition 33*. "
-                    "Chaque jour, l'**Avis de recherche** (une page de la grille) désigne les 5 personnages débloqués "
+                    "Chaque jour, l'**Avis de recherche** (en tête de l'onglet Sélection) désigne les 8 personnages débloqués "
                     "que vous jouez le moins : une partie avec l'un d'eux rapporte x1,5 rubis rouges en banque. "
                     "Gagnez avec lui : son affiche est tamponnée **Capturé** et un autre prend sa place. Chaque stage gagné offre aussi une **aura**, un halo de couleur à porter autour de n'importe quel personnage. Le menu **Personnalisation** lui donne cette aura, d'autres statistiques ou une autre arme de départ. **Rechercher** retrouve un personnage par nom, bonus, arme de départ ou favoris, et garde vos 5 recherches préférées.",
         unlocked="Disponible dès le début.",
@@ -545,7 +545,7 @@ T = {
                     "Here are 20 of the 431 characters, picked because they differ in size, abilities and universe; the others, including more than 300 from the A Link to the Past Randomizer sprites, "
                     "are sorted by universe (left / right on the universe name, above the grid): some unlock through "
                     "feats, the rest are bought in the shop (Characters tab), like the *Clair Obscur: Expedition 33* "
-                    "party. Every day, the **Wanted** page of the grid names the 5 unlocked characters you play the "
+                    "party. Every day, the **Wanted** list (top of the My picks tab) names the 8 unlocked characters you play the "
                     "least: a run with one of them banks x1.5 red rupees. "
                     "Win with one: their poster is stamped **Captured** and another takes their place. Each stage won also gives an **aura**, a colored glow to wear around any character. The **Customize** menu gives them that aura, other stats or another starting weapon. **Search** finds a character by name, bonus, starting weapon or favorites, and keeps your 5 favorite searches.",
         unlocked="Available from the start.",

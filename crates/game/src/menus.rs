@@ -2249,7 +2249,6 @@ pub fn step_dir(rects: &[(Vec2, Vec2)], sel: usize, dir: Vec2) -> Option<usize> 
     best(1.733).or_else(|| if dir.y != 0.0 { best(f32::MAX) } else { None })
 }
 
-/// Direction des fleches / du joystick, ou None.
 /// 1.4.2 : gauche / droite dans une grille de `cols` colonnes : reste sur la rangee (fait le tour de la rangee)
 /// au lieu de passer a la rangee d'avant ou d'apres.
 pub fn row_step(sel: usize, n: usize, cols: usize, d: i32) -> usize {
@@ -2258,6 +2257,24 @@ pub fn row_step(sel: usize, n: usize, cols: usize, d: i32) -> usize {
     start + ((sel - start) as i32 + d).rem_euclid(len) as usize
 }
 
+/// 1.5.5 : une direction a gauche ou a droite et une en haut ou en bas en meme temps.
+pub fn diagonal(nav: &NavIn) -> bool {
+    (nav.left != nav.right) && (nav.up != nav.down)
+}
+
+/// Gauche / droite sur la rangee ; en diagonale, le bord arrete le curseur (il ne saute pas a l'autre bout de la rangee).
+pub fn row_nav(nav: &NavIn, sel: usize, n: usize, cols: usize) -> usize {
+    let d = nav.right as i32 - nav.left as i32;
+    let to = row_step(sel, n, cols, d);
+    if diagonal(nav) && (to as i64 - sel as i64) != d as i64 { sel } else { to }
+}
+
+/// Un appui en diagonale en deux pas : de cote, puis en haut ou en bas.
+pub fn steps(nav: &NavIn) -> [NavIn; 2] {
+    [NavIn { up: false, down: false, ..*nav }, NavIn { left: false, right: false, ..*nav }]
+}
+
+/// Direction des fleches / du joystick, ou None.
 pub fn nav_dir(nav: &NavIn) -> Option<Vec2> {
     [(nav.left, Vec2::new(-1.0, 0.0)), (nav.right, Vec2::new(1.0, 0.0)), (nav.up, Vec2::new(0.0, -1.0)), (nav.down, Vec2::new(0.0, 1.0))]
         .into_iter()

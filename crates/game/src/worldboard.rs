@@ -235,7 +235,27 @@ pub fn input(nav: &NavIn, view: Vec2, (cards, open): (usize, Option<usize>), tab
         }
     }
     // fleches
-    let (l, r, u, d) = (nav.left, nav.right, nav.up, nav.down);
+    let (mut l, mut r, u, d) = (nav.left, nav.right, nav.up, nav.down);
+    if crate::menus::diagonal(nav) {
+        // en diagonale : de cote sur la meme rangee, puis en haut ou en bas ; ailleurs que dans les cases, haut ou bas seulement
+        let step = if r { 1 } else { -1 };
+        match (*sel, open) {
+            (s, None) if s >= FIRST && s < FIRST + cards => {
+                let j = grid_slot(s - FIRST, cards);
+                *sel = FIRST + grid_slot(crate::menus::row_nav(nav, j, cards, 3), cards);
+            }
+            (s, Some(n)) if s >= FIRST && s < FIRST + n.min(3) => {
+                let order = [1usize, 0, 2];
+                let at = order.iter().position(|&o| o == s - FIRST).unwrap_or(1) as i32 + step;
+                if let Some(&o) = order.get(at as usize).filter(|&&o| o < n) {
+                    *sel = FIRST + o;
+                }
+            }
+            (s, Some(n)) if s >= FIRST + 3 && s < FIRST + n => *sel = FIRST + 3 + crate::menus::row_nav(nav, s - FIRST - 3, n - 3, 3),
+            _ => {}
+        }
+        (l, r) = (false, false);
+    }
     match (*sel, open) {
         (TABS_ROW, _) => {
             if l || r {

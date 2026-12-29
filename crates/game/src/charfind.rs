@@ -255,8 +255,9 @@ pub fn input(nav: &NavIn, l: &Layout, sel: &mut usize) -> Act {
         let y = l.items[*sel].1.y;
         let line: Vec<usize> = (0..l.items.len()).filter(|&k| l.items[k].1.y == y).collect();
         let at = line.iter().position(|k| k == sel).unwrap_or(0);
-        *sel = line[(at + if nav.right { 1 } else { line.len() - 1 }) % line.len()];
-    } else if nav.up || nav.down {
+        *sel = line[crate::menus::row_nav(nav, at, line.len(), line.len())];
+    }
+    if nav.up || nav.down {
         // lignes de haut en bas (les cases sont rangees ainsi)
         let mut ys: Vec<f32> = l.items.iter().map(|i| i.1.y).collect();
         ys.dedup();

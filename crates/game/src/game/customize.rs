@@ -37,6 +37,10 @@ impl Game {
         chars::visible(&self.content, &self.meta, &self.lang, &self.profile, page, &self.char_query)
     }
 
+    pub(super) fn grid_shape(&self, page: usize) -> chars::Shape {
+        chars::shape(&self.content, &self.profile, page, &self.char_query, self.grid_ids(page).len())
+    }
+
     /// Partie de la fenetre de recherche sans objet pendant qu'on donne des statistiques ou une arme.
     pub(super) fn find_hides(&self) -> Option<usize> {
         self.fit.as_ref().map(|f| f.tab)

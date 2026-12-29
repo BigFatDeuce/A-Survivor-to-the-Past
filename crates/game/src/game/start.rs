@@ -425,7 +425,9 @@ impl Game {
             Some("chars") => g.char_select(),
             // 1.4.0 : page des personnages recherches, avec l'affiche (captures)
             Some("chars_find") => State::CharFind { page: 0, sel: 0, cur: 0 },
-            Some("chars_wanted") => State::CharSelect { page: chars::WANTED_PAGE, sel: 0 },
+            Some("chars_wanted") => State::CharSelect { page: chars::PICK_PAGE, sel: 0 },
+            // "chars_page_2" : cette page (captures)
+            Some(m) if m.starts_with("chars_page_") => State::CharSelect { page: m[11..].parse().unwrap_or(1).min(chars::PAGES - 1), sel: 0 },
             // couleurs toutes achetees (profil en memoire seulement, pas enregistre) : bouton des couleurs
             Some("chars_skins") => {
                 let all: Vec<String> = g.meta.wardrobe.iter().map(|w| w.sprite.clone()).collect();
@@ -775,7 +777,7 @@ impl Game {
             Some("wanted") => {
                 chars::refresh_wanted(&g.content, &mut g.profile, crate::profile::today());
                 chars::apply_skins(&mut g.content, &g.profile, &g.meta);
-                State::CharSelect { page: chars::WANTED_PAGE, sel: 0 }
+                State::CharSelect { page: chars::PICK_PAGE, sel: 0 }
             }
             Some(m) if m.starts_with("prep") => State::Prep { tab: shop::PREP.start + m[4..].parse::<usize>().unwrap_or(0).min(shop::PREP.len() - 1), sel: 0, stats: None },
             // juke-box au hasard ; "jukebox_1" : le curseur sur cette ligne

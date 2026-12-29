@@ -14,7 +14,7 @@
     // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
     stats: [(Luck, 0.26), (MoveSpeed, 0.2), (MaxHp, -15.0)],
     order: 27,
-    group: "games",
+    group: "zelda",
     unlock: Some(Shop(2500)),
     skins: [("three_of_a_kind", "heart"), ("three_of_a_kind_spade", "spade"), ("three_of_a_kind_diamond", "diamond"),
             ("three_of_a_kind_club", "club")],

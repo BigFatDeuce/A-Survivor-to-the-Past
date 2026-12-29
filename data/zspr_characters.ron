@@ -1844,7 +1844,7 @@
         order: 1141,
         unlock: Some(Win("swamp")),
         skins: [("zspr_asuna", "orange"), ("zspr_asuna_cyan", "cyan"), ("zspr_asuna_red", "red"), ("zspr_asuna_bunny", "dark")],
-        group: "rpg",
+        group: "screen",
         credit: "Natsuru Kiyohoshi",
     ),
     "zspr_blackmage": (
@@ -1987,7 +1987,7 @@
         order: 1152,
         unlock: Some(Shop(1000)),
         skins: [("zspr_garnet", "black"), ("zspr_garnet_p2", "purple"), ("zspr_garnet_p3", "red"), ("zspr_garnet_bunny", "dark")],
-        group: "rpg",
+        group: "screen",
         credit: "Artheau",
     ),
     "zspr_gretis": (
@@ -2325,7 +2325,7 @@
         order: 1178,
         unlock: Some(Level(57)),
         skins: [("zspr_brian", "red"), ("zspr_brian_white", "white"), ("zspr_brian_yellow", "yellow"), ("zspr_brian_bunny", "dark")],
-        group: "games",
+        group: "rpg",
         credit: "Herowho",
     ),
     "zspr_cadence": (
@@ -2416,7 +2416,7 @@
         order: 1185,
         unlock: Some(Shop(5000)),
         skins: [("zspr_frisk", "yellow"), ("zspr_frisk_p2", "blue"), ("zspr_frisk_p3", "green"), ("zspr_frisk_bunny", "dark")],
-        group: "games",
+        group: "rpg",
         credit: "Toby Fox/MisterKerr",
     ),
     "zspr_hat_kid": (
@@ -2559,7 +2559,7 @@
         order: 1196,
         unlock: Some(Slain("vulture")),
         skins: [("zspr_navirou", "orange"), ("zspr_navirou_blue", "blue"), ("zspr_navirou_red", "red"), ("zspr_navirou_bunny", "dark")],
-        group: "games",
+        group: "rpg",
         credit: "Lori",
     ),
     "zspr_niko": (
@@ -2624,7 +2624,7 @@
         order: 1201,
         unlock: Some(Bosses(50)),
         skins: [("zspr_porg_knight", "cyan"), ("zspr_porg_knight_blue", "blue"), ("zspr_porg_knight_red", "red"), ("zspr_porg_knight_bunny", "dark")],
-        group: "games",
+        group: "screen",
         credit: "PorgCollector",
     ),
     "zspr_pyro": (
@@ -2689,7 +2689,7 @@
         order: 1206,
         unlock: Some(Win("desert")),
         skins: [("zspr_shadow", "black"), ("zspr_shadow_blue", "blue"), ("zspr_shadow_p3", "red"), ("zspr_shadow_bunny", "dark")],
-        group: "games",
+        group: "rpg",
         credit: "CGG Zayik",
     ),
     "zspr_shantae": (
@@ -2741,7 +2741,7 @@
         order: 1210,
         unlock: Some(Shop(1000)),
         skins: [("zspr_susie", "pink"), ("zspr_susie_cyan", "cyan"), ("zspr_susie_red", "red"), ("zspr_susie_bunny", "dark")],
-        group: "games",
+        group: "rpg",
         credit: "ZandraVandra",
     ),
     "zspr_terry": (
@@ -2754,7 +2754,7 @@
         order: 1211,
         unlock: Some(Kills(10000)),
         skins: [("zspr_terry", "yellow"), ("zspr_terry_blue", "blue"), ("zspr_terry_red", "red"), ("zspr_terry_bunny", "dark")],
-        group: "games",
+        group: "rpg",
         credit: "CD-Mestay",
     ),
     "zspr_trogdor": (
@@ -2897,7 +2897,7 @@
         order: 1222,
         unlock: Some(Shop(2000)),
         skins: [("zspr_broccoli", "green"), ("zspr_broccoli_blue", "blue"), ("zspr_broccoli_red", "red"), ("zspr_broccoli_bunny", "dark")],
-        group: "screen",
+        group: "community",
         credit: "kan",
     ),
     "zspr_bubbles": (
@@ -2949,7 +2949,7 @@
         order: 1226,
         unlock: Some(Level(49)),
         skins: [("zspr_dark_panda", "green"), ("zspr_dark_panda_blue", "blue"), ("zspr_dark_panda_red", "red"), ("zspr_dark_panda_bunny", "dark")],
-        group: "screen",
+        group: "community",
         credit: "MM102",
     ),
     "zspr_deadpool_mythic": (
@@ -3001,7 +3001,7 @@
         order: 1230,
         unlock: Some(Slain("crow")),
         skins: [("zspr_eggplant", "purple"), ("zspr_eggplant_blue", "blue"), ("zspr_eggplant_white", "white"), ("zspr_eggplant_bunny", "dark")],
-        group: "screen",
+        group: "community",
         credit: "PlaguedOne",
     ),
     "zspr_finn": (
@@ -3053,7 +3053,7 @@
         order: 1234,
         unlock: Some(Bosses(129)),
         skins: [("zspr_goose", "cyan"), ("zspr_goose_blue", "blue"), ("zspr_goose_purple", "purple"), ("zspr_goose_bunny", "dark")],
-        group: "screen",
+        group: "community",
         credit: "Jam",
     ),
     "zspr_grunclestan": (
@@ -3105,7 +3105,7 @@
         order: 1238,
         unlock: Some(Kills(98000)),
         skins: [("zspr_hotdog", "green"), ("zspr_hotdog_blue", "blue"), ("zspr_hotdog_red", "red"), ("zspr_hotdog_bunny", "dark")],
-        group: "screen",
+        group: "community",
         credit: "Xag + Tylo",
     ),
     "zspr_ignignokt": (
@@ -3157,7 +3157,7 @@
         order: 1242,
         unlock: Some(Bosses(4)),
         skins: [("zspr_ketchup", "red"), ("zspr_ketchup_green", "green"), ("zspr_ketchup_purple", "purple"), ("zspr_ketchup_bunny", "dark")],
-        group: "screen",
+        group: "community",
         credit: "t0uchan",
     ),
     "zspr_luffy": (
@@ -3183,7 +3183,7 @@
         order: 1244,
         unlock: Some(Shop(15000)),
         skins: [("zspr_cat", "green"), ("zspr_cat_blue", "blue"), ("zspr_cat_red", "red"), ("zspr_cat_bunny", "dark")],
-        group: "screen",
+        group: "community",
         credit: "Fish waffle64",
     ),
     "zspr_meatwad": (
@@ -3222,7 +3222,7 @@
         order: 1247,
         unlock: Some(Slain("lanmola")),
         skins: [("zspr_pete", "yellow"), ("zspr_pete_purple", "purple"), ("zspr_pete_red", "red"), ("zspr_pete_bunny", "dark")],
-        group: "screen",
+        group: "games",
         credit: "Lantis",
     ),
     "zspr_poppy": (
@@ -3352,7 +3352,7 @@
         order: 1257,
         unlock: Some(Bosses(9)),
         skins: [("zspr_stan", "black"), ("zspr_stan_blue", "blue"), ("zspr_stan_pink", "pink"), ("zspr_stan_bunny", "dark")],
-        group: "screen",
+        group: "rpg",
         credit: "kan",
     ),
     "zspr_steamedhams": (
@@ -3378,7 +3378,7 @@
         order: 1259,
         unlock: Some(Bosses(7)),
         skins: [("zspr_pug", "green"), ("zspr_pug_blue", "blue"), ("zspr_pug_red", "red"), ("zspr_pug_bunny", "dark")],
-        group: "screen",
+        group: "community",
         credit: "Achy",
     ),
     "zspr_tmnt": (
@@ -3638,7 +3638,7 @@
         order: 1279,
         unlock: Some(Kills(150000)),
         skins: [("zspr_fujin", "blue"), ("zspr_fujin_purple", "purple"), ("zspr_fujin_red", "red"), ("zspr_fujin_bunny", "dark")],
-        group: "community",
+        group: "rpg",
         credit: "FujinAkari",
     ),
     "zspr_gamer": (
@@ -3794,7 +3794,7 @@
         order: 1291,
         unlock: Some(Kills(36000)),
         skins: [("zspr_kinu", "cyan"), ("zspr_kinu_blue", "blue"), ("zspr_kinu_orange", "orange"), ("zspr_kinu_bunny", "dark")],
-        group: "community",
+        group: "rpg",
         credit: "UberNooga",
     ),
     "zspr_kore8": (
@@ -3833,7 +3833,7 @@
         order: 1294,
         unlock: Some(Shop(2000)),
         skins: [("zspr_lily", "blue"), ("zspr_lily_cyan", "cyan"), ("zspr_lily_pink", "pink"), ("zspr_lily_bunny", "dark")],
-        group: "community",
+        group: "games",
         credit: "ScatlinkSean",
     ),
     "zspr_luna_maindo": (
@@ -3898,7 +3898,7 @@
         order: 1299,
         unlock: Some(Level(44)),
         skins: [("zspr_mike_jones", "blue"), ("zspr_mike_jones_green", "green"), ("zspr_mike_jones_purple", "purple"), ("zspr_mike_jones_bunny", "dark")],
-        group: "community",
+        group: "nintendo",
         credit: "Fish waffle64",
     ),
     "zspr_mouse": (
@@ -3950,7 +3950,7 @@
         order: 1303,
         unlock: Some(Win("dark_palace")),
         skins: [("zspr_nia", "red"), ("zspr_nia_cyan", "cyan"), ("zspr_nia_pink", "pink"), ("zspr_nia_bunny", "dark")],
-        group: "community",
+        group: "nintendo",
         credit: "Mojonbo",
     ),
     "zspr_quadbanger": (
@@ -3976,7 +3976,7 @@
         order: 1305,
         unlock: Some(Shop(1500)),
         skins: [("zspr_remeer", "brown"), ("zspr_remeer_blue", "blue"), ("zspr_remeer_p3", "red"), ("zspr_remeer_bunny", "dark")],
-        group: "community",
+        group: "rpg",
         credit: "Herowho",
     ),
     "zspr_remus_ruldufus_black": (

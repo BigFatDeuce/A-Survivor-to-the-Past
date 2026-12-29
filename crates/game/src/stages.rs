@@ -146,8 +146,10 @@ pub fn input_select(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Opti
     let l = select_layout(view, n, *sel);
     let before = *sel;
     let plain = NavIn { up: false, down: false, left: false, right: false, ..*nav };
-    if let Some(k) = crate::menus::nav_dir(nav).and_then(|d| crate::menus::step_dir(&l.items, *sel, d)) {
-        *sel = k;
+    for nav in crate::menus::steps(nav) {
+        if let Some(k) = crate::menus::nav_dir(&nav).and_then(|d| crate::menus::step_dir(&l.items, *sel, d)) {
+            *sel = k;
+        }
     }
     let (pick, moved) = input_rects(&plain, &l.items, sel);
     (pick, moved || *sel != before)

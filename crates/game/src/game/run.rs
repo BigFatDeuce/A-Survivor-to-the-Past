@@ -793,7 +793,7 @@ impl Game {
         }
     }
 
-    /// Ecran des personnages, sur le personnage du profil (sa page) s'il est disponible.
+    /// Ecran des personnages, sur le personnage du profil s'il est disponible.
     pub(super) fn char_select(&mut self) -> State {
         // recherche ou choix d'avant (menu Personnalisation) oublies
         self.fit = None;
@@ -801,7 +801,14 @@ impl Game {
         (self.char_lock, self.skin_browse, self.char_top) = (false, None, 0);
         let want = if self.profile.character.is_empty() { &self.opts.character } else { &self.profile.character };
         let open = self.content.characters.get(want).is_some_and(|d| chars::unlocked(&self.content, d, &self.profile));
-        let (page, sel) = chars::locate(&self.content, want).filter(|_| open).unwrap_or((0, 0));
+        let want = want.clone();
+        // liste du jour a jour d'abord : elle decalerait les rangs
+        if chars::refresh_wanted(&self.content, &mut self.profile, crate::profile::today()) {
+            chars::apply_skins(&mut self.content, &self.profile, &self.meta);
+        }
+        // 1.5.5 : la Selection s'il y est, sinon son univers
+        let pick = chars::page_of(&self.content, &self.profile, chars::PICK_PAGE).0.iter().position(|id| *id == want).map(|k| (chars::PICK_PAGE, k));
+        let (page, sel) = pick.or_else(|| chars::locate(&self.content, &want)).filter(|_| open).unwrap_or((1, 0));
         State::CharSelect { page, sel }
     }
 

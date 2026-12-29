@@ -279,8 +279,8 @@ fn grid_step(l: &Layout, nav: &NavIn, sel: usize, nrows: usize, exit: usize) -> 
     if nav.left || nav.right {
         let Some(fy) = l.rows.iter().find(|c| c.0 == sel).map(|c| c.1.y) else { return sel };
         let line: Vec<usize> = l.rows.iter().filter(|c| c.1.y == fy).map(|c| c.0).collect();
-        let i = line.iter().position(|&k| k == sel).unwrap_or(0) as i32;
-        return line[(i + if nav.left { -1 } else { 1 }).rem_euclid(line.len() as i32) as usize];
+        let i = line.iter().position(|&k| k == sel).unwrap_or(0);
+        return line[crate::menus::row_nav(nav, i, line.len(), line.len())];
     }
     if sel >= nrows && nav.down {
         return exit;
@@ -483,7 +483,14 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
         }
     }
     if grid.is_some() && nrows > 0 && (nav.up || nav.down || nav.left || nav.right) {
-        *sel = grid_step(&l, nav, *sel, nrows, if ntabs > 1 { TABS_ROW } else if go { GO_ROW } else { nrows });
+        let exit = if ntabs > 1 { TABS_ROW } else if go { GO_ROW } else { nrows };
+        if crate::menus::diagonal(nav) {
+            // en diagonale : de cote (jusqu'au bord), puis en haut ou en bas
+            let up_down = &crate::menus::steps(nav)[1];
+            *sel = grid_step(&l, up_down, grid_step(&l, nav, *sel, nrows, exit), nrows, exit);
+        } else {
+            *sel = grid_step(&l, nav, *sel, nrows, exit);
+        }
         return Input::Moved;
     }
     // 1.3.3 : cases sur plusieurs colonnes : haut / bas d'une ligne, gauche / droite d'une case (en diagonale

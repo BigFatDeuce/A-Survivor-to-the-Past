@@ -379,7 +379,7 @@ impl Game {
         let next = 'cs: {
             if !self.char_lock {
                 let n = self.grid_ids(page).len();
-                let l = chars::grid_layout(view, n, self.char_top);
+                let l = chars::grid_layout(view, self.grid_shape(page), self.char_top);
                 // a gauche de Retour : « Tous » quand on donne une aura, sinon le menu Personnalisation
                 let side = self.fit.as_ref().is_none_or(|f| f.tab == crate::custom::AURA).then(|| crate::aura::nav(nav, l.aura, &mut sel, n)).flatten();
                 match side {
@@ -420,7 +420,7 @@ impl Game {
             }
             let n0 = self.grid_ids(page).len();
             let was_tabs = sel == n0 + 1;
-            let l = chars::grid_layout(view, n0, self.char_top);
+            let l = chars::grid_layout(view, self.grid_shape(page), self.char_top);
             let on = |(p, s): (Vec2, Vec2)| nav.click && nav.mouse.x >= p.x && nav.mouse.y >= p.y && nav.mouse.x < p.x + s.x && nav.mouse.y < p.y + s.y;
             // barre de la recherche en cours : elle se rouvre
             if !self.char_query.is_empty() && !self.char_lock && (on(l.tabs) || (was_tabs && nav.confirm)) {
@@ -434,6 +434,7 @@ impl Game {
             if n0 > 0 && (on(chars::fav_button(&l)) || if pad { fav_pad } else { nav.unowned }) {
                 let k = sel.min(n0 - 1);
                 let id = self.grid_ids(page)[k].clone();
+                let who = id.clone();
                 if self.profile.fav_chars.remove(&id) {
                     self.sfx(ctx, "dialog_close");
                 } else {
@@ -451,6 +452,8 @@ impl Game {
                     }
                     break 'cs State::CharSelect { page, sel: k.min(left.max(1) - 1) };
                 }
+                // Selection : il change de partie, le curseur le suit
+                let sel = self.grid_ids(page).iter().position(|i| *i == who).filter(|_| sel < n0).unwrap_or(sel);
                 break 'cs State::CharSelect { page, sel };
             }
             let (pick, moved, turn) = if self.char_lock {
@@ -458,7 +461,7 @@ impl Game {
                 // portrait = valider, sur un autre personnage = le choisir
                 let mut pick = nav.confirm.then_some(sel);
                 if nav.click {
-                    if let Some(k) = chars::lock_click(view, n0, self.char_top, sel, nav.mouse) {
+                    if let Some(k) = chars::lock_click(view, self.grid_shape(page), self.char_top, sel, nav.mouse) {
                         if k != sel {
                             self.char_lock = false;
                             self.skin_browse = None;
@@ -470,7 +473,7 @@ impl Game {
                 (pick, false, 0)
             } else {
                 let tabs = chars::tab_rects(ctx.atlas.font("main"), &self.lang, view);
-                chars::input_select(nav, view, n0, &mut sel, &mut self.char_top, (page, &tabs))
+                chars::input_select(nav, view, self.grid_shape(page), &mut sel, &mut self.char_top, (page, &tabs))
             };
             if moved {
                 self.sfx(ctx, "cursor");
@@ -482,10 +485,10 @@ impl Game {
                 // autre univers : le curseur reste sur le choix de l'univers, ou revient au premier personnage
                 // une recherche en cours est quittee
                 if self.char_query.is_empty() {
-                    page = (page as i32 + turn).rem_euclid(chars::WANTED_PAGE as i32 + 1) as usize;
+                    page = (page as i32 + turn).rem_euclid(chars::PAGES as i32) as usize;
                 }
                 self.char_query = Default::default();
-                let n = chars::page_roster(&self.content, page).len();
+                let n = self.grid_ids(page).len();
                 sel = if trigger != 0 && !was_tabs && n > 0 { 0 } else { n + 1 };
                 self.char_top = 0;
                 self.char_lock = false;

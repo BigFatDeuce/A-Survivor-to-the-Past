@@ -358,14 +358,14 @@ impl Game {
                 }
                 screens.push(("stages_retour".into(), State::StageSelect { sel: self.stage_ids.len() }));
                 // chaque personnage de chaque univers, puis Retour et le choix de l'univers
-                for page in 0..=chars::WANTED_PAGE {
-                    let nc = chars::page_roster(&self.content, page).len();
+                for page in 0..chars::PAGES {
+                    let nc = chars::page_of(&self.content, &self.profile, page).0.len();
                     for k in 0..nc + 2 {
                         screens.push((format!("persos_{page}_{k}"), State::CharSelect { page, sel: k }));
                     }
                     screens.push((format!("persos_perso_{page}"), State::CharSelect { page, sel: hub::AURA_ROW }));
                     // choix de la couleur (personnage valide) : clavier et souris
-                    let ids = chars::page_roster(&self.content, page);
+                    let ids = chars::page_of(&self.content, &self.profile, page).0;
                     if let Some(k) = ids.iter().position(|id| self.content.characters[id].skins.len() > 1) {
                         screens.push((format!("persos_couleur_{page}"), State::CharSelect { page, sel: k }));
                         screens.push((format!("persos_couleur_souris_{page}"), State::CharSelect { page, sel: k }));
@@ -415,7 +415,7 @@ impl Game {
                         }
                     }
                     for k in 0..n {
-                        screens.push((format!("perso_qui_{tab}_{k}"), State::CharSelect { page: 0, sel: k % 3 }));
+                        screens.push((format!("perso_qui_{tab}_{k}"), State::CharSelect { page: 1, sel: k % 3 }));
                     }
                     for cur in 0..2 {
                         screens.push((format!("perso_cherche_{tab}_{cur}"), State::CharFind { page: 0, sel: 0, cur }));
@@ -431,10 +431,10 @@ impl Game {
                         screens.push((format!("perso_lotliste_{kind}_0_{sel}"), State::Custom { tab: crate::custom::STATS, sel }));
                     }
                 }
-                screens.push(("perso_porte".into(), State::CharSelect { page: 0, sel: 0 }));
-                screens.push(("perso_porte_2".into(), State::CharSelect { page: 0, sel: 1 }));
+                screens.push(("perso_porte".into(), State::CharSelect { page: 1, sel: 0 }));
+                screens.push(("perso_porte_2".into(), State::CharSelect { page: 1, sel: 1 }));
                 for k in [0usize, 1, 30, 44, 49, 53, 59] {
-                    screens.push((format!("perso_qui_{}_{k}", crate::custom::AURA), State::CharSelect { page: 0, sel: if k == 0 { hub::AURA_ROW } else { k % 2 } }));
+                    screens.push((format!("perso_qui_{}_{k}", crate::custom::AURA), State::CharSelect { page: 1, sel: if k == 0 { hub::AURA_ROW } else { k % 2 } }));
                 }
                 screens.push((format!("perso_plein_{}_1", crate::custom::AURA), State::Custom { tab: crate::custom::AURA, sel: 1 }));
                 // bilan complet : boss final vaincu vite (ligne du bonus de vitesse)

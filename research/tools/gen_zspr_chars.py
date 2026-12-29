@@ -67,19 +67,19 @@ NINTENDO = """Bandit|Beau|Birdo|Boo|Boo 2|Bowser|Bowsette|Bowsette Red|Bronzor|B
 Decidueye|Dragonite|Geno|Goomba|Gooey|Inkling|Kecleon|Kirby (Dreamland 3)|Kirby|Lakitu|Lapras|Lucario|Luigi|
 Mario (Classic)|Tanooki Mario|Mario and Cappy|Baby Metroid|Ness|Paula|Princess Peach|Pikachu|Piranha Plant|Pokey|
 Psyduck|Roy Koopa|Samus|Samus (Super Metroid)|Samus (Classic)|Zero Suit Samus|Shuppet|Shy Gal|Shy Guy|Slowpoke|Squirtle|
-Toad|Toadette|Captain Toadette|Vaporeon|Vivian|Wario|Yoshi|Rover|missingno|Power Up with Pride Mushroom|Mallow (Cat)"""
+Toad|Toadette|Captain Toadette|Vaporeon|Vivian|Wario|Yoshi|Rover|missingno|Power Up with Pride Mushroom|Mallow (Cat)|Mike Jones|Nia"""
 RPG = """Adol|Ark (Cape)|Ark (No Cape)|Black Mage|Blazer|Boco the Chocobo|Cactuar|Celes|Cornelius|Dekar|Freya Crescent|
 Garnet|Kain|Kefka|Locke|Figaro Merchant|Magus|Mog|Popoi|Primm|Red Mage|Rydia|Selan|Sora|Sora (KH1)|Squall|
-Terra (Esper)|Ultros|Vivi|White Mage|DQ Slime|Yunica Tovah|Lest|Jack Frost|Will|Asuna|Niddraig|Gretis"""
-GAMES = """Badeline|Madeline|Cadence|Clyde|Conker|Crewmate|Frisk|Susie|Hat Kid|Hollow Knight|Hollow Knight (Malmo/Winter)|
+Terra (Esper)|Ultros|Vivi|White Mage|DQ Slime|Yunica Tovah|Lest|Jack Frost|Will|Niddraig|Gretis|Stan|Frisk|Susie|Brian|Shadow|Terry|Navirou|Fujin|Remeer|Kinu"""
+GAMES = """Badeline|Madeline|Cadence|Clyde|Conker|Crewmate|Hat Kid|Hollow Knight|Hollow Knight (Malmo/Winter)|
 Jason Frudnick|Megaman X|Ori|Plague Knight|Shantae|Solaire of Astora|Sonic the Hedgehog|Super Meat Boy|
-Trogdor the Burninator|Ty the Tasmanian Tiger|Valeera|Cirno|Marisa Kirisame|Rumia|Momiji Inubashiri|Ryu|Terry|Niko|
-Abigail|Alice|King Graham|Corona|Phoenix Wright|Ema Skye|Rottytops|Pyro|Brian|Shadow|Navirou|Hidari|Porg Knight"""
+Trogdor the Burninator|Ty the Tasmanian Tiger|Valeera|Cirno|Marisa Kirisame|Rumia|Momiji Inubashiri|Ryu|Niko|
+Abigail|Alice|King Graham|Corona|Phoenix Wright|Ema Skye|Rottytops|Pyro|Hidari|Pete|Lily"""
 SCREEN = """Pony|Aggretsuko|Bananas In Pyjamas|Batman|Blossom|Bubbles|Buttercup|Powerpuff Girl|Branch|Poppy|Clifford|
 Deadpool (SirCzah)|Deadpool (Mythic)|Dipper|Gruncle Stan|Finn Merten|Princess Bubblegum|Future Trunks|Vegeta|Garfield|
 Hello Kitty|Homer Simpson|Ned Flanders|Steamed Ham|Ignignokt|Meatwad|Kenny McCormick|Luffy|Rick|Rocko|Sailor Moon|
-Saitama|SpongeBob SquarePants|TMNT|Power Ranger|Bob Ross|Angry Video Game Nerd|Marvin the Cat|Katsura|Stan|Pete|
-Dark Panda|Ketchup|Hotdog|Goose|The Pug|Eggplant|Broccoli"""
+Saitama|SpongeBob SquarePants|TMNT|Power Ranger|Bob Ross|Angry Video Game Nerd|Katsura|
+Garnet|Asuna|Porg Knight"""
 # noms affiches differents du nom du sprite d'origine
 SHOWN_NAME = {"Pride Link": "Gay Link", "Power Up with Pride Mushroom": "Power Up with Gay Mushroom"}
 GROUP_OF = {}
