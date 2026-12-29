@@ -5,7 +5,7 @@
     dlc: 4,
     music: "mc_castor_wilds",
     boss_music: "mc_mini_boss",
-    guest: "mc_keaton",
+    guest: "mc_darknut_chief",
     final_music: "mc_boss",
     ground: "mc_marsh",
     weather: Clear,

@@ -213,7 +213,7 @@ mod tests {
     /// 1.5.2 : un mini-boss avance dans le sens ou il regarde (jamais a reculons), meme pousse par la foule ou en lancant un sort.
     #[test]
     fn a_guest_walks_where_it_looks() {
-        for map in ["hyrule_field", "swamp", "ice_lake", "pyramid_wtf"] {
+        for map in ["hyrule_field", "swamp", "ice_lake", "pyramid_wtf", "mc_hyrule_field", "mc_castor_wilds", "mc_dark_castle"] {
             for seed in [3, 8] {
                 let mut w = stage(map, seed);
                 w.skip_to(405.0);
@@ -640,7 +640,7 @@ mod tests {
     /// Chacun attaque, blesse un joueur immobile, change de phase a la moitie de sa vie sans etre ni touchable ni dangereux.
     #[test]
     fn each_guest_fights_in_two_phases() {
-        for map in ["desert", "swamp", "pyramid", "pyramid_wtf"] {
+        for map in ["desert", "swamp", "pyramid", "pyramid_wtf", "mc_hyrule_field", "mc_castor_wilds", "mc_dark_castle"] {
             let mut w = duel(map);
             let hp = w.player.hp;
             let until = w.time + 12.0;
@@ -672,6 +672,70 @@ mod tests {
             w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
             w.tick(&PlayerInput::default());
             assert!(w.guest_won && w.guest.is_none(), "{map} : pas vaincu");
+        }
+    }
+
+    /// 1.6.0 : quand un epeiste frappe, dans ses deux phases et de tous les cotes, il regarde ou son coup part, coup apres coup, et
+    /// fonce droit devant lui ; chacune de ses attaques est vue.
+    #[test]
+    fn a_guest_strikes_where_it_looks() {
+        use sim::guest::Act;
+        let sets: [(&str, &[Act]); 4] = [
+            ("mc_hyrule_field", &[Act::Slash, Act::Lunge, Act::Spin]),
+            ("mc_castor_wilds", &[Act::Slash, Act::Drill, Act::Combo]),
+            ("mc_dark_castle", &[Act::Slash, Act::Lunge, Act::Spin, Act::Gale]),
+            ("pyramid_wtf", &[Act::Slash, Act::Lunge, Act::Spin]),
+        ];
+        for (map, acts) in sets {
+            let (mut seen, mut faces, mut bad) = (Vec::new(), [0; 4], Vec::new());
+            for second in [false, true] {
+                let mut w = duel(map);
+                w.player.god = true;
+                if second {
+                    let k = w.guest.as_mut().unwrap();
+                    (k.phase, k.t) = (Phase::Second, 0.0);
+                }
+                for t in 0..60 * 80 {
+                    w.time = 425.0;
+                    let i = guest_at(&w);
+                    for j in (0..w.horde.len()).filter(|&j| j != i) {
+                        w.horde.hp[j] = 0.0;
+                    }
+                    // le joueur passe d'un cote a l'autre, tantot pres, tantot loin
+                    if t % 170 == 0 {
+                        let n = t / 170;
+                        w.player.pos = w.horde.pos[i] + Vec2::from_angle(n as f32 * 1.9) * [40.0, 120.0, 200.0][n % 3];
+                    }
+                    let was = w.horde.pos[i];
+                    w.tick(&PlayerInput { move_dir: Vec2::from_angle(t as f32 * 0.02), ..Default::default() });
+                    let (i, k) = (guest_at(&w), w.guest.unwrap());
+                    let face = w.horde.face[i];
+                    let look = match face {
+                        sim::horde::FACE_LEFT => -Vec2::X,
+                        sim::horde::FACE_RIGHT => Vec2::X,
+                        sim::horde::FACE_UP => -Vec2::Y,
+                        _ => Vec2::Y,
+                    };
+                    let struck = w.events.drain(..).any(|e| matches!(e, Event::GuestStrike { .. }));
+                    if struck {
+                        faces[face as usize % 4] += 1;
+                        if !seen.contains(&k.act) {
+                            seen.push(k.act);
+                        }
+                        // le tourbillon frappe tout autour
+                        if k.act != Act::Spin && k.aim.dot(look) < 0.6 {
+                            bad.push(format!("{t} {:?} regarde {look}, frappe {}", k.act, k.aim));
+                        }
+                    }
+                    let step = w.horde.pos[i] - was;
+                    if w.horde.state[i] == sim::horde::ST_ACT && !struck && matches!(k.act, Act::Lunge | Act::Drill | Act::Combo) && step.length() > 0.8 && step.normalize().dot(look) < 0.5 {
+                        bad.push(format!("{t} {:?} regarde {look}, avance {step}", k.act));
+                    }
+                }
+            }
+            assert!(bad.is_empty(), "{map} : {} fois {:?}", bad.len(), &bad[..bad.len().min(6)]);
+            assert!(acts.iter().all(|a| seen.contains(a)), "{map} : {seen:?}");
+            assert!(faces.iter().all(|&n| n >= 3), "{map} : un sens jamais vu {faces:?}");
         }
     }
 
@@ -860,7 +924,7 @@ mod tests {
             assert_eq!((w.guest_won, kinds.contains(&PickupKind::Star), w.player.rupees), (true, true, 290), "{map}");
             assert!(w.guest.is_none() && blue >= 6, "{map}");
         }
-        assert_eq!(met.len(), 6, "les six mini-boss");
+        assert_eq!(met.len(), 8, "les huit mini-boss");
     }
 
     /// Les armes blessent le mini-boss comme un boss : le Grand Envol y garde son bonus.

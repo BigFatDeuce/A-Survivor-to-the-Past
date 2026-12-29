@@ -145,6 +145,8 @@ pub struct EnemyShot {
     /// 1.5.2 : magie de Kammy (`kammy`) : laisse un cercle au sol ; virage vers le joueur (radians par seconde).
     pub magic: bool,
     pub homing: f32,
+    /// 1.6.0 : lame de vent du Keaton argente (`duel`).
+    pub wind: bool,
 }
 
 /// 1.4.1 : duree de chute d'un tir qui tombe du ciel (temps pour s'ecarter de son ombre).

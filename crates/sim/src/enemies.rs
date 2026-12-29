@@ -590,7 +590,8 @@ impl World {
                     }
                 }
                 self.accel[i] = a;
-                if !held {
+                // 1.6.0 : un mini-boss qui frappe regarde ou son coup part (`duel`), pas ou le joueur s'est sauve
+                if !held && !(steady == Some(h.uid[i]) && matches!(h.state[i], ST_WINDUP | ST_ACT)) {
                     let look = if h.state[i] == ST_WINDUP || want.length_squared() < 1.0 { dirp } else { want };
                     h.face[i] = face_from(look, h.face[i]);
                 }

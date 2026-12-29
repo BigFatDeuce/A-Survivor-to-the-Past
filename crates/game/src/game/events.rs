@@ -858,11 +858,12 @@ impl Game {
                             Act::Lunge => "guest_lunge",
                             Act::Spin => "guest_spin",
                             Act::Fire => "guest_fire",
-                            Act::Thrust => "guest_thrust",
+                            Act::Thrust | Act::Gale => "guest_thrust",
+                            Act::Drill => "guest_drill",
                             _ => "guest_slash",
                         },
                     );
-                    if act == Act::Spin {
+                    if matches!(act, Act::Spin | Act::Drill) {
                         self.juice.add_trauma(0.2, 0.4);
                     }
                 }

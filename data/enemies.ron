@@ -633,6 +633,18 @@
         hp: 30.0, speed: 78.0, damage: 10.0, radius: 9.0, mass: 6.0, xp: 0, bestiary: false,
         behavior: Guided, shadow: 1,
     ),
+    // Chateau des Tenebres : le Keaton de l'autre couleur de la planche, plus fort, avec des lames de vent
+    "mc_keaton_silver": (
+        sprite: "mc_keaton_silver", anims: Dir4(prefix: "walk", side_faces_left: false),
+        hp: 30.0, speed: 84.0, damage: 14.0, radius: 9.0, mass: 6.0, xp: 0, bestiary: false,
+        behavior: Guided, shadow: 1,
+    ),
+    // Marais de Tabanta, Vallee des Rois, Ruines du Vent : le commandant des Darknut, deux fois plus grand que ses hommes
+    "mc_darknut_chief": (
+        sprite: "mc_darknut_chief", anims: Dir4(prefix: "walk", side_faces_left: false),
+        hp: 30.0, speed: 62.0, damage: 14.0, radius: 15.0, mass: 8.0, xp: 0, bestiary: false,
+        behavior: Guided, shadow: 1, scale: 2.0,
+    ),
     // Plaine d'Hyrule Sud : Moblin geant (mi-parcours), Gros Chuchu bleu (final)
     "mc_big_moblin": (
         sprite: "mc_moblin_blue", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("strike")),

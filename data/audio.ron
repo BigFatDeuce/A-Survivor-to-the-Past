@@ -360,6 +360,7 @@
         "guest_slash":   ["fighter_sword_1", "fighter_sword_2"],
         "guest_lunge":   ["pegasus_boots"],
         "guest_spin":    ["spin_attack"],
+        "guest_drill":   ["spin_attack", "pegasus_boots"],
         "guest_fire":    ["fire"],
         "guest_thrust":  ["sword_beam"],
         "guest_burst":   ["bomb_explode"],

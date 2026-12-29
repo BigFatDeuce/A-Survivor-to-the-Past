@@ -1,6 +1,8 @@
 //! 1.5.2 : combats rapproches des mini-boss (`guest`). Shadow Link et Gay Link (plus grand) : coup d'epee, bond, puis le
-//! tourbillon en deuxieme phase. Shadow Zelda : feux de Din sur la position du joueur, estoc de pres. Chaque coup s'annonce, sa
+//! tourbillon en deuxieme phase. 1.6.0 : le Keaton argente lance en plus des lames de vent ; le commandant Darknut fauche large,
+//! s'aligne puis fonce lame en tourbillon, et enchaine trois coups en deuxieme phase. Shadow Zelda : feux de Din sur la position du joueur, estoc de pres. Chaque coup s'annonce, sa
 //! direction se fige juste avant de partir, et un gros coup laisse le temps de riposter.
+use crate::arsenal::EnemyShot;
 use crate::guest::{Act, Guest, Who};
 use crate::horde::{face_from, ST_ACT, ST_MOVE, ST_WINDUP};
 use crate::world::{Event, World, DT};
@@ -25,10 +27,15 @@ pub const SLASH: f32 = 46.0;
 pub const LEAP: f32 = 125.0;
 pub const SPIN: f32 = 52.0;
 pub const THRUST: (f32, f32) = (56.0, 11.0);
+/// Commandant Darknut : lame en tourbillon (longueur devant lui, demi-largeur, vitesse) ; secondes entre deux coups de son enchainement.
+pub const DRILL: (f32, f32, f32) = (78.0, 17.0, 235.0);
+pub const BEAT: f32 = 0.42;
+/// Lames de vent du Keaton argente : vitesse, secondes de vol, ecart (degres).
+pub const GALE: (f32, f32, f32) = (175.0, 1.5, 24.0);
 
 /// Taille des coups.
 pub fn size(who: Who) -> f32 {
-    if who == Who::GayLink { 1.45 } else { 1.0 }
+    if matches!(who, Who::GayLink | Who::Darknut) { 1.45 } else { 1.0 }
 }
 
 /// Annonce, duree du coup, repos ensuite (s).
@@ -39,8 +46,16 @@ pub fn timing(act: Act) -> (f32, f32, f32) {
         Act::Spin => (0.95, 0.75, 1.0),
         Act::Fire => (0.6, 0.4, 0.3),
         Act::Thrust => (0.4, 0.25, 0.4),
+        Act::Drill => (0.95, 0.7, 1.1),
+        Act::Combo => (0.6, BEAT * 3.0, 1.1),
+        Act::Gale => (0.65, 0.3, 0.55),
         Act::Laser | Act::None => (0.0, 0.0, 0.0),
     }
+}
+
+/// Le sens de l'ecran le plus proche.
+fn straight(d: Vec2) -> Vec2 {
+    if d.x.abs() > d.y.abs() { Vec2::new(d.x.signum(), 0.0) } else { Vec2::new(0.0, d.y.signum()) }
 }
 
 impl World {
@@ -81,11 +96,11 @@ impl World {
         let h = &mut self.horde;
         h.vel[i] = Vec2::ZERO;
         h.timer[i] -= DT;
+        if h.state[i] == ST_WINDUP && h.timer[i] > 0.25 {
+            k.aim = dir;
+        }
+        h.face[i] = face_from(k.aim, h.face[i]);
         if h.state[i] == ST_WINDUP {
-            if h.timer[i] > 0.25 {
-                k.aim = dir;
-            }
-            h.face[i] = face_from(k.aim, h.face[i]);
             if h.timer[i] > 0.0 {
                 return false;
             }
@@ -112,8 +127,11 @@ impl World {
         if self.horde.state[i] == ST_MOVE {
             self.guest_walks(i, k, pp, 30.0 * big, if first { 1.0 } else { 1.2 });
             if self.guest_ready(i, k) {
+                // Keaton argente : des lames de vent, de loin, une attaque sur trois et des qu'on s'eloigne
+                if k.who == Who::Fox && dist > 60.0 && dist < 260.0 && (k.count % 3 == 1 || dist > 190.0) {
+                    self.guest_winds(i, k, Act::Gale, dir);
                 // deuxieme phase : un tourbillon toutes les deux attaques
-                if !first && k.count.is_multiple_of(2) && dist < 150.0 {
+                } else if !first && k.count.is_multiple_of(2) && dist < 150.0 {
                     self.guest_winds(i, k, Act::Spin, dir);
                 } else if dist < SLASH * big {
                     self.guest_winds(i, k, Act::Slash, dir);
@@ -138,9 +156,81 @@ impl World {
                     self.guest_strike(damage, front);
                 }
             }
+            Act::Gale if go => {
+                // trois lames en eventail, cinq en deuxieme phase
+                let n = if first { 3 } else { 5 };
+                let from = x - Vec2::new(0.0, 6.0) + aim * 14.0;
+                for j in 0..n {
+                    let a = (j as f32 - (n - 1) as f32 * 0.5) * GALE.2.to_radians();
+                    let vel = Vec2::new(libm::cosf(a), libm::sinf(a)).rotate(aim) * GALE.0 * self.content.rules.shot_speed;
+                    self.shots.push(EnemyShot { pos: from, prev: from, vel, damage, radius: 9.0, life: GALE.1, start: from, target: from, boss: true, wind: true, ..Default::default() });
+                }
+            }
             Act::Spin => {
                 self.horde.vel[i] = dir * 95.0;
                 self.guest_strike(damage * 1.25, move |p| (p - x).length() < SPIN * big);
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn darknut_fights(&mut self, i: usize, k: &mut Guest, pp: Vec2, first: bool) {
+        let big = size(k.who);
+        let every = self.guest_def.every * if first { 1.0 } else { 0.8 } / self.mods.boss_tempo.max(0.1);
+        let x = self.horde.pos[i];
+        let (dir, dist) = ((pp - x).normalize_or(Vec2::Y), (pp - x).length());
+        let ahead = straight(dir);
+        // de combien le joueur est a cote de l'axe ou il foncerait
+        let aside = (pp - x) - ahead * (pp - x).dot(ahead);
+        if self.horde.state[i] == ST_MOVE {
+            self.guest_walks(i, k, pp, 34.0 * big, if first { 1.0 } else { 1.2 });
+            if self.guest_ready(i, k) {
+                if !first && k.count.is_multiple_of(2) && dist < 120.0 {
+                    self.guest_winds(i, k, Act::Combo, dir);
+                } else if dist < SLASH * big {
+                    self.guest_winds(i, k, Act::Slash, dir);
+                } else if dist < 220.0 && aside.length() < 75.0 {
+                    self.guest_winds(i, k, Act::Drill, ahead);
+                }
+            }
+            return;
+        }
+        let drill = k.act == Act::Drill;
+        let go = self.guest_swings(i, k, if drill { ahead } else { dir }, every);
+        if self.horde.state[i] != ST_ACT {
+            // il se met dans l'axe tant que la direction n'est pas figee
+            if drill && self.horde.state[i] == ST_WINDUP && self.horde.timer[i] > 0.25 {
+                self.horde.vel[i] = aside.clamp_length_max(20.0) * 5.0;
+            }
+            return;
+        }
+        let damage = self.guest_def.damage * self.horde.power[i];
+        let sweep = |aim: Vec2| move |p: Vec2| (p - x).length() < 14.0 * big || (p - x).length() < SLASH * big && (p - x).normalize_or_zero().dot(aim) > 0.4;
+        match k.act {
+            Act::Slash if go => self.guest_strike(damage, sweep(k.aim)),
+            Act::Drill => {
+                let aim = k.aim;
+                self.horde.vel[i] = aim * DRILL.2;
+                self.guest_strike(damage * 1.25, move |p| {
+                    let along = (p - x).dot(aim);
+                    along > -10.0 && along < DRILL.0 && (p - x).perp_dot(aim).abs() < DRILL.1 + 4.0
+                });
+            }
+            Act::Combo => {
+                // un coup au debut de chaque temps ; entre deux, il avance et se retourne vers le joueur, puis sa direction se fige
+                let beat = (timing(Act::Combo).1 - self.horde.timer[i]).max(0.0) / BEAT;
+                let before = beat - DT / BEAT;
+                let last = beat >= 2.0;
+                if go || (1..3).any(|n| before < n as f32 && beat >= n as f32) {
+                    if !go {
+                        self.events.push(Event::GuestStrike { pos: x, act: Act::Slash });
+                    }
+                    self.guest_strike(damage, sweep(k.aim));
+                } else if !last && beat.fract() > 0.3 && beat.fract() < 0.6 {
+                    k.aim = dir;
+                    self.horde.face[i] = face_from(k.aim, self.horde.face[i]);
+                }
+                self.horde.vel[i] = if last { Vec2::ZERO } else { k.aim * 75.0 };
             }
             _ => {}
         }

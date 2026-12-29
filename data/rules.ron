@@ -95,6 +95,8 @@
         "guardian_stalker": (who: Guardian, hp: 1.0, music: "guardian", every: 3.2, damage: 22.0),
         // stages du DLC (The Minish Cap)
         "mc_keaton": (who: Link, hp: 1.0, music: "mc_danger", every: 2.0, damage: 13.0),
+        "mc_darknut_chief": (who: Darknut, hp: 1.0, music: "mc_danger", every: 2.2, damage: 16.0),
+        "mc_keaton_silver": (who: Fox, hp: 1.0, music: "mc_danger", every: 1.8, damage: 15.0),
         "gay_link": (who: GayLink, hp: 1.0, music: "rainbow_road", every: 1.9, damage: 18.0),
     }),
     // Magie de Kammy : vol des sorts ; cercle au sol : rayon, secondes, degats par demi-seconde

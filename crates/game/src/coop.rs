@@ -986,7 +986,7 @@ mod tests {
     #[test]
     fn coop_guests_stay_in_step() {
         let c = content();
-        for map in ["hyrule_field", "swamp", "ice_lake", "pyramid", "pyramid_wtf"] {
+        for map in ["hyrule_field", "swamp", "ice_lake", "pyramid", "pyramid_wtf", "mc_castor_wilds", "mc_dark_castle"] {
             let start = Start { map: map.into(), ..two_start(&c) };
             let mut w = [build_world(&c, &start, 0), build_world(&c, &start, 1)];
             for x in &mut w {

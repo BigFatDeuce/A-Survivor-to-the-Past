@@ -5,7 +5,7 @@
     dlc: 7,
     music: "mc_dark_hyrule_castle",
     boss_music: "mc_vaati_battle",
-    guest: "mc_keaton",
+    guest: "mc_keaton_silver",
     final_music: "mc_vaati_battle",
     turn_music: "mc_vaatis_wrath",
     ground: "mc_castle",

@@ -160,7 +160,7 @@ test("1.5.1 : rubis, temps d'une victoire, instant de la mort du boss final", ()
   for (const o of [{ rupees: -1 }, { rupees: 2400 * 30 + 20001 }, { down: 560 }, { down: 601 }]) assert.equal(check(won(o), e), "implausible", JSON.stringify(o));
   // 1.5.2 : mini-boss : ses points apres le multiplicateur ; jamais avant 7:00, ni au Boss Rush, ni en 1.5.1
   const guest = (o = {}) => won({ version: "1.5.2", guest: true, ...o });
-  for (const [map, n] of [["desert", 25000], ["swamp", 50000], ["ice_lake", 100000], ["pyramid", 150000], ["pyramid_wtf", 676767]]) {
+  for (const [map, n] of [["desert", 25000], ["swamp", 50000], ["ice_lake", 100000], ["pyramid", 150000], ["pyramid_wtf", 676767], ["mc_melari_mine", 60000], ["mc_castor_wilds", 110000], ["mc_wind_ruins", 110000], ["mc_dark_castle", 160000]]) {
     assert.equal(expectedScore(guest({ map, mult: 2 })), expectedScore(won({ map, mult: 2 })) + n);
     assert.equal(scoreParts(guest({ map })).guest, n);
   }

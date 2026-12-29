@@ -1,7 +1,7 @@
 //! 1.5.2 : mini-boss de passage, un par stage (`MapDef::guest`) sauf au Boss Rush. Il arrive a 7:00 (apres la mort du boss de
 //! mi-parcours s'il est encore la ; jamais apres 8:00) et reste jusqu'a 8:30. A la moitie de sa vie, il change de phase : ni touchable ni dangereux
 //! pendant ce temps-la. Vaincu : une etoile, des points et les rubis de la potion de la sorciere. Les armes le blessent comme un
-//! boss (`WeaponDef::boss`). Combats : `kammy`, `duel` (Shadow Link, Shadow Zelda, Gay Link), `guardian`.
+//! boss (`WeaponDef::boss`). Combats : `kammy`, `duel` (Shadow Link, Shadow Zelda, Gay Link, Keaton, Darknut), `guardian`.
 use crate::horde::ST_MOVE;
 use crate::kammy::{ALOFT, DROP, MOUNT, SOAR};
 use crate::pickups::PickupKind;
@@ -17,6 +17,9 @@ pub enum Who {
     Zelda,
     Guardian,
     GayLink,
+    /// 1.6.0 (DLC) : le Keaton argente, une attaque de plus que `Link` ; le commandant Darknut.
+    Fox,
+    Darknut,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +44,11 @@ pub enum Act {
     Fire,
     Thrust,
     Laser,
+    /// Commandant Darknut : lame en tourbillon ; trois coups de suite.
+    Drill,
+    Combo,
+    /// Keaton argente : lames de vent.
+    Gale,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -73,8 +81,8 @@ impl Who {
     pub fn switch(self) -> f32 {
         match self {
             Who::Kammy | Who::GayLink => 2.0,
-            Who::Link => 1.8,
-            Who::Zelda => 2.2,
+            Who::Link | Who::Fox => 1.8,
+            Who::Zelda | Who::Darknut => 2.2,
             Who::Guardian => 2.4,
         }
     }
@@ -137,6 +145,7 @@ impl World {
         }
         self.guest_calm(i);
         // les sorts en l'air disparaissent avec la phase ; ceux de Kammy restent (ils sont deja lances)
+        self.shots.retain(|s| !s.wind);
         self.blazes.clear();
         self.beams.clear();
         let pos = self.horde.pos[i];
@@ -230,8 +239,9 @@ impl World {
                 if !self.horde.held(i) {
                     match k.who {
                         Who::Kammy => self.kammy_fights(i, &mut k, pp, first),
-                        Who::Link | Who::GayLink => self.sword_duel(i, &mut k, pp, first),
+                        Who::Link | Who::GayLink | Who::Fox => self.sword_duel(i, &mut k, pp, first),
                         Who::Zelda => self.zelda_fights(i, &mut k, pp, first),
+                        Who::Darknut => self.darknut_fights(i, &mut k, pp, first),
                         Who::Guardian => self.guardian_fights(i, &mut k, pp, first),
                     }
                 }
@@ -242,7 +252,7 @@ impl World {
 
     /// Ses sorts en vol et au sol disparaissent.
     fn dispel(&mut self) {
-        self.shots.retain(|s| !s.magic);
+        self.shots.retain(|s| !s.magic && !s.wind);
         self.blazes.clear();
         self.beams.clear();
         let life = self.content.rules.kammy.zone.1;

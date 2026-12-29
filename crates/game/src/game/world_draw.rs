@@ -1083,6 +1083,12 @@ impl Game {
                 }
                 continue;
             }
+            if s.wind {
+                if !expiring(s.life - s.age, 0.25) {
+                    crate::guests::draw_wind(list, atlas, &white, &self.vis.guests, pos, s.vel, s.age);
+                }
+                continue;
+            }
             let Some(&(anim, orient)) = self.vis.shots.get(s.sprite as usize) else { continue };
             let mut prm = Params::default();
             if let Orient::Angle(up) = orient {

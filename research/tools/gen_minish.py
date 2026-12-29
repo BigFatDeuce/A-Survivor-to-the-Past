@@ -754,13 +754,16 @@ def build():
     d3 = {"down": [32, 34, 33, 35], "side": [0, 2, 1, 3], "up": [16, 18, 17, 19]}
     # l'elan se prend face a sa cible : les poses 38, 10 et 22 de la planche tournent la tete de cote
     cutd = {d: d3[d][:2] + hit for d, hit in (("down", [45, 46, 47]), ("side", [13, 14, 15]), ("up", [29, 30, 31]))}
-    for d in d3:
-        anim("mc_keaton", f"idle_{d}", f(k, d3[d][::2]), 4)
-        anim("mc_keaton", f"walk_{d}", f(k, d3[d]), 9)
-        anim("mc_keaton", f"attack_{d}", f(k, cutd[d]), 14, "Once")
-        anim("mc_keaton", f"charge_{d}", f(k, cutd[d][:2]), 10)
-    anim("mc_keaton", "hurt_down", f(k, [33, 35]), 8)
-    anim("mc_keaton", "spin", f(k, [45, 13, 29, 21]), 16)
+    for n, dye in (("mc_keaton", lambda q: q), ("mc_keaton_silver", silver())):
+        # face a nous, le couteau pointe plus bas que les pieds : ils restent au sol
+        g = lambda ids: [(dye(im), fx, -7 if i in (45, 46, 47) else dy) for i, (im, fx, dy) in zip(ids, f(k, ids))]
+        for d in d3:
+            anim(n, f"idle_{d}", g(d3[d][::2]), 4)
+            anim(n, f"walk_{d}", g(d3[d]), 9)
+            anim(n, f"attack_{d}", g(cutd[d]), 14, "Once")
+            anim(n, f"charge_{d}", g(cutd[d][:2]), 10)
+        anim(n, "hurt_down", g([33, 35]), 8)
+        anim(n, "spin", g([45, 13, 29, 21]), 16)
     q = "Big Blue Chuchu"
     anim("mc_big_chuchu", "idle", f(q, [27, 28, 1, 33, 34, 33, 1, 28]), 6)
     anim("mc_big_chuchu", "split", f(q, [19, 20, 21, 22]), 8)
@@ -1013,6 +1016,7 @@ def build():
     anim("mc_wind_idol", "0", prop(H, (608, 168, 640, 204), {(0, 0, 0)}), 1)
     # ---- Chateau des Tenebres
     knight(anim)
+    chief(anim)
     hall = sheet("Hyrule Castle")
     C = Image.fromarray(hall)
     blue = {(0x68, 0x88, 0xb0), (0x60, 0x70, 0x98), (0x48, 0x68, 0x88)}
@@ -1051,6 +1055,26 @@ def build():
     return S, fld, motif(vil), dirt(mine), marsh(wild), valley(val), shrine(wnd), castle(hall)
 
 
+def silver():
+    """Les couleurs de rechange du Keaton, lues sur la planche : sa pose de face (32) y est peinte deux fois. Les tons absents de
+    cette pose suivent leurs voisins ; la garde de son couteau reste en or."""
+    one, two = (np.array(cut("Keaton")[i]) for i in (32, 48))
+    seen = {}
+    for p, q in zip(one.reshape(-1, 4).tolist(), two.reshape(-1, 4).tolist()):
+        seen.setdefault(tuple(p[:3]), []).append(tuple(q[:3]))
+    dye = {(232, 120, 0): (212, 84, 236), (168, 96, 32): (92, 97, 118), (96, 8, 0): (28, 28, 80), (208, 120, 40): (134, 132, 166),
+           **{p: max(set(q), key=q.count) for p, q in seen.items()}}
+
+    def paint(im):
+        a = np.array(im)
+        gold = np.pad(np.isin(rgb24(a), [0xf8d020, 0xe09028]) & (a[..., 3] > 0), 1)
+        near = (gold[:-2, 1:-1] | gold[2:, 1:-1] | gold[1:-1, :-2] | gold[1:-1, 2:]) & (rgb24(a) == 0xf8c848)
+        for y, x in np.argwhere((a[..., 3] > 0) & ~near):
+            a[y, x, :3] = dye.get(tuple(a[y, x, :3].tolist()), a[y, x, :3])
+        return Image.fromarray(a)
+    return paint
+
+
 def knight(anim):
     """Tartare : il leve son epee, puis frappe ; le rouge de la planche, et le bleu de ses couleurs de rechange."""
     m = "Darknut"
@@ -1082,6 +1106,75 @@ def knight(anim):
                 # les pieds : le milieu du bas du corps, ni l'epee ni le bouclier
                 fr.append((im, *feet(im, a)))
             anim(name, a, fr, 8 if a.startswith("walk") else 10, "Once" if a.startswith("strike") else "Loop")
+
+
+def chief(anim):
+    """Commandant Darknut (mini-boss) : marche au bouclier, grand coup d'epee, lame qui se charge, puis fonce en tourbillon.
+    De cote, la planche regarde a gauche : retournee, comme les autres mini-boss."""
+    m = "Darknut"
+    a = np.array(Image.open(SRC / f"Minish Cap - {m}.png").convert("RGBA"))
+    k = rgb24(a)
+    # la lame a la couleur du fond de la page ; dans les cadres verts, cette couleur est du dessin
+    page = k == 0xb8b8d8
+    a[(k == 0x40b088) | (page & outside(page))] = 0
+
+    # ou chercher le casque quand la lame ou le tourbillon, aussi blancs que lui, sortent du corps : part de l'image (gauche, haut, droite, bas)
+    where = {**{i: (.45, 0, 1, 1) for i in (155, 156, 252, 253, 254, 255, 275, 276, 277)}, **{i: (0, 0, 1, .5) for i in (355, 356, 361, 357, 362, 358, 363)},
+             **{i: (0, .45, 1, 1) for i in (264, 268, 262, 265, 269, 263, 266)}}
+
+    def pose(i, ground):
+        im = cut(m)[i]
+        u, v = im.info["at"]
+        b = a[v:v + im.height, u:u + im.width].copy()
+        b[(np.array(im)[..., 3] == 0) & (rgb24(b) != 0xb8b8d8)] = 0
+        # au milieu du casque : ni la lame, ni le tourbillon, ni la cape ne le decalent
+        helm = (rgb24(b) == 0xf8f8f8) & (b[..., 3] > 0)
+        l, t, r, d = (np.array(where.get(i, (0, 0, 1, 1))) * np.array([im.width, im.height] * 2)).astype(int)
+        helm[:t], helm[d:], helm[:, :l], helm[:, r:] = False, False, False, False
+        white = np.pad(helm, 8).astype(int).cumsum(0).cumsum(1)
+        sq = white[9:, 13:] - white[:-9, 13:] - white[9:, :-13] + white[:-9, :-13]
+        y0, x0 = np.argwhere(sq == sq.max()).mean(0)
+        return Image.fromarray(b), int(round(x0 - 8 + 7)), int(ground - v - im.height)
+
+    def glow(q, tone, core):
+        """Sa lame se charge, comme sur la planche ; mais la planche le tourne dos a sa cible : sa pose de marche la regarde."""
+        im, fx, dy = q
+        a = np.pad(np.array(im), ((1, 0), (1, 1), (0, 0)))
+        k = rgb24(a)
+        steel = np.isin(k, [0xc0b0b0, 0x706060, 0xe8d8d8]) & (a[..., 3] > 0)
+        ys, xs = np.nonzero(steel)
+        box = np.zeros_like(steel)
+        box[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = True
+        steel |= box & np.isin(k, [0xf8f8f8, 0xb8b8d8]) & (a[..., 3] > 0)
+        p = np.pad(steel, 1)
+        near = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~steel & ((a[..., 3] == 0) | (k == 0x080808))
+        a[near] = (*tone, 255)
+        if core:
+            a[steel & (k != 0xf8f8f8)] = (248, 240, 176, 255)
+        return Image.fromarray(a), fx + 1, dy
+
+    def many(rows, side=False):
+        fr = [pose(i, g) for ids, g in rows for i in ids]
+        return [(im.transpose(Image.FLIP_LEFT_RIGHT), im.width - fx, dy) for im, fx, dy in fr] if side else fr
+    n = "mc_darknut_chief"
+    for d, side, walk, wait, blow, drill in (
+            ("down", 0, WALK["down"], ([162, 163], 477), ([166, 173, 167, 170, 168, 171], 477), ([355, 356, 361, 357, 362, 358, 363], 915)),
+            ("side", 1, WALK["side"], ([157, 158], 442), ([161, 160, 155, 156, 153, 151], 442), ([252, 253, 254, 255, 275, 276, 277], None)),
+            ("up", 0, WALK["up"], ([142, 143], 374), ([147, 146, 139, 138, 140, 148], 379), ([264, 268, 262, 265, 269, 263, 266], 795))):
+        w = [min(range(len(cut(m))), key=lambda i: (cut(m)[i].info["at"][0] > x or cut(m)[i].info["at"][1] > y or cut(m)[i].info["at"][0] + cut(m)[i].width <= x
+                                                    or cut(m)[i].info["at"][1] + cut(m)[i].height <= y, cut(m)[i].width * cut(m)[i].height)) for x, y in walk]
+        foot = lambda i: cut(m)[i].info["at"][1] + cut(m)[i].height
+        anim(n, f"walk_{d}", many([([i], foot(i)) for i in w], side), 7)
+        anim(n, f"idle_{d}", many([([w[0]], foot(w[0]))], side), 1)
+        anim(n, f"wait_{d}", many([wait], side), 6)
+        anim(n, f"attack_{d}", many([blow], side), 24, "Once")
+        still = many([([w[0]], foot(w[0]))], side)[0]
+        anim(n, f"charge_{d}", [glow(still, c, on) for c, on in (((248, 184, 40), 0), ((248, 224, 56), 0), ((248, 248, 96), 1), ((248, 224, 56), 1))], 14)
+        anim(n, f"drill_{d}", many([drill] if drill[1] else [([i], foot(i)) for i in drill[0]], side), 18)
+    anim(n, "hurt_down", many([([303], 838)]), 1)
+
+
+WALK = {"down": [(x, 128) for x in (30, 72, 113, 154, 195, 236)], "side": [(x, 85) for x in (26, 58, 92, 125, 158, 190)], "up": [(x, 38) for x in (30, 72, 113, 154, 195, 236)]}
 
 
 def feet(im, a):

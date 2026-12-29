@@ -124,6 +124,7 @@ pub fn beast_crop(id: &str, radius: f32, f: &assetkit::meta::Frame) -> Option<(u
         "helmasaur_king" => Some((13, 50, 2)),
         "guardian_stalker" => Some((59, 30, 2)),
         // stages du DLC
+        "mc_darknut_chief" => Some(((f.px - 6).max(0) as u16, 2, 1)),
         "mc_vaati_eye" | "mc_spark" => Some((0, 0, 0)),
         "mc_big_moldworm" => Some((18, 0, 1)),
         "mc_vaati_reborn" => Some((11, 0, 1)),

@@ -1306,14 +1306,16 @@ pub const RUPEE_POINTS: u64 = 10;
 pub const WON_TIME: u64 = 10_000;
 
 /// 1.5.2 : mini-boss (ennemi) vaincu : points, sans multiplicateur, et ses stages. Le serveur a les memes (GUESTS).
-pub const GUESTS: [(&str, u64, &[&str]); 6] = [
+pub const GUESTS: [(&str, u64, &[&str]); 8] = [
     ("shadow_link", 25_000, &["hyrule_field", "desert", "death_mountain"]),
     ("shadow_zelda", 50_000, &["hyrule_castle", "dark_palace", "swamp"]),
     ("kammy", 100_000, &["lost_woods", "thieves_town", "ice_lake"]),
     ("guardian_stalker", 150_000, &["pyramid"]),
     ("gay_link", 676_767, &["pyramid_wtf"]),
     // stages du DLC
-    ("mc_keaton", 60_000, &["mc_hyrule_field", "mc_minish_woods", "mc_melari_mine", "mc_castor_wilds", "mc_royal_valley", "mc_wind_ruins", "mc_dark_castle"]),
+    ("mc_keaton", 60_000, &["mc_hyrule_field", "mc_minish_woods", "mc_melari_mine"]),
+    ("mc_darknut_chief", 110_000, &["mc_castor_wilds", "mc_royal_valley", "mc_wind_ruins"]),
+    ("mc_keaton_silver", 160_000, &["mc_dark_castle"]),
 ];
 
 pub fn guest_points(map: &str, won: bool) -> Option<u64> {

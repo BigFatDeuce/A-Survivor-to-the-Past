@@ -8,7 +8,7 @@ use engine::assets::{AnimId, Atlas};
 use engine::draw::{rgb, with_alpha, Color, Params};
 use engine::gfx::{Blend, DrawList, Space};
 use engine::Vec2;
-use sim::duel::{size, timing, Blaze, BLAST, BURST, FLIGHT, LEAP, SLASH, SPIN, THRUST};
+use sim::duel::{size, timing, Blaze, BEAT, BLAST, BURST, DRILL, FLIGHT, GALE, LEAP, SLASH, SPIN, THRUST};
 use sim::guardian::{Beam, AIM, EYE, FIRE, LENGTH, LOCK, WIDTH};
 use sim::guest::{Act, Guest, Phase, Who, FADE_OUT, RISE};
 use sim::horde::{FACE_DOWN, FACE_LEFT, FACE_UP, ST_ACT, ST_WINDUP};
@@ -16,6 +16,7 @@ use std::f32::consts::{PI, TAU};
 
 const RED: Color = rgb(255, 60, 70);
 const VIOLET: Color = rgb(190, 120, 255);
+const WIND: Color = rgb(205, 150, 255);
 const SHEIKAH: Color = rgb(90, 200, 255);
 
 /// Fleche, barre de vie, bandeaux.
@@ -25,6 +26,8 @@ pub fn color(who: Who, t: f32) -> Color {
         Who::Link => RED,
         Who::Zelda => VIOLET,
         Who::Guardian => rgb(255, 140, 70),
+        Who::Fox => WIND,
+        Who::Darknut => rgb(255, 90, 110),
         Who::GayLink => {
             let c = rainbow(t * 0.35);
             [0.35 + 0.65 * c[0], 0.35 + 0.65 * c[1], 0.35 + 0.65 * c[2], 1.0]
@@ -39,6 +42,8 @@ pub fn veil(who: Who, t: f32) -> (Color, [Color; 2]) {
         Who::Link => ([0.05, 0.02, 0.14, 0.44], [RED, rgb(120, 110, 150)]),
         Who::Zelda => ([0.12, 0.02, 0.30, 0.40], [VIOLET, rgb(250, 230, 255)]),
         Who::Guardian => ([0.40, 0.09, 0.02, 0.26], [rgb(255, 140, 70), SHEIKAH]),
+        Who::Fox => ([0.14, 0.04, 0.30, 0.38], [WIND, rgb(230, 235, 250)]),
+        Who::Darknut => ([0.16, 0.02, 0.06, 0.40], [rgb(255, 90, 110), rgb(210, 215, 210)]),
         Who::GayLink => {
             let c = rainbow(t * 0.12);
             ([c[0] * 0.7, c[1] * 0.7, c[2] * 0.7, 0.20], [rainbow(t * 0.4), rainbow(t * 0.4 + 0.5)])
@@ -52,7 +57,9 @@ struct Duo {
     walk: [AnimId; 3],
     attack: [AnimId; 3],
     charge: [AnimId; 3],
-    /// Shadow Zelda : elle lance son sort ; Shadow Link : il tourne (la meme pour tous les sens).
+    /// Bras en arriere, avant le coup (sinon : les deux premieres images du coup).
+    wait: Option<[AnimId; 3]>,
+    /// Shadow Zelda : elle lance son sort ; Darknut : lame en tourbillon ; Shadow Link : il tourne (la meme pour tous les sens).
     cast: [AnimId; 3],
     hurt: AnimId,
 }
@@ -76,17 +83,18 @@ pub struct Look {
 }
 
 impl Look {
-    /// `own` : sprite du mini-boss du stage, s'il a les memes gestes que Shadow Link (Keaton).
+    /// `own` : sprite du mini-boss du stage, s'il a les memes gestes que Shadow Link (Keaton) ou les siens (Darknut).
     pub fn new(atlas: &Atlas, own: Option<&str>, gay: CharVis) -> Look {
         let duo = |s: &str, cast: [&str; 3]| {
             let k = |a: &str| atlas.get(s, a);
             let dirs = |p: &str| [k(&format!("{p}_side")), k(&format!("{p}_down")), k(&format!("{p}_up"))];
-            Duo { idle: dirs("idle"), walk: dirs("walk"), attack: dirs("attack"), charge: dirs("charge"), cast: cast.map(k), hurt: k("hurt_down") }
+            Duo { idle: dirs("idle"), walk: dirs("walk"), attack: dirs("attack"), charge: dirs("charge"), cast: cast.map(k), hurt: k("hurt_down"), wait: atlas.find(s, "wait_side").is_some().then(|| dirs("wait")) }
         };
+        let own = own.filter(|s| *s != "shadow_zelda").unwrap_or("shadow_link_boss");
         let fx = |a: &str| atlas.get("shadow_fx", a);
         let g = |a: &str| atlas.get("guardian_stalker", a);
         Look {
-            link: duo(own.filter(|s| *s != "shadow_zelda").unwrap_or("shadow_link_boss"), ["spin"; 3]),
+            link: duo(own, if atlas.find(own, "drill_side").is_some() { ["drill_side", "drill_down", "drill_up"] } else { ["spin"; 3] }),
             zelda: duo("shadow_zelda", ["cast_side", "cast_down", "cast_up"]),
             gay,
             swing: ["swing_side", "swing_down", "swing_up"].map(|a| atlas.get("pride_sword", a)),
@@ -123,18 +131,22 @@ fn eighth(d: Vec2) -> f32 {
 
 /// Zone d'un coup annonce, au sol sous tout le monde : elle se remplit, puis le coup part.
 pub fn draw_warning(list: &mut DrawList, white: &Frame, k: &Guest, p: Vec2, state: u8, timer: f32, rt: f32) {
-    if state != ST_WINDUP || !matches!(k.phase, Phase::First | Phase::Second) {
+    // l'enchainement du Darknut annonce aussi son deuxieme et son troisieme coup
+    let next = (timing(k.act).1 - timer).max(0.0) / BEAT;
+    let more = k.act == Act::Combo && state == ST_ACT && next < 2.0;
+    if state != ST_WINDUP && !more || !matches!(k.phase, Phase::First | Phase::Second) {
         return;
     }
     let big = size(k.who);
-    let u = (1.0 - timer / timing(k.act).0.max(0.01)).clamp(0.0, 1.0);
+    let u = if more { next.fract() } else { (1.0 - timer / timing(k.act).0.max(0.01)).clamp(0.0, 1.0) };
+    let timer = if more { (1.0 - u) * BEAT } else { timer };
     // le dernier quart de seconde : la direction est figee, ca clignote
     let lit = timer < 0.25 && (rt * 20.0) as i32 % 2 == 0;
     let c = if lit { rgb(255, 235, 225) } else { color(k.who, rt) };
     let a0 = k.aim.y.atan2(k.aim.x);
     list.set(Space::World, Blend::Alpha);
     match k.act {
-        Act::Slash | Act::Lunge => {
+        Act::Slash | Act::Lunge | Act::Combo => {
             let from = if k.act == Act::Lunge { p + k.aim * LEAP * big.sqrt() } else { p };
             if k.act == Act::Lunge {
                 let n = 12;
@@ -163,6 +175,29 @@ pub fn draw_warning(list: &mut DrawList, white: &Frame, k: &Guest, p: Vec2, stat
                 let n = (r * 0.9) as i32;
                 for j in 0..n {
                     dot(list, white, p + Vec2::from_angle(j as f32 / n as f32 * TAU + rt * 1.5) * r, 2.0, with_alpha(c, al));
+                }
+            }
+        }
+        Act::Drill => {
+            // tout le couloir qu'il va traverser, lame comprise
+            let long = DRILL.2 * timing(Act::Drill).1 + DRILL.0;
+            for side in [-1.0, 1.0] {
+                for j in 0..40 {
+                    let v = j as f32 / 39.0;
+                    dot(list, white, p + k.aim * long * v + k.aim.perp() * side * DRILL.1, if v < u { 3.0 } else { 2.0 }, with_alpha(c, if v < u { 1.0 } else { 0.55 }));
+                }
+            }
+            for j in -4..=4 {
+                dot(list, white, p + k.aim * (long + 14.0 - 3.5 * (j as f32).abs()) + k.aim.perp() * DRILL.1 * j as f32 / 4.0, 2.0, with_alpha(c, 0.9));
+            }
+        }
+        Act::Gale => {
+            let n = if k.phase == Phase::First { 3 } else { 5 };
+            for j in 0..n {
+                let d = Vec2::from_angle(a0 + (j as f32 - (n - 1) as f32 * 0.5) * GALE.2.to_radians());
+                for m in 3..16 {
+                    let v = m as f32 / 16.0;
+                    dot(list, white, p + d * 130.0 * v, 2.0, with_alpha(c, if v < u { 0.95 } else { 0.3 }));
                 }
             }
         }
@@ -199,8 +234,9 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
     let duo = if k.who == Who::Zelda { &look.zelda } else { &look.link };
     let since = (timing(k.act).1 - m.timer).max(0.0);
     let fighting = matches!(k.phase, Phase::First | Phase::Second);
+    let knight = k.who == Who::Darknut;
     // sonne apres son tourbillon
-    let dizzy = fighting && k.rest > 0.0 && k.act == Act::Spin && m.state != ST_ACT;
+    let dizzy = fighting && k.rest > 0.0 && matches!(k.act, Act::Spin | Act::Drill) && m.state != ST_ACT;
     let f = if gay {
         let acting = fighting && matches!(m.state, ST_WINDUP | ST_ACT);
         let spinning = (acting && k.act == Act::Spin && m.state == ST_ACT) || k.phase == Phase::Switch;
@@ -225,16 +261,23 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
             (Phase::Arrive | Phase::Leave, _) => (duo.idle[1], rt),
             (Phase::Switch, _) if zelda => (duo.charge[1], rt),
             (Phase::Switch, _) => (if k.t < 1.0 { duo.hurt } else { duo.charge[1] }, rt),
-            (_, ST_WINDUP) if matches!(k.act, Act::Spin | Act::Fire) => (duo.charge[d], rt),
+            (_, ST_WINDUP) if matches!(k.act, Act::Spin | Act::Fire | Act::Drill) => (duo.charge[d], rt),
+            (_, ST_WINDUP) if duo.wait.is_some() => (duo.wait.unwrap_or(duo.attack)[d], rt),
             // bras en arriere : les deux premieres images du coup
             (_, ST_WINDUP) => (duo.attack[d], if m.timer > 0.2 { 0.0 } else { 0.07 }),
-            (_, ST_ACT) if matches!(k.act, Act::Spin | Act::Fire) => (duo.cast[d], since),
+            (_, ST_ACT) if matches!(k.act, Act::Spin | Act::Fire | Act::Drill) => (duo.cast[d], since),
+            // trois coups de suite : il rearme entre deux
+            (_, ST_ACT) if k.act == Act::Combo => {
+                let beat = since / BEAT;
+                if beat < 2.0 && beat.fract() > 0.62 { (duo.wait.unwrap_or(duo.attack)[d], rt) } else { (duo.attack[d], if beat < 2.0 { beat.fract() } else { beat - 2.0 } * BEAT) }
+            }
+            (_, ST_ACT) if knight => (duo.attack[d], since),
             (_, ST_ACT) => (duo.attack[d], 0.125 + since),
             _ if dizzy => (duo.hurt, rt),
             _ if m.moving => (duo.walk[d], rt),
             _ => (duo.idle[d], rt),
         };
-        if anim == look.link.cast[0] || matches!(k.phase, Phase::Arrive | Phase::Leave | Phase::Switch) || dizzy {
+        if !knight && anim == look.link.cast[0] || matches!(k.phase, Phase::Arrive | Phase::Leave | Phase::Switch) || dizzy {
             flip = false;
         }
         atlas.frame(anim, t)
@@ -278,15 +321,15 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
         return;
     }
     // bond, tourbillon : ses ombres restent derriere
-    if fighting && m.state == ST_ACT && k.act == Act::Lunge {
+    if fighting && m.state == ST_ACT && matches!(k.act, Act::Lunge | Act::Drill) {
         for j in (1..=4).rev() {
             let u = j as f32 / 5.0;
-            list.frame(f, (pos - k.aim * j as f32 * 13.0).round(), &Params { color: [1.0, 1.0, 1.0, 0.6 * (1.0 - u)], ..prm }.flash([0.75, 0.05, 0.15], 0.8));
+            list.frame(f, (pos - k.aim * j as f32 * 13.0).round(), &Params { color: [1.0, 1.0, 1.0, 0.6 * (1.0 - u)], ..prm }.flash(if k.who == Who::Fox { [0.45, 0.15, 0.75] } else { [0.75, 0.05, 0.15] }, 0.8));
         }
     }
     let glow = color(k.who, rt);
     let edge = Params { flash: [glow[0], glow[1], glow[2], 1.0], ..prm };
-    let hands = pos - Vec2::new(0.0, 12.0);
+    let hands = pos - Vec2::new(0.0, 12.0 * big);
     let back = k.aim.y < -0.35;
     if fighting && m.state == ST_ACT && k.act == Act::Spin {
         list.frame(atlas.frame(look.whirl, since), hands, &Params::default());
@@ -302,9 +345,9 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
         weapon(list, atlas, white, look, k, m, hands, since);
     }
     if dizzy {
-        daze(list, white, pos - Vec2::new(0.0, 36.0), 13.0, 1.0, rt);
+        daze(list, white, pos - Vec2::new(0.0, if knight { 60.0 } else { 36.0 }), 13.0 * big, 1.0, rt);
     }
-    if fighting && m.state == ST_WINDUP && matches!(k.act, Act::Fire | Act::Spin) {
+    if fighting && m.state == ST_WINDUP && matches!(k.act, Act::Fire | Act::Spin | Act::Gale) {
         // la magie se rassemble dans ses mains
         let u = 1.0 - m.timer / timing(k.act).0;
         for j in 0..10 {
@@ -320,7 +363,7 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &
             let a = if k.t < 0.15 { k.t / 0.15 } else { 1.0 };
             list.frame(atlas.frame(look.crystal, (t.min(16) as f32 + 0.5) / 12.0), pos - Vec2::new(0.0, 18.0), &Params::default().color([1.0, 1.0, 1.0, 0.82 * a]));
         } else {
-            stars(list, pos, 34.0, rt, white, |j| if j as i32 % 2 == 0 { RED } else { rgb(70, 50, 100) });
+            stars(list, pos, 34.0 * big, rt, white, |j| if j as i32 % 2 == 0 { glow } else { rgb(70, 50, 100) });
         }
     }
 }
@@ -333,7 +376,15 @@ fn weapon(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &Gu
     }
     let a = eighth(k.aim);
     let d = Vec2::from_angle(a);
+    let big = size(k.who);
     match k.act {
+        // la lame du Darknut est dans son image : une trainee large, au bout de sa portee
+        Act::Slash | Act::Combo if k.who == Who::Darknut => {
+            let t = if k.act == Act::Combo { since % BEAT } else { since };
+            if t < 0.2 {
+                list.frame(atlas.frame(look.slash, t * 0.55), (hands + d * 26.0 * big).round(), &Params::default().rot(a).scale(Vec2::splat(2.0)).color([1.0, 1.0, 1.0, 0.75 * (1.0 - t / 0.2)]));
+            }
+        }
         Act::Slash => list.frame(atlas.frame(look.slash, since * 0.55), (hands + d * 17.0).round(), &Params::default().rot(a).scale(Vec2::splat(1.15))),
         Act::Lunge if m.timer < 0.12 => list.frame(atlas.frame(look.slash, 0.0), (hands + d * 17.0).round(), &Params::default().rot(a).scale(Vec2::splat(1.15))),
         Act::Thrust => {
@@ -393,6 +444,18 @@ fn blade(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, k: &Gue
     let d = Vec2::from_angle(a);
     // la lame de l'epee de Link, etiree jusqu'au bout de sa portee
     list.frame(f, (hand + d * 10.0).round(), &Params::default().rot(a).scale(Vec2::new((r - 10.0) / f.w as f32, 2.5)));
+}
+
+/// Lame de vent du Keaton argente : un croissant violet qui tourne vers sa course, et son sillage.
+pub fn draw_wind(list: &mut DrawList, atlas: &Atlas, white: &Frame, look: &Look, at: Vec2, vel: Vec2, age: f32) {
+    let d = vel.normalize_or(Vec2::X);
+    for j in 1..5 {
+        let q = at - d * j as f32 * 7.0 + d.perp() * ((age * 26.0 + j as f32 * 1.9).sin() * 5.0);
+        dot(list, white, q, if j < 3 { 3.0 } else { 2.0 }, with_alpha(WIND, 0.75 - 0.15 * j as f32));
+    }
+    let f = atlas.frame(look.slash, 0.0);
+    let prm = Params::default().rot(d.y.atan2(d.x)).scale(Vec2::splat(0.62));
+    list.frame(f, at.round(), &prm.flash([WIND[0], WIND[1], WIND[2]], if (age * 14.0).fract() < 0.5 { 0.85 } else { 0.6 }));
 }
 
 pub fn daze(list: &mut DrawList, white: &Frame, at: Vec2, r: f32, size: f32, rt: f32) {
