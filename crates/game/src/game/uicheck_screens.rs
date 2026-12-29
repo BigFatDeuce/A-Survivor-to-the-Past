@@ -470,7 +470,7 @@ impl Game {
                 for k in 1..=seals.len() {
                     screens.push((format!("defi_{k}_{}", seals[..k].join(",")), State::DailyIntro { t: 9.0, sel: k % 5, held: 0.0 }));
                 }
-                for tab in shop::SHOP {
+                for tab in shop::SHOP.chain([shop::TAB_WARDROBE]) {
                     screens.push((format!("boutique_{tab}"), State::Shop { tab, sel: 1 }));
                 }
                 for tab in shop::PREP {
@@ -479,7 +479,7 @@ impl Game {
                     screens.push((format!("preparatifs_{tab}_chance"), State::Prep { tab, sel: hub::LUCK_ROW, stats: None }));
                     screens.push((format!("preparatifs_{tab}_bouton_stats"), State::Prep { tab, sel: hub::STATS_ROW, stats: None }));
                 }
-                screens.push(("effet_nom".into(), State::Shop { tab: shop::TAB_FAIRY, sel: 1 }));
+                screens.push(("effet_nom".into(), State::Shop { tab: shop::TAB_OFFERINGS, sel: 1 }));
                 screens.push(("boutique_retour".into(), State::Shop { tab: 0, sel: 99 }));
                 // juke-box au hasard : la premiere ligne, une musique gardee, une retiree, une a vendre, la fin de la liste
                 for sel in [0, 1, 2, 9, 27, hub::TABS_ROW] {

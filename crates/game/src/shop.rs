@@ -1,5 +1,5 @@
-//! Boutique (entre les parties) : Cocorico (ameliorations), Grande Fee (benedictions et offrandes),
-//! personnages, garde-robe (tenues) et juke-box (musique de l'ecran titre). Les reliques (a equiper)
+//! Boutique (entre les parties) : Cocorico (ameliorations), Grande Fee (benedictions), offrandes,
+//! personnages (et leur garde-robe : les tenues) et juke-box (musique de l'ecran titre). Les reliques (a equiper)
 //! et les defis (difficulte, Sceaux de Ganon) se reglent juste avant de partir, dans l'ecran des
 //! Preparatifs (0.8) : memes onglets, autre ecran. Contenu des onglets et achats.
 use crate::hub::{Row, DIMMED, GREEN, RED};
@@ -14,16 +14,19 @@ pub const DIFFICULTY_COLORS: [Color; 4] = [rgb(120, 190, 255), GREEN, rgb(255, 1
 use engine::Vec2;
 
 /// 0.8 : Cocorico ouvre la boutique, puis la Grande Fee ; reliques et defis passent aux Preparatifs.
-pub const TABS: [&str; 7] = ["ui.tab.kakariko", "ui.tab.fairy", "ui.tab.characters", "ui.tab.wardrobe", "ui.tab.jukebox", "ui.tab.relics", "ui.tab.challenges"];
+pub const TABS: [&str; 8] =
+    ["ui.tab.kakariko", "ui.tab.fairy", "ui.tab.offerings", "ui.tab.characters", "ui.tab.jukebox", "ui.tab.wardrobe", "ui.tab.relics", "ui.tab.challenges"];
 pub const TAB_KAKARIKO: usize = 0;
 pub const TAB_FAIRY: usize = 1;
-pub const TAB_CHARS: usize = 2;
-pub const TAB_WARDROBE: usize = 3;
+pub const TAB_OFFERINGS: usize = 2;
+pub const TAB_CHARS: usize = 3;
 pub const TAB_JUKEBOX: usize = 4;
-pub const TAB_RELICS: usize = 5;
-pub const TAB_CHALLENGES: usize = 6;
+/// 1.5.5 : page ouverte depuis la premiere ligne de Personnages, sans onglet a elle.
+pub const TAB_WARDROBE: usize = 5;
+pub const TAB_RELICS: usize = 6;
+pub const TAB_CHALLENGES: usize = 7;
 /// Onglets de la boutique, puis ceux des Preparatifs (avant de lancer une partie).
-pub const SHOP: std::ops::Range<usize> = TAB_KAKARIKO..TAB_RELICS;
+pub const SHOP: std::ops::Range<usize> = TAB_KAKARIKO..TAB_WARDROBE;
 
 /// 1.3.3 : onglets ou le filtre « pas encore achetes » existe.
 pub fn has_unowned_filter(tab: usize) -> bool {
@@ -40,16 +43,9 @@ pub fn blessing_news(id: &str) -> String {
     format!("blessing.{id}")
 }
 
-/// Grande Fee : lignes de l'onglet montrees (`map`) qui sont des benedictions ; les offrandes suivent, sous une ligne fine.
-pub fn offerings_at(meta: &Meta, map: &[usize]) -> Option<usize> {
-    let n = map.iter().filter(|&&k| k < meta.blessings.len()).count();
-    (n > 0 && n < map.len()).then_some(n)
-}
-
-/// Offrande deja achetee a la ligne `k` (liste complete de la Grande Fee) : son effet (1 a 8), a choisir dans `namefx`.
-pub fn owned_offering(meta: &Meta, p: &Profile, k: usize) -> Option<u32> {
-    let j = k.checked_sub(meta.blessings.len())? as u32;
-    (j < p.title).then_some(j + 1)
+/// Offrande deja achetee a la ligne `k` (liste complete) : son effet (1 a 8), a choisir dans `namefx`.
+pub fn owned_offering(p: &Profile, k: usize) -> Option<u32> {
+    (k < p.title as usize).then_some(k as u32 + 1)
 }
 pub const PREP: std::ops::Range<usize> = TAB_RELICS..TABS.len();
 
@@ -125,15 +121,16 @@ pub fn titled_name(title: u32, name: &str) -> String {
 
 const PRICE: engine::draw::Color = rgb(248, 216, 88);
 
+/// Tenues des personnages debloques, sans ordre.
+fn outfits<'a>(meta: &'a Meta, content: &sim::defs::Content, p: &Profile) -> Vec<&'a crate::meta::WardrobeItem> {
+    meta.wardrobe.iter().filter(|w| content.characters.get(&w.character).is_some_and(|d| crate::chars::unlocked(content, d, p))).collect()
+}
+
 /// Tenues montrees a la garde-robe : celles des personnages deja debloques (ou achetes), pour ne pas
 /// noyer la liste sous les centaines de couleurs des personnages encore inconnus. Par ordre
 /// alphabetique du nom affiche (dans la langue choisie).
 pub fn wardrobe_items<'a>(meta: &'a Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang) -> Vec<&'a crate::meta::WardrobeItem> {
-    let mut items: Vec<_> = meta
-        .wardrobe
-        .iter()
-        .filter(|w| content.characters.get(&w.character).is_some_and(|d| crate::chars::unlocked(content, d, p)))
-        .collect();
+    let mut items = outfits(meta, content, p);
     items.sort_by_cached_key(|w| sort_key(&wardrobe_label(lang, content, w)));
     items
 }
@@ -243,13 +240,17 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 let mut d = lang.get(&format!("blessing.{}.desc", b.id)).to_string();
                 if let BlessingEffect::Stat(s, v) = b.effect {
                     d = crate::meta::stat_mark(s, v, &d);
+                } else if let BlessingEffect::Stats(a) = b.effect {
+                    d = a.map(|(s, v)| stat_fx(lang, s, v)).join(", ");
                 }
                 if let (false, Some(r)) = (open, b.requires.as_ref()) {
                     d = format!("{d} {}", lang.get("ui.requires").replace("{s}", lang.get(&format!("blessing.{r}.name"))));
                 }
                 details.push(d);
             }
-            // offrandes : titres au classement, dans l'ordre
+        }
+        // offrandes : titres au classement, dans l'ordre
+        TAB_OFFERINGS => {
             for (j, t) in meta.titles.iter().enumerate() {
                 let owned = (p.title as usize) > j;
                 let open = p.title as usize >= j;
@@ -281,6 +282,15 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
             }
         }
         TAB_CHARS => {
+            // la garde-robe d'abord (le personnage `k` est a la ligne `k` + 1)
+            let (name, all) = (lang.get("ui.tab.wardrobe"), outfits(meta, content, p));
+            rows.push(Row {
+                label: if p.is_new("shop.wardrobe") { crate::hud::hl_new(name) } else { name.to_string() },
+                value: format!("{} / {}", all.iter().filter(|w| p.wardrobe.contains(&w.sprite)).count(), all.len()),
+                value_color: Some(PRICE),
+                ..Default::default()
+            });
+            details.push(lang.get("ui.wardrobe_open").to_string());
             for (id, cost) in crate::chars::for_sale(content, p.ending) {
                 let owned = p.chars_bought.contains(&id);
                 let def = &*crate::custom::worn(content, meta, p, &id, None);
@@ -516,20 +526,19 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
                 None => Outcome::Refused("ui.maxed"),
             }
         }
-        TAB_FAIRY if dir == 0 && k >= meta.blessings.len() => {
-            let j = k - meta.blessings.len();
-            let Some(t) = meta.titles.get(j) else { return Outcome::Nothing };
-            if (p.title as usize) > j {
+        TAB_OFFERINGS if dir == 0 => {
+            let Some(t) = meta.titles.get(k) else { return Outcome::Nothing };
+            if (p.title as usize) > k {
                 return Outcome::Refused("ui.owned");
             }
-            if (p.title as usize) < j {
+            if (p.title as usize) < k {
                 return Outcome::Refused("ui.locked");
             }
             if t.cost > p.rupees {
                 return Outcome::Refused("ui.not_enough");
             }
             p.rupees -= t.cost;
-            p.title = j as u32 + 1;
+            p.title = k as u32 + 1;
             p.wear_title(p.title);
             Outcome::Done
         }
@@ -574,8 +583,8 @@ pub fn act(meta: &Meta, content: &sim::defs::Content, lang: &Lang, p: &mut Profi
             }
             Outcome::Selected
         }
-        TAB_CHARS if dir == 0 => {
-            let Some((id, cost)) = crate::chars::for_sale(content, p.ending).into_iter().nth(k) else { return Outcome::Nothing };
+        TAB_CHARS if dir == 0 && k > 0 => {
+            let Some((id, cost)) = crate::chars::for_sale(content, p.ending).into_iter().nth(k - 1) else { return Outcome::Nothing };
             if p.chars_bought.contains(&id) {
                 return Outcome::Refused("ui.owned");
             }
@@ -713,11 +722,10 @@ mod tests {
         let mut p = Profile::new();
         p.rupees = 100_000;
         // offrandes : dans l'ordre seulement
-        let nb = meta.blessings.len();
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_FAIRY, nb + 1, 0), Outcome::Refused("ui.locked")));
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_FAIRY, nb, 0), Outcome::Done));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_OFFERINGS, 1, 0), Outcome::Refused("ui.locked")));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_OFFERINGS, 0, 0), Outcome::Done));
         assert_eq!((p.title, p.worn_title()), (1, 1));
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_FAIRY, nb, 0), Outcome::Refused("ui.owned")));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_OFFERINGS, 0, 0), Outcome::Refused("ui.owned")));
         // garde-robe : achetee une fois, puis seulement portee
         assert!(meta.skin_locked(&p, "link_blue"));
         let items = wardrobe_items(&meta, &content, &p, &lang);
@@ -758,10 +766,12 @@ mod tests {
         let (id, cost) = crate::chars::for_sale(&content, p.ending)[0].clone();
         assert!(!crate::chars::unlocked(&content, &content.characters[&id], &p));
         let left = p.rupees;
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_CHARS, 0, 0), Outcome::Done));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_CHARS, 1, 0), Outcome::Done));
         assert_eq!(p.rupees, left - cost);
         assert!(crate::chars::unlocked(&content, &content.characters[&id], &p));
-        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_CHARS, 0, 0), Outcome::Refused("ui.owned")));
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_CHARS, 1, 0), Outcome::Refused("ui.owned")));
+        // la garde-robe est la premiere ligne : elle s'ouvre, rien a acheter
+        assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_CHARS, 0, 0), Outcome::Nothing));
         // pas assez de rubis : rien ne change
         p.rupees = 0;
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 6, 0), Outcome::Refused("ui.not_enough")));

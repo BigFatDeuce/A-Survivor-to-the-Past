@@ -10,6 +10,9 @@ impl Game {
         let menu = match key {
             "ui.shop" => "shop.155",
             "ui.tab.fairy" => "shop.fairy.155",
+            "ui.tab.offerings" => "shop.offerings",
+            // tant que la garde-robe n'a pas ete ouverte a sa nouvelle place
+            "ui.tab.characters" => "shop.wardrobe",
             _ => "",
         };
         let aura = matches!(key, "ui.custom" | "ui.auras") && crate::aura::news(&self.profile, &self.stage_ids);

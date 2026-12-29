@@ -160,12 +160,6 @@ impl Game {
         }
     }
 
-    /// Separation entre les benedictions et les offrandes (`hub::set_split`).
-    pub(super) fn hub_split(&self, ctx: &Ctx) -> Option<usize> {
-        let State::Shop { tab: shop::TAB_FAIRY, .. } = self.state else { return None };
-        shop::offerings_at(&self.meta, &self.shop_rows(ctx, shop::TAB_FAIRY, &self.shop_query).2)
-    }
-
     /// 1.3.3 : cases par ligne des listes du hub : 3 dans le Recueil (bestiaire, armes, objets, fusions),
     /// 2 dans sa galerie, la Boutique et la Personnalisation, 1 ailleurs (classements, options, Preparatifs...).
     /// Petits ecrans (liste de moins de 540 px) : une seule colonne, les noms y tiennent a peine deja.
@@ -174,20 +168,20 @@ impl Game {
             return 1;
         }
         match self.state {
-            // 1.5.1 : galerie : deux, les noms de ses ailes sont longs
-            State::Records { tab: records::TAB_GALLERY, .. } => 2,
+            // 1.5.1 : galerie : deux, les noms de ses ailes sont longs ; 1.5.5 : trophees et statistiques aussi
+            State::Records { tab: records::TAB_GALLERY | records::TAB_TROPHIES | records::TAB_STATS, .. } => 2,
             State::Records { tab, .. } if tab < records::TAB_GALLERY => 3,
             // 1.4.1 : Hall of Fame en colonnes ; 1.4.2 : trois (Defi du jour, Legendes d'Hyrule, Chevaliers d'Hyrule)
             State::Scores { tab: scores::MEDALS, .. } => 3,
-            State::Shop { tab, .. } if shop::SHOP.contains(&tab) => 2,
+            State::Shop { .. } => 2,
             State::Custom { .. } => 2,
             _ => 1,
         }
     }
 
-    /// Premiere case sur toute la largeur : « Aleatoire », en tete du juke-box.
+    /// Premiere case sur toute la largeur : « Aleatoire », en tete du juke-box, et la garde-robe, en tete des personnages.
     pub(super) fn hub_wide(&self) -> bool {
-        matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX, .. }) && self.shop_query.is_empty()
+        matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX | shop::TAB_CHARS, .. }) && self.shop_query.is_empty()
     }
 
     /// Boutique, ou Preparatifs (`prep`) : memes onglets ; les Preparatifs ont en plus le grand bouton
@@ -197,7 +191,9 @@ impl Game {
         hub::set_luck(self.opts.map != stages::RUSH);
         hub::set_stats(prep);
         let book = if prep { self.prep_book() } else { shop::SHOP };
-        let mut tab = if book.contains(&tab) { tab } else { book.start };
+        // la garde-robe s'ouvre depuis Personnages, dont l'onglet reste allume
+        let wardrobe = !prep && tab == shop::TAB_WARDROBE;
+        let mut tab = if wardrobe || book.contains(&tab) { tab } else { book.start };
         let ntabs = book.len();
         let make = |tab, sel| if prep { State::Prep { tab, sel, stats: None } } else { State::Shop { tab, sel } };
         // choix de l'effet du pseudo ouvert : il a toutes les touches
@@ -227,13 +223,16 @@ impl Game {
         let n = rows.len();
         // indice dans la liste complete de l'onglet
         let full = |k: usize| map.get(k).copied().unwrap_or(usize::MAX);
-        let mut rel = tab - book.start;
+        let mut rel = if wardrobe { shop::TAB_CHARS } else { tab } - book.start;
         // nouveautes de la Grande Fee : vues avec l'onglet, puis chacune quand le curseur y passe
         if tab == shop::TAB_FAIRY {
             self.saw(ctx, "shop.fairy.155");
             if let Some(b) = self.meta.blessings.get(full(sel)) {
                 self.saw(ctx, &shop::blessing_news(&b.id));
             }
+        }
+        if tab == shop::TAB_OFFERINGS || wardrobe {
+            self.saw(ctx, if wardrobe { "shop.wardrobe" } else { "shop.offerings" });
         }
         // filtre « pas encore achetes » : sa touche ou un clic sur son bouton (a gauche de Retour)
         if !prep && shop::has_unowned_filter(tab) {
@@ -307,6 +306,10 @@ impl Game {
                 self.shop_query.clear();
                 return Some(make(tab, 0));
             }
+            hub::Input::Back if wardrobe => {
+                self.sfx(ctx, "confirm");
+                return Some(make(shop::TAB_CHARS, 0));
+            }
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
                 return Some(if prep && self.coop.as_ref().is_some_and(|s| !s.is_host()) {
@@ -319,7 +322,7 @@ impl Game {
             }
             hub::Input::Moved => self.sfx(ctx, "cursor"),
             hub::Input::Tab(k) => {
-                if k != rel {
+                if k != rel || wardrobe {
                     tab = book.start + k;
                     if ![hub::TABS_ROW, hub::GO_ROW, hub::LUCK_ROW, hub::STATS_ROW].contains(&sel) {
                         sel = 0;
@@ -358,9 +361,15 @@ impl Game {
             {
                 self.preview_track(ctx, full(k) - 1);
             }
+            // premiere ligne des personnages : la garde-robe (toute, meme trouvee par une recherche)
+            hub::Input::Pick(k) if tab == shop::TAB_CHARS && full(k) == 0 => {
+                self.sfx(ctx, "confirm");
+                self.shop_query.clear();
+                return Some(make(shop::TAB_WARDROBE, 0));
+            }
             // offrande deja achetee : choisir l'effet du pseudo
-            hub::Input::Pick(k) if k < n && tab == shop::TAB_FAIRY && shop::owned_offering(&self.meta, &self.profile, full(k)).is_some() => {
-                self.name_ask = shop::owned_offering(&self.meta, &self.profile, full(k)).map(|t| t as usize);
+            hub::Input::Pick(k) if k < n && tab == shop::TAB_OFFERINGS && shop::owned_offering(&self.profile, full(k)).is_some() => {
+                self.name_ask = shop::owned_offering(&self.profile, full(k)).map(|t| t as usize);
                 self.sfx(ctx, "dialog_open");
             }
             hub::Input::Pick(k) if k < n => self.shop_act(ctx, tab, full(k), 0),
@@ -393,7 +402,7 @@ impl Game {
         let (before, title) = (self.profile.rupees, self.profile.title);
         let outcome = shop::act(&self.meta, &self.content, &self.lang, &mut self.profile, tab, k, dir);
         // cadre dore achete : la scene de l'offrande (la sauvegarde est faite plus bas, comme tout achat)
-        if matches!(outcome, shop::Outcome::Done) && tab == shop::TAB_FAIRY && self.profile.title > title && self.profile.title > 3 {
+        if matches!(outcome, shop::Outcome::Done) && tab == shop::TAB_OFFERINGS && self.profile.title > title && self.profile.title > 3 {
             self.offering_next = Some((self.profile.title - 3, before, before - self.profile.rupees));
         }
         if matches!(outcome, shop::Outcome::Done) {
@@ -1098,7 +1107,7 @@ impl Game {
                 Some(State::Shelter { sel: 0 })
             }
             SearchIn::Shop { tab, .. } => {
-                let mut tabs = std::iter::once(tab).chain(shop::SHOP.filter(|&t| t != tab));
+                let mut tabs = std::iter::once(tab).chain(shop::SHOP.chain([shop::TAB_WARDROBE]).filter(|&t| t != tab));
                 let t = tabs.find(|&t| !self.shop_rows(ctx, t, q).2.is_empty())?;
                 self.shop_query = q.to_string();
                 Some(State::Shop { tab: t, sel: 0 })

@@ -1,4 +1,4 @@
-"""Version 1.5.5 : icones des benedictions du vent (vitesse des tirs : plume bleue) et de l'eternite (duree : flamme bleue), tirees
+"""Version 1.5.5 : icones des benedictions du vent (plume bleue), de l'eternite (flamme bleue), de velocite (carotte) et d'amour (fleur rouge), tirees
 comme les autres (gen_icons_v111.grab) de la planche « Items (The Minish Cap-Style) », ChaosMiles07 et contributeurs.
 
     python research/tools/gen_icons_v155.py <racine du depot> [apercu.png]
@@ -16,6 +16,8 @@ from gen_items_v062 import ROOT, SHEET, SRC  # noqa: E402
 CELLS = [
     ('icon_blue_feather', (8, 122)),    # Skyward Sword
     ('icon_blue_flame', (14, 101)),     # Phantom Hourglass
+    ('icon_carrot', (3, 73)),           # Four Swords Adventures
+    ('icon_red_flower', (29, 22)),      # Link's Awakening
 ]
 
 
@@ -30,7 +32,7 @@ def main():
         lines.append(f'                "{name}": {{ "0": (frames: [({x}, 0, {c.width}, {c.height})], pivot: (0, 0), align: Center) }},')
         x += c.width + 1
     out.save(os.path.join(SRC, 'Derived - icons_v155.png'))
-    ron = ['// Version 1.5.5 : benedictions du vent et de l\'eternite. Genere par research/tools/gen_icons_v155.py.',
+    ron = ['// Version 1.5.5 : benedictions du vent, de l\'eternite, de velocite et d\'amour. Genere par research/tools/gen_icons_v155.py.',
            '// Planche « Items (The Minish Cap-Style) », ChaosMiles07 et contributeurs. Voir CREDITS.md.',
            '(', '    sheets: [', '        (', '            source: "Derived - icons_v155.png",', '            sprites: {']
     ron += lines + ['            },', '        ),', '    ],', ')', '']

@@ -1,4 +1,4 @@
-// Version 1.5.5 : benedictions du vent et de l'eternite. Genere par research/tools/gen_icons_v155.py.
+// Version 1.5.5 : benedictions du vent, de l'eternite, de velocite et d'amour. Genere par research/tools/gen_icons_v155.py.
 // Planche « Items (The Minish Cap-Style) », ChaosMiles07 et contributeurs. Voir CREDITS.md.
 (
     sheets: [
@@ -7,6 +7,8 @@
             sprites: {
                 "icon_blue_feather": { "0": (frames: [(0, 0, 15, 15)], pivot: (0, 0), align: Center) },
                 "icon_blue_flame": { "0": (frames: [(16, 0, 10, 13)], pivot: (0, 0), align: Center) },
+                "icon_carrot": { "0": (frames: [(27, 0, 10, 16)], pivot: (0, 0), align: Center) },
+                "icon_red_flower": { "0": (frames: [(38, 0, 12, 15)], pivot: (0, 0), align: Center) },
             },
         ),
     ],

@@ -17,7 +17,9 @@ impl Game {
                     }
                 }
                 let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
-                (lang.get("ui.shop"), &shop::TABS[shop::SHOP], tab - shop::SHOP.start, sel, r, d, corner)
+                // la garde-robe : son nom en titre, l'onglet Personnages allume
+                let (title, at) = if tab == shop::TAB_WARDROBE { ("ui.tab.wardrobe", shop::TAB_CHARS) } else { ("ui.shop", tab) };
+                (lang.get(title), &shop::TABS[shop::SHOP], at - shop::SHOP.start, sel, r, d, corner)
             }
             State::Prep { tab, sel, stats } => {
                 let book = self.prep_book();

@@ -58,7 +58,7 @@ pub fn most(c: &Content, m: &Meta) -> Vec<(Stat, f32)> {
     let of = |v: &[(Stat, f32)], s: Stat| v.iter().filter(|x| x.0 == s && stat_good(s, x.1)).map(|x| x.1).sum::<f32>();
     let total = |s: Stat| {
         let shop: f32 = m.shop.iter().filter(|i| i.stat == Some(s)).map(|i| i.per_level * i.max as f32).sum();
-        let fairy: f32 = m.blessings.iter().map(|b| if let crate::meta::BlessingEffect::Stat(x, v) = b.effect { of(&[(x, v)], s) } else { 0.0 }).sum();
+        let fairy: f32 = m.blessings.iter().map(|b| of(&b.effect.stats(), s)).sum();
         let mut items: Vec<f32> = c.passives.iter().map(|p| of(&p.levels.concat(), s)).collect();
         items.sort_by(|a, b| b.abs().total_cmp(&a.abs()));
         let mut relics: Vec<(f32, usize)> = m.relics.iter().map(|r| (of(&r.stats, s), relic_tier(r))).collect();

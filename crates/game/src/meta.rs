@@ -61,10 +61,23 @@ pub enum BlessingEffect {
     Cave,
     /// Bonus de statistique pour toutes les parties.
     Stat(Stat, f32),
+    /// 1.5.5 : deux a la fois (velocite, amour).
+    Stats([(Stat, f32); 2]),
     /// 1.5.2 : chance en plus qu'un partenaire de fusion soit propose (`RunMods::kin`).
     Kin(f32),
     /// 1.5.2 : parties en plus a chaque jeu de la diseuse, en fin de partie.
     Gamble(u32),
+}
+
+impl BlessingEffect {
+    /// Ses bonus de statistiques.
+    pub fn stats(&self) -> Vec<(Stat, f32)> {
+        match *self {
+            BlessingEffect::Stat(s, v) => vec![(s, v)],
+            BlessingEffect::Stats(a) => a.to_vec(),
+            _ => Vec::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -347,7 +360,7 @@ impl Meta {
                 BlessingEffect::Heal(h) => m.heal += h,
                 BlessingEffect::Witch => m.witch = true,
                 BlessingEffect::Cave => m.cave = true,
-                BlessingEffect::Stat(s, v) => m.stats.push((s, v)),
+                BlessingEffect::Stat(..) | BlessingEffect::Stats(_) => m.stats.extend(b.effect.stats()),
                 BlessingEffect::Kin(v) => m.kin += v,
                 BlessingEffect::Gamble(_) => {}
             }
@@ -684,22 +697,26 @@ mod tests {
         assert!((more - base - 0.15).abs() < 0.03, "carquois : {base} puis {more}");
     }
 
-    /// 1.5.2 : un nombre pair de benedictions (les offrandes commencent une rangee, sous leur ligne), et l'effet des deux nouvelles.
+    /// Effet des benedictions de la 1.5.2 et de la 1.5.5, et leur place.
     #[test]
     fn harmony_and_gambling_blessings() {
         let meta = Meta::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
         let mut p = Profile::default();
         assert_eq!(meta.fortune_plays(&p), 1);
-        assert_eq!(meta.blessings.len() % 2, 0);
         assert_eq!(meta.run_mods(&p).kin, 0.0);
         p.blessings.insert("harmony".into());
         assert_eq!(meta.run_mods(&p).kin, 0.1);
-        // 1.5.5 : vent (vitesse des tirs) et eternite (duree), entre abondance et harmonie
-        let order: Vec<&str> = meta.blessings.iter().map(|b| b.id.as_str()).skip_while(|i| *i != "plenty").take(4).collect();
-        assert_eq!(order, ["plenty", "wind", "eternity", "harmony"]);
-        let stat = |id: &str| meta.blessings.iter().find(|b| b.id == id).map(|b| (b.cost, b.effect.clone()));
-        assert!(matches!(stat("wind"), Some((20000, BlessingEffect::Stat(Stat::Speed, v))) if v == 0.25));
-        assert!(matches!(stat("eternity"), Some((25000, BlessingEffect::Stat(Stat::Duration, v))) if v == 0.2));
+        // 1.5.5 : vent (vitesse des tirs), eternite (duree), velocite (course, dash) et amour (chance, attraction)
+        let new: Vec<(&str, u32, Vec<(Stat, f32)>)> = meta.blessings.iter().skip_while(|b| b.id != "plenty").skip(1).take_while(|b| b.id != "harmony").map(|b| (b.id.as_str(), b.cost, b.effect.stats())).collect();
+        let want = [
+            ("wind", 20000, vec![(Stat::Speed, 0.25)]),
+            ("eternity", 25000, vec![(Stat::Duration, 0.2)]),
+            ("swift", 25000, vec![(Stat::MoveSpeed, 0.1), (Stat::DashCooldown, -0.15)]),
+            ("love", 25000, vec![(Stat::Luck, 0.2), (Stat::Magnet, 0.3)]),
+        ];
+        assert_eq!(new, want);
+        p.blessings.insert("love".into());
+        assert!(meta.run_mods(&p).stats.contains(&(Stat::Magnet, 0.3)));
         p.blessings.insert("gambling".into());
         assert_eq!(meta.fortune_plays(&p), 3);
     }

@@ -6,7 +6,6 @@ impl Game {
     pub(super) fn update_menus(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32) {
         hub::set_cols(self.hub_cols(ctx.view));
         hub::set_wide(self.hub_wide());
-        hub::set_split(self.hub_split(ctx));
         let view = ctx.view;
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);
@@ -394,7 +393,7 @@ impl Game {
                     self.sfx(ctx, "confirm");
                     let m = self.menu_music();
                     self.play_music(ctx, &m, 0.8);
-                    State::Shop { tab: shop::TAB_FAIRY, sel }
+                    State::Shop { tab: shop::TAB_OFFERINGS, sel }
                 } else {
                     State::Offering { tier, t: t2, before, price, sel }
                 }

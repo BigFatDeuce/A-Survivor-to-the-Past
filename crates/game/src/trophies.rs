@@ -133,6 +133,18 @@ pub fn amount(f: &Family, v: u64) -> String {
     }
 }
 
+/// Trophees dans l'ordre des lignes : (famille, rang). Sur deux colonnes (1.5.5), deux familles face a face, bronze contre bronze,
+/// argent contre argent, or contre or ; puis celles d'un seul trophee, face a face aussi.
+fn order(fams: &[Family], two: bool) -> Vec<(&Family, usize)> {
+    let tiers = |f: &Family| (0..3).filter(|&r| f.goals[r] > 0).collect::<Vec<_>>();
+    if !two {
+        return fams.iter().flat_map(|f| tiers(f).into_iter().map(move |r| (f, r))).collect();
+    }
+    let (full, lone): (Vec<&Family>, Vec<&Family>) = fams.iter().partition(|f| tiers(f).len() == 3);
+    let pairs = full.chunks(2).flat_map(|pair| (0..3).flat_map(move |r| pair.iter().map(move |f| (*f, r))));
+    pairs.chain(lone.into_iter().flat_map(|f| tiers(f).into_iter().map(move |r| (f, r)))).collect()
+}
+
 pub fn rows(content: &Content, meta: &Meta, atlas: &Atlas, p: &Profile, lang: &Lang) -> (Vec<Row>, Vec<String>) {
     let fams = families(content, meta, p);
     let (got, total) = count(&fams);
@@ -145,28 +157,24 @@ pub fn rows(content: &Content, meta: &Meta, atlas: &Atlas, p: &Profile, lang: &L
         .replace("{c}", &got[0].to_string());
     let mut rows = Vec::new();
     let mut details = Vec::new();
-    for f in &fams {
-        for (r, &goal) in f.goals.iter().enumerate() {
-            if goal == 0 {
-                continue;
-            }
-            let ok = f.value >= goal;
-            rows.push(Row {
-                icon_crop: None,
-                tint: None,
-                icon: atlas.find(f.icon, "0").or_else(|| atlas.find("icon_crystal", "0")),
-                icon_dim: !ok,
-                label: format!("{} - {}", lang.get(&format!("trophy.{}", f.id)), lang.get(TIER_KEYS[r])),
-                key: String::new(),
-                label_color: ok.then_some(TIER_COLORS[r]),
-                value: if ok { String::new() } else { format!("{} / {}", amount(f, f.value.min(goal)), amount(f, goal)) },
-                value_color: Some(crate::hub::DIMMED),
-                dim: !ok,
-                mark: ok,
-            });
-            let desc = lang.get(&format!("trophy.{}.desc", f.id)).replace("{n}", &amount(f, goal));
-            details.push(format!("{desc}\n{summary}"));
-        }
+    for (f, r) in order(&fams, crate::hub::cols() > 1) {
+        let goal = f.goals[r];
+        let ok = f.value >= goal;
+        rows.push(Row {
+            icon_crop: None,
+            tint: None,
+            icon: atlas.find(f.icon, "0").or_else(|| atlas.find("icon_crystal", "0")),
+            icon_dim: !ok,
+            label: format!("{} - {}", lang.get(&format!("trophy.{}", f.id)), lang.get(TIER_KEYS[r])),
+            key: String::new(),
+            label_color: ok.then_some(TIER_COLORS[r]),
+            value: if ok { String::new() } else { format!("{} / {}", amount(f, f.value.min(goal)), amount(f, goal)) },
+            value_color: Some(crate::hub::DIMMED),
+            dim: !ok,
+            mark: ok,
+        });
+        let desc = lang.get(&format!("trophy.{}.desc", f.id)).replace("{n}", &amount(f, goal));
+        details.push(format!("{desc}\n{summary}"));
     }
     (rows, details)
 }
@@ -224,6 +232,25 @@ mod tests {
         big.totals.kills = 1_000_000;
         let k = families(&content, &meta, &big).into_iter().find(|f| f.id == "kills").unwrap();
         assert!(k.goals.iter().all(|&g| k.value >= g));
+    }
+
+    /// 1.5.5 : sur deux colonnes, chaque rangee a deux fois le meme rang, et chaque famille reste dans sa colonne ; aucun trophee perdu.
+    #[test]
+    fn trophies_face_each_other() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let content = crate::content::load_content(&root);
+        let fams = families(&content, &Meta::load(&root), &Profile::new());
+        let two = order(&fams, true);
+        assert_eq!(two.len(), count(&fams).1);
+        assert_eq!(two.len(), order(&fams, false).len());
+        // une famille de plus ou de moins : il en faut un nombre pair
+        assert!(two.chunks(2).all(|l| l.len() == 2 && l[0].1 == l[1].1 && l[0].0.id != l[1].0.id));
+        assert!(two.chunks(2).filter(|l| l[0].1 == 0).count() * 3 + 1 == two.len() / 2);
+        for k in 2..two.len() - 2 {
+            assert!(two[k].1 == 0 || two[k].0.id == two[k - 2].0.id, "{}", two[k].0.id);
+        }
+        let last = &two[two.len() - 2..];
+        assert_eq!((last[0].0.id, last[1].0.id), ("ganon", "master_sword"));
     }
 
     /// 1.5.4 : les trophees restent au prestige ; effaces par un prestige d'avant, ils reviennent de sa copie, une seule fois.

@@ -621,17 +621,17 @@ impl Game {
                 g.profile.title = tier + 3;
                 State::Offering { tier, t: 0.0, before: price + 284_350, price, sel: 0 }
             }
-            // les cinq cadres a la boutique de la Grande Fee (captures ; profil en memoire seulement)
+            // les cinq cadres aux offrandes (captures ; profil en memoire seulement)
             Some("frames") => {
                 g.profile.title = 3 + 5;
-                State::Shop { tab: shop::TAB_FAIRY, sel: g.shop_rows(ctx, shop::TAB_FAIRY, "").2.len() - 1 }
+                State::Shop { tab: shop::TAB_OFFERINGS, sel: g.shop_rows(ctx, shop::TAB_OFFERINGS, "").2.len() - 1 }
             }
             // choix de l'effet du pseudo, tous achetes
             Some("name_fx") => {
                 g.profile.title = 8;
                 g.profile.title_worn = Some(3);
                 g.name_ask = Some(6);
-                State::Shop { tab: shop::TAB_FAIRY, sel: g.shop_rows(ctx, shop::TAB_FAIRY, "").2.len() - 3 }
+                State::Shop { tab: shop::TAB_OFFERINGS, sel: g.shop_rows(ctx, shop::TAB_OFFERINGS, "").2.len() - 3 }
             }
             Some("shop_search") => State::Shop { tab: shop::TAB_FAIRY, sel: hub::SEARCH_ROW },
             // tout le roster d'un coup : plusieurs pages (captures)
@@ -769,7 +769,7 @@ impl Game {
                 g.random_music();
                 State::Shop { tab: shop::TAB_JUKEBOX, sel }
             }
-            Some(m) if m.starts_with("shop") => State::Shop { tab: m[4..].parse::<usize>().unwrap_or(0).min(shop::SHOP.len() - 1), sel: 1 },
+            Some(m) if m.starts_with("shop") => State::Shop { tab: m[4..].parse::<usize>().unwrap_or(0).min(shop::TAB_WARDROBE), sel: 1 },
             Some(m) if m.starts_with("beast") => {
                 let k = m[5..].parse().unwrap_or(0);
                 g.beast = Some((k, 0.0));

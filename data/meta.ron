@@ -20,7 +20,7 @@
         (id: "heart",    icon: "icon_life_medal",      stat: Some(MaxHp),        per_level: 10.0,  max: 5, cost: 150, growth: 1.6),
         (id: "might",    icon: "icon_power_bracelet",  stat: Some(Might),        per_level: 0.05,  max: 3, cost: 200, growth: 1.6),
         (id: "armor",    icon: "icon_blue_mail",       stat: Some(Armor),        per_level: 1.0,   max: 3, cost: 300, growth: 1.8),
-        (id: "speed",    icon: "icon_hover_boots",     stat: Some(MoveSpeed),    per_level: 0.04,  max: 3, cost: 200, growth: 1.6),
+        (id: "speed",    icon: "icon_hover_boots",     stat: Some(MoveSpeed),    per_level: 0.025, max: 2, cost: 200, growth: 1.6),
         // 1.5.1 : un seul niveau (-5 %), un peu plus cher que les trois d'avant (-3 % pour 1 120)
         (id: "cooldown", icon: "icon_hourglass",       stat: Some(Cooldown),     per_level: -0.05, max: 1, cost: 1200, growth: 1.0),
         (id: "area",     icon: "icon_magnifying_lens", stat: Some(Area),         per_level: 0.05,  max: 3, cost: 250, growth: 1.6),
@@ -50,6 +50,8 @@
         (id: "plenty",  icon: "icon_gold_leaf",    cost: 15000, effect: Stat(Amount, 1.0)),
         (id: "wind",    icon: "icon_blue_feather", cost: 20000, effect: Stat(Speed, 0.25)),
         (id: "eternity", icon: "icon_blue_flame",  cost: 25000, effect: Stat(Duration, 0.2)),
+        (id: "swift",   icon: "icon_carrot",       cost: 25000, effect: Stats(((MoveSpeed, 0.1), (DashCooldown, -0.15)))),
+        (id: "love",    icon: "icon_red_flower",   cost: 25000, effect: Stats(((Luck, 0.2), (Magnet, 0.3)))),
         // les nouvelles s'ajoutent a la fin, juste avant les offrandes (`titles`)
         // 1.5.2 : harmonie : partenaires de fusion plus souvent proposes ; jeu : trois parties a chaque jeu de la diseuse au lieu d'une
         (id: "harmony", icon: "icon_linked_rings", cost: 30000, effect: Kin(0.1)),

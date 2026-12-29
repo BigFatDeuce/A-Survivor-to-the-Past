@@ -462,7 +462,8 @@ pub struct Profile {
 /// Menus, onglets et lignes ajoutes par la version en cours (a remplacer a chaque version : 1.5.5, plus rien d'ancien ne brille ; un menu
 /// deja annonce par une version passee prend un nouveau nom, sinon ceux qui l'ont ouvert ne le verraient pas briller) : leur nom brille en vert (`Game::news_label`) jusqu'a la premiere visite
 /// (`Profile::seen`). Tout nouveau menu ou sous-menu s'ajoute ici.
-pub const NEW_MENUS: [&str; 4] = ["shop.155", "shop.fairy.155", "blessing.wind", "blessing.eternity"];
+pub const NEW_MENUS: [&str; 8] =
+    ["shop.155", "shop.fairy.155", "shop.offerings", "shop.wardrobe", "blessing.wind", "blessing.eternity", "blessing.swift", "blessing.love"];
 
 /// Sauvegarde en ligne d'un joueur : identifiant et cle secrete (donnes par le serveur), version
 /// connue, et `dirty` tant qu'un changement (partie, achat...) n'a pas encore ete envoye.
@@ -660,6 +661,25 @@ impl Profile {
         self.figurines.extend(o.figurines.iter().cloned());
     }
 
+    /// Ramene un objet de Cocorico a `max` niveaux : ceux au-dela rendent leur prix (`prices`), une seule fois (`<id>_refund`).
+    fn refund_levels(&mut self, id: &str, max: u32, prices: &[u64]) {
+        let extra = self.shop_level(id).saturating_sub(max);
+        if extra == 0 {
+            return;
+        }
+        let mark = format!("{id}_refund");
+        let done = self.shop_level(&mark);
+        let back = prices.iter().take(extra as usize).skip(done as usize).sum::<u64>();
+        self.rupees += back;
+        // base commune avec les autres appareils : ils se remboursent aussi, `merge` ne doit pas additionner les deux
+        if let Some(c) = self.cloud.as_mut() {
+            c.rupees = c.rupees.map(|r| r + back);
+            c.sent = c.sent.map(|(code, r)| (code, r + back));
+        }
+        self.shop.insert(id.into(), max);
+        self.shop.insert(mark, done.max(extra));
+    }
+
     /// Met a jour un profil d'une version precedente.
     fn migrate(&mut self) {
         self.drop_old_runs();
@@ -727,19 +747,9 @@ impl Profile {
         // 1.5.1 : Bracelet de force : 3 niveaux au lieu de 5, les autres rembourses au prix paye ; `might_refund` : niveaux deja
         // rembourses (range avec la boutique, que toutes les versions gardent : une seule fois, meme si un appareil reste en 1.5.0
         // les renvoie). Sablier enchante : un seul niveau, qui vaut plus que les trois d'avant.
-        let extra = self.shop_level("might").saturating_sub(3);
-        if extra > 0 {
-            let done = self.shop_level("might_refund");
-            let back = [820, 1310].iter().take(extra as usize).skip(done as usize).sum::<u64>();
-            self.rupees += back;
-            // base commune avec les autres appareils : ils se remboursent aussi, `merge` ne doit pas additionner les deux
-            if let Some(c) = self.cloud.as_mut() {
-                c.rupees = c.rupees.map(|r| r + back);
-                c.sent = c.sent.map(|(code, r)| (code, r + back));
-            }
-            self.shop.insert("might".into(), 3);
-            self.shop.insert("might_refund".into(), done.max(extra));
-        }
+        self.refund_levels("might", 3, &[820, 1310]);
+        // 1.5.5 : Bottes : 2 niveaux au lieu de 3, le troisieme rembourse de la meme facon
+        self.refund_levels("speed", 2, &[510]);
         if let Some(l) = self.shop.get_mut("cooldown") {
             *l = (*l).min(1);
         }
@@ -1510,6 +1520,29 @@ mod tests {
         // prix : ceux de la boutique d'avant (200, x1,6 par niveau, arrondi a 10)
         let price = |l: i32| ((200.0f32 * 1.6f32.powi(l) / 10.0).round() * 10.0) as u64;
         assert_eq!((price(3), price(4)), (820, 1310));
+    }
+
+    /// 1.5.5 : troisieme niveau des Bottes rembourse une seule fois, au prix paye.
+    #[test]
+    fn third_boots_are_refunded_once() {
+        for (lv, back) in [(3, 510), (2, 0), (1, 0)] {
+            let mut p = Profile::new();
+            (p.rupees, _) = (100, p.shop.insert("speed".into(), lv));
+            p.migrate();
+            p.migrate();
+            assert_eq!((p.shop_level("speed"), p.rupees), (lv.min(2), 100 + back));
+            // un appareil reste en 1.5.4 renvoie ses trois niveaux
+            let mut old = p.clone();
+            old.shop.insert("speed".into(), 3);
+            let had = if back > 0 { 0 } else { 510 };
+            old.migrate();
+            assert_eq!((old.shop_level("speed"), old.rupees), (2, p.rupees + had));
+        }
+        assert_eq!((200.0f32 * 1.6f32.powi(2) / 10.0).round() * 10.0, 510.0);
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = crate::meta::Meta::load(&root);
+        let boots = meta.shop.iter().find(|i| i.id == "speed").unwrap();
+        assert_eq!((boots.max, boots.per_level), (2, 0.025));
     }
 
     /// 1.5.1 : rubis apres le multiplicateur, temps fixe d'une partie gagnee ; meme partie et meme total que le serveur
