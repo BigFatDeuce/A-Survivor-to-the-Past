@@ -103,7 +103,7 @@
         status: Some(Stun(time: 1.0)),
     ),
     "fire_rod": (
-        kind: Projectile, icon: "icon_fire_rod", sprite: "proj_fireball", sfx: "fire_rod",
+        kind: Projectile, icon: "icon_fire_rod", sprite: "proj_fireball", sfx: "fire_rod", boss: 0.25,
         base: (damage: 20.0, cooldown: 1.95, amount: 1, area: 6.0, speed: 170.0, duration: 0.9,
                pierce: 1, knockback: 30.0),
         arc: 14.0, range: 160.0,
@@ -290,7 +290,7 @@
     // (4:30) a vaincre une premiere fois pour que l'arme puisse etre proposee, dans toutes les parties.
     "slingshot": (
         unlock: Some("hinox"),
-        kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, bounce: 1, parry: true, boss: 0.8,
+        kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, bounce: 1, parry: true, boss: 0.68,
         // 1.5.0 : volee serree, chaque graine eclate a l'impact (burst) ; area = rayon de l'eclat ; 1.5.5 : puis rebondit une fois (bounce)
         base: (damage: 11.7, cooldown: 1.47, amount: 3, area: 9.45, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
@@ -303,7 +303,7 @@
         evolution: Some((passive: "quiver", into: "hyper_slingshot")),
     ),
     "hyper_slingshot": (
-        kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, bounce: 1, evolved: true, parry: true,
+        kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, bounce: 1, evolved: true, parry: true, boss: 0.85,
         base: (damage: 32.5, cooldown: 1.37, amount: 7, area: 13.86, speed: 280.0, duration: 0.8,
                pierce: 1, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
         arc: 20.0, range: 170.0, spin: 14.0,

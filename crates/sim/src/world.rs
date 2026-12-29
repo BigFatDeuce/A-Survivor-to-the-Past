@@ -1392,6 +1392,8 @@ impl World {
         if let Some(st) = status {
             // 1.5.1 : la carte de degats d'un champion vaut aussi pour la brulure de l'arme
             let up = self.weapons.get(slot).filter(|w| w.id == weapon).map_or(1.0, |w| 1.0 + w.boost.damage);
+            // 1.5.5 : une arme affaiblie contre les boss (Baguette de feu) les brule aussi moins fort
+            let up = if self.steadfast(i) { up * self.content.weapons.get(weapon as usize).map_or(1.0, |w| w.boss.min(1.0)) } else { up };
             let lit = if self.horde.burn[i] > 0.0 { self.horde.burn_dps[i] } else { 0.0 };
             self.apply_status(i, if let StatusDef::Burn { dps, time } = st { StatusDef::Burn { dps: dps * up, time } } else { st });
             if self.horde.burn_dps[i] > lit {
