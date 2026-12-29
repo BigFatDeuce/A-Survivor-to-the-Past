@@ -101,6 +101,11 @@ pub fn suggested(ids: &[String], profile: &Profile) -> usize {
 
 /// Tuile du sol en (tx, ty) : surtout la tuile de base, quelques touffes, fleurs et buissons.
 pub fn ground_index(tx: i32, ty: i32, n: usize) -> usize {
+    // un carre de tuiles : un motif qui se repete tel quel (Bois Minish)
+    if n >= 16 {
+        let w = n.isqrt() as i32;
+        return (ty.rem_euclid(w) * w + tx.rem_euclid(w)) as usize;
+    }
     let h = (tx.wrapping_mul(73856093) ^ ty.wrapping_mul(19349663)) as u32;
     let h = h.wrapping_mul(2654435761) >> 16;
     let r = h % 1000;
@@ -195,6 +200,7 @@ fn stage_color(id: &str) -> Color {
         "ice_lake" => rgb(160, 230, 255),
         "pyramid" => rgb(255, 210, 70),
         "mc_hyrule_field" => rgb(190, 232, 64),
+        "mc_minish_woods" => rgb(255, 140, 214),
         RUSH => rgb(200, 28, 36),
         _ => GOLD,
     }

@@ -604,12 +604,12 @@
     ),
     // elites, champion et visiteurs : memes regles que ceux dont ils tiennent le role (MapDef::roles)
     "mc_guard_blue": (
-        sprite: "mc_guard_blue", anims: Dir4(prefix: "walk", side_faces_left: true),
+        sprite: "mc_guard_blue", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("raise")),
         hp: 48.0, speed: 31.0, damage: 15.0, radius: 9.0, mass: 2.0, xp: 5, bestiary: false,
         behavior: Charger(range: 85.0, windup: 0.5, speed: 180.0, time: 0.35, rest: 0.75), shadow: 1,
     ),
     "mc_guard_gold": (
-        sprite: "mc_guard_gold", anims: Dir4(prefix: "walk", side_faces_left: true),
+        sprite: "mc_guard_gold", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("raise")),
         hp: 50.0, speed: 34.0, damage: 15.0, radius: 8.0, mass: 2.0, xp: 5, bestiary: false,
         behavior: Charger(range: 90.0, windup: 0.5, speed: 190.0, time: 0.4, rest: 0.6), shadow: 1,
     ),
@@ -661,6 +661,73 @@
             Summon(enemy: "mc_chuchu", count: 8),
             Throw(windup: 0.5, shot: (sprite: "mc_shot_chuchu", speed: 150.0, damage: 18.0, count: 5, spread: 18.0, radius: 6.5)),
             Leap(windup: 0.9, time: 1.0, radius: 74.0, damage: 26.0),
+        ]),
+    ),
+    // Bois Minish : les nombres du Palais des Tenebres (Keese, Stalfos, Kodongo, Casque dur, Eyegore, Vautour)
+    "mc_pesto": (
+        sprite: "mc_pesto", anims: Dir4(prefix: "fly", side_faces_left: true),
+        hp: 6.0, speed: 58.0, damage: 5.0, radius: 5.0, mass: 0.5, xp: 1, bestiary: false,
+        behavior: Flutter(amp: 0.9, freq: 3.0), flying: true, shadow: 0,
+    ),
+    "mc_pesto_blue": (
+        sprite: "mc_pesto_blue", anims: Dir4(prefix: "fly", side_faces_left: true),
+        hp: 14.0, speed: 50.0, damage: 10.0, radius: 6.0, mass: 0.8, xp: 2, bestiary: false,
+        behavior: Flutter(amp: 1.2, freq: 2.0), flying: true, shadow: 0,
+    ),
+    "mc_puffstool_white": (
+        sprite: "mc_puffstool_white", anims: Side(anim: "walk", faces_left: true, attack: Some("puff")),
+        hp: 34.0, speed: 32.0, damage: 13.5, radius: 6.0, mass: 1.2, xp: 3, bestiary: false,
+        behavior: Charger(range: 90.0, windup: 0.3, speed: 110.0, time: 0.5, rest: 0.5), shadow: 1,
+    ),
+    "mc_puffstool": (
+        sprite: "mc_puffstool", anims: Side(anim: "walk", faces_left: true, attack: Some("puff")),
+        hp: 110.0, speed: 26.0, damage: 20.0, radius: 7.5, mass: 3.5, xp: 8, bestiary: false,
+        behavior: Charger(range: 110.0, windup: 0.6, speed: 150.0, time: 0.6, rest: 1.0), shadow: 1,
+    ),
+    "mc_slug": (
+        sprite: "mc_slug", anims: Dir4(prefix: "walk", side_faces_left: false),
+        hp: 64.0, speed: 20.0, damage: 10.0, radius: 7.0, mass: 5.0, xp: 5, bestiary: false,
+        behavior: Chase, shadow: 1,
+    ),
+    "mc_deku": (
+        sprite: "mc_deku", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("shoot")),
+        hp: 45.0, speed: 22.0, damage: 15.0, radius: 6.5, mass: 1.6, xp: 5, bestiary: false,
+        behavior: Shooter(range: 140.0, keep: 80.0, cooldown: 3.4, windup: 0.5,
+                          shot: (sprite: "mc_shot_nut", speed: 120.0, damage: 15.0, radius: 4.0)),
+        shadow: 1,
+    ),
+    // Puffstool geant (mi-parcours), Gros Octorok (final)
+    "mc_big_puffstool": (
+        sprite: "mc_puffstool", anims: Side(anim: "walk", faces_left: true, attack: Some("puff")),
+        hp: 5500.0, speed: 32.0, damage: 20.0, radius: 17.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, shadow: 2, scale: 3.0,
+        behavior: Boss(actions: [
+            Walk(1.5),
+            Throw(windup: 0.7, shot: (sprite: "mc_shot_spore", speed: 90.0, damage: 14.0, count: 8, ring: true, radius: 5.0)),
+            Walk(1.5),
+            Leap(windup: 0.5, time: 0.7, radius: 40.0, damage: 20.0),
+            Leap(windup: 0.4, time: 0.6, radius: 40.0, damage: 20.0),
+            Summon(enemy: "mc_puffstool_white", count: 6),
+            Walk(1.5),
+            Throw(windup: 0.7, shot: (sprite: "mc_shot_spore", speed: 120.0, damage: 14.0, count: 3, spread: 18.0, radius: 5.0)),
+            Leap(windup: 0.9, time: 1.0, radius: 60.0, damage: 25.0),
+        ]),
+    ),
+    "mc_big_octorok": (
+        sprite: "mc_big_octorok", anims: Dir4(prefix: "walk", side_faces_left: false, attack: Some("shoot")),
+        hp: 10500.0, speed: 28.0, damage: 22.0, radius: 30.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, shadow: 2, scale: 2.0,
+        behavior: Boss(actions: [
+            Walk(1.5),
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_rock", speed: 125.0, damage: 18.0, count: 3, spread: 22.0, radius: 11.0)),
+            Walk(1.5),
+            Charge(windup: 0.65, speed: 185.0, time: 0.8),
+            Charge(windup: 0.45, speed: 195.0, time: 0.7),
+            Summon(enemy: "mc_octorok", count: 6),
+            // sa grosse pierre eclate
+            Throw(windup: 0.8, shot: (sprite: "mc_shot_rock", speed: 95.0, damage: 18.0, count: 1, radius: 11.0, split: 8)),
+            Walk(1.5),
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_rock", speed: 105.0, damage: 18.0, count: 9, ring: true, radius: 11.0)),
         ]),
     ),
 }

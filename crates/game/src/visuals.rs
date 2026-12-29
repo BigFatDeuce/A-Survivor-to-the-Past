@@ -10,8 +10,8 @@ use sim::horde::{FACE_DOWN, FACE_LEFT, FACE_RIGHT, FACE_UP};
 pub enum EnemyVis {
     Dir4 { down: AnimId, side: AnimId, up: AnimId, attack: Option<[AnimId; 3]>, side_faces_left: bool },
     Single(AnimId),
-    /// Profil seul : retourne vers la droite s'il regarde a gauche (et inversement).
-    Side(AnimId, bool),
+    /// Profil seul : retourne vers la droite s'il regarde a gauche (et inversement) ; animation pendant l'annonce d'un coup.
+    Side(AnimId, bool, Option<AnimId>),
     /// `faces_left` : comme `Side`, s'il est de profil.
     Hop { idle: AnimId, jump: AnimId, faces_left: Option<bool> },
 }
@@ -33,7 +33,7 @@ impl EnemyVis {
                 }
             }
             EnemyVis::Single(a) => (a, false),
-            EnemyVis::Side(a, faces_left) => (a, if faces_left { face == FACE_RIGHT } else { face == FACE_LEFT }),
+            EnemyVis::Side(a, faces_left, attack) => (attack.filter(|_| attacking).unwrap_or(a), if faces_left { face == FACE_RIGHT } else { face == FACE_LEFT }),
             EnemyVis::Hop { idle, jump, faces_left } => (if z > 0.5 { jump } else { idle }, faces_left.is_some_and(|l| face == if l { FACE_RIGHT } else { FACE_LEFT })),
         }
     }
@@ -223,7 +223,7 @@ impl Vis {
                     side_faces_left: *side_faces_left,
                 },
                 EnemyAnims::Single(a) => EnemyVis::Single(atlas.get(&e.sprite, a)),
-                EnemyAnims::Side { anim, faces_left } => EnemyVis::Side(atlas.get(&e.sprite, anim), *faces_left),
+                EnemyAnims::Side { anim, faces_left, attack } => EnemyVis::Side(atlas.get(&e.sprite, anim), *faces_left, attack.as_ref().map(|a| atlas.get(&e.sprite, a))),
                 EnemyAnims::Hop { idle, jump, faces_left } => {
                     EnemyVis::Hop { idle: atlas.get(&e.sprite, idle), jump: atlas.get(&e.sprite, jump), faces_left: *faces_left }
                 }

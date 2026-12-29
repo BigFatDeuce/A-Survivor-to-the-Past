@@ -18,10 +18,11 @@ SRC = ROOT / "assets/source"
 W_, G_, D_ = "ffffff", "40b088", "108058"
 BG = {"Octorok": ["ff00ff"], "Chuchu": ["000000"], "Spear Moblin": ["c0c0c0"], "Spiked Beetle": [W_], "Peahat": [W_, G_], "Acrobandits": ["f3f3f3"],
       "Crow": [W_, G_, D_], "Royal Guards": [W_], "Ghini": [W_, "008000"], "Eyegore Statue": [], "Lakitu": [D_, G_], "Keaton": ["0080ff"],
-      "Witch's Hut": ["00c0c0"], "Big Blue Chuchu": [W_, G_], "South Hyrule Field": [], "Lon Lon Ranch": [], "Miscellaneous Objects": [W_], "Bob-omb": [W_], "Beetle": [W_, G_]}
+      "Witch's Hut": ["00c0c0"], "Big Blue Chuchu": [W_, G_], "South Hyrule Field": [], "Lon Lon Ranch": [], "Miscellaneous Objects": [W_], "Bob-omb": [W_], "Beetle": [W_, G_],
+      "Puffstool": [W_, G_], "Sluggula": [W_, "0080ff"], "Pesto": [W_, G_], "Deku Scrub": [W_], "Big Octorok": [], "Minish Village": [], "Minish Forest Path": []}
 FLOOD = {"Chuchu"}  # fond noir : seulement celui relie au bord (les contours noirs restent)
 SHADOW = {(0x40, 0x88, 0x70), (0x18, 0x78, 0x18), (0x18, 0x68, 0x18)}  # ombres peintes
-TIGHT = {"Spiked Beetle", "Spear Moblin", "Bob-omb"}  # voisins a un pixel : pas de regroupement
+TIGHT = {"Spiked Beetle", "Spear Moblin", "Bob-omb", "Puffstool", "Pesto", "Deku Scrub"}  # voisins a un pixel : pas de regroupement
 # herbe de la plaine : base, brins, fleurs (0 base, 1-3 variantes discretes, 4-5 details, 6 rare : stages::ground_index)
 GRASS = ((113, 161), (289, 193), (561, 129), (369, 65), (369, 49), (385, 65), (369, 49))
 _cache = {}
@@ -211,6 +212,35 @@ def guard(k, stand, step):
     return im, dx + leg.width // 2, dy + leg.height - im.height
 
 
+def spear(x, up, up0):
+    """Coup de lance d'un garde (`x` : decalage de sa moitie de planche) : il la leve, l'abat, et avance lance basse. La planche ne
+    le montre que vers le bas et la gauche ; de dos (`up` avec lance, `up0` sans), la meme lance recule puis part vers l'avant."""
+    a = Image.fromarray(sheet("Royal Guards"))
+
+    def one(l, t, r, b, mid, feet):
+        im = a.crop((x + l, t, x + r, b))
+        l2, t2, r2, b2 = im.getbbox()
+        return im.crop((l2, t2, r2, b2)), mid - l - l2, feet - t - b2
+    raised = one(54, 49, 79, 87, 70, 86)
+    blows = [one(85, 52, 104, 91, 96, 79), one(105, 52, 125, 87, 116, 79), one(127, 52, 147, 87, 138, 79)]
+    c = cut("Royal Guards")
+    big, bare = c[up], c[up0]
+    u, v = seat(big, bare)
+    p = np.array(big)
+    on = np.array(bare)[..., 3] > 0
+    for y, q in np.argwhere(on):
+        if 0 <= y + v < p.shape[0] and 0 <= q + u < p.shape[1] and (p[y + v, q + u] == np.array(bare)[y, q]).all():
+            p[y + v, q + u] = 0
+    back = []
+    for d in (3, -6, -9):
+        o = Image.new("RGBA", (big.width + 24, big.height + 24))
+        o.alpha_composite(bare, (12 + u, 12 + v))
+        o.alpha_composite(Image.fromarray(p), (12, 12 + d))
+        l, t, r, b = o.getbbox()
+        back.append((o.crop((l, t, r, b)), 12 + u + bare.width // 2 - l, 12 + v + bare.height - b))
+    return raised, blows, back
+
+
 def crop(im, box):
     im = im.crop(box)
     return im.crop(im.getbbox())
@@ -226,6 +256,187 @@ def stack(*parts):
     for im, x, y in parts:
         o.alpha_composite(im, (x - im.width // 2 - x0, y - y0))
     return o, -x0, 0
+
+
+# ---- Bois Minish : le village vu a la taille d'un Minish
+# couleurs du chemin (terre, mousse, fentes)
+PATH = [0xd0b860, 0xb0c040, 0xc0a058, 0xa0b040, 0xa88030, 0x888840, 0x986828, 0x885828]
+
+
+def rgb24(a):
+    return (a[..., 0].astype(int) << 16) | (a[..., 1].astype(int) << 8) | a[..., 2]
+
+
+def outside(free):
+    """Ce qui est relie au bord du cadre a travers `free` : le reste est le dessin, trous compris."""
+    o = np.zeros_like(free)
+    o[0], o[-1], o[:, 0], o[:, -1] = free[0], free[-1], free[:, 0], free[:, -1]
+    while True:
+        q = o.copy()
+        q[1:] |= o[:-1]; q[:-1] |= o[1:]; q[:, 1:] |= o[:, :-1]; q[:, :-1] |= o[:, 1:]
+        q &= free
+        if (q == o).all():
+            return o
+        o = q
+
+
+def keep(a, mask):
+    a = a.copy()
+    a[~mask] = 0
+    im = alone(Image.fromarray(a))
+    return im.crop(im.getbbox())
+
+
+def motif(village):
+    """Le sol du chemin, sans rien dessus : il se repete tous les 192 points, et chaque bande de 48 decale la suivante de 48.
+    La bande large au nord du village montre chaque point plusieurs fois ; le plus vu gagne."""
+    k = rgb24(village)
+    seen = {}
+    for y in range(186, 268):
+        for x in range(494, 752):
+            if k[y, x] in PATH:
+                n, r = divmod(y, 48)
+                c = seen.setdefault((r, (x - 48 * n) % 192), {})
+                c[k[y, x]] = c.get(k[y, x], 0) + 1
+    o = np.zeros((48, 192), int)
+    for (r, x), c in seen.items():
+        o[r, x] = max(c, key=c.get)
+    assert (o > 0).all(), f"{(o == 0).sum()} points du sol jamais vus"
+    m = np.vstack([np.roll(o, 48 * n, 1) for n in range(4)])
+    im = Image.fromarray(np.dstack([m >> 16, m >> 8 & 255, m & 255]).astype(np.uint8)).convert("RGBA")
+    return [im.crop((x, y, x + 16, y + 16)) for y in range(0, 192, 16) for x in range(0, 192, 16)]
+
+
+def clover(village):
+    """Un massif de trefles entier : le bas du long massif, et le haut (libre) du meme, 192 points plus haut."""
+    a = village[448:556, 516:634].copy()
+    a[:26, :106] = village[256:282, 516:622]
+    a[:16, 96:] = (0xd0, 0xb8, 0x60, 255)  # sauf ce qui deborde du massif voisin
+    c = a[..., :3].astype(int)
+    green = (c[..., 1] > c[..., 0]) & (c[..., 1] > c[..., 2]) & ~np.isin(rgb24(a), PATH)
+    return keep(a, ~outside(~green))
+
+
+def pompon(village, x, y, pink):
+    """Fleur de trefle, en boule."""
+    a = village[y - 20:y + 20, x - 20:x + 20]
+    c = a[..., :3].astype(int)
+    on = (c[..., 0] > c[..., 1] + 24) & (c[..., 2] > c[..., 1]) if pink else c.min(-1) > 0x98
+    return keep(a, ~outside(~on))
+
+
+def houses(village):
+    """Maisons-champignons : la bleu-vert est la moins cachee ; les deux autres lui donnent leurs couleurs. Une feuille mord son
+    bord droit : c'est le bord gauche, retourne. La porte est sous le chapeau."""
+    x0, y0, w, h = 322, 378, 76, 80
+    a = village[y0:y0 + h, x0:x0 + w].copy()
+    c = a[..., :3].astype(int)
+    on = (c[..., 2] > c[..., 0] + 24) & (c[..., 1] > c[..., 0]) | (c.min(-1) > 0xc0)
+    on[62:], on[:, :3] = False, False
+    mask = ~outside(~on)
+    for y in range(12, 36):
+        x = np.nonzero(mask[y])[0]
+        l, r = x[0], x[-1]
+        for u in range(r + 1, 76 - l):
+            a[y, u], mask[y, u] = a[y, 75 - u], True
+    pink = (c[..., 0] > c[..., 1] + 40) & (c[..., 2] > c[..., 1] + 20)
+    for y in range(62, h):
+        x = np.nonzero(pink[y, 20:56])[0] + 20
+        if len(x) > 1:
+            mask[y, x[0]:x[-1] + 1] = True
+    k = rgb24(a)
+    cap_ = mask.copy()
+    cap_[60:] = False
+    # un point de terre pris dans le bord
+    for y, x in np.argwhere(cap_ & (c[..., 0] > c[..., 2] + 40) & (k == rgb24(village[y0:y0 + h, x0:x0 + w]))):
+        a[y, x] = a[y, x - 1]
+    mask[57:64, 24:52] |= ~((c[..., 1] > c[..., 0]) & (c[..., 1] > c[..., 2]) | (k == 0x383830))[57:64, 24:52]
+    k = rgb24(a)
+    out = [keep(a, mask)]
+    for dx, dy in ((-64, 81), (64, 49)):
+        b = village[y0 + dy:y0 + dy + h, x0 + dx:x0 + dx + w].astype(int)
+        kb = rgb24(b)
+        # la bleue a des feuilles devant sa porte, la rouge a une porte verte
+        leaf = (b[..., 1] > b[..., 0] + 30) & (b[..., 1] > b[..., 2] + 30) if dx > 0 else np.zeros_like(mask)
+        n = a.copy()
+        for col in np.unique(k[mask]):
+            at = mask & (k == col) & ~leaf
+            at[12:36, 60:] = False
+            v, m = np.unique(kb[at if at.any() else mask & (k == col)], return_counts=True)
+            q = v[m.argmax()]
+            n[mask & (k == col), :3] = (q >> 16, q >> 8 & 255, q & 255)
+        out.append(keep(n, mask))
+    return out
+
+
+def piece(m, x, y):
+    """Le morceau de la planche dont le cadre contient ce point."""
+    return min((im for im in cut(m) if im.info["at"][0] <= x < im.info["at"][0] + im.width and im.info["at"][1] <= y < im.info["at"][1] + im.height),
+               key=lambda im: im.width * im.height)
+
+
+def cap(im):
+    """Milieu du chapeau (le haut de l'image) : un pied tendu ne decale pas le champignon."""
+    xs = np.nonzero(np.array(im)[:14, :, 3].any(0))[0]
+    return im, int(round((xs[0] + xs[-1] + 1) / 2)), 0
+
+
+def scrub(im, hair):
+    """Peste Mojo de profil ou de dos : la planche la couvre de feuilles qui volent ; on garde le corps, et la touffe d'une autre image."""
+    def split(p):
+        a = np.array(body(p)[0])
+        c = a[..., :3].astype(int)
+        g = (c[..., 1] > c[..., 0] + 30) & (c[..., 1] > c[..., 2] + 30) & (a[..., 3] > 0)
+        b, h = a.copy(), a.copy()
+        b[g], h[~g] = 0, 0
+        ys, _ = np.nonzero(b[..., 3])
+        xs = np.nonzero(b[ys.min():ys.min() + 4, :, 3].any(0))[0]
+        return b, h, (xs[0] + xs[-1]) // 2, ys.min()
+    b, _, x, y = split(im)
+    _, h, u, v = split(hair)
+    o = Image.new("RGBA", (b.shape[1] + 24, b.shape[0] + 24))
+    o.alpha_composite(Image.fromarray(b), (12, 12))
+    o.alpha_composite(Image.fromarray(h), (12 + x - u, 13 + y - v))
+    box = alone(o).getbbox()
+    o = alone(o).crop(box)
+    return o, 12 + x - box[0], 0
+
+
+def octo(k, nose, turn):
+    """Gros Octorok vu de dessus : pattes, corps, groin, queue et sa fleur. `k` : pas ; `nose` : longueur du groin ;
+    `turn` : quarts de tour (0 vers le bas, 1 vers la droite, 2 vers le haut), comme sur la GBA."""
+    m = "Big Octorok"
+    head, leg, snout = piece(m, 32, 30), piece(m, 93, 47), piece(m, 145, 40)
+    ball, flower = piece(m, 179, 40), piece(m, 230, 50)
+    o = Image.new("RGBA", (120, 120))
+    x, y = 28, 24
+    s = (0, 2, 0, -2)[k]
+    for up in (0, 1):
+        for left in (0, 1):
+            p = leg
+            if up:
+                p = p.transpose(Image.FLIP_TOP_BOTTOM)
+            if left:
+                p = p.transpose(Image.FLIP_LEFT_RIGHT)
+            d = s if up == left else -s
+            o.alpha_composite(p, (x + (-6 - d if left else 32 + d), y + (4 if up else 31) + (d if up else -d) // 2))
+    o.alpha_composite(snout.crop((0, snout.height - nose, snout.width, snout.height)), (x + 32 - snout.width // 2, y + 60))
+    o.alpha_composite(head, (x, y))
+    w = (0, 1, 0, -1)[k]
+    for n in range(4):
+        o.alpha_composite(ball, (x + 25 + w * (3 - n) // 2, y - 8 + 4 * n))
+    o.alpha_composite(flower, (x + 32 - flower.width // 2 + w, y + 6))
+    c = 24 + 32
+    # le milieu du corps ne bouge pas quand il tourne : 34 points au-dessus du sol
+    o = {0: o, 1: o.transpose(Image.ROTATE_90), 2: o.transpose(Image.ROTATE_180)}[turn]
+    cx, cy = {0: (60, c), 1: (c, 60), 2: (60, 120 - c)}[turn]
+    l, t, r, b = o.getbbox()
+    return o.crop((l, t, r, b)), cx - l, 34 - (b - cy)
+
+
+def frame_of(im):
+    im, fx = body(im)
+    return im, fx, 0
 
 
 def build():
@@ -275,6 +486,12 @@ def build():
         anim(n, "walk_down", [guard(d, dp[0], k) for k in dp], 7)
         anim(n, "walk_side", [guard(a, b, b) for a, b in zip(s, sp)], 7)
         anim(n, "walk_up", [guard(u, up[0], k) for k in up], 7)
+        raised, blows, back = spear(0 if n == "mc_guard_blue" else 230, u, up[0])
+        for w in ("down", "side"):
+            anim(n, f"raise_{w}", [raised], 1)
+            anim(n, f"strike_{w}", [blows[0], blows[1], blows[2], blows[1]], 10, "Once")
+        anim(n, "raise_up", [back[0]], 1)
+        anim(n, "strike_up", [back[1], back[2], back[2], back[1]], 10, "Once")
     h = "Ghini"
     anim("mc_ghini", "idle", f(h, [6]), 4)
     anim("mc_ghini", "jump", f(h, [5]), 4)
@@ -327,10 +544,63 @@ def build():
         im = Image.fromarray(a)
         im = im.crop(im.getbbox())
         anim(n, "0", [(im, im.width // 2, 0)], 1)
-    return S, fld
+    # ---- Bois Minish. Puffstool : de face, il avance vers la gauche en tendant le pied droit derriere lui
+    p = "Puffstool"
+    for n, u in (("mc_puffstool", 0), ("mc_puffstool_white", 202)):
+        anim(n, "walk", [cap(piece(p, u + x, 12)) for x in (8, 32, 57, 75, 107, 131, 165, 191)], 9)
+        # il s'accroupit, s'etale, puis retourne son chapeau et souffle ses spores
+        anim(n, "puff", [cap(piece(p, u + 8, 40)), cap(piece(p, u + 50, 36)), cap(piece(p, u + 83, 36)), cap(piece(p, u + 17, 137)), cap(piece(p, u + 49, 130)),
+                         cap(piece(p, u + 74, 130))], 8)
+    anim("mc_shot_spore", "0", [frame_of(piece(p, x, 58)) for x in (116, 133, 150, 133)], 8)
+    s = "Sluggula"
+    anim("mc_slug", "walk_up", [frame_of(piece(s, x, 20)) for x in (12, 32, 51, 69, 51, 32)], 7)
+    anim("mc_slug", "walk_side", [frame_of(piece(s, x, 45)) for x in (14, 41, 97, 41)], 6)
+    anim("mc_slug", "walk_down", [frame_of(piece(s, x, 92)) for x in (10, 28, 47, 67, 47, 28)], 7)
+    # Pesto : les ailes battent (deux dessins de chaque paire), derriere le corps de face et de dos, devant de profil
+    q = Image.fromarray(sheet("Pesto"))
+    flat, high, dia, dia2 = (q.crop(b) for b in ((68, 1, 100, 9), (71, 10, 97, 18), (21, 3, 45, 18), (46, 2, 66, 16)))
+    for n, y in (("mc_pesto", 0), ("mc_pesto_blue", 25)):
+        front, side, back = piece("Pesto", 17, 35 + y), piece("Pesto", 66, 33 + y), piece("Pesto", 109, 35 + y)
+        for d, b in (("down", front), ("up", back)):
+            anim(n, f"fly_{d}", [stack((w, 0, 0), (b, 0, 6)) for w in (flat, high)], 16)
+        anim(n, "fly_side", [stack((side, 0, 5), (w, dx, dy)) for w, dx, dy in ((dia, 1, 0), (dia2, 0, -1))], 16)
+    # Peste Mojo : marche, et se cache sous ses feuilles pour cracher ses noix
+    k = "Deku Scrub"
+    tall, squat = piece(k, 18, 100), piece(k, 35, 103)
+    side, back = scrub(piece(k, 43, 72), tall), scrub(piece(k, 99, 72), tall)
+    low = lambda t, d: (t[0], t[1], d)
+    anim("mc_deku", "walk_down", [frame_of(tall), frame_of(squat)], 5)
+    anim("mc_deku", "walk_side", [side, low(side, 1)], 6)
+    anim("mc_deku", "walk_up", [back, low(back, 1)], 6)
+    spit = [frame_of(piece(k, 18, 36)), frame_of(piece(k, 37, 37)), low(frame_of(piece(k, 54, 40)), -4)]
+    for d in ("down", "side", "up"):
+        anim("mc_deku", f"shoot_{d}", spit, 6)
+    anim("mc_shot_nut", "0", [frame_of(piece(k, x, 12)) for x in (15, 26, 37)], 10)
+    for n, d in enumerate(("down", "side", "up")):
+        anim("mc_big_octorok", f"walk_{d}", [octo(i, 18, n) for i in range(4)], 6)
+        anim("mc_big_octorok", f"shoot_{d}", [octo(0, i, n) for i in (12, 9, 18, 24)], 9)
+    anim("mc_shot_rock", "0", [frame_of(piece("Big Octorok", x, 48)) for x in (270, 304, 338, 375)], 9)
+    vil = sheet("Minish Village")
+    flat1 = lambda im: [(im, im.width // 2, 0)]
+    massif = clover(vil)
+    pink, white = pompon(vil, 411, 353, True), pompon(vil, 283, 337, False)
+    anim("mc_clover", "0", flat1(massif), 1)
+    fl = massif.copy()
+    for im, x, y in ((white, 14, 12), (pink, 52, 34), (white, 20, 52)):
+        fl.alpha_composite(im, (x, y))
+    anim("mc_clover_flowers", "0", flat1(fl), 1)
+    anim("mc_pompon_pink", "0", flat1(pink), 1)
+    anim("mc_pompon_white", "0", flat1(white), 1)
+    for n, im in zip(("teal", "red", "blue"), houses(vil)):
+        anim(f"mc_house_{n}", "0", flat1(im), 1)
+    way = sheet("Minish Forest Path")
+    for n, (x0, y0, x1, y1) in (("mc_leaf", (5, 900, 106, 978)), ("mc_acorn", (120, 905, 205, 978))):
+        a = way[y0:y1, x0:x1]
+        anim(n, "0", flat1(keep(a, ~np.isin(rgb24(a), [0x008765, 0x785038, 0x987848]))), 1)
+    return S, fld, motif(vil)
 
 
-def pack(S, tiles, width=1024):
+def pack(S, tiles, spots, width=1024):
     items = []
     for s, an in S.items():
         for a, (fr, *_ ) in an.items():
@@ -343,9 +613,9 @@ def pack(S, tiles, width=1024):
                 strip.alpha_composite(im, (2 * l * i + l - fx, hh - im.height - dy + low))
             items.append(((s, a, len(fr)), strip))
     out, pos, x, y, row = Image.new("RGBA", (width, 4096)), {}, 0, 0, 0
-    for i, t in enumerate(tiles):
-        out.paste(t, (16 * i, 0))
-    y = 16
+    for t, at in zip(tiles, spots):
+        out.paste(t, at)
+    y = spots[-1][1] + 16
     # une animation tient sur une seule rangee : la forge aligne ses images sur un bas commun
     for (s, a, n), im in sorted(items, key=lambda t: -t[1].height):
         if x + im.width > width:
@@ -357,9 +627,10 @@ def pack(S, tiles, width=1024):
 
 
 def main():
-    S, fld = build()
-    tiles = [fld.crop((x, y, x + 16, y + 16)) for x, y in GRASS]
-    out, pos = pack(S, tiles)
+    S, fld, wood = build()
+    tiles = [fld.crop((x, y, x + 16, y + 16)) for x, y in GRASS] + wood
+    spots = [(16 * (i % 64), 16 * (i // 64)) for i in range(len(tiles))]
+    out, pos = pack(S, tiles, spots)
     out.save(SRC / "Derived - Minish Cap.png")
     L = ["// The Minish Cap : stages du « DLC ». Genere par research/tools/gen_minish.py. Voir CREDITS.md.", "(", "    sheets: [", "        (",
          '            source: "Derived - Minish Cap.png",', "            sprites: {"]
@@ -371,8 +642,12 @@ def main():
             md = "" if mode == "Loop" else f", mode: {mode}"
             L.append(f'                    "{a}": (frames: [{r}], fps: {fps}{md}, pivot: (0, {low - 1}), align: Bottom),')
         L.append("                },")
-    L += ["            },", "        ),", "    ],", "    tilesets: [", '        (name: "mc_field", source: "Derived - Minish Cap.png", size: 16, tiles: ['
-          + ", ".join(f"({16 * i}, 0)" for i in range(len(tiles))) + "]),", "    ],", ")", ""]
+    n = len(GRASS)
+    L += ["            },", "        ),", "    ],", "    tilesets: ["]
+    # 7 tuiles : semees au hasard ; un carre de plus de 16 : un motif, rangee par rangee (stages::ground_index)
+    for name, q in (("mc_field", spots[:n]), ("mc_woods", spots[n:])):
+        L.append(f'        (name: "{name}", source: "Derived - Minish Cap.png", size: 16, tiles: [' + ", ".join(map(str, q)) + "]),")
+    L += ["    ],", ")", ""]
     (ROOT / "data/sprites/v160_minish.ron").write_text("\n".join(L), encoding="utf-8", newline="\n")
     if len(sys.argv) > 1:
         c = Image.new("RGB", (1500, 3000), (225, 60, 170))

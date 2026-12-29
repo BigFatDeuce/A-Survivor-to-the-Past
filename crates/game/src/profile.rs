@@ -1309,7 +1309,7 @@ pub const GUESTS: [(&str, u64, &[&str]); 6] = [
     ("guardian_stalker", 150_000, &["pyramid"]),
     ("gay_link", 676_767, &["pyramid_wtf"]),
     // stages du DLC
-    ("mc_keaton", 60_000, &["mc_hyrule_field"]),
+    ("mc_keaton", 60_000, &["mc_hyrule_field", "mc_minish_woods"]),
 ];
 
 pub fn guest_points(map: &str, won: bool) -> Option<u64> {
