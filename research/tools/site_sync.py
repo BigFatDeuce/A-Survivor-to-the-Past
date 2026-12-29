@@ -73,7 +73,7 @@ def wanted():
     for n in mc.everything():
         ends = (".mp4", ".webp") if n == "horde" or n.startswith("boss-") else (".mp4", "-zones.mp4", ".webp")
         out[n] = (p.film(n), [mc.OUT / f"{n}{e}" for e in ends])
-    for s in site.stage_ids():
+    for s in site.stage_ids() + site.dlc_ids():
         if s not in site.CURTAIN:
             out[f"vue-{s}"] = (p.view(s), [ROOT / f"research/site/stages/{s}.webp"])
     return out
@@ -83,9 +83,9 @@ def unsaid():
     """Textes absents : noms du jeu (data/lang) et mots propres au site, dans chaque langue."""
     base, fusions, locks = site.arsenal()
     order, _, _ = site.heroes()
-    bosses, beasts = site.bestiary(order, locks, base)
+    bosses, beasts = (a + b for a, b in zip(site.bestiary(order, locks, base), site.bestiary(order, locks, base, True)))
     names = [f"weapon.{w}.{k}" for w in base + [f[0] for f in fusions] for k in ("name", "desc")] + [f"passive.{i}.{k}" for i in site.defs("data/passives.ron") for k in ("name", "desc")]
-    names += [f"enemy.{f[0]}" for f in bosses + beasts] + [f"char.{h[0]}.name" for h in order] + [f"map.{s}.name" for s in site.stage_ids()]
+    names += [f"enemy.{f[0]}" for f in bosses + beasts] + [f"enemy.{i}" for i in site.helpers(bosses, beasts)] + [h[6] for h in order] + [f"char.{h[0]}.name" for h in order] + [f"map.{s}.name" for s in site.stage_ids() + site.dlc_ids()]
     names += [f"relic.{r['id']}.name" for r in site.mm.meta()["relics"]] + [f"changelog.{site.rd.VERSION}"]
     out = []
     for c, own in TEXT.items():

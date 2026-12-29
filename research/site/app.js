@@ -96,6 +96,7 @@
     $('#lang').value = code;
     for (const e of $$('[data-i]')) { const v = T.t[e.dataset.i]; if (v !== undefined) e.innerHTML = v; }
     for (const a of $$('.slots [data-w]')) $('span', a).textContent = T.foes[a.dataset.w] || T.w[a.dataset.w][0];
+    for (const a of $$('[data-m]')) $('span', a).textContent = T.maps[a.dataset.m];
     for (const b of $$('.book')) b.classList.toggle('mine', b.lang === code);
     for (const t of $$('.sys .tag')) t.textContent = T.t.yours;
     $('#hero-find').setAttribute('placeholder', T.t.search);
@@ -387,19 +388,19 @@
     const [, places, moves, won, hearts, points] = D.bosses.find((b) => b[0] === id);
     sheet.replaceChildren(el('header', null, el('span.slot', null, el('i.face.face-' + id)), el('div', null, el('h3.gm', null, T.foes[id]), harm(hearts))),
       el('div.mix.moves', null, el('span', null, say('moves')), moves.filter(([k]) => T.m[k]).map(([k, what]) => el('div', null, el('i.pic', null, pic(k, what)), el('span', null, T.m[k].replace('{s}', T.foes[what]))))),
-      el('div.mix.won', null, el('span', null, say('gains')), points ? el('div', null, ic('star'), el('span.gm', null, say('points', { p: num(points) }).replace(/^¡|\s?[!！]$/g, ''))) : null,
+      !points && !won.length ? '' : el('div.mix.won', null, el('span', null, say('gains')), points ? el('div', null, ic('star'), el('span.gm', null, say('points', { p: num(points) }).replace(/^¡|\s?[!！]$/g, ''))) : null,
         points ? el('div', null, it('rupee'), el('span.gm', null, say('refund').split(/\s?[:：]/)[0])) : null, won.map(([k, i]) => el('a', { href: `#${k}/${i}` }, k === 'chars' ? who(i) : it(i), el('span.gm', null, k === 'chars' ? T.chars[i] : k === 'items' ? T.r[i] : T.w[i][0])))));
     lair.replaceChildren(...places.map(([m, last, hp]) => el('div', null, el('img', { src: D.curtain.includes(m) ? 'img/curtain.png' : `img/stage/${m}.webp?v=${D.vt}`, alt: '', width: 176, height: 99 }),
       el('div', null, el('h3.gm', null, T.maps[m]), el('span', null, say(['mini', 'last', 'guest'][last])), life(hp)))));
   }
   const foes = (() => {
-    const bosses = arsenal('foes'), herd = $('.beasts');
+    const bosses = arsenal('foes'), herds = $$('.beasts');
     const beast = ([id, hp, hearts, way, won], n) => el('li', { 'data-f': id, '--n': n }, el('div.pic', null, foe(id, 2)), el('h3.gm', null, T.foes[id]), el('p', null, life(hp), hearts ? harm(hearts) : null), el('p.way', null, T.k[way]),
       el('div.won', null, won.length ? ic('lock') : null, won.map(([, i]) => el('a', { href: '#chars/' + i, title: T.chars[i], 'aria-label': T.chars[i] }, who(i)))));
     return { stop: bosses.stop, open([want], again) {
-      if (again || !herd.children.length) herd.replaceChildren(...D.beasts.map(beast));
+      if (again || !herds[0].children.length) herds.forEach((h, k) => h.replaceChildren(...(k ? D.dlc.beasts : D.beasts).map(beast)));
       bosses.open([want], again);
-      point(herd, want);
+      point($('#foes'), want);
     } };
   })();
 
@@ -445,7 +446,7 @@
   const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const chars = (() => {
     const grid = $('#hero-grid'), card = $('#hero-card'), find = $('#hero-find'), groups = $('#hero-groups'), none = $('#hero-none');
-    let id = '', group = -1, cells = [];
+    let id = '', group = -1, cells = [], heads = [];
     function unlock(u) {
       if (!u) return null;
       const v = u[0] === 'Win' ? { s: T.maps[u[1]] } : u[0] === 'Slain' ? { s: T.foes[u[1]] } : { n: num(u[1] || 0) };
@@ -466,6 +467,7 @@
         const h = D.order[i], ok = (group < 0 || h[2] === group) && (!q || plain(T.chars[h[0]]).includes(q) || plain(h[5]).includes(q));
         c.hidden = !ok; n += ok;
       });
+      heads.forEach(({ at, h }, k) => { h.hidden = cells.slice(at, heads[k + 1] && heads[k + 1].at).every((c) => c.hidden); });
       none.hidden = n > 0; none.textContent = say('none');
       for (const b of $$('button', groups)) b.setAttribute('aria-pressed', +b.dataset.g === group);
     }
@@ -474,9 +476,12 @@
     function open([want], again) {
       if (!cells.length) {
         cells = D.order.map((h) => el('a', { href: '#chars/' + h[0], 'data-c': h[0] }, who(h[0])));
-        grid.replaceChildren(...cells);
+        // un titre par serie, comme dans le jeu
+        heads = cells.flatMap((c, i) => (i && D.order[i][6] === D.order[i - 1][6] && D.order[i][2] === D.order[i - 1][2] ? [] : [{ at: i, h: el('h3.gm', { 'data-s': D.order[i][6] }) }]));
+        grid.replaceChildren(...heads.flatMap(({ at, h }, k) => [h, ...cells.slice(at, heads[k + 1] && heads[k + 1].at)]));
       }
       if (again || !groups.children.length) {
+        heads.forEach(({ at, h }) => { h.textContent = T.series[h.dataset.s]; if (heads.filter((o) => D.order[o.at][2] === D.order[at][2]).length < 2) h.textContent = T.groups[D.order[at][2]]; });
         cells.forEach((c) => { c.title = T.chars[c.dataset.c]; c.setAttribute('aria-label', c.title); });
         groups.replaceChildren(...[say('every'), ...T.groups].map((n, i) => el('button', { type: 'button', 'data-g': i - 1, onclick: () => { group = i - 1; sift(); } }, n)));
         sift();
@@ -577,13 +582,13 @@
       },
       async world(map, players) {
         players = /^[1-4]$/.test(players) ? players : '1';
-        const old = view === 'archive', root = old ? '#scores/archive' : '#scores/world', file = old && await get('archive.json', true);
-        if (!D.maps.includes(map)) {
+        const old = view === 'archive', root = '#scores/' + view, all = view === 'dlc' ? D.dlc.maps : D.maps, file = old && await get('archive.json', true);
+        if (!all.includes(map)) {
           const tops = old ? { stages: Object.fromEntries(D.maps.map((m) => [m, file.boards[m + '|1']])) } : await get('/api/tops?players=1', true);
-          return el('div.stages', null, D.maps.filter((m) => !old || file.boards[m + '|1']).map((m) => {
+          return [view === 'dlc' ? note(say('dlc_about')) : null, el('div.stages.' + view, null, all.filter((m) => !old || file.boards[m + '|1']).map((m) => {
             const e = (tops.stages[m] || [])[0];
             return el('a.win', { href: `${root}/${m}` }, el('div.pic', null, thumb(m), e && el('em', null, points(m, e.score))), el('div.cap', null, el('h3', null, T.maps[m]), el('div.top', null, e ? [ic('crown'), name(e)] : '-')));
-          }));
+          }))];
         }
         const list = async (top) => (old ? file.boards[`${map}|${players}`] || [] : (await get(`/api/scores?map=${map}&players=${players}${top ? '&top=500' : ''}`, true)).scores);
         const rows = await list(), body = el('div.win');
@@ -591,9 +596,11 @@
         if (rows.length) fill(rows);
         return [el('div.win.banner', null, thumb(map), el('div', null, el('h3', null, T.maps[map]),
           el('div.chips', null, ['1', '2', '3', '4'].map((n) => el('a', { href: `${root}/${map}/${n}`, 'aria-current': n === players && 'true' }, n === '1' ? say('solo') : say('coop', { n }))))),
-        el('a.btn', { href: root }, '\u2190 ' + (old ? say('archive') : say('world')))),
+        el('a.btn', { href: root }, '\u2190 ' + say(view))),
         rows.length ? [podium(rows, map), body] : note(say(old ? 'empty' : 'none_yet'))];
       },
+      // 1.6.0 : stages de The Minish Cap
+      dlc: (map, players) => VIEWS.world(map, players),
       async hall() {
         const [m, l] = await Promise.all([get('/api/daily/medals', true), get('/api/legends', true)]);
         return el('div.halls', null, hall(`${say('medals')} - ${say('daily')}`, 'cup', '', m.medals, 'medals_none'), hall(say('legends'), 'crown', say('legends_about'), l.legends, 'legends_none'));
@@ -619,8 +626,8 @@
       if (!again && next.join('/') === [view, ...args].join('/')) return;
       [view, ...args] = next;
       clearInterval(tick);
-      const mine = ++turn, chip = (v, icon, label) => el('a', { href: '#scores/' + v, 'aria-current': view === v && 'true' }, ic(icon), label);
-      const nav = el('div.chips', null, chip('daily', 'star', say('daily')), chip('world', 'globe', say('world')), chip('hall', 'cup', say('medals')), chip('history', 'scroll', say('history')));
+      const mine = ++turn, chip = (v, icon, label) => el('a', { href: '#scores/' + v, 'aria-current': view === v && 'true' }, icon ? ic(icon) : it('minish'), label);
+      const nav = el('div.chips', null, chip('daily', 'star', say('daily')), chip('world', 'globe', say('world')), chip('dlc', '', say('dlc')), chip('hall', 'cup', say('medals')), chip('history', 'scroll', say('history')));
       const body = el('div', null, note(say('loading')));
       box.replaceChildren(nav, body, el('p.old', null, el('a', { href: view === 'archive' ? '#scores' : '#scores/archive' }, view === 'archive' ? T.t.nav_scores : say('archive'))));
       let out;

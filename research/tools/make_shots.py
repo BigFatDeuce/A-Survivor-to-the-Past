@@ -49,10 +49,11 @@ SHOTS = {
     "horde": (HORDE, 32.0, 1),
     "mountain": (run("death_mountain", "zelda", 4, 262, "bow,bow,ocarina,ocarina,hookshot,hookshot,slingshot,slingshot,din_fire"), 18.0, 0),
     "boss": (run("pyramid", "link", 4, 560, "master_sword,silver_bow,magic_boomerang,longshot,golden_bees", 2, "--boss-hp", "3"), 22.0, 1),
-    "chars": (["--menu", "chars"], 2.0, 0),
+    "dlc": (run("mc_melari_mine", "link_minish", 6, 560, "master_sword,silver_bow,magic_boomerang,golden_bees", 2, "--boss-hp", "4"), 16.0, 1),
+    "chars": (["--menu", "chars_page_2"], 2.0, 0),
     "customize": (["--menu", "custom_0_6"], 2.0, 0),
     "levelup": (["--seed", "5", "--give", "boomerang,bow,hookshot", "--menu", "levelup"], 2.0, 0),
-    "evolution": (["--menu", "evolution"], 2.5, 0),
+    "evolution": (["--menu", "evolution"], 3.0, 0),
     "gallery": (["--menu", "gallery_5"], 2.0, 0),
     "stages": (["--menu", "stages"], 2.0, 0),
     "shop": (["--menu", "shop"], 2.0, 0),
@@ -65,7 +66,7 @@ SETTINGS = {"screen": "aspect: Classic, bezel: 1, "}
 SHOTS["boss"][0][SHOTS["boss"][0].index("--give") + 1] += ",pegasus_boots"
 # vues des stages pour les classements du site : (instant de la horde, hasard, armes) ; un stage sans entree : `view_of`
 VIEWS = {
-    "hyrule_field": (300, 21, "din_wrath,golden_bees"), "desert": (240, 5, "magic_boomerang,din_fire"), "death_mountain": (240, 7, "ether,bow"),
+    "hyrule_field": (300, 12, "din_wrath,golden_bees"), "desert": (240, 5, "magic_boomerang,din_fire"), "death_mountain": (240, 7, "ether,bow"),
     "hyrule_castle": (250, 4, "master_sword,bow"), "dark_palace": (300, 4, "master_sword,fairy_ring"), "swamp": (250, 3, "fairy_ring,hookshot"),
     "lost_woods": (250, 8, "blue_lantern,boomerang"), "thieves_town": (240, 5, "golden_bees,fire_rod"), "ice_lake": (240, 4, "din_wrath,ice_rod"),
     "pyramid": (250, 6, "master_sword,ocarina"),

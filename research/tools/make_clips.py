@@ -67,7 +67,7 @@ HIT = 75.0  # degats par seconde de l'arme d'un duel contre un mini-boss : sa vi
 def lairs():
     """Boss et mini-boss : identifiant -> (premier stage, de passage ?, sa vie la-bas)."""
     base, _, locks = site.arsenal()
-    return {b[0]: (b[1][0][0], b[1][0][1] == 2, b[1][0][2]) for b in site.bestiary([], locks, base)[0]}
+    return {b[0]: (b[1][0][0], b[1][0][1] == 2, b[1][0][2]) for dlc in (False, True) for b in site.bestiary([], locks, base, dlc)[0]}
 
 
 def guests():
@@ -107,7 +107,7 @@ def film(exe, weapon, zones, dest):
     if is_duel(weapon):
         boss = weapon[5:]
         stage, _, arm = duel(boss)
-        life = 2 * HIT * VISIT * 0.45 / lairs()[boss][2] if boss in guests() else 1
+        life = 2 * HIT * VISIT * 0.56 / lairs()[boss][2] if boss in guests() else 1
         return shoot(exe, weapon, dict(weapons=[arm], scene="boss", who="robot", boss=boss, crowd=0, map=stage, at=300, seed=1, near=0,
                                        stats=[["Growth", -1]], caps=False, enemy_hp=life), False, 2, dest)
     stage, at, crowd, hp, zoom, seed, who = (*scene(weapon), "still")[:7]

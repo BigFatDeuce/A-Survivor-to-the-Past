@@ -473,6 +473,40 @@ kbbbbbnbbbbbnnnk
 .kknnnnnnnnnnkk.
 ...kkkkkkkkkk...
 ................""",
+    "shock": """
+........kkkkkk..
+.kk....kyyyyk...
+kyok..kyyyok....
+.kyokkyyyok..kk.
+..kkkyyyokkkkyok
+...kyyywyyyokyok
+..kyyywwyyok.kk.
+..kkkkwyyok.....
+.kk.kyyyok......
+kyokkyyok.kkk...
+kyokyyok..kyok..
+.kkkyokk...kyok.
+...kyk.kyok.kk..
+...kk..kyok.....
+........kk......
+................""",
+    "inhale": """
+................
+................
+kk.............k
+kck.........kkck
+kwck..kkk..kcwk.
+.kwckkrrrkkcwk..
+kkkwkrkkkrkwkkk.
+kccwkkRRRkkwcck.
+kwwckkRRRkkcwwk.
+kkkckrkkkrkckkk.
+.kcwkkrrrkkwck..
+kcwk..kkk..kwck.
+kwk.........kwck
+kk...........kkk
+................
+................""",
     "halves": """
 ................
 ...kkkk...kkkk..
