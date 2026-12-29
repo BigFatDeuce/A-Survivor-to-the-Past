@@ -59,7 +59,8 @@ def read():
     look = lambda s: '/'.join(s['icon']) if s.get('icon') else E[s['id']]['sprite'] if s['id'] in E else 'link'
     sets = [{'id': s['id'], 'name': name('custom', s['id']), 'icon': look(s), 'stats': s['stats']} for s in M['custom']['stats']]
     shop = [[s['stat'], round(s['per_level'] * s['max'], 4)] for s in M['shop'] if s.get('stat')]
-    fairy = [b['effect'][1] for b in M['blessings'] if b['effect'][0] == 'Stat']
+    # une benediction donne un bonus (`Stat`) ou deux (`Stats`)
+    fairy = [s for b in M['blessings'] for s in ([b['effect'][1]] if b['effect'][0] == 'Stat' else b['effect'][1] if b['effect'][0] == 'Stats' else [])]
     relics = [{'id': r['id'], 'name': name('relic', r['id']), 'icon': r['icon'], 'stats': r['stats']} for r in M['relics'] if r.get('stats')]
     foes = {i: {'name': name('enemy', i), 'icon': e['sprite'], 'radius': e['radius']} for i, e in E.items()}
     return {'weapons': weapons, 'items': items, 'stats': stats, 'bosses': bosses, 'stages': stages, 'chars': chars, 'sets': sets, 'shop': shop, 'fairy': fairy, 'relics': relics, 'foes': foes,

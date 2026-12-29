@@ -702,6 +702,7 @@ pub fn sheet(w: &World) -> Value {
             "id": w.content.weapon_ids[s.id as usize], "level": s.level, "damage": a.damage, "cooldown": a.cooldown, "amount": a.amount, "area": a.area,
             "speed": a.speed, "duration": a.duration, "pierce": a.pierce, "knockback": a.knockback, "crit": a.crit_chance, "crit_mult": a.crit_mult,
             "interval": a.hit_interval, "boss": w.content.weapons[s.id as usize].boss, "pierced": w.content.weapons[s.id as usize].pierced,
+            "bounce": w.content.weapons[s.id as usize].bounce,
         })
     });
     json!({
