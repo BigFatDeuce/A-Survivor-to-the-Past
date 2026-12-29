@@ -200,6 +200,7 @@ fn data(lab: &Lab) -> Vec<String> {
     // ennemis qu'aucun stage ni aucune regle n'appelle
     let mut used: BTreeSet<&str> = [&c.rules.bomb_enemy, &c.rules.thief.enemy, &c.rules.encounter.enemy, &c.rules.cave.enemy, &c.rules.hyu.enemy, ].into_iter().chain(c.rules.guests.list.keys()).map(|s| s.as_str()).collect();
     for m in c.maps.values() {
+        used.extend(m.roles.values().map(|e| e.as_str()));
         used.extend(m.waves.iter().map(|w| w.enemy.as_str()));
         used.extend(m.bursts.iter().map(|b| b.enemy.as_str()));
         used.extend(m.elites.iter().map(|e| e.enemy.as_str()));
