@@ -138,9 +138,11 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, c: &Cave, al
             let feet = slab + Vec2::new(sway * k, 0.0).round();
             let sc = (k * 1.5).round() * (1.0 - u);
             list.frame(shadow, feet, &Params::default().scale(Vec2::new(1.5, 1.2) * k * (1.0 - u)).color([1.0, 1.0, 1.0, 0.6]));
-            let (post, body) = (at(Vec2::new(80.0, 80.0)), feet - Vec2::new(0.0, (hop + 11.0) * k));
-            for j in 0..4 {
-                list.frame(ctx.atlas.frame(vis.chain_link, 0.0), post.lerp(body, j as f32 / 4.0).round(), &Params::default().scale(Vec2::splat((k * 0.75).max(1.0))).color([1.0, 1.0, 1.0, 1.0 - u]));
+            // sa chaine : le bout fixe au sol devant lui, le premier maillon tenu par son corps (il suit ses bonds)
+            for (j, (x, y)) in [(12.0, -5.0), (13.5, 4.0), (6.0, 9.5), (-3.0, 10.5), (-12.0, 9.0)].into_iter().enumerate() {
+                let hold = 1.0 - j as f32 / 4.0;
+                let q = slab + Vec2::new(x + sway * hold, y - hop * hold * hold) * k;
+                list.frame(ctx.atlas.frame(vis.chain_link, 0.0), q.round(), &Params::default().scale(Vec2::splat(k)).color([1.0, 1.0, 1.0, 1.0 - u]));
             }
             let anim = if scared && t > 0.25 { vis.chomp[1] } else { vis.chomp[0] };
             let pos = feet - Vec2::new(0.0, (hop + 10.0 * u) * k).round();
