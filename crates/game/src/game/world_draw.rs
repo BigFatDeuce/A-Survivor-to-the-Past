@@ -633,7 +633,7 @@ impl Game {
                 continue;
             }
             // Chain Chomp : sa chaine le suit (avant le tremblement de l'annonce)
-            let leash = (Some(k as u16) == w.chomp_kind).then(|| self.leash.pull(p, h.born[i], self.vis.enemy_scale[k]).to_vec());
+            let leash = (self.vis.chained && Some(k as u16) == w.chomp_kind).then(|| self.leash.pull(p, h.born[i], self.vis.enemy_scale[k]).to_vec());
             let feet = p;
             let windup = h.state[i] == ST_WINDUP;
             let (anim, flip) = self.vis.enemies[k].pick(h.face[i], h.z[i], windup);

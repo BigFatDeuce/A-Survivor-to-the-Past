@@ -93,6 +93,8 @@
         "shadow_zelda": (who: Zelda, hp: 1.0, music: "shadow_link_battle", every: 2.6, damage: 14.0),
         "kammy": (who: Kammy, hp: 1.0, music: "kammy_koopa", every: 2.4, damage: 14.0),
         "guardian_stalker": (who: Guardian, hp: 1.0, music: "guardian", every: 3.2, damage: 22.0),
+        // stages du DLC (The Minish Cap)
+        "mc_keaton": (who: Link, hp: 1.0, music: "mc_danger", every: 2.0, damage: 13.0),
         "gay_link": (who: GayLink, hp: 1.0, music: "rainbow_road", every: 1.9, damage: 18.0),
     }),
     // Magie de Kammy : vol des sorts ; cercle au sol : rayon, secondes, degats par demi-seconde

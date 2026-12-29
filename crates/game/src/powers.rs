@@ -672,7 +672,7 @@ mod tests {
             assert_eq!((w.guest_won, kinds.contains(&PickupKind::Star), w.player.rupees), (true, true, 290), "{map}");
             assert!(w.guest.is_none() && blue >= 6, "{map}");
         }
-        assert_eq!(met.len(), 5, "les cinq mini-boss");
+        assert_eq!(met.len(), 6, "les six mini-boss");
     }
 
     /// Les armes blessent le mini-boss comme un boss : le Grand Envol y garde son bonus.

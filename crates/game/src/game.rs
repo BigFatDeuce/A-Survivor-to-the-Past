@@ -586,6 +586,8 @@ pub struct Game {
     last_aura: Option<usize>,
     /// Choix du stage : les rideaux s'ouvrent depuis cet instant.
     curtains_at: Option<f64>,
+    /// 1.6.0 : le choix des stages montre ceux du DLC.
+    dlc: bool,
     /// Detail du dernier score (bilan de fin de partie).
     last_parts: Option<profiles::ScoreParts>,
     /// Les 5 emplacements de joueurs (relus a l'ouverture des ecrans Joueurs et Classements).

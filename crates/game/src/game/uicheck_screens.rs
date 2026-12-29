@@ -287,6 +287,7 @@ impl Game {
                 self.hud.banner(&boss, GOLD, 5.0);
                 let mut screens: Vec<(String, State)> = vec![
                     ("titre".into(), State::Title { sel: 0 }),
+                    ("titre_dlc".into(), State::Title { sel: title::DLC }),
                     ("titre_maj_dispo".into(), State::Title { sel: TITLE_UPDATE }),
                     ("titre_maj_telechargement".into(), State::Title { sel: 0 }),
                     ("titre_maj_prete".into(), State::Title { sel: TITLE_UPDATE }),
@@ -357,6 +358,7 @@ impl Game {
                     screens.push((name.into(), State::StageSelect { sel: k }));
                 }
                 screens.push(("stages_retour".into(), State::StageSelect { sel: self.stage_ids.len() }));
+                screens.push(("stages_dlc".into(), State::StageSelect { sel: 0 }));
                 // chaque personnage de chaque univers, puis Retour et le choix de l'univers
                 for page in 0..chars::PAGES {
                     let nc = chars::page_of(&self.content, &self.profile, page).0.len();
@@ -738,6 +740,7 @@ impl Game {
                         self.profile.prestige = p[..1].parse().unwrap_or(1);
                     }
                     self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;
+                    self.dlc = name == "stages_dlc";
                     self.profile.curtains = true;
                     self.last_aura = (name == "victoire").then_some(8);
                     (self.watch, self.watch_back) = (None, None);

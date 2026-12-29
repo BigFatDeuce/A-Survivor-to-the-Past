@@ -238,8 +238,9 @@ impl Game {
 
     /// Entree du menu titre choisie.
     pub(super) fn title_pick(&mut self, ctx: &mut Ctx, item: TitleItem, sel: usize) -> State {
+        self.dlc = item == TitleItem::Dlc;
         match item {
-            TitleItem::Play => {
+            TitleItem::Play | TitleItem::Dlc => {
                 self.sfx(ctx, "confirm");
                 self.char_select()
             }

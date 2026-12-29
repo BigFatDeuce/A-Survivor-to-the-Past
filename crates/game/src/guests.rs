@@ -76,7 +76,8 @@ pub struct Look {
 }
 
 impl Look {
-    pub fn new(atlas: &Atlas, gay: CharVis) -> Look {
+    /// `own` : sprite du mini-boss du stage, s'il a les memes gestes que Shadow Link (Keaton).
+    pub fn new(atlas: &Atlas, own: Option<&str>, gay: CharVis) -> Look {
         let duo = |s: &str, cast: [&str; 3]| {
             let k = |a: &str| atlas.get(s, a);
             let dirs = |p: &str| [k(&format!("{p}_side")), k(&format!("{p}_down")), k(&format!("{p}_up"))];
@@ -85,7 +86,7 @@ impl Look {
         let fx = |a: &str| atlas.get("shadow_fx", a);
         let g = |a: &str| atlas.get("guardian_stalker", a);
         Look {
-            link: duo("shadow_link_boss", ["spin"; 3]),
+            link: duo(own.filter(|s| *s != "shadow_zelda").unwrap_or("shadow_link_boss"), ["spin"; 3]),
             zelda: duo("shadow_zelda", ["cast_side", "cast_down", "cast_up"]),
             gay,
             swing: ["swing_side", "swing_down", "swing_up"].map(|a| atlas.get("pride_sword", a)),

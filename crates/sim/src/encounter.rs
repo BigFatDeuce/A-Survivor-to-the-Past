@@ -66,7 +66,7 @@ impl World {
         if self.encounter_t > 0.0 {
             return;
         }
-        let Some(k) = self.content.enemy_index(&r.enemy) else {
+        let Some(k) = self.content.enemy_index(self.map.role(&r.enemy)) else {
             self.encounter_t = f32::INFINITY;
             return;
         };

@@ -113,7 +113,7 @@ impl Game {
                     let name = self.stage_ids.get(stage).map_or(String::new(), |id| crate::stages::stage_name(lang, id));
                     crate::worldboard::draw_stage(list, ctx, &name, &places, note.as_deref(), sel, self.world_top, &mode, t);
                 } else {
-                    let bosses = self.world_bosses(&ctx.atlas);
+                    let bosses = self.world_bosses(&ctx.atlas, &self.stage_ids);
                     let tops = self.online.tops(players);
                     let cards = self.with_scores_view(ctx, scores::WORLD, stage, players, |v| scores::world_cards(v, &self.stage_ids, &bosses, &tops));
                     crate::worldboard::draw_grid(list, ctx, &cards, sel, self.world_top, &mode, t);

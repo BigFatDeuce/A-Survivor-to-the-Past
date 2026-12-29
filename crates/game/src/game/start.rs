@@ -162,6 +162,7 @@ impl Game {
             curtains_up: false,
             last_aura: None,
             curtains_at: None,
+            dlc: false,
             last_parts: None,
             slots: Vec::new(),
             publishing: None,
@@ -287,6 +288,7 @@ impl Game {
             Some("setup") => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
             // 1.4.2 : curseur sur le portrait de l'ecran titre
             Some("title_avatar") => State::Title { sel: title::TRIFORCE },
+            Some("title_dlc") => State::Title { sel: title::DLC },
             Some("avatars") => State::Avatars { sel: g.profile.avatar, setup: false },
             // essais avec --demo : --menu coop_auto cree une salle, coop_auto_<CODE> la rejoint (pret d'office)
             Some(m) if m.starts_with("coop_auto") => {
@@ -354,6 +356,10 @@ impl Game {
             Some("title_options") => State::Options { sel: 1, from_title: true },
             Some("gameover") => State::Dead { t: 1.0, sel: 0 },
             Some("stages") => State::StageSelect { sel: 0 },
+            Some("dlc") => {
+                g.dlc = true;
+                State::StageSelect { sel: 0 }
+            }
             // captures : stages_<k> (stages caches fermes), stages_open_<k> (leves), stages_lift_<k> (ils se levent)
             Some(m) if m.starts_with("stages_") => {
                 let k = m.rsplit('_').next().and_then(|k| k.parse().ok()).unwrap_or(0);

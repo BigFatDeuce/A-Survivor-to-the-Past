@@ -818,8 +818,14 @@ impl Game {
         if self.coop.is_some() {
             return None;
         }
-        let k = self.stage_ids.iter().position(|s| *s == self.world.map_id).filter(|&k| k < stages::LAST)?;
-        let id = self.stage_ids.get(k + 1)?;
-        stages::unlocked(&self.stage_ids, &self.profile, k + 1).then(|| id.clone())
+        let ids = if self.world.map.dlc > 0 { stages::dlc_ids(&self.content) } else { self.stage_ids.clone() };
+        let k = ids.iter().position(|s| *s == self.world.map_id).filter(|&k| k < stages::LAST)?;
+        let id = ids.get(k + 1)?;
+        stages::unlocked(&ids, &self.profile, k + 1).then(|| id.clone())
+    }
+
+    /// Stages de l'ecran de choix : ceux du voyage, ou ceux du DLC.
+    pub(super) fn select_ids(&self) -> Vec<String> {
+        if self.dlc { stages::dlc_ids(&self.content) } else { self.stage_ids.clone() }
     }
 }

@@ -322,7 +322,7 @@ impl Game {
                 return Some(if prep && self.coop.as_ref().is_some_and(|s| !s.is_host()) {
                     self.char_select()
                 } else if prep {
-                    State::StageSelect { sel: self.stage_ids.iter().position(|s| *s == self.opts.map).unwrap_or(0) }
+                    State::StageSelect { sel: self.select_ids().iter().position(|s| *s == self.opts.map).unwrap_or(0) }
                 } else {
                     State::Title { sel: TITLE_SHOP }
                 });

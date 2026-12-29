@@ -174,6 +174,10 @@ pub struct Vis {
     pub cave_hole: AnimId,
     pub cave_room: AnimId,
     pub chomp: [AnimId; 2],
+    /// 1.6.0 : il traine une chaine (celui du stage n'en a pas toujours).
+    pub chained: bool,
+    /// Roles du stage (`MapDef::roles`), pour les textes.
+    pub roles: std::collections::BTreeMap<String, String>,
     pub hyu_spark: AnimId,
     pub kammy: crate::kammy::Look,
     pub guests: crate::guests::Look,
@@ -252,6 +256,7 @@ impl Vis {
         let (mut cast, others): (Vec<_>, Vec<_>) = content.characters.values().filter(|c| map.cast && !c.hidden).partition(|c| c.weapon == "bow");
         let cast_bows = cast.len();
         cast.extend(others);
+        let chomp = map.role("chain_chomp");
         Vis {
             player,
             enemies,
@@ -278,7 +283,7 @@ impl Vis {
             fairy_small: atlas.get("fairy_small", "0"),
             hyu_spark: atlas.get("hyu", "spark"),
             kammy: crate::kammy::Look::new(atlas),
-            guests: crate::guests::Look::new(atlas, CharVis::new(atlas, &content.characters["zspr_pridelink"])),
+            guests: crate::guests::Look::new(atlas, content.enemies.iter().zip(&content.enemy_ids).find(|(e, id)| **id == map.guest && atlas.find(&e.sprite, "hurt_down").is_some()).map(|(e, _)| e.sprite.as_str()), CharVis::new(atlas, &content.characters["zspr_pridelink"])),
             cucco: [atlas.get("fx_cucco", "0"), atlas.get("fx_cucco_fly", "0")],
             prop_break: map.props.iter().map(|p| (!p.break_fx.is_empty()).then(|| atlas.get(&p.break_fx, "0"))).collect(),
             bomb_red: atlas.find("bobomb", "red"),
@@ -286,7 +291,7 @@ impl Vis {
             split: content.enemies.iter().map(|e| atlas.find(&e.sprite, "split")).collect(),
             ui_arrow: atlas.get("ui_arrow", "0"),
             npc_fortune: atlas.get("npc_fortune", "0"),
-            npc_witch: atlas.get("npc_witch", "0"),
+            npc_witch: atlas.get(map.role("npc_witch"), "0"),
             npc_merchant: atlas.get("npc_merchant", "0"),
             fortune_chest: [atlas.get("fortune_chest", "closed"), atlas.get("fortune_chest", "open")],
             potions: [atlas.get("icon_red_potion", "0"), atlas.get("icon_green_potion", "0"), atlas.get("icon_blue_potion", "0"), atlas.get("icon_bottle", "0")],
@@ -296,7 +301,9 @@ impl Vis {
             hud_heart: [atlas.get("hud_heart", "full"), atlas.get("hud_heart", "half"), atlas.get("hud_heart", "empty")],
             cave_hole: atlas.get("cave_hole", "0"),
             cave_room: atlas.get("cave_room", "0"),
-            chomp: [atlas.get("chain_chomp", "walk_down"), atlas.get("chain_chomp", "spin")],
+            chomp: ["walk_down", "spin"].map(|a| atlas.get(chomp, a)),
+            chained: chomp == "chain_chomp",
+            roles: map.roles.clone(),
             chain_link: atlas.get("chain_link", "0"),
             fx_appear: atlas.get("fx_appear", "0"),
             hud_rupee: [atlas.get("hud_rupee", "green"), atlas.get("hud_rupee", "red")],

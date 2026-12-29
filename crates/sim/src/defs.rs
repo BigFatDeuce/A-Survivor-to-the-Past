@@ -761,6 +761,19 @@ pub struct MapDef {
     /// 1.5.2 : degats de certains ennemis de ce stage (identifiant, part).
     #[serde(default)]
     pub soft: Vec<(String, f32)>,
+    /// 1.6.0 : rang parmi les stages du « DLC » (The Minish Cap) ; ils ont `order: 0` : ni classements, ni prestige, ni trophees.
+    #[serde(default)]
+    pub dlc: u32,
+    /// 1.6.0 : qui tient le role de qui dans ce stage : visiteurs, champion, sorciere (identifiant ou sprite du jeu -> le sien).
+    #[serde(default)]
+    pub roles: std::collections::BTreeMap<String, String>,
+}
+
+impl MapDef {
+    /// Celui qui joue `who` dans ce stage (lui-meme, presque partout).
+    pub fn role<'a>(&'a self, who: &'a str) -> &'a str {
+        self.roles.get(who).map_or(who, |r| r)
+    }
 }
 
 fn default_duration() -> f32 {

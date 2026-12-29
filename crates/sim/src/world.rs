@@ -618,7 +618,7 @@ impl World {
         let (a, b) = w.content.rules.bomb_every;
         w.bomb_t = w.rng.range(a, b) * 0.6;
         w.encounter_t = w.content.rules.encounter.first;
-        let thief = w.content.rules.thief.enemy.clone();
+        let thief = w.map.role(&w.content.rules.thief.enemy).to_string();
         if !thief.is_empty() {
             w.thief_kind = w.content.enemy_index(&thief);
             if w.thief_kind.is_none() {
@@ -626,8 +626,8 @@ impl World {
             }
         }
         w.thief_t = w.content.rules.thief.first;
-        w.chomp_kind = w.content.enemy_index(&w.content.rules.cave.enemy);
-        w.hyu_kind = w.content.enemy_index(&w.content.rules.hyu.enemy);
+        w.chomp_kind = w.content.enemy_index(w.map.role(&w.content.rules.cave.enemy));
+        w.hyu_kind = w.content.enemy_index(w.map.role(&w.content.rules.hyu.enemy));
         if let Some(d) = w.content.rules.guests.list.get(&w.map.guest) {
             w.guest_def = d.clone();
             w.guest_kind = w.content.enemy_index(&w.map.guest);

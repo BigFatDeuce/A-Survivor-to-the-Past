@@ -24,6 +24,27 @@ pub fn stage_ids(content: &Content) -> Vec<String> {
     v.into_iter().map(|(_, id)| id.clone()).collect()
 }
 
+/// 1.6.0 : stages du « DLC » (The Minish Cap), dans l'ordre.
+pub fn dlc_ids(content: &Content) -> Vec<String> {
+    let mut v: Vec<(u32, &String)> = content.maps.iter().filter(|(_, m)| m.dlc > 0).map(|(id, m)| (m.dlc, id)).collect();
+    v.sort();
+    v.into_iter().map(|(_, id)| id.clone()).collect()
+}
+
+/// Texte ou un visiteur est nomme : celui qui tient son role dans ce stage.
+pub fn cast_text(lang: &Lang, roles: &std::collections::BTreeMap<String, String>, key: &str) -> String {
+    roles.iter().filter(|(who, _)| *who != "npc_witch").fold(lang.get(key).to_string(), |s, (who, by)| {
+        let name = lang.get(&format!("enemy.{by}"));
+        let s = s.replace(lang.get(&format!("enemy.{who}")), name);
+        // l'article s'accorde devant une voyelle (anglais, francais, italien)
+        if !name.starts_with(['A', 'E', 'I', 'O', 'U']) {
+            return s;
+        }
+        let l = format!("L'{name}");
+        s.replace(&format!("A {name}"), &format!("An {name}")).replace(&format!("Le {name}"), &l).replace(&format!("Il {name}"), &l)
+    })
+}
+
 /// 1.5.0 : la Pyramide, derniere du voyage ; la gagner leve le rideau des deux stages caches qui la suivent.
 pub const LAST: usize = 9;
 pub const WTF: &str = "pyramid_wtf";
@@ -42,7 +63,7 @@ pub fn curtain(ids: &[String], k: usize) -> bool {
 
 /// Stages du voyage (sans les deux caches) deja gagnes.
 pub fn journey(p: &Profile) -> usize {
-    p.stages.iter().filter(|(id, r)| r.wins > 0 && ![WTF, RUSH].contains(&id.as_str())).count()
+    p.stages.iter().filter(|(id, r)| r.wins > 0 && ![WTF, RUSH].contains(&id.as_str()) && !id.starts_with("mc_")).count()
 }
 
 /// Un stage est ouvert si c'est le premier ou si le precedent a ete gagne (stages caches : la Pyramide).
@@ -168,6 +189,7 @@ fn stage_color(id: &str) -> Color {
         "thieves_town" => rgb(210, 170, 130),
         "ice_lake" => rgb(160, 230, 255),
         "pyramid" => rgb(255, 210, 70),
+        "mc_hyrule_field" => rgb(190, 232, 64),
         RUSH => rgb(200, 28, 36),
         _ => GOLD,
     }
@@ -756,6 +778,23 @@ mod tests {
     use sim::pickups::PickupKind;
     use sim::{Event, PlayerInput, World};
     use std::path::Path;
+
+    /// « DLC » : le visiteur nomme est celui du stage, avec le bon article.
+    #[test]
+    fn cast_names_agree() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let roles = [("chain_chomp", "mc_eyegore"), ("boo", "mc_ghini"), ("hyu", "mc_lakitu")].map(|(a, b)| (a.to_string(), b.to_string())).into();
+        for (l, key, want) in [
+            ("fr", "ui.cave.gift", "L'Eyegore a eu peur"),
+            ("en", "ui.cave.chomp", "An Eyegore comes"),
+            ("it", "ui.cave.gift", "L'Eyegore si"),
+            ("fr", "ui.thief_spawned", "Un Ghini vole"),
+            ("ja", "ui.hyu.left", "ジュゲム"),
+        ] {
+            let s = super::cast_text(&super::Lang::load(&root, l), &roles, key);
+            assert!(s.starts_with(want), "{l} : {s}");
+        }
+    }
 
     /// 1.5.0 : fee des debutants : premier stage seulement, tant qu'aucun stage n'est gagne ; cadeau : une fois, partie
     /// finie (pas quittee), et plus jamais apres la premiere victoire.

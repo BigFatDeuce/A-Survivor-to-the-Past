@@ -33,6 +33,8 @@ pub enum TitleItem {
     Daily,
     /// Coop en ligne : salle a creer ou a rejoindre.
     Coop,
+    /// 1.6.0 : stages de The Minish Cap (un faux DLC : il est gratuit).
+    Dlc,
     /// Joueur actif (nom et avatar) : ouvre l'ecran Joueurs.
     Players,
     Shop,
@@ -128,6 +130,8 @@ pub struct TitleVis {
     gleam: AnimId,
     glints: [AnimId; 2],
     crystal: AnimId,
+    /// Bouton « DLC » : le chapeau, puis les trois lettres.
+    dlc: [AnimId; 4],
     /// Temps ecoule depuis le debut de l'introduction : une fois par lancement, au premier ecran titre (`DONE` avant :
     /// logo complet). Les retours au titre ne la recommencent pas.
     pub intro: f32,
@@ -157,6 +161,7 @@ impl TitleVis {
             gleam: a.get("title_gleam", "0"),
             glints: [a.get("title_glint", "0"), a.get("title_glint_x", "0")],
             crystal: a.get("icon_crystal", "0"),
+            dlc: ["hat", "d", "l", "c"].map(|x| a.get("mc_dlc", x)),
             intro: DONE,
             rain: 0.0,
             champion: None,
@@ -280,6 +285,13 @@ pub struct PanelView<'a> {
     pub msg: &'a str,
     /// Secondes depuis l'arrivee de ces lignes (1.2.2 : elles entrent une a une).
     pub age: f32,
+}
+
+impl Layout {
+    /// Nom du jeu : a droite du bouton « DLC ».
+    fn title_x(&self) -> f32 {
+        self.left.max(74.0)
+    }
 }
 
 pub fn layout(view: Vec2, n: usize) -> Layout {
@@ -776,9 +788,58 @@ pub fn triforce_rect(view: Vec2, font: &assetkit::meta::Font, n: usize) -> (Vec2
     // 1.3.3 : centre sur les deux lignes du nom et entre la fin du nom et le bord droit du cadre du menu
     let ph: f32 = if l.big { 66.0 } else { 44.0 };
     let side = crate::players::avatar_px(ph) + Vec2::splat(4.0);
-    let name_end = l.left + 10.0 * ts + tw;
+    let name_end = l.title_x() + 10.0 * ts + tw;
     let cx = ((name_end + right) * 0.5).min(right - side.x * 0.5).max(name_end + 6.0 + side.x * 0.5);
     (Vec2::new(cx - side.x * 0.5, l.title_y + lh - side.y * 0.5 + 2.0).round(), side)
+}
+
+/// Choix « DLC » de l'ecran titre : Ezlo et le mot dessine comme le logo de The Minish Cap (`research/tools/dlc_logo.py`),
+/// a gauche du nom du jeu.
+pub const DLC: usize = 1001;
+
+/// Place du bouton « DLC » ; `n` : nombre d'entrees du menu.
+pub fn dlc_rect(view: Vec2, n: usize) -> (Vec2, Vec2) {
+    let l = layout(view, n);
+    let size = Vec2::new(60.0, 76.0);
+    let bottom = (l.title_y + 28.0 * if l.big { 3.0 } else { 2.0 }).min(l.items[0].0.y - 13.0);
+    (Vec2::new(6.0, (bottom - size.y).max(4.0)).round(), size)
+}
+
+/// Ezlo respire ; toutes les quatre secondes (deux une fois choisi) il jacasse en sautillant et les lettres sautent l'une apres
+/// l'autre dans un reflet. Un contour dore respire autour, de petites etoiles s'allument sur les bords.
+fn draw_dlc(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, n: usize, on: bool, t: f32) {
+    let (p, s) = dlc_rect(ctx.view, n);
+    if on {
+        crate::hub::focus_frame(list, ctx, p, s);
+    }
+    let at = p + Vec2::new(s.x * 0.5, s.y - 1.0);
+    let c = t % if on { 2.0 } else { 4.0 };
+    let talk = c < 1.2;
+    let hop = if talk { (c / 0.4 * std::f32::consts::PI).sin().abs() * 3.0 } else { (t * 2.0).sin() * 0.6 };
+    // bec : ouvert, et il claque quand il parle (images : ferme, a demi, ouvert)
+    let beak = if talk { [2, 1, 0, 1][(c / 0.075) as usize % 4] } else { 2 };
+    let mut parts = [(ctx.atlas.frame(v.dlc[0], beak as f32), hop, 0.0); 4];
+    for k in 0..3 {
+        let u = ((c - 0.2 - k as f32 * 0.14) / 0.36).clamp(0.0, 1.0);
+        let up = (u * std::f32::consts::PI).sin();
+        parts[k + 1] = (ctx.atlas.frame(v.dlc[k + 1], 0.0), up * 4.0, up * 0.55);
+    }
+    let glow = 0.45 + 0.35 * (t * 3.0).sin();
+    for (f, up, _) in &parts {
+        let edge = Params::default().flash([1.0, 0.9, 0.45], 1.0).color([1.0, 1.0, 1.0, glow]);
+        for d in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
+            list.frame(f, at + d - Vec2::new(0.0, up.round()), &edge);
+        }
+    }
+    for (f, up, shine) in &parts {
+        list.frame(f, at - Vec2::new(0.0, up.round()), &Params::default().flash([1.0, 1.0, 1.0], *shine));
+    }
+    // une etoile a la fois, sur les bords du dessin
+    let spots = [(9.0, 22.0), (52.0, 52.0), (39.0, 5.0), (4.0, 53.0), (51.0, 24.0), (30.0, 72.0)];
+    let step = t / 0.7;
+    let (x, y) = spots[step as usize % spots.len()];
+    sparkle(list, &ctx.atlas.white, p + Vec2::new(x, y), (step.fract() * std::f32::consts::PI).sin());
+    list.probe_panel(p, s, "bouton DLC");
 }
 
 /// 1.4.2 : nom coupe (avec « ... ») pour tenir dans `room` px a l'echelle 1 ; entier s'il tient.
@@ -799,8 +860,12 @@ fn fit_name(font: &assetkit::meta::Font, name: &str, room: f32) -> String {
 fn glitter(list: &mut DrawList, white: &assetkit::meta::Frame, c: Vec2, n: f32, t: f32) {
     let spots = [Vec2::new(0.0, -2.0), Vec2::new(-2.0, 1.9), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.9), Vec2::new(-1.0, 0.0), Vec2::new(2.0, 1.9)];
     let step = t / 0.8;
-    let at = (c + n * spots[step as usize % spots.len()]).round();
-    let a = (step.fract() * std::f32::consts::PI).sin();
+    sparkle(list, white, c + n * spots[step as usize % spots.len()], (step.fract() * std::f32::consts::PI).sin());
+}
+
+/// Petite etoile a quatre branches, `a` (0 a 1) : sa force.
+fn sparkle(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, a: f32) {
+    let at = at.round();
     let r = (a * 4.0).round();
     list.set(Space::Ui, Blend::Add);
     list.rect(white, at - Vec2::new(r, 0.0), Vec2::new(2.0 * r + 1.0, 1.0), [1.0, 1.0, 0.8, a]);
@@ -830,8 +895,8 @@ pub fn draw_title(
     // nom du jeu (nom propre : identique dans toutes les langues)
     let ts = if l.big { 3.0 } else { 2.0 };
     let lh = main.line_height as f32 * ts;
-    text(list, main, "A Survivor", Vec2::new(l.left, l.title_y), ts, GOLD, Align::Left);
-    text(list, main, "to the Past", Vec2::new(l.left + 10.0 * ts, l.title_y + lh), ts, GOLD, Align::Left);
+    text(list, main, "A Survivor", Vec2::new(l.title_x(), l.title_y), ts, GOLD, Align::Left);
+    text(list, main, "to the Past", Vec2::new(l.title_x() + 10.0 * ts, l.title_y + lh), ts, GOLD, Align::Left);
     // cadre du menu facon ALttP
     let (p0, _) = l.items[0];
     let (pn, sn) = *l.items.last().unwrap();
@@ -845,6 +910,7 @@ pub fn draw_title(
     if prestige == 3 {
         glitter(list, white, pp + side * 0.5, tri.n as f32, t);
     }
+    draw_dlc(list, ctx, v, items.len(), sel == DLC, t);
     list.probe_panel(pp, side, "triforce du prestige");
     if sel == TRIFORCE {
         crate::hub::focus_frame(list, ctx, pp, side);
@@ -917,7 +983,7 @@ pub fn draw_title(
     list.probe_panel(bp, bs, "bouton nouveautes");
     text(list, main, label, Vec2::new(bp.x + bs.x * 0.5, crate::hud::mid_y(main, bp.y, bs.y, 1.0) - 1.0), 1.0, if on { GOLD } else { SOFT }, Align::Center);
     if let Some((pl, pv)) = panel.and_then(|pv| Some((panel_layout(view, pv.rows.len())?, pv))) {
-        draw_panel(list, ctx, white, &pl, pv, sel.checked_sub(items.len() + 1).filter(|_| sel != TRIFORCE));
+        draw_panel(list, ctx, white, &pl, pv, sel.checked_sub(items.len() + 1).filter(|_| sel < TRIFORCE));
     }
     // ouverture en fondu
     if t < 0.6 {
@@ -992,8 +1058,8 @@ pub fn draw_note(list: &mut DrawList, ctx: &Ctx, white: &assetkit::meta::Frame, 
 /// panneau (`tab` : celui affiche), puis ses `rows` lignes (1.2.2). Haut / bas : menu et bouton, ou onglet et
 /// lignes ; droite : vers les onglets ; gauche : retour au menu. Souris : survol et clic partout.
 #[allow(clippy::too_many_arguments)]
-/// `TRIFORCE` : la Triforce (`tri` : sa place), au-dessus de la premiere entree (haut depuis elle).
-pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (Vec2, Vec2), tri: (Vec2, Vec2), tab: usize, rows: usize) -> (Option<usize>, bool) {
+/// `TRIFORCE` et `DLC` : la Triforce et le bouton « DLC » (`tops` : leurs places), au-dessus de la premiere entree (haut depuis elle).
+pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (Vec2, Vec2), tops: [(Vec2, Vec2); 2], tab: usize, rows: usize) -> (Option<usize>, bool) {
     let mut rects = layout(view, n).items;
     rects.push(button);
     let panel = panel_layout(view, rows);
@@ -1004,26 +1070,31 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (
     }
     let before = *sel;
     let inside = |(p, s): (Vec2, Vec2), m: Vec2| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y;
-    if *sel == TRIFORCE {
-        // portrait : bas vers la premiere entree, haut vers le bouton Nouveautes (la boucle du menu)
-        if nav.down {
+    let top = |m: Vec2| tops.iter().position(|&r| inside(r, m)).map(|k| [TRIFORCE, DLC][k]);
+    if *sel >= TRIFORCE {
+        // portrait : bas vers la premiere entree, haut vers le bouton Nouveautes (la boucle du menu), gauche et droite entre les deux
+        if nav.left || nav.right {
+            *sel = if nav.left { DLC } else { TRIFORCE };
+        } else if nav.down {
             *sel = 0;
         } else if nav.up {
             *sel = n;
         }
     } else if (nav.up && *sel == 0) || (nav.down && *sel == n) {
         *sel = TRIFORCE;
+    } else if nav.left && *sel == 0 {
+        *sel = DLC;
     }
-    if *sel != before || before == TRIFORCE {
+    if *sel != before || before >= TRIFORCE {
         let mut moved = *sel != before;
         if let Some(m) = nav.hover {
-            if let Some(k) = rects.iter().position(|&r| inside(r, m)) {
+            if let Some(k) = rects.iter().position(|&r| inside(r, m)).or(top(m)) {
                 moved |= *sel != k;
                 *sel = k;
             }
         }
-        let pick = if nav.click { rects.iter().position(|&r| inside(r, nav.mouse)).or(inside(tri, nav.mouse).then_some(TRIFORCE)) } else { None };
-        return (pick.or((nav.confirm && *sel == TRIFORCE).then_some(TRIFORCE)), moved);
+        let pick = if nav.click { rects.iter().position(|&r| inside(r, nav.mouse)).or(top(nav.mouse)) } else { None };
+        return (pick.or((nav.confirm && *sel >= TRIFORCE).then_some(*sel)), moved);
     }
     *sel = (*sel).min(rects.len() - 1);
     let before = *sel;
@@ -1058,13 +1129,13 @@ pub fn input_title(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, button: (
     let mut moved = *sel != before;
     let mut pick = None;
     if let Some(m) = nav.hover {
-        if let Some(k) = rects.iter().position(|&r| inside(r, m)).or(inside(tri, m).then_some(TRIFORCE)) {
+        if let Some(k) = rects.iter().position(|&r| inside(r, m)).or(top(m)) {
             moved |= *sel != k;
             *sel = k;
         }
     }
     if nav.click {
-        pick = rects.iter().position(|&r| inside(r, nav.mouse)).or(inside(tri, nav.mouse).then_some(TRIFORCE));
+        pick = rects.iter().position(|&r| inside(r, nav.mouse)).or(top(nav.mouse));
     }
     (pick.or(nav.confirm.then_some(*sel)), moved)
 }
@@ -1205,12 +1276,13 @@ mod tests {
                 }
                 // 1.4.2 : le portrait (TRIFORCE) en dernier rectangle de l'essai
                 let avatar = (Vec2::new(view.x * 0.5, 6.0), Vec2::new(40.0, 40.0));
-                rects.push(avatar);
-                let last = rects.len() - 1;
-                let to = |k: usize| if k == TRIFORCE { last } else { k };
+                let dlc = dlc_rect(view, n);
+                rects.extend([avatar, dlc]);
+                let last = rects.len() - 2;
+                let to = |k: usize| if k >= TRIFORCE { last + k - TRIFORCE } else { k };
                 crate::menus::pad_touch::check("titre", &rects, |nav, sel| {
-                    let mut s = if *sel == last { TRIFORCE } else { *sel };
-                    let pick = input_title(nav, view, n, &mut s, button, avatar, 0, rows).0;
+                    let mut s = if *sel >= last { TRIFORCE + *sel - last } else { *sel };
+                    let pick = input_title(nav, view, n, &mut s, button, [avatar, dlc], 0, rows).0;
                     *sel = to(s);
                     pick.map(to)
                 });
@@ -1238,19 +1310,19 @@ mod tests {
                     if sel <= n {
                         break;
                     }
-                    input_title(&press(|k| k.down = true), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), tab, rows);
+                    input_title(&press(|k| k.down = true), view, n, &mut sel, button, [(Vec2::ZERO, Vec2::ZERO); 2], tab, rows);
                 }
                 assert_eq!(sel, n, "{rows} ligne(s), onglet {tab}");
             }
         }
         let mut sel = n + 3;
-        input_title(&press(|k| k.left = true), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 0, 3);
+        input_title(&press(|k| k.left = true), view, n, &mut sel, button, [(Vec2::ZERO, Vec2::ZERO); 2], 0, 3);
         assert_eq!(sel, 0);
         let mut sel = 0;
-        input_title(&press(|k| k.right = true), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 1, 3);
+        input_title(&press(|k| k.right = true), view, n, &mut sel, button, [(Vec2::ZERO, Vec2::ZERO); 2], 1, 3);
         assert_eq!(sel, n + 2);
         let mut sel = n + 3;
-        input_title(&press(|k| k.up = true), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 1, 3);
+        input_title(&press(|k| k.up = true), view, n, &mut sel, button, [(Vec2::ZERO, Vec2::ZERO); 2], 1, 3);
         assert_eq!(sel, n + 2);
     }
 
@@ -1259,7 +1331,7 @@ mod tests {
     fn triforce_above_first_item() {
         let view = Vec2::new(640.0, 360.0);
         let (n, button, av) = (8, (Vec2::new(400.0, 330.0), Vec2::new(90.0, 20.0)), (Vec2::new(300.0, 20.0), Vec2::new(40.0, 40.0)));
-        let go = |f: &dyn Fn(&mut NavIn), sel: &mut usize| input_title(&press(f), view, n, sel, button, av, 0, 3);
+        let go = |f: &dyn Fn(&mut NavIn), sel: &mut usize| input_title(&press(f), view, n, sel, button, [av, dlc_rect(view, n)], 0, 3);
         let mut sel = 0;
         assert_eq!(go(&|k| k.up = true, &mut sel), (None, true));
         assert_eq!(sel, TRIFORCE);
@@ -1275,6 +1347,19 @@ mod tests {
         let mut sel = 3;
         assert_eq!(go(&|k| (k.hover, k.click, k.mouse) = (Some(at), true, at), &mut sel), (Some(TRIFORCE), true));
         assert_eq!(sel, TRIFORCE);
+        // le bouton « DLC », a sa gauche ; aussi a gauche de la premiere entree
+        go(&|k| k.left = true, &mut sel);
+        assert_eq!(sel, DLC);
+        assert_eq!(go(&|k| k.confirm = true, &mut sel).0, Some(DLC));
+        go(&|k| k.right = true, &mut sel);
+        assert_eq!(sel, TRIFORCE);
+        let mut sel = 0;
+        go(&|k| k.left = true, &mut sel);
+        assert_eq!(sel, DLC);
+        let (p, s) = dlc_rect(view, n);
+        let at = p + s * 0.5;
+        let mut sel = 3;
+        assert_eq!(go(&|k| (k.hover, k.click, k.mouse) = (Some(at), true, at), &mut sel), (Some(DLC), true));
     }
 
     // 1.3.0 : tactile : le doigt pose (survol) puis leve (clic) sur un onglet donne un seul choix, cet onglet
@@ -1286,9 +1371,9 @@ mod tests {
         for (k, &(tp, ts)) in p.tabs.iter().enumerate() {
             let at = tp + ts * 0.5;
             let mut sel = 0;
-            let (pick, _) = input_title(&press(|i| i.hover = Some(at)), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 1 - k, 3);
+            let (pick, _) = input_title(&press(|i| i.hover = Some(at)), view, n, &mut sel, button, [(Vec2::ZERO, Vec2::ZERO); 2], 1 - k, 3);
             assert_eq!((pick, sel), (None, n + 1 + k));
-            let (pick, _) = input_title(&press(|i| (i.hover, i.click, i.mouse) = (Some(at), true, at)), view, n, &mut sel, button, (Vec2::ZERO, Vec2::ZERO), 1 - k, 3);
+            let (pick, _) = input_title(&press(|i| (i.hover, i.click, i.mouse) = (Some(at), true, at)), view, n, &mut sel, button, [(Vec2::ZERO, Vec2::ZERO); 2], 1 - k, 3);
             assert_eq!(pick, Some(n + 1 + k));
         }
     }

@@ -613,12 +613,12 @@ impl Game {
                 }
                 Event::ThiefSpawned { .. } => {
                     self.sfx(ctx, "thief_spawn");
-                    let s = self.lang.get("ui.thief_spawned").to_string();
+                    let s = stages::cast_text(&self.lang, &self.vis.roles, "ui.thief_spawned");
                     self.hud.banner(&s, THIEF, 3.0);
                 }
                 Event::ThiefFled { pos } => {
                     self.sfx(ctx, "encounter_fled");
-                    let s = self.lang.get("ui.thief_fled").to_string();
+                    let s = stages::cast_text(&self.lang, &self.vis.roles, "ui.thief_fled");
                     self.hud.banner(&s, rgb(190, 210, 190), 2.2);
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 22.0, 2.0, 0.4, THIEF);
                 }
@@ -716,7 +716,7 @@ impl Game {
                 }
                 Event::CaveClosed { pos } => {
                     self.sfx(ctx, "cave_chomp");
-                    let s = self.lang.get("ui.cave.chomp").to_string();
+                    let s = stages::cast_text(&self.lang, &self.vis.roles, "ui.cave.chomp");
                     self.hud.banner(&s, crate::cave::CHOMP, 3.0);
                     self.juice.anim_ex(self.vis.fx_appear, pos - Vec2::new(0.0, 8.0), 0.29, 0.0, 1.0, WHITE, false);
                     self.juice.ring(pos, 4.0, 50.0, 0.5, crate::cave::CHOMP);
@@ -786,7 +786,7 @@ impl Game {
                 Event::HyuSpawned { .. } => {
                     self.sfx(ctx, "hyu_spawn");
                     let key = if self.world.hyu_left().is_some() { "ui.hyu.arrived" } else { "ui.hyu.arrived_rush" };
-                    let s = self.lang.get(key).to_string();
+                    let s = stages::cast_text(&self.lang, &self.vis.roles, key);
                     self.hud.banner(&s, HYU, 3.0);
                 }
                 Event::HyuGift { pos } => {
@@ -796,7 +796,7 @@ impl Game {
                 }
                 Event::HyuLeft { pos } => {
                     self.sfx(ctx, "encounter_fled");
-                    let s = self.lang.get("ui.hyu.left").to_string();
+                    let s = stages::cast_text(&self.lang, &self.vis.roles, "ui.hyu.left");
                     self.hud.banner(&s, HYU, 2.2);
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 22.0, 2.0, 0.4, HYU);
                     self.juice.debris(pos - Vec2::new(0.0, 8.0), Vec2::ZERO, 14, HYU, 80.0, true);

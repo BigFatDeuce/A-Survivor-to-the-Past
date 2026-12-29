@@ -33,7 +33,8 @@ impl Game {
             rows.len()
         };
         let tri = title::triforce_rect(view, ctx.atlas.font("main"), items.len());
-        let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, tri, self.title_panel, shown);
+        let tops = [tri, title::dlc_rect(view, items.len())];
+        let (mut pick, moved) = title::input_title(nav, view, items.len(), &mut sel, button, tops, self.title_panel, shown);
         // fleches sur un onglet : il s'ouvre ; un survol (souris, doigt pose) ne change rien : sinon l'appui
         // qui suit voyait son onglet deja ouvert et repliait le panneau (deux appuis au tactile, 1.3.0)
         let arrows = nav.up || nav.down || nav.left || nav.right;
@@ -73,6 +74,7 @@ impl Game {
                     State::Title { sel }
                 }
             }
+            Some(None) if pick == Some(title::DLC) => self.title_pick(ctx, TitleItem::Dlc, sel),
             Some(None) if pick == Some(n_items) => {
                 self.sfx(ctx, "confirm");
                 State::Changelog { scroll: 0 }
@@ -559,7 +561,7 @@ impl Game {
                 } else if self.coop.is_some() {
                     State::Lobby { sel: 0 }
                 } else {
-                    State::Title { sel: 0 }
+                    State::Title { sel: if self.dlc { title::DLC } else { 0 } }
                 }
             } else {
                 match pick {
@@ -608,7 +610,7 @@ impl Game {
                             // coop : le stage est choisi par l'hote
                             State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW, stats: None }
                         } else {
-                            State::StageSelect { sel: stages::suggested(&self.stage_ids, &self.profile) }
+                            State::StageSelect { sel: stages::suggested(&self.select_ids(), &self.profile) }
                         }
                     }
                     Some(_) => {
@@ -750,10 +752,11 @@ impl Game {
     /// Choix du stage.
     pub(super) fn update_stage_select(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize) -> State {
         let view = ctx.view;
-        let n = self.stage_ids.len();
+        let ids = self.select_ids();
+        let n = ids.len();
         // premiere visite apres la Pyramide : les rideaux s'ouvrent ; ensuite ils sont deja leves
         let open = self.stage_ids.get(stages::LAST).is_some_and(|s| self.profile.won(s));
-        if open && self.curtains_at.is_none() {
+        if open && !self.dlc && self.curtains_at.is_none() {
             let seen = std::mem::replace(&mut self.profile.curtains, true);
             self.curtains_at = Some(ctx.real_time - if seen { 60.0 } else { 0.0 });
             if !seen {
@@ -774,10 +777,10 @@ impl Game {
                     self.sfx(ctx, "confirm");
                     self.char_select()
                 }
-                Some(k) if stages::unlocked(&self.stage_ids, &self.profile, k) => {
+                Some(k) if stages::unlocked(&ids, &self.profile, k) => {
                     // Preparatifs : reliques et defis, « Partir ! » deja selectionne
                     self.sfx(ctx, "confirm");
-                    let id = self.stage_ids[k].clone();
+                    let id = ids[k].clone();
                     self.set_map(ctx, &id);
                     State::Prep { tab: shop::TAB_RELICS, sel: hub::GO_ROW, stats: None }
                 }

@@ -138,7 +138,7 @@ impl Game {
                     Some("ui.stage_select") => {
                         self.sfx(ctx, "confirm");
                         self.quit_to_title(ctx);
-                        let k = stages::suggested(&self.stage_ids, &self.profile);
+                        let k = stages::suggested(&self.select_ids(), &self.profile);
                         State::StageSelect { sel: k }
                     }
                     Some("ui.world_board") => {

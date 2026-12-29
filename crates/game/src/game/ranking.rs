@@ -578,10 +578,9 @@ impl Game {
     }
 
     /// 1.4.1 : boss final de chaque stage (image de face, en morceaux), pour les cartes de l'onglet Monde.
-    pub(super) fn world_bosses(&self, atlas: &engine::assets::Atlas) -> Vec<Vec<(engine::assets::AnimId, Vec2)>> {
+    pub(super) fn world_bosses(&self, atlas: &engine::assets::Atlas, ids: &[String]) -> Vec<Vec<(engine::assets::AnimId, Vec2)>> {
         let one = |sprite: &str, clip: &str| atlas.find(sprite, clip).map(|a| vec![(a, Vec2::ZERO)]).unwrap_or_default();
-        self.stage_ids
-            .iter()
+        ids.iter()
             .map(|id| match id.as_str() {
                 // 1.5.0 : stages caches : Gay Link, la Triforce
                 stages::WTF => one("zspr_pridelink", "walk_down"),

@@ -104,7 +104,14 @@ fn groups(lab: &Lab, list: Vec<(Value, Play)>, seeds: u64) -> Value {
 }
 
 fn stage_list(lab: &Lab) -> Vec<String> {
-    crate::stages::stage_ids(&lab.c).into_iter().filter(|m| lab.wants(m) && ![crate::stages::WTF, crate::stages::RUSH].contains(&m.as_str())).collect()
+    let dlc = crate::stages::dlc_ids(&lab.c);
+    crate::stages::stage_ids(&lab.c).into_iter().chain(dlc).filter(|m| lab.wants(m) && ![crate::stages::WTF, crate::stages::RUSH].contains(&m.as_str())).collect()
+}
+
+/// Avancement (0 a 1) d'un joueur qui arrive a ce stage ; ceux du « DLC » commencent au niveau du quatrieme.
+fn far(lab: &Lab, map: &str) -> f32 {
+    let m = &lab.c.maps[map];
+    (if m.dlc > 0 { m.dlc + 2 } else { m.order.saturating_sub(1) }) as f32 / 9.0
 }
 
 /// Chaque stage, par quatre joueurs : debutant et moyen « en route » (achats au prorata du rang du stage, comme quelqu'un
@@ -112,9 +119,8 @@ fn stage_list(lab: &Lab) -> Vec<String> {
 /// comptent, la partie va au bout.
 pub fn stages(lab: &Lab) -> Value {
     let mut list = vec![];
-    let all = crate::stages::stage_ids(&lab.c);
     for map in stage_list(lab) {
-        let far = all.iter().position(|m| *m == map).unwrap_or(0) as f32 / 9.0;
+        let far = far(lab, &map);
         for (kind, share, profil) in [(Kind::Novice, far, "en route"), (Kind::Medium, far, "en route"), (Kind::Medium, 1.0, "complet"), (Kind::Expert, 1.0, "heros")] {
             let (mods, locked) = lab.progress(share, if profil == "heros" { 3 } else { 1 });
             let tag = json!({ "map": map, "pilot": kind.name(), "profil": profil });
@@ -252,13 +258,12 @@ pub fn invariants(w: &World, peaks: &mut [usize; 4]) {
 #[ignore]
 fn guest_times() {
     let lab = Lab::load();
-    let all = crate::stages::stage_ids(&lab.c);
     let who = [(Kind::Novice, false, 1), (Kind::Medium, false, 1), (Kind::Medium, true, 1), (Kind::Expert, true, 3)];
     let maps = stage_list(&lab);
     let jobs: Vec<(usize, usize, u64)> = (0..maps.len()).flat_map(|m| (0..who.len()).flat_map(move |k| (0..lab_seeds()).map(move |s| (m, k, s)))).collect();
     let runs = par(&jobs, |&(m, k, seed)| {
         let (kind, full, difficulty) = who[k];
-        let far = all.iter().position(|a| *a == maps[m]).unwrap_or(0) as f32 / 9.0;
+        let far = far(&lab, &maps[m]);
         let (mods, locked) = lab.progress(if full { 1.0 } else { far }, difficulty);
         play(&lab, &lab.c, &Play { minutes: 8.75, map: maps[m].clone(), character: "link".into(), seed: 100 + seed, kind, mods: RunMods { revives: u32::MAX, ..mods }, locked, want: vec![] }).trace
     });
