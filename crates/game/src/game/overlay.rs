@@ -474,6 +474,7 @@ impl Game {
             }
             State::CharSelect { .. }
             | State::CharFind { .. }
+            | State::SetFind { .. }
             | State::Custom { .. }
             | State::AuraParty { .. }
             | State::SkinBuy { .. }
@@ -817,6 +818,11 @@ impl Game {
                 State::CharFind { cur, .. } => {
                     title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
                     crate::charfind::draw(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, &self.char_draft, *cur, self.menu_t, self.find_hides());
+                }
+                State::SetFind { cur, .. } => {
+                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    let rows = self.custom_rows(&ctx.atlas, crate::custom::STATS).0;
+                    crate::setfind::draw(list, ctx, &self.lang, &self.meta, &rows, &self.set_draft, *cur);
                 }
                 State::AuraParty { t } => crate::aura::draw_party(list, ctx, &self.lang, *t),
                 State::SkinBuy { page, sel, skin, ans } => {

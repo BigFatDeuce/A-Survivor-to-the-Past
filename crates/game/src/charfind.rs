@@ -112,7 +112,7 @@ fn bonus(def: &CharacterDef, s: Stat) -> f32 {
     def.stats.iter().filter(|&&(k, v)| k == s && stat_good(s, v)).map(|x| x.1.abs()).sum()
 }
 
-fn stat_name(lang: &Lang, s: Stat) -> &str {
+pub fn stat_name(lang: &Lang, s: Stat) -> &str {
     lang.get(STATS.iter().find(|x| x.0 == s).map_or("stat.might", |x| x.1))
 }
 
@@ -139,17 +139,58 @@ pub enum Item {
 pub struct Layout {
     pub items: Vec<(Item, Vec2, Vec2)>,
     /// Hauteur des titres : bonus, armes, presets.
-    heads: [f32; 3],
+    pub heads: [f32; 3],
     /// Personnages trouves.
-    strip: (Vec2, Vec2),
+    pub strip: (Vec2, Vec2),
 }
 
 const M: f32 = 14.0;
 /// Titre d'une partie absente.
-const NO_HEAD: f32 = -1.0;
+pub const NO_HEAD: f32 = -1.0;
 const GAP: f32 = 4.0;
 /// Croix d'un preset (effacer), au bout de sa case.
 const CROSS: f32 = 18.0;
+
+/// Cases cote a cote, de largeur donnee.
+pub fn inside_row(items: &mut Vec<(Item, Vec2, Vec2)>, list: &[(Item, f32)], mut x: f32, y: f32, h: f32) {
+    for &(it, iw) in list {
+        items.push((it, Vec2::new(x.round(), y), Vec2::new((x + iw).round() - x.round(), h)));
+        x += iw + GAP;
+    }
+}
+
+/// Cases des bonus sur `w` px : colonnes et largeur ; le moins de lignes possible, remplies au mieux.
+pub fn stat_cells(font: &assetkit::meta::Font, lang: &Lang, w: f32) -> (usize, f32) {
+    let widest = STATS.iter().map(|s| font.measure(lang.get(s.1))).max().unwrap_or(0) as f32 + 10.0;
+    let cols = (((w + GAP) / (widest + GAP)) as usize).clamp(4, 7);
+    let cols = STATS.len().div_ceil(STATS.len().div_ceil(cols));
+    (cols, (w - GAP * (cols - 1) as f32) / cols as f32)
+}
+
+/// Fond et cadre d'une case ; rend la couleur de son texte.
+pub fn cell(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: Vec2, on: bool, hot: bool, dead: bool) -> Color {
+    let white = &ctx.atlas.white;
+    list.rect(white, p, s, with_alpha(BACK, if hot || on { 0.95 } else { 0.75 }));
+    if on {
+        list.rect(white, p, s, with_alpha(GREEN, 0.18));
+        frame_rect(list, white, p, s, with_alpha(GREEN, 0.95));
+    } else if !hot {
+        frame_rect(list, white, p, s, with_alpha(SOFT, 0.18));
+    }
+    if hot {
+        crate::hub::focus_frame(list, ctx, p, s);
+    }
+    list.probe_panel(p, s, "case de recherche");
+    if dead {
+        DIMMED
+    } else if on {
+        GREEN
+    } else if hot {
+        GOLD
+    } else {
+        SOFT
+    }
+}
 
 /// `hide` : partie absente (voir `Filter::without`).
 pub fn layout(font: &assetkit::meta::Font, lang: &Lang, view: Vec2, weapons: usize, hide: Option<usize>) -> Layout {
@@ -157,13 +198,7 @@ pub fn layout(font: &assetkit::meta::Font, lang: &Lang, view: Vec2, weapons: usi
     let w = (view.x - 2.0 * M).min(700.0);
     let x0 = ((view.x - w) * 0.5).round();
     let mut items = Vec::new();
-    let mut row = |list: &[(Item, f32)], x: f32, y: f32, h: f32| {
-        let mut x = x;
-        for &(it, iw) in list {
-            items.push((it, Vec2::new(x.round(), y), Vec2::new((x + iw).round() - x.round(), h)));
-            x += iw + GAP;
-        }
-    };
+    let mut row = |list: &[(Item, f32)], x: f32, y: f32, h: f32| inside_row(&mut items, list, x, y, h);
     let mut y = 36.0;
     // favoris et debloques : selon leur texte (coche ou etoile comprise) ; le nom prend le reste
     let tw = |k: &str| font.measure(lang.get(k)) as f32 + 30.0;
@@ -172,11 +207,7 @@ pub fn layout(font: &assetkit::meta::Font, lang: &Lang, view: Vec2, weapons: usi
     y += 22.0;
     let head1 = if stats_on { y } else { NO_HEAD };
     y += if stats_on { 16.0 } else { 0.0 };
-    let widest = STATS.iter().map(|s| font.measure(lang.get(s.1))).max().unwrap_or(0) as f32 + 10.0;
-    // le moins de lignes possible, remplies au mieux
-    let cols = (((w + GAP) / (widest + GAP)) as usize).clamp(4, 7);
-    let cols = STATS.len().div_ceil(STATS.len().div_ceil(cols));
-    let cw = (w - GAP * (cols - 1) as f32) / cols as f32;
+    let (cols, cw) = stat_cells(font, lang, w);
     let all: Vec<_> = (0..if stats_on { STATS.len() } else { 0 }).map(|k| (Item::Stat(k), cw)).collect();
     for r in all.chunks(cols) {
         row(r, x0, y, 18.0);
@@ -347,26 +378,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
             Item::Show => found.is_empty(),
             _ => false,
         };
-        list.rect(white, p, s, with_alpha(BACK, if hot || on { 0.95 } else { 0.75 }));
-        if on {
-            list.rect(white, p, s, with_alpha(GREEN, 0.18));
-            frame_rect(list, white, p, s, with_alpha(GREEN, 0.95));
-        } else if !hot {
-            frame_rect(list, white, p, s, with_alpha(SOFT, 0.18));
-        }
-        if hot {
-            crate::hub::focus_frame(list, ctx, p, s);
-        }
-        list.probe_panel(p, s, "case de recherche");
-        let c = if dead {
-            DIMMED
-        } else if on {
-            GREEN
-        } else if hot {
-            GOLD
-        } else {
-            SOFT
-        };
+        let c = cell(list, ctx, p, s, on, hot, dead);
         let ty = mid_y(main, p.y, s.y, 1.0);
         let center = Vec2::new((p.x + s.x * 0.5).round(), ty);
         match it {

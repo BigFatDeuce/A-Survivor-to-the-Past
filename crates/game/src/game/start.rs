@@ -195,6 +195,8 @@ impl Game {
             char_top: 0,
             char_query: Default::default(),
             char_draft: Default::default(),
+            set_query: Vec::new(),
+            set_draft: Vec::new(),
             fit: None,
             custom_ask: None,
             custom_from: None,
@@ -394,6 +396,7 @@ impl Game {
             }
             // 1.5.1 : Personnalisation : custom_<onglet>_<ligne> ; custom_who_<onglet>_<ligne> : a qui le donner ;
             // custom_buy_<onglet>_<ligne> : fenetre d'achat
+            Some("custom_find") => State::SetFind { sel: 0, cur: 0 },
             Some(m) if m.starts_with("custom") => {
                 let mut v = m.split('_').filter_map(|k| k.parse::<usize>().ok());
                 let (tab, sel) = (v.next().unwrap_or(0).min(crate::custom::AURA), v.next().unwrap_or(0));

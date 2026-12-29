@@ -336,6 +336,7 @@ impl Game {
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
         self.slots = profiles::all_slots(&ctx.root);
         self.char_query = Default::default();
+        self.set_query.clear();
         self.shop_query.clear();
         ctx.audio.stop_music(0.6);
     }

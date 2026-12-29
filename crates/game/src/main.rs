@@ -81,6 +81,7 @@ mod reward;
 mod runs;
 mod rush;
 mod scores;
+mod setfind;
 mod settings;
 mod shop;
 #[cfg(test)]

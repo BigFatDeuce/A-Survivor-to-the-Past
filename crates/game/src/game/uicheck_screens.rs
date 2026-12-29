@@ -417,6 +417,16 @@ impl Game {
                         screens.push((format!("perso_cherche_{tab}_{cur}"), State::CharFind { page: 0, sel: 0, cur }));
                     }
                 }
+                for cur in 0..crate::charfind::STATS.len() + 3 {
+                    for kind in ["vide", "deux", "rien"] {
+                        screens.push((format!("perso_lot_{kind}_{cur}"), State::SetFind { sel: 0, cur }));
+                    }
+                }
+                for sel in [0, 1, hub::SEARCH_ROW] {
+                    for kind in ["un", "deux"] {
+                        screens.push((format!("perso_lotliste_{kind}_0_{sel}"), State::Custom { tab: crate::custom::STATS, sel }));
+                    }
+                }
                 screens.push(("perso_porte".into(), State::CharSelect { page: 0, sel: 0 }));
                 screens.push(("perso_porte_2".into(), State::CharSelect { page: 0, sel: 1 }));
                 for k in [0usize, 1, 30, 44, 49, 53, 59] {
@@ -796,6 +806,14 @@ impl Game {
                     if name.starts_with("hasard_musiques") {
                         self.random_music();
                     }
+                    let want: &[Stat] = match name.split('_').nth(2).filter(|_| name.starts_with("perso_lot")) {
+                        Some("un") => &[Stat::MoveSpeed],
+                        Some("deux") => &[Stat::DashCooldown, Stat::MoveSpeed],
+                        Some("rien") => &[Stat::Might, Stat::MoveSpeed, Stat::Luck, Stat::Growth, Stat::Magnet, Stat::Speed],
+                        _ => &[],
+                    };
+                    self.set_draft = want.to_vec();
+                    self.set_query = if name.starts_with("perso_lotliste") { want.to_vec() } else { Vec::new() };
                     if name.starts_with("perso_") {
                         let mut at = name.split('_').filter_map(|k| k.parse::<usize>().ok());
                         let (tab, k) = (at.next().unwrap_or(0), at.next().unwrap_or(0));

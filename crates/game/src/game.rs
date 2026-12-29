@@ -221,6 +221,8 @@ enum State {
     CharSelect { page: usize, sel: usize },
     /// 1.5.1 : fenetre de recherche de personnages, ouverte depuis `page` et `sel` ; `cur` : case choisie.
     CharFind { page: usize, sel: usize, cur: usize },
+    /// 1.5.5 : recherche d'un lot de statistiques (Personnalisation), ouverte depuis la ligne `sel` ; `cur` : case choisie.
+    SetFind { sel: usize, cur: usize },
     /// Achat d'une couleur depuis le choix du personnage : question « Tu la prends ? » (0 = Non).
     SkinBuy { page: usize, sel: usize, skin: usize, ans: usize },
     StageSelect { sel: usize },
@@ -313,6 +315,7 @@ impl State {
                 | State::Changelog { .. }
                 | State::CharSelect { .. }
                 | State::CharFind { .. }
+                | State::SetFind { .. }
                 | State::Custom { .. }
                 | State::AuraParty { .. }
                 | State::SkinBuy { .. }
@@ -650,6 +653,9 @@ pub struct Game {
     /// fenetre d'achat ouverte (0 : non, 1 : acheter).
     fit: Option<crate::custom::Fit>,
     custom_ask: Option<usize>,
+    /// 1.5.5 : onglet Stats : bonus de la recherche en cours, et ceux qu'on est en train de choisir (`State::SetFind`).
+    set_query: Vec<sim::defs::Stat>,
+    set_draft: Vec<sim::defs::Stat>,
     /// Personnalisation ouverte depuis le choix du personnage : la page ou Retour ramene.
     custom_from: Option<usize>,
     shop_query: String,

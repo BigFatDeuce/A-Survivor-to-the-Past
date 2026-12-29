@@ -13,6 +13,8 @@ impl Game {
             "ui.tab.offerings" => "shop.offerings",
             // tant que la garde-robe n'a pas ete ouverte a sa nouvelle place
             "ui.tab.characters" => "shop.wardrobe",
+            // recherche par bonus : le menu, son onglet et le bouton
+            "ui.custom" | "ui.custom.stats" | "ui.search" => "custom.search",
             _ => "",
         };
         let aura = matches!(key, "ui.custom" | "ui.auras") && crate::aura::news(&self.profile, &self.stage_ids);
@@ -67,6 +69,51 @@ impl Game {
         State::Custom { tab, sel }
     }
 
+    /// Lignes montrees d'un onglet : leur rang dans la liste complete (Stats : la recherche en cours).
+    pub(super) fn custom_map(&self, tab: usize) -> Vec<usize> {
+        match tab {
+            custom::STATS => crate::setfind::find(&self.meta, &self.set_query),
+            _ => (0..custom::count(&self.content, &self.meta, tab)).collect(),
+        }
+    }
+
+    /// Recherche d'un lot : chaque case coche ou decoche un bonus ; rien ne change dans la liste avant « Voir ».
+    pub(super) fn update_set_find(&mut self, ctx: &mut Ctx, nav: &NavIn, sel: usize, mut cur: usize) -> State {
+        use crate::charfind::{Act, Item, STATS};
+        let l = crate::setfind::layout(ctx.atlas.font("main"), &self.lang, ctx.view);
+        let act = if nav.back { Act::Pick(Item::Back) } else { crate::charfind::input(nav, &l, &mut cur) };
+        let sound = match act {
+            Act::Pick(Item::Back) => {
+                self.sfx(ctx, "dialog_close");
+                return State::Custom { tab: custom::STATS, sel };
+            }
+            Act::Pick(Item::Show) if !crate::setfind::find(&self.meta, &self.set_draft).is_empty() => {
+                self.set_query = self.set_draft.clone();
+                self.sfx(ctx, "confirm");
+                return State::Custom { tab: custom::STATS, sel: 0 };
+            }
+            Act::Pick(Item::Clear) => {
+                self.set_draft.clear();
+                "dialog_close"
+            }
+            Act::Pick(Item::Stat(k)) => {
+                let s = STATS[k].0;
+                match self.set_draft.iter().position(|x| *x == s) {
+                    Some(at) => {
+                        self.set_draft.remove(at);
+                    }
+                    None => self.set_draft.push(s),
+                }
+                "equip"
+            }
+            Act::Moved => "cursor",
+            Act::None => return State::SetFind { sel, cur },
+            _ => "error",
+        };
+        self.sfx(ctx, sound);
+        State::SetFind { sel, cur }
+    }
+
     /// Deplacements dans l'onglet des auras : sa grille, et les onglets du cadre commun.
     fn aura_input(&self, ctx: &Ctx, nav: &NavIn, sel: &mut usize) -> hub::Input {
         let n = crate::aura::count(&self.profile);
@@ -86,17 +133,18 @@ impl Game {
     }
 
     pub(super) fn update_custom(&mut self, ctx: &mut Ctx, nav: &NavIn, tab: usize, mut sel: usize) -> State {
+        let map = self.custom_map(tab);
         // fenetre d'achat ouverte : « acheter » est choisi d'avance
         if let Some(mut ans) = self.custom_ask {
-            let (pick, moved) = self.custom_goods(&ctx.atlas, tab, sel).layout(ctx).input(nav, &mut ans);
+            let (pick, moved) = self.custom_goods(&ctx.atlas, tab, map[sel]).layout(ctx).input(nav, &mut ans);
             if moved {
                 self.sfx(ctx, "cursor");
             }
             self.custom_ask = pick.is_none().then_some(ans);
             match pick {
-                Some(1) if custom::buy(&self.content, &self.meta, &mut self.profile, tab, sel) => {
+                Some(1) if custom::buy(&self.content, &self.meta, &mut self.profile, tab, map[sel]) => {
                     self.profile.save(&ctx.root);
-                    let id = custom::item(&self.content, &self.meta, &self.profile, tab, sel).map_or(String::new(), |i| i.id.to_string());
+                    let id = custom::item(&self.content, &self.meta, &self.profile, tab, map[sel]).map_or(String::new(), |i| i.id.to_string());
                     let next = self.fit_select(ctx, Fit { tab, id, sel });
                     self.sfx(ctx, "buy");
                     return next;
@@ -110,12 +158,37 @@ impl Game {
         let input = if tab == custom::AURA {
             self.aura_input(ctx, nav, &mut sel)
         } else {
-            let n = custom::count(&self.content, &self.meta, tab);
+            let n = map.len();
+            if tab == custom::STATS {
+                let btn = hub::search_button(hub::layout(ctx.view, ntabs, n, sel, false, None).back);
+                match hub::search_nav(nav, btn, &mut sel, n) {
+                    Some(hub::Search::Open) => {
+                        self.saw(ctx, "custom.search");
+                        self.set_draft = self.set_query.clone();
+                        self.sfx(ctx, "dialog_open");
+                        return State::SetFind { sel, cur: 0 };
+                    }
+                    Some(hub::Search::Moved) => {
+                        self.sfx(ctx, "cursor");
+                        self.hub_toast.1 = 0.0;
+                        return State::Custom { tab, sel };
+                    }
+                    Some(hub::Search::Stay) => return State::Custom { tab, sel },
+                    None => {}
+                }
+            }
             hub::input(nav, ctx.view, ntabs, tab, n, &mut sel, false, None)
         };
         let k = match input {
+            // recherche en cours : Retour la quitte
+            hub::Input::Back if tab == custom::STATS && !self.set_query.is_empty() => {
+                self.sfx(ctx, "confirm");
+                self.set_query.clear();
+                return State::Custom { tab, sel: 0 };
+            }
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
+                self.set_query.clear();
                 // ouvert depuis le choix du personnage : il y retourne
                 return match self.custom_from.take() {
                     Some(page) => State::CharSelect { page, sel: hub::AURA_ROW },
@@ -149,7 +222,7 @@ impl Game {
             }
             return self.fit_select(ctx, Fit { tab, id: aura.map_or("", crate::aura::id).to_string(), sel });
         }
-        let Some((id, owned, boss)) = custom::item(&self.content, &self.meta, &self.profile, tab, k).map(|i| (i.id.to_string(), i.owned, i.boss.is_some())) else {
+        let Some((id, owned, boss)) = custom::item(&self.content, &self.meta, &self.profile, tab, map.get(k).copied().unwrap_or(usize::MAX)).map(|i| (i.id.to_string(), i.owned, i.boss.is_some())) else {
             return State::Custom { tab, sel };
         };
         if owned {

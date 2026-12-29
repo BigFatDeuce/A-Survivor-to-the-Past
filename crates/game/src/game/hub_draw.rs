@@ -63,14 +63,29 @@ impl Game {
                 return;
             }
             State::Custom { tab, sel } => {
-                let (rows, details) = self.custom_rows(&ctx.atlas, tab);
+                let (all, about) = self.custom_rows(&ctx.atlas, tab);
+                // dans l'ordre de la recherche
+                let map = self.custom_map(tab);
+                let mut all: Vec<_> = all.into_iter().zip(about).map(Some).collect();
+                let (rows, details): (Vec<_>, Vec<_>) = map.iter().filter_map(|&k| all[k].take()).unzip();
                 let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
                 let detail = if self.hub_toast.1 > 0.0 { &self.hub_toast.0 } else { details.get(sel).unwrap_or(&self.hub_toast.0) };
                 let detail = if sel >= rows.len() && self.hub_toast.1 <= 0.0 { lang.get("ui.custom.about") } else { detail };
-                hub::draw(list, ctx, lang.get("ui.custom"), corner, &self.custom_tabs(), tab, &rows, sel, detail, lang.get("ui.back"), None, None);
+                // recherche en cours : ses bonus a la place du titre, sans toucher la bourse (le menu ne depasse pas 660 px)
+                let title = if tab == crate::custom::STATS && !self.set_query.is_empty() {
+                    let s = format!("{} : {}", lang.get("ui.find.stats"), crate::setfind::summary(lang, &self.set_query));
+                    crate::worldboard::clip(ctx.atlas.font("main"), &s, (ctx.view.x.min(660.0) - 260.0) * 0.5)
+                } else {
+                    lang.get("ui.custom").to_string()
+                };
+                hub::draw(list, ctx, &title, corner, &self.custom_tabs(), tab, &rows, sel, detail, lang.get("ui.back"), None, None);
+                if tab == crate::custom::STATS {
+                    let back = hub::layout(ctx.view, crate::custom::TABS.len(), rows.len(), sel, false, None).back;
+                    hub::draw_search(list, ctx, &self.news_label("ui.search"), hub::search_button(back), sel == hub::SEARCH_ROW);
+                }
                 if let Some(ans) = self.custom_ask {
                     let texts = ["ui.figurine_price", "ui.figurine_left", "ui.skin_no", "ui.custom.yes"].map(|k| lang.get(k));
-                    self.custom_goods(&ctx.atlas, tab, sel).draw(list, ctx, self.vis.icon_rupees, texts, self.meta.custom.price, self.profile.rupees, ans);
+                    self.custom_goods(&ctx.atlas, tab, map[sel]).draw(list, ctx, self.vis.icon_rupees, texts, self.meta.custom.price, self.profile.rupees, ans);
                 }
                 return;
             }

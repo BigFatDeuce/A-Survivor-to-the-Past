@@ -194,6 +194,7 @@ impl Game {
             }
             State::CharSelect { page, sel } => self.update_char_select(ctx, nav, page, sel),
             State::Custom { tab, sel } => self.update_custom(ctx, nav, tab, sel),
+            State::SetFind { sel, cur } => self.update_set_find(ctx, nav, sel, cur),
             State::AuraParty { t } => self.update_aura_party(ctx, nav, dt, t),
             State::SkinBuy { page, sel, skin, ans } => self.update_skin_buy(ctx, nav, page, sel, skin, ans),
             State::StageSelect { sel } => self.update_stage_select(ctx, nav, sel),
