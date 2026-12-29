@@ -202,6 +202,7 @@ fn stage_color(id: &str) -> Color {
         "mc_hyrule_field" => rgb(190, 232, 64),
         "mc_minish_woods" => rgb(255, 140, 214),
         "mc_melari_mine" => rgb(255, 150, 60),
+        "mc_castor_wilds" => rgb(72, 200, 224),
         RUSH => rgb(200, 28, 36),
         _ => GOLD,
     }

@@ -585,7 +585,7 @@ pub struct EnemyDef {
     pub daze: f32,
 }
 
-/// 1.4.1 : sous `at` (part de sa vie), `count` x `enemy` sortent du boss, chacun avec `hp` x sa vie
+/// 1.4.1 : sous `at` (part de sa vie ; 1 : des son arrivee), `count` x `enemy` sortent du boss, chacun avec `hp` x sa vie
 /// totale ; ils meurent avec lui.
 #[derive(Clone, Debug, Deserialize)]
 pub struct SplitDef {
@@ -593,6 +593,9 @@ pub struct SplitDef {
     pub enemy: String,
     pub count: u32,
     pub hp: f32,
+    /// Mains de Mazaal : un sur deux est celui-ci ; ils se rangent a gauche et a droite du boss, et sa `daze` attend qu'ils soient tous tombes.
+    #[serde(default)]
+    pub other: Option<String>,
 }
 
 /// Flux continu d'apparition entre deux instants.

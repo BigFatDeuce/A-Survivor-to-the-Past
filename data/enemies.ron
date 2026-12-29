@@ -807,4 +807,94 @@
             Throw(windup: 0.7, shot: (sprite: "mc_shot_fire", speed: 95.0, damage: 16.0, count: 12, ring: true, radius: 7.0)),
         ]),
     ),
+    // Marais de Castor : les nombres des Bois Perdus (Rat, Rope, Ropa, Keese, Corbeau, Buzz Blob, Popo, Stalfos, soldat, Hardhat, Gibdo)
+    "mc_leever": (
+        sprite: "mc_leever", anims: Single("walk"),
+        hp: 6.0, speed: 50.0, damage: 5.0, radius: 5.0, mass: 0.6, xp: 1, bestiary: false,
+        behavior: Chase, shadow: 0,
+    ),
+    "mc_leever_blue": (
+        sprite: "mc_leever_blue", anims: Single("walk"),
+        hp: 10.0, speed: 40.0, damage: 10.0, radius: 5.5, mass: 0.8, xp: 1, bestiary: false,
+        behavior: Charger(range: 70.0, windup: 0.35, speed: 125.0, time: 0.45, rest: 0.6), shadow: 0,
+    ),
+    "mc_moldorm": (
+        sprite: "mc_moldorm", anims: Dir4(prefix: "walk", side_faces_left: true),
+        hp: 30.0, speed: 34.0, damage: 10.0, radius: 7.0, mass: 1.2, xp: 3, bestiary: false,
+        behavior: Wander(turn: 1.6), shadow: 0,
+    ),
+    "mc_stalfos": (
+        sprite: "mc_stalfos", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("leap")),
+        hp: 34.0, speed: 32.0, damage: 13.5, radius: 6.0, mass: 1.2, xp: 3, bestiary: false,
+        behavior: Charger(range: 90.0, windup: 0.3, speed: 110.0, time: 0.5, rest: 0.5), shadow: 1,
+    ),
+    "mc_stalfos_red": (
+        sprite: "mc_stalfos_red", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("leap")),
+        hp: 42.0, speed: 33.0, damage: 15.0, radius: 6.5, mass: 1.6, xp: 5, bestiary: false,
+        behavior: Charger(range: 110.0, windup: 0.3, speed: 130.0, time: 0.5, rest: 0.6), shadow: 1,
+    ),
+    "mc_like_like": (
+        sprite: "mc_like_like", anims: Single("walk"),
+        hp: 64.0, speed: 20.0, damage: 10.0, radius: 7.0, mass: 5.0, xp: 5, bestiary: false,
+        behavior: Chase, shadow: 1,
+    ),
+    "mc_rupee_like": (
+        sprite: "mc_rupee_like", anims: Single("walk"),
+        hp: 48.0, speed: 24.0, damage: 12.0, radius: 7.5, mass: 3.0, xp: 5, bestiary: false,
+        behavior: Chase, shadow: 1,
+    ),
+    "mc_floormaster": (
+        sprite: "mc_floormaster", anims: Dir4(prefix: "walk", side_faces_left: false, attack: Some("grab")),
+        hp: 90.0, speed: 20.0, damage: 20.0, radius: 9.0, mass: 2.5, xp: 5, bestiary: false,
+        behavior: Charger(range: 80.0, windup: 0.45, speed: 130.0, time: 0.4, rest: 0.8), flying: true, shadow: 1,
+    ),
+    // Moldworm geant (mi-parcours) : file sous terre et jaillit, comme Lanmola
+    "mc_big_moldworm": (
+        sprite: "mc_moldworm", anims: Single("walk"),
+        hp: 7500.0, speed: 62.0, damage: 22.0, radius: 15.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, shadow: 1, scale: 3.0,
+        behavior: Boss(actions: [
+            Walk(2.0),
+            Charge(windup: 0.45, speed: 210.0, time: 0.7),
+            Charge(windup: 0.35, speed: 215.0, time: 0.7),
+            Walk(1.0),
+            Burrow(windup: 0.6, time: 1.8, speed: 100.0, still: 0.3),
+            Throw(windup: 0.05, shot: (sprite: "mc_shot_clod", speed: 95.0, damage: 15.0, count: 14, ring: true, radius: 6.0)),
+            Walk(2.0),
+            Summon(enemy: "mc_leever", count: 12),
+            Burrow(windup: 0.5, time: 1.5, speed: 115.0, still: 0.3),
+            Throw(windup: 0.05, shot: (sprite: "mc_shot_clod", speed: 90.0, damage: 15.0, count: 16, ring: true, radius: 6.0)),
+        ]),
+    ),
+    // Mazaal (final) : ses deux mains l'accompagnent, l'une frappe du poing, l'autre tire ; quand elles tombent, il reste sonne
+    "mc_mazaal": (
+        sprite: "mc_mazaal", anims: Single("walk"),
+        hp: 13500.0, speed: 30.0, damage: 22.0, radius: 26.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, flying: true, shadow: 2, scale: 2.0, daze: 5.0,
+        split: Some((at: 1.0, enemy: "mc_mazaal_red", other: Some("mc_mazaal_blue"), count: 2, hp: 0.12)),
+        behavior: Boss(actions: [
+            Walk(2.0),
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_laser", speed: 130.0, damage: 16.0, count: 3, spread: 18.0, radius: 6.0)),
+            Throw(windup: 0.35, shot: (sprite: "mc_shot_laser", speed: 130.0, damage: 16.0, count: 4, spread: 18.0, radius: 6.0)),
+            Walk(1.5),
+            Throw(windup: 0.7, shot: (sprite: "mc_shot_laser", speed: 90.0, damage: 16.0, count: 12, ring: true, radius: 6.0)),
+            Summon(enemy: "mc_stalfos", count: 6),
+            Walk(1.5),
+            Leap(windup: 0.8, time: 0.9, radius: 60.0, damage: 24.0),
+            Throw(windup: 0.5, shot: (sprite: "mc_shot_laser", speed: 140.0, damage: 16.0, count: 5, spread: 15.0, radius: 6.0)),
+        ]),
+    ),
+    "mc_mazaal_red": (
+        sprite: "mc_mazaal_red", anims: Single("walk"),
+        hp: 1600.0, speed: 46.0, damage: 20.0, radius: 15.0, mass: 6.0, xp: 0, bestiary: false,
+        flying: true, shadow: 2, scale: 2.0,
+        behavior: Charger(range: 190.0, windup: 0.6, speed: 230.0, time: 0.75, rest: 1.8),
+    ),
+    "mc_mazaal_blue": (
+        sprite: "mc_mazaal_blue", anims: Single("walk"),
+        hp: 1600.0, speed: 46.0, damage: 20.0, radius: 15.0, mass: 6.0, xp: 0, bestiary: false,
+        flying: true, shadow: 2, scale: 2.0,
+        behavior: Shooter(range: 260.0, keep: 110.0, cooldown: 2.4, windup: 0.5,
+            shot: (sprite: "mc_shot_laser_blue", speed: 125.0, damage: 14.0, count: 3, spread: 16.0, radius: 6.0)),
+    ),
 }

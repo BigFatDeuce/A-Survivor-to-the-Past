@@ -15,6 +15,8 @@ enum Parts {
     Moldorm(Vec<(AnimId, f32)>),
     /// Tete et anneau en 16 directions (0 = haut, sens horaire), ombre.
     Lanmola { head: Vec<AnimId>, body: Vec<AnimId>, shadow: AnimId },
+    /// Moldworm : tete dans 8 sens (0 = haut, sens horaire), gueule fermee puis ouverte ; ses anneaux.
+    Worm { shut: Vec<AnimId>, wide: Vec<AnimId>, ring: AnimId, mid: AnimId, tail: AnimId },
     Arrghus(AnimId),
     Kholdstare { shell: AnimId, cloud: AnimId, lens: AnimId },
     Helmasaur { body: AnimId, seg: AnimId, end: AnimId },
@@ -39,6 +41,11 @@ pub fn build(atlas: &Atlas, ids: &[String]) -> Vec<BossVis> {
         }),
         one("lanmola", &|| {
             Some(Parts::Lanmola { head: ring("lanmola_parts", "head")?, body: ring("lanmola_parts", "body")?, shadow: a("lanmola_parts", "shadow")? })
+        }),
+        one("mc_big_moldworm", &|| {
+            let m = |n: &str| a("mc_moldworm_parts", n);
+            let head = |p: &str| (0..8).map(|k| m(&format!("{p}{k}"))).collect::<Option<Vec<_>>>();
+            Some(Parts::Worm { shut: head("shut")?, wide: head("wide")?, ring: m("ring")?, mid: m("mid")?, tail: m("tail")? })
         }),
         one("arrghus", &|| Some(Parts::Arrghus(a("arrgi", "0")?))),
         one("kholdstare", &|| {
@@ -143,6 +150,26 @@ pub fn draw(bv: &BossVis, st: &mut State, list: &mut DrawList, atlas: &Atlas, f:
                 part(list, body[dir], 0.0, q - Vec2::new(0.0, qz), &flat);
             }
             part(list, head[st.dir], 0.0, pos, prm);
+        }
+        Parts::Worm { shut, wide, ring, mid, tail } => {
+            const GAP: f32 = 8.0;
+            st.follow(who, ground, z, GAP * 10.0 * s);
+            let ahead = st.at(6.0 * s).0;
+            if ground.distance(ahead) > 2.0 {
+                st.dir = dir16(ground - ahead);
+            }
+            for k in (1..=9).rev() {
+                let (q, qz) = st.at(GAP * k as f32 * s);
+                // les boules vont de la plus grosse a la queue ; toutes posees au meme niveau que la tete
+                let (img, up) = match k {
+                    1 => (*ring, 0.0),
+                    9 => (*tail, 3.0),
+                    _ => (*mid, 1.0),
+                };
+                part(list, img, 0.0, q - Vec2::new(0.0, qz + up * s), &flat);
+            }
+            let head = if state == ST_WINDUP { wide } else { shut };
+            part(list, head[st.dir.div_ceil(2) % 8], 0.0, pos, prm);
         }
         Parts::Arrghus(arrgi) => {
             // 13 Arrgi en anneau qui respire et tourne ; ceux du fond passent derriere le corps

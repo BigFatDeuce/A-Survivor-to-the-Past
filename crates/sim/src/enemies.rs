@@ -95,6 +95,12 @@ impl World {
             None => Vec::new(),
         };
         let final_speed = self.content.rules.final_boss_speed;
+        // mains de Mazaal : leur place, de chaque cote du boss
+        let homes: Vec<(u32, Vec2)> = self.splits.iter().filter_map(|(boss, kids)| {
+            let b = (0..self.horde.len()).find(|&j| self.horde.uid[j] == *boss)?;
+            self.content.enemies[self.horde.kind[b] as usize].split.as_ref()?.other.as_ref()?;
+            Some((self.horde.pos[b], kids))
+        }).flat_map(|(at, kids)| kids.iter().enumerate().map(move |(k, &u)| (u, at + Vec2::new(if k % 2 == 0 { -crate::world::HAND } else { crate::world::HAND }, 8.0)))).collect();
         // 1.5.2 : mini-boss qui arrive, change de phase ou s'en va : il ne blesse personne ; le Gardien ne bouge jamais
         let rooted = self.guest.filter(|k| k.who == Who::Guardian).map(|k| k.uid);
         // ni la foule ni les coups ne le deplacent : il marcherait a reculons
@@ -415,6 +421,12 @@ impl World {
                         }
                     }
                 };
+                // une main sans coup en cours revient a sa place, a cote du boss
+                if !held && !homes.is_empty() && matches!(h.state[i], ST_MOVE | ST_REST) {
+                    if let Some((_, home)) = homes.iter().find(|m| m.0 == h.uid[i]) {
+                        want = ((*home - x) * 3.0).clamp_length_max(170.0);
+                    }
+                }
                 want *= self.mods.enemy_speed;
                 if fast.contains(&h.uid[i]) {
                     want *= final_speed;

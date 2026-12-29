@@ -14,6 +14,8 @@ use glam::Vec2;
 /// 1.5.0 : 1024 x 720 au total (920 x 640 avant), les ennemis semes reviennent moins souvent.
 pub const RECYCLE_HALF: Vec2 = Vec2::new(512.0, 360.0);
 /// Distance (hors de l'ecran) au-dela de laquelle un rubis attire accelere avec son eloignement.
+/// Mains de Mazaal : distance au milieu du boss, de chaque cote.
+pub(crate) const HAND: f32 = 118.0;
 const PULL_FAR: f32 = 600.0;
 /// 1.5.0 : recharge du dash la plus courte (s), quels que soient les bonus.
 pub const MIN_DASH: f32 = 1.0;
@@ -785,6 +787,9 @@ impl World {
             self.horde.hp[i] = hp * self.mods.boss_hp * self.mods.enemy_hp;
             self.horde.max_hp[i] = self.horde.hp[i];
         }
+        if self.content.enemies[kind as usize].split.as_ref().is_some_and(|s| s.at >= 1.0) {
+            self.try_split(i);
+        }
         i
     }
 
@@ -1534,9 +1539,17 @@ impl World {
     /// 1.5.2 : boss a la moitie de sa vie (`daze`, une fois) : etourdi, puis il repart de sa premiere action (Lanmola : il marche
     /// au lieu de replonger).
     fn try_daze(&mut self, i: usize) {
-        let secs = self.content.enemies[self.horde.kind[i] as usize].daze;
+        let def = &self.content.enemies[self.horde.kind[i] as usize];
+        let hands = def.split.as_ref().is_some_and(|s| s.other.is_some());
+        if def.daze > 0.0 && !hands && self.horde.hp[i] <= self.horde.max_hp[i] * 0.5 {
+            self.daze(i, def.daze);
+        }
+    }
+
+    /// Etourdit le boss `i`, une seule fois.
+    fn daze(&mut self, i: usize, secs: f32) {
         let h = &mut self.horde;
-        if secs <= 0.0 || h.hp[i] > h.max_hp[i] * 0.5 || self.dazed.contains(&h.uid[i]) {
+        if self.dazed.contains(&h.uid[i]) {
             return;
         }
         self.dazed.push(h.uid[i]);
@@ -1557,20 +1570,36 @@ impl World {
             return;
         }
         let Some(e) = self.content.enemy_index(&sp.enemy) else { return };
+        let other = sp.other.as_ref().and_then(|o| self.content.enemy_index(o));
         let pos = self.horde.pos[i];
         let hp = sp.hp * self.horde.max_hp[i];
-        let a0 = self.rng.f() * std::f32::consts::TAU;
+        let a0 = if other.is_some() { std::f32::consts::PI } else { self.rng.f() * std::f32::consts::TAU };
+        let far = if other.is_some() { HAND } else { 24.0 };
         let mut out = Vec::new();
         for j in 0..sp.count {
             let a = a0 + j as f32 / sp.count as f32 * std::f32::consts::TAU;
-            let c = self.spawn_enemy(e, pos + Vec2::from_angle(a) * 24.0);
+            let c = self.spawn_enemy(if j % 2 == 1 { other.unwrap_or(e) } else { e }, pos + Vec2::from_angle(a) * far);
             self.horde.hp[c] = hp;
             self.horde.max_hp[c] = hp;
             self.horde.power[c] = self.horde.power[i];
             out.push(self.horde.uid[c]);
         }
         self.splits.push((uid, out));
-        self.events.push(Event::BossSplit { pos, kind: k });
+        if sp.at < 1.0 {
+            self.events.push(Event::BossSplit { pos, kind: k });
+        }
+    }
+
+    /// `uid` vient de tomber : si c'etait la derniere main d'un boss, il reste sonne.
+    fn hand_down(&mut self, uid: u32) {
+        let Some((boss, _)) = self.splits.iter().find(|s| s.1.contains(&uid) && !(0..self.horde.len()).any(|j| s.1.contains(&self.horde.uid[j]) && self.horde.hp[j] > 0.0)) else {
+            return;
+        };
+        let Some(i) = (0..self.horde.len()).find(|&j| self.horde.uid[j] == *boss && self.horde.hp[j] > 0.0) else { return };
+        let def = &self.content.enemies[self.horde.kind[i] as usize];
+        if def.daze > 0.0 && def.split.as_ref().is_some_and(|s| s.other.is_some()) {
+            self.daze(i, def.daze);
+        }
     }
 
     /// Boss `i` separe (sa tete, ses yeux sont sortis) ?
@@ -1588,6 +1617,9 @@ impl World {
             let elite = self.horde.elite[i];
             self.events.push(Event::EnemyKilled { pos, kind: k, dir, elite, seed: self.horde.seed[i] });
             self.player.kills += 1;
+            if !self.splits.is_empty() {
+                self.hand_down(self.horde.uid[i]);
+            }
             if boss {
                 let uid = self.horde.uid[i];
                 // ce qui etait sorti de lui meurt avec lui

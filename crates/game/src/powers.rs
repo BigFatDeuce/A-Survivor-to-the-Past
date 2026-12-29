@@ -321,6 +321,57 @@ mod tests {
         assert!(rises >= 8 && (1360..=1520).contains(&under), "{rises} sorties, {under} images sous terre");
     }
 
+    /// Mazaal : ses deux mains arrivent avec lui, de chaque cote, y restent, et il est sonne une seule fois, quand la seconde tombe ;
+    /// s'il tombe avant elles, elles tombent avec lui.
+    #[test]
+    fn mazaal_and_his_two_hands() {
+        let k = world(1).content.enemy_index("mc_mazaal").unwrap();
+        let arrive = |w: &mut World| {
+            w.map.waves.clear();
+            w.map.bursts.clear();
+            w.map.elites.clear();
+            (w.map.boss, w.time) = (None, 571.0);
+            w.tick(&PlayerInput::default());
+            w.spawning = false;
+            (0..w.horde.len()).find(|&i| w.horde.kind[i] == k).map(|i| w.horde.uid[i]).expect("Mazaal")
+        };
+        let at = |w: &World, u: u32| w.horde.uid.iter().position(|&v| v == u);
+        let mut w = stage("mc_castor_wilds", 3);
+        let boss = arrive(&mut w);
+        let hands = w.splits[0].1.clone();
+        assert_eq!(hands.len(), 2);
+        let (mut near, mut seen) = (0, 0);
+        for _ in 0..60 * 20 {
+            w.tick(&PlayerInput::default());
+            let b = w.horde.pos[at(&w, boss).unwrap()];
+            let x: Vec<f32> = hands.iter().map(|&u| w.horde.pos[at(&w, u).unwrap()].x - b.x).collect();
+            seen += 1;
+            near += (x[0] < -40.0 && x[1] > 40.0) as i32;
+        }
+        assert!(near * 10 > seen * 6, "mains a leur place {near} images sur {seen}");
+        w.events.clear();
+        for (n, &u) in hands.iter().enumerate() {
+            let i = at(&w, u).unwrap();
+            w.damage_enemy(i, 1e9, false, Vec2::X, 0.0, 0);
+            let dazed = w.events.iter().filter(|e| matches!(e, Event::BossDazed { .. })).count();
+            assert_eq!(dazed, n);
+        }
+        assert!(w.horde.held(at(&w, boss).unwrap()));
+        // a mi-vie, rien de plus
+        w.events.clear();
+        let i = at(&w, boss).unwrap();
+        w.horde.hp[i] = w.horde.max_hp[i] * 0.4;
+        w.damage_enemy(i, 1.0, false, Vec2::X, 0.0, 0);
+        assert!(!w.events.iter().any(|e| matches!(e, Event::BossDazed { .. })));
+
+        let mut w = stage("mc_castor_wilds", 3);
+        let boss = arrive(&mut w);
+        let i = at(&w, boss).unwrap();
+        w.damage_enemy(i, 1e9, false, Vec2::X, 0.0, 0);
+        assert!(!(0..w.horde.len()).any(|j| w.horde.hp[j] > 0.0 && w.content.enemies[w.horde.kind[j] as usize].sprite.starts_with("mc_mazaal")));
+        assert!(!w.events.iter().any(|e| matches!(e, Event::BossDazed { .. })));
+    }
+
     /// 1.5.2 : a la moitie de sa vie, Lanmola reste etourdi trois secondes en surface, une seule fois, sans blesser au contact.
     #[test]
     fn lanmola_is_dazed_at_half_life() {

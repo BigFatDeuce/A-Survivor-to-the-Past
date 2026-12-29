@@ -20,10 +20,12 @@ BG = {"Octorok": ["ff00ff"], "Chuchu": ["000000"], "Spear Moblin": ["c0c0c0"], "
       "Crow": [W_, G_, D_], "Royal Guards": [W_], "Ghini": [W_, "008000"], "Eyegore Statue": [], "Lakitu": [D_, G_], "Keaton": ["0080ff"],
       "Witch's Hut": ["00c0c0"], "Big Blue Chuchu": [W_, G_], "South Hyrule Field": [], "Lon Lon Ranch": [], "Miscellaneous Objects": [W_], "Bob-omb": [W_], "Beetle": [W_, G_],
       "Puffstool": [W_, G_], "Sluggula": [W_, "0080ff"], "Pesto": [W_, G_], "Deku Scrub": [W_], "Big Octorok": [], "Minish Village": [], "Minish Forest Path": [],
-      "Tektike": ["ff00ff"], "Rollobite": [W_, G_], "Keese": [W_, G_], "Wisp": [W_, G_, D_], "Spark": [W_, G_, D_], "Gleerok": ["2f9110"], "Melari's Mine": []}
+      "Tektike": ["ff00ff"], "Rollobite": [W_, G_], "Keese": [W_, G_], "Wisp": [W_, G_, D_], "Spark": [W_, G_, D_], "Gleerok": ["2f9110"], "Melari's Mine": [],
+      "Leever": [W_, G_], "Like Like": [W_, G_], "Rupee Like": [W_, G_], "Moldorms": [W_], "Moldworm": [W_, G_], "Stalfos": [W_, G_], "Floormaster": [W_, "a349a4"],
+      "Mazaal": ["33a579"], "Castor Wilds": []}
 FLOOD = {"Chuchu"}  # fond noir : seulement celui relie au bord (les contours noirs restent)
 SHADOW = {(0x40, 0x88, 0x70), (0x18, 0x78, 0x18), (0x18, 0x68, 0x18)}  # ombres peintes
-TIGHT = {"Spiked Beetle", "Spear Moblin", "Bob-omb", "Puffstool", "Pesto", "Deku Scrub"}  # voisins a un pixel : pas de regroupement
+TIGHT = {"Spiked Beetle", "Spear Moblin", "Bob-omb", "Puffstool", "Pesto", "Deku Scrub", "Leever", "Like Like", "Rupee Like", "Floormaster", "Mazaal"}  # voisins a un pixel : pas de regroupement
 # herbe de la plaine : base, brins, fleurs (0 base, 1-3 variantes discretes, 4-5 details, 6 rare : stages::ground_index)
 GRASS = ((113, 161), (289, 193), (561, 129), (369, 65), (369, 49), (385, 65), (369, 49))
 _cache = {}
@@ -474,6 +476,87 @@ def gleerok(k, side, bite):
     return o.crop((l, t, r, b)), hx - l, by + shell.height - b
 
 
+# ---- Marais de Castor
+def marsh(wild):
+    """Le sol : la carte seme ses flaques et ses touffes sur une seule couleur ; ici aussi, dans un carre qui se repete."""
+    base = 0xa0b018
+    k = rgb24(wild)[340:620, 16:160]
+    todo, found = k != base, []
+    while todo.any():
+        o = np.zeros_like(todo)
+        o[tuple(np.argwhere(todo)[0])] = True
+        while True:
+            q = np.pad(o, 1)
+            q = (q[1:-1, 1:-1] | q[:-2, 1:-1] | q[2:, 1:-1] | q[1:-1, :-2] | q[1:-1, 2:] | q[:-2, :-2] | q[2:, 2:] | q[:-2, 2:] | q[2:, :-2]) & todo
+            if (q == o).all():
+                break
+            o = q
+        todo &= ~o
+        ys, xs = np.nonzero(o)
+        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        # entier, et rien que de l'eau, de la vase ou de l'herbe
+        if y0 and x0 and y1 < k.shape[0] and x1 < k.shape[1] and set(np.unique(k[o])) <= {0x40b8b0, 0x48c8e0, 0x68e0f0, 0x68b070, 0x88a830}:
+            found.append(np.where(o, k, 0)[y0:y1, x0:x1])
+    seen, pics = set(), []
+    for s in sorted(found, key=lambda s: -(s > 0).sum()):
+        if s.tobytes() not in seen:
+            seen.add(s.tobytes())
+            pics.append(s)
+    water = [s for s in pics if 0x40b8b0 in s]
+    mud = [s for s in pics if 0x40b8b0 not in s and 0x68b070 in s]
+    tufts = [s for s in pics if (s > 0).sum() >= 8 and set(np.unique(s)) <= {0, 0x88a830}]
+    rng, o, busy = np.random.default_rng(4), np.full((192, 192), base), np.zeros((192, 192), bool)
+    for s, room in [(s, 5) for s in water[:9]] + [(s, 4) for s in mud[:4]] + [(tufts[i % len(tufts)], 3) for i in range(26)]:
+        h, w = s.shape
+        for _ in range(400):
+            y, x = rng.integers(192, size=2)
+            Y, X = np.ix_(np.arange(y - room, y + h + room) % 192, np.arange(x - room, x + w + room) % 192)
+            if not busy[Y, X].any():
+                Y, X = np.ix_(np.arange(y, y + h) % 192, np.arange(x, x + w) % 192)
+                o[Y, X] = np.where(s > 0, s, o[Y, X])
+                busy[Y, X] = True
+                break
+    im = Image.fromarray(np.dstack([o >> 16, o >> 8 & 255, o & 255]).astype(np.uint8)).convert("RGBA")
+    return [im.crop((x, y, x + 16, y + 16)) for y in range(0, 192, 16) for x in range(0, 192, 16)]
+
+
+def skull(im):
+    """Tete du Moldworm : le milieu et le bas de sa boule rouge (14 points), sans compter la gueule."""
+    c = rgb24(np.array(im))
+    ys, xs = np.nonzero(np.isin(c, [0xf87050, 0xd04830, 0xa02000]))
+    return im, int(round((xs.min() + xs.max() + 1) / 2)), int(ys.min()) + 14 - im.height
+
+
+def moldorm(d, k):
+    """Moldorm : tete, deux anneaux et la pince, a la queue leu leu ; `k` : ondulation."""
+    m, (dx, dy) = "Moldorms", {"side": (1, 0), "down": (0, -1), "up": (0, 1)}[d]
+    # la planche range chaque morceau en cercle : on prend celui du bon cote (tete vers l'avant, pince vers l'arriere)
+    parts = [piece(m, *{"side": (12, 44), "down": (45, 70), "up": (45, 12)}[d]), piece(m, 117, 21), piece(m, 170, 25),
+             piece(m, *{"side": (236, 44), "down": (218, 26), "up": (218, 61)}[d])]
+    o = Image.new("RGBA", (90, 90))
+    for n in (3, 2, 1, 0):
+        im, far = parts[n], (0, 10, 18, 24)[n]
+        s = 0 if n == 0 else round(2 * np.sin(k * np.pi / 2 + n * 1.2))
+        x, y = 45 + dx * far + (s if dx == 0 else 0), 45 + dy * far + (s if dy == 0 else 0)
+        if n == 0:  # les antennes et l'oeil depassent de la boule, vers l'avant
+            x, y = x + {"side": -3, "down": 0, "up": 0}[d], y + {"side": 0, "down": 3, "up": -3}[d]
+        o.alpha_composite(im, (x - im.width // 2, y - im.height // 2))
+    l, t, r, b = o.getbbox()
+    return o.crop((l, t, r, b)), 45 - l, 45 + 8 - b
+
+
+def lure(im, gem):
+    """Rubis-Like : un rubis pend au bout de son crochet."""
+    a = np.array(im)[:12, :, 3] > 0
+    x = int(np.nonzero(a.any(0))[0][0])
+    y = int(np.nonzero(a[:, x])[0][-1]) + 1
+    pad = max(0, gem.width // 2 - x)
+    o = Image.new("RGBA", (im.width + pad, im.height))
+    o.alpha_composite(gem, (x + pad - gem.width // 2, y))
+    o.alpha_composite(im, (pad, 0))
+    return o, pad + im.width // 2, 0
+
+
 def frame_of(im):
     im, fx = body(im)
     return im, fx, 0
@@ -663,7 +746,61 @@ def build():
     anim("mc_well", "0", flat1(mined(mine, (324, 353, 354, 380))), 1)
     anim("mc_slab", "0", flat1(mined(mine, (393, 290, 458, 356))), 1)
     anim("mc_cart", "0", flat1(mined(mine, (131, 210, 187, 259), ((143, 220), (145, 232), (137, 247)), pale=True)), 1)
-    return S, fld, motif(vil), dirt(mine)
+    # ---- Marais de Castor
+    for n, y in (("mc_leever", 14), ("mc_leever_blue", 39)):
+        anim(n, "walk", [frame_of(piece("Leever", x, y)) for x in (104, 121, 138, 155)], 12)
+    anim("mc_like_like", "walk", [frame_of(piece("Like Like", x, 14)) for x in (70, 87, 105, 122, 139, 156, 173)], 7)
+    r = "Rupee Like"
+    anim("mc_rupee_like", "walk", [lure(piece(r, x, 53), piece(r, (119, 127, 135, 127, 119)[n], 36)) for n, x in enumerate((11, 29, 47, 65, 83))], 7)
+    for d in ("down", "side", "up"):
+        anim("mc_moldorm", f"walk_{d}", [moldorm(d, k) for k in range(4)], 9)
+    # Stalfos : des cases de 32 ; six pas, et bras leves pour bondir
+    s = Image.fromarray(sheet("Stalfos"))
+
+    def cell(c, y):
+        im = s.crop((1 + 33 * c, y, 33 + 33 * c, y + 32))
+        l, t, r, b = im.getbbox()
+        return im.crop((l, t, r, b)), 16 - l, 0
+    for n, v in (("mc_stalfos", 0), ("mc_stalfos_red", 298)):
+        for d, y in (("up", 1), ("side", 100), ("down", 199)):
+            anim(n, f"walk_{d}", [cell(c, y + v) for c in (4, 5, 6, 7, 8, 9)], 9)
+            anim(n, f"leap_{d}", [cell(3, y + v)], 1)
+    f = "Floormaster"
+    for d, y, w in (("down", 53, (17, 50, 82)), ("side", 87, (17, 50, 82)), ("up", 152, (17, 50, 82))):
+        anim("mc_floormaster", f"walk_{d}", [frame_of(piece(f, x, y)) for x in (w[0], w[1], w[2], w[1])], 6)
+        anim("mc_floormaster", f"grab_{d}", [frame_of(piece(f, x, y)) for x in (183, 212)], 6)
+    # Moldworm : la tete dans huit sens (0 = haut, sens horaire), gueule fermee ou ouverte ; ses anneaux suivent (bossvis.rs)
+    t = Image.fromarray(sheet("Moldworm"))
+    shut = [(10, 78, 26, 94), (2, 61, 26, 77), (2, 44, 26, 60), (2, 27, 26, 43), (2, 2, 18, 18)]
+    wide = [(27, 78, 43, 94), (27, 61, 43, 77), (27, 44, 43, 60), (27, 27, 43, 43), (19, 2, 35, 26)]
+    for a, boxes in (("shut", shut), ("wide", wide)):
+        turn = [skull(crop(t, b)) for b in boxes]
+        for i in range(8):
+            im, x, y = turn[min(i, 8 - i)]
+            anim("mc_moldworm_parts", f"{a}{i}", [(im.transpose(Image.FLIP_LEFT_RIGHT), im.width - x, y) if 0 < i < 4 else (im, x, y)], 1)
+    for a, b in (("ring", (61, 19, 77, 35)), ("mid", (61, 2, 77, 18)), ("tail", (78, 2, 86, 10))):
+        anim("mc_moldworm_parts", a, [frame_of(crop(t, b))], 1)
+    worm = alone(t.crop((100, 27, 143, 92)))
+    anim("mc_moldworm", "walk", [frame_of(worm)], 1)
+    anim("mc_shot_clod", "0", [frame_of(crop(t, b)) for b in ((2, 95, 18, 111), (19, 95, 35, 111))], 8)
+    z = "Mazaal"
+    face = piece(z, 80, 60)
+    anim("mc_mazaal", "walk", [(face, face.width // 2, dy) for dy in (4, 5, 6, 5)], 4)
+    for n, y, open_, fist in (("mc_mazaal_red", 200, (450, 514), 195), ("mc_mazaal_blue", 265, (430, 498), 195)):
+        a, b = (frame_of(piece(z, x, y)) for x in open_)
+        anim(n, "walk", [low(a, 4), low(b, 6)], 3)
+        for d in ("down", "side", "up"):  # le poing, pendant la charge
+            anim(n, f"strike_{d}", [low(frame_of(piece(z, fist, y)), 4)], 1)
+    anim("mc_shot_laser", "0", [frame_of(piece(z, x, 472)) for x in (40, 56, 72, 56)], 12)
+    anim("mc_shot_laser_blue", "0", [frame_of(piece(z, x, 472)) for x in (296, 312, 328, 312)], 12)
+    wild = sheet("Castor Wilds")
+    W = Image.fromarray(wild)
+    mud = {(0xa0, 0xb0, 0x18), (0x88, 0xa8, 0x30)}
+    for n, box in (("mc_thorns", (350, 56, 385, 79)), ("mc_vine_rock", (511, 801, 528, 817)), ("mc_vine_log", (543, 784, 576, 800)), ("mc_fern", (336, 432, 352, 449))):
+        anim(n, "0", prop(W, box, mud), 1)
+    for n, box in (("mc_idol", (12, 964, 52, 1024)), ("mc_ruin", (130, 968, 186, 1026))):
+        anim(n, "0", prop(W, box, {(0x2c, 0x2d, 0x79)}), 1)
+    return S, fld, motif(vil), dirt(mine), marsh(wild)
 
 
 def pack(S, tiles, spots, width=1024):
@@ -693,8 +830,8 @@ def pack(S, tiles, spots, width=1024):
 
 
 def main():
-    S, fld, wood, mine = build()
-    tiles = [fld.crop((x, y, x + 16, y + 16)) for x, y in GRASS] + wood + mine
+    S, fld, *grounds = build()
+    tiles = [fld.crop((x, y, x + 16, y + 16)) for x, y in GRASS] + sum(grounds, [])
     spots = [(16 * (i % 64), 16 * (i // 64)) for i in range(len(tiles))]
     out, pos = pack(S, tiles, spots)
     out.save(SRC / "Derived - Minish Cap.png")
@@ -711,7 +848,7 @@ def main():
     n = len(GRASS)
     L += ["            },", "        ),", "    ],", "    tilesets: ["]
     # 7 tuiles : semees au hasard ; un carre de plus de 16 : un motif, rangee par rangee (stages::ground_index)
-    for name, q in (("mc_field", spots[:n]), ("mc_woods", spots[n:n + 144]), ("mc_mine", spots[n + 144:])):
+    for name, q in (("mc_field", spots[:n]), *((g, spots[n + 144 * i:n + 144 * (i + 1)]) for i, g in enumerate(("mc_woods", "mc_mine", "mc_marsh")))):
         L.append(f'        (name: "{name}", source: "Derived - Minish Cap.png", size: 16, tiles: [' + ", ".join(map(str, q)) + "]),")
     L += ["    ],", ")", ""]
     (ROOT / "data/sprites/v160_minish.ron").write_text("\n".join(L), encoding="utf-8", newline="\n")
