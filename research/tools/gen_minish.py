@@ -25,7 +25,7 @@ BG = {"Octorok": ["ff00ff"], "Chuchu": ["000000"], "Spear Moblin": ["c0c0c0"], "
       "Leever": [W_, G_], "Like Like": [W_, G_], "Rupee Like": [W_, G_], "Moldorms": [W_], "Moldworm": [W_, G_], "Stalfos": [W_, G_], "Floormaster": [W_, "a349a4"],
       "Mazaal": ["33a579"], "Castor Wilds": [], "Royal Valley": ["a7a7ff"], "Royal Valley NPCs": [], "Vaati Sorcerer": ["008000", G_], "Darknut": ["b8b8d8", G_],
       "Wind Shrine": [], "Home of the Wind Tribe": [], "Cloud Piranha": [W_], "Gyorg Pair": [W_, D_], "Hyrule Castle": [], "Vaati Reborn": ["002851", "00172f"],
-      "Vaati Transfigured": [W_], "Vaati's Wrath": ["1895f0", "0d6aab"], "Title Screen": ["70d8f8"]}
+      "Royal Crypt": [], "Vaati Transfigured": [W_], "Vaati's Wrath": ["1895f0", "0d6aab"], "Title Screen": ["70d8f8"]}
 FLOOD = {"Chuchu"}  # fond noir : seulement celui relie au bord (les contours noirs restent)
 SHADOW = {(0x40, 0x88, 0x70), (0x48, 0x80, 0x70), (0x30, 0x20, 0x38), (0x18, 0x78, 0x18), (0x18, 0x68, 0x18)}  # ombres peintes
 TIGHT = {"Spiked Beetle", "Spear Moblin", "Bob-omb", "Puffstool", "Pesto", "Deku Scrub", "Leever", "Like Like", "Rupee Like", "Floormaster", "Mazaal", "Darknut", "Vaati Reborn", "Vaati Transfigured", "Vaati's Wrath",
@@ -250,6 +250,27 @@ def spear(x, up, up0):
 
 def crop(im, box):
     im = im.crop(box)
+    return im.crop(im.getbbox())
+
+
+def without(im, *gone):
+    """Sans ces couleurs, meme enfermees dans le dessin (sol vu entre deux branches, ombre au sol)."""
+    a = np.array(im)
+    a[(a[..., None, :3] == np.array(gone)).all(-1).any(-1)] = 0
+    im = Image.fromarray(a)
+    return im.crop(im.getbbox())
+
+
+def outlined(im, edge):
+    """Contour noir perdu dans le fond noir de la planche : rendu partout ou il manque (`edge` : bord deja la)."""
+    a = np.array(im)
+    a = np.pad(a, ((1, 1), (1, 1), (0, 0)))
+    full = a[..., 3] > 0
+    inner = full & (a[..., :3] != np.array(edge)).any(-1)
+    o = np.zeros_like(full)
+    o[1:] |= inner[:-1]; o[:-1] |= inner[1:]; o[:, 1:] |= inner[:, :-1]; o[:, :-1] |= inner[:, 1:]
+    a[o & ~full] = (0, 0, 0, 255)
+    im = Image.fromarray(a)
     return im.crop(im.getbbox())
 
 
@@ -716,6 +737,14 @@ def build():
     anim("mc_eyegore", "walk_side", f(e, [35, 37]), 5)
     anim("mc_eyegore", "walk_up", f(e, [23, 24]), 5)
     anim("mc_eyegore", "spin", f(e, [0, 4, 5, 6]), 12)
+    anim("mc_eyegore", "sleep", f(e, [4]), 1)
+    # la crypte ou il dort (a la place de la caverne du Mad Batter) : trappe fermee puis ouverte, salle, brasero
+    v = Image.fromarray(sheet("Royal Valley"))
+    for a, box in (("closed", (217, 230, 251, 267)), ("open", (73, 118, 107, 155))):
+        anim("mc_trapdoor", a, prop(v, box, {(0x80, 0x48, 0xa0), (0x60, 0x40, 0x80)}), 1)
+    v = Image.fromarray(sheet("Royal Crypt"))
+    anim("mc_crypt", "0", [(v.crop((176, 1584, 416, 1744)), 120, 0)], 1)
+    anim("mc_brazier", "0", [(v.crop((x, 1242, x + 16, 1258)), 8, 0) for x in (521, 539, 557, 576)], 8)
     # Lakitu : assis dans son nuage, qui ondule
     k = cut("Lakitu")
     anim("mc_lakitu", "walk", [stack((k[i], 0, 0), (k[n], 0, k[i].height - 7)) for i, n in ((10, 46), (11, 48), (10, 49), (12, 48))], 5)
@@ -913,12 +942,12 @@ def build():
     val = sheet("Royal Valley")
     V = Image.fromarray(val)
     purple = {(0x80, 0x48, 0xa0), (0x68, 0x58, 0x78), (0x90, 0x78, 0x90), (0x60, 0x40, 0x80)}
-    anim("mc_dead_tree", "0", prop(V, (35, 299, 98, 369), purple), 1)
+    anim("mc_dead_tree", "0", [frame_of(without(prop(V, (35, 299, 98, 369), purple)[0][0], (0x80, 0x48, 0xa0), (0x68, 0x58, 0x78), (0x90, 0x78, 0x90)))], 1)
     anim("mc_mausoleum", "0", prop(V, (119, 177, 156, 220), purple), 1)
     for n, x in (("mc_tomb", 505), ("mc_tomb_big", 543)):
         anim(n, "0", [frame_of(piece("Royal Valley", x, 680))], 1)
-    anim("mc_candles", "0", [frame_of(crop(V, b)) for b in ((494, 736, 527, 757), (529, 736, 562, 757))], 6)
-    anim("mc_amber", "0", [frame_of(crop(V, (370, 291, 386, 306)))], 1)
+    anim("mc_candles", "0", [frame_of(without(crop(V, b), (0x98, 0x60, 0xc0), (0x80, 0x48, 0xa0), (0x60, 0x40, 0x78))) for b in ((492, 736, 525, 762), (527, 736, 560, 762))], 6)
+    anim("mc_amber", "0", [frame_of(without(crop(V, (615, 678, 631, 694)), (0x80, 0x48, 0xa0), (0x48, 0x30, 0x68)))], 1)
     # ---- Ruines du Vent
     p = "Cloud Piranha"
     for d, y, xs in (("up", 21, (107, 133, 160)), ("side", 122, (107, 132, 155)), ("down", 84, (107, 133, 160))):
@@ -959,10 +988,10 @@ def build():
     wnd = sheet("Wind Shrine")
     R = Image.fromarray(wnd)
     lawn = {(0xa8, 0xc0, 0x28), (0xe0, 0xc0, 0x78), (0xe0, 0xa8, 0x78), (0x78, 0x90, 0x18), (0xb8, 0x88, 0x70), (0x98, 0xa8, 0x20), (0x88, 0x98, 0x18)}
-    for n, box in (("mc_column", (47, 63, 81, 113)), ("mc_column_low", (240, 67, 273, 115)), ("mc_ruin_rock", (80, 50, 96, 66))):
+    for n, box in (("mc_column", (48, 63, 81, 113)), ("mc_column_low", (240, 67, 272, 119)), ("mc_ruin_rock", (218, 62, 241, 84))):
         anim(n, "0", prop(R, box, lawn), 1)
     H = Image.fromarray(sheet("Home of the Wind Tribe"))
-    anim("mc_jar", "0", prop(H, (550, 176, 570, 200), {(0, 0, 0)}), 1)
+    anim("mc_jar", "0", [frame_of(outlined(prop(H, (550, 176, 580, 208), {(0, 0, 0)})[0][0], (0x68, 0x48, 0x28)))], 1)
     anim("mc_wind_idol", "0", prop(H, (608, 168, 640, 204), {(0, 0, 0)}), 1)
     # ---- Chateau des Tenebres
     knight(anim)
@@ -970,8 +999,9 @@ def build():
     C = Image.fromarray(hall)
     blue = {(0x68, 0x88, 0xb0), (0x60, 0x70, 0x98), (0x48, 0x68, 0x88)}
     anim("mc_pillar", "0", prop(C, (208, 1262, 225, 1296), blue), 1)
-    pale = colors(C, (166, 200, 184, 240)) - {(0, 0, 0)}
-    anim("mc_altar", "0", prop(C, (190, 151, 223, 210), {c for c in pale if min(c) > 0x80 and c[0] < 0xe4}), 1)
+    altar = hall[153:209, 193:225].copy()
+    altar[[54, 55, 55, 54, 55, 55], [0, 0, 1, 31, 31, 30]] = 0  # coins du bas : l'ombre du dallage
+    anim("mc_altar", "0", prop(Image.fromarray(altar), (0, 0, 32, 56), {(0xd8, 0xc0, 0xc0), (0xc0, 0xa8, 0xa8), (0xa8, 0x90, 0x88)}), 1)
     r = "Vaati Reborn"
     float_ = lambda ps: [low(frame_of(piece(r, x, y)), 4) for x, y in ps]
     anim("mc_vaati_reborn", "walk", float_([(x, 245) for x in (60, 112, 164, 213, 269, 322, 371, 418, 469, 520, 577, 627)]), 8)
@@ -1118,7 +1148,7 @@ def pack(S, tiles, spots, width=1024):
 def main():
     # le decoupage de chaque planche d'images, en parallele (les cartes se prennent au cadre)
     maps = {"South Hyrule Field", "Lon Lon Ranch", "Minish Village", "Minish Forest Path", "Melari's Mine", "Castor Wilds", "Wind Shrine", "Home of the Wind Tribe",
-            "Hyrule Castle", "Title Screen", "Vaati Sorcerer", "Stalfos"}
+            "Hyrule Castle", "Title Screen", "Vaati Sorcerer", "Stalfos", "Royal Crypt"}
     todo = [m for m in BG if m not in maps]
     with ProcessPoolExecutor() as p:
         _cache.update(zip(todo, p.map(cut, todo)))

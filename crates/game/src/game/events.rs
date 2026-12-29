@@ -730,14 +730,14 @@ impl Game {
                 }
                 Event::CaveOpened { pos } => {
                     self.sfx(ctx, "cave_open");
-                    let s = self.lang.get("ui.cave.opened").to_string();
-                    self.hud.banner(&s, crate::cave::BATTER, 3.0);
-                    self.juice.ring(pos, 4.0, 60.0, 0.6, crate::cave::BATTER);
+                    let hue = crate::cave::tint(self.world.map.dlc);
+                    self.hud.banner(&crate::cave::line(&self.lang, self.world.map.dlc, "opened"), hue, 3.0);
+                    self.juice.ring(pos, 4.0, 60.0, 0.6, hue);
                     self.juice.debris(pos, Vec2::ZERO, 16, DUST, 110.0, false);
                 }
                 Event::CaveClosed { pos } => {
                     self.sfx(ctx, "cave_chomp");
-                    let s = stages::cast_text(&self.lang, &self.vis.roles, "ui.cave.chomp");
+                    let s = crate::cave::line(&self.lang, self.world.map.dlc, "chomp");
                     self.hud.banner(&s, crate::cave::CHOMP, 3.0);
                     self.juice.anim_ex(self.vis.fx_appear, pos - Vec2::new(0.0, 8.0), 0.29, 0.0, 1.0, WHITE, false);
                     self.juice.ring(pos, 4.0, 50.0, 0.5, crate::cave::CHOMP);
@@ -763,7 +763,7 @@ impl Game {
                     }
                     self.land_squash = LAND_SQUASH;
                     // l'onde de choc : quatre anneaux qui se suivent, et le sol qui saute de plus en plus loin
-                    for (k, c) in [WHITE, GOLD, crate::cave::BATTER, rgb(240, 220, 160)].into_iter().enumerate() {
+                    for (k, c) in [WHITE, GOLD, crate::cave::tint(self.world.map.dlc), rgb(240, 220, 160)].into_iter().enumerate() {
                         self.juice.ring_late(pos, 8.0, radius * (1.0 - 0.12 * k as f32), 0.55, c, k as f32 * 0.07);
                     }
                     self.juice.anim_ex(self.vis.explosion, pos - Vec2::new(0.0, 6.0), 0.4, 0.0, 4.0, WHITE, false);

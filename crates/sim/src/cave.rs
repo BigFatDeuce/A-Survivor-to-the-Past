@@ -3,7 +3,7 @@
 //! et laisse un halo de lumiere : un bonus pour le reste de la partie ; puis le heros est aspire et retombe la ou il
 //! etait, dans un choc qui blesse tout l'ecran. Entree ignoree : elle se referme et le Chain Chomp en sort ; vaincu, il
 //! donne le meme bonus. Ce bonus vient de la graine seule : le meme pour tous au defi du jour. Solo seulement, comme les
-//! autres visites.
+//! autres visites. Dans les stages du DLC, une trappe mene a la crypte ou dort un Eyegore : memes regles, autre salle.
 use crate::defs::Stat;
 use crate::pickups::PickupKind;
 use crate::horde::{face_from, FACE_UP};
@@ -61,14 +61,52 @@ pub struct Cave {
     pub walk_t: f32,
     pub moving: bool,
     pub gift: Option<(Stat, f32)>,
+    pub place: &'static Place,
 }
 
-/// Salle (pixels du dessin, 160 x 208) : ou le heros apparait, dalle du Chain Chomp.
-pub const ROOM: Vec2 = Vec2::new(160.0, 208.0);
-pub const DOOR: Vec2 = Vec2::new(80.0, 150.0);
-pub const SLAB: Vec2 = Vec2::new(80.0, 95.0);
-/// Sol ou marcher (pieds du heros) : la salle, puis l'allee dallee entre les colonnes.
-const FLOOR: [(Vec2, Vec2); 2] = [(Vec2::new(62.0, 106.0), Vec2::new(98.0, 150.0)), (Vec2::new(70.0, 88.0), Vec2::new(90.0, 106.0))];
+/// Une salle, en pixels du dessin.
+#[derive(Debug)]
+pub struct Place {
+    pub size: Vec2,
+    /// Hauteur du dessin mise au milieu de l'ecran.
+    pub mid: f32,
+    /// Ou le heros apparait, dalle du monstre.
+    pub door: Vec2,
+    pub slab: Vec2,
+    /// Sol ou marcher (pieds du heros), en rectangles qui se touchent.
+    floor: &'static [(Vec2, Vec2)],
+    /// 1.6.0 : la crypte des stages du DLC.
+    pub crypt: bool,
+}
+
+/// Caverne du Mad Batter : la salle, puis l'allee dallee entre les colonnes.
+static BATTER: Place = Place {
+    size: Vec2::new(160.0, 208.0),
+    mid: 104.0,
+    door: Vec2::new(80.0, 150.0),
+    slab: Vec2::new(80.0, 95.0),
+    floor: &[(Vec2::new(62.0, 106.0), Vec2::new(98.0, 150.0)), (Vec2::new(70.0, 88.0), Vec2::new(90.0, 106.0))],
+    crypt: false,
+};
+/// Crypte de l'Eyegore : l'escalier, la salle entre ses quatre statues, puis ses cotes.
+static CRYPT: Place = Place {
+    size: Vec2::new(240.0, 160.0),
+    mid: 80.0,
+    door: Vec2::new(120.0, 138.0),
+    slab: Vec2::new(120.0, 82.0),
+    floor: &[
+        (Vec2::new(113.0, 126.0), Vec2::new(127.0, 140.0)),
+        (Vec2::new(56.0, 52.0), Vec2::new(184.0, 126.0)),
+        (Vec2::new(40.0, 56.0), Vec2::new(200.0, 98.0)),
+    ],
+    crypt: true,
+};
+
+/// Salle d'un stage (`MapDef::dlc`).
+pub fn place(dlc: u32) -> &'static Place {
+    if dlc > 0 { &CRYPT } else { &BATTER }
+}
+
 /// Le heros fait peur au Chain Chomp a cette distance, et prend le halo a celle-ci.
 const SCARE: f32 = 30.0;
 const TAKE: f32 = 9.0;
@@ -82,8 +120,10 @@ const SALT: u64 = 0xca7e_c40b;
 /// Marteau ramasse : part de la vie enlevee, etourdissement.
 const HAMMER: (f32, f32) = (0.5, 2.0);
 
-fn on_floor(p: Vec2) -> bool {
-    FLOOR.iter().any(|(a, b)| p.cmpge(*a).all() && p.cmple(*b).all())
+impl Place {
+    fn on_floor(&self, p: Vec2) -> bool {
+        self.floor.iter().any(|(a, b)| p.cmpge(*a).all() && p.cmple(*b).all())
+    }
 }
 
 impl World {
@@ -107,7 +147,7 @@ impl World {
     /// Direction a suivre pour visiter la caverne (essais, demonstration).
     pub fn cave_guide(&self) -> Option<Vec2> {
         let c = self.cave.as_ref()?;
-        let to = if self.in_cave() { SLAB - c.hero } else { c.pos - self.player.pos };
+        let to = if self.in_cave() { c.place.slab - c.hero } else { c.pos - self.player.pos };
         Some(if to.length() < 1.0 { to } else { to.normalize_or_zero() })
     }
 
@@ -130,7 +170,8 @@ impl World {
                 if now < close && self.player.alive {
                     let at = self.player.pos + self.rng.dir() * self.rng.range(90.0, 130.0);
                     let pos = crate::props::resolve(&self.map.props, self.prop_seed, at, 22.0, Vec2::ZERO, 1.0);
-                    self.cave = Some(Cave { pos, step: CaveStep::Open, t: 0.0, hero: DOOR, prev: DOOR, face: FACE_UP, walk_t: 0.0, moving: false, gift: None });
+                    let place = place(self.map.dlc);
+                    self.cave = Some(Cave { pos, step: CaveStep::Open, t: 0.0, hero: place.door, prev: place.door, face: FACE_UP, walk_t: 0.0, moving: false, gift: None, place });
                     self.events.push(Event::CaveOpened { pos });
                 }
             }
@@ -188,7 +229,7 @@ impl World {
                 // un axe apres l'autre : on glisse le long des murs
                 for d in [Vec2::new(mv.x, 0.0), Vec2::new(0.0, mv.y)] {
                     let to = c.hero + d * speed * DT;
-                    if on_floor(to) {
+                    if c.place.on_floor(to) {
                         c.hero = to;
                     }
                 }
@@ -200,7 +241,7 @@ impl World {
         if !c.moving {
             c.walk_t = 0.0;
         }
-        let (step, gap) = (c.step, (c.hero - SLAB).length());
+        let (step, gap) = (c.step, (c.hero - c.place.slab).length());
         let t = c.t;
         match step {
             CaveStep::Open => {}

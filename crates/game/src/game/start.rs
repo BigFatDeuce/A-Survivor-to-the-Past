@@ -1014,9 +1014,10 @@ impl Game {
             }
             // caverne du Mad Batter, quand le bonus est donne (captures)
             Some("cave_gift") => {
-                use sim::cave::{Cave, CaveStep, SLAB};
+                use sim::cave::{place, Cave, CaveStep};
                 let gift = g.world.cave_gift();
-                g.world.cave = Some(Cave { pos: g.world.player.pos, step: CaveStep::Gift, t: 0.0, hero: SLAB, prev: SLAB, face: 0, walk_t: 0.0, moving: false, gift });
+                let place = place(g.world.map.dlc);
+                g.world.cave = Some(Cave { pos: g.world.player.pos, step: CaveStep::Gift, t: 0.0, hero: place.slab, prev: place.slab, face: 0, walk_t: 0.0, moving: false, gift, place });
                 State::Playing
             }
             // ecran de resurrection (fee, ou allie en coop)
