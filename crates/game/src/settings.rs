@@ -74,6 +74,9 @@ pub struct Settings {
     /// 1.5.1 : contour des tirs ennemis (`visuals::draw_shot`) : 0 blanc, 1 blanc et rouge, 2 blanc epais.
     #[serde(default)]
     pub shots: u8,
+    /// Vibrations de la manette (actives par defaut).
+    #[serde(default = "d_rumble")]
+    pub rumble: bool,
     /// 1.5.1 : juke-box au hasard : musique du dernier lancement, le suivant en prend une autre.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub last_track: String,
@@ -88,6 +91,10 @@ pub const SHOT_STYLES: u8 = 3;
 /// Effets alleges (debris, meteo, images remanentes) : tous les modes sauf « sans chiffres de degats ».
 pub fn reduced(perf: u8) -> bool {
     matches!(perf, 1..=3)
+}
+
+fn d_rumble() -> bool {
+    true
 }
 
 fn d_bezel() -> u8 {
@@ -114,6 +121,7 @@ impl Default for Settings {
             title_panel_closed: false,
             perf: 0,
             shots: 0,
+            rumble: true,
             last_track: String::new(),
         }
     }

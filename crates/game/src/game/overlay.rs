@@ -433,7 +433,10 @@ impl Game {
                     daily_intro::draw(list, ctx, lang, &self.content, &self.meta, &d.rules, &self.opts.character, &self.world.map_id, *t, *sel);
                 }
             }
-            State::Dead { t, sel } => menus::draw_dead(list, ctx, &self.world, &self.vis, lang, *t, *sel, self.last_score, self.last_parts.as_ref(), self.last_banked),
+            State::Dead { t, sel } => {
+                menus::draw_dead(list, ctx, &self.world, &self.vis, lang, *t, *sel, self.last_score, self.last_parts.as_ref(), self.last_banked);
+                crate::damage::draw(list, ctx, &self.world, &self.vis, lang, crate::damage::side, (view.y * 0.16).round() + 52.0, 1, 1.0);
+            }
             State::Victory { t, .. } if *t < 0.0 => {
                 if let Some(id) = &self.caught {
                     chars::draw_capture(list, ctx, lang, &self.content, id, *t + chars::CAPTURE_LEN);
@@ -468,9 +471,14 @@ impl Game {
                 if let Some(e) = &self.rush_end {
                     let bosses: Vec<_> = self.content.maps[stages::RUSH].rush.iter().map(|s| self.boss_parts(&ctx.atlas, &s.boss.enemy)).collect();
                     crate::rush::draw(list, ctx, lang, e, &bosses, *t, *sel, &items, &notes);
+                    if *t > crate::rush::LOCK {
+                        let y = stages::victory_y(view, items.len(), 0) - 2.0;
+                        crate::damage::draw(list, ctx, &self.world, &self.vis, lang, crate::damage::corner, y, 2, 1.0);
+                    }
                     return;
                 }
                 stages::draw_victory(list, ctx, &self.world, lang, *t, *sel, &items, self.last_banked, self.last_score, self.last_parts.as_ref(), &notes);
+                crate::damage::draw(list, ctx, &self.world, &self.vis, lang, crate::damage::side, (view.y * 0.16).round() + 56.0, 1, (*t / 0.6).min(1.0));
             }
             State::CharSelect { .. }
             | State::CharFind { .. }

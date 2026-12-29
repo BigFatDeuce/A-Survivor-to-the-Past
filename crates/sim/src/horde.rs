@@ -73,6 +73,8 @@ pub struct Horde {
     /// Effets d'etat (s restantes) et degats de brulure.
     pub burn: Vec<f32>,
     pub burn_dps: Vec<f32>,
+    /// Joueur et arme qui ont mis le feu (`World::credit`).
+    pub burn_by: Vec<(u8, u16)>,
     pub freeze: Vec<f32>,
     pub stun: Vec<f32>,
     /// 1.4.1 : boss seulement, s pendant lesquelles un gel ou un etourdissement ne prend pas (controle + immunite).
@@ -129,6 +131,7 @@ impl Horde {
         self.z.push(0.0);
         self.burn.push(0.0);
         self.burn_dps.push(0.0);
+        self.burn_by.push((0, u16::MAX));
         self.freeze.push(0.0);
         self.stun.push(0.0);
         self.cc_lock.push(0.0);
@@ -164,6 +167,7 @@ impl Horde {
         self.z.swap_remove(i);
         self.burn.swap_remove(i);
         self.burn_dps.swap_remove(i);
+        self.burn_by.swap_remove(i);
         self.freeze.swap_remove(i);
         self.stun.swap_remove(i);
         self.cc_lock.swap_remove(i);

@@ -676,6 +676,8 @@ impl Game {
                         _ => UpdateStatus::Idle,
                     });
                     self.state = st;
+                    // ecrans de fin : le tableau des degats
+                    crate::damage::sample(&mut self.world, false);
                     // defi du jour (« defi_<graine>_<sceau> ») : ses regles ; les autres ecrans sans defi
                     self.daily = name.strip_prefix("defi_").and_then(|r| r.split_once('_')).map(|(k, seal)| {
                         let mut rules = Profile::new();

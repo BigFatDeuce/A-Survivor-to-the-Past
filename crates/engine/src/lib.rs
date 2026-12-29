@@ -9,6 +9,7 @@ pub mod gfx;
 mod scenery;
 pub mod input;
 pub mod lofi;
+mod rumble;
 pub mod vfs;
 #[cfg(target_arch = "wasm32")]
 mod webmusic;

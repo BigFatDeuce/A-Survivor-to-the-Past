@@ -1156,7 +1156,9 @@ impl World {
                     if h.burn[i] <= 0.0 {
                         h.burn_dps[i] = 0.0;
                     }
+                    let (hp, by) = (h.hp[i], h.burn_by[i]);
                     self.damage_enemy(i, dmg, false, Vec2::ZERO, 0.0, u16::MAX);
+                    self.credit(by, hp - self.horde.hp[i].max(0.0));
                 }
             }
         }

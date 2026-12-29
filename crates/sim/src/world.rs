@@ -422,6 +422,8 @@ pub struct World {
     /// 1.4.1 : boss separes (`SplitDef`) : (son identifiant, ceux qui sont sortis de lui).
     /// Boss deja etourdis a mi-vie (`daze`).
     pub dazed: Vec<u32>,
+    /// Vie retiree aux ennemis par chaque arme de chaque joueur (place x nombre d'armes + arme), pour l'ecran de fin.
+    pub dealt: Vec<f64>,
     pub splits: Vec<(u32, Vec<u32>)>,
     pub boss_defeated: bool,
     /// Boss final (identifiant) et etat de la fin de partie.
@@ -557,6 +559,7 @@ impl World {
             boss_uid: None,
             splits: Vec::new(),
             dazed: Vec::new(),
+            dealt: vec![0.0; content.weapons.len() * MAX_HEROES],
             boss_defeated: false,
             final_uid: None,
             final_at: None,
@@ -1389,7 +1392,11 @@ impl World {
         if let Some(st) = status {
             // 1.5.1 : la carte de degats d'un champion vaut aussi pour la brulure de l'arme
             let up = self.weapons.get(slot).filter(|w| w.id == weapon).map_or(1.0, |w| 1.0 + w.boost.damage);
+            let lit = if self.horde.burn[i] > 0.0 { self.horde.burn_dps[i] } else { 0.0 };
             self.apply_status(i, if let StatusDef::Burn { dps, time } = st { StatusDef::Burn { dps: dps * up, time } } else { st });
+            if self.horde.burn_dps[i] > lit {
+                self.horde.burn_by[i] = (self.player.slot, weapon);
+            }
         }
         self.damage_enemy(i, dmg, is_crit, dir, knockback, weapon);
         true
@@ -1478,7 +1485,9 @@ impl World {
         };
         let dmg = dmg * self.content.weapons.get(weapon as usize).map_or(1.0, |w| if tough { w.boss } else { 1.0 });
         let mass = if boss { def.mass * 8.0 } else { def.mass * if self.horde.elite[i] { 2.5 } else { 1.0 } };
-        self.horde.hp[i] = self.guest_floor(i, self.horde.hp[i] - dmg);
+        let before = self.horde.hp[i];
+        self.horde.hp[i] = self.guest_floor(i, before - dmg);
+        self.credit((self.player.slot, weapon), before - self.horde.hp[i].max(0.0));
         self.horde.hurt[i] = 0.0;
         self.horde.knock[i] += dir * knockback / mass;
         let pos = self.horde.pos[i];
@@ -1489,6 +1498,35 @@ impl World {
             self.try_split(i);
             self.try_daze(i);
         }
+    }
+
+    /// Vie retiree par l'arme `by` (joueur, arme) ; les degats sans arme (etoile, spores, caverne) ne comptent pour aucune.
+    pub(crate) fn credit(&mut self, by: (u8, u16), hp: f32) {
+        let n = self.content.weapons.len();
+        if (by.1 as usize) < n {
+            if let Some(d) = self.dealt.get_mut(by.0 as usize * n + by.1 as usize) {
+                *d += hp.max(0.0) as f64;
+            }
+        }
+    }
+
+    /// Degats de chaque arme du joueur au premier plan, de la plus forte a la plus faible. Une arme fusionnee reprend ceux de
+    /// l'arme d'origine ; une arme echangee garde les siens.
+    pub fn damage_by_weapon(&self) -> Vec<(u16, f64)> {
+        let c = &self.content;
+        let n = c.weapons.len();
+        let held = |id: u16| self.weapons.iter().any(|w| w.id == id);
+        let mut out: Vec<(u16, f64)> = Vec::new();
+        for (k, &d) in self.dealt.iter().skip(self.player.slot as usize * n).take(n).enumerate().filter(|(_, d)| **d > 0.0) {
+            let fused = if held(k as u16) { None } else { c.weapons[k].recipes().filter_map(|e| c.weapon_index(&e.into)).find(|&i| held(i)) };
+            let id = fused.unwrap_or(k as u16);
+            match out.iter_mut().find(|o| o.0 == id) {
+                Some(o) => o.1 += d,
+                None => out.push((id, d)),
+            }
+        }
+        out.sort_by(|a, b| b.1.total_cmp(&a.1));
+        out
     }
 
     /// 1.5.2 : boss a la moitie de sa vie (`daze`, une fois) : etourdi, puis il repart de sa premiere action (Lanmola : il marche

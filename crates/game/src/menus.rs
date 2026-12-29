@@ -2321,6 +2321,9 @@ pub enum Opt {
     Perf,
     /// 1.5.1 : contour des tirs ennemis.
     Shots,
+    /// Vibrations de la manette (absentes sous Android, voir `engine::rumble`).
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    Rumble,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Updates,
     /// Ecran de reattribution des touches.
@@ -2331,7 +2334,7 @@ pub enum Opt {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub const OPTIONS: [Opt; 15] = [
+pub const OPTIONS: [Opt; if cfg!(target_os = "android") { 15 } else { 16 }] = [
     Opt::Language,
     Opt::Video,
     Opt::Aspect,
@@ -2345,13 +2348,15 @@ pub const OPTIONS: [Opt; 15] = [
     Opt::Perf,
     Opt::Updates,
     Opt::Controls,
+    #[cfg(not(target_os = "android"))]
+    Opt::Rumble,
     Opt::Save,
     Opt::Back,
 ];
 
 /// Navigateur : pas de mises a jour (le site sert la derniere version).
 #[cfg(target_arch = "wasm32")]
-pub const OPTIONS: [Opt; 14] = [
+pub const OPTIONS: [Opt; 15] = [
     Opt::Language,
     Opt::Video,
     Opt::Aspect,
@@ -2364,6 +2369,7 @@ pub const OPTIONS: [Opt; 14] = [
     Opt::Shots,
     Opt::Perf,
     Opt::Controls,
+    Opt::Rumble,
     Opt::Save,
     Opt::Back,
 ];
@@ -2390,6 +2396,7 @@ pub struct OptValues<'a> {
     pub fullscreen: bool,
     pub perf: u8,
     pub shots: u8,
+    pub rumble: bool,
     pub updates: crate::update::UpdateMode,
     /// Nom de la ligne « Sauvegarde » (vert et brillant : du nouveau).
     pub save: String,
@@ -2423,6 +2430,7 @@ pub fn draw_options(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, sel:
             Opt::Fullscreen => "ui.fullscreen",
             Opt::Perf => "ui.perf",
             Opt::Shots => "ui.shots",
+            Opt::Rumble => "ui.rumble",
             Opt::Updates => "ui.updates",
             Opt::Controls => "ui.controls",
             Opt::Save => "ui.tab.save",
@@ -2524,6 +2532,7 @@ pub fn opt_value(lang: &Lang, o: Opt, v: &OptValues) -> Option<String> {
         },
         Opt::Perf => ["ui.off", "ui.perf.60", "ui.perf.30", "ui.perf.fx", "ui.perf.nonum"][v.perf.min(4) as usize],
         Opt::Shots => ["ui.shots.white", "ui.shots.red", "ui.shots.thick"][v.shots.min(2) as usize],
+        Opt::Rumble => if v.rumble { "ui.on" } else { "ui.off" },
         Opt::Fullscreen => if v.fullscreen { "ui.on" } else { "ui.off" },
         Opt::Updates => match v.updates {
             UpdateMode::Auto => "ui.update.auto",

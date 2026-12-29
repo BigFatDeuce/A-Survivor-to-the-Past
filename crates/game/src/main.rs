@@ -44,6 +44,7 @@ mod controls;
 mod coop;
 mod custom;
 mod daily_intro;
+mod damage;
 mod dailyparty;
 mod flourish;
 mod shelter;

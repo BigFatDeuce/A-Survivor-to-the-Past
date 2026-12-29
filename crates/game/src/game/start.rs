@@ -441,10 +441,17 @@ impl Game {
                     "rush_end" => crate::rush::score(1251.0),
                     _ => crate::rush::score(1302.5),
                 };
+                crate::damage::sample(&mut g.world, true);
                 g.rush_end = Some(crate::rush::End { score: end, before: Some(before), marks: (0..12).map(|k| 104.0 + 105.7 * k as f32).collect() });
                 State::Victory { t: 0.0, sel: 0 }
             }
+            Some("dead") => {
+                crate::damage::sample(&mut g.world, true);
+                g.last_score = Some((48_250, true));
+                State::Dead { t: 3.0, sel: 0 }
+            }
             Some("victory") => {
+                crate::damage::sample(&mut g.world, true);
                 g.world.final_at = Some((570.0, 0));
                 g.world.final_down = Some(572.0);
                 State::Victory { t: 3.0, sel: 0 }

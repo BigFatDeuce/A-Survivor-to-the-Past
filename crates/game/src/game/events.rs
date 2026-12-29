@@ -76,6 +76,13 @@ impl Game {
         self.tick_area_hits = 0;
         // souffle de Bob-omb : les morts en masse restent sobres, le souffle fait le spectacle
         let clearing = evs.iter().any(|e| matches!(e, Event::ScreenClear { .. }));
+        // manette : seulement les grands moments, et jamais en regardant un replay
+        if self.settings.rumble && self.watch.is_none() {
+            let local = self.world.local;
+            for (power, secs) in evs.iter().filter_map(|e| shake_of(e, local)) {
+                ctx.input.vibrate(power, secs);
+            }
+        }
         for ev in evs.iter().copied() {
             match ev {
                 Event::Swing { weapon, .. } => {
@@ -984,5 +991,18 @@ impl Game {
             self.juice.flash([1.0, 1.0, 0.85, 0.16], 0.25);
             self.juice.ring(pos, 4.0, 120.0, 0.4, WHITE);
         }
+    }
+}
+
+/// Vibration de la manette pour un evenement : (force de 0 a 1, secondes). `local` : place du joueur de cet ecran.
+fn shake_of(e: &Event, local: u8) -> Option<(f32, f32)> {
+    match *e {
+        Event::PlayerHurt { slot, .. } if slot == local => Some((0.55, 0.18)),
+        Event::Stung { slot, .. } if slot == local => Some((0.3, 0.12)),
+        Event::PlayerDied { slot, .. } if slot == local => Some((1.0, 0.5)),
+        Event::BossSpawned { .. } => Some((0.5, 0.35)),
+        Event::BossDied { .. } => Some((1.0, 0.6)),
+        Event::ScreenClear { .. } => Some((0.9, 0.4)),
+        _ => None,
     }
 }

@@ -89,6 +89,7 @@ pub struct Input {
     /// 1.3.1, Android : stick droit (axes Z / RZ, transmis par la copie de winit de make_apk.py).
     native_rstick: Vec2,
     native_pad: bool,
+    rumble: crate::rumble::Rumble,
 }
 
 /// Android : bouton de manette (KEYCODE_BUTTON_* : A = 96 ... MODE = 110) -> bouton du jeu. Croix : codes
@@ -206,6 +207,7 @@ impl Input {
             native_stick: Vec2::ZERO,
             native_rstick: Vec2::ZERO,
             native_pad: false,
+            rumble: Default::default(),
         }
     }
 
@@ -502,6 +504,13 @@ impl Input {
         let t = text.to_uppercase();
         if t.chars().count() == 1 && !t.chars().all(char::is_control) {
             self.key_labels.insert(code, t);
+        }
+    }
+
+    /// Fait vibrer la manette, si c'est elle qui sert en ce moment (`power` : 0 a 1).
+    pub fn vibrate(&mut self, power: f32, secs: f32) {
+        if let (Some(g), Some(pad), Device::Gamepad) = (self.gilrs.as_mut(), self.pad, self.last_device) {
+            self.rumble.play(g, pad, power, secs);
         }
     }
 

@@ -123,6 +123,13 @@ impl Game {
                 ctx.perf = s.perf;
             }
             Opt::Shots => s.shots = (s.shots as i32 + step).rem_euclid(crate::settings::SHOT_STYLES as i32) as u8,
+            Opt::Rumble => {
+                s.rumble = !s.rumble;
+                if s.rumble {
+                    // un essai tout de suite, a la manette
+                    ctx.input.vibrate(0.6, 0.25);
+                }
+            }
             Opt::Updates => {
                 let all = UpdateMode::ALL;
                 let cur = all.iter().position(|&m| m == s.updates).unwrap_or(0) as i32;
@@ -1213,6 +1220,7 @@ impl Game {
             fullscreen: ctx.fullscreen,
             perf: self.settings.perf,
             shots: self.settings.shots,
+            rumble: self.settings.rumble,
             updates: self.settings.updates,
             save: self.lang.get("ui.tab.save").to_string(),
         }
