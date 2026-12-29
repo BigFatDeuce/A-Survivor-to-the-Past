@@ -2813,7 +2813,42 @@ mod tests {
             pops += w.events.drain(..).filter(|e| matches!(e, Event::Pop { .. })).count();
         }
         let hurt: Vec<bool> = w.horde.hp.iter().map(|&h| h < 1e6).collect();
-        assert_eq!((pops, hurt), (1, vec![true, true, true, false]));
+        // 1.5.5 : un eclat, puis un seul rebond, vers les deux voisins plutot que vers le soldat isole
+        assert_eq!((pops, hurt), (2, vec![true, true, true, false]));
+
+        // rebond : au-dessus des autres, vers l'ennemi a barre de vie s'il y en a un ; sinon vers le plus gros groupe ; seul : rien
+        for weapon in ["slingshot", "hyper_slingshot"] {
+            let hurt = |spots: &[(f32, f32)], champion: Option<usize>| {
+                let mut w = world(weapon);
+                let spots: Vec<Vec2> = spots.iter().map(|&(x, y)| w.player.pos + Vec2::new(x, y)).collect();
+                for &at in &spots {
+                    let i = w.spawn_enemy(soldier, at);
+                    (w.horde.hp[i], w.horde.max_hp[i]) = (1e6, 1e6);
+                }
+                if let Some(k) = champion {
+                    w.horde.elite[k] = true;
+                }
+                while w.projectiles.is_empty() {
+                    w.horde.pos.copy_from_slice(&spots);
+                    w.tick(&sim::PlayerInput::default());
+                }
+                w.projectiles.truncate(1);
+                let mut pops = 0;
+                while !w.projectiles.is_empty() {
+                    w.horde.pos.copy_from_slice(&spots);
+                    w.tick(&sim::PlayerInput::default());
+                    pops += w.events.drain(..).filter(|e| matches!(e, Event::Pop { .. })).count();
+                }
+                (pops, w.horde.hp.iter().map(|&h| h < 1e6).collect::<Vec<_>>())
+            };
+            let group = [(50.0, 0.0), (90.0, 0.0), (50.0, 100.0), (56.0, 100.0), (50.0, 106.0), (150.0, 0.0)];
+            let (pops, h) = hurt(&group, Some(5));
+            assert_eq!((pops, h), (2, vec![true, false, false, false, false, true]), "{weapon} : le champion, au-dela du soldat");
+            let (pops, h) = hurt(&group, None);
+            assert!(pops == 2 && h[0] && !h[1] && !h[5] && (h[2] || h[3] || h[4]), "{weapon} : le groupe {h:?}");
+            assert_eq!(hurt(&[(50.0, 0.0)], None).0, 1, "{weapon} : seul");
+            assert_eq!(hurt(&[(50.0, 0.0)], Some(0)).0, 1, "{weapon} : un champion seul");
+        }
 
         // abeilles : le boss au loin d'abord, sans une piqure pour les soldats sur leur chemin ; puis la horde quand il n'est plus la
         let mut w = world("bees");

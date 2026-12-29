@@ -341,6 +341,10 @@ pub struct WeaponDef {
     /// `status` pour tous ceux qu'il touche.
     #[serde(default)]
     pub burst: bool,
+    /// Rebonds d'un projectile a eclat (1.5.5, lance-pierre) : apres l'eclat, il repart vers un ennemi a barre de vie, sinon
+    /// vers le plus gros groupe (`World::bounce`).
+    #[serde(default)]
+    pub bounce: u8,
     /// Teinte de l'effet (nuage des armes Aura : grains et bord), RVB 0..1.
     #[serde(default)]
     pub tint: Option<(f32, f32, f32)>,

@@ -44,6 +44,9 @@ const LIFT: Vec2 = Vec2::new(0.0, 6.0);
 const BEE_WAY: f32 = 0.8;
 /// Aucun ennemi (`Projectile::seen`).
 const NOBODY: u32 = u32::MAX;
+/// Rebond : cote des cases ou l'on compte les ennemis groupes, et part de la course qui sert a choisir (la cible bouge).
+const GROUP: f32 = 32.0;
+const BOUNCE_WAY: f32 = 0.9;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Projectile {
@@ -65,6 +68,9 @@ pub struct Projectile {
     pub pierce: u32,
     /// Projectile droit qui traverse : les derniers ennemis touches (`Horde::uid`). Un eclat lent ne les touche pas deux fois.
     pub seen: [u32; 4],
+    /// Rebonds restants, et l'ennemi vise par le rebond en cours (`Horde::uid`) : il passe au-dessus des autres.
+    pub bounces: u8,
+    pub prey: u32,
     /// Vie (s) : trajet, aller du boomerang, meche de la bombe.
     pub life: f32,
     pub age: f32,
@@ -356,6 +362,8 @@ impl World {
                 radius: 9.0 * self.player.stats.area,
                 pierce: u32::MAX,
                 seen: [NOBODY; 4],
+                bounces: 0,
+                prey: NOBODY,
                 life: b.life * self.player.stats.duration,
                 age: 0.0,
                 rot: angle,
@@ -464,6 +472,8 @@ impl World {
             radius: w.stats.area,
             pierce: if w.stats.pierce == 0 { u32::MAX } else { w.stats.pierce },
             seen: [NOBODY; 4],
+            bounces: 0,
+            prey: NOBODY,
             life: w.stats.duration,
             age: 0.0,
             rot: ang(vel),
@@ -486,7 +496,7 @@ impl World {
         let (range, spread) = (def.range, def.arc.to_radians());
         let origin = self.player.pos - LIFT;
         let n = w.stats.amount.max(1) as usize;
-        let (fan, burst) = (def.fan, def.burst);
+        let (fan, burst, bounce) = (def.fan, def.burst, def.bounce);
         // volee : le plus proche, meme avec un boss (toute partie au boss, elle laisserait la horde au contact)
         let targets = if fan { self.nearest_enemies(self.player.pos, range, 1) } else { self.nearest_boss_first(self.player.pos, range, n) };
         let Some(&first) = targets.first() else { return false };
@@ -507,6 +517,7 @@ impl World {
             let mut p = self.base_projectile(slot, origin + dir * 6.0, dir * w.stats.speed, ProjKind::Straight);
             if burst {
                 (p.radius, p.blast) = (SEED_RADIUS, p.radius);
+                p.bounces = bounce;
             }
             self.projectiles.push(p);
         }
@@ -818,6 +829,8 @@ impl World {
                 radius: 7.0 * area,
                 pierce: u32::MAX,
                 seen: [NOBODY; 4],
+                bounces: 0,
+                prey: NOBODY,
                 life: b.life * st.duration,
                 age: 0.0,
                 rot: a,
@@ -885,6 +898,17 @@ impl World {
             let mut hunting = false;
             match p.kind {
                 ProjKind::Straight => {
+                    if p.prey != NOBODY {
+                        let h = &self.horde;
+                        match (0..h.len()).find(|&i| h.uid[i] == p.prey && h.hp[i] > 0.0 && h.z[i] >= 0.0) {
+                            Some(i) => {
+                                p.vel = (h.pos[i] - LIFT - p.pos).normalize_or(p.vel.normalize_or(Vec2::X)) * p.vel.length();
+                                p.rot = ang(p.vel);
+                            }
+                            // vaincu entre-temps : la graine continue tout droit, sur le premier venu
+                            None => p.prey = NOBODY,
+                        }
+                    }
                     p.pos += p.vel * DT;
                     if p.age >= p.life {
                         p.dead = true;
@@ -1009,7 +1033,9 @@ impl World {
             }
             // graine, eclat du blizzard : eclate sur le premier ennemi touche (lui compris), au lieu de traverser
             if p.kind == ProjKind::Straight && p.blast > 0.0 {
-                if !hits.is_empty() {
+                let uid = &self.horde.uid;
+                hits.retain(|&i| if p.prey == NOBODY { uid[i] != p.seen[0] } else { uid[i] == p.prey });
+                if let Some(&first) = hits.first() {
                     p.dead = true;
                     let at = p.pos + LIFT;
                     let status = self.content.weapons[p.weapon as usize].status;
@@ -1018,6 +1044,7 @@ impl World {
                         self.strike(i, p.slot as usize, p.weapon, p.damage, p.crit, dir, p.knockback, p.interval, status, HitBy::Shot(p.key));
                     }
                     self.events.push(Event::Pop { pos: at, radius: p.blast, weapon: p.weapon });
+                    self.bounce(p, self.horde.uid[first]);
                 }
                 continue;
             }
@@ -1056,6 +1083,55 @@ impl World {
         // projectiles tires pendant la mise a jour (rayons de Somaria) + liste traitee
         list.append(&mut self.projectiles);
         self.projectiles = list;
+    }
+
+    /// Graine qui vient d'eclater sur `hit` : elle repart vers un autre ennemi visible a sa portee. Toujours un ennemi a barre de vie
+    /// s'il y en a un (les boss avant les autres, puis le plus proche) ; sinon le plus gros groupe, chaque graine sur un des siens.
+    fn bounce(&self, p: &mut Projectile, hit: u32) {
+        if p.bounces == 0 {
+            return;
+        }
+        let from = p.pos + LIFT;
+        let reach = p.vel.length() * p.life * BOUNCE_WAY;
+        let (h, me) = (&self.horde, self.player.pos);
+        let half = (reach / GROUP) as i32 + 1;
+        let side = 2 * half + 1;
+        let mut near: Vec<(i32, usize)> = Vec::new();
+        let mut bar: Option<((bool, f32), usize)> = None;
+        self.grid.query(from, reach, |i| {
+            let d = (h.pos[i] - from).length() - h.radius[i];
+            let seen = (h.pos[i] - me).abs().cmple(self.view_half + Vec2::splat(h.radius[i])).all();
+            if h.hp[i] <= 0.0 || h.z[i] < 0.0 || h.uid[i] == hit || d > reach || !seen {
+                return;
+            }
+            if self.has_bar(i) {
+                let rank = (!self.content.enemies[h.kind[i] as usize].boss, d);
+                if bar.is_none_or(|(b, _)| rank < b) {
+                    bar = Some((rank, i));
+                }
+            }
+            let c = ((h.pos[i] - from) / GROUP + 0.5).floor().as_ivec2().clamp(glam::IVec2::splat(-half), glam::IVec2::splat(half)) + half;
+            near.push((c.y * side + c.x, i));
+        });
+        let prey = bar.map(|(_, i)| i).or_else(|| {
+            let mut cells = vec![0u32; (side * side) as usize];
+            near.iter().for_each(|&(c, _)| cells[c as usize] += 1);
+            // a egalite, la case la plus proche
+            let gap = |c: i32| (c % side - half).pow(2) + (c / side - half).pow(2);
+            let best = near.iter().map(|&(c, _)| c).min_by_key(|&c| (u32::MAX - cells[c as usize], gap(c), c))?;
+            let group: Vec<usize> = near.iter().filter(|n| n.0 == best).map(|n| n.1).collect();
+            Some(group[p.key as usize % group.len()])
+        });
+        let Some(i) = prey else { return };
+        p.vel = (h.pos[i] - from).normalize_or(Vec2::Y) * p.vel.length();
+        p.rot = ang(p.vel);
+        p.prey = h.uid[i];
+        p.seen[0] = hit;
+        p.bounces -= 1;
+        // une autre touche que la premiere, pour l'ennemi que les deux eclats atteignent
+        p.key ^= 16;
+        p.age = 0.0;
+        p.dead = false;
     }
 
     /// Fin de course d'un projectile droit (boule de feu : laisse une flamme).

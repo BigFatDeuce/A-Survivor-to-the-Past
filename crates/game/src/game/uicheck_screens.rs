@@ -949,7 +949,8 @@ impl Game {
         self.hud.toasts.clear();
         self.state = State::Title { sel: 0 };
         let text = rep.print();
-        println!("{text}");
+        // sortie fermee (verification arretee en route) : pas un plantage
+        let _ = std::io::Write::write_all(&mut std::io::stdout(), format!("{text}\n").as_bytes());
     }
 
     /// Ecrans de la coop : salle factice (4 joueurs aux noms longs) ; partie a 4 avec le monde commun.
