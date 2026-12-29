@@ -65,6 +65,10 @@
         "mc_cave": (file: "mc_cave.ogg", loop_start: 14.018250, loop_end: Some(40.220000), volume: 0.56),
         "mc_cave_of_flames": (file: "mc_cave_of_flames.ogg", loop_start: 35.439781, loop_end: Some(69.188000), volume: 0.33),
         "mc_castor_wilds": (file: "mc_castor_wilds.ogg", loop_start: 37.871406, loop_end: Some(75.518000), volume: 0.43),
+        // 1.6.0 : mort de Vaati (jingle), puis son generique
+        "mc_element": (file: "mc_element.ogg", once: true, volume: 0.35),
+        "mc_credits": (file: "mc_credits.ogg", loop_start: 0.0, loop_end: None, volume: 0.27),
+        "mc_title": (file: "mc_title.ogg", loop_start: 18.970125, loop_end: Some(69.462000), volume: 0.34),
         "mc_syrup": (file: "mc_syrup.ogg", loop_start: 3.279063, loop_end: Some(24.612000), volume: 0.54),
         "mc_royal_valley": (file: "mc_royal_valley.ogg", loop_start: 22.421156, loop_end: Some(72.684000), volume: 0.36),
         "mc_wind_ruins": (file: "mc_wind_ruins.ogg", loop_start: 53.181406, loop_end: Some(100.240000), volume: 0.33),

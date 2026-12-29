@@ -777,6 +777,23 @@ def build():
     field = set().union(*(colors(fld, (x, y, x + 16, y + 16)) for x, y in GRASS[:3])) | {(0xe0, 0xc8, 0x28), (0xd8, 0xe8, 0x40)}
     anim("mc_bush", "0", prop(fld, (417, 288, 434, 306), field), 1)
     anim("mc_stub", "0", prop(fld, (577, 84, 594, 99), field), 1)
+    # ecran titre de The Minish Cap, ouvert par le bouton « DLC », et la souche magique qui y mene
+    import mc_title
+    for n, im in zip(("dark", "bright", "sword", "logo", "play", "portal"), (*mc_title.scene(), mc_title.play(), mc_title.portal())):
+        anim(f"mc_title_{n}", "0", [(im, im.width // 2, 0)], 1)
+    # grand coffre, et la scene de fin : elements, vitrail en eclats, dessins du generique
+    ims = mc_title.chest()
+    anim("mc_chest_big", "closed", [(ims[0], 16, 0)], 1)
+    anim("mc_chest_big", "open", [(ims[-1], 16, 0)], 1)
+    anim("mc_chest_big", "lid", [(im, 16, 0) for im in ims], 1)
+    for a, im in zip(("closed", "open"), mc_title.small_chest()):
+        anim("mc_chest_small", a, [(im, 9, 0)], 1)
+    for k, im in enumerate(mc_title.elements()):
+        anim("mc_element", str(k), [(im, im.width // 2, 0)], 1)
+    shards = mc_title.glass()
+    for k, (im, *_) in enumerate(shards):
+        anim("mc_glass", str(k), [(im, im.width // 2, 0)], 1)
+    print("GLASS :", [at for _, *at in shards])
     # bouton « DLC » de l'ecran titre
     from dlc_logo import art
     for a, ims in art(Image.open(SRC / "Minish Cap - Credits Art.png")).items():

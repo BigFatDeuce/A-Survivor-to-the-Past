@@ -332,9 +332,9 @@ impl Game {
     /// Vue des Classements (stage, joueurs, listes locales et en ligne) passee a `f`.
     pub(super) fn with_scores_view<R>(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize, f: impl FnOnce(&scores::View) -> R) -> R {
         let lang = &self.lang;
-        let stage_id = match self.stage_ids.get(stage) {
+        let stage_id = match self.score_ids.get(stage) {
             Some(s) => s.as_str(),
-            None if tab == scores::MINE && stage == self.stage_ids.len() => scores::DAILY_STAGE,
+            None if tab == scores::MINE && stage == self.score_ids.len() => scores::DAILY_STAGE,
             None if tab == scores::MINE => scores::ALL_STAGE,
             None => "",
         };
@@ -427,19 +427,22 @@ impl Game {
 
     #[allow(clippy::too_many_arguments)]
     pub(super) fn update_scores(&mut self, ctx: &mut Ctx, nav: &NavIn, (mut tab, mut sel, mut stage): (usize, usize, usize), mut players: usize) -> State {
-        let ns = self.stage_ids.len().max(1);
+        let ns = self.score_ids.len().max(1);
         // 1.4.2 : « Mes parties » a deux entrees de plus apres les stages : les defis du jour, et (1.5.3) toutes les parties
         let ns = if tab == scores::MINE { ns + 2 } else { ns };
         if tab == scores::MINE && self.runs.as_ref().is_none_or(|r| r.0 != self.profile.slot) {
             self.runs = Some((self.profile.slot, crate::runs::load(&ctx.root, &self.profile)));
         }
         stage = stage.min(ns - 1);
-        let stage_id = self.stage_ids.get(stage).cloned().unwrap_or_default();
+        if scores::is_board(tab) {
+            stage = self.board_stage(tab, stage);
+        }
+        let stage_id = self.score_ids.get(stage).cloned().unwrap_or_default();
         // appele a chaque image : la requete ne part que si la reponse manque ou a vieilli
         let now = ctx.real_time;
         match tab {
-            scores::WORLD if !self.world_open => self.online.fetch_tops(players, now),
-            scores::WORLD => self.online.fetch(&stage_id, players, now),
+            scores::WORLD | scores::DLC if !self.world_open => self.online.fetch_tops(players, now),
+            scores::WORLD | scores::DLC => self.online.fetch(&stage_id, players, now),
             scores::DAILY => self.online.refresh_daily(now),
             scores::MEDALS => {
                 self.online.fetch_medals(now);
@@ -502,8 +505,8 @@ impl Game {
             }
             return State::Scores { tab, sel, stage, players };
         }
-        if tab == scores::WORLD {
-            return self.update_world(ctx, nav, sel, stage, players);
+        if scores::is_board(tab) {
+            return self.update_world(ctx, nav, tab, sel, stage, players);
         }
         let n = self.score_rows(ctx, tab, stage, players).0.len();
         // solo, puis coop a 2, 3 ou 4
@@ -609,13 +612,25 @@ impl Game {
         k.and_then(|k| self.vis.enemies.get(k)).map(|v| vec![(v.pick(sim::horde::FACE_DOWN, 0.0, false).0, Vec2::ZERO)]).unwrap_or_default()
     }
 
-    /// 1.4.1 : onglet Monde : grille des stages, ou classement du stage ouvert (podium, places).
-    pub(super) fn update_world(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, mut stage: usize, mut players: usize) -> State {
+    /// Stages d'un onglet a cartes (Monde, DLC), en rangs dans `score_ids`.
+    pub(super) fn board_range(&self, tab: usize) -> std::ops::Range<usize> {
+        let n = self.stage_ids.len();
+        if tab == scores::DLC { n..self.score_ids.len() } else { 0..n }
+    }
+
+    /// `stage` s'il est de cet onglet, sinon son premier stage.
+    fn board_stage(&self, tab: usize, stage: usize) -> usize {
+        let r = self.board_range(tab);
+        if r.contains(&stage) { stage } else { r.start }
+    }
+
+    /// 1.4.1 : onglet Monde (1.6.0 : et celui du DLC) : grille des stages, ou classement du stage ouvert (podium, places).
+    pub(super) fn update_world(&mut self, ctx: &mut Ctx, nav: &NavIn, tab: usize, mut sel: usize, mut stage: usize, mut players: usize) -> State {
         use crate::worldboard::{self as wb, Act};
-        let ns = self.stage_ids.len().max(1);
-        let open = self.world_open.then(|| self.with_scores_view(ctx, scores::WORLD, stage, players, |v| scores::world_places(v).0.len()));
+        let ids = self.board_range(tab);
+        let open = self.world_open.then(|| self.with_scores_view(ctx, tab, stage, players, |v| scores::world_places(v).0.len()));
         let mut top = self.world_top;
-        let act = wb::input(nav, ctx.view, (self.stage_ids.len(), open), scores::WORLD, &mut sel, &mut top);
+        let act = wb::input(nav, ctx.view, (ids.len(), open), tab, &mut sel, &mut top);
         self.world_top = top;
         let step = |v: usize, d: i32, n: usize| (v as i32 + d).rem_euclid(n as i32) as usize;
         match act {
@@ -635,7 +650,7 @@ impl Game {
                 self.sfx(ctx, "cursor");
             }
             Act::Open(k) => {
-                stage = k.min(ns - 1);
+                stage = (ids.start + k).min(ids.end.max(1) - 1);
                 self.world_open = true;
                 self.world_top = 0;
                 sel = wb::FIRST;
@@ -644,13 +659,13 @@ impl Game {
             Act::Close => {
                 self.world_open = false;
                 // borne par worldboard::input a la derniere page
-                self.world_top = stage / 3;
-                sel = wb::FIRST + stage;
+                self.world_top = (stage - ids.start) / 3;
+                sel = wb::FIRST + stage - ids.start;
                 self.sfx(ctx, "confirm");
             }
             Act::Pick(i) => {
-                let key = self.with_scores_view(ctx, scores::WORLD, stage, players, |v| scores::world_places(v).0.get(i).map(|p| p.key));
-                if let Some(v) = key.and_then(|k| self.score_view(ctx, scores::WORLD, stage, players, scores::head(scores::WORLD) + k)) {
+                let key = self.with_scores_view(ctx, tab, stage, players, |v| scores::world_places(v).0.get(i).map(|p| p.key));
+                if let Some(v) = key.and_then(|k| self.score_view(ctx, tab, stage, players, scores::head(tab) + k)) {
                     self.sfx(ctx, "dialog_open");
                     self.build_view = Some((v, sel));
                 }
@@ -661,7 +676,7 @@ impl Game {
                 return State::Title { sel: TITLE_SCORES };
             }
         }
-        State::Scores { tab: scores::WORLD, sel, stage, players }
+        State::Scores { tab, sel, stage, players }
     }
 
     /// Publication d'une de « Mes parties » (deja publiee, envoi en cours : refus).

@@ -1,6 +1,7 @@
 //! Ecrans par-dessus le jeu : choix de niveau (1 parmi 3), coffre, pause, options, fin de partie.
 //! Navigation au clavier, a la manette et a la souris.
-use crate::hud::{frame_rect, text, wrap, BACK, GOLD};
+pub(crate) use crate::hud::BACK;
+use crate::hud::{frame_rect, text, wrap, GOLD};
 use assetkit::meta::Font;
 use crate::lang::Lang;
 use crate::visuals::Vis;
@@ -294,7 +295,7 @@ fn inside(p: Vec2, pos: Vec2, size: Vec2) -> bool {
     p.x >= pos.x && p.y >= pos.y && p.x < pos.x + size.x && p.y < pos.y + size.y
 }
 
-fn dim(list: &mut DrawList, vis: &Vis, view: Vec2, c: Color) {
+pub(crate) fn dim(list: &mut DrawList, vis: &Vis, view: Vec2, c: Color) {
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
     list.rect(&vis.white, Vec2::ZERO, view, c);
@@ -744,7 +745,7 @@ pub enum LevelPick {
 }
 
 /// 1.5.2 : image de la bourse de rubis : un vert et un rouge cote a cote, centres sur `at` (18 px de large a l'echelle 1).
-fn rupee_pair(list: &mut DrawList, ctx: &Ctx, vis: &Vis, at: Vec2, scale: f32, a: f32) {
+pub(crate) fn rupee_pair(list: &mut DrawList, ctx: &Ctx, vis: &Vis, at: Vec2, scale: f32, a: f32) {
     let params = Params::default().scale(Vec2::splat(scale)).color([1.0, 1.0, 1.0, a]);
     // leur pied est en bas : descendus d'une demi-hauteur
     for (k, dx) in [(0, -4.5), (2, 4.5)] {
@@ -1306,116 +1307,9 @@ pub fn input_levelup_ex(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f
 // ---------------------------------------------------------------------------------------------
 // Coffre
 
-/// Instant ou le coffre s'ouvre, puis ou l'on peut continuer.
+/// Petit coffre : instant ou il s'ouvre, puis ou l'on peut continuer (l'ecran : `chest`).
 pub const CHEST_OPEN: f32 = 0.7;
 pub const CHEST_DONE: f32 = 1.5;
-
-#[allow(clippy::too_many_arguments)]
-pub fn draw_chest(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, reward: &ChestReward, big: bool, t: f32) {
-    if let Some((from, into)) = reward.evolution {
-        draw_evolution(list, ctx, world, vis, lang, reward, big, t, from, into);
-        return;
-    }
-    let view = ctx.view;
-    let atlas = &ctx.atlas;
-    let main = atlas.font("main");
-    let white = &vis.white;
-    dim(list, vis, view, with_alpha(DIM, (t / 0.2).min(1.0)));
-    let center = Vec2::new((view.x * 0.5).round(), (view.y * 0.4).round());
-    let open = t >= CHEST_OPEN;
-    let b = big as usize;
-    // une fois ouvert : lueur, gerbe d'or, puis de la poussiere qui s'en echappe ; le grand coffre en a plus
-    if open {
-        let (since, at) = (t - CHEST_OPEN, center + Vec2::new(0.0, 4.0));
-        let u = (since / 0.4).min(1.0);
-        let light = |k: u32| if k.is_multiple_of(4) { WHITE } else { rgb(255, 226, 120) };
-        crate::flourish::halo(list, ctx, at - Vec2::new(0.0, 8.0), Vec2::new(96.0, 62.0), GOLD, 0.40 * u);
-        crate::flourish::fling(list, ctx, at, since, if big { 110 } else { 60 }, Vec2::new(210.0, 200.0), 7, 1.0, light);
-        crate::flourish::motes(list, ctx, at - Vec2::new(38.0, 10.0), Vec2::new(76.0, 16.0), since + 1.2, if big { 60 } else { 36 }, 30.0, u, light);
-        crate::flourish::sprinkle(list, ctx, "fx_twinkle", at - Vec2::new(90.0, 46.0), Vec2::new(180.0, 60.0), since, if big { 10 } else { 5 }, 1.0, u);
-    }
-    // le coffre tremble de plus en plus avant de s'ouvrir
-    let shake = if open { Vec2::ZERO } else { Vec2::new(((t * 60.0).sin() * (t / CHEST_OPEN) * 2.0).round(), 0.0) };
-    let anim = if open { vis.chest_open[b] } else { vis.chest[b] };
-    let sc = if big { 2.0 } else { 3.0 };
-    list.frame(atlas.frame(anim, 0.0), center + Vec2::new(0.0, 20.0) + shake, &Params::default().scale(Vec2::splat(sc)));
-
-    let title = if reward.evolution.is_some() { lang.get("ui.evolution") } else { lang.get("ui.chest") };
-    let tc = if reward.evolution.is_some() { rgb(255, 160, 255) } else { GOLD };
-    text(list, main, title, Vec2::new(view.x * 0.5, 46.0), crate::hud::title_scale(main, title, view.x, 2.0), tc, Align::Center);
-    if !open {
-        return;
-    }
-    let u = ((t - CHEST_OPEN) / 0.35).clamp(0.0, 1.0);
-    let rise = (1.0 - u) * 16.0;
-    let mut y = center.y + 46.0;
-    if let Some((from, into)) = reward.evolution {
-        // l'arme d'origine se transforme : icones et nom
-        let c = &world.content;
-        let fi = vis.weapons[from as usize].icon;
-        let ii = vis.weapons[into as usize].icon;
-        let iy = center.y - 40.0 - rise;
-        let flash = if u < 1.0 { 1.0 - u } else { 0.0 };
-        list.frame(atlas.frame(fi, 0.0), Vec2::new(center.x - 44.0, iy), &Params::default().scale(Vec2::splat(2.0)).color([1.0, 1.0, 1.0, 0.6]));
-        text(list, main, "▶", Vec2::new(center.x, iy - 6.0), 1.0, WHITE, Align::Center);
-        list.frame(
-            atlas.frame(ii, 0.0),
-            Vec2::new(center.x + 44.0, iy),
-            &Params::default().scale(Vec2::splat(3.0)).flash([1.0, 1.0, 1.0], flash),
-        );
-        let name = lang.get(&format!("weapon.{}.name", c.weapon_ids[into as usize]));
-        text(list, main, name, Vec2::new(view.x * 0.5, y), 2.0, with_alpha(GOLD, u), Align::Center);
-        y += 30.0;
-        let desc = lang.get(&format!("weapon.{}.desc", c.weapon_ids[into as usize]));
-        for l in wrap(main, desc, view.x - 80.0, 1.0) {
-            text(list, main, &l, Vec2::new(view.x * 0.5, y), 1.0, with_alpha(SOFT, u), Align::Center);
-            y += crate::hud::LINE;
-        }
-        y += 6.0;
-    }
-    // ameliorations obtenues
-    for (k, &o) in reward.upgrades.iter().enumerate() {
-        let uu = ((t - CHEST_OPEN - 0.15 - k as f32 * 0.12) / 0.25).clamp(0.0, 1.0);
-        if uu <= 0.0 {
-            continue;
-        }
-        // niveau atteint par CETTE amelioration (le meme objet peut revenir plusieurs fois)
-        let later = reward.upgrades[k + 1..].iter().filter(|&&x| x == o).count() as u32;
-        let (icon, name, lv) = match o {
-            Offer::UpgradeWeapon(id) | Offer::NewWeapon(id) => (
-                vis.weapons[id as usize].icon,
-                lang.get(&format!("weapon.{}.name", world.content.weapon_ids[id as usize])).to_string(),
-                world.weapon_level(id).unwrap_or(1).saturating_sub(later),
-            ),
-            Offer::UpgradePassive(id) | Offer::NewPassive(id) => (
-                vis.passives[id as usize],
-                lang.get(&format!("passive.{}.name", world.content.passive_ids[id as usize])).to_string(),
-                world.passive_level(id).unwrap_or(1).saturating_sub(later),
-            ),
-            Offer::Heal => (vis.specials[1], lang.get("ui.heal").to_string(), 0),
-            Offer::Rupees => (vis.icon_rupees, lang.get("ui.rupees").to_string(), 0),
-            Offer::Evolve(id) => (vis.weapons[id as usize].icon, lang.get(&format!("weapon.{}.name", world.content.weapon_ids[id as usize])).to_string(), 0),
-        };
-        let line = if lv > 0 { format!("{name}  {} {lv}", lang.get("ui.level")) } else { name };
-        // bourse : deux rubis, la ligne s'elargit
-        let pair = o == Offer::Rupees;
-        let left = if pair { 29.0 } else { 20.0 };
-        let w = main.measure(&line) as f32 + left + 2.0;
-        let x = ((view.x - w) * 0.5).round();
-        let yy = y + (1.0 - uu) * 8.0;
-        list.rect(white, Vec2::new(x - 6.0, yy - 4.0), Vec2::new(w + 12.0, 20.0), with_alpha(BACK, uu * 0.8));
-        if pair {
-            rupee_pair(list, ctx, vis, Vec2::new(x + 10.5, yy + 6.0), 1.0, uu);
-        } else {
-            list.frame(atlas.frame(icon, 0.0), Vec2::new(x + 6.0, yy + 6.0), &Params::default().color([1.0, 1.0, 1.0, uu]));
-        }
-        text(list, main, &line, Vec2::new(x + left, crate::hud::mid_y(main, yy - 4.0, 20.0, 1.0)), 1.0, with_alpha(WHITE, uu), Align::Left);
-        y += 24.0;
-    }
-    if t >= CHEST_DONE && (ctx.real_time * 2.0).fract() < 0.7 {
-        text(list, main, lang.get("ui.continue"), Vec2::new(view.x * 0.5, view.y - 26.0), 1.0, SOFT, Align::Center);
-    }
-}
 
 // ---------------------------------------------------------------------------------------------
 // Fusion (coffre avec evolution) : retour 0.6.2, un moment fort. L'arme et son objet partenaire
@@ -1445,8 +1339,9 @@ fn stat_line(list: &mut DrawList, font: &Font, label: &str, old: &str, new: &str
     }
 }
 
+/// `chest_pos`, `sc` : pied et echelle du coffre d'ou sortent les deux objets.
 #[allow(clippy::too_many_arguments)]
-fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, reward: &ChestReward, big: bool, t: f32, from: u16, into: u16) {
+pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, reward: &ChestReward, big: bool, t: f32, (from, into): (u16, u16), (chest_pos, sc): (Vec2, f32)) {
     use std::f32::consts::{PI, TAU};
     let view = ctx.view;
     let atlas = &ctx.atlas;
@@ -1460,7 +1355,9 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
     list.rect(white, Vec2::ZERO, view, [0.35, 0.04, 0.32, 0.22 * pink]);
     let cx = (view.x * 0.5).round();
     let merge = Vec2::new(cx, 96.0);
-    let chest_pos = Vec2::new(cx, (view.y * 0.5).round());
+    // grand coffre de The Minish Cap dans les stages du DLC ; les objets sortent de sa bouche
+    let looks = vis.chest_look(big, world.map.dlc > 0);
+    let mouth = if big { chest_pos - Vec2::new(0.0, 14.0 * sc) } else { chest_pos };
     let open = t >= CHEST_OPEN;
     let merged = t >= EVO_MERGE;
     let since = t - EVO_MERGE;
@@ -1479,9 +1376,7 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
     let ca = if open { (1.0 - (t - CHEST_OPEN) / 0.9).clamp(0.0, 1.0) } else { 1.0 };
     if ca > 0.0 {
         let sh = if open { Vec2::ZERO } else { Vec2::new(((t * 60.0).sin() * (t / CHEST_OPEN) * 2.0).round(), 0.0) };
-        let anim = if open { vis.chest_open[big as usize] } else { vis.chest[big as usize] };
-        let sc = if big { 2.0 } else { 3.0 };
-        list.frame(atlas.frame(anim, 0.0), chest_pos + sh, &Params::default().scale(Vec2::splat(sc)).color([1.0, 1.0, 1.0, ca]));
+        list.frame(atlas.frame(looks[open as usize], 0.0), chest_pos + sh, &Params::default().scale(Vec2::splat(sc)).color([1.0, 1.0, 1.0, ca]));
     }
     if !open {
         return;
@@ -1500,7 +1395,7 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
             let r = 84.0 * (1.0 - e);
             let ang = if side < 0.0 { PI } else { 0.0 } + e * TAU * 1.5;
             let orbit = merge + Vec2::new(ang.cos() * r, ang.sin() * r * 0.55);
-            chest_pos.lerp(orbit, (u / 0.18).min(1.0))
+            mouth.lerp(orbit, (u / 0.18).min(1.0))
         };
         // la fusion attire toute la lumiere autour d'elle
         crate::flourish::comets(list, ctx, merge, 60.0 + 110.0 * u, t, 30 + (70.0 * u) as u32, u, |k| if k % 2 == 0 { FUSION_PINK } else { GOLD });
@@ -1534,8 +1429,7 @@ fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang
             let at = (p + Vec2::new(0.0, 20.0)).round();
             let half = Vec2::new(main.measure(label) as f32 * 0.5 + 1.0, 0.0);
             let on_chest = ca > 0.05 && {
-                let f = atlas.frame(vis.chest_open[big as usize], 0.0);
-                let sc = if big { 2.0 } else { 3.0 };
+                let f = atlas.frame(looks[1], 0.0);
                 let lo = chest_pos - Vec2::new(f.px as f32, f.py as f32) * sc;
                 let hi = lo + Vec2::new(f.w as f32, f.h as f32) * sc;
                 at.x + half.x > lo.x && at.x - half.x < hi.x && at.y - 3.0 < hi.y && at.y + 17.0 > lo.y

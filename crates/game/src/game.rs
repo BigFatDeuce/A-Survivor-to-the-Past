@@ -1,5 +1,6 @@
 //! Le jeu : relie la simulation, le rendu, l'audio, les menus et le juice.
 use crate::chars;
+use crate::chest;
 use crate::daily_intro;
 use crate::content::{load_bindings, load_content, AudioConfig};
 use crate::director::{Director, Moment};
@@ -26,6 +27,7 @@ use crate::stages;
 use crate::title::{self, Links, TitleItem, TitleVis};
 use crate::update::{self, Status as UpdateStatus, UpdateMode, Updater};
 use crate::visuals::{Orient, Vis};
+use crate::vaatiend;
 use crate::weather::{self, WeatherVis};
 use engine::app::{Ctx, Frame, Game as GameTrait};
 use engine::audio::AudioFilter;
@@ -158,6 +160,8 @@ const RUN_CHECKPOINTS: bool = cfg!(any(target_arch = "wasm32", target_os = "andr
 enum State {
     /// Ecran titre (hors partie).
     Title { sel: usize },
+    /// 1.6.0 : ecran titre de The Minish Cap (bouton « DLC ») ; `t` : temps depuis le bouton (`mctitle`).
+    DlcTitle { t: f32, sel: usize },
     /// Ecran « A propos » ; `toast` = confirmation d'ouverture d'un lien.
     About { sel: usize, toast: f32 },
     /// 1.2.1 : Nouveautes de chaque version ; `scroll` : premiere ligne visible.
@@ -310,6 +314,7 @@ impl State {
         matches!(
             self,
             State::Title { .. }
+                | State::DlcTitle { .. }
                 | State::PrestigeAsk { .. }
                 | State::Shelter { .. }
                 | State::ShelterScene { .. }
@@ -336,7 +341,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark | fairy_tip::Talk::Words | fairy_tip::Talk::Proud, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Minish | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark | fairy_tip::Talk::Words | fairy_tip::Talk::Proud, .. }
         )
     }
 }
@@ -438,7 +443,7 @@ pub struct Game {
     /// Ganon vaincu pour la premiere fois dans cette partie : generique au portail.
     ending_run: bool,
     /// Generique vu : la fee felicite le joueur au retour sur l'ecran titre.
-    congrats: bool,
+    congrats: Option<fairy_tip::Talk>,
     /// Generique mis en page, et l'ordre des personnages du defile.
     credits: Option<(ending::Credits, Vec<String>)>,
     /// Generique relance depuis l'ecran A propos (retour a cet ecran a la fin).
@@ -455,6 +460,8 @@ pub struct Game {
     gift_talk: bool,
     after_talk: Option<State>,
     title_vis: TitleVis,
+    mc_title: crate::mctitle::McTitle,
+    vaati_end: crate::vaatiend::VaatiEnd,
     /// 1.5.0 : debut de l'introduction du logo, et depuis quand Ganon est vaincu (temps reel)
     title_since: Option<f64>,
     /// Appuis de suite sur la Triforce de l'ecran titre, et l'heure du dernier (`tap_triforce`).
@@ -482,6 +489,8 @@ pub struct Game {
     profile: Profile,
     /// Stages proposes, dans l'ordre.
     stage_ids: Vec<String>,
+    /// Stages des Classements : ceux du jeu, puis ceux du DLC (`State::Scores::stage` est un rang dans cette liste).
+    score_ids: Vec<String>,
     /// 1.4.1 : onglet Monde : classement d'un stage ouvert (sinon la grille des stages), premiere ligne visible.
     world_open: bool,
     /// 1.5.3 : historique des parties (`runs`) du joueur de cet emplacement, lu a l'ouverture de « Mes parties ».

@@ -11,17 +11,19 @@ use crate::stages::{fmt_time, stage_name};
 use engine::assets::{AnimId, Atlas};
 use engine::draw::{rgb, Color};
 
-/// 1.4.1 : 4 onglets ; l'Historique est une vue du Defi du jour (`HISTORY`, sa premiere ligne y mene).
-pub const TABS: [&str; 4] = ["ui.scores_mine", "ui.scores_world", "ui.daily", "ui.medals"];
+/// 1.6.0 : 5 onglets (les stages du DLC ont le leur) ; l'Historique est une vue du Defi du jour (`HISTORY`, sa premiere ligne y mene).
+pub const TABS: [&str; 5] = ["ui.scores_mine", "ui.scores_world", "ui.scores_dlc", "ui.daily", "ui.medals"];
 /// Explication de chaque onglet (cadre du bas, curseur sur les onglets).
-pub const TAB_ABOUT: [&str; 5] = ["ui.scores_about_mine", "ui.scores_about_world", "ui.scores_about_daily", "ui.scores_about_hall", "ui.scores_about_history"];
+pub const TAB_ABOUT: [&str; 6] = ["ui.scores_about_mine", "ui.scores_about_world", "ui.scores_about_dlc", "ui.scores_about_daily", "ui.scores_about_hall", "ui.scores_about_history"];
 pub const MINE: usize = 0;
 pub const WORLD: usize = 1;
+/// 1.6.0 : comme Monde, pour les stages du DLC.
+pub const DLC: usize = 2;
 /// 1.1.1 : defi du jour (premiere ligne : le lancer, puis le top du jour) et palmares des medailles.
-pub const DAILY: usize = 2;
-pub const MEDALS: usize = 3;
+pub const DAILY: usize = 3;
+pub const MEDALS: usize = 4;
 /// 1.3.3 : podiums des 7 derniers defis du jour (un titre par jour, puis ses 3 premiers).
-pub const HISTORY: usize = 4;
+pub const HISTORY: usize = 5;
 /// Onglet Defi du jour : premiere ligne, l'Historique (et dans l'Historique : retour au defi du jour).
 pub const HISTORY_ROW: usize = 0;
 
@@ -69,7 +71,7 @@ const BRONZE: Color = rgb(222, 150, 96);
 pub fn head(tab: usize) -> usize {
     match tab {
         MINE => 3,
-        WORLD => 2,
+        WORLD | DLC => 2,
         // 1.4.1 : Hall of Fame : rien a choisir ; Historique : retour au defi du jour
         MEDALS => 0,
         HISTORY => 1,
@@ -84,7 +86,12 @@ pub fn has_stage(tab: usize) -> bool {
 
 /// Le choix solo / coop existe dans cet onglet.
 pub fn has_mode(tab: usize) -> bool {
-    tab == MINE || tab == WORLD
+    tab == MINE || is_board(tab)
+}
+
+/// Onglets a cartes et podiums (`worldboard`) : Monde, et les stages du DLC.
+pub fn is_board(tab: usize) -> bool {
+    tab == WORLD || tab == DLC
 }
 
 /// Equipe courte pour une ligne (« Zelda +2 ») ; le detail donne les pseudos de tous.
@@ -784,7 +791,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
     let of_entry = |e: &Entry, seals: Option<&[String]>| entry_view(v, e, seals);
     match tab {
         MINE => mine_run(v, k).map(|(map, r)| of_record(map, r)),
-        WORLD => match v.board() {
+        WORLD | DLC => match v.board() {
             Some(Status::Done(b)) => with_me(&v.profile.name, &b.me, &b.scores, |e| &e.name).get(k.checked_sub(head(tab))?).map(|e| of_entry(e, None)),
             _ => None,
         },

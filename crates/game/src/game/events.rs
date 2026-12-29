@@ -469,9 +469,12 @@ impl Game {
                     // premiere victoire sur Ganon (seul) : mort epique, puis generique au portail
                     let ganon = self.content.enemy_ids.get(kind as usize).is_some_and(|id| id == "ganon");
                     let wtf = self.world.map.cast && self.watch.is_none();
-                    if last && ganon && (wtf || !self.profile.ending) && self.coop.is_none() {
-                        self.ending_run = !self.profile.ending;
-                        log::info!("fin du jeu : Ganon vaincu une premiere fois ({:.1} s de jeu reel)", ctx.real_time);
+                    // 1.6.0 : dernier boss du dernier stage du DLC : la meme chose, avec sa scene et son generique
+                    let vaati = self.world.map.dlc > 0 && self.content.maps.values().all(|m| m.dlc <= self.world.map.dlc);
+                    let seen = if vaati { self.profile.ending_minish } else { self.profile.ending };
+                    if last && (ganon || vaati) && (wtf || !seen) && self.coop.is_none() {
+                        self.ending_run = !seen;
+                        log::info!("fin du jeu : dernier boss vaincu une premiere fois ({:.1} s de jeu reel)", ctx.real_time);
                         self.state = State::GanonDeath { t: 0.0, pos };
                     }
                     self.unlock_weapons_from(ctx, kind);
@@ -512,11 +515,12 @@ impl Game {
                     ctx.audio.stop_music(0.3);
                     // replay : droit a l'ecran de fin
                     if std::mem::take(&mut self.ending_run) && self.watch.is_none() {
-                        self.profile.ending = true;
+                        let minish = self.world.map.dlc > 0;
+                        *(if minish { &mut self.profile.ending_minish } else { &mut self.profile.ending }) = true;
                         self.profile.save(&root);
                         self.credits = None;
                         log::info!("fin du jeu : generique ({:.1} s de jeu reel)", ctx.real_time);
-                        self.play_music(ctx, "staff_roll", 0.0);
+                        self.play_music(ctx, if minish { "mc_credits" } else { "staff_roll" }, 0.0);
                         self.state = State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 };
                         continue;
                     }

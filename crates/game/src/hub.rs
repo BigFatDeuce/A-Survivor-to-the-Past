@@ -876,7 +876,11 @@ fn draw_icon(list: &mut DrawList, ctx: &Ctx, icon: AnimId, dim: bool, c: Vec2, r
 pub fn draw_line_icon(list: &mut DrawList, ctx: &Ctx, icon: AnimId, (dim, crop): (bool, Option<(u16, u16, u16)>), c: Vec2, h: f32) {
     let mut f = *ctx.atlas.frame(icon, 0.0);
     let mut k = 1.0;
-    if let Some((x, y, less)) = crop {
+    let tiny = crop.is_some_and(|c| c.2 == 0);
+    let crop = crop.filter(|_| !tiny);
+    if tiny {
+        k = 2.0;
+    } else if let Some((x, y, less)) = crop {
         let (x, y) = (x.min(f.w - 1), y.min(f.h - 1));
         (f.x, f.y, f.w, f.h) = (f.x + x, f.y + y, (f.w - x).min(22 * less), (f.h - y).min(h as u16 * less));
         k = 1.0 / less as f32;

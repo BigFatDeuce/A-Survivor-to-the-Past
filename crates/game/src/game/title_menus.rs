@@ -561,7 +561,7 @@ impl Game {
                 } else if self.coop.is_some() {
                     State::Lobby { sel: 0 }
                 } else {
-                    State::Title { sel: if self.dlc { title::DLC } else { 0 } }
+                    if self.dlc { State::DlcTitle { t: crate::mctitle::DONE, sel: 0 } } else { State::Title { sel: 0 } }
                 }
             } else {
                 match pick {
@@ -749,6 +749,47 @@ impl Game {
         }
     }
 
+    /// Ecran titre des stages du DLC : son arrivee (n'importe quelle touche la passe), puis « PLAY » ou « Retour ».
+    pub(super) fn update_dlc_title(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, t: f32, mut sel: usize) -> State {
+        use crate::mctitle::{self as mc, DONE, FLASH, LOGO, SWORD};
+        let skip = t < DONE && t > 0.3 && (nav.confirm || nav.click || nav.back);
+        let now = if skip { DONE } else { t + dt };
+        let past = |at: f32| t < at && now >= at;
+        // elle attend aussi quand l'ecran s'ouvre deja en place (retour du choix du personnage)
+        if now >= FLASH {
+            self.play_music(ctx, "mc_title", 0.0);
+        }
+        if !skip {
+            for (at, s) in [(mc::IRIS, "arrive_twinkle"), (1.5, "arrive_twinkle"), (FLASH - 0.4, "cave_light"), (SWORD, "swing_master"), (SWORD + 0.28, "toggle_auto"), (LOGO, "reward_twinkle")] {
+                if past(at) {
+                    self.sfx(ctx, s);
+                }
+            }
+        }
+        if t < DONE {
+            return State::DlcTitle { t: now, sel };
+        }
+        let r = mc::rects(ctx.view, ctx.atlas.font("main"), self.lang.get("ui.back"));
+        let (pick, moved) = mc::input(nav, &r, &mut sel);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        match pick {
+            Some(mc::BACK) => {
+                self.sfx(ctx, "confirm");
+                self.dlc = false;
+                let id = self.menu_music();
+                self.play_music(ctx, &id, 0.5);
+                State::Title { sel: title::DLC }
+            }
+            Some(_) => {
+                self.sfx(ctx, "arrive_burst");
+                self.char_select()
+            }
+            None => State::DlcTitle { t: now, sel },
+        }
+    }
+
     /// Choix du stage.
     pub(super) fn update_stage_select(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize) -> State {
         let view = ctx.view;
@@ -876,6 +917,11 @@ impl Game {
         }
     }
 
+    /// Generique du dernier stage du DLC (pas celui revu depuis « A propos »).
+    pub(super) fn minish_credits(&self) -> bool {
+        self.world.map.dlc > 0 && !self.credits_replay
+    }
+
     /// Generique de fin.
     pub(super) fn update_credits(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, t: f32, scroll: f32, wait: f32) -> State {
         if self.credits.as_ref().is_none_or(|c| c.0.stale(ctx)) {
@@ -906,7 +952,7 @@ impl Game {
             State::About { sel: title::ABOUT_CREDITS, toast: 0.0 }
         } else if wait > 1.5 && (nav.confirm || click || nav.back) {
             self.sfx(ctx, "confirm");
-            self.congrats = true;
+            self.congrats = Some(if self.minish_credits() { crate::fairy_tip::Talk::Minish } else { crate::fairy_tip::Talk::Victory });
             self.credits = None;
             ctx.audio.stop_music(0.5);
             self.play_music(ctx, "great_victory", 0.0);

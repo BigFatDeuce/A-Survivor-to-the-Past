@@ -484,21 +484,19 @@ impl Game {
         let next = {
             let t2 = t + dt;
             let evo = reward.evolution;
-            if t < menus::CHEST_OPEN && t2 >= menus::CHEST_OPEN {
-                self.sfx(ctx, "chest_open");
-                self.rumble(ctx, if big { 0.5 } else { 0.3 }, 0.2);
-                if evo.is_some() {
-                    self.sfx(ctx, "evolution");
-                } else {
-                    self.sfx(ctx, "chest_fanfare");
+            for c in chest::cues(&reward, big, t, t2) {
+                match c {
+                    chest::Cue::Sound(s, gain, pitch) => self.sfx_p(ctx, s, gain, pitch),
+                    chest::Cue::Shake(power, secs) => self.rumble(ctx, power, secs),
                 }
             }
-            if evo.is_some() && t < menus::EVO_MERGE && t2 >= menus::EVO_MERGE {
-                self.sfx_scene(ctx, "evo_merge", 1.0, 1.0);
-                self.sfx(ctx, "chest_fanfare");
+            let done = chest::done(&reward, big);
+            let press = nav.confirm || nav.click;
+            // coffre de boss : un appui pendant la scene en montre la fin
+            if let Some(t) = chest::skip(&reward, big, t2).filter(|_| press) {
+                return Some(State::Chest { reward, big, t });
             }
-            let done = if evo.is_some() { menus::EVO_DONE } else { menus::CHEST_DONE };
-            let go = t2 >= done && (nav.confirm || nav.click || ((self.opts.demo || self.watch.is_some()) && t2 > done + 0.5) || self.seeking());
+            let go = t2 >= done && (press || ((self.opts.demo || self.watch.is_some()) && t2 > done + 0.5) || self.seeking());
             if go {
                 self.sfx(ctx, "confirm");
                 if let Some((_, into)) = evo {

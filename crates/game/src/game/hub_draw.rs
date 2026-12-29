@@ -96,7 +96,7 @@ impl Game {
                 (lang.get(title), &records::TABS[range.clone()], tab - range.start, sel, r, d, None)
             }
             // 1.4.1 : onglet Monde : le cadre (titre, onglets, Retour) puis sa grille ou son classement
-            State::Scores { tab: scores::WORLD, sel, stage, players } => {
+            State::Scores { tab, sel, stage, players } if scores::is_board(tab) => {
                 hub::set_detail(false);
                 let hub_sel = match sel {
                     hub::TABS_ROW => hub::TABS_ROW,
@@ -104,18 +104,19 @@ impl Game {
                     _ => hub::GO_ROW,
                 };
                 let tabs: Vec<String> = scores::TABS.iter().map(|k| lang.get(k).to_string()).collect();
-                hub::draw(list, ctx, lang.get("ui.scores"), None, &tabs, scores::WORLD, &[], hub_sel, "", lang.get("ui.back"), None, None);
+                hub::draw(list, ctx, lang.get("ui.scores"), None, &tabs, tab, &[], hub_sel, "", lang.get("ui.back"), None, None);
                 hub::set_detail(true);
                 let mode = if players > 1 { lang.get("ui.score_coop").replace("{n}", &players.to_string()) } else { lang.get("ui.score_solo").to_string() };
                 let t = self.menu_t;
                 if self.world_open {
-                    let (places, note) = self.with_scores_view(ctx, scores::WORLD, stage, players, scores::world_places);
-                    let name = self.stage_ids.get(stage).map_or(String::new(), |id| crate::stages::stage_name(lang, id));
+                    let (places, note) = self.with_scores_view(ctx, tab, stage, players, scores::world_places);
+                    let name = self.score_ids.get(stage).map_or(String::new(), |id| crate::stages::stage_name(lang, id));
                     crate::worldboard::draw_stage(list, ctx, &name, &places, note.as_deref(), sel, self.world_top, &mode, t);
                 } else {
-                    let bosses = self.world_bosses(&ctx.atlas, &self.stage_ids);
+                    let ids = &self.score_ids[self.board_range(tab)];
+                    let bosses = self.world_bosses(&ctx.atlas, ids);
                     let tops = self.online.tops(players);
-                    let cards = self.with_scores_view(ctx, scores::WORLD, stage, players, |v| scores::world_cards(v, &self.stage_ids, &bosses, &tops));
+                    let cards = self.with_scores_view(ctx, tab, stage, players, |v| scores::world_cards(v, ids, &bosses, &tops));
                     crate::worldboard::draw_grid(list, ctx, &cards, sel, self.world_top, &mode, t);
                 }
                 return;
@@ -334,21 +335,27 @@ impl Game {
         let main = atlas.font("main");
         let white = &self.vis.white;
         let e = &self.content.enemies[k];
-        let sc = e.scale.max(1.0);
         let face = [FACE_DOWN, FACE_RIGHT, FACE_UP, FACE_LEFT][((t / 1.6) as usize) % 4];
         let (anim, flip) = self.vis.enemies[k].pick(face, 0.0, false);
         let f = atlas.frame(anim, t);
         // cadre fixe : la plus grande image de l'ennemi (toutes directions, toute l'animation)
-        let (mut fw, mut fh, mut under) = (0u32, 0u32, 0.0f32);
+        let (mut fw, mut fh, mut under, mut above) = (0u32, 0u32, 0.0f32, 0u32);
         for d in [FACE_DOWN, FACE_RIGHT, FACE_UP, FACE_LEFT] {
             let a = self.vis.enemies[k].pick(d, 0.0, false).0;
             for i in 0..12 {
                 let g = atlas.frame(a, i as f32 * 0.09);
                 fw = fw.max(g.w as u32);
                 fh = fh.max(g.h as u32);
+                above = above.max(g.py.max(0) as u32);
                 under = under.max(g.h as f32 - g.py as f32);
             }
         }
+        // 1.6.0 : agrandi d'un nombre entier de fois (jusqu'a 4) : les plus petits se voient aussi bien que les autres
+        // (Chain Chomp : deux fois, sa chaine reste au-dessus du texte)
+        let most = if self.content.enemy_ids[k] == self.content.rules.cave.enemy { 2.0 } else { 4.0 };
+        let sc = e.scale.max(1.0).max((72.0 / fw.max(fh).max(1) as f32).round().min(most));
+        // un volant depasse plus haut que son image : la place va jusqu'a ses pieds
+        let fh = fh.max(above);
         // tres grand ennemi : reduit pour que ses lignes (traits, stats, achat, aide) ne passent pas dessus
         let n_traits = crate::card::enemy_traits(&self.content, &self.lang, k).len() as f32;
         let sc = sc.min(((view.y - 12.0 - 104.0 - n_traits * crate::hud::LINE) / fh.max(1) as f32).max(0.25));

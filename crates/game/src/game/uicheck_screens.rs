@@ -289,6 +289,9 @@ impl Game {
                     ("titre".into(), State::Title { sel: 0 }),
                     ("titre_dlc".into(), State::Title { sel: title::DLC }),
                     ("titre_dlc_ferme".into(), State::Title { sel: title::DLC }),
+                    ("dlc_titre".into(), State::DlcTitle { t: crate::mctitle::DONE, sel: 0 }),
+                    ("dlc_titre_retour".into(), State::DlcTitle { t: crate::mctitle::DONE, sel: crate::mctitle::BACK }),
+                    ("dlc_titre_souche".into(), State::DlcTitle { t: 1.5, sel: 0 }),
                     ("titre_maj_dispo".into(), State::Title { sel: TITLE_UPDATE }),
                     ("titre_maj_telechargement".into(), State::Title { sel: 0 }),
                     ("titre_maj_prete".into(), State::Title { sel: TITLE_UPDATE }),
@@ -310,6 +313,10 @@ impl Game {
                 }
                 let ups: Vec<Offer> = offers.iter().copied().filter(|o| matches!(o, Offer::UpgradeWeapon(_))).take(3).collect();
                 screens.push(("coffre".into(), State::Chest { reward: ChestReward { evolution: None, upgrades: ups }, big: false, t: 2.0 }));
+                let ups: Vec<Offer> = offers.iter().copied().filter(|o| !matches!(o, Offer::Evolve(_))).take(3).collect();
+                for (name, ups, t) in [("coffre_boss", ups.clone(), 6.5), ("coffre_boss_roule", ups, 3.4), ("coffre_boss_plein", vec![Offer::Rupees; 3], 6.5)] {
+                    screens.push((name.into(), State::Chest { reward: ChestReward { evolution: None, upgrades: ups }, big: true, t }));
+                }
                 let ups = vec![Offer::Rupees; 3];
                 screens.push(("coffre_plein".into(), State::Chest { reward: ChestReward { evolution: None, upgrades: ups }, big: false, t: 2.0 }));
                 // recompenses de rencontre : toutes les reliques, benedictions et ameliorations
@@ -557,10 +564,10 @@ impl Game {
                 }
                 screens.push(("fenetre_rush".into(), State::Scores { tab: scores::WORLD, sel: 1, stage: 0, players: 1 }));
                 for sel in [0, 1, 3, 4, 5, 6] {
-                    screens.push((format!("classement_tous_{sel}"), State::Scores { tab: scores::MINE, sel, stage: self.stage_ids.len() + 1, players: 1 }));
+                    screens.push((format!("classement_tous_{sel}"), State::Scores { tab: scores::MINE, sel, stage: self.score_ids.len() + 1, players: 1 }));
                 }
                 // coop a 4 : equipe dans le detail (Mes parties) et classement mondial a part
-                for tab in [scores::MINE, scores::WORLD] {
+                for tab in [scores::MINE, scores::WORLD, scores::DLC] {
                     screens.push((format!("classement_coop_{tab}"), State::Scores { tab, sel: scores::head(tab), stage: 0, players: 4 }));
                 }
                 for tab in 0..controls::TABS.len() {
@@ -577,10 +584,10 @@ impl Game {
                     }
                 }
                 if let Some(e) = evo {
-                    screens.push(("evolution".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: Vec::new() }, big: true, t: menus::EVO_DONE + 0.5 }));
-                    screens.push(("evolution_approche".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: Vec::new() }, big: true, t: 1.3 }));
+                    screens.push(("evolution".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: Vec::new() }, big: true, t: crate::chest::shift(true) + menus::EVO_DONE + 0.5 }));
+                    screens.push(("evolution_approche".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: Vec::new() }, big: true, t: crate::chest::shift(true) + 1.3 }));
                     let ups: Vec<Offer> = (0..3).filter_map(|k| self.world.weapons.get(k).map(|w| Offer::UpgradeWeapon(w.id))).collect();
-                    screens.push(("evolution_grand_coffre".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: ups }, big: true, t: menus::EVO_DONE + 0.5 }));
+                    screens.push(("evolution_grand_coffre".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: ups }, big: true, t: crate::chest::shift(true) + menus::EVO_DONE + 0.5 }));
                 }
                 let mut few: Vec<menus::Unlock> = chars::roster(&c).into_iter().skip(1).take(3).map(menus::Unlock::Char).collect();
                 few.extend(c.weapons.iter().enumerate().filter(|(_, w)| w.unlock.is_some()).take(2).map(|(k, _)| menus::Unlock::Weapon(k as u16)));
@@ -591,7 +598,7 @@ impl Game {
                 // page suivante : tous les personnages d'un coup (bien plus qu'une page)
                 let all: Vec<menus::Unlock> = chars::roster(&c).into_iter().map(menus::Unlock::Char).collect();
                 screens.push(("deblocages_pages".into(), State::Unlocks { items: all, t: 20.0, next: menus::AfterUnlock::Victory }));
-                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_mise_a_jour", fairy_tip::Talk::News), ("fee_code", fairy_tip::Talk::Words), ("fee_fiere", fairy_tip::Talk::Proud)] {
+                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_bravo_vaati", fairy_tip::Talk::Minish), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_mise_a_jour", fairy_tip::Talk::News), ("fee_code", fairy_tip::Talk::Words), ("fee_fiere", fairy_tip::Talk::Proud)] {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }
@@ -629,6 +636,10 @@ impl Game {
                     screens.push((n.into(), State::Credits { t: 20.0, scroll, wait: 0.0 }));
                 }
                 screens.push(("fin_ganon".into(), State::GanonDeath { t: 5.0, pos: Vec2::ZERO }));
+                screens.push(("fin_vaati".into(), State::GanonDeath { t: 6.0, pos: Vec2::ZERO }));
+                for (n, scroll) in [("generique_vaati", 640.0), ("generique_fin_vaati", 1e6)] {
+                    screens.push((n.into(), State::Credits { t: 20.0, scroll, wait: 0.0 }));
+                }
                 screens.push(("fee_passer".into(), State::Fairy { talk: fairy_tip::Talk::Shop, page: 2, t: 30.0, ask: Some(1) }));
                 // choix entre deux armes qui partagent un objet partenaire (arc et lance-pierre : carquois)
                 let pair: Vec<(usize, u16)> = ["silver_bow", "hyper_slingshot"].iter().filter_map(|id| c.weapon_index(id)).enumerate().collect();
@@ -742,6 +753,7 @@ impl Game {
                     }
                     self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;
                     self.dlc = name == "stages_dlc";
+                    self.world.map.dlc = if name.ends_with("_vaati") { 7 } else { 0 };
                     self.title_note = (self.lang.get("ui.dlc_locked").to_string(), if name == "titre_dlc_ferme" { 4.0 } else { 0.0 });
                     self.profile.curtains = true;
                     self.last_aura = (name == "victoire").then_some(8);
@@ -784,7 +796,7 @@ impl Game {
                             *scroll = scroll.min(c.stop);
                         }
                         self.credits = Some((c, chars::roster(&self.content)));
-                        self.credits_replay = true;
+                        self.credits_replay = !name.ends_with("_vaati");
                         if name.contains("doigt") {
                             ctx.input.last_device = engine::input::Device::Touch;
                         }

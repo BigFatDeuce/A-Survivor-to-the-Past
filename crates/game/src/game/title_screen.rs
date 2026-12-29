@@ -245,7 +245,12 @@ impl Game {
         }
         self.dlc = item == TitleItem::Dlc;
         match item {
-            TitleItem::Play | TitleItem::Dlc => {
+            TitleItem::Dlc => {
+                self.sfx(ctx, "confirm");
+                ctx.audio.stop_music(0.6);
+                State::DlcTitle { t: 0.0, sel: 0 }
+            }
+            TitleItem::Play => {
                 self.sfx(ctx, "confirm");
                 self.char_select()
             }
@@ -281,7 +286,7 @@ impl Game {
                 self.sfx(ctx, "confirm");
                 self.hub_toast.1 = 0.0;
                 self.slots = profiles::all_slots(&ctx.root);
-                let stage = self.stage_ids.iter().position(|s| *s == self.world.map_id).unwrap_or(0);
+                let stage = self.score_ids.iter().position(|s| *s == self.world.map_id).unwrap_or(0);
                 self.build_view = None;
                 State::Scores { tab: scores::MINE, sel: hub::TABS_ROW, stage, players: 1 }
             }

@@ -136,6 +136,9 @@ pub struct Vis {
     pub heart_small: AnimId,
     pub chest: [AnimId; 2],
     pub chest_open: [AnimId; 2],
+    /// Grand coffre de The Minish Cap (stages du DLC) : ferme, son couvercle qui se leve, ouvert.
+    pub mc_chest: [AnimId; 3],
+    pub mc_small: [AnimId; 2],
     pub shadow: AnimId,
     pub poof: AnimId,
     pub spark: AnimId,
@@ -203,6 +206,15 @@ pub struct Vis {
 }
 
 impl Vis {
+    /// Coffre ferme, puis ouvert ; `dlc` : ceux de The Minish Cap, dans les stages du DLC.
+    pub fn chest_look(&self, big: bool, dlc: bool) -> [AnimId; 2] {
+        match (big, dlc) {
+            (true, true) => [self.mc_chest[0], self.mc_chest[2]],
+            (_, true) => self.mc_small,
+            _ => [self.chest[big as usize], self.chest_open[big as usize]],
+        }
+    }
+
     /// Pyramid of WTF? : le personnage que prend un ennemi ordinaire (`shoots` : un archer), d'apres sa graine.
     pub fn cast_of(&self, seed: u32, shoots: bool) -> Option<&CharVis> {
         let n = if shoots { self.cast_bows } else { self.cast.len() };
@@ -278,6 +290,8 @@ impl Vis {
             heart_small: atlas.get("heart_small", "0"),
             chest: [atlas.get("chest_small", "closed"), atlas.get("chest_big", "closed")],
             chest_open: [atlas.get("chest_small", "open"), atlas.get("chest_big", "open")],
+            mc_chest: ["closed", "lid", "open"].map(|a| atlas.get("mc_chest_big", a)),
+            mc_small: ["closed", "open"].map(|a| atlas.get("mc_chest_small", a)),
             shadow: atlas.get("shadow", "0"),
             poof: atlas.get("fx_poof", "0"),
             spark: atlas.get("fx_spark", "0"),

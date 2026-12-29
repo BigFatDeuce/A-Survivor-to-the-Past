@@ -77,7 +77,7 @@ impl Game {
             guest_veil: 0.0,
             kammy_gaze: Default::default(),
             ending_run: false,
-            congrats: false,
+            congrats: None,
             credits: None,
             credits_replay: false,
             offering_next: None,
@@ -87,6 +87,8 @@ impl Game {
             gift_talk: false,
             after_talk: None,
             title_vis: TitleVis::new(ctx),
+            mc_title: crate::mctitle::McTitle::new(ctx),
+            vaati_end: crate::vaatiend::VaatiEnd::new(ctx),
             title_since: None,
             tri_taps: (0, 0.0),
             prestige_fx: None,
@@ -102,6 +104,7 @@ impl Game {
             thunder: None,
             profile: Profile::load(&ctx.root),
             stage_ids: Vec::new(),
+            score_ids: Vec::new(),
             world_open: false,
             runs: None,
             world_top: 0,
@@ -241,6 +244,7 @@ impl Game {
             return g;
         }
         g.stage_ids = stages::stage_ids(&g.content);
+        g.score_ids = g.stage_ids.iter().cloned().chain(stages::dlc_ids(&g.content)).collect();
         g.meta.complete_wardrobe(&g.content);
         g.slots = profiles::all_slots(&ctx.root);
         g.run_kills = vec![0; g.content.enemies.len()];
@@ -289,6 +293,11 @@ impl Game {
             // 1.4.2 : curseur sur le portrait de l'ecran titre
             Some("title_avatar") => State::Title { sel: title::TRIFORCE },
             Some("title_dlc") => State::Title { sel: title::DLC },
+            // ecran titre des stages du DLC : son arrivee, ou deja en place
+            Some(m @ ("dlc_title" | "dlc_play")) => {
+                g.dlc = true;
+                State::DlcTitle { t: if m == "dlc_title" { 0.0 } else { crate::mctitle::DONE }, sel: 0 }
+            }
             Some("avatars") => State::Avatars { sel: g.profile.avatar, setup: false },
             // essais avec --demo : --menu coop_auto cree une salle, coop_auto_<CODE> la rejoint (pret d'office)
             Some(m) if m.starts_with("coop_auto") => {
@@ -427,7 +436,8 @@ impl Game {
                     State::Custom { tab, sel }
                 }
             }
-            Some("ganon_wtf") => State::GanonDeath { t: 0.0, pos: g.world.player.pos + Vec2::new(0.0, -40.0) },
+            // avec --map mc_dark_castle : la mort de Vaati (captures)
+            Some("ganon_wtf" | "vaati") => State::GanonDeath { t: 0.0, pos: g.world.player.pos + Vec2::new(0.0, -40.0) },
             Some("chars") => g.char_select(),
             // 1.4.0 : page des personnages recherches, avec l'affiche (captures)
             Some("chars_find") => State::CharFind { page: 0, sel: 0, cur: 0 },
@@ -554,7 +564,7 @@ impl Game {
                 let c = &g.world.content;
                 let evolution = if m == "chest_full_evo" { c.weapon_index("bow").zip(c.weapon_index("silver_bow")) } else { None };
                 let upgrades = vec![Offer::Rupees; 3];
-                State::Chest { reward: ChestReward { evolution, upgrades }, big: true, t: menus::EVO_DONE + 0.5 }
+                State::Chest { reward: ChestReward { evolution, upgrades }, big: true, t: crate::chest::shift(true) + menus::EVO_DONE + 0.5 }
             }
             // objets dont un partenaire de fusion n'est pas encore debloque : « ??? » (captures)
             Some("levelup_locked") => {
@@ -570,6 +580,7 @@ impl Game {
                 let (name, page) = m[6..].split_once(':').unwrap_or((&m[6..], "1"));
                 let talk = match name {
                     "win" => fairy_tip::Talk::Victory,
+                    "win_minish" => fairy_tip::Talk::Minish,
                     "intro" => fairy_tip::Talk::Intro,
                     "daily" => fairy_tip::Talk::Daily,
                     "keg" => fairy_tip::Talk::Keg,
@@ -680,6 +691,26 @@ impl Game {
                 }
                 let reward = g.world.open_chest(false);
                 State::Chest { reward, big: false, t: 0.0 }
+            }
+            // 1.6.0 : ouvertures de coffres : petit, de boss, de boss avec une fusion (captures)
+            Some(m @ ("chest_small" | "chest_boss" | "chest_boss_evo")) => {
+                let c = g.world.content.clone();
+                for id in ["sword", "bow", "boomerang"] {
+                    if let Some(k) = c.weapon_index(id) {
+                        g.world.add_weapon(k);
+                    }
+                }
+                for id in ["quiver", "power_glove", "pegasus_boots"] {
+                    if let Some(k) = c.passive_index(id) {
+                        g.world.apply_offer(Offer::NewPassive(k));
+                    }
+                }
+                let big = m != "chest_small";
+                let mut reward = g.world.open_chest(big);
+                if m == "chest_boss_evo" {
+                    reward.evolution = c.weapon_index("bow").zip(c.weapon_index("silver_bow"));
+                }
+                State::Chest { reward, big, t: 0.0 }
             }
             // choix d'evolution : arc et lance-pierre partagent le carquois (captures)
             Some("evochoice") => {
@@ -823,20 +854,21 @@ impl Game {
             Some("name") => State::NameEntry { purpose: NamePurpose::Rename, text: "DooS".into(), sel: 19 },
             Some("scores") => State::Scores { tab: 0, sel: 0, stage: 0, players: 1 },
             // 1.4.2 : « Mes parties », entree des defis du jour (apres le dernier stage)
-            Some("scores_daily") => State::Scores { tab: scores::MINE, sel: 0, stage: g.stage_ids.len(), players: 1 },
+            Some("scores_daily") => State::Scores { tab: scores::MINE, sel: 0, stage: g.score_ids.len(), players: 1 },
             // 1.5.3 : toutes les parties (apres les defis du jour)
-            Some("scores_all") => State::Scores { tab: scores::MINE, sel: 3, stage: g.stage_ids.len() + 1, players: 1 },
+            Some("scores_all") => State::Scores { tab: scores::MINE, sel: 3, stage: g.score_ids.len() + 1, players: 1 },
             // explication de l'onglet N (curseur sur les onglets)
             Some(m) if m.starts_with("scores_tab") => State::Scores { tab: m[10..].parse().unwrap_or(0), sel: hub::TABS_ROW, stage: 0, players: 1 },
             Some("scores_world") => State::Scores { tab: scores::WORLD, sel: 0, stage: 0, players: 1 },
             // 1.4.1 : grille des stages (3 premiers d'essai), puis le classement ouvert du 2e stage (en ligne)
-            Some("world_grid") => {
+            Some(m @ ("world_grid" | "dlc_grid")) => {
                 let names = ["Azukari", "Holy C", "JEREY34", "Zelda + Link", "Ganondorf123"];
                 let stages = g
-                    .stage_ids
+                    .score_ids
                     .iter()
                     .enumerate()
                     .map(|(k, id)| {
+                        let k = if k < g.stage_ids.len() { k } else { k - g.stage_ids.len() };
                         let list = (0..3)
                             .filter(|j| k + j < 13)
                             .map(|j| online::TopEntry {
@@ -850,18 +882,19 @@ impl Game {
                     })
                     .collect();
                 g.online.set_tops(1, online::Tops { stages });
-                State::Scores { tab: scores::WORLD, sel: crate::worldboard::FIRST + 4, stage: 0, players: 1 }
+                State::Scores { tab: if m == "world_grid" { scores::WORLD } else { scores::DLC }, sel: crate::worldboard::FIRST + 4, stage: 0, players: 1 }
             }
-            Some(m) if m.starts_with("world_stage") => {
+            Some(m) if m.starts_with("world_stage") || m == "dlc_stage" => {
                 g.world_open = true;
+                let (tab, stage) = if m == "dlc_stage" { (scores::DLC, g.score_ids.len() - 1) } else { (scores::WORLD, 1) };
                 // captures : podium d'essai, avec cadres dores et prestiges
-                if m == "world_stage_demo" {
+                if m != "world_stage" {
                     let who = [("Zelda123", 0x48, "link"), ("Kokiri_Forever", 0x17, "zspr_whitemage"), ("Ravio", 0x24, "ashe"), ("Tingle", 0x46, "zelda"), ("Malon", 0x02, "link")];
                     let line = |(k, &(name, title, character)): (usize, &(&str, u32, &str))| serde_json::json!({"rank": k + 1, "name": name, "score": 9_837_440 / (k + 1), "character": character, "title": title, "won": true, "time": 594.0, "kills": 12_000});
                     let b = serde_json::json!({"scores": who.iter().enumerate().map(line).collect::<Vec<_>>()});
-                    g.online.force(&g.stage_ids[1], 1, online::Status::Done(serde_json::from_value(b).expect("podium d'essai")));
+                    g.online.force(&g.score_ids[stage], 1, online::Status::Done(serde_json::from_value(b).expect("podium d'essai")));
                 }
-                State::Scores { tab: scores::WORLD, sel: crate::worldboard::FIRST, stage: 1, players: 1 }
+                State::Scores { tab, sel: crate::worldboard::FIRST, stage, players: 1 }
             }
             // 1.2.1 : Nouveautes, et fenetre d'une partie avec un equipement d'exemple (captures)
             Some("changelog") => State::Changelog { scroll: 0 },

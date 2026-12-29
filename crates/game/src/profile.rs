@@ -391,6 +391,9 @@ pub struct Profile {
     /// Fin du jeu vue (Ganon vaincu une premiere fois : mort epique, generique, felicitations).
     #[serde(default)]
     pub ending: bool,
+    /// 1.6.0 : fin des stages du DLC vue (Vaati vaincu une premiere fois).
+    #[serde(default)]
+    pub ending_minish: bool,
     /// 1.1.2 : defi du jour annonce par la fee (5e stage gagne).
     #[serde(default)]
     pub daily_told: bool,
@@ -1102,6 +1105,7 @@ impl Profile {
         self.fairy_tip |= o.fairy_tip;
         self.fairy_intro |= o.fairy_intro;
         self.ending |= o.ending;
+        self.ending_minish |= o.ending_minish;
         self.daily_told |= o.daily_told;
         self.keg_told |= o.keg_told;
         self.merchant_told |= o.merchant_told;

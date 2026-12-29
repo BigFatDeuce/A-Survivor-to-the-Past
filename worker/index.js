@@ -216,6 +216,8 @@ const GUESTS = {
   hyrule_castle: 50000, dark_palace: 50000, swamp: 50000,
   lost_woods: 100000, thieves_town: 100000, ice_lake: 100000,
   pyramid: 150000, pyramid_wtf: 676767,
+  // stages du DLC (1.6.0)
+  mc_hyrule_field: 60000, mc_minish_woods: 60000, mc_melari_mine: 60000, mc_castor_wilds: 60000, mc_royal_valley: 60000, mc_wind_ruins: 60000, mc_dark_castle: 60000,
 };
 const cent = (x) => Math.round(x * 100) / 100;
 

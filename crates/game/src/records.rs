@@ -114,7 +114,7 @@ pub fn fusion_recipe(content: &Content, lang: &Lang, evolved: usize) -> Option<S
     Some(lang.get("ui.evo_fusion").replace("{a}", &a).replace("{b}", &b))
 }
 
-/// Partie d'un grand dessin montree dans les listes du bestiaire et des statistiques (`custom`) (1.5.4 ; 22 x 23 pixels, ou le double reduit de moitie) : la tete ou le
+/// Partie d'un grand dessin montree dans les listes du bestiaire et des statistiques (`custom`) (1.5.4 ; 22 x 23 pixels, ou le double reduit de moitie, etc. ; 0 : tout, deux fois plus grand) : la tete ou le
 /// corps des plus gros, sinon un petit corps dans une grande image (epee tendue, tour de magie), au-dessus de ses pieds.
 pub fn beast_crop(id: &str, radius: f32, f: &assetkit::meta::Frame) -> Option<(u16, u16, u16)> {
     match id {
@@ -123,6 +123,19 @@ pub fn beast_crop(id: &str, radius: f32, f: &assetkit::meta::Frame) -> Option<(u
         "kholdstare" => Some((18, 9, 2)),
         "helmasaur_king" => Some((13, 50, 2)),
         "guardian_stalker" => Some((59, 30, 2)),
+        // stages du DLC
+        "mc_vaati_eye" | "mc_spark" => Some((0, 0, 0)),
+        "mc_big_moldworm" => Some((18, 0, 1)),
+        "mc_vaati_reborn" => Some((11, 0, 1)),
+        "mc_vaati_orb" => Some((11, 22, 1)),
+        "mc_big_chuchu" => Some((0, 0, 2)),
+        "mc_big_octorok" => Some((18, 22, 2)),
+        "mc_gleerok" => Some((2, 18, 2)),
+        "mc_mazaal" => Some((25, 8, 2)),
+        "mc_mazaal_red" | "mc_mazaal_blue" => Some((3, 2, 2)),
+        "mc_gyorg_male" => Some((9, 1, 2)),
+        "mc_vaati_wrath" => Some((5, 12, 2)),
+        "mc_gyorg" => Some((74, 20, 4)),
         _ if radius > 11.0 || f.w.max(f.h) <= 36 => None,
         _ => {
             // chevaliers : plus hauts que la ligne, leur tete et leur buste

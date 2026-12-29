@@ -797,6 +797,16 @@ test("historique du defi du jour : top 3 des jours figes, meilleure partie par p
   assert.equal(all.days.length, last - (today - 12));
 });
 
+// 1.6.0 : les stages du DLC ont leur classement, mais ne sortent jamais au defi du jour
+test("defi du jour : jamais un stage du DLC", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const mc = ["hyrule_field", "minish_woods", "melari_mine", "castor_wilds", "royal_valley", "wind_ruins", "dark_castle"].map((s) => "mc_" + s);
+  const env = { DB: fakeD1(), STAGES: [...mc, "desert"].join(","), SEAL_IDS: "seal_might", SEAL_BONUSES: "0.5" };
+  const res = await worker.fetch(new Request("http://x/api/daily"), env);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).map, "desert");
+});
+
 test("recompenses du defi du jour : rang, rubis et personnage du jour", async () => {
   globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
   const DB = fakeD1();

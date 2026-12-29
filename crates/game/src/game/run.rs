@@ -303,8 +303,14 @@ impl Game {
     /// Fin de partie : classement mondial de la map jouee (classement du jour pour un defi du jour).
     pub(super) fn run_board(&mut self, ctx: &mut Ctx) {
         let players = self.coop_names.len().max(1);
-        let tab = if self.daily.is_some() { scores::DAILY } else { scores::WORLD };
-        let stage = self.stage_ids.iter().position(|s| *s == self.world.map_id).unwrap_or(0);
+        let tab = if self.daily.is_some() {
+            scores::DAILY
+        } else if self.world.map.dlc > 0 {
+            scores::DLC
+        } else {
+            scores::WORLD
+        };
+        let stage = self.score_ids.iter().position(|s| *s == self.world.map_id).unwrap_or(0);
         self.coop_close();
         self.quit_to_title(ctx);
         if matches!(self.state, State::Title { .. }) {
@@ -738,7 +744,9 @@ impl Game {
                 return true;
             }
             let reward = self.take_chest(big, None);
-            self.state = State::Chest { reward, big, t: 0.0 };
+            // coop : la partie continue autour : pas de chute ni de coups, l'ouverture tout de suite
+            let t = if self.coop_run() && big { crate::chest::OPEN[1] - 0.4 } else { 0.0 };
+            self.state = State::Chest { reward, big, t };
             ctx.audio.duck_music(0.35, 0.2);
             return true;
         }

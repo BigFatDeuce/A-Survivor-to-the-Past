@@ -380,8 +380,7 @@ impl Game {
             let k = pk.kind[i];
             let (anim, t) = match k {
                 PickupKind::Heart => (self.vis.heart_small, 0.0),
-                PickupKind::Chest => (self.vis.chest[0], 0.0),
-                PickupKind::BigChest => (self.vis.chest[1], 0.0),
+                PickupKind::Chest | PickupKind::BigChest => (self.vis.chest_look(k == PickupKind::BigChest, self.world.map.dlc > 0)[0], 0.0),
                 PickupKind::Fairy if pk.value[i] > 0 => (self.vis.fairy_small, wt),
                 k if k.is_special() => (special_look(&self.vis, k).0, wt),
                 k => (self.vis.rupees[k as usize], wt + i as f32 * 0.37),

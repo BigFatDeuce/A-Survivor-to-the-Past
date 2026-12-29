@@ -17,6 +17,8 @@ pub enum Talk {
     Shop,
     Intro,
     Victory,
+    /// 1.6.0 : dernier stage du DLC gagne une premiere fois (generique vu).
+    Minish,
     /// 1.1.2 : defi du jour debloque (5e stage gagne).
     Daily,
     /// 1.1.3 : Baril de poudre debloque (Arrghus vaincu) : nouvelle fusion des bombes.
@@ -54,6 +56,7 @@ impl Talk {
             Talk::Shop => 5,
             Talk::Intro => 6,
             Talk::Victory => 4,
+            Talk::Minish => 2,
             Talk::Daily => 4,
             Talk::Keg => 3,
             Talk::Merchant => 1,
@@ -71,6 +74,7 @@ impl Talk {
             Talk::Shop => "tip",
             Talk::Intro => "intro",
             Talk::Victory => "win",
+            Talk::Minish => "win_minish",
             Talk::Daily => "daily",
             Talk::Keg => "keg",
             Talk::Merchant => "merchant",

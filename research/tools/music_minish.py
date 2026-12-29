@@ -1,6 +1,6 @@
 """Musiques de The Minish Cap (stages du « DLC ») : boucles sans couture, meme methode que music_loopify.py.
 
-    python research/tools/music_minish.py <dossier des .flac>
+    python research/tools/music_minish.py <dossier des .flac> [mc_title...]
 
 Ecrit assets/audio/music/mc_*.ogg (seulement les pistes de TRACKS) et affiche les lignes a recopier dans data/audio.ron,
 avec le volume qui ramene chaque piste a celui des musiques du jeu (elles sont 10 dB plus fortes)."""
@@ -20,9 +20,19 @@ L = {"__file__": str(HERE / "music_loopify.py")}
 exec(compile(SRC, "music_loopify.py", "exec"), L)
 SR, BLEND = L["SR"], L["BLEND"]
 # numero de la piste : nom dans le jeu
-TRACKS = {1: "mc_title", 11: "mc_hyrule_field", 14: "mc_danger", 16: "mc_minish_village", 19: "mc_mini_boss", 20: "mc_boss",
+TRACKS = {2: "mc_title", 11: "mc_hyrule_field", 14: "mc_danger", 16: "mc_minish_village", 19: "mc_mini_boss", 20: "mc_boss",
           29: "mc_cave", 32: "mc_cave_of_flames", 37: "mc_castor_wilds", 38: "mc_syrup", 39: "mc_wind_ruins", 44: "mc_royal_valley", 47: "mc_palace_of_winds",
-          49: "mc_dark_hyrule_castle", 50: "mc_vaati_battle", 52: "mc_vaatis_wrath"}
+          49: "mc_dark_hyrule_castle", 53: "mc_credits", 50: "mc_vaati_battle", 52: "mc_vaatis_wrath"}
+
+
+# jingle joue une fois avant la boucle : celui de l'ecran titre, puis la musique du choix de partie (comme dans le jeu)
+BEFORE = {2: 1}
+
+
+def read(path):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0", "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(np.float64).reshape(-1, 2)
 
 
 def volume(name, path):
@@ -33,10 +43,8 @@ def volume(name, path):
 
 
 def one(job):
-    k, name, path = job
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0", "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"],
-                         capture_output=True, check=True).stdout
-    m2 = np.frombuffer(raw, np.float32).astype(np.float64).reshape(-1, 2)
+    k, name, path, first = job
+    m2 = read(path)
     m, fade = m2.mean(axis=1), L["fade_start"](m2)
     out = str(HERE.parents[1] / f"assets/audio/music/{name}.ogg")
     found = L["choose_period"](m, fade)
@@ -49,8 +57,13 @@ def one(job):
                 best = (c, t, l)
         c, end, l = best
         if med >= 0.5 and c >= 0.95:
-            L["encode"](L["build"](m2, end - l, end, BLEND), out)
-            return f'        "{name}": (file: "{name}.ogg", loop_start: {(end - l) / SR:.6f}, loop_end: Some({end / SR:.6f}), volume: {volume(name, out):.2f}),  // {k} : corr {c:.3f} mediane {med:.2f}'
+            y, start = L["build"](m2, end - l, end, BLEND), end - l
+            if first:
+                # sans son silence du debut ni sa queue
+                jingle = read(first)[int(0.45 * SR):int(7.6 * SR)]
+                y, start, end = np.concatenate([jingle, y]), start + len(jingle), end + len(jingle)
+            L["encode"](y, out)
+            return f'        "{name}": (file: "{name}.ogg", loop_start: {start / SR:.6f}, loop_end: Some({end / SR:.6f}), volume: {volume(name, out):.2f}),  // {k} : corr {c:.3f} mediane {med:.2f}'
         return f"{name} : boucle douteuse (corr {c:.3f}, mediane {med:.2f}, duree {len(m) / SR:.0f} s)"
     return f"{name} : aucune boucle (duree {len(m) / SR:.0f} s, fondu a {fade} s)"
 
@@ -58,5 +71,5 @@ def one(job):
 if __name__ == "__main__":
     files = {int(os.path.basename(f).split(".")[0]): f for f in glob.glob(os.path.join(glob.escape(sys.argv[1]), "*.flac"))}
     with ProcessPoolExecutor(6) as p:
-        for line in p.map(one, [(k, n, files[k]) for k, n in TRACKS.items()]):
+        for line in p.map(one, [(k, n, files[k], files.get(BEFORE.get(k))) for k, n in TRACKS.items() if len(sys.argv) < 3 or n in sys.argv[2:]]):
             print(line, flush=True)

@@ -359,8 +359,7 @@ impl Game {
             self.profile.daily_days.insert(d.day);
         }
         // essai --demo : jamais sur le vrai classement, seulement sur un serveur d'essai
-        // stages du DLC : pas encore de classement en ligne
-        if won && w.map.dlc == 0 && !self.profile.auto_publish_off && (!self.opts.demo || std::env::var_os("ASTP_SERVER").is_some()) {
+        if won && !self.profile.auto_publish_off && (!self.opts.demo || std::env::var_os("ASTP_SERVER").is_some()) {
             let name = rec.team.first().cloned().unwrap_or_else(|| self.profile.name.clone());
             self.auto_publish = Some((w.map_id.clone(), rec.clone(), name));
         }

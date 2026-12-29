@@ -87,7 +87,7 @@ pub fn draw_hole(list: &mut DrawList, ctx: &Ctx, vis: &Vis, c: &Cave, left: f32)
 }
 
 /// Noir sauf un cercle de rayon `r` autour de `at` (fermeture et ouverture facon A Link to the Past).
-fn iris(list: &mut DrawList, vis: &Vis, view: Vec2, at: Vec2, r: f32) {
+pub(crate) fn iris(list: &mut DrawList, vis: &Vis, view: Vec2, at: Vec2, r: f32) {
     const H: f32 = 2.0;
     let mut y = 0.0;
     while y < view.y {

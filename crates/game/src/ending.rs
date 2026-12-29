@@ -57,7 +57,7 @@ pub fn blast_offset(k: u32) -> Vec2 {
     Vec2::new(a.cos() * r, a.sin() * r * 0.7 - 16.0)
 }
 
-fn smooth(a: f32, b: f32, x: f32) -> f32 {
+pub(crate) fn smooth(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
@@ -137,6 +137,7 @@ struct Line {
 /// Generique : `data/credits.ron` (titres traduits, noms), mis en page pour une largeur de vue.
 pub struct Credits {
     lines: Vec<Line>,
+    /// 1.6.0 : apres les stages du DLC, un dessin de The Minish Cap entre deux sections (haut dans le rouleau, numero).
     /// Defilement ou le message de fin est au centre de l'ecran (le rouleau s'y arrete).
     pub stop: f32,
     width: f32,
@@ -487,7 +488,7 @@ fn draw_meadow(list: &mut DrawList, ctx: &Ctx, ground: f32, light: [f32; 3]) {
 /// Generique : la nuit sur le lac d'Hyrule, ou le jour se leve a mesure que les noms passent ; le logo se forme en montant,
 /// et les personnages courent de droite a gauche dans l'herbe. `scroll` : defilement du rouleau ; `t` : temps ecoule.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_credits(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, roster: &[String], vis: &TitleVis, c: &Credits, t: f32, scroll: f32, done: bool, touch: Option<&[(Pad, Vec2)]>) {
+pub fn draw_credits(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, roster: &[String], (vis, minish): (&TitleVis, Option<&crate::mctitle::McTitle>), c: &Credits, t: f32, scroll: f32, done: bool, touch: Option<&[(Pad, Vec2)]>) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -495,7 +496,10 @@ pub fn draw_credits(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conte
     let ground = view.y - parade_h(view);
     let dawn = smooth(0.35, 1.0, scroll / c.stop.max(1.0));
     list.set(Space::Ui, Blend::Alpha);
-    draw_night(list, ctx, vis, ground, t, dawn);
+    match minish {
+        Some(m) => crate::mctitle::draw_forest(list, ctx, m, dawn),
+        None => draw_night(list, ctx, vis, ground, t, dawn),
+    }
     // rouleau
     let area = ground;
     let base = area + 8.0 - scroll;
@@ -509,7 +513,8 @@ pub fn draw_credits(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Conte
         if y + h < 0.0 || y > area {
             continue;
         }
-        let a = smooth(-4.0, 26.0, y) * (1.0 - smooth(area - 30.0, area - 6.0, y + h));
+        // efface avant les buissons du bord de l'herbe
+        let a = smooth(-4.0, 26.0, y) * (1.0 - smooth(area - 34.0, area - 10.0, y + h));
         if a > 0.0 && !l.text.is_empty() {
             text(list, main, &l.text, Vec2::new(l.x, y), l.scale, with_alpha(l.color, l.color[3] * a), Align::Center);
             if l.head {

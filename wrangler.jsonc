@@ -21,7 +21,7 @@
   "vars": {
     "LATEST": "1.5.4",
     "MIN_VERSION": "1.5.4",
-    "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid,pyramid_wtf,boss_rush",
+    "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid,pyramid_wtf,boss_rush,mc_hyrule_field,mc_minish_woods,mc_melari_mine,mc_castor_wilds,mc_royal_valley,mc_wind_ruins,mc_dark_castle",
     "MAX_MULT": "10.0",
     "FINAL_AT": "570",
     "SEAL_IDS": "seal_might,seal_swarm,seal_fury,seal_haste,seal_famine,seal_negativity,luck",

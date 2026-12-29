@@ -155,6 +155,12 @@ def stage_ids():
     return [s for _, s in sorted(maps)]
 
 
+def dlc_ids():
+    """Stages du DLC, dans l'ordre (`dlc:`) : classes en ligne, jamais au defi du jour (worker/daily.js)."""
+    found = ((re.search(r"\bdlc:\s*(\d+)", f.read_text(encoding="utf-8")), f.stem) for f in (ROOT / "data/maps").glob("mc_*.ron"))
+    return [s for _, s in sorted((int(m[1]), s) for m, s in found if m)]
+
+
 # difficultes, dans l'ordre de meta.ron (index envoye par le jeu)
 DIFFS = re.findall(r"\(id:\s*\"(\w+)\",\s*enemy_hp:", (ROOT / "data/meta.ron").read_text(encoding="utf-8"))
 
@@ -162,7 +168,7 @@ DIFFS = re.findall(r"\(id:\s*\"(\w+)\",\s*enemy_hp:", (ROOT / "data/meta.ron").r
 def sync_worker():
     """Classement en ligne : version du jeu (LATEST, MIN_VERSION), stages (STAGES) et multiplicateur de score
     maximal (MAX_MULT : difficulte la plus payante x tous les Sceaux) dans wrangler.jsonc."""
-    stages = ",".join(stage_ids())
+    stages = ",".join(stage_ids() + dlc_ids())
     cfg = ROOT / "wrangler.jsonc"
     t = cfg.read_text(encoding="utf-8")
     t = re.sub(r'"LATEST":\s*"[^"]*"', f'"LATEST": "{rd.VERSION}"', t)
@@ -185,7 +191,7 @@ def sync_worker():
     seal_ids = ",".join(re.findall(r"\(id:\s*\"(seal_\w+|luck)\"[^)]*\bbonus:", meta))
     # 1.2 : apparition du boss final (la meme sur chaque stage) : le score s'arrete la (worker/index.js)
     final_at = {re.search(r"final_boss:\s*Some\(\(at:\s*([\d.]+)", (ROOT / f"data/maps/{s}.ron").read_text(encoding="utf-8")).group(1)
-                for s in stage_ids() if s != "boss_rush"}  # 1.5.0 : Boss Rush : un temps, pas de score
+                for s in stage_ids() + dlc_ids() if s != "boss_rush"}  # 1.5.0 : Boss Rush : un temps, pas de score
     if len(final_at) != 1:
         sys.exit(f"boss final a des moments differents selon le stage ({sorted(final_at)}) : FINAL_AT par stage a prevoir")
     final_at = f"{float(final_at.pop()):g}"

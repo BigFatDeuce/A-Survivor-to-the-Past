@@ -38,6 +38,7 @@ mod chance_roll;
 mod changelog;
 mod charfind;
 mod chars;
+mod chest;
 mod charstats;
 mod clipboard;
 mod content;
@@ -66,6 +67,7 @@ mod kammy;
 mod lab;
 mod lang;
 mod malice;
+mod mctitle;
 mod menus;
 mod merchant;
 mod meta;
@@ -106,6 +108,7 @@ mod worldrec;
 #[cfg_attr(target_arch = "wasm32", path = "update_web.rs")]
 #[cfg_attr(target_os = "android", path = "update_android.rs")]
 mod update;
+mod vaatiend;
 mod visuals;
 mod witch;
 

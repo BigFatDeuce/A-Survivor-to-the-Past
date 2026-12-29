@@ -871,7 +871,7 @@ fn glitter(list: &mut DrawList, white: &assetkit::meta::Frame, c: Vec2, n: f32, 
 }
 
 /// Petite etoile a quatre branches, `a` (0 a 1) : sa force.
-fn sparkle(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, a: f32) {
+pub(crate) fn sparkle(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, a: f32) {
     let at = at.round();
     let r = (a * 4.0).round();
     list.set(Space::Ui, Blend::Add);

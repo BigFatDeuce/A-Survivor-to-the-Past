@@ -70,10 +70,10 @@ impl Game {
             }
         }
         // generique vu : la fee felicite le joueur sur l'ecran titre
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.congrats {
-            self.congrats = false;
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.congrats.is_some() {
+            let talk = self.congrats.take().unwrap_or(fairy_tip::Talk::Victory);
             self.sfx(ctx, "fairy");
-            self.state = State::Fairy { talk: fairy_tip::Talk::Victory, page: 0, t: 0.0, ask: None };
+            self.state = State::Fairy { talk, page: 0, t: 0.0, ask: None };
         }
         // sauvegarde d'avant la 1.5.0 : la fee raconte la mise a jour, puis son cadeau (une fois par profil)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.carp_due() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
@@ -202,6 +202,7 @@ impl Game {
                 State::Title { sel }
             }
             State::Title { sel } => self.update_title(ctx, nav, sel),
+            State::DlcTitle { t, sel } => self.update_dlc_title(ctx, nav, dt, t, sel),
             State::Changelog { mut scroll } => {
                 let before = scroll;
                 let done = crate::changelog::input(nav, view, &self.lang, ctx.atlas.font("main"), &mut scroll);
@@ -374,7 +375,13 @@ impl Game {
             },
             State::GanonDeath { t, pos } => {
                 let t2 = t + dt;
-                for &(at, s, g, r) in &ending::DEATH_SFX {
+                // dernier boss du DLC : la meme scene, a la facon de The Minish Cap
+                let vaati = self.world.map.dlc > 0;
+                let (sounds, struck, long) = if vaati { (&vaatiend::SFX[..], vaatiend::STRUCK, vaatiend::LONG) } else { (&ending::DEATH_SFX[..], 3.7, ending::DEATH) };
+                if vaati && t < struck && t2 >= struck {
+                    self.play_music(ctx, "mc_element", 0.0);
+                }
+                for &(at, s, g, r) in sounds {
                     if t < at && t2 >= at {
                         self.sfx_scene(ctx, s, g, r);
                     }
@@ -382,25 +389,27 @@ impl Game {
                 // Pyramid of WTF? : les memes effets, de toutes les couleurs
                 let wtf = self.world.map.cast;
                 let (k0, k1) = ((t * ending::BLASTS) as u32, (t2 * ending::BLASTS) as u32);
-                if k1 != k0 && t2 < 3.7 {
+                if k1 != k0 && t2 < struck {
                     let at = pos + ending::blast_offset(k1);
                     self.juice.anim(self.vis.explosion, at, 0.5);
                     if wtf {
                         for j in 0..5 {
                             self.juice.debris(at, Vec2::ZERO, 2, crate::worldrec::rainbow(k1 as f32 * 0.13 + j as f32 * 0.2), 140.0, false);
                         }
+                    } else if vaati {
+                        self.juice.debris(at, Vec2::ZERO, 10, vaatiend::blast(k1).1, 140.0, true);
                     } else {
                         self.juice.debris(at, Vec2::ZERO, 10, if k1 % 2 == 0 { GOLD } else { WHITE }, 140.0, true);
                     }
                     self.juice.add_trauma(0.35, 1.0);
                 }
-                if t < 3.7 && t2 >= 3.7 {
+                if t < struck && t2 >= struck {
                     self.juice.add_trauma(1.0, 1.0);
                     for k in 0..4 {
                         self.juice.ring(pos - Vec2::new(0.0, 16.0), 6.0 + k as f32 * 12.0, 120.0 + k as f32 * 70.0, 0.7 + k as f32 * 0.2, if wtf { crate::worldrec::rainbow(k as f32 * 0.25) } else if k % 2 == 0 { GOLD } else { WHITE });
                     }
                 }
-                if t2 >= ending::DEATH {
+                if t2 >= long {
                     self.resume(ctx);
                     return false;
                 }
@@ -477,7 +486,7 @@ impl Game {
                     match talk {
                         fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark => State::Shelter { sel: 0 },
                         fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
-                        fairy_tip::Talk::Victory => State::Title { sel: 0 },
+                        fairy_tip::Talk::Victory | fairy_tip::Talk::Minish => State::Title { sel: 0 },
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain => State::Title { sel: title::TRIFORCE },
                         fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::Proud => State::Title { sel: 0 },
