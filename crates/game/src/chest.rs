@@ -42,6 +42,12 @@ fn stop(big: bool, n: usize, k: usize) -> f32 {
     OPEN[1] + 1.15 + 0.6 * k as f32 + if k > 0 && k + 1 == n { 0.4 } else { 0.0 }
 }
 
+/// Avec une fusion : l'objet en plus `k` sur `n` jaillit d'en bas, puis se pose.
+fn extra(n: usize, k: usize) -> (f32, f32) {
+    let merge = menus::EVO_MERGE + shift(true);
+    (merge + 0.95 + 0.1 * k as f32, merge + 1.7 + 0.34 * k as f32 + if k > 0 && k + 1 == n { 0.26 } else { 0.0 })
+}
+
 fn last(r: &ChestReward, big: bool) -> f32 {
     let n = r.upgrades.len().max(1);
     stop(big, n, n - 1)
@@ -50,6 +56,7 @@ fn last(r: &ChestReward, big: bool) -> f32 {
 /// On peut continuer.
 pub fn done(r: &ChestReward, big: bool) -> f32 {
     match (r.evolution.is_some(), big) {
+        (true, true) if !r.upgrades.is_empty() => extra(r.upgrades.len(), r.upgrades.len() - 1).1 + 0.5,
         (true, _) => menus::EVO_DONE + shift(big),
         (_, true) => last(r, true) + 0.9,
         _ => menus::CHEST_DONE.max(last(r, false) + 0.15),
@@ -58,7 +65,13 @@ pub fn done(r: &ChestReward, big: bool) -> f32 {
 
 /// Coffre de boss : un appui mene droit au dernier arret (ou a la fusion).
 pub fn skip(r: &ChestReward, big: bool, t: f32) -> Option<f32> {
-    let to = if r.evolution.is_some() { menus::EVO_MERGE + shift(big) } else { last(r, big) } - 0.02;
+    let to = if r.evolution.is_some() {
+        // d'abord la fusion, puis le dernier objet en plus
+        let merge = menus::EVO_MERGE + shift(big);
+        if t < merge || r.upgrades.is_empty() { merge } else { extra(r.upgrades.len(), r.upgrades.len() - 1).1 }
+    } else {
+        last(r, big)
+    } - 0.02;
     (big && t > SLAM + 0.3 && t < to).then_some(to)
 }
 
@@ -71,8 +84,12 @@ pub enum Cue {
 
 /// Tours qui restent au rouleau `k` avant son arret, en images : regulier, puis il freine.
 fn turns(n: usize, k: usize, t: f32) -> f32 {
-    let brake = BRAKE[(k > 0 && k + 1 == n) as usize];
-    let x = (stop(true, n, k) - t).max(0.0);
+    reel(stop(true, n, k) - t, BRAKE[(k > 0 && k + 1 == n) as usize])
+}
+
+/// Images qui restent a un rouleau `x` secondes avant son arret, s'il freine pendant `brake`.
+fn reel(x: f32, brake: f32) -> f32 {
+    let x = x.max(0.0);
     if x > brake { SPIN * brake * 0.5 + (x - brake) * SPIN } else { SPIN * x * x / (2.0 * brake) }
 }
 
@@ -107,6 +124,15 @@ pub fn cues(r: &ChestReward, big: bool, a: f32, b: f32) -> Vec<Cue> {
     }
     if evo {
         at(menus::EVO_MERGE + shift(big), &mut || vec![Sound("evo_merge", 1.0, 1.0), Sound("chest_fanfare", 1.0, 1.0), Shake(1.0, 0.6)]);
+        // les objets en plus : ils jaillissent, puis se posent sur trois notes qui montent
+        for k in 0..if big { n } else { 0 } {
+            let (u, (go, end)) = (k as f32, extra(n, k));
+            at(go, &mut || vec![Sound("swap_tink", 0.5, 0.9 + 0.15 * u), Shake(0.2, 0.06)]);
+            at(end, &mut || vec![Sound("offering_reward", 0.75, 1.0 + 0.12 * u), Sound("land", 0.6, 1.2), Shake(0.4 + 0.15 * u, 0.16)]);
+            if k + 1 == n {
+                at(end, &mut || vec![Sound("arrive_twinkle", 0.7, 1.1)]);
+            }
+        }
         return out;
     }
     for k in 0..n {
@@ -233,12 +259,12 @@ fn beam(list: &mut DrawList, vis: &Vis, foot: Vec2, w: f32, t: f32, a: f32, col:
     list.set(Space::Ui, Blend::Alpha);
 }
 
-/// Cadre carre qui s'agrandit et s'efface.
-fn burst(list: &mut DrawList, vis: &Vis, c: Vec2, u: f32, col: Color) {
+/// Cadre carre qui s'agrandit et s'efface ; `k` : sa taille.
+fn burst(list: &mut DrawList, vis: &Vis, c: Vec2, k: f32, u: f32, col: Color) {
     if u <= 0.0 || u >= 1.0 {
         return;
     }
-    let (r, w) = ((24.0 + 46.0 * u).round(), (4.0 * (1.0 - u)).ceil());
+    let (r, w) = (((24.0 + 46.0 * u) * k).round(), (4.0 * (1.0 - u)).ceil());
     let c = c.round();
     let col = with_alpha(col, 1.0 - u);
     list.set(Space::Ui, Blend::Add);
@@ -267,12 +293,18 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lan
     let view = ctx.view;
     if let Some(e) = r.evolution.filter(|_| !big || t >= OPEN[1]) {
         let at = if big { seat(view, OPEN[1] + 1.0) } else { (Vec2::new((view.x * 0.5).round(), (view.y * 0.5).round()), 3.0) };
-        menus::draw_evolution(list, ctx, world, vis, lang, r, big, t - shift(big), e, at);
+        // la fontaine de rubis passe derriere les textes ; l'eclair de la fusion l'avale
+        let fountain = |list: &mut DrawList| {
+            if big && t < menus::EVO_MERGE + shift(true) + 0.05 {
+                rupees(list, ctx, vis, at.0 - Vec2::new(0.0, 14.0 * at.1), t - OPEN[1], (50, 11), Vec2::new(420.0, 470.0), 0.0, 2.0);
+            }
+        };
+        let foot = menus::draw_evolution(list, ctx, world, vis, lang, big, t - shift(big), e, at, fountain);
         if big {
-            let from = at.0 - Vec2::new(0.0, 14.0 * at.1);
-            rupees(list, ctx, vis, from, t - OPEN[1], (50, 11), Vec2::new(420.0, 470.0), 0.0, 2.0);
+            draw_extras(list, ctx, world, vis, lang, r, t, foot);
             flash(list, vis, view, 1.0 - ramp(t, OPEN[1], OPEN[1] + 0.35));
         }
+        go_on(list, ctx, vis, lang, r, big, t);
         return;
     }
     menus::dim(list, vis, view, with_alpha(DIM, (t / 0.2).min(1.0)));
@@ -281,6 +313,12 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lan
     } else {
         draw_small(list, ctx, world, vis, lang, r, t);
     }
+    go_on(list, ctx, vis, lang, r, big, t);
+}
+
+/// « Continuer », des qu'on peut.
+fn go_on(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, r: &ChestReward, big: bool, t: f32) {
+    let view = ctx.view;
     if t >= done(r, big) && (ctx.real_time * 2.0).fract() < 0.7 {
         let (main, go) = (ctx.atlas.font("main"), lang.get("ui.continue"));
         if big {
@@ -295,6 +333,76 @@ fn flash(list: &mut DrawList, vis: &Vis, view: Vec2, a: f32) {
     if a > 0.0 {
         list.set(Space::Ui, Blend::Alpha);
         list.rect(&vis.white, Vec2::ZERO, view, [1.0, 1.0, 1.0, 0.9 * a]);
+    }
+}
+
+/// Coffre de boss avec une fusion : les objets en plus jaillissent de la ou etait le coffre, defilent, et se posent un par un
+/// sous le texte (qui finit en `foot`) : ils ne passent devant aucune ligne.
+#[allow(clippy::too_many_arguments)]
+fn draw_extras(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, r: &ChestReward, t: f32, foot: f32) {
+    let (view, main, white, n) = (ctx.view, ctx.atlas.font("main"), &vis.white, r.upgrades.len());
+    if n == 0 || t < extra(n, 0).0 {
+        return;
+    }
+    let cx = (view.x * 0.5).round();
+    let col = ((view.x - 16.0) / n as f32).min(170.0);
+    let row = (foot + 21.0).min(view.y - 64.0).round();
+    let pics = pool(world, vis);
+    let items: Vec<Item> = (0..n).map(|k| item(world, vis, lang, r, k)).collect();
+    let label = |it: &Item, full: bool| match (it.lv > 0, full) {
+        (true, true) => format!("{}  {} {}", it.name, lang.get("ui.level"), it.lv),
+        (true, _) => format!("{} {}", lang.get("ui.level"), it.lv),
+        _ => it.name.clone(),
+    };
+    // le nom entier si les trois tiennent cote a cote, sinon le niveau seul
+    let full = items.iter().all(|it| main.measure(&label(it, true)) as f32 <= col - 14.0);
+    for (k, it) in items.iter().enumerate() {
+        let (go, end) = extra(n, k);
+        if t < go {
+            continue;
+        }
+        let spot = Vec2::new((cx + (k as f32 - (n as f32 - 1.0) * 0.5) * col).round(), row);
+        let from = Vec2::new(cx, view.y + 20.0);
+        let way = |u: f32| Vec2::new(from.x + (spot.x - from.x) * u, from.y + (spot.y - from.y) * (1.0 - (1.0 - u).powi(3)));
+        let u = ramp(t, go, go + 0.45);
+        let c = way(u).round();
+        let hue = if it.max { GOLD } else { [rgb(90, 200, 255), rgb(120, 255, 140), rgb(255, 130, 240)][k % 3] };
+        let (since, hot) = (t - end, t >= end);
+        // trainee d'etincelles pendant le vol
+        if u < 1.0 {
+            list.set(Space::Ui, Blend::Add);
+            for q in 1..12 {
+                menus::spark(list, white, way((u - q as f32 * 0.03).max(0.0)), 4.0 - q as f32 * 0.25, with_alpha(hue, 0.7 * (1.0 - q as f32 / 12.0)));
+            }
+            list.set(Space::Ui, Blend::Alpha);
+        }
+        if hot {
+            flourish::halo(list, ctx, c, Vec2::splat(30.0), hue, 0.3 + 0.05 * (t * 4.0 + k as f32).sin());
+        }
+        let half = if (0.0..0.1).contains(&since) { 17.0 } else { 13.0 };
+        let edge = if hot { hue } else { rainbow(t * 1.4 + k as f32 * 0.33) };
+        for (e, col) in [(half, edge), (half - 1.0, rgb(16, 12, 30)), (half - 2.0, rgb(34, 28, 58))] {
+            list.rect(white, c - Vec2::splat(e), Vec2::splat(2.0 * e), col);
+        }
+        if !hot {
+            let left = reel(end - t, 0.4);
+            for step in [left.floor(), left.floor() + 1.0] {
+                let off = step - left;
+                let pic = if step == 0.0 && !it.pair { it.icon } else { pics[(hash(k as u32 * 577 + step as u32 * 31) * pics.len() as f32) as usize % pics.len()] };
+                list.frame(ctx.atlas.frame(pic, 0.0), (c - Vec2::new(0.0, off * 13.0)).round(), &Params::default().color([1.0, 1.0, 1.0, 1.0 - off.abs()]));
+            }
+            continue;
+        }
+        let new = 1.0 - ramp(since, 0.0, 0.3);
+        if it.pair {
+            menus::rupee_pair(list, ctx, vis, c - Vec2::new(0.5, 0.0), 1.0, 1.0);
+        } else {
+            list.frame(ctx.atlas.frame(it.icon, 0.0), c, &Params::default().scale(Vec2::splat(if since < 0.12 { 2.0 } else { 1.0 })).flash([1.0, 1.0, 1.0], new));
+        }
+        burst(list, vis, c, 0.6, since / 0.35, hue);
+        flourish::fling(list, ctx, c, since, if k + 1 == n { 46 } else { 28 }, Vec2::new(150.0, 130.0), 60 + k as u32, 1.0, |q| if q % 3 == 0 { WHITE } else { hue });
+        let line = label(it, full);
+        text(list, main, &line, Vec2::new(spot.x, row + 17.0), 1.0, with_alpha(if it.max { GOLD } else { WHITE }, ramp(since, 0.05, 0.25)), Align::Center);
     }
 }
 
@@ -487,8 +595,8 @@ fn draw_big(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lan
             } else {
                 list.frame(ctx.atlas.frame(it.icon, 0.0), c, &Params::default().scale(Vec2::splat(pop)).flash([1.0, 1.0, 1.0], new));
             }
-            burst(list, vis, c, stopped / 0.4, hue);
-            burst(list, vis, c, (stopped - 0.08) / 0.4, WHITE);
+            burst(list, vis, c, 1.0, stopped / 0.4, hue);
+            burst(list, vis, c, 1.0, (stopped - 0.08) / 0.4, WHITE);
             flourish::fling(list, ctx, c, stopped, 40, Vec2::new(200.0, 170.0), 20 + j as u32, 1.0, |q| if q % 3 == 0 { WHITE } else { hue });
         } else {
             // deux images du rouleau, celle qui sort et celle qui entre, fondues au bord du cadre
@@ -502,7 +610,7 @@ fn draw_big(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lan
             // le dernier fait attendre : son cadre bat de plus en plus vite
             if j + 1 == n && j > 0 && t > stop(true, n, j - 1) {
                 let u = ramp(t, stop(true, n, j - 1), end);
-                burst(list, vis, c, (t * (2.0 + 2.5 * u)).fract(), edge);
+                burst(list, vis, c, 1.0, (t * (2.0 + 2.5 * u)).fract(), edge);
             }
         }
         if !hot {

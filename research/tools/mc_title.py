@@ -198,12 +198,27 @@ def elements():
     return [im.crop(im.getbbox()) for im in ims]
 
 
+def window():
+    """Vitrail du heros, entier. La planche coupe l'arche a plat en haut : les 6 rangees qui manquent (le lisere) suivent la courbe du
+    reste du bord, avec les couleurs de la colonne voisine."""
+    s = Image.open(SRC / "Minish Cap - Stained Glass.png")
+    im = clear(s.crop((134, 109, 360, 228)), 0x709AD1)
+    im = im.crop(im.getbbox())
+    w = Image.new("RGBA", (im.width, im.height + 6))
+    w.paste(im, (0, 6))
+    edge = [(0, 0, 40), (0, 0, 128), (0, 0, 128), (0, 0, 64), (0, 0, 0), (16, 24, 16)]
+    row = np.nonzero(np.array(im)[0, :, 3])[0]
+    mid = (row[0] + row[-1]) / 2
+    for x in range(im.width):
+        top = round((x - mid) ** 2 / 252)
+        for y in range(top, 6):
+            w.putpixel((x, y), (*edge[y - top], 255))
+    return w
+
+
 def glass(n=34):
     """Vitrail du heros, casse en `n` eclats : (image, milieu, bas) de chacun, depuis le milieu du vitrail (table GLASS de `vaatiend.rs`)."""
-    s = Image.open(SRC / "Minish Cap - Stained Glass.png")
-    im = clear(s.crop((134, 106, 360, 228)), 0x709AD1)
-    im = im.crop(im.getbbox())
-    a = np.array(im)
+    a = np.array(window())
     h, w = a.shape[:2]
     rng = np.random.default_rng(4)
     pts = []

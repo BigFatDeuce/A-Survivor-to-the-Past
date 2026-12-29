@@ -12,7 +12,7 @@ use engine::gfx::{Blend, DrawList, Space};
 use engine::input::{Bindings, KeyCode, MouseButton};
 use engine::Vec2;
 use sim::defs::{Mod, Stat, WeaponKind};
-use sim::upgrades::{ChestReward, Offer};
+use sim::upgrades::Offer;
 use sim::World;
 
 pub const DIM: Color = [0.02, 0.0, 0.06, 0.72];
@@ -1341,7 +1341,7 @@ fn stat_line(list: &mut DrawList, font: &Font, label: &str, old: &str, new: &str
 
 /// `chest_pos`, `sc` : pied et echelle du coffre d'ou sortent les deux objets.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, reward: &ChestReward, big: bool, t: f32, (from, into): (u16, u16), (chest_pos, sc): (Vec2, f32)) {
+pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, big: bool, t: f32, (from, into): (u16, u16), (chest_pos, sc): (Vec2, f32), behind: impl FnOnce(&mut DrawList)) -> f32 {
     use std::f32::consts::{PI, TAU};
     let view = ctx.view;
     let atlas = &ctx.atlas;
@@ -1353,6 +1353,7 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
     // le fond vire au rose pendant la fusion
     let pink = ((t - CHEST_OPEN) / 1.0).clamp(0.0, 1.0);
     list.rect(white, Vec2::ZERO, view, [0.35, 0.04, 0.32, 0.22 * pink]);
+    behind(list);
     let cx = (view.x * 0.5).round();
     let merge = Vec2::new(cx, 96.0);
     // grand coffre de The Minish Cap dans les stages du DLC ; les objets sortent de sa bouche
@@ -1370,6 +1371,9 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
     };
     // titre qui chatoie
     let ts = if merged && since < 0.12 { 3.0 } else { 2.0 };
+    if big {
+        list.probe_veil(shake + Vec2::new(0.0, 11.0), Vec2::new(view.x, 16.0 + 14.0 * ts));
+    }
     text(list, main, &crate::hud::hl_fusion(lang.get("ui.evolution")), Vec2::new(cx, 18.0) + shake, ts, WHITE, Align::Center);
 
     // le coffre : tremble, s'ouvre, puis s'efface pendant que les objets en sortent
@@ -1379,7 +1383,7 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
         list.frame(atlas.frame(looks[open as usize], 0.0), chest_pos + sh, &Params::default().scale(Vec2::splat(sc)).color([1.0, 1.0, 1.0, ca]));
     }
     if !open {
-        return;
+        return 0.0;
     }
     let partner = c.weapons[from as usize].recipes().find(|e| e.into == c.weapon_ids[into as usize]).and_then(|e| c.passive_index(&e.passive));
     let from_name = lang.get(&format!("weapon.{}.name", c.weapon_ids[from as usize])).to_string();
@@ -1394,7 +1398,7 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
             let e = u * u;
             let r = 84.0 * (1.0 - e);
             let ang = if side < 0.0 { PI } else { 0.0 } + e * TAU * 1.5;
-            let orbit = merge + Vec2::new(ang.cos() * r, ang.sin() * r * 0.55);
+            let orbit = merge + Vec2::new(ang.cos() * r, ang.sin() * r * 0.4);
             mouth.lerp(orbit, (u / 0.18).min(1.0))
         };
         // la fusion attire toute la lumiere autour d'elle
@@ -1423,8 +1427,8 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
             list.set(Space::Ui, Blend::Alpha);
             let p = pos_at(u, side);
             list.frame(atlas.frame(icon, 0.0), p.round(), &Params::default().scale(Vec2::splat(2.0)).flash([1.0, 1.0, 1.0], u * u));
-            // nom sous chaque objet, au debut
-            let la = (1.0 - u / 0.5).clamp(0.0, 1.0);
+            // nom sous chaque objet, au debut : efface avant qu'ils se croisent
+            let la = (1.0 - u / 0.4).clamp(0.0, 1.0);
             // pas sur le coffre tant qu'il s'efface (1.3.0 : le nom passait dessus)
             let at = (p + Vec2::new(0.0, 20.0)).round();
             let half = Vec2::new(main.measure(label) as f32 * 0.5 + 1.0, 0.0);
@@ -1434,12 +1438,18 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
                 let hi = lo + Vec2::new(f.w as f32, f.h as f32) * sc;
                 at.x + half.x > lo.x && at.x - half.x < hi.x && at.y - 3.0 < hi.y && at.y + 17.0 > lo.y
             };
-            if la > 0.0 && !on_chest {
+            if la > 0.05 && !on_chest {
                 let name = if side < 0.0 { crate::hud::hl(label) } else { crate::hud::hl_fusion(label) };
+                if big {
+                    // les rubis passent derriere
+                    let (p0, size) = (at - half - Vec2::new(5.0, 3.0), half * 2.0 + Vec2::new(10.0, 20.0));
+                    list.probe_veil(p0, size);
+                    list.rect(white, p0, size, with_alpha(BACK, 0.8 * la));
+                }
                 text(list, main, &name, at, 1.0, with_alpha(WHITE, la), Align::Center);
             }
         }
-        return;
+        return 0.0;
     }
 
     // eclair blanc, anneaux et gerbe d'etincelles
@@ -1520,32 +1530,7 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
         text(list, main, l, Vec2::new(cx, y), 1.0, with_alpha(rgb(230, 230, 240), fade(0.8)), Align::Center);
         y += crate::hud::LINE;
     }
-    // grand coffre : les ameliorations en plus, sur une ligne d'icones
-    if !reward.upgrades.is_empty() {
-        y += 6.0;
-        let n = reward.upgrades.len() as f32;
-        let x0 = cx - (n - 1.0) * 14.0;
-        for (k, &o) in reward.upgrades.iter().enumerate() {
-            let a = fade(1.0 + k as f32 * 0.1);
-            let icon = match o {
-                Offer::UpgradeWeapon(id) | Offer::NewWeapon(id) => vis.weapons[id as usize].icon,
-                Offer::UpgradePassive(id) | Offer::NewPassive(id) => vis.passives[id as usize],
-                Offer::Heal => vis.specials[1],
-                Offer::Rupees => vis.icon_rupees,
-                Offer::Evolve(id) => vis.weapons[id as usize].icon,
-            };
-            let p = Vec2::new(x0 + k as f32 * 28.0, y + 8.0);
-            list.rect(white, p - Vec2::splat(11.0), Vec2::splat(22.0), with_alpha(BACK, 0.8 * a));
-            if o == Offer::Rupees {
-                rupee_pair(list, ctx, vis, p - Vec2::new(0.5, 0.0), 1.0, a);
-            } else {
-                list.frame(atlas.frame(icon, 0.0), p, &Params::default().color([1.0, 1.0, 1.0, a]));
-            }
-        }
-    }
-    if t >= EVO_DONE && (ctx.real_time * 2.0).fract() < 0.7 {
-        text(list, main, lang.get("ui.continue"), Vec2::new(cx, view.y - 26.0), 1.0, SOFT, Align::Center);
-    }
+    y
 }
 
 // ---------------------------------------------------------------------------------------------

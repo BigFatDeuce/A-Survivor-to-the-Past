@@ -367,6 +367,7 @@ impl Game {
                 }
                 screens.push(("stages_retour".into(), State::StageSelect { sel: self.stage_ids.len() }));
                 screens.push(("stages_dlc".into(), State::StageSelect { sel: 0 }));
+                screens.push(("persos_dlc".into(), State::CharSelect { page: 0, sel: 1 }));
                 // chaque personnage de chaque univers, puis Retour et le choix de l'univers
                 for page in 0..chars::PAGES {
                     let nc = chars::page_of(&self.content, &self.profile, page).0.len();
@@ -585,9 +586,11 @@ impl Game {
                 }
                 if let Some(e) = evo {
                     screens.push(("evolution".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: Vec::new() }, big: true, t: crate::chest::shift(true) + menus::EVO_DONE + 0.5 }));
-                    screens.push(("evolution_approche".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: Vec::new() }, big: true, t: crate::chest::shift(true) + 1.3 }));
+                    for (k, t) in [0.85, 1.0, 1.15, 1.3].into_iter().enumerate() {
+                        screens.push((format!("evolution_approche_{k}"), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: Vec::new() }, big: true, t: crate::chest::shift(true) + t }));
+                    }
                     let ups: Vec<Offer> = (0..3).filter_map(|k| self.world.weapons.get(k).map(|w| Offer::UpgradeWeapon(w.id))).collect();
-                    screens.push(("evolution_grand_coffre".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: ups }, big: true, t: crate::chest::shift(true) + menus::EVO_DONE + 0.5 }));
+                    screens.push(("evolution_grand_coffre".into(), State::Chest { reward: ChestReward { evolution: Some(e), upgrades: ups }, big: true, t: 6.5 }));
                 }
                 let mut few: Vec<menus::Unlock> = chars::roster(&c).into_iter().skip(1).take(3).map(menus::Unlock::Char).collect();
                 few.extend(c.weapons.iter().enumerate().filter(|(_, w)| w.unlock.is_some()).take(2).map(|(k, _)| menus::Unlock::Weapon(k as u16)));
@@ -752,7 +755,7 @@ impl Game {
                         self.profile.prestige = p[..1].parse().unwrap_or(1);
                     }
                     self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;
-                    self.dlc = name == "stages_dlc";
+                    self.dlc = name.ends_with("_dlc");
                     self.world.map.dlc = if name.ends_with("_vaati") { 7 } else { 0 };
                     self.title_note = (self.lang.get("ui.dlc_locked").to_string(), if name == "titre_dlc_ferme" { 4.0 } else { 0.0 });
                     self.profile.curtains = true;

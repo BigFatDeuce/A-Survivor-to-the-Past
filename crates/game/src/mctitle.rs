@@ -125,6 +125,12 @@ pub fn draw_forest(list: &mut DrawList, ctx: &Ctx, v: &McTitle, dawn: f32) {
     piece(list, ctx, v.bg[1], l.at, FULL, l.k, &Params::default().color([tint[0], tint[1], tint[2], ramp(dawn, 0.3, 1.0)]));
 }
 
+/// Fond des menus du DLC (personnages, stages) : la foret en plein jour, immobile, assombrie pour les textes.
+pub fn draw_still(list: &mut DrawList, ctx: &Ctx, v: &McTitle) {
+    list.set(Space::Ui, Blend::Alpha);
+    draw_forest(list, ctx, v, 1.0);
+}
+
 /// Fin de l'ecran titre du jeu : l'image se referme sur le bouton « DLC ».
 pub fn draw_leave(list: &mut DrawList, vis: &Vis, view: Vec2, (p, s): (Vec2, Vec2), t: f32) {
     let u = ramp(t, 0.08, IRIS);

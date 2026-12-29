@@ -356,6 +356,15 @@ impl Game {
         self.draw_watched(ctx, list);
     }
 
+    /// Fond des menus qui menent a une partie : l'ecran titre du jeu ou, depuis le DLC, la foret de The Minish Cap.
+    fn draw_menu_back(&self, ctx: &Ctx, list: &mut DrawList) {
+        if self.dlc {
+            crate::mctitle::draw_still(list, ctx, &self.mc_title);
+        } else {
+            title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+        }
+    }
+
     pub(super) fn draw_overlays(&self, ctx: &Ctx, list: &mut DrawList) {
         let view = ctx.view;
         let white = &self.vis.white;
@@ -752,7 +761,7 @@ impl Game {
                     fairy_tip::draw(list, ctx, &self.lang, *talk, &self.fairy_fill(ctx), &white, *page, *t, *ask);
                 }
                 State::Shop { .. } | State::Prep { .. } | State::Custom { .. } | State::Records { .. } | State::Controls { .. } | State::Scores { .. } => {
-                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    self.draw_menu_back(ctx, list);
                     self.draw_hub(ctx, list);
                     if let (State::Scores { .. }, Some((v, _))) = (&self.state, &self.build_view) {
                         crate::buildview::draw(list, ctx, &self.lang, &self.content, &self.meta, &white, v, self.menu_t);
@@ -804,7 +813,7 @@ impl Game {
                     players::draw_avatars(list, ctx, &self.lang, &self.profile.shown_name(), *sel, self.profile.avatars(), self.menu_t);
                 }
                 State::NameEntry { purpose, text, sel } => {
-                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    self.draw_menu_back(ctx, list);
                     let (key, avatar) = match purpose {
                         NamePurpose::Create(k) => ("ui.name_new", self.free_avatar(*k)),
                         NamePurpose::Rename => ("ui.name_rename", self.profile.avatar),
@@ -839,7 +848,7 @@ impl Game {
                     );
                 }
                 State::CharSelect { page, sel } => {
-                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    self.draw_menu_back(ctx, list);
                     let ids = self.grid_ids(*page);
                     let browse = self.skin_browse.as_ref().filter(|b| ids.get(*sel) == Some(&b.0)).map(|b| b.1);
                     chars::draw_select(
@@ -859,17 +868,17 @@ impl Game {
                     );
                 }
                 State::CharFind { cur, .. } => {
-                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    self.draw_menu_back(ctx, list);
                     crate::charfind::draw(list, ctx, &self.lang, &self.content, &self.meta, &self.profile, &self.char_draft, *cur, self.menu_t, self.find_hides());
                 }
                 State::SetFind { cur, .. } => {
-                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    self.draw_menu_back(ctx, list);
                     let rows = self.custom_rows(&ctx.atlas, crate::custom::STATS).0;
                     crate::setfind::draw(list, ctx, &self.lang, &self.meta, &rows, &self.set_draft, *cur);
                 }
                 State::AuraParty { t } => crate::aura::draw_party(list, ctx, &self.lang, *t),
                 State::SkinBuy { page, sel, skin, ans } => {
-                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    self.draw_menu_back(ctx, list);
                     chars::draw_select(
                         list,
                         ctx,
@@ -890,7 +899,7 @@ impl Game {
                     q.draw(list, ctx, &white, [self.lang.get("ui.skin_no"), self.lang.get("ui.skin_yes")], *ans);
                 }
                 State::StageSelect { sel } => {
-                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    self.draw_menu_back(ctx, list);
                     let ids = self.select_ids();
                     let bosses = self.world_bosses(&ctx.atlas, &ids);
                     stages::draw_select(list, ctx, &self.lang, &self.content, &self.profile, &ids, &bosses, *sel, self.menu_t, self.curtains_at.map_or(0.0, |s| (ctx.real_time - s) as f32));

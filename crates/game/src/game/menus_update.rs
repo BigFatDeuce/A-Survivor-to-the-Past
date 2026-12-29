@@ -378,7 +378,7 @@ impl Game {
                 // dernier boss du DLC : la meme scene, a la facon de The Minish Cap
                 let vaati = self.world.map.dlc > 0;
                 let (sounds, struck, long) = if vaati { (&vaatiend::SFX[..], vaatiend::STRUCK, vaatiend::LONG) } else { (&ending::DEATH_SFX[..], 3.7, ending::DEATH) };
-                if vaati && t < struck && t2 >= struck {
+                if vaati && t < vaatiend::JINGLE && t2 >= vaatiend::JINGLE {
                     self.play_music(ctx, "mc_element", 0.0);
                 }
                 for &(at, s, g, r) in sounds {

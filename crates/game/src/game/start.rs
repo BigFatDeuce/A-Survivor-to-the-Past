@@ -369,6 +369,10 @@ impl Game {
                 g.dlc = true;
                 State::StageSelect { sel: 0 }
             }
+            Some("dlc_chars") => {
+                g.dlc = true;
+                g.char_select()
+            }
             // captures : stages_<k> (stages caches fermes), stages_open_<k> (leves), stages_lift_<k> (ils se levent)
             Some(m) if m.starts_with("stages_") => {
                 let k = m.rsplit('_').next().and_then(|k| k.parse().ok()).unwrap_or(0);
@@ -564,7 +568,7 @@ impl Game {
                 let c = &g.world.content;
                 let evolution = if m == "chest_full_evo" { c.weapon_index("bow").zip(c.weapon_index("silver_bow")) } else { None };
                 let upgrades = vec![Offer::Rupees; 3];
-                State::Chest { reward: ChestReward { evolution, upgrades }, big: true, t: crate::chest::shift(true) + menus::EVO_DONE + 0.5 }
+                State::Chest { reward: ChestReward { evolution, upgrades }, big: true, t: 6.5 }
             }
             // objets dont un partenaire de fusion n'est pas encore debloque : « ??? » (captures)
             Some("levelup_locked") => {
