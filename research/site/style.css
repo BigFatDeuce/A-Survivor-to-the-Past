@@ -259,7 +259,7 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 .arsenal { display: grid; grid-template-columns: minmax(0, clamp(640px, (100vh - 540px) * 16 / 9 + 48px, 1008px)) minmax(370px, 1fr); gap: 24px 26px; scroll-margin-top: 112px; }
 .arsenal > .slots, .lineup { grid-column: 1 / 3; } .arsenal .slots { position: relative; }
 .lineup { display: grid; gap: 24px; min-width: 0; } .lineup .win { border-image-source: url(img/window-green.png); }
-.lineup { grid-template-columns: minmax(0, 1fr) auto; } .lineup .win:not(.dlc) { grid-column: 1 / 3; } .lineup .dlc { min-width: 0; } .lineup .dlc + .dlc { min-width: 220px; } .lineup .dlc .slots { column-gap: 2px; padding-inline: 0; } .lineup .dlc ul.slots.faces a { width: 69px; } .herd.dlc .won { display: none; }
+.lineup { grid-template-columns: minmax(0, 1fr); } .herd.dlc .won { display: none; }
 .arsenal .tv { align-self: start; }
 .arsenal video, .arsenal .tv canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
 .arsenal .tv canvas { position: absolute; inset: 0; image-rendering: pixelated; }
@@ -583,7 +583,6 @@ a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
   .feats, .feat:first-child, .systems, .days { grid-template-columns: 1fr; } .feat:first-child { grid-column: 1; display: flex; } .feat:first-child div { padding: 12px 12px 8px; } .feat:first-child p { font-size: 16px; }
   .f-dlc { display: flex; } .f-dlc figure { order: 0; } .f-dlc > div { order: 1; padding: 12px 12px 8px; } .f-dlc > div p { font-size: 16px; }
   .trip { grid-template-columns: 1fr 1fr; gap: 16px 12px; padding: 12px 8px; } .trip li:last-child { grid-column: 1 / -1; width: calc(50% - 6px); margin: 0 auto; }
-  .lineup { grid-template-columns: minmax(0, 1fr); } .lineup .win:not(.dlc) { grid-column: 1; }
   .duo { gap: 20px; margin: 24px 0; } .film { min-height: 200px; } .talk { padding: 6px 10px; }
   .film .btn { bottom: 10px; }
   .slots a { width: 56px; height: 56px; --z: 2; } .slots { gap: 10px 8px; padding: 10px 0; }

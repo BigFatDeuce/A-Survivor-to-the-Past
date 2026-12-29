@@ -59,7 +59,8 @@ BOSSES = {
 }
 # mini-boss : (stage, instant de l'affiche, arme et niveau) ; Kammy vole : une epee passe dessous.
 # Sur les dalles claires du chateau, Shadow Zelda ne se voyait presque pas
-GUESTS = {"shadow_zelda": ("dark_palace", None)}
+GUESTS = {"shadow_zelda": ("dark_palace", None), "mc_darknut_chief": ("mc_castor_wilds", 4.45), "mc_keaton_silver": ("mc_dark_castle", 10.25)}
+SEEDS = {"mc_keaton_silver": 4}  # hasard d'un duel, quand le premier tirage ne montre pas bien toutes ses attaques
 HIT = 75.0  # degats par seconde de l'arme d'un duel contre un mini-boss : sa vie est reglee pour qu'il change de phase au milieu du film
 
 
@@ -108,7 +109,7 @@ def film(exe, weapon, zones, dest):
         boss = weapon[5:]
         stage, _, arm = duel(boss)
         life = 2 * HIT * VISIT * 0.56 / lairs()[boss][2] if boss in guests() else 1
-        return shoot(exe, weapon, dict(weapons=[arm], scene="boss", who="robot", boss=boss, crowd=0, map=stage, at=300, seed=1, near=0,
+        return shoot(exe, weapon, dict(weapons=[arm], scene="boss", who="robot", boss=boss, crowd=0, map=stage, at=300, seed=SEEDS.get(boss, 1), near=0,
                                        stats=[["Growth", -1]], caps=False, enemy_hp=life), False, 2, dest)
     stage, at, crowd, hp, zoom, seed, who = (*scene(weapon), "still")[:7]
     # l'aimant : les rubis tombes viennent au heros au lieu de couvrir le sol, sans lui donner de niveau (son eclair cacherait l'arme)

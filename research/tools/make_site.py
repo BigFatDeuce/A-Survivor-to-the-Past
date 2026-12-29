@@ -306,6 +306,8 @@ def moves(t):
 # attaques d'un mini-boss selon sa facon de se battre (rules.ron, `who` ; crates/sim/src/duel.rs, guardian.rs, kammy.rs) : [texte, image]
 DUELS = {
     "Link": [["slash", "sword"], ["lunge", "pegasus_boots"], ["spin", "combat_sword"], ["phases", "ic-heart"]],
+    "Fox": [["slash", "sword"], ["lunge", "pegasus_boots"], ["gale", "gust_jar"], ["spin", "combat_sword"], ["phases", "ic-heart"]],
+    "Darknut": [["slash", "sword"], ["drill", "master_sword"], ["combo", "combat_sword"], ["phases", "ic-heart"]],
     "Zelda": [["blaze", "din_fire"], ["thrust", "sword"], ["phases", "ic-heart"]],
     "Kammy": [["spell", "shot_kammy"], ["fall", "ic-leap"]], "Guardian": [["laser", "lens_of_truth"], ["phases", "ic-heart"]],
 }
