@@ -60,6 +60,16 @@ impl World {
         actions.get(h.step[i] as usize % actions.len().max(1)).filter(|_| h.state[i] == ST_ACT && !h.held(i))
     }
 
+    /// 1.6.0 : boss qui va se teleporter : la place ou il va reapparaitre, et ou en est l'annonce (0 a 1).
+    pub fn landing(&self, i: usize) -> Option<(Vec2, f32)> {
+        let h = &self.horde;
+        let Behavior::Boss { actions, .. } = &self.content.enemies[h.kind[i] as usize].behavior else { return None };
+        match actions.get(h.step[i] as usize % actions.len().max(1)) {
+            Some(BossAction::Teleport { windup, .. }) if h.state[i] == ST_WINDUP => Some((h.vel[i], (1.0 - h.timer[i] / windup.max(0.05)).clamp(0.0, 1.0))),
+            _ => None,
+        }
+    }
+
     /// 1.6.0 : portee de ce qu'il aspire.
     pub fn inhaling(&self, i: usize) -> Option<f32> {
         match self.acting(i) {
@@ -98,6 +108,8 @@ struct ShotRequest {
     power: f32,
     /// Dans les spores : un tir sur deux part de travers.
     blind: bool,
+    /// Sens de son dessin (place de sa gueule).
+    face: u8,
 }
 
 impl World {
@@ -257,7 +269,7 @@ impl World {
                                         h.state[i] = ST_MOVE;
                                         let slow = if def.boss { 1.0 } else { slower };
                                         h.timer[i] = cooldown * slow * (0.8 + (h.seed[i] % 41) as f32 / 100.0);
-                                        shots.push(ShotRequest { from: x, at: pp, kind, boss_step: None, power: h.power[i], blind });
+                                        shots.push(ShotRequest { from: x, at: pp, kind, boss_step: None, power: h.power[i], blind, face: h.face[i] });
                                     }
                                     Vec2::ZERO
                                 }
@@ -331,7 +343,7 @@ impl World {
                                         }
                                         _ => {
                                             if h.timer[i] <= 0.0 {
-                                                shots.push(ShotRequest { from: x, at: pp, kind, boss_step: Some(step as u8), power: h.power[i], blind });
+                                                shots.push(ShotRequest { from: x, at: pp, kind, boss_step: Some(step as u8), power: h.power[i], blind, face: h.face[i] });
                                                 next = true;
                                             }
                                             Vec2::ZERO
@@ -464,7 +476,7 @@ impl World {
                                                     if now.ceil() > was.ceil() || was == 0.0 {
                                                         let a = (sweep * (was.ceil() / (n - 1.0).max(1.0) - 0.5)).to_radians();
                                                         let to = Vec2::new(libm::cosf(a), libm::sinf(a)).rotate(h.vel[i]);
-                                                        shots.push(ShotRequest { from: x, at: x + to * 200.0, kind, boss_step: Some(step as u8), power: h.power[i], blind });
+                                                        shots.push(ShotRequest { from: x, at: x + to * 600.0, kind, boss_step: Some(step as u8), power: h.power[i], blind, face: h.face[i] });
                                                     }
                                                     Vec2::ZERO
                                                 }
@@ -488,6 +500,9 @@ impl World {
                                     },
                                     BossAction::Teleport { windup, range } => match h.state[i] {
                                         ST_MOVE => {
+                                            // 1.6.0 : la place est choisie des l'annonce, pour la montrer au sol (`landing`)
+                                            let a = libm::sinf(t * 1.7 + ph * 5.0) * std::f32::consts::PI + libm::atan2f(dirp.y, dirp.x);
+                                            h.vel[i] = pp + Vec2::from_angle(a + std::f32::consts::PI) * *range;
                                             h.state[i] = ST_WINDUP;
                                             h.timer[i] = *windup;
                                             windups.push((x, kind));
@@ -495,8 +510,7 @@ impl World {
                                         }
                                         _ => {
                                             if h.timer[i] <= 0.0 {
-                                                let a = libm::sinf(t * 1.7 + ph * 5.0) * std::f32::consts::PI + libm::atan2f(dirp.y, dirp.x);
-                                                let dest = pp + Vec2::from_angle(a + std::f32::consts::PI) * *range;
+                                                let dest = std::mem::take(&mut h.vel[i]);
                                                 teleports.push((x, dest, kind));
                                                 h.pos[i] = dest;
                                                 h.prev[i] = dest;
@@ -708,7 +722,21 @@ impl World {
             Some((dx, dy, reach)) => r.from + Vec2::new(dx, dy) + (r.at - r.from).normalize_or(Vec2::Y) * reach,
             None => r.from - Vec2::new(0.0, 8.0),
         };
-        let base = (r.at - Vec2::new(0.0, 6.0) - from).normalize_or(Vec2::Y);
+        // 1.6.0 : gros boss a gueule (Gleerok, Octorok) : le tir vise en sort ; un joueur plus pres que la gueule est vise depuis le corps
+        let mouth = self.content.enemies[r.kind as usize].mouth.filter(|_| !shot.ring && !shot.lob).map(|m| match r.face {
+            crate::horde::FACE_DOWN => r.from + Vec2::from(m[0]),
+            crate::horde::FACE_UP => r.from + Vec2::from(m[2]),
+            f => r.from + Vec2::new(if f == crate::horde::FACE_LEFT { -m[1].0 } else { m[1].0 }, m[1].1),
+        });
+        let body = r.at - Vec2::new(0.0, 6.0) - from;
+        let (from, base) = match mouth {
+            Some(m) => {
+                let to = r.at - Vec2::new(0.0, 6.0) - m;
+                (m, if to.dot(body) > 0.0 && to.length() > 24.0 { to } else { body })
+            }
+            None => (from, body),
+        };
+        let base = base.normalize_or(Vec2::Y);
         let n = shot.count.max(1);
         let spread = if shot.ring { std::f32::consts::TAU / n as f32 } else { shot.spread.to_radians() };
         // tirs un peu plus lents que les valeurs de enemies.ron (lisibilite), zone de contact

@@ -474,6 +474,41 @@ mod tests {
         assert!(pulled > 60.0, "aspire de {pulled} px");
     }
 
+    /// 1.6.0 : tout boss qui se teleporte montre d'avance sa place d'arrivee, qui ne bouge plus, et reapparait exactement dessus.
+    #[test]
+    fn teleports_land_where_the_ground_shows() {
+        use sim::defs::{Behavior, BossAction};
+        let mut w = stage("mc_hyrule_field", 3);
+        w.spawning = false;
+        let ids: Vec<u16> = (0..w.content.enemies.len() as u16)
+            .filter(|&k| matches!(&w.content.enemies[k as usize].behavior, Behavior::Boss { actions } if actions.iter().any(|a| matches!(a, BossAction::Teleport { .. }))))
+            .collect();
+        assert_eq!(ids.len(), 5, "agahnim, ganon, gustaf, vaati, vaati reincarne");
+        for k in ids {
+            let mut w = stage("mc_hyrule_field", 3);
+            w.spawning = false;
+            let i = w.spawn_enemy(k, Vec2::new(150.0, 0.0));
+            w.horde.hp[i] = 1e9;
+            let uid = w.horde.uid[i];
+            let (mut shown, mut jumps): (Option<Vec2>, u32) = (None, 0);
+            for _ in 0..60 * 40 {
+                w.events.clear();
+                w.tick(&PlayerInput { move_dir: Vec2::X, ..Default::default() });
+                for e in &w.events {
+                    if let Event::Teleport { to, .. } = e {
+                        assert_eq!(shown, Some(*to));
+                        jumps += 1;
+                    }
+                }
+                let i = w.horde.uid.iter().position(|&u| u == uid).unwrap();
+                let now = w.landing(i).map(|l| l.0);
+                assert!(shown.is_none() || now.is_none() || shown == now);
+                shown = now;
+            }
+            assert!(jumps >= 2, "{}", w.content.enemy_ids[k as usize]);
+        }
+    }
+
     /// 1.5.2 : a la moitie de sa vie, Lanmola reste etourdi trois secondes en surface, une seule fois, sans blesser au contact.
     #[test]
     fn lanmola_is_dazed_at_half_life() {

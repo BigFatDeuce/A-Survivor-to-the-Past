@@ -430,7 +430,7 @@
                 "mc_gyorg_male": {
                     "walk_down": (frames: [(0, 1235, 62, 47), (62, 1235, 62, 47), (124, 1235, 62, 47), (186, 1235, 62, 47), (248, 1235, 62, 47)], fps: 7, pivot: (0, 7), align: Bottom),
                     "walk_up": (frames: [(644, 1282, 62, 44), (706, 1282, 62, 44), (768, 1282, 62, 44), (830, 1282, 62, 44)], fps: 6, pivot: (0, 7), align: Bottom),
-                    "walk_side": (frames: [(0, 1282, 50, 45), (50, 1282, 50, 45)], fps: 5, pivot: (0, 7), align: Bottom),
+                    "walk_side": (frames: [(0, 1282, 50, 45)], fps: 1, pivot: (0, 7), align: Bottom),
                 },
                 "mc_larva": {
                     "walk": (frames: [(936, 1712, 22, 23), (958, 1712, 22, 23), (980, 1712, 22, 23), (1002, 1712, 22, 23)], fps: 8, pivot: (0, -1), align: Bottom),

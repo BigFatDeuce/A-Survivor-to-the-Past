@@ -401,14 +401,22 @@ impl Game {
                     self.sfx(ctx, "boss_slam");
                 }
                 // 1.4.1 : Lanmola plonge dans le sable ou en jaillit
-                Event::Burrow { pos, down, .. } => {
+                Event::Burrow { pos, down, kind } => {
                     let sand = rgb(220, 190, 120);
+                    let r = self.content.enemies[kind as usize].radius;
+                    self.juice.scatter(self.vis.dust, pos, r * 0.6, 14, 110.0 + r * 2.0, rgb(245, 220, 165));
                     self.juice.ring(pos - Vec2::new(0.0, 2.0), 4.0, if down { 22.0 } else { 34.0 }, 0.4, sand);
                     self.juice.debris(pos - Vec2::new(0.0, 4.0), Vec2::new(0.0, -1.0), if down { 10 } else { 22 }, sand, if down { 70.0 } else { 130.0 }, false);
                     self.juice.add_trauma(if down { 0.2 } else { 0.45 }, 0.4);
                     self.sfx(ctx, if down { "quake_1" } else { "bombable_wall" });
                 }
-                Event::Teleport { from, to, .. } => {
+                Event::Teleport { from, to, kind } => {
+                    // 1.6.0 : la poussiere s'eparpille de tous cotes la ou il part et la ou il arrive
+                    let r = self.content.enemies[kind as usize].radius;
+                    for at in [from, to] {
+                        self.juice.scatter(self.vis.dust, at, r * 0.6, 16, 130.0 + r * 2.0, crate::bossvis::MAGIC);
+                        self.juice.debris(at - Vec2::new(0.0, 6.0), Vec2::ZERO, 18, rgb(215, 160, 255), 150.0, false);
+                    }
                     self.juice.ring(from - Vec2::new(0.0, 12.0), 20.0, 2.0, 0.35, rgb(200, 140, 255));
                     self.juice.ring(to - Vec2::new(0.0, 12.0), 2.0, 26.0, 0.4, rgb(200, 140, 255));
                     self.sfx(ctx, "teleport");

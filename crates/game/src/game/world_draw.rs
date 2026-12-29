@@ -327,6 +327,12 @@ impl Game {
         let h = &w.horde;
         for i in 0..h.len() {
             let p = h.prev[i].lerp(h.pos[i], alpha);
+            // 1.6.0 : il va se teleporter : sa place d'arrivee se voit au sol, et la poussiere vole deja autour de lui
+            if let Some((at, u)) = w.landing(i) {
+                let r = h.radius[i];
+                crate::bossvis::landing(list, atlas, self.vis.dust, at, r, u, rt);
+                crate::bossvis::puffs(list, atlas, self.vis.dust, p, r * 1.35, rt, crate::bossvis::MAGIC);
+            }
             if !in_view(p) {
                 continue;
             }
@@ -471,9 +477,12 @@ impl Game {
 
         // personnages tries par profondeur (y)
         self.sort.clear();
+        // 1.6.0 : boss et ce qui l'accompagne (mains de Mazaal, petit Gyorg, pinces de Vaati)
+        let large = |k: usize| self.content.enemies[k].boss || (w.map.dlc > 0 && self.content.enemies[k].radius >= 14.0);
         for i in 0..h.len() {
             let p = h.prev[i].lerp(h.pos[i], alpha);
-            if !in_view(p) {
+            // 1.6.0 : un grand boss depasse de loin ses pieds (cou de Gleerok, anneaux du Moldworm) : toujours dessine
+            if !in_view(p) && !large(h.kind[i] as usize) {
                 continue;
             }
             self.sort.push((((p.y + 65536.0) * 16.0) as u32, i as u32));
@@ -531,6 +540,9 @@ impl Game {
         let player = &w.player;
         let (panim, pflip) = self.vis.player.pick(player.face, player.moving);
         let pframe = *atlas.frame(panim, if player.moving { player.walk_t } else { 0.0 });
+        // 1.6.0 : ce que couvrent les boss (centre au sol, demi-largeur, hauteur) : un heros derriere eux se redessine par-dessus, en transparence
+        let mut veils: Vec<(Vec2, f32, f32)> = Vec::new();
+        let mut hero = None;
         for &(_, id) in &self.sort {
             if id < u32::MAX && id >= u32::MAX - crate::coop::MAX as u32 {
                 self.draw_ally(list, atlas, (u32::MAX - 1 - id) as usize, alpha);
@@ -606,6 +618,7 @@ impl Game {
                     halo(list, false);
                     crate::powers::draw(list, atlas, &self.vis, (player, w.star_time()), at, rt, false);
                     list.frame(&pframe, at, &prm);
+                    hero = Some((at, prm));
                     crate::powers::draw(list, atlas, &self.vis, (player, w.star_time()), at, rt, true);
                     halo(list, true);
                 }
@@ -625,20 +638,18 @@ impl Game {
                         list.rect(&white, q.round(), Vec2::splat(2.0), if (rt * 16.0) as i32 % 2 == 0 { rgb(255, 235, 170) } else { rgb(200, 150, 80) });
                     }
                 }
-                if w.map.dlc > 0 {
-                    // 1.6.0 : gros boss du DLC : une bosse de terre large comme lui, on ne le perd jamais de vue
-                    let r = h.radius[i] * 1.5;
-                    for row in 0..9 {
-                        let y = (row as f32 - 4.0) / 4.5;
-                        let half = (r * (1.0 - y * y).sqrt() + (rt * 14.0 + row as f32 * 2.1).sin() * 2.0).round();
-                        let at = p + Vec2::new(-half, (y * r * 0.5).round());
-                        list.rect(&white, at.round(), Vec2::new(half * 2.0, (r * 0.12).ceil() + 1.0), [0.16, 0.09, 0.04, 0.5]);
-                    }
-                    for j in 0..12 {
-                        let u = (rt * 2.2 + j as f32 * 0.37).fract();
-                        let q = p + Vec2::from_angle(j as f32 * TAU / 12.0) * Vec2::new(r, r * 0.55) - Vec2::new(0.0, u * 9.0);
-                        list.frame(atlas.frame(*dust, u * 0.5), q.round(), &Params::default().scale(Vec2::splat(2.0)).color([0.95, 0.85, 0.6, 1.0 - u * 0.6]));
-                    }
+                // 1.6.0 : une bosse de terre large comme lui, on ne le perd jamais de vue
+                let r = h.radius[i] * 1.5;
+                for row in 0..9 {
+                    let y = (row as f32 - 4.0) / 4.5;
+                    let half = (r * (1.0 - y * y).sqrt() + (rt * 14.0 + row as f32 * 2.1).sin() * 2.0).round();
+                    let at = p + Vec2::new(-half, (y * r * 0.5).round());
+                    list.rect(&white, at.round(), Vec2::new(half * 2.0, (r * 0.12).ceil() + 1.0), [0.16, 0.09, 0.04, 0.5]);
+                }
+                for j in 0..12 {
+                    let u = (rt * 2.2 + j as f32 * 0.37).fract();
+                    let q = p + Vec2::from_angle(j as f32 * TAU / 12.0) * Vec2::new(r, r * 0.55) - Vec2::new(0.0, u * 9.0);
+                    list.frame(atlas.frame(*dust, u * 0.5), q.round(), &Params::default().scale(Vec2::splat(2.0)).color([0.95, 0.85, 0.6, 1.0 - u * 0.6]));
                 }
                 for j in 0..4 {
                     let u = (rt * 3.0 + j as f32 * 0.25).fract();
@@ -687,6 +698,11 @@ impl Game {
             };
             let f = atlas.frame(anim, t);
             let es = self.vis.enemy_scale[k];
+            if large(k) || w.is_visitor(k as u16) {
+                // boss montes en morceaux (anneaux, queue, bras) : ils debordent de leur image
+                let more = if self.vis.bosses.iter().any(|b| b.kind == k) || self.vis.arm.is_some_and(|a| a.0 == k) || self.vis.trinexx.as_ref().is_some_and(|x| x.0 == k) { 90.0 } else { 0.0 };
+                veils.push((p, f.w as f32 * es * 0.5 + more, f.h as f32 * es + h.z[i] + more));
+            }
             let mut prm = Params::default().flip(flip);
             let fade = ((w.ticks.saturating_sub(h.born[i])) as f32 / ENEMY_FADE).min(1.0);
             if fade < 1.0 {
@@ -698,7 +714,14 @@ impl Game {
                 p.x += ((rt * 50.0 + phase * 10.0).sin()).round();
                 if (rt * 12.0).fract() < 0.5 {
                     // Kammy, deja cernee de clair, disparaitrait dans le blanc
-                    prm = if Some(h.kind[i]) == w.guest_kind { prm.flash([1.0, 0.6, 0.95], 0.3) } else { prm.flash([1.0, 1.0, 1.0], 0.55) };
+                    // 1.6.0 : un boss qui va se teleporter vire au violet ; ceux du DLC palissent moins, leur dessin reste lisible
+                    prm = if Some(h.kind[i]) == w.guest_kind {
+                        prm.flash([1.0, 0.6, 0.95], 0.3)
+                    } else if w.landing(i).is_some() {
+                        prm.flash([0.8, 0.4, 1.0], 0.45)
+                    } else {
+                        prm.flash([1.0, 1.0, 1.0], if w.map.dlc > 0 && large(k) { 0.35 } else { 0.55 })
+                    };
                 }
             }
             if self.content.enemies[h.kind[i] as usize].boss && h.cc_lock[i] > 0.0 && !h.held(i) {
@@ -717,7 +740,7 @@ impl Game {
             }
             if hurt < 0.1 {
                 // mini-boss et boss du DLC, frappes sans arret : eclair leger, leur dessin reste lisible
-                let most = if Some(h.kind[i]) == w.guest_kind || (w.map.dlc > 0 && self.content.enemies[k].boss) { 0.45 } else { 1.0 };
+                let most = if Some(h.kind[i]) == w.guest_kind || (w.map.dlc > 0 && large(k)) { 0.45 } else { 1.0 };
                 prm = prm.flash([1.0, 1.0, 1.0], most * (1.0 - hurt / 0.1 * 0.5));
             }
             if hurt < 0.15 {
@@ -869,6 +892,18 @@ impl Game {
                     let q = top + Vec2::new(a.cos() * 5.0, a.sin() * 1.5);
                     list.rect(&white, q.round(), Vec2::ONE, col);
                 }
+            }
+        }
+
+        let hidden = |at: Vec2| veils.iter().any(|&(b, half, tall)| b.y >= at.y && b.y - tall < at.y && (b.x - at.x).abs() < half + 6.0);
+        if let Some((at, prm)) = hero.filter(|_| hidden(pp)) {
+            list.frame(&pframe, at, &prm.color([1.0, 1.0, 1.0, VEILED * prm.color[3]]));
+        }
+        for h in w.others.iter().filter(|h| h.player.alive) {
+            let (p, at) = (&h.player, h.player.prev.lerp(h.player.pos, alpha));
+            if let Some(cv) = self.others_vis.get(p.slot as usize).filter(|_| hidden(at)) {
+                let (anim, flip) = cv.pick(p.face, p.moving);
+                list.frame(atlas.frame(anim, if p.moving { p.walk_t } else { 0.0 }), at, &Params::default().flip(flip).color([1.0, 1.0, 1.0, VEILED]));
             }
         }
 

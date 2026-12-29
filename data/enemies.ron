@@ -721,6 +721,7 @@
     ),
     "mc_big_octorok": (
         sprite: "mc_big_octorok", anims: Dir4(prefix: "walk", side_faces_left: false, attack: Some("shoot")),
+        mouth: Some(((0.0, 30.0), (92.0, -66.0), (0.0, -156.0))),
         hp: 10500.0, speed: 28.0, damage: 22.0, radius: 30.0, mass: 10.0, xp: 0, bestiary: false,
         boss: true, shadow: 2, scale: 2.0,
         behavior: Boss(actions: [
@@ -802,6 +803,7 @@
     ),
     "mc_gleerok": (
         sprite: "mc_gleerok", anims: Dir4(prefix: "walk", side_faces_left: false, attack: Some("shoot")),
+        mouth: Some(((0.0, 58.0), (98.0, -26.0), (0.0, -206.0))),
         hp: 12000.0, speed: 26.0, damage: 22.0, radius: 26.0, mass: 10.0, xp: 0, bestiary: false,
         boss: true, shadow: 2, scale: 2.0,
         behavior: Boss(actions: [
@@ -1025,7 +1027,7 @@
         ]),
     ),
     "mc_gyorg_male": (
-        sprite: "mc_gyorg_male", anims: Dir4(prefix: "walk", side_faces_left: false),
+        sprite: "mc_gyorg_male", anims: Dir4(prefix: "walk", side_faces_left: true),
         hp: 4000.0, speed: 58.0, damage: 20.0, radius: 20.0, mass: 8.0, xp: 0, bestiary: false,
         flying: true, shadow: 2, scale: 1.5,
         behavior: Boss(actions: [

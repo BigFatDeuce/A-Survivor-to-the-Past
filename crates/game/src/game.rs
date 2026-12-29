@@ -133,6 +133,8 @@ pub const ZOOMS: [f32; 4] = [1.0, 1.25, 1.5, 1.75];
 pub const SIM_HALF: Vec2 = Vec2::new(320.0, 180.0);
 /// Fondu d'apparition d'un ennemi (pas de la simulation, 0,3 s).
 const ENEMY_FADE: f32 = 18.0;
+/// 1.6.0 : heros cache par un boss : opacite de son image redessinee par-dessus.
+const VEILED: f32 = 0.8;
 /// Trinexx entier (queue, carapace, cous, pattes) a l'echelle 1, et ecart de son ancrage au bas des pattes
 /// (fenetre d'achat de sa figurine).
 const TRINEXX_SIZE: f32 = 124.0;

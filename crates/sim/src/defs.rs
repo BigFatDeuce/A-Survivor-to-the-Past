@@ -605,6 +605,9 @@ pub struct EnemyDef {
     /// 1.6.0 : sous cette part de sa vie, le boss devient celui-ci (Vaati) ; sa vie continue.
     #[serde(default)]
     pub turns: Option<(f32, String)>,
+    /// 1.6.0 : sa gueule vue de face, de profil (a droite) et de dos, en pixels depuis ses pieds : ses tirs vises en sortent.
+    #[serde(default)]
+    pub mouth: Option<[(f32, f32); 3]>,
 }
 
 /// 1.4.1 : sous `at` (part de sa vie ; 1 : des son arrivee), `count` x `enemy` sortent du boss, chacun avec `hp` x sa vie

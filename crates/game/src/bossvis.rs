@@ -22,6 +22,40 @@ enum Parts {
     Helmasaur { body: AnimId, seg: AnimId, end: AnimId },
 }
 
+/// Teinte de la poussiere des boss qui se teleportent.
+pub const MAGIC: engine::draw::Color = [1.0, 0.8, 1.0, 1.0];
+
+/// 1.6.0 : place ou un boss va reapparaitre (`World::landing`) : une tache sombre a sa taille, un anneau qui se resserre sur
+/// elle et de la poussiere qui s'eparpille tout autour.
+pub fn landing(list: &mut DrawList, atlas: &Atlas, dust: AnimId, at: Vec2, r: f32, u: f32, rt: f32) {
+    let white = &atlas.white;
+    let r = r.max(12.0) * 1.35;
+    let grow = r * (0.35 + 0.65 * u);
+    let n = (grow * 0.55).ceil() as i32;
+    for dy in -n..=n {
+        let half = (grow * (1.0 - (dy as f32 / (n as f32 + 0.5)).powi(2)).max(0.0).sqrt()).round();
+        list.rect(white, Vec2::new((at.x - half).round(), at.y.round() + dy as f32), Vec2::new(half * 2.0, 1.0), [0.1, 0.0, 0.18, 0.7]);
+    }
+    let ring = r * (1.75 - 0.6 * u);
+    for k in 0..24 {
+        let q = at + Vec2::from_angle(k as f32 * TAU / 24.0 + rt * 3.0) * Vec2::new(ring, ring * 0.55);
+        let c = if (k + (rt * 12.0) as i32) % 3 == 0 { [1.0, 0.98, 1.0, 1.0] } else { [1.0, 0.55, 1.0, 1.0] };
+        list.rect(white, (q - Vec2::ONE).round(), Vec2::splat(3.0), c);
+    }
+    puffs(list, atlas, dust, at, r, rt, MAGIC);
+}
+
+/// Bouffees de poussiere qui s'eparpillent sans arret autour d'un boss, au ras du sol.
+pub fn puffs(list: &mut DrawList, atlas: &Atlas, dust: AnimId, at: Vec2, r: f32, rt: f32, c: engine::draw::Color) {
+    for k in 0..12 {
+        let v = rt * 2.6 + k as f32 * 0.37;
+        let u = v.fract();
+        // chaque bouffee repart dans une autre direction
+        let d = Vec2::from_angle(k as f32 * TAU / 12.0 + v.floor() * 1.3) * Vec2::new(1.0, 0.55);
+        list.frame(atlas.frame(dust, u * 0.5), (at + d * r * (0.7 + 0.8 * u)).round(), &Params::default().scale(Vec2::splat(1.5)).color([c[0], c[1], c[2], 1.0 - 0.7 * u]));
+    }
+}
+
 pub struct BossVis {
     pub kind: usize,
     parts: Parts,

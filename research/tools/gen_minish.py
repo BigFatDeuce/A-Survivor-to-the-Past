@@ -952,7 +952,7 @@ def build():
     anim("mc_gyorg", "rest", [mother(x, True) for x in (126, 367, 608, 367)], 5)
     anim("mc_gyorg_male", "walk_down", [low(frame_of(piece(g, x, 205)), 8) for x in (33, 97, 163, 228, 293)], 7)
     anim("mc_gyorg_male", "walk_up", [low(frame_of(piece(g, x, 262)), 8) for x in (290, 356, 426, 356)], 6)
-    anim("mc_gyorg_male", "walk_side", [low(frame_of(piece(g, 102, 262)), 8), low(frame_of(piece(g, 163, 262)), 8)], 5)
+    anim("mc_gyorg_male", "walk_side", [low(frame_of(piece(g, 102, 262)), 8)], 1)  # il regarde a gauche ; de profil (163) il paraitrait clignoter
     anim("mc_larva", "walk", [frame_of(piece(g, x, y)) for x, y in ((630, 195), (663, 195), (630, 225), (663, 225))], 8)
     anim("mc_shot_bubble", "0", [frame_of(piece(g, 557, 205))], 1)
     anim("mc_shot_bubble_red", "0", [frame_of(piece(g, x, 205)) for x in (591, 608)], 10)

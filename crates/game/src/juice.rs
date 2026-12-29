@@ -213,6 +213,21 @@ impl Juice {
         true
     }
 
+    /// 1.6.0 : `n` bouffees de poussiere qui partent au ras du sol dans tous les sens (boss qui se teleporte ou s'enfouit).
+    pub fn scatter(&mut self, a: AnimId, pos: Vec2, r: f32, n: usize, speed: f32, color: Color) {
+        let n = if self.lite { n.div_ceil(2) } else { n };
+        for k in 0..n {
+            let d = Vec2::from_angle((k as f32 + self.rng.range(-0.35, 0.35)) / n as f32 * std::f32::consts::TAU) * Vec2::new(1.0, 0.6);
+            let life = self.rng.range(0.35, 0.6);
+            let v = speed * self.rng.range(0.6, 1.25);
+            if self.anim_ex(a, pos + d * r, life, 0.0, if k % 3 == 0 { 2.0 } else { 1.5 }, color, false) {
+                if let Some(p) = self.particles.last_mut() {
+                    (p.vel, p.drag) = (d * v, 3.0);
+                }
+            }
+        }
+    }
+
     /// La derniere animation ajoutee ne part que dans `delay` secondes (onde qui s'etend).
     pub fn delay_last(&mut self, delay: f32) {
         if let Some(p) = self.particles.last_mut() {
