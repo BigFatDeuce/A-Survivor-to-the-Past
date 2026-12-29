@@ -426,6 +426,9 @@ mod tests {
         w.damage_enemy(i, 1e9, false, Vec2::X, 0.0, 0);
         assert!(w.events.iter().any(|e| matches!(e, Event::BossDied { last: true, .. })));
         assert!(!(0..w.horde.len()).any(|j| w.horde.hp[j] > 0.0 && w.content.enemies[w.horde.kind[j] as usize].sprite.starts_with("mc_vaati")));
+        // retires de la horde, chaque compte retombe a zero
+        w.tick(&PlayerInput::default());
+        assert!(at(&w, boss).is_none() && w.horde.alive[orb as usize] == 0 && w.horde.alive[wrath as usize] == 0);
     }
 
     /// 1.6.0 : chaque boss des stages « DLC » passe par toutes ses actions, crache tous les tirs de ses souffles, et un boss renverse ne

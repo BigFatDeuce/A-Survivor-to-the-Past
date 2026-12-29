@@ -1570,6 +1570,8 @@ impl World {
         let Some(k) = self.content.enemy_index(&into).filter(|_| self.horde.hp[i] <= at * self.horde.max_hp[i]) else { return };
         let uid = self.horde.uid[i];
         self.drop_guards(uid, Vec2::Y);
+        self.horde.alive[self.horde.kind[i] as usize] -= 1;
+        self.horde.alive[k as usize] += 1;
         (self.horde.kind[i], self.horde.radius[i], self.horde.z[i]) = (k, self.content.enemies[k as usize].radius, 0.0);
         self.dazed.retain(|&u| u != uid);
         self.daze(i, 1.5);
