@@ -121,6 +121,11 @@ impl World {
         self.guest_of(i).is_some_and(|k| !matches!(k.phase, Phase::First | Phase::Second))
     }
 
+    /// Les armes le visent et le touchent avant la foule : un boss ; 1.5.5 : un mini-boss aussi, quand il peut etre blesse.
+    pub(crate) fn comes_first(&self, i: usize) -> bool {
+        self.steadfast(i) && !self.guest_safe(i)
+    }
+
     /// Vie apres un coup : la premiere phase s'arrete a la moitie.
     pub(crate) fn guest_floor(&mut self, i: usize, hp: f32) -> f32 {
         let half = self.horde.max_hp[i] * 0.5;

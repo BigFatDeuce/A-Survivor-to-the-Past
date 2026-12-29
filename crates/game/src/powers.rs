@@ -593,6 +593,62 @@ mod tests {
         assert!(w.horde.hp[guest_at(&w)] < half, "a pied, l'epee la touche");
     }
 
+    /// 1.5.5 : a pied, chaque coup d'epee touche Kammy, seule ou au milieu de la foule (elle passe avant les ennemis plus proches).
+    #[test]
+    fn swords_reach_kammy_on_foot() {
+        let mut bad = Vec::new();
+        for weapon in ["sword", "combat_sword", "master_sword"] {
+            for crowd in [0, 40] {
+                for side in 0..4 {
+                    let mut w = stage("ice_lake", 9);
+                    w.skip_to(420.0);
+                    w.boss_uid = None;
+                    run(&mut w, 421.0, |_| false);
+                    w.spawning = false;
+                    let i = guest_at(&w);
+                    w.damage_enemy(i, 1e7, false, Vec2::X, 0.0, 0);
+                    run(&mut w, 423.5, |_| false);
+                    assert_eq!(w.guest.unwrap().phase, Phase::Second);
+                    for j in (0..w.horde.len()).filter(|&j| j != guest_at(&w)).collect::<Vec<_>>() {
+                        w.horde.hp[j] = 0.0;
+                    }
+                    w.tick(&PlayerInput::default());
+                    let kind = w.content.enemy_index("soldier_green").unwrap();
+                    let pack: Vec<u32> = (0..crowd)
+                        .map(|_| {
+                            let j = w.spawn_enemy(kind, w.player.pos);
+                            w.horde.uid[j]
+                        })
+                        .collect();
+                    let k = w.content.weapon_index(weapon).unwrap();
+                    w.add_weapon(k);
+                    let dir = Vec2::from_angle(side as f32 * std::f32::consts::FRAC_PI_2);
+                    let (mut swings, mut hits) = (0, 0);
+                    for _ in 0..600 {
+                        let pp = w.player.pos;
+                        for (n, u) in pack.iter().enumerate() {
+                            if let Some(j) = w.horde.uid.iter().position(|v| v == u) {
+                                w.horde.pos[j] = pp + dir.rotate(Vec2::from_angle((n as f32 / 39.0 - 0.5) * 1.6)) * 14.0;
+                                w.horde.hp[j] = 1e6;
+                            }
+                        }
+                        let i = guest_at(&w);
+                        w.horde.pos[i] = pp + dir * 26.0;
+                        w.horde.hp[i] = w.horde.max_hp[i] * 0.5;
+                        w.tick(&PlayerInput::default());
+                        swings += w.events.drain(..).filter(|e| matches!(e, Event::Swing { .. })).count();
+                        let i = guest_at(&w);
+                        hits += (w.horde.hp[i] < w.horde.max_hp[i] * 0.5) as usize;
+                    }
+                    if swings == 0 || hits < swings {
+                        bad.push(format!("{weapon}, foule {crowd}, cote {side} : {hits} / {swings}"));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
     /// Vaincu, meme a la derniere minute : etoile, points et prix de la potion.
     #[test]
     fn a_guest_rewards() {

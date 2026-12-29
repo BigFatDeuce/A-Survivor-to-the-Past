@@ -176,7 +176,6 @@ impl World {
         let mut best: Vec<(f32, usize)> = Vec::with_capacity(n + 1);
         let r2 = range * range;
         let horde = &self.horde;
-        let enemies = &self.content.enemies;
         self.grid.query(from, range, |i| {
             if horde.hp[i] <= 0.0 {
                 return;
@@ -190,7 +189,7 @@ impl World {
             if d > r2 {
                 return;
             }
-            let d = if boss_first && enemies[horde.kind[i] as usize].boss { -1.0 } else { d };
+            let d = if boss_first && self.comes_first(i) { -1.0 } else { d };
             if best.len() < n || d < best[best.len() - 1].0 {
                 let at = best.partition_point(|b| b.0 < d);
                 best.insert(at, (d, i));
@@ -428,9 +427,7 @@ impl World {
         // le boss puis les plus proches : la limite de cibles protege le devant de Link. 1.5.1 : choisis dans tout l'arc ; au fil de
         // la lame, la limite s'epuisait du cote ou le coup commence
         cands.retain(|c| !self.had_blow(c.1, slot, sw.id as u8) && !self.aloft(c.1));
-        let enemies = &self.content.enemies;
-        let horde = &self.horde;
-        cands.sort_by_key(|&(d, i, _)| (!enemies[horde.kind[i] as usize].boss, (d * 16.0) as u32));
+        cands.sort_by_key(|&(d, i, _)| (!self.comes_first(i), (d * 16.0) as u32));
         cands.truncate((max_hits - sw.hits) as usize);
         let interval = sw.dur + 0.02;
         for (_, i, _) in cands.into_iter().filter(|c| c.2) {
@@ -990,7 +987,7 @@ impl World {
                     // elle passe au-dessus de la horde sans y perdre ses piqures. Sinon, l'ennemi le plus proche
                     let h = &self.horde;
                     let reach = p.flight * (p.life - p.age) * BEE_WAY;
-                    let rank = |i: usize| (!self.content.enemies[h.kind[i] as usize].boss, (h.pos[i] - from).length() - h.radius[i]);
+                    let rank = |i: usize| (!self.comes_first(i), (h.pos[i] - from).length() - h.radius[i]);
                     let prey = bars.iter().map(|&i| (rank(i), i)).filter(|&((_, d), i)| h.hp[i] > 0.0 && d <= reach);
                     let prey = prey.min_by(|(a, _), (b, _)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))).map(|(_, i)| i);
                     hunting = prey.is_some();
@@ -1105,7 +1102,7 @@ impl World {
                 return;
             }
             if self.has_bar(i) {
-                let rank = (!self.content.enemies[h.kind[i] as usize].boss, d);
+                let rank = (!self.comes_first(i), d);
                 if bar.is_none_or(|(b, _)| rank < b) {
                     bar = Some((rank, i));
                 }
