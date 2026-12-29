@@ -131,6 +131,7 @@ impl Game {
             hub_toast: (String::new(), 0.0),
             beast: None,
             trinexx: Default::default(),
+            leash: Default::default(),
             boss_parts: Default::default(),
             beast_bought: f64::MIN,
             fig_ask: None,

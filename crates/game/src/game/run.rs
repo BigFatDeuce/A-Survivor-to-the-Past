@@ -363,6 +363,13 @@ impl Game {
                         w.spawn_enemy(kind, at);
                     }
                 }
+            } else if id == "chomp" {
+                // captures : un Chain Chomp qui ne meurt pas
+                if let Some(kind) = w.chomp_kind {
+                    let at = w.player.pos + Vec2::new(110.0, 0.0);
+                    let i = w.spawn_enemy(kind, at);
+                    w.horde.hp[i] = 1e6;
+                }
             } else if id == "encounter" {
                 // essais : un champion errant tout de suite
                 w.encounter_t = 0.0;

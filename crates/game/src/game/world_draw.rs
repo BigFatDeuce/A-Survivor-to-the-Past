@@ -632,6 +632,9 @@ impl Game {
                 }
                 continue;
             }
+            // Chain Chomp : sa chaine le suit (avant le tremblement de l'annonce)
+            let leash = (Some(k as u16) == w.chomp_kind).then(|| self.leash.pull(p, h.born[i], self.vis.enemy_scale[k]).to_vec());
+            let feet = p;
             let windup = h.state[i] == ST_WINDUP;
             let (anim, flip) = self.vis.enemies[k].pick(h.face[i], h.z[i], windup);
             // 1.4.1 : boss separe (Blind sans sa tete)
@@ -725,6 +728,9 @@ impl Game {
             } else {
                 None
             };
+            if let Some(l) = &leash {
+                crate::cave::draw_leash(list, atlas.frame(self.vis.chain_link, 0.0), l, (feet, h.face[i]), false, es, &prm);
+            }
             if let Some(c) = special {
                 let beat = 0.5 + 0.5 * (rt * 5.0 + phase).sin();
                 let r = (9.0 + 2.0 * beat) * es;
@@ -811,6 +817,9 @@ impl Game {
                 continue;
             }
             list.frame(f, pos, &prm);
+            if let Some(l) = &leash {
+                crate::cave::draw_leash(list, atlas.frame(self.vis.chain_link, 0.0), l, (feet, h.face[i]), true, es, &prm);
+            }
             if champion {
                 // marque au-dessus de la tete : petit losange qui flotte
                 let top = pos - Vec2::new(0.0, f.h as f32 * es + 6.0 + 2.0 * (rt * 3.0).sin());

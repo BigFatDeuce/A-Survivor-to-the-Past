@@ -38,7 +38,7 @@
                     "walk": (frames: [(8, 269, 17, 17), (31, 269, 17, 17), (55, 269, 17, 17), (31, 269, 17, 17)], fps: 7, pivot: (0, -1), align: Bottom),
                     "spark": (frames: [(25, 722, 5, 5), (8, 721, 7, 7), (25, 722, 5, 5)], fps: 9, looped: false, pivot: (0, 0), align: Center),
                 },
-                "chain_link": { "0": (frames: [(484, 178, 6, 8)], pivot: (0, 0), align: Center) },
+                "chain_link": { "0": (frames: [(484, 178, 8, 8)], pivot: (0, 0), align: Center) },
             },
         ),
     ],

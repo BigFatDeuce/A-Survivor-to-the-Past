@@ -301,6 +301,17 @@ impl Game {
 
     /// Fiche d'un ennemi du bestiaire : le sprite a sa taille reelle en partie (echelle comprise),
     /// anime, qui se tourne dans les quatre directions, dans un cadre.
+    /// Chaine du Chain Chomp sur sa fiche et sa figurine (rien pour les autres) : derriere puis devant lui.
+    fn still_leash(&self, k: usize, feet: Vec2, face: u8, sc: f32) -> impl Fn(&mut DrawList, &engine::assets::Atlas, bool) {
+        let link = self.vis.chain_link;
+        let links = (self.content.enemy_ids[k] == self.content.rules.cave.enemy).then(|| crate::cave::leash_still(feet, face, sc));
+        move |list, atlas, front| {
+            if let Some(l) = &links {
+                crate::cave::draw_leash(list, atlas.frame(link, 0.0), l, (feet, face), front, sc, &Params::default());
+            }
+        }
+    }
+
     pub(super) fn draw_beast(&self, ctx: &Ctx, list: &mut DrawList, k: usize, t: f32) {
         use sim::horde::{FACE_LEFT, FACE_RIGHT, FACE_UP};
         let atlas = &ctx.atlas;
@@ -355,7 +366,9 @@ impl Game {
             let wide = frames.iter().map(|g| g.w as f32).fold(1.0, f32::max);
             // 8 px de plus sous les pieds : le socle
             let fit = ((side - 20.0) / (up + down)).min((side - 10.0) / wide);
-            let z = if fit >= 1.0 { fit.floor().min(3.0) } else { fit };
+            // Chain Chomp : un cran plus petit, pour que sa chaine tienne a cote de lui
+            let chomp = *id == self.content.rules.cave.enemy;
+            let z = if fit >= 1.0 { fit.floor().min(if chomp { 2.0 } else { 3.0 }) } else { fit };
             let foot = Vec2::new(sp.x + side * 0.5, sp.y + ((side - (up + down) * z - 8.0) * 0.5 + up * z).round());
             // Trinexx (en morceaux, plus bas) : socle au bas de la scene, large
             let trinexx = self.vis.trinexx.as_ref().is_some_and(|t| t.0 == k);
@@ -376,6 +389,9 @@ impl Game {
             }
             // point d'ancrage = pieds (l'arme qui depasse dessous passe devant le socle)
             let at = Vec2::new(foot.x, foot.y - 1.0 - lift);
+            if chomp {
+                crate::cave::draw_leash(list, atlas.frame(self.vis.chain_link, 0.0), &crate::cave::leash_coiled(at, z), (at, FACE_DOWN), false, z, &Params::default());
+            }
             list.frame(wf, at, &Params::default().scale(Vec2::splat(z)).flip(wflip));
             return;
         }
@@ -429,7 +445,10 @@ impl Game {
             let sh = atlas.frame(self.vis.shadow, 0.0);
             list.frame(sh, Vec2::new(cx, floor), &Params::default().scale(Vec2::splat(sc)).color([1.0, 1.0, 1.0, 0.55]));
         }
+        let chain = self.still_leash(k, Vec2::new(cx, floor), face, sc);
+        chain(list, atlas, false);
         list.frame(f, Vec2::new(cx, floor), &Params::default().scale(Vec2::splat(sc)).flip(flip));
+        chain(list, atlas, true);
         // question d'achat ouverte : elle donne le nom et le prix, et cache le bas de la fiche
         // achat : « Nouvelle figurine ! » qui monte au-dessus du socle
         let since = (ctx.real_time - self.beast_bought) as f32;

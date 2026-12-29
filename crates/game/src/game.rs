@@ -527,6 +527,8 @@ pub struct Game {
     /// achat de figurine (eclat dore).
     beast: Option<(usize, f64)>,
     trinexx: crate::trinexx::Pose,
+    /// Chaine du Chain Chomp sorti de la caverne.
+    leash: crate::cave::Leash,
     /// shortcut: un seul etat pour tous les boss montes (un boss a la fois en jeu), a dedoubler si deux coexistent.
     boss_parts: crate::bossvis::State,
     beast_bought: f64,

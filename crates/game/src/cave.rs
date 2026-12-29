@@ -258,8 +258,88 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, c: &Cave, al
     }
 }
 
+/// 1.5.5 : chaine que le Chain Chomp traine derriere lui une fois sorti de la caverne. Seulement dessinee : elle ne touche personne.
+#[derive(Default)]
+pub struct Leash {
+    /// Maillons, du corps vers le bout (au sol, coordonnees du monde).
+    links: [Vec2; LINKS],
+    /// Naissance de celui qui la porte : un autre repart d'une chaine ramassee sous lui.
+    born: u64,
+}
+
+const LINKS: usize = 5;
+/// Distance du corps au premier maillon, puis entre deux maillons (pixels du dessin).
+const FIRST: f32 = 10.0;
+const NEXT: f32 = 9.0;
+
+impl Leash {
+    /// Chaque maillon suit celui de devant, tire seulement quand la chaine est tendue ; `sc` : taille du porteur.
+    pub fn pull(&mut self, body: Vec2, born: u64, sc: f32) -> &[Vec2] {
+        if self.born != born {
+            *self = Leash { links: [body; LINKS], born };
+        }
+        let mut front = body;
+        for (j, l) in self.links.iter_mut().enumerate() {
+            let most = if j == 0 { FIRST } else { NEXT } * sc;
+            let d = *l - front;
+            if d.length() > most {
+                *l = front + d.normalize() * most;
+            }
+            front = *l;
+        }
+        &self.links
+    }
+}
+
+/// La meme, immobile (fiche et figurine) : elle pend derriere lui, a l'oppose de son regard.
+pub fn leash_still(feet: Vec2, face: u8, sc: f32) -> [Vec2; LINKS] {
+    use sim::horde::{FACE_LEFT, FACE_RIGHT, FACE_UP};
+    let back = match face {
+        FACE_RIGHT => Vec2::new(-1.0, 0.0),
+        FACE_LEFT => Vec2::new(1.0, 0.0),
+        FACE_UP => Vec2::new(0.75, 0.3),
+        // de face : de biais, sinon son corps la cache
+        _ => Vec2::new(0.9, -0.3),
+    };
+    std::array::from_fn(|j| feet + back * (FIRST + j as f32 * NEXT) * sc)
+}
+
+/// Figurine : la chaine enroulee au sol a cote de lui, pour tenir dans le cadre de la fenetre d'achat.
+pub fn leash_coiled(feet: Vec2, sc: f32) -> [Vec2; LINKS] {
+    [(9.0, -2.0), (17.0, -1.0), (23.0, 5.0), (17.0, 12.0), (8.0, 14.0)].map(|(x, y)| feet + Vec2::new(x, y) * sc)
+}
+
+/// Maillons devant (`front` : ceux plus bas que `feet`, quand il tourne le dos) ou derriere le corps ; `feet` : ses pieds et ou il regarde ; le premier a mi-hauteur du corps, les autres au sol.
+pub fn draw_leash(list: &mut DrawList, link: &assetkit::meta::Frame, links: &[Vec2], feet: (Vec2, u8), front: bool, sc: f32, prm: &Params) {
+    let before = |l: Vec2| feet.1 == sim::horde::FACE_UP && l.y > feet.0.y + 0.5;
+    for (j, &l) in links.iter().enumerate().rev().filter(|(_, l)| before(**l) == front) {
+        let up = [6.0, 4.0, 3.0][j.min(2)] * sc;
+        list.frame(link, (l - Vec2::new(0.0, up)).round(), &Params { scale: Vec2::splat(sc), ..*prm });
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    /// La chaine suit sans s'etirer, attend quand il s'arrete, et se ramasse sous un nouveau venu.
+    #[test]
+    fn leash_follows_without_stretching() {
+        let mut l = Leash::default();
+        for k in 0..400 {
+            let body = Vec2::new(k as f32 * 3.0, (k as f32 * 0.05).sin() * 60.0);
+            let mut front = body;
+            for (j, &q) in l.pull(body, 7, 2.0).iter().enumerate() {
+                assert!((q - front).length() <= if j == 0 { FIRST } else { NEXT } * 2.0 + 0.01);
+                front = q;
+            }
+        }
+        let body = Vec2::new(399.0 * 3.0, (399.0f32 * 0.05).sin() * 60.0);
+        let at = l.links;
+        assert!(l.pull(body, 7, 2.0).iter().zip(at).all(|(q, p)| (*q - p).length() < 0.01), "immobile quand il s'arrete");
+        assert!(at[4].x < body.x - 60.0, "tendue derriere lui");
+        assert_eq!(l.pull(Vec2::ZERO, 8, 2.0), [Vec2::ZERO; LINKS]);
+    }
+
+
     use super::*;
     use sim::pickups::PickupKind;
     use sim::{Event, PlayerInput, World, DT};
