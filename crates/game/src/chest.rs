@@ -1,4 +1,4 @@
-//! 1.6.0 : ouverture des coffres. Petit coffre : il tombe, tremble, et ses objets en jaillissent, vite. Coffre de boss : chute, trois
+//! 1.6.0 : ouverture des coffres. Petit coffre : il tombe, tremble et s'ouvre, vite ; s'il reste un objet, il se referme et recommence plus fort. Coffre de boss : chute, trois
 //! coups de plus en plus forts, explosion de lumiere, fontaine de rubis, puis un rouleau par objet qui s'arrete l'un apres l'autre.
 //! Avec une fusion, la suite est `menus::draw_evolution`. Rien ici ne decide du contenu : il est deja tire.
 use crate::flourish;
@@ -34,10 +34,16 @@ pub fn shift(big: bool) -> f32 {
     OPEN[big as usize] - OPEN[0]
 }
 
+/// Petit coffre : il s'ouvre pour l'objet `k` ; avant chaque objet en plus il se referme et tremble pendant `AGAIN`.
+fn gush(k: usize) -> f32 {
+    OPEN[0] + 0.74 * k as f32
+}
+const AGAIN: f32 = 0.24;
+
 /// Instant ou l'objet `k` sur `n` se pose.
 fn stop(big: bool, n: usize, k: usize) -> f32 {
     if !big {
-        return OPEN[0] + 0.38 + 0.13 * k as f32;
+        return gush(k) + 0.42;
     }
     OPEN[1] + 1.15 + 0.6 * k as f32 + if k > 0 && k + 1 == n { 0.4 } else { 0.0 }
 }
@@ -59,11 +65,11 @@ pub fn done(r: &ChestReward, big: bool) -> f32 {
         (true, true) if !r.upgrades.is_empty() => extra(r.upgrades.len(), r.upgrades.len() - 1).1 + 0.5,
         (true, _) => menus::EVO_DONE + shift(big),
         (_, true) => last(r, true) + 0.9,
-        _ => menus::CHEST_DONE.max(last(r, false) + 0.15),
+        _ => menus::CHEST_DONE.max(last(r, false) + 0.28),
     }
 }
 
-/// Coffre de boss : un appui mene droit au dernier arret (ou a la fusion).
+/// Un appui mene droit au dernier arret (ou a la fusion).
 pub fn skip(r: &ChestReward, big: bool, t: f32) -> Option<f32> {
     let to = if r.evolution.is_some() {
         // d'abord la fusion, puis le dernier objet en plus
@@ -72,7 +78,8 @@ pub fn skip(r: &ChestReward, big: bool, t: f32) -> Option<f32> {
     } else {
         last(r, big)
     } - 0.02;
-    (big && t > SLAM + 0.3 && t < to).then_some(to)
+    let from = if big { SLAM + 0.3 } else { OPEN[0] };
+    ((big || r.evolution.is_none()) && t > from && t < to).then_some(to)
 }
 
 pub enum Cue {
@@ -115,12 +122,24 @@ pub fn cues(r: &ChestReward, big: bool, a: f32, b: f32) -> Vec<Cue> {
         at(open, &mut || vec![Sound("chest_open", 1.0, 1.0), Sound("explosion", 0.7, 1.2), Sound("screen_clear", 0.6, 1.0), Sound("evolution", 1.0, 1.0), Shake(1.0, 0.6)]);
         at(open + 0.16, &mut || vec![Sound("arrive_burst", 0.8, 1.0)]);
     } else {
-        at(DROP, &mut || vec![Sound("land", 0.6, 1.3), Shake(0.25, 0.1)]);
+        at(DROP, &mut || vec![Sound("land", 0.8, 1.2), Shake(0.35, 0.1)]);
         for (k, t) in HOPS.into_iter().enumerate() {
             at(t, &mut || vec![Sound("swap_tink", 0.45, 1.0 + 0.25 * k as f32), Shake(0.2, 0.08)]);
         }
-        at(open, &mut || vec![Sound("chest_open", 1.0, 1.0), Sound("arrive_twinkle", 0.7, 1.1), Shake(0.45, 0.2)]);
-        at(open, &mut || vec![Sound(if evo { "evolution" } else { "chest_fanfare" }, 1.0, 1.0)]);
+        at(open, &mut || vec![Sound("chest_open", 1.0, 1.0), Sound("arrive_twinkle", 0.7, 1.1), Sound("arrive_burst", 0.4, 0.9), Shake(0.5, 0.2)]);
+        if evo {
+            at(open, &mut || vec![Sound("evolution", 1.0, 1.0)]);
+        } else {
+            // il se referme, tremble, et recommence plus fort
+            for k in 1..n {
+                let u = k as f32;
+                for q in 0..3 {
+                    let v = q as f32;
+                    at(gush(k) - AGAIN + 0.08 * v, &mut || vec![Sound("swap_tink", 0.5, 0.9 + 0.2 * u + 0.15 * v), Shake(0.2 + 0.1 * u, 0.06)]);
+                }
+                at(gush(k), &mut || vec![Sound("chest_open", 1.0, 1.0 + 0.12 * u), Sound("arrive_burst", 0.45 + 0.15 * u, 0.9 + 0.15 * u), Shake(0.55 + 0.2 * u, 0.22 + 0.06 * u)]);
+            }
+        }
     }
     if evo {
         at(menus::EVO_MERGE + shift(big), &mut || vec![Sound("evo_merge", 1.0, 1.0), Sound("chest_fanfare", 1.0, 1.0), Shake(1.0, 0.6)]);
@@ -138,7 +157,10 @@ pub fn cues(r: &ChestReward, big: bool, a: f32, b: f32) -> Vec<Cue> {
     for k in 0..n {
         let u = k as f32;
         at(stop(big, n, k), &mut || match (big, k + 1 == n) {
-            (false, _) => vec![Sound("rupee", 0.6, 1.0 + 0.2 * u), Shake(0.2, 0.08)],
+            // le premier sonne pareil qu'il en reste ou non : la suite est une surprise
+            (false, last) if !last || k == 0 => vec![Sound("offering_reward", 0.7, 1.0 + 0.12 * u), Sound("land", 0.5, 1.3), Shake(0.4, 0.12)],
+            (false, _) if k < 2 => vec![Sound("chest_fanfare", 1.0, 1.0), Sound("land", 0.6, 1.2), Shake(0.4 + 0.2 * u, 0.14 + 0.1 * u)],
+            (false, _) => vec![Sound("chest_fanfare", 1.0, 1.0), Sound("evo_merge", 0.5, 1.1), Sound("land", 0.7, 1.1), Shake(0.9, 0.4)],
             (_, false) => vec![Sound("offering_reward", 0.8, 1.0 + 0.12 * u), Sound("land", 0.8, 1.1), Shake(0.55 + 0.15 * u, 0.2)],
             _ => vec![Sound("chest_fanfare", 1.0, 1.0), Sound("evo_merge", 0.8, 1.0), Sound("explosion", 0.6, 1.1), Shake(1.0, 0.7)],
         });
@@ -149,6 +171,16 @@ pub fn cues(r: &ChestReward, big: bool, a: f32, b: f32) -> Vec<Cue> {
             if turns(n, k, a).ceil() != turns(n, k, b).ceil() {
                 out.push(Sound("cursor", 0.55, 0.9 + 0.5 * (b - open) / (last(r, true) - open)));
                 out.push(Shake(0.22, 0.05));
+            }
+        }
+    }
+    if !big {
+        // les rubis tintent, plus longtemps a chaque reouverture
+        for k in 0..n {
+            let (from, long) = (gush(k), 0.3 + 0.1 * k as f32);
+            let step = |t: f32| ((t - from) / 0.085).floor();
+            if b > from && b < from + long && step(a) != step(b) {
+                out.push(Sound("rupee", 0.26, 0.9 + 0.12 * k as f32 + 0.5 * (b - from) / long));
             }
         }
     }
@@ -321,10 +353,8 @@ fn go_on(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, r: &ChestReward
     let view = ctx.view;
     if t >= done(r, big) && (ctx.real_time * 2.0).fract() < 0.7 {
         let (main, go) = (ctx.atlas.font("main"), lang.get("ui.continue"));
-        if big {
-            let w = main.measure(go) as f32 + 12.0;
-            list.rect(&vis.white, Vec2::new((view.x * 0.5).round() - (w * 0.5).round(), view.y - 30.0), Vec2::new(w, 20.0), with_alpha(BACK, 0.8));
-        }
+        let w = main.measure(go) as f32 + 12.0;
+        list.rect(&vis.white, Vec2::new((view.x * 0.5).round() - (w * 0.5).round(), view.y - 30.0), Vec2::new(w, 20.0), with_alpha(BACK, 0.8));
         text(list, main, go, Vec2::new((view.x * 0.5).round(), crate::hud::mid_y(main, view.y - 30.0, 20.0, 1.0)), 1.0, SOFT, Align::Center);
     }
 }
@@ -407,77 +437,165 @@ fn draw_extras(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &
 }
 
 fn draw_small(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, r: &ChestReward, t: f32) {
-    let (view, main) = (ctx.view, ctx.atlas.font("main"));
-    let center = Vec2::new((view.x * 0.5).round(), (view.y * 0.4).round());
-    let foot = center + Vec2::new(0.0, 20.0);
-    let since = t - OPEN[0];
+    let (view, main, white, n) = (ctx.view, ctx.atlas.font("main"), &vis.white, r.upgrades.len());
+    let seat = Vec2::new((view.x * 0.5).round(), (view.y * 0.4).round() + 20.0);
+    // `j` : combien de fois il s'est deja rouvert ; chaque fois plus fort, et d'une autre couleur
+    let j = (1..n).filter(|&k| t >= gush(k)).count();
+    let since = t - gush(j);
+    let heat = j as f32;
+    let tint = |j: usize| [GOLD, rgb(110, 210, 255), rainbow(t * 0.6)][j.min(2)];
+    let tone = tint(j);
+    let hit = |at: f32, long: f32, a: f32| if t >= at && t < at + long { a * (1.0 - (t - at) / long) } else { 0.0 };
+    let mut amp = hit(DROP, 0.16, 3.0);
+    amp += (0..n).map(|k| hit(gush(k), 0.28, 3.0 + 2.5 * k as f32) + hit(stop(false, n, k), 0.16, 1.5 + k as f32)).sum::<f32>();
+    let shake = (Vec2::new((t * 97.0).sin(), (t * 83.0).cos()) * amp).round();
+    let foot = seat + shake;
     let mouth = foot - Vec2::new(0.0, 26.0);
-    let light = |k: u32| if k.is_multiple_of(4) { WHITE } else { rgb(255, 226, 120) };
-    // de la lumiere filtre avant l'ouverture, puis il s'illumine
-    let leak = ramp(t, HOPS[0], OPEN[0]);
-    let u = ramp(since, 0.0, 0.25);
-    flourish::halo(list, ctx, mouth + Vec2::new(0.0, 10.0), Vec2::new(60.0 + 40.0 * u, 34.0 + 30.0 * u), GOLD, 0.16 * leak + 0.26 * u);
-    if since > 0.0 {
-        beam(list, vis, foot - Vec2::new(0.0, 22.0), 22.0, t, (1.0 - ramp(since, 0.35, 0.9)) * 0.9, GOLD);
-        flourish::fling(list, ctx, mouth, since, 60, Vec2::new(210.0, 200.0), 7, 1.0, light);
-        flourish::motes(list, ctx, mouth - Vec2::new(38.0, 6.0), Vec2::new(76.0, 16.0), since + 1.2, 36, 30.0, u, light);
-        rupees(list, ctx, vis, mouth, since, (16, 3), Vec2::new(300.0, 330.0), 0.0, 1.0);
+    // de la lumiere filtre avant l'ouverture ; il se referme et recommence s'il en reste
+    let shut = j + 1 < n && t > gush(j + 1) - AGAIN;
+    let leak = if shut { ramp(t, gush(j + 1) - AGAIN, gush(j + 1)) } else if since < 0.0 { ramp(t, HOPS[0], OPEN[0]) } else { 0.0 };
+    let glow = if shut { tint(j + 1) } else { tone };
+    let u = if shut { 0.4 } else { ramp(since, 0.0, 0.2) };
+    if since > 0.0 && j > 0 {
+        list.rect(white, Vec2::ZERO, view, with_alpha(tone, 0.02 * heat + 0.09 * heat * (1.0 - ramp(since, 0.0, 0.5))));
     }
-    // il tombe, s'ecrase un peu, sautille deux fois, puis le couvercle saute
+    flourish::halo(list, ctx, mouth + Vec2::new(0.0, 10.0), Vec2::new(60.0 + (50.0 + 35.0 * heat) * u, 34.0 + (34.0 + 18.0 * heat) * u), glow, 0.22 * leak + (0.28 + 0.06 * heat) * u);
+    if leak > 0.0 {
+        let k = if shut { heat + 1.0 } else { 0.0 };
+        flourish::comets(list, ctx, mouth, 60.0 + 40.0 * k, t, (24.0 + 20.0 * k) as u32, leak, |q| if q.is_multiple_of(3) { WHITE } else { glow });
+    }
+    for k in 0..=j {
+        let (age, h, col) = (t - gush(k), k as f32, tint(k));
+        if age <= 0.0 {
+            continue;
+        }
+        beam(list, vis, foot - Vec2::new(0.0, 22.0), 22.0 + 9.0 * h, t, (1.0 - ramp(age, 0.3, 0.7 + 0.2 * h)) * (0.95 + 0.2 * h), col);
+        flourish::fling(list, ctx, mouth, age, 60 + 40 * k as u32, Vec2::new(220.0 + 70.0 * h, 210.0 + 40.0 * h), 7 + k as u32, 1.0, |q| if q.is_multiple_of(4) { WHITE } else { col });
+        rupees(list, ctx, vis, mouth, age, (18 + 8 * k as u32, 3 + 90 * k as u32), Vec2::new(300.0 + 60.0 * h, 350.0 + 60.0 * h), 0.0, if k > 0 { 2.0 } else { 1.0 });
+        burst(list, vis, foot - Vec2::new(0.0, 22.0), 1.2 + 0.4 * h, age / 0.4, col);
+    }
+    if since > 0.0 {
+        flourish::motes(list, ctx, mouth - Vec2::new(38.0, 6.0), Vec2::new(76.0, 16.0), since + 1.2, 36 + 14 * j as u32, 30.0, u, |q| if q.is_multiple_of(4) { WHITE } else { tone });
+    }
+    // trois objets : deux gerbes de cote quand le dernier se pose
+    let win = t - stop(false, n.max(1), n.max(1) - 1);
+    if n > 2 {
+        for (x, lean, seed) in [(-6.0, 170.0, 400), (view.x + 6.0, -170.0, 800)] {
+            rupees(list, ctx, vis, Vec2::new(x, view.y * 0.85), win, (9, seed), Vec2::new(180.0, 460.0), lean, 2.0);
+        }
+    }
+    // il tombe, s'ecrase, sautille, puis le couvercle saute ; il bondit a chaque reouverture
+    list.set(Space::Ui, Blend::Alpha);
     let fall = ramp(t, 0.0, DROP);
-    let squash = |at: f32, long: f32, a: f32| {
+    let wave = |at: f32, long: f32, a: f32| {
         let u = ramp(t, at, at + long);
         if u > 0.0 && u < 1.0 { (u * PI).sin() * a } else { 0.0 }
     };
-    let hop: f32 = HOPS.iter().map(|&h| squash(h, 0.12, 1.0)).sum();
-    let s = squash(DROP, 0.14, 0.3) + squash(OPEN[0], 0.16, -0.3) + squash(OPEN[0] - 0.1, 0.1, 0.22);
-    let tilt = Vec2::new((t * 70.0).sin().round() * hop, 0.0);
-    let lift = Vec2::new(0.0, -(1.0 - fall * fall) * (foot.y + 20.0) - 7.0 * hop);
-    chest(list, ctx, world, vis, false, since, (foot + lift + tilt).round(), Vec2::new(1.0 + s, 1.0 - s) * 3.0, 0.5 * leak * (1.0 - u) + 0.4 * hop);
+    let hop: f32 = HOPS.iter().map(|&h| wave(h, 0.12, 7.0)).sum::<f32>() + (1..n).map(|k| wave(gush(k), 0.26, 12.0 + 6.0 * k as f32)).sum::<f32>();
+    let mut s = wave(DROP, 0.16, 0.36) - if fall < 1.0 { 0.16 * fall } else { 0.0 };
+    s += (0..n.max(1)).map(|k| wave(gush(k) - 0.1, 0.1, 0.24) + wave(gush(k), 0.18, -0.32 - 0.06 * k as f32)).sum::<f32>();
+    s += (0..n).map(|k| wave(stop(false, n, k), 0.12, 0.08)).sum::<f32>();
+    let buzz = if shut || HOPS.iter().any(|&h| wave(h, 0.12, 1.0) > 0.0) { (t * 100.0).sin().round() * (1.0 + leak * heat) } else { 0.0 };
+    let half = (24.0 * (0.4 + 0.6 * fall)).round();
+    list.rect(white, Vec2::new(foot.x - half, seat.y - 2.0), Vec2::new(2.0 * half, 5.0), [0.0, 0.0, 0.0, 0.4 * fall]);
+    let up = Vec2::new(buzz, -(1.0 - fall * fall) * (seat.y + 20.0) - hop);
+    let white_hot = 0.6 * leak + 0.8 * (1.0 - ramp(since.abs(), 0.0, 0.14)) * (since > 0.0) as u32 as f32;
+    chest(list, ctx, world, vis, false, if shut { -1.0 } else { since }, (foot + up).round(), Vec2::new(1.0 + s, 1.0 - s) * 3.0, white_hot.min(0.9));
+    if t > DROP && t < DROP + 0.45 {
+        let u = ramp(t, DROP, DROP + 0.45);
+        let dust = ctx.atlas.frame(vis.dust, u * 0.3);
+        for q in 0..8u32 {
+            let side = if q % 2 == 0 { 1.0 } else { -1.0 };
+            let p = seat + Vec2::new(side * (22.0 + (20.0 + 40.0 * hash(q + 40)) * (1.0 - (1.0 - u).powi(2))), -3.0 - 14.0 * u * hash(q + 60));
+            list.frame(dust, p.round(), &Params::default().color([1.0, 1.0, 1.0, 0.8 * (1.0 - u)]));
+        }
+    }
     let title = lang.get("ui.chest");
-    let size = crate::hud::title_scale(main, title, view.x, 2.0);
+    let size = crate::hud::title_scale(main, title, view.x, if j > 0 && since < 0.12 { 3.0 } else { 2.0 });
     // les rubis passent derriere le titre : voulu
-    list.probe_veil(Vec2::new(0.0, 40.0), Vec2::new(view.x, 2.0 * (7.0 + 7.0 * size)));
-    text(list, main, title, Vec2::new(view.x * 0.5, 46.0), size, GOLD, Align::Center);
+    list.probe_veil(Vec2::new(0.0, 40.0), Vec2::new(view.x, 2.0 * (7.0 + 7.0 * size) - if j > 1 { 2.0 } else { 0.0 }));
+    let at = Vec2::new((view.x * 0.5).round(), 46.0);
+    if j > 1 {
+        rainbow_text(list, main, title, at, size, t, 1.0);
+    } else {
+        text(list, main, title, at, size, tone, Align::Center);
+    }
     if since < 0.0 {
         return;
     }
+    // une rangee par objet : son cadre a gauche, son nom et son niveau a droite
     let pics = pool(world, vis);
-    let n = r.upgrades.len();
+    let items: Vec<(Item, String)> = (0..n)
+        .map(|k| {
+            let it = item(world, vis, lang, r, k);
+            let level = if it.lv > 0 { format!("{} {}", lang.get("ui.level"), it.lv) } else { String::new() };
+            (it, level)
+        })
+        .collect();
+    let wide = items.iter().map(|(it, lv)| main.measure(&it.name).max(main.measure(lv))).max().unwrap_or(0) as f32;
+    let x = ((view.x - wide - 46.0) * 0.5).round();
+    let spot = |k: usize| Vec2::new(x + 18.0, seat.y + 34.0 + 38.0 * k as f32);
+    // ceux qui volent passent derriere les rangees deja posees
     for k in 0..n {
-        let it = item(world, vis, lang, r, k);
-        let line = if it.lv > 0 { format!("{}  {} {}", it.name, lang.get("ui.level"), it.lv) } else { it.name };
-        // bourse : deux rubis, la ligne s'elargit
-        let left = if it.pair { 29.0 } else { 20.0 };
-        let w = main.measure(&line) as f32 + left + 2.0;
-        let x = ((view.x - w) * 0.5).round();
-        let y = center.y + 46.0 + 24.0 * k as f32;
-        let at = Vec2::new(x + if it.pair { 10.5 } else { 6.0 }, y + 6.0);
         let end = stop(false, n, k);
-        if t < end {
-            // l'objet jaillit du coffre en changeant sans cesse, et file a sa place
-            let u = ramp(t, end - 0.33, end);
-            if u > 0.0 {
-                let p = mouth.lerp(at, u) - Vec2::new(0.0, (u * PI).sin() * 58.0);
-                let pic = pics[(hash(k as u32 * 71 + (t * 24.0) as u32) * pics.len() as f32) as usize % pics.len()];
-                list.frame(ctx.atlas.frame(pic, 0.0), p.round(), &Params::default().scale(Vec2::splat(if u < 0.75 { 2.0 } else { 1.0 })).flash([1.0, 1.0, 1.0], 0.25));
+        let u = ramp(t, end - 0.34, end);
+        if u > 0.0 && t < end {
+            let (to, hue) = (spot(k), tint(k));
+            let bend = Vec2::new(to.x - 90.0, mouth.y - 60.0);
+            let way = |u: f32| mouth * ((1.0 - u) * (1.0 - u)) + bend * (2.0 * u * (1.0 - u)) + to * (u * u);
+            list.set(Space::Ui, Blend::Add);
+            for q in 1..12 {
+                menus::spark(list, white, way((u - q as f32 * 0.035).max(0.0)), 5.0 - q as f32 * 0.3, with_alpha(hue, 0.8 * (1.0 - q as f32 / 12.0)));
             }
+            list.set(Space::Ui, Blend::Alpha);
+            // il change sans cesse jusqu'a ce qu'il se pose
+            let pic = pics[(hash(k as u32 * 71 + (t * 24.0) as u32) * pics.len() as f32) as usize % pics.len()];
+            list.frame(ctx.atlas.frame(pic, 0.0), way(u).round(), &Params::default().scale(Vec2::splat(if u < 0.6 { 3.0 } else { 2.0 })).flash([1.0, 1.0, 1.0], 0.25));
+        }
+    }
+    // les eclats passent derriere les noms
+    for (k, (it, _)) in items.iter().enumerate() {
+        let (age, hue) = (t - stop(false, n, k), if it.max { GOLD } else { tint(k) });
+        burst(list, vis, spot(k), 0.9, age / 0.35, hue);
+        flourish::fling(list, ctx, spot(k), age, 40 + 20 * k as u32, Vec2::new(250.0, 170.0), 60 + k as u32, 1.0, |q| if q % 3 == 0 { WHITE } else { hue });
+    }
+    for (k, (it, level)) in items.iter().enumerate() {
+        let age = t - stop(false, n, k);
+        if age < 0.0 {
             continue;
         }
-        let new = 1.0 - ramp(t, end, end + 0.3);
-        list.rect(&vis.white, Vec2::new(x - 6.0, y - 4.0), Vec2::new(w + 12.0, 20.0), with_alpha(BACK, 0.8));
-        if it.pair {
-            menus::rupee_pair(list, ctx, vis, at, 1.0, 1.0);
-        } else {
-            list.frame(ctx.atlas.frame(it.icon, 0.0), at, &Params::default().scale(Vec2::splat(if new > 0.6 { 2.0 } else { 1.0 })).flash([1.0, 1.0, 1.0], new));
+        let hue = if it.max { GOLD } else { tint(k) };
+        // les rangees deja la sautent quand la suivante arrive
+        let c = spot(k) - Vec2::new(0.0, (k + 1..n).map(|q| wave(stop(false, n, q), 0.16, 4.0)).sum::<f32>().round());
+        flourish::halo(list, ctx, c, Vec2::splat(34.0), hue, 0.3 + 0.05 * (t * 4.0 + k as f32).sin());
+        let slide = ((1.0 - ramp(age, 0.0, 0.12)) * 14.0).round();
+        let (left, w) = (c.x + 18.0, wide + 14.0);
+        list.rect(white, Vec2::new(left, c.y - 17.0), Vec2::new(w, 34.0), with_alpha(BACK, 0.85));
+        let half = if age < 0.09 { 21.0 } else { 18.0 };
+        for (e, col) in [(half, hue), (half - 1.0, rgb(16, 12, 30)), (half - 2.0, rgb(34, 28, 58))] {
+            list.rect(white, c - Vec2::splat(e), Vec2::splat(2.0 * e), col);
         }
-        text(list, main, &line, Vec2::new(x + left, crate::hud::mid_y(main, y - 4.0, 20.0, 1.0)), 1.0, if it.max { GOLD } else { WHITE }, Align::Left);
+        let new = 1.0 - ramp(age, 0.0, 0.3);
+        if it.pair {
+            menus::rupee_pair(list, ctx, vis, c, 1.5, 1.0);
+        } else {
+            list.frame(ctx.atlas.frame(it.icon, 0.0), c, &Params::default().scale(Vec2::splat(if age < 0.1 { 3.0 } else { 2.0 })).flash([1.0, 1.0, 1.0], new));
+        }
+        let (a, tx) = (ramp(age, 0.03, 0.15), left + 7.0 + slide);
+        if level.is_empty() {
+            text(list, main, &it.name, Vec2::new(tx, crate::hud::mid_y(main, c.y - 17.0, 34.0, 1.0)), 1.0, with_alpha(WHITE, a), Align::Left);
+        } else {
+            text(list, main, &it.name, Vec2::new(tx, crate::hud::mid_y(main, c.y - 17.0, 18.0, 1.0)), 1.0, with_alpha(WHITE, a), Align::Left);
+            text(list, main, level, Vec2::new(tx, crate::hud::mid_y(main, c.y - 1.0, 18.0, 1.0)), 1.0, with_alpha(hue, a), Align::Left);
+        }
         if new > 0.0 {
             list.set(Space::Ui, Blend::Add);
-            list.rect(&vis.white, Vec2::new(x - 6.0, y - 4.0), Vec2::new(w + 12.0, 20.0), with_alpha(GOLD, 0.7 * new));
+            list.rect(white, Vec2::new(left, c.y - 17.0), Vec2::new(w, 34.0), with_alpha(hue, 0.7 * new));
             list.set(Space::Ui, Blend::Alpha);
         }
     }
+    let blink = (1..n).map(|k| hit(gush(k), 0.14, 0.16 * k as f32)).sum::<f32>();
+    flash(list, vis, view, blink);
 }
 
 /// Place de chaque objet : cote a cote (nom dessous), ou l'un sous l'autre dans une vue etroite (nom a droite).
@@ -650,14 +768,15 @@ mod tests {
     #[test]
     fn small_is_quick_and_big_can_be_skipped() {
         for n in 1..=3 {
-            assert!(done(&reward(n), false) <= 1.6, "petit, {n} objets");
+            assert!(done(&reward(n), false) <= 0.7 + 0.8 * n as f32, "petit, {n} objets");
             let (r, end) = (reward(n), done(&reward(n), true));
             assert!((3.0..6.5).contains(&end), "boss, {n} objets : {end}");
             assert_eq!(skip(&r, true, 0.2), None, "un appui du combat ne passe rien");
             let to = skip(&r, true, 1.0).unwrap();
             assert!(to < end && skip(&r, true, to).is_none());
         }
-        assert_eq!(skip(&reward(3), false, 0.7), None);
+        assert_eq!(skip(&reward(3), false, 0.3), None);
+        assert!(skip(&reward(3), false, 0.9).unwrap() > stop(false, 3, 1));
         let evo = ChestReward { evolution: Some((0, 1)), upgrades: vec![] };
         assert!(done(&evo, true) > done(&evo, false) && done(&evo, false) == menus::EVO_DONE);
     }
@@ -699,7 +818,10 @@ mod tests {
             (shakes, sounds)
         };
         let (small, big) = (play(&reward(1), false), play(&reward(3), true));
-        assert!(big.0 > 4.0 * small.0 && small.0 > 0.0 && big.1 > 40 && small.1 < 12, "{small:?} {big:?}");
+        // chaque objet en plus se sent nettement, sans atteindre le coffre de boss
+        let (two, three) = (play(&reward(2), false).0, play(&reward(3), false).0);
+        assert!(two > 1.8 * small.0 && three > 1.5 * two && three < big.0, "{small:?} {two} {three} {big:?}");
+        assert!(big.0 > 4.0 * small.0 && small.0 > 0.0 && big.1 > 40 && small.1 < 16, "{small:?} {big:?}");
         play(&ChestReward { evolution: Some((0, 1)), upgrades: vec![Offer::Rupees; 3] }, true);
     }
 }

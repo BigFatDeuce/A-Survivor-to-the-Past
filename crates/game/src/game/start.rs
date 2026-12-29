@@ -697,7 +697,7 @@ impl Game {
                 State::Chest { reward, big: false, t: 0.0 }
             }
             // 1.6.0 : ouvertures de coffres : petit, de boss, de boss avec une fusion (captures)
-            Some(m @ ("chest_small" | "chest_boss" | "chest_boss_evo")) => {
+            Some(m @ ("chest_small" | "chest_small2" | "chest_small3" | "chest_boss" | "chest_boss_evo")) => {
                 let c = g.world.content.clone();
                 for id in ["sword", "bow", "boomerang"] {
                     if let Some(k) = c.weapon_index(id) {
@@ -709,8 +709,11 @@ impl Game {
                         g.world.apply_offer(Offer::NewPassive(k));
                     }
                 }
-                let big = m != "chest_small";
-                let mut reward = g.world.open_chest(big);
+                let big = m.starts_with("chest_boss");
+                let mut reward = g.world.open_chest(m != "chest_small");
+                if m == "chest_small2" {
+                    reward.upgrades.truncate(2);
+                }
                 if m == "chest_boss_evo" {
                     reward.evolution = c.weapon_index("bow").zip(c.weapon_index("silver_bow"));
                 }

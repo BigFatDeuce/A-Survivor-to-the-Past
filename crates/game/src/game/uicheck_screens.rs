@@ -312,13 +312,15 @@ impl Game {
                     screens.push((format!("niveau_{k}"), State::LevelUp { offers: chunk.to_vec(), sel: 0, t: 1.0 }));
                 }
                 let ups: Vec<Offer> = offers.iter().copied().filter(|o| matches!(o, Offer::UpgradeWeapon(_))).take(3).collect();
-                screens.push(("coffre".into(), State::Chest { reward: ChestReward { evolution: None, upgrades: ups }, big: false, t: 2.0 }));
+                for t in [1.3, 1.75, 2.1, 3.2] {
+                    screens.push((format!("coffre_{t}"), State::Chest { reward: ChestReward { evolution: None, upgrades: ups.clone() }, big: false, t }));
+                }
                 let ups: Vec<Offer> = offers.iter().copied().filter(|o| !matches!(o, Offer::Evolve(_))).take(3).collect();
                 for (name, ups, t) in [("coffre_boss", ups.clone(), 6.5), ("coffre_boss_roule", ups, 3.4), ("coffre_boss_plein", vec![Offer::Rupees; 3], 6.5)] {
                     screens.push((name.into(), State::Chest { reward: ChestReward { evolution: None, upgrades: ups }, big: true, t }));
                 }
                 let ups = vec![Offer::Rupees; 3];
-                screens.push(("coffre_plein".into(), State::Chest { reward: ChestReward { evolution: None, upgrades: ups }, big: false, t: 2.0 }));
+                screens.push(("coffre_plein".into(), State::Chest { reward: ChestReward { evolution: None, upgrades: ups }, big: false, t: 3.2 }));
                 // recompenses de rencontre : toutes les reliques, benedictions et ameliorations
                 let mut rw: Vec<Reward> = (0..self.meta.relics.len()).filter(|&k| self.meta.relics[k].encounter).map(Reward::Relic).collect();
                 rw.extend(reward::BLESSINGS.iter().map(|&(s, v)| Reward::Blessing(s, v)));
