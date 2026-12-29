@@ -292,7 +292,7 @@
         unlock: Some("hinox"),
         kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, parry: true, boss: 0.8,
         // 1.5.0 : volee serree, chaque graine eclate a l'impact (burst) ; area = rayon de l'eclat
-        base: (damage: 11.7, cooldown: 1.47, amount: 3, area: 9.0, speed: 230.0, duration: 0.7,
+        base: (damage: 11.7, cooldown: 1.47, amount: 3, area: 9.45, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
         arc: 16.0, range: 150.0, spin: 12.0,
         levels: [
@@ -304,7 +304,7 @@
     ),
     "hyper_slingshot": (
         kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, evolved: true, parry: true,
-        base: (damage: 32.5, cooldown: 1.37, amount: 7, area: 13.2, speed: 280.0, duration: 0.8,
+        base: (damage: 32.5, cooldown: 1.37, amount: 7, area: 13.86, speed: 280.0, duration: 0.8,
                pierce: 1, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
         arc: 20.0, range: 170.0, spin: 14.0,
     ),
@@ -370,7 +370,7 @@
         unlock: Some("moldorm"),
         kind: Tornado, icon: "icon_ocarina", sprite: "fx_dust", sfx: "ocarina", boss: 2.1,
         // tornades lentes qui errent et traversent tout ; area = rayon, duration = vie
-        base: (damage: 4.0, cooldown: 5.48, amount: 1, area: 9.8, speed: 45.0, duration: 4.0,
+        base: (damage: 4.0, cooldown: 5.48, amount: 1, area: 10.29, speed: 45.0, duration: 4.0,
                pierce: 0, knockback: 60.0, hit_interval: 0.5),
         range: 200.0,
         levels: [
@@ -383,7 +383,7 @@
     "ocarina_of_time": (
         kind: Tornado, icon: "icon_ocarina_of_time", sprite: "fx_dust", sfx: "ocarina", evolved: true, boss: 1.2,
         tint: Some((0.7, 0.85, 1.0)),
-        base: (damage: 12.0, cooldown: 3.58, amount: 4, area: 16.0, speed: 55.0, duration: 5.0,
+        base: (damage: 12.0, cooldown: 3.58, amount: 4, area: 16.8, speed: 55.0, duration: 5.0,
                pierce: 0, knockback: 90.0, hit_interval: 0.4, crit_chance: 0.1, crit_mult: 2.0),
         range: 220.0,
     ),
