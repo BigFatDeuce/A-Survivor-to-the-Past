@@ -227,3 +227,43 @@ pub fn draw(bv: &BossVis, st: &mut State, list: &mut DrawList, atlas: &Atlas, f:
         }
     }
 }
+
+/// Bras de Vaati, de l'epaule `from` a la griffe `to` : de grosses boules noires, puis des petites, en arc vers l'exterieur (`side`).
+#[allow(clippy::too_many_arguments)]
+pub fn arm(list: &mut DrawList, atlas: &Atlas, (big, small): (AnimId, AnimId), from: Vec2, to: Vec2, side: f32, rt: f32, prm: &Params) {
+    let bend = (from + to) * 0.5 + Vec2::new(side * 34.0, -20.0);
+    for j in 0..6 {
+        let u = (j as f32 + 0.3) / 6.0;
+        let q = from.lerp(bend, u).lerp(bend.lerp(to, u), u);
+        let a = if j < 3 { big } else { small };
+        let f = atlas.frame(a, rt + j as f32 * 0.17);
+        list.frame(f, (q + Vec2::new(0.0, f.h as f32 * 0.6)).round(), &Params { scale: Vec2::splat(if j < 3 { 1.25 } else { 1.7 }), ..*prm });
+    }
+}
+
+/// Electricite qui court autour d'un boss ; `r` : jusqu'ou elle blesse.
+pub fn shock(list: &mut DrawList, atlas: &Atlas, white: &assetkit::meta::Frame, a: AnimId, at: Vec2, r: f32, rt: f32) {
+    let c = at - Vec2::new(0.0, r * 0.35);
+    for j in 0..9 {
+        let turn = Vec2::from_angle(j as f32 * TAU / 9.0 + (rt * 9.0).floor() * 0.7);
+        let f = atlas.frame(a, rt + j as f32 * 0.31);
+        let q = c + turn * (r * 0.78) + Vec2::new(0.0, f.h as f32 * 0.5);
+        list.frame(f, q.round(), &Params::default().flip(j % 2 == 0));
+    }
+    for j in 0..32 {
+        let q = at + Vec2::from_angle(j as f32 * TAU / 32.0 + rt) * r;
+        list.rect(white, q.round(), Vec2::splat(2.0), [1.0, 1.0, 0.6, 0.5]);
+    }
+}
+
+/// Ce qu'un boss aspire : des grains d'air qui filent vers sa gueule `at`, jusqu'a `r` pixels.
+pub fn inhale(list: &mut DrawList, white: &assetkit::meta::Frame, at: Vec2, r: f32, rt: f32) {
+    for j in 0..44 {
+        let u = (rt * 1.3 + j as f32 * 0.137).fract();
+        let dir = Vec2::from_angle(j as f32 * 2.4 + u * 0.5);
+        for k in 0..4 {
+            let q = at + dir * (r * (1.0 - u) + k as f32 * 4.0);
+            list.rect(white, q.round(), Vec2::splat(2.0), [0.9, 0.95, 1.0, (0.75 - k as f32 * 0.17) * (u * 4.0).min(1.0)]);
+        }
+    }
+}

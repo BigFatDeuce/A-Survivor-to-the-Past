@@ -96,6 +96,8 @@ pub enum Event {
     BossDied { pos: Vec2, kind: u16, last: bool },
     /// 1.4.1 : le boss se separe (`SplitDef`) : sa tete ou ses yeux sortent.
     BossSplit { pos: Vec2, kind: u16 },
+    /// 1.6.0 : le boss change de forme (`kind` : la nouvelle).
+    BossTurned { pos: Vec2, kind: u16 },
     /// Une fee (`fairy`) ou un allie, en coop, releve le joueur.
     Revived { pos: Vec2, slot: u8, fairy: bool },
     /// La porte de sortie apparait.
@@ -787,7 +789,7 @@ impl World {
             self.horde.hp[i] = hp * self.mods.boss_hp * self.mods.enemy_hp;
             self.horde.max_hp[i] = self.horde.hp[i];
         }
-        if self.content.enemies[kind as usize].split.as_ref().is_some_and(|s| s.at >= 1.0) {
+        if self.content.enemies[kind as usize].split.as_ref().is_some_and(|s| s.guards()) {
             self.try_split(i);
         }
         i
@@ -1502,6 +1504,7 @@ impl World {
         if self.horde.hp[i] <= 0.0 {
             self.on_death(i, dir);
         } else {
+            self.try_turn(i);
             self.try_split(i);
             self.try_daze(i);
         }
@@ -1540,7 +1543,7 @@ impl World {
     /// au lieu de replonger).
     fn try_daze(&mut self, i: usize) {
         let def = &self.content.enemies[self.horde.kind[i] as usize];
-        let hands = def.split.as_ref().is_some_and(|s| s.other.is_some());
+        let hands = def.split.as_ref().is_some_and(|s| s.guards());
         if def.daze > 0.0 && !hands && self.horde.hp[i] <= self.horde.max_hp[i] * 0.5 {
             self.daze(i, def.daze);
         }
@@ -1561,6 +1564,41 @@ impl World {
         self.events.push(Event::BossDazed { pos, secs });
     }
 
+    /// 1.6.0 : boss sous le seuil de `turns` : il change de forme sur place ; ceux qui le gardaient tombent, d'autres arrivent.
+    fn try_turn(&mut self, i: usize) {
+        let Some((at, into)) = self.content.enemies[self.horde.kind[i] as usize].turns.clone() else { return };
+        let Some(k) = self.content.enemy_index(&into).filter(|_| self.horde.hp[i] <= at * self.horde.max_hp[i]) else { return };
+        let uid = self.horde.uid[i];
+        self.drop_guards(uid, Vec2::Y);
+        (self.horde.kind[i], self.horde.radius[i], self.horde.z[i]) = (k, self.content.enemies[k as usize].radius, 0.0);
+        self.dazed.retain(|&u| u != uid);
+        self.daze(i, 1.5);
+        self.dazed.retain(|&u| u != uid);
+        let pos = self.horde.pos[i];
+        self.events.push(Event::BossTurned { pos, kind: k });
+        if self.content.enemies[k as usize].split.as_ref().is_some_and(|s| s.guards()) {
+            self.try_split(i);
+        }
+    }
+
+    /// Ce qui etait sorti du boss `uid` tombe avec lui.
+    fn drop_guards(&mut self, uid: u32, dir: Vec2) {
+        let Some(at) = self.splits.iter().position(|s| s.0 == uid) else { return };
+        for c in self.splits.remove(at).1 {
+            if let Some(j) = (0..self.horde.len()).find(|&j| self.horde.uid[j] == c && self.horde.hp[j] > 0.0) {
+                self.horde.hp[j] = 0.0;
+                self.on_death(j, dir);
+            }
+        }
+    }
+
+    /// Boss que `i` garde (bras de Vaati) : sa place dans la horde, et le rang de `i` parmi ses gardes.
+    pub fn owner(&self, i: usize) -> Option<(usize, usize)> {
+        let uid = self.horde.uid[i];
+        let (boss, rank) = self.splits.iter().find_map(|s| Some((s.0, s.1.iter().position(|&u| u == uid)?)))?;
+        (0..self.horde.len()).find(|&j| self.horde.uid[j] == boss).map(|j| (j, rank))
+    }
+
     /// 1.4.1 : boss sous le seuil de sa `SplitDef` (une fois) : ce qui sort de lui apparait autour.
     fn try_split(&mut self, i: usize) {
         let k = self.horde.kind[i];
@@ -1574,7 +1612,7 @@ impl World {
         let pos = self.horde.pos[i];
         let hp = sp.hp * self.horde.max_hp[i];
         let a0 = if other.is_some() { std::f32::consts::PI } else { self.rng.f() * std::f32::consts::TAU };
-        let far = if other.is_some() { HAND } else { 24.0 };
+        let far = if sp.orbit > 0.0 { sp.orbit } else if other.is_some() { HAND } else { 24.0 };
         let mut out = Vec::new();
         for j in 0..sp.count {
             let a = a0 + j as f32 / sp.count as f32 * std::f32::consts::TAU;
@@ -1597,7 +1635,7 @@ impl World {
         };
         let Some(i) = (0..self.horde.len()).find(|&j| self.horde.uid[j] == *boss && self.horde.hp[j] > 0.0) else { return };
         let def = &self.content.enemies[self.horde.kind[i] as usize];
-        if def.daze > 0.0 && def.split.as_ref().is_some_and(|s| s.other.is_some()) {
+        if def.daze > 0.0 && def.split.as_ref().is_some_and(|s| s.guards()) {
             self.daze(i, def.daze);
         }
     }
@@ -1623,15 +1661,7 @@ impl World {
             if boss {
                 let uid = self.horde.uid[i];
                 // ce qui etait sorti de lui meurt avec lui
-                if let Some(at) = self.splits.iter().position(|s| s.0 == uid) {
-                    let kids = self.splits.remove(at).1;
-                    for c in kids {
-                        if let Some(j) = (0..self.horde.len()).find(|&j| self.horde.uid[j] == c && self.horde.hp[j] > 0.0) {
-                            self.horde.hp[j] = 0.0;
-                            self.on_death(j, dir);
-                        }
-                    }
-                }
+                self.drop_guards(uid, dir);
                 let last = self.final_uid == Some(uid);
                 self.events.push(Event::BossDied { pos, kind: k, last });
                 if self.boss_uid == Some(uid) {

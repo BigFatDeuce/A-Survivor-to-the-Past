@@ -21,7 +21,7 @@ exec(compile(SRC, "music_loopify.py", "exec"), L)
 SR, BLEND = L["SR"], L["BLEND"]
 # numero de la piste : nom dans le jeu
 TRACKS = {1: "mc_title", 11: "mc_hyrule_field", 14: "mc_danger", 16: "mc_minish_village", 19: "mc_mini_boss", 20: "mc_boss",
-          29: "mc_cave", 32: "mc_cave_of_flames", 37: "mc_castor_wilds", 38: "mc_syrup", 44: "mc_royal_valley", 47: "mc_palace_of_winds",
+          29: "mc_cave", 32: "mc_cave_of_flames", 37: "mc_castor_wilds", 38: "mc_syrup", 39: "mc_wind_ruins", 44: "mc_royal_valley", 47: "mc_palace_of_winds",
           49: "mc_dark_hyrule_castle", 50: "mc_vaati_battle", 52: "mc_vaatis_wrath"}
 
 

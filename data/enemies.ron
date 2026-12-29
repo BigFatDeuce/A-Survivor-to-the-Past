@@ -639,13 +639,16 @@
         hp: 4500.0, speed: 32.0, damage: 22.0, radius: 18.0, mass: 10.0, xp: 0, bestiary: false,
         boss: true, shadow: 2, scale: 3.0,
         behavior: Boss(actions: [
-            Walk(2.0),
+            Walk(1.5),
+            // trois charges, lance en avant, de plus en plus vite ; puis il souffle
             Charge(windup: 0.65, speed: 190.0, time: 0.8),
+            Charge(windup: 0.45, speed: 200.0, time: 0.75),
+            Charge(windup: 0.35, speed: 215.0, time: 0.75),
+            Rest(1.4),
+            Summon(enemy: "mc_moblin", count: 5),
             Walk(1.5),
             Throw(windup: 0.5, shot: (sprite: "shot_spear", speed: 150.0, damage: 20.0, count: 5, spread: 16.0, radius: 5.0)),
-            Summon(enemy: "mc_moblin", count: 5),
-            Charge(windup: 0.5, speed: 200.0, time: 0.7),
-            Charge(windup: 0.35, speed: 210.0, time: 0.7),
+            Charge(windup: 0.5, speed: 205.0, time: 0.8),
         ]),
     ),
     "mc_big_chuchu": (
@@ -653,14 +656,16 @@
         hp: 9000.0, speed: 30.0, damage: 22.0, radius: 24.0, mass: 10.0, xp: 0, bestiary: false,
         boss: true, shadow: 2, scale: 3.0,
         behavior: Boss(actions: [
-            Walk(1.5),
+            Walk(1.2),
             Leap(windup: 0.6, time: 0.75, radius: 56.0, damage: 22.0),
             Leap(windup: 0.35, time: 0.65, radius: 56.0, damage: 22.0),
-            Throw(windup: 0.6, shot: (sprite: "mc_shot_chuchu", speed: 115.0, damage: 18.0, count: 12, ring: true, radius: 6.5)),
-            Walk(1.5),
+            // comme au Temple des Gouttes : l'electricite court sur lui, puis il perd l'equilibre et bascule
+            Shock(windup: 0.7, time: 2.0, radius: 74.0, damage: 20.0),
+            Throw(windup: 0.4, shot: (sprite: "mc_shot_chuchu", speed: 115.0, damage: 18.0, count: 12, ring: true, radius: 6.5)),
             Summon(enemy: "mc_chuchu", count: 8),
-            Throw(windup: 0.5, shot: (sprite: "mc_shot_chuchu", speed: 150.0, damage: 18.0, count: 5, spread: 18.0, radius: 6.5)),
+            Walk(1.2),
             Leap(windup: 0.9, time: 1.0, radius: 74.0, damage: 26.0),
+            Rest(2.2),
         ]),
     ),
     // Bois Minish : les nombres du Palais des Tenebres (Keese, Stalfos, Kodongo, Casque dur, Eyegore, Vautour)
@@ -703,13 +708,14 @@
         boss: true, shadow: 2, scale: 3.0,
         behavior: Boss(actions: [
             Walk(1.5),
-            Throw(windup: 0.7, shot: (sprite: "mc_shot_spore", speed: 90.0, damage: 14.0, count: 8, ring: true, radius: 5.0)),
-            Walk(1.5),
+            Throw(windup: 0.7, shot: (sprite: "mc_shot_spore", speed: 90.0, damage: 14.0, count: 9, ring: true, radius: 5.0)),
             Leap(windup: 0.5, time: 0.7, radius: 40.0, damage: 20.0),
             Leap(windup: 0.4, time: 0.6, radius: 40.0, damage: 20.0),
+            // il crache ses spores en tournant, puis reste a plat, vide
+            Breath(windup: 0.6, time: 1.6, shots: 14, sweep: 300.0, shot: (sprite: "mc_shot_spore", speed: 100.0, damage: 14.0, radius: 5.0)),
+            Rest(1.8),
             Summon(enemy: "mc_puffstool_white", count: 6),
             Walk(1.5),
-            Throw(windup: 0.7, shot: (sprite: "mc_shot_spore", speed: 120.0, damage: 14.0, count: 3, spread: 18.0, radius: 5.0)),
             Leap(windup: 0.9, time: 1.0, radius: 60.0, damage: 25.0),
         ]),
     ),
@@ -720,13 +726,15 @@
         behavior: Boss(actions: [
             Walk(1.5),
             Throw(windup: 0.6, shot: (sprite: "mc_shot_rock", speed: 125.0, damage: 18.0, count: 3, spread: 22.0, radius: 11.0)),
-            Walk(1.5),
+            // il aspire tout, et recrache une pierre qui eclate
+            Inhale(windup: 0.6, time: 2.2, pull: 62.0, radius: 260.0),
+            Throw(windup: 0.25, shot: (sprite: "mc_shot_rock", speed: 95.0, damage: 18.0, count: 1, split: 8, radius: 11.0)),
+            Walk(1.2),
+            // il fonce, se cogne, et reste sonne
             Charge(windup: 0.65, speed: 185.0, time: 0.8),
-            Charge(windup: 0.45, speed: 195.0, time: 0.7),
+            Charge(windup: 0.45, speed: 200.0, time: 0.8),
+            Rest(1.6),
             Summon(enemy: "mc_octorok", count: 6),
-            // sa grosse pierre eclate
-            Throw(windup: 0.8, shot: (sprite: "mc_shot_rock", speed: 95.0, damage: 18.0, count: 1, radius: 11.0, split: 8)),
-            Walk(1.5),
             Throw(windup: 0.6, shot: (sprite: "mc_shot_rock", speed: 105.0, damage: 18.0, count: 9, ring: true, radius: 11.0)),
         ]),
     ),
@@ -779,15 +787,16 @@
         hp: 6500.0, speed: 36.0, damage: 20.0, radius: 18.0, mass: 10.0, xp: 0, bestiary: false,
         boss: true, shadow: 2, scale: 3.0,
         behavior: Boss(actions: [
-            Walk(1.5),
+            Walk(1.2),
             Charge(windup: 0.6, speed: 200.0, time: 0.8),
             Charge(windup: 0.4, speed: 210.0, time: 0.7),
-            Walk(1.5),
+            Charge(windup: 0.35, speed: 220.0, time: 0.7),
+            // retourne sur le dos, comme contre un bouclier
+            Rest(2.2),
+            Walk(1.2),
             Leap(windup: 0.6, time: 0.75, radius: 48.0, damage: 22.0),
             Summon(enemy: "mc_spiked", count: 6),
-            Walk(1.0),
             Charge(windup: 0.5, speed: 210.0, time: 0.7),
-            Charge(windup: 0.35, speed: 220.0, time: 0.7),
             Charge(windup: 0.35, speed: 220.0, time: 0.7),
         ]),
     ),
@@ -796,15 +805,19 @@
         hp: 12000.0, speed: 26.0, damage: 22.0, radius: 26.0, mass: 10.0, xp: 0, bestiary: false,
         boss: true, shadow: 2, scale: 2.0,
         behavior: Boss(actions: [
-            Walk(1.5),
-            Throw(windup: 0.6, shot: (sprite: "mc_shot_fire", speed: 130.0, damage: 16.0, count: 5, spread: 15.0, radius: 7.0)),
             Walk(1.2),
-            Throw(windup: 0.5, shot: (sprite: "mc_shot_fire", speed: 150.0, damage: 16.0, count: 3, spread: 12.0, radius: 7.0)),
-            Throw(windup: 0.35, shot: (sprite: "mc_shot_fire", speed: 150.0, damage: 16.0, count: 3, spread: 12.0, radius: 7.0)),
-            Summon(enemy: "mc_keese", count: 10),
-            Walk(1.5),
-            Leap(windup: 0.8, time: 0.9, radius: 60.0, damage: 24.0),
-            Throw(windup: 0.7, shot: (sprite: "mc_shot_fire", speed: 95.0, damage: 16.0, count: 12, ring: true, radius: 7.0)),
+            // son souffle balaie devant lui, dans un sens puis dans l'autre
+            Breath(windup: 0.7, time: 1.5, shots: 15, sweep: 110.0, shot: (sprite: "mc_shot_fire", speed: 150.0, damage: 16.0, radius: 7.0)),
+            Breath(windup: 0.5, time: 1.4, shots: 15, sweep: -110.0, shot: (sprite: "mc_shot_fire", speed: 150.0, damage: 16.0, radius: 7.0)),
+            Walk(1.0),
+            // la grotte tremble : des pierres tombent
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_rock", speed: 100.0, damage: 18.0, count: 8, fall: 130.0, radius: 17.0)),
+            // il plonge dans la lave et ressort plus loin
+            Burrow(windup: 0.6, time: 1.5, speed: 95.0, still: 0.35),
+            Throw(windup: 0.1, shot: (sprite: "mc_shot_fire", speed: 95.0, damage: 16.0, count: 12, ring: true, radius: 7.0)),
+            Summon(enemy: "mc_keese", count: 8),
+            // carapace retournee : son coeur est a decouvert
+            Rest(2.6),
         ]),
     ),
     // Marais de Castor : les nombres des Bois Perdus (Rat, Rope, Ropa, Keese, Corbeau, Buzz Blob, Popo, Stalfos, soldat, Hardhat, Gibdo)
@@ -875,13 +888,14 @@
         behavior: Boss(actions: [
             Walk(2.0),
             Throw(windup: 0.6, shot: (sprite: "mc_shot_laser", speed: 130.0, damage: 16.0, count: 3, spread: 18.0, radius: 6.0)),
-            Throw(windup: 0.35, shot: (sprite: "mc_shot_laser", speed: 130.0, damage: 16.0, count: 4, spread: 18.0, radius: 6.0)),
+            // le rayon de ses yeux balaie le sol
+            Breath(windup: 0.7, time: 1.4, shots: 13, sweep: 95.0, shot: (sprite: "mc_shot_laser", speed: 155.0, damage: 16.0, radius: 6.0)),
             Walk(1.5),
-            Throw(windup: 0.7, shot: (sprite: "mc_shot_laser", speed: 90.0, damage: 16.0, count: 12, ring: true, radius: 6.0)),
             Summon(enemy: "mc_stalfos", count: 6),
+            Throw(windup: 0.7, shot: (sprite: "mc_shot_laser", speed: 90.0, damage: 16.0, count: 12, ring: true, radius: 6.0)),
             Walk(1.5),
             Leap(windup: 0.8, time: 0.9, radius: 60.0, damage: 24.0),
-            Throw(windup: 0.5, shot: (sprite: "mc_shot_laser", speed: 140.0, damage: 16.0, count: 5, spread: 15.0, radius: 6.0)),
+            Breath(windup: 0.5, time: 1.3, shots: 13, sweep: -95.0, shot: (sprite: "mc_shot_laser", speed: 155.0, damage: 16.0, radius: 6.0)),
         ]),
     ),
     "mc_mazaal_red": (
@@ -896,5 +910,216 @@
         flying: true, shadow: 2, scale: 2.0,
         behavior: Shooter(range: 260.0, keep: 110.0, cooldown: 2.4, windup: 0.5,
             shot: (sprite: "mc_shot_laser_blue", speed: 125.0, damage: 14.0, count: 3, spread: 16.0, radius: 6.0)),
+    ),
+    // Vallee des Rois : les nombres du Village des Voleurs (Stalfos, corbeau, Zazak, Snapdragon, Gibdo, Keese, Moblin, Eyegore)
+    "mc_ghini_small": (
+        sprite: "mc_ghini", anims: Hop(idle: "idle", jump: "jump", faces_left: Some(false)),
+        hp: 50.0, speed: 0.0, damage: 15.0, radius: 7.0, mass: 1.8, xp: 5, bestiary: false,
+        behavior: Hop(rest: 0.5, jump: 0.5, speed: 105.0), flying: true, shadow: 1,
+    ),
+    "mc_ghini_pink": (
+        sprite: "mc_ghini_pink", anims: Side(anim: "walk", faces_left: true),
+        hp: 40.0, speed: 34.0, damage: 15.0, radius: 7.0, mass: 1.6, xp: 3, bestiary: false,
+        behavior: Flutter(amp: 1.1, freq: 1.8), flying: true, shadow: 1,
+    ),
+    "mc_darknut": (
+        sprite: "mc_darknut", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("raise")),
+        hp: 110.0, speed: 26.0, damage: 20.0, radius: 9.0, mass: 3.5, xp: 8, bestiary: false,
+        behavior: Charger(range: 110.0, windup: 0.6, speed: 150.0, time: 0.6, rest: 1.0), shadow: 1,
+    ),
+    // Le roi Gustaf (mi-parcours) : un fantome qui s'efface et revient, et ses ames en peine
+    "mc_gustaf": (
+        sprite: "mc_gustaf", anims: Single("walk"),
+        hp: 9000.0, speed: 34.0, damage: 20.0, radius: 18.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, flying: true, shadow: 2, scale: 3.0,
+        behavior: Boss(actions: [
+            Walk(1.5),
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_soul", speed: 95.0, damage: 17.0, count: 10, ring: true, radius: 6.5)),
+            Teleport(windup: 0.6, range: 110.0),
+            Throw(windup: 0.45, shot: (sprite: "mc_shot_soul", speed: 140.0, damage: 17.0, count: 5, spread: 16.0, radius: 6.5)),
+            Summon(enemy: "mc_ghini_small", count: 5),
+            Walk(1.5),
+            // il traverse tout, tout droit
+            Charge(windup: 0.6, speed: 195.0, time: 0.9),
+            Teleport(windup: 0.5, range: 120.0),
+            // une spirale d'ames
+            Breath(windup: 0.6, time: 1.8, shots: 20, sweep: 540.0, shot: (sprite: "mc_shot_soul", speed: 100.0, damage: 17.0, radius: 6.5)),
+            Walk(1.2),
+        ]),
+    ),
+    // Vaati, sorcier (final) : il se deplace dans le vent, frappe de loin, et sa foudre tombe
+    "mc_vaati": (
+        sprite: "mc_vaati", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("cast")),
+        hp: 15500.0, speed: 38.0, damage: 22.0, radius: 15.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, flying: true, shadow: 2, scale: 3.0, daze: 3.0,
+        behavior: Boss(actions: [
+            Walk(1.5),
+            Throw(windup: 0.55, shot: (sprite: "mc_shot_magic", speed: 135.0, damage: 18.0, count: 5, spread: 15.0, radius: 6.5)),
+            Teleport(windup: 0.45, range: 130.0),
+            Breath(windup: 0.5, time: 1.6, shots: 20, sweep: 360.0, shot: (sprite: "mc_shot_magic", speed: 110.0, damage: 18.0, radius: 6.5)),
+            Teleport(windup: 0.45, range: 110.0),
+            Throw(windup: 0.5, shot: (sprite: "mc_shot_magic", speed: 100.0, damage: 22.0, count: 7, fall: 120.0, bolt: true, radius: 22.0)),
+            Walk(1.5),
+            Summon(enemy: "mc_keese", count: 10),
+            // trois salves, trois places
+            Throw(windup: 0.45, shot: (sprite: "mc_shot_magic", speed: 150.0, damage: 18.0, count: 3, spread: 12.0, radius: 6.5)),
+            Teleport(windup: 0.35, range: 130.0),
+            Throw(windup: 0.35, shot: (sprite: "mc_shot_magic", speed: 150.0, damage: 18.0, count: 3, spread: 12.0, radius: 6.5)),
+            Teleport(windup: 0.35, range: 130.0),
+            Throw(windup: 0.35, shot: (sprite: "mc_shot_magic", speed: 95.0, damage: 18.0, count: 16, ring: true, radius: 6.5)),
+            Rest(1.4),
+        ]),
+    ),
+    // Ruines du Vent : les nombres du Lac gele
+    "mc_piranha": (
+        sprite: "mc_piranha", anims: Dir4(prefix: "fly", side_faces_left: true),
+        hp: 40.0, speed: 30.0, damage: 15.0, radius: 7.0, mass: 1.4, xp: 3, bestiary: false,
+        behavior: Charger(range: 130.0, windup: 0.35, speed: 175.0, time: 0.6, rest: 0.6), flying: true, shadow: 1,
+    ),
+    "mc_larva": (
+        sprite: "mc_larva", anims: Single("walk"),
+        hp: 8.0, speed: 42.0, damage: 8.0, radius: 5.0, mass: 0.7, xp: 1, bestiary: false,
+        behavior: Flutter(amp: 1.0, freq: 2.5), flying: true, shadow: 0,
+    ),
+    "mc_darknut_blue": (
+        sprite: "mc_darknut_blue", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("raise")),
+        hp: 50.0, speed: 34.0, damage: 15.0, radius: 9.0, mass: 2.0, xp: 5, bestiary: false,
+        behavior: Charger(range: 95.0, windup: 0.5, speed: 190.0, time: 0.4, rest: 0.6), shadow: 1,
+    ),
+    // Piranha des nuages geant (mi-parcours) : il nage sous le sol comme sous les nuages, et bondit
+    "mc_big_piranha": (
+        sprite: "mc_piranha", anims: Dir4(prefix: "fly", side_faces_left: true),
+        hp: 10000.0, speed: 46.0, damage: 20.0, radius: 17.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, flying: true, shadow: 2, scale: 3.0,
+        behavior: Boss(actions: [
+            Walk(1.5),
+            Charge(windup: 0.55, speed: 210.0, time: 0.75),
+            Charge(windup: 0.4, speed: 220.0, time: 0.7),
+            Burrow(windup: 0.5, time: 1.4, speed: 115.0, still: 0.35),
+            Throw(windup: 0.1, shot: (sprite: "mc_shot_bubble", speed: 100.0, damage: 16.0, count: 12, ring: true, radius: 7.0)),
+            Walk(1.2),
+            Summon(enemy: "mc_piranha", count: 5),
+            Breath(windup: 0.6, time: 1.5, shots: 16, sweep: -120.0, shot: (sprite: "mc_shot_bubble", speed: 130.0, damage: 16.0, radius: 7.0)),
+            Burrow(windup: 0.4, time: 1.2, speed: 125.0, still: 0.35),
+            Burrow(windup: 0.35, time: 1.2, speed: 125.0, still: 0.35),
+            Throw(windup: 0.1, shot: (sprite: "mc_shot_bubble", speed: 110.0, damage: 16.0, count: 10, ring: true, radius: 7.0)),
+            Rest(1.2),
+        ]),
+    ),
+    // Gyorg (final) : la mere passe au-dessus de l'arene, son petit bleu harcele ; quand il tombe, elle ouvre ses huit yeux
+    "mc_gyorg": (
+        sprite: "mc_gyorg", anims: Single("walk"),
+        hp: 18000.0, speed: 30.0, damage: 24.0, radius: 40.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, flying: true, shadow: 2, scale: 1.0, daze: 5.0,
+        split: Some((at: 1.0, enemy: "mc_gyorg_male", count: 1, hp: 0.22)),
+        behavior: Boss(actions: [
+            Walk(1.5),
+            // un passage d'un bord a l'autre
+            Charge(windup: 0.9, speed: 200.0, time: 1.5),
+            Throw(windup: 0.7, shot: (sprite: "mc_shot_bubble_red", speed: 90.0, damage: 20.0, count: 14, ring: true, radius: 7.0)),
+            Walk(1.5),
+            Summon(enemy: "mc_larva", count: 12),
+            Breath(windup: 0.8, time: 1.8, shots: 18, sweep: 130.0, shot: (sprite: "mc_shot_bubble_red", speed: 140.0, damage: 20.0, radius: 7.0)),
+            Charge(windup: 0.8, speed: 210.0, time: 1.5),
+            // ses yeux s'ouvrent : c'est la qu'elle craint les coups
+            Rest(2.4),
+            Throw(windup: 0.5, shot: (sprite: "mc_shot_bubble_red", speed: 120.0, damage: 20.0, count: 7, spread: 16.0, radius: 7.0)),
+        ]),
+    ),
+    "mc_gyorg_male": (
+        sprite: "mc_gyorg_male", anims: Dir4(prefix: "walk", side_faces_left: false),
+        hp: 4000.0, speed: 58.0, damage: 20.0, radius: 20.0, mass: 8.0, xp: 0, bestiary: false,
+        flying: true, shadow: 2, scale: 1.5,
+        behavior: Boss(actions: [
+            Walk(1.8),
+            Throw(windup: 0.5, shot: (sprite: "mc_shot_bubble", speed: 135.0, damage: 16.0, count: 3, spread: 16.0, radius: 7.0)),
+            Walk(1.2),
+            Charge(windup: 0.6, speed: 215.0, time: 0.8),
+            Walk(1.0),
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_bubble", speed: 100.0, damage: 16.0, count: 8, ring: true, radius: 7.0)),
+        ]),
+    ),
+    // Chateau des Tenebres : les nombres de la Pyramide. Vaati reincarne (mi-parcours) : quatre yeux le gardent
+    "mc_vaati_reborn": (
+        sprite: "mc_vaati_reborn", anims: Side(anim: "walk", faces_left: true, attack: Some("cast")),
+        hp: 14000.0, speed: 38.0, damage: 26.0, radius: 16.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, flying: true, shadow: 2, scale: 2.0, daze: 4.5,
+        split: Some((at: 1.0, enemy: "mc_vaati_eye", count: 4, hp: 0.06, orbit: 74.0)),
+        behavior: Boss(actions: [
+            Walk(1.5),
+            // ses huit flammes
+            Throw(windup: 0.65, shot: (sprite: "mc_shot_flame", speed: 115.0, damage: 20.0, count: 8, ring: true, radius: 7.0)),
+            Teleport(windup: 0.5, range: 130.0),
+            Throw(windup: 0.4, shot: (sprite: "mc_shot_flame", speed: 150.0, damage: 20.0, count: 4, spread: 14.0, radius: 7.0)),
+            Walk(1.2),
+            // le rayon
+            Breath(windup: 0.7, time: 1.4, shots: 15, sweep: 100.0, shot: (sprite: "mc_shot_laser", speed: 165.0, damage: 16.0, radius: 6.0)),
+            Teleport(windup: 0.45, range: 120.0),
+            Throw(windup: 0.4, shot: (sprite: "mc_shot_flame", speed: 110.0, damage: 20.0, count: 10, ring: true, radius: 7.0)),
+            Teleport(windup: 0.4, range: 120.0),
+            Breath(windup: 0.5, time: 1.3, shots: 15, sweep: -100.0, shot: (sprite: "mc_shot_laser", speed: 165.0, damage: 16.0, radius: 6.0)),
+            Rest(1.6),
+        ]),
+    ),
+    "mc_vaati_eye": (
+        sprite: "mc_vaati_eye", anims: Single("walk"),
+        hp: 900.0, speed: 60.0, damage: 16.0, radius: 9.0, mass: 4.0, xp: 0, bestiary: false,
+        behavior: Shooter(range: 260.0, keep: 70.0, cooldown: 3.4, windup: 0.5,
+            shot: (sprite: "mc_shot_laser", speed: 140.0, damage: 14.0, radius: 6.0)), flying: true, shadow: 1, scale: 2.0,
+    ),
+    // Vaati transfigure (final), garde par ses huit perles ; a mi-vie, la colere de Vaati et ses deux bras
+    "mc_vaati_orb": (
+        sprite: "mc_vaati_orb", anims: Single("walk"),
+        hp: 29000.0, speed: 30.0, damage: 30.0, radius: 24.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, flying: true, shadow: 2, scale: 2.0, daze: 4.5, turns: Some((0.5, "mc_vaati_wrath")),
+        split: Some((at: 1.0, enemy: "mc_vaati_pearl", count: 8, hp: 0.022, orbit: 82.0)),
+        behavior: Boss(actions: [
+            Walk(1.5),
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_volt", speed: 130.0, damage: 20.0, count: 5, spread: 16.0, radius: 7.0)),
+            Shock(windup: 0.8, time: 2.2, radius: 96.0, damage: 26.0),
+            Walk(1.2),
+            // des blocs de tenebres tombent
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_dark", speed: 100.0, damage: 22.0, count: 9, fall: 130.0, radius: 16.0)),
+            Charge(windup: 0.7, speed: 190.0, time: 0.9),
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_volt", speed: 95.0, damage: 20.0, count: 14, ring: true, radius: 7.0)),
+            Breath(windup: 0.6, time: 1.6, shots: 16, sweep: 130.0, shot: (sprite: "mc_shot_volt", speed: 150.0, damage: 20.0, radius: 7.0)),
+            Rest(1.6),
+        ]),
+    ),
+    "mc_vaati_pearl": (
+        sprite: "mc_vaati_pearl", anims: Side(anim: "walk", faces_left: true, attack: Some("glow")),
+        hp: 600.0, speed: 60.0, damage: 16.0, radius: 9.0, mass: 4.0, xp: 0, bestiary: false,
+        behavior: Shooter(range: 280.0, keep: 80.0, cooldown: 7.0, windup: 0.8,
+            shot: (sprite: "mc_shot_volt", speed: 120.0, damage: 14.0, radius: 6.0)), flying: true, shadow: 1, scale: 2.0,
+    ),
+    "mc_vaati_wrath": (
+        sprite: "mc_vaati_wrath", anims: Side(anim: "walk", faces_left: true, attack: Some("cast")),
+        hp: 29000.0, speed: 26.0, damage: 32.0, radius: 28.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, flying: true, shadow: 2, scale: 2.0, daze: 5.0,
+        split: Some((at: 1.0, enemy: "mc_vaati_claw", other: Some("mc_vaati_claw"), count: 2, hp: 0.075)),
+        behavior: Boss(actions: [
+            Walk(1.5),
+            // ses quatre boules d'orage
+            Throw(windup: 0.7, shot: (sprite: "mc_shot_storm", speed: 125.0, damage: 20.0, count: 4, spread: 14.0, radius: 8.0)),
+            Throw(windup: 0.4, shot: (sprite: "mc_shot_storm", speed: 140.0, damage: 20.0, count: 4, spread: 14.0, radius: 8.0)),
+            Walk(1.5),
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_volt", speed: 100.0, damage: 24.0, count: 8, fall: 130.0, bolt: true, radius: 22.0)),
+            Summon(enemy: "mc_keese", count: 10),
+            Shock(windup: 0.8, time: 2.0, radius: 104.0, damage: 28.0),
+            Breath(windup: 0.7, time: 1.8, shots: 22, sweep: 480.0, shot: (sprite: "mc_shot_storm", speed: 110.0, damage: 20.0, radius: 8.0)),
+            Rest(1.8),
+        ]),
+    ),
+    // il se leve, s'enfonce, et jaillit sous le joueur
+    "mc_vaati_claw": (
+        sprite: "mc_vaati_claw", anims: Single("walk"),
+        hp: 2000.0, speed: 60.0, damage: 24.0, radius: 15.0, mass: 8.0, xp: 0, bestiary: false,
+        flying: true, shadow: 2, scale: 2.0,
+        behavior: Boss(actions: [
+            Walk(2.4),
+            Burrow(windup: 0.55, time: 1.5, speed: 125.0, still: 0.4),
+            Walk(2.0),
+            Charge(windup: 0.6, speed: 225.0, time: 0.65),
+        ]),
     ),
 }

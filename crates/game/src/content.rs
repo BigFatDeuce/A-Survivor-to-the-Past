@@ -90,6 +90,11 @@ fn problems(c: &Content) -> Vec<String> {
                 }
             }
         }
+        for other in e.split.iter().flat_map(|s| std::iter::once(&s.enemy).chain(&s.other)).chain(e.turns.as_ref().map(|t| &t.1)) {
+            if c.enemy_index(other).is_none() {
+                out.push(format!("boss {id} : inconnu {other}"));
+            }
+        }
     }
     for (mid, m) in &c.maps {
         for w in &m.waves {
@@ -309,7 +314,7 @@ mod tests {
         }
         for f in std::fs::read_dir(root.join("data/maps")).unwrap().flatten() {
             let s = std::fs::read_to_string(f.path()).unwrap();
-            for key in ["music", "boss_music", "final_music"] {
+            for key in ["music", "boss_music", "final_music", "turn_music"] {
                 let pat = format!("\n    {key}: \"");
                 if let Some(i) = s.find(&pat) {
                     let rest = &s[i + pat.len()..];

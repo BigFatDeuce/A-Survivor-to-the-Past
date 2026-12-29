@@ -372,6 +372,105 @@ mod tests {
         assert!(!w.events.iter().any(|e| matches!(e, Event::BossDazed { .. })));
     }
 
+    /// 1.6.0 : Vaati et ses gardes : huit perles tournent autour de lui, leur chute le sonne ; a mi-vie il devient sa colere, avec
+    /// deux bras ; le meme boss jusqu'au bout, et tout tombe avec lui.
+    #[test]
+    fn vaati_turns_into_his_wrath() {
+        let mut w = stage("mc_dark_castle", 3);
+        w.map.waves.clear();
+        w.map.bursts.clear();
+        w.map.elites.clear();
+        (w.map.boss, w.time) = (None, 571.0);
+        w.tick(&PlayerInput::default());
+        w.spawning = false;
+        let (orb, wrath) = (w.content.enemy_index("mc_vaati_orb").unwrap(), w.content.enemy_index("mc_vaati_wrath").unwrap());
+        let boss = (0..w.horde.len()).find(|&i| w.horde.kind[i] == orb).map(|i| w.horde.uid[i]).expect("Vaati");
+        let at = |w: &World, u: u32| w.horde.uid.iter().position(|&v| v == u);
+        let pearls = w.splits[0].1.clone();
+        assert_eq!(pearls.len(), 8);
+        let (mut near, mut seen) = (0, 0);
+        for t in 0..60 * 15 {
+            w.tick(&PlayerInput::default());
+            if t > 60 {
+                let b = w.horde.pos[at(&w, boss).unwrap()];
+                seen += 8;
+                near += pearls.iter().filter(|&&u| (45.0..125.0).contains(&w.horde.pos[at(&w, u).unwrap()].distance(b))).count();
+            }
+        }
+        assert!(near * 10 > seen * 7, "perles autour de lui {near} sur {seen}");
+        let dazed = |w: &World| w.events.iter().filter(|e| matches!(e, Event::BossDazed { .. })).count();
+        w.events.clear();
+        for (n, &u) in pearls.iter().enumerate() {
+            let i = at(&w, u).unwrap();
+            w.damage_enemy(i, 1e9, false, Vec2::X, 0.0, 0);
+            assert_eq!(dazed(&w), n / 7);
+        }
+        w.events.clear();
+        let i = at(&w, boss).unwrap();
+        w.horde.hp[i] = w.horde.max_hp[i] * 0.4;
+        let left = w.horde.hp[i];
+        w.damage_enemy(i, 1.0, false, Vec2::X, 0.0, 0);
+        w.damage_enemy(i, 1.0, false, Vec2::X, 0.0, 0);
+        assert_eq!(w.events.iter().filter(|e| matches!(e, Event::BossTurned { .. })).count(), 1);
+        assert!(w.horde.kind[i] == wrath && w.horde.hp[i] < left && w.horde.hp[i] > left * 0.9 && w.final_uid == Some(boss));
+        let arms = w.splits.iter().find(|s| s.0 == boss).unwrap().1.clone();
+        assert_eq!(arms.len(), 2);
+        run(&mut w, 600.0, |_| false);
+        w.events.clear();
+        for u in arms {
+            let i = at(&w, u).unwrap();
+            w.damage_enemy(i, 1e9, false, Vec2::X, 0.0, 0);
+        }
+        assert_eq!(dazed(&w), 1);
+        let i = at(&w, boss).unwrap();
+        w.damage_enemy(i, 1e9, false, Vec2::X, 0.0, 0);
+        assert!(w.events.iter().any(|e| matches!(e, Event::BossDied { last: true, .. })));
+        assert!(!(0..w.horde.len()).any(|j| w.horde.hp[j] > 0.0 && w.content.enemies[w.horde.kind[j] as usize].sprite.starts_with("mc_vaati")));
+    }
+
+    /// 1.6.0 : chaque boss des stages « DLC » passe par toutes ses actions, crache tous les tirs de ses souffles, et un boss renverse ne
+    /// blesse pas.
+    #[test]
+    fn dlc_bosses_go_through_their_patterns() {
+        use sim::defs::{Behavior, BossAction};
+        let first = stage("mc_hyrule_field", 3);
+        let ids: Vec<String> = first.content.maps.values().filter(|m| m.dlc > 0).flat_map(|m| m.boss.iter().chain(&m.final_boss).map(|b| b.enemy.clone())).chain(["mc_vaati_wrath".to_string()]).collect();
+        assert_eq!(ids.len(), 15);
+        let mut pulled = 0.0f32;
+        for id in &ids {
+            let mut w = stage("mc_hyrule_field", 3);
+            w.spawning = false;
+            let k = w.content.enemy_index(id).unwrap();
+            let Behavior::Boss { actions } = w.content.enemies[k as usize].behavior.clone() else { panic!("{id}") };
+            let i = w.spawn_enemy(k, Vec2::new(150.0, 0.0));
+            let (uid, mut seen, mut last) = (w.horde.uid[i], vec![false; actions.len()], usize::MAX);
+            w.horde.hp[i] = 1e9;
+            let (mut fired, mut done) = (0usize, 0);
+            for _ in 0..60 * 90 {
+                let from = w.player.pos;
+                w.events.clear();
+                w.tick(&PlayerInput::default());
+                let i = w.horde.uid.iter().position(|&u| u == uid).unwrap();
+                let step = w.horde.step[i] as usize % actions.len();
+                if step != last {
+                    if let Some(BossAction::Breath { shots, .. }) = actions.get(last) {
+                        assert!((fired as i32 - *shots as i32).abs() <= 1, "{id} : {fired} tirs sur {shots}");
+                        done += 1;
+                    }
+                    (last, fired) = (step, 0);
+                }
+                seen[step] = true;
+                fired += w.events.iter().filter(|e| matches!(e, Event::EnemyShot { kind, .. } if *kind == k)).count();
+                if w.inhaling(i).is_some() {
+                    pulled += (w.player.pos - from).dot((w.horde.pos[i] - from).normalize_or_zero());
+                }
+            }
+            assert!(seen.iter().all(|&s| s), "{id} : {seen:?}");
+            assert!(done > 0 || !actions.iter().any(|a| matches!(a, BossAction::Breath { .. })), "{id}");
+        }
+        assert!(pulled > 60.0, "aspire de {pulled} px");
+    }
+
     /// 1.5.2 : a la moitie de sa vie, Lanmola reste etourdi trois secondes en surface, une seule fois, sans blesser au contact.
     #[test]
     fn lanmola_is_dazed_at_half_life() {

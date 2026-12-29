@@ -636,7 +636,11 @@ impl Game {
             let leash = (self.vis.chained && Some(k as u16) == w.chomp_kind).then(|| self.leash.pull(p, h.born[i], self.vis.enemy_scale[k]).to_vec());
             let feet = p;
             let windup = h.state[i] == ST_WINDUP;
-            let (anim, flip) = self.vis.enemies[k].pick(h.face[i], h.z[i], windup);
+            let (anim, flip) = self.vis.enemies[k].pick(h.face[i], h.z[i], windup || w.wide_open(i));
+            // renverse, sonne, coeur decouvert
+            let def = &self.content.enemies[k];
+            let dizzy = def.boss && (h.state[i] == sim::horde::ST_REST || (h.stun[i] > 0.0 && def.daze > 0.0 && w.dazed.contains(&h.uid[i])));
+            let (anim, flip) = self.vis.rest[k].filter(|_| dizzy).map_or((anim, flip), |a| (a, false));
             // 1.4.1 : boss separe (Blind sans sa tete)
             let anim = if w.has_split(i) { self.vis.split[k].unwrap_or(anim) } else { anim };
             let phase = (h.seed[i] & 1023) as f32 * 0.001;
@@ -663,7 +667,7 @@ impl Game {
             // fige pendant le gel et l'etourdissement
             let t = match (&self.content.enemies[k].behavior, strike) {
                 (Behavior::Charger { time, .. }, Some(_)) => time - h.timer[i],
-                _ if h.held(i) => phase,
+                _ if h.held(i) && !dizzy => phase,
                 _ => wt + phase,
             };
             let f = atlas.frame(anim, t);
@@ -697,8 +701,8 @@ impl Game {
                 prm = prm.flash([crate::spores::COLOR[0], crate::spores::COLOR[1], crate::spores::COLOR[2]], 0.35);
             }
             if hurt < 0.1 {
-                // mini-boss frappe sans arret : eclair leger, son dessin reste lisible
-                let most = if Some(h.kind[i]) == w.guest_kind { 0.45 } else { 1.0 };
+                // mini-boss et boss du DLC, frappes sans arret : eclair leger, leur dessin reste lisible
+                let most = if Some(h.kind[i]) == w.guest_kind || (w.map.dlc > 0 && self.content.enemies[k].boss) { 0.45 } else { 1.0 };
                 prm = prm.flash([1.0, 1.0, 1.0], most * (1.0 - hurt / 0.1 * 0.5));
             }
             if hurt < 0.15 {
@@ -810,13 +814,27 @@ impl Game {
             }
             if let Some(bv) = self.vis.bosses.iter().find(|b| b.kind == k) {
                 crate::bossvis::draw(bv, &mut self.boss_parts, list, atlas, f, i, p, h.z[i].round(), h.state[i], pp, rt, &prm, w.has_split(i));
-                if h.stun[i] > 0.0 && self.content.enemies[k].daze > 0.0 {
+                if dizzy {
                     // sonne a mi-vie : on le voit de loin
                     crate::guests::daze(list, &white, pos - Vec2::new(0.0, f.h as f32 * es * 0.5 + 18.0), 26.0, 2.0, rt);
                 }
                 continue;
             }
+            if let (Some((_, big, small)), Some((o, rank))) = (self.vis.arm.filter(|a| a.0 == k), w.owner(i)) {
+                let body = h.prev[o].lerp(h.pos[o], alpha);
+                let side = if rank == 0 { -1.0 } else { 1.0 };
+                crate::bossvis::arm(list, atlas, (big, small), body + Vec2::new(side * 38.0, -58.0), pos - Vec2::new(0.0, 58.0), side, rt, &prm.flip(false));
+            }
             list.frame(f, pos, &prm);
+            if let (Some(r), Some(a)) = (w.shocking(i), self.vis.shock[k]) {
+                crate::bossvis::shock(list, atlas, &white, a, p, r, rt);
+            }
+            if let Some(r) = w.inhaling(i) {
+                crate::bossvis::inhale(list, &white, pos - Vec2::new(0.0, f.h as f32 * es * 0.4), r, rt);
+            }
+            if dizzy {
+                crate::guests::daze(list, &white, pos - Vec2::new(0.0, f.h as f32 * es + 6.0), 26.0, 2.0, rt);
+            }
             if let Some(l) = &leash {
                 crate::cave::draw_leash(list, atlas.frame(self.vis.chain_link, 0.0), l, (feet, h.face[i]), true, es, &prm);
             }
@@ -827,7 +845,7 @@ impl Game {
                     list.rect(&white, (top + Vec2::new(-wd * 0.5, dy)).round(), Vec2::new(wd, 1.0), CHAMPION);
                 }
             }
-            if h.stun[i] > 0.0 || h.spore[i].0 > 0.0 {
+            if !dizzy && (h.stun[i] > 0.0 || h.spore[i].0 > 0.0) {
                 // petites etoiles qui tournent au-dessus de la tete (spores : plus lentes, violette et verte)
                 let (speed, cols) = if h.stun[i] > 0.0 { (8.0, [[1.0, 1.0, 0.5, 1.0]; 2]) } else { (4.0, crate::spores::DIZZY) };
                 let top = pos - Vec2::new(0.0, f.h as f32 * es + 2.0);

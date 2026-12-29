@@ -67,6 +67,7 @@
         "mc_castor_wilds": (file: "mc_castor_wilds.ogg", loop_start: 37.871406, loop_end: Some(75.518000), volume: 0.43),
         "mc_syrup": (file: "mc_syrup.ogg", loop_start: 3.279063, loop_end: Some(24.612000), volume: 0.54),
         "mc_royal_valley": (file: "mc_royal_valley.ogg", loop_start: 22.421156, loop_end: Some(72.684000), volume: 0.36),
+        "mc_wind_ruins": (file: "mc_wind_ruins.ogg", loop_start: 53.181406, loop_end: Some(100.240000), volume: 0.33),
         "mc_dark_hyrule_castle": (file: "mc_dark_hyrule_castle.ogg", loop_start: 12.708375, loop_end: Some(90.062000), volume: 0.30),
         "mc_vaati_battle": (file: "mc_vaati_battle.ogg", loop_start: 26.960906, loop_end: Some(54.528000), volume: 0.29),
         "mc_vaatis_wrath": (file: "mc_vaatis_wrath.ogg", loop_start: 46.460344, loop_end: Some(84.476000), volume: 0.28),

@@ -8,6 +8,7 @@ Chaque planche a ses vraies couleurs de fond (BG), verifiees une a une : en reti
 L'ombre au sol des planches est retiree : le jeu dessine la sienne."""
 import sys
 from collections import OrderedDict
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -22,10 +23,13 @@ BG = {"Octorok": ["ff00ff"], "Chuchu": ["000000"], "Spear Moblin": ["c0c0c0"], "
       "Puffstool": [W_, G_], "Sluggula": [W_, "0080ff"], "Pesto": [W_, G_], "Deku Scrub": [W_], "Big Octorok": [], "Minish Village": [], "Minish Forest Path": [],
       "Tektike": ["ff00ff"], "Rollobite": [W_, G_], "Keese": [W_, G_], "Wisp": [W_, G_, D_], "Spark": [W_, G_, D_], "Gleerok": ["2f9110"], "Melari's Mine": [],
       "Leever": [W_, G_], "Like Like": [W_, G_], "Rupee Like": [W_, G_], "Moldorms": [W_], "Moldworm": [W_, G_], "Stalfos": [W_, G_], "Floormaster": [W_, "a349a4"],
-      "Mazaal": ["33a579"], "Castor Wilds": []}
+      "Mazaal": ["33a579"], "Castor Wilds": [], "Royal Valley": ["a7a7ff"], "Royal Valley NPCs": [], "Vaati Sorcerer": ["008000", G_], "Darknut": ["b8b8d8", G_],
+      "Wind Shrine": [], "Home of the Wind Tribe": [], "Cloud Piranha": [W_], "Gyorg Pair": [W_, D_], "Hyrule Castle": [], "Vaati Reborn": ["002851", "00172f"],
+      "Vaati Transfigured": [W_], "Vaati's Wrath": ["1895f0", "0d6aab"], "Title Screen": ["70d8f8"]}
 FLOOD = {"Chuchu"}  # fond noir : seulement celui relie au bord (les contours noirs restent)
-SHADOW = {(0x40, 0x88, 0x70), (0x18, 0x78, 0x18), (0x18, 0x68, 0x18)}  # ombres peintes
-TIGHT = {"Spiked Beetle", "Spear Moblin", "Bob-omb", "Puffstool", "Pesto", "Deku Scrub", "Leever", "Like Like", "Rupee Like", "Floormaster", "Mazaal"}  # voisins a un pixel : pas de regroupement
+SHADOW = {(0x40, 0x88, 0x70), (0x48, 0x80, 0x70), (0x30, 0x20, 0x38), (0x18, 0x78, 0x18), (0x18, 0x68, 0x18)}  # ombres peintes
+TIGHT = {"Spiked Beetle", "Spear Moblin", "Bob-omb", "Puffstool", "Pesto", "Deku Scrub", "Leever", "Like Like", "Rupee Like", "Floormaster", "Mazaal", "Darknut", "Vaati Reborn", "Vaati Transfigured", "Vaati's Wrath",
+         "Gyorg Pair", "Cloud Piranha"}  # voisins a un pixel : pas de regroupement
 # herbe de la plaine : base, brins, fleurs (0 base, 1-3 variantes discretes, 4-5 details, 6 rare : stages::ground_index)
 GRASS = ((113, 161), (289, 193), (561, 129), (369, 65), (369, 49), (385, 65), (369, 49))
 _cache = {}
@@ -477,10 +481,8 @@ def gleerok(k, side, bite):
 
 
 # ---- Marais de Castor
-def marsh(wild):
-    """Le sol : la carte seme ses flaques et ses touffes sur une seule couleur ; ici aussi, dans un carre qui se repete."""
-    base = 0xa0b018
-    k = rgb24(wild)[340:620, 16:160]
+def blots(k, base):
+    """Ce que la carte a seme sur une seule couleur `base` (entier dans le cadre), sans doublon, du plus grand au plus petit."""
     todo, found = k != base, []
     while todo.any():
         o = np.zeros_like(todo)
@@ -494,19 +496,20 @@ def marsh(wild):
         todo &= ~o
         ys, xs = np.nonzero(o)
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        # entier, et rien que de l'eau, de la vase ou de l'herbe
-        if y0 and x0 and y1 < k.shape[0] and x1 < k.shape[1] and set(np.unique(k[o])) <= {0x40b8b0, 0x48c8e0, 0x68e0f0, 0x68b070, 0x88a830}:
+        if y0 and x0 and y1 < k.shape[0] and x1 < k.shape[1]:
             found.append(np.where(o, k, 0)[y0:y1, x0:x1])
     seen, pics = set(), []
     for s in sorted(found, key=lambda s: -(s > 0).sum()):
         if s.tobytes() not in seen:
             seen.add(s.tobytes())
             pics.append(s)
-    water = [s for s in pics if 0x40b8b0 in s]
-    mud = [s for s in pics if 0x40b8b0 not in s and 0x68b070 in s]
-    tufts = [s for s in pics if (s > 0).sum() >= 8 and set(np.unique(s)) <= {0, 0x88a830}]
-    rng, o, busy = np.random.default_rng(4), np.full((192, 192), base), np.zeros((192, 192), bool)
-    for s, room in [(s, 5) for s in water[:9]] + [(s, 4) for s in mud[:4]] + [(tufts[i % len(tufts)], 3) for i in range(26)]:
+    return pics
+
+
+def strew(o, pics, seed, free=None):
+    """Pose les dessins (dessin, place autour) dans le carre `o`, qui se repete ; `free` : ou c'est permis."""
+    rng, busy = np.random.default_rng(seed), np.zeros((192, 192), bool) if free is None else ~free
+    for s, room in pics:
         h, w = s.shape
         for _ in range(400):
             y, x = rng.integers(192, size=2)
@@ -516,8 +519,98 @@ def marsh(wild):
                 o[Y, X] = np.where(s > 0, s, o[Y, X])
                 busy[Y, X] = True
                 break
+    return o
+
+
+def squares(o):
+    """Le carre de 192 points, en 144 tuiles."""
     im = Image.fromarray(np.dstack([o >> 16, o >> 8 & 255, o & 255]).astype(np.uint8)).convert("RGBA")
     return [im.crop((x, y, x + 16, y + 16)) for y in range(0, 192, 16) for x in range(0, 192, 16)]
+
+
+def only(s, *tones):
+    return set(np.unique(s)) <= {0, *tones}
+
+
+def marsh(wild):
+    """Le sol : la carte seme ses flaques et ses touffes sur une seule couleur ; ici aussi, dans un carre qui se repete."""
+    base = 0xa0b018
+    pics = [s for s in blots(rgb24(wild)[340:620, 16:160], base) if only(s, 0x40b8b0, 0x48c8e0, 0x68e0f0, 0x68b070, 0x88a830)]
+    water = [s for s in pics if 0x40b8b0 in s]
+    mud = [s for s in pics if 0x40b8b0 not in s and 0x68b070 in s]
+    tufts = [s for s in pics if (s > 0).sum() >= 8 and only(s, 0x88a830)]
+    return squares(strew(np.full((192, 192), base), [(s, 5) for s in water[:9]] + [(s, 4) for s in mud[:4]] + [(tufts[i % len(tufts)], 3) for i in range(26)], 4))
+
+
+# ---- Vallee des Rois, Ruines du Vent, Chateau des Tenebres
+def valley(val):
+    """Le sol violet et ses touffes, rouges ou mauves."""
+    base = 0x8048a0
+    pics = [s for s in blots(rgb24(val)[846:1000, 346:466], base) if 5 <= (s > 0).sum() <= 60]
+    red, blue = [s for s in pics if 0x803058 in s or 0x702848 in s], [s for s in pics if 0x803058 not in s and 0x702848 not in s]
+    return squares(strew(np.full((192, 192), base), [(red[i % len(red)], 6) for i in range(14)] + [(blue[i % len(blue)], 4) for i in range(26)], 5))
+
+
+def shrine(im):
+    """Herbe et terre battue aux bords herisses, avec ce qui reste du pave ; les tons, les paves et les creux sont ceux de la carte."""
+    k = rgb24(im)
+    grass, sand, brick = 0xa8c028, 0xe0c078, 0xe0a878
+    rng, o = np.random.default_rng(11), np.full((192, 192), grass)
+    # des plaques sans forme : trois ondes qui se referment sur le carre
+    yy, xx = np.mgrid[:192, :192] * (2 * np.pi / 192)
+    wave = np.sin(xx + yy + .4) + np.sin(2 * xx - yy + 2.1) + .8 * np.sin(xx - 2 * yy + .7) + .5 * np.sin(3 * xx + 2 * yy)
+    flat = wave > .75
+    dry = flat.copy()
+    # leurs bords : des pointes couchees sur les cotes, dressees en haut et en bas
+    for axis in (0, 1):
+        for back in (1, -1):
+            spikes = []
+            while len(spikes) < 192:
+                step, long = int(rng.integers(3, 7)), int(rng.integers(3, 9))
+                spikes += [long * (i + 1) // step for i in range(step)]
+            for n, far in enumerate(spikes[:192]):
+                line = flat[n] if axis == 0 else flat[:, n]
+                out = line.copy()
+                for d in range(1, far + 1):
+                    out |= np.roll(line, back * d)
+                if axis == 0:
+                    dry[n] |= out
+                else:
+                    dry[:, n] |= out
+    o[dry] = sand
+    inner = dry.copy()
+    for d, x in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+        inner &= np.roll(dry, d, x)
+    o[dry & ~inner] = brick
+    deep = dry.copy()
+    for _ in range(3):
+        for d, x in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            deep &= np.roll(deep, d, x)
+    # le pave : deux morceaux de la carte, la ou la terre est assez large
+    for n in range(9):
+        x0, y0, x1, y1 = ((95, 96, 124, 129), (125, 144, 176, 194))[n % 2]
+        cy, cx = np.argwhere(deep)[int(rng.integers(deep.sum()))]
+        s = np.where(k[y0:y1, x0:x1] == brick, brick, 0)
+        for v, u in np.argwhere(s > 0):
+            y, x = (cy - s.shape[0] // 2 + v) % 192, (cx - s.shape[1] // 2 + u) % 192
+            if deep[y, x]:
+                o[y, x] = brick
+    pics = [s for b in ((206, 262, 286, 318), (77, 60, 110, 130), (36, 244, 120, 320)) for s in blots(np.where(np.isin(k[b[1]:b[3], b[0]:b[2]], [0xa8c028, 0x98a820, 0x889818, 0x789018]),
+            k[b[1]:b[3], b[0]:b[2]], grass), grass) if 6 <= (s > 0).sum() <= 120]
+    assert pics
+    return squares(strew(o, [(pics[i % len(pics)], 4) for i in range(16)], 6, ~dry))
+
+
+def castle(hall):
+    """Le dallage bleu du chateau : ses losanges sombres, semes comme dans la grande salle."""
+    base = 0x6888b0
+    k = rgb24(hall)[1229:1362, 95:405]
+    pics = [s for s in blots(np.where(np.isin(k, [0x607098, 0x486888]), k, base), base) if (s > 0).sum() >= 60 and s.shape[1] < 60]
+    assert len(pics) >= 3, len(pics)
+    # le meme dallage, dans la penombre
+    dim = {0x6888b0: 0x4c5c88, 0x607098: 0x444a78, 0x486888: 0x38486c}
+    o = strew(np.full((192, 192), base), [(pics[i % len(pics)], 7) for i in range(12)], 8)
+    return squares(np.vectorize(dim.get)(o))
 
 
 def skull(im):
@@ -800,7 +893,200 @@ def build():
         anim(n, "0", prop(W, box, mud), 1)
     for n, box in (("mc_idol", (12, 964, 52, 1024)), ("mc_ruin", (130, 968, 186, 1026))):
         anim(n, "0", prop(W, box, {(0x2c, 0x2d, 0x79)}), 1)
-    return S, fld, motif(vil), dirt(mine), marsh(wild)
+    # ---- Vallee des Rois
+    n = "Royal Valley NPCs"
+    anim("mc_gustaf", "walk", [low(frame_of(piece(n, x, 14)), 6) for x in (102, 134, 167, 200)], 6)
+    anim("mc_ghini_pink", "walk", [frame_of(piece(n, x, 160)) for x in (88, 120, 153, 186)], 7)
+    soul = [frame_of(piece("Wisp", x, 150)) for x in (30, 52, 74, 96)]
+    anim("mc_shot_soul", "0", soul, 9)
+    v = Image.fromarray(sheet("Vaati Sorcerer"))
+    hood = lambda y, xs: [low(frame_of(alone(v.crop((x, y, x + 32, y + 32)))), 3) for x in xs]
+    wind = [1 + 33 * i for i in range(6)]
+    anim("mc_vaati", "walk_down", hood(92, wind), 8)
+    anim("mc_vaati", "walk_up", hood(125, wind), 8)
+    anim("mc_vaati", "walk_side", hood(92, (204, 237)), 5)
+    cast = hood(44, (460, 493, 526, 559, 592, 625)) + hood(44, (662, 695))
+    for d in ("down", "side", "up"):
+        anim("mc_vaati", f"cast_{d}", cast, 12)
+    k = "Vaati Transfigured"
+    anim("mc_shot_magic", "0", [frame_of(piece(k, x, 260)) for x in (925, 944, 966, 944)], 12)
+    val = sheet("Royal Valley")
+    V = Image.fromarray(val)
+    purple = {(0x80, 0x48, 0xa0), (0x68, 0x58, 0x78), (0x90, 0x78, 0x90), (0x60, 0x40, 0x80)}
+    anim("mc_dead_tree", "0", prop(V, (35, 299, 98, 369), purple), 1)
+    anim("mc_mausoleum", "0", prop(V, (119, 177, 156, 220), purple), 1)
+    for n, x in (("mc_tomb", 505), ("mc_tomb_big", 543)):
+        anim(n, "0", [frame_of(piece("Royal Valley", x, 680))], 1)
+    anim("mc_candles", "0", [frame_of(crop(V, b)) for b in ((494, 736, 527, 757), (529, 736, 562, 757))], 6)
+    anim("mc_amber", "0", [frame_of(crop(V, (370, 291, 386, 306)))], 1)
+    # ---- Ruines du Vent
+    p = "Cloud Piranha"
+    for d, y, xs in (("up", 21, (107, 133, 160)), ("side", 122, (107, 132, 155)), ("down", 84, (107, 133, 160))):
+        anim("mc_piranha", f"fly_{d}", [frame_of(piece(p, x, y)) for x in (*xs, xs[1])], 9)
+    g = "Gyorg Pair"
+    eye = piece(g, 843, 9)
+
+    def mother(x, look):
+        """Les dalles posees sur son dos s'en vont ; `look` : ses huit yeux s'ouvrent."""
+        im = piece(g, x, 95)
+        a, (l, t) = np.array(im), im.info["at"]
+        c = rgb24(a)
+        c[a[..., 3] == 0] = 0
+        a[np.isin(c, [0x886018, 0xb06030, 0x706010]) & (np.arange(a.shape[0]) + t > 100)[:, None] & (np.arange(a.shape[0]) + t < 137)[:, None]] = (0xf8, 0xd8, 0xa8, 255)
+        # sous les dalles du bas, le bord du ventre rejoint celui d'au-dessous ; et leurs quatre rivets
+        skin, red = (0xf8, 0xd8, 0xa8, 255), (0xe0, 0x70, 0x60, 255)
+        for y in range(119 - t, 135 - t):
+            u = (y - 119 + t) / 16
+            for side in (-1, 1):
+                for d in range(0, 34):
+                    a[y, x + side * d - l] = skin if d <= 32 - 8 * u else red
+        for px, py in ((118, 111), (134, 111)):
+            a[py - 4 - t:py + 4 - t, px + x - 126 - 4 - l:px + x - 126 + 4 - l] = skin
+        im = Image.fromarray(a)
+        if look:
+            for ex in range(4):
+                for ey in range(2):
+                    im.alpha_composite(eye, (x - 24 + 16 * ex - eye.width // 2 - l, 46 + 16 * ey - eye.height // 2 - t))
+        return im, x - l, 12
+    anim("mc_gyorg", "walk", [mother(x, False) for x in (126, 367, 608, 367)], 5)
+    anim("mc_gyorg", "rest", [mother(x, True) for x in (126, 367, 608, 367)], 5)
+    anim("mc_gyorg_male", "walk_down", [low(frame_of(piece(g, x, 205)), 8) for x in (33, 97, 163, 228, 293)], 7)
+    anim("mc_gyorg_male", "walk_up", [low(frame_of(piece(g, x, 262)), 8) for x in (290, 356, 426, 356)], 6)
+    anim("mc_gyorg_male", "walk_side", [low(frame_of(piece(g, 102, 262)), 8), low(frame_of(piece(g, 163, 262)), 8)], 5)
+    anim("mc_larva", "walk", [frame_of(piece(g, x, y)) for x, y in ((630, 195), (663, 195), (630, 225), (663, 225))], 8)
+    anim("mc_shot_bubble", "0", [frame_of(piece(g, 557, 205))], 1)
+    anim("mc_shot_bubble_red", "0", [frame_of(piece(g, x, 205)) for x in (591, 608)], 10)
+    wnd = sheet("Wind Shrine")
+    R = Image.fromarray(wnd)
+    lawn = {(0xa8, 0xc0, 0x28), (0xe0, 0xc0, 0x78), (0xe0, 0xa8, 0x78), (0x78, 0x90, 0x18), (0xb8, 0x88, 0x70), (0x98, 0xa8, 0x20), (0x88, 0x98, 0x18)}
+    for n, box in (("mc_column", (47, 63, 81, 113)), ("mc_column_low", (240, 67, 273, 115)), ("mc_ruin_rock", (80, 50, 96, 66))):
+        anim(n, "0", prop(R, box, lawn), 1)
+    H = Image.fromarray(sheet("Home of the Wind Tribe"))
+    anim("mc_jar", "0", prop(H, (550, 176, 570, 200), {(0, 0, 0)}), 1)
+    anim("mc_wind_idol", "0", prop(H, (608, 168, 640, 204), {(0, 0, 0)}), 1)
+    # ---- Chateau des Tenebres
+    knight(anim)
+    hall = sheet("Hyrule Castle")
+    C = Image.fromarray(hall)
+    blue = {(0x68, 0x88, 0xb0), (0x60, 0x70, 0x98), (0x48, 0x68, 0x88)}
+    anim("mc_pillar", "0", prop(C, (208, 1262, 225, 1296), blue), 1)
+    pale = colors(C, (166, 200, 184, 240)) - {(0, 0, 0)}
+    anim("mc_altar", "0", prop(C, (190, 151, 223, 210), {c for c in pale if min(c) > 0x80 and c[0] < 0xe4}), 1)
+    r = "Vaati Reborn"
+    float_ = lambda ps: [low(frame_of(piece(r, x, y)), 4) for x, y in ps]
+    anim("mc_vaati_reborn", "walk", float_([(x, 245) for x in (60, 112, 164, 213, 269, 322, 371, 418, 469, 520, 577, 627)]), 8)
+    anim("mc_vaati_reborn", "cast", float_([(265, 325), (314, 325), (363, 325), (409, 325)]), 8)
+    anim("mc_vaati_reborn", "rest", float_([(158, 485), (210, 485), (267, 485), (210, 485)]), 6)
+    anim("mc_vaati_eye", "walk", [low(frame_of(crop(Image.fromarray(sheet(r)), (4, 291, 17, 304))), 8)], 1)
+    anim("mc_shot_flame", "0", [frame_of(piece(r, x, 303)) for x in (443, 460, 476, 493)], 10)
+    T = Image.fromarray(sheet(k))
+    ball_ = [T.crop((x, 155, x + 48, 208)) for x in (10, 60, 112, 162)]
+    anim("mc_vaati_orb", "walk", [(i.crop(i.getbbox()), i.getbbox()[2] // 2 - i.getbbox()[0] // 2, 8) for i in ball_], 6)
+    anim("mc_vaati_orb", "shock", [frame_of(piece(k, x, 232)) for x in (975, 999, 1020, 1043)], 12)
+    anim("mc_vaati_pearl", "walk", [low(frame_of(piece(k, x, 237)), 10) for x in (458, 476, 494, 476)], 6)
+    anim("mc_vaati_pearl", "glow", [low(frame_of(piece(k, x, 237)), 10) for x in (620, 638, 656, 674)], 10)
+    anim("mc_shot_volt", "0", [frame_of(piece(k, x, 232)) for x in (917, 934, 975, 934)], 12)
+    anim("mc_shot_dark", "0", [frame_of(piece(k, x, 261)) for x in (240, 252, 265, 278)], 10)
+    wrath(anim, low)
+    # ---- Gestes des boss : renverse, coeur decouvert, sonne, electrique
+    anim("mc_spiked", "rest", [frame_of(piece("Spiked Beetle", 52, 126))], 1)
+    anim("mc_puffstool", "rest", [cap(piece("Puffstool", x, 36)) for x in (50, 83)], 4)
+    q = "Big Blue Chuchu"
+    anim("mc_big_chuchu", "rest", [frame_of(piece(q, x, 93)) for x in (80, 128, 174, 221, 267, 221, 174, 128)], 8)
+    Q = Image.fromarray(sheet(q))
+    anim("mc_big_chuchu", "shock", [frame_of(crop(Q, b)) for b in ((73, 377, 103, 407), (105, 377, 153, 407), (154, 377, 186, 407), (187, 376, 203, 424))], 14)
+    anim("mc_gleerok", "rest", [frame_of(piece("Gleerok", 318, 145))], 1)
+    # le nom du jeu, au-dessus de ses stages
+    im = Image.fromarray(sheet("Title Screen")).crop((285, 447, 452, 535))
+    im = im.crop(im.getbbox())
+    anim("mc_title", "0", [(im, im.width // 2, 0)], 1)
+    return S, fld, motif(vil), dirt(mine), marsh(wild), valley(val), shrine(wnd), castle(hall)
+
+
+def knight(anim):
+    """Tartare : il leve son epee, puis frappe ; le rouge de la planche, et le bleu de ses couleurs de rechange."""
+    m = "Darknut"
+
+    def tint(im):
+        a = np.array(im)
+        c = a[..., :3].astype(int)
+        on = (c[..., 0] > c[..., 1] + 50) & (c[..., 0] > c[..., 2] + 20) & (a[..., 3] > 0)
+        a[on] = np.dstack([c[..., 1], (c[..., 0] * .45).astype(int), c[..., 0], a[..., 3]])[on].astype(np.uint8)
+        return Image.fromarray(a)
+
+    def pic(x, y, dy=0):
+        im = piece(m, x, y)
+        # la lame a la couleur du fond : ce qui est enferme dans le dessin se remplit
+        a = np.array(im)
+        empty = np.pad(a[..., 3] == 0, 1, constant_values=True)
+        a[(empty & ~outside(empty))[1:-1, 1:-1]] = (0xf8, 0xf8, 0xf8, 255)
+        im = Image.fromarray(a)
+        return im
+    sets = {"walk_down": [(x, 128) for x in (30, 72, 113, 154, 195, 236)], "walk_side": [(x, 85) for x in (26, 58, 92, 125, 158, 190)],
+            "walk_up": [(x, 38) for x in (30, 72, 113, 154, 195, 236)],
+            "raise_down": [(452, 606)], "raise_side": [(433, 575)], "raise_up": [(437, 528)],
+            "strike_down": [(491, 605), (531, 605)], "strike_side": [(497, 577), (560, 577)], "strike_up": [(486, 528), (527, 526)]}
+    for name, how in (("mc_darknut", lambda i: i), ("mc_darknut_blue", tint)):
+        for a, at in sets.items():
+            fr = []
+            for x, y in at:
+                im = how(pic(x, y))
+                # les pieds : le milieu du bas du corps, ni l'epee ni le bouclier
+                fr.append((im, *feet(im, a)))
+            anim(name, a, fr, 8 if a.startswith("walk") else 10, "Once" if a.startswith("strike") else "Loop")
+
+
+def feet(im, a):
+    """Ou sont les pieds : sous le casque blanc et la cape grise, pas sous la lame."""
+    c = np.array(im)
+    k = rgb24(c)
+    body_ = np.isin(k, [0x63716b, 0x314139, 0x606860, 0x404840]) & (c[..., 3] > 0)
+    if body_.sum() < 20:
+        body_ = c[..., 3] > 0
+    ys, xs = np.nonzero(body_)
+    return int(round(np.median(xs))), (ys.max() + 3 - im.height if a == "strike_down" else 0)
+
+
+def wrath(anim, low):
+    """La colere de Vaati : le corps, l'oeil dans sa gueule, ses quatre perles ; et ses deux bras."""
+    m = "Vaati's Wrath"
+    a = Image.fromarray(sheet(m))
+    pearl = piece(m, 172, 265)
+    iris = crop(a, (910, 2, 926, 16))
+
+    def face(im, plate, pearls=True):
+        o = Image.new("RGBA", (im.width + 20, im.height + 30))
+        cx = 10 + im.width // 2
+        back = plate if plate else Image.new("RGBA", (34, 18), (0xe0, 0x38, 0x18, 255))
+        o.alpha_composite(back, (cx - back.width // 2, 10 + im.height - 29))
+        if not plate:
+            o.alpha_composite(iris, (cx - iris.width // 2, 10 + im.height - 26))
+        if pearls:
+            for x, y in ((-20, 2), (-7, 7), (7, 7), (20, 2)):
+                o.alpha_composite(pearl, (cx + x - pearl.width // 2, im.height - 2 + y))
+        o.alpha_composite(im, (10, 10))
+        l, t, r, b = o.getbbox()
+        return o.crop((l, t, r, b)), cx - l, 6
+    whole = [a.crop((65 * i + 1, 1, 65 * i + 64, 63)) for i in range(14)]
+    whole = [crop(i, i.getbbox()) for i in whole]
+    raw = np.array(Image.open(SRC / f"Minish Cap - {m}.png").convert("RGBA"))
+    plates = [Image.fromarray(raw[y:y + 16, 131:163]) for y in (66, 83, 100, 117)]
+    for p in plates:
+        q = np.array(p)
+        q[np.isin(rgb24(q), [0x1895f0, 0x0d6aab])] = (0xe0, 0x38, 0x18, 255)
+        p.paste(Image.fromarray(q))
+    anim("mc_vaati_wrath", "walk", [face(whole[i], None) for i in range(0, 6)], 6)
+    anim("mc_vaati_wrath", "cast", [face(whole[6 + i], plates[i]) for i in range(4)], 8)
+    broken = crop(a, (66, 78, 114, 130))
+    anim("mc_vaati_wrath", "rest", [face(broken, plates[i], False) for i in (0, 1, 2, 3, 2, 1)], 6)
+    claw = [frame_of(crop(a, (166, 207, 197, 238)))]
+    anim("mc_vaati_claw", "walk", claw, 1)
+    anim("mc_vaati_claw", "rest", [frame_of(crop(a, (1, 207, 32, 238)))], 1)
+    for n, xs, y0, y1 in (("small", range(0, 5), 239, 254), ("big", range(0, 5), 256, 287)):
+        w = 17 if n == "small" else 33
+        anim("mc_vaati_arm", n, [frame_of(crop(a, (w * i, y0, w * i + w - 1, y1))) for i in xs], 8)
+    anim("mc_shot_storm", "0", [frame_of(crop(a, (17 * i + 303, 290, 17 * i + 319, 306))) for i in range(4)], 12)
+    anim("mc_vaati_wrath", "shock", [frame_of(crop(a, (17 * i + 200, 273, 17 * i + 216, 289))) for i in range(3)], 12)
 
 
 def pack(S, tiles, spots, width=1024):
@@ -830,6 +1116,12 @@ def pack(S, tiles, spots, width=1024):
 
 
 def main():
+    # le decoupage de chaque planche d'images, en parallele (les cartes se prennent au cadre)
+    maps = {"South Hyrule Field", "Lon Lon Ranch", "Minish Village", "Minish Forest Path", "Melari's Mine", "Castor Wilds", "Wind Shrine", "Home of the Wind Tribe",
+            "Hyrule Castle", "Title Screen", "Vaati Sorcerer", "Stalfos"}
+    todo = [m for m in BG if m not in maps]
+    with ProcessPoolExecutor() as p:
+        _cache.update(zip(todo, p.map(cut, todo)))
     S, fld, *grounds = build()
     tiles = [fld.crop((x, y, x + 16, y + 16)) for x, y in GRASS] + sum(grounds, [])
     spots = [(16 * (i % 64), 16 * (i // 64)) for i in range(len(tiles))]
@@ -848,12 +1140,12 @@ def main():
     n = len(GRASS)
     L += ["            },", "        ),", "    ],", "    tilesets: ["]
     # 7 tuiles : semees au hasard ; un carre de plus de 16 : un motif, rangee par rangee (stages::ground_index)
-    for name, q in (("mc_field", spots[:n]), *((g, spots[n + 144 * i:n + 144 * (i + 1)]) for i, g in enumerate(("mc_woods", "mc_mine", "mc_marsh")))):
+    for name, q in (("mc_field", spots[:n]), *((g, spots[n + 144 * i:n + 144 * (i + 1)]) for i, g in enumerate(("mc_woods", "mc_mine", "mc_marsh", "mc_valley", "mc_ruins", "mc_castle")))):
         L.append(f'        (name: "{name}", source: "Derived - Minish Cap.png", size: 16, tiles: [' + ", ".join(map(str, q)) + "]),")
     L += ["    ],", ")", ""]
     (ROOT / "data/sprites/v160_minish.ron").write_text("\n".join(L), encoding="utf-8", newline="\n")
     if len(sys.argv) > 1:
-        c = Image.new("RGB", (1500, 3000), (225, 60, 170))
+        c = Image.new("RGB", (1500, 9000), (225, 60, 170))
         d, x, y, row = ImageDraw.Draw(c), 0, 0, 0
         for s, an in S.items():
             for a, (fr, *_) in an.items():

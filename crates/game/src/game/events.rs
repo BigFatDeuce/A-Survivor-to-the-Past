@@ -21,7 +21,7 @@ impl Game {
         ctx.audio.duck_music(1.0, 0.2);
         self.boss_music = false;
         // navigateur : les musiques des boss sont telechargees et decodees des maintenant
-        for id in [self.world.map.boss_music.clone(), self.world.map.final_music.clone(), self.world.guest_def.music.clone()] {
+        for id in [self.world.map.boss_music.clone(), self.world.map.final_music.clone(), self.world.map.turn_music.clone(), self.world.guest_def.music.clone()] {
             if let Some(def) = self.audio_cfg.music_def(&id) {
                 ctx.audio.prefetch(&def);
             }
@@ -439,6 +439,19 @@ impl Game {
                     self.juice.ring(pos - Vec2::new(0.0, 20.0), 4.0, 90.0, 0.45, WHITE);
                     self.juice.debris(pos - Vec2::new(0.0, 20.0), Vec2::ZERO, 30, rgb(190, 230, 255), 160.0, true);
                     self.juice.add_trauma(0.5, 0.6);
+                }
+                Event::BossTurned { pos, .. } => {
+                    self.sfx(ctx, "boss_spawn");
+                    self.juice.flash([0.5, 0.2, 0.7, 0.6], 0.6);
+                    for r in [70.0, 130.0] {
+                        self.juice.ring(pos - Vec2::new(0.0, 30.0), 6.0, r, 0.6, rgb(180, 110, 255));
+                    }
+                    self.juice.debris(pos - Vec2::new(0.0, 30.0), Vec2::ZERO, 40, rgb(90, 60, 160), 180.0, true);
+                    self.juice.add_trauma(0.8, 1.0);
+                    let id = self.world.map.turn_music.clone();
+                    if self.boss_music && !id.is_empty() {
+                        self.play_music(ctx, &id, 1.0);
+                    }
                 }
                 Event::BossDied { pos, last, kind } => {
                     self.run_bosses += 1;
@@ -1039,7 +1052,7 @@ fn shake_of(e: &Event, local: u8, me: Vec2) -> Option<(f32, f32)> {
         // boss, mini-boss, champions
         Event::BossSlam { pos, .. } if near(pos, 260.0) => Some((0.5, 0.25)),
         Event::Burrow { pos, down: false, .. } if near(pos, 260.0) => Some((0.4, 0.25)),
-        Event::BossSplit { .. } | Event::BossDazed { .. } | Event::GuestTurned { .. } => Some((0.6, 0.3)),
+        Event::BossSplit { .. } | Event::BossTurned { .. } | Event::BossDazed { .. } | Event::GuestTurned { .. } => Some((0.6, 0.3)),
         Event::GuestSpawned { .. } => Some((0.4, 0.3)),
         Event::BeamFired { pos, .. } if near(pos, 260.0) => Some((0.4, 0.25)),
         Event::GuestDefeated { .. } => Some((0.9, 0.5)),

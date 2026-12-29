@@ -144,8 +144,11 @@ const GAP: f32 = 5.0;
 const BAND: f32 = 19.0;
 const CARD_H: f32 = BAND + 48.0 + 2.0;
 
-/// 1.4.1 : grille de cartes (3 par rangee), bandeau du stage choisi et « Retour » en bas.
-pub fn select_layout(view: Vec2, n: usize, _sel: usize) -> SelectLayout {
+/// 1.6.0 : logo de The Minish Cap, au-dessus des stages du DLC (a la place du titre de l'ecran).
+const LOGO: Vec2 = Vec2::new(164.0, 83.0);
+
+/// 1.4.1 : grille de cartes (3 par rangee), bandeau du stage choisi et « Retour » en bas ; `dlc` : sous le logo.
+pub fn select_layout(view: Vec2, n: usize, dlc: bool) -> SelectLayout {
     let m = 14.0;
     let w = view.x - 2.0 * m;
     let cw = ((w - GAP * (COLS - 1) as f32) / COLS as f32).floor();
@@ -153,9 +156,9 @@ pub fn select_layout(view: Vec2, n: usize, _sel: usize) -> SelectLayout {
     // deux lignes de texte (17 px) et leur marge : rien ne touche le cadre
     let bottom_h = 44.0;
     // cartes : hauteur fixe si elle tient, sinon partagee
-    let room = view.y - 44.0 - bottom_h - 10.0 - GAP * (rows.max(1) - 1) as f32;
+    let y0 = if dlc { LOGO.y + 11.0 } else { 44.0 };
+    let room = view.y - y0 - bottom_h - 10.0 - GAP * (rows.max(1) - 1) as f32;
     let ch = CARD_H.min((room / rows.max(1) as f32).floor());
-    let y0 = 44.0;
     let mut items: Vec<(Vec2, Vec2)> = (0..n)
         .map(|k| {
             let (r, c) = (k / COLS, grid_slot(k, n) % COLS);
@@ -173,8 +176,8 @@ pub fn select_layout(view: Vec2, n: usize, _sel: usize) -> SelectLayout {
 
 /// Grille du choix des stages : fleches et joystick (la carte vraiment dans cette direction : depuis la
 /// derniere rangee centree, haut remonte sur la carte du dessus), souris, manette, tactile.
-pub fn input_select(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usize>, bool) {
-    let l = select_layout(view, n, *sel);
+pub fn input_select(nav: &NavIn, view: Vec2, n: usize, dlc: bool, sel: &mut usize) -> (Option<usize>, bool) {
+    let l = select_layout(view, n, dlc);
     let before = *sel;
     let plain = NavIn { up: false, down: false, left: false, right: false, ..*nav };
     for nav in crate::menus::steps(nav) {
@@ -203,6 +206,9 @@ fn stage_color(id: &str) -> Color {
         "mc_minish_woods" => rgb(255, 140, 214),
         "mc_melari_mine" => rgb(255, 150, 60),
         "mc_castor_wilds" => rgb(72, 200, 224),
+        "mc_royal_valley" => rgb(178, 110, 230),
+        "mc_wind_ruins" => rgb(236, 206, 120),
+        "mc_dark_castle" => rgb(120, 140, 220),
         RUSH => rgb(200, 28, 36),
         _ => GOLD,
     }
@@ -454,8 +460,13 @@ pub fn draw_select(
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.01, 0.01, 0.05, 0.55]);
-    let l = select_layout(view, ids.len(), sel);
-    text(list, main, lang.get("ui.stages"), Vec2::new(view.x * 0.5, l.title_y), 2.0, WHITE, Align::Center);
+    let dlc = ids.first().and_then(|id| content.maps.get(id)).is_some_and(|m| m.dlc > 0);
+    let l = select_layout(view, ids.len(), dlc);
+    if dlc {
+        list.frame(atlas.frame(atlas.get("mc_title", "0"), 0.0), Vec2::new((view.x * 0.5).round(), 5.0 + LOGO.y), &Params::default());
+    } else {
+        text(list, main, lang.get("ui.stages"), Vec2::new(view.x * 0.5, l.title_y), 2.0, WHITE, Align::Center);
+    }
     for (k, &(p, s)) in l.items.iter().enumerate().take(ids.len()) {
         let id = &ids[k];
         let Some(map) = content.maps.get(id) else { continue };
@@ -774,8 +785,10 @@ mod pad_touch_tests {
     fn select_and_victory() {
         for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
             for n in 3..=12 {
-                let rects = select_layout(v, n, 0).items;
-                crate::menus::pad_touch::check("stages", &rects, |nav, sel| input_select(nav, v, n, sel).0);
+                for dlc in [false, true] {
+                    let rects = select_layout(v, n, dlc).items;
+                    crate::menus::pad_touch::check("stages", &rects, |nav, sel| input_select(nav, v, n, dlc, sel).0);
+                }
             }
             for n in 3..=4 {
                 let rects: Vec<_> = (0..n).map(|k| (Vec2::new(((v.x - 240.0) * 0.5).round(), victory_y(v, n, k) - 3.0), Vec2::new(240.0, 18.0))).collect();
@@ -859,7 +872,7 @@ mod tests {
             let mut nav = crate::menus::NavIn::default();
             f(&mut nav);
             let mut s = sel;
-            super::input_select(&nav, view, 10, &mut s);
+            super::input_select(&nav, view, 10, false, &mut s);
             s
         };
         assert_eq!(go(9, |n| n.up = true), 7, "Pyramide -> Village des Voleurs, au-dessus");

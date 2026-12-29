@@ -413,7 +413,7 @@ fn sprite(list: &mut DrawList, ctx: &Ctx, a: AnimId, foot: Vec2, t: f32) {
 }
 
 /// Boss en morceaux (`parts` : image, decalage depuis ses pieds) centre en x sur `foot.x`, pose sur
-/// `foot.y`, a la plus grande taille qui tient dans `max` (x2 au plus ; en dessous de x1, la taille exacte).
+/// `foot.y`, a la plus grande taille qui tient dans `max` (x2 au plus, x1,5 ou x1 ; en dessous de x1, la taille exacte).
 /// Chaque image est posee sur ses pieds (bas de l'image) : le pivot vertical propre a chaque image (Arrghus
 /// qui flotte 63 px plus haut, Mothula 3 px plus bas) faisait sauter le boss hors de sa carte. La boite englobe
 /// toutes les images : elle ne bouge pas quand le boss s'anime, et aucune image n'en sort.
@@ -431,7 +431,7 @@ pub fn boss_sprite(list: &mut DrawList, ctx: &Ctx, parts: &[(AnimId, Vec2)], foo
     }
     let size = hi - lo;
     let fit = (max.x / size.x).min(max.y / size.y);
-    let sc = if fit >= 2.0 { 2.0 } else if fit >= 1.0 { 1.0 } else { fit };
+    let sc = if fit >= 2.0 { 2.0 } else if fit >= 1.5 { 1.5 } else if fit >= 1.0 { 1.0 } else { fit };
     let origin = foot - Vec2::new((lo.x + hi.x) * 0.5, hi.y) * sc;
     for &(a, off) in parts {
         let f = ctx.atlas.frame(a, t);

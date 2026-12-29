@@ -764,7 +764,7 @@ impl Game {
                 self.profile.save(&ctx.root);
             }
         }
-        let (pick, moved) = stages::input_select(nav, view, n, &mut sel);
+        let (pick, moved) = stages::input_select(nav, view, n, self.dlc, &mut sel);
         if moved {
             self.sfx(ctx, "cursor");
         }

@@ -287,7 +287,7 @@ pub fn enemy_traits(content: &Content, lang: &Lang, k: usize) -> Vec<String> {
             let mut seen = Vec::new();
             for a in actions {
                 let s = match a {
-                    BossAction::Throw { shot, .. } => lang.get("card.b.shooter").replace("{d}", &hearts(shot.damage)),
+                    BossAction::Throw { shot, .. } | BossAction::Breath { shot, .. } => lang.get("card.b.shooter").replace("{d}", &hearts(shot.damage)),
                     BossAction::Summon { .. } => lang.get("card.b.summon").to_string(),
                     BossAction::Charge { .. } => lang.get("card.b.charger").to_string(),
                     BossAction::Leap { damage, .. } => lang.get("card.b.leap").replace("{d}", &hearts(*damage)),

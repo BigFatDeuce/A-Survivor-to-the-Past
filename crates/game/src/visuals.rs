@@ -155,6 +155,10 @@ pub struct Vis {
     pub bomb_red: Option<AnimId>,
     /// 1.4.1 : image d'un boss separe (`SplitDef`), par ennemi : anim « split » de son sprite.
     pub split: Vec<Option<AnimId>>,
+    /// 1.6.0 : boss renverse ou sonne ; son electricite ; griffe de Vaati (ennemi) et les boules de son bras.
+    pub rest: Vec<Option<AnimId>>,
+    pub shock: Vec<Option<AnimId>>,
+    pub arm: Option<(usize, AnimId, AnimId)>,
     /// 1.5.0 : coup porte pendant la charge (bas, cote, haut), si le sprite en a un.
     pub strike: Vec<Option<[AnimId; 3]>>,
     /// Fleche d'indication (police d'A Link to the Past, pointe a droite).
@@ -290,6 +294,9 @@ impl Vis {
             bomb_red: atlas.find("bobomb", "red"),
             strike: content.enemies.iter().map(|e| Some([atlas.find(&e.sprite, "strike_down")?, atlas.find(&e.sprite, "strike_side")?, atlas.find(&e.sprite, "strike_up")?])).collect(),
             split: content.enemies.iter().map(|e| atlas.find(&e.sprite, "split")).collect(),
+            rest: content.enemies.iter().map(|e| atlas.find(&e.sprite, "rest").filter(|_| e.boss)).collect(),
+            shock: content.enemies.iter().map(|e| atlas.find(&e.sprite, "shock")).collect(),
+            arm: content.enemy_ids.iter().position(|e| e == "mc_vaati_claw").and_then(|k| Some((k, atlas.find("mc_vaati_arm", "big")?, atlas.find("mc_vaati_arm", "small")?))),
             ui_arrow: atlas.get("ui_arrow", "0"),
             npc_fortune: atlas.get("npc_fortune", "0"),
             npc_witch: atlas.get(map.role("npc_witch"), "0"),

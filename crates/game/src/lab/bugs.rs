@@ -210,7 +210,7 @@ fn data(lab: &Lab) -> Vec<String> {
         if let Behavior::Boss { actions } = &e.behavior {
             used.extend(actions.iter().filter_map(|a| if let BossAction::Summon { enemy, .. } = a { Some(enemy.as_str()) } else { None }));
         }
-        used.extend(e.split.iter().map(|s| s.enemy.as_str()));
+        used.extend(e.split.iter().flat_map(|s| std::iter::once(&s.enemy).chain(&s.other)).chain(e.turns.as_ref().map(|t| &t.1)).map(|s| s.as_str()));
     }
     let rush = c.maps.get(crate::stages::RUSH).map(|m| format!("{:?}", m.rush)).unwrap_or_default();
     out.extend(c.enemy_ids.iter().filter(|e| !used.contains(e.as_str()) && !rush.contains(&format!("\"{e}\""))).map(|e| format!("ennemi jamais rencontre : {e}")));

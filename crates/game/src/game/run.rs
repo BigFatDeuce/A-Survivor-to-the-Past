@@ -633,6 +633,12 @@ impl Game {
             let l = d.length().max(1.0);
             target = Some((0.0, d / l * (l - 75.0) / 30.0 + d.perp() / l * 0.6));
         }
+        // filme : meme chose autour d'un boss, d'un peu plus loin
+        if let Some(i) = (0..w.horde.len()).find(|&i| self.opts.cinematic && (Some(w.horde.uid[i]) == w.final_uid || Some(w.horde.uid[i]) == w.boss_uid)) {
+            let d = w.horde.pos[i] - me;
+            let l = d.length().max(1.0);
+            target = Some((0.0, d / l * (l - 105.0) / 25.0 + d.perp() / l * 0.7));
+        }
         // boss final vaincu : sort par le portail (essais jusqu'a l'ecran de victoire)
         if let Some(p) = w.portal {
             target = Some((0.0, p - me));

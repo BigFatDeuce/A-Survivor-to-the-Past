@@ -480,6 +480,25 @@ pub enum BossAction {
     /// 1.4.1 : fait tourner son fleau autour de lui pendant `time` (rayon, degats, tours par seconde en
     /// radians, negatif : sens inverse) en avancant lentement (Chevalier au fleau).
     Flail { windup: f32, time: f32, radius: f32, damage: f32, spin: f32 },
+    /// 1.6.0 : a l'arret, `shots` tirs l'un apres l'autre pendant `time`, en balayant `sweep` degres autour de la direction visee au
+    /// depart (souffle de Gleerok, rayons de Mazaal).
+    Breath { windup: f32, time: f32, shots: u32, sweep: f32, shot: ShotDef },
+    /// 1.6.0 : aspire les joueurs a moins de `radius`, `pull` pixels par seconde (Gros Octorok).
+    Inhale { windup: f32, time: f32, pull: f32, radius: f32 },
+    /// 1.6.0 : l'electricite court autour de lui : la toucher blesse (Gros Chuchu bleu, Vaati).
+    Shock { windup: f32, time: f32, radius: f32, damage: f32 },
+    /// 1.6.0 : renverse ou a bout de souffle pendant n secondes : immobile, ne blesse pas au contact.
+    Rest(f32),
+}
+
+impl BossAction {
+    /// Ce qu'il tire, si cette action tire.
+    pub fn shot(&self) -> Option<&ShotDef> {
+        match self {
+            BossAction::Throw { shot, .. } | BossAction::Breath { shot, .. } => Some(shot),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -583,6 +602,9 @@ pub struct EnemyDef {
     /// 1.5.2 : a la moitie de sa vie (une fois), le boss reste etourdi n secondes : immobile, ne blesse pas au contact.
     #[serde(default)]
     pub daze: f32,
+    /// 1.6.0 : sous cette part de sa vie, le boss devient celui-ci (Vaati) ; sa vie continue.
+    #[serde(default)]
+    pub turns: Option<(f32, String)>,
 }
 
 /// 1.4.1 : sous `at` (part de sa vie ; 1 : des son arrivee), `count` x `enemy` sortent du boss, chacun avec `hp` x sa vie
@@ -596,6 +618,16 @@ pub struct SplitDef {
     /// Mains de Mazaal : un sur deux est celui-ci ; ils se rangent a gauche et a droite du boss, et sa `daze` attend qu'ils soient tous tombes.
     #[serde(default)]
     pub other: Option<String>,
+    /// 1.6.0 : ils tournent autour de lui a cette distance (yeux et perles de Vaati).
+    #[serde(default)]
+    pub orbit: f32,
+}
+
+impl SplitDef {
+    /// Ils arrivent avec lui et le gardent : sa `daze` attend qu'ils soient tous tombes.
+    pub fn guards(&self) -> bool {
+        self.at >= 1.0
+    }
 }
 
 /// Flux continu d'apparition entre deux instants.
@@ -721,6 +753,9 @@ pub struct MapDef {
     /// Musique du boss final (sinon `boss_music`).
     #[serde(default)]
     pub final_music: String,
+    /// 1.6.0 : quand le boss final change de forme (`EnemyDef::turns`).
+    #[serde(default)]
+    pub turn_music: String,
     /// Decor : arbres, rochers...
     #[serde(default)]
     pub props: Vec<PropDef>,
