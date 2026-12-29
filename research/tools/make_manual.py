@@ -135,9 +135,15 @@ def stage_files():
     return sorted([x for x in fs if x[1] > 0], key=lambda x: x[1])
 
 
-def stages():
+def dlc_files():
+    """Les sept stages de The Minish Cap (1.6.0), dans l'ordre."""
+    fs = [(f, int(field(f.read_text(encoding="utf-8"), "dlc", "0"))) for f in (ROOT / "data/maps").glob("*.ron")]
+    return sorted([x for x in fs if x[1] > 0], key=lambda x: x[1])
+
+
+def stages(files):
     out = []
-    for f, order in stage_files():
+    for f, order in files:
         t = f.read_text(encoding="utf-8")
         mid = re.search(r'\bboss: Some\(\(at: [\d.]+, enemy: "(\w+)"', t)
         fin = re.search(r'final_boss: Some\(\(at: [\d.]+, enemy: "(\w+)"', t)
@@ -588,7 +594,7 @@ def build(lang, atlas):
     b = Book(lang, atlas, img_dir)
     t, L = b.t, b.L
     v = rd.VERSION
-    W, P, C, E, S, M = weapons(), passives(), characters(), enemies(), stages(), meta()
+    W, P, C, E, S, M = weapons(), passives(), characters(), enemies(), stages(stage_files()), meta()
     wname = {w["id"]: b.get(f"weapon.{w['id']}.name") for w in W}
     pname = {p["id"]: b.get(f"passive.{p['id']}.name") for p in P}
     wicon = {w["id"]: w["icon"] for w in W}
@@ -652,6 +658,7 @@ def build(lang, atlas):
     head = "".join(f"<th>{html.escape(c)}</th>" for c in t["controls_cols"])
     b.add(f"<table><tr>{head}</tr>{rows}</table>")
     b.para(t["controls_note"])
+    b.para(t["vibration"])
     b.para(t["touch_note"])
 
     # 3. ecran de jeu
@@ -753,6 +760,17 @@ def build(lang, atlas):
             bits.append(f'<td>{b.icon(r["icon"], 6)}</td><td><span class="muted">{html.escape(t["relic"])}</span><br>'
                         f'<b>{html.escape(b.get("relic." + r["id"] + ".name"))}</b></td>')
         tbl = f'<table style="margin:.6mm 0 0"><tr>{"".join(bits)}</tr></table>'
+        b.item("", f'{s["order"]}. {sname(s["id"])}', b.get(f"map.{s['id']}.desc"), tbl, "gold")
+    b.bar(t["dlc"][0])
+    b.para(t["dlc"][1])
+    look = {eid: field(blk, "sprite") for eid, blk in blocks(read("data/enemies.ron"))}
+    D = stages(dlc_files())
+    for s in D:
+        bits = []
+        for lbl, e in ((t["mid_boss"], s["mid"]), (t["final_boss"], s["final"])):
+            if s is not D[-1]:  # le dernier stage garde ses surprises
+                bits.append(f'<td>{b.sprite(look[e], max_mm=9, k=0.35)}</td><td><span class="muted">{html.escape(lbl)}</span><br><b>{html.escape(ename(e))}</b></td>')
+        tbl = f'<table style="margin:.6mm 0 0"><tr>{"".join(bits)}</tr></table>' if bits else ""
         b.item("", f'{s["order"]}. {sname(s["id"])}', b.get(f"map.{s['id']}.desc"), tbl, "gold")
 
     # 8. entre les parties

@@ -111,6 +111,7 @@ T = {
             ("Menus : faire défiler une liste", "Flèches", "Molette", "Stick gauche / croix"),
             ("Plein écran", "F11 / Alt + Entrée", "", "Select"),
         ],
+        vibration="Sous Windows, sous Linux et dans le navigateur, la manette vibre aux grands moments ; un réglage des Options coupe les vibrations.",
         controls_note="Les lettres sont celles d'un clavier AZERTY (WASD sur un clavier QWERTY). Par défaut, vos armes "
                       "attaquent seules la cible la plus proche ; en mode manuel, elles visent là où vous visez. "
                       "Les armes à cible unique visent d'abord un boss à portée. Le boomerang, lui, part toujours là où "
@@ -236,6 +237,7 @@ T = {
         unlocked="Disponible dès le début.",
         # 7. Stages
         ch_stages="7. Les stages",
+        dlc=("Le « DLC »", "Une blague devenue vraie : **sept stages gratuits** dans l'univers de *The Minish Cap*, avec ses monstres, ses boss, ses musiques et sa fin. Gagnez les **3 premiers stages**, puis choisissez **Ezlo**, en haut à gauche de l'écran titre. Ses stages ont leur onglet dans les Classements, et ses créatures leur place dans le Bestiaire du jeu."),
         stages_intro="Les stages s'ouvrent l'un après l'autre : gagnez-en un pour ouvrir le suivant. Chacun a son climat, "
                      "sa musique, son boss du milieu et son boss final. Deux stages de plus se cachent derrière des rideaux rouges : à vous de trouver comment les lever.",
         mid_boss="Boss du milieu",
@@ -437,6 +439,7 @@ T = {
             ("Menus: scroll a list", "Arrows", "Mouse wheel", "Left stick / D-pad"),
             ("Fullscreen", "F11 / Alt + Enter", "", "Select"),
         ],
+        vibration="On Windows, on Linux and in the browser, the controller vibrates at the big moments; a setting in the Options turns it off.",
         controls_note="Letters are those of a QWERTY keyboard (ZQSD on an AZERTY keyboard). By default your weapons attack "
                       "the nearest enemy on their own; in manual mode they aim where you aim. "
                       "Single-target weapons go for a boss in range first. The boomerang always flies where you walk: a "
@@ -550,6 +553,7 @@ T = {
                     "Win with one: their poster is stamped **Captured** and another takes their place. Each stage won also gives an **aura**, a colored glow to wear around any character. The **Customize** menu gives them that aura, other stats or another starting weapon. **Search** finds a character by name, bonus, starting weapon or favorites, and keeps your 5 favorite searches.",
         unlocked="Available from the start.",
         ch_stages="7. Stages",
+        dlc=("The \"DLC\"", "A joke that came true: **seven free stages** in the world of *The Minish Cap*, with its monsters, bosses, music and ending. Win the **first 3 stages**, then choose **Ezlo** at the top left of the title screen. Its stages have their own tab in the Leaderboards, and its creatures their place in the game's Bestiary."),
         stages_intro="Stages open one after the other: win one to open the next. Each has its own weather, music, mid-boss "
                      "and final boss. Two more stages hide behind red curtains: it's up to you to find out how to raise them.",
         mid_boss="Mid-boss",

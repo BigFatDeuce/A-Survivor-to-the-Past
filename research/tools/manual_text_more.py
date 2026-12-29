@@ -106,6 +106,7 @@ T_MORE = {
             ("Menüs: Liste scrollen", "Pfeiltasten", "Mausrad", "Linker Stick / Steuerkreuz"),
             ("Vollbild", "F11 / Alt + Enter", "", "Select"),
         ],
+        vibration="Unter Windows, Linux und im Browser vibriert der Controller in den großen Momenten; in den Optionen lässt sich das abschalten.",
         controls_note="Die Buchstaben sind die einer QWERTY-Tastatur. Standardmäßig greifen deine Waffen von selbst den "
                       "nächsten Gegner an; im manuellen Modus zielen sie dorthin, wohin du zielst. "
                       "Waffen mit einem einzigen Ziel greifen zuerst einen Boss in Reichweite an. Der Bumerang fliegt immer "
@@ -223,6 +224,7 @@ T_MORE = {
                     "Gewinnst du mit ihr, wird ihr Plakat mit **Gefasst** gestempelt und eine andere ersetzt sie. Jede gewonnene Stage schenkt außerdem eine **Aura**, einen farbigen Schein, den jede Figur tragen kann. Das Menü **Anpassen** gibt ihr diese Aura, andere Werte oder eine andere Startwaffe. **Suchen** findet eine Figur nach Name, Bonus, Startwaffe oder Favoriten und merkt sich 5 Suchen.",
         unlocked="Von Anfang an verfügbar.",
         ch_stages="7. Stages",
+        dlc=("Der „DLC“", "Aus einem Scherz wurde Ernst: **sieben kostenlose Stages** in der Welt von *The Minish Cap*, mit ihren Monstern, Bossen, ihrer Musik und ihrem Ende. Gewinne die **ersten 3 Stages** und wähle dann **Ezlo** oben links im Titelbildschirm. Die Stages haben einen eigenen Reiter in den Ranglisten, die Kreaturen ihren Platz im Bestiarium des Spiels."),
         stages_intro="Die Stages öffnen sich nacheinander: gewinne eine, um die nächste zu öffnen. Jede hat ihr eigenes "
                      "Wetter, ihre Musik, ihren Zwischenboss und ihren Endboss. Zwei weitere Stages verbergen sich hinter roten Vorhängen: finde heraus, wie sie sich heben.",
         mid_boss="Zwischenboss",
@@ -422,6 +424,7 @@ T_MORE = {
             ("Menús: desplazar una lista", "Flechas", "Rueda del ratón", "Stick izquierdo / cruceta"),
             ("Pantalla completa", "F11 / Alt + Intro", "", "Select"),
         ],
+        vibration="En Windows, en Linux y en el navegador, el mando vibra en los grandes momentos; un ajuste de las Opciones lo desactiva.",
         controls_note="Las letras son las de un teclado QWERTY. Por defecto tus armas atacan solas al enemigo más cercano; "
                       "en modo manual apuntan hacia donde apuntas tú. "
                       "Las armas de un solo objetivo van primero a por un jefe a su alcance. El bumerán siempre sale hacia "
@@ -538,6 +541,7 @@ T_MORE = {
                     "da x1,5 rupias rojas en el banco. Gana con él: su cartel queda sellado **Capturado** y otro ocupa su lugar. Cada nivel ganado regala además un **aura**, un halo de color que puede llevar cualquier personaje. El menú **Personalizar** le da esa aura, otras estadísticas u otra arma inicial. **Buscar** encuentra un personaje por nombre, bono, arma inicial o favoritos, y guarda 5 búsquedas.",
         unlocked="Disponible desde el principio.",
         ch_stages="7. Niveles",
+        dlc=("El «DLC»", "Una broma hecha realidad: **siete niveles gratuitos** en el mundo de *The Minish Cap*, con sus monstruos, sus jefes, su música y su final. Gana los **3 primeros niveles** y elige **Ezlo**, arriba a la izquierda en la pantalla de título. Sus niveles tienen su propia pestaña en las Clasificaciones, y sus criaturas su sitio en el Bestiario del juego."),
         stages_intro="Los niveles se abren uno tras otro: gana uno para abrir el siguiente. Cada uno tiene su clima, su "
                      "música, su jefe intermedio y su jefe final. Otros dos niveles se esconden tras telones rojos: te toca descubrir cómo levantarlos.",
         mid_boss="Jefe intermedio",
@@ -738,6 +742,7 @@ T_MORE = {
             ("Menu: scorrere una lista", "Frecce", "Rotellina", "Levetta sinistra / croce"),
             ("Schermo intero", "F11 / Alt + Invio", "", "Select"),
         ],
+        vibration="Su Windows, su Linux e nel browser, il controller vibra nei grandi momenti; un'impostazione nelle Opzioni lo disattiva.",
         controls_note="Le lettere sono quelle di una tastiera QWERTY. Di base le tue armi attaccano da sole il nemico più "
                       "vicino; in modalità manuale mirano dove miri tu. "
                       "Le armi a bersaglio singolo puntano prima a un boss a portata. Il boomerang parte sempre dove "
@@ -854,6 +859,7 @@ T_MORE = {
                     "Vinci con lui: il suo manifesto viene timbrato **Catturato** e un altro prende il suo posto. Ogni stage vinto regala anche un'**aura**, un alone colorato che ogni personaggio può indossare. Il menu **Personalizza** gli dà quest'aura, altre statistiche o un'altra arma iniziale. **Cerca** trova un personaggio per nome, bonus, arma iniziale o preferiti, e conserva 5 ricerche.",
         unlocked="Disponibile fin dall'inizio.",
         ch_stages="7. Stage",
+        dlc=("Il «DLC»", "Uno scherzo diventato realtà: **sette stage gratuiti** nel mondo di *The Minish Cap*, con i suoi mostri, i suoi boss, le sue musiche e il suo finale. Vinci i **primi 3 stage**, poi scegli **Ezlo**, in alto a sinistra nella schermata del titolo. I suoi stage hanno una scheda propria nelle Classifiche, e le sue creature un posto nel Bestiario del gioco."),
         stages_intro="Gli stage si aprono uno dopo l'altro: vincine uno per aprire il successivo. Ognuno ha il suo meteo, la "
                      "sua musica, il suo boss intermedio e il suo boss finale. Altri due stage si nascondono dietro sipari rossi: sta a te scoprire come alzarli.",
         mid_boss="Boss intermedio",
@@ -1053,6 +1059,7 @@ T_MORE = {
             ("Menus: rolar uma lista", "Setas", "Roda do mouse", "Analógico esquerdo / direcional"),
             ("Tela cheia", "F11 / Alt + Enter", "", "Select"),
         ],
+        vibration="No Windows, no Linux e no navegador, o controle vibra nos grandes momentos; um ajuste nas Opções desliga a vibração.",
         controls_note="As letras são as de um teclado QWERTY. Por padrão, suas armas atacam sozinhas o inimigo mais "
                       "próximo; no modo manual, elas miram para onde você mira. "
                       "As armas de alvo único miram primeiro um chefe ao alcance. O bumerangue sempre vai na direção em que "
@@ -1168,6 +1175,7 @@ T_MORE = {
                     "Vença com ele: seu cartaz é carimbado **Capturado** e outro toma o lugar. Cada fase vencida também dá uma **aura**, um halo colorido que qualquer personagem pode usar. O menu **Personalizar** dá a ele essa aura, outros atributos ou outra arma inicial. **Pesquisar** encontra um personagem por nome, bônus, arma inicial ou favoritos, e guarda 5 pesquisas.",
         unlocked="Disponível desde o início.",
         ch_stages="7. Fases",
+        dlc=("O “DLC”", "Uma piada que virou verdade: **sete fases gratuitas** no mundo de *The Minish Cap*, com seus monstros, chefes, músicas e final. Vença as **3 primeiras fases** e escolha **Ezlo**, no canto superior esquerdo da tela de título. As fases têm uma aba própria nos Rankings, e as criaturas o seu lugar no Bestiário do jogo."),
         stages_intro="As fases se abrem uma após a outra: vença uma para abrir a seguinte. Cada uma tem seu clima, sua "
                      "música, seu chefe intermediário e seu chefe final. Outras duas fases se escondem atrás de cortinas vermelhas: descubra como erguê-las.",
         mid_boss="Chefe intermediário",
@@ -1363,6 +1371,7 @@ T_MORE = {
             ("メニュー:リストをスクロール", "矢印キー", "マウスホイール", "左スティック / 十字キー"),
             ("フルスクリーン", "F11 / Alt + Enter", "", "Select"),
         ],
+        vibration="Windows・Linux・ブラウザ版では、大きな見せ場でコントローラーが振動します。オプションでオフにできます。",
         controls_note="文字は QWERTY キーボードの配置です。ふだんは武器がいちばん近い敵を自動で攻撃します。"
                       "手動モードでは、きみがねらった方向に攻撃します。"
                       "ねらう相手が1体だけの武器は、近くにボスがいればボスを先にねらいます。ブーメランはいつも歩いている方向へ"
@@ -1472,6 +1481,7 @@ T_MORE = {
                     "そのキャラで勝つと、はりがみに**つかまえた**のはんこが押され、べつのキャラに入れかわります。ステージに勝つたびに、どのキャラでも身につけられる色つきの光**オーラ**ももらえます。**カスタマイズ**では、オーラ、ほかの能力値、ほかの最初の武器をあたえられます。**けんさく**は、名前、ボーナス、最初の武器、お気に入りでキャラをさがし、5つまでおぼえます。",
         unlocked="さいしょから つかえる。",
         ch_stages="7. ステージ",
+        dlc=("「DLC」", "じょうだんから生まれた**無料の7ステージ**。『ふしぎのぼうし』の世界を舞台に、モンスター、ボス、音楽、エンディングまでそろっています。**最初の3ステージ**をクリアしたら、タイトル画面の左上にいる**エゼロ**を選びましょう。ランキングには専用のタブがあり、モンスターはゲーム内の図鑑にのります。"),
         stages_intro="ステージは1つずつ開きます:クリアすると次が開きます。どのステージにも、それぞれの天気、音楽、中ボス、"
                      "ラスボスがあります。赤いカーテンのうしろに、あと2つのステージがかくれています。開け方は、きみがさがしましょう。",
         mid_boss="中ボス",
