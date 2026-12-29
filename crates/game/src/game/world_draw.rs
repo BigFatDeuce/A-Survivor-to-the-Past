@@ -625,6 +625,21 @@ impl Game {
                         list.rect(&white, q.round(), Vec2::splat(2.0), if (rt * 16.0) as i32 % 2 == 0 { rgb(255, 235, 170) } else { rgb(200, 150, 80) });
                     }
                 }
+                if w.map.dlc > 0 {
+                    // 1.6.0 : gros boss du DLC : une bosse de terre large comme lui, on ne le perd jamais de vue
+                    let r = h.radius[i] * 1.5;
+                    for row in 0..9 {
+                        let y = (row as f32 - 4.0) / 4.5;
+                        let half = (r * (1.0 - y * y).sqrt() + (rt * 14.0 + row as f32 * 2.1).sin() * 2.0).round();
+                        let at = p + Vec2::new(-half, (y * r * 0.5).round());
+                        list.rect(&white, at.round(), Vec2::new(half * 2.0, (r * 0.12).ceil() + 1.0), [0.16, 0.09, 0.04, 0.5]);
+                    }
+                    for j in 0..12 {
+                        let u = (rt * 2.2 + j as f32 * 0.37).fract();
+                        let q = p + Vec2::from_angle(j as f32 * TAU / 12.0) * Vec2::new(r, r * 0.55) - Vec2::new(0.0, u * 9.0);
+                        list.frame(atlas.frame(*dust, u * 0.5), q.round(), &Params::default().scale(Vec2::splat(2.0)).color([0.95, 0.85, 0.6, 1.0 - u * 0.6]));
+                    }
+                }
                 for j in 0..4 {
                     let u = (rt * 3.0 + j as f32 * 0.25).fract();
                     let q = p + Vec2::new(((j as f32 * 2.4 + rt * 7.0).sin() * 9.0).round(), (j as f32 - 1.5) * 3.0);

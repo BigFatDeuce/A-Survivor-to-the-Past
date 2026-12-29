@@ -812,9 +812,7 @@
             Walk(1.0),
             // la grotte tremble : des pierres tombent
             Throw(windup: 0.6, shot: (sprite: "mc_shot_rock", speed: 100.0, damage: 18.0, count: 8, fall: 130.0, radius: 17.0)),
-            // il plonge dans la lave et ressort plus loin
-            Burrow(windup: 0.6, time: 1.5, speed: 95.0, still: 0.35),
-            Throw(windup: 0.1, shot: (sprite: "mc_shot_fire", speed: 95.0, damage: 16.0, count: 12, ring: true, radius: 7.0)),
+            Throw(windup: 0.7, shot: (sprite: "mc_shot_fire", speed: 95.0, damage: 16.0, count: 12, ring: true, radius: 7.0)),
             Summon(enemy: "mc_keese", count: 8),
             // carapace retournee : son coeur est a decouvert
             Rest(2.6),
