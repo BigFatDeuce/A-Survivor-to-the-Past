@@ -301,7 +301,8 @@ fn texel(cell: vec2<f32>, uv: vec4<f32>, pivot: vec2<f32>, xf: vec3<f32>, color:
     if (p.x < 0.0 || p.y < 0.0 || p.x >= uv.z || p.y >= uv.w) {
         return vec4<f32>(0.0);
     }
-    return textureLoad(tex, vec2<i32>(floor(uv.xy + p)), 0) * color;
+    // deux nombres entiers : le voisin, sans marge dans l'atlas, ne deborde jamais
+    return textureLoad(tex, vec2<i32>(uv.xy) + vec2<i32>(floor(p)), 0) * color;
 }
 
 fn premul(c: vec4<f32>) -> vec4<f32> {

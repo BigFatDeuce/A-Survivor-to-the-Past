@@ -19,7 +19,8 @@ W_, G_, D_ = "ffffff", "40b088", "108058"
 BG = {"Octorok": ["ff00ff"], "Chuchu": ["000000"], "Spear Moblin": ["c0c0c0"], "Spiked Beetle": [W_], "Peahat": [W_, G_], "Acrobandits": ["f3f3f3"],
       "Crow": [W_, G_, D_], "Royal Guards": [W_], "Ghini": [W_, "008000"], "Eyegore Statue": [], "Lakitu": [D_, G_], "Keaton": ["0080ff"],
       "Witch's Hut": ["00c0c0"], "Big Blue Chuchu": [W_, G_], "South Hyrule Field": [], "Lon Lon Ranch": [], "Miscellaneous Objects": [W_], "Bob-omb": [W_], "Beetle": [W_, G_],
-      "Puffstool": [W_, G_], "Sluggula": [W_, "0080ff"], "Pesto": [W_, G_], "Deku Scrub": [W_], "Big Octorok": [], "Minish Village": [], "Minish Forest Path": []}
+      "Puffstool": [W_, G_], "Sluggula": [W_, "0080ff"], "Pesto": [W_, G_], "Deku Scrub": [W_], "Big Octorok": [], "Minish Village": [], "Minish Forest Path": [],
+      "Tektike": ["ff00ff"], "Rollobite": [W_, G_], "Keese": [W_, G_], "Wisp": [W_, G_, D_], "Spark": [W_, G_, D_], "Gleerok": ["2f9110"], "Melari's Mine": []}
 FLOOD = {"Chuchu"}  # fond noir : seulement celui relie au bord (les contours noirs restent)
 SHADOW = {(0x40, 0x88, 0x70), (0x18, 0x78, 0x18), (0x18, 0x68, 0x18)}  # ombres peintes
 TIGHT = {"Spiked Beetle", "Spear Moblin", "Bob-omb", "Puffstool", "Pesto", "Deku Scrub"}  # voisins a un pixel : pas de regroupement
@@ -325,50 +326,6 @@ def pompon(village, x, y, pink):
     return keep(a, ~outside(~on))
 
 
-def houses(village):
-    """Maisons-champignons : la bleu-vert est la moins cachee ; les deux autres lui donnent leurs couleurs. Une feuille mord son
-    bord droit : c'est le bord gauche, retourne. La porte est sous le chapeau."""
-    x0, y0, w, h = 322, 378, 76, 80
-    a = village[y0:y0 + h, x0:x0 + w].copy()
-    c = a[..., :3].astype(int)
-    on = (c[..., 2] > c[..., 0] + 24) & (c[..., 1] > c[..., 0]) | (c.min(-1) > 0xc0)
-    on[62:], on[:, :3] = False, False
-    mask = ~outside(~on)
-    for y in range(12, 36):
-        x = np.nonzero(mask[y])[0]
-        l, r = x[0], x[-1]
-        for u in range(r + 1, 76 - l):
-            a[y, u], mask[y, u] = a[y, 75 - u], True
-    pink = (c[..., 0] > c[..., 1] + 40) & (c[..., 2] > c[..., 1] + 20)
-    for y in range(62, h):
-        x = np.nonzero(pink[y, 20:56])[0] + 20
-        if len(x) > 1:
-            mask[y, x[0]:x[-1] + 1] = True
-    k = rgb24(a)
-    cap_ = mask.copy()
-    cap_[60:] = False
-    # un point de terre pris dans le bord
-    for y, x in np.argwhere(cap_ & (c[..., 0] > c[..., 2] + 40) & (k == rgb24(village[y0:y0 + h, x0:x0 + w]))):
-        a[y, x] = a[y, x - 1]
-    mask[57:64, 24:52] |= ~((c[..., 1] > c[..., 0]) & (c[..., 1] > c[..., 2]) | (k == 0x383830))[57:64, 24:52]
-    k = rgb24(a)
-    out = [keep(a, mask)]
-    for dx, dy in ((-64, 81), (64, 49)):
-        b = village[y0 + dy:y0 + dy + h, x0 + dx:x0 + dx + w].astype(int)
-        kb = rgb24(b)
-        # la bleue a des feuilles devant sa porte, la rouge a une porte verte
-        leaf = (b[..., 1] > b[..., 0] + 30) & (b[..., 1] > b[..., 2] + 30) if dx > 0 else np.zeros_like(mask)
-        n = a.copy()
-        for col in np.unique(k[mask]):
-            at = mask & (k == col) & ~leaf
-            at[12:36, 60:] = False
-            v, m = np.unique(kb[at if at.any() else mask & (k == col)], return_counts=True)
-            q = v[m.argmax()]
-            n[mask & (k == col), :3] = (q >> 16, q >> 8 & 255, q & 255)
-        out.append(keep(n, mask))
-    return out
-
-
 def piece(m, x, y):
     """Le morceau de la planche dont le cadre contient ce point."""
     return min((im for im in cut(m) if im.info["at"][0] <= x < im.info["at"][0] + im.width and im.info["at"][1] <= y < im.info["at"][1] + im.height),
@@ -432,6 +389,89 @@ def octo(k, nose, turn):
     cx, cy = {0: (60, c), 1: (c, 60), 2: (60, 120 - c)}[turn]
     l, t, r, b = o.getbbox()
     return o.crop((l, t, r, b)), cx - l, 34 - (b - cy)
+
+
+# ---- Mine de Melari
+# le sol du couloir de gauche (terre, creux, fond des creux) ; ailleurs dans la mine il est plus clair ou plus sombre
+DIRT = (0xc07028, 0xb05820, 0x904010)
+
+
+def dirt(mine):
+    """Le sol : la carte pose ses deux dessins (grand rond, cailloux) au hasard ; ici aussi, dans un carre qui se repete."""
+    k = rgb24(mine)
+    tones = {0xc06830: 1, 0xa85818: 2}
+
+    def stamp(x0, y0, x1, y1, drop=()):
+        s = np.vectorize(lambda c: tones.get(c, 0))(k[y0:y1, x0:x1])
+        for a, b, c, d in drop:
+            s[b - y0:d - y0, a - x0:c - x0] = 0
+        return s
+    ring = stamp(256, 465, 306, 516, [(256, 503, 260, 512)])
+    pebbles = stamp(351, 474, 386, 499)
+    o = np.zeros((192, 192), int)
+    for s, at in ((ring, ((4, 2), (92, 26), (40, 66), (142, 84), (0, 126), (88, 136))), (pebbles, ((56, 14), (152, 36), (2, 84), (100, 96), (52, 146), (148, 150)))):
+        for x, y in at:
+            for v, u in np.argwhere(s > 0):
+                o[(y + v) % 192, (x + u) % 192] = s[v, u]
+    m = np.array(DIRT)[o]
+    im = Image.fromarray(np.dstack([m >> 16, m >> 8 & 255, m & 255]).astype(np.uint8)).convert("RGBA")
+    return [im.crop((x, y, x + 16, y + 16)) for y in range(0, 192, 16) for x in range(0, 192, 16)]
+
+
+def mined(mine, box, holes=(), pale=False):
+    """Objet pose dans la mine : le sol relie au bord (ou aux points `holes`) s'en va, son ombre peinte reste, au ton du sol du stage."""
+    x0, y0, x1, y1 = box
+    a = mine[y0:y1, x0:x1].copy()
+    k = rgb24(a)
+    floor = np.isin(k, [0xc07028, 0xb05820] if pale else [0xb05820])
+    o = outside(floor)
+    for x, y in holes:
+        q = np.zeros_like(o)
+        q[y - y0, x - x0] = True
+        while True:
+            n = q.copy()
+            n[1:] |= q[:-1]; n[:-1] |= q[1:]; n[:, 1:] |= q[:, :-1]; n[:, :-1] |= q[:, 1:]
+            n &= floor
+            if (n == q).all():
+                break
+            q = n
+        o |= q
+    a[k == 0x803010, :3] = (0x90, 0x40, 0x10)
+    return keep(a, ~o)
+
+
+def gleerok(k, side, bite):
+    """Gleerok : la carapace, et le cou qui en sort anneau par anneau. `side` : ou va la tete ; `bite` : gueule ouverte, cou tendu."""
+    m = "Gleerok"
+    shell, ring = piece(m, 46, 450), piece(m, 463, 300)
+    head = {"down": (54, 178), "side": (128, 176), "up": (320, 262)}[side]
+    if bite:
+        head = {"down": (87, 145), "side": (92, 220), "up": (320, 262)}[side]
+    head = piece(m, *head)
+    o = Image.new("RGBA", (200, 200))
+    bx, by = 76, 70
+    hx, hy = bx + 24, by + 46
+    sway = (0, 1, 0, -1)[k % 4]
+    step = 10 if bite else 8
+
+    def put(im, x, y):
+        o.alpha_composite(im, (int(x - im.width // 2), int(y - im.height // 2)))
+    if side == "up":
+        for n in range(4):
+            put(ring, hx + sway * n // 2, by + 14 - n * step)
+        put(head, hx + sway * 2, by + 14 - 3 * step - 14)
+        o.alpha_composite(shell, (bx, by))
+    else:
+        o.alpha_composite(shell, (bx, by))
+        turn = ring.transpose(Image.ROTATE_90) if side == "side" else ring
+        for n in range(3):
+            put(turn, hx + (2 + n * step if side == "side" else sway * n // 2), hy + (n * 3 + sway * n // 2 if side == "side" else n * step))
+        if side == "side":
+            put(head, hx + 3 * step + 9, hy + 6 + sway)
+        else:
+            put(head, hx + sway * 2, hy + 3 * step + 8)
+    l, t, r, b = o.getbbox()
+    return o.crop((l, t, r, b)), hx - l, by + shell.height - b
 
 
 def frame_of(im):
@@ -585,19 +625,45 @@ def build():
     massif = clover(vil)
     pink, white = pompon(vil, 411, 353, True), pompon(vil, 283, 337, False)
     anim("mc_clover", "0", flat1(massif), 1)
-    fl = massif.copy()
-    for im, x, y in ((white, 14, 12), (pink, 52, 34), (white, 20, 52)):
-        fl.alpha_composite(im, (x, y))
-    anim("mc_clover_flowers", "0", flat1(fl), 1)
     anim("mc_pompon_pink", "0", flat1(pink), 1)
     anim("mc_pompon_white", "0", flat1(white), 1)
-    for n, im in zip(("teal", "red", "blue"), houses(vil)):
-        anim(f"mc_house_{n}", "0", flat1(im), 1)
     way = sheet("Minish Forest Path")
     for n, (x0, y0, x1, y1) in (("mc_leaf", (5, 900, 106, 978)), ("mc_acorn", (120, 905, 205, 978))):
         a = way[y0:y1, x0:x1]
         anim(n, "0", flat1(keep(a, ~np.isin(rgb24(a), [0x008765, 0x785038, 0x987848]))), 1)
-    return S, fld, motif(vil)
+    # ---- Mine de Melari
+    t = Image.fromarray(sheet("Tektike"))
+    for n, y in (("mc_tektike", 0), ("mc_tektike_blue", 27)):
+        # sept images par rangee, separees par une colonne vide
+        row = t.crop((0, y, 156, y + 27))
+        ink = np.flatnonzero(np.diff(np.pad((np.array(row)[..., 3] > 0).any(0).astype(int), 1)))
+        pics = [frame_of(row.crop((a, 0, b, 27))) for a, b in zip(ink[::2], ink[1::2])]
+        assert len(pics) == 7, len(pics)
+        anim(n, "idle", [pics[i] for i in (0, 1, 2, 3, 4, 3, 2, 1)], 8)
+        anim(n, "jump", [pics[5], pics[6]], 5)
+    r = "Rollobite"
+    long, ball, front = piece(r, 68, 44), piece(r, 114, 9), piece(r, 112, 34)
+    anim("mc_rollobite", "walk_side", [frame_of(long), frame_of(ball)], 4)
+    anim("mc_rollobite", "walk_down", [frame_of(front), low(frame_of(front), 1)], 4)
+    anim("mc_rollobite", "walk_up", [frame_of(piece(r, 129, 34)), low(frame_of(piece(r, 129, 34)), 1)], 4)
+    anim("mc_keese", "fly", [frame_of(piece("Keese", x, 17)) for x in (33, 83, 116, 83)], 12)
+    for n, y in (("mc_wisp", 128), ("mc_wisp_blue", 150)):
+        anim(n, "fly", [frame_of(piece("Wisp", x, y)) for x in (30, 52, 74, 96)], 9)
+    anim("mc_spark", "0", [frame_of(alone(piece("Spark", x, 107))) for x in (116, 133)], 8)
+    b = "Bob-omb"
+    anim("mc_bobomb", "walk", [frame_of(piece(b, x, 12)) for x in (41, 54, 68, 54)], 8)
+    anim("mc_bobomb", "lit", [frame_of(piece(b, x, 60)) for x in (36, 54, 71, 54)], 12)
+    for d in ("down", "side", "up"):
+        anim("mc_gleerok", f"walk_{d}", [gleerok(i, d, False) for i in range(4)], 5)
+        anim("mc_gleerok", f"shoot_{d}", [gleerok(i, d, True) for i in range(2)], 6)
+    anim("mc_shot_fire", "0", [frame_of(piece("Gleerok", x, 114)) for x in (361, 380, 403, 380)], 10)
+    mine = sheet("Melari's Mine")
+    anim("mc_boulder", "0", flat1(mined(mine, (404, 248, 428, 269))), 1)
+    anim("mc_stones", "0", flat1(mined(mine, (298, 349, 331, 383))), 1)
+    anim("mc_well", "0", flat1(mined(mine, (324, 353, 354, 380))), 1)
+    anim("mc_slab", "0", flat1(mined(mine, (393, 290, 458, 356))), 1)
+    anim("mc_cart", "0", flat1(mined(mine, (131, 210, 187, 259), ((143, 220), (145, 232), (137, 247)), pale=True)), 1)
+    return S, fld, motif(vil), dirt(mine)
 
 
 def pack(S, tiles, spots, width=1024):
@@ -627,8 +693,8 @@ def pack(S, tiles, spots, width=1024):
 
 
 def main():
-    S, fld, wood = build()
-    tiles = [fld.crop((x, y, x + 16, y + 16)) for x, y in GRASS] + wood
+    S, fld, wood, mine = build()
+    tiles = [fld.crop((x, y, x + 16, y + 16)) for x, y in GRASS] + wood + mine
     spots = [(16 * (i % 64), 16 * (i // 64)) for i in range(len(tiles))]
     out, pos = pack(S, tiles, spots)
     out.save(SRC / "Derived - Minish Cap.png")
@@ -645,7 +711,7 @@ def main():
     n = len(GRASS)
     L += ["            },", "        ),", "    ],", "    tilesets: ["]
     # 7 tuiles : semees au hasard ; un carre de plus de 16 : un motif, rangee par rangee (stages::ground_index)
-    for name, q in (("mc_field", spots[:n]), ("mc_woods", spots[n:])):
+    for name, q in (("mc_field", spots[:n]), ("mc_woods", spots[n:n + 144]), ("mc_mine", spots[n + 144:])):
         L.append(f'        (name: "{name}", source: "Derived - Minish Cap.png", size: 16, tiles: [' + ", ".join(map(str, q)) + "]),")
     L += ["    ],", ")", ""]
     (ROOT / "data/sprites/v160_minish.ron").write_text("\n".join(L), encoding="utf-8", newline="\n")

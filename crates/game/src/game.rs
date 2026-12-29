@@ -1021,7 +1021,7 @@ fn expiring(left: f32, window: f32) -> bool {
 /// reliques, figurines) et la banque est pleine. La Boutique et la Grande Fee restent a acheter.
 #[cfg(any(feature = "test_unlock", test))]
 pub(crate) fn unlock_everything(p: &mut Profile, c: &sim::defs::Content, m: &crate::meta::Meta) {
-    for s in stages::stage_ids(c) {
+    for s in stages::stage_ids(c).into_iter().chain(stages::dlc_ids(c)) {
         let r = p.stages.entry(s).or_default();
         r.wins = r.wins.max(1);
         r.runs = r.runs.max(1);
@@ -1162,12 +1162,13 @@ mod tests {
         let mut maps = Profile::fresh(0, "CARTES", 0);
         told(&mut maps);
         let ids = stages::stage_ids(&c);
-        for s in &ids[..=stages::LAST] {
+        let dlc = stages::dlc_ids(&c);
+        for s in ids[..=stages::LAST].iter().chain(&dlc) {
             maps.stages.insert(s.clone(), crate::profile::StageRecord { wins: 1, runs: 1, best_time: 600.0, best_difficulty: 0, sealed: false });
         }
         (maps.totals.runs, maps.totals.wins) = (10, 10);
         for p in [&all, &maps] {
-            assert!((0..ids.len()).all(|k| stages::unlocked(&ids, p, k)));
+            assert!((0..ids.len()).all(|k| stages::unlocked(&ids, p, k)) && (0..dlc.len()).all(|k| stages::unlocked(&dlc, p, k)));
         }
         assert!(maps.rupees == 0 && maps.shop.is_empty() && maps.blessings.is_empty() && maps.chars_bought.is_empty() && maps.relics.is_empty());
         for (name, p) in [("tout", &all), ("cartes", &maps)] {

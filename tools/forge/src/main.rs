@@ -7,7 +7,7 @@
 use assetkit::imageops::{apply_transparency, crop, opaque_bounds, parse_hex};
 use assetkit::manifest::{Align, Compose, FontSpec, Manifest};
 use assetkit::meta::{Anim, AtlasMeta, Frame, Glyph};
-use assetkit::pack::{blit, Packer};
+use assetkit::pack::{blit, pack, shows, Cell};
 use image::{Rgba, RgbaImage};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -127,26 +127,16 @@ fn sprites() {
     // images identiques (marche qui repete une image, couleurs qui ne changent rien) : une seule place
     let mut first: HashMap<(u32, u32, &[u8]), usize> = HashMap::new();
     let same: Vec<usize> = (0..items.len()).map(|i| *first.entry((items[i].img.width(), items[i].img.height(), items[i].img.as_raw().as_slice())).or_insert(i)).collect();
-    // rangement : les plus hauts d'abord
+    // rangement : les plus hauts d'abord, les bords vides les uns sur les autres
     let mut order: Vec<usize> = (0..items.len()).filter(|&i| same[i] == i).collect();
-    order.sort_by_key(|&i| (std::cmp::Reverse(items[i].img.height()), std::cmp::Reverse(items[i].img.width()), i));
-    // carre, puis deux fois plus large, et ainsi de suite (4096 x 2048 avant 4096 x 4096)
-    let (mut w, mut h) = (512u32, 512u32);
-    let placements = loop {
-        let mut p = Packer::new(w, h, 1);
-        let res: Option<Vec<(u32, u32)>> = order.iter().map(|&i| p.alloc(items[i].img.width(), items[i].img.height())).collect();
-        if let Some(r) = res {
-            break r;
-        }
-        if w == h {
-            w *= 2;
-        } else {
-            h *= 2;
-        }
-        assert!(w <= 8192, "atlas trop grand");
-    };
-    // hauteur coupee au contenu (le moteur lit les texels, la taille n'a pas a etre une puissance de 2)
-    let h = order.iter().zip(&placements).map(|(&i, p)| p.1 + items[i].img.height()).max().unwrap_or(1).div_ceil(4) * 4;
+    let cells: Vec<Cell> = items.iter().map(|i| Cell::of(&i.img)).collect();
+    order.sort_by_key(|&i| (cells[i].key(), i));
+    let packed: Vec<Cell> = order.iter().map(|&i| cells[i]).collect();
+    // 4096 : plus grande image que tous les telephones acceptent
+    let w = 4096u32;
+    let (placements, h) = pack(&packed, w);
+    let h = h.div_ceil(4) * 4;
+    assert!(h <= w, "atlas trop grand : {w} x {h}");
     let place: HashMap<usize, (u32, u32)> = order.iter().copied().zip(placements).collect();
     let mut atlas = RgbaImage::new(w, h);
     let mut meta = AtlasMeta { image: "atlas.png".into(), width: w, height: h, ..Default::default() };
@@ -176,6 +166,7 @@ fn sprites() {
             }
         }
     }
+    assert!(items.iter().enumerate().all(|(i, it)| shows(&atlas, &it.img, place[&same[i]].0, place[&same[i]].1)), "deux images se recouvrent");
     for ((s, a), mut fr) in frames {
         fr.sort_by_key(|f| f.0);
         let (fps, mode, _) = anim_info.get(&(s.clone(), a.clone())).copied().unwrap_or((8.0, Default::default(), 1));

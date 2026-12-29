@@ -730,4 +730,81 @@
             Throw(windup: 0.6, shot: (sprite: "mc_shot_rock", speed: 105.0, damage: 18.0, count: 9, ring: true, radius: 11.0)),
         ]),
     ),
+    // Mine de Melari : les nombres du Grand Marais (Zol, Bari, Ropa, Zora, Popo, Buzz Blob, Tektite, Stalfos)
+    "mc_tektike": (
+        sprite: "mc_tektike", anims: Hop(idle: "idle", jump: "jump"),
+        hp: 20.0, speed: 0.0, damage: 10.0, radius: 5.5, mass: 0.8, xp: 1, bestiary: false,
+        behavior: Hop(rest: 0.7, jump: 0.35, speed: 100.0), shadow: 1,
+    ),
+    "mc_tektike_blue": (
+        sprite: "mc_tektike_blue", anims: Hop(idle: "idle", jump: "jump"),
+        hp: 26.0, speed: 0.0, damage: 10.0, radius: 7.0, mass: 1.4, xp: 5, bestiary: false,
+        behavior: Hop(rest: 0.9, jump: 0.45, speed: 120.0), shadow: 1,
+    ),
+    "mc_wisp": (
+        sprite: "mc_wisp", anims: Single("fly"),
+        hp: 24.0, speed: 30.0, damage: 15.0, radius: 6.0, mass: 0.8, xp: 2, bestiary: false,
+        behavior: Flutter(amp: 1.0, freq: 1.5), flying: true, shadow: 1,
+    ),
+    "mc_wisp_blue": (
+        sprite: "mc_wisp_blue", anims: Single("fly"),
+        hp: 35.0, speed: 20.0, damage: 15.0, radius: 7.0, mass: 1.4, xp: 3, bestiary: false,
+        behavior: Shooter(range: 180.0, keep: 140.0, cooldown: 2.8, windup: 0.6,
+                          shot: (sprite: "mc_shot_fire", speed: 130.0, damage: 15.0, radius: 5.0)),
+        flying: true, shadow: 1,
+    ),
+    "mc_rollobite": (
+        sprite: "mc_rollobite", anims: Dir4(prefix: "walk", side_faces_left: true),
+        hp: 30.0, speed: 32.0, damage: 10.0, radius: 7.0, mass: 1.0, xp: 2, bestiary: false,
+        behavior: Chase, shadow: 1,
+    ),
+    "mc_keese": (
+        sprite: "mc_keese", anims: Single("fly"),
+        hp: 8.0, speed: 40.0, damage: 5.0, radius: 5.0, mass: 0.7, xp: 1, bestiary: false,
+        behavior: Flutter(amp: 0.9, freq: 3.0), flying: true, shadow: 0,
+    ),
+    "mc_spark": (
+        sprite: "mc_spark", anims: Single("0"),
+        hp: 30.0, speed: 34.0, damage: 15.0, radius: 5.5, mass: 1.2, xp: 3, bestiary: false,
+        behavior: Wander(turn: 1.6), flying: true, shadow: 0,
+    ),
+    "mc_bobomb": (
+        sprite: "mc_bobomb", anims: Side(anim: "walk", faces_left: true, attack: Some("lit")),
+        hp: 34.0, speed: 32.0, damage: 13.5, radius: 6.0, mass: 1.2, xp: 3, bestiary: false,
+        behavior: Charger(range: 90.0, windup: 0.3, speed: 110.0, time: 0.5, rest: 0.5), shadow: 0,
+    ),
+    // Scarabee a pointe geant (mi-parcours), Gleerok (final)
+    "mc_big_spiked": (
+        sprite: "mc_spiked", anims: Dir4(prefix: "walk", side_faces_left: false),
+        hp: 6500.0, speed: 36.0, damage: 20.0, radius: 18.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, shadow: 2, scale: 3.0,
+        behavior: Boss(actions: [
+            Walk(1.5),
+            Charge(windup: 0.6, speed: 200.0, time: 0.8),
+            Charge(windup: 0.4, speed: 210.0, time: 0.7),
+            Walk(1.5),
+            Leap(windup: 0.6, time: 0.75, radius: 48.0, damage: 22.0),
+            Summon(enemy: "mc_spiked", count: 6),
+            Walk(1.0),
+            Charge(windup: 0.5, speed: 210.0, time: 0.7),
+            Charge(windup: 0.35, speed: 220.0, time: 0.7),
+            Charge(windup: 0.35, speed: 220.0, time: 0.7),
+        ]),
+    ),
+    "mc_gleerok": (
+        sprite: "mc_gleerok", anims: Dir4(prefix: "walk", side_faces_left: false, attack: Some("shoot")),
+        hp: 12000.0, speed: 26.0, damage: 22.0, radius: 26.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, shadow: 2, scale: 2.0,
+        behavior: Boss(actions: [
+            Walk(1.5),
+            Throw(windup: 0.6, shot: (sprite: "mc_shot_fire", speed: 130.0, damage: 16.0, count: 5, spread: 15.0, radius: 7.0)),
+            Walk(1.2),
+            Throw(windup: 0.5, shot: (sprite: "mc_shot_fire", speed: 150.0, damage: 16.0, count: 3, spread: 12.0, radius: 7.0)),
+            Throw(windup: 0.35, shot: (sprite: "mc_shot_fire", speed: 150.0, damage: 16.0, count: 3, spread: 12.0, radius: 7.0)),
+            Summon(enemy: "mc_keese", count: 10),
+            Walk(1.5),
+            Leap(windup: 0.8, time: 0.9, radius: 60.0, damage: 24.0),
+            Throw(windup: 0.7, shot: (sprite: "mc_shot_fire", speed: 95.0, damage: 16.0, count: 12, ring: true, radius: 7.0)),
+        ]),
+    ),
 }
