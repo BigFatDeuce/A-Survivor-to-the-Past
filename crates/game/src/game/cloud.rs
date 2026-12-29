@@ -74,7 +74,7 @@ impl Game {
         if c.dirty {
             // fin de partie, ecran titre : tout de suite ; dans un menu, ce qui se suit part ensemble
             let first = *self.cloud_dirty.get_or_insert(ctx.real_time);
-            let now = matches!(self.state, State::Title { .. } | State::Dead { .. } | State::Victory { .. } | State::Unlocks { .. });
+            let now = matches!(self.state, State::Title { .. } | State::DlcTitle { .. } | State::Dead { .. } | State::Victory { .. } | State::Unlocks { .. });
             if !now && ctx.real_time - first < BATCH {
                 return;
             }

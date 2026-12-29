@@ -561,7 +561,7 @@ impl Game {
                 } else if self.coop.is_some() {
                     State::Lobby { sel: 0 }
                 } else {
-                    if self.dlc { State::DlcTitle { t: crate::mctitle::DONE, sel: 0 } } else { State::Title { sel: 0 } }
+                    self.home()
                 }
             } else {
                 match pick {

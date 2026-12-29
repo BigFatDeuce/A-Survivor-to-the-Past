@@ -27,6 +27,8 @@ pub struct Row {
     pub icon_crop: Option<(u16, u16, u16)>,
     /// Icone assombrie (pas encore obtenue).
     pub icon_dim: bool,
+    /// Assombrie, elle garde un peu de son dessin (une forme ronde ne se reconnaitrait pas a sa silhouette).
+    pub icon_soft: bool,
     pub label: String,
     /// Mots en plus pour la recherche (garde-robe : le personnage).
     pub key: String,
@@ -88,6 +90,42 @@ thread_local! {
     static COLS: std::cell::Cell<usize> = const { std::cell::Cell::new(1) };
     /// 1.5.1 : la premiere case prend toute la largeur.
     static WIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// 1.6.0 : liste en deux colonnes independantes (juke-box : une par jeu) : cases de celle de gauche.
+    static SPLIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Titres des deux colonnes (`set_split`), et leur couleur.
+pub const HEADS: [(&str, Color); 2] = [("A Link to the Past", GOLD), ("The Minish Cap", rgb(150, 235, 130))];
+/// Hauteur de leur bandeau.
+const SPLIT_H: f32 = 20.0;
+
+/// Deux colonnes independantes, `left` cases a gauche puis le reste a droite, chacune sous son titre ; la premiere case large
+/// et les titres restent en haut quand la liste defile. Comme `set_cols`.
+pub fn set_split(left: Option<usize>) {
+    SPLIT.with(|x| x.set(left));
+}
+
+/// Les deux colonnes : cases hors colonnes (la case large), a gauche, a droite.
+fn split(nrows: usize) -> Option<(usize, usize, usize)> {
+    let left = SPLIT.with(|x| x.get())?;
+    let wide = (WIDE.with(|x| x.get()) as usize).min(nrows);
+    let left = left.min(nrows - wide);
+    Some((wide, left, nrows - wide - left))
+}
+
+/// Ligne et colonne de la case `k` (la case large : ligne 0, a gauche).
+fn split_at((wide, left, _): (usize, usize, usize), k: usize) -> (usize, usize) {
+    match k.checked_sub(wide) {
+        None => (0, 0),
+        Some(i) if i < left => (i, 0),
+        Some(i) => (i - left, 1),
+    }
+}
+
+/// Case de cette ligne dans la colonne `col` ; sinon celle de l'autre colonne (l'une est plus longue que l'autre).
+fn split_cell((wide, left, right): (usize, usize, usize), line: usize, col: usize) -> Option<usize> {
+    let at = |c: usize| if c == 0 { (line < left).then_some(wide + line) } else { (line < right).then_some(wide + left + line) };
+    at(col).or_else(|| at(1 - col))
 }
 
 thread_local! {
@@ -146,7 +184,9 @@ fn unslot(s: usize, c: usize) -> usize {
 
 /// Lignes de la liste.
 fn lines(nrows: usize, c: usize) -> usize {
-    if nrows == 0 {
+    if let Some((_, left, right)) = split(nrows) {
+        left.max(right)
+    } else if nrows == 0 {
         0
     } else {
         slot(nrows - 1, c) / c + 1
@@ -155,10 +195,12 @@ fn lines(nrows: usize, c: usize) -> usize {
 
 /// Ligne de la case `sel` (hors liste : `sel` tel quel, la liste ne bouge pas).
 fn line_of(sel: usize, nrows: usize, c: usize) -> usize {
-    if sel < nrows {
-        slot(sel, c) / c
-    } else {
+    if sel >= nrows {
         sel
+    } else if let Some(s) = split(nrows) {
+        split_at(s, sel).0
+    } else {
+        slot(sel, c) / c
     }
 }
 
@@ -167,7 +209,9 @@ fn by_lines(nrows: usize, sel: &mut usize, f: impl FnOnce(usize, &mut usize) -> 
     let c = cols();
     let mut l = line_of(*sel, nrows, c);
     let moved = f(lines(nrows, c), &mut l);
-    if moved && *sel < nrows {
+    if let (true, Some(s)) = (moved && *sel < nrows, split(nrows)) {
+        *sel = split_cell(s, l, split_at(s, *sel).1).unwrap_or(*sel);
+    } else if moved && *sel < nrows {
         *sel = unslot(l * c + slot(*sel, c) % c, c).min(nrows - 1);
     }
     moved
@@ -202,6 +246,10 @@ const DETAIL_H: f32 = 56.0;
 fn fit(view: Vec2) -> usize {
     let list_top = 40.0 + 28.0;
     let list_bottom = view.y - 20.0 - DETAIL_H - 18.0;
+    if SPLIT.with(|x| x.get()).is_some() {
+        let wide = WIDE.with(|x| x.get()) as u8 as f32;
+        return (((list_bottom - list_top - SPLIT_H) / ROW_H - wide).floor() as usize).max(2);
+    }
     (((list_bottom - list_top) / ROW_H).floor() as usize).max(3)
 }
 
@@ -240,9 +288,23 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
             (k, Vec2::new(x0 + (s % c) as f32 * (cw + GAP), list_top + (s / c - first) as f32 * ROW_H), Vec2::new(rw, ROW_H - 3.0))
         })
         .collect();
-    let (rows, head) = match grid {
-        Some(g) => grid_cells(g, x0, w, list_top, list_bottom),
-        None => (rows, None),
+    let (rows, head) = match (grid, split(nrows)) {
+        (Some(g), _) => grid_cells(g, x0, w, list_top, list_bottom),
+        (None, Some(sp)) => {
+            let head = list_top + sp.0 as f32 * ROW_H;
+            let rows = (0..nrows)
+                .filter(|&k| k < sp.0 || (first..first + fit).contains(&split_at(sp, k).0))
+                .map(|k| {
+                    let (line, col) = split_at(sp, k);
+                    if k < sp.0 {
+                        return (k, Vec2::new(x0, list_top), Vec2::new(2.0 * cw + GAP, ROW_H - 3.0));
+                    }
+                    (k, Vec2::new(x0 + col as f32 * (cw + GAP), head + SPLIT_H + (line - first) as f32 * ROW_H), Vec2::new(cw, ROW_H - 3.0))
+                })
+                .collect();
+            (rows, Some((Vec2::new(x0, head), Vec2::new(2.0 * cw + GAP, SPLIT_H))))
+        }
+        (None, None) => (rows, None),
     };
     let detail = (Vec2::new(x0, list_bottom + 4.0), Vec2::new(w, detail_h));
     let bw = 140.0;
@@ -493,6 +555,9 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
         }
         return Input::Moved;
     }
+    if let (true, Some(sp)) = (*sel < nrows && (nav.up || nav.down || nav.left || nav.right), split(nrows)) {
+        return split_step(sp, nav, sel, nrows, if ntabs > 1 { TABS_ROW } else if go { GO_ROW } else { nrows });
+    }
     // 1.3.3 : cases sur plusieurs colonnes : haut / bas d'une ligne, gauche / droite d'une case (en diagonale
     // les deux) ; gauche depuis la premiere colonne et droite depuis la derniere changent d'onglet
     let c = cols();
@@ -550,6 +615,36 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
         return if *sel == nrows { Input::Back } else { Input::Pick(*sel) };
     }
     Input::None
+}
+
+/// Fleches dans deux colonnes independantes : au bas de la plus courte, on continue dans l'autre ; de cote, la case d'en face, ou
+/// la derniere de l'autre colonne. `exit` : au-dessus de la premiere ligne.
+fn split_step(sp: (usize, usize, usize), nav: &NavIn, sel: &mut usize, nrows: usize, exit: usize) -> Input {
+    let (wide, left, right) = sp;
+    let in_wide = *sel < wide;
+    let (mut line, mut col) = split_at(sp, *sel);
+    let (from, count) = (col, [left, right]);
+    let side = !in_wide && ((nav.left && col == 1) || (nav.right && col == 0)) && count[1 - col] > 0;
+    if !(nav.up || nav.down || side) {
+        return if nav.left { Input::Left(*sel) } else { Input::Right(*sel) };
+    }
+    if side {
+        col = 1 - col;
+        line = line.min(count[col] - 1);
+    }
+    let to = if nav.up {
+        match (in_wide, line) {
+            (true, _) => Some(exit),
+            (false, 0) => Some(if wide > 0 { 0 } else { exit }),
+            _ => split_cell(sp, line - 1, col),
+        }
+    } else if nav.down {
+        split_cell(sp, if in_wide { 0 } else { line + 1 }, if in_wide { from } else { col })
+    } else {
+        split_cell(sp, line, col)
+    };
+    *sel = to.unwrap_or(nrows);
+    Input::Moved
 }
 
 pub fn inside(m: Vec2, p: Vec2, s: Vec2) -> bool {
@@ -665,12 +760,16 @@ pub fn draw(
     if let (Some(g), Some((hp, hs))) = (grid, l.head) {
         draw_head(list, ctx, g, hp, hs);
     }
+    if let (None, Some((hp, hs)), true) = (grid, l.head, split(rows.len()).is_some()) {
+        draw_heads(list, ctx, hp, hs);
+    }
     let narrow = l.rows.iter().map(|r| r.2.x).fold(f32::INFINITY, f32::min);
     for &(k, p, s) in l.rows.iter().filter(|_| grid.is_some()) {
         draw_cell(list, ctx, &rows[k], k == sel, p, s, narrow);
     }
     // 1.2.1 : barre de defilement a droite de la liste quand elle ne tient pas
-    if let (None, Some((x, top, h)), Some(&(first, ..))) = (grid, list_bar(&l), l.rows.first()) {
+    let wide = split(rows.len()).map_or(0, |s| s.0);
+    if let (None, Some((x, top, h)), Some(&(first, ..))) = (grid, list_bar(&l), l.rows.get(wide)) {
         let c = cols();
         scrollbar(list, white, x, top, h, line_of(first, rows.len(), c), fit(view), lines(rows.len(), c));
     }
@@ -688,7 +787,13 @@ pub fn draw(
         }
         x += 12.0;
         if let Some(icon) = r.icon {
-            draw_line_icon(list, ctx, icon, (r.icon_dim, r.icon_crop), Vec2::new(x + 8.0, p.y + s.y * 0.5), s.y);
+            let c = Vec2::new(x + 8.0, p.y + s.y * 0.5);
+            draw_line_icon(list, ctx, icon, (r.icon_dim, r.icon_crop), c, s.y);
+            if r.icon_dim && r.icon_soft {
+                let f = *atlas.frame(icon, 0.0);
+                let f = assetkit::meta::Frame { px: 0, py: 0, ..f };
+                list.frame(&f, (c - Vec2::new(f.w as f32, f.h as f32) * 0.5).round(), &Params::default().color([1.0, 1.0, 1.0, 0.2]));
+            }
             x += 22.0;
         }
         let vw = if r.value.is_empty() { 0.0 } else { main.measure(&r.value) as f32 + 12.0 };
@@ -722,6 +827,28 @@ pub fn draw(
     }
     list.probe_panel(bp, bs, "retour");
     text(list, main, back, Vec2::new(bp.x + bs.x * 0.5, mid_y(main, bp.y, bs.y, 1.0)), 1.0, if on { GOLD } else { SOFT }, Align::Center);
+}
+
+/// Titres des deux colonnes, chacun entre deux filets de sa couleur.
+fn draw_heads(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: Vec2) {
+    let white = &ctx.atlas.white;
+    let main = ctx.atlas.font("main");
+    let cw = (s.x - GAP) * 0.5;
+    for (k, (name, ink)) in HEADS.iter().enumerate() {
+        let x = p.x + k as f32 * (cw + GAP);
+        let ty = mid_y(main, p.y, s.y - 3.0, 1.0);
+        let w = text(list, main, name, Vec2::new((x + cw * 0.5).round(), ty), 1.0, *ink, Align::Center);
+        let y = (p.y + (s.y - 3.0) * 0.5).round();
+        let len = ((cw - w) * 0.5 - 14.0).max(0.0).round();
+        for (at, d) in [(x + 4.0, 1.0), (x + cw - 4.0, -1.0)] {
+            // de plus en plus clair vers le titre
+            for j in 0..4 {
+                let part = (len / 4.0).round();
+                let from = at + d * part * j as f32;
+                list.rect(white, Vec2::new(if d > 0.0 { from } else { from - part }, y), Vec2::new(part, 1.0), with_alpha(*ink, 0.2 + 0.2 * j as f32));
+            }
+        }
+    }
 }
 
 /// Panneau de detail (bas de l'ecran) : 1 a 3 lignes.
@@ -1025,8 +1152,10 @@ pub fn search_nav(nav: &NavIn, (p, s): (Vec2, Vec2), sel: &mut usize, back_sel: 
 
 /// Barre de defilement d'une liste (pas d'une grille) : x, haut, hauteur ; la meme pour le dessin et la souris.
 fn list_bar(l: &Layout) -> Option<(f32, f32, f32)> {
-    let (&(_, p0, _), &(_, pl, sl)) = (l.rows.first()?, l.rows.last()?);
-    Some((p0.x + l.detail.1.x + 6.0, p0.y, pl.y + sl.y - p0.y))
+    // deux colonnes : la barre commence sous leurs titres
+    let top = l.head.map_or(l.rows.first()?.1.y, |(p, s)| p.y + s.y);
+    let bottom = l.rows.iter().map(|r| r.1.y + r.2.y).fold(top, f32::max);
+    Some((l.detail.0.x + l.detail.1.x + 6.0, top, bottom - top))
 }
 
 /// Comme le bouton Retour ; libelle avec la touche du clavier ou de la manette.
@@ -1177,6 +1306,61 @@ mod tests {
             assert_eq!(lines(k, 2), n, "{k} cases");
         }
         assert!((0..30).all(|k| unslot(slot(k, 2), 2) == k));
+        set_wide(false);
+        set_cols(1);
+    }
+
+    /// Juke-box : deux colonnes independantes sous une case large ; rien ne se chevauche, la case choisie est toujours visible, tout s'atteint
+    /// au clavier, et la molette va jusqu'en bas meme depuis la colonne la plus courte.
+    #[test]
+    fn two_separate_columns() {
+        let key = |u, d, l, r| NavIn { up: u, down: d, left: l, right: r, ..NavIn::default() };
+        let (up, down, left, right) = (key(true, false, false, false), key(false, true, false, false), key(false, false, true, false), key(false, false, false, true));
+        for (view, n, l, wide) in [(Vec2::new(640.0, 360.0), 20, 13, true), (Vec2::new(480.0, 270.0), 20, 6, true), (Vec2::new(640.0, 360.0), 5, 0, false), (Vec2::new(640.0, 360.0), 5, 5, false)] {
+            set_cols(2);
+            set_wide(wide);
+            set_split(Some(l));
+            let w = wide as usize;
+            for sel in 0..n {
+                let l = layout(view, 5, n, sel, false, None);
+                assert!(l.rows.iter().any(|r| r.0 == sel), "case {sel} cachee");
+                for (i, a) in l.rows.iter().enumerate() {
+                    assert!(a.1.y + a.2.y <= l.detail.0.y);
+                    assert!(l.rows[..i].iter().all(|b| a.1.x >= b.1.x + b.2.x || b.1.x >= a.1.x + a.2.x || a.1.y >= b.1.y + b.2.y || b.1.y >= a.1.y + a.2.y), "{} chevauche", a.0);
+                }
+            }
+            // de haut en bas depuis chaque colonne, puis retour ; de cote, toujours une case qui existe
+            let mut seen = std::collections::BTreeSet::new();
+            for side in [&left, &right] {
+                let mut sel = w;
+                input_rows(side, view, 5, 0, n, &mut sel, false, None);
+                for _ in 0..n {
+                    if sel >= n {
+                        break;
+                    }
+                    seen.insert(sel);
+                    input_rows(&down, view, 5, 0, n, &mut sel, false, None);
+                }
+                assert_eq!(sel, n, "Retour");
+            }
+            assert_eq!(seen.len(), n - w, "{seen:?}");
+            let mut sel = w;
+            input_rows(&up, view, 5, 0, n, &mut sel, false, None);
+            assert_eq!(sel, if wide { 0 } else { TABS_ROW });
+            // bas de la plus longue, puis l'autre : sa derniere case
+            if l > 0 && l < n - w {
+                let mut sel = l + w - 1;
+                input_rows(&right, view, 5, 0, n, &mut sel, false, None);
+                assert!(sel >= l + w && sel < n);
+                sel = n - 1;
+                assert!(by_lines(n, &mut sel, |lines, s| {
+                    *s = lines - 1;
+                    true
+                }));
+                assert_eq!(split_at(split(n).unwrap(), sel).0, lines(n, 2) - 1);
+            }
+        }
+        set_split(None);
         set_wide(false);
         set_cols(1);
     }

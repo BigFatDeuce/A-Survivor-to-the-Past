@@ -271,6 +271,11 @@ impl Game {
         if self.caught.is_some() { -chars::CAPTURE_LEN } else { 0.0 }
     }
 
+    /// Ecran titre d'ou la partie est venue : celui du jeu, ou celui du DLC (son bouton Play).
+    pub(super) fn home(&self) -> State {
+        if self.dlc { State::DlcTitle { t: crate::mctitle::DONE, sel: 0 } } else { State::Title { sel: 0 } }
+    }
+
     /// Retour a l'ecran titre (partie abandonnee).
     pub(super) fn quit_to_title(&mut self, ctx: &mut Ctx) {
         let root = ctx.root.clone();
@@ -281,7 +286,7 @@ impl Game {
             self.collect_unlocks();
         }
         self.state = if self.pending_unlocks.is_empty() {
-            State::Title { sel: 0 }
+            self.home()
         } else {
             State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: menus::AfterUnlock::Title }
         };
@@ -295,7 +300,7 @@ impl Game {
             let last = self.shuffle.now.clone();
             self.draw_track(&last);
         }
-        let id = self.menu_music();
+        let id = if self.dlc { "mc_title".to_string() } else { self.menu_music() };
         self.play_music(ctx, &id, 0.8);
         ctx.audio.duck_music(1.0, 0.2);
     }
@@ -313,7 +318,7 @@ impl Game {
         let stage = self.score_ids.iter().position(|s| *s == self.world.map_id).unwrap_or(0);
         self.coop_close();
         self.quit_to_title(ctx);
-        if matches!(self.state, State::Title { .. }) {
+        if matches!(self.state, State::Title { .. } | State::DlcTitle { .. }) {
             self.slots = profiles::all_slots(&ctx.root);
             self.state = State::Scores { tab, sel: hub::TABS_ROW, stage, players };
         }

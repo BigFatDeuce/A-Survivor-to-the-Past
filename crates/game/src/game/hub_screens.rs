@@ -171,6 +171,10 @@ impl Game {
     /// 2 dans sa galerie, la Boutique et la Personnalisation, 1 ailleurs (classements, options, Preparatifs...).
     /// Petits ecrans (liste de moins de 540 px) : une seule colonne, les noms y tiennent a peine deja.
     pub(super) fn hub_cols(&self, view: Vec2) -> usize {
+        // juke-box : ses noms sont courts, une colonne par jeu meme sur un petit ecran
+        if matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX, .. }) && view.x - 32.0 >= 440.0 {
+            return 2;
+        }
         if view.x - 32.0 < 540.0 {
             return 1;
         }
@@ -189,6 +193,18 @@ impl Game {
     /// Premiere case sur toute la largeur : « Aleatoire », en tete du juke-box, et la garde-robe, en tete des personnages.
     pub(super) fn hub_wide(&self) -> bool {
         matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX | shop::TAB_CHARS, .. }) && self.shop_query.is_empty()
+    }
+
+    /// Juke-box en deux colonnes : combien de musiques a gauche (A Link to the Past ; The Minish Cap a droite).
+    pub(super) fn hub_split(&self, view: Vec2) -> Option<usize> {
+        let on = matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX, .. }) && self.hub_cols(view) == 2;
+        on.then(|| {
+            let q = &self.shop_query;
+            // « Aleatoire » trouve par une recherche n'est plus la case large : il passe a gauche
+            let first = !q.is_empty() && crate::menus::hit(&format!("{} ", self.lang.get("ui.jukebox.random")), q);
+            let tracks = self.meta.jukebox.iter().filter(|t| !t.minish() && self.profile.prestige >= t.prestige);
+            first as usize + tracks.filter(|t| q.is_empty() || crate::menus::hit(&format!("{} ", shop::track_title(&t.id)), q)).count()
+        })
     }
 
     /// Boutique, ou Preparatifs (`prep`) : memes onglets ; les Preparatifs ont en plus le grand bouton
@@ -237,6 +253,9 @@ impl Game {
             if let Some(b) = self.meta.blessings.get(full(sel)) {
                 self.saw(ctx, &shop::blessing_news(&b.id));
             }
+        }
+        if tab == shop::TAB_JUKEBOX {
+            self.saw(ctx, "shop.jukebox.160");
         }
         if tab == shop::TAB_OFFERINGS || wardrobe {
             self.saw(ctx, if wardrobe { "shop.wardrobe" } else { "shop.offerings" });
@@ -1141,12 +1160,16 @@ impl Game {
             }
         }
         let hide_owned = self.shop_unowned && shop::has_unowned_filter(tab);
-        let map: Vec<usize> = (0..rows.len())
+        let mut map: Vec<usize> = (0..rows.len())
             .filter(|&k| q.is_empty() || crate::menus::hit(&format!("{} {}", rows[k].label, rows[k].key), q))
             .filter(|&k| !hide_owned || !shop::owned_row(&rows[k]))
             .collect();
-        let rows = rows.into_iter().enumerate().filter(|(k, _)| map.contains(k)).map(|(_, r)| r).collect();
-        let details = details.into_iter().enumerate().filter(|(k, _)| map.contains(k)).map(|(_, d)| d).collect();
+        if tab == shop::TAB_JUKEBOX {
+            // toutes celles d'A Link to the Past (les cachees aussi), puis celles de The Minish Cap (`hub_split`)
+            map.sort_by_key(|&k| k > 0 && self.meta.jukebox[k - 1].minish());
+        }
+        let rows = map.iter().map(|&k| std::mem::take(&mut rows[k])).collect();
+        let details = map.iter().map(|&k| std::mem::take(&mut details[k])).collect();
         (rows, details, map)
     }
 

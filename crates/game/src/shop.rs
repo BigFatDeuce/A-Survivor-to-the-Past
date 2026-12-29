@@ -57,8 +57,17 @@ pub const TIER_COLORS: [engine::draw::Color; 3] = [rgb(255, 205, 70), rgb(200, 1
 /// Icones des lignes d'offrande et du juke-box (chaque icone ne sert qu'a une chose : trophies::tests).
 pub const OFFERING_ICON: &str = "icon_moon_pearl";
 pub const JUKEBOX_ICON: &str = "icon_surf_harp";
+/// 1.6.0 : l'element du Vent, pour les musiques de The Minish Cap.
+pub const MINISH_ICON: &str = "mc_element";
 
 pub fn track_title(id: &str) -> String {
+    let id = match id.strip_prefix("mc_") {
+        Some("syrup") => "syrup_the_witch",
+        Some("danger") => "danger!",
+        Some("vaatis_wrath") => "vaati_s_wrath",
+        Some(id) => id,
+        None => id,
+    };
     let small = ["of", "the", "to", "in", "a"];
     id.replace("_s_", "'s_")
         .split('_')
@@ -213,6 +222,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 let witch = matches!(b.effect, BlessingEffect::Witch);
                 let name = lang.get(&format!("blessing.{}.name", b.id));
                 rows.push(Row {
+                    icon_soft: false,
                     icon_crop: None,
                     tint: None,
                     label_color: None,
@@ -367,8 +377,9 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 // mode aleatoire : cochee tant qu'elle y passe
                 let kept = p.shuffle && owned && !p.shuffle_off.contains(&t.id);
                 rows.push(Row {
-                    icon: icon(atlas, JUKEBOX_ICON),
+                    icon: icon(atlas, if t.minish() { MINISH_ICON } else { JUKEBOX_ICON }),
                     icon_dim: !owned,
+                    icon_soft: t.minish(),
                     label: track_title(&t.id),
                     value: if on {
                         lang.get("ui.jukebox_on").to_string()
@@ -398,7 +409,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 } else if owned {
                     "ui.jukebox_play"
                 } else {
-                    "ui.jukebox_buy"
+                    if t.minish() { "ui.jukebox_buy_minish" } else { "ui.jukebox_buy" }
                 };
                 details.push(lang.get(help).to_string());
             }
@@ -413,6 +424,7 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 // grille (1.1.0) : le bord a la couleur du rang, le prix sous l'icone tant qu'elle est a vendre
                 let price = !found && r.cost > 0;
                 rows.push(Row {
+                    icon_soft: false,
                     icon_crop: None,
                     tint: None,
                     label_color: Some(TIER_COLORS[tier]),
@@ -761,6 +773,7 @@ mod tests {
         assert!(matches!(act(&meta, &content, &lang, &mut p, TAB_JUKEBOX, 0, 0), Outcome::Selected) && !p.shuffle);
         assert_eq!(title_music(&meta, &p), Some(meta.jukebox[3].id.as_str()));
         assert_eq!(track_title("princess_zelda_s_rescue"), "Princess Zelda's Rescue");
+        assert_eq!(track_title("mc_vaatis_wrath"), "Vaati's Wrath");
         assert_eq!(track_title("title_link_to_the_past"), "Title Link to the Past");
         // personnages : achetes une fois, alors debloques
         let (id, cost) = crate::chars::for_sale(&content, p.ending)[0].clone();

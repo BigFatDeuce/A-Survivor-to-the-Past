@@ -509,8 +509,8 @@ impl Game {
                 }
                 screens.push(("effet_nom".into(), State::Shop { tab: shop::TAB_OFFERINGS, sel: 1 }));
                 screens.push(("boutique_retour".into(), State::Shop { tab: 0, sel: 99 }));
-                // juke-box au hasard : la premiere ligne, une musique gardee, une retiree, une a vendre, la fin de la liste
-                for sel in [0, 1, 2, 9, 27, hub::TABS_ROW] {
+                // juke-box au hasard : la premiere ligne, une musique gardee, une retiree, une a vendre, le bas des deux colonnes
+                for sel in [0, 1, 3, 9, 27, 30, 31, 44, hub::TABS_ROW] {
                     screens.push((format!("hasard_musiques_{}", sel.min(99)), State::Shop { tab: shop::TAB_JUKEBOX, sel }));
                 }
                 for tab in 0..records::TABS.len() {

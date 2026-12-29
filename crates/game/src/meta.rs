@@ -187,6 +187,13 @@ pub struct Track {
     pub prestige: u32,
 }
 
+impl Track {
+    /// 1.6.0 : musique de The Minish Cap (colonne de droite du juke-box).
+    pub fn minish(&self) -> bool {
+        self.id.starts_with("mc_")
+    }
+}
+
 /// Offrande a la Grande Fee (0.6.3) : titre affiche au classement en ligne (pseudo en couleur).
 /// Les titres s'achetent dans l'ordre ; seul le plus haut compte.
 #[derive(Clone, Debug, Deserialize)]

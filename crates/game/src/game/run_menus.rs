@@ -465,7 +465,7 @@ impl Game {
                     match next {
                         menus::AfterUnlock::Victory => State::Victory { t: self.victory_t0(), sel: 0 },
                         menus::AfterUnlock::Dead => State::Dead { t: 0.0, sel: 0 },
-                        menus::AfterUnlock::Title => State::Title { sel: 0 },
+                        menus::AfterUnlock::Title => self.home(),
                         menus::AfterUnlock::Restart => {
                             self.restart(ctx);
                             return None;

@@ -208,6 +208,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                 let fig = p.figurines.contains(id);
                 let known = beast_open(p, id);
                 rows.push(Row {
+                    icon_soft: false,
                     tint: None,
                     // 1.3.3 : boss en rose (comme le nom de sa fiche) et « Boss » devant le compte, meme inconnu
                     label_color: if fig { Some(crate::hud::GOLD) } else { e.boss.then_some(BOSS_PINK) },
@@ -237,6 +238,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                 let n = weapon_runs(content, p, k);
                 let known = n > 0;
                 rows.push(Row {
+                    icon_soft: false,
                     icon_crop: None,
                     tint: None,
                     label_color: None,
@@ -287,6 +289,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
             for (k, id) in content.passive_ids.iter().enumerate() {
                 let n = p.armory.get(id).copied().unwrap_or(0);
                 rows.push(Row {
+                    icon_soft: false,
                     icon_crop: None,
                     tint: None,
                     label_color: None,

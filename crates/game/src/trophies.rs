@@ -161,6 +161,7 @@ pub fn rows(content: &Content, meta: &Meta, atlas: &Atlas, p: &Profile, lang: &L
         let goal = f.goals[r];
         let ok = f.value >= goal;
         rows.push(Row {
+            icon_soft: false,
             icon_crop: None,
             tint: None,
             icon: atlas.find(f.icon, "0").or_else(|| atlas.find("icon_crystal", "0")),
@@ -203,6 +204,7 @@ mod tests {
         uses.extend(fams.iter().map(|f| (f.icon, format!("trophee {}", f.id))));
         uses.push((crate::shop::OFFERING_ICON, "offrande".into()));
         uses.push((crate::shop::JUKEBOX_ICON, "juke-box".into()));
+        uses.push((crate::shop::MINISH_ICON, "juke-box, The Minish Cap".into()));
         let mut seen: std::collections::BTreeMap<&str, &String> = std::collections::BTreeMap::new();
         let mut dups = Vec::new();
         for (icon, what) in &uses {

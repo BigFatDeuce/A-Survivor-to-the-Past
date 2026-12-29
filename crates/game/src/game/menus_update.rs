@@ -6,6 +6,7 @@ impl Game {
     pub(super) fn update_menus(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32) {
         hub::set_cols(self.hub_cols(ctx.view));
         hub::set_wide(self.hub_wide());
+        hub::set_split(self.hub_split(ctx.view));
         let view = ctx.view;
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);
@@ -60,7 +61,7 @@ impl Game {
             let quiet = match self.state {
                 State::Victory { t, .. } => t > wait,
                 State::Dead { t, .. } => t > 0.8,
-                State::Title { .. } | State::StageSelect { .. } | State::Scores { .. } => true,
+                State::Title { .. } | State::DlcTitle { .. } | State::StageSelect { .. } | State::Scores { .. } => true,
                 _ => false,
             };
             if quiet {
@@ -70,7 +71,7 @@ impl Game {
             }
         }
         // generique vu : la fee felicite le joueur sur l'ecran titre
-        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.congrats.is_some() {
+        if matches!(self.state, State::Title { .. } | State::DlcTitle { .. }) && self.menu_t > 0.8 && self.congrats.is_some() {
             let talk = self.congrats.take().unwrap_or(fairy_tip::Talk::Victory);
             self.sfx(ctx, "fairy");
             self.state = State::Fairy { talk, page: 0, t: 0.0, ask: None };
@@ -486,7 +487,7 @@ impl Game {
                     match talk {
                         fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark => State::Shelter { sel: 0 },
                         fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
-                        fairy_tip::Talk::Victory | fairy_tip::Talk::Minish => State::Title { sel: 0 },
+                        fairy_tip::Talk::Victory | fairy_tip::Talk::Minish => self.home(),
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain => State::Title { sel: title::TRIFORCE },
                         fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::Proud => State::Title { sel: 0 },

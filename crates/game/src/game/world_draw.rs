@@ -748,11 +748,13 @@ impl Game {
             }
             prm.scale *= es;
             if let Some(ky) = w.guest_of(i) {
+                // 1.6.0 : leur dessin choisit lui-meme son sens ; deja retourne ici, il l'etait deux fois et ne regardait que d'un cote
+                prm.scale.x = prm.scale.x.abs();
                 if ky.who == sim::guest::Who::Kammy {
-                    crate::kammy::draw(list, atlas, &white, &self.vis.kammy, &ky, (self.kammy_gaze.face, h.state[i], h.timer[i]), p, h.z[i], rt, prm.flip(false));
+                    crate::kammy::draw(list, atlas, &white, &self.vis.kammy, &ky, (self.kammy_gaze.face, h.state[i], h.timer[i]), p, h.z[i], rt, prm);
                 } else {
                     let m = crate::guests::Moment { face: h.face[i], state: h.state[i], timer: h.timer[i], moving: h.vel[i].length_squared() > 1.0 };
-                    crate::guests::draw(list, atlas, &white, &self.vis.guests, &ky, &m, p, rt, prm.flip(false));
+                    crate::guests::draw(list, atlas, &white, &self.vis.guests, &ky, &m, p, rt, prm);
                 }
                 continue;
             }

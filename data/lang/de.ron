@@ -1304,6 +1304,7 @@
     "ui.jukebox_on": "Titelbild",
     "ui.jukebox_play": "A: abspielen und fürs Titelbild nehmen.",
     "ui.jukebox_buy": "Musik aus A Link to the Past. A: Hörprobe, dann nochmal A zum Kaufen.",
+    "ui.jukebox_buy_minish": "Musik aus The Minish Cap. A: Hörprobe, dann nochmal A zum Kaufen.",
     "ui.jukebox.random": "Zufällig",
     "ui.jukebox.random_off": "Bei jedem Spielstart ein anderes Stück, dann ein neues, sobald eines endet. A: einschalten.",
     "ui.jukebox.random_on": "Alle deine Stücke werden gespielt: A auf einem Stück nimmt es heraus oder wieder hinein.",

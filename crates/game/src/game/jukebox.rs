@@ -90,8 +90,8 @@ impl Game {
 
     /// Mode aleatoire dans les menus hors partie : la suivante a la fin de la musique en cours, ou tout de suite (`skip`).
     pub(super) fn tick_shuffle(&mut self, ctx: &mut Ctx, skip: bool) {
-        // ailleurs (partie, scene, extrait) une autre musique passe
-        if !self.profile.shuffle || !self.state.in_title() || ctx.audio.music_id() != Some(self.shuffle.now.as_str()) {
+        // ailleurs (partie, scene, extrait) une autre musique passe ; les menus du DLC gardent la leur
+        if !self.profile.shuffle || self.dlc || !self.state.in_title() || ctx.audio.music_id() != Some(self.shuffle.now.as_str()) {
             return;
         }
         let Some(def) = self.audio_cfg.music_def(&self.shuffle.now) else { return };
@@ -149,9 +149,10 @@ impl Game {
         }
     }
 
-    /// Captures et controle des ecrans : mode aleatoire, huit musiques achetees dont une retiree.
+    /// Captures et controle des ecrans : mode aleatoire, huit musiques d'A Link to the Past (dont une retiree) et trois de The Minish Cap.
     pub(super) fn random_music(&mut self) {
-        let ids: Vec<String> = self.meta.jukebox.iter().take(8).map(|t| t.id.clone()).collect();
+        let mc = self.meta.jukebox.iter().filter(|t| t.minish()).take(3);
+        let ids: Vec<String> = self.meta.jukebox.iter().take(8).chain(mc).map(|t| t.id.clone()).collect();
         self.profile.shuffle_off = [ids[2].clone()].into();
         self.shuffle.now = ids[4].clone();
         self.profile.jukebox.extend(ids);

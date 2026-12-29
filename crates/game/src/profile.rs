@@ -470,8 +470,8 @@ pub struct Profile {
 /// Menus, onglets et lignes ajoutes par la version en cours (a remplacer a chaque version : 1.5.5, plus rien d'ancien ne brille ; un menu
 /// deja annonce par une version passee prend un nouveau nom, sinon ceux qui l'ont ouvert ne le verraient pas briller) : leur nom brille en vert (`Game::news_label`) jusqu'a la premiere visite
 /// (`Profile::seen`). Tout nouveau menu ou sous-menu s'ajoute ici.
-pub const NEW_MENUS: [&str; 9] =
-    ["shop.155", "shop.fairy.155", "shop.offerings", "shop.wardrobe", "custom.search", "blessing.wind", "blessing.eternity", "blessing.swift", "blessing.love"];
+pub const NEW_MENUS: [&str; 10] =
+    ["shop.155", "shop.fairy.155", "shop.jukebox.160", "shop.offerings", "shop.wardrobe", "custom.search", "blessing.wind", "blessing.eternity", "blessing.swift", "blessing.love"];
 
 /// Sauvegarde en ligne d'un joueur : identifiant et cle secrete (donnes par le serveur), version
 /// connue, et `dirty` tant qu'un changement (partie, achat...) n'a pas encore ete envoye.

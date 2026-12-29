@@ -757,7 +757,7 @@ impl Game {
                 }
                 State::Fairy { talk, page, t, ask } => {
                     // decor seul : le menu revient a la fin
-                    title::draw_backdrop(list, ctx, &self.title_vis, self.menu_t);
+                    self.draw_menu_back(ctx, list);
                     fairy_tip::draw(list, ctx, &self.lang, *talk, &self.fairy_fill(ctx), &white, *page, *t, *ask);
                 }
                 State::Shop { .. } | State::Prep { .. } | State::Custom { .. } | State::Records { .. } | State::Controls { .. } | State::Scores { .. } => {

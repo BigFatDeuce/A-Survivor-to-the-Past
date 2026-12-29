@@ -752,7 +752,8 @@ def build():
     anim("mc_syrup", "0", f(y, range(1, 9)), 6)
     k = "Keaton"
     d3 = {"down": [32, 34, 33, 35], "side": [0, 2, 1, 3], "up": [16, 18, 17, 19]}
-    cutd = {"down": [38, 40, 45, 46, 47], "side": [10, 11, 13, 14, 15], "up": [22, 24, 29, 30, 31]}
+    # l'elan se prend face a sa cible : les poses 38, 10 et 22 de la planche tournent la tete de cote
+    cutd = {d: d3[d][:2] + hit for d, hit in (("down", [45, 46, 47]), ("side", [13, 14, 15]), ("up", [29, 30, 31]))}
     for d in d3:
         anim("mc_keaton", f"idle_{d}", f(k, d3[d][::2]), 4)
         anim("mc_keaton", f"walk_{d}", f(k, d3[d]), 9)

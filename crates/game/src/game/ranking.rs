@@ -517,7 +517,8 @@ impl Game {
         match input {
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
-                return State::Title { sel: if tab >= scores::DAILY { TITLE_DAILY } else { TITLE_SCORES } };
+                // classement ouvert a la fin d'une partie du DLC : retour a son ecran titre
+                return if self.dlc { self.home() } else { State::Title { sel: if tab >= scores::DAILY { TITLE_DAILY } else { TITLE_SCORES } } };
             }
             hub::Input::Moved => self.sfx(ctx, "cursor"),
             hub::Input::Tab(k) => {
@@ -673,7 +674,7 @@ impl Game {
             Act::Exit => {
                 self.world_open = false;
                 self.sfx(ctx, "confirm");
-                return State::Title { sel: TITLE_SCORES };
+                return if self.dlc { self.home() } else { State::Title { sel: TITLE_SCORES } };
             }
         }
         State::Scores { tab, sel, stage, players }

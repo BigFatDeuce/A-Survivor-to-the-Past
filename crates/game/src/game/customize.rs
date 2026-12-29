@@ -11,6 +11,7 @@ impl Game {
             "ui.shop" => "shop.155",
             "ui.tab.fairy" => "shop.fairy.155",
             "ui.tab.offerings" => "shop.offerings",
+            "ui.tab.jukebox" => "shop.jukebox.160",
             // tant que la garde-robe n'a pas ete ouverte a sa nouvelle place
             "ui.tab.characters" => "shop.wardrobe",
             // recherche par bonus : le menu, son onglet et le bouton

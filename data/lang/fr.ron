@@ -1304,6 +1304,7 @@
     "ui.jukebox_on": "Écran titre",
     "ui.jukebox_play": "A : l'écouter et la mettre sur l'écran titre.",
     "ui.jukebox_buy": "Musique d'A Link to the Past. A : en écouter un extrait, puis A de nouveau pour l'acheter.",
+    "ui.jukebox_buy_minish": "Musique de The Minish Cap. A : en écouter un extrait, puis A de nouveau pour l'acheter.",
     "ui.jukebox.random": "Aléatoire",
     "ui.jukebox.random_off": "Une musique différente à chaque lancement du jeu, puis une autre à la fin de chacune. A : l'activer.",
     "ui.jukebox.random_on": "Toutes vos musiques y passent : A sur l'une d'elles pour la retirer ou la remettre.",

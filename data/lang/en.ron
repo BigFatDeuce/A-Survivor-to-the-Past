@@ -1304,6 +1304,7 @@
     "ui.jukebox_on": "Title screen",
     "ui.jukebox_play": "A: play it and use it on the title screen.",
     "ui.jukebox_buy": "A Link to the Past music. A: hear a sample, then A again to buy it.",
+    "ui.jukebox_buy_minish": "The Minish Cap music. A: hear a sample, then A again to buy it.",
     "ui.jukebox.random": "Shuffle",
     "ui.jukebox.random_off": "A different track each time the game starts, then another one when each ends. A: turn it on.",
     "ui.jukebox.random_on": "All your tracks are played: press A on one to take it out or put it back.",
