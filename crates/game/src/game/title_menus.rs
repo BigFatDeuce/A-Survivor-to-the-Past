@@ -104,12 +104,12 @@ impl Game {
 
     /// Jeu termine (les douze stages gagnes) et encore un triangle a allumer ; 1.5.3 : Triforce entiere, tous les stages gagnes en
     /// Heros avec tous les Sceaux : elle respire de nouveau, sans que rien ne l'annonce.
-    /// 1.5.3 : secret (a ne dire nulle part) : apres le prestige cache, trois appuis rapides sur la Triforce font passer l'ecran
+    /// 1.5.3 : secret (a ne dire nulle part) : apres le prestige cache, deux appuis rapides sur la Triforce font passer l'ecran
     /// titre du menacant au dore, et retour.
     fn tap_triforce(&mut self, ctx: &mut Ctx) -> bool {
         let quick = ctx.real_time - self.tri_taps.1 < TAP_GAP;
         self.tri_taps = (if quick { self.tri_taps.0 + 1 } else { 1 }, ctx.real_time);
-        if self.profile.prestige < profiles::PRESTIGE_DARK || self.tri_taps.0 < 3 {
+        if self.profile.prestige < profiles::PRESTIGE_DARK || self.tri_taps.0 < 2 {
             return false;
         }
         self.tri_taps.0 = 0;

@@ -728,12 +728,13 @@ mod tests {
             measure(&c, &[], &s, 20.0, 1, false)["dps"].as_f64().unwrap()
         };
         let base = 1.0 + c.rules.damage_bonus as f64;
+        let max = c.rules.cap(Stat::Might).unwrap() as f64;
         for scene in [Scene::Target, Scene::Grid] {
             let none = dps(scene, 0.0, true);
             assert!(none > 0.0);
             assert!((dps(scene, 0.5, true) / none - (base + 0.5) / base).abs() < 0.02, "{scene:?}");
             // au-dela du maximum : rien de plus, sauf quand les maximums sont leves
-            assert!((dps(scene, 1.0, true) / none - (base + 0.5) / base).abs() < 0.02, "{scene:?}");
+            assert!((dps(scene, 1.0, true) / none - (base + max) / base).abs() < 0.02, "{scene:?}");
             assert!((dps(scene, 1.0, false) / none - (base + 1.0) / base).abs() < 0.02, "{scene:?}");
         }
     }

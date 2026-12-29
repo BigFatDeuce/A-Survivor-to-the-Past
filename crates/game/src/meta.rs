@@ -711,7 +711,7 @@ mod tests {
         let want = [
             ("wind", 20000, vec![(Stat::Speed, 0.25)]),
             ("eternity", 25000, vec![(Stat::Duration, 0.2)]),
-            ("swift", 25000, vec![(Stat::MoveSpeed, 0.1), (Stat::DashCooldown, -0.15)]),
+            ("swift", 25000, vec![(Stat::MoveSpeed, 0.05), (Stat::DashCooldown, -0.1)]),
             ("love", 25000, vec![(Stat::Luck, 0.2), (Stat::Magnet, 0.3)]),
         ];
         assert_eq!(new, want);

@@ -64,8 +64,8 @@
     // 1.5.1 : maximum de chaque bonus (0.5 = +50 %), toutes sources additionnees et malus compris ; ce qui depasse ne compte pas.
     // Sans maximum : coeurs, armure, regeneration. `damage_bonus` (le meme pour tous) n'est pas compte dans Might
     caps: [
-        (Might, 0.5), (Area, 0.3), (Cooldown, -0.25), (Amount, 3.0), (Speed, 0.5), (Duration, 0.5),
-        (Luck, 1.0), (Magnet, 2.0), (Growth, 0.5), (MoveSpeed, 0.5), (DashCooldown, -0.5),
+        (Might, 0.6), (Area, 0.4), (Cooldown, -0.25), (Amount, 3.0), (Speed, 0.5), (Duration, 0.5),
+        (Luck, 1.0), (Magnet, 2.0), (Growth, 0.5), (MoveSpeed, 0.35), (DashCooldown, -0.4),
     ],
     // 0.6 : tirs ennemis un peu plus lents (lisibles), et zone de contact 10 % plus petite que le sprite
     shot_speed: 0.78,
