@@ -260,7 +260,7 @@ impl Game {
             }
             TitleItem::Shop => {
                 self.sfx(ctx, "confirm");
-                self.saw(ctx, "shop");
+                self.saw(ctx, "shop.155");
                 self.hub_toast.1 = 0.0;
                 State::Shop { tab: 0, sel: hub::TABS_ROW }
             }

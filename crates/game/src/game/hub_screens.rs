@@ -230,7 +230,7 @@ impl Game {
         let mut rel = tab - book.start;
         // nouveautes de la Grande Fee : vues avec l'onglet, puis chacune quand le curseur y passe
         if tab == shop::TAB_FAIRY {
-            self.saw(ctx, "shop.fairy");
+            self.saw(ctx, "shop.fairy.155");
             if let Some(b) = self.meta.blessings.get(full(sel)) {
                 self.saw(ctx, &shop::blessing_news(&b.id));
             }

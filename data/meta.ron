@@ -48,6 +48,8 @@
         // 1.0 : bonus permanents de la Grande Fee (puissance, recharge, +1 projectile)
         (id: "power",   icon: "icon_fairy_sword",  cost: 3000,  effect: Stat(Might, 0.1)),
         (id: "plenty",  icon: "icon_gold_leaf",    cost: 15000, effect: Stat(Amount, 1.0)),
+        (id: "wind",    icon: "icon_blue_feather", cost: 20000, effect: Stat(Speed, 0.25)),
+        (id: "eternity", icon: "icon_blue_flame",  cost: 25000, effect: Stat(Duration, 0.2)),
         // les nouvelles s'ajoutent a la fin, juste avant les offrandes (`titles`)
         // 1.5.2 : harmonie : partenaires de fusion plus souvent proposes ; jeu : trois parties a chaque jeu de la diseuse au lieu d'une
         (id: "harmony", icon: "icon_linked_rings", cost: 30000, effect: Kin(0.1)),

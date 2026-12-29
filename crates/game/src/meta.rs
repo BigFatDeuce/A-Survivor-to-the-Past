@@ -694,6 +694,12 @@ mod tests {
         assert_eq!(meta.run_mods(&p).kin, 0.0);
         p.blessings.insert("harmony".into());
         assert_eq!(meta.run_mods(&p).kin, 0.1);
+        // 1.5.5 : vent (vitesse des tirs) et eternite (duree), entre abondance et harmonie
+        let order: Vec<&str> = meta.blessings.iter().map(|b| b.id.as_str()).skip_while(|i| *i != "plenty").take(4).collect();
+        assert_eq!(order, ["plenty", "wind", "eternity", "harmony"]);
+        let stat = |id: &str| meta.blessings.iter().find(|b| b.id == id).map(|b| (b.cost, b.effect.clone()));
+        assert!(matches!(stat("wind"), Some((20000, BlessingEffect::Stat(Stat::Speed, v))) if v == 0.25));
+        assert!(matches!(stat("eternity"), Some((25000, BlessingEffect::Stat(Stat::Duration, v))) if v == 0.2));
         p.blessings.insert("gambling".into());
         assert_eq!(meta.fortune_plays(&p), 3);
     }

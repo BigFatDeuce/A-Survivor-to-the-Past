@@ -8,8 +8,8 @@ impl Game {
     pub(super) fn news_label(&self, key: &str) -> String {
         let s = self.lang.get(key);
         let menu = match key {
-            "ui.shop" => "shop",
-            "ui.tab.fairy" => "shop.fairy",
+            "ui.shop" => "shop.155",
+            "ui.tab.fairy" => "shop.fairy.155",
             _ => "",
         };
         let aura = matches!(key, "ui.custom" | "ui.auras") && crate::aura::news(&self.profile, &self.stage_ids);
