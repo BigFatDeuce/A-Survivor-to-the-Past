@@ -238,6 +238,11 @@ impl Game {
 
     /// Entree du menu titre choisie.
     pub(super) fn title_pick(&mut self, ctx: &mut Ctx, item: TitleItem, sel: usize) -> State {
+        if item == TitleItem::Dlc && !self.dlc_open() {
+            self.sfx(ctx, "error");
+            self.title_note = (self.lang.get("ui.dlc_locked").to_string(), 4.0);
+            return State::Title { sel };
+        }
         self.dlc = item == TitleItem::Dlc;
         match item {
             TitleItem::Play | TitleItem::Dlc => {

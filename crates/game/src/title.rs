@@ -806,13 +806,21 @@ pub fn dlc_rect(view: Vec2, n: usize) -> (Vec2, Vec2) {
 }
 
 /// Ezlo respire ; toutes les quatre secondes (deux une fois choisi) il jacasse en sautillant et les lettres sautent l'une apres
-/// l'autre dans un reflet. Un contour dore respire autour, de petites etoiles s'allument sur les bords.
-fn draw_dlc(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, n: usize, on: bool, t: f32) {
+/// l'autre dans un reflet. Un contour dore respire autour, de petites etoiles s'allument sur les bords. `open` : sinon, tout est gris et dort.
+fn draw_dlc(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, n: usize, on: bool, open: bool, t: f32) {
     let (p, s) = dlc_rect(ctx.view, n);
     if on {
         crate::hub::focus_frame(list, ctx, p, s);
     }
+    list.probe_panel(p, s, "bouton DLC");
     let at = p + Vec2::new(s.x * 0.5, s.y - 1.0);
+    if !open {
+        let grey = Params::default().flash([0.1, 0.1, 0.13], 0.7);
+        for a in v.dlc {
+            list.frame(ctx.atlas.frame(a, 0.0), at, &grey);
+        }
+        return;
+    }
     let c = t % if on { 2.0 } else { 4.0 };
     let talk = c < 1.2;
     let hop = if talk { (c / 0.4 * std::f32::consts::PI).sin().abs() * 3.0 } else { (t * 2.0).sin() * 0.6 };
@@ -839,7 +847,6 @@ fn draw_dlc(list: &mut DrawList, ctx: &Ctx, v: &TitleVis, n: usize, on: bool, t:
     let step = t / 0.7;
     let (x, y) = spots[step as usize % spots.len()];
     sparkle(list, &ctx.atlas.white, p + Vec2::new(x, y), (step.fract() * std::f32::consts::PI).sin());
-    list.probe_panel(p, s, "bouton DLC");
 }
 
 /// 1.4.2 : nom coupe (avec « ... ») pour tenir dans `room` px a l'echelle 1 ; entier s'il tient.
@@ -910,7 +917,7 @@ pub fn draw_title(
     if prestige == 3 {
         glitter(list, white, pp + side * 0.5, tri.n as f32, t);
     }
-    draw_dlc(list, ctx, v, items.len(), sel == DLC, t);
+    draw_dlc(list, ctx, v, items.len(), sel == DLC, !locked.contains(&TitleItem::Dlc), t);
     list.probe_panel(pp, side, "triforce du prestige");
     if sel == TRIFORCE {
         crate::hub::focus_frame(list, ctx, pp, side);

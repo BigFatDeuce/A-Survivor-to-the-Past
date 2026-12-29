@@ -588,12 +588,12 @@
         behavior: Flutter(amp: 0.9, freq: 3.0), flying: true, shadow: 0,
     ),
     "mc_acrobandits": (
-        sprite: "mc_acrobandits", anims: Single("walk"),
+        sprite: "mc_acrobandits", anims: Side(anim: "walk", faces_left: true),
         hp: 60.0, speed: 26.0, damage: 15.0, radius: 7.0, mass: 2.0, xp: 5, bestiary: false,
         behavior: Chase, shadow: 1,
     ),
-    "mc_acrobandit": (
-        sprite: "mc_acrobandit", anims: Side(anim: "walk", faces_left: true),
+    "mc_beetle": (
+        sprite: "mc_beetle", anims: Single("walk"),
         hp: 6.0, speed: 52.0, damage: 5.0, radius: 5.0, mass: 0.6, xp: 1, bestiary: false,
         behavior: Chase, shadow: 0,
     ),
@@ -604,17 +604,17 @@
     ),
     // elites, champion et visiteurs : memes regles que ceux dont ils tiennent le role (MapDef::roles)
     "mc_guard_blue": (
-        sprite: "mc_guard_blue", anims: Dir4(prefix: "walk", side_faces_left: false),
+        sprite: "mc_guard_blue", anims: Dir4(prefix: "walk", side_faces_left: true),
         hp: 48.0, speed: 31.0, damage: 15.0, radius: 9.0, mass: 2.0, xp: 5, bestiary: false,
         behavior: Charger(range: 85.0, windup: 0.5, speed: 180.0, time: 0.35, rest: 0.75), shadow: 1,
     ),
     "mc_guard_gold": (
-        sprite: "mc_guard_gold", anims: Dir4(prefix: "walk", side_faces_left: false),
+        sprite: "mc_guard_gold", anims: Dir4(prefix: "walk", side_faces_left: true),
         hp: 50.0, speed: 34.0, damage: 15.0, radius: 8.0, mass: 2.0, xp: 5, bestiary: false,
         behavior: Charger(range: 90.0, windup: 0.5, speed: 190.0, time: 0.4, rest: 0.6), shadow: 1,
     ),
     "mc_ghini": (
-        sprite: "mc_ghini", anims: Hop(idle: "idle", jump: "jump"),
+        sprite: "mc_ghini", anims: Hop(idle: "idle", jump: "jump", faces_left: Some(false)),
         hp: 30.0, speed: 0.0, damage: 0.0, radius: 11.0, mass: 3.0, xp: 5, bestiary: false,
         behavior: Flee(rest: 0.35, jump: 0.4, speed: 150.0, range: 130.0), shadow: 2, scale: 2.0,
     ),

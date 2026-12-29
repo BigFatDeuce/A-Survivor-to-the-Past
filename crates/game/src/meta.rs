@@ -707,6 +707,7 @@ mod tests {
         p.blessings.insert("harmony".into());
         assert_eq!(meta.run_mods(&p).kin, 0.1);
         // 1.5.5 : vent (vitesse des tirs), eternite (duree), velocite (course, dash) et amour (chance, attraction)
+        #[allow(clippy::type_complexity)]
         let new: Vec<(&str, u32, Vec<(Stat, f32)>)> = meta.blessings.iter().skip_while(|b| b.id != "plenty").skip(1).take_while(|b| b.id != "harmony").map(|b| (b.id.as_str(), b.cost, b.effect.stats())).collect();
         let want = [
             ("wind", 20000, vec![(Stat::Speed, 0.25)]),

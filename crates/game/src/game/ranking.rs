@@ -52,6 +52,10 @@ impl Game {
         self.profile.prestige > 0 || self.stage_ids.get(DAILY_UNLOCK_STAGE).is_some_and(|id| self.profile.won(id))
     }
 
+    pub(super) fn dlc_open(&self) -> bool {
+        stages::dlc_open(&self.stage_ids, &self.profile)
+    }
+
     /// Quatre premiers stages gagnes, pas encore le cinquieme, ni difficulte au-dessus du Normal ni Sceau.
     pub(super) fn proud_due(&self) -> bool {
         let p = &self.profile;

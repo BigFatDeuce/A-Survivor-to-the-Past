@@ -676,7 +676,7 @@ impl Game {
                 }
                 State::Title { sel } => {
                     let items = self.title_items();
-                    let locked: &[TitleItem] = if self.daily_open() { &[] } else { &[TitleItem::Daily] };
+                    let locked: Vec<TitleItem> = [(TitleItem::Daily, self.daily_open()), (TitleItem::Dlc, self.dlc_open())].into_iter().filter(|x| !x.1).map(|x| x.0).collect();
                     let (rows, msg) = self.title_panel_rows();
                     let labels = [self.lang.get("ui.title_tab_daily"), self.lang.get("ui.title_tab_records")];
                     let age = (ctx.real_time - self.panel_anim.1) as f32;
@@ -686,7 +686,7 @@ impl Game {
                     // recompenses du defi : elles couvrent l'ecran, le menu dessous ne se dessine que pendant les fondus
                     let covered = self.daily_party.as_ref().is_some_and(|p| (0.4..crate::dailyparty::SHOW - 0.5).contains(&((ctx.real_time - p.1) as f32)));
                     if !covered {
-                        title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, (tri, self.prestige_ready()), self.menu_t, locked, Some(&pv));
+                        title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, (tri, self.prestige_ready()), self.menu_t, &locked, Some(&pv));
                     }
                     if self.title_note.1 > 0.0 {
                         title::draw_note(list, ctx, &white, &self.title_note.0, self.title_note.1);

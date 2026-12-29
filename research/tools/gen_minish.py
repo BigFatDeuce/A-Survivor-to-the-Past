@@ -18,7 +18,7 @@ SRC = ROOT / "assets/source"
 W_, G_, D_ = "ffffff", "40b088", "108058"
 BG = {"Octorok": ["ff00ff"], "Chuchu": ["000000"], "Spear Moblin": ["c0c0c0"], "Spiked Beetle": [W_], "Peahat": [W_, G_], "Acrobandits": ["f3f3f3"],
       "Crow": [W_, G_, D_], "Royal Guards": [W_], "Ghini": [W_, "008000"], "Eyegore Statue": [], "Lakitu": [D_, G_], "Keaton": ["0080ff"],
-      "Witch's Hut": ["00c0c0"], "Big Blue Chuchu": [W_, G_], "South Hyrule Field": [], "Lon Lon Ranch": [], "Miscellaneous Objects": [W_], "Bob-omb": [W_]}
+      "Witch's Hut": ["00c0c0"], "Big Blue Chuchu": [W_, G_], "South Hyrule Field": [], "Lon Lon Ranch": [], "Miscellaneous Objects": [W_], "Bob-omb": [W_], "Beetle": [W_, G_]}
 FLOOD = {"Chuchu"}  # fond noir : seulement celui relie au bord (les contours noirs restent)
 SHADOW = {(0x40, 0x88, 0x70), (0x18, 0x78, 0x18), (0x18, 0x68, 0x18)}  # ombres peintes
 TIGHT = {"Spiked Beetle", "Spear Moblin", "Bob-omb"}  # voisins a un pixel : pas de regroupement
@@ -71,6 +71,7 @@ def cut(m):
             s = a[y1:y2 + 1, x1:x2 + 1]
             if (s[..., 3] > 0).sum() >= 30:
                 out.append(Image.fromarray(s))
+                out[-1].info["at"] = (x1, y1)
         _cache[m] = out
     return _cache[m]
 
@@ -142,6 +143,74 @@ def frame(m, i, dy=0, flip=False):
     return im, fx, dy
 
 
+def grounded(m, i, dip=0):
+    """Le sol au milieu de l'ombre peinte : une lance plus basse que les pieds ne souleve plus le monstre. L'ombre entiere (26 x 8,
+    celle de l'image 55) est reposee la ou elle couvre le mieux celle de la planche, en partie cachee par le monstre."""
+    a = sheet(m)
+    sh = np.zeros(a.shape[:2], bool)
+    for c in SHADOW:
+        sh |= (a[..., :3] == c).all(-1) & (a[..., 3] > 0)
+    empty = a[..., 3] == 0
+
+    def near(k):
+        im = cut(m)[k]
+        x, y = im.info["at"]
+        return x, y, im.width, im.height
+    if "shadow" not in _cache:
+        x, y, w, h = near(55)
+        ys, xs = np.nonzero(sh[y + h - 9:y + h + 6, x + w - 32:x + w + 4])
+        o = np.zeros((ys.max() - ys.min() + 1, xs.max() - xs.min() + 1), bool)
+        for r in range(o.shape[0]):
+            q = xs[ys == ys.min() + r]
+            o[r, q.min() - xs.min():q.max() - xs.min() + 1] = True
+        _cache["shadow"] = o
+    e = _cache["shadow"]
+    x, y, w, h = near(i)
+    best = max(((int((sh[v:v + e.shape[0], u:u + e.shape[1]] & e).sum()) - 2 * int((empty[v:v + e.shape[0], u:u + e.shape[1]] & e).sum()), u, v)
+                for v in range(y + h - 22, y + h + 4) for u in range(x - 14, x + w - 8)))
+    cx, cy = best[1] + e.shape[1] / 2, best[2] + e.shape[0] / 2
+    b = np.array(cut(m)[i])
+    for c in SHADOW:
+        b[(b[..., :3] == c).all(-1)] = 0
+    ys, xs = np.nonzero(b[..., 3])
+    im = Image.fromarray(b[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+    # les pieds touchent le milieu de l'ombre du jeu, `dip` points sous celle de la planche
+    return im, int(round(cx - x - xs.min())), int(round(cy - dip - (y + ys.max() + 1)))
+
+
+def seat(big, small, rows=99):
+    """Ou poser `small` sur `big` pour que le plus de points se ressemblent (`rows` : le haut de `small` seulement)."""
+    a, b = np.array(big).astype(int), np.array(small).astype(int)[:rows]
+    p = np.pad(a, ((12, 12), (12, 12), (0, 0)))
+    h, w = b.shape[:2]
+    on = b[..., 3] > 0
+    return max((int(((p[y:y + h, x:x + w] == b).all(-1) & on).sum()), x - 12, y - 12) for y in range(p.shape[0] - h) for x in range(p.shape[1] - w))[1:]
+
+
+def guard(k, stand, step):
+    """Garde a la lance `k` ; `stand` : le meme sans lance ; `step` : un pas sans lance, a qui sa lance et sa main sont rendues."""
+    c = cut("Royal Guards")
+    big, bare, leg = c[k], c[stand], c[step]
+    x, y = seat(big, bare)
+    im, dx, dy = big, x, y
+    if step != stand:
+        a, o = np.array(big), np.zeros((big.height + 24, big.width + 24, 4), np.uint8)
+        b = np.zeros_like(a)
+        Y, X = max(0, -y), max(0, -x)
+        part = np.array(bare)[Y:Y + a.shape[0] - max(y, 0), X:X + a.shape[1] - max(x, 0)]
+        b[max(y, 0):max(y, 0) + part.shape[0], max(x, 0):max(x, 0) + part.shape[1]] = part
+        a[(a == b).all(-1)] = 0
+        u, v = seat(bare, leg, 14)
+        dx, dy = x + u, y + v
+        out = Image.fromarray(o)
+        out.alpha_composite(leg, (12 + dx, 12 + dy))
+        out.alpha_composite(Image.fromarray(a), (12, 12))
+        l, t, *_ = box = out.getbbox()
+        im, dx, dy = out.crop(box), dx + 12 - l, dy + 12 - t
+    # au milieu du casque, pieds au sol : ni la lance ni un pas ne le decalent
+    return im, dx + leg.width // 2, dy + leg.height - im.height
+
+
 def crop(im, box):
     im = im.crop(box)
     return im.crop(im.getbbox())
@@ -178,12 +247,15 @@ def build():
     anim("mc_chuchu_red", "jump", f(c, [90, 92, 93, 94]), 9)
     m = "Spear Moblin"
     for n, k in (("mc_moblin", 0), ("mc_moblin_blue", 1)):
-        anim(n, "walk_down", f(m, [[24, 25, 27, 26], [28, 29, 31, 30]][k]), 6)
-        anim(n, "walk_side", f(m, [[8, 10, 9, 11], [12, 14, 13, 15]][k]), 6)
-        anim(n, "walk_up", f(m, [[0, 1, 3, 2], [4, 5, 7, 6]][k]), 6)
-        anim(n, "strike_down", f(m, [[67, 68, 69, 70], [71, 72, 73, 74]][k]), 10)
-        anim(n, "strike_side", f(m, [[51, 52, 53, 54], [55, 56, 57, 58]][k]), 10)
-        anim(n, "strike_up", f(m, [[41, 42, 43, 44], [46, 47, 48, 49]][k]), 10)
+        s = lambda ids, *dip: [grounded(m, i, *dip) for i in ids]
+        # un pas sur deux ; de cote, la planche a perdu les jambes de la marche : celles de la charge, plus lentes
+        side = [[51, 53, 52, 54], [55, 57, 56, 58]][k]
+        anim(n, "walk_down", s([[24, 25, 27, 26], [28, 29, 31, 30]][k], 1), 6)
+        anim(n, "walk_side", s(side), 6)
+        anim(n, "walk_up", s([[0, 1, 3, 2], [4, 5, 7, 6]][k]), 6)
+        anim(n, "strike_down", s([[67, 69, 68, 70], [71, 73, 72, 74]][k], 1), 10)
+        anim(n, "strike_side", s(side), 10)
+        anim(n, "strike_up", s([[41, 43, 42, 44], [46, 48, 47, 49]][k]), 10)
     b = "Spiked Beetle"
     anim("mc_spiked", "walk_down", f(b, [1, 2, 3, 4]), 7)
     anim("mc_spiked", "walk_side", f(b, [5, 6, 7]), 7)
@@ -193,14 +265,16 @@ def build():
     anim("mc_peahat", "fly", [stack((p[18], 0, 5), (p[k], 0, 0)) for k in (0, 2, 6, 3)], 14)
     a = "Acrobandits"
     anim("mc_acrobandits", "walk", f(a, [4, 5, 6, 7]), 5)
-    anim("mc_acrobandit", "walk", f(a, [30, 31]), 7)
+    # petit scarabee rouge : quatre pas, dans des cases de 16
+    t = Image.fromarray(sheet("Beetle"))
+    anim("mc_beetle", "walk", [(im := t.crop((x, 20, x + 16, 36)).crop((0, 0, 16, 13)), 8, 0) for x in (2, 19, 36, 53)], 9)
     anim("mc_crow", "fly", f("Crow", [0, 1, 2, 4]), 9)
-    g = "Royal Guards"
-    for n, d, s, u in (("mc_guard_blue", [3, 8, 3, 13], [1, 4, 1, 11], [7]), ("mc_guard_gold", [5, 10, 5, 14], [2, 6, 2, 12], [9])):
-        anim(n, "walk_down", f(g, d), 6)
-        anim(n, "walk_side", f(g, s), 6)
-        up = f(g, u)
-        anim(n, "walk_up", up + [(up[0][0], up[0][1], 1)], 5)
+    # Gardes : debout, un pas, debout, l'autre pas ; la planche n'a la lance que sur une partie des pas
+    for n, d, dp, s, sp, u, up in (("mc_guard_blue", 3, (42, 34, 42, 41), (1, 4, 11, 4), (40, 39, 38, 39), 7, (43, 32, 43, 35)),
+                                   ("mc_guard_gold", 5, (48, 36, 48, 47), (2, 6, 12, 6), (46, 45, 44, 45), 9, (49, 33, 49, 37))):
+        anim(n, "walk_down", [guard(d, dp[0], k) for k in dp], 7)
+        anim(n, "walk_side", [guard(a, b, b) for a, b in zip(s, sp)], 7)
+        anim(n, "walk_up", [guard(u, up[0], k) for k in up], 7)
     h = "Ghini"
     anim("mc_ghini", "idle", f(h, [6]), 4)
     anim("mc_ghini", "jump", f(h, [5]), 4)
@@ -262,10 +336,11 @@ def pack(S, tiles, width=1024):
         for a, (fr, *_ ) in an.items():
             # cadre commun a l'animation, pieds au milieu et en bas : rien ne saute d'une image a l'autre
             l = max(max(fx, im.width - fx) for im, fx, _ in fr)
-            hh = max(im.height + dy for im, _, dy in fr)
+            low = min(dy for *_, dy in fr)
+            hh = max(im.height + dy for im, _, dy in fr) - low
             strip = Image.new("RGBA", (2 * l * len(fr), hh))
             for i, (im, fx, dy) in enumerate(fr):
-                strip.alpha_composite(im, (2 * l * i + l - fx, hh - im.height - dy))
+                strip.alpha_composite(im, (2 * l * i + l - fx, hh - im.height - dy + low))
             items.append(((s, a, len(fr)), strip))
     out, pos, x, y, row = Image.new("RGBA", (width, 4096)), {}, 0, 0, 0
     for i, t in enumerate(tiles):
@@ -292,8 +367,9 @@ def main():
         L.append(f'                "{s}": {{')
         for a, (fr, fps, mode) in an.items():
             r = ", ".join(str(pos[s, a, i]) for i in range(len(fr)))
+            low = min(dy for *_, dy in fr)
             md = "" if mode == "Loop" else f", mode: {mode}"
-            L.append(f'                    "{a}": (frames: [{r}], fps: {fps}{md}, pivot: (0, -1), align: Bottom),')
+            L.append(f'                    "{a}": (frames: [{r}], fps: {fps}{md}, pivot: (0, {low - 1}), align: Bottom),')
         L.append("                },")
     L += ["            },", "        ),", "    ],", "    tilesets: [", '        (name: "mc_field", source: "Derived - Minish Cap.png", size: 16, tiles: ['
           + ", ".join(f"({16 * i}, 0)" for i in range(len(tiles))) + "]),", "    ],", ")", ""]

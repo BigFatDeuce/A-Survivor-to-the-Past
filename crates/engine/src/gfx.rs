@@ -359,9 +359,21 @@ const BEZEL_EDGES: [[f32; 2]; 5] = [[0.0; 2], [273.0, 294.0], [273.0, 768.0], [7
 /// Le paysage anime avance a cette cadence (images par seconde).
 const SCENERY_FPS: f32 = 20.0;
 
+/// Texture rendue a la carte graphique des qu'elle ne sert plus. Dans le navigateur, wgpu ne la libere pas : elle attend le
+/// ramasse-miettes de la page, qui ne voit pas la memoire graphique (des centaines de Mo en changeant la taille de la fenetre).
+struct Tex(wgpu::Texture);
+
+impl Drop for Tex {
+    fn drop(&mut self) {
+        self.0.destroy();
+    }
+}
+
 /// Bordure chargee : son numero, et de quoi la dessiner (rien si son fichier manque).
 struct Bezel {
     id: u8,
+    /// Texture de l'illustration.
+    _art: Option<Tex>,
     draw: Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer)>,
     anim: Option<Scenery>,
 }
@@ -371,6 +383,7 @@ struct Scenery {
     sheet: crate::scenery::Sheet,
     atlas: wgpu::BindGroup,
     canvas: wgpu::TextureView,
+    _texs: [Tex; 2],
     view: wgpu::BindGroup,
     insts: wgpu::Buffer,
     cap: usize,
@@ -390,6 +403,7 @@ pub fn side_bars(screen: Vec2, aspect: Aspect) -> bool {
 
 /// Texture intermediaire ou le jeu est dessine avant le filtre video.
 struct Scene {
+    _tex: Tex,
     view: wgpu::TextureView,
     group: wgpu::BindGroup,
     size: (u32, u32),
@@ -411,6 +425,7 @@ pub struct Gfx {
     view_layout: wgpu::BindGroupLayout,
     tex_layout: wgpu::BindGroupLayout,
     tex_group: Option<wgpu::BindGroup>,
+    _atlas: Option<Tex>,
     inst_buf: wgpu::Buffer,
     inst_cap: usize,
     /// Facteur d'agrandissement entier (pixels ecran par pixel du jeu).
@@ -441,6 +456,8 @@ pub struct Gfx {
     /// Taille de l'image de jeu (pixels ecran).
     region: (u32, u32),
     bezel: Option<Bezel>,
+    /// Taille de la fenetre et nombre d'images depuis qu'elle n'a plus change.
+    still: ((u32, u32), u8),
     /// Temps du paysage anime (s) ; il ne bouge pas avec les effets reduits.
     pub scenery_t: f32,
 }
@@ -677,6 +694,7 @@ impl Gfx {
             view_layout,
             tex_layout,
             tex_group: None,
+            _atlas: None,
             inst_buf,
             inst_cap,
             scale: 1,
@@ -698,6 +716,7 @@ impl Gfx {
             origin: Vec2::ZERO,
             region: (1, 1),
             bezel: None,
+            still: ((0, 0), 0),
             scenery_t: 0.0,
         };
         g.update_scale();
@@ -717,8 +736,10 @@ impl Gfx {
     pub fn set_bezel(&mut self, id: u8, root: &std::path::Path) {
         let (w, h) = self.size();
         let id = if side_bars(Vec2::new(w as f32, h as f32), self.aspect) { id } else { 0 };
-        // la toile du paysage suit la taille de la fenetre
-        let same = |b: &Bezel| b.id == id && b.anim.as_ref().is_none_or(|a| a.size == (w, h));
+        self.still = if self.still.0 == (w, h) { (self.still.0, self.still.1.saturating_add(1)) } else { ((w, h), 0) };
+        // la toile du paysage suit la taille de la fenetre, une fois celle-ci fixee : etiree en attendant, jamais refaite a chaque image
+        let moving = self.still.1 < 12;
+        let same = |b: &Bezel| b.id == id && b.anim.as_ref().is_none_or(|a| a.size == (w, h) || moving);
         if self.bezel.as_ref().map_or(id == 0, same) {
             return;
         }
@@ -726,9 +747,12 @@ impl Gfx {
             0 => None,
             1 => {
                 let anim = self.load_scenery(root);
-                Some(Bezel { id, draw: anim.as_ref().map(|a| self.bezel_pipe(&a.canvas, "fs_crt")), anim })
+                Some(Bezel { id, _art: None, draw: anim.as_ref().map(|a| self.bezel_pipe(&a.canvas, "fs_crt")), anim })
             }
-            _ => Some(Bezel { id, draw: self.load_bezel(id, root), anim: None }),
+            _ => {
+                let (art, draw) = self.load_bezel(id, root).unzip();
+                Some(Bezel { id, _art: art, draw, anim: None })
+            }
         };
     }
 
@@ -767,10 +791,12 @@ impl Gfx {
             entries: &[wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() }],
         });
         let cap = 4096;
+        let (tex, atlas) = self.sheet_group(&img, img.width(), img.height());
         Some(Scenery {
             sheet,
-            atlas: self.sheet_group(&img, img.width(), img.height()),
+            atlas,
             canvas: canvas.create_view(&Default::default()),
+            _texs: [Tex(canvas), tex],
             view,
             insts: Self::make_inst_buf(&self.device, cap),
             cap,
@@ -800,7 +826,8 @@ impl Gfx {
         a.fresh = true;
     }
 
-    fn load_bezel(&self, id: u8, root: &std::path::Path) -> Option<(wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer)> {
+    #[allow(clippy::type_complexity)]
+    fn load_bezel(&self, id: u8, root: &std::path::Path) -> Option<(Tex, (wgpu::RenderPipeline, wgpu::BindGroup, wgpu::Buffer))> {
         let path = root.join("assets/gen/bezels").join(format!("{}.png", BEZELS.get(id as usize - 1)?));
         let img = crate::vfs::read(&path).and_then(|b| image::load_from_memory(&b).ok());
         let Some(img) = img.map(|i| i.to_rgba8()) else {
@@ -820,7 +847,8 @@ impl Gfx {
         });
         let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * size.width), rows_per_image: Some(size.height) };
         self.queue.write_texture(tex.as_image_copy(), &img, layout, size);
-        Some(self.bezel_pipe(&tex.create_view(&Default::default()), "fs"))
+        let draw = self.bezel_pipe(&tex.create_view(&Default::default()), "fs");
+        Some((Tex(tex), draw))
     }
 
     /// Dessin des contours a partir d'une image : illustration (`fs`) ou paysage sur un televiseur cathodique (`fs_crt`).
@@ -885,7 +913,7 @@ impl Gfx {
                 wgpu::BindGroupEntry { binding: 1, resource: self.post_buf.as_entire_binding() },
             ],
         });
-        self.scene = Some(Scene { view, group, size });
+        self.scene = Some(Scene { _tex: Tex(tex), view, group, size });
     }
 
     fn make_inst_buf(device: &wgpu::Device, cap: usize) -> wgpu::Buffer {
@@ -899,11 +927,13 @@ impl Gfx {
 
     /// Charge l'atlas (RGBA8, sRGB).
     pub fn set_atlas(&mut self, rgba: &[u8], w: u32, h: u32) {
-        self.tex_group = Some(self.sheet_group(rgba, w, h));
+        let (tex, group) = self.sheet_group(rgba, w, h);
+        self._atlas = Some(tex);
+        self.tex_group = Some(group);
     }
 
     /// Feuille de sprites (RGBA8, sRGB) prete a dessiner.
-    fn sheet_group(&self, rgba: &[u8], w: u32, h: u32) -> wgpu::BindGroup {
+    fn sheet_group(&self, rgba: &[u8], w: u32, h: u32) -> (Tex, wgpu::BindGroup) {
         let size = wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 };
         let tex = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("atlas"),
@@ -922,11 +952,12 @@ impl Gfx {
             size,
         );
         let view = tex.create_view(&Default::default());
-        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &self.tex_layout,
             entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }],
-        })
+        });
+        (Tex(tex), group)
     }
 
     fn update_scale(&mut self) {
@@ -1072,7 +1103,7 @@ impl Gfx {
         }
 
         // capture eventuelle (meme rendu dans une texture lisible)
-        let mut readback = None;
+        let (mut readback, mut shot) = (None, None);
         let raw = std::mem::take(&mut self.capture_raw);
         if let Some(path) = self.capture.take().map(Some).or(raw.then_some(None)) {
             let tex = self.device.create_texture(&wgpu::TextureDescriptor {
@@ -1103,8 +1134,10 @@ impl Gfx {
                 wgpu::Extent3d { width: self.config.width, height: self.config.height, depth_or_array_layers: 1 },
             );
             readback = Some((buf, bpr, path));
+            shot = Some(Tex(tex));
         }
         self.queue.submit([enc.finish()]);
+        drop(shot);
         if let Some(a) = self.bezel.as_mut().and_then(|b| b.anim.as_mut()) {
             a.fresh = false;
         }

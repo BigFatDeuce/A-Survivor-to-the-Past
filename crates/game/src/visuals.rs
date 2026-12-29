@@ -12,7 +12,8 @@ pub enum EnemyVis {
     Single(AnimId),
     /// Profil seul : retourne vers la droite s'il regarde a gauche (et inversement).
     Side(AnimId, bool),
-    Hop { idle: AnimId, jump: AnimId },
+    /// `faces_left` : comme `Side`, s'il est de profil.
+    Hop { idle: AnimId, jump: AnimId, faces_left: Option<bool> },
 }
 
 impl EnemyVis {
@@ -33,7 +34,7 @@ impl EnemyVis {
             }
             EnemyVis::Single(a) => (a, false),
             EnemyVis::Side(a, faces_left) => (a, if faces_left { face == FACE_RIGHT } else { face == FACE_LEFT }),
-            EnemyVis::Hop { idle, jump } => (if z > 0.5 { jump } else { idle }, false),
+            EnemyVis::Hop { idle, jump, faces_left } => (if z > 0.5 { jump } else { idle }, faces_left.is_some_and(|l| face == if l { FACE_RIGHT } else { FACE_LEFT })),
         }
     }
 }
@@ -223,8 +224,8 @@ impl Vis {
                 },
                 EnemyAnims::Single(a) => EnemyVis::Single(atlas.get(&e.sprite, a)),
                 EnemyAnims::Side { anim, faces_left } => EnemyVis::Side(atlas.get(&e.sprite, anim), *faces_left),
-                EnemyAnims::Hop { idle, jump } => {
-                    EnemyVis::Hop { idle: atlas.get(&e.sprite, idle), jump: atlas.get(&e.sprite, jump) }
+                EnemyAnims::Hop { idle, jump, faces_left } => {
+                    EnemyVis::Hop { idle: atlas.get(&e.sprite, idle), jump: atlas.get(&e.sprite, jump), faces_left: *faces_left }
                 }
             })
             .collect();

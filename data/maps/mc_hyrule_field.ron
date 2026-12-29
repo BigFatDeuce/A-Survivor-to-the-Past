@@ -23,7 +23,7 @@
     },
     waves: [
         (enemy: "mc_chuchu", from: 0.0, to: 900.0, rate: (1.0, 5.5), cap: 450),
-        (enemy: "mc_acrobandit", from: 10.0, to: 900.0, rate: (0.5, 4.0), cap: 300),
+        (enemy: "mc_beetle", from: 10.0, to: 900.0, rate: (0.5, 4.0), cap: 300),
         (enemy: "mc_spiked", from: 30.0, to: 900.0, rate: (0.5, 4.0), cap: 350),
         (enemy: "mc_octorok", from: 60.0, to: 900.0, rate: (0.35, 2.8), cap: 110),
         (enemy: "mc_peahat", from: 90.0, to: 900.0, rate: (0.4, 3.5), cap: 250),
@@ -34,7 +34,7 @@
     ],
     bursts: [
         (at: 30.0, enemy: "mc_chuchu", count: 100, pattern: Ring),
-        (at: 80.0, enemy: "mc_acrobandit", count: 120, pattern: Pack),
+        (at: 80.0, enemy: "mc_beetle", count: 120, pattern: Pack),
         (at: 130.0, enemy: "mc_spiked", count: 100, pattern: Ring),
         (at: 190.0, enemy: "mc_peahat", count: 150, pattern: Pack),
         (at: 250.0, enemy: "mc_chuchu_red", count: 35, pattern: Ring),

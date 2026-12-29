@@ -528,8 +528,13 @@ pub enum EnemyAnims {
     Single(String),
     /// 1.4.2 : une seule animation de profil (oiseau), retournee quand l'ennemi va dans l'autre sens.
     Side { anim: String, faces_left: bool },
-    /// Repos / saut.
-    Hop { idle: String, jump: String },
+    /// Repos / saut ; `faces_left` : de profil, retourne quand l'ennemi va dans l'autre sens.
+    Hop {
+        idle: String,
+        jump: String,
+        #[serde(default)]
+        faces_left: Option<bool>,
+    },
 }
 
 fn yes() -> bool {

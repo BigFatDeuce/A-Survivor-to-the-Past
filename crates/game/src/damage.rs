@@ -34,6 +34,7 @@ pub fn corner(view: Vec2, y: f32, n: usize) -> (Vec2, Vec2) {
 }
 
 /// `cols` : colonnes d'armes ; `a` : opacite.
+#[allow(clippy::too_many_arguments)]
 pub fn draw(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, place: fn(Vec2, f32, usize) -> (Vec2, Vec2), y: f32, cols: usize, a: f32) {
     let all = world.damage_by_weapon();
     let total: f64 = all.iter().map(|d| d.1).sum();

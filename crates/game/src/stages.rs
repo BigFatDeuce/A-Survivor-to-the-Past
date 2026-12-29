@@ -31,6 +31,11 @@ pub fn dlc_ids(content: &Content) -> Vec<String> {
     v.into_iter().map(|(_, id)| id.clone()).collect()
 }
 
+/// Le « DLC » s'ouvre une fois les trois premiers stages gagnes ; un prestige ne le referme pas (mais efface ses victoires).
+pub fn dlc_open(ids: &[String], p: &Profile) -> bool {
+    p.prestige > 0 || ids.iter().take(3).all(|id| p.won(id))
+}
+
 /// Texte ou un visiteur est nomme : celui qui tient son role dans ce stage.
 pub fn cast_text(lang: &Lang, roles: &std::collections::BTreeMap<String, String>, key: &str) -> String {
     roles.iter().filter(|(who, _)| *who != "npc_witch").fold(lang.get(key).to_string(), |s, (who, by)| {
@@ -774,10 +779,31 @@ mod pad_touch_tests {
 
 #[cfg(test)]
 mod tests {
+    use super::{dlc_ids, dlc_open, stage_ids, Profile};
     use engine::Vec2;
     use sim::pickups::PickupKind;
     use sim::{Event, PlayerInput, World};
     use std::path::Path;
+
+    /// « DLC » : ferme a un nouveau joueur jusqu'au troisieme stage gagne ; un prestige le garde ouvert, ses stages a refaire.
+    #[test]
+    fn dlc_opens_after_three_stages() {
+        let c = crate::content::load_content(&engine::assets::find_root());
+        let ids = stage_ids(&c);
+        let win = |p: &mut Profile, id: &String| {
+            p.stages.insert(id.clone(), crate::profile::StageRecord { wins: 1, ..Default::default() });
+        };
+        let mut p = Profile::fresh(0, "LINK", 0);
+        for id in &ids[..3] {
+            assert!(!dlc_open(&ids, &p));
+            win(&mut p, id);
+        }
+        assert!(dlc_open(&ids, &p));
+        let first = dlc_ids(&c).remove(0);
+        win(&mut p, &first);
+        p.ascend(1);
+        assert!(dlc_open(&ids, &p) && !p.won(&ids[0]) && !p.won(&first));
+    }
 
     /// « DLC » : le visiteur nomme est celui du stage, avec le bon article.
     #[test]

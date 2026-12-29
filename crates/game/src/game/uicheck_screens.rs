@@ -288,6 +288,7 @@ impl Game {
                 let mut screens: Vec<(String, State)> = vec![
                     ("titre".into(), State::Title { sel: 0 }),
                     ("titre_dlc".into(), State::Title { sel: title::DLC }),
+                    ("titre_dlc_ferme".into(), State::Title { sel: title::DLC }),
                     ("titre_maj_dispo".into(), State::Title { sel: TITLE_UPDATE }),
                     ("titre_maj_telechargement".into(), State::Title { sel: 0 }),
                     ("titre_maj_prete".into(), State::Title { sel: TITLE_UPDATE }),
@@ -741,6 +742,7 @@ impl Game {
                     }
                     self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;
                     self.dlc = name == "stages_dlc";
+                    self.title_note = (self.lang.get("ui.dlc_locked").to_string(), if name == "titre_dlc_ferme" { 4.0 } else { 0.0 });
                     self.profile.curtains = true;
                     self.last_aura = (name == "victoire").then_some(8);
                     (self.watch, self.watch_back) = (None, None);
