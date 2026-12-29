@@ -377,7 +377,7 @@ impl Game {
         let t2 = t + dt;
         // le prix de la relance en cours (deja payee) pour le drame
         for (s, pitch) in cr::sounds(spin, if spin == 0 { 0 } else { price / 2 }, t, t2) {
-            self.sfx_p(ctx, s, 1.0, pitch);
+            self.sfx_scene(ctx, s, 1.0, pitch);
         }
         if !cr::ready(spin, t2) {
             return State::Chance { t: t2, sel };

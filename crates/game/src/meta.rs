@@ -898,6 +898,7 @@ mod tests {
         let tier = |id: &str| relic_tier(meta.relics.iter().find(|r| r.id == id).unwrap());
         // deux rares, deux legendaires
         assert_eq!([tier("element_earth"), tier("element_water"), tier("element_fire"), tier("element_wind")], [1, 1, 0, 0]);
+        assert_eq!(tier("moon_pearl"), 1, "Ecaille d'argent : rare");
     }
 
     #[test]

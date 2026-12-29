@@ -60,6 +60,21 @@ impl Game {
         ctx.audio.play(name, gain, pitch);
     }
 
+    /// Son d'une scene (coffre, prestige, mort de Ganon...) : les plus lourds font aussi vibrer la manette.
+    pub(super) fn sfx_scene(&mut self, ctx: &mut Ctx, event: &str, gain: f32, pitch: f32) {
+        self.sfx_p(ctx, event, gain, pitch);
+        if let Some((power, secs)) = scene_shake(event, gain) {
+            self.rumble(ctx, power, secs);
+        }
+    }
+
+    /// Fait vibrer la manette (option des Options), jamais en regardant un replay.
+    pub(super) fn rumble(&self, ctx: &mut Ctx, power: f32, secs: f32) {
+        if self.settings.rumble && self.watch.is_none() {
+            ctx.input.vibrate(power, secs);
+        }
+    }
+
     pub(super) fn weapon_sfx(&mut self, ctx: &mut Ctx, weapon: u16) {
         if let Some(d) = self.content.weapons.get(weapon as usize) {
             let key = d.sfx.clone();
@@ -77,11 +92,9 @@ impl Game {
         // souffle de Bob-omb : les morts en masse restent sobres, le souffle fait le spectacle
         let clearing = evs.iter().any(|e| matches!(e, Event::ScreenClear { .. }));
         // manette : seulement les grands moments, et jamais en regardant un replay
-        if self.settings.rumble && self.watch.is_none() {
-            let local = self.world.local;
-            for (power, secs) in evs.iter().filter_map(|e| shake_of(e, local)) {
-                ctx.input.vibrate(power, secs);
-            }
+        let (local, me) = (self.world.local, self.world.player.pos);
+        for (power, secs) in evs.iter().filter_map(|e| shake_of(e, local, me)) {
+            self.rumble(ctx, power, secs);
         }
         for ev in evs.iter().copied() {
             match ev {
@@ -994,8 +1007,10 @@ impl Game {
     }
 }
 
-/// Vibration de la manette pour un evenement : (force de 0 a 1, secondes). `local` : place du joueur de cet ecran.
-fn shake_of(e: &Event, local: u8) -> Option<(f32, f32)> {
+/// Vibration de la manette pour un evenement : (force de 0 a 1, secondes). `local` : place du joueur de cet ecran,
+/// `me` : ou il est (un choc lointain ne se sent pas).
+fn shake_of(e: &Event, local: u8, me: Vec2) -> Option<(f32, f32)> {
+    let near = |pos: Vec2, r: f32| pos.distance_squared(me) < r * r;
     match *e {
         Event::PlayerHurt { slot, .. } if slot == local => Some((0.55, 0.18)),
         Event::Stung { slot, .. } if slot == local => Some((0.3, 0.12)),
@@ -1003,6 +1018,78 @@ fn shake_of(e: &Event, local: u8) -> Option<(f32, f32)> {
         Event::BossSpawned { .. } => Some((0.5, 0.35)),
         Event::BossDied { .. } => Some((1.0, 0.6)),
         Event::ScreenClear { .. } => Some((0.9, 0.4)),
+        // caverne du Mad Batter : la chute, la peur, l'envol, et le heros qui s'ecrase au sol
+        Event::CaveStep { step, .. } => match step {
+            sim::cave::CaveStep::Fall => Some((0.35, 0.3)),
+            sim::cave::CaveStep::Scare => Some((0.4, 0.4)),
+            sim::cave::CaveStep::Rise => Some((0.3, 1.0)),
+            _ => None,
+        },
+        Event::CaveLanded { .. } => Some((1.0, 0.8)),
+        Event::CaveClosed { .. } => Some((0.35, 0.3)),
+        Event::ChompBlast { .. } => Some((0.8, 0.4)),
+        // objets et moments du joueur
+        Event::HammerBlow { .. } => Some((1.0, 0.5)),
+        Event::Medallion { .. } => Some((0.5, 0.35)),
+        Event::Star { slot, .. } if slot == local => Some((0.5, 0.3)),
+        Event::Revived { slot, .. } if slot == local => Some((0.6, 0.4)),
+        Event::Blocked { pos } if near(pos, 16.0) => Some((0.3, 0.12)),
+        Event::Warped { .. } => Some((0.6, 0.4)),
+        Event::Victory { .. } => Some((0.4, 0.4)),
+        // boss, mini-boss, champions
+        Event::BossSlam { pos, .. } if near(pos, 260.0) => Some((0.5, 0.25)),
+        Event::Burrow { pos, down: false, .. } if near(pos, 260.0) => Some((0.4, 0.25)),
+        Event::BossSplit { .. } | Event::BossDazed { .. } | Event::GuestTurned { .. } => Some((0.6, 0.3)),
+        Event::GuestSpawned { .. } => Some((0.4, 0.3)),
+        Event::BeamFired { pos, .. } if near(pos, 260.0) => Some((0.4, 0.25)),
+        Event::GuestDefeated { .. } => Some((0.9, 0.5)),
+        Event::EncounterWon { .. } | Event::HyuDefeated { .. } => Some((0.5, 0.3)),
+        Event::ShotBlast { pos, radius } if near(pos, radius + 50.0) => Some((0.3, 0.12)),
         _ => None,
+    }
+}
+
+/// La meme chose pour un son de scene, au volume `gain` ; un son discret (fusee au loin) ne fait rien vibrer.
+fn scene_shake(event: &str, gain: f32) -> Option<(f32, f32)> {
+    let (power, secs) = match event {
+        "boss_die" | "screen_clear" => (1.0, 0.6),
+        "evo_merge" | "hammer" => (0.9, 0.5),
+        "roll_thunder" | "quake" | "bombos" | "storm_thunder" => (0.8, 0.45),
+        "explosion" | "bomb" => (0.6, 0.2),
+        "land" | "ether" | "roll_fanfare" | "offering_reward" => (0.5, 0.3),
+        "roll_rumble" => (0.4, 0.6),
+        "roll_charge" | "arrive_burst" => (0.4, 0.3),
+        _ => return None,
+    };
+    (gain >= 0.5).then_some((power * gain, secs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn heavy_moments_shake_the_pad() {
+        let me = Vec2::new(100.0, 100.0);
+        let far = me + Vec2::new(900.0, 0.0);
+        let shake = |e: Event| shake_of(&e, 0, me);
+        // l'ecrasement au sort de la caverne : le plus fort et le plus long
+        let land = shake(Event::CaveLanded { pos: me, radius: 200.0 }).unwrap();
+        assert!(land.0 >= 1.0 && land.1 > shake(Event::BossDied { pos: me, kind: 0, last: true }).unwrap().1);
+        // un choc lointain, ou la chute d'un allie, ne se sent pas
+        assert!(shake(Event::BossSlam { pos: me, radius: 60.0 }).is_some() && shake(Event::BossSlam { pos: far, radius: 60.0 }).is_none());
+        assert!(shake(Event::PlayerDied { pos: far, slot: 1 }).is_none());
+        assert!(scene_shake("explosion", 0.9).is_some() && scene_shake("explosion", 0.3).is_none());
+    }
+
+    /// Un son renomme ne doit pas couper sa vibration sans qu'on le voie.
+    #[test]
+    fn scene_sounds_exist() {
+        let src = include_str!("events.rs");
+        let body = &src[src.find("fn scene_shake").unwrap()..src.find("mod tests").unwrap()];
+        let cfg = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/audio.ron")).unwrap();
+        let names: Vec<&str> = body.split('"').skip(1).step_by(2).collect();
+        assert!(names.len() > 12);
+        assert!(names.iter().all(|n| cfg.contains(&format!("\"{n}\""))), "{names:?}");
     }
 }

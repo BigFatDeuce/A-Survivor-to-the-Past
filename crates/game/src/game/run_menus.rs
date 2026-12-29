@@ -109,7 +109,7 @@ impl Game {
                     t = crate::rush::SET - 0.01;
                 }
                 for (s, g, r) in crate::rush::sounds(&e, t - dt, t) {
-                    self.sfx_p(ctx, s, g, r);
+                    self.sfx_scene(ctx, s, g, r);
                 }
             }
             if t <= if self.rush_end.is_some() { crate::rush::LOCK } else { stages::VICTORY_LOCK } {
@@ -486,6 +486,7 @@ impl Game {
             let evo = reward.evolution;
             if t < menus::CHEST_OPEN && t2 >= menus::CHEST_OPEN {
                 self.sfx(ctx, "chest_open");
+                self.rumble(ctx, if big { 0.5 } else { 0.3 }, 0.2);
                 if evo.is_some() {
                     self.sfx(ctx, "evolution");
                 } else {
@@ -493,7 +494,7 @@ impl Game {
                 }
             }
             if evo.is_some() && t < menus::EVO_MERGE && t2 >= menus::EVO_MERGE {
-                self.sfx(ctx, "evo_merge");
+                self.sfx_scene(ctx, "evo_merge", 1.0, 1.0);
                 self.sfx(ctx, "chest_fanfare");
             }
             let done = if evo.is_some() { menus::EVO_DONE } else { menus::CHEST_DONE };

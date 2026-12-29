@@ -269,7 +269,7 @@ impl Game {
         use crate::shelter;
         let t2 = t + dt;
         for (s, gain, pitch) in shelter::sounds(self.shelter.picked.len(), t, t2) {
-            self.sfx_p(ctx, s, gain, pitch);
+            self.sfx_scene(ctx, s, gain, pitch);
         }
         if t2 > shelter::READY && t2 < shelter::END - 0.5 && (nav.confirm || nav.click || nav.back) {
             return State::ShelterScene { t: shelter::END - 0.5 };
@@ -346,7 +346,7 @@ impl Game {
         let t2 = t + dt;
         let level = self.prestige_fx.as_ref().map_or(1, |l| l.level);
         for (s, gain, pitch) in prestige::sounds(level, t, t2) {
-            self.sfx_p(ctx, s, gain, pitch);
+            self.sfx_scene(ctx, s, gain, pitch);
         }
         let cross = |at: f32| t < at && t2 >= at;
         if cross(prestige::REWIND - 0.3) {

@@ -197,7 +197,7 @@ impl Game {
                     }
                 }
                 for (s, gain, pitch) in sounds {
-                    self.sfx_p(ctx, s, gain, pitch);
+                    self.sfx_scene(ctx, s, gain, pitch);
                 }
                 State::Title { sel }
             }
@@ -249,7 +249,7 @@ impl Game {
             State::Arrival { t } => {
                 let t2 = t + dt;
                 for s in crate::arrival::sounds(t, t2) {
-                    self.sfx(ctx, s);
+                    self.sfx_scene(ctx, s, 1.0, 1.0);
                 }
                 if t2 >= crate::arrival::END || (t2 > crate::arrival::SKIP_AFTER && (nav.confirm || nav.click)) {
                     self.after_arrival.take().unwrap_or(State::Playing)
@@ -376,7 +376,7 @@ impl Game {
                 let t2 = t + dt;
                 for &(at, s, g, r) in &ending::DEATH_SFX {
                     if t < at && t2 >= at {
-                        self.sfx_p(ctx, s, g, r);
+                        self.sfx_scene(ctx, s, g, r);
                     }
                 }
                 // Pyramid of WTF? : les memes effets, de toutes les couleurs
@@ -410,7 +410,7 @@ impl Game {
             State::Offering { tier, t, before, price, sel } => {
                 let t2 = t + dt;
                 for (s, pitch) in offering::sounds(t, t2) {
-                    self.sfx_p(ctx, s, 1.0, pitch);
+                    self.sfx_scene(ctx, s, 1.0, pitch);
                 }
                 // pas de passage : un appui seulement une fois la scene finie
                 if t2 > offering::READY && (nav.confirm || nav.click || nav.back) {
@@ -424,7 +424,7 @@ impl Game {
             }
             State::WorldRec { t } => {
                 for (s, g, r) in crate::worldrec::sounds(t, t + dt) {
-                    self.sfx_p(ctx, s, g, r);
+                    self.sfx_scene(ctx, s, g, r);
                 }
                 // robot d'essai (--demo) : la scene se ferme seule
                 if t > crate::worldrec::READY && (nav.confirm || nav.click || nav.back || (self.opts.demo && t > 6.0)) {
@@ -447,7 +447,7 @@ impl Game {
                     ctx.audio.duck_music(0.12, 0.3);
                 }
                 for s in crate::carp::sounds(t, t2) {
-                    self.sfx(ctx, s);
+                    self.sfx_scene(ctx, s, 1.0, 1.0);
                 }
                 if t < crate::carp::VOICE && t2 >= crate::carp::VOICE {
                     ctx.audio.play_jingle("magikarp");
