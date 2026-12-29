@@ -37,13 +37,15 @@ pub struct End {
     /// Points (`score`) de la partie, et du record d'avant.
     pub score: u64,
     pub before: Option<u64>,
+    /// Partie d'un replay : pas de record a feter.
+    pub replay: bool,
     /// Instant de la mort de chaque boss (secondes).
     pub marks: Vec<f32>,
 }
 
 impl End {
     pub fn personal(&self) -> bool {
-        self.before.is_none_or(|b| self.score > b)
+        !self.replay && self.before.is_none_or(|b| self.score > b)
     }
 }
 

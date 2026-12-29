@@ -279,6 +279,9 @@ impl Game {
             seed_carp_players(&ctx.root);
             g.slots = profiles::all_slots(&ctx.root);
         }
+        if g.opts.menu.as_deref().is_some_and(|m| m.starts_with("replay_")) {
+            g.sample_watch();
+        }
         g.state = match g.opts.menu.as_deref() {
             None if first_run => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
             Some("setup") => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
@@ -435,22 +438,23 @@ impl Game {
                 State::Victory { t: -chars::CAPTURE_LEN, sel: 0 }
             }
             // Boss Rush : rush_end (sans record), rush_record
-            Some(m @ ("rush_end" | "rush_record")) => {
+            // replay_rush, replay_dead, replay_victory : les memes ecrans a la fin d'un replay
+            Some(m @ ("rush_end" | "rush_record" | "replay_rush")) => {
                 let end = crate::rush::score(1267.46);
                 let before = match m {
                     "rush_end" => crate::rush::score(1251.0),
                     _ => crate::rush::score(1302.5),
                 };
                 crate::damage::sample(&mut g.world, true);
-                g.rush_end = Some(crate::rush::End { score: end, before: Some(before), marks: (0..12).map(|k| 104.0 + 105.7 * k as f32).collect() });
+                g.rush_end = Some(crate::rush::End { score: end, before: Some(before), replay: m == "replay_rush", marks: (0..12).map(|k| 104.0 + 105.7 * k as f32).collect() });
                 State::Victory { t: 0.0, sel: 0 }
             }
-            Some("dead") => {
+            Some("dead" | "replay_dead") => {
                 crate::damage::sample(&mut g.world, true);
                 g.last_score = Some((48_250, true));
                 State::Dead { t: 3.0, sel: 0 }
             }
-            Some("victory") => {
+            Some("victory" | "replay_victory") => {
                 crate::damage::sample(&mut g.world, true);
                 g.world.final_at = Some((570.0, 0));
                 g.world.final_down = Some(572.0);

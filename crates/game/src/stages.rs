@@ -603,7 +603,7 @@ pub fn draw_victory(
     t: f32,
     sel: usize,
     items: &[&str],
-    banked: u64,
+    banked: Option<u64>,
     score: Option<(u64, bool)>,
     parts: Option<&crate::profile::ScoreParts>,
     notes: &[String],
@@ -638,8 +638,8 @@ pub fn draw_victory(
         (lang.get("ui.enemies_defeated"), p.kills.to_string(), WHITE),
         // rubis verts de la partie, puis ce qu'ils deviennent en banque
         (lang.get("ui.rupees_collected"), p.rupees.to_string(), GREEN_RUPEE),
-        (lang.get("ui.rupees_banked"), format!("+{banked}"), WIN),
     ];
+    rows.extend(banked.map(|b| (lang.get("ui.rupees_banked"), format!("+{b}"), WIN)));
     // 1.1.4 : temps mis a vaincre le boss final et bonus de vitesse du score
     if let (Some((at, _)), Some(down)) = (world.final_at, world.final_down) {
         let pct = crate::profile::speed_bonus(down - at);

@@ -476,8 +476,8 @@ impl Game {
                     self.commit_run(&root, true);
                     self.collect_unlocks();
                     ctx.audio.stop_music(0.3);
-                    if self.ending_run {
-                        self.ending_run = false;
+                    // replay : droit a l'ecran de fin
+                    if std::mem::take(&mut self.ending_run) && self.watch.is_none() {
                         self.profile.ending = true;
                         self.profile.save(&root);
                         self.credits = None;

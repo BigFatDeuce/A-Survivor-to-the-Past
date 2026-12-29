@@ -712,13 +712,14 @@ pub fn tallest(anim: &assetkit::meta::Anim) -> f32 {
     anim.frames.iter().map(|f| f.h).max().unwrap_or(1) as f32
 }
 
-/// Portrait de la fiche : position, taille (le personnage y marche et tourne sur lui-meme).
+/// Portrait de la fiche, a gauche : position, taille (le personnage y marche et tourne sur lui-meme) ; ses comptes a droite.
 fn portrait_box(l: &GridLayout) -> (Vec2, Vec2, f32) {
     let (pp, ps) = l.panel;
     let sc: f32 = if ps.y > 300.0 { 3.0 } else { 2.0 };
     let bh = (30.0 * sc + 8.0).round();
-    let bw = (ps.x - 24.0).min(bh * 2.0).round();
-    (Vec2::new((pp.x + (ps.x - bw) * 0.5).round(), pp.y + 32.0), Vec2::new(bw, bh), sc)
+    // 90 px a droite pour ses comptes (« Mejor puntuación »)
+    let bw = (ps.x - 24.0 - 90.0).min(bh * 1.3).round();
+    (Vec2::new(pp.x + 12.0, pp.y + 32.0), Vec2::new(bw, bh), sc)
 }
 
 /// 1.5.1 : etoile des favoris, coin haut droit du portrait.
@@ -759,7 +760,24 @@ pub fn skin_button(ctx: &Ctx, content: &Content, profile: &Profile, ids: &[Strin
     // le portrait ne depend pas du defilement de la grille
     let l = grid_layout(ctx.view, ids.len(), 0);
     let (bp, bs, _) = portrait_box(&l);
-    Some((Vec2::new(bp.x, bp.y + bs.y + 4.0), Vec2::new(bs.x, 18.0)))
+    Some((Vec2::new(bp.x, bp.y + bs.y + 4.0), Vec2::new(l.panel.1.x - 24.0, 18.0)))
+}
+
+/// Ce que le joueur a fait avec le personnage, a droite de son portrait : parties, victoires, meilleur score.
+fn draw_stats(list: &mut DrawList, main: &assetkit::meta::Font, lang: &Lang, m: crate::charstats::CharStats, (p, s): (Vec2, Vec2)) {
+    let rows = [("ui.char_runs", m.runs as u64, WHITE), ("ui.st.wins", m.wins as u64, WHITE), ("ui.best_score", m.best, GOLD)];
+    let step = crate::hud::LINE;
+    let mut y = p.y + ((s.y - 4.0 * step) * 0.5).floor();
+    for (key, n, c) in rows {
+        let (label, v) = (lang.get(key), crate::scores::fmt_score(n));
+        text(list, main, label, Vec2::new(p.x, crate::hud::mid_y(main, y, step, 1.0)), 1.0, DIMMED, Align::Left);
+        // ecran etroit : le score sous son nom
+        if main.measure(label) as f32 + main.measure(&v) as f32 + 6.0 > s.x {
+            y += step;
+        }
+        text(list, main, &v, Vec2::new(p.x + s.x, crate::hud::mid_y(main, y, step, 1.0)), 1.0, if n > 0 { c } else { DIMMED }, Align::Right);
+        y += step;
+    }
 }
 
 /// 1.5.0 : petit rubis rouge de 5 x 9 px (personnage recherche) : sa pointe et son bord gauche sont a la meme distance du cadre.
@@ -1020,9 +1038,11 @@ pub fn draw_select(
     let (bw, bh) = (bsize.x, bsize.y);
     list.rect(white, bp, bsize, [0.0, 0.0, 0.0, 0.35]);
     frame_rect(list, white, bp, bsize, with_alpha(GOLD, 0.35));
-    // personnage recherche : la pastille du bonus occupe le haut du cadre, au-dessus du personnage
-    let band = if open && def.wanted { 16.0 } else { 0.0 };
-    list.probe_block(bp + Vec2::new(0.0, band), bsize - Vec2::new(34.0, band), "portrait");
+    // personnage recherche : la pastille du bonus occupe le coin gauche du cadre
+    let side = if open && def.wanted { 24.0 } else { 0.0 };
+    list.probe_block(bp + Vec2::new(side, 0.0), bsize - Vec2::new(34.0 + side, 0.0), "portrait");
+    let mx = bp.x + bw + 8.0;
+    draw_stats(list, main, lang, profile.char_log.get(id).copied().unwrap_or_default(), (Vec2::new(mx, bp.y + 2.0), Vec2::new(x + w - mx, bh)));
     // 1.5.1 : favori : etoile dans le coin du portrait, sa touche a cote
     let (fp, fs) = fav_button(&l);
     let mouse = (ctx.input.last_device == engine::input::Device::Mouse && ctx.input.mouse_inside).then(|| ctx.mouse_ui());
@@ -1096,7 +1116,7 @@ pub fn draw_select(
             true => ("ui.custom.take", crate::hub::GREEN),
             false => ("ui.custom.put", GOLD),
         };
-        text(list, main, lang.get(key), Vec2::new(bp.x + bw * 0.5, y - 2.0), 1.0, c, Align::Center);
+        text(list, main, lang.get(key), Vec2::new(pp.x + ps.x * 0.5, y - 2.0), 1.0, c, Align::Center);
         y += crate::hud::LINE + 2.0;
     } else if let Some((cp, cs)) = skin_button(ctx, content, profile, ids, sel) {
         let all: Vec<usize> = (0..def.skins.len()).collect();
@@ -1165,10 +1185,11 @@ pub fn draw_select(
         // pastille dans le coin du portrait (rubis + bonus) : la fiche garde sa place pour la description
         let (bx, _, _) = portrait_box(&l);
         if let Some(a) = atlas.find("icon_rupees", "0") {
-            list.frame(atlas.frame(a, 0.0), bx + Vec2::new(9.0, 10.0), &Params::default());
+            list.frame(atlas.frame(a, 0.0), bx + Vec2::new(12.0, 10.0), &Params::default());
         }
+        // sous son rubis : un grand personnage remplit le portrait
         let s = format!("x{:.1}", WANTED_BANK);
-        text(list, main, &s, bx + Vec2::new(17.0, 3.0), 1.0, rgb(255, 140, 90), Align::Left);
+        text(list, main, &s, bx + Vec2::new(12.0, 17.0), 1.0, rgb(255, 140, 90), Align::Center);
     }
     // bonus et malus compris (1.4.0 : meme base pour tous)
     let (hp, speed, _) = effective(def);

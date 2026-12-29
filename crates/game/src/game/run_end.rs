@@ -41,12 +41,7 @@ impl Game {
             return "{}".into();
         };
         let rep = &p.rep;
-        let given = self.opts.verify_rules.clone();
-        let rules = Profile {
-            difficulty: rep.difficulty.or(given.as_ref().map(|g| g.0)).unwrap_or(1),
-            seals: if rep.difficulty.is_some() { rep.seals.clone() } else { given.map(|g| g.1).unwrap_or_default() }.into_iter().collect(),
-            ..Default::default()
-        };
+        let rules = self.watched_rules(rep);
         let want = self.meta.run_mods(&rules);
         let mods_ok = rep.mods.as_ref().is_some_and(|m| {
             let same = |a: f32, b: f32| (a - b).abs() < 1e-4;
@@ -78,24 +73,17 @@ impl Game {
             }
         };
         let fair = !rep.god && rep.give.is_empty() && !p.forged && progress && custom_ok;
-        let seal_n = rep.difficulty.is_some().then(|| self.meta.seal_count(&rules));
-        let boss = w.final_at.map(|(t, k)| (k, t, w.final_down.map_or(0, |d| profiles::speed_bonus(d - t))));
         let falls: u32 = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.falls).sum();
         // coop : ennemis de toute l'equipe, regles de l'hote (comme `commit_run`)
         let kills: u32 = std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.kills).sum();
-        let (mult, kw) = (self.meta.score_mult(&rules), self.meta.kill_weight(&rules));
+        let mult = self.meta.score_mult(&rules);
         // Boss Rush : un temps (mort de Ganon), seulement pour une victoire
         let rush = rep.map == stages::RUSH;
         let time = if rush { w.final_down.unwrap_or(w.time) } else { w.time };
         let score = match rush {
             true if w.won => crate::rush::score(time),
             true => 0,
-            false => {
-                let mut p = profiles::score_parts(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seal_n);
-                p.add_rupees(Some(purse(w)));
-                p.guest = profiles::guest_points(&rep.map, w.guest_won).unwrap_or(0);
-                p.total()
-            }
+            false => self.watched_parts(rep, &rules).total(),
         };
         serde_json::json!({
             "version": rep.version, "map": rep.map, "character": rep.character, "difficulty": rules.difficulty, "seals": rules.seals,
@@ -107,6 +95,51 @@ impl Game {
             "guest": w.guest_won, "down": w.final_down, "marks": rush.then_some(&self.run_marks),
         })
         .to_string()
+    }
+
+    /// Replay : difficulte et Sceaux de la partie (avant la 1.4.1, ceux donnes a `--verify`).
+    fn watched_rules(&self, rep: &Replay) -> Profile {
+        let given = self.opts.verify_rules.clone();
+        Profile {
+            difficulty: rep.difficulty.or(given.as_ref().map(|g| g.0)).unwrap_or(1),
+            seals: if rep.difficulty.is_some() { rep.seals.clone() } else { given.map(|g| g.1).unwrap_or_default() }.into_iter().collect(),
+            ..Default::default()
+        }
+    }
+
+    /// Replay : detail du score de la partie rejouee (pas au Boss Rush) ; coop : ennemis et chutes de toute l'equipe.
+    fn watched_parts(&self, rep: &Replay, rules: &Profile) -> profiles::ScoreParts {
+        let w = &self.world;
+        let team = || std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player));
+        let boss = w.final_at.map(|(t, k)| (k, t, w.final_down.map_or(0, |d| profiles::speed_bonus(d - t))));
+        let (mult, kw) = (self.meta.score_mult(rules), self.meta.kill_weight(rules));
+        let seals = rep.difficulty.is_some().then(|| self.meta.seal_count(rules));
+        let (kills, falls) = (team().map(|p| p.kills).sum(), team().map(|p| p.falls).sum());
+        let mut p = profiles::score_parts(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seals);
+        p.add_rupees(Some(purse(w)));
+        p.guest = profiles::guest_points(&rep.map, w.guest_won).unwrap_or(0);
+        if let (Some((_, at, _)), Some(down)) = (boss, w.final_down) {
+            (p.down, p.fight) = (down, down - at);
+        }
+        p
+    }
+
+    /// Replay fini : ce que l'ecran de fin montre au spectateur (rien n'est enregistre, `commit_run` n'est pas appele). Pas de
+    /// score quand la partie rejouee n'est plus tout a fait celle qui a ete jouee.
+    pub(super) fn watch_end(&mut self) {
+        let Some(p) = self.watch.as_mut() else { return };
+        p.ended = true;
+        let (rep, exact) = (p.rep.clone(), !p.loose && p.desync.is_none() && p.rep.difficulty.is_some());
+        let w = &self.world;
+        let rush = rep.map == stages::RUSH;
+        self.last_parts = (exact && !rush).then(|| self.watched_parts(&rep, &self.watched_rules(&rep)));
+        self.last_score = self.last_parts.as_ref().map(|p| (p.total(), false));
+        self.rush_end = (rush && w.won).then(|| crate::rush::End {
+            score: crate::rush::score(w.final_down.unwrap_or(w.time)),
+            replay: true,
+            before: None,
+            marks: self.run_marks.clone(),
+        });
     }
 
     /// Ajoute la partie terminee (ou abandonnee) au profil. Renvoie les rubis mis en banque.
@@ -188,6 +221,9 @@ impl Game {
             *p.armory.entry(self.content.passive_ids[s.id as usize].clone()).or_default() += 1;
         }
         *p.char_runs.entry(self.opts.character.clone()).or_default() += 1;
+        let m = p.char_log.entry(self.opts.character.clone()).or_default();
+        m.runs += 1;
+        m.wins += won as u32;
         self.caught = (won && self.daily.is_none() && p.wanted.contains(&self.opts.character)).then(|| self.opts.character.clone());
         p.totals.captured += self.caught.is_some() as u32;
         if won && self.daily.is_none() {
@@ -306,6 +342,8 @@ impl Game {
         let score = rec.score;
         if !rush && rec.team.is_empty() {
             self.profile.totals.best_score = self.profile.totals.best_score.max(score);
+            let m = self.profile.char_log.entry(self.opts.character.clone()).or_default();
+            m.best = m.best.max(score);
         }
         self.last_parts = if rush { None } else { profiles::parts_of(&rec) };
         rec.replay = replay_text.as_deref().map(replay::key_of);
@@ -342,6 +380,7 @@ impl Game {
             let had = first.is_some();
             self.rush_end = rush.then(|| crate::rush::End {
                 score,
+                replay: false,
                 before: first,
                 marks: self.run_marks.clone(),
             });

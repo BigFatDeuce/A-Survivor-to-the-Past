@@ -322,6 +322,11 @@ pub struct Profile {
     pub wanted_day: u32,
     #[serde(default)]
     pub char_runs: BTreeMap<String, u32>,
+    /// Parties, victoires et meilleur score de chaque personnage (gardes au prestige), et parties d'avant deja comptees (`charstats::import`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub char_log: BTreeMap<String, crate::charstats::CharStats>,
+    #[serde(default)]
+    pub char_log_past: bool,
     /// 1.1.1 : cle secrete du joueur aupres du serveur (donnee au premier envoi solo ou du defi du jour) :
     /// ses parties portent le nom du profil, renommees avec lui. `named_online` : dernier nom confirme
     /// par le serveur (un autre nom y est envoye au prochain ecran titre). `daily_days` : jours du defi
@@ -659,6 +664,7 @@ impl Profile {
         t.best_score = t.best_score.max(u.best_score);
         self.jukebox.extend(o.jukebox.iter().cloned());
         self.figurines.extend(o.figurines.iter().cloned());
+        (self.char_log, self.char_log_past) = (o.char_log.clone(), o.char_log_past);
     }
 
     /// Ramene un objet de Cocorico a `max` niveaux : ceux au-dela rendent leur prix (`prices`), une seule fois (`<id>_refund`).
@@ -1022,6 +1028,9 @@ impl Profile {
         top(&mut self.bestiary, &o.bestiary);
         top(&mut self.armory, &o.armory);
         top(&mut self.char_runs, &o.char_runs);
+        for (id, m) in &o.char_log {
+            self.char_log.entry(id.clone()).or_default().keep(m);
+        }
         for (a, b) in [
             (&mut self.relics, &o.relics),
             (&mut self.blessings, &o.blessings),
@@ -1769,6 +1778,8 @@ mod tests {
         p.title = 8;
         p.scores.insert("desert".into(), vec![ScoreRecord { score: 500, ..Default::default() }]);
         p.player_key = "cle".into();
+        let with_link = crate::charstats::CharStats { runs: 8, wins: 2, best: 700 };
+        p.char_log.insert("link".into(), with_link);
         p.cloud = Some(CloudLink { rupees: Some(9000), ..Default::default() });
         let before = p.clone();
         p.ascend(1);
@@ -1779,7 +1790,7 @@ mod tests {
         assert_eq!((p.totals.runs, p.prestige_runs, p.settled()), (4, 4, false));
         assert!(Profile { totals: Totals { runs: 5, ..p.totals.clone() }, ..p.clone() }.settled());
         assert_eq!((p.name.as_str(), p.player_key.as_str(), p.avatar, p.scores["desert"][0].score), ("ZELDA", "cle", 0, 500));
-        assert_eq!(p.badge(), 8 + 16);
+        assert_eq!((p.badge(), p.char_log["link"]), (8 + 16, with_link));
         // effet du pseudo choisi parmi ceux achetes : garde au prestige, le dernier choix l'emporte entre deux appareils
         let mut q = p.clone();
         q.wear_title(2);

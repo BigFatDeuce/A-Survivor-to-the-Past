@@ -103,6 +103,9 @@ impl Game {
             r.best_time = 512.0;
         }
         self.last_banked = 1234;
+        for id in chars::roster(&self.content) {
+            self.profile.char_log.insert(id, crate::charstats::CharStats { runs: 1234, wins: 567, best: 9_876_543 });
+        }
         self.last_unlocked = self.stage_ids.get(1).cloned();
         // pire cas de l'ecran de victoire : toutes les reliques et beaucoup de personnages d'un coup
         self.last_relics = self.meta.relics.iter().map(|r| r.id.clone()).collect();
@@ -298,6 +301,7 @@ impl Game {
                     ("pause_bonus".into(), State::Paused { sel: 4 }),
                     ("options".into(), State::Options { sel: 3, from_title: false }),
                     ("fin".into(), State::Dead { t: 2.0, sel: 0 }),
+                    ("fin_replay".into(), State::Dead { t: 2.0, sel: 2 }),
                 ];
                 for (k, chunk) in offers.chunks(3).enumerate() {
                     screens.push((format!("niveau_{k}"), State::LevelUp { offers: chunk.to_vec(), sel: 0, t: 1.0 }));
@@ -376,7 +380,7 @@ impl Game {
                     screens.push((format!("boss_rush_preparatifs_{}", if sel == 1 { "ligne" } else { "partir" }), State::Prep { tab: shop::TAB_RELICS, sel, stats: None }));
                 }
                 screens.push(("boss_rush_stats".into(), State::Prep { tab: shop::TAB_RELICS, sel: 1, stats: Some(0) }));
-                for name in ["rush_fin", "rush_record"] {
+                for name in ["rush_fin", "rush_record", "rush_replay"] {
                     screens.push((name.into(), State::Victory { t: 12.0, sel: 0 }));
                 }
                 for map in ["lost_woods", stages::WTF, stages::RUSH] {
@@ -437,6 +441,7 @@ impl Game {
                 self.world.final_at = Some((570.0, 0));
                 self.world.final_down = Some(572.0);
                 screens.push(("victoire".into(), State::Victory { t: 3.0, sel: 0 }));
+                screens.push(("victoire_replay".into(), State::Victory { t: 3.0, sel: 2 }));
                 // tirage du Sceau du hasard : plusieurs tirages arretes, et un rouleau qui tourne
                 for seed in 0..12 {
                     screens.push((format!("hasard_{seed}"), State::ChanceReveal { t: 9.0 }));
@@ -735,9 +740,14 @@ impl Game {
                     self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;
                     self.profile.curtains = true;
                     self.last_aura = (name == "victoire").then_some(8);
+                    (self.watch, self.watch_back) = (None, None);
+                    if matches!(name.as_str(), "fin_replay" | "victoire_replay" | "rush_replay") {
+                        self.sample_watch();
+                    }
                     let time = |t: f32| crate::rush::score(t);
                     self.rush_end = name.starts_with("rush_").then(|| crate::rush::End {
                         score: time(1267.46),
+                        replay: name == "rush_replay",
                         before: Some(time(if name == "rush_fin" { 1251.0 } else { 1302.5 })),
                         marks: (0..12).map(|k| 104.0 + 105.7 * k as f32).collect(),
                     });

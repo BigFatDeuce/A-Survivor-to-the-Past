@@ -60,6 +60,27 @@ impl Game {
         Some(next)
     }
 
+    /// Menu de l'ecran de victoire : celui du spectateur pendant un replay.
+    pub(super) fn victory_items(&self) -> Vec<&'static str> {
+        if self.watch.is_some() { menus::WATCH_END.to_vec() } else { stages::victory_items(self.next_stage().is_some()) }
+    }
+
+    /// Ecran de fin d'un replay (`menus::WATCH_END`) : revoir (le saut se fait dans `replay_ahead`), ou quitter (faux).
+    fn watch_pick(&mut self, ctx: &mut Ctx, nav: &NavIn, pick: Option<usize>) -> bool {
+        if nav.back || pick == Some(0) {
+            self.sfx(ctx, "confirm");
+            self.exit_replay(ctx);
+            return false;
+        }
+        if pick.is_some() || nav.jump_back {
+            self.sfx(ctx, "confirm");
+            if let Some(w) = self.watch.as_mut() {
+                if pick == Some(1) { w.seek_to(0) } else { w.jump(-crate::replayui::JUMP) }
+            }
+        }
+        true
+    }
+
     /// Stage gagne. None : la suite est deja posee.
     pub(super) fn update_victory(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, t: f32, mut sel: usize) -> Option<State> {
         let view = ctx.view;
@@ -81,7 +102,7 @@ impl Game {
                 }
             }
             let next = self.next_stage();
-            let items = stages::victory_items(next.is_some());
+            let items = self.victory_items();
             // Boss Rush : le chrono defile d'abord (un appui va droit au temps)
             if let Some(e) = self.rush_end.clone().filter(|_| t >= 0.0) {
                 if t < crate::rush::SET - 0.05 && t > 0.5 && (nav.confirm || nav.click) {
@@ -99,6 +120,7 @@ impl Game {
                     self.sfx(ctx, "cursor");
                 }
                 match pick.map(|k| items[k]) {
+                    _ if self.watch.is_some() => return self.watch_pick(ctx, nav, pick).then_some(State::Victory { t, sel }),
                     Some("ui.next_stage") => {
                         self.sfx(ctx, "confirm");
                         self.daily = None;
@@ -508,6 +530,7 @@ impl Game {
                     self.sfx(ctx, "cursor");
                 }
                 match pick {
+                    _ if self.watch.is_some() => return self.watch_pick(ctx, nav, pick).then_some(State::Dead { t, sel }),
                     Some(0) => {
                         self.sfx(ctx, "confirm");
                         self.coop_close();

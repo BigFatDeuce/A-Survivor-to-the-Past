@@ -38,6 +38,7 @@ mod chance_roll;
 mod changelog;
 mod charfind;
 mod chars;
+mod charstats;
 mod clipboard;
 mod content;
 mod controls;

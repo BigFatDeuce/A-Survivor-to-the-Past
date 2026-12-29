@@ -151,11 +151,25 @@ impl Game {
         }
         self.build_view = None;
         self.run_open = false;
+        self.caught = None;
         replay::set_watching(true);
         self.watch = Some(replay::Player::new(rep));
         log::info!("replay : lecture");
         self.restart(ctx);
         self.ahead_start(ctx);
+    }
+
+    /// Captures et controle des textes : comme a la fin d'un replay.
+    pub(super) fn sample_watch(&mut self) {
+        self.watch = Some(replay::Player::new(Replay::default()));
+        self.watch_back = Some(WatchBack {
+            profile: self.profile.clone(),
+            opts: self.opts.clone(),
+            daily: None,
+            fallback: None,
+            scores: (BACK_TO_TITLE, 0, 0, 1),
+            name: shop::titled_name(4, "WWWWWWWWWWWW"),
+        });
     }
 
     /// Fin du replay : le spectateur retrouve son profil et les Classements.
@@ -186,6 +200,7 @@ impl Game {
         self.set_map(ctx, &map);
         self.fallback = b.fallback;
         self.pending_unlocks.clear();
+        self.rush_end = None;
         self.run_open = false;
         replay::set_watching(false);
         self.quit_to_title(ctx);

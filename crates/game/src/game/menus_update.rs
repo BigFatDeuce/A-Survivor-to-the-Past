@@ -10,6 +10,11 @@ impl Game {
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);
         self.online.set_me(&self.profile.name);
+        // joueur d'avant les comptes par personnage (ou sauvegarde qui en vient) : ses parties passees comptent
+        if !self.profile.char_log_past && self.watch.is_none() && !self.run_open {
+            let runs = crate::runs::load(&ctx.root, &self.profile);
+            crate::charstats::import(&mut self.profile, &runs);
+        }
         let in_gallery = matches!(self.state, State::Gallery { .. }) && self.beast.is_none() && self.card.is_none();
         let touch_pause = self.touch.update(&ctx.input, view, ctx.scale as f32, matches!(self.state, State::Playing), in_gallery, !self.world.player.auto_attack);
         let pause = ctx.input.action_pressed(&self.bindings, "pause") || touch_pause;
@@ -18,11 +23,22 @@ impl Game {
         self.sync_name(ctx, dt);
         self.tick_preview(ctx);
         self.tick_shuffle(ctx, nav.next_track);
-        // replay : la partie regardee est finie (mort, victoire) : derniere image figee, avec le lecteur
-        // (fin du replay ; Quitter ramene aux Classements)
-        if let Some(w) = self.watch.as_mut().filter(|_| matches!(self.state, State::Dead { .. } | State::Victory { .. } | State::Unlocks { .. })) {
-            w.ended = true;
-            self.state = State::Playing;
+        // replay : la partie regardee est finie : son ecran de fin, avec le menu du spectateur (`WATCH_END`) ; ses deblocages
+        // sont ceux de celui qui jouait
+        if self.watch.is_some() {
+            if let State::Unlocks { next, .. } = &self.state {
+                self.state = match next {
+                    menus::AfterUnlock::Victory => State::Victory { t: 0.0, sel: 0 },
+                    _ => State::Dead { t: 0.0, sel: 0 },
+                };
+            }
+            if matches!(self.state, State::Dead { t: 0.0, .. } | State::Victory { t: 0.0, .. }) {
+                self.watch_end();
+                // essais : la suite est dans `update_watch`
+                if self.opts.replay_in.is_some() {
+                    self.state = State::Playing;
+                }
+            }
         }
         if self.watch.is_some() && matches!(self.state, State::Credits { .. } | State::Title { .. }) {
             self.exit_replay(ctx);
@@ -141,7 +157,14 @@ impl Game {
                     Some(rep) => {
                         // nom affiche : celui du fichier (captures)
                         let name = self.opts.replay_in.as_ref().and_then(|p| p.file_stem()).map_or("essai".into(), |s| s.to_string_lossy().into_owned());
-                        self.start_replay(ctx, rep, name, (scores::WORLD, 0, 0, 1))
+                        self.start_replay(ctx, rep, name, (scores::WORLD, 0, 0, 1));
+                        // captures : --menu replay, les dernieres secondes puis l'ecran de fin, comme pour un joueur
+                        if self.opts.menu.as_deref() == Some("replay") {
+                            self.opts.replay_in = None;
+                            if let Some(w) = self.watch.as_mut() {
+                                w.seek_to(w.rep.ticks().saturating_sub(60));
+                            }
+                        }
                     }
                     None => {
                         log::error!("replay : fichier illisible");

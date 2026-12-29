@@ -329,6 +329,32 @@ impl Game {
         crate::hud::text(list, main, msg, Vec2::new(view.x * 0.5, c.y + 56.0), size, with_alpha(col, a), engine::draw::Align::Center);
     }
 
+    /// Fin d'un replay : qui jouait, sous le menu.
+    fn draw_watched(&self, ctx: &Ctx, list: &mut DrawList) {
+        if let Some(b) = &self.watch_back {
+            let s = format!("{} {}", self.lang.get("ui.replay"), b.name);
+            crate::hud::text(list, ctx.atlas.font("main"), &s, Vec2::new(ctx.view.x * 0.5, ctx.view.y - 18.0), 1.0, GOLD, engine::draw::Align::Center);
+        }
+    }
+
+    /// Ecran de victoire (Boss Rush : son chrono), avec les degats de chaque arme.
+    fn draw_end(&self, ctx: &Ctx, list: &mut DrawList, t: f32, sel: usize, items: &[&str], notes: &[String]) {
+        let (view, lang) = (ctx.view, &self.lang);
+        if let Some(e) = &self.rush_end {
+            let bosses: Vec<_> = self.content.maps[stages::RUSH].rush.iter().map(|s| self.boss_parts(&ctx.atlas, &s.boss.enemy)).collect();
+            crate::rush::draw(list, ctx, lang, e, &bosses, t, sel, items, notes);
+            if t > crate::rush::LOCK {
+                let y = stages::victory_y(view, items.len(), 0) - 2.0;
+                crate::damage::draw(list, ctx, &self.world, &self.vis, lang, crate::damage::corner, y, 2, 1.0);
+            }
+        } else {
+            let banked = self.watch.is_none().then_some(self.last_banked);
+            stages::draw_victory(list, ctx, &self.world, lang, t, sel, items, banked, self.last_score, self.last_parts.as_ref(), notes);
+            crate::damage::draw(list, ctx, &self.world, &self.vis, lang, crate::damage::side, (view.y * 0.16).round() + 56.0, 1, (t / 0.6).min(1.0));
+        }
+        self.draw_watched(ctx, list);
+    }
+
     pub(super) fn draw_overlays(&self, ctx: &Ctx, list: &mut DrawList) {
         let view = ctx.view;
         let white = &self.vis.white;
@@ -434,8 +460,11 @@ impl Game {
                 }
             }
             State::Dead { t, sel } => {
-                menus::draw_dead(list, ctx, &self.world, &self.vis, lang, *t, *sel, self.last_score, self.last_parts.as_ref(), self.last_banked);
+                let items = if self.watch.is_some() { &menus::WATCH_END } else { &menus::DEAD_ITEMS };
+                let banked = self.watch.is_none().then_some(self.last_banked);
+                menus::draw_dead(list, ctx, &self.world, &self.vis, lang, *t, *sel, self.last_score, self.last_parts.as_ref(), banked, items);
                 crate::damage::draw(list, ctx, &self.world, &self.vis, lang, crate::damage::side, (view.y * 0.16).round() + 52.0, 1, 1.0);
+                self.draw_watched(ctx, list);
             }
             State::Victory { t, .. } if *t < 0.0 => {
                 if let Some(id) = &self.caught {
@@ -443,8 +472,11 @@ impl Game {
                 }
             }
             State::Victory { t, sel } => {
-                let items = stages::victory_items(self.next_stage().is_some());
+                let items = self.victory_items();
                 let mut notes = Vec::new();
+                if self.watch.is_some() {
+                    return self.draw_end(ctx, list, *t, *sel, &items, &notes);
+                }
                 if self.curtains_up {
                     notes.push(lang.get("ui.curtains").to_string());
                 }
@@ -468,17 +500,7 @@ impl Game {
                     let key = if new_chars.len() > 1 { "ui.new_characters" } else { "ui.new_character" };
                     notes.push(lang.get(key).replace("{s}", &new_chars.join(", ")));
                 }
-                if let Some(e) = &self.rush_end {
-                    let bosses: Vec<_> = self.content.maps[stages::RUSH].rush.iter().map(|s| self.boss_parts(&ctx.atlas, &s.boss.enemy)).collect();
-                    crate::rush::draw(list, ctx, lang, e, &bosses, *t, *sel, &items, &notes);
-                    if *t > crate::rush::LOCK {
-                        let y = stages::victory_y(view, items.len(), 0) - 2.0;
-                        crate::damage::draw(list, ctx, &self.world, &self.vis, lang, crate::damage::corner, y, 2, 1.0);
-                    }
-                    return;
-                }
-                stages::draw_victory(list, ctx, &self.world, lang, *t, *sel, &items, self.last_banked, self.last_score, self.last_parts.as_ref(), &notes);
-                crate::damage::draw(list, ctx, &self.world, &self.vis, lang, crate::damage::side, (view.y * 0.16).round() + 56.0, 1, (*t / 0.6).min(1.0));
+                self.draw_end(ctx, list, *t, *sel, &items, &notes);
             }
             State::CharSelect { .. }
             | State::CharFind { .. }

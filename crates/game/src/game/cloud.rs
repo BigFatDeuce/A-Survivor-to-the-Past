@@ -56,7 +56,7 @@ impl Game {
     /// l'a coupee), envoi apres chaque partie, relecture au lancement (et au changement de joueur). Deux appareils joues en meme temps : le
     /// serveur refuse l'envoi parti d'une version depassee, les deux progressions sont reunies et renvoyees.
     pub(super) fn cloud_frame(&mut self, ctx: &mut Ctx) {
-        if self.opts.demo || self.opts.uicheck || (self.opts.scripted && !testing()) || self.opts.bench.is_some() || self.run_open {
+        if self.opts.demo || self.opts.uicheck || (self.opts.scripted && !testing()) || self.opts.bench.is_some() || self.run_open || self.watch.is_some() {
             return;
         }
         if let Some((op, r)) = self.online.take_cloud() {

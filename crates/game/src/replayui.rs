@@ -24,7 +24,7 @@ pub enum Action {
 }
 
 /// Saut des boutons -30 s / +30 s.
-const JUMP: i64 = 30;
+pub const JUMP: i64 = 30;
 
 /// Bandeau du bas, puis les six boutons (plus lent, pause, plus vite, -30 s, +30 s, quitter).
 pub fn layout(view: Vec2) -> ((Vec2, Vec2), [(Vec2, Vec2); 6]) {

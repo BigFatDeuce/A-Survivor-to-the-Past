@@ -2598,21 +2598,21 @@ pub fn input_options(nav: &NavIn, view: Vec2, sel: &mut usize, value_w: impl Fn(
 
 /// `score` : score de la partie et record du stage.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, t: f32, sel: usize, score: Option<(u64, bool)>, parts: Option<&crate::profile::ScoreParts>, banked: u64) {
+pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, t: f32, sel: usize, score: Option<(u64, bool)>, parts: Option<&crate::profile::ScoreParts>, banked: Option<u64>, items: &[&str]) {
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     dim(list, vis, view, [0.1, 0.0, 0.02, 0.72]);
     text(list, main, lang.get("ui.gameover"), Vec2::new(view.x * 0.5, (view.y * 0.16).round()), crate::hud::title_scale(main, lang.get("ui.gameover"), view.x, 3.0), rgb(255, 90, 90), Align::Center);
     let p = &world.player;
     let secs = world.time as u32;
-    let rows = [
+    let mut rows = vec![
         (lang.get("ui.time_survived"), format!("{:02}:{:02}", secs / 60, secs % 60)),
         (lang.get("ui.level_reached"), p.level.to_string()),
         (lang.get("ui.enemies_defeated"), p.kills.to_string()),
         (lang.get("ui.rupees_collected"), p.rupees.to_string()),
-        // ce que les rubis verts deviennent en banque (rouges)
-        (lang.get("ui.rupees_banked"), format!("+{banked}")),
     ];
+    // ce que les rubis verts deviennent en banque (rouges)
+    rows.extend(banked.map(|b| (lang.get("ui.rupees_banked"), format!("+{b}"))));
     let w = 300.0f32.min(view.x - 40.0);
     let x0 = ((view.x - w) * 0.5).round();
     let y0 = (view.y * 0.38).round();
@@ -2665,7 +2665,7 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
         x += 22.0;
     }
     if t > DEAD_LOCK {
-        for (k, key) in DEAD_ITEMS.iter().enumerate() {
+        for (k, key) in items.iter().enumerate() {
             let y = dead_y(view, k);
             let c = if k == sel { GOLD } else { SOFT };
             let w = text(list, main, lang.get(key), Vec2::new(view.x * 0.5, y), 1.0, c, Align::Center);
@@ -2679,6 +2679,8 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
 /// Delai avant de pouvoir choisir (evite de relancer par reflexe).
 pub const DEAD_LOCK: f32 = 0.8;
 pub const DEAD_ITEMS: [&str; 3] = ["ui.to_title", "ui.retry", "ui.world_board"];
+/// Les memes places, pour un replay : quitter, revoir depuis le debut, revoir la fin.
+pub const WATCH_END: [&str; 3] = ["ui.quit_replay", "ui.replay_again", "ui.replay_last"];
 
 fn dead_y(view: Vec2, k: usize) -> f32 {
     (view.y - 18.0 - DEAD_ITEMS.len() as f32 * 20.0).round() + k as f32 * 20.0
