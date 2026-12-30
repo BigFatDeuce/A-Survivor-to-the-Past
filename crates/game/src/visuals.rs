@@ -171,7 +171,8 @@ pub struct Vis {
     pub npc_fortune: AnimId,
     pub npc_witch: AnimId,
     pub npc_merchant: AnimId,
-    pub fortune_chest: [AnimId; 2],
+    /// Coffres de la diseuse, un par mise : ferme, ouvert.
+    pub fortune_chest: [[AnimId; 2]; 3],
     pub potions: [AnimId; 4],
     /// Curseur de la souris (fee).
     pub cursor: AnimId,
@@ -317,7 +318,7 @@ impl Vis {
             npc_fortune: atlas.get("npc_fortune", "0"),
             npc_witch: atlas.get(map.role("npc_witch"), "0"),
             npc_merchant: atlas.get("npc_merchant", "0"),
-            fortune_chest: [atlas.get("fortune_chest", "closed"), atlas.get("fortune_chest", "open")],
+            fortune_chest: ["green", "blue", "gold"].map(|c| ["closed", "open"].map(|a| atlas.get(&format!("fortune_chest_{c}"), a))),
             potions: [atlas.get("icon_red_potion", "0"), atlas.get("icon_green_potion", "0"), atlas.get("icon_blue_potion", "0"), atlas.get("icon_bottle", "0")],
             cursor: atlas.get("cursor_sword", "0"),
             icon_heart: atlas.get("icon_heart", "0"),

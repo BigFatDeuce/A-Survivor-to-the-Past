@@ -21,9 +21,24 @@
                 "npc_witch": {
                     "0": (frames: [(12, 281, 25, 35), (43, 281, 25, 35), (74, 281, 25, 35), (105, 281, 25, 35), (137, 281, 25, 35), (168, 281, 25, 35), (199, 281, 25, 35), (230, 281, 25, 35)], fps: 8, pivot: (0, -1), align: Bottom),
                 },
-                "fortune_chest": {
-                    "closed": (frames: [(448, 552, 16, 16)], pivot: (0, 0), align: Center),
-                    "open": (frames: [(472, 552, 16, 16)], pivot: (0, 0), align: Center),
+            },
+        ),
+        // coffres du jeu de la diseuse, un par mise, research/tools/gen_fortune_chests.py
+        (
+            source: "Derived - fortune_chests.png",
+            transparent: ["#ff00ff"],
+            sprites: {
+                "fortune_chest_green": {
+                    "closed": (frames: [(0, 0, 16, 16)], pivot: (0, 0), align: Center),
+                    "open": (frames: [(16, 0, 16, 16)], pivot: (0, 0), align: Center),
+                },
+                "fortune_chest_blue": {
+                    "closed": (frames: [(0, 16, 16, 16)], pivot: (0, 0), align: Center),
+                    "open": (frames: [(16, 16, 16, 16)], pivot: (0, 0), align: Center),
+                },
+                "fortune_chest_gold": {
+                    "closed": (frames: [(0, 32, 16, 16)], pivot: (0, 0), align: Center),
+                    "open": (frames: [(16, 32, 16, 16)], pivot: (0, 0), align: Center),
                 },
             },
         ),

@@ -4,6 +4,7 @@
 //! - quitte ou double : les rubis que la partie mettra en banque sont doubles... ou divises par deux.
 use crate::hud::{frame_rect, text, wrap, GOLD};
 use crate::lang::Lang;
+use crate::scores::fmt_score;
 use crate::hub::{RED, SOFT};
 use crate::menus::{NavIn, OfferInfo, DIM};
 use crate::visuals::Vis;
@@ -14,7 +15,7 @@ use engine::gfx::{Blend, DrawList, Space};
 use engine::Vec2;
 
 /// Mises possibles du jeu des coffres (rubis de la banque).
-pub const STAKES: [u64; 3] = [100, 500, 2000];
+pub const STAKES: [u64; 3] = [500, 5000, 50_000];
 /// Contenu des trois coffres, melange a chaque partie : esperance x1,33.
 pub const CHEST_MULTS: [u32; 3] = [3, 1, 0];
 /// Quitte ou double : une chance sur deux (x2 ou x0,5, esperance x1,25).
@@ -50,13 +51,13 @@ pub fn menu_infos(vis: &Vis, lang: &Lang, left: [u32; 2], plays: u32, bank: u64,
     };
     let chests = if left[0] > 0 && bank < STAKES[0] { lang.get("ui.fortune.too_poor").to_string() } else { tag(left[0]) };
     vec![
-        card(vis.fortune_chest[0], lang.get("ui.fortune.chests").to_string(), chests, false, lang.get("ui.fortune.chests_desc").to_string()),
+        card(vis.fortune_chest[2][0], lang.get("ui.fortune.chests").to_string(), chests, false, lang.get("ui.fortune.chests_desc").to_string()),
         card(
             vis.icon_rupees,
             lang.get("ui.fortune.double").to_string(),
             tag(left[1]),
             false,
-            lang.get("ui.fortune.double_desc").replace("{n}", &run_bank.to_string()),
+            lang.get("ui.fortune.double_desc").replace("{n}", &fmt_score(run_bank)),
         ),
         card(vis.ui_arrow, lang.get("ui.fortune.leave").to_string(), String::new(), false, lang.get("ui.fortune.leave_desc").to_string()),
     ]
@@ -66,15 +67,16 @@ pub fn menu_infos(vis: &Vis, lang: &Lang, left: [u32; 2], plays: u32, bank: u64,
 pub fn stake_infos(vis: &Vis, lang: &Lang, bank: u64) -> Vec<OfferInfo> {
     let mut out: Vec<OfferInfo> = STAKES
         .iter()
-        .map(|&s| {
+        .zip(vis.fortune_chest)
+        .map(|(&s, chest)| {
             let ok = bank >= s;
-            let tag = if ok { lang.get("ui.fortune.bank").replace("{n}", &bank.to_string()) } else { lang.get("ui.fortune.too_poor").to_string() };
+            let tag = if ok { lang.get("ui.fortune.bank").replace("{n}", &fmt_score(bank)) } else { lang.get("ui.fortune.too_poor").to_string() };
             card(
-                vis.rupees[2],
-                lang.get("ui.fortune.stake").replace("{n}", &s.to_string()),
+                chest[0],
+                lang.get("ui.fortune.stake").replace("{n}", &fmt_score(s)),
                 tag,
                 ok,
-                lang.get("ui.fortune.stake_desc").replace("{n}", &(s * CHEST_MULTS[0] as u64).to_string()),
+                lang.get("ui.fortune.stake_desc").replace("{n}", &fmt_score(s * CHEST_MULTS[0] as u64)),
             )
         })
         .collect();
@@ -88,6 +90,8 @@ pub fn chest_gain(stake: u64, mult: u32) -> i64 {
 }
 
 const CHEST_SCALE: f32 = 4.0;
+/// Un coffre plus gros pour une plus grosse mise.
+const CHEST_SIZES: [f32; 3] = [2.5, 3.5, 4.5];
 
 /// Coffres : centre de chacun, sur une rangee.
 fn chest_centers(view: Vec2) -> [Vec2; 3] {
@@ -231,7 +235,9 @@ pub fn draw_row(list: &mut DrawList, ctx: &Ctx, vis: &Vis, title: &str, sub: &st
         }
         disc(list, vis, mc, 18.0, with_alpha([0.3, 0.12, 0.42, 1.0], a));
         ring(list, vis, mc, 18.0, with_alpha(CARD_GOLD, 0.85 * a));
-        list.frame(ctx.atlas.frame(info.icon, rt), mc, &Params::default().scale(Vec2::splat(2.0)).color(with_alpha(WHITE, a)));
+        // coffre d'une mise : plus gros pour une plus grosse mise
+        let sc = vis.fortune_chest.iter().position(|c| c[0] == info.icon).map_or(2.0, |k| [1.5, 2.0, 2.5][k]);
+        list.frame(ctx.atlas.frame(info.icon, rt), mc, &Params::default().scale(Vec2::splat(sc)).color(with_alpha(WHITE, a)));
         list.probe_block(mc - Vec2::splat(18.0), Vec2::splat(36.0), "medaillon");
         if let (true, true, Some(tw)) = (chosen, on, twinkle) {
             for (j, d) in [Vec2::new(-17.0, -13.0), Vec2::new(16.0, 11.0)].into_iter().enumerate() {
@@ -380,7 +386,8 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
         draw_mood(list, ctx, vis, win, a, chest_centers(view)[k]);
     }
     let rt = ctx.real_time as f32;
-    text(list, main, &lang.get("ui.fortune.pick").replace("{n}", &stake.to_string()), Vec2::new(view.x * 0.5, TELLER_Y + 8.0), 1.0, WHITE, Align::Center);
+    let size = STAKES.iter().position(|&s| s == stake).unwrap_or(0);
+    text(list, main, &lang.get("ui.fortune.pick").replace("{n}", &fmt_score(stake)), Vec2::new(view.x * 0.5, TELLER_Y + 8.0), 1.0, WHITE, Align::Center);
     let picked = opened.map(|o| o.1);
     // suspense : 0 -> 1 pendant que le coffre choisi tremble, puis il s'ouvre
     let s = if opened.is_some() { (t / CHEST_SUSPENSE).min(1.0) } else { 0.0 };
@@ -420,10 +427,10 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
         }
         // pendant le suspense, les autres coffres s'effacent dans l'ombre
         let dim = if picked.is_some() && picked != Some(k) && !open { 1.0 - 0.55 * s } else { 1.0 };
-        let anim = vis.fortune_chest[open as usize];
-        list.frame(ctx.atlas.frame(anim, 0.0), c, &Params::default().scale(Vec2::splat(CHEST_SCALE)));
+        let anim = vis.fortune_chest[size][open as usize];
+        list.frame(ctx.atlas.frame(anim, 0.0), c, &Params::default().scale(Vec2::splat(CHEST_SIZES[size])));
         if dim < 1.0 {
-            let (p, sz) = (c - Vec2::splat(8.0 * CHEST_SCALE), Vec2::splat(16.0 * CHEST_SCALE));
+            let (p, sz) = (c - Vec2::splat(8.0 * CHEST_SIZES[size]), Vec2::splat(16.0 * CHEST_SIZES[size]));
             list.rect(&vis.white, p, sz, [0.1, 0.03, 0.15, 1.0 - dim]);
         }
         let label = match opened {
@@ -461,9 +468,9 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
         if a > 0.0 {
             let g = chest_gain(stake, mults[pick]);
             let (s, col) = match g {
-                g if g > 0 => (lang.get("ui.fortune.won").replace("{n}", &g.to_string()), GOLD),
+                g if g > 0 => (lang.get("ui.fortune.won").replace("{n}", &fmt_score(g as u64)), GOLD),
                 0 => (lang.get("ui.fortune.even").to_string(), WHITE),
-                g => (lang.get("ui.fortune.lost").replace("{n}", &(-g).to_string()), rgb(255, 120, 120)),
+                g => (lang.get("ui.fortune.lost").replace("{n}", &fmt_score(-g as u64)), rgb(255, 120, 120)),
             };
             // le resultat tombe en grand puis se pose
             let size = crate::hud::title_scale(main, &s, view.x, if a < 0.12 { 3.0 } else { 2.0 });

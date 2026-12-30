@@ -355,9 +355,11 @@ impl Game {
                 }
                 screens.push(("diseuse".into(), State::Fortune { phase: Phase::Menu, sel: 1, t: 1.0 }));
                 screens.push(("diseuse_mise".into(), State::Fortune { phase: Phase::Stake, sel: 0, t: 1.0 }));
-                screens.push(("diseuse_coffres".into(), State::Fortune { phase: Phase::Chests { stake: 2000 }, sel: 1, t: 1.0 }));
+                for stake in crate::fortune::STAKES {
+                    screens.push((format!("diseuse_coffres_{stake}"), State::Fortune { phase: Phase::Chests { stake }, sel: 1, t: 1.0 }));
+                }
                 for (k, mults) in [[3, 1, 0], [0, 3, 1], [1, 0, 3]].into_iter().enumerate() {
-                    screens.push((format!("diseuse_ouverts_{k}"), State::Fortune { phase: Phase::Opened { stake: 2000, mults, pick: 0 }, sel: 0, t: 3.0 }));
+                    screens.push((format!("diseuse_ouverts_{k}"), State::Fortune { phase: Phase::Opened { stake: crate::fortune::STAKES[k], mults, pick: 0 }, sel: 0, t: 3.0 }));
                 }
                 for win in [true, false] {
                     screens.push((format!("diseuse_double_{win}"), State::Fortune { phase: Phase::Double { win }, sel: 0, t: 4.0 }));

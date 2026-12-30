@@ -734,7 +734,8 @@ impl Game {
             }
             // PNJ de passage (captures) : diseuse, ses coffres, son quitte ou double, sorciere
             Some("fortune") => State::Fortune { phase: crate::fortune::Phase::Menu, sel: 0, t: 0.0 },
-            Some("chests") => State::Fortune { phase: crate::fortune::Phase::Opened { stake: 500, mults: [1, 3, 0], pick: 1 }, sel: 1, t: 0.0 },
+            // chests:0 a chests:2 : la mise
+            Some(m @ ("chests" | "chests:0" | "chests:1" | "chests:2")) => State::Fortune { phase: crate::fortune::Phase::Opened { stake: crate::fortune::STAKES[m.strip_prefix("chests:").and_then(|k| k.parse().ok()).unwrap_or(0usize)], mults: [1, 3, 0], pick: 1 }, sel: 1, t: 0.0 },
             Some("double") => State::Fortune { phase: crate::fortune::Phase::Double { win: true }, sel: 0, t: 0.0 },
             // 1.3.1 : perte aux coffres et au quitte ou double, choix de la mise (captures)
             Some("chests_lose") => State::Fortune { phase: crate::fortune::Phase::Opened { stake: 500, mults: [1, 3, 0], pick: 2 }, sel: 2, t: 0.0 },
