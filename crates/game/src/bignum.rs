@@ -1,4 +1,4 @@
-//! Grands chiffres de gemme et d'or, dans l'esprit du logo d'A Link to the Past (data/sprites/v161_digits.ron) : mises et gains de la
+//! Grands chiffres : ceux du compteur de rubis d'A Link to the Past, agrandis et teintes (data/sprites/v161_digits.ron) : mises et gains de la
 //! diseuse.
 use engine::app::Ctx;
 use engine::draw::Params;
@@ -20,11 +20,11 @@ impl Gem {
     }
 }
 
-/// Hauteur d'un chiffre a l'echelle 1, contour et ombre compris.
-pub const HIGH: f32 = 17.0;
+/// Hauteur d'un chiffre a l'echelle 1, contour compris (un pixel du compteur en fait deux).
+pub const HIGH: f32 = 16.0;
 /// Place d'un espace entre les milliers ; les contours de deux chiffres voisins se recouvrent.
 const SPACE: f32 = 5.0;
-const OVERLAP: f32 = 1.0;
+const OVERLAP: f32 = 2.0;
 
 /// Comment le nombre bouge.
 #[derive(Clone, Copy)]
@@ -71,9 +71,9 @@ pub fn width(ctx: &Ctx, gem: Gem, s: &str) -> f32 {
     s.chars().map(|c| name(c).and_then(|n| ctx.atlas.find(gem.sprite(), &n)).map_or(SPACE, |a| ctx.atlas.frame(a, 0.0).w as f32 - OVERLAP)).sum::<f32>() + OVERLAP
 }
 
-/// La plus grande echelle (par demi, de 1 a `most`) qui tient dans `room`.
+/// La plus grande echelle (par quart, de 0,75 a `most`) qui tient dans `room`.
 pub fn fit(ctx: &Ctx, gem: Gem, s: &str, room: Vec2, most: f32) -> f32 {
-    ((room.x / width(ctx, gem, s)).min(room.y / HIGH) * 2.0).floor().mul_add(0.5, 0.0).clamp(1.0, most)
+    ((room.x / width(ctx, gem, s)).min(room.y / HIGH) * 4.0).floor().mul_add(0.25, 0.0).clamp(0.75, most)
 }
 
 /// Le nombre centre en `c` ; un signe en tete se pose devant, sans compter dans le centrage.
@@ -81,8 +81,10 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, gem: Gem, s: &str, c: Vec2, sc: f32,
     let rt = ctx.real_time as f32;
     let digits = s.trim_start_matches(['+', '-']);
     let w = width(ctx, gem, s) * sc;
-    // l'ombre portee, a droite, ne compte pas non plus
-    let mut x = (c.x + (width(ctx, gem, digits) + 1.0) * sc * 0.5 - w).round();
+    let mut x = (c.x + width(ctx, gem, digits) * sc * 0.5 - w).round();
+    // tous les contours d'abord : ils ne mordent pas sur le chiffre voisin
+    let mut faces = Vec::new();
+    let mut star = None;
     list.probe_block(Vec2::new(x, (c.y - HIGH * sc * 0.5).round()), Vec2::new(w, HIGH * sc), "grand nombre");
     for (n, ch) in s.chars().enumerate() {
         let Some(a) = name(ch).and_then(|n| ctx.atlas.find(gem.sprite(), &n)) else {
@@ -139,7 +141,10 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, gem: Gem, s: &str, c: Vec2, sc: f32,
         // par son milieu : le pivot de l'image est compense
         let arm = (Vec2::new(f.px as f32, f.py as f32) * sc - size * 0.5) * shape;
         let arm = Vec2::new(arm.x * rot.cos() - arm.y * rot.sin(), arm.x * rot.sin() + arm.y * rot.cos());
-        list.frame(f, (mid + arm).round(), &prm);
+        if let Some(edge) = name(ch).and_then(|n| ctx.atlas.find(gem.sprite(), &(n + "_edge"))) {
+            list.frame(ctx.atlas.frame(edge, 0.0), (mid + arm).round(), &prm);
+        }
+        faces.push((f, (mid + arm).round(), prm));
         let white = &ctx.atlas.white;
         // un peu de poussiere sous ses pieds quand il se pose, des miettes de pierre quand il s'affaisse
         for (age, stone) in [(land, false), (m.boom - 0.045 * k - 0.3, false), (m.fall - 0.07 * k - 0.1, true)] {
@@ -160,11 +165,17 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, gem: Gem, s: &str, c: Vec2, sc: f32,
             if (0.0..1.0).contains(&q) {
                 let r = (3.0 * (q * std::f32::consts::PI).sin()).round();
                 let at = (mid + Vec2::new(size.x * 0.28, -size.y * 0.3)).round();
-                let col = [1.0, 0.97, 0.88, 0.8 * m.alpha];
-                list.rect(white, at - Vec2::new(r, 0.0), Vec2::new(2.0 * r + 1.0, 1.0), col);
-                list.rect(white, at - Vec2::new(0.0, r), Vec2::new(1.0, 2.0 * r + 1.0), col);
+                star = Some((at, r,  [1.0, 0.97, 0.88, 0.8 * m.alpha]));
             }
         }
         x += size.x - OVERLAP * sc;
+    }
+    for (f, at, prm) in faces {
+        list.frame(f, at, &prm);
+    }
+    if let Some((at, r, col)) = star {
+        let white = &ctx.atlas.white;
+        list.rect(white, at - Vec2::new(r, 0.0), Vec2::new(2.0 * r + 1.0, 1.0), col);
+        list.rect(white, at - Vec2::new(0.0, r), Vec2::new(1.0, 2.0 * r + 1.0), col);
     }
 }

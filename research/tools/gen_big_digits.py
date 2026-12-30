@@ -1,5 +1,6 @@
-"""Grands chiffres de la diseuse, dans l'esprit d'A Link to the Past : pleins epais tailles comme des gemmes, contour noir franc (jusque
-dans les creux du 2, du 5...) et ombre portee. Cinq matieres : emeraude, saphir, rubis (les mises), or (les gains), pierre (les pertes).
+"""Grands chiffres de la diseuse : ceux du compteur de rubis d'A Link to the Past (planche HUD), agrandis deux fois et teintes comme
+ses rubis et son coffre : blanc en haut, couleur en bas, contour noir. Cinq matieres : vert, bleu, rouge (les mises), or (les gains),
+pierre (les pertes). Le contour est a part (`*_edge`) : tous les contours d'un nombre passent sous tous ses chiffres.
 Ecrit assets/source/Derived - big_digits.png et data/sprites/v161_digits.ron.
     python research/tools/gen_big_digits.py        Puis : cargo run -p forge
 """
@@ -8,275 +9,70 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
+HUD = "SNES - The Legend of Zelda_ A Link to the Past - Miscellaneous - HUD.png"
 SHEET = "Derived - big_digits.png"
 KEY = (255, 0, 255)
-# formes pleines, 14 lignes ; le relief est calcule
-SHAPES = {
-    "0": """
-..######..
-.########.
-####..####
-###....###
-###....###
-###....###
-###....###
-###....###
-###....###
-###....###
-###....###
-####..####
-.########.
-..######..""",
-    "1": """
-...###.
-..####.
-.#####.
-######.
-##.###.
-...###.
-...###.
-...###.
-...###.
-...###.
-...###.
-...###.
-#######
-#######""",
-    "2": """
-..######..
-.########.
-####..####
-###....###
-.......###
-.......###
-......####
-.....####.
-....####..
-...####...
-..####....
-.####.....
-##########
-##########""",
-    "3": """
-..######..
-.########.
-####..####
-###....###
-.......###
-......###.
-...######.
-...######.
-......###.
-.......###
-###....###
-####..####
-.########.
-..######..""",
-    "4": """
-......###.
-.....####.
-....#####.
-...######.
-..###.###.
-.###..###.
-###...###.
-###...###.
-##########
-##########
-##########
-......###.
-......###.
-......###.""",
-    "5": """
-##########
-##########
-###.......
-###.......
-###.......
-########..
-#########.
-......####
-.......###
-.......###
-###....###
-####..####
-.########.
-..######..""",
-    "6": """
-...#####..
-..######..
-.####.....
-####......
-###.......
-###.####..
-#########.
-####..####
-###....###
-###....###
-###....###
-####..####
-.########.
-..######..""",
-    "7": """
-##########
-##########
-.......###
-......####
-......###.
-.....####.
-.....###..
-....####..
-....###...
-...####...
-...###....
-...###....
-...###....
-...###....""",
-    "8": """
-..######..
-.########.
-####..####
-###....###
-###....###
-.########.
-..######..
-.########.
-####..####
-###....###
-###....###
-####..####
-.########.
-..######..""",
-    "9": """
-..######..
-.########.
-####..####
-###....###
-###....###
-###....###
-####..####
-.#########
-..####.###
-.......###
-......####
-.....####.
-..######..
-..#####...""",
-    "plus": """
-........
-........
-........
-........
-...##...
-...##...
-...##...
-########
-########
-...##...
-...##...
-...##...
-........
-........""",
-    "minus": """
-.......
-.......
-.......
-.......
-.......
-.......
-.......
-#######
-#######
-.......
-.......
-.......
-.......
-.......""",
-    "slash": """
-.....###
-.....###
-....###.
-....###.
-....###.
-...###..
-...###..
-..###...
-..###...
-.###....
-.###....
-.###....
-###.....
-###.....""",
-    "x": """
-.........
-.........
-.........
-.........
-.........
-###...###
-####.####
-.#######.
-..#####..
-...###...
-..#####..
-.#######.
-####.####
-###...###""",
+BLACK = (24, 20, 28)
+# signes absents de la planche, meme penche et meme epaisseur ; 1, 2, 4, 7 et 8 nettoyes : agrandis, ceux de la planche se lisaient mal
+SIGNS = {
+    "1": "...##. .####. ...##. ..##.. ..##.. .####.",
+    "2": "..###. .#..## ...##. ..##.. .##..# ######",
+    "4": "...### ..#### .##.## ###### ...##. ...##.",
+    "8": "..#### .##.## .##### ##.##. ##.##. #####.",
+    "7": ".##### .#..## ...##. ...##. ..##.. ..##..",
+    "plus": "...... ..##.. ..##.. ###### ..##.. ..##..",
+    "minus": "...... ...... ...... ###### ...... ......",
+    "slash": ".....## ....##. ...##.. ..##... .##.... ##.....",
+    "x": "...... ...... ##.##. .###.. .###.. ##.##.",
 }
-BLACK = (20, 12, 32)
-# arete claire (haut), quatre tons du haut vers le bas, arete sombre (bas) : tons poses, accordes au violet de la diseuse et au texte dore
+# haut, milieu, bas : couleurs relevees sur les rubis et le coffre du jeu
 LOOKS = {
-    "emerald": ((176, 216, 160), [(120, 184, 120), (96, 164, 104), (76, 144, 92), (60, 124, 80)], (40, 92, 68)),
-    "sapphire": ((184, 208, 232), [(136, 168, 212), (112, 146, 200), (92, 124, 184), (76, 104, 164)], (56, 76, 132)),
-    "ruby": ((236, 184, 176), [(212, 124, 120), (196, 100, 100), (176, 80, 88), (152, 64, 76)], (116, 44, 64)),
-    "gold": ((244, 232, 184), [(228, 204, 128), (216, 184, 100), (200, 160, 80), (180, 136, 64)], (140, 96, 52)),
-    "stone": ((200, 196, 212), [(164, 160, 180), (148, 144, 166), (130, 126, 150), (112, 108, 134)], (84, 80, 108)),
+    "emerald": ((248, 248, 248), (152, 212, 120), (72, 148, 56)),
+    "sapphire": ((248, 248, 248), (144, 168, 232), (80, 104, 168)),
+    "ruby": ((248, 248, 248), (216, 104, 104), (176, 40, 40)),
+    "gold": ((248, 248, 248), (248, 216, 96), (216, 168, 40)),
+    "stone": ((200, 200, 212), (152, 152, 168), (104, 104, 124)),
 }
-H = 14
-PAD = 1  # contour
+ZOOM = 2
+HIGH = 8  # contour compris
 
 
-def blend(a, b):
-    return tuple((x + y) // 2 for x, y in zip(a, b))
+def shapes():
+    hud = Image.open(ROOT / "assets/source" / HUD).convert("RGB")
+    out = {}
+    for n in range(10):
+        x0, y0 = 259 + n % 5 * 8, 13 + n // 5 * 8
+        out[str(n)] = {(x, y) for x in range(7) for y in range(6) if min(hud.getpixel((x0 + x, y0 + y))) > 200}
+    for k, rows in SIGNS.items():
+        out[k] = {(x, y) for y, r in enumerate(rows.split()) for x, c in enumerate(r) if c == "#"}
+    # cale a gauche
+    return {k: {(x - min(p[0] for p in on), y) for x, y in on} for k, on in out.items()}
 
 
-def glyph(shape, look):
-    hi, tones, low = look
-    rows = shape.strip("\n").split("\n")
-    assert len(rows) == H and len({len(r) for r in rows}) == 1, rows
-    w = len(rows[0])
-    on = {(x, y) for y, r in enumerate(rows) for x, c in enumerate(r) if c == "#"}
-    im = Image.new("RGB", (w + 3, H + 3), KEY)
-    edge = {(x + i, y + j) for x, y in on for i in (-1, 0, 1) for j in (-1, 0, 1)}
-    # contour noir, double en bas a droite par l'ombre
-    for x, y in edge:
-        im.putpixel((x + PAD + 1, y + PAD + 1), BLACK)
-    for x, y in edge:
-        im.putpixel((x + PAD, y + PAD), BLACK)
+def paint(on, look, edge):
+    w = max(x for x, _ in on) + 3
+    im = Image.new("RGB", (w, HIGH), KEY)
+    if edge:
+        for x, y in on:
+            for i in range(3):
+                for j in range(3):
+                    im.putpixel((x + i, y + j), BLACK)
     for x, y in on:
-        c = tones[y * len(tones) // H]
-        if (x, y - 1) not in on:
-            c = hi
-        elif (x, y + 1) not in on:
-            c = low
-        elif (x - 1, y) not in on:
-            c = blend(c, hi)
-        elif (x + 1, y) not in on:
-            c = blend(c, low)
-        im.putpixel((x + PAD, y + PAD), c)
-    return im
+        im.putpixel((x + 1, y + 1), KEY if edge else look[0] if y < 3 else look[1] if y < 5 else look[2])
+    return im.resize((w * ZOOM, HIGH * ZOOM), Image.NEAREST)
 
 
 def main():
-    cells = {(look, k): glyph(s, LOOKS[look]) for look in LOOKS for k, s in SHAPES.items()}
-    row_h = H + 3
-    out = Image.new("RGB", (sum(cells["gold", k].width for k in SHAPES), row_h * len(LOOKS)), KEY)
+    cells = {(look, k + s): paint(on, LOOKS[look], s) for look in LOOKS for k, on in shapes().items() for s in ("", "_edge")}
+    names = [k for look, k in cells if look == "gold"]
+    row_h = HIGH * ZOOM
+    out = Image.new("RGB", (sum(cells["gold", k].width for k in names), row_h * len(LOOKS)), KEY)
     ron = ["// Version 1.6.1 : grands chiffres de la diseuse. Genere par research/tools/gen_big_digits.py.", "(", "    sheets: [", "        (",
            f'            source: "{SHEET}",', '            transparent: ["#ff00ff"],', "            sprites: {"]
     for j, look in enumerate(LOOKS):
         x = 0
         ron.append(f'                "digits_{look}": {{')
-        for k in SHAPES:
+        for k in names:
             im = cells[look, k]
             out.paste(im, (x, j * row_h))
             ron.append(f'                    "{k}": (frames: [({x}, {j * row_h}, {im.width}, {row_h})], pivot: (0, 0), align: Top),')

@@ -406,8 +406,9 @@ fn draw_stake(list: &mut DrawList, ctx: &Ctx, lang: &Lang, info: &OfferInfo, k: 
     let still = Move { t, alpha: if on { 1.0 } else { 0.6 }, ..Move::STILL };
     let lively = if chosen && on { Move { wave: 1.5, shine: 1.4, ..still } } else { still };
     let gem = if on { GEMS[k] } else { Gem::Stone };
-    // la meme taille pour les deux nombres
-    let sc = bignum::fit(ctx, gem, &info.desc, Vec2::new(s.x - 12.0, 99.0), most);
+    // la meme taille sur toutes les cartes : celle ou le plus long gain tient
+    let longest = fmt_score(STAKES[2] * CHEST_MULTS[0] as u64);
+    let sc = bignum::fit(ctx, gem, &longest, Vec2::new(s.x - 8.0, 99.0), most);
     let mut y = p.y + if roomy { 58.0 } else { 50.0 };
     let half = bignum::HIGH * sc * 0.5;
     if chosen && on {
@@ -720,10 +721,10 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
     let (gem, light) = (GEMS[size], LIGHTS[size]);
     let zone = amount_zone(view);
     match opened.filter(|_| age > 0.0).map(|(m, k)| m[k]) {
-        None => draw_amount(list, ctx, vis, lang.get("ui.fortune.stake"), stake, gem, light, zone, 2.0, if opened.is_some() { 9.0 } else { t }, Tale::Stake { tense: s }),
-        Some(0) => draw_amount(list, ctx, vis, lang.get("ui.fortune.lost"), stake, gem, light, zone, 2.0, 9.0, Tale::Lost { from: None, a: age }),
-        Some(1) => draw_amount(list, ctx, vis, lang.get("ui.fortune.even"), stake, gem, light, zone, 2.0, 9.0, Tale::Even),
-        Some(m) => draw_amount(list, ctx, vis, lang.get("ui.fortune.won"), stake * m as u64, gem, light, zone, 2.0, 9.0, Tale::Win { from: stake, a: age, plus: true }),
+        None => draw_amount(list, ctx, vis, lang.get("ui.fortune.stake"), stake, gem, light, zone, 2.5, if opened.is_some() { 9.0 } else { t }, Tale::Stake { tense: s }),
+        Some(0) => draw_amount(list, ctx, vis, lang.get("ui.fortune.lost"), stake, gem, light, zone, 2.5, 9.0, Tale::Lost { from: None, a: age }),
+        Some(1) => draw_amount(list, ctx, vis, lang.get("ui.fortune.even"), stake, gem, light, zone, 2.5, 9.0, Tale::Even),
+        Some(m) => draw_amount(list, ctx, vis, lang.get("ui.fortune.won"), stake * m as u64, gem, light, zone, 2.5, 9.0, Tale::Win { from: stake, a: age, plus: true }),
     }
     if let Some((mults, pick)) = opened {
         continue_hint(list, ctx, lang, age, mults[pick] > 1);
