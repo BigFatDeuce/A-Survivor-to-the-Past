@@ -797,14 +797,20 @@ test("historique du defi du jour : top 3 des jours figes, meilleure partie par p
   assert.equal(all.days.length, last - (today - 12));
 });
 
-// 1.6.0 : les stages du DLC ont leur classement, mais ne sortent jamais au defi du jour
-test("defi du jour : jamais un stage du DLC", async () => {
+// 1.6.0 : les stages du DLC sortent au defi du jour comme les autres, jamais les deux stages caches
+test("defi du jour : les stages du DLC en sont, pas les stages caches", async () => {
   globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
   const mc = ["hyrule_field", "minish_woods", "melari_mine", "castor_wilds", "royal_valley", "wind_ruins", "dark_castle"].map((s) => "mc_" + s);
-  const env = { DB: fakeD1(), STAGES: [...mc, "desert"].join(","), SEAL_IDS: "seal_might", SEAL_BONUSES: "0.5" };
-  const res = await worker.fetch(new Request("http://x/api/daily"), env);
-  assert.equal(res.status, 200);
-  assert.equal((await res.json()).map, "desert");
+  const daily = async (stages) => {
+    const res = await worker.fetch(new Request("http://x/api/daily"), { DB: fakeD1(), STAGES: stages.join(","), SEAL_IDS: "seal_might", SEAL_BONUSES: "0.5" });
+    assert.equal(res.status, 200);
+    return (await res.json()).map;
+  };
+  for (const s of mc) assert.equal(await daily(["pyramid_wtf", s, "boss_rush"]), s);
+  // tous sortent, a peu pres autant les uns que les autres
+  const n = {};
+  for (let d = 20817; d < 20817 + 3650; d++) n[pick(d, [...mc, "desert"]).map] = (n[pick(d, [...mc, "desert"]).map] ?? 0) + 1;
+  assert.ok([...mc, "desert"].every((s) => n[s] > 365), JSON.stringify(n));
 });
 
 test("recompenses du defi du jour : rang, rubis et personnage du jour", async () => {

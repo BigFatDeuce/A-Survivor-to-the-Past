@@ -146,8 +146,8 @@ export function confirmDaily(db, w) {
 /// Defi du jour, fixe une fois pour toutes a sa premiere demande (une mise a jour du jeu ne le change pas).
 async function challenge(env, day) {
   const db = env.DB;
-  // jamais les deux stages caches (1.5.0) : ils se gagnent, et le Boss Rush n'a pas de score
-  const stages = (env.STAGES || "").split(",").map((s) => s.trim()).filter((s) => s && !HIDDEN.includes(s) && !s.startsWith("mc_"));
+  // jamais les deux stages caches (1.5.0) : ils se gagnent, et le Boss Rush n'a pas de score ; ceux du DLC en sont (1.6.0)
+  const stages = (env.STAGES || "").split(",").map((s) => s.trim()).filter((s) => s && !HIDDEN.includes(s));
   const p = pick(day, stages.length ? stages : ["hyrule_field"], ROSTER, dailySeals(env));
   await db
     .prepare(`INSERT OR IGNORE INTO daily_days (day, map, character, seals, seed, difficulty) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)

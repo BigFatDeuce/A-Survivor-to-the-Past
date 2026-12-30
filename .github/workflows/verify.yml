@@ -48,7 +48,7 @@ jobs:
           VERIFY_KEY: ${{ secrets.VERIFY_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          stats=$(curl -sf -H "Authorization: Bearer $VERIFY_KEY" https://a-survivor-to-the-past.holy-c.men/api/verify/stats)
+          stats=$(curl -sf --retry 4 --retry-delay 30 -H "Authorization: Bearer $VERIFY_KEY" https://a-survivor-to-the-past.holy-c.men/api/verify/stats)
           bytes=$(echo "$stats" | python3 -c "import json,sys; print(json.load(sys.stdin)['bytes'] or 0)")
           echo "Base : $((bytes / 1000000)) Mo"
           title="Base du classement : plus de 350 Mo"

@@ -8,7 +8,21 @@ de la partie enregistree), ou si le replay est triche (--god, --give, regles cha
 """
 import json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
+WAITS = (10, 20, 40, 80)  # secondes entre deux essais : la base ne repond pas pendant une copie de sauvegarde
+
 def call(server, key, path, body=None):
+    """Un nouvel essai si le serveur est en panne ou injoignable ; un refus (4xx) remonte tout de suite."""
+    for wait in WAITS:
+        try:
+            return ask(server, key, path, body)
+        except OSError as e:  # HTTPError, URLError et delai depasse
+            if isinstance(e, urllib.error.HTTPError) and e.code < 500:
+                raise
+            print(f"serveur indisponible ({e}), nouvel essai dans {wait} s", flush=True)
+            time.sleep(wait)
+    return ask(server, key, path, body)
+
+def ask(server, key, path, body=None):
     req = urllib.request.Request(server + path, data=None if body is None else json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "astp-verify"})
     with urllib.request.urlopen(req, timeout=60) as r:

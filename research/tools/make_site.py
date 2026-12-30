@@ -157,7 +157,7 @@ def stage_ids():
 
 
 def dlc_ids():
-    """Stages du DLC, dans l'ordre (`dlc:`) : classes en ligne, jamais au defi du jour (worker/daily.js)."""
+    """Stages du DLC, dans l'ordre (`dlc:`) : classes en ligne, et au defi du jour comme les autres (worker/daily.js)."""
     found = ((re.search(r"\bdlc:\s*(\d+)", f.read_text(encoding="utf-8")), f.stem) for f in (ROOT / "data/maps").glob("mc_*.ron"))
     return [s for _, s in sorted((int(m[1]), s) for m, s in found if m)]
 
