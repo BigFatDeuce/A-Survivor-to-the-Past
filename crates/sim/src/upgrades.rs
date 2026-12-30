@@ -516,7 +516,15 @@ impl World {
         if let Some(pid) = recipe.and_then(|e| self.content.passive_index(&e.passive)) {
             self.used_partners.push(pid);
         }
+        let gain = self.fusion_gain();
+        self.player.rupees += gain;
+        self.player.fused += gain;
         from
+    }
+
+    /// Rubis verts d'une fusion (Boss Rush : son score est un temps, aucun).
+    pub fn fusion_gain(&self) -> u32 {
+        if self.map.rush.is_empty() { self.content.rules.fusion_rupees } else { 0 }
     }
 
     /// Fusions possibles pour l'arme `k` dans cette partie : la normale, et l'ultime si elle est

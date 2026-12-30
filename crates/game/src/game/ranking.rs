@@ -343,6 +343,7 @@ impl Game {
             fast: rec.boss.map(|b| b.2),
             falls: rec.falls,
             rupees: rec.rupees,
+            fusions: rec.fusions,
             guest: rec.guest.is_some(),
             down: rec.down,
             marks: rec.marks.clone(),
@@ -446,6 +447,7 @@ impl Game {
         let v = scores::View {
             lang,
             content: &self.content,
+            meta: &self.meta,
             atlas: &ctx.atlas,
             stage: stage_id,
             profile: &self.profile,

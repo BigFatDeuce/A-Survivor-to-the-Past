@@ -1024,9 +1024,10 @@ impl GameTrait for Game {
 
 /// Rubis rouges (monnaie de la boutique) mis en banque pour `rupees` ramasses : un quart, x1.5 en cas
 /// de victoire, puis les bonus (difficulte, sceaux, boutique). `red` : rouges gagnes tels quels (bourse de rubis), sans ces bonus.
-pub fn bank_amount(rupees: u32, red: u32, won: bool, mult: f32) -> u64 {
-    let base = (rupees as u64 / 4) * if won { 3 } else { 2 } / 2;
-    (base as f32 * mult).round() as u64 + red as u64
+/// 1.6.1 : les rubis des fusions n'y sont pas.
+pub fn bank_amount(p: &sim::world::Player, won: bool, mult: f32) -> u64 {
+    let base = (p.rupees.saturating_sub(p.fused) as u64 / 4) * if won { 3 } else { 2 } / 2;
+    (base as f32 * mult).round() as u64 + p.red as u64
 }
 
 /// Clignotement retro d'un objet qui va disparaitre : vrai une image sur deux (environ 8 fois

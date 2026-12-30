@@ -2,8 +2,9 @@
 use super::*;
 
 /// Rubis de la partie qui comptent dans le score : la bourse a la fin ; coop : la mieux remplie (tous ramassent pareil).
-fn purse(w: &World) -> u32 {
-    std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.rupees).max().unwrap_or(0)
+/// 1.6.1 : avec la part donnee par ses fusions.
+fn purse(w: &World) -> (u32, u32) {
+    std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| (p.rupees, p.fused.min(p.rupees))).max().unwrap_or((0, 0))
 }
 
 impl Game {
@@ -116,7 +117,9 @@ impl Game {
         let seals = rep.difficulty.is_some().then(|| self.meta.seal_count(rules));
         let (kills, falls) = (team().map(|p| p.kills).sum(), team().map(|p| p.falls).sum());
         let mut p = profiles::score_parts(kills, w.time, self.run_bosses, w.won, mult, Some(kw), boss, Some(falls), rules.difficulty, seals);
-        p.add_rupees(Some(purse(w)));
+        let (rupees, fused) = purse(w);
+        p.add_rupees(Some(rupees));
+        p.fusions = fused as u64 * profiles::RUPEE_POINTS;
         p.guest = profiles::guest_points(&rep.map, w.guest_won).unwrap_or(0);
         if let (Some((_, at, _)), Some(down)) = (boss, w.final_down) {
             (p.down, p.fight) = (down, down - at);
@@ -185,7 +188,7 @@ impl Game {
         let rec = p.stages.entry(w.map_id.clone()).or_default();
         let first_win = rec.played(won, self.daily.is_some(), time, difficulty as i32, sealed);
         // quitte ou double de la diseuse ; coop : multiplicateurs de l'hote
-        let banked = (bank_amount(w.player.rupees, w.player.red, won, mult) as f32 * self.run_bank_mult).round() as u64;
+        let banked = (bank_amount(&w.player, won, mult) as f32 * self.run_bank_mult).round() as u64;
         p.rupees += banked;
         // 1.5.0 : cadeau de la Grande Fee a un nouveau joueur (seul)
         if self.coop_rules.is_none() && self.daily.is_none() && stages::gift_due(&self.stage_ids, &before, &w.map_id, won || !w.player.alive) {
@@ -328,13 +331,14 @@ impl Game {
                 }
             }
         };
-        let mut rec = ScoreRecord { rupees: Some(purse(w)), guest: profiles::guest_points(&w.map_id, w.guest_won), down: w.final_down, ..rec };
+        let (rupees, fused) = purse(w);
+        let mut rec = ScoreRecord { rupees: Some(rupees), fusions: Some(fused), guest: profiles::guest_points(&w.map_id, w.guest_won), down: w.final_down, ..rec };
         if rush {
             let mut marks = self.run_marks.clone();
             if let (Some(m), true) = (marks.last_mut(), won) {
                 *m = time;
             }
-            rec = ScoreRecord { score: if won { crate::rush::score(time) } else { 0 }, time, mult: 1.0, kw: None, boss: None, rupees: None, down: None, marks, ..rec };
+            rec = ScoreRecord { score: if won { crate::rush::score(time) } else { 0 }, time, mult: 1.0, kw: None, boss: None, rupees: None, fusions: None, down: None, marks, ..rec };
         } else {
             let seals = self.coop_rules.map_or_else(|| self.meta.seal_count(&rules), |r| r.seals as usize);
             rec.score = rec.parts(Some(seals)).total();

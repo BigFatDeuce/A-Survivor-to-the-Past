@@ -34,6 +34,7 @@
     // quand tout est au maximum
     fallback_heal: 20.0,
     fallback_rupees: 250, // 1.4.2 : x10 (avant 25)
+    fusion_rupees: 500, // 1.6.1 : au score seulement, jamais en banque ; plus que la bourse, pour qu'une fusion vaille toujours le coup
     // Bob-omb : une toutes les 60 a 100 s (pas deux a la fois) ; vaincue, elle vide l'ecran
     bomb_enemy: "bobomb",
     bomb_every: (170.0, 240.0),

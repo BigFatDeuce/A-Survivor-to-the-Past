@@ -470,8 +470,13 @@ impl Meta {
     /// degats du joueur limitent le nombre d'ennemis tues, ce nombre est divise par la vie des ennemis ;
     /// le poids l'annule : les points suivent alors exactement le multiplicateur.
     pub fn kill_weight(&self, profile: &Profile) -> f32 {
-        let d = self.difficulty(profile).map(|d| d.enemy_hp).unwrap_or(1.0);
-        d * self.seals.iter().filter(|s| profile.seals.contains(&s.id)).map(|s| s.enemy_hp).product::<f32>()
+        self.kill_weight_of(profile.difficulty, |s| profile.seals.contains(s))
+    }
+
+    /// Le meme, pour une partie des classements.
+    pub fn kill_weight_of(&self, difficulty: usize, sealed: impl Fn(&String) -> bool) -> f32 {
+        let d = self.difficulties.get(difficulty.min(self.difficulties.len().saturating_sub(1))).map_or(1.0, |d| d.enemy_hp);
+        d * self.seals.iter().filter(|s| sealed(&s.id)).map(|s| s.enemy_hp).product::<f32>()
     }
 
     /// 1.4.1 : Sceaux de Ganon choisis (points des boss et de la victoire en Heros, `profile::boss_bonus`).

@@ -20,7 +20,7 @@ pub(super) const MERCHANT_STAGE: usize = 6;
 impl Game {
     /// Rubis que la partie mettra en banque si elle est gagnee (quitte ou double compris).
     pub(super) fn run_bank_if_won(&self) -> u64 {
-        (bank_amount(self.world.player.rupees, self.world.player.red, true, self.meta.bank_mult(&self.rules())) as f32 * self.run_bank_mult).round() as u64
+        (bank_amount(&self.world.player, true, self.meta.bank_mult(&self.rules())) as f32 * self.run_bank_mult).round() as u64
     }
 
     /// Parties qui restent a ce jeu de la diseuse (0 : coffres, 1 : quitte ou double).

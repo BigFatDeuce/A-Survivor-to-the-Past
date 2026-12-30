@@ -143,6 +143,11 @@ pub fn cues(r: &ChestReward, big: bool, a: f32, b: f32) -> Vec<Cue> {
     }
     if evo {
         at(menus::EVO_MERGE + shift(big), &mut || vec![Sound("evo_merge", 1.0, 1.0), Sound("chest_fanfare", 1.0, 1.0), Shake(1.0, 0.6)]);
+        // les rubis de la fusion tintent
+        let from = menus::EVO_MERGE + shift(big) + 0.1;
+        for q in 0..12 {
+            at(from + 0.075 * q as f32, &mut || vec![Sound("rupee", 0.3, 0.9 + 0.05 * q as f32)]);
+        }
         // les objets en plus : ils jaillissent, puis se posent sur trois notes qui montent
         for k in 0..if big { n } else { 0 } {
             let (u, (go, end)) = (k as f32, extra(n, k));
@@ -326,7 +331,12 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lan
     if let Some(e) = r.evolution.filter(|_| !big || t >= OPEN[1]) {
         let at = if big { seat(view, OPEN[1] + 1.0) } else { (Vec2::new((view.x * 0.5).round(), (view.y * 0.5).round()), 3.0) };
         // la fontaine de rubis passe derriere les textes ; l'eclair de la fusion l'avale
+        let merge = menus::EVO_MERGE + shift(big);
         let fountain = |list: &mut DrawList| {
+            // 1.6.1 : la fusion rapporte des rubis : ils jaillissent de l'arme
+            if world.fusion_gain() > 0 {
+                rupees(list, ctx, vis, Vec2::new((view.x * 0.5).round(), 96.0), t - merge, (24, 23), Vec2::new(420.0, 190.0), 0.0, 2.0);
+            }
             if big && t < menus::EVO_MERGE + shift(true) + 0.05 {
                 rupees(list, ctx, vis, at.0 - Vec2::new(0.0, 14.0 * at.1), t - OPEN[1], (50, 11), Vec2::new(420.0, 470.0), 0.0, 2.0);
             }

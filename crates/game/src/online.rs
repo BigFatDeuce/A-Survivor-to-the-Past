@@ -127,6 +127,9 @@ pub struct Submission {
     /// 1.5.1 : rubis a la fin de la partie, instant de la mort du boss final ; Boss Rush : de chaque boss.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rupees: Option<u32>,
+    /// 1.6.1 : part de `rupees` donnee par les fusions.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fusions: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub down: Option<f32>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -1079,6 +1082,7 @@ mod tests {
             fast: None,
             falls: None,
             rupees: Some(100),
+            fusions: None,
             guest: false,
             down: None,
             marks: Vec::new(),
@@ -1171,6 +1175,7 @@ mod tests {
             fast: None,
             falls: None,
             rupees: Some(100),
+            fusions: None,
             guest: false,
             down: None,
             marks: Vec::new(),

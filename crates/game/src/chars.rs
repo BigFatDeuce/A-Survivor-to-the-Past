@@ -1755,7 +1755,13 @@ mod tests {
         // fusion ultime (Sac de bombes) reste possible
         assert!(w.normal_set_aside(id("bombs"), pid("mirror_shield")));
         assert!(!w.normal_set_aside(id("sword"), pid("mirror_shield")), "l'ultime de l'epee reste montree");
-        assert_eq!(w.open_chest(true).evolution, Some((id("sword"), id("master_sword"))));
+        // 1.6.1 : une fusion rapporte plus que la bourse de rubis qu'elle remplace
+        let (gain, had) = (w.content.rules.fusion_rupees, w.player.rupees);
+        assert!(gain > w.content.rules.fallback_rupees && gain as u64 == crate::profile::FUSION_RUPEES);
+        let reward = w.open_chest(true);
+        assert_eq!(reward.evolution, Some((id("sword"), id("master_sword"))));
+        let cards = reward.upgrades.iter().filter(|o| **o == Offer::Rupees).count() as u32;
+        assert_eq!((w.player.rupees - had, w.player.fused), (gain + cards * w.content.rules.fallback_rupees, gain));
         assert!(!w.partner_free(pid("mirror_shield")));
         assert!(w.normal_set_aside(id("bombs"), pid("mirror_shield")), "pas de « Deja pris » sur les bombes");
         // Baril pas encore debloque : la fusion normale reste la seule, le bouclier pris est bien montre
@@ -1836,8 +1842,14 @@ mod tests {
         w.apply_offer(sim::upgrades::Offer::Rupees);
         w.apply_offer(sim::upgrades::Offer::Heal);
         assert_eq!((w.player.rupees, w.player.red), (n, n));
-        let bank = |red| crate::game::bank_amount(1000, red, true, 2.0);
-        assert_eq!(bank(n) - bank(0), n as u64);
+        w.player.rupees = 1000;
+        let with = crate::game::bank_amount(&w.player, true, 2.0);
+        w.player.red = 0;
+        let bank = crate::game::bank_amount(&w.player, true, 2.0);
+        assert_eq!(with - bank, n as u64);
+        // 1.6.1 : les rubis d'une fusion n'y vont pas
+        (w.player.rupees, w.player.fused) = (1500, 500);
+        assert_eq!(crate::game::bank_amount(&w.player, true, 2.0), bank);
         assert!(crate::menus::only_fallback(&[sim::upgrades::Offer::Heal, sim::upgrades::Offer::Rupees]));
         assert!(!crate::menus::only_fallback(&[sim::upgrades::Offer::Heal, sim::upgrades::Offer::NewPassive(0)]));
     }

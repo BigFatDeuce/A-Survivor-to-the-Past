@@ -680,10 +680,11 @@ pub fn draw_victory(
     let name = stage_name(lang, &world.map_id);
     text(list, main, &name, Vec2::new(view.x * 0.5, (view.y * 0.16).round() + 40.0), 1.0, with_alpha(SOFT, a), Align::Center);
     let p = &world.player;
+    let kills = crate::scores::kills_row(world, lang);
     let mut rows = vec![
         (lang.get("ui.time_win"), fmt_time(world.time), WHITE),
         (lang.get("ui.level_reached"), p.level.to_string(), WHITE),
-        (lang.get("ui.enemies_defeated"), p.kills.to_string(), WHITE),
+        (kills.0, kills.1, WHITE),
         // rubis verts de la partie, puis ce qu'ils deviennent en banque
         (lang.get("ui.rupees_collected"), p.rupees.to_string(), GREEN_RUPEE),
     ];

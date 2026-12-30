@@ -417,6 +417,18 @@ fn rupees_desc(world: &World, lang: &Lang) -> String {
     format!("{s}\n{}", crate::hud::hl_good(&lang.get("ui.rupees_points").replace("{p}", &p)))
 }
 
+/// 1.6.1 : une fusion rapporte aussi des points : c'est ecrit sur sa carte.
+fn fusion_desc(world: &World, lang: &Lang, id: &str) -> String {
+    let s = lang.get(&format!("weapon.{id}.desc"));
+    match world.fusion_gain() {
+        0 => s.to_string(),
+        n => {
+            let p = crate::scores::fmt_score(n as u64 * crate::profile::RUPEE_POINTS);
+            format!("{s}\n{}", crate::hud::hl_good(&lang.get("ui.rupees_points").replace("{p}", &p)))
+        }
+    }
+}
+
 pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo {
     let c = &world.content;
     let new_tag = lang.get("ui.new").to_string();
@@ -619,7 +631,7 @@ pub fn offer_info(world: &World, vis: &Vis, lang: &Lang, o: Offer) -> OfferInfo 
                 name: crate::hud::hl_fusion(lang.get(&format!("weapon.{id}.name"))),
                 tag: lang.get("ui.evolution").to_string(),
                 is_new: true,
-                desc: lang.get(&format!("weapon.{id}.desc")).to_string(),
+                desc: fusion_desc(world, lang, id),
                 level: 0,
                 max: 0,
                 evo,
@@ -1490,6 +1502,26 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
     list.frame(atlas.frame(ii, 0.0), merge + shake + Vec2::new(0.0, bob), &Params::default().scale(Vec2::splat(sc)).flash([1.0, 1.0, 1.0], (1.0 - since / 0.3).max(0.0)));
 
     let fade = |start: f32| ((since - start) / 0.3).clamp(0.0, 1.0);
+    // 1.6.1 : ce que la fusion rapporte, de chaque cote de l'arme : les rubis, puis leurs points
+    let gain = world.fusion_gain() as u64;
+    if gain > 0 {
+        use crate::bignum::{self, Gem, Move};
+        for (k, (side, gem, n, label, col)) in
+            [(-1.0, Gem::Emerald, gain, "ui.fusion_rupees", rgb(120, 255, 150)), (1.0, Gem::Gold, gain * crate::profile::RUPEE_POINTS, "ui.fusion_points", GOLD)].into_iter().enumerate()
+        {
+            let age = since - 0.45 - 0.25 * k as f32;
+            if age <= 0.0 {
+                continue;
+            }
+            // ecran etroit : plus pres de l'arme, a cote des cases du heros
+            let away = if view.x >= 560.0 { 108.0 } else if side < 0.0 { 79.0 } else { 88.0 };
+            let at = Vec2::new(cx + side * away, merge.y - 6.0);
+            crate::flourish::halo(list, ctx, at + Vec2::new(0.0, 6.0), Vec2::new(44.0, 24.0), col, 0.22 * (age / 0.3).min(1.0));
+            crate::flourish::fling(list, ctx, at, age, 26, Vec2::new(120.0, 110.0), 300 + k as u32, 1.0, |q| if q % 3 == 0 { WHITE } else { col });
+            bignum::draw(list, ctx, gem, &format!("+{}", crate::scores::fmt_score(n)), at, 1.0, Move { t: age, wave: 1.0, shine: 1.8, ..Move::STILL });
+            text(list, main, lang.get(label), at + Vec2::new(0.0, 11.0), 1.0, with_alpha(col, (age / 0.25).min(1.0)), Align::Center);
+        }
+    }
     let mut y = merge.y + 44.0;
     let name = lang.get(&format!("weapon.{}.name", c.weapon_ids[into as usize]));
     text(list, main, &crate::hud::hl_fusion(name), Vec2::new(cx, y), 2.0, with_alpha(WHITE, fade(0.1)), Align::Center);
@@ -2504,7 +2536,7 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
     let mut rows = vec![
         (lang.get("ui.time_survived"), format!("{:02}:{:02}", secs / 60, secs % 60)),
         (lang.get("ui.level_reached"), p.level.to_string()),
-        (lang.get("ui.enemies_defeated"), p.kills.to_string()),
+        crate::scores::kills_row(world, lang),
         (lang.get("ui.rupees_collected"), p.rupees.to_string()),
     ];
     // ce que les rubis verts deviennent en banque (rouges)

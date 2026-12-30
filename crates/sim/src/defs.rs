@@ -877,6 +877,9 @@ pub struct RulesDef {
     pub fallback_heal: f32,
     /// Rubis proposes quand tout est au maximum.
     pub fallback_rupees: u32,
+    /// 1.6.1 : rubis verts d'une fusion, comptes au score mais pas mis en banque : elle prend un choix de niveau, qui aurait
+    /// pu donner `fallback_rupees`.
+    pub fusion_rupees: u32,
     /// Bob-omb : ennemi rare qui, vaincu, souffle tous les ennemis a l'ecran (hors boss).
     #[serde(default)]
     pub bomb_enemy: String,

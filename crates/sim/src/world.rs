@@ -243,6 +243,8 @@ pub struct Player {
     pub rupees: u32,
     /// 1.5.2 : rubis rouges gagnes tels quels (bourse de rubis) : ils vont en banque avec ceux de la partie.
     pub red: u32,
+    /// 1.6.1 : part de `rupees` donnee par les fusions : au score, pas en banque.
+    pub fused: u32,
     /// 1.5.2 : prix de la potion achetee a la sorciere : Kammy, vaincue a temps, le rend.
     pub potion: u32,
     pub kills: u32,
@@ -309,6 +311,7 @@ impl Player {
             xp_next: 1.0,
             rupees: 0,
             red: 0,
+            fused: 0,
             potion: 0,
             kills: 0,
             falls: 0,

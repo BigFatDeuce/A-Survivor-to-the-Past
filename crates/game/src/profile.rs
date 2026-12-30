@@ -90,6 +90,9 @@ pub struct ScoreRecord {
     /// 1.5.1 : rubis a la fin de la partie (coop : la bourse la mieux remplie) ; absent : score calcule comme avant.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rupees: Option<u32>,
+    /// 1.6.1 : part de `rupees` donnee par les fusions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fusions: Option<u32>,
     /// 1.5.2 : points du mini-boss du stage, vaincu a temps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guest: Option<u64>,
@@ -112,6 +115,7 @@ impl ScoreRecord {
     pub fn parts(&self, seals: Option<usize>) -> ScoreParts {
         let mut p = score_parts(self.kills, self.time, self.bosses, self.won, self.mult, self.kw, self.boss, self.falls, self.difficulty, seals);
         p.add_rupees(self.rupees);
+        p.fusions = self.fusions.unwrap_or(0) as u64 * RUPEE_POINTS;
         p.guest = self.guest.unwrap_or(0);
         if let (Some((_, at, _)), Some(down)) = (self.boss, self.down) {
             (p.down, p.fight) = (down, down - at);
@@ -1290,6 +1294,9 @@ pub struct ScoreParts {
     /// 1.5.1 : points des rubis, ajoutes apres le multiplicateur.
     #[serde(default)]
     pub rupees: u64,
+    /// 1.6.1 : part de `rupees` qui vient des fusions (deja comptee dans `rupees` : une ligne a part dans le detail).
+    #[serde(default)]
+    pub fusions: u64,
     /// 1.5.2 : points du mini-boss, ajoutes apres le multiplicateur.
     #[serde(default)]
     pub guest: u64,
@@ -1304,6 +1311,8 @@ pub struct ScoreParts {
 /// a les memes (worker/index.js, scoreParts).
 pub const RUPEE_POINTS: u64 = 10;
 pub const WON_TIME: u64 = 10_000;
+/// 1.6.1 : rubis d'une fusion (`fusion_rupees` de `data/rules.ron`) : leur nombre dans le detail du score.
+pub const FUSION_RUPEES: u64 = 500;
 
 /// 1.5.2 : mini-boss (ennemi) vaincu : points, sans multiplicateur, et ses stages. Le serveur a les memes (GUESTS).
 pub const GUESTS: [(&str, u64, &[&str]); 8] = [
@@ -1328,6 +1337,14 @@ pub fn guest_name(points: u64) -> String {
 }
 
 impl ScoreParts {
+    /// 1.6.1 : ennemis comptes dans le score (vaincus avant le boss final), retrouves d'apres leurs points et le poids `kw`
+    /// (`Meta::kill_weight`) : le serveur ne garde que le total de la partie. None : scores d'avant la 1.4.1, ou regles changees.
+    pub fn counted_kills(&self, kw: f32, total: u32) -> Option<u32> {
+        let kwc = (kw.max(0.0) * 100.0).round() as u64;
+        let n = (self.kills * 5).div_ceil(kwc.max(1));
+        (self.flat && kwc > 0 && n <= total as u64 && n * kwc / 5 == self.kills).then_some(n as u32)
+    }
+
     pub fn total(&self) -> u64 {
         let base = if self.flat {
             self.kills + (self.time + self.bosses + self.won) * (100 + self.fast as u64) / 100
@@ -1381,6 +1398,7 @@ pub fn score_parts(
         mult,
         flat: seals.is_some(),
         rupees: 0,
+        fusions: 0,
         guest: 0,
         down: 0.0,
         fight: 0.0,

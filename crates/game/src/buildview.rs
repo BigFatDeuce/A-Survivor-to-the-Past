@@ -32,9 +32,9 @@ pub struct BuildView {
     pub parts: Option<crate::profile::ScoreParts>,
     /// 1.5.1, Boss Rush : instant de la mort de chaque boss, a la place du detail du score.
     pub marks: Vec<f32>,
-    /// Temps de la partie (s) et ennemis vaincus (colonne du detail du tableau).
+    /// Temps de la partie (s) et ennemis vaincus : en tout, et avant le boss final (colonne du detail du tableau).
     pub time: f32,
-    pub kills: u32,
+    pub kills: (u32, Option<u32>),
     pub build: Option<Build>,
     /// « Mes parties » : la partie peut etre publiee (bouton Publier).
     pub publish: bool,
@@ -282,8 +282,10 @@ fn draw_table(list: &mut DrawList, main: &assetkit::meta::Font, white: &assetkit
         if last {
             list.rect(white, Vec2::new(x0, ry - 3.0), Vec2::new(x1 - x0, 1.0), with_alpha(GOLD, 0.6));
         }
-        text(list, main, l, Vec2::new(x0, ry), 1.0, if last { GOLD } else { SOFT }, Align::Left);
-        text(list, main, d, Vec2::new(mid, ry), 1.0, rgb(170, 170, 195), Align::Right);
+        // sans points : simple information, en retrait
+        let (lc, dc) = if last { (GOLD, SOFT) } else if n.is_empty() { (rgb(135, 135, 160), rgb(135, 135, 160)) } else { (SOFT, rgb(170, 170, 195)) };
+        text(list, main, l, Vec2::new(x0, ry), 1.0, lc, Align::Left);
+        text(list, main, d, Vec2::new(mid, ry), 1.0, dc, Align::Right);
         text(list, main, n, Vec2::new(x1, ry), 1.0, if last { GOLD } else { WHITE }, Align::Right);
     }
 }

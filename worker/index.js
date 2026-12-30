@@ -242,6 +242,8 @@ function scoreParts(s) {
     mult: s.mult,
     ...(flat ? { flat: true } : {}),
     ...(s.rupees !== undefined ? { rupees: s.rupees * RUPEE_POINTS } : {}),
+    // 1.6.1 : part des rubis donnee par les fusions, deja dans `rupees` : une ligne a part dans le detail
+    ...(s.fusions ? { fusions: s.fusions * RUPEE_POINTS } : {}),
     ...(s.guest ? { guest: GUESTS[s.map] || 0 } : {}),
     // instant de la mort du boss final, et duree du combat
     ...(boss && s.down !== undefined ? { down: cent(s.down), fight: cent(s.down - s.bt) } : {}),
@@ -305,6 +307,8 @@ const MAX_TIME = 1200;
 const MAX_KILL_RATE = 30;
 /// 1.5.1 : rubis au plus par ennemi vaincu (le verificateur retrouve le compte exact).
 const MAX_RUPEES = 30;
+/// 1.6.1 : rubis des fusions : 500 chacune, une par arme (large).
+const MAX_FUSED = 6000;
 
 /// Multiplicateur et poids de vie expliques par la meme combinaison de Sceaux ? DIFF_HP et SEAL_HP (vie des
 /// ennemis par difficulte, par Sceau, meme ordre que SEAL_BONUSES) viennent de data/meta.ron (make_site.py).
@@ -483,6 +487,8 @@ function check(s, env) {
   // 1.5.1 : rubis (obligatoires, hors Boss Rush), instant de la mort du boss final
   if (s.rupees === undefined ? s.map !== RUSH && cmpVersion(s.version, RUPEES_AFTER) > 0 : !int(s.rupees)) return "bad_request";
   if (s.rupees !== undefined && (s.rupees < 0 || s.rupees > s.kills * MAX_RUPEES + 20000)) return "implausible";
+  if (s.fusions !== undefined && !int(s.fusions)) return "bad_request";
+  if (s.fusions !== undefined && (s.fusions < 0 || s.fusions > (s.rupees ?? 0) || s.fusions > MAX_FUSED)) return "implausible";
   if (s.down !== undefined && (!num(s.down) || bossKeys !== 3 || s.down < s.bt || s.down > s.time + 0.01)) return "implausible";
   // 1.5.2 : mini-boss, jamais avant 7:00, ni au Boss Rush, ni dans les versions d'avant
   if (s.guest !== undefined && typeof s.guest !== "boolean") return "bad_request";

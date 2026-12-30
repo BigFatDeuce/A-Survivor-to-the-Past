@@ -168,7 +168,7 @@ impl Game {
                 difficulty: 3,
                 mult: 2.5,
                 kw: Some(3.0),
-                boss: Some((99_999, 570.0, 50)),
+                boss: Some((99_998, 570.0, 50)),
                 falls: Some(0),
                 version: "10.20.30".into(),
                 published: k == 1,
@@ -177,6 +177,7 @@ impl Game {
                 build: Some(full.clone()),
                 replay: Some("x".into()),
                 rupees: Some(99_999),
+                fusions: Some(3_000),
                 down: Some(599.99),
                 ..Default::default()
             };
@@ -184,7 +185,7 @@ impl Game {
         }
         self.last_score = Some((9_876_543, true));
         self.last_parts =
-            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 10_000, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false, rupees: 999_990, guest: 676_767, down: 599.99, fight: 29.99 });
+            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 10_000, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false, fusions: 30_000, rupees: 999_990, guest: 676_767, down: 599.99, fight: 29.99 });
         self.slots = (0..profiles::SLOTS)
             .map(|k| {
                 let mut p = Profile::fresh(k, "WWWWWWWWWWWW", k * 3);
@@ -214,7 +215,7 @@ impl Game {
                 falls: Some(12),
                 // une ligne sur trois : partie d'avant la 1.5.1 (ni rubis, ni instants exacts)
                 parts: Some(crate::profile::ScoreParts {
-                    kills: 9_999_990,
+                    kills: if r % 3 == 1 { 9_999_990 } else { 5_199_896 }, // 99 998 avant le boss final (Heros, tous les Sceaux)
                     time: 36_000,
                     bosses: 9_000,
                     won: 5_000,
@@ -223,6 +224,7 @@ impl Game {
                     mult: 8.75,
                     flat: true,
                     rupees: if r % 3 == 0 { 0 } else { 999_990 },
+                    fusions: if r % 3 == 0 { 0 } else { 30_000 },
                     guest: if r % 2 == 0 { 150_000 } else { 0 },
                     down: if r % 3 == 0 { 0.0 } else { 659.99 },
                     fight: if r % 3 == 0 { 0.0 } else { 89.99 },
@@ -453,7 +455,7 @@ impl Game {
                 }
                 screens.push((format!("perso_plein_{}_1", crate::custom::AURA), State::Custom { tab: crate::custom::AURA, sel: 1 }));
                 // bilan complet : boss final vaincu vite (ligne du bonus de vitesse)
-                self.world.final_at = Some((570.0, 0));
+                self.world.final_at = Some((570.0, self.world.player.kills.saturating_sub(1)));
                 self.world.final_down = Some(572.0);
                 screens.push(("victoire".into(), State::Victory { t: 3.0, sel: 0 }));
                 screens.push(("victoire_replay".into(), State::Victory { t: 3.0, sel: 2 }));

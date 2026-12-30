@@ -135,9 +135,13 @@ pub fn parts_line(lang: &Lang, p: &crate::profile::ScoreParts) -> String {
         s += &format!(", x{:.2}", p.mult);
     }
     // ajoutes apres le multiplicateur
-    if p.rupees > 0 {
+    let rupees = p.rupees.saturating_sub(p.fusions);
+    if rupees > 0 {
         s += ", ";
-        s += &lang.get("ui.score_rupees").replace("{n}", &fmt_score(p.rupees));
+        s += &lang.get("ui.score_rupees").replace("{n}", &fmt_score(rupees));
+    }
+    if p.fusions > 0 {
+        s += &format!(", {} +{}", lang.get("ui.tab.fusions"), fmt_score(p.fusions));
     }
     if p.guest > 0 {
         s += &format!(", {} +{}", lang.get(&crate::profile::guest_name(p.guest)), fmt_score(p.guest));
@@ -154,12 +158,26 @@ pub fn run_time(lang: &Lang, time: f32, won: bool) -> String {
     if won { format!("{}{}{}", crate::hud::HL_WON, lang.get("ui.score_won"), crate::hud::HL_END) } else { fmt_time(time) }
 }
 
+/// 1.6.1 : ennemis au bilan de fin de partie : ceux d'avant le boss final (ils font le score), le total entre parentheses. Coop :
+/// ceux du joueur (le compte d'avant le boss est celui de l'equipe).
+pub fn kills_row<'a>(world: &sim::World, lang: &'a Lang) -> (&'a str, String) {
+    let all = world.player.kills;
+    match world.final_at.filter(|f| world.others.is_empty() && world.map.rush.is_empty() && f.1 < all) {
+        Some((_, n)) => (lang.get("ui.kills_before"), format!("{n} {}", lang.get("ui.kills_total").replace("{n}", &all.to_string()))),
+        None => (lang.get("ui.enemies_defeated"), all.to_string()),
+    }
+}
+
 /// 1.3.3 : detail du score en tableau (libelle, detail, points), la derniere ligne etant le score.
 /// Les lignes qui ne comptent pas (pas de boss, defaite, pas de bonus) sont omises.
-pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: u32, score: u64) -> Vec<(String, String, String)> {
+/// 1.6.1 : `kills` : ennemis de toute la partie, et ceux d'avant le boss final (si on le sait) : eux seuls font des points.
+pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: (u32, Option<u32>), score: u64) -> Vec<(String, String, String)> {
     let plus = |n: u64| format!("+{}", fmt_score(n));
     let mut r = vec![
-        (lang.get("ui.enemies_defeated").to_string(), fmt_score(kills as u64), plus(p.kills)),
+        match kills {
+            (all, Some(n)) if n < all => (lang.get("ui.kills_before").to_string(), fmt_score(n as u64), plus(p.kills)),
+            (all, _) => (lang.get("ui.enemies_defeated").to_string(), fmt_score(all as u64), plus(p.kills)),
+        },
         (lang.get("ui.time_survived").to_string(), run_time(lang, (p.time / 10) as f32, p.won > 0), plus(p.time)),
     ];
     if p.bosses > 0 {
@@ -176,11 +194,21 @@ pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: u32, score
         let k = r.remove(0);
         r.push(k);
     }
+    // pour information : sans points
+    if let Some(k) = kills.1.filter(|&n| n < kills.0).and_then(|_| r.iter().position(|x| x.0 == lang.get("ui.kills_before"))) {
+        r.insert(k + 1, (lang.get("ui.kills_all").to_string(), fmt_score(kills.0 as u64), String::new()));
+    }
     if (p.mult - 1.0).abs() > 0.001 {
         r.push((lang.get("ui.parts_mult").to_string(), String::new(), format!("x{:.2}", p.mult)));
     }
-    if p.rupees > 0 {
-        r.push((lang.get("ui.rupees_collected").to_string(), fmt_score(p.rupees / crate::profile::RUPEE_POINTS), plus(p.rupees)));
+    // 1.6.1 : les rubis des fusions a part
+    let rupees = p.rupees.saturating_sub(p.fusions);
+    if rupees > 0 {
+        r.push((lang.get("ui.rupees_collected").to_string(), fmt_score(rupees / crate::profile::RUPEE_POINTS), plus(rupees)));
+    }
+    if p.fusions > 0 {
+        let n = p.fusions.div_ceil(crate::profile::FUSION_RUPEES * crate::profile::RUPEE_POINTS);
+        r.push((lang.get("ui.tab.fusions").to_string(), n.to_string(), plus(p.fusions)));
     }
     if p.guest > 0 {
         r.push((lang.get(&crate::profile::guest_name(p.guest)).to_string(), String::new(), plus(p.guest)));
@@ -194,7 +222,7 @@ pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: u32, score
 
 /// 1.5.1 : tableau de la fenetre d'une partie : partie gagnee : l'instant exact de la mort du boss final a la place de « Gagné »,
 /// et le temps exact qu'il a fallu pour le vaincre. Parties d'avant : leur temps entier (`time`), et la tranche de 5 s du bonus.
-pub fn window_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: u32, score: u64, time: f32) -> Vec<(String, String, String)> {
+pub fn window_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: (u32, Option<u32>), score: u64, time: f32) -> Vec<(String, String, String)> {
     let mut r = parts_rows(lang, p, kills, score);
     if p.won == 0 {
         return r;
@@ -249,6 +277,7 @@ fn rank_color(rank: usize) -> Option<Color> {
 pub struct View<'a> {
     pub lang: &'a Lang,
     pub content: &'a Content,
+    pub meta: &'a crate::meta::Meta,
     pub atlas: &'a Atlas,
     pub stage: &'a str,
     /// Joueur actif (a jour).
@@ -312,13 +341,13 @@ impl View<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn detail(&self, character: &str, time: f32, kills: u32, level: Option<u32>, difficulty: usize, won: bool, seals: Option<&[String]>, falls: Option<u32>) -> String {
+    fn detail(&self, character: &str, time: f32, kills: (u32, Option<u32>), level: Option<u32>, difficulty: usize, won: bool, seals: Option<&[String]>, falls: Option<u32>) -> String {
         let mut s = self
             .lang
-            .get("ui.score_detail")
+            .get(if kills.1.is_some_and(|n| n < kills.0) { "ui.score_detail_boss" } else { "ui.score_detail" })
             .replace("{c}", &self.char_name(character))
             .replace("{t}", &run_time(self.lang, time, won))
-            .replace("{k}", &kills.to_string())
+            .replace("{k}", &kills.1.unwrap_or(kills.0).to_string())
             .replace("{d}", &self.difficulty(difficulty));
         if let Some(l) = level {
             s.push_str(&format!(" - {}", self.lang.get("ui.score_level").replace("{n}", &l.to_string())));
@@ -341,13 +370,20 @@ impl View<'_> {
     }
 
     fn record_detail(&self, r: &ScoreRecord) -> String {
-        let d = self.detail(&r.character, r.time, r.kills, Some(r.level), r.difficulty, r.won, r.seals.as_deref(), r.falls);
+        let d = self.detail(&r.character, r.time, (r.kills, r.boss.map(|b| b.0)), Some(r.level), r.difficulty, r.won, r.seals.as_deref(), r.falls);
         self.with_team(&r.team.join(TEAM_SEP), d)
+    }
+
+    /// 1.6.1 : ennemis vaincus avant le boss final (None : on ne sait pas).
+    fn counted(&self, e: &Entry, seals: Option<&[String]>) -> Option<u32> {
+        let seals = seals.or(e.seals.as_deref())?;
+        e.parts?.counted_kills(self.meta.kill_weight_of(e.difficulty, |s| seals.contains(s)), e.kills)
     }
 
     /// `seals` : ceux de la partie, ou ceux du defi du jour (les memes pour tous).
     fn entry_detail(&self, e: &Entry, seals: Option<&[String]>) -> String {
-        let d = self.with_team(&e.name, self.detail(&e.character, e.time, e.kills, None, e.difficulty, e.won, seals.or(e.seals.as_deref()), e.falls));
+        let kills = (e.kills, self.counted(e, seals));
+        let d = self.with_team(&e.name, self.detail(&e.character, e.time, kills, None, e.difficulty, e.won, seals.or(e.seals.as_deref()), e.falls));
         match self.titles.get(((e.title & 15) as usize).wrapping_sub(1)) {
             Some(t) => format!("{} - {d}", crate::shop::titled_name(e.title & 15, t)),
             None => d,
@@ -782,7 +818,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         parts: crate::profile::parts_of(r),
         marks: r.marks.clone(),
         time: r.time,
-        kills: r.kills,
+        kills: (r.kills, r.boss.map(|b| b.0)),
         build: r.build.clone(),
         publish: can_publish(map, r),
         replay: r.replay.clone().map(crate::replay::Source::Local),
@@ -822,7 +858,7 @@ pub fn entry_view(v: &View, e: &Entry, seals: Option<&[String]>) -> crate::build
         parts: e.parts,
         marks: e.marks.clone(),
         time: e.time,
-        kills: e.kills,
+        kills: (e.kills, v.counted(e, seals)),
         build: e.build.clone(),
         publish: false,
         replay: e.replay.clone().filter(|_| version_note(&e.version) != Some(UNREADABLE)).map(crate::replay::Source::Online),
@@ -902,15 +938,26 @@ mod tests {
         let p = |won, boss| crate::profile::score_parts(900, if won { 640.0 } else { 501.0 }, 2, won, 1.0, None, boss, None, 1, Some(0));
         let (won, lost) = (p(true, Some((800, 570.0, 0))), p(false, None));
         assert_eq!((won.time, lost.time), (5700, 5010));
-        let cell = |p| super::parts_rows(&l, &p, 900, p.total()).into_iter().find(|r| r.0 == l.get("ui.time_survived")).unwrap().1;
+        let cell = |p| super::parts_rows(&l, &p, (900, None), p.total()).into_iter().find(|r| r.0 == l.get("ui.time_survived")).unwrap().1;
         assert!(cell(won).contains(l.get("ui.score_won")));
         assert_eq!(cell(lost), "08:21");
         // 1.5.1 : dans la fenetre de la partie seulement : l'instant et la duree exacts, ou ce qu'on sait d'une partie d'avant
-        let rows = |p: crate::profile::ScoreParts| super::window_rows(&l, &p, 900, p.total(), 640.0);
+        let rows = |p: crate::profile::ScoreParts| super::window_rows(&l, &p, (900, p.counted_kills(1.0, 900)), p.total(), 640.0);
         let get = |r: Vec<(String, String, String)>, k: &str| r.into_iter().find(|r| r.0 == l.get(k)).map(|r| r.1);
         let new = crate::profile::ScoreParts { down: 582.35, fight: 12.35, fast: 84, ..won };
         assert_eq!(get(rows(new), "ui.time_survived").as_deref(), Some("09:42.35"));
         assert_eq!(get(rows(new), "ui.parts_speed").as_deref(), Some("00:12.35"));
+        // 1.6.1 : les points a cote des ennemis d'avant le boss final, le total sans points
+        let row = |k: &str| rows(won).into_iter().find(|r| r.0 == l.get(k)).map(|r| (r.1, r.2));
+        assert_eq!(row("ui.kills_before"), Some(("800".into(), "+16 000".into())));
+        assert_eq!((row("ui.kills_all"), row("ui.enemies_defeated")), (Some(("900".into(), String::new())), None));
+        assert_eq!(rows(lost).iter().filter(|r| r.0 == l.get("ui.enemies_defeated")).count(), 1);
+        // 1.6.1 : fusions sur leur ligne, sans changer le total
+        let fused = crate::profile::ScoreParts { rupees: 124_560, fusions: 25_000, ..won };
+        assert_eq!(fused.total(), won.total() + 124_560);
+        let row = |k: &str| rows(fused).into_iter().find(|r| r.0 == l.get(k)).map(|r| (r.1, r.2));
+        assert_eq!(row("ui.tab.fusions"), Some(("5".into(), "+25 000".into())));
+        assert_eq!(row("ui.rupees_collected"), Some(("9 956".into(), "+99 560".into())));
         let slow = crate::profile::ScoreParts { down: 655.5, fight: 85.5, ..won };
         assert_eq!(get(rows(slow), "ui.parts_speed").as_deref(), Some("01:25.50"), "sans bonus : le temps quand meme");
         let old = crate::profile::ScoreParts { fast: 84, ..won };

@@ -157,6 +157,10 @@ test("1.5.1 : rubis, temps d'une victoire, instant de la mort du boss final", ()
   // version precedente : formule d'avant ; nouvelle version sans ses rubis : refusee
   assert.equal(scoreParts(won({ version: "1.5.0", rupees: undefined, down: undefined })).time, 5700);
   assert.equal(check(won({ rupees: undefined }), e), "bad_request");
+  // 1.6.1 : part des fusions : dans le detail, sans changer le score
+  assert.deepEqual([scoreParts(won({ fusions: 1000 })).fusions, scoreParts(won()).fusions], [10000, undefined]);
+  assert.equal(expectedScore(won({ fusions: 1000 })), expectedScore(won()));
+  for (const o of [{ fusions: -1 }, { fusions: 1235 }, { rupees: 9000, fusions: 6500 }]) assert.equal(check(won(o), e), "implausible", JSON.stringify(o));
   for (const o of [{ rupees: -1 }, { rupees: 2400 * 30 + 20001 }, { down: 560 }, { down: 601 }]) assert.equal(check(won(o), e), "implausible", JSON.stringify(o));
   // 1.5.2 : mini-boss : ses points apres le multiplicateur ; jamais avant 7:00, ni au Boss Rush, ni en 1.5.1
   const guest = (o = {}) => won({ version: "1.5.2", guest: true, ...o });
