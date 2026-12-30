@@ -168,6 +168,8 @@
     "ui.parts_bosses": "Chefes derrotados",
     "ui.parts_victory": "Vitória",
     "ui.parts_speed": "Rapidez no chefe final",
+    "ui.parts_mid": "Rapidez no chefe intermediário",
+    "ui.parts_combo": "Combo",
     "ui.parts_mult": "Multiplicador",
     "ui.parts_clean": "Bônus sem quedas",
     "ui.falls": "Quedas",

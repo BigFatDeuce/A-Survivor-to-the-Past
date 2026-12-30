@@ -36,6 +36,11 @@ pub struct Run {
     /// 1.5.0 : niveau a la fin de chaque minute, et instant ou plus rien n'est a ameliorer (s).
     pub pace: Vec<u32>,
     pub full: Option<f32>,
+    /// 1.6.1 : gains de la jauge de combo, duree du combat contre le boss du milieu, et a chaque minute la plus longue attente entre
+    /// deux ennemis vaincus.
+    pub combo: u32,
+    pub mid: Option<f32>,
+    pub waits: [f32; 10],
 }
 
 /// Joue `minutes` de partie avec un robot qui fuit la horde, ramasse les coffres et choisit ses
@@ -61,6 +66,9 @@ pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u
     for t in 0..ticks {
         let input = bot_input(&w, t);
         w.tick(&input);
+        if let Some(x) = run.waits.get_mut((w.time / 60.0) as usize).filter(|_| w.combo_open()) {
+            *x = x.max(w.player.kill_t.min(w.time));
+        }
         if boss_since.is_some() {
             let h = &w.horde;
             if (0..h.len()).any(|i| h.hp[i] > 0.0 && h.held(i) && w.content.enemies[h.kind[i] as usize].boss) {
@@ -131,6 +139,7 @@ pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u
     run.survived = w.time;
     run.level = w.player.level;
     run.kills = w.player.kills;
+    (run.combo, run.mid) = (w.player.combo, w.mid_fight);
     run.damage = dmg
         .into_iter()
         .enumerate()
@@ -430,6 +439,10 @@ mod tests {
             let avg = |v: &[f32]| if v.is_empty() { "-".into() } else { format!("{:.0} s", v.iter().sum::<f32>() / v.len() as f32) };
             println!("{:24} {:13}{pace}   {:>7} {}/{}   {:3.1} ({:>5})  {:5.1}   {}/{}  {:6.0}", cases[js[0].0].0, js[0].1, avg(&full), full.len(), rows.len(),
                 mean(&|r| r.fusions.len() as f32), avg(&first), mean(&|r| r.falls as f32), rows.iter().filter(|r| r.won).count(), rows.len(), mean(&|r| r.kills as f32));
+            // 1.6.1 : combo (57 gains au plus) et rythme des victoires, pour regler `combo` de data/rules.ron
+            let waits: String = (0..10).map(|i| format!("{:5.1}", mean(&|r| r.waits[i]))).collect();
+            let mid: Vec<f32> = rows.iter().filter_map(|r| r.mid).collect();
+            println!("{:38}combo {:.0}, boss du milieu {}, attentes{waits}", "", mean(&|r| r.combo as f32), avg(&mid));
         }
     }
 

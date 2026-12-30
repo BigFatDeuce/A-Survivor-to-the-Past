@@ -168,6 +168,8 @@
     "ui.parts_bosses": "Boss vaincus",
     "ui.parts_victory": "Victoire",
     "ui.parts_speed": "Vitesse du boss final",
+    "ui.parts_mid": "Vitesse du boss du milieu",
+    "ui.parts_combo": "Combo",
     "ui.parts_mult": "Multiplicateur",
     "ui.parts_clean": "Bonus sans chute",
     "ui.falls": "Chutes",

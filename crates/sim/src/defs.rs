@@ -880,6 +880,7 @@ pub struct RulesDef {
     /// 1.6.1 : rubis verts d'une fusion, comptes au score mais pas mis en banque : elle prend un choix de niveau, qui aurait
     /// pu donner `fallback_rupees`.
     pub fusion_rupees: u32,
+    pub combo: ComboDef,
     /// Bob-omb : ennemi rare qui, vaincu, souffle tous les ennemis a l'ecran (hors boss).
     #[serde(default)]
     pub bomb_enemy: String,
@@ -1084,6 +1085,24 @@ impl Default for EncounterRules {
             damage: 1.3,
             quiet_end: 40.0,
         }
+    }
+}
+
+/// 1.6.1 : jauge de combo (secondes).
+#[derive(Clone, Debug, Deserialize)]
+pub struct ComboDef {
+    /// Temps le plus long entre deux ennemis vaincus sans qu'elle redescende : une valeur par minute de partie, la derniere ensuite.
+    pub every: Vec<f32>,
+    /// Secondes perdues par seconde quand elle redescend.
+    pub drain: f32,
+    /// Premier gain, puis jauge pleine : elle repart de zero.
+    pub half: f32,
+    pub full: f32,
+}
+
+impl ComboDef {
+    pub fn every_at(&self, time: f32) -> f32 {
+        self.every.get((time / 60.0) as usize).or(self.every.last()).copied().unwrap_or(f32::INFINITY)
     }
 }
 

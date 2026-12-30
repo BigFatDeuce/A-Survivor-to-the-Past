@@ -668,6 +668,7 @@ pub struct Hud {
     pub paused: bool,
     /// 1.5.1 : cartes a choisir : la colonne des bonus prend le bas a gauche (`menus::draw_card_columns`).
     pub cards: bool,
+    pub combo: crate::combo::Combo,
 }
 
 fn heart_rows(world: &World) -> i32 {
@@ -707,6 +708,7 @@ impl Hud {
             replay: false,
             paused: false,
             cards: false,
+            combo: Default::default(),
             banner: None,
             hp_trail: 0.0,
             boss_trail: 1.0,
@@ -727,6 +729,7 @@ impl Hud {
 
     /// Compteurs et trainees deja a leur valeur (arrivee d'un saut dans un replay).
     pub fn settle(&mut self, world: &World) {
+        self.combo.settle(world);
         (self.shown_rupees, self.hp_trail, self.boss_trail) = (world.player.rupees as f32, world.player.hp, 0.0);
     }
 
@@ -741,6 +744,7 @@ impl Hud {
         }
         self.heart_shake = (self.heart_shake - dt * 2.5).max(0.0);
         self.mode_banner = (self.mode_banner - dt).max(0.0);
+        self.combo.update(dt, world);
         if let Some(t) = self.toasts.first_mut() {
             t.t += dt;
             if t.t >= t.life {
@@ -870,7 +874,13 @@ impl Hud {
                 }
             }
             // boss final : bonus de vitesse du score en cours et secondes avant sa prochaine baisse
-            if let (Some((at, _)), None, true) = (world.final_at, world.final_down, world.final_uid == Some(world.horde.uid[i])) {
+            // 1.6.1 : celui du milieu aussi
+            let since = if world.final_uid == Some(world.horde.uid[i]) {
+                world.final_at.filter(|_| world.final_down.is_none()).map(|f| f.0)
+            } else {
+                world.mid_at.filter(|_| world.mid_fight.is_none() && world.final_at.is_none() && self.combo.mult.is_some())
+            };
+            if let Some(at) = since {
                 let secs = (world.time - at).max(0.0);
                 let pct = crate::profile::speed_bonus(secs);
                 if pct > 0 {
@@ -1043,28 +1053,34 @@ impl Hud {
         // la colonne des bonus passe juste dessous dans un ecran etroit : niveau en petit, sans les ennemis vaincus
         let (y, scale) = if covered { (3.0, 1.0) } else { (9.0, 2.0) };
         text(list, main, &lv, Vec2::new(view.x - 8.0, y), scale, GOLD, Align::Right);
+        // 1.6.1 : les fees en reserve d'abord, les ennemis vaincus juste au-dessus de la jauge de combo ; pause dans un ecran etroit : le
+        // tableau des bonus prend la seconde place, les ennemis vaincus montent a la premiere
+        let fairies = !(covered || self.paused && crate::menus::narrow_cards(view));
         if !covered {
+            let ky = if fairies { 62.0 } else { 40.0 };
             let k = format!("{}", p.kills);
-            let w = text(list, hudf, &k, Vec2::new(view.x - 8.0, 40.0), 2.0, WHITE, Align::Right);
+            let w = text(list, hudf, &k, Vec2::new(view.x - 8.0, ky), 2.0, WHITE, Align::Right);
             let skull = with_alpha(WHITE, 0.85);
             let sx = view.x - 20.0 - w;
-            list.rect(white, Vec2::new(sx, 41.0), Vec2::new(7.0, 6.0), skull);
-            list.rect(white, Vec2::new(sx + 1.0, 47.0), Vec2::new(5.0, 3.0), skull);
-            list.rect(white, Vec2::new(sx + 1.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
-            list.rect(white, Vec2::new(sx + 4.0, 43.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
+            list.rect(white, Vec2::new(sx, ky + 1.0), Vec2::new(7.0, 6.0), skull);
+            list.rect(white, Vec2::new(sx + 1.0, ky + 7.0), Vec2::new(5.0, 3.0), skull);
+            list.rect(white, Vec2::new(sx + 1.0, ky + 3.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
+            list.rect(white, Vec2::new(sx + 4.0, ky + 3.0), Vec2::new(2.0, 2.0), [0.0, 0.0, 0.0, 0.9]);
         }
-        // 1.5.1 : vies en reserve : fees qui peuvent encore relever le heros ; plus aucune : en gris (pause dans un ecran etroit : le
-        // tableau des bonus prend cette place)
-        if !(covered || self.paused && crate::menus::narrow_cards(view)) {
+        // 1.5.1 : vies en reserve : fees qui peuvent encore relever le heros ; plus aucune : en gris
+        if fairies {
             let n = world.mods.revives.min(99);
             let c = if n > 0 { WHITE } else { [0.65, 0.65, 0.7, 0.8] };
-            let x = view.x - 8.0 - text(list, hudf, &n.to_string(), Vec2::new(view.x - 8.0, 62.0), 2.0, c, Align::Right);
-            pixels(list, white, Vec2::new(x - 14.0, 66.0), &TIMES, |k| if k == 'o' { c } else { [0.0, 0.0, 0.0, c[3]] });
-            let at = Vec2::new(x - 34.0, 61.0);
+            let x = view.x - 8.0 - text(list, hudf, &n.to_string(), Vec2::new(view.x - 8.0, 40.0), 2.0, c, Align::Right);
+            pixels(list, white, Vec2::new(x - 14.0, 44.0), &TIMES, |k| if k == 'o' { c } else { [0.0, 0.0, 0.0, c[3]] });
+            let at = Vec2::new(x - 34.0, 39.0);
             list.frame(atlas.frame(vis.specials[1], 0.0), at + Vec2::splat(8.0), &Params::default().color(c));
             list.probe_block(at, Vec2::splat(16.0), "fees en reserve");
         }
 
+        if !self.busy {
+            self.combo.draw(list, ctx, world, lang);
+        }
         self.draw_boss(list, view, main, white, world, lang);
 
         // Boss Rush : le prochain boss, entre deux combats

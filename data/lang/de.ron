@@ -168,6 +168,8 @@
     "ui.parts_bosses": "Besiegte Bosse",
     "ui.parts_victory": "Sieg",
     "ui.parts_speed": "Tempo beim Endboss",
+    "ui.parts_mid": "Tempo beim Zwischenboss",
+    "ui.parts_combo": "Combo",
     "ui.parts_mult": "Multiplikator",
     "ui.parts_clean": "Bonus ohne Sturz",
     "ui.falls": "Stürze",

@@ -344,6 +344,8 @@ impl Game {
             falls: rec.falls,
             rupees: rec.rupees,
             fusions: rec.fusions,
+            combo: rec.combo,
+            mid: rec.mid,
             guest: rec.guest.is_some(),
             down: rec.down,
             marks: rec.marks.clone(),

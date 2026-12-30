@@ -168,6 +168,8 @@
     "ui.parts_bosses": "たおした ボス",
     "ui.parts_victory": "しょうり",
     "ui.parts_speed": "さいごの ボスの はやさ",
+    "ui.parts_mid": "とちゅうの ボスの はやさ",
+    "ui.parts_combo": "コンボ",
     "ui.parts_mult": "ばいりつ",
     "ui.parts_clean": "たおれずに クリア",
     "ui.falls": "たおれた かず",

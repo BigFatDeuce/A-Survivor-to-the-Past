@@ -962,6 +962,9 @@ impl Game {
                             flat: true,
                             rupees: 124_560,
                             fusions: 25_000,
+                            combo: 42_400,
+                            mid: 92_000,
+                            mid_fight: 5.62,
                             guest: 25_000,
                             down: 582.35,
                             fight: 12.35,
@@ -1063,6 +1066,11 @@ impl Game {
                 State::Playing
             }
             // boss a bouclier et gros compteurs (captures du haut de l'ecran)
+            // jauge de combo : secondes, puis dernier gain (1 : premier, 2 : pleine)
+            Some(m) if m.starts_with("combo:") => {
+                super::uicheck_screens::combo_test(&mut g.world, m[6..].parse().unwrap_or(0.0));
+                State::Playing
+            }
             Some("boss_hud") => {
                 super::uicheck_screens::boss_test(&mut g.world, 2, 12_345);
                 State::Playing

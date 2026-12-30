@@ -42,6 +42,7 @@ mod chars;
 mod chest;
 mod charstats;
 mod clipboard;
+mod combo;
 mod content;
 mod controls;
 mod coop;

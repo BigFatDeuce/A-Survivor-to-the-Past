@@ -35,6 +35,10 @@
     fallback_heal: 20.0,
     fallback_rupees: 250, // 1.4.2 : x10 (avant 25)
     fusion_rupees: 500, // 1.6.1 : au score seulement, jamais en banque ; plus que la bourse, pour qu'une fusion vaille toujours le coup
+    // 1.6.1 : combo : une jauge monte tant que le joueur abat au moins un ennemi toutes les `every` secondes (une valeur par minute
+    // de partie, la derniere ensuite) et redescend sinon ; un coup recu la vide. A `half` secondes puis pleine (`full`), elle rapporte
+    // des points (profile::COMBO_POINTS). Jusqu'au boss final
+    combo: (every: [5.0, 4.5, 4.0, 3.5, 3.0, 2.25, 1.5, 1.0], drain: 1.0, half: 15.0, full: 30.0),
     // Bob-omb : une toutes les 60 a 100 s (pas deux a la fois) ; vaincue, elle vide l'ecran
     bomb_enemy: "bobomb",
     bomb_every: (170.0, 240.0),

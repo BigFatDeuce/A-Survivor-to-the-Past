@@ -168,6 +168,8 @@
     "ui.parts_bosses": "Jefes derrotados",
     "ui.parts_victory": "Victoria",
     "ui.parts_speed": "Rapidez con el jefe final",
+    "ui.parts_mid": "Rapidez con el jefe intermedio",
+    "ui.parts_combo": "Combo",
     "ui.parts_mult": "Multiplicador",
     "ui.parts_clean": "Bonus sin caídas",
     "ui.falls": "Caídas",

@@ -619,6 +619,63 @@ mod tests {
         }
     }
 
+    /// 1.6.1 : la jauge monte tant que des ennemis tombent (delai de plus en plus court), redescend sinon, un coup la vide ; elle s'arrete
+    /// au boss final. Le boss du milieu est chronometre dans chaque stage.
+    #[test]
+    fn combo_and_mid_boss_clock() {
+        let mut w = stage("hyrule_field", 3);
+        let every: Vec<f32> = (0..10).map(|m| w.content.rules.combo.every_at(m as f32 * 60.0 + 1.0)).collect();
+        assert_eq!((every[0], every[1], every[7], every[9]), (5.0, 4.5, 1.0, 1.0));
+        assert!(every.windows(2).all(|p| p[0] >= p[1]));
+        let hold = |w: &mut World, secs: f32, kills: bool| {
+            let until = w.time + secs;
+            while w.time < until {
+                if kills {
+                    w.player.kill_t = 0.0;
+                }
+                w.tick(&PlayerInput::default());
+            }
+        };
+        hold(&mut w, 15.1, true);
+        assert!(w.player.combo == 1 && w.player.combo_half);
+        // plus rien ne tombe : 5 s de grace, puis elle redescend ; le premier gain n'est pas redonne en remontant
+        w.player.kill_t = 0.0;
+        hold(&mut w, 10.0, false);
+        assert!((w.player.combo_t - 15.1).abs() < 0.2 && w.player.combo == 1, "{}", w.player.combo_t);
+        hold(&mut w, 15.1, true);
+        assert!(w.player.combo == 3 && !w.player.combo_half && w.player.combo_t < 1.0);
+        // un coup recu : la jauge retombe, les gains restent
+        hold(&mut w, 5.0, true);
+        w.skip_to(200.0);
+        w.player.god = false;
+        (w.player.hp, w.player.max_hp) = (1e6, 1e6);
+        assert!(run(&mut w, 260.0, |e| matches!(e, Event::ComboLost { .. })), "jamais touche");
+        assert!(w.player.combo_t < 0.1 && w.player.combo == 3);
+        for map in w.content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test") {
+            let mut w = stage(map, 5);
+            w.skip_to(269.0);
+            assert!(run(&mut w, 271.0, |e| matches!(e, Event::BossSpawned { last: false, .. })), "{map}");
+            let mut n = 0;
+            while w.mid_fight.is_none() {
+                for i in 0..w.horde.len() {
+                    if w.content.enemies[w.horde.kind[i] as usize].boss {
+                        w.damage_enemy(i, 1e4, false, Vec2::X, 0.0, 0);
+                    }
+                }
+                w.tick(&PlayerInput::default());
+                n += 1;
+                assert!(n < 3000, "{map} : boss du milieu sans chrono");
+            }
+            assert!(w.boss_uid.is_none() && w.mid_fight.unwrap() < 50.0, "{map}");
+            // boss final : plus de combo
+            w.skip_to(569.0);
+            assert!(run(&mut w, 571.0, |e| matches!(e, Event::BossSpawned { last: true, .. })), "{map}");
+            let had = w.player.combo;
+            hold(&mut w, 20.0, true);
+            assert!(!w.combo_open() && w.player.combo == had, "{map}");
+        }
+    }
+
     /// Un stage a 7:02, le mini-boss arrive, tout seul avec le joueur (qui n'est plus invincible).
     fn duel(map: &str) -> World {
         let mut w = stage(map, 9);

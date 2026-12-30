@@ -7,6 +7,11 @@ fn purse(w: &World) -> (u32, u32) {
     std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| (p.rupees, p.fused.min(p.rupees))).max().unwrap_or((0, 0))
 }
 
+/// 1.6.1 : gains de la jauge de combo ; coop : ceux du meilleur.
+fn combo(w: &World) -> u32 {
+    std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.combo).max().unwrap_or(0)
+}
+
 impl Game {
     /// Navigateur et Android : aucun evenement de fermeture n'arrive au jeu (onglet ferme, appli tuee
     /// en arriere-plan). Le profil est donc
@@ -108,6 +113,20 @@ impl Game {
         }
     }
 
+    /// 1.6.1 : le combo et le boss du milieu comptent dans le score de cette partie enregistree.
+    fn combo_era(rep: &Replay) -> bool {
+        !crate::update::is_newer("1.6.1", &rep.version) || rep.version == title::VERSION
+    }
+
+    /// 1.6.1 : multiplicateur du score de la partie a l'ecran, si le combo y compte.
+    pub(super) fn combo_mult(&self) -> Option<f32> {
+        match (&self.watch, self.coop_rules) {
+            (Some(p), _) => Self::combo_era(&p.rep).then(|| self.meta.score_mult(&self.watched_rules(&p.rep))),
+            (None, Some(r)) => Some(r.score),
+            (None, None) => Some(self.meta.score_mult(&self.rules())),
+        }
+    }
+
     /// Replay : detail du score de la partie rejouee (pas au Boss Rush) ; coop : ennemis et chutes de toute l'equipe.
     fn watched_parts(&self, rep: &Replay, rules: &Profile) -> profiles::ScoreParts {
         let w = &self.world;
@@ -121,6 +140,9 @@ impl Game {
         p.add_rupees(Some(rupees));
         p.fusions = fused as u64 * profiles::RUPEE_POINTS;
         p.guest = profiles::guest_points(&rep.map, w.guest_won).unwrap_or(0);
+        if Self::combo_era(rep) {
+            p.add_run(Some(combo(w)), w.mid_fight, rules.difficulty, seals);
+        }
         if let (Some((_, at, _)), Some(down)) = (boss, w.final_down) {
             (p.down, p.fight) = (down, down - at);
         }
@@ -332,13 +354,13 @@ impl Game {
             }
         };
         let (rupees, fused) = purse(w);
-        let mut rec = ScoreRecord { rupees: Some(rupees), fusions: Some(fused), guest: profiles::guest_points(&w.map_id, w.guest_won), down: w.final_down, ..rec };
+        let mut rec = ScoreRecord { rupees: Some(rupees), fusions: Some(fused), combo: Some(combo(w)), mid: w.mid_fight, guest: profiles::guest_points(&w.map_id, w.guest_won), down: w.final_down, ..rec };
         if rush {
             let mut marks = self.run_marks.clone();
             if let (Some(m), true) = (marks.last_mut(), won) {
                 *m = time;
             }
-            rec = ScoreRecord { score: if won { crate::rush::score(time) } else { 0 }, time, mult: 1.0, kw: None, boss: None, rupees: None, fusions: None, down: None, marks, ..rec };
+            rec = ScoreRecord { score: if won { crate::rush::score(time) } else { 0 }, time, mult: 1.0, kw: None, boss: None, rupees: None, fusions: None, combo: None, mid: None, down: None, marks, ..rec };
         } else {
             let seals = self.coop_rules.map_or_else(|| self.meta.seal_count(&rules), |r| r.seals as usize);
             rec.score = rec.parts(Some(seals)).total();

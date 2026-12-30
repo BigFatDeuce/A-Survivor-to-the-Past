@@ -168,6 +168,8 @@
     "ui.parts_bosses": "Bosses defeated",
     "ui.parts_victory": "Victory",
     "ui.parts_speed": "Final boss speed",
+    "ui.parts_mid": "Mid-boss speed",
+    "ui.parts_combo": "Combo",
     "ui.parts_mult": "Multiplier",
     "ui.parts_clean": "No-fall bonus",
     "ui.falls": "Falls",

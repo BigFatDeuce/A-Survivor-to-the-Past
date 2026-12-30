@@ -562,6 +562,27 @@ impl Game {
                     self.hud.banner(&s, rgb(190, 180, 210), 2.4);
                     self.juice.ring(pos - Vec2::new(0.0, 10.0), 26.0, 2.0, 0.45, CHAMPION);
                 }
+                // 1.6.1 : la jauge de combo rapporte ; dans un replay d'avant, elle n'existait pas
+                Event::Combo { slot, gain } if slot == self.world.local => {
+                    if self.hud.combo.gain(gain) {
+                        let me = self.world.player.pos;
+                        let foot = me - Vec2::new(0.0, 6.0);
+                        if gain > 1 {
+                            self.sfx(ctx, "combo_full");
+                            self.sfx_p(ctx, "combo_burst", 0.5, 1.2);
+                            self.juice.add_trauma(0.25, 0.5);
+                            self.juice.ring(foot, 6.0, 70.0, 0.45, crate::combo::GOLD[1]);
+                            self.juice.ring_late(foot, 4.0, 48.0, 0.4, crate::combo::GOLD[1], 0.09);
+                            self.juice.debris(foot, Vec2::ZERO, 26, crate::combo::GOLD[1], 150.0, false);
+                        } else {
+                            self.sfx(ctx, "combo_half");
+                            self.juice.ring(foot, 4.0, 34.0, 0.35, crate::combo::GREEN[1]);
+                            self.juice.debris(foot, Vec2::ZERO, 8, crate::combo::GREEN[1], 90.0, false);
+                        }
+                    }
+                }
+                Event::ComboLost { slot } if slot == self.world.local => self.hud.combo.lose(),
+                Event::Combo { .. } | Event::ComboLost { .. } => {}
                 Event::EncounterWon { pos } => {
                     self.sfx(ctx, "encounter_won");
                     // menu au pas ou il s'ouvrait a l'enregistrement (replay) ; coop : aussitot (pas de ralenti)
@@ -1059,6 +1080,7 @@ fn shake_of(e: &Event, local: u8, me: Vec2) -> Option<(f32, f32)> {
         Event::Medallion { .. } => Some((0.5, 0.35)),
         Event::Star { slot, .. } if slot == local => Some((0.5, 0.3)),
         Event::Revived { slot, .. } if slot == local => Some((0.6, 0.4)),
+        Event::Combo { slot, gain: 2 } if slot == local => Some((0.35, 0.15)),
         Event::Blocked { pos } if near(pos, 16.0) => Some((0.3, 0.12)),
         Event::Warped { .. } => Some((0.6, 0.4)),
         Event::Victory { .. } => Some((0.4, 0.4)),

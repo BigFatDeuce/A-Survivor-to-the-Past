@@ -131,6 +131,11 @@ pub fn parts_line(lang: &Lang, p: &crate::profile::ScoreParts) -> String {
         s += ", ";
         s += &lang.get("ui.score_fast").replace("{n}", &p.fast.to_string());
     }
+    for (key, n) in [("ui.parts_mid", p.mid), ("ui.parts_combo", p.combo)] {
+        if n > 0 {
+            s += &format!(", {} +{}", lang.get(key), fmt_score(n));
+        }
+    }
     if (p.mult - 1.0).abs() > 0.001 {
         s += &format!(", x{:.2}", p.mult);
     }
@@ -197,6 +202,13 @@ pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: (u32, Opti
     // pour information : sans points
     if let Some(k) = kills.1.filter(|&n| n < kills.0).and_then(|_| r.iter().position(|x| x.0 == lang.get("ui.kills_before"))) {
         r.insert(k + 1, (lang.get("ui.kills_all").to_string(), fmt_score(kills.0 as u64), String::new()));
+    }
+    // 1.6.1 : boss du milieu, avec le temps qu'il a fallu, et combo
+    if p.mid > 0 {
+        r.push((lang.get("ui.parts_mid").to_string(), crate::rush::clock((p.mid_fight as f64 * 100.0).round() as u64), plus(p.mid)));
+    }
+    if p.combo > 0 {
+        r.push((lang.get("ui.parts_combo").to_string(), String::new(), plus(p.combo)));
     }
     if (p.mult - 1.0).abs() > 0.001 {
         r.push((lang.get("ui.parts_mult").to_string(), String::new(), format!("x{:.2}", p.mult)));
@@ -958,6 +970,11 @@ mod tests {
         let row = |k: &str| rows(fused).into_iter().find(|r| r.0 == l.get(k)).map(|r| (r.1, r.2));
         assert_eq!(row("ui.tab.fusions"), Some(("5".into(), "+25 000".into())));
         assert_eq!(row("ui.rupees_collected"), Some(("9 956".into(), "+99 560".into())));
+        // 1.6.1 : combo et boss du milieu
+        let run = crate::profile::ScoreParts { combo: 42_400, mid: 18_400, mid_fight: 5.62, ..won };
+        let row = |k: &str| rows(run).into_iter().find(|r| r.0 == l.get(k)).map(|r| (r.1, r.2));
+        assert_eq!(row("ui.parts_mid"), Some(("00:05.62".into(), "+18 400".into())));
+        assert_eq!(row("ui.parts_combo"), Some((String::new(), "+42 400".into())));
         let slow = crate::profile::ScoreParts { down: 655.5, fight: 85.5, ..won };
         assert_eq!(get(rows(slow), "ui.parts_speed").as_deref(), Some("01:25.50"), "sans bonus : le temps quand meme");
         let old = crate::profile::ScoreParts { fast: 84, ..won };

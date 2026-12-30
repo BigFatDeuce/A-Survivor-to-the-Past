@@ -93,6 +93,11 @@ pub struct ScoreRecord {
     /// 1.6.1 : part de `rupees` donnee par les fusions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fusions: Option<u32>,
+    /// 1.6.1 : gains de la jauge de combo (coop : le meilleur joueur), et secondes pour vaincre le boss du milieu.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combo: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mid: Option<f32>,
     /// 1.5.2 : points du mini-boss du stage, vaincu a temps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guest: Option<u64>,
@@ -117,6 +122,7 @@ impl ScoreRecord {
         p.add_rupees(self.rupees);
         p.fusions = self.fusions.unwrap_or(0) as u64 * RUPEE_POINTS;
         p.guest = self.guest.unwrap_or(0);
+        p.add_run(self.combo, self.mid, self.difficulty, seals);
         if let (Some((_, at, _)), Some(down)) = (self.boss, self.down) {
             (p.down, p.fight) = (down, down - at);
         }
@@ -1297,6 +1303,14 @@ pub struct ScoreParts {
     /// 1.6.1 : part de `rupees` qui vient des fusions (deja comptee dans `rupees` : une ligne a part dans le detail).
     #[serde(default)]
     pub fusions: u64,
+    /// 1.6.1 : combo et vitesse sur le boss du milieu : points avant le multiplicateur, hors du bonus de vitesse du boss final ;
+    /// `mid_fight` : secondes de ce combat (0 : pas vaincu).
+    #[serde(default)]
+    pub combo: u64,
+    #[serde(default)]
+    pub mid: u64,
+    #[serde(default)]
+    pub mid_fight: f32,
     /// 1.5.2 : points du mini-boss, ajoutes apres le multiplicateur.
     #[serde(default)]
     pub guest: u64,
@@ -1313,6 +1327,9 @@ pub const RUPEE_POINTS: u64 = 10;
 pub const WON_TIME: u64 = 10_000;
 /// 1.6.1 : rubis d'une fusion (`fusion_rupees` de `data/rules.ron`) : leur nombre dans le detail du score.
 pub const FUSION_RUPEES: u64 = 500;
+/// 1.6.1 : points d'un gain de la jauge de combo (un a mi-jauge, deux de plus quand elle est pleine). Le serveur a les memes, et le
+/// bonus du boss du milieu (`ScoreParts::add_run`).
+pub const COMBO_POINTS: u64 = 800;
 
 /// 1.5.2 : mini-boss (ennemi) vaincu : points, sans multiplicateur, et ses stages. Le serveur a les memes (GUESTS).
 pub const GUESTS: [(&str, u64, &[&str]); 8] = [
@@ -1350,8 +1367,17 @@ impl ScoreParts {
             self.kills + (self.time + self.bosses + self.won) * (100 + self.fast as u64) / 100
         } else {
             (self.kills + self.time + self.bosses + self.won) * (100 + self.fast as u64) / 100
-        };
+        } + self.combo + self.mid;
         (base as f64 * self.mult.max(0.0) as f64).round() as u64 + self.rupees + self.guest + self.clean
+    }
+
+    /// 1.6.1 : gains du combo et duree du combat contre le boss du milieu.
+    pub fn add_run(&mut self, combo: Option<u32>, mid: Option<f32>, difficulty: usize, seals: Option<usize>) {
+        self.combo = combo.unwrap_or(0) as u64 * COMBO_POINTS;
+        if let (Some(secs), Some(n)) = (mid, seals) {
+            self.mid = boss_bonus(difficulty, n).0 * 2 * speed_bonus(secs) as u64 / 100;
+            self.mid_fight = secs;
+        }
     }
 
     /// Regles de la 1.5.1 (`rupees` connus) : les rubis comptent, et le temps d'une partie gagnee vaut toujours autant.
@@ -1399,6 +1425,9 @@ pub fn score_parts(
         flat: seals.is_some(),
         rupees: 0,
         fusions: 0,
+        combo: 0,
+        mid: 0,
+        mid_fight: 0.0,
         guest: 0,
         down: 0.0,
         fight: 0.0,
@@ -1503,6 +1532,19 @@ mod tests {
         assert!(r.played(true, false, 700.0, 1, false) && !r.played(true, true, 650.0, 2, false) && !r.played(false, false, 9.0, 3, true));
         assert_eq!((r.runs, r.wins, r.best_time, r.best_difficulty, r.sealed), (4, 2, 650.0, 2, false));
         assert!(crate::stages::unlocked(&ids, &p, 3));
+    }
+
+    #[test]
+    fn combo_and_mid_boss_points() {
+        let base = || score_parts(1000, 600.0, 2, true, 5.0, Some(1.0), Some((900, 570.0, 100)), Some(0), 2, Some(6));
+        let mut p = base();
+        p.add_run(Some(53), Some(5.62), 2, Some(6));
+        assert_eq!((p.combo, p.mid), (42_400, 18_400));
+        // avant le multiplicateur, sans le bonus de vitesse du boss final
+        assert_eq!(p.total() - base().total(), (42_400 + 18_400) * 5);
+        // trop lent, ou partie d'avant : rien
+        p.add_run(None, Some(61.0), 2, Some(6));
+        assert_eq!(p.total(), base().total());
     }
 
     #[test]

@@ -23,6 +23,12 @@ pub(super) fn boss_test(w: &mut World, rows: u32, count: u32) {
     w.mods.revives = 2;
 }
 
+/// 1.6.1 : jauge de combo a `secs` secondes (`--menu combo:14`, ecrans `jeu_combo_<gain>`).
+pub(super) fn combo_test(w: &mut World, secs: f32) {
+    let p = &mut w.player;
+    (p.combo_t, p.combo_half, p.kill_t) = (secs, secs >= 15.0, 0.0);
+}
+
 /// Bonus de partie qui amenent chaque caracteristique du joueur a cet extreme. Au-dela : les plus gros totaux possibles
 /// (boutique, offrandes, reliques et objets au complet).
 fn caps_test(w: &World, kind: &str) -> Vec<(Stat, f32)> {
@@ -178,6 +184,8 @@ impl Game {
                 replay: Some("x".into()),
                 rupees: Some(99_999),
                 fusions: Some(3_000),
+                combo: Some(57),
+                mid: Some(59.99),
                 down: Some(599.99),
                 ..Default::default()
             };
@@ -185,7 +193,7 @@ impl Game {
         }
         self.last_score = Some((9_876_543, true));
         self.last_parts =
-            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 10_000, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false, fusions: 30_000, rupees: 999_990, guest: 676_767, down: 599.99, fight: 29.99 });
+            Some(crate::profile::ScoreParts { kills: 1_234_560, time: 10_000, bosses: 2_000, won: 5_000, fast: 46, clean: 250_000, mult: 2.5, flat: false, fusions: 30_000, combo: 45_600, mid: 100_000, mid_fight: 59.99, rupees: 999_990, guest: 676_767, down: 599.99, fight: 29.99 });
         self.slots = (0..profiles::SLOTS)
             .map(|k| {
                 let mut p = Profile::fresh(k, "WWWWWWWWWWWW", k * 3);
@@ -225,6 +233,9 @@ impl Game {
                     flat: true,
                     rupees: if r % 3 == 0 { 0 } else { 999_990 },
                     fusions: if r % 3 == 0 { 0 } else { 30_000 },
+                    combo: if r % 3 == 0 { 0 } else { 45_600 },
+                    mid: if r % 3 == 0 { 0 } else { 100_000 },
+                    mid_fight: if r % 3 == 0 { 0.0 } else { 59.99 },
                     guest: if r % 2 == 0 { 150_000 } else { 0 },
                     down: if r % 3 == 0 { 0.0 } else { 659.99 },
                     fight: if r % 3 == 0 { 0.0 } else { 89.99 },
@@ -670,6 +681,7 @@ impl Game {
                     screens.push(("evolution_choix".into(), State::EvoChoice { options: pair, big: false, sel: 1, t: 2.0 }));
                 }
                 screens.push(("jeu_annonce_arme".into(), State::Playing));
+                screens.extend([1, 2].map(|g| (format!("jeu_combo_{g}"), State::Playing)));
                 for rows in 1..=3 {
                     for count in [999, 9_999, 12_345, 99_999] {
                         screens.push((format!("jeu_boss_{rows}_{count}"), State::Playing));
@@ -760,6 +772,17 @@ impl Game {
                         boss_test(&mut w, rows.parse().unwrap_or(1), count.parse().unwrap_or(0));
                         self.hud.banner(&boss, GOLD, 5.0);
                         self.hud.update(0.3, &w);
+                        solo_world = Some(std::mem::replace(&mut self.world, w));
+                    }
+                    // 1.6.1 : combo avec le boss du milieu, compteurs pleins, un gain affiche
+                    if let Some(g) = name.strip_prefix("jeu_combo_").and_then(|r| r.parse().ok()) {
+                        let mut w = World::new(self.content.clone(), "link", "hyrule_field", 3);
+                        boss_test(&mut w, 3, 99_999);
+                        (w.final_uid, w.final_at, w.mid_at) = (None, None, Some(w.time));
+                        combo_test(&mut w, if g == 1 { 16.0 } else { 0.5 });
+                        self.hud.combo.mult = Some(20.0);
+                        self.hud.combo.gain(g);
+                        self.hud.update(0.6, &w);
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }
                     if let Some((key, g)) = name.strip_prefix("jeu_invite_").and_then(|r| r.split_once('_')) {

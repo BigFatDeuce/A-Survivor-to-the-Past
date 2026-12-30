@@ -116,6 +116,9 @@ pub enum Event {
     EncounterFled { pos: Vec2 },
     /// Champion vaincu : une recompense est a choisir.
     EncounterWon { pos: Vec2 },
+    /// 1.6.1 : la jauge de combo rapporte (1 : premier gain, 2 : jauge pleine), ou un coup la vide.
+    Combo { slot: u8, gain: u32 },
+    ComboLost { slot: u8 },
     /// Bob-omb vaincue : les ennemis a l'ecran sont souffles.
     ScreenClear { pos: Vec2, count: u32 },
     /// Element de decor casse (indice dans `MapDef::props`).
@@ -245,6 +248,12 @@ pub struct Player {
     pub red: u32,
     /// 1.6.1 : part de `rupees` donnee par les fusions : au score, pas en banque.
     pub fused: u32,
+    /// 1.6.1 : combo (`ComboDef`) : jauge, premier gain deja donne, gains de la partie (1 au premier, 2 de plus a la jauge pleine).
+    pub combo_t: f32,
+    pub combo_half: bool,
+    pub combo: u32,
+    /// Temps depuis le dernier ennemi vaincu.
+    pub kill_t: f32,
     /// 1.5.2 : prix de la potion achetee a la sorciere : Kammy, vaincue a temps, le rend.
     pub potion: u32,
     pub kills: u32,
@@ -312,6 +321,10 @@ impl Player {
             rupees: 0,
             red: 0,
             fused: 0,
+            combo_t: 0.0,
+            combo_half: false,
+            combo: 0,
+            kill_t: 99.0,
             potion: 0,
             kills: 0,
             falls: 0,
@@ -439,6 +452,9 @@ pub struct World {
     /// le score s'arrete a l'apparition, puis un bonus recompense la vitesse.
     pub final_at: Option<(f32, u32)>,
     pub final_down: Option<f32>,
+    /// 1.6.1 : boss du milieu : son apparition, et le temps qu'il a fallu pour le vaincre (au centieme : le serveur refait le calcul).
+    pub mid_at: Option<f32>,
+    pub mid_fight: Option<f32>,
     final_done: bool,
     /// Porte de sortie et temps depuis son apparition.
     pub portal: Option<Vec2>,
@@ -571,6 +587,8 @@ impl World {
             final_uid: None,
             final_at: None,
             final_down: None,
+            mid_at: None,
+            mid_fight: None,
             final_done: false,
             portal: None,
             portal_t: 0.0,
@@ -948,6 +966,7 @@ impl World {
             if self.breakables {
                 self.hero_prop_hits(&mut hits);
             }
+            self.update_combo();
         }
         self.front(0);
         if self.breakables {
@@ -1660,6 +1679,7 @@ impl World {
             let elite = self.horde.elite[i];
             self.events.push(Event::EnemyKilled { pos, kind: k, dir, elite, seed: self.horde.seed[i] });
             self.player.kills += 1;
+            self.player.kill_t = 0.0;
             if !self.splits.is_empty() {
                 self.hand_down(self.horde.uid[i]);
             }
@@ -1671,6 +1691,9 @@ impl World {
                 self.events.push(Event::BossDied { pos, kind: k, last });
                 if self.boss_uid == Some(uid) {
                     self.boss_uid = None;
+                    if let (Some(at), false) = (self.mid_at, last) {
+                        self.mid_fight = self.mid_fight.or(Some(((self.time - at) * 100.0).round() / 100.0));
+                    }
                 }
                 self.boss_defeated = true;
                 if last {
@@ -2003,6 +2026,7 @@ impl World {
         p.hurt_t = 0.0;
         let pos = p.pos;
         let slot = p.slot;
+        self.break_combo();
         self.events.push(Event::PlayerHurt { pos, damage: dmg, slot });
         // repousse les ennemis proches pour laisser respirer
         self.push_back(pos, 40.0, 160.0);
@@ -2021,8 +2045,52 @@ impl World {
             p.falls += 1;
         }
         let (pos, slot) = (p.pos, p.slot);
+        self.break_combo();
         self.events.push(Event::Stung { pos, damage: dmg, slot });
         self.fall();
+    }
+
+    /// 1.6.1 : un coup recu vide la jauge ; ce qu'elle a deja rapporte reste.
+    fn break_combo(&mut self) {
+        let p = &mut self.player;
+        if p.combo_t > 0.0 {
+            self.events.push(Event::ComboLost { slot: p.slot });
+        }
+        (p.combo_t, p.combo_half) = (0.0, false);
+    }
+
+    /// 1.6.1 : le combo compte jusqu'au boss final, comme les ennemis vaincus (pas au Boss Rush, sans score).
+    pub fn combo_open(&self) -> bool {
+        self.final_at.is_none() && self.spawning && self.map.rush.is_empty()
+    }
+
+    /// 1.6.1 : jauge de combo du joueur au premier plan (`ComboDef`).
+    fn update_combo(&mut self) {
+        let open = self.combo_open();
+        let c = &self.content.rules.combo;
+        let p = &mut self.player;
+        p.kill_t += DT;
+        if !open || !p.alive {
+            return;
+        }
+        if p.kill_t > c.every_at(self.time) {
+            p.combo_t = (p.combo_t - DT * c.drain).max(0.0);
+            // vide : le premier gain est a refaire
+            p.combo_half &= p.combo_t > 0.0;
+            return;
+        }
+        p.combo_t += DT;
+        let gain = if p.combo_t >= c.full {
+            (p.combo_t, p.combo_half) = (0.0, false);
+            2
+        } else if p.combo_t >= c.half && !p.combo_half {
+            p.combo_half = true;
+            1
+        } else {
+            return;
+        };
+        p.combo += gain;
+        self.events.push(Event::Combo { slot: p.slot, gain });
     }
 
     /// Le joueur n'a plus de vie : une fee en bouteille le releve, sinon il tombe.
@@ -2299,6 +2367,7 @@ impl World {
                         let p = self.player.pos + dir * 150.0;
                         let i = self.spawn_boss(&b, k, p);
                         self.boss_uid = Some(self.horde.uid[i]);
+                        self.mid_at = Some(self.time);
                         self.events.push(Event::BossSpawned { pos: p, kind: k, last: false });
                     }
                 }

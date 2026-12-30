@@ -130,6 +130,11 @@ pub struct Submission {
     /// 1.6.1 : part de `rupees` donnee par les fusions.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fusions: Option<u32>,
+    /// 1.6.1 : gains de la jauge de combo, secondes pour vaincre le boss du milieu.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub combo: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mid: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub down: Option<f32>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -1083,6 +1088,8 @@ mod tests {
             falls: None,
             rupees: Some(100),
             fusions: None,
+            combo: None,
+            mid: None,
             guest: false,
             down: None,
             marks: Vec::new(),
@@ -1176,6 +1183,8 @@ mod tests {
             falls: None,
             rupees: Some(100),
             fusions: None,
+            combo: None,
+            mid: None,
             guest: false,
             down: None,
             marks: Vec::new(),
