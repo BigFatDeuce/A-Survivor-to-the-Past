@@ -736,7 +736,10 @@ impl Game {
                 State::EvoChoice { options, big: false, sel: 0, t: 1.0 }
             }
             // PNJ de passage (captures) : diseuse, ses coffres, son quitte ou double, sorciere
-            Some("fortune") => State::Fortune { phase: crate::fortune::Phase::Menu, sel: 0, t: 0.0 },
+            Some("fortune") => {
+                g.world.player.red = 1840;
+                State::Fortune { phase: crate::fortune::Phase::Menu, sel: 1, t: 0.0 }
+            }
             // chests:0 a chests:2 : la mise
             Some(m @ ("chests" | "chests:0" | "chests:1" | "chests:2")) => State::Fortune { phase: crate::fortune::Phase::Opened { stake: crate::fortune::STAKES[m.strip_prefix("chests:").and_then(|k| k.parse().ok()).unwrap_or(0usize)], mults: [1, 3, 0], pick: 1 }, sel: 1, t: 0.0 },
             Some(m @ ("double" | "double_lose")) => {

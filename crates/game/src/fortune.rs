@@ -66,7 +66,7 @@ pub fn menu_infos(vis: &Vis, lang: &Lang, left: [u32; 2], plays: u32, bank: u64,
             lang.get("ui.fortune.double").to_string(),
             tag(left[1]),
             false,
-            lang.get("ui.fortune.double_desc").replace("{n}", &fmt_score(run_bank)),
+            fmt_score(run_bank),
         ),
         card(vis.ui_arrow, lang.get("ui.fortune.leave").to_string(), String::new(), false, lang.get("ui.fortune.leave_desc").to_string()),
     ]
@@ -138,15 +138,15 @@ fn draw_amount(list: &mut DrawList, ctx: &Ctx, vis: &Vis, caption: &str, n: u64,
     // (le signe et le rubis depassent a gauche : la meme place est gardee a droite)
     let sc = bignum::fit(ctx, gem, &most_long, Vec2::new(view.x - 120.0, y1 - top), most);
     let mut c = Vec2::new(cx, ((top + y1) * 0.5).round());
-    let (mut gem, mut m, mut shown, mut punch) = (gem, Move { t, wave: 1.0, shine: 2.2, ..Move::STILL }, n, 1.0);
+    let (mut gem, mut m, mut shown, mut punch) = (gem, Move { t, leap: ((y1 - top) * 0.5 / sc - bignum::HIGH * 0.5 - 1.5).clamp(1.0, 6.0), wave: 1.0, shine: 2.2, ..Move::STILL }, n, 1.0);
     let mut cap_col = SOFT;
-    let mut glow = (light, 0.3);
+    let mut glow = (light, 0.13);
     match tale {
         Tale::Stake { tense } => {
             m.shake = 1.6 * tense * tense;
             m.wave *= 1.0 - tense;
             m.shine = 2.2 - 1.8 * tense;
-            glow.1 += 0.35 * tense;
+            glow.1 += 0.2 * tense;
         }
         Tale::Win { from, a, .. } => {
             (gem, cap_col) = (Gem::Gold, GOLD);
@@ -155,13 +155,13 @@ fn draw_amount(list: &mut DrawList, ctx: &Ctx, vis: &Vis, caption: &str, n: u64,
             if end < 0.0 {
                 // chaque pas du compteur le fait battre
                 punch = 1.0 + 0.06 * ((a - COUNT_AT) / TICK).rem_euclid(1.0);
-                (m.wave, m.shake, m.shine) = (0.0, 0.35, 0.5);
+                (m.wave, m.shake, m.shine, m.roll) = (0.0, 0.25, 0.0, true);
             } else {
                 punch = 1.0 + 0.15 * (1.0 - end / 0.3).max(0.0).powi(2);
-                (m.wave, m.shine) = (1.6, 1.3);
+                (m.wave, m.shine, m.boom) = (1.2 * (end - 0.8).clamp(0.0, 1.0), 1.5, end);
             }
             glow = (GOLD, 0.6);
-            crate::flourish::halo(list, ctx, c, Vec2::new(150.0, 40.0) * (sc * 0.5), GOLD, if end < 0.0 { 0.35 } else { 0.45 + 0.4 * (1.0 - end).max(0.0) });
+            crate::flourish::halo(list, ctx, c, Vec2::new(150.0, 40.0) * (sc * 0.5), GOLD, if end < 0.0 { 0.16 } else { 0.18 + 0.25 * (1.0 - end).max(0.0) });
             if (0.0..1.6).contains(&end) {
                 // le compte est rond : onde de choc et gerbes d'or de chaque cote
                 list.set(Space::Ui, Blend::Add);
@@ -184,7 +184,8 @@ fn draw_amount(list: &mut DrawList, ctx: &Ctx, vis: &Vis, caption: &str, n: u64,
             }
             // la gemme devient pierre et s'affaisse
             (gem, cap_col, m.wave, m.shine) = (Gem::Stone, RED, 0.0, 0.0);
-            m.shake = 1.4 * (1.0 - a / 0.5).max(0.0);
+            m.shake = 1.4 * (1.0 - a / 0.3).max(0.0);
+            m.fall = a;
             c.y += (3.0 * (a / 0.35).min(1.0)).round();
             glow.1 = 0.0;
         }
@@ -377,7 +378,11 @@ pub fn draw_row(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, title: &
         // etiquette en bas (banque, deja joue, trop pauvre) ; la description s'arrete au-dessus
         let tags: Vec<String> = wrap(main, &info.tag, s.x - 10.0, 1.0).into_iter().take(2).collect();
         let tag_y = p.y + s.y - 7.0 - lh * tags.len().max(1) as f32;
-        for line in wrap(main, &info.desc, s.x - 14.0, 1.0) {
+        if info.icon == vis.icon_rupees {
+            draw_wager(list, ctx, lang, &info.desc, (cx, y, tag_y - 2.0), s.x - 14.0, (on, chosen), (t - 0.07 * k as f32 - 0.1, a));
+        }
+        let desc = if info.icon == vis.icon_rupees { Vec::new() } else { wrap(main, &info.desc, s.x - 14.0, 1.0) };
+        for line in desc {
             if y + lh > tag_y - 2.0 {
                 break;
             }
@@ -406,7 +411,7 @@ fn draw_stake(list: &mut DrawList, ctx: &Ctx, lang: &Lang, info: &OfferInfo, k: 
     let mut y = p.y + if roomy { 58.0 } else { 50.0 };
     let half = bignum::HIGH * sc * 0.5;
     if chosen && on {
-        crate::flourish::halo(list, ctx, Vec2::new(cx, y + half), Vec2::new(62.0, 20.0), LIGHTS[k], 0.5);
+        crate::flourish::halo(list, ctx, Vec2::new(cx, y + half), Vec2::new(62.0, 20.0), LIGHTS[k], 0.2);
     }
     bignum::draw(list, ctx, gem, &info.name, Vec2::new(cx, (y + half).round()), sc, lively);
     y += half * 2.0 + if roomy { 9.0 } else { 1.0 };
@@ -429,8 +434,85 @@ fn draw_stake(list: &mut DrawList, ctx: &Ctx, lang: &Lang, info: &OfferInfo, k: 
     }
 }
 
-/// Fete (gain) ou tristesse (perte) apres un resultat ; `a` : secondes depuis le resultat, `c` : coffre ou boule.
-pub fn draw_mood(list: &mut DrawList, ctx: &Ctx, vis: &Vis, win: bool, a: f32, c: Vec2) {
+/// Les deux issues du quitte ou double.
+const DOUBLE: &str = "x2";
+const HALF: &str = "x1/2";
+
+/// Carte du quitte ou double : la banque de la partie en rubis, puis ce qui l'attend, x2 en or ou x1/2 en pierre.
+#[allow(clippy::too_many_arguments)]
+fn draw_wager(list: &mut DrawList, ctx: &Ctx, lang: &Lang, bank: &str, (cx, y0, y1): (f32, f32, f32), w: f32, (on, chosen): (bool, bool), (t, a): (f32, f32)) {
+    let main = ctx.atlas.font("main");
+    let still = Move { t, alpha: if on { 1.0 } else { 0.6 }, ..Move::STILL };
+    let lively = if chosen && on { Move { wave: 1.5, shine: 1.4, ..still } } else { still };
+    let gem = |g: Gem| if on { g } else { Gem::Stone };
+    let mut y = y0;
+    for line in wrap(main, lang.get("ui.fortune.run_bank"), w, 1.0) {
+        text(list, main, &line, Vec2::new(cx, y), 1.0, with_alpha(SOFT, a), Align::Center);
+        y += crate::hud::LINE;
+    }
+    // deux rangees de chiffres dans la place qui reste
+    let row = (y1 - y) * 0.5;
+    let sc = bignum::fit(ctx, Gem::Ruby, bank, Vec2::new(w, row - 2.0), 2.0);
+    let c = Vec2::new(cx, (y + row * 0.5).round());
+    if chosen && on {
+        crate::flourish::halo(list, ctx, c, Vec2::new(62.0, 20.0), LIGHTS[2], 0.2);
+    }
+    bignum::draw(list, ctx, gem(Gem::Ruby), bank, c, sc, lively);
+    let c = Vec2::new(cx, (y + row * 1.5).round());
+    let gap = 14.0;
+    let (wa, wb) = (bignum::width(ctx, Gem::Gold, DOUBLE), bignum::width(ctx, Gem::Stone, HALF));
+    let sc = bignum::fit(ctx, Gem::Gold, &format!("{DOUBLE}{HALF}"), Vec2::new(w - gap, row - 2.0), 1.5);
+    let left = cx - ((wa + wb) * sc + gap) * 0.5;
+    bignum::draw(list, ctx, gem(Gem::Gold), DOUBLE, Vec2::new((left + wa * sc * 0.5).round(), c.y), sc, Move { t: t - 0.25, ..lively });
+    list.rect(&ctx.atlas.white, Vec2::new((left + wa * sc + gap * 0.5).round(), c.y - 9.0), Vec2::new(1.0, 18.0), with_alpha(PURPLE, 0.7 * a));
+    bignum::draw(list, ctx, Gem::Stone, HALF, Vec2::new((left + wa * sc + gap + wb * sc * 0.5).round(), c.y), sc, Move { t: t - 0.4, ..still });
+}
+
+/// Les deux issues du quitte ou double, cote a cote sous la banque : la lumiere saute de l'une a l'autre au rythme du tambour, puis
+/// s'arrete sur le resultat ; l'autre s'eteint. `age` : secondes depuis le resultat.
+#[allow(clippy::too_many_arguments)]
+fn draw_fates(list: &mut DrawList, ctx: &Ctx, vis: &Vis, before: u64, top: f32, t: f32, win: bool, age: Option<f32>) {
+    let size = Vec2::new(128.0, 72.0);
+    let cx = (ctx.view.x * 0.5).round();
+    for (k, (mult, n)) in [(DOUBLE, before * 2), (HALF, before / 2)].into_iter().enumerate() {
+        let p = Vec2::new(if k == 0 { cx - size.x - 6.0 } else { cx + 6.0 }, top);
+        let kept = (k == 0) == win;
+        let lit = match age {
+            None => drumbeat(t, DOUBLE_GAZE) as usize % 2 == k,
+            Some(_) => kept,
+        };
+        // l'issue perdue s'eteint
+        let a = match age {
+            Some(b) if !kept => 1.0 - 0.7 * (b / 0.4).min(1.0),
+            _ => (t / 0.25).min(1.0),
+        };
+        let (gem, col) = if k == 0 { (Gem::Gold, GOLD) } else { (Gem::Stone, rgb(176, 176, 204)) };
+        let white = &vis.white;
+        list.set(Space::Ui, Blend::Alpha);
+        list.rect(white, p, size, [0.12, 0.04, 0.19, 0.9 * a]);
+        list.rect(white, p + Vec2::splat(3.0), size - Vec2::splat(6.0), if lit { [0.27, 0.11, 0.38, 0.95 * a] } else { [0.2, 0.07, 0.3, 0.9 * a] });
+        frame_rect(list, white, p, size, with_alpha(if lit { col } else { CARD_GOLD }, a * if lit { 1.0 } else { 0.45 }));
+        frame_rect(list, white, p + Vec2::splat(3.0), size - Vec2::splat(6.0), with_alpha(PURPLE, 0.6 * a));
+        let mid = p + Vec2::new(size.x * 0.5, 0.0);
+        if lit {
+            crate::flourish::halo(list, ctx, mid + Vec2::new(0.0, 26.0), Vec2::new(56.0, 20.0), col, 0.2 * a);
+        }
+        let glad = win && kept && age.is_some();
+        // l'issue eclairee bat a chaque coup de tambour
+        let pop = if age.is_none() && lit { 0.14 * (1.0 - since_beat(t, DOUBLE_GAZE) / 0.14).max(0.0) } else { 0.0 };
+        let fall = age.filter(|_| kept && !win).unwrap_or(-1.0);
+        let boom = age.filter(|_| glad).unwrap_or(-1.0);
+        let m = Move { t, fall, boom, wave: if glad { 1.5 } else { 0.0 }, shine: if glad { 1.3 } else { 0.0 }, alpha: a * if lit { 1.0 } else { 0.6 }, ..Move::STILL };
+        let punch = age.filter(|_| kept).map_or(0.0, |b| 0.25 * (1.0 - b / 0.3).max(0.0).powi(2));
+        bignum::draw(list, ctx, gem, mult, mid + Vec2::new(0.0, 27.0), 2.0 + punch + pop, m);
+        let n = fmt_score(n);
+        bignum::draw(list, ctx, gem, &n, mid + Vec2::new(0.0, 56.0), bignum::fit(ctx, gem, &n, Vec2::new(size.x - 12.0, 18.0), 1.0), Move { wave: 0.0, ..m });
+    }
+}
+
+/// Fete (gain) ou tristesse (perte) apres un resultat ; `a` : secondes depuis le resultat, `c` : coffre ou boule ;
+/// `aside` : les rubis perdus tombent au moins a cette distance de `c` (une legende est dessous).
+pub fn draw_mood(list: &mut DrawList, ctx: &Ctx, vis: &Vis, win: bool, a: f32, c: Vec2, aside: f32) {
     let view = ctx.view;
     let rt = ctx.real_time as f32;
     if win {
@@ -481,7 +563,7 @@ pub fn draw_mood(list: &mut DrawList, ctx: &Ctx, vis: &Vis, win: bool, a: f32, c
                 if b <= 0.0 {
                     continue;
                 }
-                let x = c.x + (h(i + 980) - 0.5) * 90.0 + 6.0 * (b * 3.0 + i as f32).sin();
+                let x = c.x + (h(i + 980) - 0.5) * 90.0 + aside * if i % 2 == 0 { -1.0 } else { 1.0 } + 6.0 * (b * 3.0 + i as f32).sin();
                 let pos = Vec2::new(x, c.y + 18.0 + 70.0 * b * b);
                 let fade = (1.0 - b / 2.2).max(0.0);
                 if fade > 0.0 && pos.y + 16.0 < amount_zone(view).0 {
@@ -543,7 +625,7 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
     let mood = opened.filter(|_| t >= CHEST_SUSPENSE).and_then(|(m, k)| (m[k] != 1).then_some((m[k] > 1, t - CHEST_SUSPENSE)));
     backdrop(list, ctx, vis, lang.get("ui.fortune.chests"), t, mood);
     if let (Some((win, a)), Some((_, k))) = (mood, opened) {
-        draw_mood(list, ctx, vis, win, a, chest_centers(view)[k]);
+        draw_mood(list, ctx, vis, win, a, chest_centers(view)[k], 0.0);
     }
     let rt = ctx.real_time as f32;
     let size = STAKES.iter().position(|&s| s == stake).unwrap_or(0);
@@ -638,10 +720,10 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
     let (gem, light) = (GEMS[size], LIGHTS[size]);
     let zone = amount_zone(view);
     match opened.filter(|_| age > 0.0).map(|(m, k)| m[k]) {
-        None => draw_amount(list, ctx, vis, lang.get("ui.fortune.stake"), stake, gem, light, zone, 2.5, if opened.is_some() { 9.0 } else { t }, Tale::Stake { tense: s }),
-        Some(0) => draw_amount(list, ctx, vis, lang.get("ui.fortune.lost"), stake, gem, light, zone, 2.5, 9.0, Tale::Lost { from: None, a: age }),
-        Some(1) => draw_amount(list, ctx, vis, lang.get("ui.fortune.even"), stake, gem, light, zone, 2.5, 9.0, Tale::Even),
-        Some(m) => draw_amount(list, ctx, vis, lang.get("ui.fortune.won"), stake * m as u64, gem, light, zone, 2.5, 9.0, Tale::Win { from: stake, a: age, plus: true }),
+        None => draw_amount(list, ctx, vis, lang.get("ui.fortune.stake"), stake, gem, light, zone, 2.0, if opened.is_some() { 9.0 } else { t }, Tale::Stake { tense: s }),
+        Some(0) => draw_amount(list, ctx, vis, lang.get("ui.fortune.lost"), stake, gem, light, zone, 2.0, 9.0, Tale::Lost { from: None, a: age }),
+        Some(1) => draw_amount(list, ctx, vis, lang.get("ui.fortune.even"), stake, gem, light, zone, 2.0, 9.0, Tale::Even),
+        Some(m) => draw_amount(list, ctx, vis, lang.get("ui.fortune.won"), stake * m as u64, gem, light, zone, 2.0, 9.0, Tale::Win { from: stake, a: age, plus: true }),
     }
     if let Some((mults, pick)) = opened {
         continue_hint(list, ctx, lang, age, mults[pick] > 1);
@@ -654,8 +736,17 @@ pub const CHEST_SUSPENSE: f32 = 1.5;
 /// Pas du roulement de tambour (`cursor`) pendant un suspense de `dur` secondes : de plus en plus
 /// rapproches. Vrai quand un coup tombe entre `t - dt` et `t`.
 pub fn drumroll(t: f32, dt: f32, dur: f32) -> bool {
-    let beat = |x: f32| (9.0 * (x / dur).clamp(0.0, 1.0).powf(1.8)).floor();
-    t < dur && beat(t) > beat(t - dt)
+    t < dur && drumbeat(t, dur) > drumbeat(t - dt, dur)
+}
+
+/// Secondes depuis le dernier coup.
+fn since_beat(t: f32, dur: f32) -> f32 {
+    t - (drumbeat(t, dur) / 9.0).powf(1.0 / 1.8) * dur
+}
+
+/// Coups deja tombes a l'instant `t`.
+fn drumbeat(t: f32, dur: f32) -> f32 {
+    (9.0 * (t / dur).clamp(0.0, 1.0).powf(1.8)).floor()
 }
 
 /// Bruit deterministe dans [0, 1) : les etincelles sont calculees a partir du temps, sans etat.
@@ -743,7 +834,7 @@ pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, bank:
     // boule de la table (voir `draw_table`, echelle 3)
     let c = table_ball(Vec2::new(view.x * 0.5, TELLER_Y + 3.0), 3.0);
     if reveal {
-        draw_mood(list, ctx, vis, win, t - DOUBLE_GAZE, c);
+        draw_mood(list, ctx, vis, win, t - DOUBLE_GAZE, c, 148.0);
     }
     let col = if !reveal { PURPLE } else if win { GOLD } else { rgb(255, 110, 110) };
     // boule : disque de pixels, eclat additif qui pulse de plus en plus vite, comme un coeur qui s'emballe
@@ -805,19 +896,23 @@ pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, bank:
             let v = 120.0 + 110.0 * h(i + 400);
             let p = c + Vec2::new(ang.cos() * v * a, ang.sin() * v * a + 230.0 * a * a);
             // ils disparaissent au-dessus du message (1.3.0 : ils passaient dessous)
-            if p.y + 16.0 < view.y - 62.0 {
+            let over = (p.y - (TELLER_Y + 24.0)).abs() < 28.0 && (p.x - c.x).abs() < 90.0;
+            if !over && p.y + 16.0 < view.y - 62.0 {
                 list.frame(r, p.round(), &Params::default().scale(Vec2::splat(2.0)));
             }
         }
     }
     // la banque de la partie en grand, au milieu : elle monte jusqu'au double, ou tombe a la moitie
-    let zone = (TELLER_Y + 22.0, view.y - 64.0);
+    let fates = view.y - 138.0;
+    let zone = (TELLER_Y + 16.0, fates - 4.0);
+    let label = lang.get("ui.fortune.run_bank");
     let before = if win { bank / 2 } else { bank * 2 };
     match (reveal, win) {
-        (false, _) => draw_amount(list, ctx, vis, "", before, Gem::Sapphire, PURPLE, zone, 3.0, t, Tale::Stake { tense: k }),
-        (true, true) => draw_amount(list, ctx, vis, "", bank, Gem::Gold, GOLD, zone, 3.0, 9.0, Tale::Win { from: before, a, plus: false }),
-        (true, false) => draw_amount(list, ctx, vis, "", bank, Gem::Stone, RED, zone, 3.0, 9.0, Tale::Lost { from: Some(before), a }),
+        (false, _) => draw_amount(list, ctx, vis, label, before, Gem::Ruby, LIGHTS[2], zone, 2.5, t, Tale::Stake { tense: k }),
+        (true, true) => draw_amount(list, ctx, vis, label, bank, Gem::Gold, GOLD, zone, 2.5, 9.0, Tale::Win { from: before, a, plus: false }),
+        (true, false) => draw_amount(list, ctx, vis, label, bank, Gem::Stone, RED, zone, 2.5, 9.0, Tale::Lost { from: Some(before), a }),
     }
+    draw_fates(list, ctx, vis, before, fates, t, win, reveal.then_some(a));
     let msg = if reveal {
         lang.get(if win { "ui.fortune.double_win" } else { "ui.fortune.double_lose" }).to_string()
     } else {
