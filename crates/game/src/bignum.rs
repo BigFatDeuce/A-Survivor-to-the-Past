@@ -131,11 +131,11 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, gem: Gem, s: &str, c: Vec2, sc: f32,
         if m.shine > 0.0 {
             let d = ((rt % m.shine) / 0.09 - k).abs();
             if d < 1.5 {
-                light += 0.3 * (1.0 - d / 1.5);
+                light += 0.12 * (1.0 - d / 1.5);
             }
         }
         if (-0.18..0.06).contains(&land) {
-            light = 1.2;
+            light = 1.1;
         }
         let prm = Params::default().scale(shape * sc).rot(rot).color([light, light, light, u * m.alpha]);
         // par son milieu : le pivot de l'image est compense
@@ -165,7 +165,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, gem: Gem, s: &str, c: Vec2, sc: f32,
             if (0.0..1.0).contains(&q) {
                 let r = (3.0 * (q * std::f32::consts::PI).sin()).round();
                 let at = (mid + Vec2::new(size.x * 0.28, -size.y * 0.3)).round();
-                star = Some((at, r,  [1.0, 0.97, 0.88, 0.8 * m.alpha]));
+                star = Some((at, r,  [1.0, 0.97, 0.88, 0.4 * m.alpha]));
             }
         }
         x += size.x - OVERLAP * sc;

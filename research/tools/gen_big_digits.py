@@ -1,5 +1,5 @@
 """Grands chiffres de la diseuse : ceux du compteur de rubis d'A Link to the Past (planche HUD), agrandis deux fois et teintes comme
-ses rubis et son coffre : blanc en haut, couleur en bas, contour noir. Cinq matieres : vert, bleu, rouge (les mises), or (les gains),
+ses rubis et son coffre : clair en haut, couleur en bas, contour noir. Cinq matieres : vert, bleu, rouge (les mises), or (les gains),
 pierre (les pertes). Le contour est a part (`*_edge`) : tous les contours d'un nombre passent sous tous ses chiffres.
 Ecrit assets/source/Derived - big_digits.png et data/sprites/v161_digits.ron.
     python research/tools/gen_big_digits.py        Puis : cargo run -p forge
@@ -25,13 +25,13 @@ SIGNS = {
     "slash": ".....## ....##. ...##.. ..##... .##.... ##.....",
     "x": "...... ...... ##.##. .###.. .###.. ##.##.",
 }
-# haut, milieu, bas : couleurs relevees sur les rubis et le coffre du jeu
+# haut, milieu, bas : couleurs des rubis et du coffre du jeu, assourdies (vives et en grand, elles ressortaient trop) ; pas de blanc pur
 LOOKS = {
-    "emerald": ((248, 248, 248), (152, 212, 120), (72, 148, 56)),
-    "sapphire": ((248, 248, 248), (144, 168, 232), (80, 104, 168)),
-    "ruby": ((248, 248, 248), (216, 104, 104), (176, 40, 40)),
-    "gold": ((248, 248, 248), (248, 216, 96), (216, 168, 40)),
-    "stone": ((200, 200, 212), (152, 152, 168), (104, 104, 124)),
+    "emerald": ((208, 220, 184), (120, 168, 104), (64, 112, 60)),
+    "sapphire": ((204, 212, 224), (116, 136, 184), (68, 84, 132)),
+    "ruby": ((224, 204, 192), (176, 92, 84), (128, 44, 44)),
+    "gold": ((228, 216, 176), (200, 168, 92), (164, 124, 56)),
+    "stone": ((172, 172, 180), (128, 128, 140), (88, 88, 104)),
 }
 ZOOM = 2
 HIGH = 8  # contour compris

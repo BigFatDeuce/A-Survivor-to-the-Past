@@ -1507,7 +1507,7 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
     if gain > 0 {
         use crate::bignum::{self, Gem, Move};
         for (k, (side, gem, n, label, col)) in
-            [(-1.0, Gem::Emerald, gain, "ui.fusion_rupees", rgb(120, 255, 150)), (1.0, Gem::Gold, gain * crate::profile::RUPEE_POINTS, "ui.fusion_points", GOLD)].into_iter().enumerate()
+            [(-1.0, Gem::Emerald, gain, "ui.fusion_rupees", rgb(160, 196, 144)), (1.0, Gem::Gold, gain * crate::profile::RUPEE_POINTS, "ui.fusion_points", rgb(212, 188, 128))].into_iter().enumerate()
         {
             let age = since - 0.45 - 0.25 * k as f32;
             if age <= 0.0 {
@@ -1516,8 +1516,8 @@ pub(crate) fn draw_evolution(list: &mut DrawList, ctx: &Ctx, world: &World, vis:
             // ecran etroit : plus pres de l'arme, a cote des cases du heros
             let away = if view.x >= 560.0 { 108.0 } else if side < 0.0 { 79.0 } else { 88.0 };
             let at = Vec2::new(cx + side * away, merge.y - 6.0);
-            crate::flourish::halo(list, ctx, at + Vec2::new(0.0, 6.0), Vec2::new(44.0, 24.0), col, 0.22 * (age / 0.3).min(1.0));
-            crate::flourish::fling(list, ctx, at, age, 26, Vec2::new(120.0, 110.0), 300 + k as u32, 1.0, |q| if q % 3 == 0 { WHITE } else { col });
+            crate::flourish::halo(list, ctx, at + Vec2::new(0.0, 6.0), Vec2::new(44.0, 24.0), col, 0.12 * (age / 0.3).min(1.0));
+            crate::flourish::fling(list, ctx, at, age, 14, Vec2::new(120.0, 110.0), 300 + k as u32, 1.0, |_| col);
             bignum::draw(list, ctx, gem, &format!("+{}", crate::scores::fmt_score(n)), at, 1.0, Move { t: age, wave: 1.0, shine: 1.8, ..Move::STILL });
             text(list, main, lang.get(label), at + Vec2::new(0.0, 11.0), 1.0, with_alpha(col, (age / 0.25).min(1.0)), Align::Center);
         }

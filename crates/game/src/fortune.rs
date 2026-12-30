@@ -30,7 +30,7 @@ pub const COUNT_AT: f32 = 0.3;
 pub const COUNT: f32 = 1.2;
 /// Matiere des chiffres de chaque mise : celle de son coffre.
 const GEMS: [Gem; 3] = [Gem::Emerald, Gem::Sapphire, Gem::Ruby];
-const LIGHTS: [Color; 3] = [rgb(96, 232, 120), rgb(96, 160, 255), rgb(255, 96, 72)];
+const LIGHTS: [Color; 3] = [rgb(120, 172, 116), rgb(116, 144, 196), rgb(196, 104, 88)];
 pub const PURPLE: Color = rgb(200, 150, 255);
 
 #[derive(Clone, Debug, PartialEq)]
