@@ -1,7 +1,7 @@
 //! Grands chiffres de gemme et d'or, dans l'esprit du logo d'A Link to the Past (data/sprites/v161_digits.ron) : mises et gains de la
 //! diseuse.
 use engine::app::Ctx;
-use engine::draw::{with_alpha, Params, WHITE};
+use engine::draw::Params;
 use engine::gfx::DrawList;
 use engine::Vec2;
 
@@ -24,7 +24,7 @@ impl Gem {
 pub const HIGH: f32 = 17.0;
 /// Place d'un espace entre les milliers ; les contours de deux chiffres voisins se recouvrent.
 const SPACE: f32 = 5.0;
-const OVERLAP: f32 = 2.0;
+const OVERLAP: f32 = 1.0;
 
 /// Comment le nombre bouge.
 #[derive(Clone, Copy)]
@@ -62,11 +62,13 @@ pub fn fit(ctx: &Ctx, gem: Gem, s: &str, room: Vec2, most: f32) -> f32 {
     ((room.x / width(ctx, gem, s)).min(room.y / HIGH) * 2.0).floor().mul_add(0.5, 0.0).clamp(1.0, most)
 }
 
-/// Le nombre centre en `c`.
+/// Le nombre centre en `c` ; un signe en tete se pose devant, sans compter dans le centrage.
 pub fn draw(list: &mut DrawList, ctx: &Ctx, gem: Gem, s: &str, c: Vec2, sc: f32, m: Move) {
     let rt = ctx.real_time as f32;
+    let digits = s.trim_start_matches(['+', '-']);
     let w = width(ctx, gem, s) * sc;
-    let mut x = (c.x - w * 0.5).round();
+    // l'ombre portee, a droite, ne compte pas non plus
+    let mut x = (c.x + (width(ctx, gem, digits) + 1.0) * sc * 0.5 - w).round();
     list.probe_block(Vec2::new(x, (c.y - HIGH * sc * 0.5).round()), Vec2::new(w, HIGH * sc), "grand nombre");
     for (k, ch) in s.chars().enumerate() {
         let Some(a) = name(ch).and_then(|n| ctx.atlas.find(gem.sprite(), &n)) else {
@@ -83,16 +85,18 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, gem: Gem, s: &str, c: Vec2, sc: f32,
         let jit = Vec2::new((rt * 61.0 + k * 2.1).sin(), (rt * 47.0 + k * 3.7).cos()) * m.shake;
         let size = Vec2::new(f.w as f32, f.h as f32) * sc;
         let mid = Vec2::new(x + size.x * 0.5, c.y) + (jit - Vec2::new(0.0, hop)) * sc;
-        let mut prm = Params::default().scale(Vec2::splat(sc * grow)).color(with_alpha(WHITE, u * m.alpha));
+        // le reflet eclaircit la gemme ; le contour noir ne bouge pas, le chiffre reste lisible
+        let mut light = 1.0;
         if m.shine > 0.0 {
             let d = ((rt % m.shine) / 0.09 - k).abs();
             if d < 1.5 {
-                prm = prm.flash([1.0, 1.0, 0.92], 0.75 * (1.0 - d / 1.5));
+                light += 0.7 * (1.0 - d / 1.5);
             }
         }
         if land < 0.06 {
-            prm = prm.flash([1.0, 1.0, 0.92], 0.6);
+            light = 1.8;
         }
+        let prm = Params::default().scale(Vec2::splat(sc * grow)).color([light, light, light, u * m.alpha]);
         // par son milieu : le pivot de l'image est compense
         let pivot = Vec2::new(f.px as f32, f.py as f32) * sc;
         list.frame(f, (mid + (pivot - size * 0.5) * grow).round(), &prm);

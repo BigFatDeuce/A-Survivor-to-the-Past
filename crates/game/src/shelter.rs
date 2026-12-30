@@ -205,16 +205,17 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, s: &
         text(list, main, &line, Vec2::new(cx, top), 1.0, GOLD, Align::Center);
         top += crate::hud::LINE;
     }
-    // le portrait laisse sa place si la description n'entrait plus en entier (il est deja dans la grille)
-    let desc = wrap(main, &chars::desc(lang, &content.characters[id]), w, 1.0);
-    if floor - top >= 62.0 + desc.len() as f32 * crate::hud::LINE {
-        hero(list, ctx, content, id, Vec2::new(cx, top + 56.0), 54.0, 2.0, rt);
-        top += 62.0;
+    // le portrait d'abord, toujours : la description la plus complete qui lui laisse sa place, sinon il rapetisse, sinon elle s'efface
+    let room = floor - top;
+    let texts = chars::desc_variants(lang, &content.characters[id]).map(|d| wrap(main, &d, w, 1.0));
+    let left = |d: &Vec<String>| room - 8.0 - d.len() as f32 * crate::hud::LINE;
+    let desc = texts.iter().find(|d| left(d) >= 40.0).or_else(|| texts.iter().find(|d| left(d) >= 28.0)).cloned().unwrap_or_default();
+    let tall = left(&desc).min(54.0);
+    if tall >= 14.0 {
+        hero(list, ctx, content, id, Vec2::new(cx, (top + tall + 2.0).round()), tall, 2.0, rt);
+        top += tall + 8.0;
     }
     for line in desc {
-        if top + crate::hud::LINE > floor {
-            break;
-        }
         text(list, main, &line, Vec2::new(cx, top), 1.0, SOFT, Align::Center);
         top += crate::hud::LINE;
     }
@@ -256,6 +257,48 @@ pub fn sounds(n: usize, t0: f32, t1: f32) -> impl Iterator<Item = (&'static str,
         .chain(each)
         .filter(move |s| t0 <= s.0 && s.0 < t1)
         .map(|s| (s.1, s.2, s.3))
+}
+
+/// Le sceau se pose : 0 a 1.
+fn sealed(t: f32) -> f32 {
+    ((t - SEAL - 0.5) / 0.6).clamp(0.0, 1.0)
+}
+
+/// La fee : au-dessus du coffre, puis elle en fait le tour et le scelle ; vrai : elle est devant.
+fn fairy_at(cx: f32, floor: f32, view: Vec2, t: f32, rt: f32) -> (Vec2, bool) {
+    let v = ((t - CLOSE) / (SEAL + 0.5 - CLOSE)).clamp(0.0, 1.0);
+    let deep = (v * TAU * 1.5).sin();
+    let at = if v <= 0.0 { Vec2::new(cx + 118.0, floor - 96.0) } else { Vec2::new(cx + (v * TAU * 1.5).cos() * 118.0, floor + deep * 30.0 - 40.0 - 56.0 * (1.0 - v)) };
+    let sway = Vec2::new((rt * 1.3).sin() * 3.0, (rt * 2.6).sin() * 4.0) + Vec2::new(view.x * 0.5, -80.0) * (1.0 - (t / 0.8).min(1.0)).powi(3);
+    (at + sway, deep > -0.01)
+}
+
+/// Deux petites fees nouent un ruban d'or autour du coffre (centre `c`) : `front` : la moitie qui passe devant, sinon celle de derriere.
+fn ribbon(list: &mut DrawList, ctx: &Ctx, c: Vec2, t: f32, rt: f32, front: bool) {
+    let seal = sealed(t);
+    if seal <= 0.0 {
+        return;
+    }
+    let deep = |k: f32, t: f32| (t * 2.6 + k * PI).sin();
+    let path = |k: f32, t: f32| c + Vec2::new((t * 2.6 + k * PI).cos() * (88.0 + 8.0 * (t * 1.7 + k).sin()), deep(k, t) * 24.0 + (t * 3.7 + k * 2.0).sin() * 9.0);
+    let here = |k: f32, t: f32| (deep(k, t) >= 0.0) == front;
+    list.set(Space::Ui, Blend::Add);
+    for k in 0..2 {
+        for g in 1..46 {
+            let back = g as f32 * 0.022;
+            if here(k as f32, t - back) {
+                let q = path(k as f32, t - back) + Vec2::new(0.0, back * 14.0 + (hash(g + k * 60) - 0.5) * 5.0);
+                spark(list, &ctx.atlas.white, q, if g < 16 { 3.0 } else { 2.0 }, with_alpha(if g % 5 == 0 { WHITE } else { GOLD }, seal * (1.0 - g as f32 / 46.0)));
+            }
+        }
+    }
+    list.set(Space::Ui, Blend::Alpha);
+    for k in 0..2 {
+        if here(k as f32, t) {
+            let (q, v) = (path(k as f32, t), path(k as f32, t + 0.02));
+            put(list, ctx, "fairy_small", "0", q, 2.0, rt + k as f32 * 0.05, Params::default().flip(v.x > q.x).color(with_alpha(WHITE, seal)));
+        }
+    }
 }
 
 /// Par-dessus le decor du titre.
@@ -341,6 +384,13 @@ pub fn draw_scene(list: &mut DrawList, ctx: &Ctx, lang: &Lang, guests: &[Guest],
             names.push((k, v));
         }
     }
+    // le ruban et la fee qui tournent autour du coffre : ceux qui sont de l'autre cote d'abord, le coffre les cache
+    ribbon(list, ctx, Vec2::new(cx, floor - 30.0), t, rt, false);
+    let (at, front) = fairy_at(cx, floor, view, t, rt);
+    if !front {
+        dust(list, white, at, rt, 9);
+        put(list, ctx, "fairy", "0", at, 2.0, rt, Params::default());
+    }
     put(list, ctx, "chest_big", if (OPEN..CLOSE).contains(&t) { "open" } else { "closed" }, Vec2::new(cx, floor + if shut && t < CLOSE + 0.08 { 3.0 } else { 0.0 }), 3.0, 0.0, Params::default());
     // chaque heros entre dans une bouffee de poussiere, trois coeurs s'en echappent
     for k in 0..guests.len() {
@@ -357,35 +407,17 @@ pub fn draw_scene(list: &mut DrawList, ctx: &Ctx, lang: &Lang, guests: &[Guest],
             }
         }
     }
-    // la fee : au-dessus du coffre, puis elle en fait le tour et le scelle
-    let v = ((t - CLOSE) / (SEAL + 0.5 - CLOSE)).clamp(0.0, 1.0);
-    let home = Vec2::new(cx + 118.0, floor - 96.0);
-    let turn = Vec2::new((v * TAU * 1.5).cos() * 118.0, (v * TAU * 1.5).sin() * 30.0 - 40.0 - 56.0 * (1.0 - v));
-    let at = if v <= 0.0 { home } else { Vec2::new(cx, floor) + turn };
-    let at = at + Vec2::new((rt * 1.3).sin() * 3.0, (rt * 2.6).sin() * 4.0) + Vec2::new(view.x * 0.5, -80.0) * (1.0 - (t / 0.8).min(1.0)).powi(3);
-    dust(list, white, at, rt, 9);
-    put(list, ctx, "fairy", "0", at, 2.0, rt, Params::default());
-    let seal = ((t - SEAL - 0.5) / 0.6).clamp(0.0, 1.0);
+    if front {
+        dust(list, white, at, rt, 9);
+        put(list, ctx, "fairy", "0", at, 2.0, rt, Params::default());
+    }
+    let seal = sealed(t);
     if seal > 0.0 {
         // sceau : la Triforce s'imprime sur le coffre, un anneau d'or se referme dessus
         let c = Vec2::new(cx, floor - 30.0);
-        // deux petites fees nouent un ruban d'or autour du coffre, devant puis derriere
-        let path = |k: f32, t: f32| c + Vec2::new((t * 2.6 + k * PI).cos() * (88.0 + 8.0 * (t * 1.7 + k).sin()), (t * 2.6 + k * PI).sin() * 24.0 + (t * 3.7 + k * 2.0).sin() * 9.0);
-        list.set(Space::Ui, Blend::Add);
-        for k in 0..2 {
-            for g in 1..46 {
-                let back = g as f32 * 0.022;
-                let q = path(k as f32, t - back) + Vec2::new(0.0, back * 14.0 + (hash(g + k * 60) - 0.5) * 5.0);
-                spark(list, white, q, if g < 16 { 3.0 } else { 2.0 }, with_alpha(if g % 5 == 0 { WHITE } else { GOLD }, seal * (1.0 - g as f32 / 46.0)));
-            }
-        }
-        list.set(Space::Ui, Blend::Alpha);
-        for k in 0..2 {
-            let (q, v) = (path(k as f32, t), path(k as f32, t + 0.02));
-            put(list, ctx, "fairy_small", "0", q, 2.0, rt + k as f32 * 0.05, Params::default().flip(v.x > q.x).color(with_alpha(WHITE, seal)));
-        }
         motes(list, ctx, c - Vec2::new(150.0, 60.0), Vec2::new(300.0, 100.0), t - SEAL, 50, 26.0, seal, |k| if k % 4 == 0 { PINK } else { GOLD });
         prestige_triforce(list, ctx, c, &Tri { n: 8, k: 1.0 + 1.6 * (1.0 - seal), lit: [1.0; 3], glow: 1.0 - seal, alpha: seal, ..Default::default() });
+        ribbon(list, ctx, c, t, rt, true);
     }
     // textes : le nom de celui qui saute, sous le coffre ; puis le mot de la fee, en haut
     let ty = (view.y * 0.15).round();

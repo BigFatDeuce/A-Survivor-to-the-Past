@@ -638,8 +638,11 @@ impl Game {
             // 1.5.4 : heros a sauver avant un prestige (shelter_<choisis>), et leur entree dans le coffre (captures)
             Some(m) if m.starts_with("shelter") => {
                 let (scene, n) = (m == "shelter_scene", m.strip_prefix("shelter_").and_then(|n| n.parse().ok()).unwrap_or(3));
+                let who = m.strip_prefix("shelter_").unwrap_or("").to_string();
                 g.show_shelter(n);
-                if scene { State::ShelterScene { t: 0.0 } } else { State::Shelter { sel: 0 } }
+                // shelter_celebi : curseur sur ce heros
+                let sel = g.shelter.ids.iter().position(|id| *id == who).unwrap_or(0);
+                if scene { State::ShelterScene { t: 0.0 } } else { State::Shelter { sel } }
             }
             Some("carp") => State::Carp { t: 0.0, shop: None },
             Some("carp_shop") => State::Carp { t: 0.0, shop: Some(0) },

@@ -135,7 +135,8 @@ fn draw_amount(list: &mut DrawList, ctx: &Ctx, vis: &Vis, caption: &str, n: u64,
         Tale::Lost { from: Some(b), .. } => ("", fmt_score(b)),
         _ => ("", format!("+{}", fmt_score(n * CHEST_MULTS[0] as u64))),
     };
-    let sc = bignum::fit(ctx, gem, &most_long, Vec2::new(view.x - 60.0, y1 - top), most);
+    // (le signe et le rubis depassent a gauche : la meme place est gardee a droite)
+    let sc = bignum::fit(ctx, gem, &most_long, Vec2::new(view.x - 120.0, y1 - top), most);
     let mut c = Vec2::new(cx, ((top + y1) * 0.5).round());
     let (mut gem, mut m, mut shown, mut punch) = (gem, Move { t, wave: 1.0, shine: 2.2, ..Move::STILL }, n, 1.0);
     let mut cap_col = SOFT;
@@ -169,8 +170,8 @@ fn draw_amount(list: &mut DrawList, ctx: &Ctx, vis: &Vis, caption: &str, n: u64,
                     ring(list, vis, c, 20.0 + 170.0 * q, with_alpha(GOLD, 0.9 * (1.0 - q)));
                     ring(list, vis, c, 12.0 + 110.0 * q, with_alpha(WHITE, 0.6 * (1.0 - q)));
                 }
-                let side = bignum::width(ctx, Gem::Gold, &most_long) * sc * 0.5 + 16.0;
-                for (j, x) in [-side, side].into_iter().enumerate() {
+                let side = bignum::width(ctx, Gem::Gold, &fmt_score(n)) * sc * 0.5 + 16.0;
+                for (j, x) in [-side - 22.0 * sc, side].into_iter().enumerate() {
                     crate::flourish::fling(list, ctx, c + Vec2::new(x, 6.0), end, 60, Vec2::new(120.0, 170.0), 40 + j as u32, 1.0, |k| if k % 3 == 0 { WHITE } else { GOLD });
                 }
                 list.set(Space::Ui, Blend::Alpha);
@@ -192,12 +193,10 @@ fn draw_amount(list: &mut DrawList, ctx: &Ctx, vis: &Vis, caption: &str, n: u64,
         crate::flourish::halo(list, ctx, c, Vec2::new(120.0, 30.0) * (sc * 0.5), glow.0, glow.1);
     }
     let s = format!("{sign}{}", fmt_score(shown));
-    let w = bignum::width(ctx, gem, &s) * sc;
+    let left = c.x - (bignum::width(ctx, gem, &s) - bignum::width(ctx, gem, &fmt_score(shown)) * 0.5) * sc;
     let r = ctx.atlas.frame(vis.rupees[2], if gem == Gem::Stone { 0.0 } else { ctx.real_time as f32 });
-    let gap = 11.0 * sc;
-    c.x = (cx + gap * 0.5).round();
     let tint = if gem == Gem::Stone { [0.55, 0.5, 0.6, 1.0] } else { WHITE };
-    list.frame(r, Vec2::new(c.x - w * 0.5 - gap * 0.5, c.y + 7.0 * sc).round(), &Params::default().scale(Vec2::splat(sc)).color(tint));
+    list.frame(r, Vec2::new(left - 7.0 * sc, c.y + 7.0 * sc).round(), &Params::default().scale(Vec2::splat(sc)).color(tint));
     bignum::draw(list, ctx, gem, &s, c, sc * punch, m);
     if !caption.is_empty() {
         text(list, main, caption, Vec2::new(cx, y0), 1.0, cap_col, Align::Center);

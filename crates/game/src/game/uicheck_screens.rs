@@ -633,6 +633,10 @@ impl Game {
                 for page in 0..3 {
                     screens.push((format!("abri_fee_{page}"), State::Fairy { talk: fairy_tip::Talk::Shelter, page, t: 30.0, ask: None }));
                 }
+                // le portrait et la description de chaque heros
+                for sel in 0..chars::roster(&self.content).iter().filter(|id| self.content.characters[*id].unlock.is_some()).count() {
+                    screens.push((format!("abri_heros_{sel}"), State::Shelter { sel }));
+                }
                 screens.push(("abri_fee_rouge".into(), State::Fairy { talk: fairy_tip::Talk::ShelterDark, page: 0, t: 30.0, ask: None }));
                 for (name, sel) in [("vide", 0), ("plein", hub::AURA_ROW), ("plein_liste", 150), ("plein_cherche", hub::SEARCH_ROW), ("un", 77), ("rien", 0)] {
                     screens.push((format!("abri_choix_{name}"), State::Shelter { sel }));
