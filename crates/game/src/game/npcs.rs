@@ -146,7 +146,8 @@ impl Game {
             }
             Phase::Opened { .. } | Phase::Double { .. } => {
                 let wait = if matches!(phase, Phase::Double { .. }) { fortune::DOUBLE_GAZE } else { fortune::CHEST_SUSPENSE };
-                let lock = fortune::RESULT_LOCK + wait;
+                let won = matches!(phase, Phase::Double { win: true }) || matches!(phase, Phase::Opened { mults, pick, .. } if mults[pick] > 1);
+                let lock = fortune::result_lock(won) + wait;
                 // roulement de tambour pendant le suspense, puis le resultat
                 if fortune::drumroll(t, dt, wait) {
                     self.sfx(ctx, "cursor");
@@ -171,19 +172,15 @@ impl Game {
                         self.juice.flash([1.0, 0.3, 0.3, 0.35], 0.3);
                     }
                 }
-                // 1.3.1 : gain : pluie de rubis qui tintent, puis le carillon du secret
-                let won = match phase {
-                    Phase::Double { win } => win,
-                    Phase::Opened { mults, pick, .. } => mults[pick] > 1,
-                    _ => false,
-                };
+                // gain : un rubis tinte a chaque pas du compteur, de plus en plus aigu, puis le carillon du secret sur le compte rond
                 if won {
-                    let at = |d: f32| t >= wait + d && t - dt < wait + d;
-                    if [0.35, 0.5, 0.65, 0.8, 0.95].into_iter().any(at) {
-                        self.sfx_p(ctx, "rupee", 0.35, 1.0 + 0.1 * ((t - wait) * 7.0).floor().rem_euclid(4.0));
+                    let u = t - wait - fortune::COUNT_AT;
+                    if (0.0..fortune::COUNT).contains(&u) && (u / fortune::TICK).floor() != ((u - dt) / fortune::TICK).floor() {
+                        self.sfx_p(ctx, "rupee", 0.35, 0.9 + 0.7 * u / fortune::COUNT);
                     }
-                    if at(1.1) {
+                    if u >= fortune::COUNT && u - dt < fortune::COUNT {
                         self.sfx_p(ctx, "fortune_secret", 0.45, 1.0);
+                        self.juice.flash([1.0, 0.95, 0.7, 0.4], 0.35);
                     }
                 }
                 if t >= lock && (nav.confirm || nav.click || nav.back || self.opts.demo) {
@@ -422,16 +419,16 @@ impl Game {
             Phase::Menu => {
                 let infos = fortune::menu_infos(vis, lang, [0, 1].map(|k| self.fortune_left(k)), self.meta.fortune_plays(&self.rules()), self.profile.rupees, self.run_bank_if_won());
                 let on = [self.fortune_open(0), self.fortune_open(1), true];
-                fortune::draw_row(list, ctx, vis, head.0, head.1, &infos, &on, sel, t);
+                fortune::draw_row(list, ctx, vis, lang, head.0, head.1, &infos, 0, &on, sel, t);
             }
             Phase::Stake => {
                 let infos = fortune::stake_infos(vis, lang, self.profile.rupees);
                 let on: Vec<bool> = infos.iter().enumerate().map(|(k, i)| k >= fortune::STAKES.len() || i.is_new).collect();
-                fortune::draw_row(list, ctx, vis, lang.get("ui.fortune.chests"), lang.get("ui.fortune.stake_sub"), &infos, &on, sel, t);
+                fortune::draw_row(list, ctx, vis, lang, lang.get("ui.fortune.chests"), lang.get("ui.fortune.stake_sub"), &infos, fortune::STAKES.len(), &on, sel, t);
             }
             Phase::Chests { stake } => fortune::draw_chests(list, ctx, vis, lang, *stake, None, sel, t),
             Phase::Opened { stake, mults, pick } => fortune::draw_chests(list, ctx, vis, lang, *stake, Some((*mults, *pick)), sel, t),
-            Phase::Double { win } => fortune::draw_double(list, ctx, vis, lang, *win, t),
+            Phase::Double { win } => fortune::draw_double(list, ctx, vis, lang, self.run_bank_if_won(), *win, t),
         }
     }
 

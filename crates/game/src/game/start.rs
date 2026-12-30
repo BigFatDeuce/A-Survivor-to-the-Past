@@ -736,10 +736,12 @@ impl Game {
             Some("fortune") => State::Fortune { phase: crate::fortune::Phase::Menu, sel: 0, t: 0.0 },
             // chests:0 a chests:2 : la mise
             Some(m @ ("chests" | "chests:0" | "chests:1" | "chests:2")) => State::Fortune { phase: crate::fortune::Phase::Opened { stake: crate::fortune::STAKES[m.strip_prefix("chests:").and_then(|k| k.parse().ok()).unwrap_or(0usize)], mults: [1, 3, 0], pick: 1 }, sel: 1, t: 0.0 },
-            Some("double") => State::Fortune { phase: crate::fortune::Phase::Double { win: true }, sel: 0, t: 0.0 },
+            Some(m @ ("double" | "double_lose")) => {
+                g.world.player.red = 1840;
+                State::Fortune { phase: crate::fortune::Phase::Double { win: m == "double" }, sel: 0, t: 0.0 }
+            }
             // 1.3.1 : perte aux coffres et au quitte ou double, choix de la mise (captures)
             Some("chests_lose") => State::Fortune { phase: crate::fortune::Phase::Opened { stake: 500, mults: [1, 3, 0], pick: 2 }, sel: 2, t: 0.0 },
-            Some("double_lose") => State::Fortune { phase: crate::fortune::Phase::Double { win: false }, sel: 0, t: 0.0 },
             Some("stake") => State::Fortune { phase: crate::fortune::Phase::Stake, sel: 1, t: 0.0 },
             Some("witch") => {
                 g.world.player.rupees = 260;

@@ -29,6 +29,7 @@ mod arrival;
 mod aura;
 #[cfg(test)]
 mod balance;
+mod bignum;
 mod bossvis;
 mod buildview;
 mod card;

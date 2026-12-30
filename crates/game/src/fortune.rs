@@ -2,6 +2,7 @@
 //! une fois chacun (trois avec la benediction du jeu), pendant que la partie (et son chrono) est en pause :
 //! - jeu des coffres : une mise prise dans la banque, trois coffres (x3, x1, rien) ;
 //! - quitte ou double : les rubis que la partie mettra en banque sont doubles... ou divises par deux.
+use crate::bignum::{self, Gem, Move};
 use crate::hud::{frame_rect, text, wrap, GOLD};
 use crate::lang::Lang;
 use crate::scores::fmt_score;
@@ -20,8 +21,16 @@ pub const STAKES: [u64; 3] = [500, 5000, 50_000];
 pub const CHEST_MULTS: [u32; 3] = [3, 1, 0];
 /// Quitte ou double : une chance sur deux (x2 ou x0,5, esperance x1,25).
 pub const DOUBLE_WIN: f32 = 0.5;
-/// Delai avant d'accepter une touche apres un resultat.
-pub const RESULT_LOCK: f32 = 1.0;
+/// Delai avant d'accepter une touche apres un resultat ; un gain attend la fin de son compteur.
+pub fn result_lock(win: bool) -> f32 {
+    if win { COUNT_AT + COUNT + 0.3 } else { 1.0 }
+}
+/// Un gain se compte a l'ecran : debut apres l'ouverture, duree.
+pub const COUNT_AT: f32 = 0.3;
+pub const COUNT: f32 = 1.2;
+/// Matiere des chiffres de chaque mise : celle de son coffre.
+const GEMS: [Gem; 3] = [Gem::Emerald, Gem::Sapphire, Gem::Ruby];
+const LIGHTS: [Color; 3] = [rgb(96, 232, 120), rgb(96, 160, 255), rgb(255, 96, 72)];
 pub const PURPLE: Color = rgb(200, 150, 255);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -73,10 +82,10 @@ pub fn stake_infos(vis: &Vis, lang: &Lang, bank: u64) -> Vec<OfferInfo> {
             let tag = if ok { lang.get("ui.fortune.bank").replace("{n}", &fmt_score(bank)) } else { lang.get("ui.fortune.too_poor").to_string() };
             card(
                 chest[0],
-                lang.get("ui.fortune.stake").replace("{n}", &fmt_score(s)),
+                fmt_score(s),
                 tag,
                 ok,
-                lang.get("ui.fortune.stake_desc").replace("{n}", &fmt_score(s * CHEST_MULTS[0] as u64)),
+                fmt_score(s * CHEST_MULTS[0] as u64),
             )
         })
         .collect();
@@ -84,10 +93,119 @@ pub fn stake_infos(vis: &Vis, lang: &Lang, bank: u64) -> Vec<OfferInfo> {
     out
 }
 
-/// Gain net du coffre choisi (negatif : mise perdue).
-pub fn chest_gain(stake: u64, mult: u32) -> i64 {
-    stake as i64 * mult as i64 - stake as i64
+/// Place du grand nombre sous les coffres : haut, bas.
+fn amount_zone(view: Vec2) -> (f32, f32) {
+    (chest_centers(view)[0].y + 73.0, view.y - 26.0)
 }
+
+/// Compteur d'un gain (`a` : secondes depuis l'ouverture) : vite, puis de plus en plus lentement jusqu'au compte rond.
+pub fn counted(from: u64, to: u64, a: f32) -> u64 {
+    let u = ((a - COUNT_AT) / COUNT).clamp(0.0, 1.0);
+    if u >= 1.0 {
+        return to;
+    }
+    from + ((to - from) as f32 * (1.0 - (1.0 - u).powi(3))) as u64
+}
+
+/// Ce que le grand nombre raconte : la mise en jeu (`tense` : le coffre tremble), ou le resultat depuis `a` secondes.
+enum Tale {
+    Stake { tense: f32 },
+    /// `plus` : un gain (sinon une banque qui monte).
+    Win { from: u64, a: f32, plus: bool },
+    Even,
+    /// `from` : une banque qui descend (sinon une perte, avec son signe).
+    Lost { from: Option<u64>, a: f32 },
+}
+
+/// Le grand nombre et son rubis, avec sa petite legende au-dessus, entre `y0` et `y1`.
+#[allow(clippy::too_many_arguments)]
+fn draw_amount(list: &mut DrawList, ctx: &Ctx, vis: &Vis, caption: &str, n: u64, gem: Gem, light: Color, (y0, y1): (f32, f32), most: f32, t: f32, tale: Tale) {
+    let main = ctx.atlas.font("main");
+    let view = ctx.view;
+    let cx = (view.x * 0.5).round();
+    let lh = crate::hud::LINE;
+    let room = y1 - y0;
+    let caption = if room >= lh + bignum::HIGH + 4.0 { caption } else { "" };
+    let top = if caption.is_empty() { y0 } else { y0 + lh };
+    // la place est celle du nombre final : il ne change pas de taille en comptant
+    let (sign, most_long) = match tale {
+        Tale::Win { plus: true, .. } => ("+", format!("+{}", fmt_score(n))),
+        Tale::Lost { from: None, .. } => ("-", format!("-{}", fmt_score(n))),
+        Tale::Win { .. } => ("", fmt_score(n)),
+        Tale::Lost { from: Some(b), .. } => ("", fmt_score(b)),
+        _ => ("", format!("+{}", fmt_score(n * CHEST_MULTS[0] as u64))),
+    };
+    let sc = bignum::fit(ctx, gem, &most_long, Vec2::new(view.x - 60.0, y1 - top), most);
+    let mut c = Vec2::new(cx, ((top + y1) * 0.5).round());
+    let (mut gem, mut m, mut shown, mut punch) = (gem, Move { t, wave: 1.0, shine: 2.2, ..Move::STILL }, n, 1.0);
+    let mut cap_col = SOFT;
+    let mut glow = (light, 0.3);
+    match tale {
+        Tale::Stake { tense } => {
+            m.shake = 1.6 * tense * tense;
+            m.wave *= 1.0 - tense;
+            m.shine = 2.2 - 1.8 * tense;
+            glow.1 += 0.35 * tense;
+        }
+        Tale::Win { from, a, .. } => {
+            (gem, cap_col) = (Gem::Gold, GOLD);
+            shown = counted(from, n, a);
+            let end = a - COUNT_AT - COUNT;
+            if end < 0.0 {
+                // chaque pas du compteur le fait battre
+                punch = 1.0 + 0.06 * ((a - COUNT_AT) / TICK).rem_euclid(1.0);
+                (m.wave, m.shake, m.shine) = (0.0, 0.35, 0.5);
+            } else {
+                punch = 1.0 + 0.15 * (1.0 - end / 0.3).max(0.0).powi(2);
+                (m.wave, m.shine) = (1.6, 1.3);
+            }
+            glow = (GOLD, 0.6);
+            crate::flourish::halo(list, ctx, c, Vec2::new(150.0, 40.0) * (sc * 0.5), GOLD, if end < 0.0 { 0.35 } else { 0.45 + 0.4 * (1.0 - end).max(0.0) });
+            if (0.0..1.6).contains(&end) {
+                // le compte est rond : onde de choc et gerbes d'or de chaque cote
+                list.set(Space::Ui, Blend::Add);
+                let q = end / 0.5;
+                if q < 1.0 {
+                    ring(list, vis, c, 20.0 + 170.0 * q, with_alpha(GOLD, 0.9 * (1.0 - q)));
+                    ring(list, vis, c, 12.0 + 110.0 * q, with_alpha(WHITE, 0.6 * (1.0 - q)));
+                }
+                let side = bignum::width(ctx, Gem::Gold, &most_long) * sc * 0.5 + 16.0;
+                for (j, x) in [-side, side].into_iter().enumerate() {
+                    crate::flourish::fling(list, ctx, c + Vec2::new(x, 6.0), end, 60, Vec2::new(120.0, 170.0), 40 + j as u32, 1.0, |k| if k % 3 == 0 { WHITE } else { GOLD });
+                }
+                list.set(Space::Ui, Blend::Alpha);
+            }
+        }
+        Tale::Even => {}
+        Tale::Lost { from, a } => {
+            if let Some(b) = from {
+                shown = b - counted(0, b - n.min(b), a + COUNT_AT);
+            }
+            // la gemme devient pierre et s'affaisse
+            (gem, cap_col, m.wave, m.shine) = (Gem::Stone, RED, 0.0, 0.0);
+            m.shake = 1.4 * (1.0 - a / 0.5).max(0.0);
+            c.y += (3.0 * (a / 0.35).min(1.0)).round();
+            glow.1 = 0.0;
+        }
+    }
+    if glow.1 > 0.0 && !matches!(tale, Tale::Win { .. }) {
+        crate::flourish::halo(list, ctx, c, Vec2::new(120.0, 30.0) * (sc * 0.5), glow.0, glow.1);
+    }
+    let s = format!("{sign}{}", fmt_score(shown));
+    let w = bignum::width(ctx, gem, &s) * sc;
+    let r = ctx.atlas.frame(vis.rupees[2], if gem == Gem::Stone { 0.0 } else { ctx.real_time as f32 });
+    let gap = 11.0 * sc;
+    c.x = (cx + gap * 0.5).round();
+    let tint = if gem == Gem::Stone { [0.55, 0.5, 0.6, 1.0] } else { WHITE };
+    list.frame(r, Vec2::new(c.x - w * 0.5 - gap * 0.5, c.y + 7.0 * sc).round(), &Params::default().scale(Vec2::splat(sc)).color(tint));
+    bignum::draw(list, ctx, gem, &s, c, sc * punch, m);
+    if !caption.is_empty() {
+        text(list, main, caption, Vec2::new(cx, y0), 1.0, cap_col, Align::Center);
+    }
+}
+
+/// Un battement du compteur.
+pub const TICK: f32 = 0.075;
 
 const CHEST_SCALE: f32 = 4.0;
 /// Un coffre plus gros pour une plus grosse mise.
@@ -194,9 +312,9 @@ pub fn input_row(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f32) -> 
 const CARD_GOLD: Color = rgb(232, 184, 72);
 
 /// 1.3.1 : menu de la diseuse en cartes de tarot (dos violet, double bordure doree, medaillon) ;
-/// `enabled` : jeu pas encore fait, mise que la banque couvre.
+/// `stakes` : les premieres cartes sont des mises, en grands chiffres ; `enabled` : jeu pas encore fait, mise que la banque couvre.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_row(list: &mut DrawList, ctx: &Ctx, vis: &Vis, title: &str, sub: &str, infos: &[OfferInfo], enabled: &[bool], sel: usize, t: f32) {
+pub fn draw_row(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, title: &str, sub: &str, infos: &[OfferInfo], stakes: usize, enabled: &[bool], sel: usize, t: f32) {
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     let white = &vis.white;
@@ -245,6 +363,10 @@ pub fn draw_row(list: &mut DrawList, ctx: &Ctx, vis: &Vis, title: &str, sub: &st
             }
         }
         text(list, main, &(k + 1).to_string(), p + Vec2::new(6.0, 4.0), 1.0, with_alpha(SOFT, 0.6 * a), Align::Left);
+        if k < stakes {
+            draw_stake(list, ctx, lang, info, k, (p, s), (on, chosen), (t - 0.07 * k as f32 - 0.1, a));
+            continue;
+        }
         let mut y = mc.y + 22.0;
         for line in wrap(main, &info.name, s.x - 12.0, 1.0) {
             text(list, main, &line, Vec2::new(cx, y), 1.0, with_alpha(GOLD, a), Align::Center);
@@ -269,6 +391,45 @@ pub fn draw_row(list: &mut DrawList, ctx: &Ctx, vis: &Vis, title: &str, sub: &st
     }
 }
 
+/// Carte d'une mise, sous son coffre : la mise en gemme de sa couleur, puis ce qu'elle peut rapporter, en or.
+#[allow(clippy::too_many_arguments)]
+fn draw_stake(list: &mut DrawList, ctx: &Ctx, lang: &Lang, info: &OfferInfo, k: usize, (p, s): (Vec2, Vec2), (on, chosen): (bool, bool), (t, a): (f32, f32)) {
+    let main = ctx.atlas.font("main");
+    let lh = crate::hud::LINE;
+    let cx = (p.x + s.x * 0.5).round();
+    let roomy = s.y > 170.0;
+    let most = if roomy { 1.5 } else { 1.0 };
+    let still = Move { t, alpha: if on { 1.0 } else { 0.6 }, ..Move::STILL };
+    let lively = if chosen && on { Move { wave: 1.5, shine: 1.4, ..still } } else { still };
+    let gem = if on { GEMS[k] } else { Gem::Stone };
+    // la meme taille pour les deux nombres
+    let sc = bignum::fit(ctx, gem, &info.desc, Vec2::new(s.x - 12.0, 99.0), most);
+    let mut y = p.y + if roomy { 58.0 } else { 50.0 };
+    let half = bignum::HIGH * sc * 0.5;
+    if chosen && on {
+        crate::flourish::halo(list, ctx, Vec2::new(cx, y + half), Vec2::new(62.0, 20.0), LIGHTS[k], 0.5);
+    }
+    bignum::draw(list, ctx, gem, &info.name, Vec2::new(cx, (y + half).round()), sc, lively);
+    y += half * 2.0 + if roomy { 9.0 } else { 1.0 };
+    if roomy {
+        list.rect(&ctx.atlas.white, Vec2::new(cx - 16.0, y), Vec2::new(32.0, 1.0), with_alpha(PURPLE, 0.7 * a));
+        y += 9.0;
+    }
+    if !on {
+        for line in wrap(main, &info.tag, s.x - 10.0, 1.0).into_iter().take(2) {
+            text(list, main, &line, Vec2::new(cx, y), 1.0, RED, Align::Center);
+            y += lh;
+        }
+        return;
+    }
+    text(list, main, lang.get("ui.fortune.up_to"), Vec2::new(cx, y), 1.0, with_alpha(SOFT, a), Align::Center);
+    y += lh + 1.0;
+    bignum::draw(list, ctx, Gem::Gold, &info.desc, Vec2::new(cx, (y + half).round()), sc, Move { t: t - 0.25, ..lively });
+    if roomy {
+        text(list, main, &info.tag, Vec2::new(cx, p.y + s.y - 7.0 - lh), 1.0, with_alpha(SOFT, a), Align::Center);
+    }
+}
+
 /// Fete (gain) ou tristesse (perte) apres un resultat ; `a` : secondes depuis le resultat, `c` : coffre ou boule.
 pub fn draw_mood(list: &mut DrawList, ctx: &Ctx, vis: &Vis, win: bool, a: f32, c: Vec2) {
     let view = ctx.view;
@@ -288,7 +449,7 @@ pub fn draw_mood(list: &mut DrawList, ctx: &Ctx, vis: &Vis, win: bool, a: f32, c
                 let v = 260.0 + 120.0 * h(i + 920);
                 let pos = o + Vec2::new(-side * ang.cos() * v * b, -ang.sin() * v * b + 260.0 * b * b);
                 // au-dessus du message du resultat seulement
-                if pos.y + 16.0 < view.y - 62.0 {
+                if pos.y + 16.0 < amount_zone(view).0 {
                     let r = ctx.atlas.frame(vis.rupees[(i % 3) as usize], rt);
                     list.frame(r, pos.round(), &Params::default().scale(Vec2::splat(2.0)));
                 }
@@ -324,7 +485,7 @@ pub fn draw_mood(list: &mut DrawList, ctx: &Ctx, vis: &Vis, win: bool, a: f32, c
                 let x = c.x + (h(i + 980) - 0.5) * 90.0 + 6.0 * (b * 3.0 + i as f32).sin();
                 let pos = Vec2::new(x, c.y + 18.0 + 70.0 * b * b);
                 let fade = (1.0 - b / 2.2).max(0.0);
-                if fade > 0.0 && pos.y + 16.0 < view.y - 62.0 {
+                if fade > 0.0 && pos.y + 16.0 < amount_zone(view).0 {
                     list.frame(r, pos.round(), &Params::default().scale(Vec2::splat(2.0)).color([0.55, 0.5, 0.6, fade]));
                 }
             }
@@ -387,7 +548,9 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
     }
     let rt = ctx.real_time as f32;
     let size = STAKES.iter().position(|&s| s == stake).unwrap_or(0);
-    text(list, main, &lang.get("ui.fortune.pick").replace("{n}", &fmt_score(stake)), Vec2::new(view.x * 0.5, TELLER_Y + 8.0), 1.0, WHITE, Align::Center);
+    if opened.is_none() {
+        text(list, main, lang.get("ui.fortune.pick"), Vec2::new(view.x * 0.5, TELLER_Y + 8.0), 1.0, WHITE, Align::Center);
+    }
     let picked = opened.map(|o| o.1);
     // suspense : 0 -> 1 pendant que le coffre choisi tremble, puis il s'ouvre
     let s = if opened.is_some() { (t / CHEST_SUSPENSE).min(1.0) } else { 0.0 };
@@ -461,23 +624,28 @@ pub fn draw_chests(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, stake
             }
             _ => (format!("{}", k + 1), with_alpha(WHITE, 0.7 * dim)),
         };
-        text(list, main, &label.0, c + Vec2::new(0.0, bs.y * 0.5 + 4.0), 2.0, label.1, Align::Center);
+        let at = c + Vec2::new(0.0, bs.y * 0.5 + 4.0);
+        match opened {
+            // x3, x1, x0 : dans la meme matiere que les gains et les pertes
+            Some((mults, _)) if open => {
+                let gem = [Gem::Stone, GEMS[size], Gem::Gold][mults[k].min(2) as usize];
+                let win = mults[k] > 1 && picked == Some(k);
+                bignum::draw(list, ctx, gem, &label.0, at + Vec2::new(0.0, 13.0), 1.5, Move { t: t - open_at, wave: if win { 1.5 } else { 0.0 }, shine: if win { 1.3 } else { 0.0 }, ..Move::STILL });
+            }
+            _ => _ = text(list, main, &label.0, at, 2.0, label.1, Align::Center),
+        }
+    }
+    // la mise en grand sous les coffres, puis ce qu'elle devient
+    let (gem, light) = (GEMS[size], LIGHTS[size]);
+    let zone = amount_zone(view);
+    match opened.filter(|_| age > 0.0).map(|(m, k)| m[k]) {
+        None => draw_amount(list, ctx, vis, lang.get("ui.fortune.stake"), stake, gem, light, zone, 2.5, if opened.is_some() { 9.0 } else { t }, Tale::Stake { tense: s }),
+        Some(0) => draw_amount(list, ctx, vis, lang.get("ui.fortune.lost"), stake, gem, light, zone, 2.5, 9.0, Tale::Lost { from: None, a: age }),
+        Some(1) => draw_amount(list, ctx, vis, lang.get("ui.fortune.even"), stake, gem, light, zone, 2.5, 9.0, Tale::Even),
+        Some(m) => draw_amount(list, ctx, vis, lang.get("ui.fortune.won"), stake * m as u64, gem, light, zone, 2.5, 9.0, Tale::Win { from: stake, a: age, plus: true }),
     }
     if let Some((mults, pick)) = opened {
-        let a = age - 0.3;
-        if a > 0.0 {
-            let g = chest_gain(stake, mults[pick]);
-            let (s, col) = match g {
-                g if g > 0 => (lang.get("ui.fortune.won").replace("{n}", &fmt_score(g as u64)), GOLD),
-                0 => (lang.get("ui.fortune.even").to_string(), WHITE),
-                g => (lang.get("ui.fortune.lost").replace("{n}", &fmt_score(-g as u64)), rgb(255, 120, 120)),
-            };
-            // le resultat tombe en grand puis se pose
-            let size = crate::hud::title_scale(main, &s, view.x, if a < 0.12 { 3.0 } else { 2.0 });
-            // au-dessus de « Continuer » : jambages et ombre x2 ne le touchent plus (1.3.0)
-            text(list, main, &s, Vec2::new(view.x * 0.5, view.y - 58.0), size, col, Align::Center);
-        }
-        continue_hint(list, ctx, lang, age);
+        continue_hint(list, ctx, lang, age, mults[pick] > 1);
     }
 }
 
@@ -559,15 +727,16 @@ fn burst(list: &mut DrawList, ctx: &Ctx, vis: &Vis, c: Vec2, a: f32, m: u32, see
             let p = c + Vec2::new(ang.cos() * v * a, ang.sin() * v * a + 220.0 * a * a);
             // ils s'effacent en passant sur la ligne de la mise et au-dessus du message du bas (1.3.0)
             let on_pick = (p.y - (TELLER_Y + 16.0)).abs() < 24.0;
-            if !on_pick && p.y + 16.0 < ctx.view.y - 62.0 {
+            if !on_pick && p.y + 16.0 < amount_zone(ctx.view).0 {
                 list.frame(r, p.round(), &Params::default().scale(Vec2::splat(2.0)));
             }
         }
     }
 }
 
-/// Quitte ou double : la boule de cristal brille de plus en plus fort, puis le resultat.
-pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, win: bool, t: f32) {
+/// Quitte ou double : la boule de cristal brille de plus en plus fort, puis le resultat. `bank` : la banque de la partie, resultat compris.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, bank: u64, win: bool, t: f32) {
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     let reveal = t > DOUBLE_GAZE;
@@ -642,6 +811,14 @@ pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, win: 
             }
         }
     }
+    // la banque de la partie en grand, au milieu : elle monte jusqu'au double, ou tombe a la moitie
+    let zone = (TELLER_Y + 22.0, view.y - 64.0);
+    let before = if win { bank / 2 } else { bank * 2 };
+    match (reveal, win) {
+        (false, _) => draw_amount(list, ctx, vis, "", before, Gem::Sapphire, PURPLE, zone, 3.0, t, Tale::Stake { tense: k }),
+        (true, true) => draw_amount(list, ctx, vis, "", bank, Gem::Gold, GOLD, zone, 3.0, 9.0, Tale::Win { from: before, a, plus: false }),
+        (true, false) => draw_amount(list, ctx, vis, "", bank, Gem::Stone, RED, zone, 3.0, 9.0, Tale::Lost { from: Some(before), a }),
+    }
     let msg = if reveal {
         lang.get(if win { "ui.fortune.double_win" } else { "ui.fortune.double_lose" }).to_string()
     } else {
@@ -650,15 +827,15 @@ pub fn draw_double(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, win: 
     let size = if !reveal { 1.0 } else { crate::hud::title_scale(main, &msg, view.x, if a < 0.12 { 3.0 } else { 2.0 }) };
     text(list, main, &msg, Vec2::new(view.x * 0.5, view.y - 58.0), size, if reveal { col } else { WHITE }, Align::Center);
     if reveal {
-        continue_hint(list, ctx, lang, t - DOUBLE_GAZE);
+        continue_hint(list, ctx, lang, t - DOUBLE_GAZE, win);
     }
 }
 
 /// Duree du suspense avant le resultat du quitte ou double.
 pub const DOUBLE_GAZE: f32 = 2.6;
 
-fn continue_hint(list: &mut DrawList, ctx: &Ctx, lang: &Lang, t: f32) {
-    if t < RESULT_LOCK {
+fn continue_hint(list: &mut DrawList, ctx: &Ctx, lang: &Lang, t: f32, win: bool) {
+    if t < result_lock(win) {
         return;
     }
     let a = 0.6 + 0.4 * (ctx.real_time as f32 * 4.0).sin();
@@ -711,8 +888,9 @@ mod tests {
         assert!(chests > 1.0 && chests < 1.5);
         let double = DOUBLE_WIN * 2.0 + (1.0 - DOUBLE_WIN) * 0.5;
         assert!(double > 1.0 && double < 1.5);
-        assert_eq!(chest_gain(500, 3), 1000);
-        assert_eq!(chest_gain(500, 1), 0);
-        assert_eq!(chest_gain(500, 0), -500);
+        // le compteur part de la mise et finit sur le compte exact
+        assert_eq!(counted(50_000, 150_000, 0.0), 50_000);
+        assert!((50_001..150_000).contains(&counted(50_000, 150_000, COUNT_AT + 0.3)));
+        assert_eq!(counted(50_000, 150_000, COUNT_AT + COUNT), 150_000);
     }
 }
