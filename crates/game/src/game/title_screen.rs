@@ -275,13 +275,7 @@ impl Game {
                 self.hub_toast.1 = 0.0;
                 State::Shop { tab: 0, sel: hub::TABS_ROW }
             }
-            TitleItem::Daily => match self.play_daily(ctx) {
-                Ok(()) => std::mem::replace(&mut self.state, State::Playing),
-                Err(key) => {
-                    self.title_note = (self.lang.get(key.unwrap_or("ui.daily_loading")).to_string(), 4.0);
-                    State::Title { sel }
-                }
-            },
+            TitleItem::Daily => self.open_daily(ctx),
             TitleItem::Scores => {
                 self.sfx(ctx, "confirm");
                 self.hub_toast.1 = 0.0;

@@ -16,6 +16,7 @@ use crate::menus::{self, Nav, NavIn, Opt, OptAction, OptValues};
 use crate::meta::Meta;
 use crate::online::{self, CloudOp, CloudReply, Online, Status as NetStatus, Submission};
 use crate::players;
+use crate::present;
 use crate::prestige;
 use crate::profile::{self as profiles, Profile, ScoreRecord};
 use crate::scores;
@@ -237,6 +238,11 @@ enum State {
     /// Defi du jour : resume des regles (partie prete, figee) avant le depart.
     /// `sel` : relique dont le detail s'affiche, `held` : depuis quand (elles defilent seules).
     DailyIntro { t: f32, sel: usize, held: f32 },
+    /// Avant le defi du jour : la garde-robe du personnage du jour (`who`). `pick` : tenue montree, depuis `since` ; `got` : temps
+    /// depuis un achat ; `ask` : question d'achat (0 = Non).
+    DailyDress { t: f32, who: String, pick: usize, since: f32, got: Option<f32>, ask: Option<usize> },
+    /// Debut d'un replay : presentation du heros `who` (coop : l'un apres l'autre) ; la partie attend.
+    Present { t: f32, who: usize },
     /// Sceau du hasard porte : son tirage tourne et s'affiche avant le depart (partie prete, figee).
     ChanceReveal { t: f32 },
     /// Boutique (Kakariko, Grande Fee, reliques, defis).
@@ -326,6 +332,7 @@ impl State {
                 | State::Custom { .. }
                 | State::AuraParty { .. }
                 | State::SkinBuy { .. }
+                | State::DailyDress { .. }
                 | State::StageSelect { .. }
                 | State::Shop { .. }
                 | State::Prep { .. }

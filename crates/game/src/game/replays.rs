@@ -116,6 +116,10 @@ impl Game {
         let mut copy = self.profile.clone();
         if let Some(k) = rep.skin {
             copy.skins.insert(rep.character.clone(), k);
+            // une tenue que le spectateur n'a pas achetee se voit aussi
+            if let Some(s) = self.content.characters[&rep.character].skins.get(k) {
+                copy.wardrobe.insert(s.0.clone());
+            }
         }
         // et l'aura de celui qui jouait
         copy.aura = rep.coop.as_ref().and_then(|c| c.heroes.first()).map_or(&rep.aura, |h| &h.aura).clone();
@@ -157,6 +161,74 @@ impl Game {
         log::info!("replay : lecture");
         self.restart(ctx);
         self.ahead_start(ctx);
+        // le heros se presente d'abord (pas aux essais ni a la verification)
+        if self.opts.replay_in.is_none() || self.opts.menu.as_deref() == Some("debut_replay") {
+            self.state = State::Present { t: 0.0, who: 0 };
+        }
+    }
+
+    /// Heros `who` de la partie regardee ; vrai : un autre le suit (coop).
+    pub(super) fn present_card(&self, ctx: &Ctx, who: usize) -> Option<(present::Card, bool)> {
+        let (rep, lang, atlas) = (&self.watch.as_ref()?.rep, &self.lang, &ctx.atlas);
+        let mate = rep.coop.as_ref().and_then(|c| c.heroes.get(who));
+        let id = mate.map_or(&rep.character, |h| &h.character);
+        let def = self.content.characters.get(id)?;
+        let mods = mate.map(|h| &h.mods).or(rep.mods.as_ref());
+        let sprite = mate.map(|h| &h.skin).filter(|s| def.skins.iter().any(|x| x.0 == **s)).unwrap_or(&def.sprite);
+        let outfit = def.skins.iter().find(|s| s.0 == *sprite).filter(|_| def.skins.len() > 1);
+        // stage qui impose ses armes (Boss Rush) : les siennes
+        let forced = self.content.maps.get(&rep.map).and_then(|m| m.start.first());
+        let own_weapon = mods.and_then(|m| m.own_weapon.as_ref()).filter(|_| forced.is_none());
+        let weapon = forced.or(own_weapon).unwrap_or(&def.weapon);
+        let own = mods.and_then(|m| m.own_stats.as_ref());
+        let set = |s: &Vec<(sim::defs::Stat, f32)>| self.meta.custom.stats.iter().find(|x| x.stats == *s).map(|x| format!("custom.{}", x.id));
+        let body = if who == 0 { &self.world.player } else { self.world.others.get(who - 1).map_or(&self.world.player, |o| &o.player) };
+        use crate::hud::{tag, C_HP, C_MOVE};
+        let hp = format!("{} {}", lang.get("ui.char_health"), (body.max_hp / 10.0 * 10.0).round() / 10.0);
+        let mut stats = vec![tag(C_HP, &hp), tag(C_MOVE, &format!("{} {}", lang.get("ui.char_speed"), body.speed.round()))];
+        // (deja comptes dans les coeurs et la vitesse)
+        let seen = |s: sim::defs::Stat| matches!(s, sim::defs::Stat::MaxHp | sim::defs::Stat::MoveSpeed);
+        stats.extend(own.unwrap_or(&def.stats).iter().filter(|x| !seen(x.0)).map(|&(s, v)| menus::stat_fx(lang, s, v)));
+        let find = |icon: &String| atlas.find(icon, "0");
+        let name = mate.map_or_else(|| self.watch_back.as_ref().map_or("", |b| &b.name).to_string(), |h| crate::hud::with_prestige(&h.name, h.prestige));
+        let card = present::Card {
+            title: format!("{} {name}", lang.get("ui.replay")),
+            look: present::Look { sprite: sprite.clone(), side_left: def.side_faces_left, aura: crate::aura::find(mate.map_or(&rep.aura, |h| &h.aura)) },
+            name: chars::name(lang, id),
+            outfit: outfit.map(|s| lang.get(&format!("skin.{}", s.1)).to_string()),
+            stage: crate::stages::stage_name(lang, &rep.map),
+            difficulty: rep.difficulty.and_then(|k| self.meta.difficulties.get(k)).map(|d| lang.get(&format!("difficulty.{}.name", d.id)).to_string()),
+            seals: self.meta.seals.iter().chain(&self.meta.luck).filter(|s| rep.seals.contains(&s.id)).filter_map(|s| find(&s.icon)).collect(),
+            weapon: (lang.get(&format!("weapon.{weapon}.name")).to_string(), self.content.weapon_index(weapon).and_then(|k| find(&self.content.weapons[k as usize].icon))),
+            own_weapon: own_weapon.is_some(),
+            own_stats: own.map(|s| lang.get(&set(s).unwrap_or_else(|| "ui.present.custom".into())).to_string()),
+            stats,
+            relics: if who == 0 { self.relic_icons(atlas) } else { Vec::new() },
+        };
+        Some((card, who + 1 < rep.heroes()))
+    }
+
+    /// Presentation avant un replay : un appui montre tout, le suivant passe a la suite ; Retour quitte le replay (None).
+    pub(super) fn update_present(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, t: f32, who: usize) -> Option<State> {
+        if nav.back {
+            self.sfx(ctx, "confirm");
+            self.exit_replay(ctx);
+            return None;
+        }
+        let t2 = t + dt;
+        for (s, gain, pitch) in present::sounds(t, t2) {
+            self.sfx_scene(ctx, s, gain, pitch);
+        }
+        let press = nav.confirm || nav.click;
+        Some(if press && t < present::SHOWN {
+            State::Present { t: present::SHOWN, who }
+        } else if press || t2 >= present::SHOW {
+            self.sfx(ctx, "confirm");
+            let more = self.watch.as_ref().is_some_and(|w| who + 1 < w.rep.heroes());
+            if more { State::Present { t: 0.0, who: who + 1 } } else { State::Playing }
+        } else {
+            State::Present { t: t2, who }
+        })
     }
 
     /// Captures et controle des textes : comme a la fin d'un replay.
@@ -170,6 +242,24 @@ impl Game {
             scores: (BACK_TO_TITLE, 0, 0, 1),
             name: shop::titled_name(4, "WWWWWWWWWWWW"),
         });
+    }
+
+    /// Captures et controle des textes : presentation de `character`, avec le lot de statistiques `set`, une autre arme, cinq
+    /// reliques et tous les Sceaux.
+    pub(super) fn sample_present(&mut self, character: &str, set: usize) {
+        let own = |k: usize| self.meta.custom.stats.get(k).map(|s| s.stats.clone());
+        let mods = sim::mods::RunMods { own_stats: own(set), own_weapon: own(set).map(|_| "boomerang".into()), ..Default::default() };
+        self.sample_watch();
+        self.watch = Some(replay::Player::new(Replay {
+            character: character.into(),
+            map: self.world.map_id.clone(),
+            mods: Some(mods),
+            aura: "green".into(),
+            relics: self.meta.relics.iter().take(5).map(|r| r.id.clone()).collect(),
+            difficulty: Some(3),
+            seals: self.meta.seals.iter().map(|s| s.id.clone()).collect(),
+            ..Default::default()
+        }));
     }
 
     /// Fin du replay : le spectateur retrouve son profil et les Classements.

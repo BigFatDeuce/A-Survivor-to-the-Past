@@ -160,6 +160,10 @@ impl Game {
                         let name = self.opts.replay_in.as_ref().and_then(|p| p.file_stem()).map_or("essai".into(), |s| s.to_string_lossy().into_owned());
                         self.start_replay(ctx, rep, name, (scores::WORLD, 0, 0, 1));
                         // captures : --menu replay, les dernieres secondes puis l'ecran de fin, comme pour un joueur
+                        // --menu debut_replay : depuis la presentation du heros
+                        if self.opts.menu.as_deref() == Some("debut_replay") {
+                            self.opts.replay_in = None;
+                        }
                         if self.opts.menu.as_deref() == Some("replay") {
                             self.opts.replay_in = None;
                             if let Some(w) = self.watch.as_mut() {
@@ -223,6 +227,11 @@ impl Game {
             State::AuraParty { t } => self.update_aura_party(ctx, nav, dt, t),
             State::SkinBuy { page, sel, skin, ans } => self.update_skin_buy(ctx, nav, page, sel, skin, ans),
             State::StageSelect { sel } => self.update_stage_select(ctx, nav, sel),
+            State::DailyDress { t, who, pick, since, got, ask } => self.update_dress(ctx, nav, dt, (t, who, pick, since, got, ask)),
+            State::Present { t, who } => match self.update_present(ctx, nav, dt, t, who) {
+                Some(s) => s,
+                None => return false,
+            },
             State::DailyIntro { t, mut sel, mut held } => {
                 if t == 0.0 {
                     self.sfx(ctx, "daily_open");

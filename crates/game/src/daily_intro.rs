@@ -211,18 +211,23 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, meta
 
 /// « Partir ! » qui pulse en bas de l'ecran (`u` : apparition).
 fn go_button(list: &mut DrawList, ctx: &Ctx, lang: &Lang, u: f32) {
+    button(list, ctx, lang.get("ui.prep_go"), u);
+}
+
+/// Bouton qui pulse en bas de l'ecran ; rend sa place.
+pub(crate) fn button(list: &mut DrawList, ctx: &Ctx, go: &str, u: f32) -> (Vec2, Vec2) {
     let (view, white, main, rt) = (ctx.view, &ctx.atlas.white, ctx.atlas.font("main"), ctx.real_time as f32);
     let cx = (view.x * 0.5).round();
+    let w = (main.measure(go) as f32 + 28.0).round();
+    let (bp, bs) = (Vec2::new((cx - w * 0.5).round(), (view.y - 30.0).round()), Vec2::new(w, 20.0));
     if u > 0.0 {
-        let go = lang.get("ui.prep_go");
-        let w = (main.measure(go) as f32 + 28.0).round();
-        let (bp, bs) = (Vec2::new((cx - w * 0.5).round(), (view.y - 30.0).round()), Vec2::new(w, 20.0));
         list.rect(white, bp, bs, with_alpha(BACK, 0.95 * u));
         let pulse = 0.55 + 0.45 * (rt * 4.0).sin();
         frame_rect(list, white, bp, bs, with_alpha(GOLD, pulse * u));
         list.probe_panel(bp, bs, "partir");
         text(list, main, go, Vec2::new(cx, crate::hud::mid_y(main, bp.y, bs.y, 1.0)), 1.0, with_alpha(GOLD, u), Align::Center);
     }
+    (bp, bs)
 }
 
 /// Arret du rouleau de l'avantage, puis de celui du defaut ; « Partir ! » ensuite.

@@ -67,8 +67,8 @@ impl Game {
         self.stage_ids.get(DAILY_UNLOCK_STAGE).map_or_else(String::new, |id| self.lang.get(&format!("map.{id}.name")).to_string())
     }
 
-    /// Lance le defi du jour lu sur le serveur ; sinon le texte a afficher (aucun : lecture en cours).
-    pub(super) fn play_daily(&mut self, ctx: &mut Ctx) -> Result<(), Option<&'static str>> {
+    /// Defi du jour lu sur le serveur, pret a jouer ; sinon le texte a afficher (aucun : lecture en cours).
+    fn daily_ready(&mut self, ctx: &mut Ctx) -> Result<online::Daily, Option<&'static str>> {
         if !self.daily_open() {
             self.sfx(ctx, "error");
             return Err(Some("ui.daily_locked"));
@@ -84,17 +84,119 @@ impl Game {
             _ => return Err(None),
         };
         // defi ferme depuis la lecture : relu d'abord
-        let err = if d.day != crate::profile::today() {
+        if d.day != crate::profile::today() {
             self.online.fetch_daily(true);
-            "ui.daily_over"
-        } else if self.start_daily(ctx, &d) {
+            self.sfx(ctx, "error");
+            return Err(Some("ui.daily_over"));
+        }
+        Ok(d)
+    }
+
+    /// « Defi du jour » a l'ecran titre : la garde-robe du personnage du jour s'il a plusieurs tenues, sinon la partie.
+    pub(super) fn open_daily(&mut self, ctx: &mut Ctx) -> State {
+        match self.daily_ready(ctx) {
+            Ok(d) if self.content.characters.get(&d.character).is_some_and(|c| c.skins.len() > 1) && self.content.maps.contains_key(&d.map) => {
+                self.sfx(ctx, "confirm");
+                let pick = chars::skin(&self.content.characters[&d.character], &self.profile, &d.character, &self.meta);
+                State::DailyDress { t: 0.0, who: d.character, pick, since: 9.0, got: None, ask: None }
+            }
+            Ok(d) => self.go_daily(ctx, &d),
+            Err(key) => self.daily_note(key),
+        }
+    }
+
+    fn daily_note(&mut self, key: Option<&'static str>) -> State {
+        self.title_note = (self.lang.get(key.unwrap_or("ui.daily_loading")).to_string(), 4.0);
+        State::Title { sel: TITLE_DAILY }
+    }
+
+    fn go_daily(&mut self, ctx: &mut Ctx, d: &online::Daily) -> State {
+        if self.start_daily(ctx, d) {
             self.sfx(ctx, "confirm");
-            return Ok(());
-        } else {
-            "ui.daily_update"
-        };
+            return std::mem::replace(&mut self.state, State::Playing);
+        }
         self.sfx(ctx, "error");
-        Err(Some(err))
+        self.daily_note(Some("ui.daily_update"))
+    }
+
+    /// Les tenues du personnage du jour et celles que le joueur possede.
+    pub(super) fn dress(&self, who: &str) -> present::Dress {
+        let def = &self.content.characters[who];
+        let outfits = def.skins.iter().map(|(sprite, color)| present::Outfit {
+            sprite: sprite.clone(),
+            name: self.lang.get(&format!("skin.{color}")).to_string(),
+            price: chars::skin_price(&self.meta, &self.profile, sprite),
+        });
+        present::Dress {
+            name: chars::name(&self.lang, who),
+            look: present::Look { sprite: def.sprite.clone(), side_left: def.side_faces_left, aura: crate::custom::aura(&self.profile, who) },
+            outfits: outfits.collect(),
+            rupees: self.profile.rupees,
+        }
+    }
+
+    /// La garde-robe avant le defi : choisir une tenue, l'acheter, partir. Le personnage du jour est prete a tous : ses tenues
+    /// s'achetent meme s'il n'est pas encore debloque.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn update_dress(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, (t, who, mut pick, since, got, ask): (f32, String, usize, f32, Option<f32>, Option<usize>)) -> State {
+        let (t, mut since, mut got) = (t + dt, since + dt, got.map(|g| g + dt));
+        let sprite = self.content.characters[&who].skins[pick].0.clone();
+        if let Some(mut ans) = ask {
+            let (answer, moved) = fairy_tip::question(ctx, &self.skin_question(&who, pick)).input(nav, &mut ans);
+            if moved {
+                self.sfx(ctx, "cursor");
+            }
+            match answer {
+                Some(1) => match chars::skin_price(&self.meta, &self.profile, &sprite) {
+                    Some(p) if p <= self.profile.rupees => {
+                        self.profile.rupees -= p;
+                        self.profile.wardrobe.insert(sprite);
+                        self.wear(ctx, &who, pick);
+                        self.sfx(ctx, "buy");
+                        self.sfx(ctx, "reward_twinkle");
+                        got = Some(0.0);
+                    }
+                    _ => self.sfx(ctx, "error"),
+                },
+                Some(_) => self.sfx(ctx, "dialog_close"),
+                None => return State::DailyDress { t, who, pick, since, got, ask: Some(ans) },
+            }
+            return State::DailyDress { t, who, pick, since, got, ask: None };
+        }
+        let n = self.content.characters[&who].skins.len();
+        match present::dress_input(nav, ctx.view, n, pick) {
+            present::DressAct::None => {}
+            present::DressAct::Pick(k) => {
+                self.sfx(ctx, "cursor");
+                (pick, since, got) = (k, 0.0, None);
+            }
+            present::DressAct::Back => {
+                self.sfx(ctx, "dialog_close");
+                return State::Title { sel: TITLE_DAILY };
+            }
+            present::DressAct::Go => match chars::skin_price(&self.meta, &self.profile, &sprite) {
+                None => {
+                    self.wear(ctx, &who, pick);
+                    return match self.daily_ready(ctx) {
+                        Ok(d) => self.go_daily(ctx, &d),
+                        Err(key) => self.daily_note(key),
+                    };
+                }
+                Some(p) if p <= self.profile.rupees => {
+                    self.sfx(ctx, "dialog_open");
+                    return State::DailyDress { t, who, pick, since, got, ask: Some(0) };
+                }
+                Some(_) => self.sfx(ctx, "error"),
+            },
+        }
+        State::DailyDress { t, who, pick, since, got, ask: None }
+    }
+
+    /// Tenue portee (deja a lui), enregistree si elle change.
+    fn wear(&mut self, ctx: &Ctx, who: &str, pick: usize) {
+        self.profile.skins.insert(who.to_string(), pick);
+        self.profile.save(&ctx.root);
+        chars::apply_skins(&mut self.content, &self.profile, &self.meta);
     }
 
     /// Cle du joueur creee par le serveur a son premier envoi (fait sous le nom du profil).

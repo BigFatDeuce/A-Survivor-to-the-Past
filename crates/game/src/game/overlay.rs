@@ -473,6 +473,11 @@ impl Game {
                     daily_intro::draw(list, ctx, lang, &self.content, &self.meta, &d.rules, &self.opts.character, &self.world.map_id, *t, *sel);
                 }
             }
+            State::Present { t, who } => {
+                if let Some((card, more)) = self.present_card(ctx, *who) {
+                    present::draw_card(list, ctx, lang, &card, lang.get(if more { "ui.continue" } else { "ui.present.go" }), *t);
+                }
+            }
             State::Dead { t, sel } => {
                 let items = if self.watch.is_some() { &menus::WATCH_END } else { &menus::DEAD_ITEMS };
                 let banked = self.watch.is_none().then_some(self.last_banked);
@@ -522,6 +527,7 @@ impl Game {
             | State::Custom { .. }
             | State::AuraParty { .. }
             | State::SkinBuy { .. }
+            | State::DailyDress { .. }
             | State::StageSelect { .. }
             | State::Shop { .. }
             | State::Prep { .. }
@@ -898,6 +904,14 @@ impl Game {
                     let q = fairy_tip::question(ctx, &self.skin_question(&ids[*sel], *skin));
                     q.draw(list, ctx, &white, [self.lang.get("ui.skin_no"), self.lang.get("ui.skin_yes")], *ans);
                 }
+                State::DailyDress { t, who, pick, since, got, ask } => {
+                    self.draw_menu_back(ctx, list);
+                    present::draw_dress(list, ctx, &self.lang, &self.dress(who), self.vis.icon_rupees, *pick, *t, *since, *got);
+                    if let Some(ans) = ask {
+                        let q = fairy_tip::question(ctx, &self.skin_question(who, *pick));
+                        q.draw(list, ctx, &white, [self.lang.get("ui.skin_no"), self.lang.get("ui.skin_yes")], *ans);
+                    }
+                }
                 State::StageSelect { sel } => {
                     self.draw_menu_back(ctx, list);
                     let ids = self.select_ids();
@@ -968,7 +982,7 @@ impl Game {
             matches!(self.state, State::LevelUp { .. } | State::EvoChoice { .. } | State::Reward { .. } | State::Witch { .. } | State::Unlocks { .. });
         let hud_from = list.instances.len();
         // resume du defi du jour : pas encore de partie a suivre, son titre prend le haut de l'ecran
-        if !matches!(self.state, State::DailyIntro { .. } | State::ChanceReveal { .. } | State::Chance { .. } | State::Arrival { .. }) {
+        if !matches!(self.state, State::DailyIntro { .. } | State::Present { .. } | State::ChanceReveal { .. } | State::Chance { .. } | State::Arrival { .. }) {
             self.hud.draw(list, ctx, &self.world, &self.vis, &self.lang, &self.bindings);
         }
         // fleches vers ce qui est hors champ : par-dessus l'interface, transparentes sur ses elements

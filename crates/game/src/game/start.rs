@@ -1023,6 +1023,17 @@ impl Game {
                 g.daily = Some(DailyRun { day: 0, rules });
                 State::DailyIntro { t: 9.0, sel: 0, held: 0.0 }
             }
+            // garde-robe avant le defi : `dress:<personnage>:<tenue>` ; presentation d'un replay : `present:<personnage>`, tout personnalise
+            Some(m) if m.starts_with("dress") => {
+                let mut a = m.split(':').skip(1);
+                let who = a.next().unwrap_or("link_fsa").to_string();
+                State::DailyDress { t: 0.0, who, pick: a.next().and_then(|k| k.parse().ok()).unwrap_or(0), since: 0.0, got: a.next().map(|_| 0.0), ask: None }
+            }
+            Some(m) if m.starts_with("present") => {
+                let who = m.split(':').nth(1).unwrap_or("link").to_string();
+                g.sample_present(&who, 0);
+                State::Present { t: 0.0, who: 0 }
+            }
             Some("controls") => State::Controls { tab: 0, sel: 0, wait: None, from_title: true },
             // annonce d'arme debloquee et case d'arme evoluee qui brille, en jeu (captures)
             Some(m @ ("toast" | "toast_keg")) => {

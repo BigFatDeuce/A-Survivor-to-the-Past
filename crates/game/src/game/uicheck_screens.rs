@@ -498,6 +498,16 @@ impl Game {
                 for k in 1..=seals.len() {
                     screens.push((format!("defi_{k}_{}", seals[..k].join(",")), State::DailyIntro { t: 9.0, sel: k % 5, held: 0.0 }));
                 }
+                // garde-robe avant le defi : tous les personnages a plusieurs tenues, achetees ou non ; presentation d'un replay : tous
+                let who: Vec<(String, usize)> = self.content.characters.iter().map(|(id, d)| (id.clone(), d.skins.len())).collect();
+                for (k, (id, n)) in who.into_iter().enumerate() {
+                    if n > 1 {
+                        for pick in [0, n - 1] {
+                            screens.push((format!("tenue_{pick}_{id}"), State::DailyDress { t: 9.0, who: id.clone(), pick, since: 9.0, got: None, ask: (pick > 0).then_some(0).filter(|_| k % 8 == 0) }));
+                        }
+                    }
+                    screens.push((format!("presente_{}_{id}", k % (self.meta.custom.stats.len() + 1)), State::Present { t: 9.0, who: 0 }));
+                }
                 for tab in shop::SHOP.chain([shop::TAB_WARDROBE]) {
                     screens.push((format!("boutique_{tab}"), State::Shop { tab, sel: 1 }));
                 }
@@ -765,6 +775,9 @@ impl Game {
                     (self.watch, self.watch_back) = (None, None);
                     if matches!(name.as_str(), "fin_replay" | "victoire_replay" | "rush_replay") {
                         self.sample_watch();
+                    }
+                    if let Some((set, id)) = name.strip_prefix("presente_").and_then(|r| r.split_once('_')) {
+                        self.sample_present(id, set.parse().unwrap_or(0));
                     }
                     let time = |t: f32| crate::rush::score(t);
                     self.rush_end = name.starts_with("rush_").then(|| crate::rush::End {
