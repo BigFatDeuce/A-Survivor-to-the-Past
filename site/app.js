@@ -395,7 +395,9 @@
   }
   const foes = (() => {
     const bosses = arsenal('foes'), herds = $$('.beasts');
-    const beast = ([id, hp, hearts, way, won], n) => el('li', { 'data-f': id, '--n': n }, el('div.pic', null, foe(id, 2)), el('h3.gm', null, T.foes[id]), el('p', null, life(hp), hearts ? harm(hearts) : null), el('p.way', null, T.k[way]),
+    // les petits monstres sont grossis davantage : tous se voient aussi bien
+    const fit = (id) => { const [, , w, h] = D.places[id]; return Math.max(2, Math.min(h > 22 ? 3 : 4, Math.floor(114 / h), Math.floor(96 / w))); };
+    const beast = ([id, hp, hearts, way, won], n) => el('li', { 'data-f': id, '--n': n }, el('div.pic', null, foe(id, fit(id))), el('h3.gm', null, T.foes[id]), el('p', null, life(hp), hearts ? harm(hearts) : null), el('p.way', null, T.k[way]),
       el('div.won', null, won.length ? ic('lock') : null, won.map(([, i]) => el('a', { href: '#chars/' + i, title: T.chars[i], 'aria-label': T.chars[i] }, who(i)))));
     return { stop: bosses.stop, open([want], again) {
       if (again || !herds[0].children.length) herds.forEach((h, k) => h.replaceChildren(...(k ? D.dlc.beasts : D.beasts).map(beast)));

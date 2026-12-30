@@ -542,29 +542,39 @@ def foe_sheet(atlas, bosses, beasts):
     return o, at
 
 
-FACE = 36
-# coin du portrait dans la premiere image des boss qui depassent (les autres sont au milieu ; les tres grands, a hauteur de tete)
+FACE = 72  # un portrait tient dans sa case de 72 pixels, a sa taille finale (style.css : .face)
+# coin du portrait dans la premiere image des boss qui depassent (les autres grands sont au milieu ; les tres grands, a hauteur de tete)
 LOOK = {"trinexx": (0, 73), "helmasaur_king": (18, 57), "kholdstare": (22, 15), "ganon": (6, 0), "blind": (6, 0), "arrghus": (-2, 0), "mothula": (14, -2),
         "guardian_stalker": (64, 8), "mc_big_chuchu": (4, 0), "mc_big_octorok": (2, 6), "mc_gleerok": (6, 57), "mc_big_moldworm": (7, -2),
         "mc_vaati_reborn": (4, 0), "mc_vaati_orb": (4, 10), "mc_gyorg": (41, 5)}
 
 
 def face_sheet(atlas, bosses):
-    """Portraits des boss : une ligne de quatre images chacun."""
+    """Portraits des boss : une ligne de quatre images chacun. Un boss qui tient dans sa case y est centre sur ce qui se voit, et grossi : quatre fois
+    les plus petits, trois fois les moyens. Un plus grand est grossi deux fois, et coupe."""
     anims = foe_anims()
     o = Image.new("RGBA", (4 * FACE, len(bosses) * FACE), (0, 0, 0, 0))
     for n, (b, *_) in enumerate(bosses):
         film = film_of(atlas, *anims[b])
-        if b == "lanmola":  # sa tete, de face, aussi grosse que dans le jeu
-            im = atlas.frame("lanmola", "head", 2)
-            film = [(im.resize((32, 32), Image.NEAREST), -16, -32)] * 4
+        if b == "lanmola":  # sa tete, de face
+            film = [(atlas.frame("lanmola", "head", 2), 0, 0)] * 4
         if b in ("mc_gyorg", "mc_big_octorok"):  # immenses : deux fois plus petits
             film = [(im.resize((im.width // 2, im.height // 2), Image.NEAREST), x // 2, y // 2) for im, x, y in film]
-        im, x0, y0 = film[0]
-        dx, dy = LOOK.get(b, ((im.width - FACE) // 2, 0 if im.height > 2 * FACE else (im.height - FACE) // 2))
+        if "keaton" in b:  # seule la lame de son couteau sort de la case, et il ne s'y balance pas
+            film = [(im.crop((im.getbbox()[2] - 24, 0, im.getbbox()[2], im.height)), -24, y) for im, _, y in film]
+        seen = [(x + c[0], y + c[1], x + c[2], y + c[3]) for im, x, y in film for c in [im.getbbox()]]
+        left, top, right, foot = (f(c[k] for c in seen) for k, f in enumerate((min, min, max, max)))
+        big, z = max(right - left, foot - top), 2
+        if b not in LOOK and big <= 40:
+            z = 4 if big <= 18 else 3 if big <= 27 else 2
+            at = ((left + right) * z - FACE) // 2, ((top + foot) * z - FACE) // 2
+        else:
+            im, x0, y0 = film[0]
+            dx, dy = LOOK.get(b, ((im.width - FACE // 2) // 2, 0 if im.height > FACE else (im.height - FACE // 2) // 2))
+            at = (x0 + dx) * z, (y0 + dy) * z
         for k, (im, x, y) in enumerate(film):
             cell = Image.new("RGBA", (FACE, FACE), (0, 0, 0, 0))
-            cell.paste(im, (x - x0 - dx, y - y0 - dy))
+            cell.paste(im.resize((im.width * z, im.height * z), Image.NEAREST), (x * z - at[0], y * z - at[1]))
             if not cell.getbbox():  # Arrghus : deux de ses images le montrent en l'air, hors du cadre
                 cell = o.crop(((k - 2) * FACE, n * FACE, (k - 1) * FACE, (n + 1) * FACE))
             o.paste(cell, (k * FACE, n * FACE))

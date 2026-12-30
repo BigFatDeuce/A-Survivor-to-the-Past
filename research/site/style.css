@@ -343,7 +343,7 @@ a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
 .beasts { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 0 10px; padding: 14px 4px 6px; font: var(--t2)/30px var(--px); text-shadow: var(--thin); text-align: center; }
 /* une rangee de monstres partage ses lignes : images posees sur le meme sol, noms alignes */
 .beasts li { display: grid; grid-row: span 5; grid-template-rows: subgrid; justify-items: center; align-content: start; margin-bottom: 12px; padding: 10px 6px 4px; background: rgba(80, 100, 200, .15); }
-.beasts .pic { display: grid; align-items: end; min-height: 72px; padding-bottom: 4px; }
+.beasts .pic { display: grid; align-items: end; min-height: 92px; padding-bottom: 4px; }
 .beasts .foe { animation-delay: calc(var(--n) * -.13s); }
 .beasts p { display: flex; gap: 16px; }
 .beasts .nb:last-child:not(:first-child) { color: #ff8098; }
