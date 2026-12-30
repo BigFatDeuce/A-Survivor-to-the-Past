@@ -787,6 +787,11 @@ impl Game {
         if !self.check_pending(ctx) {
             self.state = State::Playing;
             ctx.audio.duck_music(1.0, 0.25);
+            // 1.6.1 : ce que la fusion a rapporte, au-dessus du heros (plusieurs choix a la suite : a la fin)
+            let gain = std::mem::take(&mut self.juice.fused);
+            if gain > 0 && !self.seeking() {
+                self.juice.say_hero(self.lang.get("ui.fusion_gain").replace("{n}", &gain.to_string()), rgb(168, 212, 148));
+            }
         }
         self.suppress = true;
     }

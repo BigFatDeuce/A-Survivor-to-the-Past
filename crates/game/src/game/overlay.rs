@@ -959,7 +959,8 @@ impl Game {
         self.juice.draw_over(list, &ctx.atlas, &self.vis.white);
         self.draw_reward_fx(list);
         self.draw_stage_fx(ctx, alpha, list, cam_shaken);
-        self.juice.draw_numbers(list, &ctx.atlas);
+        let hero = &self.world.player;
+        self.juice.draw_numbers(list, &ctx.atlas, hero.prev.lerp(hero.pos, alpha));
         self.draw_ally_tags(ctx, list, cam_shaken, alpha);
         // caverne du Mad Batter : la salle couvre le stage, sous l'interface
         let in_cave = self.world.in_cave();

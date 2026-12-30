@@ -507,6 +507,7 @@ impl Game {
                     }
                     self.juice.debris(pp, Vec2::ZERO, 30, rgb(255, 130, 240), 170.0, true);
                     self.hud.evo_flash = Some((into, 3.0));
+                    self.juice.fused += self.world.fusion_gain();
                 }
                 self.resume(ctx);
                 return None;

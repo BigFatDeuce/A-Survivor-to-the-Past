@@ -55,6 +55,8 @@ pub struct Number {
 
 /// Un mot qui monte (« Rate ! »).
 struct Word {
+    /// Suit le heros : `pos` part de ses pieds.
+    hero: bool,
     text: String,
     pos: Vec2,
     t: f32,
@@ -84,6 +86,8 @@ pub struct Juice {
     pub particles: Vec<Particle>,
     pub numbers: Vec<Number>,
     words: Vec<Word>,
+    /// 1.6.1 : rubis des fusions qui viennent d'avoir lieu, annonces a la reprise de la partie.
+    pub fused: u32,
     pub rings: Vec<Ring>,
     pub ghosts: Vec<Ghost>,
     /// Intensite du tremblement (0..1), decroit avec le temps.
@@ -119,6 +123,7 @@ impl Juice {
             particles: Vec::with_capacity(4096),
             numbers: Vec::with_capacity(512),
             words: Vec::new(),
+            fused: 0,
             rings: Vec::new(),
             ghosts: Vec::new(),
             trauma: 0.0,
@@ -138,6 +143,7 @@ impl Juice {
         self.n_anims = 0;
         self.numbers.clear();
         self.words.clear();
+        self.fused = 0;
         self.rings.clear();
         self.ghosts.clear();
         self.trauma = 0.0;
@@ -315,13 +321,18 @@ impl Juice {
 
     pub fn word(&mut self, pos: Vec2, text: String, color: Color) {
         if !self.lite {
-            self.words.push(Word { text, pos, t: 0.0, life: WORD_LIFE, color });
+            self.words.push(Word { hero: false, text, pos, t: 0.0, life: WORD_LIFE, color });
         }
     }
 
     /// 1.5.2 : petite annonce breve sur place (ce qu'un ennemi vaincu rapporte), meme sans les nombres de degats.
     pub fn say(&mut self, pos: Vec2, text: String, color: Color) {
-        self.words.push(Word { text, pos, t: 0.0, life: 1.2, color });
+        self.words.push(Word { hero: false, text, pos, t: 0.0, life: 1.2, color });
+    }
+
+    /// Annonce au-dessus de la tete du heros, qu'elle suit.
+    pub fn say_hero(&mut self, text: String, color: Color) {
+        self.words.push(Word { hero: true, text, pos: Vec2::new(0.0, -38.0), t: 0.0, life: 1.6, color });
     }
 
     pub fn ring(&mut self, pos: Vec2, r0: f32, r1: f32, life: f32, color: Color) {
@@ -381,7 +392,7 @@ impl Juice {
         });
         self.words.retain_mut(|w| {
             w.t += dt;
-            w.pos.y -= 22.0 * dt;
+            w.pos.y -= if w.hero { 8.0 } else { 22.0 } * dt;
             w.t < w.life
         });
         self.rings.retain_mut(|r| {
@@ -477,12 +488,13 @@ impl Juice {
     }
 
     /// Chiffres de degats (police HUD), au-dessus de tout le monde.
-    pub fn draw_numbers(&self, list: &mut DrawList, atlas: &Atlas) {
+    /// `hero` : pieds du heros.
+    pub fn draw_numbers(&self, list: &mut DrawList, atlas: &Atlas, hero: Vec2) {
         let font = atlas.font("hud");
         list.set(Space::World, Blend::Alpha);
         for w in &self.words {
             let a = ((w.life - w.t) / 0.2).min(1.0);
-            list.text_shadow(atlas.font("main"), &w.text, w.pos.round(), with_alpha(w.color, a), Align::Center);
+            list.text_shadow(atlas.font("main"), &w.text, (if w.hero { hero + w.pos } else { w.pos }).round(), with_alpha(w.color, a), Align::Center);
         }
         for n in &self.numbers {
             let u = n.t / NUM_LIFE;
