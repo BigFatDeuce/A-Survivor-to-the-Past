@@ -186,7 +186,7 @@ impl Game {
         self.build_view = Some((v, k));
         self.poll_replay(ctx);
         if self.watch.is_some() {
-            return State::Playing;
+            return std::mem::replace(&mut self.state, State::Playing);
         }
         State::Title { sel }
     }

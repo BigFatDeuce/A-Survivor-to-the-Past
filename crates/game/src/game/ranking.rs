@@ -633,14 +633,14 @@ impl Game {
                         None => self.build_view = Some((v, k)),
                     }
                     if self.watch.is_some() {
-                        return State::Playing;
+                        return std::mem::replace(&mut self.state, State::Playing);
                     }
                 }
                 crate::buildview::Action::None => self.build_view = Some((v, k)),
             }
             self.poll_replay(ctx);
             if self.watch.is_some() {
-                return State::Playing;
+                return std::mem::replace(&mut self.state, State::Playing);
             }
             return State::Scores { tab, sel, stage, players };
         }
