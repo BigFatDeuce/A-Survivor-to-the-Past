@@ -598,12 +598,40 @@ pub fn wrap(font: &Font, s: &str, width: f32, scale: f32) -> Vec<String> {
         .collect()
 }
 
+/// Mots d'une ligne ; un grand nombre (« 1 000 000 ») n'en fait qu'un : jamais coupe entre deux lignes.
+fn words(para: &str) -> impl Iterator<Item = &str> {
+    let mut rest = Some(para);
+    std::iter::from_fn(move || {
+        let s = rest?;
+        let mut end = 0;
+        while let Some(k) = s[end..].find(' ').map(|k| end + k) {
+            let head = s[end..k].bytes().rev().take_while(u8::is_ascii_digit).count();
+            let group = s[k + 1..].bytes().take_while(u8::is_ascii_digit).count();
+            if !(1..=3).contains(&head) || group != 3 {
+                rest = Some(&s[k + 1..]);
+                return Some(&s[..k]);
+            }
+            end = k + 1;
+        }
+        rest = None;
+        Some(s)
+    })
+}
+
+#[test]
+fn big_numbers_stay_whole() {
+    let w = |s| words(s).collect::<Vec<_>>();
+    assert_eq!(w("gagne 1 000 000 rubis, 500 000 et 2 500."), ["gagne", "1 000 000", "rubis,", "500 000", "et", "2 500."]);
+    assert_eq!(w("en 1987 250 gains  x 12 34 "), ["en", "1987", "250", "gains", "", "x", "12", "34", ""]);
+    assert_eq!(w(""), [""]);
+}
+
 fn wrap_plain(font: &Font, s: &str, width: f32, scale: f32) -> Vec<String> {
     let mut lines = Vec::new();
     // un saut de ligne force une nouvelle ligne
     for para in s.split('\n') {
         let mut cur = String::new();
-        for word in para.split(' ') {
+        for word in words(para) {
             let cand = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
             if !cur.is_empty() && font.measure(&cand) as f32 * scale > width {
                 lines.push(std::mem::take(&mut cur));
