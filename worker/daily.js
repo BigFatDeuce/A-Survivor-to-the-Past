@@ -24,9 +24,9 @@ export const MIN_TIME = 180;
 export const DIFFICULTY = 3;
 // 1.4.2 : difficulte tiree chaque jour, Difficile (3e) ou Heros ; les jours d'avant (NULL) restent en Heros
 export const DIFFICULTIES = [2, 3];
-// 1.3.1 : 150 000 / 75 000 / 50 000, et 20 000 pour chaque autre participant (avant : 50 000 / 25 000 / 10 000, 2 500)
-export const PRIZES = [150000, 75000, 50000];
-export const PARTICIPATION = 20000;
+// 1.6.1 : 1 000 000 / 500 000 / 250 000, et 100 000 pour chaque autre participant (1.3.1 : 150 000 / 75 000 / 50 000, 20 000)
+export const PRIZES = [1000000, 500000, 250000];
+export const PARTICIPATION = 100000;
 export const KEY_RE = /^[0-9a-f]{32}$/;
 
 export function hex(bytes) {

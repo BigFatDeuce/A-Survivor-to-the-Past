@@ -442,11 +442,20 @@ impl Game {
                 }
             }
             State::WorldRec { t } => {
-                for (s, g, r) in crate::worldrec::sounds(t, t + dt) {
+                let rec = self.world_rec.front().cloned().unwrap_or_default();
+                let tap = nav.confirm || nav.click || nav.back;
+                let done = crate::worldrec::done(&rec);
+                // appui pendant que les rubis arrivent : tous d'un coup
+                let skip = tap && t > crate::worldrec::READY && t < done;
+                if skip {
+                    self.sfx_scene(ctx, "reward", 1.0, 1.0);
+                }
+                let t = if skip { done } else { t };
+                for (s, g, r) in crate::worldrec::sounds(&rec, t, t + dt) {
                     self.sfx_scene(ctx, s, g, r);
                 }
                 // robot d'essai (--demo) : la scene se ferme seule
-                if t > crate::worldrec::READY && (nav.confirm || nav.click || nav.back || (self.opts.demo && t > 6.0)) {
+                if t >= done && !skip && (tap || (self.opts.demo && t > 6.0)) {
                     // un autre record attend (defi du jour et stage battus par la meme partie) : sa scene suit
                     self.world_rec.pop_front();
                     self.sfx(ctx, "confirm");

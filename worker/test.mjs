@@ -396,7 +396,7 @@ test("defi du jour : meme defi pour un jour, autre le lendemain, personnage publ
   assert.deepEqual([...new Set(diffs)].sort(), [2, 3]);
 });
 test("defi du jour : recompenses (podium ou participation) et jour fige apres la grace", () => {
-  assert.deepEqual([1, 2, 3, 4, 90].map(reward), [150000, 75000, 50000, 20000, 20000]);
+  assert.deepEqual([1, 2, 3, 4, 90].map(reward), [1000000, 500000, 250000, 100000, 100000]);
   assert.equal(closed(100, 101 * DAY + GRACE - 1), false);
   assert.equal(closed(100, 101 * DAY + GRACE), true);
 });
@@ -836,7 +836,7 @@ test("recompenses du defi du jour : rang, rubis et personnage du jour", async ()
   const add = (name, score, h) => DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created) VALUES (?, ?, ?, ?, 300, 10, 1, 1)`).run(day, h, name, score);
   add("Aaa", 900, "a"); add("Me", 500, kh);
   const r = await (await worker.fetch(new Request("http://x/api/daily/claim", { method: "POST", body: JSON.stringify({ key }) }), env)).json();
-  assert.deepEqual(r.rewards, [{ day, rank: 2, rupees: 75000, character: "zelda" }]);
+  assert.deepEqual(r.rewards, [{ day, rank: 2, rupees: 500000, character: "zelda" }]);
 });
 
 // 1.4.1 : derniere version seulement ; partie cachee (classement, top 3, defi du jour, recompenses) jusqu'a
@@ -1139,6 +1139,39 @@ test("1.4.5 : defi du jour : le score verifie reste montre tant que le nouveau a
   assert.deepEqual(DB.raw.prepare(`SELECT score, verified FROM daily`).all().map((r) => [r.score, r.verified]), [[b.score, 1]]);
   assert.equal(DB.raw.prepare(`SELECT COUNT(*) AS n FROM daily_wait`).get().n, 0);
   assert.deepEqual([await claim(), await claim()], [1, 0]);
+});
+
+// 1.6.1 : rubis du record battu : celui d'un autre seulement
+test("1.6.1 : 5 000 000 de rubis pour le record d'un autre, jamais pour un premier record ni pour le sien", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const env = { DB: fakeD1(), LATEST: "1.2.3", STAGES: "hyrule_field", VERIFY_KEY: "k" };
+  const keys = {};
+  let ip = 0;
+  const send = async (name, kills, o = {}) => {
+    const s = { ...base, version: "1.2.3", name, kw: 1, bk: kills, bt: 540.2, fast: 92, falls: 0, key: keys[name], kills, ...o };
+    s.score = expectedScore(s);
+    const j = await (await worker.fetch(new Request("http://x/api/scores", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": `ip${ip++}` }, body: JSON.stringify(s) }), env)).json();
+    if (j.key) keys[name] = j.key;
+    return [j.record, j.prize];
+  };
+  assert.deepEqual(await send("Aaa", 2000), [true, undefined], "premier record du stage");
+  await verifyAll(env);
+  assert.deepEqual(await send("Aaa", 2010), [true, undefined], "le sien, ameliore");
+  await verifyAll(env);
+  assert.deepEqual(await send("Bbb", 1900), [false, undefined]);
+  assert.deepEqual(await send("Bbb", 2100), [true, 5000000], "record battu");
+  assert.deepEqual(await send("Bbb", 2100), [true, 5000000], "reponse perdue, partie renvoyee");
+  assert.deepEqual(await send("Bbb", 2110), [true, undefined], "deja le sien, en attente");
+  await verifyAll(env);
+  assert.deepEqual(await send("Aaa", 2200), [true, 5000000], "repris");
+  // coop : chacun gagne ; la meme equipe dans un autre ordre bat son propre record
+  const team = (...t) => ({ players: 2, team: t, character: "link,zelda", key: undefined });
+  assert.deepEqual(await send("Ana", 2000, team("Ana", "Bob")), [true, undefined]);
+  await verifyAll(env);
+  assert.deepEqual(await send("Bob", 2050, team("Bob", "Ana")), [true, undefined]);
+  await verifyAll(env);
+  assert.deepEqual(await send("Cid", 2100, team("Cid", "Bob")), [true, 5000000]);
+  assert.deepEqual(await send("Cid", 2100, team("Cid", "Bob")), [true, 5000000]);
 });
 
 // 1.5.1 : la scene du record du monde (champ `record` de la reponse), pendant que les parties attendent leur verification

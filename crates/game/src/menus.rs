@@ -2514,25 +2514,22 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
     let p = &world.player;
     let secs = world.time as u32;
     let mut rows = vec![
-        (lang.get("ui.time_survived"), format!("{:02}:{:02}", secs / 60, secs % 60)),
-        (lang.get("ui.level_reached"), p.level.to_string()),
-        crate::scores::kills_row(world, lang),
-        (lang.get("ui.rupees_collected"), p.rupees.to_string()),
+        (lang.get("ui.time_survived"), format!("{:02}:{:02}", secs / 60, secs % 60), WHITE),
+        (lang.get("ui.level_reached"), p.level.to_string(), WHITE),
     ];
+    let kills = crate::scores::kills_row(world, lang);
+    rows.push((kills.0, kills.1, WHITE));
+    rows.extend(crate::scores::combo_row(lang, parts).map(|(l, v)| (l, v, GOLD)));
+    rows.push((lang.get("ui.rupees_collected"), p.rupees.to_string(), crate::stages::GREEN_RUPEE));
     // ce que les rubis verts deviennent en banque (rouges)
-    rows.extend(banked.map(|b| (lang.get("ui.rupees_banked"), format!("+{b}"))));
+    rows.extend(banked.map(|b| (lang.get("ui.rupees_banked"), format!("+{b}"), rgb(255, 120, 110))));
     let w = 300.0f32.min(view.x - 40.0);
     let x0 = ((view.x - w) * 0.5).round();
     let y0 = (view.y * 0.38).round();
-    for (k, (l, v)) in rows.iter().enumerate() {
+    for (k, (l, v, vc)) in rows.iter().enumerate() {
         let y = y0 + k as f32 * 18.0;
         text(list, main, l, Vec2::new(x0, y), 1.0, SOFT, Align::Left);
-        let vc = match k {
-            3 => crate::stages::GREEN_RUPEE,
-            4 => rgb(255, 120, 110),
-            _ => WHITE,
-        };
-        text(list, main, v, Vec2::new(x0 + w, y), 1.0, vc, Align::Right);
+        text(list, main, v, Vec2::new(x0 + w, y), 1.0, *vc, Align::Right);
     }
     let mut ny = y0 + rows.len() as f32 * 18.0;
     // haut du menu (accents compris)

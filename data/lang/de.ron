@@ -267,7 +267,7 @@
     "ui.medals_show": "Anzeigen",
     "ui.daily_play": "Tagesaufgabe spielen",
     "ui.daily_seal": "Siegel des Tages",
-    "ui.daily_rules": "Alle spielen den gleichen Lauf, auf {d}, mit allen Käufen und Waffen. Ab 3 Min. zählt der beste des Tages. Rote Rubine: 150.000, 75.000 und 50.000 fürs Podium, 20.000 für alle anderen. Nächste in {h} Std.",
+    "ui.daily_rules": "Alle spielen den gleichen Lauf, auf {d}, mit allen Käufen und Waffen. Ab 3 Min. zählt der beste des Tages. Rote Rubine: 1.000.000, 500.000 und 250.000 fürs Podium, 100.000 für alle anderen. Nächste in {h} Std.",
     "ui.daily_bonus": "Alle Boni aus dem Laden und von der Großen Fee sind aktiv, auch ohne sie gekauft zu haben!",
     "ui.daily_update": "Diese Tagesaufgabe braucht eine neuere Version des Spiels.",
     "ui.daily_none": "Heute hat sich noch niemand der Tagesaufgabe gestellt.",

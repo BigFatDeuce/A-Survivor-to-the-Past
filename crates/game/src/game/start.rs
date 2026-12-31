@@ -473,13 +473,16 @@ impl Game {
             }
             Some("dead" | "replay_dead") => {
                 crate::damage::sample(&mut g.world, true);
-                g.last_score = Some((48_250, true));
+                g.last_score = Some((748_250, true));
+                g.last_parts = Some(crate::profile::ScoreParts { kills: 41_200, time: 9_000, bosses: 60_000, combo: 12_360, mult: 2.5, flat: true, rupees: 34_560, fusions: 10_000, mid: 72_000, mid_fight: 18.4, ..Default::default() });
                 State::Dead { t: 3.0, sel: 0 }
             }
             Some("victory" | "replay_victory") => {
                 crate::damage::sample(&mut g.world, true);
                 g.world.final_at = Some((570.0, 0));
                 g.world.final_down = Some(572.0);
+                g.last_score = Some((3_049_095, true));
+                g.last_parts = Some(crate::profile::ScoreParts { kills: 98_400, time: 9_000, bosses: 60_000, combo: 42_310, mult: 2.5, flat: true, rupees: 34_560, fusions: 10_000, mid: 72_000, mid_fight: 18.4, won: 100_000, fast: 100, clean: 250_000, fight: 2.0, down: 572.0, ..Default::default() });
                 State::Victory { t: 3.0, sel: 0 }
             }
             // fiche de la Collection (captures) : card_<arme ou objet>, beast_<ennemi>, buy_<ennemi> (question
@@ -612,7 +615,10 @@ impl Game {
                     _ => "lost_woods",
                 };
                 let score = if map == stages::RUSH { crate::rush::score(1267.46) } else { 3_749_288 };
-                g.world_rec.push_back(g.world_record(map, score, "Ravio".into(), m.ends_with("daily")));
+                let rec = g.world_record(map, score, "Ravio".into(), m.ends_with("daily"));
+                // worldrec_first : premier record du stage, sans rubis ; ni au defi du jour
+                let rupees = if m.ends_with("first") || m.ends_with("daily") { 0 } else { 5_000_000 };
+                g.world_rec.push_back(crate::worldrec::Rec { rupees, ..rec });
                 g.after_talk = Some(State::Title { sel: 0 });
                 State::WorldRec { t: 0.0 }
             }
@@ -811,7 +817,7 @@ impl Game {
             Some(m) if m.starts_with("daily_party") => {
                 let podium = m[m.len() - 1..].parse().ok().filter(|&r| r > 0).or((m == "daily_party").then_some(1));
                 let who = g.content.characters.keys().find(|k| k.as_str() == "zelda").cloned().unwrap_or_else(|| g.opts.character.clone());
-                let p = g.party(ctx, [20_000, 100_000, 75_000, 50_000][podium.unwrap_or(0).min(3) as usize], podium, &who);
+                let p = g.party(ctx, [100_000, 1_000_000, 500_000, 250_000][podium.unwrap_or(0).min(3) as usize], podium, &who);
                 g.daily_party = Some((p, ctx.real_time));
                 State::Title { sel: 0 }
             }

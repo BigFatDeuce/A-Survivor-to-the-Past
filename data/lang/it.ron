@@ -267,7 +267,7 @@
     "ui.medals_show": "Mostra",
     "ui.daily_play": "Gioca la sfida",
     "ui.daily_seal": "Sigilli del giorno",
-    "ui.daily_rules": "Tutti giocano la stessa partita, a {d}, con tutti gli acquisti e le armi. Da 3 min in su, conta la migliore del giorno. Rupie rosse: 150.000, 75.000 e 50.000 al podio, 20.000 agli altri. Prossima tra {h} h.",
+    "ui.daily_rules": "Tutti giocano la stessa partita, a {d}, con tutti gli acquisti e le armi. Da 3 min in su, conta la migliore del giorno. Rupie rosse: 1.000.000, 500.000 e 250.000 al podio, 100.000 agli altri. Prossima tra {h} h.",
     "ui.daily_bonus": "Tutti i bonus del negozio e della Grande Fata sono attivi, anche se non li hai comprati!",
     "ui.daily_update": "Questa sfida richiede una versione più recente del gioco.",
     "ui.daily_none": "Nessuno ha ancora accettato la sfida oggi.",

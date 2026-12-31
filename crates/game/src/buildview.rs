@@ -80,7 +80,8 @@ pub struct Layout {
 pub fn layout(view: Vec2, n: usize) -> Layout {
     // 1.3.3 : plus large pour le tableau du score a cote des armes
     let w = (view.x - 24.0).min(WIDE).round();
-    let h = (view.y - 24.0).min(270.0).round();
+    // 1.6.1 : assez haute pour les quatorze lignes d'un score complet au-dessus des boutons
+    let h = (view.y - 24.0).min(288.0).round();
     let pos = ((view - Vec2::new(w, h)) * 0.5).round();
     let bw = if n > 2 { 100.0 } else { 110.0 };
     let gap = 10.0;
@@ -216,7 +217,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
         None => Vec::new(),
     };
     if table && !rows.is_empty() {
-        draw_table(list, main, white, &rows, tx, pp.x + ps.x - 14.0, card.0.y + 4.0);
+        draw_table(list, main, white, &rows, tx, pp.x + ps.x - 14.0, card.0.y + 4.0, l.buttons[0].0.y - 6.0);
     }
     // fenetre etroite, partie gagnee : ses deux temps (dans le tableau de la fenetre large)
     let times: Vec<(&str, &str)> = match &v.parts {
@@ -272,8 +273,10 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
 
 /// 1.3.3 : tableau du score : libelle, detail (aligne a droite au milieu) et points ; la derniere ligne
 /// (le score) en or sous un trait.
-fn draw_table(list: &mut DrawList, main: &assetkit::meta::Font, white: &assetkit::meta::Frame, rows: &[(String, String, String)], x0: f32, x1: f32, y: f32) {
-    let step = main.line_height as f32 + 1.0;
+#[allow(clippy::too_many_arguments)]
+fn draw_table(list: &mut DrawList, main: &assetkit::meta::Font, white: &assetkit::meta::Frame, rows: &[(String, String, String)], x0: f32, x1: f32, y: f32, bottom: f32) {
+    // ecran bas : lignes un peu plus serrees, jamais sur les boutons
+    let step = (main.line_height as f32 + 1.0).min(((bottom - y - 9.0) / rows.len() as f32).floor());
     let mid = (x0 + (x1 - x0) * 0.68).round();
     list.rect(white, Vec2::new(x0 - 6.0, y - 4.0), Vec2::new(x1 - x0 + 12.0, rows.len() as f32 * step + 9.0), [0.0, 0.0, 0.0, 0.3]);
     for (k, (l, d, n)) in rows.iter().enumerate() {

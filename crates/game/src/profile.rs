@@ -1284,7 +1284,7 @@ pub const CLEAN_BONUS: [[u64; 2]; 4] = [[50_000, 20_000], [100_000, 40_000], [15
 /// Detail du score (bilan de fin de partie) : points des ennemis, du temps, des boss et de la victoire,
 /// bonus de vitesse (%) et multiplicateur. `total` est le score lui-meme.
 /// 1.2.3 : le serveur renvoie le meme detail (memes noms) pour chaque partie des classements.
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Deserialize)]
 pub struct ScoreParts {
     pub kills: u64,
     pub time: u64,

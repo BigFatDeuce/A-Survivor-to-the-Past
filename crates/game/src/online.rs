@@ -173,6 +173,9 @@ pub struct SubmitReply {
     /// 1.5.0 : la partie bat toutes celles du classement (`worldrec`).
     #[serde(default)]
     pub record: bool,
+    /// 1.6.1 : rubis rouges gagnes en battant le record d'un autre (0 : premier record du stage, ou deja le sien).
+    #[serde(default)]
+    pub prize: u64,
     #[serde(default)]
     pub error: Option<String>,
     /// 1.1.1 : cle creee pour un premier envoi solo.
@@ -368,7 +371,7 @@ pub struct DailyReply {
 }
 
 /// Rubis de simple participation au defi du jour (worker/daily.js PARTICIPATION) : au-dela, le podium.
-pub const PARTICIPATION: u64 = 20_000;
+pub const PARTICIPATION: u64 = 100_000;
 
 /// Recompense d'un defi termine : jour, place, rubis rouges.
 #[derive(Clone, Debug, Deserialize)]

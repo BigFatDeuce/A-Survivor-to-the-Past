@@ -821,7 +821,7 @@ impl Game {
                     });
                     self.world_rec = name.strip_prefix("record_monde_").map(|map| {
                         let score = if map == stages::RUSH { time(1267.46) } else { 3_749_288 };
-                        self.world_record(map, score, shop::titled_name(4, "WWWWWWWWWWWW"), false)
+                        crate::worldrec::Rec { rupees: 5_000_000, ..self.world_record(map, score, shop::titled_name(4, "WWWWWWWWWWWW"), false) }
                     }).into_iter().collect();
                     if name.starts_with("abri_") {
                         self.show_shelter(if name.ends_with("vide") { 0 } else if name.ends_with("un") { 1 } else { 3 });
@@ -920,6 +920,10 @@ impl Game {
                             v.score = crate::rush::clock(126_746);
                         }
                         v.publish = true;
+                        // toutes les lignes du detail a la fois
+                        if let Some(p) = &mut v.parts {
+                            (p.guest, p.fast) = (150_000, p.fast.max(52));
+                        }
                         // niveaux d'une vraie partie (un seul chiffre dans la case)
                         if let Some(b) = &mut v.build {
                             b.weapons.iter_mut().chain(&mut b.items).for_each(|x| x.1 = x.1.min(8));

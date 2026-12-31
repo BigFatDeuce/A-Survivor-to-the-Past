@@ -685,10 +685,8 @@ pub fn draw_victory(
         (lang.get("ui.time_win"), fmt_time(world.time), WHITE),
         (lang.get("ui.level_reached"), p.level.to_string(), WHITE),
         (kills.0, kills.1, WHITE),
-        // rubis verts de la partie, puis ce qu'ils deviennent en banque
-        (lang.get("ui.rupees_collected"), p.rupees.to_string(), GREEN_RUPEE),
     ];
-    rows.extend(banked.map(|b| (lang.get("ui.rupees_banked"), format!("+{b}"), WIN)));
+    rows.extend(crate::scores::combo_row(lang, parts).map(|(l, v)| (l, v, GOLD)));
     // 1.1.4 : temps mis a vaincre le boss final et bonus de vitesse du score
     if let (Some((at, _)), Some(down)) = (world.final_at, world.final_down) {
         let pct = crate::profile::speed_bonus(down - at);
@@ -698,20 +696,27 @@ pub fn draw_victory(
     // 1.2.3 : chutes (fee comprise) ; en or quand elles valent le bonus sans chute
     let falls = p.falls as usize;
     rows.push((lang.get("ui.falls"), falls.to_string(), if falls < crate::profile::CLEAN_BONUS.len() { GOLD } else { WHITE }));
+    // rubis verts de la partie, puis ce qu'ils deviennent en banque
+    rows.push((lang.get("ui.rupees_collected"), p.rupees.to_string(), GREEN_RUPEE));
+    rows.extend(banked.map(|b| (lang.get("ui.rupees_banked"), format!("+{b}"), WIN)));
     if let Some(s) = score {
         rows.push((lang.get("ui.score"), crate::scores::fmt_score(s.0), GOLD));
     }
     let w = 300.0f32.min(view.x - 40.0);
     let x0 = ((view.x - w) * 0.5).round();
     let ry = (view.y * 0.16).round() + 62.0;
-    // 1.3.0 : pas des paragraphes (le detail du score suit s'il tient encore)
-    let step = crate::hud::LINE;
+    // 1.3.0 : pas des paragraphes (le detail du score suit s'il tient encore) ; 1.6.1 : neuf lignes avec le combo, plus haut et plus
+    // serrees quand elles toucheraient le menu
+    let full = ry + rows.len() as f32 * crate::hud::LINE > victory_y(view, items.len(), 0) - 10.0;
+    let (ry, step) = if full { (ry - 7.0, main.line_height as f32 + 1.0) } else { (ry, crate::hud::LINE) };
+    // le score un peu a part, en bas
+    let gap = |k: usize| if score.is_some() && k + 1 == rows.len() { 3.0 } else { 0.0 };
     for (k, (l, v, vc)) in rows.iter().enumerate() {
-        let y = ry + k as f32 * step;
+        let y = ry + k as f32 * step + gap(k);
         text(list, main, l, Vec2::new(x0, y), 1.0, with_alpha(SOFT, a), Align::Left);
         text(list, main, v, Vec2::new(x0 + w, y), 1.0, with_alpha(*vc, a), Align::Right);
     }
-    let mut y = ry + rows.len() as f32 * step + 8.0;
+    let mut y = ry + rows.len() as f32 * step + 9.0;
     // d'ou vient le score : ennemis, temps, boss, victoire, bonus de vitesse et multiplicateur
     // (seulement s'il reste la place au-dessus du menu, ligne du record comprise)
     if let (Some(p), true) = (parts, score.is_some()) {
@@ -733,7 +738,7 @@ pub fn draw_victory(
             y += crate::hud::LINE;
         } else {
             // plus de place sous le bilan : au milieu de la ligne du score
-            let sy = ry + (rows.len() - 1) as f32 * step;
+            let sy = ry + (rows.len() - 1) as f32 * step + gap(rows.len() - 1);
             text(list, main, lang.get("ui.new_record"), Vec2::new(view.x * 0.5, sy), 1.0, rec, Align::Center);
         }
     }

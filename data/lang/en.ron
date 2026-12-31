@@ -267,7 +267,7 @@
     "ui.medals_show": "Show",
     "ui.daily_play": "Play the challenge",
     "ui.daily_seal": "Seals of the day",
-    "ui.daily_rules": "Everyone plays the same run, on {d}, with every purchase and weapon. From 3 min on, your best of the day counts. Red rupees: 150,000, 75,000 and 50,000 for the podium, 20,000 for the others. Next one in {h} h.",
+    "ui.daily_rules": "Everyone plays the same run, on {d}, with every purchase and weapon. From 3 min on, your best of the day counts. Red rupees: 1,000,000, 500,000 and 250,000 for the podium, 100,000 for the others. Next one in {h} h.",
     "ui.daily_bonus": "Every shop and Great Fairy bonus is active, even if you haven't bought them!",
     "ui.daily_update": "This challenge needs a newer version of the game.",
     "ui.daily_none": "Nobody has taken the challenge yet today.",

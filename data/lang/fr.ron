@@ -267,7 +267,7 @@
     "ui.medals_show": "Afficher",
     "ui.daily_play": "Jouer le défi",
     "ui.daily_seal": "Sceaux du jour",
-    "ui.daily_rules": "Tout le monde joue la même partie, en {d}, avec tous les achats et toutes les armes. Dès 3 min, la meilleure du jour compte. Rubis rouges : 150 000, 75 000 et 50 000 au podium, 20 000 aux autres. Suivant dans {h} h.",
+    "ui.daily_rules": "Tout le monde joue la même partie, en {d}, avec tous les achats et toutes les armes. Dès 3 min, la meilleure du jour compte. Rubis rouges : 1 000 000, 500 000 et 250 000 au podium, 100 000 aux autres. Suivant dans {h} h.",
     "ui.daily_bonus": "Tous les bonus de la boutique et de la Grande Fée sont actifs, même si vous ne les avez pas achetés !",
     "ui.daily_update": "Ce défi demande une version plus récente du jeu.",
     "ui.daily_none": "Personne n'a encore relevé le défi aujourd'hui.",

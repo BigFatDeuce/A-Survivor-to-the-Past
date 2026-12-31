@@ -19,11 +19,28 @@ pub struct Rec {
     pub place: String,
     pub who: String,
     pub wtf: bool,
+    /// 1.6.1 : rubis rouges gagnes (le record d'un autre est battu) ; 0 : la scene seule.
+    pub rupees: u64,
 }
 
 /// La Triforce est formee ; ensuite un appui ferme la scene (`READY`).
 const SET: f32 = 1.1;
 pub const READY: f32 = SET + 1.4;
+/// Rubis gagnes : ils jaillissent de la Triforce a partir de `PAY`, un tous les `EACH`, volent `FLY` s jusqu'au personnage.
+const PAY: f32 = SET + 1.1;
+const GEMS: u32 = 72;
+const EACH: f32 = 0.036;
+const FLY: f32 = 1.1;
+
+/// Tous les rubis sont arrives (un appui avant y amene) ; sans rubis, `READY`.
+pub fn done(r: &Rec) -> f32 {
+    if r.rupees > 0 { PAY + GEMS as f32 * EACH + FLY + 0.2 } else { READY }
+}
+
+/// Rubis arrives a l'instant `t`.
+fn paid(t: f32) -> u32 {
+    ((t - PAY - FLY) / EACH).clamp(0.0, GEMS as f32) as u32
+}
 /// Fusees par seconde.
 const BURSTS: f32 = 2.6;
 
@@ -53,7 +70,7 @@ fn burst_index(t: f32) -> u32 {
 }
 
 /// Sons entre deux instants : (son, volume, hauteur).
-pub fn sounds(t0: f32, t1: f32) -> Vec<(&'static str, f32, f32)> {
+pub fn sounds(r: &Rec, t0: f32, t1: f32) -> Vec<(&'static str, f32, f32)> {
     let hit = |at: f32| t0 <= at && t1 > at;
     let mut v = Vec::new();
     if hit(0.0) {
@@ -65,6 +82,19 @@ pub fn sounds(t0: f32, t1: f32) -> Vec<(&'static str, f32, f32)> {
     // les fusees s'entendent les premieres secondes, puis de moins en moins
     for n in burst_index(t0)..burst_index(t1) {
         v.push(("explosion", 0.3 / (1.0 + n as f32 * 0.12), 1.1 + hash(n + 5) * 0.5));
+    }
+    if r.rupees > 0 {
+        if hit(PAY) {
+            v.push(("arrive_twinkle", 0.8, 1.0));
+        }
+        // un rubis sur trois s'entend, de plus en plus aigu
+        let (a, b) = (paid(t0), paid(t1));
+        if b / 3 > a / 3 {
+            v.push(("rupee", 0.8, 0.9 + 0.7 * b as f32 / GEMS as f32));
+        }
+        if a < GEMS && b == GEMS {
+            v.push(("reward", 1.0, 1.0));
+        }
     }
     v
 }
@@ -191,6 +221,36 @@ pub fn rainbow_text(list: &mut DrawList, font: &assetkit::meta::Font, s: &str, p
     wave_text(list, font, s, pos, scale, t, alpha, |k| rainbow(k * 0.07 - t * 0.6));
 }
 
+/// Les rubis gagnes sortent de la Triforce (`from`), contournent les textes et entrent dans le personnage (`to`).
+fn payday(list: &mut DrawList, ctx: &Ctx, r: &Rec, from: Vec2, to: Vec2, t: f32) {
+    let atlas = &ctx.atlas;
+    let gem = atlas.find("rupee_red", "0");
+    let sc = if ctx.view.y >= 330.0 { 2.0 } else { 1.0 };
+    for k in 0..GEMS {
+        let u = (t - PAY - k as f32 * EACH) / FLY;
+        let (Some(g), true) = (gem, (0.0..1.0).contains(&u)) else { continue };
+        let side = if k % 2 == 0 { -1.0 } else { 1.0 };
+        // courbe a quatre points : lent au depart, avale a l'arrivee
+        let far = (ctx.view.x * (0.24 + 0.22 * hash(k * 3 + 400))).max(110.0);
+        let p1 = from + Vec2::new(side * far, -30.0 - 50.0 * hash(k * 3 + 401));
+        let p2 = Vec2::new(to.x + side * far * 0.9, to.y + 14.0 - 60.0 * hash(k * 3 + 402));
+        let path = |u: f32| {
+            let u = u * u * (1.6 - 0.6 * u);
+            let v = 1.0 - u;
+            from * (v * v * v) + p1 * (3.0 * v * v * u) + p2 * (3.0 * v * u * u) + to * (u * u * u)
+        };
+        for j in 1..5 {
+            let q = path((u - 0.018 * j as f32).max(0.0));
+            let c = if r.wtf { rainbow(k as f32 * 0.07) } else { rgb(255, 150, 120) };
+            list.rect(&atlas.white, q.round(), Vec2::splat(if j < 3 { 2.0 } else { 1.0 }), with_alpha(c, 0.6 - 0.12 * j as f32));
+        }
+        // pivot en bas du rubis
+        let at = path(u) + Vec2::new(0.0, 7.0 * sc);
+        let col = if r.wtf { rainbow(k as f32 * 0.07 + t * 0.3) } else { WHITE };
+        list.frame(atlas.frame(g, t + hash(k)), at.round(), &Params::default().scale(Vec2::splat(sc)).color(with_alpha(col, (u * 8.0).min(1.0))));
+    }
+}
+
 /// `hero` : le personnage de la partie, qui court en bas de l'ecran.
 pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, r: &Rec, hero: Option<AnimId>, t: f32) {
     let view = ctx.view;
@@ -213,7 +273,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, r: &Rec, hero: Option<A
     let (title_y, ts_max, hero_k) = if big { (12.0, 3, 2.0) } else { (4.0, 2, 1.0) };
     let line = 17.0 * ts_max as f32;
     let top = title_y + line + 8.0;
-    let below = line + 8.0 + 2.0 * crate::hud::LINE + 26.0 * hero_k + 20.0;
+    // les rubis gagnes, sous le joueur
+    let pay_h = if r.rupees == 0 { 0.0 } else if big { 38.0 } else { 20.0 };
+    let below = line + 8.0 + 2.0 * crate::hud::LINE + 26.0 * hero_k + 20.0 + pay_h;
     let k = (((view.y - top - below) / 84.0 * 2.0).floor() * 0.5).clamp(0.5, 2.0);
     let mid = Vec2::new(cx, top + 42.0 * k);
 
@@ -243,6 +305,12 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, r: &Rec, hero: Option<A
         confetti(list, white, view, after, 60, |k| color(true, k));
     }
 
+    // saut du personnage, et les rubis qui entrent en lui
+    let jump = (t * 5.0).sin().abs() * 9.0;
+    let ground = view.y - 10.0;
+    if r.rupees > 0 {
+        payday(list, ctx, r, mid, Vec2::new(cx, ground - jump - 11.0 * hero_k), t);
+    }
     // titre, valeur sous la Triforce, stage et joueur
     let fit = |s: &str, max: u32| (1..=max).rev().map(|k| k as f32).find(|k| main.measure(s) as f32 * k <= view.x - 24.0).unwrap_or(1.0);
     let a = (after / 0.25).min(1.0);
@@ -266,11 +334,38 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, r: &Rec, hero: Option<A
         let y = mid.y + 42.0 * k + 8.0 + line;
         text(list, main, &r.place, Vec2::new(cx, y), 1.0, with_alpha(GOLD, a), Align::Center);
         text(list, main, &r.who, Vec2::new(cx, y + crate::hud::LINE), 1.0, with_alpha(WHITE, a), Align::Center);
+        // montant : il monte a chaque rubis recu, puis bondit une fois complet
+        let a = ((t - PAY - FLY - EACH) / 0.2).clamp(0.0, 1.0);
+        if r.rupees > 0 && a > 0.0 {
+            let n = paid(t);
+            let after = t - PAY - FLY - GEMS as f32 * EACH;
+            let s = format!("+{}", crate::scores::fmt_score(r.rupees * n as u64 / GEMS as u64));
+            let ks = if big { 2.0 } else { 1.0 };
+            let hop = if (0.0..0.35).contains(&after) { (after / 0.35 * std::f32::consts::PI).sin() * 4.0 * ks } else { 0.0 };
+            let glow = (1.0 - after.max(0.0) / 0.8).clamp(0.0, 1.0) * if n == GEMS { 1.0 } else { 0.0 };
+            let red = rgb(255, 128, 112);
+            let c = if r.wtf { rainbow(t * 0.4) } else { [0, 1, 2, 3].map(|i| red[i] + (WHITE[i] - red[i]) * glow) };
+            let py = y + 2.0 * crate::hud::LINE + 2.0;
+            let w = text(list, main, &s, Vec2::new(cx, (py - hop).round()), ks, with_alpha(c, a), Align::Center);
+            if let Some(g) = atlas.find("rupee_red", "0") {
+                for side in [-1.0, 1.0] {
+                    let at = Vec2::new(cx + side * (w * 0.5 + 9.0 * ks), py - hop + 15.0 * ks);
+                    list.frame(atlas.frame(g, 0.0), at.round(), &Params::default().scale(Vec2::splat(ks)).color([1.0, 1.0, 1.0, a]));
+                }
+            }
+        }
     }
     if let (Some(h), true) = (hero, set) {
-        let jump = (t * 5.0).sin().abs() * 9.0;
-        let ground = view.y - 10.0;
-        list.frame(atlas.frame(h, t), Vec2::new(cx, ground - jump).round(), &Params::default().scale(Vec2::splat(hero_k)));
+        // il grossit un instant a chaque rubis, et luit
+        let busy = r.rupees > 0 && t > PAY + FLY && paid(t) < GEMS;
+        let gulp = if busy { 1.0 - ((t - PAY - FLY) / (EACH * 3.0)).fract() } else { 0.0 };
+        let prm = Params::default().scale(Vec2::splat(hero_k * (1.0 + 0.08 * gulp))).flash([1.0, 0.85, 0.7], 0.35 * gulp);
+        list.frame(atlas.frame(h, t), Vec2::new(cx, ground - jump).round(), &prm);
+        // tout est la : une gerbe d'eclats
+        let since = t - PAY - FLY - GEMS as f32 * EACH;
+        if r.rupees > 0 {
+            crate::flourish::fling(list, ctx, Vec2::new(cx, ground - 11.0 * hero_k), since, 60, Vec2::new(230.0, 200.0), 77, 1.0, |k| if k % 3 == 0 { WHITE } else if r.wtf { rainbow(k as f32 * 0.07) } else if k % 3 == 1 { rgb(255, 120, 100) } else { GOLD });
+        }
     }
     // eclair quand elle se referme
     let hit = t - SET;

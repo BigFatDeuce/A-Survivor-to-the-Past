@@ -367,6 +367,7 @@ impl Game {
             place: if daily { format!("{} - {stage}", self.lang.get("ui.daily")) } else { stage },
             who,
             wtf: map == stages::WTF,
+            rupees: 0,
         }
     }
 
@@ -382,7 +383,12 @@ impl Game {
             NetStatus::Done(rep) => {
                 if let (Some((map, r)), true) = (&self.publishing, rep.record) {
                     let who = if r.team.is_empty() { self.profile.shown_name() } else { r.team.join(", ") };
-                    self.world_rec.push_back(self.world_record(map, r.score, who, false));
+                    self.world_rec.push_back(crate::worldrec::Rec { rupees: rep.prize, ..self.world_record(map, r.score, who, false) });
+                    // 1.6.1 : le record d'un autre est battu : les rubis sont a lui tout de suite, la scene les montre
+                    if rep.prize > 0 {
+                        self.profile.rupees += rep.prize;
+                        self.profile.save(&ctx.root);
+                    }
                 }
                 if let (Some(k), true) = (rep.key.clone(), self.profile.player_key.is_empty()) {
                     self.adopt_key(&ctx.root, k);

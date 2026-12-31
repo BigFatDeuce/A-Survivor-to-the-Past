@@ -127,14 +127,14 @@ pub fn parts_line(lang: &Lang, p: &crate::profile::ScoreParts) -> String {
         .replace("{t}", &fmt_score(p.time))
         .replace("{b}", &fmt_score(p.bosses))
         .replace("{v}", &fmt_score(p.won));
-    if p.fast > 0 {
-        s += ", ";
-        s += &lang.get("ui.score_fast").replace("{n}", &p.fast.to_string());
-    }
-    for (key, n) in [("ui.parts_mid", p.mid), ("ui.parts_combo", p.combo)] {
+    for (key, n) in [("ui.parts_combo", p.combo), ("ui.parts_mid", p.mid)] {
         if n > 0 {
             s += &format!(", {} +{}", lang.get(key), fmt_score(n));
         }
+    }
+    if p.fast > 0 {
+        s += ", ";
+        s += &lang.get("ui.score_fast").replace("{n}", &p.fast.to_string());
     }
     if (p.mult - 1.0).abs() > 0.001 {
         s += &format!(", x{:.2}", p.mult);
@@ -173,44 +173,48 @@ pub fn kills_row<'a>(world: &sim::World, lang: &'a Lang) -> (&'a str, String) {
     }
 }
 
+/// 1.6.1 : combo au bilan de fin de partie : ce que chaque ennemi a rapporte en moyenne, et les points gagnes. None : aucun.
+pub fn combo_row<'a>(lang: &'a Lang, p: Option<&crate::profile::ScoreParts>) -> Option<(&'a str, String)> {
+    let p = p.filter(|p| p.combo > 0)?;
+    Some((lang.get("ui.parts_combo"), format!("{} (+{})", combo_mean(p), fmt_score(p.combo))))
+}
+
+fn combo_mean(p: &crate::profile::ScoreParts) -> String {
+    format!("x{:.2}", 1.0 + p.combo as f64 / p.kills.max(1) as f64)
+}
+
 /// 1.3.3 : detail du score en tableau (libelle, detail, points), la derniere ligne etant le score.
 /// Les lignes qui ne comptent pas (pas de boss, defaite, pas de bonus) sont omises.
 /// 1.6.1 : `kills` : ennemis de toute la partie, et ceux d'avant le boss final (si on le sait) : eux seuls font des points.
 pub fn parts_rows(lang: &Lang, p: &crate::profile::ScoreParts, kills: (u32, Option<u32>), score: u64) -> Vec<(String, String, String)> {
     let plus = |n: u64| format!("+{}", fmt_score(n));
-    let mut r = vec![
-        match kills {
-            (all, Some(n)) if n < all => (lang.get("ui.kills_before").to_string(), fmt_score(n as u64), plus(p.kills)),
-            (all, _) => (lang.get("ui.enemies_defeated").to_string(), fmt_score(all as u64), plus(p.kills)),
-        },
-        (lang.get("ui.time_survived").to_string(), run_time(lang, (p.time / 10) as f32, p.won > 0), plus(p.time)),
-    ];
+    // ennemis, puis ce que le combo leur a ajoute ; temps ; boss du milieu, boss final ; ce qui multiplie ; enfin les ajouts d'apres
+    let before = kills.1.filter(|&n| n < kills.0);
+    let mut r = vec![match before {
+        Some(n) => (lang.get("ui.kills_before").to_string(), fmt_score(n as u64), plus(p.kills)),
+        None => (lang.get("ui.enemies_defeated").to_string(), fmt_score(kills.0 as u64), plus(p.kills)),
+    }];
+    if before.is_some() {
+        // pour information : sans points
+        r.push((lang.get("ui.kills_all").to_string(), fmt_score(kills.0 as u64), String::new()));
+    }
+    if p.combo > 0 {
+        // ce que chaque ennemi a rapporte en moyenne
+        r.push((lang.get("ui.parts_combo").to_string(), combo_mean(p), plus(p.combo)));
+    }
+    r.push((lang.get("ui.time_survived").to_string(), run_time(lang, (p.time / 10) as f32, p.won > 0), plus(p.time)));
     if p.bosses > 0 {
         r.push((lang.get("ui.parts_bosses").to_string(), String::new(), plus(p.bosses)));
+    }
+    // 1.6.1 : boss du milieu, avec le temps qu'il a fallu
+    if p.mid > 0 {
+        r.push((lang.get("ui.parts_mid").to_string(), crate::rush::clock((p.mid_fight as f64 * 100.0).round() as u64), plus(p.mid)));
     }
     if p.won > 0 {
         r.push((lang.get("ui.parts_victory").to_string(), String::new(), plus(p.won)));
     }
     if p.fast > 0 {
         r.push((lang.get("ui.parts_speed").to_string(), String::new(), format!("+{} %", p.fast)));
-    }
-    // 1.4.1 : ennemis hors du bonus de vitesse : leur ligne apres lui
-    if p.flat {
-        let k = r.remove(0);
-        r.push(k);
-    }
-    // pour information : sans points
-    if let Some(k) = kills.1.filter(|&n| n < kills.0).and_then(|_| r.iter().position(|x| x.0 == lang.get("ui.kills_before"))) {
-        r.insert(k + 1, (lang.get("ui.kills_all").to_string(), fmt_score(kills.0 as u64), String::new()));
-    }
-    // 1.6.1 : boss du milieu, avec le temps qu'il a fallu, et combo
-    if p.mid > 0 {
-        r.push((lang.get("ui.parts_mid").to_string(), crate::rush::clock((p.mid_fight as f64 * 100.0).round() as u64), plus(p.mid)));
-    }
-    if p.combo > 0 {
-        // ce que chaque ennemi a rapporte en moyenne
-        let x = format!("x{:.2}", 1.0 + p.combo as f64 / p.kills.max(1) as f64);
-        r.push((lang.get("ui.parts_combo").to_string(), x, plus(p.combo)));
     }
     if (p.mult - 1.0).abs() > 0.001 {
         r.push((lang.get("ui.parts_mult").to_string(), String::new(), format!("x{:.2}", p.mult)));
@@ -977,6 +981,12 @@ mod tests {
         let row = |k: &str| rows(run).into_iter().find(|r| r.0 == l.get(k)).map(|r| (r.1, r.2));
         assert_eq!(row("ui.parts_mid"), Some(("00:05.62".into(), "+18 400".into())));
         assert_eq!(row("ui.parts_combo"), Some(("x1.75".into(), "+12 000".into())));
+        // l'ordre : ennemis et combo, temps, boss, boss du milieu avant le boss final, multiplicateur, puis les ajouts
+        let full = crate::profile::ScoreParts { rupees: 124_560, fusions: 25_000, guest: 25_000, clean: 250_000, fast: 84, mult: 8.75, ..run };
+        let keys = ["kills_before", "kills_all", "parts_combo", "time_survived", "parts_bosses", "parts_mid", "parts_victory", "parts_speed", "parts_mult", "rupees_collected", "tab.fusions"];
+        let order: Vec<String> = rows(full).into_iter().map(|r| r.0).collect();
+        assert_eq!(order.len(), 14);
+        assert_eq!(order[..11], keys.map(|k| l.get(&format!("ui.{k}")).to_string()));
         let slow = crate::profile::ScoreParts { down: 655.5, fight: 85.5, ..won };
         assert_eq!(get(rows(slow), "ui.parts_speed").as_deref(), Some("01:25.50"), "sans bonus : le temps quand meme");
         let old = crate::profile::ScoreParts { fast: 84, ..won };

@@ -754,6 +754,9 @@ export function keepBest(db, map, name, players) {
     .bind(map, name, KEEP_PER_NAME, players);
 }
 
+/// 1.6.1 : rubis rouges de celui qui bat le record du monde d'un autre (stage ou Boss Rush, en solo ou en coop).
+const RECORD_PRIZE = 5000000;
+
 async function submit(request, env) {
   if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return refuse("bad_request", 415);
   const text = await request.text();
@@ -820,6 +823,20 @@ async function submit(request, env) {
     .bind(s.map, players, s.score, kh, dup?.id ?? -1)
     .first();
   const record = !beaten;
+  // 1.6.1 : le record d'un autre est battu : des rubis. Rien pour le premier record d'un stage, ni pour ameliorer le sien (verifie, ou
+  // encore en attente) ; coop : une equipe des memes joueurs, dans n'importe quel ordre, est la meme
+  let prize;
+  if (record) {
+    const top = await db
+      .prepare(
+        `SELECT name, key_hash FROM scores WHERE map = ?1 AND players = ?2 AND id != ?3
+           AND (COALESCE(verified, 1) = 1 OR lower(name) = lower(?4) OR (?5 != '' AND key_hash = ?5)) ORDER BY score DESC, created ASC LIMIT 1`
+      )
+      .bind(s.map, players, dup?.id ?? -1, name, kh)
+      .first();
+    const team = (n) => n.toLowerCase().split(TEAM_SEP).sort().join(TEAM_SEP);
+    if (top && team(top.name) !== team(name) && !(kh && top.key_hash === kh)) prize = RECORD_PRIZE;
+  }
   if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
   const best = await db
@@ -828,7 +845,7 @@ async function submit(request, env) {
     .first();
   const rank = best ? await rankOf(db, s.map, players, best) : 1;
   await dropBoard(s.map, players);
-  return json({ ok: true, rank, record, key: key && !s.key ? key : undefined });
+  return json({ ok: true, rank, record, prize, key: key && !s.key ? key : undefined });
 }
 
 /// Nom valable pour les classements ? (memes regles que les parties envoyees)
