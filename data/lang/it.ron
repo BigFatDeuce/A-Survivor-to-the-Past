@@ -2406,7 +2406,7 @@
     "card.boss": "Danni ai boss: +{p}%.",
     "card.rays": "Scoppia in {n} raggi.",
     "card.partner": "Fusione con {a}: {b}.",
-    "card.idle": "Un'arma non può usare un bonus? Guadagna danni.",
+    "card.idle": "Un bonus inutile per l'arma diventa danni in più.",
     "card.b.chase": "Ti punta dritto.",
     "card.b.flutter": "Vola a zigzag.",
     "card.b.hop": "Avanza a balzi.",

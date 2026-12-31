@@ -2406,7 +2406,7 @@
     "card.boss": "Schaden an Bossen: +{p} %.",
     "card.rays": "Zerplatzt in {n} Strahlen.",
     "card.partner": "Fusion mit {a}: {b}.",
-    "card.idle": "Bonus für eine Waffe nutzlos? Sie bekommt stattdessen Schaden.",
+    "card.idle": "Ein Bonus, den die Waffe nicht nutzt, wird zu mehr Schaden.",
     "card.b.chase": "Stürmt direkt auf dich zu.",
     "card.b.flutter": "Fliegt im Zickzack.",
     "card.b.hop": "Springt auf dich zu.",

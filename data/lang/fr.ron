@@ -2406,7 +2406,7 @@
     "card.boss": "Dégâts aux boss : +{p} %.",
     "card.rays": "Éclate en {n} rayons.",
     "card.partner": "Fusion avec {a} : {b}.",
-    "card.idle": "Bonus inutile pour une arme ? Elle gagne des dégâts à la place.",
+    "card.idle": "Un bonus inutile à l'arme devient des dégâts en plus.",
     "card.b.chase": "Fonce droit sur vous.",
     "card.b.flutter": "Vole en zigzag.",
     "card.b.hop": "Avance par bonds.",

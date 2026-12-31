@@ -2406,7 +2406,7 @@
     "card.boss": "Daño a los jefes: +{p} %.",
     "card.rays": "Estalla en {n} rayos.",
     "card.partner": "Fusión con {a}: {b}.",
-    "card.idle": "¿Un arma no aprovecha un bonus? Gana daño a cambio.",
+    "card.idle": "Un bonus que el arma no aprovecha se convierte en daño.",
     "card.b.chase": "Va directo hacia ti.",
     "card.b.flutter": "Vuela en zigzag.",
     "card.b.hop": "Avanza a saltos.",

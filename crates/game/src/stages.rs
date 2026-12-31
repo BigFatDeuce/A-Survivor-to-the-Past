@@ -838,7 +838,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let roles = [("chain_chomp", "mc_eyegore"), ("boo", "mc_ghini"), ("hyu", "mc_lakitu")].map(|(a, b)| (a.to_string(), b.to_string())).into();
         for (l, key, want) in [
-            ("fr", "ui.cave.gift", "L'Eyegore a eu peur"),
+            ("fr", "ui.cave.gift", "L'Eyegore s'enfuit"),
             ("en", "ui.cave.chomp", "An Eyegore comes"),
             ("it", "ui.cave.gift", "L'Eyegore si"),
             ("fr", "ui.thief_spawned", "Un Ghini vole"),

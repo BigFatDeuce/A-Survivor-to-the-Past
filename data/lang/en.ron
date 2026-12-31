@@ -2406,7 +2406,7 @@
     "card.boss": "Damage to bosses: +{p}%.",
     "card.rays": "Bursts into {n} rays.",
     "card.partner": "Fusion with {a}: {b}.",
-    "card.idle": "A weapon can't use a bonus? It gains damage instead.",
+    "card.idle": "A bonus the weapon can't use becomes extra damage.",
     "card.b.chase": "Charges straight at you.",
     "card.b.flutter": "Flies in zigzags.",
     "card.b.hop": "Hops toward you.",
