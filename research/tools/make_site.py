@@ -438,12 +438,13 @@ def words(code, base, fusions, bosses, beasts, cups):
     b = {k: d[v] for k, v in dict(
         solo="ui.score_solo", coop="ui.score_coop", won="ui.score_won", loading="ui.loading", failed="ui.online_failed", empty="ui.no_scores_world",
         daily="ui.daily", world="ui.scores_world", medals="ui.medals", medals_none="ui.medals_none", legends="ui.legends", legends_none="ui.legends_none",
-        legends_about="ui.legends_about", history="ui.scores_history", seals="ui.daily_seal", weapon="ui.char_weapon", fuse="ui.fusion_with",
+        legends_about="ui.legends_about", knights="ui.coop_legends", knights_about="ui.coop_legends_about", knights_none="ui.coop_legends_none", history="ui.scores_history", seals="ui.daily_seal", weapon="ui.char_weapon", fuse="ui.fusion_with",
         of="ui.fusion_of", ultimate="ui.fusion_ultimate", locked="ui.weapon_locked_hint", none="ui.search_none", every="ui.custom.all",
         Win="ui.unlock_win", Kills="ui.unlock_kills", Bosses="ui.unlock_bosses", Level="ui.unlock_level", Slain="ui.unlock_slain", Shop="ui.unlock_shop",
         Late="ui.unlock_shop_ending", AllOthers="ui.unlock_all_others", hp="ui.beast_hp", harm="ui.beast_damage", mini="ui.miniboss", last="ui.final_boss",
         lv="ui.level", points="ui.guest.down", refund="ui.guest.refund", relics="ui.tab.relics", given="ui.relic_hint_encounter", score_up="ui.score_bonus", rupee_up="ui.rupee_bonus", tier0="ui.tier.0", tier1="ui.tier.1",
         tier2="ui.tier.2", music="ui.music", reroll="stat.rerolls", pass_="stat.skips").items()}
+    b.update({k: whole(b[k]) for k in ("legends_about", "knights_about")})
     b.update({k: own[k] for k in ("zones", "ends", "music_on", "music_off", "all", "gear", "none_yet", "moves", "gains", "guest", "seals_t", "shop_r", "stage_r", "champ_r")})
     # detail d'un score : les lignes du jeu (scores.rs, parts_rows)
     b["sum"] = {k: d["ui." + v] for k, v in dict(before="kills_before", all="kills_all", foes="enemies_defeated", combo="parts_combo", time="time_survived", bosses="parts_bosses", mid="parts_mid",
