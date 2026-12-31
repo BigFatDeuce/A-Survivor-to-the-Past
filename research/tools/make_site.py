@@ -445,6 +445,9 @@ def words(code, base, fusions, bosses, beasts, cups):
         lv="ui.level", points="ui.guest.down", refund="ui.guest.refund", relics="ui.tab.relics", given="ui.relic_hint_encounter", score_up="ui.score_bonus", rupee_up="ui.rupee_bonus", tier0="ui.tier.0", tier1="ui.tier.1",
         tier2="ui.tier.2", music="ui.music", reroll="stat.rerolls", pass_="stat.skips").items()}
     b.update({k: own[k] for k in ("zones", "ends", "music_on", "music_off", "all", "gear", "none_yet", "moves", "gains", "guest", "seals_t", "shop_r", "stage_r", "champ_r")})
+    # detail d'un score : les lignes du jeu (scores.rs, parts_rows)
+    b["sum"] = {k: d["ui." + v] for k, v in dict(before="kills_before", all="kills_all", foes="enemies_defeated", combo="parts_combo", time="time_survived", bosses="parts_bosses", mid="parts_mid",
+                                                won="parts_victory", fast="parts_speed", mult="parts_mult", rupees="rupees_collected", fusions="tab.fusions", clean="parts_clean", score="score").items()}
     # onglet DLC des classements : la premiere phrase du jeu, la suite parle de ses boutons
     b.update(dlc=d["ui.scores_dlc"], dlc_about=re.split(r"(?<=[.。])", d["ui.scores_about_dlc"])[0])
     # 1.5.0 : page d'archives : le nom que la fee lui donne (fairy.news.4)
@@ -695,7 +698,10 @@ def page(base, fusions, locks, order, total, icons, places, main, dlc, cups):
     write("scene.js", "".join(f.read_text(encoding="utf-8") for f in sorted((SRC / "decor").glob("*.js"))))
     loop = re.search(rf'"{MUSIC}", loop_start: ([\d.]+), loop_end: Some\(([\d.]+)\)', ron("data/audio.ron")).groups()
     items, relics, seals = goods()
-    data = dict(langs=[c for c, _ in rd.LANGS], base=base, fusions=fusions, locks=locks, maps=stage_ids(), curtain=CURTAIN, order=order, loop=[float(v) for v in loop],
+    # poids d'un ennemi dans le score : difficulte et Sceaux (Meta::kill_weight)
+    tough = dict(diffs=[float(v) for v in re.findall(r'\(id:\s*"\w+",\s*enemy_hp: ([\d.]+)', ron("data/meta.ron"))], seals={k: float(v) for k, v in re.findall(r'\(id: "(seal_\w+)",[^\n]*?enemy_hp: ([\d.]+)', ron("data/meta.ron"))})
+    assert len(tough["diffs"]) == 4 and tough["seals"], "poids des ennemis illisibles"
+    data = dict(tough=tough, langs=[c for c, _ in rd.LANGS], base=base, fusions=fusions, locks=locks, maps=stage_ids(), curtain=CURTAIN, order=order, loop=[float(v) for v in loop],
                 bosses=bosses + minish, beasts=beasts, dlc=dict(maps=dlc_ids(), beasts=critters), places=places, goods=dict(items=items, relics=relics, seals=seals, trophies=cups),
                 vt=digest(*sorted((OUT / "i18n").iterdir())), vc=digest(*sorted((OUT / "clips").iterdir())))
     app = (SRC / "app.js").read_text(encoding="utf-8")
@@ -708,7 +714,7 @@ def page(base, fusions, locks, order, total, icons, places, main, dlc, cups):
     # les stages du DLC, sous sa fiche : chacun mene a son classement
     strip = '<ul class="trip">' + "".join(f'<li><a href="#scores/dlc/{m}" data-m="{m}"><img src="img/stage/{m}.webp" width="640" height="360" alt="" loading="lazy"><span>{html.escape(en["maps"][m])}</span></a></li>'
                                           for m in dlc_ids()) + "</ul>"
-    shown = sorted(ft.FEATS, key=lambda f: (f[0] != ft.FEATS[0][0], f[0] != "dlc"))  # la grande nouveaute juste sous la horde
+    shown = sorted(ft.FEATS, key=lambda f: (f[0] != ft.FEATS[0][0], f[0] != "dlc", f[0] != "combo"))  # les grandes nouveautes juste sous la horde
     feats = "".join(f'<article class="win feat f-{i}"><figure><img src="img/f/{shot}.webp" width="800" height="450" alt="" loading="lazy">{live if n == 0 else ""}</figure><div><h3 data-i="f_{i}_t">{en["t"][f"f_{i}_t"]}</h3>'
                     f'<p data-i="f_{i}">{en["t"][f"f_{i}"]}</p></div>{strip if i == "dlc" else ""}</article>\n' for n, (i, shot, _) in enumerate(shown))
     look = {"web": "globe", "Windows": "windows", "Linux": "linux", "macOS": "mac", "Android": "phone", "PortMaster": "handheld"}

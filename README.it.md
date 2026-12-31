@@ -28,19 +28,22 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personaggi</h3>Link e Zelda, ma anche Mario, Samus, Vivi, Luffy o gli eroi di Dragon Quest III, e più di 300 sprite della comunità del Randomizer. Ognuno ha la sua arma, i suoi pregi e i suoi difetti, e il menu Personalizza gli dà altre statistiche, un'altra arma iniziale o un'aura.</td>
-<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre qualcosa da vincere</h3>Negozio di Calbarico, benedizioni della Grande Fata, una reliquia per stage, 4 difficoltà, i Sigilli di Ganon, aure colorate, 62 trofei e una Galleria dove Link passeggia tra tutto ciò che hai vinto.</td>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre qualcosa da vincere</h3>Negozio di Calbarico, benedizioni della Grande Fata, scrigni dell'Indovina, una reliquia per stage, 4 difficoltà, i Sigilli di Ganon, aure colorate, 62 trofei e una Galleria dove Link passeggia tra tutto ciò che hai vinto.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Una sfida al giorno</h3>Stesso personaggio, stesso stage, stessi Sigilli, stessa fortuna e tutti i potenziamenti per tutti, a Difficile o Eroe. Rupie rosse per tutti i classificati, fino a un milione e una medaglia per i primi tre.</td>
-<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Classifiche verificate</h3>Una top 100 mondiale per stage, in singolo e in cooperativa. Ogni partita viene rigiocata dalla sua registrazione per confermarla, e puoi guardarle tutte, alla velocità che vuoi, saltando al momento che preferisci, e con l'equipaggiamento completo del giocatore. Un record mondiale vale 5 milioni di rupie rosse.</td>
+<td width="50%" valign="top"><img src="media/combo.png" alt=""><h3>Non spezzare la combo</h3>Sconfiggi nemici in serie per riempire la barra. Da metà in poi valgono 1,25 volte i loro punti, e 1,5 volte quando è piena e in fiamme. Basta un colpo subito per svuotarla.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Una sfida al giorno</h3>Stesso personaggio, stesso stage, stessi Sigilli, stessa fortuna e tutti i potenziamenti per tutti, a Difficile o Eroe. Rupie rosse per tutti i classificati, fino a un milione e una medaglia per i primi tre. Prima scegli il costume dell'eroe, e anche i livelli di The Minish Cap possono essere estratti.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Classifiche verificate</h3>Una top 100 mondiale per stage, in singolo e in cooperativa. Ogni partita viene rigiocata dalla sua registrazione per confermarla, e puoi guardarle tutte, alla velocità che vuoi, saltando al momento che preferisci, dopo una presentazione dell'eroe con costume, arma, reliquie e statistiche. Battere un record mondiale dà 5 milioni di rupie rosse, e 1 milione per il primo di una classifica.</td>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Cooperativa online, da 2 a 4 giocatori</h3>Un codice di 4 lettere apre la stanza, su computer, telefono o browser. Ognuno gioca il suo personaggio, sceglie i potenziamenti senza fermare gli altri e può rialzare un alleato a terra.</td>
-<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>I tuoi progressi in cinque parole</h3>Il gioco salva online da solo. Cinque parole, date da una fata, ridanno tutto su qualsiasi dispositivo: computer, telefono o browser.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>I tuoi progressi in cinque parole</h3>Il gioco salva online da solo. Cinque parole, date da una fata, ridanno tutto su qualsiasi dispositivo: computer, telefono o browser.</td>
 <td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fedele al Super Nintendo</h3>Grafica, musica e suoni di A Link to the Past, filtri SNES, CRT, Scanlines e Game Boy, e un jukebox. Con tastiera, mouse, controller o touch, in 7 lingue.</td>
-<td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule tutto intorno allo schermo</h3>4:3 come sui televisori dell'epoca, 16:9 o 21:9: scegli la forma dell'immagine. Un paesaggio animato di Hyrule riempie i lati vuoti, dal mattino alla notte. Preferisci una foresta, la Spada Suprema, un tunnel, la Triforza o le bande nere? Scegli tu.</td>
+</tr>
+<tr>
+<td colspan="2" align="center" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule tutto intorno allo schermo</h3>4:3 come sui televisori dell'epoca, 16:9 o 21:9: scegli la forma dell'immagine. Un paesaggio animato di Hyrule riempie i lati vuoti, dal mattino alla notte. Preferisci una foresta, la Spada Suprema, un tunnel, la Triforza o le bande nere? Scegli tu.</td>
 </tr>
 </table>
 

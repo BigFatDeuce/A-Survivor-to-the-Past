@@ -46,7 +46,7 @@ HORDE[-1] += ",pegasus_boots"
 # nom : (arguments, seconde de la capture, zoom du jeu)
 SHOTS = {
     "title": (["--menu", "title"], 16.0, 0),
-    "horde": (HORDE, 32.0, 1),
+    "horde": (HORDE, 40.0, 1),
     "mountain": (run("death_mountain", "zelda", 4, 262, "bow,bow,ocarina,ocarina,hookshot,hookshot,slingshot,slingshot,din_fire"), 18.0, 0),
     "boss": (run("pyramid", "link", 4, 560, "master_sword,silver_bow,magic_boomerang,longshot,golden_bees", 2, "--boss-hp", "3"), 22.0, 1),
     "dlc": (run("mc_melari_mine", "link_minish", 6, 560, "master_sword,silver_bow,magic_boomerang,golden_bees", 2, "--boss-hp", "4"), 16.0, 1),
@@ -57,10 +57,15 @@ SHOTS = {
     "gallery": (["--menu", "gallery_5"], 2.0, 0),
     "stages": (["--menu", "stages"], 2.0, 0),
     "shop": (["--menu", "shop"], 2.0, 0),
-    "daily": (["--menu", "daily"], 2.5, 0),
+    "daily": (["--menu", "dress:crusader:3"], 2.5, 0),
+    "replay": (["--menu", "present:zelda"], 4.0, 0),
+    "combo": (run("hyrule_field", "link", 21, 300, "silver_bow,magic_boomerang,din_wrath,golden_bees,fire_rod,fire_rod,fire_rod", 4), 56.0, 2),
     "words": (["--menu", "words_gift"], 3.0, 0),
     "screen": (run("desert", "link", 7, 240, "boomerang,bow,hookshot,bombs"), 16.0, 0),
 }
+SHOTS["combo"][0][-1] = "silver_bow,magic_boomerang,din_wrath,golden_bees,fire_rod,fire_rod,fire_rod,pegasus_boots,mirror_shield,mirror_shield,heart_container,heart_container"
+# morceau garde : la jauge de combo en grand ; la presentation d'un replay sans son pseudo d'essai
+CROPS = {"combo": (640, 0, 1280, 360), "replay": (165, 93, 1280, 720)}
 # reglages propres a une capture : `screen`, image 4:3 dans le paysage anime des contours
 SETTINGS = {"screen": "aspect: Classic, bezel: 1, "}
 SHOTS["boss"][0][SHOTS["boss"][0].index("--give") + 1] += ",pegasus_boots"
@@ -338,6 +343,8 @@ def main():
                 if name in ("chars", "gallery"):
                     heroes(root)
                 play(exe, root, env, a, [(MEDIA / f"{name}.png", at)])
+                if name in CROPS:
+                    Image.open(MEDIA / f"{name}.png").crop(CROPS[name]).save(MEDIA / f"{name}.png", optimize=True)
                 print("  ", name, "ok" if (MEDIA / f"{name}.png").exists() else "ABSENTE", flush=True)
         for name, f in (("filters", filters), ("gif", gif)):
             if not wanted or name in wanted:

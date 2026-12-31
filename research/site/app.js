@@ -525,17 +525,47 @@
       if (!list.length) return null;
       return el('div.podium', null, list.slice(0, 3).map((e, i) => el('div.s' + (i + 1), null, who(first(e.character), true), el('div.box', null, ic(['gold', 'silver', 'bronze'][i]), name(e), el('div', null, points(map, e.score))))));
     }
+    // detail du score, dans l'ordre du jeu (scores.rs, window_rows) : [nom, detail, points]
+    function sum(e) {
+      const p = e.parts, S = T.b.sum, plus = (n) => '+' + num(n), out = [];
+      if (!p) return null;
+      const exact = (s) => rush(360000 - Math.round(s * 100)), row = (k, about, pts) => out.push([S[k] || k, about, pts]);
+      // ennemis d'avant le boss final, retrouves d'apres leurs points (profile.rs, counted_kills)
+      const w = Math.round((e.seals || e.sealed || []).reduce((x, s) => x * (D.tough.seals[s] || 1), D.tough.diffs[e.difficulty] || 0) * 100), n = Math.ceil(p.kills * 5 / (w || 1));
+      const before = p.flat && w && n < e.kills && Math.floor(n * w / 5) === p.kills;
+      row(before ? 'before' : 'foes', num(before ? n : e.kills), plus(p.kills));
+      if (before) row('all', num(e.kills), '');
+      if (p.combo) row('combo', 'x' + (1 + p.combo / Math.max(p.kills, 1)).toFixed(2), plus(p.combo));
+      row('time', p.won && p.down ? exact(p.down) : clock(e.time), plus(p.time));
+      if (p.bosses) row('bosses', '', plus(p.bosses));
+      if (p.mid) row('mid', exact(p.mid_fight), plus(p.mid));
+      if (p.won) row('won', '', plus(p.won));
+      if (p.fast || (p.won && p.fight)) {
+        const from = 5 * Math.floor(Math.max(0, 100 - p.fast) / 8);
+        row('fast', p.fight ? exact(p.fight) : `${from}-${from + 5} s`, `+${p.fast || 0} %`);
+      }
+      if (Math.abs(p.mult - 1) > .001) row('mult', '', 'x' + p.mult.toFixed(2));
+      const gems = (p.rupees || 0) - (p.fusions || 0);
+      if (gems > 0) row('rupees', num(gems / 10), plus(gems));
+      if (p.fusions) row('fusions', num(Math.ceil(p.fusions / 5000)), plus(p.fusions));
+      const guest = p.guest && D.bosses.find((b) => b[5] === p.guest);
+      if (p.guest) row(guest ? T.foes[guest[0]] : say('mini'), '', plus(p.guest));
+      if (p.clean) row('clean', '', plus(p.clean));
+      row('score', '', num(e.score));
+      return el('dl.sum', null, out.map(([k, about, pts]) => el('div', null, el('dt', null, k), ' ', el('dd', null, about), ' ', el('dd', null, pts))));
+    }
     function kit(e) {
       const b = e.build, group = (list, of) => (list && list.length ? el('div', null, list.map((x) => { const k = Array.isArray(x) ? x[0] : x; return of[k] ? it(k, Array.isArray(of[k]) ? of[k][0] : of[k]) : null; })) : null);
       return el('div.kit', null, b && [group(b.weapons, T.w), group(b.items, T.i), group(b.relics, T.r)], group(e.seals, T.s),
-        el('span.hero-n', null, heroName(e.character)), el('span', null, [T.diffs[e.difficulty], clock(e.time)].filter(Boolean).join(' - ')));
+        el('span.hero-n', null, heroName(e.character)), el('span', null, [T.diffs[e.difficulty], clock(e.time)].filter(Boolean).join(' - ')), sum(e));
     }
     // tableau : 10 lignes, puis toutes ; « + » ouvre l'equipement
     function board(list, map, diff, top) {
+      const more_t = say('gear') + ' - ' + T.b.sum.score;
       const body = el('tbody'), more = el('div.more-b');
       function rows(all) {
         body.replaceChildren(...list.slice(0, all ? list.length : 10).flatMap((e) => {
-          const plus = el('button.plus', { type: 'button', 'aria-expanded': 'false', 'aria-label': say('gear'), title: say('gear') }, '+');
+          const plus = el('button.plus', { type: 'button', 'aria-expanded': 'false', 'aria-label': more_t, title: more_t }, '+');
           const tr = el(`tr.${e.won ? 'won' : 'lost'}.r${e.rank}`, null,
             el('td', null, e.rank), el('td.mid', null, who(first(e.character))), el('td.wide', null, name(e)),
             diff && [el('td.hero-n.opt.mid', null, heroName(e.character)), el('td.opt.mid', null, el('small', null, T.diffs[e.difficulty] || ''))], el('td.num.opt.mid', null, el('small', null, num(e.kills)), ' ', ic('skull')),
@@ -580,7 +610,7 @@
         return [el('div.win.today', null, thumb(d.map),
           el('div', null, el('h3', null, T.maps[d.map] || d.map), el('p', null, el('span.gm', null, heroName(d.character)), ' - ', T.diffs[d.difficulty]),
             el('p.seals', null, say('seals'), d.seals.map((s) => T.s[s] && it(s, T.s[s].join(' : ')))), el('p.count', null, ic('clock'), left)), who(d.character, true)),
-        d.scores.length ? [podium(d.scores, d.map), el('div.win', null, board(d.scores, d.map, false))] : note(say('none_yet'))];
+        d.scores.length ? [podium(d.scores, d.map), el('div.win', null, board(d.scores.map((e) => ({ ...e, sealed: d.seals })), d.map, false))] : note(say('none_yet'))];
       },
       async world(map, players) {
         players = /^[1-4]$/.test(players) ? players : '1';

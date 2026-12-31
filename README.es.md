@@ -11,7 +11,7 @@
 
 **A Survivor to the Past** es un fangame no oficial, hecho por diversión. Mezcla la fórmula de los *survivors-like* (tus armas atacan solas, las oleadas nunca se detienen, cada nivel trae nuevos poderes) con los sprites, la música y los sonidos de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de nivel, elige una mejora entre tres, abre los cofres que sueltan las élites y haz evolucionar tus armas a sus formas legendarias. Cada fase dura unos diez minutos: un jefe intermedio llega a los 4:30, un minijefe aparece a los 7:00, el jefe final a los 9:30, y vencerlo abre la salida. Entre partidas, gasta tus rupias en mejoras permanentes.
+Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de nivel, elige una mejora entre tres, abre los cofres que sueltan las élites y haz evolucionar tus armas a sus formas legendarias. Cada fase dura unos diez minutos: un subjefe llega a los 4:30, un minijefe aparece a los 7:00, el jefe final a los 9:30, y vencerlo abre la salida. Entre partidas, gasta tus rupias en mejoras permanentes.
 
 <p align="center"><a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><img src="media/trailer.png" width="70%" alt="Tráiler"></a></p>
 
@@ -28,19 +28,22 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personajes</h3>Link y Zelda, pero también Mario, Samus, Vivi, Luffy o los héroes de Dragon Quest III, y más de 300 sprites de la comunidad del Randomizer. Cada uno tiene su arma, sus virtudes y sus defectos, y el menú Personalizar les da otras estadísticas, otra arma inicial o un aura.</td>
-<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Siempre hay algo que ganar</h3>Tienda de Kakariko, bendiciones de la Gran Hada, una reliquia por fase, 4 dificultades, los Sellos de Ganon, auras de colores, 62 trofeos y una Galería donde Link pasea entre todo lo que has ganado.</td>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Siempre hay algo que ganar</h3>Tienda de Kakariko, bendiciones de la Gran Hada, cofres de la Adivina, una reliquia por fase, 4 dificultades, los Sellos de Ganon, auras de colores, 62 trofeos y una Galería donde Link pasea entre todo lo que has ganado.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un reto cada día</h3>Mismo personaje, misma fase, mismos Sellos, misma suerte y todas las mejoras para todos, en Difícil o Héroe. Rupias rojas para todos los clasificados, hasta un millón y una medalla para los tres primeros.</td>
-<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Clasificaciones verificadas</h3>Un top 100 mundial por fase, en solitario y en cooperativo. Cada partida se vuelve a jugar desde su grabación para confirmarla, y puedes verlas todas, a la velocidad que quieras, saltando al momento que elijas, y con el equipo completo del jugador. Un récord mundial da 5 millones de rupias rojas.</td>
+<td width="50%" valign="top"><img src="media/combo.png" alt=""><h3>No rompas el combo</h3>Encadena enemigos para llenar la barra. A partir de la mitad valen 1,25 veces sus puntos, y 1,5 veces cuando está llena y en llamas. Un solo golpe recibido la vacía.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un reto cada día</h3>Mismo personaje, misma fase, mismos Sellos, misma suerte y todas las mejoras para todos, en Difícil o Héroe. Rupias rojas para todos los clasificados, hasta un millón y una medalla para los tres primeros. Antes eliges el atuendo del héroe, y las fases de The Minish Cap también entran en el sorteo.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Clasificaciones verificadas</h3>Un top 100 mundial por fase, en solitario y en cooperativo. Cada partida se vuelve a jugar desde su grabación para confirmarla, y puedes verlas todas, a la velocidad que quieras, saltando al momento que elijas, tras una presentación del héroe con su atuendo, su arma, sus reliquias y sus estadísticas. Batir un récord mundial da 5 millones de rupias rojas, y 1 millón por el primero de una clasificación.</td>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Cooperativo en línea, de 2 a 4 jugadores</h3>Un código de 4 letras abre la sala, en ordenador, en móvil o en el navegador. Cada uno juega con su personaje, elige mejoras sin detener a los demás y puede levantar a un aliado caído.</td>
-<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Tu progreso en cinco palabras</h3>El juego guarda en línea por sí solo. Cinco palabras, que te da un hada, lo devuelven todo en cualquier dispositivo: ordenador, móvil o navegador.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Tu progreso en cinco palabras</h3>El juego guarda en línea por sí solo. Cinco palabras, que te da un hada, lo devuelven todo en cualquier dispositivo: ordenador, móvil o navegador.</td>
 <td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fiel a la Super Nintendo</h3>Gráficos, música y sonidos de A Link to the Past, filtros SNES, CRT, Scanlines y Game Boy, y una gramola. Con teclado, ratón, mando o pantalla táctil, en 7 idiomas.</td>
-<td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule alrededor de la pantalla</h3>4:3 como en los televisores de la época, 16:9 o 21:9: elige la forma de la imagen. Un paisaje animado de Hyrule llena los lados vacíos, de la mañana a la noche. ¿Prefieres un bosque, la Espada Maestra, un túnel, la Trifuerza o bandas negras? Tú eliges.</td>
+</tr>
+<tr>
+<td colspan="2" align="center" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule alrededor de la pantalla</h3>4:3 como en los televisores de la época, 16:9 o 21:9: elige la forma de la imagen. Un paisaje animado de Hyrule llena los lados vacíos, de la mañana a la noche. ¿Prefieres un bosque, la Espada Maestra, un túnel, la Trifuerza o bandas negras? Tú eliges.</td>
 </tr>
 </table>
 

@@ -101,7 +101,7 @@ Rights holders: to have content removed, open an issue or contact us on [Discord
         what_h="Qu'est-ce que c'est ?",
         what="""**A Survivor to the Past** est un fan game non officiel, fait pour le plaisir. Il mélange la formule des *survivors-like* (vos armes attaquent seules, les vagues ne s'arrêtent jamais, chaque niveau apporte de nouveaux pouvoirs) avec les sprites, musiques et sons de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour monter de niveau, choisissez une amélioration parmi trois, ouvrez les coffres lâchés par les élites et faites évoluer vos armes vers leurs formes légendaires. Chaque stage dure une dizaine de minutes : un boss intermédiaire arrive à 4:30, un mini-boss surgit à 7:00, le boss final à 9:30, et le vaincre ouvre la sortie. Entre deux parties, dépensez vos rubis en améliorations permanentes.""",
+Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour monter de niveau, choisissez une amélioration parmi trois, ouvrez les coffres lâchés par les élites et faites évoluer vos armes vers leurs formes légendaires. Chaque stage dure une dizaine de minutes : un sous-boss arrive à 4:30, un mini-boss surgit à 7:00, le boss final à 9:30, et le vaincre ouvre la sortie. Entre deux parties, dépensez vos rubis en améliorations permanentes.""",
         shots_h="Captures d'écran",
         caps=dict(horde='Une horde à 3:00', chars='Choix du personnage', mountain='Montagne de la Mort : le Lynel géant',
                   stages='Choix du stage', shop='Boutique de Cocorico : améliorations permanentes',
@@ -179,7 +179,7 @@ Rechteinhaber: Um Inhalte entfernen zu lassen, eröffne ein Issue oder kontaktie
         what_h="¿Qué es?",
         what="""**A Survivor to the Past** es un fangame no oficial, hecho por diversión. Mezcla la fórmula de los *survivors-like* (tus armas atacan solas, las oleadas nunca se detienen, cada nivel trae nuevos poderes) con los sprites, la música y los sonidos de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de nivel, elige una mejora entre tres, abre los cofres que sueltan las élites y haz evolucionar tus armas a sus formas legendarias. Cada fase dura unos diez minutos: un jefe intermedio llega a los 4:30, un minijefe aparece a los 7:00, el jefe final a los 9:30, y vencerlo abre la salida. Entre partidas, gasta tus rupias en mejoras permanentes.""",
+Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de nivel, elige una mejora entre tres, abre los cofres que sueltan las élites y haz evolucionar tus armas a sus formas legendarias. Cada fase dura unos diez minutos: un subjefe llega a los 4:30, un minijefe aparece a los 7:00, el jefe final a los 9:30, y vencerlo abre la salida. Entre partidas, gasta tus rupias en mejoras permanentes.""",
         shots_h="Capturas",
         caps=dict(horde='Una horda a los 3:00', chars='Selección de personaje', mountain='Montaña de la Muerte: el Lynel gigante',
                   stages='Selección de fase', shop='Tienda de Kakariko: mejoras permanentes',
@@ -257,7 +257,7 @@ Titolari dei diritti: per far rimuovere un contenuto, aprite una issue o contatt
         what_h="O que é?",
         what="""**A Survivor to the Past** é um fangame não oficial, feito por diversão. Ele mistura a fórmula dos *survivors-like* (suas armas atacam sozinhas, as ondas nunca param, cada nível traz novos poderes) com os sprites, músicas e sons de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível, escolha uma melhoria entre três, abra os baús deixados pelas elites e evolua suas armas para as formas lendárias. Cada fase dura uns dez minutos: um chefe intermediário chega aos 4:30, um minichefe aparece aos 7:00, o chefe final aos 9:30, e vencê-lo abre a saída. Entre as partidas, gaste suas rupias em melhorias permanentes.""",
+Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível, escolha uma melhoria entre três, abra os baús deixados pelas elites e evolua suas armas para as formas lendárias. Cada fase dura uns dez minutos: um subchefe chega aos 4:30, um minichefe aparece aos 7:00, o chefe final aos 9:30, e vencê-lo abre a saída. Entre as partidas, gaste suas rupias em melhorias permanentes.""",
         shots_h="Imagens",
         caps=dict(horde='Uma horda aos 3:00', chars='Seleção de personagem', mountain='Montanha da Morte: o Lynel gigante',
                   stages='Seleção de fase', shop='Loja de Kakariko: melhorias permanentes',
@@ -405,7 +405,8 @@ def readme(code):
         out.append("<tr>")
         for _, img, texts in FEATS[k:k + 2]:
             title, text = texts[code]
-            out.append(f'<td width="50%" valign="top"><img src="media/{img}.png" alt=""><h3>{title}</h3>{text}</td>')
+            wide = ' colspan="2" align="center"' if k + 1 == len(FEATS) else ' width="50%"'  # la derniere, seule sur sa ligne
+            out.append(f'<td{wide} valign="top"><img src="media/{img}.png" alt=""><h3>{title}</h3>{text}</td>')
         out.append("</tr>")
     out += ["</table>", "", f"## {more['evo_h']}", "", "<table>"]
     for k in range(0, len(EVOS), 3):
