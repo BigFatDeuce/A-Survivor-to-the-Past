@@ -60,6 +60,11 @@ pub const JUKEBOX_ICON: &str = "icon_surf_harp";
 /// 1.6.0 : l'element du Vent, pour les musiques de The Minish Cap.
 pub const MINISH_ICON: &str = "mc_element";
 
+pub fn localized_track(lang: &Lang, id: &str) -> String {
+    let key = format!("track.{id}");
+    if lang.has(&key) { lang.get(&key).to_owned() } else { track_title(id) }
+}
+
 pub fn track_title(id: &str) -> String {
     let id = match id.strip_prefix("mc_") {
         Some("syrup") => "syrup_the_witch",
@@ -380,7 +385,8 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     icon: icon(atlas, if t.minish() { MINISH_ICON } else { JUKEBOX_ICON }),
                     icon_dim: !owned,
                     icon_soft: t.minish(),
-                    label: track_title(&t.id),
+                    label: localized_track(lang, &t.id),
+                    key: track_title(&t.id),
                     value: if on {
                         lang.get("ui.jukebox_on").to_string()
                     } else if p.shuffle && owned {

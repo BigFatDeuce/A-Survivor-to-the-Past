@@ -673,10 +673,11 @@ pub fn draw(
     rows: &[Row],
     sel: usize,
     detail: &str,
-    back: &str,
+    lang: &crate::lang::Lang,
     go: Option<Go>,
     grid: Option<&Grid>,
 ) {
+    let back = lang.get("ui.back");
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -761,7 +762,7 @@ pub fn draw(
         draw_head(list, ctx, g, hp, hs);
     }
     if let (None, Some((hp, hs)), true) = (grid, l.head, split(rows.len()).is_some()) {
-        draw_heads(list, ctx, hp, hs);
+        draw_heads(list, ctx, hp, hs, lang);
     }
     let narrow = l.rows.iter().map(|r| r.2.x).fold(f32::INFINITY, f32::min);
     for &(k, p, s) in l.rows.iter().filter(|_| grid.is_some()) {
@@ -830,11 +831,13 @@ pub fn draw(
 }
 
 /// Titres des deux colonnes, chacun entre deux filets de sa couleur.
-fn draw_heads(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: Vec2) {
+fn draw_heads(list: &mut DrawList, ctx: &Ctx, p: Vec2, s: Vec2, lang: &crate::lang::Lang) {
     let white = &ctx.atlas.white;
     let main = ctx.atlas.font("main");
     let cw = (s.x - GAP) * 0.5;
     for (k, (name, ink)) in HEADS.iter().enumerate() {
+        let key = ["track.title_link_to_the_past", "track.mc_title"][k];
+        let name = if lang.has(key) { lang.get(key) } else { *name };
         let x = p.x + k as f32 * (cw + GAP);
         let ty = mid_y(main, p.y, s.y - 3.0, 1.0);
         let w = text(list, main, name, Vec2::new((x + cw * 0.5).round(), ty), 1.0, *ink, Align::Center);

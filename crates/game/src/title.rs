@@ -899,11 +899,16 @@ pub fn draw_title(
     let l = layout(view, items.len());
     draw_scene(list, ctx, v, &l, t);
     let main = ctx.atlas.font("main");
-    // nom du jeu (nom propre : identique dans toutes les langues)
+    // Localized title within the two original lines, keeping the Triforce target fixed.
+    let (first, second) = if lang.is_zh() {
+        ("海拉鲁", "幸存者")
+    } else {
+        ("A Survivor", "to the Past")
+    };
     let ts = if l.big { 3.0 } else { 2.0 };
     let lh = main.line_height as f32 * ts;
-    text(list, main, "A Survivor", Vec2::new(l.title_x(), l.title_y), ts, GOLD, Align::Left);
-    text(list, main, "to the Past", Vec2::new(l.title_x() + 10.0 * ts, l.title_y + lh), ts, GOLD, Align::Left);
+    text(list, main, first, Vec2::new(l.title_x(), l.title_y), ts, GOLD, Align::Left);
+    text(list, main, second, Vec2::new(l.title_x() + 10.0 * ts, l.title_y + lh), ts, GOLD, Align::Left);
     // cadre du menu facon ALttP
     let (p0, _) = l.items[0];
     let (pn, sn) = *l.items.last().unwrap();

@@ -626,11 +626,55 @@ fn big_numbers_stay_whole() {
     assert_eq!(w(""), [""]);
 }
 
+// Han text has no word spaces. Prefer breaks outside Latin words, amounts and punctuation pairs.
+fn han_line_end(font: &Font, text: &str, width: f32, scale: f32) -> usize {
+    let latin = |c: char| c.is_ascii_alphanumeric() || ".,:/+-".contains(c);
+    let mut cut = 0;
+    let mut prev = ' ';
+    let mut pixels = 0;
+    for (i, c) in text.char_indices() {
+        if c.is_control() {
+            if PRESTIGE.contains(&c) {
+                pixels += PRESTIGE_W;
+            }
+            continue;
+        }
+        if !("，。、：！？；）》”」…%".contains(c) || "（《“「".contains(prev) || (latin(prev) && latin(c))) {
+            cut = i;
+        }
+        let advance = font.glyph(c).map_or(font.space, |g| g.w) as i32;
+        pixels += advance + if pixels == 0 { 0 } else { font.spacing as i32 };
+        if pixels as f32 * scale > width && i > 0 {
+            return if cut == 0 { i } else { cut };
+        }
+        prev = c;
+    }
+    text.len()
+}
+
+#[test]
+fn han_line_breaks() {
+    let font = Font { space: 1, ..Font::default() };
+    let wrap = |s, w| wrap_plain(&font, s, w, 1.0);
+    assert_eq!(wrap("海拉鲁，出发！", 3.0), ["海拉", "鲁，出", "发！"]);
+    assert_eq!(wrap("获得50%加成", 4.0), ["获得", "50%加", "成"]);
+    assert_eq!(wrap("林克\n冒险", 0.5), ["林", "克", "冒", "险"]);
+}
+
 fn wrap_plain(font: &Font, s: &str, width: f32, scale: f32) -> Vec<String> {
     let mut lines = Vec::new();
     // un saut de ligne force une nouvelle ligne
     for para in s.split('\n') {
         let mut cur = String::new();
+        if para.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c)) {
+            let mut rest = para;
+            while !rest.is_empty() {
+                let cut = han_line_end(font, rest, width, scale);
+                lines.push(rest[..cut].trim_end_matches(' ').to_owned());
+                rest = rest[cut..].trim_start_matches(' ');
+            }
+            continue;
+        }
         for word in words(para) {
             let cand = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
             if !cur.is_empty() && font.measure(&cand) as f32 * scale > width {

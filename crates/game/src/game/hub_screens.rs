@@ -207,7 +207,7 @@ impl Game {
             // « Aleatoire » trouve par une recherche n'est plus la case large : il passe a gauche
             let first = !q.is_empty() && crate::menus::hit(&format!("{} ", self.lang.get("ui.jukebox.random")), q);
             let tracks = self.meta.jukebox.iter().filter(|t| !t.minish() && self.profile.prestige >= t.prestige);
-            first as usize + tracks.filter(|t| q.is_empty() || crate::menus::hit(&format!("{} ", shop::track_title(&t.id)), q)).count()
+            first as usize + tracks.filter(|t| q.is_empty() || crate::menus::hit(&format!("{} {}", shop::localized_track(&self.lang, &t.id), shop::track_title(&t.id)), q)).count()
         })
     }
 

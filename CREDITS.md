@@ -348,3 +348,7 @@ characters belong to their respective owners. Any author can ask for a sprite to
 - Zarby89 : Boo, Maple Queen, Old Man, Soda Can, Toad
 - Zeta Xero : Power Ranger
 <!-- zspr:end -->
+
+## Simplified Chinese
+
+Translation and integration by callpiu. Bitmap glyphs from [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) (12 px, monospaced, Simplified Chinese), under the SIL Open Font License 1.1. See [license and attribution](zh/OFL.txt) and [component licenses](zh/LICENSES).

@@ -266,6 +266,10 @@ def game_files(dst, exe_src, exe_name):
         shutil.copytree(ROOT / d, dst / d)
     shutil.copy2(ROOT / "LICENSE", dst / "LICENSE.txt")
     shutil.copy2(ROOT / "CREDITS.md", dst / "CREDITS.txt")
+    for notice in (ROOT / "zh").rglob("*.txt"):
+        path = dst / notice.relative_to(ROOT)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(notice, path)
 
 
 def docs(dst, platform):

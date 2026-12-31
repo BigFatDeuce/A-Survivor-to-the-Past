@@ -102,7 +102,7 @@ impl Game {
             self.next_music(ctx, SKIP);
             self.sfx(ctx, "cursor");
             if let State::Title { .. } = self.state {
-                let name = shop::track_title(&self.shuffle.now);
+                let name = shop::localized_track(&self.lang, &self.shuffle.now);
                 self.title_note = (self.lang.get("ui.jukebox.playing").replace("{t}", &name), 3.0);
             }
         } else if left <= 0.0 {

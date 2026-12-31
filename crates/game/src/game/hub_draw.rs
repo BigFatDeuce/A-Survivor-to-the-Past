@@ -37,7 +37,7 @@ impl Game {
                         stats: (lang.get("ui.stats"), true),
                     };
                     hub::set_detail(false);
-                    hub::draw(list, ctx, "", corner, &tabs, hub::NO_TAB, &[], cur, "", lang.get("ui.back"), Some(go), None);
+                    hub::draw(list, ctx, "", corner, &tabs, hub::NO_TAB, &[], cur, "", lang, Some(go), None);
                     hub::set_detail(true);
                     let l = hub::layout(ctx.view, tabs.len(), 0, cur, true, None);
                     let top = l.tabs.first().map_or(44.0, |t| t.0.y + t.1.y + 6.0);
@@ -54,7 +54,7 @@ impl Game {
                 let n = crate::aura::count(&self.profile);
                 let hub_sel = if sel == hub::TABS_ROW { sel } else if sel >= n { 0 } else { hub::GO_ROW };
                 let corner = Some((self.vis.icon_rupees, scores::fmt_score(self.profile.rupees)));
-                hub::draw(list, ctx, lang.get("ui.custom"), corner, &self.custom_tabs(), crate::custom::AURA, &[], hub_sel, "", lang.get("ui.back"), None, None);
+                hub::draw(list, ctx, lang.get("ui.custom"), corner, &self.custom_tabs(), crate::custom::AURA, &[], hub_sel, "", lang, None, None);
                 hub::set_detail(true);
                 let hero = self.ally_vis(&ctx.atlas, "link", "");
                 let shadow = *ctx.atlas.frame(self.vis.shadow, 0.0);
@@ -78,7 +78,7 @@ impl Game {
                 } else {
                     lang.get("ui.custom").to_string()
                 };
-                hub::draw(list, ctx, &title, corner, &self.custom_tabs(), tab, &rows, sel, detail, lang.get("ui.back"), None, None);
+                hub::draw(list, ctx, &title, corner, &self.custom_tabs(), tab, &rows, sel, detail, lang, None, None);
                 if tab == crate::custom::STATS {
                     let back = hub::layout(ctx.view, crate::custom::TABS.len(), rows.len(), sel, false, None).back;
                     hub::draw_search(list, ctx, &self.news_label("ui.search"), hub::search_button(back), sel == hub::SEARCH_ROW);
@@ -104,7 +104,7 @@ impl Game {
                     _ => hub::GO_ROW,
                 };
                 let tabs: Vec<String> = scores::TABS.iter().map(|k| lang.get(k).to_string()).collect();
-                hub::draw(list, ctx, lang.get("ui.scores"), None, &tabs, tab, &[], hub_sel, "", lang.get("ui.back"), None, None);
+                hub::draw(list, ctx, lang.get("ui.scores"), None, &tabs, tab, &[], hub_sel, "", lang, None, None);
                 hub::set_detail(true);
                 let mode = if players > 1 { lang.get("ui.score_coop").replace("{n}", &players.to_string()) } else { lang.get("ui.score_solo").to_string() };
                 let t = self.menu_t;
@@ -171,7 +171,7 @@ impl Game {
             State::Prep { tab, .. } => shop::grid(&self.meta, &self.profile, lang, &ctx.atlas, tab),
             _ => None,
         };
-        hub::draw(list, ctx, &title, corner, &tabs, tab, &rows, sel, detail, lang.get("ui.back"), go_btn, grid.as_ref());
+        hub::draw(list, ctx, &title, corner, &tabs, tab, &rows, sel, detail, lang, go_btn, grid.as_ref());
         if matches!(self.state, State::Shop { .. }) {
             let back = hub::layout(ctx.view, tabs.len(), rows.len(), sel, false, None).back;
             hub::draw_search(list, ctx, lang.get("ui.search"), hub::search_button(back), sel == hub::SEARCH_ROW);
