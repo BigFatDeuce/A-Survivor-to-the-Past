@@ -318,12 +318,12 @@
         // une fusion est proposee au choix de niveau (jingle des secrets d'A Link to the Past)
         "fusion_offer":  ["secret"],
         "encounter_won": ["item_get_3"],
-        // 1.6.1 : jauge de combo : premier gain, puis pleine
-        "combo_half":    ["magic_meter_1"],
-        "combo_full":    ["heart_piece_1"],
-        "combo_burst":   ["spin_attack"],
+        // 1.6.1 : jauge de combo : ennemis x1,5, puis x2
+        "combo_half":    ["heart_piece_1"],
+        "combo_full":    ["heart_container_1"],
+        "combo_burst":   ["fire_rod"],
         // la gamme monte de 15 a 30 s
-        "combo_step":    ["rupee"],
+        "combo_step":    ["crystal"],
         "encounter_fled": ["menu_close"],
         "reward":        ["item_get_2"],
         // 1.3.1 : animation du champion vaincu (energie qui monte, puis scintillement), joues bas

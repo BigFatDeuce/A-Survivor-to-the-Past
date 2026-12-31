@@ -977,7 +977,7 @@ impl Game {
         self.hud.banked = (bank_amount(&self.world.player, false, mult) as f32 * shown).round() as u64;
         self.hud.busy = !matches!(self.state, State::Playing | State::Dying(_));
         self.hud.replay = self.watch.is_some();
-        self.hud.combo.mult = self.combo_mult();
+        self.hud.combo.on = self.combo_on();
         self.hud.combo.lite = self.juice.lite;
         self.hud.paused = matches!(self.state, State::Paused { .. } | State::QuitAsk { .. });
         // deblocages compris : leur liste prend elle aussi le milieu de l'ecran

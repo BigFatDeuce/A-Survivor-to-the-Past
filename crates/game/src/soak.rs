@@ -36,7 +36,7 @@ pub struct Run {
     /// 1.5.0 : niveau a la fin de chaque minute, et instant ou plus rien n'est a ameliorer (s).
     pub pace: Vec<u32>,
     pub full: Option<f32>,
-    /// 1.6.1 : gains de la jauge de combo, duree du combat contre le boss du milieu, et a chaque minute la plus longue attente entre
+    /// 1.6.1 : demi-ennemis donnes par la jauge de combo, duree du combat contre le boss du milieu, et a chaque minute la plus longue attente entre
     /// deux ennemis vaincus.
     pub combo: u32,
     pub mid: Option<f32>,
@@ -439,10 +439,10 @@ mod tests {
             let avg = |v: &[f32]| if v.is_empty() { "-".into() } else { format!("{:.0} s", v.iter().sum::<f32>() / v.len() as f32) };
             println!("{:24} {:13}{pace}   {:>7} {}/{}   {:3.1} ({:>5})  {:5.1}   {}/{}  {:6.0}", cases[js[0].0].0, js[0].1, avg(&full), full.len(), rows.len(),
                 mean(&|r| r.fusions.len() as f32), avg(&first), mean(&|r| r.falls as f32), rows.iter().filter(|r| r.won).count(), rows.len(), mean(&|r| r.kills as f32));
-            // 1.6.1 : combo (57 gains au plus) et rythme des victoires, pour regler `combo` de data/rules.ron
+            // 1.6.1 : combo (points des ennemis, en moyenne) et rythme des victoires, pour regler `combo` de data/rules.ron
             let waits: String = (0..10).map(|i| format!("{:5.1}", mean(&|r| r.waits[i]))).collect();
             let mid: Vec<f32> = rows.iter().filter_map(|r| r.mid).collect();
-            println!("{:38}combo {:.0}, boss du milieu {}, attentes{waits}", "", mean(&|r| r.combo as f32), avg(&mid));
+            println!("{:38}combo x{:.2}, boss du milieu {}, attentes{waits}", "", 1.0 + mean(&|r| r.combo as f32 / 2.0 / r.kills.max(1) as f32), avg(&mid));
         }
     }
 

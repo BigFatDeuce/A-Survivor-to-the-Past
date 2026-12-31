@@ -619,8 +619,8 @@ mod tests {
         }
     }
 
-    /// 1.6.1 : la jauge monte tant que des ennemis tombent (delai de plus en plus court), redescend sinon, un coup la vide ; elle s'arrete
-    /// au boss final. Le boss du milieu est chronometre dans chaque stage.
+    /// 1.6.1 : la jauge monte tant que des ennemis tombent (delai de plus en plus court), redescend sinon, un coup la vide ; les ennemis
+    /// valent plus aux deux paliers, jusqu'au boss final. Le boss du milieu est chronometre dans chaque stage.
     #[test]
     fn combo_and_mid_boss_clock() {
         let mut w = stage("hyrule_field", 3);
@@ -637,20 +637,36 @@ mod tests {
             }
         };
         hold(&mut w, 15.1, true);
-        assert!(w.player.combo == 1 && w.player.combo_half);
-        // plus rien ne tombe : 5 s de grace, puis elle redescend ; le premier gain n'est pas redonne en remontant
+        assert!(w.player.combo_tier == 1);
+        // plus rien ne tombe : 5 s de grace, puis elle redescend ; le palier tient
         w.player.kill_t = 0.0;
         hold(&mut w, 10.0, false);
-        assert!((w.player.combo_t - 15.1).abs() < 0.2 && w.player.combo == 1, "{}", w.player.combo_t);
+        assert!((w.player.combo_t - 15.1).abs() < 0.2 && w.player.combo_tier == 1, "{}", w.player.combo_t);
         hold(&mut w, 15.1, true);
-        assert!(w.player.combo == 3 && !w.player.combo_half && w.player.combo_t < 1.0);
-        // un coup recu : la jauge retombe, les gains restent
+        // pleine : elle le reste
+        assert!(w.player.combo_tier == 2);
         hold(&mut w, 5.0, true);
+        assert!(w.player.combo_tier == 2 && w.player.combo_t == 30.0);
+        // un ennemi vaut 1, 1,5 puis 2 (compte en demis)
+        for tier in 0..3 {
+            w.player.combo_tier = tier;
+            let had = (w.player.kills, w.player.combo);
+            while w.player.kills == had.0 {
+                for i in 0..w.horde.len() {
+                    w.damage_enemy(i, 1e6, false, Vec2::X, 0.0, 0);
+                }
+                w.tick(&PlayerInput { ..Default::default() });
+                w.player.combo_t = 30.0;
+                w.player.combo_tier = tier;
+            }
+            assert_eq!(w.player.combo - had.1, (w.player.kills - had.0) * tier as u32);
+        }
+        // un coup recu : la jauge retombe, ce qu'elle a rapporte reste
         w.skip_to(200.0);
         w.player.god = false;
         (w.player.hp, w.player.max_hp) = (1e6, 1e6);
         assert!(run(&mut w, 260.0, |e| matches!(e, Event::ComboLost { .. })), "jamais touche");
-        assert!(w.player.combo_t < 0.1 && w.player.combo == 3);
+        assert!(w.player.combo_t < 0.1 && w.player.combo_tier == 0 && w.player.combo > 0);
         for map in w.content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test") {
             let mut w = stage(map, 5);
             w.skip_to(269.0);

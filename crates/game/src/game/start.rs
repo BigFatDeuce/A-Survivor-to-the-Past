@@ -1066,7 +1066,7 @@ impl Game {
                 State::Playing
             }
             // boss a bouclier et gros compteurs (captures du haut de l'ecran)
-            // jauge de combo : secondes, puis dernier gain (1 : premier, 2 : pleine)
+            // jauge de combo a tant de secondes
             Some(m) if m.starts_with("combo:") => {
                 super::uicheck_screens::combo_test(&mut g.world, m[6..].parse().unwrap_or(0.0));
                 State::Playing

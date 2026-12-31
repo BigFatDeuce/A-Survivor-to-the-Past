@@ -116,8 +116,8 @@ pub enum Event {
     EncounterFled { pos: Vec2 },
     /// Champion vaincu : une recompense est a choisir.
     EncounterWon { pos: Vec2 },
-    /// 1.6.1 : la jauge de combo rapporte (1 : premier gain, 2 : jauge pleine), ou un coup la vide.
-    Combo { slot: u8, gain: u32 },
+    /// 1.6.1 : la jauge de combo atteint un palier (1 : ennemis x1,5, 2 : x2), ou un coup la vide.
+    Combo { slot: u8, tier: u8 },
     ComboLost { slot: u8 },
     /// Bob-omb vaincue : les ennemis a l'ecran sont souffles.
     ScreenClear { pos: Vec2, count: u32 },
@@ -248,9 +248,9 @@ pub struct Player {
     pub red: u32,
     /// 1.6.1 : part de `rupees` donnee par les fusions : au score, pas en banque.
     pub fused: u32,
-    /// 1.6.1 : combo (`ComboDef`) : jauge, premier gain deja donne, gains de la partie (1 au premier, 2 de plus a la jauge pleine).
+    /// 1.6.1 : combo (`ComboDef`) : jauge, palier (1 : ennemis x1,5, 2 : x2), et ce qu'il a rapporte, en demi-ennemis.
     pub combo_t: f32,
-    pub combo_half: bool,
+    pub combo_tier: u8,
     pub combo: u32,
     /// Temps depuis le dernier ennemi vaincu.
     pub kill_t: f32,
@@ -322,7 +322,7 @@ impl Player {
             red: 0,
             fused: 0,
             combo_t: 0.0,
-            combo_half: false,
+            combo_tier: 0,
             combo: 0,
             kill_t: 99.0,
             potion: 0,
@@ -1679,6 +1679,9 @@ impl World {
             let elite = self.horde.elite[i];
             self.events.push(Event::EnemyKilled { pos, kind: k, dir, elite, seed: self.horde.seed[i] });
             self.player.kills += 1;
+            if self.combo_open() {
+                self.player.combo += self.player.combo_tier as u32;
+            }
             self.player.kill_t = 0.0;
             if !self.splits.is_empty() {
                 self.hand_down(self.horde.uid[i]);
@@ -2056,7 +2059,7 @@ impl World {
         if p.combo_t > 0.0 {
             self.events.push(Event::ComboLost { slot: p.slot });
         }
-        (p.combo_t, p.combo_half) = (0.0, false);
+        (p.combo_t, p.combo_tier) = (0.0, 0);
     }
 
     /// 1.6.1 : le combo compte jusqu'au boss final, comme les ennemis vaincus (pas au Boss Rush, sans score).
@@ -2075,22 +2078,17 @@ impl World {
         }
         if p.kill_t > c.every_at(self.time) {
             p.combo_t = (p.combo_t - DT * c.drain).max(0.0);
-            // vide : le premier gain est a refaire
-            p.combo_half &= p.combo_t > 0.0;
+            // un palier tient jusqu'au repere d'en dessous
+            let most = if p.combo_t <= 0.0 { 0 } else if p.combo_t <= c.half { 1 } else { 2 };
+            p.combo_tier = p.combo_tier.min(most);
             return;
         }
-        p.combo_t += DT;
-        let gain = if p.combo_t >= c.full {
-            (p.combo_t, p.combo_half) = (0.0, false);
-            2
-        } else if p.combo_t >= c.half && !p.combo_half {
-            p.combo_half = true;
-            1
-        } else {
-            return;
-        };
-        p.combo += gain;
-        self.events.push(Event::Combo { slot: p.slot, gain });
+        p.combo_t = (p.combo_t + DT).min(c.full);
+        let tier = if p.combo_t >= c.full { 2 } else { (p.combo_t >= c.half) as u8 };
+        if tier > p.combo_tier {
+            p.combo_tier = tier;
+            self.events.push(Event::Combo { slot: p.slot, tier });
+        }
     }
 
     /// Le joueur n'a plus de vie : une fee en bouteille le releve, sinon il tombe.

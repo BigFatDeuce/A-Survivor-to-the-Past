@@ -163,12 +163,12 @@ test("1.5.1 : rubis, temps d'une victoire, instant de la mort du boss final", ()
   for (const o of [{ fusions: -1 }, { fusions: 1235 }, { rupees: 9000, fusions: 6500 }]) assert.equal(check(won(o), e), "implausible", JSON.stringify(o));
   // 1.6.1 : combo et boss du milieu : multiplies, sans le bonus de vitesse du boss final ; jamais dans une version d'avant
   const e161 = { ...e, LATEST: "1.6.1" };
-  const run161 = (o = {}) => won({ version: "1.6.1", combo: 53, mid: 5.62, ...o });
-  assert.deepEqual([scoreParts(run161()).combo, scoreParts(run161()).mid, scoreParts(run161()).mid_fight], [42400, bossBonus(run161().difficulty, 0)[0] * 1.84, 5.62]);
-  assert.equal(expectedScore(run161({ mult: 5 })) - expectedScore(run161({ mult: 5, combo: undefined, mid: undefined })), (42400 + scoreParts(run161()).mid) * 5);
+  const run161 = (o = {}) => won({ version: "1.6.1", combo: 3500, mid: 5.62, ...o });
+  assert.deepEqual([scoreParts(run161()).combo, scoreParts(run161()).mid, scoreParts(run161()).mid_fight], [35000, bossBonus(run161().difficulty, 0)[0] * 1.84, 5.62]);
+  assert.equal(expectedScore(run161({ mult: 5 })) - expectedScore(run161({ mult: 5, combo: undefined, mid: undefined })), (35000 + scoreParts(run161()).mid) * 5);
   assert.equal(scoreParts(run161({ mid: 60 })).mid, 0);
   assert.equal(check(run161(), e161), null);
-  for (const o of [{ combo: 58 }, { combo: -1 }, { mid: -1 }, { mid: 400 }, { version: "1.6.0" }]) assert.equal(check(run161(o), e161), "implausible", JSON.stringify(o));
+  for (const o of [{ combo: 4001 }, { combo: -1 }, { mid: -1 }, { mid: 400 }, { version: "1.6.0" }]) assert.equal(check(run161(o), e161), "implausible", JSON.stringify(o));
   for (const o of [{ rupees: -1 }, { rupees: 2400 * 30 + 20001 }, { down: 560 }, { down: 601 }]) assert.equal(check(won(o), e), "implausible", JSON.stringify(o));
   // 1.5.2 : mini-boss : ses points apres le multiplicateur ; jamais avant 7:00, ni au Boss Rush, ni en 1.5.1
   const guest = (o = {}) => won({ version: "1.5.2", guest: true, ...o });

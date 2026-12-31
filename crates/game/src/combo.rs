@@ -1,5 +1,6 @@
 //! 1.6.1 : jauge de combo a l'ecran, sous les compteurs du coin droit (la regle : `sim::defs::ComboDef`). Verte et sage jusqu'au premier
-//! gain, doree ensuite : elle s'echauffe jusqu'a la fin, puis eclate. Un coup recu la fait tomber en morceaux.
+//! palier (ennemis x1,5), doree ensuite : elle s'echauffe jusqu'a la fin, puis reste pleine et en feu (x2). Un coup recu la fait tomber en
+//! morceaux.
 use crate::bignum::{self, Gem, Move};
 use crate::hud::text;
 use engine::app::Ctx;
@@ -14,8 +15,10 @@ const W: f32 = 84.0;
 const H: f32 = 5.0;
 /// Haut de la jauge.
 const Y: f32 = 101.0;
-/// Duree d'un gain affiche.
-const GAIN: f32 = 1.8;
+/// Duree de l'eclat d'un palier.
+const FLASH: f32 = 0.9;
+/// Hauteur des flammes de la jauge pleine.
+const FLAME: f32 = 8.0;
 const MAX_BITS: usize = 140;
 
 /// Couleur telle qu'on la voit : les rectangles se melangent en lumiere lineaire, `rgb` seul les palit.
@@ -45,13 +48,13 @@ struct Bit {
 }
 
 pub struct Combo {
-    /// Multiplicateur du score (None : replay d'avant, pas de jauge).
-    pub mult: Option<f32>,
+    /// Faux : replay d'avant, pas de jauge.
+    pub on: bool,
     pub lite: bool,
     /// Note a jouer : sa hauteur.
     pub note: Option<f32>,
-    /// Dernier gain : points, jauge pleine, temps ecoule.
-    last: Option<(u64, bool, f32)>,
+    /// Dernier palier atteint, temps ecoule.
+    last: Option<(u8, f32)>,
     lost: f32,
     bits: Vec<Bit>,
     /// Coup de fouet d'un ennemi vaincu (1 a 0).
@@ -68,7 +71,7 @@ pub struct Combo {
 impl Default for Combo {
     fn default() -> Combo {
         Combo {
-            mult: None,
+            on: false,
             lite: false,
             note: None,
             last: None,
@@ -116,12 +119,13 @@ impl Combo {
         }
     }
 
-    /// La jauge rapporte (1 : premier gain, 2 : pleine). Faux : pas de jauge dans cette partie.
-    pub fn gain(&mut self, gain: u32) -> bool {
-        let Some(m) = self.mult else { return false };
-        let full = gain > 1;
-        self.last = Some(((gain as f64 * crate::profile::COMBO_POINTS as f64 * m as f64).round() as u64, full, 0.0));
-        if full {
+    /// Un palier est atteint (1 : ennemis x1,5, 2 : x2). Faux : pas de jauge dans cette partie.
+    pub fn reach(&mut self, tier: u8) -> bool {
+        if !self.on {
+            return false;
+        }
+        self.last = Some((tier, 0.0));
+        if tier > 1 {
             // toute la jauge eclate
             for k in 0..14 {
                 self.burst(5, Vec2::new(W * (k as f32 + 0.5) / 14.0, 2.0), Vec2::new(85.0, 70.0), 35.0, &[GOLD[1], PALE, EMBER]);
@@ -134,7 +138,7 @@ impl Combo {
 
     /// Un coup recu : ce qui etait rempli tombe en morceaux.
     pub fn lose(&mut self) {
-        if self.mult.is_none() {
+        if !self.on {
             return;
         }
         self.lost = 1.0;
@@ -148,7 +152,7 @@ impl Combo {
         self.t += dt;
         self.lost = (self.lost - dt * 1.4).max(0.0);
         self.kick = (self.kick - dt * 7.0).max(0.0);
-        self.last = self.last.map(|(n, full, t)| (n, full, t + dt)).filter(|g| g.2 < GAIN);
+        self.last = self.last.map(|(n, t)| (n, t + dt)).filter(|g| g.1 < FLASH);
         for b in &mut self.bits {
             b.t += dt;
             b.vel.y += b.fall * dt;
@@ -159,14 +163,18 @@ impl Combo {
         self.fill = (p.combo_t / c.full).clamp(0.0, 1.0);
         let new = p.kills.saturating_sub(self.kills);
         self.kills = p.kills;
-        if self.mult.is_none() || !world.combo_open() || !p.alive {
+        if !self.on || !world.combo_open() || !p.alive {
             return;
         }
-        // un ennemi vaincu : la pointe de la jauge crepite, bien plus apres le premier gain
+        // un ennemi vaincu : la pointe de la jauge crepite, bien plus apres le premier palier ; pleine, elle a ses flammes
         let tip = Vec2::new(W * self.fill, 2.0);
         let heat = self.heat(world);
         if new > 0 {
-            if p.combo_half {
+            if p.combo_tier == 2 {
+                self.kick = 1.0;
+                let at = Vec2::new(self.rng.range(4.0, W - 4.0), 0.0);
+                self.burst(2, at, Vec2::new(20.0, 16.0), 34.0, &[GOLD[1], PALE, EMBER]);
+            } else if p.combo_tier == 1 {
                 self.kick = 1.0;
                 self.burst(new.min(3) + 1 + (heat * 3.0) as u32, tip, Vec2::new(30.0 + 25.0 * heat, 22.0), 18.0 + 20.0 * heat, &[GOLD[1], PALE, EMBER]);
             } else {
@@ -175,8 +183,8 @@ impl Combo {
             }
         }
         // doree : des braises montent de toute la jauge, de plus en plus
-        if p.combo_half && !self.lite {
-            self.ember += dt * (12.0 + 60.0 * heat);
+        if p.combo_tier > 0 && !self.lite {
+            self.ember += dt * (12.0 + 40.0 * heat);
             while self.ember >= 1.0 {
                 self.ember -= 1.0;
                 if self.bits.len() < MAX_BITS {
@@ -186,9 +194,9 @@ impl Combo {
                 }
             }
         }
-        // une note toutes les 2,5 s apres le premier gain, chaque seconde dans les cinq dernieres
+        // une note toutes les 2,5 s apres le premier palier, chaque seconde dans les cinq dernieres
         let s = p.combo_t;
-        let step = if !p.combo_half { 0 } else if s >= c.full - 5.0 { 10 + (s - c.full + 5.0) as u32 } else { ((s - c.half).max(0.0) / 2.5) as u32 };
+        let step = if p.combo_tier != 1 { 0 } else if s >= c.full - 5.0 { 10 + (s - c.full + 5.0) as u32 } else { ((s - c.half).max(0.0) / 2.5) as u32 };
         if step > self.step {
             self.note = Some(0.8 + 0.6 * heat);
             self.kick = 1.0;
@@ -196,33 +204,54 @@ impl Combo {
         self.step = step;
     }
 
-    /// Chaleur de la jauge : 0 au premier gain, 1 quand elle est pleine.
+    /// Chaleur de la jauge : 0 au premier palier, 1 quand elle est pleine.
     fn heat(&self, world: &World) -> f32 {
         let (p, c) = (&world.player, &world.content.rules.combo);
-        if p.combo_half { ((p.combo_t - c.half) / (c.full - c.half)).clamp(0.0, 1.0) } else { 0.0 }
+        if p.combo_tier > 0 { ((p.combo_t - c.half) / (c.full - c.half)).clamp(0.0, 1.0) } else { 0.0 }
     }
 
     pub fn draw(&self, list: &mut DrawList, ctx: &Ctx, world: &World, lang: &crate::lang::Lang) {
-        if self.mult.is_none() || !world.combo_open() || !world.player.alive {
+        if !self.on || !world.combo_open() || !world.player.alive {
             return;
         }
         let (p, c, white) = (&world.player, &world.content.rules.combo, &ctx.atlas.white);
         let heat = self.heat(world);
+        let (gold, fire) = (p.combo_tier > 0, p.combo_tier == 2);
         // tactile : a gauche des boutons Pause et Zoom
         let right = ctx.view.x - if ctx.input.last_device == Device::Touch { 46.0 } else { 8.0 };
         let lost = self.lost > 0.0;
         // elle fremit a l'approche de la fin
-        let shiver = if self.lite || heat < 0.5 { 0.0 } else { (self.t * 47.0).sin() * (heat - 0.5) * 2.0 };
+        let shiver = if self.lite || fire || heat < 0.5 { 0.0 } else { (self.t * 47.0).sin() * (heat - 0.5) * 2.0 };
         let o = Vec2::new(right - W, Y + shiver).round();
-        let boom = self.last.map_or(-1.0, |g| g.2);
-        let gem = if lost { Gem::Stone } else if p.combo_half { Gem::Gold } else { Gem::Emerald };
-        let s = if p.combo_half { "x2" } else { "x1" };
-        let m = Move { boom, leap: 4.0, wave: if p.combo_half { 1.0 + heat } else { 0.0 }, shake: 0.6 * self.kick * heat, shine: if p.combo_half { 1.6 } else { 0.0 }, ..Move::STILL };
+        // pleine : des flammes courent sur la jauge, derriere le texte ; elles baissent quand elle redescend
+        let idle = p.kill_t > c.every_at(world.time);
+        if fire && !lost {
+            let wide = if self.lite { 4.0 } else { 2.0 };
+            let power = if idle { 0.45 } else { 0.8 + 0.2 * self.kick } * (0.5 + 0.5 * heat);
+            for k in 0..(W * self.fill / wide) as u32 {
+                let x = k as f32 * wide;
+                let high = 0.5 + 0.28 * (self.t * 9.0 + x * 0.45).sin() + 0.22 * (self.t * 15.0 - x * 0.83).sin();
+                for (part, color) in [(1.0, EMBER), (0.62, GOLD[0]), (0.3, PALE)] {
+                    let h = (FLAME * high * power * part).round();
+                    list.rect(white, o + Vec2::new(x, -1.0 - h), Vec2::new(wide, h), fade(color, 0.85));
+                }
+            }
+        }
+        let boom = self.last.map_or(-1.0, |g| g.1);
+        let gem = if lost { Gem::Stone } else if gold { Gem::Gold } else { Gem::Emerald };
+        let s = ["x1", "x1 5", "x2"][p.combo_tier.min(2) as usize];
+        let m = Move { boom, leap: 4.0, wave: if fire { 2.0 } else { 0.0 }, shake: if fire { 0.4 * self.kick } else { 0.0 }, shine: if gold { 1.6 } else { 0.0 }, ..Move::STILL };
         bignum::draw(list, ctx, gem, s, Vec2::new(right - bignum::width(ctx, gem, s) * 0.5, 89.0), 1.0, m);
-        let label = if lost { ASH[0] } else if p.combo_half { GOLD[1] } else { PALE };
+        if p.combo_tier == 1 {
+            // la virgule, a la place de l'espace
+            let at = Vec2::new((right - bignum::width(ctx, gem, "5") - 3.0).round(), 92.0);
+            list.rect(white, at - Vec2::ONE, Vec2::splat(5.0), tone(20, 16, 26));
+            list.rect(white, at, Vec2::splat(3.0), GOLD[1]);
+        }
+        let label = if lost { ASH[0] } else if gold { GOLD[1] } else { PALE };
         text(list, ctx.atlas.font("main"), lang.get("ui.parts_combo"), Vec2::new(right - W, 87.0), 1.0, label, Align::Left);
         // lueur autour de la jauge doree, plus vive a chaque ennemi vaincu
-        if p.combo_half && !self.lite {
+        if gold && !self.lite {
             list.set(Space::Ui, Blend::Add);
             for g in 1..4 {
                 let g = g as f32;
@@ -235,18 +264,25 @@ impl Combo {
         list.probe_block(o - Vec2::new(1.0, 2.0), Vec2::new(W + 2.0, H + 4.0), "jauge de combo");
         list.rect(white, o, Vec2::new(W, H), if lost { tone(96, 62, 68) } else { tone(56, 52, 68) });
         // elle palit quand elle redescend, faute d'ennemi vaincu
-        let idle = p.kill_t > c.every_at(world.time);
         let a = if idle { 0.5 + 0.15 * (self.t * 9.0).sin() } else { 1.0 };
-        let [low, top] = if p.combo_half { GOLD } else { GREEN };
+        let [low, top] = if gold { GOLD } else { GREEN };
         let fill = (W * self.fill).round();
         list.rect(white, o, Vec2::new(fill, H), fade(low, a));
         list.rect(white, o, Vec2::new(fill, 1.0), fade(top, a));
+        if fire && !idle && !self.lite {
+            // un reflet la parcourt
+            let x = (self.t * 70.0) % (W + 30.0) - 15.0;
+            for (dx, wide, a) in [(0.0, 12.0, 0.25), (3.0, 6.0, 0.35)] {
+                let (from, to) = ((x + dx).clamp(0.0, fill), (x + dx + wide).clamp(0.0, fill));
+                list.rect(white, o + Vec2::new(from.round(), 0.0), Vec2::new((to - from).round(), H), fade(PALE, a));
+            }
+        }
         // la pointe s'allume a chaque ennemi vaincu
-        if fill >= 2.0 && !idle {
+        if fill >= 2.0 && !idle && !fire {
             list.rect(white, o + Vec2::new(fill - 2.0, 0.0), Vec2::new(2.0, H), fade(PALE, 0.25 + 0.65 * self.kick));
         }
         list.rect(white, o + Vec2::new((W * c.half / c.full).round(), -2.0), Vec2::new(1.0, H + 3.0), fade(PALE, 0.9));
-        if let Some((_, true, t)) = self.last.filter(|g| g.2 < 0.5) {
+        if let Some((2, t)) = self.last.filter(|g| g.1 < 0.5) {
             // pleine : un eclair, puis un cadre qui s'ouvre
             let q = 1.0 - t * 2.0;
             list.rect(white, o, Vec2::new(W, H), fade(PALE, q));
@@ -265,14 +301,6 @@ impl Combo {
         }
         for b in &self.bits {
             list.rect(white, (o + b.pos).round(), Vec2::splat(b.size), fade(b.color, (1.0 - b.t / b.life).min(0.7) / 0.7));
-        }
-        if let Some((n, full, t)) = self.last {
-            let s = format!("+{}", crate::scores::fmt_score(n));
-            let gem = if full { Gem::Gold } else { Gem::Emerald };
-            let mid = right - bignum::width(ctx, gem, s.trim_start_matches('+')) * 0.5;
-            let alpha = ((GAIN - t) / 0.4).clamp(0.0, 1.0);
-            let m = Move { t, alpha, boom: if full { t - 0.35 } else { -1.0 }, leap: 3.0, ..Move::STILL };
-            bignum::draw(list, ctx, gem, &s, Vec2::new(mid, 120.0), 1.0, m);
         }
     }
 }

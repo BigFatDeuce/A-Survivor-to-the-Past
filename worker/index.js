@@ -220,10 +220,9 @@ const GUESTS = {
   mc_hyrule_field: 60000, mc_minish_woods: 60000, mc_melari_mine: 60000, mc_castor_wilds: 110000, mc_royal_valley: 110000, mc_wind_ruins: 110000,
   mc_dark_castle: 160000,
 };
-/// 1.6.1 : combo (un gain a 15 s, deux de plus a 30 s, jusqu'au boss final : trois par 30 s au plus) et vitesse sur le boss du milieu,
-/// qui arrive a 4:30 (profile::COMBO_POINTS, ScoreParts::add_run) : avant le multiplicateur, hors du bonus du boss final.
+/// 1.6.1 : combo (`combo` : demi-ennemis en plus, deux par ennemi au plus, jusqu'au boss final) et vitesse sur le boss du milieu,
+/// qui arrive a 4:30 (ScoreParts::add_run) : avant le multiplicateur, hors du bonus du boss final.
 const COMBO_AFTER = "1.6.0";
-const COMBO_POINTS = 800;
 const MID_AT = 270;
 const midBonus = (s) => {
   const tier = Math.floor(s.mid / 5);
@@ -253,7 +252,7 @@ function scoreParts(s) {
     ...(s.rupees !== undefined ? { rupees: s.rupees * RUPEE_POINTS } : {}),
     // 1.6.1 : part des rubis donnee par les fusions, deja dans `rupees` : une ligne a part dans le detail
     ...(s.fusions ? { fusions: s.fusions * RUPEE_POINTS } : {}),
-    ...(s.combo ? { combo: s.combo * COMBO_POINTS } : {}),
+    ...(s.combo ? { combo: Math.floor((s.combo * kwc) / 10) } : {}),
     ...(s.mid !== undefined ? { mid: midBonus(s), mid_fight: cent(s.mid) } : {}),
     ...(s.guest ? { guest: GUESTS[s.map] || 0 } : {}),
     // instant de la mort du boss final, et duree du combat
@@ -502,7 +501,7 @@ function check(s, env) {
   if (s.fusions !== undefined && (s.fusions < 0 || s.fusions > (s.rupees ?? 0) || s.fusions > MAX_FUSED)) return "implausible";
   if ((s.combo !== undefined && !int(s.combo)) || (s.mid !== undefined && !num(s.mid))) return "bad_request";
   if ((s.combo !== undefined || s.mid !== undefined) && (cmpVersion(s.version, COMBO_AFTER) <= 0 || s.map === RUSH)) return "implausible";
-  if (s.combo !== undefined && (s.combo < 0 || s.combo > (s.bt ?? s.time) / 10)) return "implausible";
+  if (s.combo !== undefined && (s.combo < 0 || s.combo > (s.bk ?? s.kills) * 2)) return "implausible";
   if (s.mid !== undefined && (s.mid < 0 || s.mid > s.time - MID_AT + 0.1 || s.bosses < 1)) return "implausible";
   if (s.down !== undefined && (!num(s.down) || bossKeys !== 3 || s.down < s.bt || s.down > s.time + 0.01)) return "implausible";
   // 1.5.2 : mini-boss, jamais avant 7:00, ni au Boss Rush, ni dans les versions d'avant

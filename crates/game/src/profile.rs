@@ -93,7 +93,7 @@ pub struct ScoreRecord {
     /// 1.6.1 : part de `rupees` donnee par les fusions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fusions: Option<u32>,
-    /// 1.6.1 : gains de la jauge de combo (coop : le meilleur joueur), et secondes pour vaincre le boss du milieu.
+    /// 1.6.1 : demi-ennemis donnes par la jauge de combo (coop : toute l'equipe), et secondes pour vaincre le boss du milieu.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub combo: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -122,7 +122,7 @@ impl ScoreRecord {
         p.add_rupees(self.rupees);
         p.fusions = self.fusions.unwrap_or(0) as u64 * RUPEE_POINTS;
         p.guest = self.guest.unwrap_or(0);
-        p.add_run(self.combo, self.mid, self.difficulty, seals);
+        p.add_run(self.combo, self.kw, self.mid, self.difficulty, seals);
         if let (Some((_, at, _)), Some(down)) = (self.boss, self.down) {
             (p.down, p.fight) = (down, down - at);
         }
@@ -1327,9 +1327,6 @@ pub const RUPEE_POINTS: u64 = 10;
 pub const WON_TIME: u64 = 10_000;
 /// 1.6.1 : rubis d'une fusion (`fusion_rupees` de `data/rules.ron`) : leur nombre dans le detail du score.
 pub const FUSION_RUPEES: u64 = 500;
-/// 1.6.1 : points d'un gain de la jauge de combo (un a mi-jauge, deux de plus quand elle est pleine). Le serveur a les memes, et le
-/// bonus du boss du milieu (`ScoreParts::add_run`).
-pub const COMBO_POINTS: u64 = 800;
 
 /// 1.5.2 : mini-boss (ennemi) vaincu : points, sans multiplicateur, et ses stages. Le serveur a les memes (GUESTS).
 pub const GUESTS: [(&str, u64, &[&str]); 8] = [
@@ -1371,9 +1368,10 @@ impl ScoreParts {
         (base as f64 * self.mult.max(0.0) as f64).round() as u64 + self.rupees + self.guest + self.clean
     }
 
-    /// 1.6.1 : gains du combo et duree du combat contre le boss du milieu.
-    pub fn add_run(&mut self, combo: Option<u32>, mid: Option<f32>, difficulty: usize, seals: Option<usize>) {
-        self.combo = combo.unwrap_or(0) as u64 * COMBO_POINTS;
+    /// 1.6.1 : combo (`combo` : demi-ennemis, chacun la moitie des points d'un ennemi) et duree du combat contre le boss du milieu.
+    /// Le serveur calcule de meme (worker/index.js, scoreParts).
+    pub fn add_run(&mut self, combo: Option<u32>, kw: Option<f32>, mid: Option<f32>, difficulty: usize, seals: Option<usize>) {
+        self.combo = combo.unwrap_or(0) as u64 * kill_cents(kw) / 10;
         if let (Some(secs), Some(n)) = (mid, seals) {
             self.mid = boss_bonus(difficulty, n).0 * 2 * speed_bonus(secs) as u64 / 100;
             self.mid_fight = secs;
@@ -1388,6 +1386,11 @@ impl ScoreParts {
             self.time = WON_TIME;
         }
     }
+}
+
+/// Poids d'un ennemi vaincu, en centiemes.
+fn kill_cents(kw: Option<f32>) -> u64 {
+    kw.map_or(100, |w| (w.max(0.0) * 100.0).round() as u64)
 }
 
 /// Detail d'un score garde, recalcule ; seulement s'il redonne le score (anciennes formules : rien).
@@ -1412,7 +1415,7 @@ pub fn score_parts(
 ) -> ScoreParts {
     let (kills, time, fast) = boss.unwrap_or((kills, time, 0));
     let (boss_pts, win_pts) = seals.map_or((BOSS_POINTS, WIN_POINTS), |n| boss_bonus(difficulty, n));
-    let kwc = kw.map_or(100, |w| (w.max(0.0) * 100.0).round() as u64);
+    let kwc = kill_cents(kw);
     ScoreParts {
         // 1.4.1 : 20 points par ennemi (10 avant), que le bonus de vitesse ne multiplie plus
         kills: kills as u64 * kwc * if seals.is_some() { 2 } else { 1 } / 10,
@@ -1538,12 +1541,13 @@ mod tests {
     fn combo_and_mid_boss_points() {
         let base = || score_parts(1000, 600.0, 2, true, 5.0, Some(1.0), Some((900, 570.0, 100)), Some(0), 2, Some(6));
         let mut p = base();
-        p.add_run(Some(53), Some(5.62), 2, Some(6));
-        assert_eq!((p.combo, p.mid), (42_400, 18_400));
+        // tous les ennemis au double : autant de points que les ennemis eux-memes
+        p.add_run(Some(1800), Some(1.0), Some(5.62), 2, Some(6));
+        assert_eq!((p.combo, p.kills, p.mid), (18_000, 18_000, 18_400));
         // avant le multiplicateur, sans le bonus de vitesse du boss final
-        assert_eq!(p.total() - base().total(), (42_400 + 18_400) * 5);
+        assert_eq!(p.total() - base().total(), (18_000 + 18_400) * 5);
         // trop lent, ou partie d'avant : rien
-        p.add_run(None, Some(61.0), 2, Some(6));
+        p.add_run(None, None, Some(61.0), 2, Some(6));
         assert_eq!(p.total(), base().total());
     }
 

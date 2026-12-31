@@ -7,9 +7,9 @@ fn purse(w: &World) -> (u32, u32) {
     std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| (p.rupees, p.fused.min(p.rupees))).max().unwrap_or((0, 0))
 }
 
-/// 1.6.1 : gains de la jauge de combo ; coop : ceux du meilleur.
+/// 1.6.1 : demi-ennemis donnes par la jauge de combo ; coop : a toute l'equipe, comme les ennemis vaincus.
 fn combo(w: &World) -> u32 {
-    std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.combo).max().unwrap_or(0)
+    std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.combo).sum()
 }
 
 impl Game {
@@ -118,13 +118,9 @@ impl Game {
         !crate::update::is_newer("1.6.1", &rep.version) || rep.version == title::VERSION
     }
 
-    /// 1.6.1 : multiplicateur du score de la partie a l'ecran, si le combo y compte.
-    pub(super) fn combo_mult(&self) -> Option<f32> {
-        match (&self.watch, self.coop_rules) {
-            (Some(p), _) => Self::combo_era(&p.rep).then(|| self.meta.score_mult(&self.watched_rules(&p.rep))),
-            (None, Some(r)) => Some(r.score),
-            (None, None) => Some(self.meta.score_mult(&self.rules())),
-        }
+    /// 1.6.1 : le combo compte dans la partie a l'ecran.
+    pub(super) fn combo_on(&self) -> bool {
+        self.watch.as_ref().is_none_or(|p| Self::combo_era(&p.rep))
     }
 
     /// Replay : detail du score de la partie rejouee (pas au Boss Rush) ; coop : ennemis et chutes de toute l'equipe.
@@ -141,7 +137,7 @@ impl Game {
         p.fusions = fused as u64 * profiles::RUPEE_POINTS;
         p.guest = profiles::guest_points(&rep.map, w.guest_won).unwrap_or(0);
         if Self::combo_era(rep) {
-            p.add_run(Some(combo(w)), w.mid_fight, rules.difficulty, seals);
+            p.add_run(Some(combo(w)), Some(kw), w.mid_fight, rules.difficulty, seals);
         }
         if let (Some((_, at, _)), Some(down)) = (boss, w.final_down) {
             (p.down, p.fight) = (down, down - at);

@@ -899,7 +899,7 @@ impl GameTrait for Game {
         self.hud.update(dt, &self.world);
         // 1.6.1 : la jauge de combo monte la gamme en approchant de la fin
         if let Some(pitch) = self.hud.combo.note.take() {
-            self.sfx_p(ctx, "combo_step", 1.0, pitch);
+            self.sfx_p(ctx, "combo_step", 1.3, pitch);
         }
         self.update_cucco(dt * ctx.time_scale);
         self.rupee_chain_t -= dt * ctx.time_scale;

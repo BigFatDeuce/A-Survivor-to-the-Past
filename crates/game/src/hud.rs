@@ -878,7 +878,7 @@ impl Hud {
             let since = if world.final_uid == Some(world.horde.uid[i]) {
                 world.final_at.filter(|_| world.final_down.is_none()).map(|f| f.0)
             } else {
-                world.mid_at.filter(|_| world.mid_fight.is_none() && world.final_at.is_none() && self.combo.mult.is_some())
+                world.mid_at.filter(|_| world.mid_fight.is_none() && world.final_at.is_none() && self.combo.on)
             };
             if let Some(at) = since {
                 let secs = (world.time - at).max(0.0);

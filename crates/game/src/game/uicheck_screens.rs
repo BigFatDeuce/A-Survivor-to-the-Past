@@ -23,10 +23,12 @@ pub(super) fn boss_test(w: &mut World, rows: u32, count: u32) {
     w.mods.revives = 2;
 }
 
-/// 1.6.1 : jauge de combo a `secs` secondes (`--menu combo:14`, ecrans `jeu_combo_<gain>`).
+/// 1.6.1 : jauge de combo a `secs` secondes (`--menu combo:14`, ecrans `jeu_combo_<palier>`).
 pub(super) fn combo_test(w: &mut World, secs: f32) {
+    let c = &w.content.rules.combo;
+    let tier = if secs >= c.full { 2 } else { (secs >= c.half) as u8 };
     let p = &mut w.player;
-    (p.combo_t, p.combo_half, p.kill_t) = (secs, secs >= 15.0, 0.0);
+    (p.combo_t, p.combo_tier, p.kill_t) = (secs.min(c.full), tier, 0.0);
 }
 
 /// Bonus de partie qui amenent chaque caracteristique du joueur a cet extreme. Au-dela : les plus gros totaux possibles
@@ -774,14 +776,14 @@ impl Game {
                         self.hud.update(0.3, &w);
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }
-                    // 1.6.1 : combo avec le boss du milieu, compteurs pleins, un gain affiche
+                    // 1.6.1 : combo avec le boss du milieu, compteurs pleins
                     if let Some(g) = name.strip_prefix("jeu_combo_").and_then(|r| r.parse().ok()) {
                         let mut w = World::new(self.content.clone(), "link", "hyrule_field", 3);
                         boss_test(&mut w, 3, 99_999);
                         (w.final_uid, w.final_at, w.mid_at) = (None, None, Some(w.time));
-                        combo_test(&mut w, if g == 1 { 16.0 } else { 0.5 });
-                        self.hud.combo.mult = Some(20.0);
-                        self.hud.combo.gain(g);
+                        combo_test(&mut w, if g == 1 { 16.0 } else { 30.0 });
+                        self.hud.combo.on = true;
+                        self.hud.combo.reach(g);
                         self.hud.update(0.6, &w);
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }
