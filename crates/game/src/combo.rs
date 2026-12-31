@@ -1,5 +1,5 @@
 //! 1.6.1 : jauge de combo a l'ecran, sous les compteurs du coin droit (la regle : `sim::defs::ComboDef`). Verte et sage jusqu'au premier
-//! palier (ennemis x1,5), doree ensuite : elle s'echauffe jusqu'a la fin, puis reste pleine et en feu (x2). Un coup recu la fait tomber en
+//! palier (ennemis x1,25), doree ensuite : elle s'echauffe jusqu'a la fin, puis reste pleine et en feu (x1,5). Un coup recu la fait tomber en
 //! morceaux.
 use crate::bignum::{self, Gem, Move};
 use crate::hud::text;
@@ -11,7 +11,7 @@ use engine::Vec2;
 use sim::rng::Rng;
 use sim::World;
 
-const W: f32 = 84.0;
+const W: f32 = 96.0;
 const H: f32 = 5.0;
 /// Haut de la jauge.
 const Y: f32 = 101.0;
@@ -51,8 +51,6 @@ pub struct Combo {
     /// Faux : replay d'avant, pas de jauge.
     pub on: bool,
     pub lite: bool,
-    /// Note a jouer : sa hauteur.
-    pub note: Option<f32>,
     /// Dernier palier atteint, temps ecoule.
     last: Option<(u8, f32)>,
     lost: f32,
@@ -60,9 +58,8 @@ pub struct Combo {
     /// Coup de fouet d'un ennemi vaincu (1 a 0).
     kick: f32,
     kills: u32,
-    /// Remplissage affiche, et la derniere note jouee.
+    /// Remplissage affiche.
     fill: f32,
-    step: u32,
     ember: f32,
     t: f32,
     rng: Rng,
@@ -73,14 +70,12 @@ impl Default for Combo {
         Combo {
             on: false,
             lite: false,
-            note: None,
             last: None,
             lost: 0.0,
             bits: Vec::new(),
             kick: 0.0,
             kills: 0,
             fill: 0.0,
-            step: 0,
             ember: 0.0,
             t: 0.0,
             rng: Rng::new(161),
@@ -119,7 +114,7 @@ impl Combo {
         }
     }
 
-    /// Un palier est atteint (1 : ennemis x1,5, 2 : x2). Faux : pas de jauge dans cette partie.
+    /// Un palier est atteint (1 : ennemis x1,25, 2 : x1,5). Faux : pas de jauge dans cette partie.
     pub fn reach(&mut self, tier: u8) -> bool {
         if !self.on {
             return false;
@@ -194,14 +189,6 @@ impl Combo {
                 }
             }
         }
-        // une note toutes les 2,5 s apres le premier palier, chaque seconde dans les cinq dernieres
-        let s = p.combo_t;
-        let step = if p.combo_tier != 1 { 0 } else if s >= c.full - 5.0 { 10 + (s - c.full + 5.0) as u32 } else { ((s - c.half).max(0.0) / 2.5) as u32 };
-        if step > self.step {
-            self.note = Some(0.8 + 0.6 * heat);
-            self.kick = 1.0;
-        }
-        self.step = step;
     }
 
     /// Chaleur de la jauge : 0 au premier palier, 1 quand elle est pleine.
@@ -239,12 +226,12 @@ impl Combo {
         }
         let boom = self.last.map_or(-1.0, |g| g.1);
         let gem = if lost { Gem::Stone } else if gold { Gem::Gold } else { Gem::Emerald };
-        let s = ["x1", "x1 5", "x2"][p.combo_tier.min(2) as usize];
+        let s = ["x1", "x1 25", "x1 5"][p.combo_tier.min(2) as usize];
         let m = Move { boom, leap: 4.0, wave: if fire { 2.0 } else { 0.0 }, shake: if fire { 0.4 * self.kick } else { 0.0 }, shine: if gold { 1.6 } else { 0.0 }, ..Move::STILL };
         bignum::draw(list, ctx, gem, s, Vec2::new(right - bignum::width(ctx, gem, s) * 0.5, 89.0), 1.0, m);
-        if p.combo_tier == 1 {
+        if let Some((_, tail)) = s.split_once(' ') {
             // la virgule, a la place de l'espace
-            let at = Vec2::new((right - bignum::width(ctx, gem, "5") - 3.0).round(), 92.0);
+            let at = Vec2::new((right - bignum::width(ctx, gem, tail) - 3.0).round(), 92.0);
             list.rect(white, at - Vec2::ONE, Vec2::splat(5.0), tone(20, 16, 26));
             list.rect(white, at, Vec2::splat(3.0), GOLD[1]);
         }

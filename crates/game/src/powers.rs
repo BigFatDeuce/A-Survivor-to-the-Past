@@ -647,7 +647,7 @@ mod tests {
         assert!(w.player.combo_tier == 2);
         hold(&mut w, 5.0, true);
         assert!(w.player.combo_tier == 2 && w.player.combo_t == 30.0);
-        // un ennemi vaut 1, 1,5 puis 2 (compte en demis)
+        // un ennemi vaut 1, 1,25 puis 1,5 (compte en quarts)
         for tier in 0..3 {
             w.player.combo_tier = tier;
             let had = (w.player.kills, w.player.combo);

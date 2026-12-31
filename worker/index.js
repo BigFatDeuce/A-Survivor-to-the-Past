@@ -220,7 +220,7 @@ const GUESTS = {
   mc_hyrule_field: 60000, mc_minish_woods: 60000, mc_melari_mine: 60000, mc_castor_wilds: 110000, mc_royal_valley: 110000, mc_wind_ruins: 110000,
   mc_dark_castle: 160000,
 };
-/// 1.6.1 : combo (`combo` : demi-ennemis en plus, deux par ennemi au plus, jusqu'au boss final) et vitesse sur le boss du milieu,
+/// 1.6.1 : combo (`combo` : quarts d'ennemi en plus, deux par ennemi au plus, jusqu'au boss final) et vitesse sur le boss du milieu,
 /// qui arrive a 4:30 (ScoreParts::add_run) : avant le multiplicateur, hors du bonus du boss final.
 const COMBO_AFTER = "1.6.0";
 const MID_AT = 270;
@@ -252,7 +252,7 @@ function scoreParts(s) {
     ...(s.rupees !== undefined ? { rupees: s.rupees * RUPEE_POINTS } : {}),
     // 1.6.1 : part des rubis donnee par les fusions, deja dans `rupees` : une ligne a part dans le detail
     ...(s.fusions ? { fusions: s.fusions * RUPEE_POINTS } : {}),
-    ...(s.combo ? { combo: Math.floor((s.combo * kwc) / 10) } : {}),
+    ...(s.combo ? { combo: Math.floor((s.combo * kwc) / 20) } : {}),
     ...(s.mid !== undefined ? { mid: midBonus(s), mid_fight: cent(s.mid) } : {}),
     ...(s.guest ? { guest: GUESTS[s.map] || 0 } : {}),
     // instant de la mort du boss final, et duree du combat

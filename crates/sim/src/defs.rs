@@ -1095,7 +1095,7 @@ pub struct ComboDef {
     pub every: Vec<f32>,
     /// Secondes perdues par seconde quand elle redescend.
     pub drain: f32,
-    /// Secondes du premier palier (ennemis x1,5), puis de la jauge pleine (x2), ou elle reste.
+    /// Secondes du premier palier (ennemis x1,25), puis de la jauge pleine (x1,5), ou elle reste.
     pub half: f32,
     pub full: f32,
 }

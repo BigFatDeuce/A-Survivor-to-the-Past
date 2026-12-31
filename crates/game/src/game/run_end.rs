@@ -7,7 +7,7 @@ fn purse(w: &World) -> (u32, u32) {
     std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| (p.rupees, p.fused.min(p.rupees))).max().unwrap_or((0, 0))
 }
 
-/// 1.6.1 : demi-ennemis donnes par la jauge de combo ; coop : a toute l'equipe, comme les ennemis vaincus.
+/// 1.6.1 : quarts d'ennemi donnes par la jauge de combo ; coop : a toute l'equipe, comme les ennemis vaincus.
 fn combo(w: &World) -> u32 {
     std::iter::once(&w.player).chain(w.others.iter().map(|h| &h.player)).map(|p| p.combo).sum()
 }

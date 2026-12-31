@@ -569,7 +569,6 @@ impl Game {
                         let foot = me - Vec2::new(0.0, 6.0);
                         if tier > 1 {
                             self.sfx_p(ctx, "combo_full", 1.4, 1.0);
-                            self.sfx_p(ctx, "combo_burst", 1.6, 1.0);
                             self.juice.add_trauma(0.25, 0.5);
                             self.juice.ring(foot, 6.0, 70.0, 0.45, crate::combo::GOLD[1]);
                             self.juice.ring_late(foot, 4.0, 48.0, 0.4, crate::combo::GOLD[1], 0.09);

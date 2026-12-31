@@ -130,7 +130,7 @@ pub struct Submission {
     /// 1.6.1 : part de `rupees` donnee par les fusions.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fusions: Option<u32>,
-    /// 1.6.1 : demi-ennemis donnes par la jauge de combo, secondes pour vaincre le boss du milieu.
+    /// 1.6.1 : quarts d'ennemi donnes par la jauge de combo, secondes pour vaincre le boss du milieu.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub combo: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]

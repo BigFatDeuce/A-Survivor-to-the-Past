@@ -116,7 +116,7 @@ pub enum Event {
     EncounterFled { pos: Vec2 },
     /// Champion vaincu : une recompense est a choisir.
     EncounterWon { pos: Vec2 },
-    /// 1.6.1 : la jauge de combo atteint un palier (1 : ennemis x1,5, 2 : x2), ou un coup la vide.
+    /// 1.6.1 : la jauge de combo atteint un palier (1 : ennemis x1,25, 2 : x1,5), ou un coup la vide.
     Combo { slot: u8, tier: u8 },
     ComboLost { slot: u8 },
     /// Bob-omb vaincue : les ennemis a l'ecran sont souffles.
@@ -248,7 +248,7 @@ pub struct Player {
     pub red: u32,
     /// 1.6.1 : part de `rupees` donnee par les fusions : au score, pas en banque.
     pub fused: u32,
-    /// 1.6.1 : combo (`ComboDef`) : jauge, palier (1 : ennemis x1,5, 2 : x2), et ce qu'il a rapporte, en demi-ennemis.
+    /// 1.6.1 : combo (`ComboDef`) : jauge, palier (1 : ennemis x1,25, 2 : x1,5), et ce qu'il a rapporte, en quarts d'ennemi.
     pub combo_t: f32,
     pub combo_tier: u8,
     pub combo: u32,

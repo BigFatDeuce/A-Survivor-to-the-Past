@@ -164,8 +164,8 @@ test("1.5.1 : rubis, temps d'une victoire, instant de la mort du boss final", ()
   // 1.6.1 : combo et boss du milieu : multiplies, sans le bonus de vitesse du boss final ; jamais dans une version d'avant
   const e161 = { ...e, LATEST: "1.6.1" };
   const run161 = (o = {}) => won({ version: "1.6.1", combo: 3500, mid: 5.62, ...o });
-  assert.deepEqual([scoreParts(run161()).combo, scoreParts(run161()).mid, scoreParts(run161()).mid_fight], [35000, bossBonus(run161().difficulty, 0)[0] * 1.84, 5.62]);
-  assert.equal(expectedScore(run161({ mult: 5 })) - expectedScore(run161({ mult: 5, combo: undefined, mid: undefined })), (35000 + scoreParts(run161()).mid) * 5);
+  assert.deepEqual([scoreParts(run161()).combo, scoreParts(run161()).mid, scoreParts(run161()).mid_fight], [17500, bossBonus(run161().difficulty, 0)[0] * 1.84, 5.62]);
+  assert.equal(expectedScore(run161({ mult: 5 })) - expectedScore(run161({ mult: 5, combo: undefined, mid: undefined })), (17500 + scoreParts(run161()).mid) * 5);
   assert.equal(scoreParts(run161({ mid: 60 })).mid, 0);
   assert.equal(check(run161(), e161), null);
   for (const o of [{ combo: 4001 }, { combo: -1 }, { mid: -1 }, { mid: 400 }, { version: "1.6.0" }]) assert.equal(check(run161(o), e161), "implausible", JSON.stringify(o));
