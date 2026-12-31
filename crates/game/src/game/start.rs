@@ -161,6 +161,8 @@ impl Game {
             run_marks: Vec::new(),
             rush_end: None,
             daily_run: None,
+            daily_slot: 0,
+            publish_slot: 0,
             world_rec: Default::default(),
             curtains_up: false,
             last_aura: None,
@@ -188,7 +190,8 @@ impl Game {
             rename_name: String::new(),
             rename_old: Vec::new(),
             rename_title: 0,
-            daily_claimed: false,
+            claim_asked: String::new(),
+            claim_at: f64::INFINITY,
             champ_asked: String::new(),
             // captures (`--menu fairy_champion`, `--uicheck`) : remplace par la reponse du serveur
             champ_gift: (8, 40_000_000),

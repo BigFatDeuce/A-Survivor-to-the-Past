@@ -21,6 +21,9 @@ impl Game {
         let pause = ctx.input.action_pressed(&self.bindings, "pause") || touch_pause;
         self.poll_publish(ctx);
         self.poll_daily(ctx);
+        if matches!(self.state, State::Title { .. }) && profiles::unsaved() {
+            self.title_note = (self.lang.get("ui.save_failed").to_string(), 8.0);
+        }
         self.sync_name(ctx, dt);
         self.tick_preview(ctx);
         self.tick_shuffle(ctx, nav.next_track);

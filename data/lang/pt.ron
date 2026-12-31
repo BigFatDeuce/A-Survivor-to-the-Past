@@ -300,7 +300,7 @@
     "ui.unknown_evolution": "Evolução a descobrir.",
     "ui.unknown_item": "Ainda não descoberto.",
     "ui.export": "Exportar perfil",
-    "ui.export_desc": "Copia um código do seu perfil para a área de transferência: guarde-o ou leve seu progresso para outro computador ou navegador.",
+    "ui.export_desc": "Copia um código do seu perfil para a área de transferência, para guardar ou passar para outro computador ou navegador. Não o dê a ninguém: ele contém o acesso às suas pontuações online.",
     "ui.import": "Importar perfil",
     "ui.import_desc": "Substitui este perfil pelo código da área de transferência (ou do arquivo profile code).",
     "ui.cloud": "Salvamento online",

@@ -414,12 +414,16 @@ export function replayOf(s) {
 }
 
 /// Replays plus attaches a aucune partie (partie sortie du classement, moins bonne au defi du jour) : effaces ;
-/// ceux du defi du jour partent au bout de 7 jours (1.4.1 ; 30 avant), sauf ceux du podium (Historique).
+/// ceux du defi du jour partent au bout de 7 jours (1.4.1 ; 30 avant), sauf ceux du podium (Historique : le meme calcul, un
+/// pseudo une seule fois et parties verifiees seulement).
 export function dropReplays(db, today) {
   return [
     db.prepare(
-      `UPDATE daily SET replay = NULL WHERE replay IS NOT NULL AND day < ?1
-         AND (SELECT COUNT(*) FROM daily d WHERE d.day = daily.day AND (d.score > daily.score OR (d.score = daily.score AND d.created < daily.created))) >= 3`
+      `UPDATE daily SET replay = NULL WHERE replay IS NOT NULL AND day < ?1 AND rowid NOT IN (
+         SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC, id ASC) AS rk FROM (
+           SELECT rowid AS id, day, score, created, ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC, rowid ASC) AS rn
+           FROM daily WHERE day < ?1 AND COALESCE(verified, 1) = 1
+         ) WHERE rn = 1) WHERE rk <= 3)`
     ).bind(today - 7),
     db.prepare(
       `DELETE FROM replays WHERE id NOT IN (SELECT replay FROM scores WHERE replay IS NOT NULL)
@@ -542,8 +546,8 @@ async function tops(env, url) {
   if (hit) return hit;
   const rows = await env.DB.prepare(
     `SELECT w.map, w.name, w.score, w.character, w.rk, CASE WHEN ?1 = 1 THEN COALESCE(t.title, 0) ELSE 0 END AS title FROM (
-       SELECT map, name, score, character, ROW_NUMBER() OVER (PARTITION BY map ORDER BY score DESC, created ASC) AS rk FROM (
-         SELECT *, ROW_NUMBER() OVER (PARTITION BY map, lower(name) ORDER BY score DESC, created ASC) AS rn
+       SELECT map, name, score, character, ROW_NUMBER() OVER (PARTITION BY map ORDER BY score DESC, created ASC, id ASC) AS rk FROM (
+         SELECT *, ROW_NUMBER() OVER (PARTITION BY map, lower(name) ORDER BY score DESC, created ASC, id ASC) AS rn
          FROM scores WHERE players = ?1 AND COALESCE(verified, 1) = 1
        ) WHERE rn = 1
      ) w LEFT JOIN titles t ON t.name = lower(w.name) WHERE w.rk <= 3 ORDER BY w.map, w.rk`
@@ -575,10 +579,10 @@ async function board(request, env, url) {
     `SELECT x.name, x.score, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN COALESCE(t.title, x.title) ELSE x.title END AS title
      FROM (
-       SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC, id ASC) AS rn
        FROM scores WHERE map = ?1 AND players = ?2 AND COALESCE(verified, 1) = 1
      ) x LEFT JOIN titles t ON t.name = lower(x.name)
-     WHERE x.rn = 1 ORDER BY x.score DESC, x.created ASC LIMIT ?3`
+     WHERE x.rn = 1 ORDER BY x.score DESC, x.created ASC, x.id ASC LIMIT ?3`
   ).bind(map, players, top).all();
   const scores = rows.results.map((r, i) => ({ rank: i + 1, ...entryOf(r) }));
   // `version` et `versions` vides : les jeux 0.9 attendent encore ces champs
@@ -614,24 +618,24 @@ function entryOf(r) {
 /// pseudos (ou equipes) qui ont fait mieux, ou autant plus tot (comme l'ordre du classement).
 async function worldMe(env, map, players, me) {
   const r = await env.DB.prepare(
-    `SELECT x.name, x.score, x.created, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
+    `SELECT x.id, x.name, x.score, x.created, x.character, x.time, x.kills, x.won, x.difficulty, x.seals, x.build, x.replay, x.version, x.falls, x.parts,
             CASE WHEN x.players = 1 THEN COALESCE(t.title, x.title) ELSE x.title END AS title
      FROM scores x LEFT JOIN titles t ON t.name = lower(x.name)
      WHERE x.map = ?1 AND x.players = ?2 AND ' + ' || lower(x.name) || ' + ' LIKE ?3 AND COALESCE(x.verified, 1) = 1
-     ORDER BY x.score DESC, x.created ASC LIMIT 1`
+     ORDER BY x.score DESC, x.created ASC, x.id ASC LIMIT 1`
   ).bind(map, players, `% + ${me} + %`).first();
   if (!r) return null;
   return { rank: await rankOf(env.DB, map, players, r), ...entryOf(r) };
 }
 
-/// Place de la partie `r` ({name, score, created}, meilleure de son pseudo) : 1 + les pseudos dont une partie
-/// fait mieux, ou autant plus tot. Seules les parties au-dessus sont lues.
+/// Place de la partie `r` ({id, name, score, created}, meilleure de son pseudo) : 1 + les pseudos dont une partie
+/// fait mieux, ou autant plus tot (a la meme seconde, la premiere arrivee : `id`, partout dans ce fichier). Seules les parties au-dessus sont lues.
 async function rankOf(db, map, players, r) {
   const above = await db.prepare(
     // `score >= ?3` en tete et l'index impose : sinon SQLite lit tout le classement du stage
     `SELECT COUNT(DISTINCT lower(name)) AS n FROM scores INDEXED BY scores_map_players
-     WHERE map = ?1 AND players = ?2 AND score >= ?3 AND (score > ?3 OR created < ?4) AND lower(name) != lower(?5) AND COALESCE(verified, 1) = 1`
-  ).bind(map, players, r.score, r.created, r.name).first();
+     WHERE map = ?1 AND players = ?2 AND score >= ?3 AND (score > ?3 OR created < ?4 OR (created = ?4 AND id < ?6)) AND lower(name) != lower(?5) AND COALESCE(verified, 1) = 1`
+  ).bind(map, players, r.score, r.created, r.name, r.id).first();
   return (above?.n || 0) + 1;
 }
 
@@ -678,8 +682,8 @@ async function legendsAll(env) {
   const known = stages(env);
   const rows = await env.DB.prepare(
     `SELECT map, players, name, rk AS rank FROM (
-       SELECT map, players, name, ROW_NUMBER() OVER (PARTITION BY map, players ORDER BY score DESC, created ASC) AS rk FROM (
-         SELECT *, ROW_NUMBER() OVER (PARTITION BY map, players, lower(name) ORDER BY score DESC, created ASC) AS rn FROM scores WHERE COALESCE(verified, 1) = 1
+       SELECT map, players, name, ROW_NUMBER() OVER (PARTITION BY map, players ORDER BY score DESC, created ASC, id ASC) AS rk FROM (
+         SELECT *, ROW_NUMBER() OVER (PARTITION BY map, players, lower(name) ORDER BY score DESC, created ASC, id ASC) AS rn FROM scores WHERE COALESCE(verified, 1) = 1
        ) WHERE rn = 1
      ) WHERE rk <= 3`
   ).all();
@@ -748,7 +752,7 @@ export function keepBest(db, map, name, players) {
     .prepare(
       `DELETE FROM scores WHERE id IN (
          SELECT id FROM (
-           SELECT id, ROW_NUMBER() OVER (ORDER BY score DESC, created ASC) AS rn
+           SELECT id, ROW_NUMBER() OVER (ORDER BY score DESC, created ASC, id ASC) AS rn
            FROM scores WHERE map = ?1 AND lower(name) = lower(?2) AND players = ?4 AND COALESCE(verified, 1) = 1
          ) WHERE rn > ?3)`
     )
@@ -852,7 +856,7 @@ async function submit(request, env) {
     const top = await db
       .prepare(
         `SELECT name, key_hash FROM scores WHERE map = ?1 AND players = ?2 AND id != ?3
-           AND (COALESCE(verified, 1) = 1 OR lower(name) = lower(?4) OR (?5 != '' AND key_hash = ?5)) ORDER BY score DESC, created ASC LIMIT 1`
+           AND (COALESCE(verified, 1) = 1 OR lower(name) = lower(?4) OR (?5 != '' AND key_hash = ?5)) ORDER BY score DESC, created ASC, id ASC LIMIT 1`
       )
       .bind(s.map, players, dup?.id ?? -1, name, kh)
       .first();
@@ -863,7 +867,7 @@ async function submit(request, env) {
   if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
   const best = await db
-    .prepare(`SELECT name, score, created FROM scores WHERE map = ?1 AND players = ?3 AND lower(name) = lower(?2) ORDER BY score DESC, created ASC LIMIT 1`)
+    .prepare(`SELECT id, name, score, created FROM scores WHERE map = ?1 AND players = ?3 AND lower(name) = lower(?2) ORDER BY score DESC, created ASC, id ASC LIMIT 1`)
     .bind(s.map, name, players)
     .first();
   const rank = best ? await rankOf(db, s.map, players, best) : 1;
@@ -946,19 +950,27 @@ const VERIFY_CRON = "*/15 * * * *";
 /// entieres et depassait le quota gratuit de lignes lues de D1.
 export async function cleanup(db, now) {
   // 1.4.1 : filet de securite sous la limite gratuite de D1 (500 Mo) : au-dela de 450 Mo, les parties apres la
-  // 100e place de leur classement perdent leur replay (le score reste) ; l'alerte de 350 Mo previent avant
+  // 100e place de leur classement perdent leur replay (le score reste) ; l'alerte de 350 Mo previent avant.
+  // Places du classement montre (une par pseudo) ; jamais les parties en attente (sans replay, plus verifiables) ni les
+  // derniers records de l'ecran titre
   if ((await dbSize(db)) > 450e6) {
     await db.prepare(
-      `UPDATE scores SET replay = NULL WHERE id IN (SELECT id FROM (SELECT id, replay,
-         ROW_NUMBER() OVER (PARTITION BY map, players ORDER BY score DESC) AS rk FROM scores) WHERE rk > 100 AND replay IS NOT NULL)`
+      `UPDATE scores SET replay = NULL WHERE replay IS NOT NULL AND COALESCE(verified, 1) = 1
+         AND id NOT IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY map, players ORDER BY score DESC, created ASC, id ASC) AS rk FROM (
+           SELECT id, map, players, score, created, ROW_NUMBER() OVER (PARTITION BY map, players, lower(name) ORDER BY score DESC, created ASC, id ASC) AS rn
+           FROM scores WHERE COALESCE(verified, 1) = 1
+         ) WHERE rn = 1) WHERE rk <= 100)
+         AND id NOT IN (SELECT id FROM scores WHERE record = 1 AND COALESCE(verified, 1) = 1 ORDER BY created DESC, id DESC LIMIT 5)`
     ).run();
   }
   await db.batch([
     db.prepare(`DELETE FROM submits WHERE created < ?1`).bind(now - 86400),
     // codes de liaison perimes : ils gardent la cle de la sauvegarde en clair
     db.prepare(`DELETE FROM links WHERE expires < ?1`).bind(now),
-    // empreintes d'adresse effacees au bout de 30 jours
+    // empreintes d'adresse effacees au bout de 30 jours, dans les sauvegardes en ligne et les parties refusees aussi
     db.prepare(`UPDATE scores SET ip = '' WHERE ip != '' AND created < ?1`).bind(now - 30 * 86400),
+    db.prepare(`UPDATE saves SET ip = '' WHERE ip != '' AND created < ?1`).bind(now - 30 * 86400),
+    db.prepare(`UPDATE rejected SET row = json_set(row, '$.ip', '') WHERE created < ?1 AND COALESCE(json_extract(row, '$.ip'), '') != ''`).bind(now - 30 * 86400),
     ...dropReplays(db, Math.floor(now / 86400)),
   ]);
 }

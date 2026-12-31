@@ -300,7 +300,7 @@
     "ui.unknown_evolution": "Évolution à découvrir.",
     "ui.unknown_item": "Pas encore découvert.",
     "ui.export": "Exporter le profil",
-    "ui.export_desc": "Copie un code de votre profil dans le presse-papiers : gardez-le, ou transférez votre sauvegarde sur un autre ordinateur ou navigateur.",
+    "ui.export_desc": "Copie un code de votre profil dans le presse-papiers, pour le garder ou passer sur un autre ordinateur ou navigateur. Ne le donnez à personne : il contient l'accès à vos scores en ligne.",
     "ui.import": "Importer un profil",
     "ui.import_desc": "Remplace ce profil par le code du presse-papiers (ou du fichier profile code).",
     "ui.cloud": "Sauvegarde en ligne",

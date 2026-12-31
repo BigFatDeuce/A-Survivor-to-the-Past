@@ -6,6 +6,7 @@ use crate::storage;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 /// Ancien fichier unique (avant la 0.6), repris dans le premier emplacement.
 const LEGACY: &str = "profile.ron";
@@ -24,7 +25,7 @@ pub const LONG_TIME: u64 = 90_000;
 /// Nom par defaut (celui du heros d'A Link to the Past).
 pub const DEFAULT_NAME: &str = "LINK";
 
-fn slot_file(slot: usize) -> String {
+pub(crate) fn slot_file(slot: usize) -> String {
     format!("profile_{}.ron", slot + 1)
 }
 
@@ -358,6 +359,10 @@ pub struct Profile {
     pub named_at: u64,
     #[serde(default)]
     pub daily_days: BTreeSet<u32>,
+    /// 1.6.2 : numero de la demande de recompenses en cours (worker/daily.js, `token`), garde jusqu'a sa reponse : refaite apres une
+    /// coupure, elle redonne les memes rubis, jamais deux fois (0 : aucune ; propre a cet appareil, hors du code d'export).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub claim: u64,
     /// Meilleures parties par stage (du meilleur score au moins bon).
     #[serde(default)]
     pub scores: BTreeMap<String, Vec<ScoreRecord>>,
@@ -800,6 +805,36 @@ impl Profile {
         self.rupees += rupees;
         self.champ_key = self.champ_mark();
     }
+
+    /// Demande de recompenses du defi du jour : celle restee sans reponse, sinon une nouvelle (52 bits : exact en JSON).
+    pub fn daily_claim(&mut self) -> u64 {
+        if self.claim == 0 {
+            let t = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+            self.claim = (t ^ self.chance_seed).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 12 | 2;
+        }
+        self.claim
+    }
+    /// Sa reponse : rubis verses et demande close. Les jours encore a verifier (`pending`) restent a reclamer.
+    pub fn daily_paid(&mut self, c: &crate::online::Claim, today: u32) -> u64 {
+        self.claim = 0;
+        for r in &c.rewards {
+            self.daily_days.remove(&r.day);
+        }
+        // jours plus anciens sans reponse : jamais comptes par le serveur (envoi perdu), oublies
+        self.daily_days.retain(|&d| d + 1 >= today || c.pending.contains(&d));
+        let total = c.rewards.iter().map(|r| r.rupees).sum();
+        self.rupees += total;
+        total
+    }
+
+    /// Replay qui n'a pas pu etre ecrit : la partie n'y renvoie plus.
+    pub fn lose_replay(&mut self, key: &str) {
+        let lists = self.scores.values_mut().chain(self.coop_scores.values_mut()).chain([&mut self.daily_runs]);
+        for r in lists.flatten().filter(|r| r.replay.as_deref() == Some(key)) {
+            r.replay = None;
+        }
+    }
+
     pub fn carp_due(&self) -> bool {
         self.born == 0 && !self.carp_given && self.totals.runs > 0
     }
@@ -881,6 +916,7 @@ impl Profile {
         self.coop_scores = old.coop_scores;
         self.daily_runs = old.daily_runs;
         self.daily_days = old.daily_days;
+        self.claim = old.claim;
         self.born = old.born;
         self.carp_given = old.carp_given;
         self.gift = old.gift;
@@ -1200,8 +1236,12 @@ impl Profile {
         if crate::replay::watching() {
             return;
         }
-        if let Err(e) = self.try_save(root) {
-            log::warn!("enregistrement du profil impossible : {e}");
+        match self.try_save(root) {
+            Ok(()) => UNSAVED.store(0, Ordering::Relaxed),
+            Err(e) => {
+                log::warn!("enregistrement du profil impossible : {e}");
+                let _ = UNSAVED.compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed);
+            }
         }
     }
 
@@ -1231,6 +1271,7 @@ impl Profile {
         p.cloud = None;
         p.words.clear();
         p.cloud_off = false;
+        p.claim = 0;
         format!("ASTP1:{}", b64::encode(p.to_text().as_bytes()))
     }
 
@@ -1247,6 +1288,14 @@ impl Profile {
         }
         Some(p)
     }
+}
+
+/// Dernier enregistrement d'un profil : 0 reussi, 1 echoue, 2 echoue et dit au joueur.
+static UNSAVED: AtomicU8 = AtomicU8::new(0);
+
+/// Le profil n'a pas pu etre enregistre (stockage plein ou bloque) : a dire au joueur, une fois jusqu'au prochain succes.
+pub fn unsaved() -> bool {
+    UNSAVED.compare_exchange(1, 2, Ordering::Relaxed, Ordering::Relaxed).is_ok()
 }
 
 /// Emplacement du joueur actif.
@@ -1847,6 +1896,45 @@ mod tests {
         assert!(a.ending);
         // reglages : ceux de l'appareil qui reunit
         assert_eq!(a.difficulty, 1);
+    }
+
+    /// 1.6.2 : recompenses du defi du jour : la demande garde son numero jusqu'a la reponse (disque, prestige), sans quitter
+    /// l'appareil ; les jours encore a verifier restent a reclamer.
+    #[test]
+    fn a_daily_claim_is_paid_once() {
+        let mut p = Profile::fresh(0, "ZELDA", 0);
+        p.daily_days = [90, 95, 98, 99].into();
+        let token = p.daily_claim();
+        assert!(token > 1 && token < 1 << 53);
+        assert_eq!(p.daily_claim(), token);
+        // coupure, puis jeu relance
+        p = ron::from_str(&p.to_text()).unwrap();
+        assert_eq!(p.daily_claim(), token);
+        assert_eq!(Profile::import_code(&p.export_code()).unwrap().claim, 0);
+        let mut q = p.clone();
+        q.ascend(1);
+        assert_eq!(q.daily_claim(), token);
+        // reponse du serveur (worker/daily.js)
+        let reply = r#"{"ok":true,"rewards":[{"day":90,"rank":2,"rupees":500000,"character":"zelda"}],"pending":[95]}"#;
+        let c: crate::online::Claim = serde_json::from_str(reply).unwrap();
+        assert_eq!((p.daily_paid(&c, 100), p.rupees), (500_000, 500_000));
+        assert_eq!(p.daily_days.iter().copied().collect::<Vec<_>>(), [95, 99]);
+        assert_ne!(p.daily_claim(), token);
+        // serveur de la 1.6.1 : sans `pending`
+        let old: crate::online::Claim = serde_json::from_str(r#"{"ok":true,"rewards":[]}"#).unwrap();
+        assert_eq!(p.daily_paid(&old, 100), 0);
+        assert_eq!(p.daily_days.iter().copied().collect::<Vec<_>>(), [99]);
+    }
+
+    /// 1.6.2 : un replay qui n'a pas pu etre ecrit n'est plus propose dans les meilleures parties.
+    #[test]
+    fn a_lost_replay_is_not_offered() {
+        let mut p = Profile::fresh(0, "ZELDA", 0);
+        for k in ["a", "b"] {
+            p.add_score("desert", ScoreRecord { score: 5, replay: Some(k.into()), ..Default::default() });
+        }
+        p.lose_replay("a");
+        assert_eq!(p.scores["desert"].iter().map(|r| r.replay.as_deref()).collect::<Vec<_>>(), [None, Some("b")]);
     }
 
     #[test]

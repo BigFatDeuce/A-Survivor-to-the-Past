@@ -606,6 +606,30 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// Archive entiere : prete ; mauvaise empreinte, coupee ou incomplete : refusee, rien n'est pret et le jeu en place ne bouge pas.
+    #[test]
+    fn only_a_whole_archive_is_made_ready() {
+        let dir = std::env::temp_dir().join(format!("astp_prepare_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let m = if cfg!(target_os = "macos") { "A.app/Contents/MacOS/" } else { "A/" };
+        let z = zip_with(&dir, &[&format!("{m}{PACKAGE_EXE}"), &format!("{m}data/a.ron")]);
+        let bytes = fs::read(&z).unwrap();
+        let hash: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+        let (up, status) = (dir.join(UPDATE_DIR), Arc::new(Mutex::new(Status::Idle)));
+        let run = |size: usize, sha256: Option<String>| prepare(&Source::Local(dir.clone()), &Release { version: "9.9.9".into(), url: "p.zip".into(), size: size as u64, sha256 }, &up, &status);
+        let ready = || up.join("ready").exists();
+        assert!(run(bytes.len(), Some(hash.clone())).is_ok() && ready());
+        // GitHub donne toujours l'empreinte ; sans elle, la taille et le contenu sont verifies
+        assert!(run(bytes.len(), None).is_ok() && ready());
+        assert!(run(bytes.len(), Some("0".repeat(64))).unwrap_err().contains("SHA-256") && !ready());
+        fs::write(&z, &bytes[..bytes.len() - 5]).unwrap();
+        assert!(run(bytes.len(), None).is_err() && !ready());
+        zip_with(&dir, &[&format!("{m}data/a.ron")]);
+        assert!(run(0, None).unwrap_err().contains("incomplete") && !ready());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     /// Linux / macOS : l'executable extrait garde son droit d'execution.
     #[cfg(unix)]
     #[test]

@@ -395,6 +395,9 @@ pub struct Claim {
     pub ok: bool,
     #[serde(default)]
     pub rewards: Vec<Reward>,
+    /// 1.6.2 : jours payes plus tard, des parties y attendent encore leur verification.
+    #[serde(default)]
+    pub pending: Vec<u32>,
 }
 
 /// 1.6.1 : records du monde tenus a la sortie de la 1.6.1, encore a payer (worker/index.js `champions`).
@@ -863,10 +866,10 @@ impl Online {
         });
     }
 
-    /// Recompenses des defis termines (une fois par jour et par cle, le serveur y veille).
-    pub fn claim_daily(&self, key: &str) {
+    /// Recompenses des defis termines (une fois par jour et par cle, le serveur y veille) ; `token` : `Profile::daily_claim`.
+    pub fn claim_daily(&self, key: &str, token: u64) {
         if self.claim.start(true) {
-            let body = serde_json::json!({ "key": key }).to_string();
+            let body = serde_json::json!({ "key": key, "token": token }).to_string();
             post_json::<Claim>(format!("{}/api/daily/claim", base()), body, self.claim.done());
         }
     }

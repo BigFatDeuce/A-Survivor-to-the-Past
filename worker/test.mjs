@@ -567,7 +567,8 @@ function fakeD1() {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
   const stmt = (sql, args = []) => ({
-    bind: (...a) => stmt(sql, a),
+    // D1 refuse `undefined`
+    bind: (...a) => (assert.ok(!a.includes(undefined), sql), stmt(sql, a)),
     exec() {
       const s = db.prepare(sql);
       return /^\s*(SELECT|WITH)|RETURNING/i.test(sql) ? { results: s.all(...args) } : (s.run(...args), { results: [] });
@@ -740,9 +741,10 @@ test("records du monde : marques a l'envoi, menage quotidien", async () => {
 });
 
 // 1.3.2 : place apres un envoi comptee sur les parties au-dessus (index) : meme resultat que l'ancien
-// calcul sur tout le classement (egalites, casse des pseudos, plusieurs parties par pseudo)
+// calcul sur tout le classement (casse des pseudos, plusieurs parties par pseudo). Egalites a la meme seconde : la premiere
+// arrivee (`id`), comme dans le classement ; avant, les deux avaient la meme place
 import { rankOf } from "./index.js";
-test("place apres un envoi : identique a l'ancien calcul", async () => {
+test("place apres un envoi : celle du classement montre, une place par pseudo", async () => {
   const DB = fakeD1();
   let seed = 7;
   const rnd = (n) => ((seed = (seed * 48271) % 2147483647), seed % n);
@@ -752,15 +754,15 @@ test("place apres un envoi : identique a l'ancien calcul", async () => {
       VALUES (?, '1.3.2', ?, ?, 300, 50, 10, 0, 0, 'link', 1, 1, '', ?, ?)`).run(["desert", "swamp"][rnd(2)], names[rnd(8)], rnd(20) * 100, rnd(50), 1 + rnd(2));
   const old = DB.raw.prepare(
     `WITH best AS (
-       SELECT k, score, created FROM (
-         SELECT lower(name) AS k, score, created,
-                ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC) AS rn
+       SELECT k, score, created, id FROM (
+         SELECT lower(name) AS k, score, created, id,
+                ROW_NUMBER() OVER (PARTITION BY lower(name) ORDER BY score DESC, created ASC, id ASC) AS rn
          FROM scores WHERE map = ?1 AND players = ?3
        ) WHERE rn = 1
      )
-     SELECT COUNT(*) AS n FROM best, (SELECT score AS s, created AS c FROM best WHERE k = lower(?2)) AS me
-     WHERE best.score > me.s OR (best.score = me.s AND best.created < me.c)`);
-  const bestOf = DB.raw.prepare(`SELECT name, score, created FROM scores WHERE map = ?1 AND players = ?3 AND lower(name) = lower(?2) ORDER BY score DESC, created ASC LIMIT 1`);
+     SELECT COUNT(*) AS n FROM best, (SELECT score AS s, created AS c, id AS i FROM best WHERE k = lower(?2)) AS me
+     WHERE best.score > me.s OR (best.score = me.s AND (best.created < me.c OR (best.created = me.c AND best.id < me.i)))`);
+  const bestOf = DB.raw.prepare(`SELECT id, name, score, created FROM scores WHERE map = ?1 AND players = ?3 AND lower(name) = lower(?2) ORDER BY score DESC, created ASC, id ASC LIMIT 1`);
   let n = 0;
   for (const map of ["desert", "swamp"]) for (const players of [1, 2]) for (const name of names) {
     const best = bestOf.get(map, name, players);
@@ -1344,4 +1346,147 @@ test("code permanent : toujours le meme, redonne la sauvegarde, suit le pseudo, 
   let last;
   for (let k = 0; k < 60; k++) last = await api("POST", "/words", { words: "ZELDA LINK MOON OCEAN HERO" });
   assert.equal(last.status, 429);
+});
+
+// 1.6.2 : audit de la 1.6.1
+const noCache = () => { globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } }; };
+const claimOf = (env) => async (key, token) => (await worker.fetch(new Request("http://x/api/daily/claim", { method: "POST", body: JSON.stringify({ key, token }) }), env)).json();
+
+test("1.6.2 : memes scores a la meme seconde : la place annoncee est celle du classement", async () => {
+  noCache();
+  const DB = fakeD1();
+  const env = { DB, STAGES: "desert" };
+  for (const n of ["Ana", "Bob", "Cid"]) DB.raw.prepare(`INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, verified)
+    VALUES ('desert', '1.6.1', ?, 100, 300, 50, 10, 0, 0, 'link', 1, 1, '', 5, 1)`).run(n);
+  const board = async (me) => (await worker.fetch(new Request(`http://x/api/scores?map=desert${me ? `&me=${me}` : ""}`), env)).json();
+  assert.deepEqual((await board()).scores.map((e) => [e.rank, e.name]), [[1, "Ana"], [2, "Bob"], [3, "Cid"]]);
+  const row = DB.raw.prepare(`SELECT * FROM scores WHERE name = ?`);
+  for (const [n, rank] of [["Ana", 1], ["Bob", 2], ["Cid", 3]]) assert.equal(await rankOf(DB, "desert", 1, row.get(n)), rank);
+});
+
+test("1.6.2 : defi du jour, egalite a la meme seconde : podium, palmares et primes concordent", async () => {
+  noCache();
+  const DB = fakeD1();
+  const env = { DB, STAGES: "hyrule_field" };
+  const claim = claimOf(env);
+  const day = Math.floor(Date.now() / 1000 / 86400) - 3;
+  for (const k of "dabc") DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, verified) VALUES (?, ?, ?, 100, 300, 10, 1, 1, 1)`).run(day, await sha(k.repeat(32)), k);
+  const podium = (await (await worker.fetch(new Request("http://x/api/daily/history?days=all"), env)).json()).days[0].scores.map((e) => e.name);
+  assert.deepEqual(podium, ["d", "a", "b"]);
+  const medals = (await (await worker.fetch(new Request("http://x/api/daily/medals"), env)).json()).medals;
+  assert.deepEqual(medals.map((m) => [m.name, m.gold, m.silver, m.bronze]), [["d", 1, 0, 0], ["a", 0, 1, 0], ["b", 0, 0, 1]]);
+  const paid = [];
+  for (const k of "cbad") paid.push(...(await claim(k.repeat(32))).rewards.map((x) => [k, x.rank, x.rupees]));
+  assert.deepEqual(paid, [["c", 4, 100000], ["b", 3, 250000], ["a", 2, 500000], ["d", 1, 1000000]]);
+});
+
+test("1.6.2 : defi du jour : une partie envoyee a la derniere seconde et verifiee apres ne fait pas deux premiers prix", async (t) => {
+  noCache();
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.4.5", STAGES: "hyrule_field", VERIFY_KEY: "k", DIFF_MULTS: "0.6,1,1.6,2.5", DIFF_HP: "0.7,1,1.4,2", SEAL_IDS: "", SEAL_BONUSES: "", SEAL_HP: "" };
+  const claim = claimOf(env), key = (c) => c.repeat(32);
+  const day = 20000, end = (day + 1) * DAY + GRACE;
+  t.mock.timers.enable({ apis: ["Date"], now: (end - 1) * 1000 });
+  DB.raw.prepare(`INSERT INTO daily_days (day, map, character, seals, seed, difficulty) VALUES (?, 'hyrule_field', 'link', '', 42, 2)`).run(day);
+  const send = async (c, kills) => {
+    const s = { ...base, version: "1.4.5", name: `P${c}`, day, key: key(c), kills, difficulty: 2, mult: 1.6, kw: 1.4, won: false, bosses: 0, time: 200, level: 20, falls: 0, seals: [] };
+    s.replay = JSON.stringify({ format: 1, version: "1.4.5", map: s.map, character: "link", seed: 42, difficulty: 2, input_z: "", acts: [], kills });
+    s.score = expectedScore(s);
+    return (await worker.fetch(new Request("http://x/api/daily", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": c }, body: JSON.stringify(s) }), env)).status;
+  };
+  const verifyOne = async (c) => {
+    const w = DB.raw.prepare(`SELECT id, score FROM daily_wait WHERE name = ?`).get(`P${c}`);
+    await worker.fetch(new Request("http://x/api/verify", { method: "POST", headers: { Authorization: "Bearer k", "Content-Type": "application/json" }, body: JSON.stringify({ table: "daily_wait", id: w.id, ok: true, got: w.score, score: w.score }) }), env);
+  };
+  for (const [c, kills] of [["a", 500], ["b", 400], ["c", 300], ["d", 200]]) {
+    assert.equal(await send(c, kills), 200);
+    await verifyOne(c);
+  }
+  assert.equal(await send("e", 600), 200);
+  assert.deepEqual(await claim(key("a")), { ok: true, rewards: [], pending: [] }, "jour pas encore fige");
+  t.mock.timers.setTime(end * 1000);
+  assert.equal(await send("f", 700), 400, "jour fige");
+  // le podium attend la partie de E ; la participation, non ; E sait que son jour sera paye
+  assert.deepEqual(await claim(key("a")), { ok: true, rewards: [], pending: [day] });
+  assert.deepEqual(await claim(key("e")), { ok: true, rewards: [], pending: [day] });
+  assert.deepEqual((await claim(key("d"))).rewards.map((x) => [x.rank, x.rupees]), [[4, 100000]]);
+  await verifyOne("e");
+  const paid = [];
+  for (const c of "abce") paid.push(...(await claim(key(c))).rewards.map((x) => [c, x.rank, x.rupees]));
+  assert.deepEqual(paid, [["a", 2, 500000], ["b", 3, 250000], ["c", 4, 100000], ["e", 1, 1000000]]);
+  for (const c of "abcde") assert.deepEqual(await claim(key(c)), { ok: true, rewards: [], pending: [] });
+});
+
+test("1.6.2 : defi du jour : une partie jamais verifiee ne bloque pas le podium plus d'un jour", async (t) => {
+  noCache();
+  const DB = fakeD1();
+  const claim = claimOf({ DB, STAGES: "hyrule_field" });
+  const day = 20000, end = (day + 1) * DAY + GRACE, h = await sha("a".repeat(32));
+  t.mock.timers.enable({ apis: ["Date"], now: end * 1000 });
+  DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, verified) VALUES (?, ?, 'a', 100, 300, 10, 1, 1, 1)`).run(day, h);
+  DB.raw.prepare(`INSERT INTO daily_wait (day, key_hash, name, score, time, kills, won, created) VALUES (?, 'x', 'x', 200, 300, 10, 1, ?)`).run(day, end - 1);
+  assert.deepEqual(await claim("a".repeat(32)), { ok: true, rewards: [], pending: [day] });
+  t.mock.timers.setTime((end - 1 + DAY) * 1000);
+  assert.deepEqual((await claim("a".repeat(32))).rewards.map((x) => x.rupees), [1000000]);
+});
+
+test("1.6.2 : defi du jour : reponse perdue : la meme demande redonne la recompense, une autre jamais", async () => {
+  noCache();
+  const DB = fakeD1();
+  const claim = claimOf({ DB, STAGES: "hyrule_field" });
+  const day = Math.floor(Date.now() / 1000 / 86400) - 3, k = "a".repeat(32);
+  const add = async (d) => DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, verified) VALUES (?, ?, 'a', 100, 300, 10, 1, 1, 1)`).run(d, await sha(k));
+  await add(day);
+  const first = await claim(k, 123456789012);
+  assert.equal(first.rewards[0].rupees, 1000000);
+  assert.deepEqual(await claim(k, 123456789012), first, "reponse perdue");
+  assert.deepEqual((await claim(k, 99)).rewards, [], "demande suivante, ou autre appareil");
+  assert.deepEqual((await claim(k)).rewards, [], "jeu 1.6.1");
+  // jeu 1.6.1 (sans token) : paye une fois, comme avant
+  await add(day - 1);
+  assert.equal((await claim(k)).rewards.length, 1);
+  assert.deepEqual([(await claim(k)).rewards, (await claim(k, 1)).error, (await claim(k, "x")).error], [[], "bad_request", "bad_request"]);
+});
+
+test("1.6.2 : au-dela de 450 Mo : 100 replays par classement montre ; ni parties en attente, ni derniers records", async () => {
+  const DB = fakeD1();
+  const add = (name, score, id, verified = 1, record = 0) => {
+    DB.raw.prepare(`INSERT INTO replays (id, data, created) VALUES (?, 'x', 1)`).run(id);
+    DB.raw.prepare(`INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, replay, verified, record)
+      VALUES ('desert', '1.6.1', ?, ?, 300, 50, 10, 0, 0, 'link', 1, 1, '', 1, ?, ?, ?)`).run(name, score, id, verified, record);
+  };
+  // 120 joueurs, trois parties chacun
+  for (let i = 0; i < 360; i++) add(`P${Math.floor(i / 3)}`, 10000 - i, `r${i}`);
+  add("Wait", 5, "wait", 0);
+  add("P3", 6, "rec", 1, 1);
+  DB.size = 460e6;
+  await cleanup(DB, 1e9);
+  const kept = new Set(DB.raw.prepare(`SELECT id FROM replays`).all().map((x) => x.id));
+  for (let p = 0; p < 120; p++) assert.equal(kept.has(`r${p * 3}`), p < 100, `P${p}`);
+  assert.ok(kept.has("wait") && kept.has("rec"));
+  assert.equal(kept.size, 102);
+});
+
+test("1.6.2 : defi du jour : le replay des trois du podium reste, meme avec un pseudo sur deux appareils", async () => {
+  const DB = fakeD1();
+  const add = (kh, name, score, verified = 1) => {
+    DB.raw.prepare(`INSERT INTO replays (id, data, created) VALUES (?, 'x', 1)`).run(kh);
+    DB.raw.prepare(`INSERT INTO daily (day, key_hash, name, score, time, kills, won, created, replay, verified) VALUES (100, ?, ?, ?, 1, 1, 0, 1, ?, ?)`).run(kh, name, score, kh, verified);
+  };
+  add("a1", "Ana", 9), add("a2", "ana", 8), add("x", "Faux", 10, 0), add("b", "Bob", 7), add("c", "Cid", 7), add("d", "Dan", 7);
+  await DB.batch(dropReplays(DB, 110));
+  assert.deepEqual(DB.raw.prepare(`SELECT id FROM replays ORDER BY id`).all().map((x) => x.id), ["a1", "b", "c"]);
+});
+
+test("1.6.2 : empreintes d'adresse effacees au bout de 30 jours partout, sans attendre un nouvel envoi", async () => {
+  const DB = fakeD1();
+  const now = 1e9, old = now - 31 * DAY, recent = now - 29 * DAY;
+  for (const [id, at] of [["old", old], ["new", recent]]) {
+    DB.raw.prepare(`INSERT INTO saves (id, key_hash, data, rev, ip, created, updated) VALUES (?, 'k', 'd', 1, 'iphash', ?, ?)`).run(id, at, at);
+    DB.raw.prepare(`INSERT INTO rejected (tbl, row, got, created) VALUES ('scores', ?, 1, ?)`).run(JSON.stringify({ name: id, ip: "iphash", score: 5 }), at);
+  }
+  DB.raw.prepare(`INSERT INTO rejected (tbl, row, got, created) VALUES ('daily_wait', '{"name":"d"}', 1, ?)`).run(old);
+  await cleanup(DB, now);
+  assert.deepEqual(DB.raw.prepare(`SELECT id, ip FROM saves ORDER BY id`).all().map((x) => [x.id, x.ip]), [["new", "iphash"], ["old", ""]]);
+  assert.deepEqual(DB.raw.prepare(`SELECT row FROM rejected ORDER BY id`).all().map((x) => JSON.parse(x.row)), [{ name: "old", ip: "", score: 5 }, { name: "new", ip: "iphash", score: 5 }, { name: "d" }]);
 });

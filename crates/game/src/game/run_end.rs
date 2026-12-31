@@ -376,6 +376,7 @@ impl Game {
         if let Some(d) = self.daily.as_ref().filter(|_| w.time >= crate::meta::DAILY_RUN_TIME) {
             if !self.checkpointing {
                 self.daily_run = Some((w.map_id.clone(), score));
+                self.daily_slot = self.profile.slot;
                 self.online.submit_daily(&self.submission(w.map_id.clone(), &rec, self.profile.name.clone(), replay_text.clone()), d.day);
             }
             self.profile.daily_days.insert(d.day);
@@ -383,7 +384,7 @@ impl Game {
         // essai --demo : jamais sur le vrai classement, seulement sur un serveur d'essai
         if won && !self.profile.auto_publish_off && (!self.opts.demo || std::env::var_os("ASTP_SERVER").is_some()) {
             let name = rec.team.first().cloned().unwrap_or_else(|| self.profile.name.clone());
-            self.auto_publish = Some((w.map_id.clone(), rec.clone(), name));
+            self.auto_publish = Some((w.map_id.clone(), rec.clone(), name, replay_text.clone()));
         }
         // 1.5.3 : l'historique garde la partie et son replay, meme moins bonne que les autres
         let run = crate::runs::Run { map: w.map_id.clone(), rec: rec.clone() };
@@ -414,7 +415,10 @@ impl Game {
             self.last_score = Some((score, had && place == Some(0)));
         }
         if !self.checkpointing {
-            crate::runs::add(root, &self.profile, run, replay_text.as_deref(), &dropped);
+            let key = run.rec.replay.clone();
+            if let (false, Some(k)) = (crate::runs::add(root, &self.profile, run, replay_text.as_deref(), &dropped), key) {
+                self.profile.lose_replay(&k);
+            }
             self.runs = None;
         }
         self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);

@@ -300,7 +300,7 @@
     "ui.unknown_evolution": "Evolution yet to be found.",
     "ui.unknown_item": "Not found yet.",
     "ui.export": "Export profile",
-    "ui.export_desc": "Copies a code of your profile to the clipboard: keep it, or move your save to another computer or browser.",
+    "ui.export_desc": "Copies a code of your profile to the clipboard, to keep it or move to another computer or browser. Never share it: it holds the access to your online scores.",
     "ui.import": "Import profile",
     "ui.import_desc": "Replaces this profile with the code in the clipboard (or in the file profile code).",
     "ui.cloud": "Online save",

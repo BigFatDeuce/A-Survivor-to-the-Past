@@ -597,6 +597,9 @@ pub struct Game {
     rush_end: Option<crate::rush::End>,
     /// Partie du defi du jour qui vient d'etre envoyee (stage, points), et le record du monde a feter.
     daily_run: Option<(String, u64)>,
+    /// Joueur (emplacement) de cette partie, et de celle en cours de publication : la reponse est a lui, meme s'il n'est plus actif.
+    daily_slot: usize,
+    publish_slot: usize,
     world_rec: std::collections::VecDeque<crate::worldrec::Rec>,
     /// La Pyramide vient d'etre gagnee une premiere fois : les deux rideaux se levent.
     curtains_up: bool,
@@ -612,8 +615,8 @@ pub struct Game {
     slots: Vec<Option<Profile>>,
     /// Partie en cours de publication (stage, partie).
     publishing: Option<(String, ScoreRecord)>,
-    /// Victoire a publier d'office (stage, partie, pseudo), envoyee des que le reseau est libre.
-    auto_publish: Option<(String, ScoreRecord, String)>,
+    /// Victoire a publier d'office (stage, partie, pseudo, replay), envoyee des que le reseau est libre.
+    auto_publish: Option<(String, ScoreRecord, String, Option<String>)>,
     /// Juke-box : derniere musique ecoutee en extrait (musique, debut en temps reel) ; un second appui
     /// sur la meme ligne l'achete. `jukebox_playing` : l'extrait passe encore.
     jukebox_try: Option<(usize, f64)>,
@@ -647,8 +650,9 @@ pub struct Game {
     rename_name: String,
     rename_old: Vec<String>,
     rename_title: u32,
-    /// Recompenses du defi du jour deja demandees depuis le lancement.
-    daily_claimed: bool,
+    /// Recompenses du defi du jour : cle demandee depuis le lancement, et quand redemander (echec, parties encore a verifier).
+    claim_asked: String,
+    claim_at: f64,
     /// 1.6.1 : cadeau des champions du monde : cle demandee depuis le lancement, puis records et total que la fee annonce.
     champ_asked: String,
     champ_gift: (u64, u64),
