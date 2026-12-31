@@ -11,7 +11,7 @@
 
 **A Survivor to the Past** é um fangame não oficial, feito por diversão. Ele mistura a fórmula dos *survivors-like* (suas armas atacam sozinhas, as ondas nunca param, cada nível traz novos poderes) com os sprites, músicas e sons de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível, escolha uma melhoria entre três, abra os baús deixados pelas elites e evolua suas armas para as formas lendárias. Cada fase dura uns dez minutos: um chefe intermediário chega aos 4:30, um minichefe aparece aos 7:00, o chefe final aos 9:30, e vencê-lo abre a saída. Entre as partidas, gaste suas rupias em melhorias permanentes.
+Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível, escolha uma melhoria entre três, abra os baús deixados pelas elites e evolua suas armas para as formas lendárias. Cada fase dura uns dez minutos: um subchefe chega aos 4:30, um minichefe aparece aos 7:00, o chefe final aos 9:30, e vencê-lo abre a saída. Entre as partidas, gaste suas rupias em melhorias permanentes.
 
 <p align="center"><a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><img src="media/trailer.png" width="70%" alt="Trailer"></a></p>
 
@@ -28,19 +28,22 @@ Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personagens</h3>Link e Zelda, mas também Mario, Samus, Vivi, Luffy ou os heróis de Dragon Quest III, e mais de 300 sprites da comunidade do Randomizer. Cada um tem sua arma, suas forças e seus defeitos, e o menu Personalizar dá a eles outros atributos, outra arma inicial ou uma aura.</td>
-<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre algo para ganhar</h3>Loja de Kakariko, bênçãos da Grande Fada, uma relíquia por fase, 4 dificuldades, os Selos de Ganon, auras coloridas, 62 troféus e uma Galeria onde Link passeia entre tudo o que você ganhou.</td>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre algo para ganhar</h3>Loja de Kakariko, bênçãos da Grande Fada, baús da Vidente, uma relíquia por fase, 4 dificuldades, os Selos de Ganon, auras coloridas, 62 troféus e uma Galeria onde Link passeia entre tudo o que você ganhou.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Um desafio por dia</h3>Mesmo personagem, mesma fase, mesmos Selos, mesma sorte e todas as melhorias para todos, no Difícil ou no Herói. Rupias vermelhas para todos os classificados, até um milhão e uma medalha para os três primeiros.</td>
-<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Rankings verificados</h3>Um top 100 mundial por fase, solo e em cooperativo. Cada partida é rejogada a partir da gravação para ser confirmada, e você pode assistir a todas, na velocidade que quiser, pulando para qualquer momento, e com o equipamento completo do jogador. Um recorde mundial vale 5 milhões de rupias vermelhas.</td>
+<td width="50%" valign="top"><img src="media/combo.png" alt=""><h3>Não quebre o combo</h3>Derrote inimigos em sequência para encher a barra. A partir da metade, eles valem 1,25 vez os pontos, e 1,5 vez com ela cheia e em chamas. Um único golpe recebido a esvazia.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Um desafio por dia</h3>Mesmo personagem, mesma fase, mesmos Selos, mesma sorte e todas as melhorias para todos, no Difícil ou no Herói. Rupias vermelhas para todos os classificados, até um milhão e uma medalha para os três primeiros. Antes você escolhe o traje do herói, e as fases de The Minish Cap também entram no sorteio.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Rankings verificados</h3>Um top 100 mundial por fase, solo e em cooperativo. Cada partida é rejogada a partir da gravação para ser confirmada, e você pode assistir a todas, na velocidade que quiser, pulando para qualquer momento, depois de uma apresentação do herói com traje, arma, relíquias e atributos. Bater um recorde mundial dá 5 milhões de rupias vermelhas, e 1 milhão pelo primeiro de um ranking.</td>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Cooperativo online, de 2 a 4 jogadores</h3>Um código de 4 letras abre a sala, no computador, no celular ou no navegador. Cada um joga com seu personagem, escolhe melhorias sem parar os outros e pode levantar um aliado caído.</td>
-<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Seu progresso em cinco palavras</h3>O jogo salva online sozinho. Cinco palavras, dadas por uma fada, devolvem tudo em qualquer aparelho: computador, celular ou navegador.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Seu progresso em cinco palavras</h3>O jogo salva online sozinho. Cinco palavras, dadas por uma fada, devolvem tudo em qualquer aparelho: computador, celular ou navegador.</td>
 <td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fiel ao Super Nintendo</h3>Gráficos, músicas e sons de A Link to the Past, filtros SNES, CRT, Scanlines e Game Boy, e um jukebox. No teclado, mouse, controle ou tela de toque, em 7 idiomas.</td>
-<td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule em volta da tela</h3>4:3 como nas televisões da época, 16:9 ou 21:9: escolha o formato da imagem. Uma paisagem animada de Hyrule preenche os lados vazios, da manhã à noite. Prefere uma floresta, a Master Sword, um túnel, a Triforce ou barras pretas? Você escolhe.</td>
+</tr>
+<tr>
+<td colspan="2" align="center" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule em volta da tela</h3>4:3 como nas televisões da época, 16:9 ou 21:9: escolha o formato da imagem. Uma paisagem animada de Hyrule preenche os lados vazios, da manhã à noite. Prefere uma floresta, a Master Sword, um túnel, a Triforce ou barras pretas? Você escolhe.</td>
 </tr>
 </table>
 

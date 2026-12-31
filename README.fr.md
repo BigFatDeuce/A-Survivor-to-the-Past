@@ -11,7 +11,7 @@
 
 **A Survivor to the Past** est un fan game non officiel, fait pour le plaisir. Il mélange la formule des *survivors-like* (vos armes attaquent seules, les vagues ne s'arrêtent jamais, chaque niveau apporte de nouveaux pouvoirs) avec les sprites, musiques et sons de *The Legend of Zelda: A Link to the Past* (Super Nintendo, 1991).
 
-Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour monter de niveau, choisissez une amélioration parmi trois, ouvrez les coffres lâchés par les élites et faites évoluer vos armes vers leurs formes légendaires. Chaque stage dure une dizaine de minutes : un boss intermédiaire arrive à 4:30, un mini-boss surgit à 7:00, le boss final à 9:30, et le vaincre ouvre la sortie. Entre deux parties, dépensez vos rubis en améliorations permanentes.
+Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour monter de niveau, choisissez une amélioration parmi trois, ouvrez les coffres lâchés par les élites et faites évoluer vos armes vers leurs formes légendaires. Chaque stage dure une dizaine de minutes : un sous-boss arrive à 4:30, un mini-boss surgit à 7:00, le boss final à 9:30, et le vaincre ouvre la sortie. Entre deux parties, dépensez vos rubis en améliorations permanentes.
 
 <p align="center"><a href="https://www.youtube.com/watch?v=mHGldBvO8KQ"><img src="media/trailer.png" width="70%" alt="Bande-annonce"></a></p>
 
@@ -23,24 +23,27 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 <td width="50%" valign="top"><img src="media/evolution.png" alt=""><h3>19 armes, 21 fusions</h3>Six emplacements d'armes, six d'objets. Menez une arme et l'objet qui lui répond à leur dernier niveau : un coffre en fait une forme légendaire, des Flèches d'argent à l'Épée de légende.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 16 boss</h3>De la Plaine d'Hyrule à la Pyramide de la Puissance, chaque stage a sa météo, sa musique, son boss de mi-parcours et son boss, avec leurs attaques du jeu d'origine, jusqu'à Agahnim et Ganon. Deux d'entre eux se cachent derrière des rideaux rouges. À 7:00, un mini-boss vient vous défier : battez-le avant qu'il ne reparte.</td>
+<td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 16 boss</h3>De la Plaine d'Hyrule à la Pyramide de la Puissance, chaque stage a sa météo, sa musique, son sous-boss et son boss, avec leurs attaques du jeu d'origine, jusqu'à Agahnim et Ganon. Deux d'entre eux se cachent derrière des rideaux rouges. À 7:00, un mini-boss vient vous défier : battez-le avant qu'il ne reparte.</td>
 <td width="50%" valign="top"><img src="media/dlc.png" alt=""><h3>Le « DLC » : sept stages Minish Cap</h3>C'était une blague, et c'est gratuit comme le reste. Gagnez les trois premiers stages, cliquez sur Ezlo à l'écran titre, et partez dans l'univers de The Minish Cap : ses monstres, ses boss, ses musiques, ses propres classements, et Vaati qui vous attend au bout.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personnages</h3>Link et Zelda, mais aussi Mario, Samus, Vivi, Luffy ou les héros de Dragon Quest III, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura.</td>
-<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Toujours quelque chose à gagner</h3>Boutique de Cocorico, bénédictions de la Grande Fée, une relique par stage, 4 difficultés, les Sceaux de Ganon, des auras de couleur, 62 trophées, et une Galerie où Link se promène parmi tout ce que vous avez gagné.</td>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Toujours quelque chose à gagner</h3>Boutique de Cocorico, bénédictions de la Grande Fée, coffres de la Diseuse, une relique par stage, 4 difficultés, les Sceaux de Ganon, des auras de couleur, 62 trophées, et une Galerie où Link se promène parmi tout ce que vous avez gagné.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un défi chaque jour</h3>Même personnage, même stage, mêmes Sceaux, même hasard et toutes les améliorations pour tous, en Difficile ou en Héros. Des rubis rouges pour tous les classés, jusqu'à un million et une médaille pour les trois premiers.</td>
-<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Des classements vérifiés</h3>Un top 100 mondial par stage, en solo et en coop. Chaque partie est rejouée depuis son enregistrement pour être confirmée, et toutes se regardent, à la vitesse de votre choix, en sautant au moment voulu, et avec l'équipement complet du joueur. Un record du monde rapporte 5 millions de rubis rouges.</td>
+<td width="50%" valign="top"><img src="media/combo.png" alt=""><h3>Ne cassez pas le combo</h3>Enchaînez les ennemis pour remplir la jauge. À partir de la moitié, ils rapportent 1,25 fois leurs points, puis 1,5 fois quand elle est pleine et en flammes. Un seul coup reçu la vide.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un défi chaque jour</h3>Même personnage, même stage, mêmes Sceaux, même hasard et toutes les améliorations pour tous, en Difficile ou en Héros. Des rubis rouges pour tous les classés, jusqu'à un million et une médaille pour les trois premiers. Vous choisissez d'abord la tenue du héros, et les stages de The Minish Cap peuvent aussi être tirés au sort.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Des classements vérifiés</h3>Un top 100 mondial par stage, en solo et en coop. Chaque partie est rejouée depuis son enregistrement pour être confirmée, et toutes se regardent, à la vitesse de votre choix, en sautant au moment voulu, après une présentation du héros avec sa tenue, son arme, ses reliques et ses stats. Battre un record du monde rapporte 5 millions de rubis rouges, et 1 million pour le premier d'un classement.</td>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Coop en ligne, de 2 à 4 joueurs</h3>Un code de 4 lettres ouvre la salle, sur ordinateur, sur téléphone ou dans le navigateur. Chacun joue son personnage, choisit ses améliorations sans arrêter les autres et peut relever un allié à terre.</td>
-<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Votre progression en cinq mots</h3>Le jeu sauvegarde en ligne tout seul. Cinq mots, donnés par une fée, rendent tout sur n'importe quel appareil : ordinateur, téléphone ou navigateur.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Votre progression en cinq mots</h3>Le jeu sauvegarde en ligne tout seul. Cinq mots, donnés par une fée, rendent tout sur n'importe quel appareil : ordinateur, téléphone ou navigateur.</td>
 <td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fidèle à la Super Nintendo</h3>Graphismes, musiques et sons de A Link to the Past, filtres SNES, CRT, Scanlines et Game Boy, et un juke-box. Au clavier, à la souris, à la manette ou au doigt, en 7 langues.</td>
-<td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule tout autour de l'écran</h3>4:3 comme sur les télévisions d'époque, 16:9 ou 21:9 : choisissez la forme de l'image. Un paysage animé d'Hyrule remplit les côtés vides, du matin à la nuit. Vous préférez une forêt, la Master Sword, un souterrain, la Triforce ou des bandes noires ? À vous de choisir.</td>
+</tr>
+<tr>
+<td colspan="2" align="center" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule tout autour de l'écran</h3>4:3 comme sur les télévisions d'époque, 16:9 ou 21:9 : choisissez la forme de l'image. Un paysage animé d'Hyrule remplit les côtés vides, du matin à la nuit. Vous préférez une forêt, la Master Sword, un souterrain, la Triforce ou des bandes noires ? À vous de choisir.</td>
 </tr>
 </table>
 
