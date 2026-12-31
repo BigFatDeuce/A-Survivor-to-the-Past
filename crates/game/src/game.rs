@@ -348,7 +348,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Minish | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark | fairy_tip::Talk::Words | fairy_tip::Talk::Proud, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Minish | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark | fairy_tip::Talk::Words | fairy_tip::Talk::Proud | fairy_tip::Talk::Champion, .. }
         )
     }
 }
@@ -649,6 +649,9 @@ pub struct Game {
     rename_title: u32,
     /// Recompenses du defi du jour deja demandees depuis le lancement.
     daily_claimed: bool,
+    /// 1.6.1 : cadeau des champions du monde : cle demandee depuis le lancement, puis records et total que la fee annonce.
+    champ_asked: String,
+    champ_gift: (u64, u64),
     /// Relances utilisees sur l'ecran de niveau en cours (envoyees avec le choix).
     coop_rerolls: u32,
     /// Allies : visuels (par heros) et noms.

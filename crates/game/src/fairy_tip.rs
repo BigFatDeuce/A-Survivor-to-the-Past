@@ -44,6 +44,8 @@ pub enum Talk {
     ShelterDark,
     /// 1.5.2 : cinquieme stage ouvert, toujours en Normal : la fee, fiere, montre les difficultes et les Sceaux.
     Proud,
+    /// 1.6.1 : records du monde deja tenus a la mise a jour : Zelda les recompense (une fois), puis la Boutique.
+    Champion,
 }
 
 /// 1.5.0 : rubis offerts a la premiere defaite ou victoire d'un nouveau joueur sur le premier stage.
@@ -63,6 +65,7 @@ impl Talk {
             Talk::Roamer => 2,
             Talk::Helper => 1,
             Talk::Gift => 3,
+            Talk::Champion => 4,
             Talk::News => 6,
             Talk::Prestige => 5,
             Talk::PrestigeAgain => 2,
@@ -86,6 +89,7 @@ impl Talk {
             Talk::PrestigeAgain => "prestige_again",
             Talk::Words => "words",
             Talk::Proud => "proud",
+            Talk::Champion => "champion",
             Talk::Shelter => "shelter",
             Talk::ShelterDark => "shelter_dark",
         }

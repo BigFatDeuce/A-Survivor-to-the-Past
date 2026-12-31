@@ -31,8 +31,8 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre qualcosa da vincere</h3>Negozio di Calbarico, benedizioni della Grande Fata, una reliquia per stage, 4 difficoltà, i Sigilli di Ganon, aure colorate, 62 trofei e una Galleria dove Link passeggia tra tutto ciò che hai vinto.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Una sfida al giorno</h3>Stesso personaggio, stesso stage, stessi Sigilli, stessa fortuna e tutti i potenziamenti per tutti, a Difficile o Eroe. Rupie per tutti i classificati, rosse e una medaglia per i primi tre.</td>
-<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Classifiche verificate</h3>Una top 100 mondiale per stage, in singolo e in cooperativa. Ogni partita viene rigiocata dalla sua registrazione per confermarla, e puoi guardarle tutte, alla velocità che vuoi, saltando al momento che preferisci, e con l'equipaggiamento completo del giocatore.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Una sfida al giorno</h3>Stesso personaggio, stesso stage, stessi Sigilli, stessa fortuna e tutti i potenziamenti per tutti, a Difficile o Eroe. Rupie rosse per tutti i classificati, fino a un milione e una medaglia per i primi tre.</td>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Classifiche verificate</h3>Una top 100 mondiale per stage, in singolo e in cooperativa. Ogni partita viene rigiocata dalla sua registrazione per confermarla, e puoi guardarle tutte, alla velocità che vuoi, saltando al momento che preferisci, e con l'equipaggiamento completo del giocatore. Un record mondiale vale 5 milioni di rupie rosse.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Cooperativa online, da 2 a 4 giocatori</h3>Un codice di 4 lettere apre la stanza, su computer, telefono o browser. Ognuno gioca il suo personaggio, sceglie i potenziamenti senza fermare gli altri e può rialzare un alleato a terra.</td>

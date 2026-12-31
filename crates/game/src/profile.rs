@@ -345,6 +345,10 @@ pub struct Profile {
     pub player_key: String,
     #[serde(default)]
     pub named_online: String,
+    /// 1.6.1 : debut de la `player_key` pour laquelle le serveur a deja repondu au cadeau des champions du monde (recu ou rien a
+    /// recevoir) : une seule demande par cle.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub champ_key: String,
     /// 1.2.2 : cles d'autres appareils remplacees par `player_key` (sauvegarde en ligne adoptee ou
     /// reunie) : leurs parties sont rattachees a `player_key` au prochain renommage, puis oubliees.
     #[serde(default)]
@@ -784,6 +788,18 @@ impl Profile {
     }
 
     /// Joueur d'avant la 1.5.0 qui n'a pas encore vu le message de la fee ni recu Magikarp.
+    /// Cadeau des champions du monde : reste-t-il a le demander ? Les cles d'autres appareils d'abord rattachees (`old_keys`).
+    pub fn champ_due(&self) -> bool {
+        !self.player_key.is_empty() && self.old_keys.is_empty() && self.champ_key != self.champ_mark()
+    }
+    fn champ_mark(&self) -> String {
+        self.player_key.chars().take(6).collect()
+    }
+    /// Demande reglee : `rupees` au joueur (0 : aucun record).
+    pub fn champ_paid(&mut self, rupees: u64) {
+        self.rupees += rupees;
+        self.champ_key = self.champ_mark();
+    }
     pub fn carp_due(&self) -> bool {
         self.born == 0 && !self.carp_given && self.totals.runs > 0
     }
@@ -847,6 +863,7 @@ impl Profile {
         self.named_at = old.named_at;
         self.named_online = old.named_online;
         self.player_key = old.player_key;
+        self.champ_key = old.champ_key;
         self.old_keys = old.old_keys;
         self.cloud = old.cloud;
         self.words = old.words;

@@ -31,8 +31,8 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Immer etwas zu gewinnen</h3>Laden von Kakariko, Segen der Großen Fee, ein Relikt pro Stage, 4 Schwierigkeitsgrade, Ganons Siegel, farbige Auren, 62 Trophäen und eine Galerie, in der Link zwischen allem umhergeht, was du gewonnen hast.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Jeden Tag eine Aufgabe</h3>Gleiche Figur, gleiche Stage, gleiche Siegel, gleiches Glück und alle Verbesserungen für alle, auf Schwer oder Held. Rubine für alle in der Rangliste, rote und eine Medaille für die ersten drei.</td>
-<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Geprüfte Ranglisten</h3>Eine Welt-Top-100 pro Stage, solo und im Koop. Jeder Lauf wird aus seiner Aufzeichnung nachgespielt und so bestätigt, und du kannst alle ansehen, im Tempo deiner Wahl, mit Sprung zu jedem Moment und mit der ganzen Ausrüstung des Spielers.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Jeden Tag eine Aufgabe</h3>Gleiche Figur, gleiche Stage, gleiche Siegel, gleiches Glück und alle Verbesserungen für alle, auf Schwer oder Held. Rote Rubine für alle in der Rangliste, bis zu eine Million und eine Medaille für die ersten drei.</td>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Geprüfte Ranglisten</h3>Eine Welt-Top-100 pro Stage, solo und im Koop. Jeder Lauf wird aus seiner Aufzeichnung nachgespielt und so bestätigt, und du kannst alle ansehen, im Tempo deiner Wahl, mit Sprung zu jedem Moment und mit der ganzen Ausrüstung des Spielers. Ein Weltrekord bringt 5 Millionen rote Rubine.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Online-Koop für 2 bis 4 Spieler</h3>Ein Code aus 4 Buchstaben öffnet den Raum, am Computer, auf dem Handy oder im Browser. Jeder spielt seine eigene Figur, wählt Verbesserungen, ohne die anderen anzuhalten, und kann gefallene Mitspieler wiederbeleben.</td>

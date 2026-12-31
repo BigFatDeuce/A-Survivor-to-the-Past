@@ -1141,8 +1141,42 @@ test("1.4.5 : defi du jour : le score verifie reste montre tant que le nouveau a
   assert.deepEqual([await claim(), await claim()], [1, 0]);
 });
 
+// 1.6.1 : records deja tenus a la sortie : la migration les releve, le jeu les fait payer une fois
+test("1.6.1 : champions du monde payes une seule fois", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const DB = fakeD1();
+  const env = { DB, LATEST: "1.2.3", STAGES: "hyrule_field" };
+  const key = (c) => c.repeat(32);
+  const h = {};
+  for (const c of "abcd") h[c] = await sha(key(c));
+  const row = (map, players, name, kh, score, created = 1, verified = 1) =>
+    DB.raw.prepare(`INSERT INTO scores (map, version, name, score, time, kills, level, bosses, won, character, difficulty, mult, ip, created, players, key_hash, verified)
+      VALUES (?, '1.6.0', ?, ?, 600, 1, 1, 1, 1, 'link', 1, 1, '', ?, ?, ?, ?)`).run(map, name, score, created, players, kh, verified);
+  for (const [n, c] of [["ana", "a"], ["bob", "b"], ["cid", "c"]]) DB.raw.prepare(`INSERT INTO names VALUES (?, ?)`).run(n, h[c]);
+  row("hyrule_field", 1, "Ana", h.a, 900), row("hyrule_field", 1, "Bob", h.b, 800);
+  row("desert", 1, "Ana", h.a, 700, 1), row("desert", 1, "Bob", h.b, 700, 2); // egalite : le premier arrive
+  row("desert", 1, "Cid", h.c, 999, 3, 0); // pas verifiee
+  row("swamp", 1, "Bob", h.b, 500), row("swamp", 1, "Bob", h.b, 400); // seul classe : il tient le record quand meme
+  row("swamp", 2, "Cid + Zoe", "", 500), row("swamp", 2, "Ana + Bob", "", 400);
+  const sql = readFileSync(new URL("./migrations/0161_champions.sql", import.meta.url), "utf8");
+  DB.raw.exec(sql);
+  DB.raw.exec(sql); // relancee : rien de plus
+  const ask = async (c, o = {}) => (await worker.fetch(new Request("http://x/api/champions", { method: "POST", body: JSON.stringify({ key: key(c), ...o }) }), env)).json();
+  assert.deepEqual(await ask("a"), { ok: true, records: [{ map: "desert", players: 1, amount: 5000000 }, { map: "hyrule_field", players: 1, amount: 5000000 }] });
+  assert.equal((await ask("a")).records.length, 2, "reponse perdue : toujours a payer");
+  await ask("a", { done: true });
+  assert.deepEqual((await ask("a")).records, []);
+  assert.deepEqual((await ask("b")).records, [{ map: "swamp", players: 1, amount: 1000000 }]);
+  assert.deepEqual((await ask("c")).records, [{ map: "swamp", players: 2, amount: 5000000 }]);
+  // cle changee (autre appareil) : le cadeau suit
+  const res = await worker.fetch(new Request("http://x/api/name", { method: "POST", headers: { "CF-Connecting-IP": "z" }, body: JSON.stringify({ key: key("d"), name: "Cid", old: [key("c")] }) }), env);
+  assert.equal(res.status, 200, await res.text());
+  assert.equal((await ask("d")).records.length, 1);
+  assert.equal((await ask("?")).ok, false);
+});
+
 // 1.6.1 : rubis du record battu : celui d'un autre seulement
-test("1.6.1 : 5 000 000 de rubis pour le record d'un autre, jamais pour un premier record ni pour le sien", async () => {
+test("1.6.1 : 5 000 000 de rubis pour le record d'un autre, 1 000 000 pour un premier record, rien pour le sien", async () => {
   globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
   const env = { DB: fakeD1(), LATEST: "1.2.3", STAGES: "hyrule_field", VERIFY_KEY: "k" };
   const keys = {};
@@ -1154,7 +1188,7 @@ test("1.6.1 : 5 000 000 de rubis pour le record d'un autre, jamais pour un premi
     if (j.key) keys[name] = j.key;
     return [j.record, j.prize];
   };
-  assert.deepEqual(await send("Aaa", 2000), [true, undefined], "premier record du stage");
+  assert.deepEqual(await send("Aaa", 2000), [true, 1000000], "premier record du stage");
   await verifyAll(env);
   assert.deepEqual(await send("Aaa", 2010), [true, undefined], "le sien, ameliore");
   await verifyAll(env);
@@ -1166,7 +1200,7 @@ test("1.6.1 : 5 000 000 de rubis pour le record d'un autre, jamais pour un premi
   assert.deepEqual(await send("Aaa", 2200), [true, 5000000], "repris");
   // coop : chacun gagne ; la meme equipe dans un autre ordre bat son propre record
   const team = (...t) => ({ players: 2, team: t, character: "link,zelda", key: undefined });
-  assert.deepEqual(await send("Ana", 2000, team("Ana", "Bob")), [true, undefined]);
+  assert.deepEqual(await send("Ana", 2000, team("Ana", "Bob")), [true, 1000000]);
   await verifyAll(env);
   assert.deepEqual(await send("Bob", 2050, team("Bob", "Ana")), [true, undefined]);
   await verifyAll(env);

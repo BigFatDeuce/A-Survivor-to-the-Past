@@ -31,8 +31,8 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Siempre hay algo que ganar</h3>Tienda de Kakariko, bendiciones de la Gran Hada, una reliquia por fase, 4 dificultades, los Sellos de Ganon, auras de colores, 62 trofeos y una Galería donde Link pasea entre todo lo que has ganado.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un reto cada día</h3>Mismo personaje, misma fase, mismos Sellos, misma suerte y todas las mejoras para todos, en Difícil o Héroe. Rupias para todos los clasificados, rojas y una medalla para los tres primeros.</td>
-<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Clasificaciones verificadas</h3>Un top 100 mundial por fase, en solitario y en cooperativo. Cada partida se vuelve a jugar desde su grabación para confirmarla, y puedes verlas todas, a la velocidad que quieras, saltando al momento que elijas, y con el equipo completo del jugador.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un reto cada día</h3>Mismo personaje, misma fase, mismos Sellos, misma suerte y todas las mejoras para todos, en Difícil o Héroe. Rupias rojas para todos los clasificados, hasta un millón y una medalla para los tres primeros.</td>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Clasificaciones verificadas</h3>Un top 100 mundial por fase, en solitario y en cooperativo. Cada partida se vuelve a jugar desde su grabación para confirmarla, y puedes verlas todas, a la velocidad que quieras, saltando al momento que elijas, y con el equipo completo del jugador. Un récord mundial da 5 millones de rupias rojas.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Cooperativo en línea, de 2 a 4 jugadores</h3>Un código de 4 letras abre la sala, en ordenador, en móvil o en el navegador. Cada uno juega con su personaje, elige mejoras sin detener a los demás y puede levantar a un aliado caído.</td>

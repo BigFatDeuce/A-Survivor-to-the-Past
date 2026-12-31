@@ -81,6 +81,10 @@ impl Game {
             self.sfx(ctx, "fairy");
             self.state = State::Fairy { talk: fairy_tip::Talk::News, page: 0, t: 0.0, ask: None };
         }
+        // 1.6.1 : il tenait deja des records du monde : payes et enregistres ici, puis la fee l'annonce ; le serveur les raye ensuite
+        if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.champ_due() && !self.opts.uicheck && !self.opts.demo && (!self.opts.scripted || cloud::testing()) {
+            self.ask_champions(ctx);
+        }
         // 1.5.2 : nouveau joueur : la fee donne le code permanent de sa sauvegarde des que son nom est choisi (le temps de la reponse du serveur)
         if matches!(self.state, State::Title { .. } | State::Players { .. }) && self.words_due() && !self.opts.uicheck && !self.opts.demo && (!self.opts.scripted || cloud::testing()) {
             self.sfx(ctx, "fairy");
@@ -504,7 +508,7 @@ impl Game {
                     self.sfx(ctx, "fairy");
                     match talk {
                         fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark => State::Shelter { sel: 0 },
-                        fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
+                        fairy_tip::Talk::Shop | fairy_tip::Talk::Champion => State::Title { sel: TITLE_SHOP },
                         fairy_tip::Talk::Victory | fairy_tip::Talk::Minish => self.home(),
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain => State::Title { sel: title::TRIFORCE },

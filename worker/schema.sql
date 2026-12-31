@@ -153,3 +153,13 @@ CREATE INDEX IF NOT EXISTS daily_wait_key ON daily_wait (key_hash, day);
 CREATE TABLE IF NOT EXISTS titles (name TEXT PRIMARY KEY, title INTEGER NOT NULL);
 -- 1.1.4 : proprietaires des pseudos (migrations/0114_names.sql)
 CREATE TABLE IF NOT EXISTS names (name TEXT NOT NULL, key_hash TEXT NOT NULL, PRIMARY KEY (name, key_hash));
+-- 1.6.1 : records du monde tenus a la sortie de la 1.6.1, payes une fois ; base existante : worker/migrations/0161_champions.sql
+CREATE TABLE IF NOT EXISTS champions (
+  map TEXT NOT NULL,
+  players INTEGER NOT NULL,
+  key_hash TEXT NOT NULL,
+  -- rubis rouges : 5 000 000, ou 1 000 000 si personne d'autre n'est classe
+  amount INTEGER NOT NULL,
+  claimed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (map, players, key_hash)
+);

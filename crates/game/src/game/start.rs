@@ -189,6 +189,9 @@ impl Game {
             rename_old: Vec::new(),
             rename_title: 0,
             daily_claimed: false,
+            champ_asked: String::new(),
+            // captures (`--menu fairy_champion`, `--uicheck`) : remplace par la reponse du serveur
+            champ_gift: (8, 40_000_000),
             coop_rerolls: 0,
             others_vis: Vec::new(),
             coop_names: Vec::new(),
@@ -599,6 +602,7 @@ impl Game {
                     "news" => fairy_tip::Talk::News,
                     "words" => fairy_tip::Talk::Words,
                     "proud" => fairy_tip::Talk::Proud,
+                    "champion" => fairy_tip::Talk::Champion,
                     "shelter" => fairy_tip::Talk::Shelter,
                     "shelter_dark" => fairy_tip::Talk::ShelterDark,
                     _ => fairy_tip::Talk::Shop,
@@ -616,8 +620,8 @@ impl Game {
                 };
                 let score = if map == stages::RUSH { crate::rush::score(1267.46) } else { 3_749_288 };
                 let rec = g.world_record(map, score, "Ravio".into(), m.ends_with("daily"));
-                // worldrec_first : premier record du stage, sans rubis ; ni au defi du jour
-                let rupees = if m.ends_with("first") || m.ends_with("daily") { 0 } else { 5_000_000 };
+                // worldrec_first : premier record du stage ; worldrec_own : le sien, sans rubis, comme au defi du jour
+                let rupees = if m.ends_with("own") || m.ends_with("daily") { 0 } else if m.ends_with("first") { crate::online::FIRST_PRIZE } else { crate::online::RECORD_PRIZE };
                 g.world_rec.push_back(crate::worldrec::Rec { rupees, ..rec });
                 g.after_talk = Some(State::Title { sel: 0 });
                 State::WorldRec { t: 0.0 }

@@ -370,6 +370,10 @@ pub struct DailyReply {
     pub error: Option<String>,
 }
 
+/// 1.6.1 : rubis du record du monde d'un autre battu, et du premier record d'un classement vide (worker/index.js RECORD_PRIZE, FIRST_PRIZE).
+pub const RECORD_PRIZE: u64 = 5_000_000;
+pub const FIRST_PRIZE: u64 = 1_000_000;
+
 /// Rubis de simple participation au defi du jour (worker/daily.js PARTICIPATION) : au-dela, le podium.
 pub const PARTICIPATION: u64 = 100_000;
 
@@ -391,6 +395,22 @@ pub struct Claim {
     pub ok: bool,
     #[serde(default)]
     pub rewards: Vec<Reward>,
+}
+
+/// 1.6.1 : records du monde tenus a la sortie de la 1.6.1, encore a payer (worker/index.js `champions`).
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Champions {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default)]
+    pub records: Vec<ChampRecord>,
+}
+
+/// Un record a payer (`amount` : rubis rouges).
+#[derive(Clone, Debug, Deserialize)]
+pub struct ChampRecord {
+    #[serde(default)]
+    pub amount: u64,
 }
 
 /// Sauvegarde en ligne (worker/save.js) : operation demandee.
@@ -493,6 +513,7 @@ pub struct Online {
     pub history: Slot<History>,
     pub daily_sent: Slot<DailyReply>,
     pub claim: Slot<Claim>,
+    pub champions: Slot<Champions>,
     /// Renommage envoye : le nom qu'il porte, puis la reponse.
     pub renamed: Slot<Renamed>,
     /// 1.2.1 : derniers records du monde battus (ecran titre).
@@ -588,6 +609,7 @@ impl Default for Online {
             history: Slot::default(),
             daily_sent: Slot::default(),
             claim: Slot::default(),
+            champions: Slot::default(),
             renamed: Slot::default(),
             records: Slot::default(),
             replay: Slot::default(),
@@ -846,6 +868,17 @@ impl Online {
         if self.claim.start(true) {
             let body = serde_json::json!({ "key": key }).to_string();
             post_json::<Claim>(format!("{}/api/daily/claim", base()), body, self.claim.done());
+        }
+    }
+
+    /// 1.6.1 : records du monde a payer a ce joueur ; `done` : credites et enregistres, le serveur les raye.
+    pub fn champions(&self, key: &str, done: bool) {
+        let url = format!("{}/api/champions", base());
+        let body = serde_json::json!({ "key": key, "done": done }).to_string();
+        if done {
+            post_json::<Champions>(url, body, |r| log::info!("cadeau des champions : {r:?}"));
+        } else if self.champions.start(true) {
+            post_json::<Champions>(url, body, self.champions.done());
         }
     }
 

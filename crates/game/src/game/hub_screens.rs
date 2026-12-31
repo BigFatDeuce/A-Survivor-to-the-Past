@@ -59,6 +59,10 @@ impl Game {
             ("w", self.start_weapon_name()),
             ("n", crate::scores::fmt_score(crate::merchant::PRICE)),
             ("gift", crate::scores::fmt_score(fairy_tip::GIFT)),
+            ("records", self.champ_gift.0.to_string()),
+            ("total", crate::scores::fmt_score(self.champ_gift.1)),
+            ("prize", crate::scores::fmt_score(crate::online::RECORD_PRIZE)),
+            ("first", crate::scores::fmt_score(crate::online::FIRST_PRIZE)),
         ];
         fairy_tip::Fill { touch: dev == Device::Touch, keys }
     }

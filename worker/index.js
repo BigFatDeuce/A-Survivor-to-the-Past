@@ -12,6 +12,7 @@
 //   GET  /api/legends                                   -> 1.3.0 : Legendes d'Hyrule (medailles du top 3 de chaque classement)
 //        1.3.0 : &me=<pseudo> sur /api/scores, /api/daily, /api/daily/medals et /api/legends : `me`, la place
 //        du joueur, s'il est classe mais hors de la liste (le jeu l'affiche en tete)
+//   POST /api/champions {key, done?}                    -> 1.6.1 : records du monde deja tenus, payes une fois
 //   /api/verify[/pending]                               -> 1.4.1 : verification des scores par replay (worker/verify.js)
 //   POST /api/name  {key, name, old?}                   -> 1.1.1 : profil renomme, ses parties aussi ;
 //                                                         1.2.2 : old, cles d'autres appareils rattachees
@@ -756,6 +757,27 @@ export function keepBest(db, map, name, players) {
 
 /// 1.6.1 : rubis rouges de celui qui bat le record du monde d'un autre (stage ou Boss Rush, en solo ou en coop).
 const RECORD_PRIZE = 5000000;
+/// Premier record d'un classement encore vide : bien moins, pour ne pas pousser a la chasse aux classements sans record.
+const FIRST_PRIZE = 1000000;
+
+/// 1.6.1 : records du monde deja tenus a la sortie (table `champions`), payes une fois. {key} : ceux qui restent a payer, sans rien
+/// changer ; {key, done: true} : le jeu les a credites et enregistres. Une reponse perdue ne fait donc rien perdre.
+async function champions(request, env) {
+  let b;
+  try {
+    b = JSON.parse(await request.text());
+  } catch {
+    return refuse("bad_request");
+  }
+  if (typeof b?.key !== "string" || !KEY_RE.test(b.key)) return refuse("bad_request");
+  const kh = await sha(b.key);
+  if (b.done === true) {
+    await env.DB.prepare(`UPDATE champions SET claimed = 1 WHERE key_hash = ?1 AND claimed = 0`).bind(kh).run();
+    return json({ ok: true });
+  }
+  const { results } = await env.DB.prepare(`SELECT map, players, amount FROM champions WHERE key_hash = ?1 AND claimed = 0 ORDER BY players, map`).bind(kh).all();
+  return json({ ok: true, records: results });
+}
 
 async function submit(request, env) {
   if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return refuse("bad_request", 415);
@@ -823,8 +845,8 @@ async function submit(request, env) {
     .bind(s.map, players, s.score, kh, dup?.id ?? -1)
     .first();
   const record = !beaten;
-  // 1.6.1 : le record d'un autre est battu : des rubis. Rien pour le premier record d'un stage, ni pour ameliorer le sien (verifie, ou
-  // encore en attente) ; coop : une equipe des memes joueurs, dans n'importe quel ordre, est la meme
+  // 1.6.1 : le record d'un autre est battu : des rubis. Moins pour le premier record d'un classement, rien pour ameliorer le sien
+  // (verifie, ou encore en attente) ; coop : une equipe des memes joueurs, dans n'importe quel ordre, est la meme
   let prize;
   if (record) {
     const top = await db
@@ -835,7 +857,8 @@ async function submit(request, env) {
       .bind(s.map, players, dup?.id ?? -1, name, kh)
       .first();
     const team = (n) => n.toLowerCase().split(TEAM_SEP).sort().join(TEAM_SEP);
-    if (top && team(top.name) !== team(name) && !(kh && top.key_hash === kh)) prize = RECORD_PRIZE;
+    if (!top) prize = FIRST_PRIZE;
+    else if (team(top.name) !== team(name) && !(kh && top.key_hash === kh)) prize = RECORD_PRIZE;
   }
   if (writes.length) await db.batch(writes);
   // place du pseudo dans le classement, dans le meme ordre que `board` (meilleure partie, puis la plus ancienne)
@@ -898,6 +921,8 @@ async function rename(request, env) {
     // meme jour joue sur deux appareils : la ligne de l'autre cle reste a elle (cle primaire jour + cle)
     bind(`UPDATE OR IGNORE daily SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all})`),
     bind(`UPDATE daily SET name = ?2 WHERE key_hash IN (${all})`),
+    // 1.6.1 : records a payer, meme gagnes avec l'ancienne cle
+    ...olds.map((h) => db.prepare(`UPDATE OR IGNORE champions SET key_hash = ?1 WHERE key_hash = ?2`).bind(kh, h)),
     bind(`UPDATE daily_wait SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all})`),
     // l'ancien pseudo est libere (les autres appareils non lies qui le portent le gardent), son offrande
     // avec lui : celui qui le reprendrait n'en herite pas
@@ -984,6 +1009,7 @@ export default {
         return refuse("server", 500);
       }
     }
+    if (url.pathname === "/api/champions" && request.method === "POST") return champions(request, env);
     if (url.pathname === "/api/legends" && request.method === "GET") {
       try {
         return await legends(env, meOf(url));

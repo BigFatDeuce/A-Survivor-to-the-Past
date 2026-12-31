@@ -31,8 +31,8 @@ Guie Link no meio de hordas cada vez maiores, colete rupias para subir de nível
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre algo para ganhar</h3>Loja de Kakariko, bênçãos da Grande Fada, uma relíquia por fase, 4 dificuldades, os Selos de Ganon, auras coloridas, 62 troféus e uma Galeria onde Link passeia entre tudo o que você ganhou.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Um desafio por dia</h3>Mesmo personagem, mesma fase, mesmos Selos, mesma sorte e todas as melhorias para todos, no Difícil ou no Herói. Rupias para todos os classificados, vermelhas e uma medalha para os três primeiros.</td>
-<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Rankings verificados</h3>Um top 100 mundial por fase, solo e em cooperativo. Cada partida é rejogada a partir da gravação para ser confirmada, e você pode assistir a todas, na velocidade que quiser, pulando para qualquer momento, e com o equipamento completo do jogador.</td>
+<td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Um desafio por dia</h3>Mesmo personagem, mesma fase, mesmos Selos, mesma sorte e todas as melhorias para todos, no Difícil ou no Herói. Rupias vermelhas para todos os classificados, até um milhão e uma medalha para os três primeiros.</td>
+<td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Rankings verificados</h3>Um top 100 mundial por fase, solo e em cooperativo. Cada partida é rejogada a partir da gravação para ser confirmada, e você pode assistir a todas, na velocidade que quiser, pulando para qualquer momento, e com o equipamento completo do jogador. Um recorde mundial vale 5 milhões de rupias vermelhas.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Cooperativo online, de 2 a 4 jogadores</h3>Um código de 4 letras abre a sala, no computador, no celular ou no navegador. Cada um joga com seu personagem, escolhe melhorias sem parar os outros e pode levantar um aliado caído.</td>
