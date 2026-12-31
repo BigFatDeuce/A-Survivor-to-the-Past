@@ -244,7 +244,7 @@ T_MORE = {
                      "Jedes legendäre Relikt gibt ein Projektil mehr.",
         seals_h="Herausforderungen: Ganons Siegel",
         seals_intro="Optionale Herausforderungen, eingestellt im Bildschirm **Vorbereitung**: jedes Siegel macht die "
-                    "Läufe schwerer, bringt aber mehr Rubine und Punkte. Daneben lost das Kästchen **Glück versuchen** einen Vorteil und einen Nachteil aus, ohne Punkte oder Rubine zu ändern; neue Auslosung nach einem Lauf von 90 Sekunden damit. Nicht überzeugt? Das Glücksrad zieht neu, für rote Rubine, jedes Mal doppelt so teuer.",
+                    "Läufe schwerer, bringt aber mehr Rubine und Punkte. Daneben lost das Kästchen **Glück versuchen** einen Bonus und einen Malus aus, ohne Punkte oder Rubine zu ändern; neue Auslosung nach einem Lauf von 90 Sekunden damit. Nicht überzeugt? Das Glücksrad zieht neu, für rote Rubine, jedes Mal doppelt so teuer.",
         diff_h="Schwierigkeitsgrade",
         diff_intro="Vier Schwierigkeitsgrade, gewählt in der Vorbereitung. Je schwerer, desto höher Bank und Punktzahl.",
         profile_h="Sammlung, Erfolge und Speicherstand",
@@ -266,7 +266,7 @@ T_MORE = {
             "Jeder Lauf, gewonnen oder verloren, erhält eine Punktzahl:",
             "**20 Punkte** pro besiegtem Gegner, **10 Punkte** pro überlebter Sekunde (ein gewonnener Lauf zählt immer **10.000** Zeitpunkte), und für jeden Boss und den Sieg Punkte je nach Schwierigkeit: **2.500** und **15.000** auf Leicht, **5.000** und **15.000** auf Normal, **10.000** und **30.000** auf Schwer, **20.000** und **50.000** auf Held (jedes Siegel Ganons bringt **5.000** pro Boss und etwa **8.000** für den Sieg dazu). Alles wird mit dem **Schwierigkeitsgrad** und den aktiven **Siegeln Ganons** multipliziert. Zuletzt bringt jeder gesammelte **Rubin** **10 Punkte**.",
             "Sobald der **Endboss** erscheint, zählen besiegte Gegner und Zeit nicht mehr: Wer ihn schnell besiegt, erhält einen **Bonus** auf die Punkte für Zeit, Bosse und Sieg: +100 % unter 5 Sekunden, 8 % weniger je 5 Sekunden, nichts mehr nach 1 Minute.",
-            "Ein **Sieg ohne Sturz** bringt am Ende **50 000** Punkte auf Leicht, **100 000** auf Normal, **150 000** auf Schwer und **250 000** auf Held; mit nur einem Sturz (von einer Fee gerettet): **20 000**, **40 000**, **60 000** und **100 000**. Siegel ändern diesen Bonus nicht. Die Bilanz am Ende und das Fenster jeder Runde in den Ranglisten schlüsseln den Punktestand auf, die Ranglisten zeigen die Stürze.",
+            "Ein **Sieg ohne Tod** bringt am Ende **50 000** Punkte auf Leicht, **100 000** auf Normal, **150 000** auf Schwer und **250 000** auf Held; mit nur einem Tod (von einer Fee gerettet): **20 000**, **40 000**, **60 000** und **100 000**. Siegel ändern diesen Bonus nicht. Die Bilanz am Ende und das Fenster jeder Runde in den Ranglisten schlüsseln den Punktestand auf, die Ranglisten zeigen die Stürze.",
             "Multiplikator: x0,5 auf Leicht, x1 auf Normal, x2 auf Schwer, x4 auf Held; jedes Siegel fügt 25 % hinzu (bis x10 auf Held mit allen sechs Siegeln). Gesparte Rubine folgen derselben Idee: Leicht "
             "bringt nie mehr als Normal, und jedes Siegel bringt mehr.",
             "Jeder Spieler behält seine zehn besten Läufe auf jeder Stage. Abgebrochene Läufe und Läufe unter 30 "
@@ -439,7 +439,7 @@ T_MORE = {
         hud=[
             ("Corazones", "Tu vida. A cero, la partida está perdida (salvo que un hada te reviva)."),
             ("Barra de experiencia", "Se llena con las rupias recogidas. Llena: subes de nivel y eliges una mejora."),
-            ("Tiempo", "El reloj de la partida. El jefe intermedio llega hacia las 4:30, el jefe final a las 9:30."),
+            ("Tiempo", "El reloj de la partida. El subjefe llega hacia las 4:30, el jefe final a las 9:30."),
             ("Rupias", "Verdes: las rupias recogidas en la partida. Rojas: las rupias rojas, la moneda de la tienda, "
                        "que conservas al final de la partida."),
             ("Armas y objetos", "Tus 6 huecos de armas y 6 de objetos, con sus niveles."),
@@ -452,7 +452,7 @@ T_MORE = {
         run=[
             "Una partida dura unos diez minutos. Las oleadas de monstruos no paran de crecer; tus armas golpean solas, "
             "a ti te toca moverte, esquivar y elegir bien tus mejoras.",
-            "Hacia las **4:30** aparece un jefe intermedio. A las **9:30** despierta el **jefe final**: derrótalo y se "
+            "Hacia las **4:30** aparece un subjefe. A las **9:30** despierta el **jefe final**: derrótalo y se "
             "abre el **portal de salida**. Crúzalo para ganar el nivel.",
         ],
         levelup_h="Subir de nivel",
@@ -543,8 +543,8 @@ T_MORE = {
         ch_stages="7. Niveles",
         dlc=("El «DLC»", "Una broma hecha realidad: **siete niveles gratuitos** en el mundo de *The Minish Cap*, con sus monstruos, sus jefes, su música y su final. Gana los **3 primeros niveles** y elige **Ezlo**, arriba a la izquierda en la pantalla de título. Sus niveles tienen su propia pestaña en las Clasificaciones, y sus criaturas su sitio en el Bestiario del juego."),
         stages_intro="Los niveles se abren uno tras otro: gana uno para abrir el siguiente. Cada uno tiene su clima, su "
-                     "música, su jefe intermedio y su jefe final. Otros dos niveles se esconden tras telones rojos: te toca descubrir cómo levantarlos.",
-        mid_boss="Jefe intermedio",
+                     "música, su subjefe y su jefe final. Otros dos niveles se esconden tras telones rojos: te toca descubrir cómo levantarlos.",
+        mid_boss="Subjefe",
         final_boss="Jefe final",
         relic="Reliquia",
         ch_meta="8. Entre partidas",
@@ -561,7 +561,7 @@ T_MORE = {
                      "Todas las legendarias dan un proyectil más.",
         seals_h="Desafíos: los Sellos de Ganon",
         seals_intro="Desafíos opcionales, ajustados en la pantalla de **Preparativos**: cada sello hace las partidas más "
-                    "difíciles, pero da más rupias y puntos. Al lado, la casilla **Prueba tu suerte** sortea una ventaja y un defecto, sin cambiar la puntuación ni las rupias; nuevo sorteo tras una partida de 90 segundos con ella. ¿No te convence el sorteo? La ruleta sortea de nuevo por rupias rojas, el doble de caro cada vez.",
+                    "difíciles, pero da más rupias y puntos. Al lado, la casilla **Prueba tu suerte** sortea una ventaja y una desventaja, sin cambiar la puntuación ni las rupias; nuevo sorteo tras una partida de 90 segundos con ella. ¿No te convence el sorteo? La ruleta sortea de nuevo por rupias rojas, el doble de caro cada vez.",
         diff_h="Dificultades",
         diff_intro="Cuatro dificultades, elegidas en los Preparativos. Cuanto más difícil, más suben el banco y la puntuación.",
         profile_h="Colección, hazañas y guardado",
@@ -583,7 +583,7 @@ T_MORE = {
             "Cada partida, ganada o perdida, recibe una puntuación:",
             "**20 puntos** por enemigo derrotado, **10 puntos** por segundo sobrevivido (una partida ganada vale siempre **10.000** puntos de tiempo), y por cada jefe y la victoria unos puntos que dependen de la dificultad: **2.500** y **15.000** en Fácil, **5.000** y **15.000** en Normal, **10.000** y **30.000** en Difícil, **20.000** y **50.000** en Héroe (cada Sello de Ganon añade **5.000** por jefe y unos **8.000** por la victoria). Todo se multiplica por la **dificultad** y los **Sellos de Ganon** activos. Por último, cada **rupia** recogida suma **10 puntos**.",
             "Cuando aparece el **jefe final**, los enemigos derrotados y el tiempo dejan de contar: vencerlo rápido añade un **bono** a los puntos del tiempo, los jefes y la victoria: +100 % en menos de 5 segundos, 8 % menos cada 5 segundos, nada después de 1 minuto.",
-            "Una **victoria sin caídas** suma al final **50 000** puntos en Fácil, **100 000** en Normal, **150 000** en Difícil y **250 000** en Héroe; con una sola caída (salvado por un hada): **20 000**, **40 000**, **60 000** y **100 000**. Los Sellos no cambian este bono. El resumen final y la ventana de cada partida en las clasificaciones desglosan la puntuación, y las clasificaciones muestran las caídas.",
+            "Una **victoria sin morir** suma al final **50 000** puntos en Fácil, **100 000** en Normal, **150 000** en Difícil y **250 000** en Héroe; con una sola muerte (salvado por un hada): **20 000**, **40 000**, **60 000** y **100 000**. Los Sellos no cambian este bono. El resumen final y la ventana de cada partida en las clasificaciones desglosan la puntuación, y las clasificaciones muestran las caídas.",
             "Multiplicador: x0,5 en Fácil, x1 en Normal, x2 en Difícil, x4 en Héroe; cada Sello añade un 25 % (hasta x10 en Héroe con los seis Sellos). Las rupias ahorradas siguen la misma idea: Fácil nunca da "
             "más que Normal, y cada Sello da más.",
             "Cada jugador conserva sus diez mejores partidas en cada nivel. Las partidas abandonadas y las de menos de "
@@ -757,7 +757,7 @@ T_MORE = {
         hud=[
             ("Cuori", "La tua vita. A zero la partita è persa (a meno che una fata non ti rianimi)."),
             ("Barra dell'esperienza", "Si riempie con le rupie raccolte. Piena: sali di livello e scegli un potenziamento."),
-            ("Tempo", "L'orologio della partita. Il boss intermedio arriva verso le 4:30, il boss finale alle 9:30."),
+            ("Tempo", "L'orologio della partita. Il mini-boss arriva verso le 4:30, il boss finale alle 9:30."),
             ("Rupie", "Verdi: le rupie raccolte nella partita. Rosse: le rupie rosse, la moneta del negozio, che "
                       "conservi alla fine della partita."),
             ("Armi e oggetti", "I tuoi 6 spazi per le armi e 6 per gli oggetti, con i loro livelli."),
@@ -770,7 +770,7 @@ T_MORE = {
         run=[
             "Una partita dura una decina di minuti. Le ondate di mostri continuano a crescere; le tue armi colpiscono "
             "da sole, a te tocca muoverti, schivare e scegliere bene i potenziamenti.",
-            "Verso le **4:30** compare un boss intermedio. Alle **9:30** si sveglia il **boss finale**: sconfiggilo e si "
+            "Verso le **4:30** compare un mini-boss. Alle **9:30** si sveglia il **boss finale**: sconfiggilo e si "
             "apre il **portale d'uscita**. Attraversalo per vincere lo stage.",
         ],
         levelup_h="Salire di livello",
@@ -861,8 +861,8 @@ T_MORE = {
         ch_stages="7. Stage",
         dlc=("Il «DLC»", "Uno scherzo diventato realtà: **sette stage gratuiti** nel mondo di *The Minish Cap*, con i suoi mostri, i suoi boss, le sue musiche e il suo finale. Vinci i **primi 3 stage**, poi scegli **Ezlo**, in alto a sinistra nella schermata del titolo. I suoi stage hanno una scheda propria nelle Classifiche, e le sue creature un posto nel Bestiario del gioco."),
         stages_intro="Gli stage si aprono uno dopo l'altro: vincine uno per aprire il successivo. Ognuno ha il suo meteo, la "
-                     "sua musica, il suo boss intermedio e il suo boss finale. Altri due stage si nascondono dietro sipari rossi: sta a te scoprire come alzarli.",
-        mid_boss="Boss intermedio",
+                     "sua musica, il suo mini-boss e il suo boss finale. Altri due stage si nascondono dietro sipari rossi: sta a te scoprire come alzarli.",
+        mid_boss="Mini-boss",
         final_boss="Boss finale",
         relic="Reliquia",
         ch_meta="8. Tra una partita e l'altra",
@@ -879,7 +879,7 @@ T_MORE = {
                      "Tutte le leggendarie danno un proiettile in più.",
         seals_h="Sfide: i Sigilli di Ganon",
         seals_intro="Sfide facoltative, impostate nella schermata **Preparativi**: ogni sigillo rende le partite più dure, "
-                    "ma fa guadagnare più rupie e punti. Accanto, la casella **Tenta la fortuna** estrae un vantaggio e un difetto, senza cambiare punteggio né rupie; nuova estrazione dopo una partita di 90 secondi con essa. Non ti convince l'estrazione? La ruota estrae di nuovo per rupie rosse, ogni volta al doppio del prezzo.",
+                    "ma fa guadagnare più rupie e punti. Accanto, la casella **Tenta la fortuna** estrae un bonus e un malus, senza cambiare punteggio né rupie; nuova estrazione dopo una partita di 90 secondi con essa. Non ti convince l'estrazione? La ruota estrae di nuovo per rupie rosse, ogni volta al doppio del prezzo.",
         diff_h="Difficoltà",
         diff_intro="Quattro difficoltà, scelte nei Preparativi. Più è difficile, più salgono la banca e il punteggio.",
         profile_h="Raccolta, imprese e salvataggio",
@@ -901,7 +901,7 @@ T_MORE = {
             "Ogni partita, vinta o persa, riceve un punteggio:",
             "**20 punti** per nemico sconfitto, **10 punti** per secondo di sopravvivenza (una partita vinta vale sempre **10.000** punti di tempo), e per ogni boss e la vittoria punti che dipendono dalla difficoltà: **2.500** e **15.000** in Facile, **5.000** e **15.000** in Normale, **10.000** e **30.000** in Difficile, **20.000** e **50.000** in Eroe (ogni Sigillo di Ganon aggiunge **5.000** per boss e circa **8.000** per la vittoria). Il tutto è moltiplicato per la **difficoltà** e i **Sigilli di Ganon** attivi. Infine, ogni **rupia** raccolta aggiunge **10 punti**.",
             "Quando appare il **boss finale**, i nemici sconfitti e il tempo non contano più: batterlo in fretta aggiunge un **bonus** ai punti del tempo, dei boss e della vittoria: +100 % sotto i 5 secondi, l'8 % in meno ogni 5 secondi, niente dopo 1 minuto.",
-            "Una **vittoria senza cadute** aggiunge alla fine **50 000** punti a Facile, **100 000** a Normale, **150 000** a Difficile e **250 000** a Eroe; con una sola caduta (salvati da una fata): **20 000**, **40 000**, **60 000** e **100 000**. I Sigilli non cambiano questo bonus. Il riepilogo finale e la finestra di ogni partita nelle classifiche scompongono il punteggio, e le classifiche mostrano le cadute.",
+            "Una **vittoria senza morire** aggiunge alla fine **50 000** punti a Facile, **100 000** a Normale, **150 000** a Difficile e **250 000** a Eroe; con una sola morte (salvati da una fata): **20 000**, **40 000**, **60 000** e **100 000**. I Sigilli non cambiano questo bonus. Il riepilogo finale e la finestra di ogni partita nelle classifiche scompongono il punteggio, e le classifiche mostrano le cadute.",
             "Moltiplicatore: x0,5 in Facile, x1 in Normale, x2 in Difficile, x4 in Eroe; ogni Sigillo aggiunge il 25% (fino a x10 in Eroe con tutti e sei i Sigilli). Le rupie messe da parte seguono la "
             "stessa idea: Facile non dà mai più di Normale, e ogni Sigillo dà di più.",
             "Ogni giocatore conserva le sue dieci migliori partite in ogni stage. Le partite abbandonate e quelle "
@@ -1074,7 +1074,7 @@ T_MORE = {
         hud=[
             ("Corações", "Sua vida. Em zero, a partida está perdida (a menos que uma fada o reviva)."),
             ("Barra de experiência", "Enche com as rupias coletadas. Cheia: você sobe de nível e escolhe uma melhoria."),
-            ("Tempo", "O relógio da partida. O chefe intermediário chega por volta de 4:30, o chefe final às 9:30."),
+            ("Tempo", "O relógio da partida. O subchefe chega por volta de 4:30, o chefe final às 9:30."),
             ("Rupias", "Verdes: as rupias coletadas na partida. Vermelhas: as rupias vermelhas, a moeda da loja, que "
                        "você guarda ao fim da partida."),
             ("Armas e itens", "Seus 6 espaços de armas e 6 de itens, com os níveis."),
@@ -1087,7 +1087,7 @@ T_MORE = {
         run=[
             "Uma partida dura cerca de dez minutos. As ondas de monstros não param de crescer; suas armas atacam "
             "sozinhas, cabe a você se mover, desviar e escolher bem as melhorias.",
-            "Por volta de **4:30** aparece um chefe intermediário. Às **9:30** desperta o **chefe final**: derrote-o e o "
+            "Por volta de **4:30** aparece um subchefe. Às **9:30** desperta o **chefe final**: derrote-o e o "
             "**portal de saída** se abre. Atravesse-o para vencer a fase.",
         ],
         levelup_h="Subir de nível",
@@ -1177,8 +1177,8 @@ T_MORE = {
         ch_stages="7. Fases",
         dlc=("O “DLC”", "Uma piada que virou verdade: **sete fases gratuitas** no mundo de *The Minish Cap*, com seus monstros, chefes, músicas e final. Vença as **3 primeiras fases** e escolha **Ezlo**, no canto superior esquerdo da tela de título. As fases têm uma aba própria nos Rankings, e as criaturas o seu lugar no Bestiário do jogo."),
         stages_intro="As fases se abrem uma após a outra: vença uma para abrir a seguinte. Cada uma tem seu clima, sua "
-                     "música, seu chefe intermediário e seu chefe final. Outras duas fases se escondem atrás de cortinas vermelhas: descubra como erguê-las.",
-        mid_boss="Chefe intermediário",
+                     "música, seu subchefe e seu chefe final. Outras duas fases se escondem atrás de cortinas vermelhas: descubra como erguê-las.",
+        mid_boss="Subchefe",
         final_boss="Chefe final",
         relic="Relíquia",
         ch_meta="8. Entre partidas",
@@ -1195,7 +1195,7 @@ T_MORE = {
                      "Todas as lendárias dão um projétil a mais.",
         seals_h="Desafios: os Selos de Ganon",
         seals_intro="Desafios opcionais, ajustados na tela de **Preparativos**: cada selo deixa as partidas mais difíceis, "
-                    "mas rende mais rupias e pontos. Ao lado, a caixa **Teste sua sorte** sorteia uma vantagem e um defeito, sem mudar a pontuação nem as rupias; novo sorteio após uma partida de 90 segundos com ela. Não gostou do sorteio? A roleta sorteia de novo por rupias vermelhas, o dobro do preço a cada vez.",
+                    "mas rende mais rupias e pontos. Ao lado, a caixa **Teste sua sorte** sorteia uma vantagem e uma desvantagem, sem mudar a pontuação nem as rupias; novo sorteio após uma partida de 90 segundos com ela. Não gostou do sorteio? A roleta sorteia de novo por rupias vermelhas, o dobro do preço a cada vez.",
         diff_h="Dificuldades",
         diff_intro="Quatro dificuldades, escolhidas nos Preparativos. Quanto mais difícil, mais sobem o banco e a pontuação.",
         profile_h="Coleção, façanhas e salvamento",
@@ -1216,7 +1216,7 @@ T_MORE = {
             "Cada partida, vencida ou perdida, recebe uma pontuação:",
             "**20 pontos** por inimigo derrotado, **10 pontos** por segundo sobrevivido (uma partida vencida vale sempre **10.000** pontos de tempo), e por cada chefe e pela vitória pontos que dependem da dificuldade: **2.500** e **15.000** no Fácil, **5.000** e **15.000** no Normal, **10.000** e **30.000** no Difícil, **20.000** e **50.000** no Herói (cada Selo de Ganon adiciona **5.000** por chefe e cerca de **8.000** pela vitória). Tudo é multiplicado pela **dificuldade** e pelos **Selos de Ganon** ativos. Por fim, cada **rupia** coletada soma **10 pontos**.",
             "Quando o **chefe final** aparece, inimigos derrotados e tempo deixam de contar: vencê-lo rápido adiciona um **bônus** aos pontos do tempo, dos chefes e da vitória: +100% em menos de 5 segundos, 8% a menos a cada 5 segundos, nada depois de 1 minuto.",
-            "Uma **vitória sem quedas** soma no fim **50 000** pontos no Fácil, **100 000** no Normal, **150 000** no Difícil e **250 000** no Herói; com uma só queda (salvo por uma fada): **20 000**, **40 000**, **60 000** e **100 000**. Os Selos não mudam este bônus. O resumo final e a janela de cada partida nas classificações detalham a pontuação, e as classificações mostram as quedas.",
+            "Uma **vitória sem morrer** soma no fim **50 000** pontos no Fácil, **100 000** no Normal, **150 000** no Difícil e **250 000** no Herói; com uma só morte (salvo por uma fada): **20 000**, **40 000**, **60 000** e **100 000**. Os Selos não mudam este bônus. O resumo final e a janela de cada partida nas classificações detalham a pontuação, e as classificações mostram as quedas.",
             "Multiplicador: x0,5 no Fácil, x1 no Normal, x2 no Difícil, x4 no Herói; cada Selo soma 25% (até x10 no Herói com os seis Selos). As rupias guardadas seguem a mesma ideia: o Fácil nunca rende "
             "mais que o Normal, e cada Selo rende mais.",
             "Cada jogador guarda suas dez melhores partidas em cada fase. Partidas abandonadas e as de menos de 30 "

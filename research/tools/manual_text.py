@@ -128,7 +128,7 @@ T = {
         hud=[
             ("Cœurs", "Votre vie. À zéro, la partie est perdue (sauf si une fée vous ranime)."),
             ("Barre d'expérience", "Se remplit avec les rubis ramassés. Pleine : niveau supérieur et un choix d'amélioration."),
-            ("Temps", "Le temps de la partie. Le boss du milieu arrive vers 4:30, le boss final à 9:30."),
+            ("Temps", "Le temps de la partie. Le sous-boss arrive vers 4:30, le boss final à 9:30."),
             ("Rubis", "En vert : les rubis ramassés pendant la partie. En rouge : les rubis rouges, la monnaie de la "
                       "boutique, que vous gardez à la fin de la partie."),
             ("Armes et objets", "Vos 6 emplacements d'armes et vos 6 emplacements d'objets, avec leur niveau."),
@@ -142,7 +142,7 @@ T = {
         run=[
             "Une partie dure une dizaine de minutes. Les vagues de monstres grossissent sans cesse ; vos armes "
             "frappent toutes seules, à vous de bouger, d'esquiver et de bien choisir vos améliorations.",
-            "Vers **4:30**, un boss du milieu se montre. À **9:30**, le **boss final** s'éveille : vainquez-le et le "
+            "Vers **4:30**, un sous-boss se montre. À **9:30**, le **boss final** s'éveille : vainquez-le et le "
             "**portail de sortie** s'ouvre. Franchissez-le pour gagner le stage.",
         ],
         levelup_h="Monter de niveau",
@@ -239,8 +239,8 @@ T = {
         ch_stages="7. Les stages",
         dlc=("Le « DLC »", "Une blague devenue vraie : **sept stages gratuits** dans l'univers de *The Minish Cap*, avec ses monstres, ses boss, ses musiques et sa fin. Gagnez les **3 premiers stages**, puis choisissez **Ezlo**, en haut à gauche de l'écran titre. Ses stages ont leur onglet dans les Classements, et ses créatures leur place dans le Bestiaire du jeu."),
         stages_intro="Les stages s'ouvrent l'un après l'autre : gagnez-en un pour ouvrir le suivant. Chacun a son climat, "
-                     "sa musique, son boss du milieu et son boss final. Deux stages de plus se cachent derrière des rideaux rouges : à vous de trouver comment les lever.",
-        mid_boss="Boss du milieu",
+                     "sa musique, son sous-boss et son boss final. Deux stages de plus se cachent derrière des rideaux rouges : à vous de trouver comment les lever.",
+        mid_boss="Sous-boss",
         final_boss="Boss final",
         relic="Relique",
         # 8. Entre les parties
@@ -258,7 +258,7 @@ T = {
                      "Toutes les légendaires donnent un projectile de plus.",
         seals_h="Défis : les Sceaux de Ganon",
         seals_intro="Des défis optionnels, réglés dans les **Préparatifs** : chaque sceau rend les parties plus dures, mais "
-                    "rapporte plus de rubis et de points. À côté, la case **Tentez votre chance** tire au sort un avantage et un défaut, sans changer le score ni les rubis ; nouveau tirage après une partie de 1 min 30 avec elle. Pas convaincu par le tirage ? La roue en tire un nouveau contre des rubis rouges, deux fois plus cher à chaque fois.",
+                    "rapporte plus de rubis et de points. À côté, la case **Tentez votre chance** tire au sort un bonus et un malus, sans changer le score ni les rubis ; nouveau tirage après une partie de 1 min 30 avec elle. Pas convaincu par le tirage ? La roue en tire un nouveau contre des rubis rouges, deux fois plus cher à chaque fois.",
         diff_h="Difficultés",
         diff_intro="Quatre difficultés, choisies dans les Préparatifs. Plus c'est dur, plus la banque et le score grimpent.",
         profile_h="Recueil, exploits et sauvegarde",
@@ -280,7 +280,7 @@ T = {
             "Chaque partie, gagnée ou perdue, reçoit un score :",
             "**20 points** par ennemi vaincu, **10 points** par seconde de survie (une partie gagnée vaut toujours **10 000** points de temps), et pour chaque boss et la victoire des points qui suivent la difficulté : **2 500** et **15 000** en Facile, **5 000** et **15 000** en Normal, **10 000** et **30 000** en Difficile, **20 000** et **50 000** en Héros (chaque Sceau de Ganon y ajoute **5 000** par boss et environ **8 000** pour la victoire). Le tout est multiplié par la **difficulté** et les **Sceaux de Ganon** actifs. Enfin, chaque **rubis** ramassé ajoute **10 points**.",
             "Quand le **boss final** apparaît, les ennemis vaincus et le temps ne comptent plus : le vaincre vite ajoute un **bonus** aux points du temps, des boss et de la victoire : +100 % en moins de 5 secondes, 8 % de moins par tranche de 5 secondes, plus rien après 1 minute.",
-            "Une **victoire sans chute** ajoute à la fin **50 000** points en Facile, **100 000** en Normal, **150 000** en Difficile et **250 000** en Héros ; avec une seule chute (relevé par une fée) : **20 000**, **40 000**, **60 000** et **100 000**. Les Sceaux ne changent pas ce bonus. Le bilan de fin de partie et la fenêtre de chaque partie des classements détaillent le score, et les classements montrent les chutes.",
+            "Une **victoire sans mort** ajoute à la fin **50 000** points en Facile, **100 000** en Normal, **150 000** en Difficile et **250 000** en Héros ; avec une seule mort (ranimé par une fée) : **20 000**, **40 000**, **60 000** et **100 000**. Les Sceaux ne changent pas ce bonus. Le bilan de fin de partie et la fenêtre de chaque partie des classements détaillent le score, et les classements montrent les chutes.",
             "Multiplicateur : x0,5 en Facile, x1 en Normal, x2 en Difficile, x4 en Héros ; chaque Sceau ajoute 25 % (jusqu'à x10 en Héros avec les six Sceaux). Les rubis gagnés suivent la même idée : "
             "jouer en Facile ne rapporte jamais plus qu'en Normal, et chaque Sceau rapporte plus.",
             "Les dix meilleures parties de chaque stage sont gardées pour chaque joueur. Les parties quittées et "
@@ -592,7 +592,7 @@ T = {
             "Every run, won or lost, gets a score:",
             "**20 points** per enemy defeated, **10 points** per second survived (a won run is always worth **10,000** time points), and points for each boss and the victory that depend on the difficulty: **2,500** and **15,000** on Easy, **5,000** and **15,000** on Normal, **10,000** and **30,000** on Hard, **20,000** and **50,000** on Hero (each Ganon's Seal adds **5,000** per boss and about **8,000** for the victory). Everything is multiplied by the **difficulty** and the active **Ganon's Seals**. Last, every **rupee** you picked up adds **10 points**.",
             "When the **final boss** appears, enemies defeated and time stop counting: beating it fast adds a **bonus** to the time, bosses and victory points: +100% under 5 seconds, 8% less for every 5 seconds, nothing after 1 minute.",
-            "A **victory without a fall** adds, at the end, **50,000** points on Easy, **100,000** on Normal, **150,000** on Hard and **250,000** on Hero; with a single fall (saved by a fairy): **20,000**, **40,000**, **60,000** and **100,000**. Seals do not change this bonus. The end-of-run summary and each run's window in the leaderboards break the score down, and the leaderboards show the falls.",
+            "A **deathless victory** adds, at the end, **50,000** points on Easy, **100,000** on Normal, **150,000** on Hard and **250,000** on Hero; with a single death (saved by a fairy): **20,000**, **40,000**, **60,000** and **100,000**. Seals do not change this bonus. The end-of-run summary and each run's window in the leaderboards break the score down, and the leaderboards show the falls.",
             "Multiplier: x0.5 on Easy, x1 on Normal, x2 on Hard, x4 on Hero; each Seal adds 25% (up to x10 on Hero with all six Seals). Banked rupees follow the same idea: Easy never pays more than "
             "Normal, and every Seal pays more.",
             "Each player keeps their ten best runs on every stage. Runs you quit and runs shorter than 30 seconds "
