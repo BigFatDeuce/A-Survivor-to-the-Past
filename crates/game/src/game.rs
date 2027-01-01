@@ -1219,7 +1219,23 @@ mod tests {
             assert!((0..ids.len()).all(|k| stages::unlocked(&ids, p, k)) && (0..dlc.len()).all(|k| stages::unlocked(&dlc, p, k)));
         }
         assert!(maps.rupees == 0 && maps.shop.is_empty() && maps.blessings.is_empty() && maps.chars_bought.is_empty() && maps.relics.is_empty());
-        for (name, p) in [("tout", &all), ("cartes", &maps)] {
+        // Master Quest : premier stage gagne, l'arbre doit une fusion
+        let mut quest = all.clone();
+        quest.name = "QUETE".into();
+        let mut q = crate::quest::Run::new("link", 7);
+        let arms: Vec<usize> = (0..c.weapons.len()).filter(|&k| !c.weapons[k].evolved && c.weapons[k].evolution.is_some()).take(5).collect();
+        let best = |id: &String| c.passives[c.passive_index(id).unwrap() as usize].max_level();
+        (q.ready, q.owed, q.wins) = (true, true, 1);
+        q.seen = vec!["desert".into()];
+        q.carry = Some(sim::quest::Carry {
+            level: 60,
+            weapons: arms.iter().map(|&k| (c.weapon_ids[k].clone(), c.weapons[k].max_level(), Default::default())).collect(),
+            passives: arms.iter().filter_map(|&k| c.weapons[k].evolution.as_ref()).map(|e| (e.passive.clone(), best(&e.passive))).collect(),
+            ..Default::default()
+        });
+        q.total = crate::quest::Totals { kills: 24_000, time: 960.0, bosses: 6, level: 60, red: 50_000, stages: q.seen.clone(), ..Default::default() };
+        quest.quest = Some(q);
+        for (name, p) in [("tout", &all), ("cartes", &maps), ("quete", &quest)] {
             std::fs::write(out.join(format!("{name}.ron")), p.to_text()).unwrap();
         }
     }
