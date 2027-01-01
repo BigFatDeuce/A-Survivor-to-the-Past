@@ -361,8 +361,8 @@ fn hero(list: &mut DrawList, ctx: &Ctx, vis: &Vis, g: &Glade) {
     list.frame(ctx.atlas.frame(anim, g.walk), p, &Params::default().flip(flip).color([dim, dim, dim, 1.0]));
 }
 
-/// Fusions montrees a la fois : plus de quatre cartes ne tiennent pas dans un petit ecran.
-pub const FUSE_PAGE: usize = 4;
+/// Fusions montrees a la fois : a quatre, les cartes sont trop basses pour deux lignes de description.
+pub const FUSE_PAGE: usize = 3;
 
 /// « ◀ 1/2 ▶ », a droite au-dessus des cartes : moitie gauche, moitie droite.
 fn fuse_pager(view: Vec2) -> (Vec2, Vec2) {
@@ -632,10 +632,10 @@ mod tests {
         let (p, s) = fuse_pager(view);
         let click = |x: f32| NavIn { click: true, mouse: p + Vec2::new(x, s.y * 0.5), ..Default::default() };
         assert!(fuse_input(&click(s.x - 4.0), view, 6, &mut sel, t) == (None, true) && sel == 0);
-        assert!(fuse_input(&click(4.0), view, 6, &mut sel, t) == (None, true) && sel == 4);
-        // quatre au plus : pas de page
+        assert!(fuse_input(&click(4.0), view, 6, &mut sel, t) == (None, true) && sel == FUSE_PAGE);
+        // une seule page : rien a tourner
         sel = 0;
-        assert!(!fuse_input(&NavIn { right: true, ..Default::default() }, view, 4, &mut sel, t).1);
+        assert!(!fuse_input(&NavIn { right: true, ..Default::default() }, view, FUSE_PAGE, &mut sel, t).1);
     }
 
     /// L'arbre, sa bouche ouverte et le halo rouge s'atteignent ; fermee, la bouche arrete le heros ; il ne sort pas de la clairiere.
