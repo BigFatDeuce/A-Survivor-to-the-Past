@@ -747,7 +747,7 @@ impl Game {
                     self.build_view = Some((v, k));
                 }
             }
-            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go | hub::Input::Luck | hub::Input::Stats => {}
+            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go | hub::Input::Luck | hub::Input::Stats | hub::Input::Side(_) => {}
         }
         State::Scores { tab, sel, stage, players }
     }

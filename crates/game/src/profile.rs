@@ -756,6 +756,10 @@ impl Profile {
         }
         self.skins.remove("link_adult");
         self.new_chars.remove("link_adult");
+        // 1.6.2 : Vaati transfigure change de forme sans mourir : ses victoires sont celles de la Colere de Vaati
+        if let Some(&n) = self.bestiary.get("mc_vaati_wrath").filter(|&&n| n > 0) {
+            self.bestiary.entry("mc_vaati_orb".to_string()).or_insert(n);
+        }
         // 1.1.3 : Baril de poudre, debloque par Arrghus : offert a ceux qui l'ont deja vaincu
         if self.bestiary.get("arrghus").is_some_and(|&n| n > 0) {
             self.weapons.insert("powder_keg".to_string());

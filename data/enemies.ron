@@ -549,7 +549,7 @@
             Flail(windup: 0.5, time: 2.0, radius: 42.0, damage: 22.0, spin: -7.0),
         ]),
     ),
-    // ---- 1.6.0 : stages du « DLC » : The Minish Cap (research/tools/gen_minish.py). Absents du bestiaire tant qu'ils n'ont pas ete vaincus.
+    // ---- 1.6.0 : stages du « DLC » : The Minish Cap (research/tools/gen_minish.py). Au bestiaire apres les autres ; `bestiary: false` : aucun trophee ne les exige.
     "mc_octorok": (
         sprite: "mc_octorok", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("shoot")),
         hp: 26.0, speed: 30.0, damage: 10.0, radius: 6.5, mass: 1.2, xp: 3, bestiary: false,

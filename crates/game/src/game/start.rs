@@ -168,6 +168,7 @@ impl Game {
             last_aura: None,
             curtains_at: None,
             dlc: false,
+            beast_mc: false,
             last_parts: None,
             slots: Vec::new(),
             publishing: None,
@@ -500,6 +501,7 @@ impl Game {
                 g.fig_ask = (kind == "buy").then_some(0);
                 let tab = if kind == "beast" || kind == "buy" {
                     g.beast = c.enemy_index(id).map(|k| (k as usize, at));
+                    g.beast_mc = id.starts_with("mc_");
                     records::TAB_BESTIARY
                 } else if let Some(k) = c.weapon_index(id) {
                     let tab = if c.weapons[k as usize].evolved { records::TAB_FUSIONS } else { records::TAB_WEAPONS };
@@ -857,6 +859,10 @@ impl Game {
                 let k = m[5..].parse().unwrap_or(0);
                 g.beast = Some((k, 0.0));
                 State::Records { tab: 0, sel: 0, armed: false }
+            }
+            Some(m) if m.starts_with("bestiary_mc") => {
+                g.beast_mc = true;
+                State::Records { tab: 0, sel: m.split(':').nth(1).and_then(|k| k.parse().ok()).unwrap_or(hub::SIDE_ROW), armed: false }
             }
             // records_<onglet>[:<ligne>] : la Collection et le Profil, a cet onglet
             Some(m) if m.starts_with("records_") => State::Records { tab: m["records_".len()..].split(':').next().and_then(|k| k.parse().ok()).unwrap_or(0), sel: m.split(':').nth(1).and_then(|k| k.parse().ok()).unwrap_or(0), armed: false },

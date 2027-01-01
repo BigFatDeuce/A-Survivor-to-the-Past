@@ -448,7 +448,12 @@ impl Game {
                     self.juice.debris(pos - Vec2::new(0.0, 20.0), Vec2::ZERO, 30, rgb(190, 230, 255), 160.0, true);
                     self.juice.add_trauma(0.5, 0.6);
                 }
-                Event::BossTurned { pos, .. } => {
+                Event::BossTurned { pos, kind } => {
+                    // sa premiere forme ne mourra pas : vaincue maintenant (bestiaire)
+                    let into = &self.content.enemy_ids[kind as usize];
+                    if let Some(k) = self.content.enemies.iter().position(|e| e.turns.as_ref().is_some_and(|t| t.1 == *into)) {
+                        self.run_kills[k] += 1;
+                    }
                     self.sfx(ctx, "boss_spawn");
                     self.juice.flash([0.5, 0.2, 0.7, 0.6], 0.6);
                     for r in [70.0, 130.0] {

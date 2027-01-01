@@ -543,6 +543,9 @@ impl Game {
                 for tab in 0..records::TABS.len() {
                     screens.push((format!("profil_{tab}"), State::Records { tab, sel: 1, armed: tab == records::TAB_SAVE }));
                 }
+                for sel in [1, 70, hub::SIDE_ROW] {
+                    screens.push((format!("bestiaire_mc_{}", sel.min(99)), State::Records { tab: 0, sel, armed: false }));
+                }
                 // code permanent : sa ligne, sa fenetre (les mots les plus longs), sa saisie
                 self.profile.words = "KAKARIKO MOUNTAIN CHAMPION HOOKSHOT UMBRELLA".into();
                 screens.push(("mots_ligne".into(), State::Records { tab: records::TAB_SAVE, sel: records::SAVE_WORDS, armed: false }));
@@ -744,6 +747,7 @@ impl Game {
                     });
                     let n = name.strip_prefix("pause_reliques_").and_then(|n| n.parse().ok()).unwrap_or(0);
                     self.run_relics = crate::meta::longest_relics(&self.meta.relics, n, n < 7);
+                    self.beast_mc = name.starts_with("bestiaire_mc");
                     // fiche ouverte (« fiche_<onglet>_<element> » ; onglet 0 : bestiaire)
                     self.card = None;
                     self.beast = None;

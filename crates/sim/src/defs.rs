@@ -593,7 +593,8 @@ pub struct EnemyDef {
     /// Agrandissement a l'affichage (entier pour rester net : 2 = boss geant).
     #[serde(default = "one")]
     pub scale: f32,
-    /// Faux : absent du bestiaire tant qu'il n'a pas ete vaincu (ennemi qu'aucun stage n'utilise).
+    /// Faux : absent du bestiaire tant qu'il n'a pas ete vaincu (ennemi qu'aucun stage n'utilise), et
+    /// jamais exige par les trophees. Ceux de The Minish Cap (`mc_`) y sont quand meme des le debut (records.rs).
     #[serde(default = "yes")]
     pub bestiary: bool,
     /// 1.4.1 : sous une part de sa vie, le boss se separe (tete de Blind, yeux de Kholdstare).

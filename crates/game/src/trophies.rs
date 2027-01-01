@@ -41,7 +41,8 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let open: Vec<&sim::defs::CharacterDef> = content.characters.values().filter(|d| d.unlock != Some(sim::defs::UnlockDef::AllTrophies) && d.id != crate::carp::ID).collect();
     let chars = open.iter().filter(|d| crate::chars::unlocked(content, d, p)).count() as u64;
     let fusions = content.weapons.iter().filter(|w| w.evolved).count() as u64;
-    let bestiary = crate::records::bestiary_order(content, p).len() as u64;
+    // sans The Minish Cap, qui reste facultatif : ses monstres comptent, mais aucun trophee ne les exige
+    let bestiary = content.enemies.iter().filter(|e| e.bestiary).count() as u64;
     // depuis un prestige : celui d'apres seulement, les meilleures parties restent au joueur
     let kept = p.scores.iter().filter(|(m, _)| *m != crate::stages::RUSH).flat_map(|(_, l)| l).map(|r| r.score).max().unwrap_or(0);
     let best_score = if p.prestige == 0 { kept.max(p.totals.best_score) } else { p.totals.best_score };
