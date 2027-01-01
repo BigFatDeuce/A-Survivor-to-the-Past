@@ -6,7 +6,7 @@ impl Game {
     pub(super) fn title_items(&self) -> Vec<(TitleItem, String)> {
         let l = &self.lang;
         let mut v = vec![
-            (TitleItem::Play, l.get("ui.play").to_string()),
+            (TitleItem::Play, self.news_label("ui.play")),
             (TitleItem::Daily, match self.online.daily.get() {
                 NetStatus::Done(d) if self.content.characters.contains_key(&d.character) => {
                     l.get("ui.daily_item").replace("{s}", &crate::chars::name(l, &d.character))
@@ -79,7 +79,7 @@ impl Game {
 
     pub(super) fn title_ambience(&mut self, ctx: &mut Ctx) {
         // galerie : la musique seule, sans l'orage du titre
-        if matches!(self.state, State::Gallery { .. }) {
+        if matches!(self.state, State::Gallery { .. } | State::Glade) {
             ctx.audio.stop_ambience(1.2);
             return;
         }
@@ -238,21 +238,12 @@ impl Game {
 
     /// Entree du menu titre choisie.
     pub(super) fn title_pick(&mut self, ctx: &mut Ctx, item: TitleItem, sel: usize) -> State {
-        if item == TitleItem::Dlc && !self.dlc_open() {
-            self.sfx(ctx, "error");
-            self.title_note = (self.lang.get("ui.dlc_locked").to_string(), 4.0);
-            return State::Title { sel };
-        }
-        self.dlc = item == TitleItem::Dlc;
+        (self.dlc, self.quest_pick) = (false, false);
         match item {
-            TitleItem::Dlc => {
-                self.sfx(ctx, "confirm");
-                ctx.audio.stop_music(0.6);
-                State::DlcTitle { t: 0.0, sel: 0 }
-            }
             TitleItem::Play => {
+                self.saw(ctx, "play.modes");
                 self.sfx(ctx, "confirm");
-                self.char_select()
+                State::Modes { sel: if self.profile.quest.is_some() { crate::modes::QUEST } else { crate::modes::PAST } }
             }
             // salle deja rejointe : retour au salon
             TitleItem::Coop => {

@@ -413,6 +413,16 @@ pub struct Profile {
     /// 1.6.0 : fin des stages du DLC vue (Vaati vaincu une premiere fois).
     #[serde(default)]
     pub ending_minish: bool,
+    /// Master Quest : mode ouvert pour toujours, quete en cours, derniere quete finie (`Run::seed`, qui grandit avec le temps), et
+    /// les meilleures finies.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quest_open: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<crate::quest::Run>,
+    #[serde(default)]
+    pub quest_over: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quests: Vec<crate::quest::Done>,
     /// 1.1.2 : defi du jour annonce par la fee (5e stage gagne).
     #[serde(default)]
     pub daily_told: bool,
@@ -489,8 +499,8 @@ pub struct Profile {
 /// Menus, onglets et lignes ajoutes par la version en cours (a remplacer a chaque version : 1.5.5, plus rien d'ancien ne brille ; un menu
 /// deja annonce par une version passee prend un nouveau nom, sinon ceux qui l'ont ouvert ne le verraient pas briller) : leur nom brille en vert (`Game::news_label`) jusqu'a la premiere visite
 /// (`Profile::seen`). Tout nouveau menu ou sous-menu s'ajoute ici.
-pub const NEW_MENUS: [&str; 10] =
-    ["shop.155", "shop.fairy.155", "shop.jukebox.160", "shop.offerings", "shop.wardrobe", "custom.search", "blessing.wind", "blessing.eternity", "blessing.swift", "blessing.love"];
+pub const NEW_MENUS: [&str; 13] =
+    ["play.modes", "play.quest", "scores.quest", "shop.155", "shop.fairy.155", "shop.jukebox.160", "shop.offerings", "shop.wardrobe", "custom.search", "blessing.wind", "blessing.eternity", "blessing.swift", "blessing.love"];
 
 /// Sauvegarde en ligne d'un joueur : identifiant et cle secrete (donnes par le serveur), version
 /// connue, et `dirty` tant qu'un changement (partie, achat...) n'a pas encore ete envoye.
@@ -890,6 +900,8 @@ impl Profile {
     /// que la fee a deja explique.
     pub fn ascend(&mut self, level: u32) {
         let old = std::mem::replace(self, Profile::new());
+        self.quest_open = crate::quest::open(&old);
+        (self.quest, self.quest_over, self.quests) = (old.quest.clone(), old.quest_over, old.quests.clone());
         self.prestige = level.min(PRESTIGE_DARK);
         self.keep_past(&old);
         self.prestige_runs = old.totals.runs;
@@ -1010,6 +1022,19 @@ impl Profile {
         self.daily_runs.insert(k, rec);
         let out = if self.daily_runs.len() > KEEP_DAILY { self.daily_runs.pop() } else { None };
         (k < KEEP_DAILY, out.and_then(|r| r.replay))
+    }
+
+    /// Master Quest finie : gardee si elle est parmi les meilleures.
+    pub fn add_quest(&mut self, d: crate::quest::Done) {
+        self.quest_over = self.quest_over.max(d.seed);
+        match self.quests.iter_mut().find(|q| q.seed == d.seed) {
+            Some(q) => q.sent |= d.sent,
+            None => {
+                let k = self.quests.iter().position(|q| d.better(q)).unwrap_or(self.quests.len());
+                self.quests.insert(k, d);
+                self.quests.truncate(crate::quest::KEPT);
+            }
+        }
     }
 
     /// Meilleures parties d'un stage : solo (`players` 1) ou coop a `players`.
@@ -1163,6 +1188,12 @@ impl Profile {
         for r in &o.daily_runs {
             self.add_daily(r.clone());
         }
+        // Master Quest : une quete finie sur un appareil ne reprend pas sur l'autre ; sinon la plus avancee
+        o.quests.iter().for_each(|q| self.add_quest(q.clone()));
+        self.quest_open |= o.quest_open;
+        self.quest_over = self.quest_over.max(o.quest_over);
+        let far = |q: &crate::quest::Run| (q.dead, q.wins, q.ready, q.retried, q.seed);
+        self.quest = [self.quest.take(), o.quest.clone()].into_iter().flatten().filter(|q| q.dead || q.seed > self.quest_over).max_by_key(far);
         self.title = self.title.max(o.title);
         // effet du pseudo : le dernier choix l'emporte
         if o.title_at > self.title_at {

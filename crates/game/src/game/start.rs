@@ -179,6 +179,10 @@ impl Game {
             music_since: 0.0,
             card: None,
             gallery: None,
+            quest: None,
+            glade: None,
+            after_arrive: None,
+            quest_pick: false,
             coop: None,
             coop_ready: false,
             coop_rules: None,
@@ -194,6 +198,8 @@ impl Game {
             claim_asked: String::new(),
             claim_at: f64::INFINITY,
             champ_asked: String::new(),
+            quest_sending: None,
+            quest_retry: 0.0,
             coop_rerolls: 0,
             others_vis: Vec::new(),
             coop_names: Vec::new(),
@@ -297,7 +303,20 @@ impl Game {
             Some("setup") => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
             // 1.4.2 : curseur sur le portrait de l'ecran titre
             Some("title_avatar") => State::Title { sel: title::TRIFORCE },
-            Some("title_dlc") => State::Title { sel: title::DLC },
+            // robot qui joue une quete entiere (`demo_glade`)
+            Some("quest_auto") => {
+                if g.profile.quest.is_none() {
+                    g.start_quest(ctx, "link");
+                } else {
+                    g.enter_glade(ctx);
+                }
+                std::mem::replace(&mut g.state, State::Playing)
+            }
+            Some(m) if m.starts_with("clairiere_") => {
+                let what = m[10..].to_string();
+                g.quest_sample(ctx, &what)
+            }
+            Some(m @ ("modes" | "modes_minish" | "modes_quest")) => State::Modes { sel: match m { "modes" => crate::modes::PAST, "modes_minish" => crate::modes::MINISH, _ => crate::modes::QUEST } },
             // ecran titre des stages du DLC : son arrivee, ou deja en place
             Some(m @ ("dlc_title" | "dlc_play")) => {
                 g.dlc = true;
@@ -984,6 +1003,7 @@ impl Game {
                             fight: 12.35,
                         }),
                         marks: Vec::new(),
+                        rows: Vec::new(),
                         time: 591.0,
                         kills: (10_565, Some(10_498)),
                         build: Some(build),
@@ -1005,6 +1025,11 @@ impl Game {
                 g.online.daily.set(online::Status::Done(serde_json::from_value(daily).expect("defi d'essai")));
                 State::Scores { tab: scores::DAILY, sel: m[11..].trim_start_matches(':').parse().unwrap_or(1), stage: 0, players: 1 }
             }
+            Some("quests") => {
+                g.sample_quests();
+                State::Scores { tab: scores::QUEST, sel: 2, stage: 0, players: 1 }
+            }
+            Some("story") => State::Scores { tab: scores::STORY, sel: crate::worldboard::FIRST, stage: 0, players: 1 },
             Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
             // 1.3.3 : historique des podiums du defi du jour (lu sur le serveur, ASTP_SERVER pour un serveur local)
             Some("history") => State::Scores { tab: scores::HISTORY, sel: 1, stage: 0, players: 1 },

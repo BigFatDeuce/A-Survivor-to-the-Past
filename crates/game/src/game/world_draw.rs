@@ -573,7 +573,7 @@ impl Game {
                 // Link : clignote pendant l'invulnerabilite apres un coup
                 let blink = player.hurt_t < self.content.rules.hurt_iframes && ((player.hurt_t * 24.0) as i32) % 2 == 1;
                 // 1.3.0 : arrivee : invisible, puis descend dans un eclat blanc
-                let (fa, lift, glow) = if let State::Arrival { t } = self.state { crate::arrival::player_fx(t) } else { (1.0, 0.0, 0.0) };
+                let (fa, lift, glow) = if let State::Arrival { t } = self.state { crate::arrival::player_fx(t) } else if matches!(self.state, State::QuestTaken { .. }) { (0.0, 0.0, 0.0) } else { (1.0, 0.0, 0.0) };
                 if (!blink || !player.alive) && fa > 0.0 {
                     let mut prm = Params::default().flip(pflip);
                     if glow > 0.0 {

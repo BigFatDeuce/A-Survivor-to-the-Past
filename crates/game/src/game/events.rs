@@ -477,7 +477,7 @@ impl Game {
                     // 1.6.0 : dernier boss du dernier stage du DLC : la meme chose, avec sa scene et son generique
                     let vaati = self.world.map.dlc > 0 && self.content.maps.values().all(|m| m.dlc <= self.world.map.dlc);
                     let seen = if vaati { self.profile.ending_minish } else { self.profile.ending };
-                    if last && (ganon || vaati) && (wtf || !seen) && self.coop.is_none() {
+                    if last && (ganon || vaati) && (wtf || !seen) && self.coop.is_none() && self.quest.is_none() {
                         self.ending_run = !seen;
                         log::info!("fin du jeu : dernier boss vaincu une premiere fois ({:.1} s de jeu reel)", ctx.real_time);
                         self.state = State::GanonDeath { t: 0.0, pos };
@@ -518,6 +518,10 @@ impl Game {
                     self.commit_run(&root, true);
                     self.collect_unlocks();
                     ctx.audio.stop_music(0.3);
+                    if self.quest.is_some() {
+                        self.quest_taken(ctx);
+                        continue;
+                    }
                     // replay : droit a l'ecran de fin
                     if std::mem::take(&mut self.ending_run) && self.watch.is_none() {
                         let minish = self.world.map.dlc > 0;

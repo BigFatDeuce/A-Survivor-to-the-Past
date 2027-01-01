@@ -59,6 +59,7 @@ mod jukebox;
 mod menus_update;
 mod npcs;
 mod overlay;
+mod quest_run;
 mod ranking;
 mod replays;
 mod run;
@@ -161,8 +162,14 @@ const RUN_CHECKPOINTS: bool = cfg!(any(target_arch = "wasm32", target_os = "andr
 enum State {
     /// Ecran titre (hors partie).
     Title { sel: usize },
-    /// 1.6.0 : ecran titre de The Minish Cap (bouton « DLC ») ; `t` : temps depuis le bouton (`mctitle`).
+    /// 1.6.0 : ecran titre de The Minish Cap (menu Jouer) ; `t` : temps depuis ce choix (`mctitle`).
     DlcTitle { t: f32, sel: usize },
+    /// « Jouer » : les trois modes (`modes`).
+    Modes { sel: usize },
+    /// Master Quest : la clairiere de l'arbre Mojo (`Game::glade`).
+    Glade,
+    /// Master Quest, stage gagne : la lumiere emporte le heros.
+    QuestTaken { t: f32 },
     /// Ecran « A propos » ; `toast` = confirmation d'ouverture d'un lien.
     About { sel: usize, toast: f32 },
     /// 1.2.1 : Nouveautes de chaque version ; `scroll` : premiere ligne visible.
@@ -321,6 +328,8 @@ impl State {
             self,
             State::Title { .. }
                 | State::DlcTitle { .. }
+                | State::Modes { .. }
+                | State::Glade
                 | State::PrestigeAsk { .. }
                 | State::Shelter { .. }
                 | State::ShelterScene { .. }
@@ -640,6 +649,13 @@ pub struct Game {
     coop_seals: Vec<String>,
     /// Defi du jour en cours (None : partie normale).
     daily: Option<DailyRun>,
+    /// Master Quest en cours : regles de ses parties (la quete elle-meme est dans le profil).
+    quest: Option<Profile>,
+    glade: Option<crate::glade::Glade>,
+    /// Ce que l'arbre dit a l'arrivee du heros.
+    after_arrive: Option<fairy_tip::Mojo>,
+    /// Le choix du personnage est celui de la Master Quest.
+    quest_pick: bool,
     /// Message de l'ecran titre (recompenses du defi du jour, place du jour) et son temps restant.
     title_note: (String, f32),
     /// 1.3.3 : recompenses du defi du jour au centre de l'ecran titre, et l'instant de leur arrivee.
@@ -657,6 +673,9 @@ pub struct Game {
     claim_at: f64,
     /// 1.6.1 : cadeau des champions du monde : cle demandee depuis le lancement.
     champ_asked: String,
+    /// Master Quest envoyee au classement (emplacement du joueur, graine), et l'heure du prochain essai.
+    quest_sending: Option<(usize, u64)>,
+    quest_retry: f64,
     /// Relances utilisees sur l'ecran de niveau en cours (envoyees avec le choix).
     coop_rerolls: u32,
     /// Allies : visuels (par heros) et noms.

@@ -505,7 +505,7 @@ impl World {
 
     /// Fait evoluer l'arme de l'emplacement `slot` en `into` (l'objet partenaire est alors utilise).
     /// Rend l'arme d'origine.
-    fn evolve_slot(&mut self, slot: usize, into: u16) -> u16 {
+    pub(crate) fn evolve_slot(&mut self, slot: usize, into: u16) -> u16 {
         let from = self.weapons[slot].id;
         let boost = self.weapons[slot].boost;
         let def = &self.content.weapons[into as usize];
@@ -600,8 +600,13 @@ impl World {
         self.evolutions_ready().into_iter().map(|(slot, into, _)| (slot, into)).collect()
     }
 
-    /// Toutes les evolutions possibles : (emplacement, arme evoluee, objet partenaire).
+    /// Toutes les evolutions possibles : (emplacement, arme evoluee, objet partenaire). Master Quest : aucune en partie, l'arbre
+    /// les fait (`quest.rs`).
     fn evolutions_ready(&self) -> Vec<(usize, u16, u16)> {
+        if self.mods.quest.is_some() { Vec::new() } else { self.fusions() }
+    }
+
+    pub(crate) fn fusions(&self) -> Vec<(usize, u16, u16)> {
         let c = &self.content;
         let mut out = Vec::new();
         for (slot, w) in self.weapons.iter().enumerate() {

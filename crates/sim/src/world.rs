@@ -500,6 +500,8 @@ pub struct World {
     pub(crate) hyu_done: bool,
     /// 1.5.2, mini-boss du stage : type d'ennemi, celui en cours, reglages, deja venu, vaincu a temps (points) ; cercles de Kammy.
     pub guest_kind: Option<u16>,
+    /// Master Quest : ce qui donne a la horde du stage la force du dernier (1 partout ailleurs).
+    pub strength: crate::quest::Crowd,
     pub guest: Option<crate::guest::Guest>,
     pub guest_def: crate::defs::GuestDef,
     pub(crate) guest_done: bool,
@@ -578,6 +580,7 @@ impl World {
             used_partners: Vec::new(),
             locked_weapons: Vec::new(),
             mods: crate::mods::RunMods::default(),
+            strength: crate::quest::Crowd { rate: 1.0, hp: 1.0, damage: 1.0 },
             pending_chests: Vec::new(),
             boss_uid: None,
             splits: Vec::new(),
@@ -789,15 +792,15 @@ impl World {
     /// Fait apparaitre un ennemi (vie croissante avec le temps).
     pub fn spawn_enemy(&mut self, kind: u16, pos: Vec2) -> usize {
         let def = &self.content.enemies[kind as usize];
-        let grow = if def.boss { self.mods.boss_hp } else { 1.0 + self.time / 60.0 * self.content.rules.hp_growth };
+        let grow = if def.boss { self.mods.boss_hp } else { self.growth() };
         let seed = self.rng.next_u32();
         // difficulte du stage : ennemis ordinaires plus resistants (`enemy_hp`) et plus dangereux (`power` ;
         // 1.1.4 : moitie de la puissance pour les degats ; en Heros avec tous les Sceaux, les derniers
         // stages frappaient 7 fois plus fort qu'en Normal)
-        let (stage, life) = if def.boss { (1.0, 1.0) } else { (self.map.power, self.map.enemy_hp) };
+        let (stage, life) = if def.boss { (1.0, 1.0) } else { (stage_damage(self.map.power) * self.strength.damage, self.map.enemy_hp * self.strength.hp) };
         let i = self.horde.spawn(kind, pos, def.hp * grow * self.mods.enemy_hp * life, def.radius, seed);
         let soft = self.map.soft.iter().find(|s| s.0 == self.content.enemy_ids[kind as usize]).map_or(1.0, |s| s.1);
-        self.horde.power[i] = self.mods.enemy_damage * stage_damage(stage) * soft;
+        self.horde.power[i] = self.mods.enemy_damage * stage * soft;
         self.horde.born[i] = self.ticks;
         i
     }
@@ -822,6 +825,7 @@ impl World {
         self.witch_at = m.witch.then(|| self.rng.range(a, b));
         self.mods = m;
         self.refit();
+        self.start_quest();
         self.recompute_stats();
         self.player.hp = self.player.max_hp;
     }
@@ -2280,22 +2284,27 @@ impl World {
     }
 
     fn update_spawner(&mut self) {
+        self.update_strength();
         let t = self.time - self.step_t0;
+        // Master Quest : les vagues continuent celles de la partie d'avant ; foules, elites et boss gardent l'heure du stage
+        let clock = self.wave_clock();
+        let more = self.strength.rate.max(1.0) * self.mods.quest.as_ref().map_or(1.0, |q| q.step());
         let max = self.map.max_enemies as usize;
         // pendant le boss, la horde se calme
         let calm = if self.boss_uid.is_some() { 0.35 } else { 1.0 };
         // 1.5.0 : en Difficile et en Heros, la horde grossit un peu plus chaque minute
-        let flow = self.mods.spawn_rate * (1.0 + self.mods.spawn_ramp * self.time / 60.0) * self.content.rules.spawn_rate;
+        let flow = self.mods.spawn_rate * (1.0 + self.mods.spawn_ramp * if self.mods.quest.is_some() { clock } else { self.time } / 60.0) * self.content.rules.spawn_rate * self.strength.rate;
         for w in 0..self.map.waves.len() {
             let (from, to, rate, cap) = {
                 let wv = &self.map.waves[w];
                 (wv.from, wv.to, wv.rate, wv.cap)
             };
             let Some(kind) = self.wave_kind[w] else { continue };
-            if t < from || t >= to {
+            if clock < from || clock >= to {
                 continue;
             }
-            let u = ((t - from) / (to - from).max(0.001)).clamp(0.0, 1.0);
+            let cap = (cap as f32 * more) as u32;
+            let u = ((clock - from) / (to - from).max(0.001)).clamp(0.0, 1.0);
             self.wave_acc[w] += (rate.0 + (rate.1 - rate.0) * u) * DT * calm * flow;
             while self.wave_acc[w] >= self.wave_pack[w] as f32 {
                 let n = self.wave_pack[w];
@@ -2352,7 +2361,7 @@ impl World {
                 self.horde.elite[i] = true;
                 self.horde.hp[i] *= r.elite_hp;
                 self.horde.max_hp[i] = self.horde.hp[i];
-                self.horde.power[i] = r.elite_damage * self.mods.enemy_damage * stage_damage(self.map.power);
+                self.horde.power[i] = r.elite_damage * self.mods.enemy_damage * stage_damage(self.map.power) * self.strength.damage;
                 self.events.push(Event::EliteSpawned { pos: p });
             }
         }

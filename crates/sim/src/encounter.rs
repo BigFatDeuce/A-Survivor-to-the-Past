@@ -82,7 +82,7 @@ impl World {
         let hp = self.horde.hp[i] * rules.elite_hp * r.hp * best;
         self.horde.hp[i] = self.guest_life().map_or(hp, |g| hp.min(g * 0.95));
         self.horde.max_hp[i] = self.horde.hp[i];
-        self.horde.power[i] = rules.elite_damage * r.damage * self.mods.enemy_damage * crate::world::stage_damage(self.map.power);
+        self.horde.power[i] = rules.elite_damage * r.damage * self.mods.enemy_damage * crate::world::stage_damage(self.map.power) * self.strength.damage;
         self.encounter = Some(Encounter { uid: self.horde.uid[i], anchor: at, t: r.life, engaged: false });
         self.events.push(Event::EncounterSpawned { pos: at, kind: k });
     }

@@ -69,6 +69,9 @@
         "mc_element": (file: "mc_element.ogg", once: true, volume: 0.25),
         "mc_credits": (file: "mc_credits.ogg", loop_start: 0.0, loop_end: Some(202.000000), volume: 0.27),
         "mc_title": (file: "mc_title.ogg", loop_start: 18.970125, loop_end: Some(69.462000), volume: 0.34),
+        // Master Quest (Ocarina of Time) : l'arbre Mojo mort, puis la clairiere au repos
+        "deku_tree": (file: "deku_tree.ogg", loop_start: 27.136250, loop_end: Some(53.064000), volume: 0.55),
+        "inside_deku_tree": (file: "inside_deku_tree.ogg", loop_start: 60.758281, loop_end: Some(127.956000), volume: 0.64),
         "mc_syrup": (file: "mc_syrup.ogg", loop_start: 3.279063, loop_end: Some(24.612000), volume: 0.54),
         "mc_royal_valley": (file: "mc_royal_valley.ogg", loop_start: 22.421156, loop_end: Some(72.684000), volume: 0.36),
         "mc_wind_ruins": (file: "mc_wind_ruins.ogg", loop_start: 53.181406, loop_end: Some(100.240000), volume: 0.33),

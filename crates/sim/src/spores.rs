@@ -54,8 +54,8 @@ impl World {
     }
 
     fn puff(&mut self, pos: Vec2, radius: f32, life: f32, rank: u32) {
-        let grow = 1.0 + self.time / 60.0 * self.content.rules.hp_growth;
-        let dps = DPS * grow * self.mods.enemy_hp * self.map.enemy_hp * self.player.stats.might;
+        let grow = self.growth();
+        let dps = DPS * grow * self.mods.enemy_hp * self.map.enemy_hp * self.strength.hp * self.player.stats.might;
         self.spores.push(Spore { pos, radius, age: 0.0, life, dps, slot: self.player.slot, rank });
     }
 

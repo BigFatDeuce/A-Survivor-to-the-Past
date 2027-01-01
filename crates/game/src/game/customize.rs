@@ -9,6 +9,8 @@ impl Game {
         let s = self.lang.get(key);
         let menu = match key {
             "ui.shop" => "shop.155",
+            "ui.play" => "play.modes",
+            "ui.master_quest" => "scores.quest",
             "ui.tab.fairy" => "shop.fairy.155",
             "ui.tab.offerings" => "shop.offerings",
             "ui.tab.jukebox" => "shop.jukebox.160",
@@ -51,7 +53,7 @@ impl Game {
     /// du jour : le meme pour tous).
     pub(super) fn hero_mods(&self) -> sim::mods::RunMods {
         let mut m = self.meta.run_mods(&self.rules());
-        if self.daily.is_none() {
+        if self.plain() {
             custom::dress(&self.content, &self.meta, &self.profile, &self.opts.character, &mut m);
         }
         m

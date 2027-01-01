@@ -379,7 +379,7 @@ impl Game {
         }
         let lang = &self.lang;
         match &self.state {
-            State::Title { .. } | State::DlcTitle { .. } | State::About { .. } | State::Changelog { .. } => {}
+            State::Title { .. } | State::DlcTitle { .. } | State::Modes { .. } | State::Glade | State::About { .. } | State::Changelog { .. } => {}
             State::GanonDeath { t, pos } => {
                 let cam = self.cam.unwrap_or(self.world.player.pos);
                 let at = self.to_ui(*pos - Vec2::new(0.0, 16.0), cam, ctx.view);
@@ -435,11 +435,16 @@ impl Game {
                 let top = self.hud.left_bottom(ctx.view, &self.world) + 4.0;
                 menus::draw_pause(list, ctx, &self.vis, lang, *sel, &self.world, top, &self.profile.evolutions, self.fallback, &self.active_relics());
             }
-            State::QuitAsk { item, sel } => menus::draw_quit_ask(list, ctx, &self.vis, lang, *item, *sel),
+            State::QuitAsk { item, sel } => menus::draw_quit_ask(list, ctx, &self.vis, lang, *item, *sel, self.quest_quit_ask()),
+            State::QuestTaken { t } => {
+                let cam = self.cam.unwrap_or(self.world.player.pos);
+                let foot = self.to_ui(self.world.player.pos, cam, ctx.view);
+                crate::glade::draw_taken(list, ctx, &self.vis, foot, *t, self.view_zoom);
+            }
             State::Options { sel, .. } => menus::draw_options(list, ctx, &self.vis, lang, *sel, &self.opt_values(ctx)),
             State::LevelUp { offers, sel, t } => menus::draw_levelup(list, ctx, &self.world, &self.vis, lang, offers, *sel, *t),
             State::Chest { reward, big, t } => crate::chest::draw(list, ctx, &self.world, &self.vis, lang, reward, *big, *t),
-            State::EvoChoice { options, sel, t, .. } => menus::draw_evo_choice(list, ctx, &self.world, &self.vis, lang, options, *sel, *t),
+            State::EvoChoice { options, sel, t, .. } => menus::draw_evo_choice(list, ctx, &self.world, &self.vis, lang, None, options, *sel, *t),
             State::Unlocks { items, t, .. } => menus::draw_unlocks(list, ctx, &self.content, &self.vis, lang, items, *t),
             State::Reward { offers, sel, t } => {
                 let infos: Vec<_> = offers.iter().map(|&o| reward::info(&self.world, &self.vis, &ctx.atlas, lang, &self.meta, o)).collect();
@@ -697,11 +702,16 @@ impl Game {
                 State::DlcTitle { t, sel } if *t >= crate::mctitle::IRIS => {
                     crate::mctitle::draw(list, ctx, &self.mc_title, &self.vis, self.lang.get("ui.back"), *sel, *t);
                 }
-                // le bouton « DLC » vient d'etre choisi : l'ecran titre se referme sur lui
-                shown @ (State::Title { .. } | State::DlcTitle { .. }) => {
-                    let sel = &if let State::Title { sel } = shown { *sel } else { title::DLC };
+                // la carte de The Minish Cap vient d'etre choisie : l'image se referme sur elle
+                State::DlcTitle { t, .. } => {
+                    self.draw_modes(ctx, list, crate::modes::MINISH);
+                    crate::mctitle::draw_leave(list, &self.vis, ctx.view, crate::modes::card(ctx.view, crate::modes::MINISH), *t);
+                }
+                State::Modes { sel } => self.draw_modes(ctx, list, *sel),
+                State::Glade => self.draw_glade(ctx, list),
+                State::Title { sel } => {
                     let items = self.title_items();
-                    let locked: Vec<TitleItem> = [(TitleItem::Daily, self.daily_open()), (TitleItem::Dlc, self.dlc_open())].into_iter().filter(|x| !x.1).map(|x| x.0).collect();
+                    let locked: Vec<TitleItem> = [(TitleItem::Daily, self.daily_open())].into_iter().filter(|x| !x.1).map(|x| x.0).collect();
                     let (rows, msg) = self.title_panel_rows();
                     let labels = [self.lang.get("ui.title_tab_daily"), self.lang.get("ui.title_tab_records")];
                     let age = (ctx.real_time - self.panel_anim.1) as f32;
@@ -712,9 +722,6 @@ impl Game {
                     let covered = self.daily_party.as_ref().is_some_and(|p| (0.4..crate::dailyparty::SHOW - 0.5).contains(&((ctx.real_time - p.1) as f32)));
                     if !covered {
                         title::draw_title(list, ctx, &self.title_vis, &self.lang, &white, &items, *sel, (tri, self.prestige_ready()), self.menu_t, &locked, Some(&pv));
-                    }
-                    if let State::DlcTitle { t, .. } = shown {
-                        crate::mctitle::draw_leave(list, &self.vis, ctx.view, title::dlc_rect(ctx.view, items.len()), *t);
                     }
                     if self.title_note.1 > 0.0 {
                         title::draw_note(list, ctx, &white, &self.title_note.0, self.title_note.1);
@@ -985,7 +992,7 @@ impl Game {
             matches!(self.state, State::LevelUp { .. } | State::EvoChoice { .. } | State::Reward { .. } | State::Witch { .. } | State::Unlocks { .. });
         let hud_from = list.instances.len();
         // resume du defi du jour : pas encore de partie a suivre, son titre prend le haut de l'ecran
-        if !matches!(self.state, State::DailyIntro { .. } | State::Present { .. } | State::ChanceReveal { .. } | State::Chance { .. } | State::Arrival { .. }) {
+        if !matches!(self.state, State::DailyIntro { .. } | State::Present { .. } | State::ChanceReveal { .. } | State::Chance { .. } | State::Arrival { .. } | State::QuestTaken { .. }) {
             self.hud.draw(list, ctx, &self.world, &self.vis, &self.lang, &self.bindings);
         }
         // fleches vers ce qui est hors champ : par-dessus l'interface, transparentes sur ses elements

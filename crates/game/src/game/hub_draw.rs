@@ -104,11 +104,13 @@ impl Game {
                     _ => hub::GO_ROW,
                 };
                 let tabs: Vec<String> = scores::TABS.iter().map(|k| lang.get(k).to_string()).collect();
-                hub::draw(list, ctx, lang.get("ui.scores"), None, &tabs, tab, &[], hub_sel, "", lang.get("ui.back"), None, None);
+                hub::draw(list, ctx, lang.get("ui.scores"), None, &tabs, scores::shown_tab(tab), &[], hub_sel, "", lang.get("ui.back"), None, None);
                 hub::set_detail(true);
                 let mode = if players > 1 { lang.get("ui.score_coop").replace("{n}", &players.to_string()) } else { lang.get("ui.score_solo").to_string() };
                 let t = self.menu_t;
-                if self.world_open {
+                if tab == scores::STORY {
+                    crate::worldboard::draw_story(list, ctx, sel, t);
+                } else if self.world_open {
                     let (places, note) = self.with_scores_view(ctx, tab, stage, players, scores::world_places);
                     let name = self.score_ids.get(stage).map_or(String::new(), |id| crate::stages::stage_name(lang, id));
                     crate::worldboard::draw_stage(list, ctx, &name, &places, note.as_deref(), sel, self.world_top, &mode, t);

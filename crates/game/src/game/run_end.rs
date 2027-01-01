@@ -202,14 +202,15 @@ impl Game {
         // 1.5.3 : Heros et tous les Sceaux (coop : ceux de l'hote)
         let seals = if self.coop_rules.is_some() { self.meta.seals.iter().all(|s| self.coop_seals.contains(&s.id)) } else { self.meta.all_seals(&rules) };
         let sealed = seals && difficulty + 1 >= self.meta.difficulties.len();
+        let plain = self.plain();
         let p = &mut self.profile;
         let rec = p.stages.entry(w.map_id.clone()).or_default();
-        let first_win = rec.played(won, self.daily.is_some(), time, difficulty as i32, sealed);
+        let first_win = rec.played(won && self.quest.is_none(), self.daily.is_some(), time, difficulty as i32, sealed);
         // quitte ou double de la diseuse ; coop : multiplicateurs de l'hote
         let banked = (bank_amount(&w.player, won, mult) as f32 * self.run_bank_mult).round() as u64;
         p.rupees += banked;
         // 1.5.0 : cadeau de la Grande Fee a un nouveau joueur (seul)
-        if self.coop_rules.is_none() && self.daily.is_none() && stages::gift_due(&self.stage_ids, &before, &w.map_id, won || !w.player.alive) {
+        if self.coop_rules.is_none() && plain && stages::gift_due(&self.stage_ids, &before, &w.map_id, won || !w.player.alive) {
             p.gift = true;
             p.rupees += fairy_tip::GIFT;
             self.gift_talk = true;
@@ -245,21 +246,21 @@ impl Game {
         let m = p.char_log.entry(self.opts.character.clone()).or_default();
         m.runs += 1;
         m.wins += won as u32;
-        self.caught = (won && self.daily.is_none() && p.wanted.contains(&self.opts.character)).then(|| self.opts.character.clone());
+        self.caught = (won && plain && p.wanted.contains(&self.opts.character)).then(|| self.opts.character.clone());
         p.totals.captured += self.caught.is_some() as u32;
-        if won && self.daily.is_none() {
+        if won && plain {
             chars::wanted_won(&self.content, p, &self.opts.character);
         }
         // Sceau du hasard : nouveau tirage apres 3 min jouees avec lui (abandon compris), jamais avant
-        if self.daily.is_none() && !rush && w.time >= crate::meta::CHANCE_RUN_TIME && self.meta.luck_on(p).is_some() {
+        if plain && !rush && w.time >= crate::meta::CHANCE_RUN_TIME && self.meta.luck_on(p).is_some() {
             p.chance_seed = p.chance_seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(w.time.to_bits() as u64 ^ p.totals.kills);
             p.chance_spins = 0;
         }
         self.last_banked = banked;
         self.last_unlocked = None;
         self.last_relics.clear();
-        // 1.4.2 : le defi du jour ne debloque aucune relique (ni celle du stage, ni celles trouvees en partie)
-        if won && self.daily.is_none() {
+        // 1.4.2 : le defi du jour ne debloque aucune relique (ni celle du stage, ni celles trouvees en partie) ; Master Quest : pareil
+        if won && plain {
             let mut ids: Vec<String> = self.meta.relic_of(&w.map_id).map(|r| r.id.clone()).into_iter().collect();
             ids.extend(self.run_relics.iter().cloned());
             for id in ids {
@@ -280,12 +281,16 @@ impl Game {
                 self.curtains_up = k == stages::LAST;
             }
         }
+        if self.quest.is_some() {
+            self.commit_quest(won, banked);
+        }
         // meilleurs scores du stage : ni les parties quittees (le joueur est encore en vie), ni
         // celles de moins de 30 s (retour 0.6.1) ; coop : score de l'equipe, a part
         let w = &self.world;
         // 1.5.3 : Boss Rush perdu : dans l'historique seulement (son score est un temps de victoire)
         let lost_rush = rush && !won;
-        if (!won && w.player.alive) || w.time < crate::profile::MIN_RUN_TIME {
+        // Master Quest : elle a son classement a elle
+        if self.quest.is_some() || (!won && w.player.alive) || w.time < crate::profile::MIN_RUN_TIME {
             self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);
             let new = self.reveal_secrets();
             self.last_chars.extend(new);

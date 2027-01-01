@@ -17,10 +17,12 @@ impl Game {
             let runs = crate::runs::load(&ctx.root, &self.profile);
             crate::charstats::import(&mut self.profile, &runs);
         }
-        let in_gallery = matches!(self.state, State::Gallery { .. }) && self.beast.is_none() && self.card.is_none();
+        let in_gallery = (matches!(self.state, State::Gallery { .. }) && self.beast.is_none() && self.card.is_none())
+            || (matches!(self.state, State::Glade) && self.glade.as_ref().is_some_and(|g| matches!(g.step, crate::glade::Step::Walk)));
         let touch_pause = self.touch.update(&ctx.input, view, ctx.scale as f32, matches!(self.state, State::Playing), in_gallery, !self.world.player.auto_attack);
         let pause = ctx.input.action_pressed(&self.bindings, "pause") || touch_pause;
         self.poll_publish(ctx);
+        self.poll_quest(ctx);
         self.poll_daily(ctx);
         if matches!(self.state, State::Title { .. }) && profiles::unsaved() {
             self.title_note = (self.lang.get("ui.save_failed").to_string(), 8.0);
@@ -218,6 +220,15 @@ impl Game {
             }
             State::Title { sel } => self.update_title(ctx, nav, sel),
             State::DlcTitle { t, sel } => self.update_dlc_title(ctx, nav, dt, t, sel),
+            State::Modes { sel } => self.update_modes(ctx, nav, sel),
+            State::Glade => match self.update_glade(ctx, nav, dt, pause) {
+                Some(s) => s,
+                None => return false,
+            },
+            State::QuestTaken { t } => match self.update_quest_taken(ctx, t + dt) {
+                Some(s) => s,
+                None => return false,
+            },
             State::Changelog { mut scroll } => {
                 let before = scroll;
                 let done = crate::changelog::input(nav, view, &self.lang, ctx.atlas.font("main"), &mut scroll);
@@ -382,7 +393,10 @@ impl Game {
             State::Dying(t) => {
                 let t = t + dt;
                 if t > 1.8 && !self.pending_unlocks.is_empty() {
-                    State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: menus::AfterUnlock::Dead }
+                    State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: if self.quest.is_some() { menus::AfterUnlock::Glade } else { menus::AfterUnlock::Dead } }
+                } else if t > 1.8 && self.quest.is_some() {
+                    self.enter_glade(ctx);
+                    return false;
                 } else if t > 1.8 {
                     State::Dead { t: 0.0, sel: 0 }
                 } else {
@@ -515,7 +529,7 @@ impl Game {
                     match talk {
                         fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark => State::Shelter { sel: 0 },
                         fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
-                        fairy_tip::Talk::Victory | fairy_tip::Talk::Minish => self.home(),
+                        fairy_tip::Talk::Victory | fairy_tip::Talk::Minish | fairy_tip::Talk::Mojo(_) => self.home(),
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain => State::Title { sel: title::TRIFORCE },
                         fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::Proud => State::Title { sel: 0 },

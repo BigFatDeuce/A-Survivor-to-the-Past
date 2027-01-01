@@ -376,6 +376,89 @@ fn activate(k: usize, open: Option<usize>, side: i32) -> Act {
     }
 }
 
+/// Onglet Histoire : les deux jeux cote a cote (ecran etroit : l'un sous l'autre).
+fn story_rects(view: Vec2) -> [(Vec2, Vec2); 2] {
+    let (x0, w, y0, bottom) = zone(view);
+    let gap = 12.0;
+    if w < 420.0 {
+        let h = ((bottom - y0 - gap) * 0.5).min(150.0).floor();
+        return std::array::from_fn(|k| (Vec2::new(x0, y0 + k as f32 * (h + gap)), Vec2::new(w, h)));
+    }
+    let cw = ((w - gap) * 0.5).min(290.0).floor();
+    let h = (bottom - y0).min(200.0).floor();
+    let (x, y) = ((x0 + (w - 2.0 * cw - gap) * 0.5).round(), (y0 + (bottom - y0 - h) * 0.5).round());
+    std::array::from_fn(|k| (Vec2::new(x + k as f32 * (cw + gap), y), Vec2::new(cw, h)))
+}
+
+/// Choix du jeu : `Act::Open(0)` A Link to the Past, `Act::Open(1)` The Minish Cap.
+pub fn input_story(nav: &NavIn, view: Vec2, tab: usize, sel: &mut usize) -> Act {
+    let ntabs = crate::scores::TABS.len();
+    let before = *sel;
+    let (r, back) = (story_rects(view), back_rect(view));
+    let tabs = crate::hub::layout(view, ntabs, 0, 0, false, None).tabs;
+    let hit = |m: Vec2| r.iter().position(|&x| inside(m, x)).map(|k| FIRST + k).or_else(|| inside(m, back).then_some(BACK));
+    if nav.back {
+        return Act::Exit;
+    }
+    if nav.tab_next || nav.tab_prev || (*sel == TABS_ROW && (nav.left || nav.right)) {
+        return Act::Tab((tab + if nav.tab_next || nav.right { 1 } else { ntabs - 1 }) % ntabs);
+    }
+    if let Some(m) = nav.hover {
+        match hit(m) {
+            Some(k) => *sel = k,
+            None if tabs.iter().any(|t| inside(m, *t)) => *sel = TABS_ROW,
+            None => {}
+        }
+    }
+    if nav.click {
+        if let Some(t) = tabs.iter().position(|t| inside(nav.mouse, *t)) {
+            return Act::Tab(t);
+        }
+        match hit(nav.mouse) {
+            Some(BACK) => return Act::Exit,
+            Some(k) => return Act::Open(k - FIRST),
+            None => {}
+        }
+    }
+    let tall = r[1].0.y > r[0].0.y;
+    *sel = match *sel {
+        TABS_ROW if nav.down => FIRST,
+        BACK if nav.up => if tall { FIRST + 1 } else { FIRST },
+        s if s == FIRST && (nav.right || (tall && nav.down)) => FIRST + 1,
+        s if s == FIRST + 1 && (nav.left || (tall && nav.up)) => FIRST,
+        s if (FIRST..FIRST + 2).contains(&s) && nav.up => TABS_ROW,
+        s if (FIRST..FIRST + 2).contains(&s) && nav.down => BACK,
+        s if s == TABS_ROW || s == BACK || (FIRST..FIRST + 2).contains(&s) => s,
+        _ => TABS_ROW,
+    };
+    match *sel {
+        BACK if nav.confirm => Act::Exit,
+        s if nav.confirm && s != TABS_ROW => Act::Open(s - FIRST),
+        s if s != before => Act::Moved,
+        _ => Act::None,
+    }
+}
+
+/// Les deux logos des jeux (ceux du menu Jouer).
+pub fn draw_story(list: &mut DrawList, ctx: &Ctx, sel: usize, t: f32) {
+    let white = &ctx.atlas.white;
+    for (k, ((p, s), logo)) in story_rects(ctx.view).into_iter().zip(["lttp_logo", "mc_title_logo"]).enumerate() {
+        let on = sel == FIRST + k;
+        list.rect(white, p, s, with_alpha(BACK_BG, if on { 0.95 } else { 0.78 }));
+        frame_rect(list, white, p, s, with_alpha(GOLD, if on { 0.0 } else { 0.3 }));
+        if on {
+            focus_frame(list, ctx, p, s);
+        }
+        list.probe_panel(p, s, "jeu");
+        let Some(a) = ctx.atlas.find(logo, "0") else { continue };
+        let f = ctx.atlas.frame(a, 0.0);
+        let sc = ((s.x - 16.0) / f.w as f32).min((s.y - 16.0) / f.h as f32).min(1.0);
+        let off = Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * sc;
+        let bob = if on { ((t * 2.2).sin() * 1.5).round() } else { 0.0 };
+        list.frame(f, (p + s * 0.5 + off - Vec2::new(0.0, bob)).round(), &Params::default().scale(Vec2::splat(sc)));
+    }
+}
+
 /// Bouton Solo / Coop (haut droite) : « ◀ texte ▶ ».
 fn arrow_box(list: &mut DrawList, ctx: &Ctx, (p, s): (Vec2, Vec2), label: &str, on: bool) {
     let atlas = &ctx.atlas;
@@ -639,6 +722,25 @@ mod tests {
     }
 
     /// La molette fait defiler la liste d'un stage sans que le choix la ramene en arriere.
+    #[test]
+    fn story_games_are_reached() {
+        for (x, y) in [(640.0, 360.0), (480.0, 270.0), (480.0, 360.0), (360.0, 640.0), (270.0, 480.0), (840.0, 360.0)] {
+            let view = Vec2::new(x, y);
+            let [a, b] = story_rects(view);
+            assert!((a.0 + a.1).cmple(b.0).any() && b.0.y + b.1.y <= back_rect(view).0.y, "{view}");
+            let mut sel = TABS_ROW;
+            let go = |nav: NavIn, sel: &mut usize| input_story(&nav, view, crate::scores::STORY, sel);
+            for (nav, want) in [(NavIn { down: true, ..Default::default() }, FIRST), (NavIn { right: true, ..Default::default() }, FIRST + 1), (NavIn { down: true, ..Default::default() }, BACK)] {
+                assert_eq!((go(nav, &mut sel), sel), (Act::Moved, want), "{view}");
+            }
+            assert_eq!(go(NavIn { confirm: true, ..Default::default() }, &mut sel), Act::Exit);
+            for (k, r) in [a, b].into_iter().enumerate() {
+                let m = r.0 + r.1 * 0.5;
+                assert_eq!(go(NavIn { click: true, mouse: m, hover: Some(m), ..Default::default() }, &mut sel), Act::Open(k));
+            }
+        }
+    }
+
     #[test]
     fn wheel_scrolls_and_stays() {
         let view = Vec2::new(640.0, 360.0);

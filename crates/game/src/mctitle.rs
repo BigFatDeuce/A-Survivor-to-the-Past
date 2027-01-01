@@ -1,4 +1,4 @@
-//! 1.6.0 : ecran titre de The Minish Cap, ouvert par le bouton « DLC ». L'image se referme sur Ezlo, le heros descend dans la
+//! 1.6.0 : ecran titre de The Minish Cap, ouvert par la carte The Minish Cap du menu Jouer. L'image se referme sur Ezlo, le heros descend dans la
 //! lumiere d'une souche magique en rapetissant, un eclat blanc, puis l'epee et le logo arrivent et « PLAY » mene au choix du
 //! personnage. Images : `research/tools/mc_title.py`.
 use crate::cave::iris;
@@ -131,7 +131,7 @@ pub fn draw_still(list: &mut DrawList, ctx: &Ctx, v: &McTitle) {
     draw_forest(list, ctx, v, 1.0);
 }
 
-/// Fin de l'ecran titre du jeu : l'image se referme sur le bouton « DLC ».
+/// Fin de l'ecran titre du jeu : l'image se referme sur la carte The Minish Cap.
 pub fn draw_leave(list: &mut DrawList, vis: &Vis, view: Vec2, (p, s): (Vec2, Vec2), t: f32) {
     let u = ramp(t, 0.08, IRIS);
     list.set(Space::Ui, Blend::Alpha);

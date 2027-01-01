@@ -1490,3 +1490,44 @@ test("1.6.2 : empreintes d'adresse effacees au bout de 30 jours partout, sans at
   assert.deepEqual(DB.raw.prepare(`SELECT id, ip FROM saves ORDER BY id`).all().map((x) => [x.id, x.ip]), [["new", "iphash"], ["old", ""]]);
   assert.deepEqual(DB.raw.prepare(`SELECT row FROM rejected ORDER BY id`).all().map((x) => JSON.parse(x.row)), [{ name: "old", ip: "", score: 5 }, { name: "new", ip: "iphash", score: 5 }, { name: "d" }]);
 });
+
+// 1.7.0 : Master Quest : le plus de stages gagnes, puis le plus longtemps ; une ligne par joueur ; rubis du record une seule fois
+test("1.7.0 : classement de la Master Quest", async () => {
+  globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
+  const env = { DB: fakeD1(), LATEST: "1.7.0", MIN_VERSION: "1.7.0", FINAL_AT: "570", STAGES: "hyrule_field,desert,swamp,boss_rush" };
+  const keys = {};
+  let ip = 0, seed = 0;
+  const post = async (o) => (await worker.fetch(new Request("http://x/api/quest", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": `q${ip++}` }, body: JSON.stringify(o) }), env)).json();
+  const order = ["desert", "swamp", "hyrule_field"];
+  const make = (name, wins, time, o = {}) => ({
+    version: "1.7.0", name, key: keys[name], seed: `176${seed++}0000000000000000`.slice(0, 19), character: "link", wins, time, kills: 9000, level: 90, title: 0,
+    stages: Array.from({ length: wins }, (_, k) => order[k % 3]), fell: order[wins % 3], build: { weapons: [["sword", 8]], items: [], relics: [], skin: "" }, ...o,
+  });
+  const send = async (...a) => {
+    const j = await post(make(...a));
+    if (j.key) keys[a[0]] = j.key;
+    return [j.rank, j.record, j.prize ?? 0];
+  };
+  const board = async (q = "") => (await worker.fetch(new Request(`http://x/api/quest?${q}`), env)).json();
+  assert.deepEqual(await send("Ana", 2, 1300), [1, true, 1000000], "premier record");
+  assert.deepEqual(await send("Bob", 2, 1250), [2, false, 0], "a egalite, le plus longtemps est devant");
+  const win = make("Bob", 4, 2600);
+  const first = await post(win);
+  assert.deepEqual([first.rank, first.record, first.prize], [1, true, 5000000], "record d'un autre battu");
+  assert.deepEqual(await post(win), first, "reponse perdue : la meme");
+  assert.deepEqual(await send("Bob", 5, 3000), [1, true, 0], "le sien, ameliore");
+  assert.deepEqual(await send("Bob", 1, 700), [1, false, 0], "moins bien : sa meilleure reste");
+  const b = await board("me=ana");
+  assert.deepEqual(b.runs.map((r) => [r.rank, r.name, r.wins]), [[1, "Bob", 5], [2, "Ana", 2]]);
+  assert.deepEqual([b.runs[1].stages, b.runs[1].fell, b.runs[1].build.weapons], [["desert", "swamp"], "hyrule_field", [["sword", 8]]]);
+  // impossibles
+  for (const [why, o] of [
+    ["implausible", { time: 900 }], ["implausible", { time: 99999 }], ["implausible", { kills: 900000 }], ["bad_request", { stages: ["desert"] }], ["bad_request", { wins: 0, stages: [] }],
+    ["bad_request", { stages: ["desert", "boss_rush"] }], ["implausible", { stages: ["desert", "desert"] }], ["bad_request", { seed: 12 }], ["bad_request", { build: { weapons: 3 } }],
+    ["old_version", { version: "1.6.1" }], ["bad_name", { name: "<b>" }], ["name_taken", { name: "Ana" }],
+  ]) assert.equal((await post(make("Cid", 2, 1300, o))).error, why, JSON.stringify(o));
+  // profil renomme, deux appareils reunis : sa meilleure quete, une seule fois
+  const res = await worker.fetch(new Request("http://x/api/name", { method: "POST", headers: { "CF-Connecting-IP": "z" }, body: JSON.stringify({ key: keys.Ana, name: "Zed", old: [keys.Bob] }) }), env);
+  assert.equal(res.status, 200, await res.text());
+  assert.deepEqual((await board()).runs.map((r) => [r.rank, r.name, r.wins]), [[1, "Zed", 5]]);
+});

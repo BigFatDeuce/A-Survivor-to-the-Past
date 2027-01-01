@@ -487,6 +487,68 @@ impl Game {
         self.hub_toast = (msg, 4.0);
     }
 
+    /// Master Quest : la meilleure quete du joueur va au classement (`push_quest`), et la reponse du serveur est lue ici. Un envoi manque
+    /// est refait plus tard, ou par le bouton Publier.
+    pub(super) fn poll_quest(&mut self, ctx: &mut Ctx) {
+        if let Some((slot, seed)) = self.quest_sending {
+            let Some(r) = self.online.quest_sent.take() else { return };
+            self.quest_sending = None;
+            let msg = match r {
+                Ok(rep) => {
+                    self.for_player(&ctx.root, slot, |p| {
+                        p.rupees += rep.prize;
+                        p.quests.iter_mut().filter(|q| q.seed == seed).for_each(|q| q.sent = true);
+                    });
+                    self.adopt_key(&ctx.root, slot, rep.key);
+                    if self.opts.demo {
+                        log::info!("quete publiee : rang {:?}, {} rubis", rep.rank, rep.prize);
+                        ctx.quit();
+                    }
+                    if let Some(q) = self.profile.quests.iter().find(|q| rep.record && slot == self.profile.slot && q.seed == seed) {
+                        let value = crate::glade::wins_line(&self.lang, q.wins);
+                        self.world_rec.push_back(crate::worldrec::Rec { value, place: self.lang.get("ui.master_quest").into(), who: self.profile.shown_name(), wtf: false, rupees: rep.prize });
+                    }
+                    self.sfx(ctx, "reward");
+                    self.lang.get("ui.published_rank").replace("{n}", &rep.rank.unwrap_or(0).to_string())
+                }
+                Err(e) => {
+                    log::info!("quete refusee : {e}");
+                    if self.opts.demo {
+                        ctx.quit();
+                    }
+                    // refusee pour de bon : plus d'essai tout seul avant le prochain lancement
+                    let (key, wait) = match e.as_str() {
+                        "bad_name" => ("ui.net.bad_name", f64::INFINITY),
+                        "name_taken" => ("ui.net.name_taken", f64::INFINITY),
+                        "implausible" | "bad_request" => ("ui.net.implausible", f64::INFINITY),
+                        "old_version" => ("ui.net.old_version", f64::INFINITY),
+                        "rate_limited" => ("ui.net.rate_limited", 1800.0),
+                        _ => ("ui.net.offline", 120.0),
+                    };
+                    self.quest_retry = ctx.real_time + wait;
+                    self.lang.get(key).to_string()
+                }
+            };
+            self.hub_toast = (msg, 4.0);
+            return;
+        }
+        let real = !self.opts.uicheck && (!self.opts.demo && !self.opts.scripted || std::env::var_os("ASTP_SERVER").is_some());
+        if real && !self.profile.auto_publish_off && ctx.real_time >= self.quest_retry {
+            self.push_quest(ctx);
+        }
+    }
+
+    fn push_quest(&mut self, ctx: &Ctx) {
+        let p = &self.profile;
+        let Some(q) = p.quests.first().filter(|q| !q.sent && q.wins > 0 && !p.name.is_empty() && self.quest_sending.is_none()) else { return };
+        self.quest_sending = Some((p.slot, q.seed));
+        self.quest_retry = ctx.real_time + 120.0;
+        self.online.submit_quest(q, &p.name, &p.player_key, p.badge());
+        if matches!(self.state, State::Scores { .. }) {
+            self.hub_toast = (self.lang.get("ui.publishing").to_string(), 30.0);
+        }
+    }
+
     /// Lignes de l'ecran Classements.
     pub(super) fn score_rows(&self, ctx: &Ctx, tab: usize, stage: usize, players: usize) -> (Vec<hub::Row>, Vec<String>) {
         self.with_scores_view(ctx, tab, stage, players, |v| scores::rows(v, tab))
@@ -518,6 +580,7 @@ impl Game {
             board: &board,
             players: if scores::has_mode(tab) { players } else { 1 },
             daily: &self.online.daily.get(),
+            quests: &self.online.quests.get(),
             medals: &self.online.medals.get(),
             legends: &self.online.legends.get(),
             cols: self.hub_cols(ctx.view),
@@ -608,6 +671,10 @@ impl Game {
             scores::WORLD | scores::DLC if !self.world_open => self.online.fetch_tops(players, now),
             scores::WORLD | scores::DLC => self.online.fetch(&stage_id, players, now),
             scores::DAILY => self.online.refresh_daily(now),
+            scores::QUEST => {
+                self.saw(ctx, "scores.quest");
+                self.online.fetch_quests(now);
+            }
             scores::MEDALS => {
                 self.online.fetch_medals(now);
                 self.online.fetch_legends(now);
@@ -623,6 +690,10 @@ impl Game {
                     self.replay_wait = None;
                     self.hub_toast.1 = 0.0;
                     self.sfx(ctx, "confirm");
+                }
+                crate::buildview::Action::Publish if tab == scores::QUEST => {
+                    self.quest_retry = ctx.real_time;
+                    self.push_quest(ctx);
                 }
                 crate::buildview::Action::Publish => {
                     // defi du jour ou historique : dans le classement du stage de la partie
@@ -682,7 +753,7 @@ impl Game {
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
                 // classement ouvert a la fin d'une partie du DLC : retour a son ecran titre
-                return if self.dlc { self.home() } else { State::Title { sel: if tab >= scores::DAILY { TITLE_DAILY } else { TITLE_SCORES } } };
+                return if self.dlc { self.home() } else { State::Title { sel: if matches!(tab, scores::DAILY | scores::HISTORY | scores::MEDALS) { TITLE_DAILY } else { TITLE_SCORES } } };
             }
             hub::Input::Moved => self.sfx(ctx, "cursor"),
             hub::Input::Tab(k) => {
@@ -792,10 +863,30 @@ impl Game {
     /// 1.4.1 : onglet Monde (1.6.0 : et celui du DLC) : grille des stages, ou classement du stage ouvert (podium, places).
     pub(super) fn update_world(&mut self, ctx: &mut Ctx, nav: &NavIn, tab: usize, mut sel: usize, mut stage: usize, mut players: usize) -> State {
         use crate::worldboard::{self as wb, Act};
+        if tab == scores::STORY {
+            match wb::input_story(nav, ctx.view, tab, &mut sel) {
+                Act::Moved => self.sfx(ctx, "cursor"),
+                Act::Tab(k) => {
+                    self.sfx(ctx, "cursor");
+                    return State::Scores { tab: k, sel: if sel == hub::TABS_ROW || nav.click { hub::TABS_ROW } else { 0 }, stage, players };
+                }
+                Act::Open(k) => {
+                    self.sfx(ctx, "confirm");
+                    (self.world_open, self.world_top) = (false, 0);
+                    return State::Scores { tab: [scores::WORLD, scores::DLC][k], sel: wb::FIRST, stage, players };
+                }
+                Act::Exit => {
+                    self.sfx(ctx, "confirm");
+                    return if self.dlc { self.home() } else { State::Title { sel: TITLE_SCORES } };
+                }
+                _ => {}
+            }
+            return State::Scores { tab, sel, stage, players };
+        }
         let ids = self.board_range(tab);
         let open = self.world_open.then(|| self.with_scores_view(ctx, tab, stage, players, |v| scores::world_places(v).0.len()));
         let mut top = self.world_top;
-        let act = wb::input(nav, ctx.view, (ids.len(), open), tab, &mut sel, &mut top);
+        let act = wb::input(nav, ctx.view, (ids.len(), open), scores::shown_tab(tab), &mut sel, &mut top);
         self.world_top = top;
         let step = |v: usize, d: i32, n: usize| (v as i32 + d).rem_euclid(n as i32) as usize;
         match act {
@@ -836,9 +927,10 @@ impl Game {
                 }
             }
             Act::Exit => {
+                // des stages d'un jeu aux deux logos
                 self.world_open = false;
                 self.sfx(ctx, "confirm");
-                return if self.dlc { self.home() } else { State::Title { sel: TITLE_SCORES } };
+                return State::Scores { tab: scores::STORY, sel: wb::FIRST + usize::from(tab == scores::DLC), stage, players };
             }
         }
         State::Scores { tab, sel, stage, players }

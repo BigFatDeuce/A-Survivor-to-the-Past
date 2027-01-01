@@ -12,6 +12,7 @@
 //   GET  /api/legends                                   -> 1.3.0 : Legendes d'Hyrule (medailles du top 3 de chaque classement)
 //        1.3.0 : &me=<pseudo> sur /api/scores, /api/daily, /api/daily/medals et /api/legends : `me`, la place
 //        du joueur, s'il est classe mais hors de la liste (le jeu l'affiche en tete)
+//   /api/quest                                          -> 1.7.0 : classement de la Master Quest (worker/quest.js)
 //   POST /api/champions {key, done?}                    -> 1.6.1 : records du monde deja tenus, payes une fois
 //   /api/verify[/pending]                               -> 1.4.1 : verification des scores par replay (worker/verify.js)
 //   POST /api/name  {key, name, old?}                   -> 1.1.1 : profil renomme, ses parties aussi ;
@@ -33,6 +34,7 @@ import { coop } from "./room.js";
 import { save } from "./save.js";
 import { verify, dbSize, dispatchVerify } from "./verify.js";
 import { pack, unpack } from "./replays.js";
+import { quest, forgetQuest, renameQuest } from "./quest.js";
 import { daily, forgetDaily, hex, sha, saveTitle, ownName, KEY_RE } from "./daily.js";
 
 const JSON_HEADERS = {
@@ -733,6 +735,16 @@ async function records(env) {
   return res;
 }
 
+/// Master Quest : version, pseudo, personnage, cle et effet du pseudo valables (les memes regles que `check`) ?
+function runnerCheck(s, env) {
+  if (typeof s !== "object" || s === null || typeof s.version !== "string" || !VERSION_RE.test(s.version) || cmpVersion(s.version, env.LATEST) > 0) return "bad_request";
+  if (!versionAllowed(s.version, env.LATEST) || (env.MIN_VERSION && cmpVersion(s.version, env.MIN_VERSION) < 0)) return "old_version";
+  if (!nameOk(s.name)) return "bad_name";
+  if (typeof s.character !== "string" || !ID_RE.test(s.character)) return "bad_request";
+  if (s.key !== undefined && (typeof s.key !== "string" || !KEY_RE.test(s.key))) return "bad_request";
+  return s.title !== undefined && !titleOk(s.title) ? "bad_request" : null;
+}
+
 /// Limite d'envois par adresse (classement et defi du jour) : chaque envoi valide compte, journal a part
 /// (les parties remplacees ou non gardees disparaissent de `scores`, elles n'y seraient pas comptees).
 async function limit(request, env, db, now) {
@@ -916,6 +928,7 @@ async function rename(request, env) {
       `INSERT INTO titles (name, title)
        SELECT lower(?2), max(title) FROM titles
        WHERE name IN (SELECT lower(name) FROM scores WHERE key_hash IN (${all}) UNION SELECT lower(name) FROM daily WHERE key_hash IN (${all})
+         UNION SELECT lower(name) FROM quests WHERE key_hash IN (${all})
          UNION SELECT lower(name) FROM daily_wait WHERE key_hash IN (${all}))
        HAVING max(title) IS NOT NULL
        ON CONFLICT (name) DO UPDATE SET title = max(title, excluded.title)`
@@ -925,6 +938,7 @@ async function rename(request, env) {
     // meme jour joue sur deux appareils : la ligne de l'autre cle reste a elle (cle primaire jour + cle)
     bind(`UPDATE OR IGNORE daily SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all})`),
     bind(`UPDATE daily SET name = ?2 WHERE key_hash IN (${all})`),
+    ...renameQuest(db, kh, name, olds),
     // 1.6.1 : records a payer, meme gagnes avec l'ancienne cle
     ...olds.map((h) => db.prepare(`UPDATE OR IGNORE champions SET key_hash = ?1 WHERE key_hash = ?2`).bind(kh, h)),
     bind(`UPDATE daily_wait SET name = ?2, key_hash = ?1 WHERE key_hash IN (${all})`),
@@ -939,7 +953,7 @@ async function rename(request, env) {
     db.prepare(`DELETE FROM names WHERE key_hash = ?1 AND name != lower(?2)`).bind(kh, name),
   ]);
   await Promise.all(maps.results.map((r) => dropBoard(r.map, 1)));
-  await forgetDaily(now);
+  await Promise.all([forgetDaily(now), forgetQuest()]);
   return json({ ok: true });
 }
 
@@ -1016,6 +1030,14 @@ export default {
     if (url.pathname === "/api/name" && request.method === "POST") {
       try {
         return await rename(request, env);
+      } catch (e) {
+        console.error(e);
+        return refuse("server", 500);
+      }
+    }
+    if (url.pathname === "/api/quest") {
+      try {
+        return await quest(request, env, url, { json, refuse, limit, buildOf, readBuild, meOf, withMe, runnerCheck, prizes: { record: RECORD_PRIZE, first: FIRST_PRIZE } });
       } catch (e) {
         console.error(e);
         return refuse("server", 500);

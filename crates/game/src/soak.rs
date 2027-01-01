@@ -56,6 +56,16 @@ pub fn play_with(content: &sim::defs::Content, character: &str, map: &str, seed:
 
 /// `play_with` ; `smart` : choix d'un joueur qui vise ses fusions (`wish`) au lieu du hasard.
 pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u64, minutes: f32, smart: bool, prep: impl FnOnce(&mut World)) -> Run {
+    run_out(content, character, map, seed, minutes, smart, prep, |_| {})
+}
+
+/// Partie jusqu'au portail (15 min au plus) ; `end` recoit le monde a la fin.
+pub fn play_out(content: &sim::defs::Content, character: &str, map: &str, seed: u64, prep: impl FnOnce(&mut World), end: impl FnOnce(&World)) -> Run {
+    run_out(content, character, map, seed, 15.0, true, prep, end)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_out(content: &sim::defs::Content, character: &str, map: &str, seed: u64, minutes: f32, smart: bool, prep: impl FnOnce(&mut World), end: impl FnOnce(&World)) -> Run {
     let mut w = World::new(content.clone(), character, map, seed);
     prep(&mut w);
     let mut run = Run::default();
@@ -136,6 +146,7 @@ pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u
             w.player.pos = p;
         }
     }
+    end(&w);
     run.survived = w.time;
     run.level = w.player.level;
     run.kills = w.player.kills;

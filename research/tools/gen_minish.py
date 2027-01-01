@@ -798,10 +798,6 @@ def build():
     for k, (im, *_) in enumerate(shards):
         anim("mc_glass", str(k), [(im, im.width // 2, 0)], 1)
     print("GLASS :", [at for _, *at in shards])
-    # bouton « DLC » de l'ecran titre
-    from dlc_logo import art
-    for a, ims in art(Image.open(SRC / "Minish Cap - Credits Art.png")).items():
-        anim("mc_dlc", a, [(im, im.width // 2, 0) for im in ims], 1)
     # taches de fleurs et de terre, a plat : toute l'herbe s'en va
     for n, img, box in (("mc_flowers_blue", fld, (825, 47, 857, 63)), ("mc_flowers_pink", fld, (619, 47, 641, 67)),
                         ("mc_flowers_white", fld, (538, 137, 569, 159)), ("mc_dirt", ranch, (293, 181, 317, 199))):

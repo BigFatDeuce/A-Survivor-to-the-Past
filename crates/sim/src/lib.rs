@@ -18,6 +18,7 @@ pub mod npc;
 pub mod pickups;
 pub mod probe;
 pub mod props;
+pub mod quest;
 pub mod rng;
 pub mod spores;
 pub mod thief;

@@ -21,7 +21,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Non-Playable Characters - Other Light World NPCs | Fortune Teller (pieces put together), her chest game, the Witch | Barack Obama (with ZSNES, vSNES) |
 | Enemies - Object Enemies & Traps | Enemies, Medusa statue, Ice Palace block (Frozen Lake) | Barack Obama (with ZSNES, vSNES, Recolor) |
 | Enemies - Pikit, Buzz Blob, Cukeman & Golden Bee | Enemies, Pikit avatar | Barack Obama (with ZSNES, vSNES) |
-| Non-Playable Characters - Light World Animals, King Zora & Mad Batter | Flute bird (Link removed), Cucco, magic appearing effect of the run start, Mad Batter icon | Barack Obama |
+| Non-Playable Characters - Light World Animals, King Zora & Mad Batter | Flute bird (Link removed), Cucco, animals of the Master Quest clearing, magic appearing effect of the run start, Mad Batter icon | Barack Obama |
 | Non-Playable Characters - Princess Zelda, Maidens & Fairies | Great Fairy of the offering scene, fairy sparkles of the run start | Barack Obama (with ZSNES, vSNES) |
 | Non-Playable Characters - Dark World NPCs | Weapon merchant of the run start | Barack Obama (with ZSNES, vSNES) |
 | Caves - Waterfall of Wishing / Storytelling Insect's Cave | Fountain room of the offering scene (sprites cut by `research/tools/gen_offering.py`) | not stated |
@@ -52,7 +52,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 
 ## The Minish Cap stages (GBA, 1.6.0): rips
 
-Cut out and put together by `research/tools/gen_minish.py`, `research/tools/mc_title.py` and `research/tools/dlc_logo.py`; artwork by Nintendo and Capcom.
+Cut out and put together by `research/tools/gen_minish.py` and `research/tools/mc_title.py`; artwork by Nintendo and Capcom.
 
 | Sheet | Used for | Ripped by |
 |---|---|---|
@@ -115,6 +115,7 @@ Cut out and put together by `research/tools/gen_minish.py`, `research/tools/mc_t
 | Sage Medallions (Ocarina of Time-style) | Seal icons (challenges) | not stated (signed with a monogram) |
 | Sheik (Minish Cap-style) | Sheik (since 1.2.3) | JoshR_691 |
 | Link (Ocarina of Time, adult) | Adult Link | Oldskoolmario |
+| Custom - Great Deku Tree (A Link to the Past-Style) | Great Deku Tree of the Master Quest (awake and withered) | DJvenom |
 | Sheik (Ocarina of Time sprites) | Sheik until 1.2.2 | Oldskoolmario (back and side poses drawn for this game in the same palette) |
 | Mario (Link's Awakening-style) | Mario | AquariusAlexx |
 | Blue Falcon (F-Zero Climax) | Blue Falcon (1.3.3; floating added by `research/tools/gen_nintendo_v133.py`) | ripped by Solink |
@@ -165,6 +166,7 @@ Cut out and put together by `research/tools/gen_minish.py`, `research/tools/mc_t
 | Track | Used for | From |
 |---|---|---|
 | The Minish Cap: title screen, Hyrule Field, Minish Woods and Village, Mt. Crenel, Castor Wilds, Royal Valley, Wind Ruins, dungeons, bosses, Vaati, ending | the Minish Cap stages and the jukebox (1.6.0) | *The Legend of Zelda: The Minish Cap*, Mitsuhiko Takano; Nintendo, Capcom |
+| Inside the Deku Tree, Deku Tree | clearing of the Master Quest, at rest and after the hero's death | *The Legend of Zelda: Ocarina of Time*, Koji Kondo; Nintendo |
 | Calamity Ganon (Phase 1) | hidden track (1.5.3) | *The Legend of Zelda: Breath of the Wild*, Manaka Kataoka and Yasuaki Iwata; Nintendo |
 
 The composers of the other tracks are named in the game's credits.
