@@ -331,7 +331,7 @@ impl Game {
         }
     }
 
-    /// Records du monde tenus a la sortie de la 1.6.1 : demandes une fois par cle, payes, puis annonces par la fee.
+    /// Records du monde tenus a la sortie de la 1.6.1 : demandes une fois par cle, puis payes.
     pub(super) fn ask_champions(&mut self, ctx: &mut Ctx) {
         let key = self.profile.player_key.clone();
         if self.champ_asked != key {
@@ -346,7 +346,6 @@ impl Game {
         }
         let Some(Ok(c)) = self.online.champions.take().filter(|r| r.as_ref().is_ok_and(|c| c.ok)) else { return };
         let (n, total) = (c.records.len() as u64, c.records.iter().map(|r| r.amount).sum());
-        self.champ_gift = (n, total);
         self.profile.champ_paid(total);
         if n == 0 {
             self.profile.save(&ctx.root);
@@ -356,8 +355,6 @@ impl Game {
         if self.profile.try_save(&ctx.root).is_ok() {
             self.online.champions(&key, true);
         }
-        self.sfx(ctx, "fairy");
-        self.state = State::Fairy { talk: crate::fairy_tip::Talk::Champion, page: 0, t: 0.0, ask: None };
     }
 
     /// Ceremonie des recompenses du defi : le personnage `who`, et trois ennemis volants (pas des boss) au hasard a ses trousses.

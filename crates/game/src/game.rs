@@ -198,8 +198,8 @@ enum State {
     /// 1.1.5 : offrande a la Grande Fee pour un cadre dore (`tier` 1 a 5) ; `before` : rubis rouges avant
     /// l'achat, `price` : son prix ; `sel` : ligne de la boutique au retour.
     Offering { tier: u32, t: f32, before: u64, price: u64, sel: usize },
-    /// 1.5.0 : Magikarp debloque (`carp`) ; `shop` : achete, ligne de la boutique au retour (None : offert, retour au titre).
-    Carp { t: f32, shop: Option<usize> },
+    /// 1.5.0 : Magikarp achete (`carp`) ; `shop` : ligne de la boutique au retour.
+    Carp { t: f32, shop: usize },
     /// 1.5.0 : la Triforce du menu demande au joueur s'il veut tout recommencer (prestige).
     /// `sure` : dernier avertissement, apres un premier « oui ».
     PrestigeAsk { sel: usize, t: f32, sure: bool },
@@ -348,7 +348,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Minish | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark | fairy_tip::Talk::Words | fairy_tip::Talk::Proud | fairy_tip::Talk::Champion, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Minish | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark | fairy_tip::Talk::Words | fairy_tip::Talk::Proud, .. }
         )
     }
 }
@@ -655,9 +655,8 @@ pub struct Game {
     /// Recompenses du defi du jour : cle demandee depuis le lancement, et quand redemander (echec, parties encore a verifier).
     claim_asked: String,
     claim_at: f64,
-    /// 1.6.1 : cadeau des champions du monde : cle demandee depuis le lancement, puis records et total que la fee annonce.
+    /// 1.6.1 : cadeau des champions du monde : cle demandee depuis le lancement.
     champ_asked: String,
-    champ_gift: (u64, u64),
     /// Relances utilisees sur l'ecran de niveau en cours (envoyees avec le choix).
     coop_rerolls: u32,
     /// Allies : visuels (par heros) et noms.

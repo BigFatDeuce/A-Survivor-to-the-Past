@@ -194,8 +194,6 @@ impl Game {
             claim_asked: String::new(),
             claim_at: f64::INFINITY,
             champ_asked: String::new(),
-            // captures (`--menu fairy_champion`, `--uicheck`) : remplace par la reponse du serveur
-            champ_gift: (8, 40_000_000),
             coop_rerolls: 0,
             others_vis: Vec::new(),
             coop_names: Vec::new(),
@@ -604,10 +602,8 @@ impl Game {
                     "prestige_again" => fairy_tip::Talk::PrestigeAgain,
                     "helper" => fairy_tip::Talk::Helper,
                     "gift" => fairy_tip::Talk::Gift,
-                    "news" => fairy_tip::Talk::News,
                     "words" => fairy_tip::Talk::Words,
                     "proud" => fairy_tip::Talk::Proud,
-                    "champion" => fairy_tip::Talk::Champion,
                     "shelter" => fairy_tip::Talk::Shelter,
                     "shelter_dark" => fairy_tip::Talk::ShelterDark,
                     _ => fairy_tip::Talk::Shop,
@@ -659,8 +655,7 @@ impl Game {
                 let sel = g.shelter.ids.iter().position(|id| *id == who).unwrap_or(0);
                 if scene { State::ShelterScene { t: 0.0 } } else { State::Shelter { sel } }
             }
-            Some("carp") => State::Carp { t: 0.0, shop: None },
-            Some("carp_shop") => State::Carp { t: 0.0, shop: Some(0) },
+            Some("carp") => State::Carp { t: 0.0, shop: 0 },
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
             // plus loin dans le rouleau : credits_4000 (captures)
             Some(m) if m.strip_prefix("credits_").is_some_and(|n| n.parse::<f32>().is_ok()) => State::Credits { t: 8.0, scroll: m[8..].parse().unwrap_or(0.0), wait: 0.0 },

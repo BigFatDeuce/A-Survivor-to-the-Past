@@ -31,8 +31,6 @@ pub enum Talk {
     Helper,
     /// 1.5.0 : la Grande Fee offre `GIFT` rubis apres le premier combat (sur l'ecran de fin).
     Gift,
-    /// 1.5.0 : joueurs d'avant : ce que change la mise a jour, puis Magikarp en cadeau (`carp`).
-    News,
     /// 1.5.0 : les douze stages gagnes : la Triforce du menu cherche a s'eveiller (`prestige`) ; `Again` : les fois suivantes.
     Prestige,
     PrestigeAgain,
@@ -44,8 +42,6 @@ pub enum Talk {
     ShelterDark,
     /// 1.5.2 : cinquieme stage ouvert, toujours en Normal : la fee, fiere, montre les difficultes et les Sceaux.
     Proud,
-    /// 1.6.1 : records du monde deja tenus a la mise a jour : Zelda les recompense (une fois), puis la Boutique.
-    Champion,
 }
 
 /// 1.5.0 : rubis offerts a la premiere defaite ou victoire d'un nouveau joueur sur le premier stage.
@@ -65,8 +61,6 @@ impl Talk {
             Talk::Roamer => 2,
             Talk::Helper => 1,
             Talk::Gift => 3,
-            Talk::Champion => 4,
-            Talk::News => 6,
             Talk::Prestige => 5,
             Talk::PrestigeAgain => 2,
             Talk::Words | Talk::Proud | Talk::Shelter | Talk::ShelterDark => 3,
@@ -84,12 +78,10 @@ impl Talk {
             Talk::Roamer => "roamer",
             Talk::Helper => "helper",
             Talk::Gift => "gift",
-            Talk::News => "news",
             Talk::Prestige => "prestige",
             Talk::PrestigeAgain => "prestige_again",
             Talk::Words => "words",
             Talk::Proud => "proud",
-            Talk::Champion => "champion",
             Talk::Shelter => "shelter",
             Talk::ShelterDark => "shelter_dark",
         }

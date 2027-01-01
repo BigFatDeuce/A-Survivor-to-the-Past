@@ -59,10 +59,6 @@ impl Game {
             ("w", self.start_weapon_name()),
             ("n", crate::scores::fmt_score(crate::merchant::PRICE)),
             ("gift", crate::scores::fmt_score(fairy_tip::GIFT)),
-            ("records", self.champ_gift.0.to_string()),
-            ("total", crate::scores::fmt_score(self.champ_gift.1)),
-            ("prize", crate::scores::fmt_score(crate::online::RECORD_PRIZE)),
-            ("first", crate::scores::fmt_score(crate::online::FIRST_PRIZE)),
         ];
         fairy_tip::Fill { touch: dev == Device::Touch, keys }
     }
@@ -414,7 +410,7 @@ impl Game {
             // son portrait devient celui du joueur, qui peut en changer ensuite
             self.profile.avatar = players::CARP_AVATAR;
             self.profile.save(&ctx.root);
-            return Some(State::Carp { t: 0.0, shop: Some(sel) });
+            return Some(State::Carp { t: 0.0, shop: sel });
         }
         if let Some((tier, before, price)) = self.offering_next.take() {
             self.play_music(ctx, "great_fairys_fountain", 0.4);

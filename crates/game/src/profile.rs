@@ -428,7 +428,7 @@ pub struct Profile {
     /// 1.5.0 : format du profil a sa creation ; 0 : cree avant la 1.5.0.
     #[serde(default)]
     pub born: u32,
-    /// 1.5.0 : la fee a presente la mise a jour et offert Magikarp (joueurs d'avant la 1.5.0, `carp_due`).
+    /// 1.5.0 : Magikarp offert (joueurs d'avant la 1.5.0, `carp_due`).
     #[serde(default)]
     pub carp_given: bool,
     /// 1.5.0 : prestiges (0 a `PRESTIGE_MAX` ; 1.5.3 : puis `PRESTIGE_DARK`) : le jeu entier termine puis recommence de zero (`ascend`).
@@ -796,7 +796,6 @@ impl Profile {
         Profile { version: VERSION, born: VERSION, past_kept: true, difficulty: d_difficulty(), ..Default::default() }
     }
 
-    /// Joueur d'avant la 1.5.0 qui n'a pas encore vu le message de la fee ni recu Magikarp.
     /// Cadeau des champions du monde : reste-t-il a le demander ? Les cles d'autres appareils d'abord rattachees (`old_keys`).
     pub fn champ_due(&self) -> bool {
         !self.player_key.is_empty() && self.old_keys.is_empty() && self.champ_key != self.champ_mark()
@@ -839,6 +838,7 @@ impl Profile {
         }
     }
 
+    /// Joueur d'avant la 1.5.0 qui n'a pas encore recu Magikarp.
     pub fn carp_due(&self) -> bool {
         self.born == 0 && !self.carp_given && self.totals.runs > 0
     }
@@ -968,11 +968,11 @@ impl Profile {
         self.title_calm = !self.title_calm;
     }
 
+    /// Cadeau sans message : il garde son portrait, celui de Magikarp s'ajoute a son choix.
     pub fn take_carp(&mut self) {
         self.carp_given = true;
         self.chars_bought.insert(crate::carp::ID.to_string());
         self.new_chars.insert(crate::carp::ID.to_string());
-        self.avatar = crate::players::CARP_AVATAR;
     }
 
     /// Portraits que ce joueur peut choisir : tous, celui de Magikarp seulement avec le personnage.

@@ -661,10 +661,10 @@ impl Game {
             prestige::draw(list, ctx, &self.lang, &self.vis.white, lost, &self.profile.shown_name(), title::logo_at(ctx.view), *t);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
-        if let State::Carp { t, shop } = self.state {
+        if let State::Carp { t, .. } = self.state {
             let price = chars::for_sale(&self.content, true).into_iter().find(|c| c.0 == crate::carp::ID).map_or(0, |c| c.1);
             let stats = self.content.characters.get(crate::carp::ID).map(|d| chars::stats_line(&self.lang, d)).unwrap_or_default();
-            crate::carp::draw(list, ctx, &self.lang, &self.vis.white, t, shop.is_none(), price, &stats);
+            crate::carp::draw(list, ctx, &self.lang, &self.vis.white, t, price, &stats);
             return Frame { camera: Vec2::ZERO, zoom: 1.0, clear: [0.0, 0.0, 0.0] };
         }
         if let (State::Credits { t, scroll, wait }, Some((c, roster))) = (&self.state, &self.credits) {
