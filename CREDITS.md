@@ -116,6 +116,7 @@ Cut out and put together by `research/tools/gen_minish.py` and `research/tools/m
 | Sheik (Minish Cap-style) | Sheik (since 1.2.3) | JoshR_691 |
 | Link (Ocarina of Time, adult) | Adult Link | Oldskoolmario |
 | Custom - Great Deku Tree (A Link to the Past-Style) | Great Deku Tree of the Master Quest (awake and withered) | DJvenom |
+| The Legend of Zelda: Ocarina of Time Master Quest logo | Master Quest card of the Play menu | Nintendo |
 | Sheik (Ocarina of Time sprites) | Sheik until 1.2.2 | Oldskoolmario (back and side poses drawn for this game in the same palette) |
 | Mario (Link's Awakening-style) | Mario | AquariusAlexx |
 | Blue Falcon (F-Zero Climax) | Blue Falcon (1.3.3; floating added by `research/tools/gen_nintendo_v133.py`) | ripped by Solink |

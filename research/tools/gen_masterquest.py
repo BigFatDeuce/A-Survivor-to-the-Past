@@ -16,6 +16,7 @@ SRC = ROOT / "assets/source"
 TREE = "Custom - Great Deku Tree (A Link to the Past-Style, by DJvenom).png"
 ANIMALS = "SNES - The Legend of Zelda_ A Link to the Past - Non-Playable Characters - Light World Animals, King Zora & Mad Batter.png"
 TITLE = "SNES - The Legend of Zelda_ A Link to the Past - Miscellaneous - Title Screen.png"
+LOGO = "Custom - Master Quest logo (Ocarina of Time).png"
 BG = (80, 96, 72)
 # arbre ferme (coin et taille), puis ecart de l'arbre ouvert, et la bouche dans l'arbre ferme
 TREES = {"deku_tree": ((19, 0), (242, 2)), "deku_tree_dead": ((19, 200), (242, 2))}
@@ -87,6 +88,11 @@ def main():
         out.append((name, "0", f, fps, None))
     logo = game_logo()
     out.append(("lttp_logo", "0", [logo], 1, (logo.width // 2, logo.height)))
+    # logo Master Quest : image lisse, gardee deux fois plus fine que le reste (dessinee a la moitie)
+    mq = Image.open(SRC / LOGO).convert("RGBa")
+    mq = mq.crop(mq.getbbox())
+    mq = mq.resize((300, round(300 * mq.height / mq.width)), Image.LANCZOS).convert("RGBA")
+    out.append(("mq_logo", "0", [mq], 1, (mq.width // 2, mq.height)))
     w = 440
     at, x, y, row, cells = [], 0, 0, 0, []
     for name, anim, frames, fps, pivot in out:

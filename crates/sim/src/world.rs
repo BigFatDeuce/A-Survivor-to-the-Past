@@ -2286,7 +2286,7 @@ impl World {
     fn update_spawner(&mut self) {
         self.update_strength();
         let t = self.time - self.step_t0;
-        // Master Quest : les vagues continuent celles de la partie d'avant ; foules, elites et boss gardent l'heure du stage
+        // Master Quest : les vagues ont leur propre heure ; foules, elites et boss gardent l'heure du stage
         let clock = self.wave_clock();
         let more = self.strength.rate.max(1.0) * self.mods.quest.as_ref().map_or(1.0, |q| q.step());
         let max = self.map.max_enemies as usize;

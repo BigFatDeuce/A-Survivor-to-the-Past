@@ -139,9 +139,9 @@ impl Run {
     }
 }
 
-/// Vie et nombre des monstres a la `n`e partie, par rapport a la premiere (hors temps passe, qui s'y ajoute).
+/// Vie et nombre des monstres a la `n`e partie, par rapport a la premiere.
 pub fn power(n: u32) -> f32 {
-    sim::quest::STEP.powi(n as i32 - 1)
+    Quest { game: n, carry: None }.step()
 }
 
 /// Quete finie, gardee pour les classements : stages gagnes, puis le temps tenu.
@@ -255,6 +255,20 @@ mod tests {
             }
             println!("{line}");
         }
+    }
+
+    /// Premiere partie : l'heure du stage. Ensuite de la 5e minute a la fin, sans saut ; la 11e partie a le double de monstres et de vie.
+    #[test]
+    fn later_games_climb_from_the_fifth_minute() {
+        use sim::quest::{AGAIN, LENGTH};
+        let at = |game, t| Quest { game, carry: None }.clock(t);
+        assert_eq!((at(1, 0.0), at(1, 200.0)), (0.0, 200.0));
+        for game in [2, 7] {
+            assert_eq!(at(game, 0.0), AGAIN);
+            assert!((0..700).all(|t| (0.0..1.01).contains(&(at(game, t as f32 + 1.0) - at(game, t as f32)))));
+            assert_eq!(at(game, LENGTH), LENGTH);
+        }
+        assert!(power(1) == 1.0 && (power(2) - 1.1).abs() < 1e-5 && (power(11) - 2.0).abs() < 1e-5);
     }
 
     /// Essai : des quetes entieres jouees par un robot (mortel, `QUEST_GOD=1` : invincible), fusions de l'arbre comprises.

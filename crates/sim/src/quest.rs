@@ -1,17 +1,20 @@
 //! Master Quest : des stages a la suite avec le meme heros. Chaque stage garde ses monstres et ses boss, mais prend la force
-//! du dernier stage de The Minish Cap (`STRENGTH`), puis reprend la ou la partie d'avant s'est arretee.
+//! du dernier stage de The Minish Cap (`STRENGTH`). Des la deuxieme partie, la difficulte monte en douceur de celle de la
+//! 5e minute (`AGAIN`) a celle de la fin, etalee sur toute la partie.
 use crate::defs::{Content, MapDef, Stat};
 use crate::upgrades::{PassiveSlot, WeaponBoost};
 use crate::world::{stage_damage, World};
 
 /// Stage dont tous les autres prennent la force.
 pub const STRENGTH: &str = "mc_dark_castle";
-/// Duree d'une partie jusqu'au boss final (s) : l'horloge de la suivante repart de la.
+/// Duree d'une partie jusqu'au boss final (s).
 pub const LENGTH: f32 = 570.0;
+/// Difficulte au debut des parties suivantes : celle de ce moment (s) d'une partie normale.
+pub const AGAIN: f32 = 300.0;
 /// Les vagues des stages s'arretent a 900 s : elles restent a leur maximum.
 const WAVE_END: f32 = 899.0;
-/// Vie et nombre de monstres en plus a chaque partie.
-pub const STEP: f32 = 1.1;
+/// Vie et nombre de monstres en plus a chaque partie (10 % de la premiere : la 11e les double).
+pub const STEP: f32 = 0.1;
 /// Partie a partir de laquelle le mini-boss du stage vient.
 pub const GUEST_FROM: u32 = 6;
 
@@ -41,12 +44,12 @@ pub struct Quest {
 impl Quest {
     /// Vie et apparitions en plus de cette partie.
     pub fn step(&self) -> f32 {
-        (1..self.game).fold(1.0, |v, _| v * STEP)
+        1.0 + STEP * self.game.saturating_sub(1) as f32
     }
 
-    /// Temps deja passe dans les parties d'avant.
-    pub fn before(&self) -> f32 {
-        self.game.saturating_sub(1) as f32 * LENGTH
+    /// Heure de la difficulte a l'instant `t` de la partie.
+    pub fn clock(&self, t: f32) -> f32 {
+        if self.game > 1 && t < LENGTH { AGAIN + t * (1.0 - AGAIN / LENGTH) } else { t }
     }
 }
 
@@ -86,9 +89,9 @@ pub fn match_strength(c: &Content, m: &MapDef, t: f32) -> Crowd {
 }
 
 impl World {
-    /// Heure des vagues et de la croissance de la vie : elle continue d'une partie a l'autre.
+    /// Heure des vagues et de la croissance de la vie (`Quest::clock`).
     pub fn quest_clock(&self) -> f32 {
-        self.mods.quest.as_ref().map_or(0.0, |q| q.before()) + self.time
+        self.mods.quest.as_ref().map_or(self.time, |q| q.clock(self.time))
     }
 
     /// Vie des monstres ordinaires, qui monte avec le temps.

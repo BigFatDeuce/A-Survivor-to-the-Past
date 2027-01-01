@@ -198,7 +198,7 @@ impl Game {
             self.world.add_run_stats(&[b]);
         }
         self.profile.save(&ctx.root);
-        self.sfx(ctx, if fused.is_some() { "evo_merge" } else { "pick_big" });
+        self.sfx(ctx, if fused.is_some() { "confirm" } else { "pick_big" });
         self.juice.flash([1.0, 0.95, 0.8, 0.45], 0.35);
         Step::Talk { talk: Talk::Mojo(Mojo::Next), page: 0, t: 0.0, ask: None }
     }
@@ -236,7 +236,7 @@ impl Game {
             },
             Step::Relics { mut sel, mut warn } => {
                 let order = self.meta.relic_order();
-                match glade::relics_input(nav, ctx.view, order.len(), &mut sel) {
+                match glade::relics_input(nav, ctx.view, &self.meta, &mut sel) {
                     glade::Choice::None => Step::Relics { sel, warn },
                     glade::Choice::Moved => {
                         self.sfx(ctx, "cursor");
@@ -512,7 +512,7 @@ impl Game {
             "adieu" => talk(Mojo::Bye, 0),
             "reliques" => Step::Relics { sel: 4, warn: None },
             "fusion" => Step::Fuse { options: self.world.tree_fusions(), sel: 0, t: 9.0 },
-            "fusionfin" => Step::Fuse { options: self.world.tree_fusions(), sel: glade::FUSE_PAGE, t: 9.0 },
+            "fusion5" => Step::Fuse { options: self.world.tree_fusions().into_iter().take(5).collect(), sel: 4, t: 9.0 },
             "bonus" => Step::Gift { offers: q.gifts(&self.world), sel: 1, t: 9.0 },
             "bilan" => Step::Stats(9.0),
             "quitter" => Step::Quit { sel: 0 },
@@ -566,7 +566,12 @@ impl Game {
         glade::draw(list, ctx, &self.vis, lang, g, q);
         match &g.step {
             Step::Talk { talk, page, t, ask } => fairy_tip::draw(list, ctx, lang, *talk, &self.mojo_fill(ctx), white, *page, *t, *ask),
-            Step::Relics { sel, warn } => glade::draw_relics(list, ctx, lang, &self.meta, &self.quest_relics(), *sel, *warn),
+            Step::Relics { sel, warn } => {
+                let p = self.quest_relics();
+                let hero = self.profile.quest.as_ref().map_or("link", |q| &q.character);
+                let now = crate::custom::start_bonus(&self.content, hero, &self.meta.run_mods(&p));
+                glade::draw_relics(list, ctx, lang, &self.meta, &p, &self.content.rules, now, *sel, *warn);
+            }
             Step::Fuse { options, sel, t } => glade::draw_fuse(list, ctx, &self.world, &self.vis, lang, options, *sel, *t),
             Step::Gift { offers, sel, t } => {
                 let info = |&(s, v): &(sim::defs::Stat, f32)| reward::info(&self.world, &self.vis, &ctx.atlas, lang, &self.meta, Reward::Blessing(s, v));

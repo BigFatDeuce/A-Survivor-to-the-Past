@@ -579,7 +579,7 @@ impl Game {
                 screens.push(("nom".into(), State::NameEntry { purpose: NamePurpose::Rename, text: "WWWWWWWWWWWW".into(), sel: players::DONE }));
                 screens.push(("nom_pseudo".into(), State::NameEntry { purpose: NamePurpose::Create(4), text: String::new(), sel: 0 }));
                 screens.push(("nom_creation".into(), State::NameEntry { purpose: NamePurpose::Setup, text: "WWWWWWWWWWWW".into(), sel: 0 }));
-                let glade = ["walk", "ouverte", "suite", "coupee", "reliques", "fusion", "fusionfin", "bonus", "fusion_0", "fusion_1", "bonus_1", "morte", "mort_0", "mort_1", "adieu", "bilan", "quitter"];
+                let glade = ["walk", "ouverte", "suite", "coupee", "reliques", "fusion", "fusion5", "bonus", "fusion_0", "fusion_1", "bonus_1", "morte", "mort_0", "mort_1", "adieu", "bilan", "quitter"];
                 for what in (0..7).map(|k| format!("intro_{k}")).chain(glade.map(String::from)) {
                     screens.push((format!("clairiere_{what}"), State::Glade));
                 }

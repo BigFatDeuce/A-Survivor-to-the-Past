@@ -27,6 +27,9 @@
                 "lttp_logo": {
                     "0": (frames: [(0, 386, 193, 128)], fps: 1, pivot: (96, 128), center_x: false),
                 },
+                "mq_logo": {
+                    "0": (frames: [(0, 514, 300, 235)], fps: 1, pivot: (150, 235), center_x: false),
+                },
             },
         ),
     ],

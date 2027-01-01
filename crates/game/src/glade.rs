@@ -361,53 +361,117 @@ fn hero(list: &mut DrawList, ctx: &Ctx, vis: &Vis, g: &Glade) {
     list.frame(ctx.atlas.frame(anim, g.walk), p, &Params::default().flip(flip).color([dim, dim, dim, 1.0]));
 }
 
-/// Fusions montrees a la fois : a quatre, les cartes sont trop basses pour deux lignes de description.
-pub const FUSE_PAGE: usize = 3;
+type Rect = (Vec2, Vec2);
 
-/// « ◀ 1/2 ▶ », a droite au-dessus des cartes : moitie gauche, moitie droite.
-fn fuse_pager(view: Vec2) -> (Vec2, Vec2) {
-    let (p, s) = crate::menus::card_rects(view, FUSE_PAGE)[0];
-    (Vec2::new(p.x + s.x - 76.0, p.y - 66.0), Vec2::new(76.0, 24.0))
+fn inside(m: Vec2, (p, s): Rect) -> bool {
+    m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y
 }
 
-/// Choix de la fusion, par pages : haut et bas passent d'une page a l'autre, gauche et droite aussi.
+/// Case de la rangee du dessous (ou du dessus), la plus proche en largeur.
+fn next_row(cells: &[Rect], k: usize, down: bool) -> Option<usize> {
+    let (p, s) = cells[k];
+    let rows = cells.iter().map(|c| c.0.y).filter(|&y| if down { y > p.y } else { y < p.y });
+    let y = if down { rows.reduce(f32::min) } else { rows.reduce(f32::max) }?;
+    let far = |c: &Rect| (c.0.x + c.1.x * 0.5 - p.x - s.x * 0.5).abs();
+    (0..cells.len()).filter(|&i| cells[i].0.y == y).min_by(|&a, &b| far(&cells[a]).total_cmp(&far(&cells[b])))
+}
+
+/// Cartes des fusions, toutes a l'ecran : deux par rangee (trois ou quatre s'il y en a beaucoup), la derniere rangee au milieu.
+fn fuse_rects(view: Vec2, n: usize) -> Vec<Rect> {
+    const GAP: f32 = 8.0;
+    let top = 64.0;
+    let room = view.y - top - 8.0;
+    let most = (((view.x - 16.0 + GAP) / (148.0 + GAP)).floor() as usize).max(1);
+    let fits = |cols: usize| n.div_ceil(cols) as f32 * (FUSE_H + GAP) - GAP <= room;
+    let cols = (2..most.max(2)).find(|&c| n <= c * 3 && fits(c)).unwrap_or(most);
+    let w = ((view.x - 16.0 + GAP) / cols as f32 - GAP).min(232.0).floor();
+    let rows = n.div_ceil(cols);
+    let y0 = top + ((room - rows as f32 * (FUSE_H + GAP) + GAP) * 0.4).max(0.0).round();
+    (0..n)
+        .map(|k| {
+            let (row, col) = (k / cols, k % cols);
+            let on = cols.min(n - row * cols) as f32;
+            let x0 = ((view.x - on * (w + GAP) + GAP) * 0.5).round();
+            (Vec2::new(x0 + col as f32 * (w + GAP), y0 + row as f32 * (FUSE_H + GAP)), Vec2::new(w, FUSE_H))
+        })
+        .collect()
+}
+
+const FUSE_H: f32 = 62.0;
+
+/// Choix de la fusion aux fleches, a la souris ou au doigt ; la touche 1..9 choisit tout de suite.
 pub fn fuse_input(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f32) -> (Option<usize>, bool) {
-    let (page, last) = (*sel / FUSE_PAGE, n.saturating_sub(1) / FUSE_PAGE);
-    if t >= crate::menus::LEVELUP_LOCK && last > 0 {
-        let (p, s) = fuse_pager(view);
-        let m = nav.mouse;
-        let on = nav.click && m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y;
-        let prev = nav.left || (on && m.x < p.x + s.x * 0.5);
-        if prev || nav.right || on {
-            *sel = (if prev { page + last } else { page + 1 }) % (last + 1) * FUSE_PAGE;
-            return (None, true);
-        }
-        if nav.up && *sel > 0 && (*sel).is_multiple_of(FUSE_PAGE) {
-            *sel -= 1;
-            return (None, true);
-        }
-        if nav.down && *sel + 1 < n && (*sel + 1).is_multiple_of(FUSE_PAGE) {
-            *sel += 1;
-            return (None, true);
-        }
+    if t < crate::menus::LEVELUP_LOCK || n == 0 {
+        return (None, false);
     }
-    let first = page * FUSE_PAGE;
-    let mut k = *sel - first;
-    let (pick, moved) = crate::menus::input_levelup(nav, view, (n - first).min(FUSE_PAGE), &mut k, t);
-    *sel = first + k;
-    (pick.map(|p| first + p), moved)
+    let cells = fuse_rects(view, n);
+    let before = *sel;
+    let hit = |m: Vec2| cells.iter().position(|&c| inside(m, c));
+    if nav.left {
+        *sel = sel.saturating_sub(1);
+    } else if nav.right {
+        *sel = (*sel + 1).min(n - 1);
+    } else if nav.up || nav.down {
+        *sel = next_row(&cells, *sel, nav.down).unwrap_or(*sel);
+    }
+    if let Some(k) = nav.hover.and_then(hit) {
+        *sel = k;
+    }
+    let pick = if nav.click { hit(nav.mouse) } else { nav.digit.filter(|&k| k < n).or(nav.confirm.then_some(*sel)) };
+    if let Some(k) = pick {
+        *sel = k;
+    }
+    (pick, pick.is_none() && *sel != before)
 }
 
+/// Une carte par fusion : l'arme obtenue et son nom, l'arme et l'objet qui la font.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_fuse(list: &mut DrawList, ctx: &Ctx, world: &sim::world::World, vis: &Vis, lang: &Lang, options: &[(usize, u16)], sel: usize, t: f32) {
-    let page = sel / FUSE_PAGE;
-    let shown = options.chunks(FUSE_PAGE).nth(page).unwrap_or_default();
-    crate::menus::draw_evo_choice(list, ctx, world, vis, lang, Some(lang.get("glade.fuse_sub")), shown, sel % FUSE_PAGE, t);
-    let pages = options.len().div_ceil(FUSE_PAGE);
-    if pages > 1 {
-        let (p, s) = fuse_pager(ctx.view);
-        let main = ctx.atlas.font("main");
-        text(list, main, &format!("◀ {}/{pages} ▶", page + 1), Vec2::new(p.x + s.x, crate::hud::mid_y(main, p.y, s.y, 1.0)), 1.0, GOLD, Align::Right);
+    let (view, atlas, white, c) = (ctx.view, &ctx.atlas, &ctx.atlas.white, &world.content);
+    let main = atlas.font("main");
+    list.set(Space::Ui, Blend::Alpha);
+    list.probe_layer();
+    let a = ramp(t, 0.0, 0.2);
+    list.rect(white, Vec2::ZERO, view, [0.03, 0.0, 0.05, 0.62 * a]);
+    let cells = fuse_rects(view, options.len());
+    let top = cells.first().map_or(64.0, |r| r.0.y);
+    let mid = (view.x * 0.5).round();
+    text(list, main, lang.get("ui.evolution"), Vec2::new(mid, top - 54.0), 2.0, with_alpha(rgb(255, 160, 255), a), Align::Center);
+    text(list, main, lang.get("glade.fuse_sub"), Vec2::new(mid, top - 22.0), 1.0, with_alpha(rgb(210, 210, 235), a), Align::Center);
+    let icon = |list: &mut DrawList, id: engine::assets::AnimId, c: Vec2, k: f32| {
+        let f = atlas.frame(id, 0.0);
+        let off = Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * k;
+        list.frame(f, (c + off).round(), &Params::default().scale(Vec2::splat(k)).color([1.0, 1.0, 1.0, a]));
+    };
+    for (k, (&(slot, into), &(p, s))) in options.iter().zip(&cells).enumerate() {
+        let Some(from) = world.weapons.get(slot).map(|w| w.id) else { continue };
+        let into_id = &c.weapon_ids[into as usize];
+        list.rect(white, p, s, [0.27, 0.10, 0.28, 0.95 * a]);
+        frame_rect(list, white, p, s, with_alpha(rgb(255, 150, 245), 0.6 * a));
+        list.probe_panel(p, s, "carte d'une fusion");
+        if k == sel {
+            crate::hub::focus_frame(list, ctx, p, s);
+        }
+        // l'arme obtenue, en grand
+        let (b, side) = (p + Vec2::splat(8.0), s.y - 16.0);
+        list.rect(white, b, Vec2::splat(side), [0.0, 0.0, 0.0, 0.35 * a]);
+        frame_rect(list, white, b, Vec2::splat(side), with_alpha(rgb(255, 150, 245), 0.35 * a));
+        icon(list, vis.weapons[into as usize].icon, b + Vec2::splat(side * 0.5), 2.0);
+        let x = b.x + side + 7.0;
+        let name = wrap(main, lang.get(&format!("weapon.{into_id}.name")), p.x + s.x - x - 4.0, 1.0);
+        for (i, l) in name.iter().take(2).enumerate() {
+            text(list, main, l, Vec2::new(x, p.y + if name.len() > 1 { 2.0 } else { 9.0 } + i as f32 * (LINE - 2.0)), 1.0, with_alpha(WHITE, a), Align::Left);
+        }
+        // ce qui la fait : l'arme et l'objet
+        let y = p.y + s.y - 14.0;
+        icon(list, vis.weapons[from as usize].icon, Vec2::new(x + 9.0, y), 1.0);
+        let with = c.weapons[from as usize].recipes().find(|e| &e.into == into_id).and_then(|e| c.passive_index(&e.passive));
+        if let Some(i) = with {
+            for (o, z) in [(Vec2::new(0.0, 3.0), Vec2::new(7.0, 1.0)), (Vec2::new(3.0, 0.0), Vec2::new(1.0, 7.0))] {
+                list.rect(white, Vec2::new(x + 22.0, y - 4.0) + o, z, with_alpha(GOLD, a));
+            }
+            icon(list, vis.passives[i as usize], Vec2::new(x + 42.0, y), 1.0);
+        }
     }
 }
 
@@ -421,26 +485,60 @@ pub fn wins_line(lang: &Lang, n: u32) -> String {
 struct Board {
     pos: Vec2,
     size: Vec2,
-    cells: Vec<(Vec2, Vec2)>,
-    cols: usize,
-    /// Bouton « C'est mon choix » et haut de la fiche.
-    go: (Vec2, Vec2),
+    cells: Vec<Rect>,
+    /// Une etiquette par rang de relique : hauteur de sa premiere rangee.
+    ranks: [f32; 3],
+    /// Nom de la relique visee ; tableau des statistiques, en jauges (sinon une ligne chacune) ; bouton « C'est mon choix ».
     card: f32,
+    stats: Vec<Rect>,
+    gauges: bool,
+    go: Rect,
 }
 
-const CELL: f32 = 24.0;
+const CELL: f32 = 22.0;
+const STEP: f32 = CELL + 4.0;
+const LABEL: f32 = 74.0;
+/// Caracteristiques montrees sous les reliques.
+const STATS: usize = 14;
 
-fn board(view: Vec2, n: usize) -> Board {
-    let w = (view.x - 24.0).min(440.0);
-    let cols = ((w - 20.0) / (CELL + 4.0)).floor() as usize;
-    let rows = n.div_ceil(cols);
-    let h = 24.0 + LINE + rows as f32 * (CELL + 4.0) + 6.0 + LINE * 3.0 + 26.0;
-    let pos = ((view - Vec2::new(w, h)) * 0.5).round();
-    let x0 = (pos.x + (w - cols as f32 * (CELL + 4.0) + 4.0) * 0.5).round();
-    let top = pos.y + 18.0 + LINE;
-    let cells = (0..n).map(|k| (Vec2::new(x0 + (k % cols) as f32 * (CELL + 4.0), top + (k / cols) as f32 * (CELL + 4.0)), Vec2::splat(CELL))).collect();
-    let card = top + rows as f32 * (CELL + 4.0) + 4.0;
-    Board { pos, size: Vec2::new(w, h), cells, cols, go: (Vec2::new(pos.x + (w * 0.5 - 80.0).round(), card + LINE * 3.0 + 2.0), Vec2::new(160.0, 18.0)), card }
+/// Reliques de chaque rang : legendaires, rares, communes.
+fn ranks(meta: &Meta) -> [usize; 3] {
+    std::array::from_fn(|t| meta.relics.iter().filter(|r| relic_tier(r) == t).count())
+}
+
+fn board(view: Vec2, ranks: [usize; 3]) -> Board {
+    use crate::statview::CELL as GAUGE;
+    let w = (view.x - 8.0).min(560.0);
+    let cols = ((w - LABEL - 12.0) / STEP).floor().max(1.0) as usize;
+    let lines: usize = ranks.iter().map(|n| n.div_ceil(cols)).sum();
+    let head = 8.0 + 2.0 * LINE + lines as f32 * STEP + 2.0 + 2.0 * LINE + 4.0;
+    let foot = 28.0;
+    let split = |cell: Vec2| {
+        let c = (((w - 8.0) / (cell.x + 4.0)).floor() as usize).clamp(1, 5);
+        (c, STATS.div_ceil(c))
+    };
+    let (gc, gr) = split(GAUGE);
+    let gauges = head + foot + gr as f32 * GAUGE.y <= view.y - 4.0;
+    let (sc, sr, cell) = if gauges {
+        (gc, gr, GAUGE)
+    } else {
+        let (c, r) = split(Vec2::new(138.0, LINE - 2.0));
+        (c, r, Vec2::new(((w - 8.0) / c as f32).floor() - 8.0, LINE - 2.0))
+    };
+    let gap = if gauges { 4.0 } else { 8.0 };
+    let h = head + sr as f32 * cell.y + foot;
+    let pos = ((view - Vec2::new(w, h)) * 0.5).round().max(Vec2::ZERO);
+    let mut y = pos.y + 6.0 + 2.0 * LINE;
+    let (mut cells, mut tops) = (Vec::new(), [0.0; 3]);
+    for (t, n) in ranks.into_iter().enumerate() {
+        tops[t] = y;
+        cells.extend((0..n).map(|k| (Vec2::new(pos.x + LABEL + 4.0 + (k % cols) as f32 * STEP, y + (k / cols) as f32 * STEP), Vec2::splat(CELL))));
+        y += n.div_ceil(cols) as f32 * STEP;
+    }
+    let sx = (pos.x + (w - sc as f32 * (cell.x + gap) + gap) * 0.5).round();
+    let sy = pos.y + head;
+    let stats = (0..STATS).map(|k| (Vec2::new(sx + (k / sr) as f32 * (cell.x + gap), sy + (k % sr) as f32 * cell.y), cell)).collect();
+    Board { pos, size: Vec2::new(w, h), cells, ranks: tops, card: y + 1.0, stats, gauges, go: (Vec2::new(pos.x + (w * 0.5 - 80.0).round(), pos.y + h - 23.0), Vec2::new(160.0, 18.0)) }
 }
 
 pub enum Choice {
@@ -450,12 +548,12 @@ pub enum Choice {
     Done,
 }
 
-/// Curseur des reliques : `sel` = `n` sur le bouton.
-pub fn relics_input(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> Choice {
-    let b = board(view, n);
+/// Curseur des reliques : le nombre de reliques = sur le bouton.
+pub fn relics_input(nav: &NavIn, view: Vec2, meta: &Meta, sel: &mut usize) -> Choice {
+    let b = board(view, ranks(meta));
+    let n = b.cells.len();
     let before = *sel;
-    let inside = |m: Vec2, (p, s): (Vec2, Vec2)| m.x >= p.x && m.y >= p.y && m.x < p.x + s.x && m.y < p.y + s.y;
-    let hit = |m: Vec2| b.cells.iter().position(|c| inside(m, *c)).or_else(|| inside(m, b.go).then_some(n));
+    let hit = |m: Vec2| b.cells.iter().position(|&c| inside(m, c)).or_else(|| inside(m, b.go).then_some(n));
     if let Some(k) = nav.hover.and_then(hit) {
         *sel = k;
     }
@@ -467,12 +565,8 @@ pub fn relics_input(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> Choic
         }
     } else if nav.left || nav.right {
         *sel = if nav.left { (*sel + n) % (n + 1) } else { *sel + 1 };
-    } else if nav.up {
-        *sel = if *sel >= b.cols { *sel - b.cols } else { n };
-    } else if nav.down {
-        // derniere rangee incomplete : son dernier element, puis le bouton
-        let last = (n - 1) / b.cols;
-        *sel = if *sel / b.cols == last { n } else { (*sel + b.cols).min(n - 1) };
+    } else if nav.up || nav.down {
+        *sel = next_row(&b.cells, *sel, nav.down).unwrap_or(n);
     }
     let pick = if nav.click { hit(nav.mouse) } else { nav.confirm.then_some(*sel) };
     match pick {
@@ -485,46 +579,60 @@ pub fn relics_input(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> Choic
     }
 }
 
-/// `p` : le profil des regles (toutes les reliques a lui, celles choisies equipees).
+/// `p` : le profil des regles (toutes les reliques a lui, celles choisies equipees) ; `now` : les bonus du heros avec elles.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_relics(list: &mut DrawList, ctx: &Ctx, lang: &Lang, meta: &Meta, p: &Profile, sel: usize, warn: Option<&str>) {
+pub fn draw_relics(list: &mut DrawList, ctx: &Ctx, lang: &Lang, meta: &Meta, p: &Profile, rules: &sim::defs::RulesDef, now: sim::upgrades::Bonus, sel: usize, warn: Option<&str>) {
     let (view, atlas, white) = (ctx.view, &ctx.atlas, &ctx.atlas.white);
     let main = atlas.font("main");
     let order = meta.relic_order();
-    let b = board(view, order.len());
+    let b = board(view, ranks(meta));
     list.set(Space::Ui, Blend::Alpha);
     list.probe_layer();
     list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.03, 0.45]);
     list.rect(white, b.pos, b.size, [0.02, 0.05, 0.03, 0.96]);
     frame_rect(list, white, b.pos, b.size, GOLD);
     let mid = b.pos.x + (b.size.x * 0.5).round();
-    text(list, main, lang.get("glade.relics"), Vec2::new(mid, b.pos.y + 6.0), 1.0, GOLD, Align::Center);
-    let n = meta.active_relics(p).len();
-    text(list, main, &format!("{n} / {}", meta.relic_slots(p)), Vec2::new(mid, b.pos.y + 5.0 + LINE), 1.0, WHITE, Align::Center);
+    let head = format!("{}  {} / {}", lang.get("glade.relics"), meta.active_relics(p).len(), meta.relic_slots(p));
+    text(list, main, &head, Vec2::new(mid, b.pos.y + 4.0), 1.0, GOLD, Align::Center);
+    let hint = warn.map_or(lang.get("glade.relics_once"), |w| lang.get(w));
+    text(list, main, hint, Vec2::new(mid, b.pos.y + 3.0 + LINE), 1.0, if warn.is_some() { rgb(255, 130, 110) } else { [0.66, 0.72, 0.66, 1.0] }, Align::Center);
+    for (t, &y) in b.ranks.iter().enumerate() {
+        let label = lang.get(["ui.tier.0", "ui.tier.1", "ui.tier.2"][t]);
+        text(list, main, label, Vec2::new(b.pos.x + LABEL - 2.0, crate::hud::mid_y(main, y, CELL, 1.0)), 1.0, crate::shop::TIER_COLORS[t], Align::Right);
+    }
     for (k, (&r, &(c, s))) in order.iter().zip(&b.cells).enumerate() {
         let rel = &meta.relics[r];
         let on = p.equipped.contains(&rel.id);
-        list.rect(white, c, s, if on { [0.10, 0.28, 0.10, 1.0] } else { [0.03, 0.03, 0.06, 1.0] });
-        let edge = crate::shop::TIER_COLORS[relic_tier(rel)];
-        frame_rect(list, white, c, s, if k == sel { WHITE } else { with_alpha(edge, if on { 1.0 } else { 0.55 }) });
+        list.rect(white, c, s, if on { [0.10, 0.36, 0.10, 1.0] } else { [0.03, 0.03, 0.06, 1.0] });
+        frame_rect(list, white, c, s, with_alpha(crate::shop::TIER_COLORS[relic_tier(rel)], if on { 1.0 } else { 0.55 }));
         if k == sel {
+            frame_rect(list, white, c, s, WHITE);
             frame_rect(list, white, c - Vec2::ONE, s + Vec2::splat(2.0), GOLD);
         }
         if let Some(a) = atlas.find(&rel.icon, "0") {
             let f = atlas.frame(a, 0.0);
             let off = Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5);
-            list.frame(f, (c + s * 0.5 + off).round(), &Params::default().color([1.0, 1.0, 1.0, if on || k == sel { 1.0 } else { 0.72 }]));
+            list.frame(f, (c + s * 0.5 + off).round(), &Params::default());
         }
     }
-    if let Some(rel) = order.get(sel).map(|&r| &meta.relics[r]) {
+    // ce que la relique visee ajouterait ; deja prise, elle est comptee dans les totaux
+    let aimed = order.get(sel).map(|&r| &meta.relics[r]);
+    if let Some(rel) = aimed {
         text(list, main, lang.get(&format!("relic.{}.name", rel.id)), Vec2::new(mid, b.card), 1.0, crate::shop::TIER_COLORS[relic_tier(rel)], Align::Center);
         let fx = relic_fx(lang, rel).join(", ");
-        for (i, l) in wrap(main, &fx, b.size.x - 16.0, 1.0).iter().take(1).enumerate() {
-            text(list, main, l, Vec2::new(mid, b.card + LINE * (1 + i) as f32), 1.0, WHITE, Align::Center);
+        if let Some(l) = wrap(main, &fx, b.size.x - 12.0, 1.0).first() {
+            text(list, main, l, Vec2::new(mid, b.card + LINE), 1.0, WHITE, Align::Center);
         }
     }
-    let hint = warn.map_or(lang.get("glade.relics_once"), |w| lang.get(w));
-    text(list, main, hint, Vec2::new(mid, b.card + LINE * 2.0), 1.0, if warn.is_some() { rgb(255, 130, 110) } else { [0.66, 0.72, 0.66, 1.0] }, Align::Center);
+    let item = aimed.filter(|r| !p.equipped.contains(&r.id)).map_or(&[][..], |r| &r.stats[..]);
+    let v = crate::statview::View { lang, rules, now, item };
+    for (&stat, &(q, s)) in v.sides().concat().iter().zip(&b.stats) {
+        if b.gauges {
+            v.column(list, ctx, &[stat], q, 1.0);
+        } else {
+            v.line(list, ctx, stat, q, s.x);
+        }
+    }
     let on = sel == order.len();
     list.rect(white, b.go.0, b.go.1, if on { [0.16, 0.34, 0.12, 1.0] } else { [0.05, 0.10, 0.05, 1.0] });
     frame_rect(list, white, b.go.0, b.go.1, if on { GOLD } else { [0.4, 0.5, 0.4, 1.0] });
@@ -618,24 +726,75 @@ pub fn stats_done(t: f32) -> bool {
 mod tests {
     use super::*;
 
-    /// Six fusions : chacune s'atteint au clavier, et les fleches a la souris changent de page.
-    #[test]
-    fn every_fusion_is_reached() {
-        let (view, t) = (Vec2::new(640.0, 360.0), 1.0);
-        let down = NavIn { down: true, ..Default::default() };
-        let mut sel = 0;
-        for k in 1..6 {
-            assert!(fuse_input(&down, view, 6, &mut sel, t).1 && sel == k, "{sel} au lieu de {k}");
+    const VIEWS: [(f32, f32); 6] = [(640.0, 360.0), (480.0, 270.0), (480.0, 360.0), (360.0, 640.0), (853.0, 360.0), (960.0, 540.0)];
+
+    /// Ces cases tiennent dans `view` et ne se touchent pas.
+    fn apart(view: Vec2, cells: &[Rect], what: &str) {
+        for (i, a) in cells.iter().enumerate() {
+            assert!(a.0.cmpge(Vec2::ZERO).all() && (a.0 + a.1).cmple(view).all(), "{what} {view} : {a:?}");
+            for b in &cells[i + 1..] {
+                assert!((a.0 + a.1).cmple(b.0).any() || (b.0 + b.1).cmple(a.0).any(), "{what} {view} : {a:?} {b:?}");
+            }
         }
-        assert!(!fuse_input(&down, view, 6, &mut sel, t).1);
-        assert_eq!(fuse_input(&NavIn { confirm: true, ..Default::default() }, view, 6, &mut sel, t).0, Some(5));
-        let (p, s) = fuse_pager(view);
-        let click = |x: f32| NavIn { click: true, mouse: p + Vec2::new(x, s.y * 0.5), ..Default::default() };
-        assert!(fuse_input(&click(s.x - 4.0), view, 6, &mut sel, t) == (None, true) && sel == 0);
-        assert!(fuse_input(&click(4.0), view, 6, &mut sel, t) == (None, true) && sel == FUSE_PAGE);
-        // une seule page : rien a tourner
-        sel = 0;
-        assert!(!fuse_input(&NavIn { right: true, ..Default::default() }, view, FUSE_PAGE, &mut sel, t).1);
+    }
+
+    /// Aux fleches, tout s'atteint depuis la premiere case.
+    fn reached(n: usize, press: impl Fn(&NavIn, &mut usize)) -> bool {
+        let (mut seen, mut todo) = (vec![false; n], vec![0]);
+        seen[0] = true;
+        while let Some(k) = todo.pop() {
+            for (left, right, up, down) in [(true, false, false, false), (false, true, false, false), (false, false, true, false), (false, false, false, true)] {
+                let mut s = k;
+                press(&NavIn { left, right, up, down, ..Default::default() }, &mut s);
+                if !std::mem::replace(&mut seen[s], true) {
+                    todo.push(s);
+                }
+            }
+        }
+        seen.iter().all(|&s| s)
+    }
+
+    /// De une a dix fusions : toutes a l'ecran, chacune s'atteint aux fleches et d'un clic.
+    #[test]
+    fn every_fusion_is_shown_and_reached() {
+        for (x, y) in VIEWS {
+            let view = Vec2::new(x, y);
+            // petit ecran : jamais plus de neuf
+            for n in 1..=if y < 300.0 { 9 } else { 10 } {
+                let cells = fuse_rects(view, n);
+                apart(view, &cells, "fusions");
+                assert!(reached(n, |nav, s| { fuse_input(nav, view, n, s, 1.0); }), "{view} {n}");
+                for (k, c) in cells.iter().enumerate() {
+                    assert_eq!(fuse_input(&NavIn { click: true, mouse: c.0 + c.1 * 0.5, ..Default::default() }, view, n, &mut 0, 1.0).0, Some(k));
+                }
+            }
+        }
+        // cinq : deux, deux, puis une au milieu
+        let five = fuse_rects(Vec2::new(640.0, 360.0), 5);
+        assert!(five[1].0.y == five[0].0.y && five[3].0.y == five[2].0.y && five[4].0.x + five[4].1.x * 0.5 == 320.0);
+    }
+
+    /// Reliques (du plus haut rang au plus bas), statistiques et bouton : tout tient, tout s'atteint ; toutes se choisissent, meme
+    /// pour un profil neuf.
+    #[test]
+    fn every_relic_is_shown_and_reached() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let meta = Meta::load(&root);
+        let n = meta.relics.len();
+        let tiers: Vec<usize> = meta.relic_order().iter().map(|&k| relic_tier(&meta.relics[k])).collect();
+        assert!(tiers.is_sorted());
+        for (x, y) in VIEWS {
+            let view = Vec2::new(x, y);
+            let b = board(view, ranks(&meta));
+            assert_eq!(b.cells.len(), n);
+            apart(view, &b.cells.iter().chain(&b.stats).copied().chain([b.go]).collect::<Vec<_>>(), "reliques");
+            assert!(b.card + 2.0 * LINE <= b.stats[0].0.y, "{view}");
+            assert!(reached(n + 1, |nav, s| { relics_input(nav, view, &meta, s); }), "{view}");
+        }
+        for r in &meta.relics {
+            let worn = crate::quest::rules(&meta, &Profile::default(), std::slice::from_ref(&r.id));
+            assert_eq!(meta.active_relics(&worn).len(), 1, "{}", r.id);
+        }
     }
 
     /// L'arbre, sa bouche ouverte et le halo rouge s'atteignent ; fermee, la bouche arrete le heros ; il ne sort pas de la clairiere.

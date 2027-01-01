@@ -83,7 +83,7 @@ pub fn input(nav: &NavIn, view: Vec2, sel: &mut usize) -> (Option<usize>, bool) 
 }
 
 /// `open` : modes ouverts ; `lines` : texte sous chaque logo (description, ou comment l'ouvrir) ; `status` : ligne doree du bas ;
-/// `new` : Master Quest jamais ouverte, son nom brille en vert.
+/// `new` : Master Quest jamais ouverte, son texte brille en vert.
 #[allow(clippy::too_many_arguments)]
 pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, sel: usize, open: [bool; COUNT], lines: &[String; COUNT], status: &[String; COUNT], new: bool) {
     let (view, atlas, white) = (ctx.view, &ctx.atlas, &ctx.atlas.white);
@@ -121,20 +121,14 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, sel: usize, open: [bool
         match k {
             MINISH => put(list, "mc_title_logo", mid, fit, 1.0),
             PAST => put(list, "lttp_logo", mid, fit, 1.0),
-            _ => {
-                // l'arbre Mojo a la moitie de sa taille (pixels nets), le nom du mode dessous
-                let name = lang.get("ui.master_quest");
-                let big = if main.measure(name) as f32 * 2.0 <= fit.x { 2.0 } else { 1.0 };
-                let h = main.line_height as f32 * big;
-                put(list, "deku_tree", mid - Vec2::new(0.0, (h * 0.5).round()), fit - Vec2::new(0.0, h + 2.0), 0.5);
-                text(list, main, name, Vec2::new(mid.x, p.y + room.y - h - 2.0 - bob), big, if !free { rgb(110, 110, 125) } else if new { rgb(120, 255, 150) } else { rgb(255, 120, 95) }, Align::Center);
-            }
+            // image deux fois plus fine que les deux autres : la moitie de sa taille
+            _ => put(list, "mq_logo", mid, fit, 0.5),
         }
         let (x, y0, w) = if l.tall { (p.x + room.x + ((s.x - room.x) * 0.5).round(), p.y + 8.0, s.x - room.x - 10.0) } else { (p.x + (s.x * 0.5).round(), p.y + room.y + 5.0, s.x - 14.0) };
         let end = p.y + s.y - LINE - 3.0;
         let fits = ((end - y0) / LINE).floor().max(1.0) as usize;
         for (i, t) in wrap(main, &lines[k], w, 1.0).iter().take(fits).enumerate() {
-            text(list, main, t, Vec2::new(x, y0 + i as f32 * LINE), 1.0, if free { WHITE } else { rgb(175, 175, 190) }, Align::Center);
+            text(list, main, t, Vec2::new(x, y0 + i as f32 * LINE), 1.0, if !free { rgb(175, 175, 190) } else if new && k == QUEST { rgb(120, 255, 150) } else { WHITE }, Align::Center);
         }
         if !status[k].is_empty() {
             text(list, main, &status[k], Vec2::new(x, end), 1.0, GOLD, Align::Center);
