@@ -209,6 +209,7 @@ fn stage_color(id: &str) -> Color {
         "mc_royal_valley" => rgb(178, 110, 230),
         "mc_wind_ruins" => rgb(236, 206, 120),
         "mc_dark_castle" => rgb(120, 140, 220),
+        "inside_deku" => rgb(150, 200, 90),
         RUSH => rgb(200, 28, 36),
         _ => GOLD,
     }

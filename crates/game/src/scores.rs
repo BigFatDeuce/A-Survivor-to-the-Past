@@ -803,6 +803,13 @@ fn quest_view(v: &View, name: String, character: &str, wins: u32, time: f64, kil
     }
 }
 
+/// Fenetre d'une quete avec le replay de sa derniere partie, enregistre par la `version`.
+fn with_replay(v: &View, w: crate::buildview::BuildView, version: &str, replay: Option<crate::replay::Source>) -> crate::buildview::BuildView {
+    let note = version_note(version).filter(|_| replay.is_some());
+    let detail = note.map_or(w.detail.clone(), |k| format!("{}\n{}", w.detail, v.lang.get(k).replace("{v}", version)));
+    crate::buildview::BuildView { detail, replay: replay.filter(|_| note != Some(UNREADABLE)), ..w }
+}
+
 /// 1.3.3 : jour du defi lisible : « Hier », « Il y a 3 jours ».
 fn day_label(l: &Lang, today: u32, day: u32) -> String {
     match today.saturating_sub(day) {
@@ -940,12 +947,15 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         QUEST if k == 0 => v.profile.quests.first().map(|q| {
             let name = crate::shop::titled_name(v.profile.badge(), &v.profile.name);
             let w = quest_view(v, name, &q.character, q.wins, q.time, q.kills, q.level, &q.fell, Some(q.build()));
-            crate::buildview::BuildView { publish: !q.sent && q.wins > 0, ..w }
+            crate::buildview::BuildView { publish: q.publishable(), ..with_replay(v, w, q.replay.as_ref().map_or("", |r| &r.1), q.replay.as_ref().map(|r| crate::replay::Source::Local(r.0.clone()))) }
         }),
         QUEST => match v.quests {
             Status::Done(b) => with_me(&v.profile.name, &b.me, &b.runs, |e| &e.name)
                 .get(k - 1)
-                .map(|e| quest_view(v, crate::shop::titled_name(e.title, &e.name), &e.character, e.wins, e.time, e.kills, e.level, &e.fell, e.build.clone())),
+                .map(|e| {
+                    let w = quest_view(v, crate::shop::titled_name(e.title, &e.name), &e.character, e.wins, e.time, e.kills, e.level, &e.fell, e.build.clone());
+                    with_replay(v, w, &e.version, e.replay.clone().map(crate::replay::Source::Online))
+                }),
             _ => None,
         },
         HISTORY => history_lines(v).into_iter().nth(k.checked_sub(head(tab))?)?.0.map(|(e, seals)| of_entry(e, Some(seals))),

@@ -358,6 +358,9 @@ impl Game {
                 self.fortune_played = [1, 0];
                 screens.push(("sorciere".into(), State::Witch { sel: 0, t: 1.0 }));
                 screens.push(("sorciere_rien".into(), State::Witch { sel: 3, t: 1.0 }));
+                for k in 0..3 {
+                    screens.push((format!("morshu_{k}"), State::Morshu { sel: k, t: 1.0 }));
+                }
                 // 1.3.0 : marchand d'armes : toutes les armes passent dans la grille (six par ecran), curseur sur
                 // une arme, sur « partir », et le message « pas assez de rubis » ; puis l'echange
                 let base: Vec<u16> = (0..self.content.weapons.len() as u16).filter(|&i| !self.content.weapons[i as usize].evolved).collect();
@@ -580,7 +583,7 @@ impl Game {
                 screens.push(("nom_pseudo".into(), State::NameEntry { purpose: NamePurpose::Create(4), text: String::new(), sel: 0 }));
                 screens.push(("nom_creation".into(), State::NameEntry { purpose: NamePurpose::Setup, text: "WWWWWWWWWWWW".into(), sel: 0 }));
                 let glade = ["walk", "ouverte", "suite", "coupee", "reliques", "fusion", "fusion5", "bonus", "fusion_0", "fusion_1", "bonus_1", "morte", "mort_0", "mort_1", "adieu", "bilan", "quitter"];
-                for what in (0..7).map(|k| format!("intro_{k}")).chain(glade.map(String::from)) {
+                for what in (0..8).map(|k| format!("intro_{k}")).chain(glade.map(String::from)) {
                     screens.push((format!("clairiere_{what}"), State::Glade));
                 }
                 for wing in 0..gallery::kinds(&c).len() {
@@ -746,6 +749,10 @@ impl Game {
                         _ => UpdateStatus::Idle,
                     });
                     self.state = st;
+                    // ses sept objets, trois par trois
+                    if let Some(k) = name.strip_prefix("morshu_").and_then(|k| k.parse::<usize>().ok()) {
+                        self.world.morshu_offer = sim::npc::MORSHU_GOODS[k * 2..k * 2 + 3].to_vec();
+                    }
                     // ecrans de fin : le tableau des degats
                     crate::damage::sample(&mut self.world, false);
                     // defi du jour (« defi_<graine>_<sceau> ») : ses regles ; les autres ecrans sans defi

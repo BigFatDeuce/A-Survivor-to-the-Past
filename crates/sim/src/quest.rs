@@ -13,9 +13,9 @@ pub const LENGTH: f32 = 570.0;
 pub const AGAIN: f32 = 300.0;
 /// Les vagues des stages s'arretent a 900 s : elles restent a leur maximum.
 const WAVE_END: f32 = 899.0;
-/// Vie et nombre de monstres en plus a chaque partie (10 % de la premiere : la 11e les double).
-pub const STEP: f32 = 0.1;
-/// Partie a partir de laquelle le mini-boss du stage vient.
+/// Vie et nombre de monstres en plus a chaque partie (5 % de la premiere : la 21e les double).
+pub const STEP: f32 = 0.05;
+/// Partie a partir de laquelle le mini-boss du stage vient ; avant, Morshu passe a sa place (`npc`).
 pub const GUEST_FROM: u32 = 6;
 
 /// Heros garde d'une partie a l'autre (noms et pas rangs : la sauvegarde survit a une mise a jour).
@@ -126,6 +126,9 @@ impl World {
         }
         if q.game < GUEST_FROM {
             self.guest_kind = None;
+            let g = &self.content.rules.guests;
+            let (a, b) = (g.at, g.last);
+            self.morshu_at = Some(self.rng.range(a, b));
         }
         if let Some(k) = &q.carry {
             self.wear_carry(k);

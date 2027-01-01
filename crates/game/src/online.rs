@@ -370,6 +370,11 @@ pub struct QuestEntry {
     pub fell: Option<String>,
     #[serde(default)]
     pub build: Option<crate::profile::Build>,
+    #[serde(default)]
+    pub version: String,
+    /// Replay de sa derniere partie.
+    #[serde(default)]
+    pub replay: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -904,8 +909,8 @@ impl Online {
         }
     }
 
-    /// Master Quest finie, pour le classement (`key` vide : le serveur en cree une).
-    pub fn submit_quest(&self, d: &crate::quest::Done, name: &str, key: &str, title: u32) {
+    /// Master Quest finie et le `replay` de sa derniere partie, pour le classement (`key` vide : le serveur en cree une).
+    pub fn submit_quest(&self, d: &crate::quest::Done, replay: &str, name: &str, key: &str, title: u32) {
         if !self.quest_sent.start(true) {
             return;
         }
@@ -913,7 +918,7 @@ impl Online {
             "version": crate::title::VERSION, "name": name, "title": title,
             // en texte : trop grande pour les nombres du serveur
             "seed": d.seed.to_string(),
-            "character": d.character, "wins": d.wins, "time": d.time, "kills": d.kills, "level": d.level, "stages": d.stages, "build": d.build(),
+            "character": d.character, "wins": d.wins, "time": d.time, "kills": d.kills, "level": d.level, "stages": d.stages, "build": d.build(), "replay": replay,
         });
         if let Some(f) = &d.fell {
             body["fell"] = f.as_str().into();
@@ -1337,7 +1342,7 @@ mod tests {
         assert!(matches!(o.renamed.get(), Status::Done(r) if !r.ok), "{:?}", o.renamed.get());
     }
 
-    /// Serveur local (ASTP_SERVER) : une quete part, paie le premier record, et se relit dans le classement.
+    /// Serveur local (ASTP_SERVER) : une quete part, paie le premier record, et attend sa verification.
     #[test]
     #[ignore]
     fn quest_online() {
@@ -1354,17 +1359,19 @@ mod tests {
             weapons: vec![("sword".into(), 8)],
             ..Default::default()
         };
-        o.submit_quest(&d, "Mojo", "", 0);
+        let quest = Some(Box::new(sim::quest::Quest { game: 3, carry: None }));
+        let text = crate::replay::Replay { format: 1, version: crate::title::VERSION.into(), map: "swamp".into(), character: "link".into(), mods: Some(sim::mods::RunMods { quest, ..Default::default() }), ..Default::default() }.to_text();
+        o.submit_quest(&d, &text, "Mojo", "", 0);
         wait_for(&|| !matches!(o.quest_sent.get(), Status::Busy | Status::Idle));
         let r = o.quest_sent.take().expect("reponse").expect("acceptee");
         assert!(r.record && r.prize == FIRST_PRIZE && r.rank == Some(1), "{r:?}");
-        o.submit_quest(&d, "Mojo", &r.key.expect("cle creee"), 0);
+        o.submit_quest(&d, &text, "Mojo", &r.key.expect("cle creee"), 0);
         wait_for(&|| !matches!(o.quest_sent.get(), Status::Busy | Status::Idle));
         assert!(o.quest_sent.take().expect("reponse").is_ok_and(|r| r.record), "la meme quete renvoyee");
         o.fetch_quests(0.0);
         wait_for(&|| !matches!(o.quests.get(), Status::Busy | Status::Idle));
         let Status::Done(b) = o.quests.get() else { panic!("{:?}", o.quests.get()) };
-        assert_eq!((b.runs[0].name.as_str(), b.runs[0].wins, b.runs[0].fell.as_deref(), b.runs[0].time), ("Mojo", 2, Some("swamp"), 1_266.5));
+        assert!(b.runs.iter().all(|r| r.name != "Mojo"), "cachee jusqu'a sa verification");
     }
 
     fn replay_text(map: &str, character: &str) -> String {

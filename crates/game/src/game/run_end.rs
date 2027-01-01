@@ -49,7 +49,9 @@ impl Game {
         let rep = &p.rep;
         let rules = self.watched_rules(rep);
         let want = self.meta.run_mods(&rules);
-        let mods_ok = rep.mods.as_ref().is_some_and(|m| {
+        let quest = rep.mods.as_ref().and_then(|m| m.quest.as_ref());
+        // Master Quest : compares par `quest::possible`
+        let mods_ok = quest.is_some() || rep.mods.as_ref().is_some_and(|m| {
             let same = |a: f32, b: f32| (a - b).abs() < 1e-4;
             same(m.enemy_hp, want.enemy_hp)
                 && same(m.enemy_damage, want.enemy_damage)
@@ -68,6 +70,10 @@ impl Game {
         // shortcut: en coop, les choix (`team_cmds`) ne sont pas compares aux tirages ; a faire si des equipes trichent
         let progress = match &rep.coop {
             Some(c) => c.heroes.iter().all(|h| self.meta.mods_possible(&h.mods, &rules.seals, None)) && c.heroes.first().map(|h| &h.mods) == rep.mods.as_ref(),
+            // Master Quest : ses regles a elle
+            None if quest.is_some() => {
+                rep.mods.as_ref().is_some_and(|m| crate::quest::possible(&self.content, &self.meta, m, &rep.relics)) && rep.reward_wait == REWARD_TICKS && Vec2::from(rep.view) == SIM_HALF && rep.fallback.is_none()
+            }
             None => {
                 // 1.5.0 : sur le premier stage, une fee de plus que la boutique (celle des debutants)
                 let helper = (self.stage_ids.first() == Some(&rep.map)) as u32;
@@ -98,6 +104,12 @@ impl Game {
             "custom": heroes.iter().any(|m| m.own_stats.is_some() || m.own_weapon.is_some()),
             "bosses": self.run_bosses, "won": w.won, "falls": falls, "mult": mult, "checksum": format!("{:x}", w.checksum()),
             // 1.5.1 : montres dans la fenetre de la partie, compares a ceux envoyes avec elle
+            // 1.7.0 : Master Quest : rang de la partie, fin et equipement, compares a la quete envoyee
+            "quest": quest.map(|q| {
+                let k = w.carry();
+                let arms: Vec<_> = k.weapons.iter().map(|w| (&w.0, w.1)).collect();
+                serde_json::json!({ "game": q.game, "dead": !w.player.alive, "level": w.player.level, "weapons": arms, "items": k.passives, "relics": rep.relics })
+            }),
             "guest": w.guest_won, "down": w.final_down, "marks": rush.then_some(&self.run_marks),
         })
         .to_string()
@@ -153,6 +165,8 @@ impl Game {
         let (rep, exact) = (p.rep.clone(), !p.loose && p.desync.is_none() && p.rep.difficulty.is_some());
         let w = &self.world;
         let rush = rep.map == stages::RUSH;
+        // Master Quest : pas de score
+        let exact = exact && self.world.mods.quest.is_none();
         self.last_parts = (exact && !rush).then(|| self.watched_parts(&rep, &self.watched_rules(&rep)));
         self.last_score = self.last_parts.as_ref().map(|p| (p.total(), false));
         self.rush_end = (rush && w.won).then(|| crate::rush::End {
@@ -176,7 +190,7 @@ impl Game {
         // replay de la partie : garde avec elle s'il entre dans les meilleures, envoye avec elle
         // sauvegarde en cours de partie : le replay continue et n'est pas garde (sinon un fichier toutes les 10 s)
         let rec = if self.checkpointing { None } else { self.rec.take() };
-        let replay_text = rec.map(|r| r.to_text()).filter(|t| t.len() <= replay::max_bytes(&self.world.map_id));
+        let replay_text = rec.map(|r| r.to_text()).filter(|t| t.len() <= replay::max_bytes(&self.world.map_id, self.quest.is_some()));
         if let (Some((path, _)), Some(t)) = (self.opts.replay_out.take_if(|_| !self.checkpointing), &replay_text) {
             let ok = std::fs::write(&path, t).is_ok();
             log::info!("replay : enregistre a la fin de la partie ({ok}), {} octets, empreinte {:x}, score {}", t.len(), self.world.checksum(), self.world.player.kills);
@@ -282,7 +296,7 @@ impl Game {
             }
         }
         if self.quest.is_some() {
-            self.commit_quest(won, banked);
+            self.commit_quest(root, won, banked, replay_text.as_deref());
         }
         // meilleurs scores du stage : ni les parties quittees (le joueur est encore en vie), ni
         // celles de moins de 30 s (retour 0.6.1) ; coop : score de l'equipe, a part

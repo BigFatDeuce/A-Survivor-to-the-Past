@@ -318,8 +318,8 @@ impl World {
 
     /// Marteau ramasse : les ennemis ordinaires a l'ecran perdent la moitie de leur vie et restent etourdis. Rien pour les
     /// boss, les elites, les champions et les visiteurs (voleur, Bob-omb, Chain Chomp, Hyu).
-    pub(crate) fn hammer_blow(&mut self) {
-        let (share, secs) = HAMMER;
+    pub(crate) fn hammer_blow(&mut self, gift: bool) {
+        let (share, secs) = if gift { (HAMMER.0, World::GIFT_TIME) } else { HAMMER };
         let at = self.player.pos;
         self.events.push(Event::HammerBlow { pos: at });
         for i in 0..self.horde.len() {

@@ -540,10 +540,18 @@ impl Game {
 
     fn push_quest(&mut self, ctx: &Ctx) {
         let p = &self.profile;
-        let Some(q) = p.quests.first().filter(|q| !q.sent && q.wins > 0 && !p.name.is_empty() && self.quest_sending.is_none()) else { return };
+        let Some(q) = p.quests.first().filter(|q| q.publishable() && !p.name.is_empty() && self.quest_sending.is_none()) else { return };
+        let Some(text) = q.replay.as_ref().and_then(|r| storage::read(&ctx.root, &replay::file(&r.0))) else {
+            // jouee sur un autre appareil : c'est lui qui l'envoie
+            self.quest_retry = f64::INFINITY;
+            if matches!(self.state, State::Scores { .. }) {
+                self.hub_toast = (self.lang.get("ui.replay_missing").to_string(), 4.0);
+            }
+            return;
+        };
         self.quest_sending = Some((p.slot, q.seed));
         self.quest_retry = ctx.real_time + 120.0;
-        self.online.submit_quest(q, &p.name, &p.player_key, p.badge());
+        self.online.submit_quest(q, &text, &p.name, &p.player_key, p.badge());
         if matches!(self.state, State::Scores { .. }) {
             self.hub_toast = (self.lang.get("ui.publishing").to_string(), 30.0);
         }

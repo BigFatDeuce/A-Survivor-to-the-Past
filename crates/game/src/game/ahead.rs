@@ -207,7 +207,7 @@ impl Game {
                     }
                 }
                 // choix et scenes au milieu de la partie : finis dans l'image, l'affichage seul attendait
-                State::LevelUp { .. } | State::Reward { .. } | State::Chest { .. } | State::EvoChoice { .. } | State::Witch { .. } | State::Fortune { .. } | State::Merchant { .. } | State::GanonDeath { .. } if stuck < 1000 => {
+                State::LevelUp { .. } | State::Reward { .. } | State::Chest { .. } | State::EvoChoice { .. } | State::Witch { .. } | State::Morshu { .. } | State::Fortune { .. } | State::Merchant { .. } | State::GanonDeath { .. } if stuck < 1000 => {
                     stuck += 1;
                     self.menu_state(ctx, &NavIn::default(), false, SEEK_DT);
                 }

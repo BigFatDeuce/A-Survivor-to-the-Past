@@ -423,6 +423,9 @@ pub struct Profile {
     pub quest_over: u64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub quests: Vec<crate::quest::Done>,
+    /// Stages deja tires dans le tour en cours (`quest::Run::seen`), d'une quete a l'autre.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quest_bag: Vec<String>,
     /// 1.1.2 : defi du jour annonce par la fee (5e stage gagne).
     #[serde(default)]
     pub daily_told: bool,
@@ -901,7 +904,7 @@ impl Profile {
     pub fn ascend(&mut self, level: u32) {
         let old = std::mem::replace(self, Profile::new());
         self.quest_open = crate::quest::open(&old);
-        (self.quest, self.quest_over, self.quests) = (old.quest.clone(), old.quest_over, old.quests.clone());
+        (self.quest, self.quest_over, self.quests, self.quest_bag) = (old.quest.clone(), old.quest_over, old.quests.clone(), old.quest_bag.clone());
         self.prestige = level.min(PRESTIGE_DARK);
         self.keep_past(&old);
         self.prestige_runs = old.totals.runs;
@@ -1191,8 +1194,11 @@ impl Profile {
         // Master Quest : une quete finie sur un appareil ne reprend pas sur l'autre ; sinon la plus avancee
         o.quests.iter().for_each(|q| self.add_quest(q.clone()));
         self.quest_open |= o.quest_open;
+        if self.quest_bag.is_empty() || o.quest_over > self.quest_over {
+            self.quest_bag = o.quest_bag.clone();
+        }
         self.quest_over = self.quest_over.max(o.quest_over);
-        let far = |q: &crate::quest::Run| (q.dead, q.wins, q.ready, q.retried, q.seed);
+        let far = |q: &crate::quest::Run| (q.dead, q.wins, q.ready, q.retried, q.started, q.seed);
         self.quest = [self.quest.take(), o.quest.clone()].into_iter().flatten().filter(|q| q.dead || q.seed > self.quest_over).max_by_key(far);
         self.title = self.title.max(o.title);
         // effet du pseudo : le dernier choix l'emporte

@@ -142,6 +142,31 @@ pub fn add(root: &Path, p: &Profile, run: Run, text: Option<&str>, dropped: &[St
     written
 }
 
+/// Replay garde hors de l'historique (Master Quest). Navigateur plein : les plus vieux replays de l'historique laissent leur place.
+pub fn keep_replay(root: &Path, p: &Profile, key: &str, text: &str) -> bool {
+    let mut runs: Option<Vec<Run>> = None;
+    while let Err(e) = storage::write(root, &replay::file(key), text) {
+        let runs = runs.get_or_insert_with(|| load(root, p));
+        let kept: Vec<&String> = best(p).filter_map(|(_, r)| r.replay.as_ref()).collect();
+        let old = runs.iter_mut().rev().find(|h| h.rec.replay.as_ref().is_some_and(|r| !kept.contains(&r)));
+        let Some(old) = old.filter(|_| cfg!(target_arch = "wasm32")).and_then(|h| h.rec.replay.take()) else {
+            log::warn!("replay non garde : {e}");
+            return false;
+        };
+        storage::remove(root, &replay::file(&old));
+        save(root, p.slot, runs);
+    }
+    true
+}
+
+/// Efface ces replays, sauf ceux que montre un autre joueur de cet appareil.
+pub fn drop_replays(root: &Path, slot: usize, mut gone: Vec<String>) {
+    keep_shared(root, slot, &mut gone);
+    for k in gone {
+        storage::remove(root, &replay::file(&k));
+    }
+}
+
 /// Partie publiee dans le classement mondial.
 pub fn published(root: &Path, p: &Profile, map: &str, rec: &ScoreRecord) {
     let mut runs = load(root, p);
@@ -153,8 +178,10 @@ pub fn published(root: &Path, p: &Profile, map: &str, rec: &ScoreRecord) {
 
 /// Joueur efface : son historique et ses replays (sauf ceux qu'un autre joueur montre aussi : sauvegarde copiee).
 pub fn delete(root: &Path, p: &Profile, others: &[Option<Profile>]) {
-    let kept: Vec<String> = others.iter().flatten().filter(|o| o.slot != p.slot).flat_map(|o| load(root, o)).filter_map(|h| h.rec.replay).collect();
-    for k in load(root, p).into_iter().filter_map(|h| h.rec.replay).filter(|k| !kept.contains(k)) {
+    let quests = |p: &Profile| -> Vec<String> { p.quests.iter().filter_map(|q| q.replay.clone()).chain(p.quest.iter().filter_map(|q| q.replay.clone())).map(|r| r.0).collect() };
+    let of = |p: &Profile| -> Vec<String> { load(root, p).into_iter().filter_map(|h| h.rec.replay).chain(quests(p)).collect() };
+    let kept: Vec<String> = others.iter().flatten().filter(|o| o.slot != p.slot).flat_map(of).collect();
+    for k in of(p).into_iter().filter(|k| !kept.contains(k)) {
         storage::remove(root, &replay::file(&k));
     }
     storage::remove(root, &file(p.slot));

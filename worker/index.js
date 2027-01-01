@@ -430,7 +430,8 @@ export function dropReplays(db, today) {
     db.prepare(
       `DELETE FROM replays WHERE id NOT IN (SELECT replay FROM scores WHERE replay IS NOT NULL)
          AND id NOT IN (SELECT replay FROM daily WHERE replay IS NOT NULL)
-         AND id NOT IN (SELECT replay FROM daily_wait WHERE replay IS NOT NULL)`
+         AND id NOT IN (SELECT replay FROM daily_wait WHERE replay IS NOT NULL)
+         AND id NOT IN (SELECT replay FROM quests WHERE replay IS NOT NULL)`
     ),
   ];
 }

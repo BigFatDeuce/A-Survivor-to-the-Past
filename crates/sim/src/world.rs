@@ -232,6 +232,9 @@ pub struct Player {
     /// Puffshroom : secondes pendant lesquelles il seme encore sa trainee, et ou il a seme la derniere fois.
     pub spores: f32,
     pub(crate) sown: Vec2,
+    /// Morshu : secondes pendant lesquelles son filet attire encore tous les rubis ; objet de lui dont l'effet dure `World::GIFT_TIME`.
+    pub pull: f32,
+    pub boost: Option<PickupKind>,
     /// Temps depuis le dernier coup recu.
     pub hurt_t: f32,
     pub auto_attack: bool,
@@ -284,6 +287,11 @@ pub struct Player {
 }
 
 impl Player {
+    /// Duree de l'effet `kind` en cours (`base` : celle d'un objet au sol) ; dix secondes s'il vient de Morshu.
+    pub fn span(&self, kind: PickupKind, base: f32) -> f32 {
+        if self.boost == Some(kind) { World::GIFT_TIME } else { base }
+    }
+
     fn new(c: &CharacterDef) -> Player {
         Player {
             pos: Vec2::ZERO,
@@ -309,6 +317,8 @@ impl Player {
             guard: 0.0,
             spores: 0.0,
             sown: Vec2::ZERO,
+            pull: 0.0,
+            boost: None,
             hurt_t: 99.0,
             auto_attack: true,
             swing: None,
@@ -490,6 +500,9 @@ pub struct World {
     /// PNJ presents, et heure d'arrivee de la sorciere (si elle doit passer).
     pub npcs: Vec<crate::npc::Npc>,
     pub witch_at: Option<f32>,
+    /// Master Quest : heure d'arrivee de Morshu (`quest::GUEST_FROM`) et ses trois objets.
+    pub morshu_at: Option<f32>,
+    pub morshu_offer: Vec<PickupKind>,
     /// Caverne du Mad Batter en cours, deja venue ; type du Chain Chomp qui en sort si on l'ignore.
     pub cave: Option<crate::cave::Cave>,
     pub(crate) cave_done: bool,
@@ -614,6 +627,8 @@ impl World {
             thief_t: 0.0,
             npcs: Vec::new(),
             witch_at: None,
+            morshu_at: None,
+            morshu_offer: Vec::new(),
             cave: None,
             cave_done: false,
             chomp_kind: None,
@@ -1259,6 +1274,8 @@ impl World {
     pub const POWER_TIME: f32 = 5.0;
     /// Etoile : duree, degats et intervalle entre deux touches du meme ennemi.
     pub const STAR_TIME: f32 = 5.0;
+    /// Tout objet donne par Morshu.
+    pub const GIFT_TIME: f32 = 10.0;
     /// Duree d'une etoile sur ce stage : 20 s dans la Pyramide de WTF ?.
     pub fn star_time(&self) -> f32 {
         if self.map.cast { 20.0 } else { Self::STAR_TIME }
@@ -1316,6 +1333,8 @@ impl World {
         p.star = (p.star - DT).max(0.0);
         p.guard = (p.guard - DT).max(0.0);
         p.spores = (p.spores - DT).max(0.0);
+        let pulls = p.pull > 0.0 && p.alive;
+        p.pull = (p.pull - DT).max(0.0);
         p.hurt_t += DT;
         p.dash_cd = (p.dash_cd - DT).max(0.0);
         if !p.alive {
@@ -1323,6 +1342,10 @@ impl World {
             p.dash_t = 0.0;
             return;
         }
+        if pulls {
+            self.vacuum();
+        }
+        let p = &mut self.player;
         // regeneration
         if p.stats.regen > 0.0 && p.hp < p.max_hp {
             p.hp = (p.hp + p.stats.regen * DT).min(p.max_hp);
@@ -1816,7 +1839,7 @@ impl World {
     }
 
     /// Medaillon (Fleche de glace) : gele tous les ennemis (les boss un instant seulement).
-    fn medallion(&mut self, at: Vec2) {
+    fn medallion(&mut self, at: Vec2, gift: bool) {
         let lim = Vec2::splat(f32::MAX);
         let pp = self.player.pos;
         for j in 0..self.horde.len() {
@@ -1825,7 +1848,7 @@ impl World {
                 continue;
             }
             let boss = self.steadfast(j);
-            let secs = if boss { 1.5 } else { 6.0 };
+            let secs = if boss { 1.5 } else if gift { Self::GIFT_TIME } else { 6.0 };
             if self.can_control(j, boss, secs) {
                 self.horde.freeze[j] = self.horde.freeze[j].max(secs);
             }
@@ -2217,6 +2240,26 @@ impl World {
     }
 
     fn collect(&mut self, kind: PickupKind, value: u32, pos: Vec2) {
+        self.take_up(kind, value, pos, false);
+    }
+
+    /// Duree d'un effet pris quand il lui reste `left` : `time`, `GIFT_TIME` s'il vient de Morshu (`gift`) ; il n'est jamais raccourci.
+    fn hold(&mut self, kind: PickupKind, left: f32, time: f32, gift: bool) -> f32 {
+        if gift {
+            self.player.boost = Some(kind);
+            return Self::GIFT_TIME.max(left);
+        }
+        if left > time {
+            return left;
+        }
+        if self.player.boost == Some(kind) {
+            self.player.boost = None;
+        }
+        time
+    }
+
+    /// Effet d'un objet au sol, ou donne par Morshu (`gift`).
+    pub(crate) fn take_up(&mut self, kind: PickupKind, value: u32, pos: Vec2, gift: bool) {
         self.events.push(Event::Pickup { pos, kind, value });
         match kind {
             PickupKind::Heart => {
@@ -2225,24 +2268,32 @@ impl World {
             }
             PickupKind::Chest => self.pending_chests.push(false),
             PickupKind::BigChest => self.pending_chests.push(true),
-            PickupKind::Magnet => self.vacuum(),
+            PickupKind::Magnet => {
+                self.vacuum();
+                if gift {
+                    self.player.pull = self.hold(kind, 0.0, 0.0, true);
+                }
+            }
             // fee du decor : soin complet ; petite fee du Grand Envol (`value` > 0) : `value` pv
             PickupKind::Fairy => {
                 let heal = value as f32 * self.mods.heal;
                 let p = &mut self.player;
                 p.hp = if value > 0 { (p.hp + heal).min(p.max_hp) } else { p.max_hp };
             }
-            PickupKind::Medallion => self.medallion(pos),
-            PickupKind::Hammer => self.hammer_blow(),
+            PickupKind::Medallion => self.medallion(pos, gift),
+            PickupKind::Hammer => self.hammer_blow(gift),
             PickupKind::Arrows => {
-                self.player.rapid = Self::POWER_TIME;
+                self.player.rapid = self.hold(kind, self.player.rapid, Self::POWER_TIME, gift);
                 self.weapons.iter_mut().for_each(|w| w.cd *= 0.5);
                 self.recompute_stats();
             }
-            PickupKind::Shield => self.player.guard = Self::POWER_TIME,
-            PickupKind::Puff => self.open_spores(pos),
+            PickupKind::Shield => self.player.guard = self.hold(kind, self.player.guard, Self::POWER_TIME, gift),
+            PickupKind::Puff => {
+                let time = self.hold(kind, self.player.spores, Self::POWER_TIME, gift);
+                self.open_spores(pos, time);
+            }
             PickupKind::Star => {
-                self.player.star = self.star_time();
+                self.player.star = self.hold(kind, self.player.star, self.star_time(), gift);
                 let slot = self.player.slot;
                 self.events.push(Event::Star { pos, slot });
             }

@@ -1068,7 +1068,8 @@ impl Game {
         };
         // 1.4.1 : devant un socle, Espace (dash), le clic et l'attaque manuelle ouvrent sa fiche, sans dash
         let facing = room.near().is_some();
-        let attack = input.attack && !std::mem::replace(&mut room.attack_held, input.attack);
+        let held = std::mem::replace(&mut room.attack_held, input.attack);
+        let attack = input.attack && !held;
         if room.step(input.move_dir, dt, input.dash && !facing) {
             self.sfx(ctx, "dash");
         }

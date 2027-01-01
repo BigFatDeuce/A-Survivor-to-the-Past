@@ -195,6 +195,8 @@ enum State {
     Fortune { phase: crate::fortune::Phase, sel: usize, t: f32 },
     /// Sorciere (0.6.3) : potions de `Game::witch_offer` a acheter, ou rien.
     Witch { sel: usize, t: f32 },
+    /// 1.7.0 : Morshu (Master Quest) : un de ses trois objets (`World::morshu_offer`), au choix.
+    Morshu { sel: usize, t: f32 },
     Dying(f32),
     Dead { t: f32, sel: usize },
     /// Ganon vaincu une premiere fois : mort epique (partie figee), `pos` : Ganon (monde).
@@ -1233,7 +1235,7 @@ mod tests {
             passives: arms.iter().filter_map(|&k| c.weapons[k].evolution.as_ref()).map(|e| (e.passive.clone(), best(&e.passive))).collect(),
             ..Default::default()
         });
-        q.total = crate::quest::Totals { kills: 24_000, time: 960.0, bosses: 6, level: 60, red: 50_000, stages: q.seen.clone(), ..Default::default() };
+        q.total = crate::quest::Totals { kills: 24_000, time: 960.0, bosses: 6, level: 60, red: 50_000, stages: vec![crate::quest::FIRST.into()], ..Default::default() };
         quest.quest = Some(q);
         for (name, p) in [("tout", &all), ("cartes", &maps), ("quete", &quest)] {
             std::fs::write(out.join(format!("{name}.ron")), p.to_text()).unwrap();

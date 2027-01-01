@@ -48,6 +48,9 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Four Swords (GBA) - Princess Zelda | Zelda | Deathbringer |
 | Four Swords Adventures (GameCube) - Link (Green, Red, Blue, Purple), Shadow Link (itemless) | Four Swords Link and its colors, Shadow Link | Vaati |
 | Four Swords Adventures (GameCube) - Enemies (GBA Palette) | Archer arrows, Stalfos Knight bones, Flail Knight iron balls, Hyrulean Knights, Force Gem Knight (`research/tools/gen_knights_v150.py`) | Vaati and Someone |
+| Four Swords Adventures (GameCube) - Gohma | Gohma and its larvae in the stage Inside the Deku Tree (1.7.0) | Deathbringer |
+| Four Swords Adventures (GameCube) - Houses | dead branch of the stage Inside the Deku Tree | Helios |
+| Four Swords Adventures (GameCube) - Overworld | wooden floor of the stage Inside the Deku Tree | Someone |
 | Oracle of Ages (Game Boy Color) - Link | Oracle of Ages Link | Mister Mike |
 
 ## The Minish Cap stages (GBA, 1.6.0): rips
@@ -65,7 +68,7 @@ Cut out and put together by `research/tools/gen_minish.py` and `research/tools/m
 | Bound Chest | chests of the Minish Cap stages | Sonikku |
 | Lakitu, Witch's Hut | Lakitu; the Witch | the sheets ask that all credit go to Nintendo |
 | Acrobandits, Sluggula | enemies | BigGoron |
-| Deku Scrub | enemy | basse (shiMa) |
+| Deku Scrub | enemy; Mad Scrubs and Deku nuts of the stage Inside the Deku Tree (1.7.0) | basse (shiMa) |
 | Tektike | enemy | EDGE |
 | Floormaster | enemy | Shadow Kami |
 | Royal Guards | enemy | ?UNKNOWN? (Am I Man or Hedgehog?) |
@@ -87,6 +90,7 @@ Cut out and put together by `research/tools/gen_minish.py` and `research/tools/m
 | Castor Wilds, Home of the Wind Tribe | ground and scenery | Moon |
 | Hyrule Castle | ground and scenery | DarkPhantom |
 | Title Screen | title screen of the Minish Cap stages | Yue |
+| Unused Content - Minish Cave | spider webs of the stage Inside the Deku Tree (1.7.0; four corner webs put together by `research/tools/gen_deku.py`) | not stated |
 | Title Screen (wide) | title screen of the Minish Cap stages | not stated |
 | Stained Glass | ending of the Minish Cap stages | Bacon, Vaati and Maneko |
 | Credits art | Ezlo of the DLC button, pictures of the stages | captured by Nemu |
@@ -116,6 +120,11 @@ Cut out and put together by `research/tools/gen_minish.py` and `research/tools/m
 | Sheik (Minish Cap-style) | Sheik (since 1.2.3) | JoshR_691 |
 | Link (Ocarina of Time, adult) | Adult Link | Oldskoolmario |
 | Custom - Great Deku Tree (A Link to the Past-Style) | Great Deku Tree of the Master Quest (awake and withered) | DJvenom |
+| Custom - Morshu (A Link to the Past-Style) | Morshu, the old merchant of the Master Quest | yesilovenachos |
+| Custom - Deku Scrub (A Link to the Past-Style) | Deku Scrubs of the stage Inside the Deku Tree | Oldskoolmario |
+| Custom - Deku Link (A Link to the Past-Style), flying frames | Flying Scrubs and Deku flowers of the stage Inside the Deku Tree | amh1010 |
+| Custom - Deku Baba (Oracle of Ages-Style) | Deku Babas of the stage Inside the Deku Tree | Yue |
+| Cadence of Hyrule - Deku Scrub | Deku Guards of the stage Inside the Deku Tree | created by Lucas "Midio" Carvalho, Paul Veer, Ted Martens and Tyriq Plummer; ripped by Random Talking Bush and Dazz |
 | The Legend of Zelda: Ocarina of Time Master Quest logo | Master Quest card of the Play menu | Nintendo |
 | Sheik (Ocarina of Time sprites) | Sheik until 1.2.2 | Oldskoolmario (back and side poses drawn for this game in the same palette) |
 | Mario (Link's Awakening-style) | Mario | AquariusAlexx |
@@ -167,6 +176,7 @@ Cut out and put together by `research/tools/gen_minish.py` and `research/tools/m
 | Track | Used for | From |
 |---|---|---|
 | The Minish Cap: title screen, Hyrule Field, Minish Woods and Village, Mt. Crenel, Castor Wilds, Royal Valley, Wind Ruins, dungeons, bosses, Vaati, ending | the Minish Cap stages and the jukebox (1.6.0) | *The Legend of Zelda: The Minish Cap*, Mitsuhiko Takano; Nintendo, Capcom |
+| The Minish Cap: Deepwood Shrine | Inside the Deku Tree, first stage of the Master Quest (1.7.0) | *The Legend of Zelda: The Minish Cap*, Mitsuhiko Takano; Nintendo and Capcom |
 | Inside the Deku Tree, Deku Tree | clearing of the Master Quest, at rest and after the hero's death | *The Legend of Zelda: Ocarina of Time*, Koji Kondo; Nintendo |
 | Calamity Ganon (Phase 1) | hidden track (1.5.3) | *The Legend of Zelda: Breath of the Wild*, Manaka Kataoka and Yasuaki Iwata; Nintendo |
 

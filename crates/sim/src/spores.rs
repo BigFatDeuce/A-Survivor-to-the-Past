@@ -47,10 +47,10 @@ impl Spore {
 
 impl World {
     /// Puffshroom ramasse par le joueur au premier plan.
-    pub(crate) fn open_spores(&mut self, pos: Vec2) {
-        self.player.spores = Self::POWER_TIME;
+    pub(crate) fn open_spores(&mut self, pos: Vec2, time: f32) {
+        self.player.spores = time;
         self.player.sown = self.player.pos;
-        self.puff(pos, CLOUD, Self::POWER_TIME, 0);
+        self.puff(pos, CLOUD, time, 0);
     }
 
     fn puff(&mut self, pos: Vec2, radius: f32, life: f32, rank: u32) {

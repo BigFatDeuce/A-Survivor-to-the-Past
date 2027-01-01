@@ -462,6 +462,7 @@ impl Game {
             }
             State::Fortune { phase, sel, t } => self.draw_fortune(ctx, list, phase, *sel, *t),
             State::Witch { sel, t } => self.draw_witch(ctx, list, *sel, *t),
+            State::Morshu { sel, t } => self.draw_morshu(ctx, list, *sel, *t),
             State::Merchant { sel, t, warn } => self.draw_merchant(ctx, list, *sel, *t, *warn),
             State::Swap { t, old, new, .. } => self.draw_swap(ctx, list, *t, *old, *new),
             State::Dying(t) => {
@@ -989,7 +990,7 @@ impl Game {
         self.hud.paused = matches!(self.state, State::Paused { .. } | State::QuitAsk { .. });
         // deblocages compris : leur liste prend elle aussi le milieu de l'ecran
         self.hud.cards =
-            matches!(self.state, State::LevelUp { .. } | State::EvoChoice { .. } | State::Reward { .. } | State::Witch { .. } | State::Unlocks { .. });
+            matches!(self.state, State::LevelUp { .. } | State::EvoChoice { .. } | State::Reward { .. } | State::Witch { .. } | State::Morshu { .. } | State::Unlocks { .. });
         let hud_from = list.instances.len();
         // resume du defi du jour : pas encore de partie a suivre, son titre prend le haut de l'ecran
         if !matches!(self.state, State::DailyIntro { .. } | State::Present { .. } | State::ChanceReveal { .. } | State::Chance { .. } | State::Arrival { .. } | State::QuestTaken { .. }) {

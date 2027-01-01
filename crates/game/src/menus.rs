@@ -1063,11 +1063,17 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
             list.set(Space::Ui, Blend::Alpha);
             icon_at.y -= (1.5 * (rt * 3.0).sin()).round();
         }
-        let twice = Params::default().scale(Vec2::splat(2.0)).color([1.0, 1.0, 1.0, a]);
+        // objet du decor (Morshu) : tenu par les pieds ; au milieu de sa case, et jamais plus grand qu'elle
+        let f = atlas.frame(info.icon, 0.0);
+        let size2 = if f.w.max(f.h) > 21 { 1.0 } else { 2.0 };
+        if f.py as f32 > f.h as f32 * 0.8 {
+            icon_at += Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * size2;
+        }
+        let twice = Params::default().scale(Vec2::splat(size2)).color([1.0, 1.0, 1.0, a]);
         if info.icon == vis.rupees[0] {
             rupee_pair(list, ctx, vis, icon_at, 2.0, a);
         } else {
-            list.frame(atlas.frame(info.icon, 0.0), icon_at, &twice);
+            list.frame(f, icon_at, &twice);
         }
         // 1.4.2 : deja possede (montee de niveau) : coche verte dans le coin haut droit de la case
         if !info.is_new && info.level >= 2 {

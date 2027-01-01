@@ -147,6 +147,9 @@ impl Stat {
 pub struct PassiveDef {
     /// Icone (sprite de l'atlas).
     pub icon: String,
+    /// Arme qui doit etre debloquee pour que cet objet soit propose (sa seule fusion).
+    #[serde(default)]
+    pub needs: Option<String>,
     /// Bonus ajoutes a chaque niveau (entree 0 = niveau 1).
     pub levels: Vec<Vec<(Stat, f32)>>,
 }

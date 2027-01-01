@@ -691,6 +691,7 @@ impl Game {
                         sim::npc::NpcKind::Fortune => ("ui.fortune.arrived", crate::fortune::PURPLE),
                         // le marchand se presente lui-meme quand on le touche : pas d'annonce
                         sim::npc::NpcKind::Merchant => ("", GOLD),
+                        sim::npc::NpcKind::Morshu => ("ui.morshu.arrived", npcs::MORSHU),
                         sim::npc::NpcKind::Witch => {
                             // potions tirees a l'arrivee : les memes jusqu'a son depart
                             // 1.4.2 : difficulte de la partie (defi du jour : celle du jour ; replay : la sienne), pas celle du profil
@@ -731,7 +732,8 @@ impl Game {
                 Event::Star { pos, slot } => {
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 70.0, 0.5, GOLD);
                     if slot == self.world.local {
-                        ctx.audio.play_jingle(if self.world.map.cast { "star_long" } else { "star" });
+                        // dix secondes (Morshu) : le long jingle, arrete avec l'etoile
+                        ctx.audio.play_jingle(if self.world.map.cast || self.world.player.boost == Some(PickupKind::Star) { "star_long" } else { "star" });
                         if self.world.map.cast {
                             self.hud.rainbow_banner(self.lang.get("ui.pickup_gay_star"), 3.0);
                             for k in 0..6 {

@@ -135,6 +135,12 @@ impl Glade {
         self.hero.x.abs() < 70.0 && self.hero.y < 46.0
     }
 
+    /// Vrai a l'image ou l'appui commence (`held` suit aussi les images sans appui).
+    pub fn press(&mut self, act: bool) -> bool {
+        let was = std::mem::replace(&mut self.held, act);
+        act && !was
+    }
+
     pub fn stop(&mut self) {
         self.moving = false;
     }
@@ -495,8 +501,6 @@ struct Board {
     go: Rect,
 }
 
-const CELL: f32 = 22.0;
-const STEP: f32 = CELL + 4.0;
 const LABEL: f32 = 74.0;
 /// Caracteristiques montrees sous les reliques.
 const STATS: usize = 14;
@@ -509,16 +513,21 @@ fn ranks(meta: &Meta) -> [usize; 3] {
 fn board(view: Vec2, ranks: [usize; 3]) -> Board {
     use crate::statview::CELL as GAUGE;
     let w = (view.x - 8.0).min(560.0);
-    let cols = ((w - LABEL - 12.0) / STEP).floor().max(1.0) as usize;
-    let lines: usize = ranks.iter().map(|n| n.div_ceil(cols)).sum();
-    let head = 8.0 + 2.0 * LINE + lines as f32 * STEP + 2.0 + 2.0 * LINE + 4.0;
+    // cases les plus grandes possibles (au doigt), si les jauges tiennent toujours
+    let grid = |cell: f32| {
+        let cols = ((w - LABEL - 12.0) / (cell + 4.0)).floor().max(1.0) as usize;
+        (cols, ranks.iter().map(|n| n.div_ceil(cols)).sum::<usize>())
+    };
+    let head_of = |cell: f32| 8.0 + 2.0 * LINE + grid(cell).1 as f32 * (cell + 4.0) + 2.0 + 2.0 * LINE + 4.0;
     let foot = 28.0;
     let split = |cell: Vec2| {
         let c = (((w - 8.0) / (cell.x + 4.0)).floor() as usize).clamp(1, 5);
         (c, STATS.div_ceil(c))
     };
     let (gc, gr) = split(GAUGE);
-    let gauges = head + foot + gr as f32 * GAUGE.y <= view.y - 4.0;
+    let big = [32.0, 30.0, 28.0, 26.0, 24.0, 22.0].into_iter().find(|&c| grid(c).1 == grid(22.0).1 && head_of(c) + foot + gr as f32 * GAUGE.y <= view.y - 4.0);
+    let (gauges, icon) = (big.is_some(), big.unwrap_or(22.0));
+    let ((cols, _), head, step) = (grid(icon), head_of(icon), icon + 4.0);
     let (sc, sr, cell) = if gauges {
         (gc, gr, GAUGE)
     } else {
@@ -532,8 +541,8 @@ fn board(view: Vec2, ranks: [usize; 3]) -> Board {
     let (mut cells, mut tops) = (Vec::new(), [0.0; 3]);
     for (t, n) in ranks.into_iter().enumerate() {
         tops[t] = y;
-        cells.extend((0..n).map(|k| (Vec2::new(pos.x + LABEL + 4.0 + (k % cols) as f32 * STEP, y + (k / cols) as f32 * STEP), Vec2::splat(CELL))));
-        y += n.div_ceil(cols) as f32 * STEP;
+        cells.extend((0..n).map(|k| (Vec2::new(pos.x + LABEL + 4.0 + (k % cols) as f32 * step, y + (k / cols) as f32 * step), Vec2::splat(icon))));
+        y += n.div_ceil(cols) as f32 * step;
     }
     let sx = (pos.x + (w - sc as f32 * (cell.x + gap) + gap) * 0.5).round();
     let sy = pos.y + head;
@@ -579,7 +588,7 @@ pub fn relics_input(nav: &NavIn, view: Vec2, meta: &Meta, sel: &mut usize) -> Ch
     }
 }
 
-/// `p` : le profil des regles (toutes les reliques a lui, celles choisies equipees) ; `now` : les bonus du heros avec elles.
+/// `p` : le profil des regles (toutes les reliques a lui, celles choisies equipees) ; `now` : les bonus du heros avec elles, sans celle qu'il vise.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_relics(list: &mut DrawList, ctx: &Ctx, lang: &Lang, meta: &Meta, p: &Profile, rules: &sim::defs::RulesDef, now: sim::upgrades::Bonus, sel: usize, warn: Option<&str>) {
     let (view, atlas, white) = (ctx.view, &ctx.atlas, &ctx.atlas.white);
@@ -598,7 +607,7 @@ pub fn draw_relics(list: &mut DrawList, ctx: &Ctx, lang: &Lang, meta: &Meta, p: 
     text(list, main, hint, Vec2::new(mid, b.pos.y + 3.0 + LINE), 1.0, if warn.is_some() { rgb(255, 130, 110) } else { [0.66, 0.72, 0.66, 1.0] }, Align::Center);
     for (t, &y) in b.ranks.iter().enumerate() {
         let label = lang.get(["ui.tier.0", "ui.tier.1", "ui.tier.2"][t]);
-        text(list, main, label, Vec2::new(b.pos.x + LABEL - 2.0, crate::hud::mid_y(main, y, CELL, 1.0)), 1.0, crate::shop::TIER_COLORS[t], Align::Right);
+        text(list, main, label, Vec2::new(b.pos.x + LABEL - 2.0, crate::hud::mid_y(main, y, b.cells[0].1.y, 1.0)), 1.0, crate::shop::TIER_COLORS[t], Align::Right);
     }
     for (k, (&r, &(c, s))) in order.iter().zip(&b.cells).enumerate() {
         let rel = &meta.relics[r];
@@ -615,7 +624,7 @@ pub fn draw_relics(list: &mut DrawList, ctx: &Ctx, lang: &Lang, meta: &Meta, p: 
             list.frame(f, (c + s * 0.5 + off).round(), &Params::default());
         }
     }
-    // ce que la relique visee ajouterait ; deja prise, elle est comptee dans les totaux
+    // ce que la relique visee ajoute
     let aimed = order.get(sel).map(|&r| &meta.relics[r]);
     if let Some(rel) = aimed {
         text(list, main, lang.get(&format!("relic.{}.name", rel.id)), Vec2::new(mid, b.card), 1.0, crate::shop::TIER_COLORS[relic_tier(rel)], Align::Center);
@@ -624,7 +633,7 @@ pub fn draw_relics(list: &mut DrawList, ctx: &Ctx, lang: &Lang, meta: &Meta, p: 
             text(list, main, l, Vec2::new(mid, b.card + LINE), 1.0, WHITE, Align::Center);
         }
     }
-    let item = aimed.filter(|r| !p.equipped.contains(&r.id)).map_or(&[][..], |r| &r.stats[..]);
+    let item = aimed.map_or(&[][..], |r| &r.stats[..]);
     let v = crate::statview::View { lang, rules, now, item };
     for (&stat, &(q, s)) in v.sides().concat().iter().zip(&b.stats) {
         if b.gauges {
@@ -795,6 +804,13 @@ mod tests {
             let worn = crate::quest::rules(&meta, &Profile::default(), std::slice::from_ref(&r.id));
             assert_eq!(meta.active_relics(&worn).len(), 1, "{}", r.id);
         }
+    }
+
+    /// Un appui loin de l'arbre n'empeche pas le suivant ; un bouton garde enfonce ne compte qu'une fois.
+    #[test]
+    fn each_press_counts_once() {
+        let mut g = Glade::new(false, false);
+        assert_eq!([true, true, false, true, false, false, true].map(|a| g.press(a)), [true, false, false, true, false, false, true]);
     }
 
     /// L'arbre, sa bouche ouverte et le halo rouge s'atteignent ; fermee, la bouche arrete le heros ; il ne sort pas de la clairiere.

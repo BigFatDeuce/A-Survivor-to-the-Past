@@ -30,7 +30,7 @@ impl Game {
         self.profile.character = character.to_string();
         // des le premier jour : un prestige ne referme pas le mode
         self.profile.quest_open = true;
-        self.profile.quest = Some(quest::Run::new(character, seed));
+        self.profile.quest = Some(quest::Run { seen: self.profile.quest_bag.clone(), ..quest::Run::new(character, seed) });
         self.enter_glade(ctx);
     }
 
@@ -79,21 +79,18 @@ impl Game {
     /// Le heros (re)vient devant l'arbre : apres le menu, un stage gagne, ou sa mort.
     pub(super) fn enter_glade(&mut self, ctx: &mut Ctx) {
         // jeu ferme (ou stage quitte) en pleine partie : elle recommence une seule fois, ensuite c'est une mort
-        let mut cut = false;
-        if let Some(q) = self.profile.quest.as_mut().filter(|q| q.stage.is_some() && !q.dead) {
-            if q.retried {
-                self.fall_quest(ctx);
-            } else {
-                (q.retried, cut) = (true, true);
-            }
+        let back = self.profile.quest.as_mut().and_then(quest::Run::came_back);
+        if back == Some(false) {
+            self.fall_quest(ctx);
         }
+        let cut = back == Some(true);
         self.ready_quest(ctx);
         let Some(q) = &self.profile.quest else {
             self.state = self.home();
             return;
         };
         let mut g = Glade::new(q.dead, false);
-        g.from = q.stage.as_ref().or(q.total.stages.last()).or(q.total.fell.as_ref()).map(|s| stages::stage_name(&self.lang, s)).unwrap_or_default();
+        g.from = q.stage.as_ref().filter(|_| cut).or(q.total.stages.last()).or(q.total.fell.as_ref()).map(|s| stages::stage_name(&self.lang, s)).unwrap_or_default();
         if q.dead {
             g.from = q.total.fell.as_ref().map(|s| stages::stage_name(&self.lang, s)).unwrap_or_default();
         }
@@ -138,6 +135,7 @@ impl Game {
             ("wins", glade::wins_line(&self.lang, q.wins)),
             ("prize", scores::fmt_score(g.prize)),
             ("more", more.to_string()),
+            ("games", (sim::quest::GUEST_FROM - 1).to_string()),
             ("last", stages::stage_name(&self.lang, sim::quest::STRENGTH)),
         ];
         keys.append(&mut f.keys);
@@ -338,9 +336,9 @@ impl Game {
             self.sfx(ctx, "dialog_open");
             return Step::Quit { sel: 0 };
         }
-        // Valider, Attaque, Dash ou un clic parlent a l'arbre
-        let act = nav.confirm || tap || nav.click || input.attack || input.dash;
-        let press = act && !std::mem::replace(&mut g.held, act);
+        // Valider, Attaque, Dash ou un clic parlent a l'arbre ; tactile, comme a la galerie : un appui a droite (a gauche : le manche)
+        let act = nav.confirm || tap || (nav.click && !self.touch.active) || input.attack || input.dash;
+        let press = g.press(act);
         if press && g.near_tree() && g.gate.is_none() {
             g.stop();
             g.face = FACE_UP;
@@ -390,10 +388,12 @@ impl Game {
         let all = quest::stages(&self.content);
         let Some(q) = &mut self.profile.quest else { return };
         let map = match &q.stage {
-            Some(s) if all.contains(s) => s.clone(),
+            Some(s) if all.contains(s) || s == quest::FIRST => s.clone(),
             _ => q.draw_stage(&all),
         };
-        q.stage = Some(map.clone());
+        (q.stage, q.started) = (Some(map.clone()), true);
+        // le sac sert aussi aux quetes suivantes
+        self.profile.quest_bag = q.seen.clone();
         // enregistre avant la partie : fermer le jeu ne retire pas un autre stage
         self.profile.save(&ctx.root);
         self.glade = None;
@@ -408,15 +408,21 @@ impl Game {
     }
 
     /// Fin d'un stage de la quete (gagne ou perdu) : ce qu'il laisse. Abandon : rien, `enter_glade` en decide.
-    pub(super) fn commit_quest(&mut self, won: bool, banked: u64) {
+    /// `replay` : son enregistrement, garde a la place de celui de la partie d'avant.
+    pub(super) fn commit_quest(&mut self, root: &std::path::Path, won: bool, banked: u64, replay: Option<&str>) {
         let w = &self.world;
         if self.checkpointing || (!won && w.player.alive) {
             return;
         }
+        let kept = replay.and_then(|t| {
+            let key = replay::key_of(t);
+            crate::runs::keep_replay(root, &self.profile, &key, t).then(|| (key, title::VERSION.to_string()))
+        });
         let base = self.hero_mods().stats.len();
         let guest = w.guest_won as u32;
         let damage: f64 = w.damage_by_weapon().iter().map(|d| d.1).sum();
         let Some(q) = &mut self.profile.quest else { return };
+        let before = std::mem::replace(&mut q.replay, kept);
         let t = &mut q.total;
         t.kills += w.player.kills as u64;
         t.time += w.time as f64;
@@ -435,21 +441,37 @@ impl Game {
             self.profile.totals.banked += p;
         } else {
             q.carry = Some(w.carry());
-            self.end_quest();
+            self.end_quest(root);
         }
+        self.drop_quest_replays(root, before.into_iter().collect());
+    }
+
+    /// Replays qu'aucune quete de ce joueur ne montre plus : effaces.
+    fn drop_quest_replays(&self, root: &std::path::Path, gone: Vec<(String, String)>) {
+        let used = |k: &String| self.profile.quests.iter().filter_map(|q| q.replay.as_ref()).chain(self.profile.quest.iter().filter_map(|q| q.replay.as_ref())).any(|r| r.0 == *k);
+        let gone: Vec<String> = gone.into_iter().map(|r| r.0).filter(|k| !used(k)).collect();
+        crate::runs::drop_replays(root, self.profile.slot, gone);
     }
 
     /// Mort (en jeu, ou deuxieme partie coupee).
     fn fall_quest(&mut self, ctx: &Ctx) {
-        self.end_quest();
+        self.end_quest(&ctx.root);
         self.profile.save(&ctx.root);
     }
 
-    fn end_quest(&mut self) {
+    fn end_quest(&mut self, root: &std::path::Path) {
         let Some(q) = &mut self.profile.quest else { return };
         q.die();
         let done = quest::Done::of(q, profiles::now());
+        let last = done.replay.clone();
         self.profile.add_quest(done);
+        // seule la meilleure quete se montre et s'envoie : les autres rendent leur place
+        let mut gone: Vec<_> = self.profile.quests.iter_mut().skip(1).filter_map(|q| q.replay.take()).collect();
+        if let Some(q) = &mut self.profile.quest {
+            q.replay = None;
+        }
+        gone.extend(last);
+        self.drop_quest_replays(root, gone);
     }
 
     /// Stage gagne : la lumiere emporte le heros, puis la clairiere (`next` : apres les deblocages).
@@ -554,6 +576,8 @@ impl Game {
             level: 320 - k * 30,
             fell: Some(all[k as usize * 2].clone()),
             build: Some(mine.build()),
+            version: title::VERSION.into(),
+            replay: Some(String::new()),
         });
         self.online.quests.set(NetStatus::Done(online::QuestBoard { runs: runs.collect(), me: None }));
         self.profile.quests = vec![mine];
@@ -569,7 +593,12 @@ impl Game {
             Step::Relics { sel, warn } => {
                 let p = self.quest_relics();
                 let hero = self.profile.quest.as_ref().map_or("link", |q| &q.character);
-                let now = crate::custom::start_bonus(&self.content, hero, &self.meta.run_mods(&p));
+                // sans la relique visee : la planche montre ce qu'elle change, prise ou non
+                let mut rest = p.clone();
+                if let Some(&k) = self.meta.relic_order().get(*sel) {
+                    rest.equipped.retain(|r| *r != self.meta.relics[k].id);
+                }
+                let now = crate::custom::start_bonus(&self.content, hero, &self.meta.run_mods(&rest));
                 glade::draw_relics(list, ctx, lang, &self.meta, &p, &self.content.rules, now, *sel, *warn);
             }
             Step::Fuse { options, sel, t } => glade::draw_fuse(list, ctx, &self.world, &self.vis, lang, options, *sel, *t),

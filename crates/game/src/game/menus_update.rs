@@ -373,6 +373,10 @@ impl Game {
                 Some(s) => s,
                 None => return false,
             },
+            State::Morshu { sel, t } => match self.update_morshu(ctx, nav, sel, t + dt) {
+                Some(s) => s,
+                None => return false,
+            },
             State::Merchant { sel, t, warn } => match self.update_merchant(ctx, nav, sel, t + dt, (warn - dt).max(0.0)) {
                 Some(s) => s,
                 None => return false,

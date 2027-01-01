@@ -13,6 +13,7 @@
 import { pack, unpack } from "./replays.js";
 import { dropBoard, keepBest } from "./index.js";
 import { confirmDaily } from "./daily.js";
+import { pendingQuests, settleQuest } from "./quest.js";
 
 // daily : parties envoyees avant la 1.4.5, en attente dans le classement meme
 const TABLES = { scores: "id", daily_wait: "id", daily: "rowid" };
@@ -25,7 +26,7 @@ export async function dispatchVerify(env, f = fetch) {
   const db = env.DB;
   // 1.4.5 : verify.yml ne rejoue que la derniere version ; une partie en attente d'avant le relancait sans fin
   const has = (table) => db.prepare(`SELECT 1 FROM ${table} WHERE verified = 0 AND (?1 IS NULL OR version = ?1) LIMIT 1`).bind(env.LATEST ?? null).first();
-  const waiting = (await has("scores")) || (await has("daily_wait")) || (await has("daily"));
+  const waiting = (await has("scores")) || (await has("daily_wait")) || (await has("daily")) || (await has("quests"));
   if (!waiting) return null;
   const res = await f("https://api.github.com/repos/BigFatDeuce/A-Survivor-to-the-Past/actions/workflows/verify.yml/dispatches", {
     method: "POST",
@@ -73,7 +74,10 @@ export async function verify(request, env, url, { json, refuse }) {
         .all();
       for (const r of results) rows.push({ table: r.tbl, id: r.id, score: r.score, parts: r.parts, difficulty: r.difficulty, seals: r.seals, replay: await unpack(r.data) });
     }
-    return json({ ok: true, runs: rows.slice(0, n) });
+    // Master Quest d'abord : peu nombreuses, elles ne doivent pas attendre derriere les autres
+    const quests = await pendingQuests(db, version, n);
+    for (const q of quests) [q.replay, q.data] = [await unpack(q.data), undefined];
+    return json({ ok: true, runs: [...quests, ...rows].slice(0, n) });
   }
   if (url.pathname === "/api/verify/pack" && request.method === "POST") {
     // peu a la fois : 10 ms de calcul par requete sur l'offre gratuite
@@ -92,6 +96,11 @@ export async function verify(request, env, url, { json, refuse }) {
       b = await request.json();
     } catch {
       return refuse("bad_request");
+    }
+    if (b?.table === "quests") {
+      if (!Number.isInteger(b.id) || typeof b.ok !== "boolean" || typeof b.seed !== "string") return refuse("bad_request");
+      const found = await settleQuest(db, b.id, b.seed, b.ok, Number.isInteger(b.got) ? b.got : null);
+      return found ? json({ ok: true, removed: b.ok ? undefined : true }) : refuse("not_found", 404);
     }
     const key = TABLES[b?.table];
     if (!key || !Number.isInteger(b.id) || typeof b.ok !== "boolean" || !(b.got === null || Number.isInteger(b.got))) return refuse("bad_request");

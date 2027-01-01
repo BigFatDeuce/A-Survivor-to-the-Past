@@ -4,9 +4,12 @@ use super::*;
 use crate::fortune::{self, Phase};
 use crate::witch;
 use sim::npc::NpcKind;
+use sim::pickups::PickupKind;
 
 /// Couleur de la sorciere (annonces, fleche).
 pub(super) const WITCH: Color = rgb(170, 240, 120);
+/// Couleur de Morshu : son haut orange.
+pub(super) const MORSHU: Color = rgb(255, 165, 70);
 /// Couleur de chaque potion (rouge, verte, bleue).
 const POTION_COLORS: [Color; 3] = [rgb(255, 96, 96), rgb(120, 240, 120), rgb(110, 170, 255)];
 /// Duree de l'animation de la potion bue.
@@ -269,6 +272,72 @@ impl Game {
         }
     }
 
+    /// Morshu : un de ses trois objets, sans pouvoir refuser ; il agit des le retour au jeu. `None` quand la partie reprend.
+    pub(super) fn update_morshu(&mut self, ctx: &mut Ctx, nav: &NavIn, mut sel: usize, t: f32) -> Option<State> {
+        let n = self.world.morshu_offer.len();
+        let (mut pick, moved) = menus::input_levelup(nav, ctx.view, n, &mut sel, t);
+        if moved {
+            self.sfx(ctx, "cursor");
+        }
+        if self.opts.demo && t > 1.2 {
+            pick = Some(self.chaos(n).unwrap_or(0));
+        }
+        if self.watch.is_some() {
+            pick = None;
+            if t > WATCH_MENU || self.seeking() {
+                pick = Some(match self.watch_act(|a| matches!(a, Act::Morshu { .. })) {
+                    Some(Act::Morshu { k }) => k as usize,
+                    _ => 0,
+                });
+            }
+        }
+        let Some(k) = pick.or((n == 0).then_some(0)) else { return Some(State::Morshu { sel, t }) };
+        self.rec_act(Act::Morshu { k: k as u8 });
+        self.sfx(ctx, "confirm");
+        self.world.morshu_gives(k);
+        self.resume(ctx);
+        None
+    }
+
+    pub(super) fn draw_morshu(&self, ctx: &Ctx, list: &mut DrawList, sel: usize, t: f32) {
+        let lang = &self.lang;
+        let infos: Vec<menus::OfferInfo> = self
+            .world
+            .morshu_offer
+            .iter()
+            .map(|&kind| {
+                let (key, icon) = match kind {
+                    PickupKind::Medallion => ("ice", 2),
+                    PickupKind::Star => ("star", 3),
+                    PickupKind::Hammer => ("hammer", 4),
+                    PickupKind::Arrows => ("arrows", 5),
+                    PickupKind::Shield => ("shield", 6),
+                    PickupKind::Puff => ("puff", 7),
+                    _ => ("net", 0),
+                };
+                menus::OfferInfo {
+                    icon: self.vis.specials[icon],
+                    name: lang.get(&format!("ui.morshu.{key}")).to_string(),
+                    tag: format!("{} s", sim::World::GIFT_TIME),
+                    is_new: true,
+                    desc: lang.get(&format!("ui.morshu.{key}_desc")).to_string(),
+                    level: 0,
+                    max: 0,
+                    evo: Vec::new(),
+                    evo_label: String::new(),
+                    keep: false,
+                    fusion: 0,
+                    clash: String::new(),
+                    note: String::new(),
+                    prio: false,
+                    boosts: Vec::new(),
+                    stats: Vec::new(),
+                }
+            })
+            .collect();
+        menus::draw_cards(list, ctx, &self.world, &self.vis, lang, (lang.get("ui.morshu.title"), lang.get("ui.morshu.sub"), MORSHU), &infos, sel, t);
+    }
+
     /// Marchand : six armes au hasard, ni evoluees, ni verrouillees, ni deja portees (le meme tirage a
     /// chaque visite de la partie, et dans son replay ; 1.3.1 : different a chaque partie, `merchant_salt`).
     pub(super) fn roll_merchant(&mut self) {
@@ -476,6 +545,7 @@ impl Game {
                 NpcKind::Fortune => self.vis.npc_fortune,
                 NpcKind::Witch => self.vis.npc_witch,
                 NpcKind::Merchant => self.vis.npc_merchant,
+                NpcKind::Morshu => self.vis.npc_morshu,
             };
             let a = (n.t / 0.4).min(1.0);
             // la sorciere clignote pendant ses 5 dernieres secondes
@@ -515,6 +585,7 @@ impl Game {
             let col = match n.kind {
                 NpcKind::Witch => WITCH,
                 NpcKind::Merchant => GOLD,
+                NpcKind::Morshu => MORSHU,
                 NpcKind::Fortune => fortune::PURPLE,
             };
             match Self::edge_point(view, ui) {

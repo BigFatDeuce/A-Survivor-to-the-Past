@@ -70,7 +70,7 @@ impl Game {
         }
         // 1.5.0 : la fee des debutants
         m.revives += self.helper_fairy() as u32;
-        // Master Quest : ni fee, +10 % par partie, et le heros tel qu'il etait
+        // Master Quest : deux fees par partie, +5 % de vie et de monstres a chacune, et le heros tel qu'il etait
         if let (Some(_), Some(q)) = (&self.quest, &self.profile.quest) {
             m = q.mods(m);
         }
@@ -738,7 +738,7 @@ impl Game {
         // champion vaincu : le menu attend la fin du ralenti (pas en coop : le temps n'y ralentit pas)
         if self.world.pending_rewards > 0 && self.reward_fx.is_none_or(|f| self.world.ticks >= f.2) {
             // 1.4.2 : defi du jour : aucune relique proposee (les memes chances pour tous)
-            let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.plain(), &mut self.run_rng);
+            let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.plain() && self.world.mods.quest.is_none(), &mut self.run_rng);
             self.state = State::Reward { offers, sel: 0, t: 0.0 };
             ctx.audio.duck_music(0.45, 0.2);
             return true;
@@ -769,6 +769,10 @@ impl Game {
                 }
                 sim::npc::NpcKind::Witch => {
                     self.state = State::Witch { sel: 0, t: 0.0 };
+                    ctx.audio.duck_music(0.45, 0.2);
+                }
+                sim::npc::NpcKind::Morshu => {
+                    self.state = State::Morshu { sel: 0, t: 0.0 };
                     ctx.audio.duck_music(0.45, 0.2);
                 }
                 sim::npc::NpcKind::Merchant => {

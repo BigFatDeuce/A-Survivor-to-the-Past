@@ -384,7 +384,8 @@ impl World {
         if self.passives.len() < self.passive_slots() {
             for i in 0..c.passives.len() {
                 let id = i as u16;
-                if !self.passives.iter().any(|p| p.id == id) {
+                let waits = c.passives[i].needs.as_ref().and_then(|w| c.weapon_index(w)).is_some_and(|w| self.locked_weapons.contains(&w));
+                if !waits && !self.passives.iter().any(|p| p.id == id) {
                     out.push(Offer::NewPassive(id));
                 }
             }

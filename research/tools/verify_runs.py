@@ -58,6 +58,16 @@ def times(run, rep):
     got = (rep.get("marks") if p.get("marks") else [rep.get("down")]) or []
     return not sent or (len(sent) == len(got) and all(b is not None and abs(a - b) < 0.05 for a, b in zip(sent, got)))
 
+def quest(run, rep):
+    """1.7.0, Master Quest : la derniere partie est bien celle de cette quete (stage, rang, heros, equipement), et finit comme elle :
+    mort ; jeu ferme deux fois pendant un stage : le dernier stage gagne."""
+    q, got = run["quest"], rep.get("quest") or {}
+    dead = got.get("game") == q["wins"] + 1 and got.get("dead") and rep["map"] == q["fell"]
+    last = got.get("game") == q["wins"] and rep.get("won") and rep["map"] == q["stages"][-1]
+    b = q.get("build") or {}
+    gear = got.get("relics") == b.get("relics") and (bool(last) or (got.get("weapons") == b.get("weapons") and got.get("items") == b.get("items")))
+    return bool(dead or last) and gear and rep.get("character") == q["character"] and rep["kills"] <= q["kills"] and rep["time"] <= q["time"] + 1 and got["level"] <= q["level"]
+
 def main():
     game, version = sys.argv[1], sys.argv[2]
     server = sys.argv[3] if len(sys.argv) > 3 else "https://a-survivor-to-the-past.holy-c.men"
@@ -79,9 +89,11 @@ def main():
                     done["skipped"] += 1
                     print(f"{run['table']} {run['id']}: pas de bilan (plantage ou trop long), laissee en attente")
                     continue
-                ok = rep.get("score") == run["score"] and not rep.get("desync") and fair(run, rep) and times(run, rep)
+                seed = run.get("quest", {}).get("seed")
+                mine = quest(run, rep) if seed else rep.get("score") == run["score"] and times(run, rep)
+                ok = mine and not rep.get("desync") and fair(run, rep)
                 try:
-                    call(server, key, "/api/verify", {"table": run["table"], "id": run["id"], "ok": ok, "got": rep.get("score"), "score": run["score"]})
+                    call(server, key, "/api/verify", {"table": run["table"], "id": run["id"], "ok": ok, "got": rep.get("score"), **({"seed": seed} if seed else {"score": run["score"]})})
                 except urllib.error.HTTPError as e:
                     if e.code != 404:
                         raise

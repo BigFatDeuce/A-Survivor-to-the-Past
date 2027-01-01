@@ -69,7 +69,7 @@ impl Game {
         if on {
             self.star_hue = (self.star_hue + dt * std::f32::consts::TAU * 0.6) % std::f32::consts::TAU;
             // « Gay Star ! » : plus longue, aux couleurs plus vives
-            let (time, gay) = (self.world.star_time(), self.world.map.cast);
+            let (time, gay) = (self.world.player.span(PickupKind::Star, self.world.star_time()), self.world.map.cast);
             let fade_in = ((time - star) / 0.3).clamp(0.0, 1.0);
             ctx.rainbow = (self.star_hue, if gay { 0.9 } else { 0.65 } * fade_in * (star / 1.5).min(1.0));
         } else {

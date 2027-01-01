@@ -74,7 +74,7 @@ impl Talk {
         match self {
             Talk::Shop => 5,
             Talk::Intro => 6,
-            Talk::Victory => 4,
+            Talk::Victory => 5,
             Talk::Minish => 2,
             Talk::Daily => 4,
             Talk::Keg => 3,
@@ -85,7 +85,7 @@ impl Talk {
             Talk::Prestige => 5,
             Talk::PrestigeAgain => 2,
             Talk::Words | Talk::Proud | Talk::Shelter | Talk::ShelterDark => 3,
-            Talk::Mojo(Mojo::Intro) => 7,
+            Talk::Mojo(Mojo::Intro) => 8,
             Talk::Mojo(Mojo::Fuse | Mojo::Gift | Mojo::Fallen) => 2,
             Talk::Mojo(_) => 1,
         }

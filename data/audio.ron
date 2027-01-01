@@ -62,6 +62,7 @@
         "mc_minish_village": (file: "mc_minish_village.ogg", loop_start: 10.519750, loop_end: Some(51.660000), volume: 0.32),
         "mc_mini_boss": (file: "mc_mini_boss.ogg", loop_start: 25.188906, loop_end: Some(46.522000), volume: 0.30),
         "mc_boss": (file: "mc_boss.ogg", loop_start: 25.708437, loop_end: Some(51.942000), volume: 0.29),
+        "mc_deepwood": (file: "mc_deepwood.ogg", loop_start: 29.382094, loop_end: Some(67.028000), volume: 0.55),
         "mc_cave": (file: "mc_cave.ogg", loop_start: 14.018250, loop_end: Some(40.220000), volume: 0.56),
         "mc_cave_of_flames": (file: "mc_cave_of_flames.ogg", loop_start: 35.439781, loop_end: Some(69.188000), volume: 0.33),
         "mc_castor_wilds": (file: "mc_castor_wilds.ogg", loop_start: 37.871406, loop_end: Some(75.518000), volume: 0.43),

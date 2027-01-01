@@ -784,6 +784,16 @@ impl Game {
                 g.world.add_npc(sim::npc::NpcKind::Witch, g.world.player.pos + Vec2::new(40.0, 0.0));
                 State::Witch { sel: 0, t: 0.0 }
             }
+            Some("morshu") => {
+                g.world.morshu_offer = sim::npc::MORSHU_GOODS[1..4].to_vec();
+                g.world.add_npc(sim::npc::NpcKind::Morshu, g.world.player.pos + Vec2::new(40.0, 0.0));
+                State::Morshu { sel: 0, t: 0.0 }
+            }
+            Some("morshu_la") => {
+                g.world.morshu_offer = sim::npc::MORSHU_GOODS[1..4].to_vec();
+                g.world.add_npc(sim::npc::NpcKind::Morshu, g.world.player.pos + Vec2::new(-50.0, -10.0));
+                State::Playing
+            }
             Some("npcs") => {
                 g.world.add_npc(sim::npc::NpcKind::Witch, g.world.player.pos + Vec2::new(-50.0, -10.0));
                 g.world.add_npc(sim::npc::NpcKind::Fortune, g.world.player.pos + Vec2::new(50.0, -10.0));

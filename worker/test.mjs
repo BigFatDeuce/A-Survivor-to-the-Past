@@ -518,6 +518,7 @@ test("buildOf : forme stricte, relue telle quelle", () => {
 });
 
 import { replayOf } from "./index.js";
+import { questCheck } from "./quest.js";
 import { dispatchVerify } from "./verify.js";
 
 test("replayOf : replay solo de la meme partie, taille bornee", () => {
@@ -1494,18 +1495,28 @@ test("1.6.2 : empreintes d'adresse effacees au bout de 30 jours partout, sans at
 // 1.7.0 : Master Quest : le plus de stages gagnes, puis le plus longtemps ; une ligne par joueur ; rubis du record une seule fois
 test("1.7.0 : classement de la Master Quest", async () => {
   globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } };
-  const env = { DB: fakeD1(), LATEST: "1.7.0", MIN_VERSION: "1.7.0", FINAL_AT: "570", STAGES: "hyrule_field,desert,swamp,boss_rush" };
+  const env = { DB: fakeD1(), LATEST: "1.7.0", MIN_VERSION: "1.7.0", VERIFY_KEY: "s3cret", FINAL_AT: "570", STAGES: "hyrule_field,desert,swamp,boss_rush" };
   const keys = {};
+  const tree = "inside_deku";
   let ip = 0, seed = 0;
+  const auth = { Authorization: "Bearer s3cret", "Content-Type": "application/json" };
+  const pending = async () => (await (await worker.fetch(new Request("http://x/api/verify/pending?version=1.7.0", { headers: auth }), env)).json()).runs;
+  const settle = async (q, ok) => (await worker.fetch(new Request("http://x/api/verify", { method: "POST", headers: auth, body: JSON.stringify({ table: "quests", id: q.id, seed: q.quest.seed, ok, got: 0 }) }), env)).status;
+  const verifyQuests = async () => { for (const q of await pending()) assert.equal(await settle(q, true), 200); };
+  const last = (s, game = s.wins + 1, o = {}) => JSON.stringify({ format: 1, version: s.version, map: game > s.wins ? s.fell : s.stages.at(-1), character: s.character, input_z: "", acts: [], mods: { quest: { game } }, ...o });
   const post = async (o) => (await worker.fetch(new Request("http://x/api/quest", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": `q${ip++}` }, body: JSON.stringify(o) }), env)).json();
   const order = ["desert", "swamp", "hyrule_field"];
-  const make = (name, wins, time, o = {}) => ({
+  // le premier dans l'arbre, puis le tour
+  const nth = (k) => (k ? order[(k - 1) % 3] : tree);
+  const make = (...a) => { const s = bare(...a); return { replay: last(s), ...s }; };
+  const bare = (name, wins, time, o = {}) => ({
     version: "1.7.0", name, key: keys[name], seed: `176${seed++}0000000000000000`.slice(0, 19), character: "link", wins, time, kills: 9000, level: 90, title: 0,
-    stages: Array.from({ length: wins }, (_, k) => order[k % 3]), fell: order[wins % 3], build: { weapons: [["sword", 8]], items: [], relics: [], skin: "" }, ...o,
+    stages: Array.from({ length: wins }, (_, k) => nth(k)), fell: nth(wins), build: { weapons: [["sword", 8]], items: [], relics: [], skin: "" }, ...o,
   });
   const send = async (...a) => {
     const j = await post(make(...a));
     if (j.key) keys[a[0]] = j.key;
+    await verifyQuests();
     return [j.rank, j.record, j.prize ?? 0];
   };
   const board = async (q = "") => (await worker.fetch(new Request(`http://x/api/quest?${q}`), env)).json();
@@ -1513,19 +1524,41 @@ test("1.7.0 : classement de la Master Quest", async () => {
   assert.deepEqual(await send("Bob", 2, 1250), [2, false, 0], "a egalite, le plus longtemps est devant");
   const win = make("Bob", 4, 2600);
   const first = await post(win);
+  // en attente : cachee, l'ancienne reste montree ; son replay est celui de la partie ou il meurt
+  assert.deepEqual((await board()).runs.map((r) => [r.name, r.wins]), [["Ana", 2], ["Bob", 2]]);
+  const [q] = await pending();
+  assert.deepEqual([q.table, q.quest.wins, q.quest.fell, JSON.parse(q.replay).mods.quest.game], ["quests", 4, win.fell, 5]);
   assert.deepEqual([first.rank, first.record, first.prize], [1, true, 5000000], "record d'un autre battu");
   assert.deepEqual(await post(win), first, "reponse perdue : la meme");
+  assert.equal(await settle({ id: q.id, quest: { seed: "1" } }, true), 404, "remplacee pendant la verification");
+  await verifyQuests();
   assert.deepEqual(await send("Bob", 5, 3000), [1, true, 0], "le sien, ameliore");
+  // refusee : hors du classement, la precedente reste ; les replays encore montres sont gardes
+  await post(make("Bob", 9, 9000));
+  assert.equal(await settle((await pending())[0], false), 200);
+  assert.deepEqual((await board()).runs.map((r) => [r.name, r.wins]), [["Bob", 5], ["Ana", 2]]);
+  await env.DB.batch(dropReplays(env.DB, 30000));
+  const kept = env.DB.raw.prepare(`SELECT id FROM replays ORDER BY id`).all().map((x) => x.id);
+  assert.deepEqual(kept, (await board()).runs.map((r) => r.replay).sort());
+  // jeu ferme deux fois pendant un stage : la derniere partie gagnee
+  const cut = make("Dan", 2, 1290);
+  assert.equal((await post({ ...cut, replay: last(cut, 2) })).ok, true);
+  assert.equal(await settle((await pending())[0], false), 200);
   assert.deepEqual(await send("Bob", 1, 700), [1, false, 0], "moins bien : sa meilleure reste");
   const b = await board("me=ana");
   assert.deepEqual(b.runs.map((r) => [r.rank, r.name, r.wins]), [[1, "Bob", 5], [2, "Ana", 2]]);
-  assert.deepEqual([b.runs[1].stages, b.runs[1].fell, b.runs[1].build.weapons], [["desert", "swamp"], "hyrule_field", [["sword", 8]]]);
+  assert.deepEqual([b.runs[1].stages, b.runs[1].fell, b.runs[1].build.weapons], [[tree, "desert"], "swamp", [["sword", 8]]]);
   // impossibles
   for (const [why, o] of [
-    ["implausible", { time: 900 }], ["implausible", { time: 99999 }], ["implausible", { kills: 900000 }], ["bad_request", { stages: ["desert"] }], ["bad_request", { wins: 0, stages: [] }],
-    ["bad_request", { stages: ["desert", "boss_rush"] }], ["implausible", { stages: ["desert", "desert"] }], ["bad_request", { seed: 12 }], ["bad_request", { build: { weapons: 3 } }],
-    ["old_version", { version: "1.6.1" }], ["bad_name", { name: "<b>" }], ["name_taken", { name: "Ana" }],
+    ["implausible", { time: 900 }], ["implausible", { time: 99999 }], ["implausible", { kills: 900000 }], ["bad_request", { stages: [tree] }], ["bad_request", { stages: ["desert", "swamp"] }], ["bad_request", { stages: [tree, tree] }], ["bad_request", { wins: 0, stages: [] }],
+    ["bad_request", { stages: [tree, "boss_rush"] }], ["implausible", { stages: [tree, "desert"], fell: "desert" }], ["bad_request", { seed: 12 }], ["bad_request", { build: { weapons: 3 } }],
+    ["bad_request", { replay: undefined }], ["bad_request", { replay: "{" }], ["bad_request", { replay: last(make("Cid", 2, 1300), 1) }], ["bad_request", { replay: last(make("Cid", 2, 1300), 3, { god: true }) }],
+    ["bad_request", { replay: last(make("Cid", 2, 1300), 3, { map: "desert" }) }], ["old_version", { version: "1.6.1" }], ["bad_name", { name: "<b>" }], ["name_taken", { name: "Ana" }],
   ]) assert.equal((await post(make("Cid", 2, 1300, o))).error, why, JSON.stringify(o));
+  // le tour a commence dans la quete d'avant : deux restaient, puis un tour entier ; un stage revenu trop tot, non
+  const tour = (...v) => questCheck({ wins: v.length, kills: 9000, level: 90, time: v.length * 700, seed: "1", stages: [tree, ...v.slice(0, -1)], fell: v.at(-1) }, env);
+  assert.equal(tour("desert", "swamp", "desert", "hyrule_field", "swamp", "hyrule_field"), null);
+  assert.equal(tour("desert", "swamp", "desert", "swamp", "desert"), "implausible");
   // profil renomme, deux appareils reunis : sa meilleure quete, une seule fois
   const res = await worker.fetch(new Request("http://x/api/name", { method: "POST", headers: { "CF-Connecting-IP": "z" }, body: JSON.stringify({ key: keys.Ana, name: "Zed", old: [keys.Bob] }) }), env);
   assert.equal(res.status, 200, await res.text());
