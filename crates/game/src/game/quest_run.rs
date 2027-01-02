@@ -142,7 +142,7 @@ impl Game {
             ("prize", scores::fmt_score(g.prize)),
             ("more", more.to_string()),
             ("games", (sim::quest::GUEST_FROM - 1).to_string()),
-            ("last", stages::stage_name(&self.lang, sim::quest::STRENGTH)),
+            ("last", stages::stage_name(&self.lang, sim::quest::goal(u32::MAX))),
         ];
         keys.append(&mut f.keys);
         f.keys = keys;

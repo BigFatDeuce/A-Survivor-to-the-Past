@@ -1,12 +1,18 @@
 //! Master Quest : des stages a la suite avec le meme heros. Chaque stage garde ses monstres et ses boss, mais prend la force
-//! du dernier stage de The Minish Cap (`STRENGTH`). Des la deuxieme partie, la difficulte monte en douceur de celle de la
+//! d'un stage d'A Link to the Past (`LADDER`) : le 7e a la premiere partie, puis le 8e, le 9e, et le 10e ensuite. Des la deuxieme partie, la difficulte monte en douceur de celle de la
 //! 5e minute (`AGAIN`) a celle de la fin, etalee sur toute la partie.
 use crate::defs::{Content, MapDef, Stat};
 use crate::upgrades::{PassiveSlot, WeaponBoost};
 use crate::world::{stage_damage, World};
 
-/// Stage dont tous les autres prennent la force.
-pub const STRENGTH: &str = "mc_dark_castle";
+/// Stages dont la premiere partie, la deuxieme... prennent la force ; le dernier vaut pour toutes les suivantes.
+pub const LADDER: [&str; 4] = ["lost_woods", "thieves_town", "ice_lake", "pyramid"];
+
+/// Stage dont la `game`e partie (1 : la premiere) prend la force, en plus des `STEP` de chaque partie.
+pub fn goal(game: u32) -> &'static str {
+    LADDER[(game.max(1) as usize - 1).min(LADDER.len() - 1)]
+}
+
 /// Duree d'une partie jusqu'au boss final (s).
 pub const LENGTH: f32 = 570.0;
 /// Difficulte au debut des parties suivantes : celle de ce moment (s) d'une partie normale.
@@ -79,10 +85,10 @@ pub fn crowd(c: &Content, m: &MapDef, t: f32) -> Crowd {
     s
 }
 
-/// Multiplicateurs qui donnent a la horde du stage la force de `STRENGTH` au meme moment.
-pub fn match_strength(c: &Content, m: &MapDef, t: f32) -> Crowd {
+/// Multiplicateurs qui donnent a la horde du stage la force du stage `goal` au meme moment.
+pub fn match_strength(c: &Content, m: &MapDef, goal: &str, t: f32) -> Crowd {
     let one = Crowd { rate: 1.0, hp: 1.0, damage: 1.0 };
-    let Some(goal) = c.maps.get(STRENGTH) else { return one };
+    let Some(goal) = c.maps.get(goal) else { return one };
     let (a, b) = (crowd(c, m, t), crowd(c, goal, t));
     let by = |x: f32, y: f32| if x > 0.0 && y > 0.0 { y / x } else { 1.0 };
     Crowd { rate: by(a.rate, b.rate), hp: by(a.hp, b.hp), damage: by(a.damage, b.damage) }
@@ -105,15 +111,21 @@ impl World {
 
     /// Force de la horde en ce moment (1 hors de la Master Quest), refaite chaque seconde.
     pub(crate) fn update_strength(&mut self) {
-        if self.mods.quest.is_some() && self.ticks.is_multiple_of(60) {
-            self.strength = match_strength(&self.content, &self.map, self.wave_clock());
+        if self.ticks.is_multiple_of(60) {
+            self.set_strength();
         }
     }
 
-    /// Debut d'une partie de la Master Quest (`set_mods`) : boss a la force de `STRENGTH`, mini-boss, heros garde.
+    fn set_strength(&mut self) {
+        if let Some(q) = &self.mods.quest {
+            self.strength = match_strength(&self.content, &self.map, goal(q.game), self.wave_clock());
+        }
+    }
+
+    /// Debut d'une partie de la Master Quest (`set_mods`) : boss a la force de `goal`, mini-boss, heros garde.
     pub(crate) fn start_quest(&mut self) {
         let Some(q) = self.mods.quest.clone() else { return };
-        if let Some(goal) = self.content.maps.get(STRENGTH).cloned() {
+        if let Some(goal) = self.content.maps.get(goal(q.game)).cloned() {
             let c = self.content.clone();
             let touch = |e: &str| c.enemy_index(e).map_or(1.0, |k| c.enemies[k as usize].damage.max(1.0));
             for (own, goal) in [(&mut self.map.boss, &goal.boss), (&mut self.map.final_boss, &goal.final_boss)] {
@@ -133,7 +145,7 @@ impl World {
         if let Some(k) = &q.carry {
             self.wear_carry(k);
         }
-        self.strength = match_strength(&self.content, &self.map, self.wave_clock());
+        self.set_strength();
     }
 
     /// Rend au heros ses armes, objets et niveaux.

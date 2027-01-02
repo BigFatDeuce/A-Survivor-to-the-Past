@@ -243,7 +243,7 @@ pub fn stages(c: &Content) -> Vec<String> {
 
 /// Ganon et Vaati battus au moins une fois chacun ; un prestige n'y change rien.
 pub fn open(p: &Profile) -> bool {
-    p.quest_open || ((p.won("pyramid") || p.ending || p.prestige > 0) && (p.won(sim::quest::STRENGTH) || p.ending_minish))
+    p.quest_open || ((p.won("pyramid") || p.ending || p.prestige > 0) && (p.won("mc_dark_castle") || p.ending_minish))
 }
 
 /// Profil des regles : toute la boutique, toutes les benedictions, les six Sceaux, la difficulte la plus dure, les reliques choisies.
@@ -310,30 +310,40 @@ pub const DIFFICULTY: usize = 3;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sim::quest::{crowd, match_strength, STRENGTH};
+    use sim::quest::{crowd, goal, match_strength, LADDER};
 
     fn root() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    /// Chaque stage, a chaque minute, a la force du dernier (vie a abattre par seconde, degats) ; les ecarts restent jouables.
+    /// Chaque stage, a chaque minute et a chaque partie, a la force voulue (vie a abattre par seconde, degats) : celle du 7e stage,
+    /// puis du 8e, du 9e, du 10e ; les ecarts restent jouables.
     #[test]
-    fn every_stage_has_the_last_strength() {
+    fn every_stage_has_the_wanted_strength() {
         let c = crate::content::load_content(&root());
         let all = stages(&c);
         assert_eq!(all.len(), 18);
-        for id in all.iter().chain([&FIRST.to_string()]) {
-            let m = &c.maps[id];
-            let mut line = format!("{id:17}");
-            for t in [0.0f32, 30.0, 60.0, 120.0, 240.0, 400.0, 569.0, 899.0] {
-                let (own, goal, k) = (crowd(&c, m, t), crowd(&c, &c.maps[STRENGTH], t), match_strength(&c, m, t));
-                line += &format!(" {:4.1}/{:4.2}/{:4.2}", k.rate, k.hp, k.damage);
-                assert!((own.rate * own.hp * k.rate * k.hp / (goal.rate * goal.hp) - 1.0).abs() < 1e-3, "{id} a {t}");
-                assert!((own.damage * k.damage / goal.damage - 1.0).abs() < 1e-3, "{id} a {t}");
-                assert!(k.rate < 6.0 && k.hp < 12.0 && k.hp > 0.2 && k.damage < 4.0, "{id} a {t} : {k:?}");
+        assert_eq!([1, 2, 3, 4, 5, 30].map(|g| c.maps[goal(g)].order), [7, 8, 9, 10, 10, 10]);
+        for (game, to) in LADDER.iter().enumerate() {
+            let mut line = format!("partie {} : {to:12}", game + 1);
+            for t in [0.0f32, 60.0, 120.0, 240.0, 300.0, 400.0, 569.0] {
+                let k = crowd(&c, &c.maps[*to], t);
+                line += &format!(" {:5.0}/{:3.0}", k.rate * k.hp, k.damage);
             }
             println!("{line}");
+            for id in all.iter().chain([&FIRST.to_string()]) {
+                let m = &c.maps[id];
+                for t in [0.0f32, 30.0, 60.0, 120.0, 240.0, 400.0, 569.0, 899.0] {
+                    let (own, goal, k) = (crowd(&c, m, t), crowd(&c, &c.maps[*to], t), match_strength(&c, m, to, t));
+                    assert!((own.rate * own.hp * k.rate * k.hp / (goal.rate * goal.hp) - 1.0).abs() < 1e-3, "{id} a {t}");
+                    assert!((own.damage * k.damage / goal.damage - 1.0).abs() < 1e-3, "{id} a {t}");
+                    assert!(k.rate < 6.0 && k.hp < 12.0 && k.hp > 0.15 && k.damage < 4.0, "{id} a {t} : {k:?}");
+                }
+            }
         }
+        let boss = |id: &str| (c.maps[id].boss.as_ref().unwrap().hp, c.maps[id].final_boss.as_ref().unwrap().hp);
+        assert!(LADDER.windows(2).all(|w| boss(w[0]) < boss(w[1])), "boss de plus en plus forts");
+        println!("chateau noir : {:?}", [0.0f32, 60.0, 120.0, 240.0, 300.0, 400.0, 569.0].map(|t| { let k = crowd(&c, &c.maps["mc_dark_castle"], t); ((k.rate * k.hp) as u32, k.damage as u32) }));
     }
 
     /// Premiere partie : l'heure du stage. Ensuite de la 5e minute a la fin, sans saut ; la 21e partie a le double de monstres et de vie.

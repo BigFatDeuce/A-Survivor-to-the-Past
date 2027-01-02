@@ -1,5 +1,5 @@
 // Interieur de l'arbre Mojo : premier stage de chaque Master Quest (`quest::FIRST`), et stage de coop
-// Sa force est celle du dernier stage de The Minish Cap, comme tous ceux de la quete. Images : research/tools/gen_deku.py
+// Dans la quete, sa force est celle du 7e stage d'A Link to the Past (`sim::quest::LADDER`). Images : research/tools/gen_deku.py
 (
     name: "Interieur de l'arbre Mojo",
     music: "forest_temple",
@@ -19,7 +19,7 @@
         (enemy: "gohma_larva", from: 0.0, to: 900.0, rate: (0.9, 5.0), cap: 380),
         (enemy: "keese", from: 20.0, to: 900.0, rate: (0.4, 3.5), cap: 250),
         (enemy: "deku_baba", from: 60.0, to: 900.0, rate: (0.3, 2.5), cap: 160),
-        (enemy: "deku_scrub", from: 75.0, to: 900.0, rate: (0.2, 1.6), cap: 110),
+        (enemy: "deku_scrub", from: 150.0, to: 900.0, rate: (0.2, 1.6), cap: 110),
         (enemy: "deku_flyer", from: 110.0, to: 900.0, rate: (0.4, 3.5), cap: 250),
         (enemy: "popo", from: 150.0, to: 900.0, rate: (0.3, 3.0), cap: 200),
         (enemy: "mad_scrub", from: 190.0, to: 900.0, rate: (0.25, 2.5), cap: 150),
