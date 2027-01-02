@@ -12,6 +12,9 @@
     duration: 570.0,
     power: 1.44,
     enemy_hp: 1.50,
+    roles: {
+        "chain_chomp": "gohma_brood",
+    },
     waves: [
         (enemy: "gohma_larva", from: 0.0, to: 900.0, rate: (0.9, 5.0), cap: 380),
         (enemy: "keese", from: 20.0, to: 900.0, rate: (0.4, 3.5), cap: 250),

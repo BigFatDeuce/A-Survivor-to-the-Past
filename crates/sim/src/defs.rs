@@ -825,7 +825,28 @@ pub struct MapDef {
     pub roles: std::collections::BTreeMap<String, String>,
 }
 
+/// Ou mene l'entree qui s'ouvre a 3 min 30 (`cave`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Den {
+    /// Caverne du Mad Batter.
+    Batter,
+    /// 1.6.0 : crypte des stages du DLC.
+    Crypt,
+    /// 1.7.0 : nid des Gohmas, sous le plancher de l'arbre Mojo.
+    Nest,
+}
+
 impl MapDef {
+    pub fn den(&self) -> Den {
+        if self.dlc > 0 {
+            Den::Crypt
+        } else if self.role("chain_chomp") == "gohma_brood" {
+            Den::Nest
+        } else {
+            Den::Batter
+        }
+    }
+
     /// Celui qui joue `who` dans ce stage (lui-meme, presque partout).
     pub fn role<'a>(&'a self, who: &'a str) -> &'a str {
         self.roles.get(who).map_or(who, |r| r)

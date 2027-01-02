@@ -89,10 +89,12 @@ fn sprites() {
             for (sname, anims) in &sheet.sprites {
                 let first_item = items.len();
                 for (aname, spec) in anims {
-                    let top = spec.frames.iter().map(|f| f.1 as i32).min().unwrap_or(0);
-                    let bottom = spec.frames.iter().map(|f| (f.1 + f.3) as i32).max().unwrap_or(0);
                     for (i, &(x, y, w, h)) in spec.frames.iter().enumerate() {
                         let fimg = crop(&img, x, y, w, h);
+                        // haut et bas communs a sa rangee : une animation sur deux rangees ne saute pas de l'une a l'autre
+                        let row = || spec.frames.iter().filter(|f| f.1 < y + h && f.1 + f.3 > y);
+                        let top = row().map(|f| f.1 as i32).min().unwrap_or(0);
+                        let bottom = row().map(|f| (f.1 + f.3) as i32).max().unwrap_or(0);
                         let px = if spec.center_x { w as i32 / 2 + spec.pivot.0 } else { spec.pivot.0 };
                         let py = match spec.align {
                             Align::Top => top + spec.pivot.1 - y as i32,

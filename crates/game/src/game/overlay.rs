@@ -168,7 +168,7 @@ impl Game {
         // caverne du Mad Batter (secondes avant sa fermeture), puis le Chain Chomp qui en est sorti
         if let Some(c) = &self.world.cave {
             let ui = self.to_ui(c.pos, cam, view);
-            let hue = crate::cave::tint(self.world.map.dlc);
+            let hue = crate::cave::tint(self.world.map.den());
             match Self::edge_point(view, ui) {
                 Some((p, d)) => self.edge_arrow(ctx, list, over, p, d, hue, true),
                 None => {

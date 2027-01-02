@@ -50,7 +50,7 @@ If you are the author of one of these sheets and want a credit corrected, added 
 | Four Swords Adventures (GameCube) - Enemies (GBA Palette) | Archer arrows, Stalfos Knight bones, Flail Knight iron balls, Hyrulean Knights, Force Gem Knight (`research/tools/gen_knights_v150.py`) | Vaati and Someone |
 | Four Swords Adventures (GameCube) - Gohma | Gohma and its larvae in the stage Inside the Deku Tree (1.7.0) | Deathbringer |
 | Four Swords Adventures (GameCube) - Houses | dead branch of the stage Inside the Deku Tree | Helios |
-| Four Swords Adventures (GameCube) - Overworld | wooden floor of the stage Inside the Deku Tree | Someone |
+| Four Swords Adventures (GameCube) - Overworld | wooden floor and pit of the stage Inside the Deku Tree | Someone |
 | Oracle of Ages (Game Boy Color) - Link | Oracle of Ages Link | Mister Mike |
 
 ## The Minish Cap stages (GBA, 1.6.0): rips
@@ -90,7 +90,7 @@ Cut out and put together by `research/tools/gen_minish.py` and `research/tools/m
 | Castor Wilds, Home of the Wind Tribe | ground and scenery | Moon |
 | Hyrule Castle | ground and scenery | DarkPhantom |
 | Title Screen | title screen of the Minish Cap stages | Yue |
-| Unused Content - Minish Cave | spider webs of the stage Inside the Deku Tree (1.7.0; four corner webs put together by `research/tools/gen_deku.py`) | not stated |
+| Unused Content - Minish Cave | spider webs and Gohma nest of the stage Inside the Deku Tree (1.7.0; four corner webs put together, room recoloured by `research/tools/gen_deku.py`) | not stated |
 | Title Screen (wide) | title screen of the Minish Cap stages | not stated |
 | Stained Glass | ending of the Minish Cap stages | Bacon, Vaati and Maneko |
 | Credits art | Ezlo of the DLC button, pictures of the stages | captured by Nemu |

@@ -39,6 +39,13 @@ def cut(im, x, y, w, h):
     return c.crop(c.getbbox())
 
 
+def level(im, xs, y, w, h):
+    """Images d'une meme rangee de la planche, hauteurs gardees : une patte levee ne fait pas descendre le corps."""
+    f = [im.crop((x, y, x + w, y + h)) for x in xs]
+    top, low = min(c.getbbox()[1] for c in f), max(c.getbbox()[3] for c in f)
+    return [c.crop((c.getbbox()[0], top, c.getbbox()[2], low)) for c in f]
+
+
 def feet(frames):
     """Memes dimensions pour toute l'animation, pieds au meme endroit."""
     w, h = max(f.width for f in frames), max(f.height for f in frames)
@@ -84,6 +91,27 @@ def web():
     return Image.fromarray(a)
 
 
+def nest():
+    """Nid des Gohmas : la salle inutilisee de The Minish Cap, teintee comme le bois (ses toiles restent), sans son coffre."""
+    a = np.array(Image.open(SRC / WEB).convert("RGBA").crop((0, 0, 240, 240)))
+    a[80:96, 112:128] = a[80:96, 96:112]
+    c = a[..., :3].astype(float)
+    light = c @ [0.3, 0.5, 0.2]
+    web = (c[..., 1] >= c[..., 0]) & (c.min(-1) > 115)
+    c[~web] = np.stack([light * 1.0 + 5, light * 0.72 + 2, light * 0.46], -1)[~web]
+    a[..., :3] = c.clip(0, 255).astype(np.uint8)
+    return Image.fromarray(a)
+
+
+def pit(x):
+    """Puits borde de racines, sans l'herbe qui l'entoure, un peu plus sombre (comme le sol)."""
+    a = np.array(Image.open(SRC / TILES).convert("RGBA").crop((x, 64, x + 32, 96)))
+    c = a[..., :3].astype(int)
+    a[(c[..., 1] > c[..., 0] + 20) & (c[..., 1] > c[..., 2] + 20)] = 0
+    a[..., :3] = (c * 0.85).astype(np.uint8)
+    return Image.fromarray(a)
+
+
 def main():
     out = []
 
@@ -95,16 +123,23 @@ def main():
     add("npc_morshu", "0", [rest, up, rest, low], 5)
 
     g = sheet(GOHMA, (0, 91, 127))
-    add("gohma", "walk_down", [cut(g, x, 64, 52, 26) for x in (14, 87, 158, 229)])
-    add("gohma", "walk_up", [cut(g, x, 158, 52, 30) for x in (14, 85, 158, 231)])
-    add("gohma", "walk_side", [cut(g, x, 206, 36, 29) for x in (25, 98, 169, 241)])
+    add("gohma", "walk_down", level(g, (14, 87, 158, 229), 64, 52, 26))
+    add("gohma", "walk_up", level(g, (14, 85, 158, 231), 158, 52, 30))
+    add("gohma", "walk_side", level(g, (25, 98, 169, 241), 206, 36, 29))
     # l'oeil se ferme puis s'ouvre en grand avant chaque attaque
     eye = [cut(g, x, 16, 52, 24) for x in (50, 122, 194)]
     for d in ("down", "side", "up"):
         add("gohma", f"eye_{d}", eye, 6)
 
+    # la larve geante du nid : endormie, son oeil est clos
+    add("gohma_brood", "walk_down", level(g, (14, 87, 158, 229), 64, 52, 26))
+    add("gohma_brood", "walk_up", level(g, (14, 85, 158, 231), 158, 52, 30))
+    add("gohma_brood", "walk_side", level(g, (25, 98, 169, 241), 206, 36, 29))
+    add("gohma_brood", "spin", level(g, (14, 87, 158, 229), 64, 52, 26), 16)
+    add("gohma_brood", "sleep", eye[:1], 1)
+
     g = sheet(SCRUB, tuple(int(v) for v in np.array(Image.open(SRC / SCRUB).convert("RGB"))[25, 4]))
-    add("deku_scrub", "walk", [cut(g, 5, 60, 18, 28), cut(g, 29, 59, 18, 29), cut(g, 54, 57, 18, 31), cut(g, 29, 59, 18, 29)], 6)
+    add("deku_scrub", "walk", [cut(g, 5, 60, 18, 28), cut(g, 29, 59, 18, 29)], 5)
     add("deku_scrub", "shoot", [cut(g, 80, 29, 18, 20), cut(g, 105, 25, 18, 24), cut(g, 77, 56, 18, 32)], 6)
 
     g = sheet(MAD, (255, 255, 255), *{tuple(int(v) for v in c) for c in np.array(Image.open(SRC / MAD).convert("RGB")).astype(int).reshape(-1, 3) if c[2] > c[0] + 20 and c[1] > c[0] + 20 and c[2] > 80})
@@ -137,16 +172,21 @@ def main():
     g = sheet(ROOTS, (255, 255, 255))
     add("prop_root", "0", [cut(g, 262, 244, 118, 54)], 1)
 
+    add("nest_hole", "closed", [pit(6)], 1)
+    add("nest_hole", "open", [pit(46)], 1)
+    add("nest_room", "0", [nest()], 1)
+
     width, at, x, y, row, cells = 448, [], W * 16, 0, 0, []
     at.append((floor().convert("RGBA"), 0, 0))
     # a cote du sol d'abord, puis dessous
     for name, anim, frames, fps, pivot in out:
         r = []
+        # toute l'animation sur la meme ligne : la forge pose ses images d'apres le bas commun (sinon le monstre saute)
+        if x + sum(f.width for f in frames) > width:
+            x, y, row = W * 16 if y + row < W * 16 else 0, y + row, 0
+        if x and y < W * 16 < y + frames[0].height:
+            x, y = 0, W * 16
         for f in frames:
-            if x + f.width > width:
-                x, y, row = W * 16 if y + row < W * 16 else 0, y + row, 0
-                if x and y + f.height > W * 16:
-                    x, y = 0, W * 16
             r.append((x, y, f.width, f.height))
             at.append((f, x, y))
             x, row = x + f.width, max(row, f.height)

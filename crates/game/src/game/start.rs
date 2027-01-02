@@ -1134,7 +1134,7 @@ impl Game {
             Some("cave_gift") => {
                 use sim::cave::{place, Cave, CaveStep};
                 let gift = g.world.cave_gift();
-                let place = place(g.world.map.dlc);
+                let place = place(g.world.map.den());
                 g.world.cave = Some(Cave { pos: g.world.player.pos, step: CaveStep::Gift, t: 0.0, hero: place.slab, prev: place.slab, face: 0, walk_t: 0.0, moving: false, gift, place });
                 State::Playing
             }
