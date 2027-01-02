@@ -223,12 +223,8 @@ fn chest_box(c: Vec2) -> (Vec2, Vec2) {
     (c - s * 0.5, s)
 }
 
-/// Choix d'un coffre : gauche/droite, souris, chiffres 1-3.
-pub fn input_chests(nav: &NavIn, view: Vec2, sel: &mut usize, t: f32) -> (Option<usize>, bool) {
-    // 1.4.2 : pendant le delai, ni choix ni deplacement du curseur (haut/bas involontaires)
-    if t < crate::menus::LEVELUP_LOCK {
-        return (None, false);
-    }
+/// Choix d'un coffre : gauche/droite, souris, chiffres 1-3. Sans delai, comme `input_row` : il ne protege que les choix d'objets.
+pub fn input_chests(nav: &NavIn, view: Vec2, sel: &mut usize) -> (Option<usize>, bool) {
     let mut moved = false;
     if nav.left && *sel > 0 {
         *sel -= 1;
@@ -246,9 +242,6 @@ pub fn input_chests(nav: &NavIn, view: Vec2, sel: &mut usize, t: f32) -> (Option
                 moved = true;
             }
         }
-    }
-    if t < crate::menus::LEVELUP_LOCK {
-        return (None, moved);
     }
     if let Some(d) = nav.digit.filter(|&d| d < 3) {
         return (Some(d), moved);
@@ -277,11 +270,7 @@ pub fn row_rects(view: Vec2, n: usize) -> Vec<(Vec2, Vec2)> {
 }
 
 /// Choix d'une carte : gauche/droite, souris et doigt, chiffres.
-pub fn input_row(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f32) -> (Option<usize>, bool) {
-    // 1.4.2 : pendant le delai, ni choix ni deplacement du curseur (haut/bas involontaires)
-    if t < crate::menus::LEVELUP_LOCK {
-        return (None, false);
-    }
+pub fn input_row(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usize>, bool) {
     let before = *sel;
     if nav.left && *sel > 0 {
         *sel -= 1;
@@ -295,9 +284,6 @@ pub fn input_row(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f32) -> 
         *sel = k;
     }
     let moved = *sel != before;
-    if t < crate::menus::LEVELUP_LOCK {
-        return (None, moved);
-    }
     if let Some(d) = nav.digit.filter(|&d| d < n) {
         return (Some(d), moved);
     }
@@ -956,7 +942,7 @@ mod tests {
     fn chests_pad_and_touch() {
         for v in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(853.0, 360.0)] {
             let rects = chest_centers(v).map(chest_box);
-            crate::menus::pad_touch::check("coffres", &rects, |nav, sel| input_chests(nav, v, sel, 1.0).0);
+            crate::menus::pad_touch::check("coffres", &rects, |nav, sel| input_chests(nav, v, sel).0);
         }
     }
 
@@ -972,7 +958,7 @@ mod tests {
                 }
                 let (p, s) = rects[n - 1];
                 assert!(rects[0].0.x >= 0.0 && p.x + s.x <= v.x && p.y + s.y <= v.y && s.x >= 90.0, "{v} {n}");
-                crate::menus::pad_touch::check("diseuse", &rects, |nav, sel| input_row(nav, v, n, sel, 1.0).0);
+                crate::menus::pad_touch::check("diseuse", &rects, |nav, sel| input_row(nav, v, n, sel).0);
             }
         }
     }
