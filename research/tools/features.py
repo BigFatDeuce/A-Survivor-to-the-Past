@@ -102,7 +102,7 @@ FEATS = [
         pt=("Seu progresso em cinco palavras", "O jogo salva online sozinho. Cinco palavras, dadas por uma fada, devolvem tudo em qualquer aparelho: computador, celular ou navegador."),
         ja=("5つの言葉で、どこでも続きから", "ゲームは自動でオンラインに保存されます。妖精がくれる5つの言葉があれば、パソコン、スマートフォン、ブラウザ、どの端末でもすべてが戻ります。"))),
     ("retro", "filters", dict(
-        en=("True to the Super Nintendo", "Graphics, music and sounds of A Link to the Past, ten screen filters (SNES, CRT TV, Trinitron, arcade, GBA SP, Game Boy...), and a jukebox. Keyboard, mouse, controller or touch screen, in 7 languages."),
+        en=("True to the Super Nintendo", "Graphics, music and sounds of A Link to the Past, ten screen filters (SNES, CRT TV, Trinitron, arcade, GBA SP, Game Boy...), and a jukebox. Keyboard, mouse, controller or touch screen, in 8 languages (including Simplified Chinese)."),
         fr=("Fidèle à la Super Nintendo", "Graphismes, musiques et sons de A Link to the Past, dix filtres d'écran (SNES, TV cathodique, Trinitron, borne d'arcade, GBA SP, Game Boy...) et un juke-box. Au clavier, à la souris, à la manette ou au doigt, en 7 langues."),
         de=("Ganz im Stil des Super Nintendo", "Grafik, Musik und Sounds aus A Link to the Past, zehn Bildfilter (SNES, Röhrenfernseher, Trinitron, Arcade, GBA SP, Game Boy...) sowie eine Jukebox. Mit Tastatur, Maus, Controller oder Touchscreen, in 7 Sprachen."),
         es=("Fiel a la Super Nintendo", "Gráficos, música y sonidos de A Link to the Past, diez filtros de pantalla (SNES, TV de tubo, Trinitron, recreativa, GBA SP, Game Boy...) y una gramola. Con teclado, ratón, mando o pantalla táctil, en 7 idiomas."),
@@ -199,7 +199,7 @@ MORE = {
                dev=["**Home-made engine in Rust** (wgpu): one code base for Windows, Linux, macOS, Android and the browser, with thousands of enemies on screen.",
                     "**The same run everywhere**: the simulation advances 60 steps per second and gives the same result, to the bit, on every system. A replay only holds what the player did, and that is how scores are verified.",
                     "**Data in plain text**: weapons, enemies, stages and characters are in `data/`, the rules in `crates/sim`, the menus in `crates/game`, the engine in `crates/engine`, the server in `worker/`.",
-                    "**Tested**: nearly 200 automatic tests, every screen checked in the 7 languages, and a lab with simulated players to weigh each weapon."],
+                    "**Tested**: nearly 200 automatic tests, every screen checked in all supported languages, and a lab with simulated players to weigh each weapon."],
                build="To build the game from source, with [Rust](https://rustup.rs) (stable):"),
     "fr": dict(feat_h="Ce qui vous attend", evo_h="Armes et fusions", dl_h="Télécharger et jouer", dl_cols=("Système", "Fichier", "Comment faire"), dev_h="Sous le capot",
                updates="Sous Windows, Linux et macOS, le jeu **se met à jour tout seul** (Options → Mises à jour : Automatiques / Me demander / Non).",

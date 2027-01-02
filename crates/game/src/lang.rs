@@ -4,9 +4,10 @@ use std::collections::HashMap;
 use std::path::Path;
 
 /// Langues proposees, dans l'ordre du menu.
-pub const LANGS: [&str; 7] = ["en", "fr", "de", "es", "it", "pt", "ja"];
+pub const LANGS: [&str; 8] = ["en", "fr", "de", "es", "it", "pt", "ja", "zh"];
 
 pub struct Lang {
+    chinese: bool,
     texts: HashMap<String, String>,
     fallback: HashMap<String, String>,
 }
@@ -29,7 +30,7 @@ impl Lang {
     pub fn load(root: &Path, code: &str) -> Lang {
         let code = if LANGS.contains(&code) { code } else { "en" };
         let fallback = load_file(root, "en");
-        let texts = if code == "en" { HashMap::new() } else { load_file(root, code) };
+        let mut texts = if code == "en" { HashMap::new() } else { load_file(root, code) };
         if code != "en" {
             let mut missing: Vec<&String> = fallback.keys().filter(|k| !texts.contains_key(*k)).collect();
             missing.sort();
@@ -37,7 +38,10 @@ impl Lang {
                 log::warn!("langue {code} : {} texte(s) manquant(s), pris en anglais : {:?}", missing.len(), missing);
             }
         }
-        Lang { texts, fallback }
+        if code == "zh" {
+            texts.extend(load_file(root, "zh.tracks"));
+        }
+        Lang { chinese: code == "zh", texts, fallback }
     }
 
     /// Texte d'une cle (anglais si absente de la langue, « ? » si absente partout).
@@ -49,6 +53,14 @@ impl Lang {
                 "?"
             }
         }
+    }
+
+    pub fn is_zh(&self) -> bool {
+        self.chinese
+    }
+
+    pub fn english(&self, key: &str) -> &str {
+        self.fallback.get(key).map(String::as_str).unwrap_or("")
     }
 
     pub fn has(&self, key: &str) -> bool {
