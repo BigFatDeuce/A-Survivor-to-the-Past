@@ -36,6 +36,9 @@ def pak_files():
         rel = p.relative_to(ROOT).as_posix()
         if p.is_file() and not rel.startswith("data/sprites/") and p.suffix == ".ron":
             files.append(rel)
+    # Shared by Web and Android. Include the bitmap, character order and font licenses.
+    files += ["data/lang/zh.glyphs", "data/lang/zh.png"]
+    files += [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "zh").rglob("*.txt"))]
     meta = (ROOT / "assets/gen/atlas.ron").read_text(encoding="utf-8")
     image = re.search(r'image:\s*"([^"]+)"', meta).group(1)
     files += ["assets/gen/atlas.ron", f"assets/gen/{image}"]
@@ -198,12 +201,16 @@ const T = {
         gl: 'Este navegador não oferece WebGL 2, de que o jogo precisa para desenhar. Ative-o nas configurações ou tente Chrome, Edge ou Firefox.', back: 'Voltar ao site', err: 'O jogo não conseguiu iniciar.',
         note: 'Teclado, mouse ou controle. Melhor no computador, no Chrome, Edge ou Firefox. Seu progresso fica salvo neste navegador.',
         tap: 'No celular, toque três vezes na tela nos menus para jogar em tela cheia.' },
+  zh: { load: '加载中…', ready: '准备就绪！', play: '开始游戏',
+        gl: '游戏需要 WebGL 2。请在浏览器设置中启用，或尝试使用 Chrome、Edge 或 Firefox。', back: '返回网站', err: '游戏启动失败。',
+        note: '支持键盘、鼠标和手柄。建议在电脑上使用 Chrome、Edge 或 Firefox 游玩。进度保存在当前浏览器中。',
+        tap: '在手机上，连点菜单三次即可全屏游玩。' },
   ja: { load: 'よみこみちゅう...', ready: 'じゅんび OK!', play: 'プレイ',
         gl: 'この ブラウザでは WebGL 2 が つかえません。せっていで オンにするか、Chrome、Edge、Firefox を おためしください。', back: 'サイトに もどる', err: 'ゲームを はじめられませんでした。',
         note: 'キーボード、マウス、コントローラー。パソコンの Chrome、Edge、Firefox がおすすめ。しんこうは このブラウザに ほぞんされます。',
         tap: 'スマホでは メニューで がめんを 3かい タップすると フルスクリーンに なります。' },
 };
-const TIPS = {"en": "No Nintendo lawyers approved this game!", "fr": "Aucun avocat de Nintendo n'a approuvé ce jeu !", "de": "Kein Nintendo-Anwalt hat dieses Spiel genehmigt!", "es": "¡Ningún abogado de Nintendo ha aprobado este juego!", "it": "Nessun avvocato di Nintendo ha approvato questo gioco!", "pt": "Nenhum advogado da Nintendo aprovou este jogo!", "ja": "このゲームは 任天堂の べんごしに みとめられていません！"};
+const TIPS = {"en": "No Nintendo lawyers approved this game!", "fr": "Aucun avocat de Nintendo n'a approuvé ce jeu !", "de": "Kein Nintendo-Anwalt hat dieses Spiel genehmigt!", "es": "¡Ningún abogado de Nintendo ha aprobado este juego!", "it": "Nessun avvocato di Nintendo ha approvato questo gioco!", "pt": "Nenhum advogado da Nintendo aprovou este jogo!", "zh": "任天堂的律师可没批准过这款游戏！", "ja": "このゲームは 任天堂の べんごしに みとめられていません！"};
 const params = new URLSearchParams(location.search);
 const code = (params.get('lang') || navigator.language || 'en').slice(0, 2).toLowerCase();
 const t = T[code] || T.en;

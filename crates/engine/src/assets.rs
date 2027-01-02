@@ -1,4 +1,6 @@
 //! Chargement de l'atlas genere par `forge` et acces rapide aux animations par poignee.
+#[path = "zh_font.rs"]
+mod zh_font;
 use assetkit::meta::{Anim, AtlasMeta, Font, Frame};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -19,9 +21,10 @@ impl Atlas {
         let dir = root.join("assets/gen");
         let text = crate::vfs::read_string(&dir.join("atlas.ron"))
             .unwrap_or_else(|| panic!("assets/gen/atlas.ron introuvable : lancer `cargo run -p forge`"));
-        let meta: AtlasMeta = ron::from_str(&text).expect("atlas.ron invalide");
+        let mut meta: AtlasMeta = ron::from_str(&text).expect("atlas.ron invalide");
         let png = crate::vfs::read(&dir.join(&meta.image)).expect("atlas.png");
         let img = image::load_from_memory(&png).expect("atlas.png").to_rgba8();
+        let img = zh_font::append(root, &mut meta, img);
         let mut anims = Vec::new();
         let mut by_name = HashMap::new();
         for (s, set) in &meta.sprites {

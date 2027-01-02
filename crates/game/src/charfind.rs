@@ -69,7 +69,7 @@ impl Filter {
             && (self.weapons.is_empty() || self.weapons.contains(&def.weapon))
             && self.stats.iter().all(|&s| bonus(def, s) > 0.0)
             && (!self.open || crate::chars::unlocked(content, def, p))
-            && (self.text.is_empty() || crate::menus::hit(&format!("{} {id}", crate::chars::name(lang, id)), &self.text))
+            && (self.text.is_empty() || crate::menus::hit(&format!("{} {id} {}", crate::chars::name(lang, id), lang.english(&format!("char.{id}.name"))), &self.text))
     }
 
     /// Personnages trouves, tels que le joueur les a modifies (`custom::worn`). Avec des bonus : les debloques d'abord, puis du plus fort au moins fort.

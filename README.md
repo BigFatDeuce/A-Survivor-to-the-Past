@@ -43,7 +43,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 <td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Your progress in five words</h3>The game saves online by itself. Five words, given by a fairy, bring everything back on any device: computer, phone or browser.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>True to the Super Nintendo</h3>Graphics, music and sounds of A Link to the Past, ten screen filters (SNES, CRT TV, Trinitron, arcade, GBA SP, Game Boy...), and a jukebox. Keyboard, mouse, controller or touch screen, in 7 languages.</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>True to the Super Nintendo</h3>Graphics, music and sounds of A Link to the Past, ten screen filters (SNES, CRT TV, Trinitron, arcade, GBA SP, Game Boy...), and a jukebox. Keyboard, mouse, controller or touch screen, in 8 languages (including Simplified Chinese).</td>
 <td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule all around the screen</h3>4:3 like on the televisions of the time, 16:9 or 21:9: choose the shape of the picture. An animated landscape of Hyrule fills the empty sides, from morning to night. Prefer a forest, the Master Sword, a tunnel, the Triforce or black bars? It's up to you.</td>
 </tr>
 </table>
@@ -136,7 +136,7 @@ On Windows, Linux and macOS, the game **updates itself** (Options → Updates: A
 - **Home-made engine in Rust** (wgpu): one code base for Windows, Linux, macOS, Android and the browser, with thousands of enemies on screen.
 - **The same run everywhere**: the simulation advances 60 steps per second and gives the same result, to the bit, on every system. A replay only holds what the player did, and that is how scores are verified.
 - **Data in plain text**: weapons, enemies, stages and characters are in `data/`, the rules in `crates/sim`, the menus in `crates/game`, the engine in `crates/engine`, the server in `worker/`.
-- **Tested**: nearly 200 automatic tests, every screen checked in the 7 languages, and a lab with simulated players to weigh each weapon.
+- **Tested**: nearly 200 automatic tests, every screen checked in all supported languages, and a lab with simulated players to weigh each weapon.
 
 To build the game from source, with [Rust](https://rustup.rs) (stable):
 

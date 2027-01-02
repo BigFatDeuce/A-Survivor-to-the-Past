@@ -54,7 +54,7 @@ impl Shelter {
     }
 
     pub fn shown(&self, lang: &Lang) -> Vec<String> {
-        self.ids.iter().filter(|id| self.query.is_empty() || crate::menus::hit(&format!("{} {id}", chars::name(lang, id)), &self.query)).cloned().collect()
+        self.ids.iter().filter(|id| self.query.is_empty() || crate::menus::hit(&format!("{} {id} {}", crate::chars::name(lang, id), lang.english(&format!("char.{id}.name"))), &self.query)).cloned().collect()
     }
 
     /// Met un heros dans le coffre ou l'en retire ; `None` : le coffre est plein.
