@@ -77,7 +77,7 @@ VIEWS = {
     "lost_woods": (250, 8, "blue_lantern,boomerang"), "thieves_town": (240, 5, "golden_bees,fire_rod"), "ice_lake": (240, 4, "din_wrath,ice_rod"),
     "pyramid": (250, 6, "master_sword,ocarina"),
 }
-FILTERS = ["none", "crt", "gba", "gb", "scanlines", "retro"]
+FILTERS = ["arcade", "sp", "gb", "trinitron", "snes", "pocket"]
 
 
 class Board(mm.Board):
@@ -275,7 +275,7 @@ def moments(exe, root, env, name, dest, *at):
 
 def filters(exe, root, env):
     """La meme image sous six filtres, en mosaique."""
-    names = dict(none="Pixels", crt="CRT", gba="Game Boy Advance", gb="Game Boy", scanlines="Scanlines", retro="SNES")
+    names = dict(arcade="Arcade", sp="GBA SP", gb="Game Boy", trinitron="Trinitron", snes="SNES", pocket="Game Boy Pocket")
     args, at, zoom = SHOTS["horde"]
     world(root, zoom)
     out, font = Image.new("RGB", (1280, 480)), mm.Atlas()
