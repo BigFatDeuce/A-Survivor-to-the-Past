@@ -306,7 +306,7 @@ mod tests {
                                 w.set_mods(full.clone());
                             }
                             // 1.7.1 : toutes les reliques a la fois, le pire cas d'une partie ou les champions les donnent toutes
-                            if k % 3 == 0 {
+                            if k.is_multiple_of(3) {
                                 meta.relics.iter().for_each(|x| w.add_run_stats(&x.stats));
                             }
                         })
