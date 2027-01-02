@@ -162,6 +162,9 @@ def dlc_ids():
     return [s for _, s in sorted((int(m[1]), s) for m, s in found if m)]
 
 
+TREE = ["inside_deku"]  # 1.7.0 : premier stage de la Master Quest : ni dans les douze, ni dans le DLC
+
+
 # difficultes, dans l'ordre de meta.ron (index envoye par le jeu)
 DIFFS = re.findall(r"\(id:\s*\"(\w+)\",\s*enemy_hp:", (ROOT / "data/meta.ron").read_text(encoding="utf-8"))
 
@@ -169,7 +172,7 @@ DIFFS = re.findall(r"\(id:\s*\"(\w+)\",\s*enemy_hp:", (ROOT / "data/meta.ron").r
 def sync_worker():
     """Classement en ligne : version du jeu (LATEST, MIN_VERSION), stages (STAGES) et multiplicateur de score
     maximal (MAX_MULT : difficulte la plus payante x tous les Sceaux) dans wrangler.jsonc."""
-    stages = ",".join(stage_ids() + dlc_ids() + ["inside_deku"])  # 1.7.0 : premier stage de la Master Quest, a part
+    stages = ",".join(stage_ids() + dlc_ids() + TREE)
     cfg = ROOT / "wrangler.jsonc"
     t = cfg.read_text(encoding="utf-8")
     t = re.sub(r'"LATEST":\s*"[^"]*"', f'"LATEST": "{rd.VERSION}"', t)
@@ -192,7 +195,7 @@ def sync_worker():
     seal_ids = ",".join(re.findall(r"\(id:\s*\"(seal_\w+|luck)\"[^)]*\bbonus:", meta))
     # 1.2 : apparition du boss final (la meme sur chaque stage) : le score s'arrete la (worker/index.js)
     final_at = {re.search(r"final_boss:\s*Some\(\(at:\s*([\d.]+)", (ROOT / f"data/maps/{s}.ron").read_text(encoding="utf-8")).group(1)
-                for s in stage_ids() + dlc_ids() + ["inside_deku"] if s != "boss_rush"}  # 1.5.0 : Boss Rush : un temps, pas de score
+                for s in stage_ids() + dlc_ids() + TREE if s != "boss_rush"}  # 1.5.0 : Boss Rush : un temps, pas de score
     if len(final_at) != 1:
         sys.exit(f"boss final a des moments differents selon le stage ({sorted(final_at)}) : FINAL_AT par stage a prevoir")
     final_at = f"{float(final_at.pop()):g}"
@@ -332,11 +335,12 @@ def guests(stages):
 
 
 def bestiary(order, locks, base, dlc=False):
-    """Bestiaire des stages du jeu, ou de ceux du DLC (des monstres a part, `mc_`), dans l'ordre du jeu (records.rs, bestiary_order) : boss [id, [stage, 0 mi-parcours, 1 final ou 2 de passage, vie]..., attaques, gains,
+    """Bestiaire des stages du jeu, de ceux du DLC (des monstres a part, `mc_`) ou de l'arbre Mojo (dlc="tree"), dans l'ordre du jeu (records.rs, bestiary_order) : boss [id, [stage, 0 mi-parcours, 1 final ou 2 de passage, vie]..., attaques, gains,
     coeurs, points], dans l'ordre des stages, les mini-boss de passage a la fin ; monstres [id, vie, coeurs, facon d'avancer, gains], du plus faible au plus fort, les rencontres a la fin."""
-    stages = dlc_ids() if dlc else [s for s in stage_ids() if s not in CURTAIN]
-    foes = {i: t for i, t in defs("data/enemies.ron").items() if i.startswith("mc_") == dlc and (dlc or "bestiary: false" not in t)}
-    if dlc:  # sans ce qui n'arrive qu'avec un boss (mains, yeux, perles), ni la derniere forme du dernier : une surprise
+    tree, dlc = dlc == "tree", dlc is True
+    stages = TREE if tree else dlc_ids() if dlc else [s for s in stage_ids() if s not in CURTAIN]
+    foes = {i: t for i, t in defs("data/enemies.ron").items() if i.startswith("mc_") == dlc and (dlc or ("bestiary: false" in t) == tree)}
+    if dlc or tree:  # sans ce qui n'arrive qu'avec un boss (mains, yeux, perles), ni la derniere forme du dernier : une surprise
         maps = " ".join(ron(f"data/maps/{s}.ron") for s in stages)
         foes = {i: t for i, t in foes.items() if f'"{i}"' in maps}
     val = lambda t, k: float(re.search(rf"\b{k}: ([\d.]+)", t).group(1))  # noqa: E731
@@ -356,7 +360,7 @@ def bestiary(order, locks, base, dlc=False):
         if h[4] and h[4][0] == "Slain" and h[4][1] in won:
             won[h[4][1]].append(["chars", h[0]])
     assert set(lairs) == {i for i, t in foes.items() if "boss: true" in t}, "un boss sans stage, ou un stage sans boss"
-    seen = guests(stages if dlc else stage_ids())
+    seen = guests(stages if dlc or tree else stage_ids())
     small = sorted((i for i in foes if i not in lairs and i not in [g[0] for g in seen]), key=lambda i: (i in ENCOUNTERS, int(val(foes[i], "hp") * max(val(foes[i], "damage"), 5))))
     return ([[i, lairs[i], moves(foes[i]), won[i], val(foes[i], "damage") / 10, 0] for i in lairs]
             + [[i, places, how, won[i], harm, points] for i, places, how, points, harm in seen],
@@ -369,7 +373,7 @@ def trophies(chars, bosses, beasts):
     last = int(re.search(r"pub const LAST: usize = (\d+)", ron("crates/game/src/stages.rs")).group(1))
     dress = len(re.findall(r"\(character:", re.search(r"wardrobe: \[(.*?)\n    \]", meta, re.S).group(1)))
     known = {"stages": last + 1, "n(bosses.len())": sum(not b[5] for b in bosses), "top_diff": len(DIFFS) - 1, "top_diff.div_ceil(2)": len(DIFFS) // 2, "open.len() as u64": chars - 1,  # sans Magikarp
-             "fusions": len(rd.EVOS), "bestiary": len(bosses) + len(beasts), "n(meta.relics.len())": len(mm.meta()["relics"]),
+             "fusions": len(rd.EVOS), "bestiary": len(bosses) + len(beasts), "n(meta.relics.len())": len(mm.meta()["relics"]), "n(minish.len())": len(dlc_ids()),
              "n(meta.wardrobe.iter().filter(|w| !w.auto).count())": dress,
              "crate::profile::LONG_TIME": int(re.search(r"pub const LONG_TIME: u64 = ([\d_]+)", ron("crates/game/src/profile.rs")).group(1).replace("_", ""))}
     goal = lambda g: int(g.replace("_", "")) if g.replace("_", "").isdigit() else known[g]  # noqa: E731
@@ -417,7 +421,7 @@ def strings(code, **count):
          "comm_h": md(t["comm_h"]), "comm": paras(t["comm"].split("\n\n")[0]), "legal_h": md(t["legal_h"]), "legal": paras(t["legal"]),
          "ctrl_h": md(t["ctrl_h"]), "ctrl": table(t["ctrl_cols"], t["ctrl"]), "feat_h": md(more["feat_h"]), "dl_h": md(more["dl_h"]),
          "updates": md(more["updates"]) + "<br>" + md(more["privacy"]), "books_h": u["manual"], "nav_game": u["nav_what"], "log_h": d["ui.changelog"],
-         "nav_weapons": d["ui.tab.weapons"], "nav_fusions": d["ui.tab.fusions"], "nav_chars": d["ui.tab.characters"], "nav_scores": d["ui.scores"],
+         "tree_h": d["map.inside_deku.name"], "nav_weapons": d["ui.tab.weapons"], "nav_fusions": d["ui.tab.fusions"], "nav_chars": d["ui.tab.characters"], "nav_scores": d["ui.scores"],
          "nav_foes": d["ui.tab.bestiary"], "nav_items": d["ui.tab.items"], "items_h": d["ui.build_items"], "n_trophies_t": d["ui.tab.trophies"], "search": d["ui.search"]}
     for k in ("skip", "n_stages_t", "n_bosses_t", "trailer", "weapons_p", "fusions_p", "chars_p", "yours", "foes_p", "items_p", "beasts_h", "guests_h", "dlc_h"):
         s[k] = own[k]
@@ -438,24 +442,22 @@ def words(code, base, fusions, bosses, beasts, cups):
     b = {k: d[v] for k, v in dict(
         solo="ui.score_solo", coop="ui.score_coop", won="ui.score_won", loading="ui.loading", failed="ui.online_failed", empty="ui.no_scores_world",
         daily="ui.daily", world="ui.scores_world", medals="ui.medals", medals_none="ui.medals_none", legends="ui.legends", legends_none="ui.legends_none",
-        legends_about="ui.legends_about", knights="ui.coop_legends", knights_about="ui.coop_legends_about", knights_none="ui.coop_legends_none", history="ui.scores_history", seals="ui.daily_seal", weapon="ui.char_weapon", fuse="ui.fusion_with",
+        legends_about="ui.legends_about", story="ui.scores_story", quest="ui.master_quest", quest_about="ui.scores_about_quest", quest_none="ui.quest_none", tree_about="ui.scores_about_tree", knights="ui.coop_legends", knights_about="ui.coop_legends_about", knights_none="ui.coop_legends_none", history="ui.scores_history", seals="ui.daily_seal", weapon="ui.char_weapon", fuse="ui.fusion_with",
         of="ui.fusion_of", ultimate="ui.fusion_ultimate", locked="ui.weapon_locked_hint", none="ui.search_none", every="ui.custom.all",
         Win="ui.unlock_win", Kills="ui.unlock_kills", Bosses="ui.unlock_bosses", Level="ui.unlock_level", Slain="ui.unlock_slain", Shop="ui.unlock_shop",
         Late="ui.unlock_shop_ending", AllOthers="ui.unlock_all_others", hp="ui.beast_hp", harm="ui.beast_damage", mini="ui.miniboss", last="ui.final_boss",
         lv="ui.level", points="ui.guest.down", refund="ui.guest.refund", relics="ui.tab.relics", given="ui.relic_hint_encounter", score_up="ui.score_bonus", rupee_up="ui.rupee_bonus", tier0="ui.tier.0", tier1="ui.tier.1",
         tier2="ui.tier.2", music="ui.music", reroll="stat.rerolls", pass_="stat.skips").items()}
-    b.update({k: whole(b[k]) for k in ("legends_about", "knights_about")})
+    b.update({k: whole(b[k]) for k in ("legends_about", "knights_about", "quest_about", "tree_about")})
     b.update({k: own[k] for k in ("zones", "ends", "music_on", "music_off", "all", "gear", "none_yet", "moves", "gains", "guest", "seals_t", "shop_r", "stage_r", "champ_r")})
     # detail d'un score : les lignes du jeu (scores.rs, parts_rows)
     b["sum"] = {k: d["ui." + v] for k, v in dict(before="kills_before", all="kills_all", foes="enemies_defeated", combo="parts_combo", time="time_survived", bosses="parts_bosses", mid="parts_mid",
                                                 won="parts_victory", fast="parts_speed", mult="parts_mult", rupees="rupees_collected", fusions="tab.fusions", clean="parts_clean", score="score").items()}
-    # onglet DLC des classements : la premiere phrase du jeu, la suite parle de ses boutons
-    b.update(dlc=d["ui.scores_dlc"], dlc_about=re.split(r"(?<=[.。])", d["ui.scores_about_dlc"])[0])
     # page d'archives : les parties d'avant la 1.5.0
     b["archive"] = dict(fr="Chroniques d'avant la 1.5.0", en="Chronicles from before 1.5.0", de="Chroniken vor 1.5.0", es="Crónicas de antes de la 1.5.0", it="Cronache prima della 1.5.0",
                         pt="Crônicas de antes da 1.5.0", ja="1.5.0 いぜんの きろく")[code]
     meta = mm.meta()
-    return dict(b=b, maps={m: d[f"map.{m}.name"] for m in stage_ids() + dlc_ids()}, series={k: v for k, v in d.items() if k.startswith("series.")}, diffs=[d[f"difficulty.{i}.name"] for i in DIFFS],
+    return dict(b=b, maps={m: d[f"map.{m}.name"] for m in stage_ids() + dlc_ids() + TREE}, series={k: v for k, v in d.items() if k.startswith("series.")}, diffs=[d[f"difficulty.{i}.name"] for i in DIFFS],
                 w={i: [d[f"weapon.{i}.name"], d[f"weapon.{i}.desc"]] for i in base + [f[0] for f in fusions]},
                 i={i: d[f"passive.{i}.name"] for i in defs("data/passives.ron")}, r={r["id"]: d[f"relic.{r['id']}.name"] for r in meta["relics"]},
                 s={i: [d[f"seal.{i}.name"], d[f"seal.{i}.desc"]] for i in [x["id"] for x in meta["seals"]] + ["luck"]},
@@ -593,7 +595,7 @@ def item_icons(trophy_icons):
     more = {r["id"]: r["icon"] for r in meta["relics"] + meta["seals"]}
     assert not icons.keys() & more.keys(), "meme identifiant pour deux icones"
     # « Tentez votre chance » n'a pas d'icone dans le jeu : celle de la Chance, a la boutique
-    return icons | more | trophy_icons | {"rupee": "rupee_red", "luck": "icon_lucky_star", "minish": "mc_element"}
+    return icons | more | trophy_icons | {"rupee": "rupee_red", "luck": "icon_lucky_star", "minish": "mc_element", "mojo": "icon_mojo_mask"}
 
 
 # ---------------------------------------------------------------- page
@@ -684,17 +686,17 @@ def heavy(files):
     shutil.copy(ROOT / "research/archive_1.4.json", OUT / "archive.json")
 
 
-def page(base, fusions, locks, order, total, icons, places, main, dlc, cups):
+def page(base, fusions, locks, order, total, icons, places, main, dlc, tree, cups):
     """Textes des 7 langues, style, code et page."""
-    done, (bosses, beasts), (minish, critters) = {}, main, dlc
+    done, (bosses, beasts), (minish, critters), (roots, scrubs) = {}, main, dlc, tree
     for c, _ in rd.LANGS:
-        done[c] = dict(t=strings(c, n=total, b=sum(not b[5] for b in bosses), g=sum(b[5] > 0 for b in bosses), m=len(beasts)), **words(c, base, fusions, bosses + minish, beasts + critters, cups))
+        done[c] = dict(t=strings(c, n=total, b=sum(not b[5] for b in bosses), g=sum(b[5] > 0 for b in bosses), m=len(beasts)), **words(c, base, fusions, bosses + minish + roots, beasts + critters + scrubs, cups))
         glue = lambda t: re.sub(r"(?<=\d) %", "\u00a0%", t)  # « 30 % » ne se coupe pas en fin de ligne
         write(f"i18n/{c}.json", glue(json.dumps(done[c], ensure_ascii=False, separators=(",", ":"))))
         write(f"i18n/{c}-log.html", glue(changelog(c)))
     en = done["en"]
     rules = "".join(f".i-{n}{{--x:{k}}}" for k, n in enumerate(site_art.icons())) + "\n" + "".join(f".it-{n}{{--x:{k}}}" for k, n in enumerate(icons)) + "\n"
-    rules += "".join(f".face-{b[0]}{{--y:{k}}}" for k, b in enumerate(bosses + minish)) + "\n"
+    rules += "".join(f".face-{b[0]}{{--y:{k}}}" for k, b in enumerate(bosses + minish + roots)) + "\n"
     write("style.css", stamped((SRC / "style.css").read_text(encoding="utf-8") + rules))
     shutil.copy(SRC / "nojs.css", OUT / "nojs.css")
     write("scene.js", "".join(f.read_text(encoding="utf-8") for f in sorted((SRC / "decor").glob("*.js"))))
@@ -704,7 +706,7 @@ def page(base, fusions, locks, order, total, icons, places, main, dlc, cups):
     tough = dict(diffs=[float(v) for v in re.findall(r'\(id:\s*"\w+",\s*enemy_hp: ([\d.]+)', ron("data/meta.ron"))], seals={k: float(v) for k, v in re.findall(r'\(id: "(seal_\w+)",[^\n]*?enemy_hp: ([\d.]+)', ron("data/meta.ron"))})
     assert len(tough["diffs"]) == 4 and tough["seals"], "poids des ennemis illisibles"
     data = dict(tough=tough, langs=[c for c, _ in rd.LANGS], base=base, fusions=fusions, locks=locks, maps=stage_ids(), curtain=CURTAIN, order=order, loop=[float(v) for v in loop],
-                bosses=bosses + minish, beasts=beasts, dlc=dict(maps=dlc_ids(), beasts=critters), places=places, goods=dict(items=items, relics=relics, seals=seals, trophies=cups),
+                bosses=bosses + minish + roots, beasts=beasts, dlc=dict(maps=dlc_ids(), beasts=critters), tree=dict(maps=TREE, beasts=scrubs), places=places, goods=dict(items=items, relics=relics, seals=seals, trophies=cups),
                 vt=digest(*sorted((OUT / "i18n").iterdir())), vc=digest(*sorted((OUT / "clips").iterdir())))
     app = (SRC / "app.js").read_text(encoding="utf-8")
     assert app.count("/*DATA*/null") == 1
@@ -716,7 +718,7 @@ def page(base, fusions, locks, order, total, icons, places, main, dlc, cups):
     # les stages du DLC, sous sa fiche : chacun mene a son classement
     strip = '<ul class="trip">' + "".join(f'<li><a href="#scores/dlc/{m}" data-m="{m}"><img src="img/stage/{m}.webp" width="640" height="360" alt="" loading="lazy"><span>{html.escape(en["maps"][m])}</span></a></li>'
                                           for m in dlc_ids()) + "</ul>"
-    shown = sorted(ft.FEATS, key=lambda f: (f[0] != ft.FEATS[0][0], f[0] != "dlc", f[0] != "combo"))  # les grandes nouveautes juste sous la horde
+    shown = sorted(ft.FEATS, key=lambda f: (f[0] != ft.FEATS[0][0], f[0] != "quest", f[0] != "dlc", f[0] != "combo"))  # les grandes nouveautes juste sous la horde
     feats = "".join(f'<article class="win feat f-{i}"><figure><img src="img/f/{shot}.webp" width="800" height="450" alt="" loading="lazy">{live if n == 0 else ""}</figure><div><h3 data-i="f_{i}_t">{en["t"][f"f_{i}_t"]}</h3>'
                     f'<p data-i="f_{i}">{en["t"][f"f_{i}"]}</p></div>{strip if i == "dlc" else ""}</article>\n' for n, (i, shot, _) in enumerate(shown))
     look = {"web": "globe", "Windows": "windows", "Linux": "linux", "macOS": "mac", "Android": "phone", "PortMaster": "handheld"}
@@ -737,7 +739,7 @@ def page(base, fusions, locks, order, total, icons, places, main, dlc, cups):
                   n_weapons=len(base), n_fusions=len(fusions), n_chars=total, n_stages=len(stage_ids()),
                   n_bosses=sum(not b[5] for b in bosses), n_trophies=sum(g > 0 for _, goals in cups for g in goals), feats=feats, systems=systems,
                   boss_list=faces(b for b in bosses if not b[5]), guest_list=faces(b for b in bosses if b[5]),
-                  dlc_list=faces(b for b in minish if not b[5]), dlc_guest=faces(b for b in minish if b[5]),
+                  dlc_list=faces(b for b in minish if not b[5]), dlc_guest=faces(b for b in minish if b[5]), tree_list=faces(roots),
                   books="".join(f'<a class="book" href="manual/{f}" lang="{c}">{icon("book", "ic")}<span>{n}</span></a>' for (f, n), (c, _) in zip(MANUALS, rd.LANGS)),
                   weapon_list="".join(f'<li><a href="#weapons/{w}" data-w="{w}">{icon(w)}<span>{name(w)}</span></a></li>' for w in base),
                   fusion_slots="".join(f'<li><a href="#fusions/{f}" data-w="{f}">{icon(f)}<span>{name(f)}</span></a></li>' for f, _, _ in fusions),
@@ -755,20 +757,21 @@ def main():
     base, fusions, locks = arsenal()
     order, sprites, total = heroes()
     main_foes, dlc_foes = bestiary(order, locks, base), bestiary(order, locks, base, True)
+    tree_foes = bestiary(order, locks, base, "tree")
     bosses, beasts = main_foes
     cups, cup_icons = trophies(total, bosses, beasts)
     icons = item_icons(cup_icons)
-    assert not set(base + [f[0] for f in fusions]) & {f[0] for some in main_foes + dlc_foes for f in some}, "une arme et un monstre du meme nom"
+    assert not set(base + [f[0] for f in fusions]) & {f[0] for some in main_foes + dlc_foes + tree_foes for f in some}, "une arme et un monstre du meme nom"
     files = [ROOT / "dist/manual" / m for m, _ in MANUALS] + [CLIPS / f"{w}{e}" for w in base + [f[0] for f in fusions] for e in (".mp4", "-zones.mp4", ".webp")] + [CLIPS / "horde.mp4"]
-    files += [CLIPS / f"boss-{b[0]}{e}" for b in bosses + dlc_foes[0] for e in (".mp4", ".webp")]
+    files += [CLIPS / f"boss-{b[0]}{e}" for b in bosses + dlc_foes[0] + tree_foes[0] for e in (".mp4", ".webp")]
     for f in [WEB / "game_bg.wasm", *files]:
         if not f.is_file():
             sys.exit(f"absent : {f} (research/tools/make_web.py, make_manual.py ou site_sync.py)")
     # ecrit par-dessus, sans rien effacer : ce qui ne sert plus est seulement signale
     since, game = time.time() - 2, {OUT / "play" / f.relative_to(WEB) for f in WEB.rglob("*")}
-    places = pictures(sprites, icons, bosses + dlc_foes[0], beasts + dlc_foes[1])
+    places = pictures(sprites, icons, bosses + dlc_foes[0] + tree_foes[0], beasts + dlc_foes[1] + tree_foes[1])
     heavy(files)
-    page(base, fusions, locks, order, total, icons, places, main_foes, dlc_foes, cups)
+    page(base, fusions, locks, order, total, icons, places, main_foes, dlc_foes, tree_foes, cups)
     for f in OUT.rglob("*"):
         if f.is_file() and f not in game and f.stat().st_mtime < since:
             print(f"en trop, a retirer a la main : {f}")

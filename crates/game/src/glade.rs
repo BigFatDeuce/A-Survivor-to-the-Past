@@ -83,6 +83,8 @@ pub struct Glade {
     pub prize: u64,
     /// Score du premier stage, quand il en revient.
     pub score: Option<String>,
+    /// Reliques et trophees que le stage vient de donner.
+    pub news: Vec<String>,
     /// Attaque ou dash tenus a l'image precedente : un appui parle une seule fois.
     pub held: bool,
 }
@@ -105,7 +107,7 @@ fn blocked(p: Vec2, open: bool) -> bool {
 
 impl Glade {
     pub fn new(dead: bool, open: bool) -> Glade {
-        Glade { hero: START, face: FACE_UP, walk: 0.0, moving: false, step: Step::Arrive(0.0), open: open.then_some(10.0), dead, gate: None, from: String::new(), prize: 0, score: None, held: false }
+        Glade { hero: START, face: FACE_UP, walk: 0.0, moving: false, step: Step::Arrive(0.0), open: open.then_some(10.0), dead, gate: None, from: String::new(), prize: 0, score: None, news: Vec::new(), held: false }
     }
 
     /// Le heros marche ; vrai quand il entre dans la bouche ou dans le halo rouge.
@@ -208,8 +210,9 @@ pub fn draw_taken(list: &mut DrawList, ctx: &Ctx, vis: &Vis, foot: Vec2, t: f32,
     }
 }
 
-/// La clairiere et le heros, sans les fenetres. `q` : la quete en cours (bandeau du haut).
-pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, g: &Glade, q: &Run) {
+/// La clairiere et le heros, sans les fenetres. `q` : la quete en cours (bandeau du haut) ; `aura` : celle du heros.
+#[allow(clippy::too_many_arguments)]
+pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, g: &Glade, q: &Run, aura: Option<usize>) {
     let (view, atlas, rt) = (ctx.view, &ctx.atlas, ctx.real_time as f32);
     let main = atlas.font("main");
     let tint: Color = if g.dead { [0.40, 0.40, 0.47, 1.0] } else { WHITE };
@@ -303,7 +306,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, g: &Glade, q
                     list.set(Space::Ui, Blend::Alpha);
                 }
             }
-            What::Hero => hero(list, ctx, vis, g),
+            What::Hero => hero(list, ctx, vis, g, aura),
         }
     }
 
@@ -336,6 +339,10 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, g: &Glade, q
         text(list, main, &wins_line(lang, q.wins), c + Vec2::new(0.0, LINE), 1.0, WHITE, Align::Center);
         if let Some(s) = &g.score {
             text(list, main, s, c + Vec2::new(0.0, 2.0 * LINE), 1.0, WHITE, Align::Center);
+        }
+        let first = 2 + g.score.is_some() as usize;
+        for (k, s) in g.news.iter().flat_map(|s| crate::hud::wrap(main, s, view.x - 24.0, 1.0)).enumerate() {
+            text(list, main, &s, c + Vec2::new(0.0, (first + k) as f32 * LINE), 1.0, rgb(150, 240, 150), Align::Center);
         }
         if g.near_tree() && g.gate.is_none() {
             let p = at(g.hero) - Vec2::new(0.0, 40.0);
@@ -390,7 +397,7 @@ fn fall(list: &mut DrawList, ctx: &Ctx, vis: &Vis, foot: Vec2, t: f32, face: u8)
     }
 }
 
-fn hero(list: &mut DrawList, ctx: &Ctx, vis: &Vis, g: &Glade) {
+fn hero(list: &mut DrawList, ctx: &Ctx, vis: &Vis, g: &Glade, aura: Option<usize>) {
     let foot = g.at(ctx.view, g.hero);
     match g.step {
         Step::Arrive(t) => return beamed(list, ctx, vis, foot, 1.0 - ramp(t, 0.1, 1.1), t, 1.0),
@@ -402,7 +409,17 @@ fn hero(list: &mut DrawList, ctx: &Ctx, vis: &Vis, g: &Glade) {
     let (up, dim) = if let Step::Enter(t) = g.step { (16.0 * ramp(t, 0.0, 0.8), 1.0 - 0.85 * ramp(t, 0.3, 0.9)) } else { (0.0, 1.0) };
     let p = foot - Vec2::new(0.0, up.round());
     list.frame(ctx.atlas.frame(vis.shadow, 0.0), p, &Params::default().color([1.0, 1.0, 1.0, 0.55]));
-    list.frame(ctx.atlas.frame(anim, g.walk), p, &Params::default().flip(flip).color([dim, dim, dim, 1.0]));
+    let f = ctx.atlas.frame(anim, g.walk);
+    // l'aura s'eteint dans le noir de la bouche
+    let halo = |list: &mut DrawList, front: bool| {
+        if let Some(k) = aura.filter(|_| dim > 0.6) {
+            crate::aura::draw_hero(list, Space::Ui, &vis.white, f, p, flip, k, ctx.real_time as f32, None, 1.0, front);
+            list.set(Space::Ui, Blend::Alpha);
+        }
+    };
+    halo(list, false);
+    list.frame(f, p, &Params::default().flip(flip).color([dim, dim, dim, 1.0]));
+    halo(list, true);
 }
 
 type Rect = (Vec2, Vec2);
@@ -443,9 +460,9 @@ fn fuse_rects(view: Vec2, n: usize) -> Vec<Rect> {
 
 const FUSE_H: f32 = 62.0;
 
-/// Choix de la fusion aux fleches, a la souris ou au doigt ; la touche 1..9 choisit tout de suite.
-pub fn fuse_input(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize, t: f32) -> (Option<usize>, bool) {
-    if t < crate::menus::LEVELUP_LOCK || n == 0 {
+/// Choix de la fusion aux fleches, a la souris ou au doigt ; la touche 1..9 choisit tout de suite. Sans delai : rien n'attaque ici.
+pub fn fuse_input(nav: &NavIn, view: Vec2, n: usize, sel: &mut usize) -> (Option<usize>, bool) {
+    if n == 0 {
         return (None, false);
     }
     let cells = fuse_rects(view, n);
@@ -709,6 +726,7 @@ fn stat_rows(lang: &Lang, q: &Run) -> Vec<(String, String)> {
         (l("glade.stat.bosses"), n(t.bosses as u64)),
         (l("glade.stat.guests"), n(t.guests as u64)),
         (l("glade.stat.elites"), n(t.elites as u64)),
+        (l("ui.parts_combo"), format!("x{:.2}", 1.0 + t.combo as f64 / 4.0 / t.kills.max(1) as f64)),
         (l("glade.stat.level"), n(t.level as u64)),
         (l("glade.stat.damage"), n(t.damage as u64)),
         (l("glade.stat.chests"), n(t.chests as u64)),
@@ -810,9 +828,9 @@ mod tests {
             for n in 1..=if y < 300.0 { 9 } else { 10 } {
                 let cells = fuse_rects(view, n);
                 apart(view, &cells, "fusions");
-                assert!(reached(n, |nav, s| { fuse_input(nav, view, n, s, 1.0); }), "{view} {n}");
+                assert!(reached(n, |nav, s| { fuse_input(nav, view, n, s); }), "{view} {n}");
                 for (k, c) in cells.iter().enumerate() {
-                    assert_eq!(fuse_input(&NavIn { click: true, mouse: c.0 + c.1 * 0.5, ..Default::default() }, view, n, &mut 0, 1.0).0, Some(k));
+                    assert_eq!(fuse_input(&NavIn { click: true, mouse: c.0 + c.1 * 0.5, ..Default::default() }, view, n, &mut 0).0, Some(k));
                 }
             }
         }

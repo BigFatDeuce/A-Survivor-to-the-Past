@@ -64,8 +64,8 @@ pub struct Layout {
     /// 1.5.1 : bouton « Stats », a droite du grand bouton, avant les rubis.
     pub stats: Option<(Vec2, Vec2)>,
     pub tabs: Vec<(Vec2, Vec2)>,
-    /// 1.7.0 : les deux boutons sous les onglets (`set_side`).
-    pub side: Option<[(Vec2, Vec2); 2]>,
+    /// Les boutons sous les onglets (`set_side`).
+    pub side: Option<[(Vec2, Vec2); BOOKS.len()]>,
     /// Lignes visibles : (indice, position, taille).
     pub rows: Vec<(usize, Vec2, Vec2)>,
     pub back: (Vec2, Vec2),
@@ -94,12 +94,14 @@ thread_local! {
     static WIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// 1.6.0 : liste en deux colonnes independantes (juke-box : une par jeu) : cases de celle de gauche.
     static SPLIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
-    /// 1.7.0 : deux boutons sous les onglets, un par jeu (bestiaire) : celui qui est allume.
+    /// Boutons sous les onglets (bestiaire, `BOOKS`) : celui qui est allume.
     static SIDE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
-/// Titres des deux colonnes (`set_split`) et des deux boutons (`set_side`), et leur couleur.
-pub const HEADS: [(&str, Color); 2] = [("A Link to the Past", GOLD), ("The Minish Cap", rgb(150, 235, 130))];
+/// Titres des deux colonnes du juke-box (`set_split`), et leur couleur ; a droite, aussi les autres jeux.
+pub const HEADS: [(&str, Color); 2] = [("A Link to the Past", GOLD), ("The Minish Cap & co", rgb(150, 235, 130))];
+/// Boutons du bestiaire (`set_side`).
+pub const BOOKS: [(&str, Color); 3] = [HEADS[0], ("The Minish Cap", HEADS[1].1), ("Deku Tree", rgb(240, 170, 110))];
 /// Hauteur de leur bandeau.
 const SPLIT_H: f32 = 20.0;
 
@@ -109,7 +111,7 @@ pub fn set_split(left: Option<usize>) {
     SPLIT.with(|x| x.set(left));
 }
 
-/// Un bouton par jeu (`HEADS`) entre les onglets et la liste, le curseur y passe (`SIDE_ROW`) ; comme `set_cols`.
+/// Un bouton par bestiaire (`BOOKS`) entre les onglets et la liste, le curseur y passe (`SIDE_ROW`) ; comme `set_cols`.
 pub fn set_side(on: Option<usize>) {
     SIDE.with(|x| x.set(on));
 }
@@ -238,7 +240,7 @@ pub const GO_ROW: usize = usize::MAX - 1;
 pub const LUCK_ROW: usize = usize::MAX - 3;
 /// Valeur de `sel` quand le curseur est sur « Stats » (`Layout::stats`).
 pub const STATS_ROW: usize = usize::MAX - 4;
-/// Valeur de `sel` quand le curseur est sur les deux boutons (`Layout::side`).
+/// Valeur de `sel` quand le curseur est sur les boutons (`Layout::side`).
 pub const SIDE_ROW: usize = usize::MAX - 5;
 /// Place qu'ils prennent a la liste.
 const SIDE_H: f32 = 26.0;
@@ -285,8 +287,9 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let back_h = 20.0;
     let detail_h = DETAIL_H;
     let list_top = if bare { tab_y + 14.0 } else { tab_y + 28.0 };
-    let half = ((w - GAP) * 0.5).floor();
-    let side = SIDE.with(|x| x.get()).map(|_| [0.0, half + GAP].map(|dx| (Vec2::new(x0 + dx, list_top - 2.0), Vec2::new(half, 20.0))));
+    let n = BOOKS.len() as f32;
+    let sw = ((w - GAP * (n - 1.0)) / n).floor();
+    let side = SIDE.with(|x| x.get()).map(|_| std::array::from_fn(|k| (Vec2::new(x0 + k as f32 * (sw + GAP), list_top - 2.0), Vec2::new(sw, 20.0))));
     let list_top = list_top + side.map_or(0.0, |_| SIDE_H);
     let list_bottom = view.y - back_h - detail_h - 18.0;
     let fit = fit(view);
@@ -388,7 +391,7 @@ pub enum Input {
     Stats,
     Left(usize),
     Right(usize),
-    /// Un des deux boutons (`set_side`) : 0 a gauche, 1 a droite.
+    /// Un des boutons (`set_side`), de gauche a droite.
     Side(usize),
     Back,
 }
@@ -435,7 +438,7 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
         let d = if nav.tab_next { 1 } else { ntabs - 1 };
         return Input::Tab((tab + d) % ntabs);
     }
-    // au-dessus de la premiere ligne : les deux boutons, sinon les onglets
+    // au-dessus de la premiere ligne : les boutons, sinon les onglets
     let roof = if l.side.is_some() { SIDE_ROW } else { TABS_ROW };
     if let Some(k) = l.side.filter(|_| nav.click).and_then(|b| b.iter().position(|b| inside(nav.mouse, b.0, b.1))) {
         return Input::Side(k);
@@ -526,7 +529,7 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
         }
         if on_side && (nav.left || nav.right || nav.confirm) {
             let now = SIDE.with(|x| x.get()).unwrap_or(0);
-            return Input::Side(if nav.left { 0 } else if nav.right { 1 } else { 1 - now });
+            return Input::Side(if nav.left { now.saturating_sub(1) } else if nav.right { (now + 1).min(BOOKS.len() - 1) } else { (now + 1) % BOOKS.len() });
         }
         if nav.left {
             return Input::Tab((tab + ntabs - 1) % ntabs);
@@ -786,7 +789,7 @@ pub fn draw(
         let ink = if on { GOLD } else if hot { WHITE } else { SOFT };
         text(list, main, &shown, Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, ink, Align::Center);
     }
-    for (k, (&(p, s), (name, ink))) in l.side.iter().flatten().zip(&HEADS).enumerate() {
+    for (k, (&(p, s), (name, ink))) in l.side.iter().flatten().zip(&BOOKS).enumerate() {
         let on = SIDE.with(|x| x.get()) == Some(k);
         let hot = !on && mouse.is_some_and(|m| inside(m, p, s));
         list.rect(white, p, s, with_alpha(BACK, if on || hot { 0.95 } else { 0.7 }));
@@ -1325,16 +1328,16 @@ mod tests {
         }
     }
 
-    /// 1.7.0 : deux boutons entre les onglets et la liste : atteints au clavier et au doigt, gauche / droite choisit le jeu, et la
+    /// Boutons entre les onglets et la liste : atteints au clavier et au doigt, gauche / droite choisit le bestiaire, et la
     /// liste commence plus bas sans toucher le panneau du bas.
     #[test]
-    fn two_game_buttons() {
+    fn bestiary_buttons() {
         for view in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(360.0, 640.0)] {
             set_side(Some(0));
             set_cols(3);
             let l = layout(view, 5, 40, 0, false, None);
-            let [a, b] = l.side.unwrap();
-            assert!(a.0.x + a.1.x < b.0.x && a.0.y >= l.tabs[0].0.y + l.tabs[0].1.y && a.0.y + a.1.y < l.rows[0].1.y);
+            let [a, b, c] = l.side.unwrap();
+            assert!(a.0.x + a.1.x < b.0.x && b.0.x + b.1.x < c.0.x && c.0.x + c.1.x <= view.x - 16.0 && a.0.y >= l.tabs[0].0.y + l.tabs[0].1.y && a.0.y + a.1.y < l.rows[0].1.y);
             assert!(l.rows.iter().all(|r| r.1.y + r.2.y <= l.detail.0.y));
             let mut sel = TABS_ROW;
             let mut go = |d: NavIn| (input_rows(&d, view, 5, 0, 40, &mut sel, false, None), sel);
@@ -1344,6 +1347,7 @@ mod tests {
             assert!(matches!(go(NavIn { left: true, ..NavIn::default() }).0, Input::Side(0)));
             assert!(matches!(go(NavIn { confirm: true, ..NavIn::default() }).0, Input::Side(1)));
             assert!(matches!(go(NavIn { click: true, mouse: b.0 + b.1 * 0.5, ..NavIn::default() }).0, Input::Side(1)));
+            assert!(matches!(go(NavIn { click: true, mouse: c.0 + c.1 * 0.5, ..NavIn::default() }).0, Input::Side(2)));
             assert_eq!(go(down).1, 0);
             assert_eq!(go(up).1, SIDE_ROW);
             assert_eq!(go(up).1, TABS_ROW);

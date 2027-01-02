@@ -31,7 +31,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 characters</h3>Link and Zelda, but also Mario, Samus, Vivi, Luffy or the heroes of Dragon Quest III, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Always something to win</h3>Kakariko shop, Great Fairy blessings, the Fortune Teller's chests, a relic on every stage, 4 difficulties, Ganon's Seals, colored auras, 62 trophies, and a Gallery where Link walks among everything you have won.</td>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Always something to win</h3>Kakariko shop, Great Fairy blessings, the Fortune Teller's chests, a relic on every stage, 4 difficulties, Ganon's Seals, colored auras, 68 trophies, and a Gallery where your hero walks among everything you have won.</td>
 <td width="50%" valign="top"><img src="media/combo.png" alt=""><h3>Keep the combo going</h3>Chain enemies to fill the gauge. From halfway on they are worth 1.25 times their points, and 1.5 times once it is full and in flames. A single hit taken empties it.</td>
 </tr>
 <tr>
@@ -43,7 +43,7 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 <td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Your progress in five words</h3>The game saves online by itself. Five words, given by a fairy, bring everything back on any device: computer, phone or browser.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>True to the Super Nintendo</h3>Graphics, music and sounds of A Link to the Past, SNES, CRT, scanline and Game Boy filters, and a jukebox. Keyboard, mouse, controller or touch screen, in 8 languages (including Simplified Chinese).</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>True to the Super Nintendo</h3>Graphics, music and sounds of A Link to the Past, ten screen filters (SNES, CRT TV, Trinitron, arcade, GBA SP, Game Boy...), and a jukebox. Keyboard, mouse, controller or touch screen, in 8 languages (including Simplified Chinese).</td>
 <td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule all around the screen</h3>4:3 like on the televisions of the time, 16:9 or 21:9: choose the shape of the picture. An animated landscape of Hyrule fills the empty sides, from morning to night. Prefer a forest, the Master Sword, a tunnel, the Triforce or black bars? It's up to you.</td>
 </tr>
 </table>

@@ -71,6 +71,8 @@ pub fn track_title(id: &str) -> String {
         Some("danger") => "danger!",
         Some("vaatis_wrath") => "vaati_s_wrath",
         Some(id) => id,
+        None if id == "oot_boss_battle" => "boss_battle",
+        None if id == "great_fairys_fountain" => "great_fairy_s_fountain",
         None => id,
     };
     let small = ["of", "the", "to", "in", "a"];
@@ -415,9 +417,9 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                 } else if owned {
                     "ui.jukebox_play"
                 } else {
-                    if t.minish() { "ui.jukebox_buy_minish" } else { "ui.jukebox_buy" }
+                    if t.minish() { "ui.jukebox_buy_minish" } else if t.from.is_empty() { "ui.jukebox_buy" } else { "ui.jukebox_buy_other" }
                 };
-                details.push(lang.get(help).to_string());
+                details.push(lang.get(help).replace("{g}", &t.from));
             }
         }
         TAB_RELICS => {
@@ -451,12 +453,12 @@ pub fn rows(meta: &Meta, content: &sim::defs::Content, p: &Profile, lang: &Lang,
                     let state = if on { format!(" {}.", lang.get("ui.equipped")) } else { String::new() };
                     format!("{head} : {fx}{state}")
                 } else if r.cost > 0 {
-                    format!("{head} : {fx}\n{}", lang.get("ui.relic_buy").replace("{n}", &r.cost.to_string()))
+                    format!("{head} : {fx}\n{} {}", lang.get("ui.relic_buy").replace("{n}", &r.cost.to_string()), lang.get("ui.relic_hint_also"))
                 } else {
                     let hint = if r.encounter {
                         lang.get("ui.relic_hint_encounter").to_string()
                     } else {
-                        lang.get("ui.relic_hint").replace("{s}", &crate::stages::stage_name(lang, &r.stage))
+                        format!("{} {}", lang.get("ui.relic_hint").replace("{s}", &crate::stages::stage_name(lang, &r.stage)), lang.get("ui.relic_hint_also"))
                     };
                     format!("{head} : {hint}")
                 });
@@ -780,6 +782,7 @@ mod tests {
         assert_eq!(title_music(&meta, &p), Some(meta.jukebox[3].id.as_str()));
         assert_eq!(track_title("princess_zelda_s_rescue"), "Princess Zelda's Rescue");
         assert_eq!(track_title("mc_vaatis_wrath"), "Vaati's Wrath");
+        assert_eq!((track_title("great_fairys_fountain"), track_title("oot_boss_battle")), ("Great Fairy's Fountain".into(), "Boss Battle".into()));
         assert_eq!(track_title("title_link_to_the_past"), "Title Link to the Past");
         // personnages : achetes une fois, alors debloques
         let (id, cost) = crate::chars::for_sale(&content, p.ending)[0].clone();

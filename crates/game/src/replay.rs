@@ -85,7 +85,7 @@ pub enum Act {
 
 /// Un replay n'est rejoue a l'identique que par la version qui l'a enregistre, ou par une version suivante aux memes
 /// regles, qui le dit ici.
-pub const SAME_SIM: &[&str] = &[];
+pub const SAME_SIM: &[&str] = &["1.7.0"];
 /// 1.5.1 : depuis cette version, un replay d'avant se regarde quand meme, a peu pres : le heros y est invincible et
 /// reprend ses choix dans l'ordre jusqu'a la fin de l'enregistrement. Armes et objets y sont notes par leur rang : une
 /// version qui en ajoute au milieu doit relever cette borne. Avant la 1.5.0 : illisibles (scores aux archives du site).

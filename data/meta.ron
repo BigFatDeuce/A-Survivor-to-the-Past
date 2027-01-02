@@ -162,6 +162,16 @@
         (id: "mc_vaati_battle", cost: 2000),
         (id: "mc_vaatis_wrath", cost: 3000),
         (id: "mc_credits", cost: 3000),
+        // 1.7.1 : celles des autres jeux, deja entendues en partie (a leur suite, meme colonne)
+        (id: "great_fairys_fountain", cost: 800, from: "Ocarina of Time"),
+        (id: "deku_tree", cost: 800, from: "Ocarina of Time"),
+        (id: "inside_deku_tree", cost: 800, from: "Ocarina of Time"),
+        (id: "forest_temple", cost: 1000, from: "Ocarina of Time"),
+        (id: "oot_boss_battle", cost: 1500, from: "Ocarina of Time"),
+        (id: "shadow_link_battle", cost: 1500, from: "Four Swords Adventures"),
+        (id: "kammy_koopa", cost: 1500, from: "Paper Mario"),
+        (id: "guardian", cost: 2000, from: "Breath of the Wild"),
+        (id: "rainbow_road", cost: 2000, from: "Super Mario Kart"),
         // cachees, offertes au troisieme prestige (1.5.0) et au quatrieme (1.5.3) ; toujours en dernier
         (id: "gerudo_valley", cost: 0, prestige: 3),
         (id: "calamity_ganon", cost: 0, prestige: 4),

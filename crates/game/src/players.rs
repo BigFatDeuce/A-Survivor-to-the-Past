@@ -53,17 +53,21 @@ pub fn draw_avatar(list: &mut DrawList, atlas: &Atlas, k: usize, center: Vec2, s
 pub struct SlotView {
     pub name: String,
     pub avatar: usize,
+    /// Stages gagnes, et en tout (A Link to the Past et The Minish Cap).
     pub won: usize,
+    pub stages: usize,
     pub time: f64,
     pub kills: u64,
 }
 
 impl SlotView {
-    pub fn of(p: &Profile) -> SlotView {
+    pub fn of(content: &sim::defs::Content, p: &Profile) -> SlotView {
+        let [a, b] = crate::stages::tally(content, p);
         SlotView {
             name: p.shown_name(),
             avatar: p.avatar,
-            won: crate::stages::journey(p),
+            won: a.0 + b.0,
+            stages: a.1 + b.1,
             time: p.totals.time,
             kills: p.totals.kills,
         }
@@ -204,7 +208,7 @@ fn hours(s: f64) -> String {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, slots: &[Option<SlotView>], active: usize, sel: usize, stages: usize, toast: &str, t: f32) {
+pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, slots: &[Option<SlotView>], active: usize, sel: usize, toast: &str, t: f32) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -251,7 +255,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, slots: &[Option<SlotVie
                 let line = lang
                     .get("ui.player_summary")
                     .replace("{w}", &v.won.to_string())
-                    .replace("{n}", &stages.to_string())
+                    .replace("{n}", &v.stages.to_string())
                     .replace("{t}", &hours(v.time))
                     .replace("{k}", &v.kills.to_string());
                 text(list, main, &line, Vec2::new(tx, p.y + 30.0), 1.0, SOFT, Align::Left);

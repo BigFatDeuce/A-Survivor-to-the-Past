@@ -299,7 +299,8 @@ pub fn progress(content: &Content, def: &CharacterDef, p: &Profile) -> Option<(u
         return None;
     }
     Some(match how {
-        UnlockDef::Win(s) => (p.won(s) as u64, 1),
+        // 1.7.1 : ou achete quand il etait encore en boutique
+        UnlockDef::Win(s) => ((p.won(s) || p.chars_bought.contains(&def.id)) as u64, 1),
         _ if waits(def, p) => (0, 1),
         UnlockDef::Kills(n) => (t.kills.min(*n), *n),
         UnlockDef::Bosses(n) => (t.bosses.min(*n) as u64, *n as u64),
@@ -342,6 +343,11 @@ pub fn skin(def: &CharacterDef, p: &Profile, id: &str, meta: &crate::meta::Meta)
     } else {
         k
     }
+}
+
+/// Tenues a montrer : ses couleurs (sprite, couleur), ou la seule qu'il ait, sans nom de couleur. Jamais vide.
+pub fn looks(def: &CharacterDef) -> Vec<(String, String)> {
+    if def.skins.is_empty() { vec![(def.sprite.clone(), String::new())] } else { def.skins.clone() }
 }
 
 /// Couleurs disponibles : toutes, sauf les tenues de la garde-robe pas encore achetees.
@@ -1481,6 +1487,21 @@ mod tests {
 
     /// 1.5.4 : images d'une animation prises sur deux lignes de la planche : le heros sautait d'une ligne, hors de sa case.
     #[test]
+    fn every_character_has_a_look() {
+        // 1.7.1 : la page du defi du jour s'ouvre aussi pour un personnage sans autre tenue (joueur qui a des auras)
+        let c = content();
+        assert!(c.characters.values().any(|d| d.skins.is_empty()));
+        for (id, d) in &c.characters {
+            let n = super::looks(d).len();
+            assert!(super::skin(d, &Default::default(), id, &Default::default()) < n, "{id}");
+            for view in crate::uicheck::VIEWS {
+                let nav = crate::menus::NavIn { down: true, ..Default::default() };
+                assert!(matches!(crate::present::dress_input(&nav, engine::Vec2::new(view.0, view.1), n, 0, true), crate::present::DressAct::Aura(true)), "{id}");
+            }
+        }
+    }
+
+    #[test]
     fn feet_stay_on_the_ground() {
         let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/gen/atlas.ron")).unwrap();
         let atlas: assetkit::meta::AtlasMeta = ron::from_str(&text).unwrap();
@@ -1680,6 +1701,19 @@ mod tests {
         assert!(c2.characters["triforce_trophy"].hidden && !super::roster(&c2).iter().any(|id| id == "triforce_trophy"));
         assert!(!super::unlocked(&c2, &c2.characters["triforce_trophy"], &all));
         assert!(!crate::trophies::all_done(&c2, &meta, &all));
+        // 1.7.1 : un personnage par stage de The Minish Cap ; achete du temps de la boutique, il reste au joueur
+        let of = |s: &str| c.characters.iter().filter(|(_, d)| matches!(&d.unlock, Some(sim::defs::UnlockDef::Win(w)) if w == s)).map(|(id, _)| id.clone()).collect::<Vec<_>>();
+        for s in crate::stages::dlc_ids(&c) {
+            let ids = of(&s);
+            assert_eq!(ids.len(), 1, "{s}");
+            let mut q = Profile::default();
+            assert!(!super::unlocked(&c, &c.characters[&ids[0]], &q));
+            q.chars_bought.insert(ids[0].clone());
+            assert!(super::unlocked(&c, &c.characters[&ids[0]], &q));
+            let mut q = Profile::default();
+            q.stages.entry(s).or_default().wins = 1;
+            assert!(super::unlocked(&c, &c.characters[&ids[0]], &q));
+        }
         // 0.6.5 : personnages du Randomizer, chacun dans une page, un tiers en boutique
         let sale = super::for_sale(&c, true);
         assert!(super::for_sale(&c, false).len() < sale.len(), "personnages caches avant la fin du jeu");
@@ -2313,7 +2347,15 @@ mod tests {
         assert_eq!(offers.len(), 3);
         assert!(matches!(offers[0], Reward::Boost { .. }));
         let Reward::Relic(k) = offers[1] else { panic!("{offers:?}") };
-        assert!(meta.relics[k].encounter);
+        // 1.7.1 : toutes, celles des stages et de la boutique aussi ; plus aucune quand il les a toutes
+        let mut met = std::collections::BTreeSet::new();
+        for _ in 0..2000 {
+            met.extend(reward::roll(&w, &meta, &p, &[], true, &mut rng).into_iter().filter_map(|r| if let Reward::Relic(k) = r { Some(k) } else { None }));
+        }
+        assert_eq!(met.len(), meta.relics.len());
+        assert!((0..meta.relics.len()).all(|k| reward::possible(&w, &meta, &[], Reward::Relic(k))));
+        let full = Profile { relics: meta.relics.iter().map(|r| r.id.clone()).collect(), ..Profile::new() };
+        assert!((0..50).all(|_| !reward::roll(&w, &meta, &full, &[], true, &mut rng).iter().any(|r| matches!(r, Reward::Relic(_)))));
         let before = w.weapons[0].stats.damage;
         reward::apply(&mut w, &meta, Reward::Boost { slot: 0, boost: sim::upgrades::WeaponBoost { damage: 0.3, ..Default::default() } });
         assert!((w.weapons[0].stats.damage - before * 1.3).abs() < 1e-3);

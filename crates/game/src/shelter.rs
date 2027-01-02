@@ -212,7 +212,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &Content, s: &
     let desc = texts.iter().find(|d| left(d) >= 40.0).or_else(|| texts.iter().find(|d| left(d) >= 28.0)).cloned().unwrap_or_default();
     let tall = left(&desc).min(54.0);
     if tall >= 14.0 {
-        hero(list, ctx, content, id, Vec2::new(cx, (top + tall + 2.0).round()), tall, 2.0, rt);
+        hero(list, ctx, content, id, Vec2::new(cx, (top + tall + 4.0).round()), tall, 2.0, rt);
         top += tall + 8.0;
     }
     for line in desc {

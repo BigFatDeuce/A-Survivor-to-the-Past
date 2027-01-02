@@ -31,7 +31,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personnages</h3>Link et Zelda, mais aussi Mario, Samus, Vivi, Luffy ou les héros de Dragon Quest III, et plus de 300 sprites de la communauté du Randomizer. Chacun a son arme, ses atouts et ses défauts, et le menu Personnalisation leur donne d'autres statistiques, une autre arme de départ ou une aura.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Toujours quelque chose à gagner</h3>Boutique de Cocorico, bénédictions de la Grande Fée, coffres de la Diseuse, une relique par stage, 4 difficultés, les Sceaux de Ganon, des auras de couleur, 62 trophées, et une Galerie où Link se promène parmi tout ce que vous avez gagné.</td>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Toujours quelque chose à gagner</h3>Boutique de Cocorico, bénédictions de la Grande Fée, coffres de la Diseuse, une relique par stage, 4 difficultés, les Sceaux de Ganon, des auras de couleur, 68 trophées, et une Galerie où votre héros se promène parmi tout ce que vous avez gagné.</td>
 <td width="50%" valign="top"><img src="media/combo.png" alt=""><h3>Ne cassez pas le combo</h3>Enchaînez les ennemis pour remplir la jauge. À partir de la moitié, ils rapportent 1,25 fois leurs points, puis 1,5 fois quand elle est pleine et en flammes. Un seul coup reçu la vide.</td>
 </tr>
 <tr>
@@ -43,7 +43,7 @@ Guidez Link au milieu de hordes toujours plus grandes, ramassez des rubis pour m
 <td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Votre progression en cinq mots</h3>Le jeu sauvegarde en ligne tout seul. Cinq mots, donnés par une fée, rendent tout sur n'importe quel appareil : ordinateur, téléphone ou navigateur.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fidèle à la Super Nintendo</h3>Graphismes, musiques et sons de A Link to the Past, filtres SNES, CRT, Scanlines et Game Boy, et un juke-box. Au clavier, à la souris, à la manette ou au doigt, en 7 langues.</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fidèle à la Super Nintendo</h3>Graphismes, musiques et sons de A Link to the Past, dix filtres d'écran (SNES, TV cathodique, Trinitron, borne d'arcade, GBA SP, Game Boy...) et un juke-box. Au clavier, à la souris, à la manette ou au doigt, en 7 langues.</td>
 <td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule tout autour de l'écran</h3>4:3 comme sur les télévisions d'époque, 16:9 ou 21:9 : choisissez la forme de l'image. Un paysage animé d'Hyrule remplit les côtés vides, du matin à la nuit. Vous préférez une forêt, la Master Sword, un souterrain, la Triforce ou des bandes noires ? À vous de choisir.</td>
 </tr>
 </table>

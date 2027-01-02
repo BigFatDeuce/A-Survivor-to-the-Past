@@ -1066,7 +1066,8 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
         // objet du decor (Morshu) : tenu par les pieds ; au milieu de sa case, et jamais plus grand qu'elle
         let f = atlas.frame(info.icon, 0.0);
         let size2 = if f.w.max(f.h) > 21 { 1.0 } else { 2.0 };
-        if f.py as f32 > f.h as f32 * 0.8 {
+        // (les deux rubis se centrent eux-memes : `rupee_pair`)
+        if f.py as f32 > f.h as f32 * 0.8 && info.icon != vis.rupees[0] {
             icon_at += Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * size2;
         }
         let twice = Params::default().scale(Vec2::splat(size2)).color([1.0, 1.0, 1.0, a]);
@@ -2432,6 +2433,11 @@ pub fn opt_value(lang: &Lang, o: Opt, v: &OptValues) -> Option<String> {
             VideoFilter::Scanlines => "ui.video.scanlines",
             VideoFilter::Gba => "ui.video.gba",
             VideoFilter::GameBoy => "ui.video.gb",
+            VideoFilter::SnesRgb => "ui.video.rgb",
+            VideoFilter::Trinitron => "ui.video.trinitron",
+            VideoFilter::Arcade => "ui.video.arcade",
+            VideoFilter::GbaSp => "ui.video.sp",
+            VideoFilter::Pocket => "ui.video.pocket",
         },
         Opt::Aspect => match v.aspect {
             Aspect::Wide => "ui.aspect.wide",
@@ -2516,7 +2522,7 @@ pub fn input_options(nav: &NavIn, view: Vec2, sel: &mut usize, value_w: impl Fn(
 
 /// `score` : score de la partie et record du stage.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, t: f32, sel: usize, score: Option<(u64, bool)>, parts: Option<&crate::profile::ScoreParts>, banked: Option<u64>, items: &[&str]) {
+pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, t: f32, sel: usize, score: Option<(u64, bool)>, trophies: &[(&str, usize)], parts: Option<&crate::profile::ScoreParts>, banked: Option<u64>, items: &[&str]) {
     let view = ctx.view;
     let main = ctx.atlas.font("main");
     dim(list, vis, view, [0.1, 0.0, 0.02, 0.72]);
@@ -2540,6 +2546,14 @@ pub fn draw_dead(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
         let y = y0 + k as f32 * 18.0;
         text(list, main, l, Vec2::new(x0, y), 1.0, SOFT, Align::Left);
         text(list, main, v, Vec2::new(x0 + w, y), 1.0, *vc, Align::Right);
+    }
+    // trophees gagnes, entre le titre et le bilan, sans toucher les armes a gauche ni les degats a droite
+    let rows_fit = ((y0 - (view.y * 0.16).round() - 46.0) / crate::hud::LINE).floor().max(1.0) as usize;
+    let won = [4, 2, 1].iter().filter_map(|&n| crate::trophies::line(lang, trophies, n)).map(|s| crate::hud::wrap(main, &s, w - 70.0, 1.0));
+    let won = won.reduce(|a, b| if a.len() <= rows_fit { a } else { b }).unwrap_or_default();
+    for (k, line) in won.iter().enumerate() {
+        let y = y0 - 5.0 - (won.len() - k) as f32 * crate::hud::LINE;
+        text(list, main, line, Vec2::new(view.x * 0.5, y), 1.0, rgb(150, 240, 150), Align::Center);
     }
     let mut ny = y0 + rows.len() as f32 * 18.0;
     // haut du menu (accents compris)

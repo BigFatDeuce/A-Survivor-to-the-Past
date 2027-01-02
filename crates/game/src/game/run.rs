@@ -140,6 +140,13 @@ impl Game {
         self.meta.relics.iter().filter(|r| equipped(&r.id)).chain(won).collect()
     }
 
+    /// Cartes d'un champion vaincu. 1.4.2 : defi du jour : aucune relique proposee (les memes chances pour tous) ; Master Quest :
+    /// celles que le joueur n'a pas encore, sans celles que son heros porte deja.
+    fn roll_reward(&mut self) -> Vec<Reward> {
+        let taken: Vec<String> = self.run_relics.iter().chain(&self.rules().equipped).cloned().collect();
+        reward::roll(&self.world, &self.meta, &self.profile, &taken, self.daily.is_none(), &mut self.run_rng)
+    }
+
     /// « Tentez votre chance » pour cette partie, et son tirage.
     pub(super) fn chance(&self) -> Option<(&crate::meta::Seal, [(sim::defs::Stat, f32); 2])> {
         let p = self.rules();
@@ -706,7 +713,7 @@ impl Game {
             }
             while self.world.pending_rewards > 0 {
                 self.world.pending_rewards -= 1;
-                let o = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.plain(), &mut self.run_rng);
+                let o = self.roll_reward();
                 if let Some(id) = reward::apply(&mut self.world, &self.meta, o[0]) {
                     self.run_relics.push(id);
                     self.hud.relics = self.relic_icons(&ctx.atlas);
@@ -739,8 +746,7 @@ impl Game {
         }
         // champion vaincu : le menu attend la fin du ralenti (pas en coop : le temps n'y ralentit pas)
         if self.world.pending_rewards > 0 && self.reward_fx.is_none_or(|f| self.world.ticks >= f.2) {
-            // 1.4.2 : defi du jour : aucune relique proposee (les memes chances pour tous)
-            let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.plain() && self.world.mods.quest.is_none(), &mut self.run_rng);
+            let offers = self.roll_reward();
             self.state = State::Reward { offers, sel: 0, t: 0.0 };
             ctx.audio.duck_music(0.45, 0.2);
             return true;

@@ -356,6 +356,13 @@ impl Game {
         self.draw_watched(ctx, list);
     }
 
+    /// Reliques gagnees par la partie, pour les ecrans de fin et la clairiere de l'arbre Mojo.
+    pub(super) fn relics_line(&self) -> Option<String> {
+        let relics: Vec<String> = self.last_relics.iter().map(|id| crate::hud::hl(self.lang.get(&format!("relic.{id}.name")))).collect();
+        let key = if relics.len() > 1 { "ui.relics_found" } else { "ui.relic_found" };
+        (!relics.is_empty()).then(|| self.lang.get(key).replace("{s}", &relics.join(", ")))
+    }
+
     /// Fond des menus qui menent a une partie : l'ecran titre du jeu ou, depuis le DLC, la foret de The Minish Cap.
     fn draw_menu_back(&self, ctx: &Ctx, list: &mut DrawList) {
         if self.dlc {
@@ -487,7 +494,8 @@ impl Game {
             State::Dead { t, sel } => {
                 let items = if self.watch.is_some() { &menus::WATCH_END } else { &menus::DEAD_ITEMS };
                 let banked = self.watch.is_none().then_some(self.last_banked);
-                menus::draw_dead(list, ctx, &self.world, &self.vis, lang, *t, *sel, self.last_score, self.last_parts.as_ref(), banked, items);
+                let trophies = if self.watch.is_some() { &[] } else { self.last_trophies.as_slice() };
+                menus::draw_dead(list, ctx, &self.world, &self.vis, lang, *t, *sel, self.last_score, trophies, self.last_parts.as_ref(), banked, items);
                 crate::damage::draw(list, ctx, &self.world, &self.vis, lang, crate::damage::side, (view.y * 0.16).round() + 52.0, 1, 1.0);
                 self.draw_watched(ctx, list);
             }
@@ -511,12 +519,9 @@ impl Game {
                 if let Some(k) = self.last_aura {
                     notes.push(lang.get("ui.new_aura").replace("{s}", &crate::hud::hl_new(&crate::aura::name(lang, k))));
                 }
+                notes.extend(self.last_modes.iter().map(|k| lang.get("ui.new_mode").replace("{s}", &crate::hud::hl_new(lang.get(k)))));
                 // une ligne par sorte de deblocage : la liste reste courte meme apres une grosse partie
-                let relics: Vec<String> = self.last_relics.iter().map(|id| crate::hud::hl(lang.get(&format!("relic.{id}.name")))).collect();
-                if !relics.is_empty() {
-                    let key = if relics.len() > 1 { "ui.relics_found" } else { "ui.relic_found" };
-                    notes.push(lang.get(key).replace("{s}", &relics.join(", ")));
-                }
+                notes.extend(self.relics_line());
                 let mut new_chars: Vec<String> = self.last_chars.iter().take(5).map(|id| crate::hud::hl_new(&chars::name(lang, id))).collect();
                 if self.last_chars.len() > 5 {
                     new_chars.push(format!("+{}", self.last_chars.len() - 5));
@@ -525,6 +530,7 @@ impl Game {
                     let key = if new_chars.len() > 1 { "ui.new_characters" } else { "ui.new_character" };
                     notes.push(lang.get(key).replace("{s}", &new_chars.join(", ")));
                 }
+                notes.extend(crate::trophies::line(lang, &self.last_trophies, 4));
                 self.draw_end(ctx, list, *t, *sel, &items, &notes);
             }
             State::CharSelect { .. }
@@ -789,19 +795,22 @@ impl Game {
                     let views: Vec<Option<players::SlotView>> = (0..profiles::SLOTS)
                         .map(|k| {
                             if k == self.profile.slot {
-                                Some(players::SlotView::of(&self.profile))
+                                Some(players::SlotView::of(&self.content, &self.profile))
                             } else {
-                                self.slots.get(k).and_then(|s| s.as_ref()).map(players::SlotView::of)
+                                self.slots.get(k).and_then(|s| s.as_ref()).map(|p| players::SlotView::of(&self.content, p))
                             }
                         })
                         .collect();
                     let toast = if self.hub_toast.1 > 0.0 { self.hub_toast.0.as_str() } else { "" };
-                    players::draw(list, ctx, &self.lang, &views, self.profile.slot, *sel, stages::LAST + 1, toast, self.menu_t);
+                    players::draw(list, ctx, &self.lang, &views, self.profile.slot, *sel, toast, self.menu_t);
                 }
                 State::Gallery { .. } => {
                     if let Some(room) = &self.gallery {
-                        let left = self.content.characters.get("link").is_some_and(|d| d.side_faces_left);
-                        gallery::draw(list, ctx, room, &self.content, &self.meta, &self.vis, &self.profile, &self.lang, left, self.menu_t);
+                        let id = if self.profile.character.is_empty() { &self.opts.character } else { &self.profile.character };
+                        let skin = self.content.characters.get(id).map_or("", |d| d.sprite.as_str());
+                        let hero = self.ally_vis(&ctx.atlas, id, skin);
+                        let aura = crate::custom::aura(&self.profile, id);
+                        gallery::draw(list, ctx, room, &self.content, &self.meta, &self.vis, &self.profile, &self.lang, (&hero, aura), self.menu_t);
                     }
                     // tactile : joystick, Esquive et Retour (1.3.1 : on restait bloque dans la galerie)
                     if self.beast.is_none() && self.card.is_none() {

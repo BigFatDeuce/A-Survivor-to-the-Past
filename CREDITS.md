@@ -178,9 +178,18 @@ Cut out and put together by `research/tools/gen_minish.py` and `research/tools/m
 | The Minish Cap: title screen, Hyrule Field, Minish Woods and Village, Mt. Crenel, Castor Wilds, Royal Valley, Wind Ruins, dungeons, bosses, Vaati, ending | the Minish Cap stages and the jukebox (1.6.0) | *The Legend of Zelda: The Minish Cap*, Mitsuhiko Takano; Nintendo, Capcom |
 | Forest Temple, Boss Battle | Inside the Deku Tree, first stage of the Master Quest, and its bosses (1.7.0) | *The Legend of Zelda: Ocarina of Time*, Koji Kondo; Nintendo |
 | Inside the Deku Tree, Deku Tree | clearing of the Master Quest, at rest and after the hero's death | *The Legend of Zelda: Ocarina of Time*, Koji Kondo; Nintendo |
+| Great Fairy's Fountain | the Gallery (0.9) and the jukebox | *The Legend of Zelda: Ocarina of Time*, Koji Kondo; Nintendo |
+| Kammy Koopa | mini-boss (1.5.2) and the jukebox | *Paper Mario*; Nintendo |
+| Shadow Link Battle | mini-boss (1.5.2) and the jukebox | *The Legend of Zelda: Four Swords Adventures*; Nintendo |
+| Guardian | mini-boss (1.5.2) and the jukebox | *The Legend of Zelda: Breath of the Wild*; Nintendo |
+| Rainbow Road | mini-boss (1.5.2) and the jukebox | *Super Mario Kart*; Nintendo |
 | Calamity Ganon (Phase 1) | hidden track (1.5.3) | *The Legend of Zelda: Breath of the Wild*, Manaka Kataoka and Yasuaki Iwata; Nintendo |
 
 The composers of the other tracks are named in the game's credits.
+
+## Screen filters
+
+The GBA and GBA SP filters (1.7.1) start from the LCD colours measured by Pokefan531 and hunterk (libretro `gba-color` and `sp101-color` shaders, public domain).
 
 ## Project files
 

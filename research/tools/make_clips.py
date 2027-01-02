@@ -68,7 +68,7 @@ HIT = 75.0  # degats par seconde de l'arme d'un duel contre un mini-boss : sa vi
 def lairs():
     """Boss et mini-boss : identifiant -> (premier stage, de passage ?, sa vie la-bas)."""
     base, _, locks = site.arsenal()
-    return {b[0]: (b[1][0][0], b[1][0][1] == 2, b[1][0][2]) for dlc in (False, True) for b in site.bestiary([], locks, base, dlc)[0]}
+    return {b[0]: (b[1][0][0], b[1][0][1] == 2, b[1][0][2]) for dlc in (False, True, "tree") for b in site.bestiary([], locks, base, dlc)[0]}
 
 
 def guests():

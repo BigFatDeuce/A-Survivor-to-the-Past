@@ -195,9 +195,9 @@ impl Game {
         matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX | shop::TAB_CHARS, .. }) && self.shop_query.is_empty()
     }
 
-    /// Bestiaire : un bouton par jeu, celui qui est allume.
+    /// Bestiaire : un bouton par liste, celui qui est allume.
     pub(super) fn hub_side(&self) -> Option<usize> {
-        matches!(self.state, State::Records { tab: records::TAB_BESTIARY, .. }).then_some(self.beast_mc as usize)
+        matches!(self.state, State::Records { tab: records::TAB_BESTIARY, .. }).then_some(self.beast_book)
     }
 
     /// Juke-box en deux colonnes : combien de musiques a gauche (A Link to the Past ; The Minish Cap a droite).
@@ -207,7 +207,7 @@ impl Game {
             let q = &self.shop_query;
             // « Aleatoire » trouve par une recherche n'est plus la case large : il passe a gauche
             let first = !q.is_empty() && crate::menus::hit(&format!("{} ", self.lang.get("ui.jukebox.random")), q);
-            let tracks = self.meta.jukebox.iter().filter(|t| !t.minish() && self.profile.prestige >= t.prestige);
+            let tracks = self.meta.jukebox.iter().filter(|t| !t.right() && self.profile.prestige >= t.prestige);
             first as usize + tracks.filter(|t| q.is_empty() || crate::menus::hit(&format!("{} {}", shop::localized_track(&self.lang, &t.id), shop::track_title(&t.id)), q)).count()
         })
     }
@@ -260,7 +260,7 @@ impl Game {
             }
         }
         if tab == shop::TAB_JUKEBOX {
-            self.saw(ctx, "shop.jukebox.160");
+            self.saw(ctx, "shop.jukebox.171");
         }
         if tab == shop::TAB_OFFERINGS || wardrobe {
             self.saw(ctx, if wardrobe { "shop.wardrobe" } else { "shop.offerings" });
@@ -526,7 +526,7 @@ impl Game {
                 self.beast = None;
                 self.sfx(ctx, "confirm");
             } else if nav.left || nav.right || nav.up || nav.down {
-                let all = records::bestiary_of(&self.content, &self.profile, records::minish(&self.content, k));
+                let all = records::bestiary_of(&self.content, &self.profile, records::book_of(&self.content, k));
                 let mut known = all.clone();
                 known.retain(|&e| records::beast_open(&self.profile, &self.content.enemy_ids[e]));
                 if let Some(i) = known.iter().position(|&e| e == k) {
@@ -559,7 +559,7 @@ impl Game {
         // Recueil, Exploits ou Sauvegarde : seulement les onglets de cet ecran
         let (range, _) = records::book(tab);
         let ntabs = range.len();
-        let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), self.link_code(ctx), self.beast_mc);
+        let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), self.link_code(ctx), self.beast_book);
         let n = rows.len();
         // galerie : son grand bouton en haut, sans « Tentez votre chance »
         hub::set_luck(false);
@@ -590,8 +590,8 @@ impl Game {
             hub::Input::Go => return self.visit_gallery(ctx, hub::GO_ROW),
             hub::Input::Side(k) => {
                 sel = hub::SIDE_ROW;
-                if self.beast_mc != (k == 1) {
-                    self.beast_mc = k == 1;
+                if self.beast_book != k {
+                    self.beast_book = k;
                     // l'autre liste se montre depuis le haut
                     crate::menus::keep_scroll(crate::menus::List::Hub, 0, 1, 0);
                     self.sfx(ctx, "cursor");
@@ -604,7 +604,7 @@ impl Game {
                 self.sfx(ctx, "cursor");
             }
             hub::Input::Pick(k) if tab == 0 => {
-                let e = records::bestiary_of(&self.content, &self.profile, self.beast_mc).get(k).copied();
+                let e = records::bestiary_of(&self.content, &self.profile, self.beast_book).get(k).copied();
                 if let Some(e) = e.filter(|&e| records::beast_open(&self.profile, &self.content.enemy_ids[e])) {
                     self.beast = Some((e, ctx.real_time));
                     self.sfx(ctx, "confirm");
@@ -812,6 +812,7 @@ impl Game {
         self.profile = Profile::load_slot(root, slot).unwrap_or_else(|| Profile::fresh(slot, profiles::DEFAULT_NAME, 0));
         #[cfg(feature = "test_unlock")]
         unlock_everything(&mut self.profile, &self.content, &self.meta);
+        self.profile.recover_arms(&self.content, root);
         crate::trophies::recover(&self.content, &self.meta, &mut self.profile, root);
         profiles::set_active(root, slot);
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
@@ -963,6 +964,7 @@ impl Game {
                 p
             }
         };
+        self.profile.recover_arms(&self.content, &root);
         crate::trophies::recover(&self.content, &self.meta, &mut self.profile, &root);
         profiles::set_active(&root, self.profile.slot);
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
@@ -1183,8 +1185,8 @@ impl Game {
             .filter(|&k| !hide_owned || !shop::owned_row(&rows[k]))
             .collect();
         if tab == shop::TAB_JUKEBOX {
-            // toutes celles d'A Link to the Past (les cachees aussi), puis celles de The Minish Cap (`hub_split`)
-            map.sort_by_key(|&k| k > 0 && self.meta.jukebox[k - 1].minish());
+            // toutes celles d'A Link to the Past (les cachees aussi), puis celles de The Minish Cap et des autres jeux (`hub_split`)
+            map.sort_by_key(|&k| k > 0 && self.meta.jukebox[k - 1].right());
         }
         let rows = map.iter().map(|&k| std::mem::take(&mut rows[k])).collect();
         let details = map.iter().map(|&k| std::mem::take(&mut details[k])).collect();

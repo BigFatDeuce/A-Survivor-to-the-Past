@@ -273,8 +273,8 @@ impl Game {
         self.last_banked = banked;
         self.last_unlocked = None;
         self.last_relics.clear();
-        // 1.4.2 : le defi du jour ne debloque aucune relique (ni celle du stage, ni celles trouvees en partie) ; Master Quest : pareil
-        if won && plain {
+        // 1.4.2 : le defi du jour ne debloque aucune relique (ni celle du stage, ni celles trouvees en partie)
+        if won && self.daily.is_none() {
             let mut ids: Vec<String> = self.meta.relic_of(&w.map_id).map(|r| r.id.clone()).into_iter().collect();
             ids.extend(self.run_relics.iter().cloned());
             for id in ids {
@@ -294,6 +294,18 @@ impl Game {
                 self.last_unlocked = self.stage_ids.get(k + 1).filter(|_| k < stages::LAST).cloned();
                 self.curtains_up = k == stages::LAST;
             }
+            let dlc = stages::dlc_ids(&self.content);
+            if let Some(k) = dlc.iter().position(|s| *s == w.map_id) {
+                self.last_unlocked = dlc.get(k + 1).cloned();
+            }
+        }
+        // modes que cette victoire vient d'ouvrir
+        self.last_modes.clear();
+        if stages::dlc_open(&self.stage_ids, p) && !stages::dlc_open(&self.stage_ids, &before) {
+            self.last_modes.push("ui.minish_name");
+        }
+        if crate::quest::open(p) && !crate::quest::open(&before) {
+            self.last_modes.push("ui.master_quest");
         }
         if self.quest.is_some() {
             self.commit_quest(root, won, banked, replay_text.as_deref());
@@ -309,6 +321,7 @@ impl Game {
             self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);
             let new = self.reveal_secrets();
             self.last_chars.extend(new);
+            self.last_trophies = crate::trophies::won(&self.content, &self.meta, &before, &self.profile);
             self.profile.new_chars.extend(self.last_chars.iter().cloned());
             self.profile.save(root);
             return banked;
@@ -444,6 +457,7 @@ impl Game {
         self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);
         let new = self.reveal_secrets();
         self.last_chars.extend(new);
+        self.last_trophies = crate::trophies::won(&self.content, &self.meta, &before, &self.profile);
         self.profile.new_chars.extend(self.last_chars.iter().cloned());
         self.profile.save(root);
         banked

@@ -20,24 +20,124 @@ fn luma(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
-// profil d'une ligne de balayage : 1 au centre d'une ligne du jeu, plus sombre entre deux lignes
-fn scanline(p: vec2<f32>, k: f32) -> f32 {
-    let fy = fract(p.y / post.scale);
-    let w = 0.5 + 0.5 * cos(6.2831853 * (fy - 0.5));
-    // pas de lignes quand un pixel du jeu fait 1 pixel ecran (moirage)
-    let kk = k * clamp((post.scale - 1.0) * 0.5, 0.0, 1.0);
-    return mix(1.0 - kk, 1.0, w);
+// place dans une ligne du jeu : 0 au centre, 0,5 entre deux lignes ; a 2 pixels par ligne, un clair et un sombre
+fn line_at(y: f32) -> f32 {
+    return abs(fract(y / post.scale + select(0.0, 0.25, post.scale == 2.0)) - 0.5);
 }
 
-// grille d'ecran LCD : liseré sombre au bord de chaque pixel du jeu
+// faisceau d'un tube cathodique : une ligne s'epaissit avec sa lumiere, les blancs se rejoignent ; `thin`, `thick` : largeurs
+fn beam(y: f32, c: vec3<f32>, thin: f32, thick: f32) -> vec3<f32> {
+    // pas de lignes quand un pixel du jeu fait 1 pixel ecran (moirage)
+    if (post.scale < 2.0) {
+        return c;
+    }
+    let d = line_at(y);
+    let w = mix(vec3<f32>(thin), vec3<f32>(thick), sqrt(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))));
+    let k = vec3<f32>(-0.5) / (w * w);
+    // la ligne, et ce que sa voisine deborde
+    return c * (exp(k * d * d) + exp(k * (1.0 - d) * (1.0 - d)));
+}
+
+// flou horizontal doux : `w`, l'ecart entre deux points, en pixels du jeu
+fn soft(p: vec2<f32>, w: f32) -> vec3<f32> {
+    let o = vec2<f32>(max(1.0, post.scale * w), 0.0);
+    return texel(p) * 0.4 + (texel(p - o) + texel(p + o)) * 0.24 + (texel(p - o * 2.0) + texel(p + o * 2.0)) * 0.06;
+}
+
+// lumiere qui deborde des zones claires
+fn halo(p: vec2<f32>, r: f32) -> vec3<f32> {
+    let o = vec2<f32>(post.scale * r);
+    let n = vec2<f32>(o.x, -o.y);
+    let g = (texel(p - o) + texel(p + o) + texel(p - n) + texel(p + n)) * 0.25;
+    return g * g;
+}
+
+// luminophores rouge, vert, bleu : colonnes d'un ou deux pixels de l'ecran selon sa finesse ; la lumiere moyenne ne change pas, sinon
+// un petit ecran, qui n'en a pas la place, serait trop clair
+fn phosphor(x: f32, dark: f32) -> vec3<f32> {
+    if (post.scale < 3.0) {
+        return vec3<f32>(1.0);
+    }
+    let m = i32(floor(x / select(1.0, 2.0, post.scale >= 6.0))) % 3;
+    return select(vec3<f32>(dark), vec3<f32>(1.0), vec3<bool>(m == 0, m == 1, m == 2)) * (3.0 / (1.0 + 2.0 * dark));
+}
+
+// les memes, coupes en fentes decalees d'une colonne a l'autre (bornes d'arcade, televiseurs)
+fn slots(c: vec2<f32>, dark: f32, gap: f32) -> vec3<f32> {
+    if (post.scale < 3.0) {
+        return vec3<f32>(1.0);
+    }
+    let q = vec2<i32>(floor(c / select(1.0, 2.0, post.scale >= 6.0)));
+    let odd = (q.x / 3) & 1;
+    return phosphor(c.x, dark) * select(1.0, gap, ((q.y + odd * 2) & 3) == 0) * (4.0 / (3.0 + gap));
+}
+
+// verre bombe : la place dans l'image (xy), et son bord arrondi (z : 0 hors du tube)
+fn glass(p: vec2<f32>, bend: vec2<f32>) -> vec3<f32> {
+    let size = post.region.zw;
+    var uv = p / size * 2.0 - 1.0;
+    uv = uv * (1.0 + bend * uv.yx * uv.yx);
+    let q = (uv * 0.5 + 0.5) * size;
+    // distance au bord d'un rectangle aux coins ronds
+    let r = size.y * 0.035;
+    let d = max(abs(q - size * 0.5) - size * 0.5 + r, vec2<f32>(0.0));
+    return vec3<f32>(q, smoothstep(0.0, 1.5, r - length(d)));
+}
+
+// assombrissement vers les coins
+fn corners(q: vec2<f32>, k: f32) -> f32 {
+    let uv = q / post.region.zw * 2.0 - 1.0;
+    return 1.0 - k * dot(uv, uv);
+}
+
+// un pixel d'ecran LCD : la moyenne de ce qu'il couvre, donc jamais deux couleurs dans la meme case
+fn cell(p: vec2<f32>) -> vec3<f32> {
+    let q = (floor(p / post.scale) + 0.5) * post.scale;
+    let o = max(post.scale * 0.25, 0.25);
+    return (texel(q + vec2<f32>(-o, -o)) + texel(q + vec2<f32>(o, -o)) + texel(q + vec2<f32>(-o, o)) + texel(q + vec2<f32>(o, o))) * 0.25;
+}
+
+// grille d'ecran LCD : lisere sombre au bord de chaque pixel du jeu
 fn lcd_grid(p: vec2<f32>, dark: f32) -> f32 {
     if (post.scale < 2.0) {
         return 1.0;
     }
     let f = fract(p / post.scale) * post.scale;
-    let edge = f.x < 1.0 || f.y < 1.0;
+    let w = select(1.0, 2.0, post.scale >= 8.0);
+    let edge = f.x < w || f.y < w;
     let d = select(dark, mix(1.0, dark, 0.5), post.scale < 3.0);
     return select(1.0, d, edge);
+}
+
+// sous-pixels rouge, vert, bleu d'une case, a peine visibles
+fn stripes(p: vec2<f32>, k: f32) -> vec3<f32> {
+    if (post.scale < 3.0) {
+        return vec3<f32>(1.0);
+    }
+    let m = i32(fract(p.x / post.scale) * 3.0);
+    return select(vec3<f32>(1.0 - k), vec3<f32>(1.0 + k), vec3<bool>(m == 0, m == 1, m == 2));
+}
+
+// les quatre tons d'un ecran sans couleur (de 0, sombre, a 3) pour la case de `p` ; le rouge compte peu, pour que les coeurs et les
+// monstres se detachent de l'herbe
+fn tone(p: vec2<f32>) -> f32 {
+    var l = pow(clamp(dot(cell(p), vec3<f32>(0.06, 0.82, 0.12)), 0.0, 1.0), 1.0 / 2.2);
+    l = clamp((l - 0.1) * 1.45, 0.0, 1.0);
+    return clamp(floor(l * 3.0 + bayer4(vec2<i32>(floor(p / post.scale))) * 0.4 + 0.1), 0.0, 3.0);
+}
+
+// le ton d'une case, plus l'ombre que les pixels allumes jettent sur le fond de l'ecran
+fn dots(p: vec2<f32>, pal: array<vec3<f32>, 4>, gap: f32) -> vec3<f32> {
+    var tones = pal;
+    let mine = tone(p);
+    var c = srgb_to_linear(tones[i32(mine)]);
+    if (post.scale >= 2.0) {
+        let over = tone(p - vec2<f32>(post.scale * 0.5));
+        c = c * (1.0 - 0.09 * max(mine - over, 0.0));
+        // entre les pixels, le fond clair se devine
+        c = mix(srgb_to_linear(tones[3]) * 0.9, c, lcd_grid(p, gap));
+    }
+    return c;
 }
 
 fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
@@ -57,76 +157,77 @@ fn fs(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     var c = texel(p);
     switch post.mode {
         case 1u: {
-            // composite : etalement horizontal d'un demi-pixel du jeu, legere bavure, lignes discretes
+            // composite : la lumiere reste assez nette, la couleur bave sur les cotes
             let o = vec2<f32>(max(1.0, S * 0.5), 0.0);
-            c = c * 0.5 + texel(p - o) * 0.25 + texel(p + o) * 0.25;
-            let d = vec2<f32>(max(1.0, S * 0.34), 0.0);
-            let r = texel(p - d).r;
-            let b = texel(p + d).b;
-            c = vec3<f32>(mix(c.r, r, 0.3), c.g, mix(c.b, b, 0.3));
-            c = mix(vec3<f32>(luma(c)), c, 1.08);
-            c = c * scanline(p, 0.22) * 1.08;
+            let near = texel(p - o) + texel(p + o);
+            let far = texel(p - o * 3.0) + texel(p + o * 3.0);
+            let sharp = c * 0.56 + near * 0.22;
+            let wide = c * 0.3 + near * 0.22 + far * 0.13;
+            c = max(wide + vec3<f32>(luma(sharp) - luma(wide)), vec3<f32>(0.0));
+            c = beam(p.y, max(mix(vec3<f32>(luma(c)), c, 1.05), vec3<f32>(0.0)), 0.36, 0.56) * 1.04;
         }
         case 2u: {
-            // televiseur cathodique
-            let size = post.region.zw;
-            var uv = p / size * 2.0 - 1.0;
-            uv = uv * (1.0 + vec2<f32>(0.045, 0.06) * uv.yx * uv.yx);
-            let border = smoothstep(1.0, 0.985, abs(uv.x)) * smoothstep(1.0, 0.98, abs(uv.y));
-            if (abs(uv.x) >= 1.0 || abs(uv.y) >= 1.0) {
+            // televiseur cathodique : verre bombe, fentes, halo
+            let g = glass(p, vec2<f32>(0.04, 0.055));
+            if (g.z <= 0.0) {
                 return vec4<f32>(0.0, 0.0, 0.0, 1.0);
             }
-            let q = (uv * 0.5 + 0.5) * size;
-            let o = vec2<f32>(max(1.0, S * 0.6), 0.0);
-            c = texel(q) * 0.5 + texel(q - o) * 0.25 + texel(q + o) * 0.25;
-            // halo des zones claires
-            let o2 = vec2<f32>(max(2.0, S * 1.5), 0.0);
-            let glow = (texel(q - o2) + texel(q + o2) + texel(q - o2.yx) + texel(q + o2.yx)) * 0.25;
-            c = c + max(glow - vec3<f32>(0.35), vec3<f32>(0.0)) * 0.35;
-            // ligne plus epaisse quand le point est lumineux
-            let k = mix(0.5, 0.25, clamp(luma(c) * 1.5, 0.0, 1.0));
-            c = c * scanline(q, k);
-            if (S >= 3.0) {
-                let m = i32(fc.x) % 3;
-                var mask = vec3<f32>(0.82);
-                if (m == 0) {
-                    mask.r = 1.0;
-                } else if (m == 1) {
-                    mask.g = 1.0;
-                } else {
-                    mask.b = 1.0;
-                }
-                c = c * mask;
-            }
-            let v = 1.0 - 0.11 * dot(uv, uv);
-            c = c * v * 1.3 * border;
+            c = soft(g.xy, 0.4) + halo(g.xy, 1.6) * 0.16;
+            c = beam(g.y, c, 0.27, 0.5) * slots(fc.xy, 0.62, 0.78);
+            c = c * corners(g.xy, 0.1) * 1.14 * g.z;
         }
         case 3u: {
-            c = c * scanline(p, 0.38) * 1.18;
+            // pixels nets, lignes franches
+            c = beam(p.y, c, 0.27, 0.46) * 1.22;
         }
         case 4u: {
             // LCD 32 bits sans retroeclairage : couleurs ternies, grille de pixels
-            let m = mat3x3<f32>(
-                vec3<f32>(0.82, 0.24, -0.06),
-                vec3<f32>(0.125, 0.665, 0.21),
-                vec3<f32>(0.195, 0.075, 0.73),
-            );
-            c = clamp(m * c * 0.94, vec3<f32>(0.0), vec3<f32>(1.0));
-            c = pow(c, vec3<f32>(1.08)) * lcd_grid(p, 0.72);
+            // (d'apres les couleurs mesurees par Pokefan531 et hunterk, domaine public, adoucies d'un tiers)
+            let m = mat3x3<f32>(vec3<f32>(0.937, 0.067, 0.105), vec3<f32>(0.13, 0.766, 0.095), vec3<f32>(-0.067, 0.167, 0.80));
+            c = clamp(m * cell(p), vec3<f32>(0.0), vec3<f32>(1.0));
+            // le noir d'un ecran eclaire par la piece n'est jamais noir
+            c = mix(vec3<f32>(0.016, 0.017, 0.013), c, lcd_grid(p, 0.72)) * stripes(p, 0.05) + vec3<f32>(0.006, 0.006, 0.004);
         }
         case 5u: {
-            // quatre tons de vert, trame ordonnee a l'echelle des pixels du jeu
-            var l = pow(clamp(luma(c), 0.0, 1.0), 1.0 / 2.2);
-            l = clamp((l - 0.06) * 1.2, 0.0, 1.0);
-            let cell = vec2<i32>(floor(p / S));
-            let level = clamp(floor(l * 3.0 + bayer4(cell) - 0.25), 0.0, 3.0);
-            var pal = array<vec3<f32>, 4>(
-                vec3<f32>(0.059, 0.220, 0.059),
-                vec3<f32>(0.188, 0.384, 0.188),
-                vec3<f32>(0.545, 0.675, 0.059),
-                vec3<f32>(0.608, 0.737, 0.059),
-            );
-            c = srgb_to_linear(pal[i32(level)]) * lcd_grid(p, 0.85);
+            // quatre tons de vert
+            c = dots(p, array<vec3<f32>, 4>(vec3<f32>(0.07, 0.18, 0.10), vec3<f32>(0.20, 0.38, 0.16), vec3<f32>(0.44, 0.58, 0.13), vec3<f32>(0.68, 0.79, 0.19)), 0.86);
+        }
+        case 6u: {
+            // 16 bits par la prise Peritel : couleurs franches, pixels a peine fondus, lignes fines
+            let o = vec2<f32>(max(1.0, S * 0.34), 0.0);
+            c = c * 0.64 + (texel(p - o) + texel(p + o)) * 0.18;
+            c = beam(p.y, c, 0.32, 0.56) * phosphor(fc.x, 0.88) * 1.1;
+        }
+        case 7u: {
+            // tube a grille : ecran presque plat, colonnes de couleur, lignes tres nettes
+            let g = glass(p, vec2<f32>(0.0, 0.014));
+            if (g.z <= 0.0) {
+                return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+            }
+            let o = vec2<f32>(max(1.0, S * 0.3), 0.0);
+            c = texel(g.xy) * 0.6 + (texel(g.xy - o) + texel(g.xy + o)) * 0.2 + halo(g.xy, 1.2) * 0.1;
+            c = beam(g.y, c, 0.22, 0.44) * phosphor(fc.x, 0.5) * 1.28 * g.z;
+        }
+        case 8u: {
+            // borne d'arcade : tube tres bombe, fentes marquees, lumiere qui deborde
+            let g = glass(p, vec2<f32>(0.05, 0.068));
+            if (g.z <= 0.0) {
+                return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+            }
+            c = soft(g.xy, 0.3) + halo(g.xy, 2.2) * 0.34;
+            c = mix(vec3<f32>(luma(c)), c, 1.15);
+            c = beam(g.y, max(c, vec3<f32>(0.0)), 0.26, 0.5) * slots(fc.xy, 0.56, 0.66);
+            c = c * corners(g.xy, 0.16) * 1.2 * g.z;
+        }
+        case 9u: {
+            // LCD 32 bits retroeclaire : couleurs vives, blancs froids, grille fine (meme source que le 4)
+            let m = mat3x3<f32>(vec3<f32>(0.96, 0.0325, 0.001), vec3<f32>(0.11, 0.89, -0.03), vec3<f32>(-0.07, 0.0775, 1.029));
+            c = clamp(m * cell(p), vec3<f32>(0.0), vec3<f32>(1.0)) * 0.98;
+            c = c * lcd_grid(p, 0.74) * stripes(p, 0.07) * 1.06 + vec3<f32>(0.004, 0.006, 0.010);
+        }
+        case 10u: {
+            // quatre tons de gris
+            c = dots(p, array<vec3<f32>, 4>(vec3<f32>(0.09, 0.10, 0.09), vec3<f32>(0.31, 0.34, 0.29), vec3<f32>(0.55, 0.59, 0.49), vec3<f32>(0.79, 0.83, 0.70)), 0.86);
         }
         default: {}
     }

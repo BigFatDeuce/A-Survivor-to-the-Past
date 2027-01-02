@@ -83,7 +83,7 @@ pub fn window(ctx: &Ctx, lang: &Lang, level: u32, stake: Option<&Stake>) -> Wind
     let w = (ctx.view.x - 40.0).min(430.0).round();
     if let Some(s) = stake {
         let mut lines = vec![lang.get("prestige.sure.lose").to_string()];
-        lines.extend(s.lines(lang, &["rupees", "heroes", "stages", "buys", "album"]));
+        lines.extend(s.lines(lang, &["rupees", "heroes", "stages", "buys"]));
         return warning(ctx, lang.get("prestige.sure"), &lines, lang.get("prestige.sure.keep"), [lang.get("prestige.no"), lang.get("prestige.sure.yes")]);
     }
     // `*mots*` : seuls brouilles (la derniere fois, la voix se retrouve) ; sans etoile, toute la voix l'est

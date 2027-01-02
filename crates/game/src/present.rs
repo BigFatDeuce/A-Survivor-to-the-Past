@@ -1,4 +1,4 @@
-//! Presentation d'un personnage, deux pages gaies et simples : avant le defi du jour, sa garde-robe (choisir ou acheter la tenue
+//! Presentation d'un personnage, deux pages gaies et simples : avant le defi du jour, sa garde-robe et son aura (choisir ou acheter la tenue
 //! du jour) ; au debut d'un replay, le heros de la partie, ses caracteristiques, son arme de depart, ses Sceaux et ses reliques.
 //! Il arrive en sautillant, les lignes tombent une a une, quelques confettis : rien d'autre.
 use crate::daily_intro::{button, icon_at};
@@ -98,6 +98,8 @@ pub struct Dress {
     pub name: String,
     pub look: Look,
     pub outfits: Vec<Outfit>,
+    /// Le joueur a gagne des auras : il peut en changer ici.
+    pub auras: bool,
     pub rupees: u64,
 }
 
@@ -105,6 +107,8 @@ pub struct Dress {
 pub enum DressAct {
     None,
     Pick(usize),
+    /// Aura suivante, ou precedente.
+    Aura(bool),
     /// Bouton principal : partir avec la tenue montree, ou l'acheter.
     Go,
     Back,
@@ -123,7 +127,22 @@ fn dress_rects(view: Vec2, n: usize) -> (Vec<Rect>, Rect, Rect) {
     (cells, (Vec2::new(bx, by), Vec2::new(wb, 20.0)), (Vec2::new(bx + wb + 12.0, by), Vec2::new(wg, 20.0)))
 }
 
-pub fn dress_input(nav: &NavIn, view: Vec2, n: usize, pick: usize) -> DressAct {
+/// Demi-largeur du cadre du personnage.
+fn dress_half(view: Vec2, cells: &[Rect]) -> f32 {
+    ((cells[cells.len() - 1].0.x + CELL.x - cells[0].0.x) * 0.5 + 14.0).max(180.0).min((view.x * 0.5).round() - 4.0)
+}
+
+/// Choix de l'aura, a droite du personnage : fleche du haut, place du texte, fleche du bas.
+fn aura_rects(view: Vec2, cells: &[Rect]) -> [Rect; 3] {
+    let (w, h) = (96.0, 18.0);
+    let mid = 3.0 * LINE + 4.0;
+    let x = ((view.x * 0.5).round() + dress_half(view, cells) - w - 8.0).round();
+    // au-dessus du nom de la tenue
+    let y = (cells[0].0.y - 8.0 - 2.0 * LINE - 6.0 - mid - 2.0 * h).round();
+    [(Vec2::new(x, y), Vec2::new(w, h)), (Vec2::new(x, y + h), Vec2::new(w, mid)), (Vec2::new(x, y + h + mid), Vec2::new(w, h))]
+}
+
+pub fn dress_input(nav: &NavIn, view: Vec2, n: usize, pick: usize, auras: bool) -> DressAct {
     let (cells, back, go) = dress_rects(view, n);
     let on = |(p, s): Rect| nav.click && nav.mouse.x >= p.x && nav.mouse.y >= p.y && nav.mouse.x < p.x + s.x && nav.mouse.y < p.y + s.y;
     if nav.back || on(back) {
@@ -137,7 +156,16 @@ pub fn dress_input(nav: &NavIn, view: Vec2, n: usize, pick: usize) -> DressAct {
         Some(k) => return DressAct::Pick(k),
         None => {}
     }
-    match (nav.left, nav.right) {
+    if auras {
+        let [up, _, down] = aura_rects(view, &cells);
+        if nav.up || on(up) {
+            return DressAct::Aura(false);
+        }
+        if nav.down || on(down) {
+            return DressAct::Aura(true);
+        }
+    }
+    match (nav.left && n > 1, nav.right && n > 1) {
         (true, false) => DressAct::Pick((pick + n - 1) % n),
         (false, true) => DressAct::Pick((pick + 1) % n),
         _ => DressAct::None,
@@ -173,9 +201,8 @@ pub fn draw_dress(list: &mut DrawList, ctx: &Ctx, lang: &Lang, d: &Dress, icon_r
     }
 
     // cadre sombre derriere le personnage et ses tenues
-    let (first, last) = (cells[0].0, cells[cells.len() - 1].0);
-    let half = ((last.x + CELL.x - first.x) * 0.5 + 14.0).max(150.0).min(cx - 4.0);
-    let (p, s) = (Vec2::new(cx - half, y), Vec2::new(half * 2.0, last.y + CELL.y + LINE + 3.0 - y));
+    let half = dress_half(view, &cells);
+    let (p, s) = (Vec2::new(cx - half, y), Vec2::new(half * 2.0, cells[0].0.y + CELL.y + LINE + 3.0 - y));
     list.rect(white, p, s, with_alpha(BACK, 0.9 * ramp(t, 0.05, 0.25)));
     frame_rect(list, white, p, s, with_alpha(GOLD, 0.4 * ramp(t, 0.05, 0.25)));
     list.probe_panel(p, s, "garde-robe");
@@ -183,13 +210,39 @@ pub fn draw_dress(list: &mut DrawList, ctx: &Ctx, lang: &Lang, d: &Dress, icon_r
     // le personnage : il arrive d'un saut, tourne sur lui-meme a chaque tenue, et saute de joie quand elle est a lui
     let Some(o) = d.outfits.get(pick) else { return };
     let label_y = cells[0].0.y - 8.0 - 2.0 * LINE;
-    let feet = Vec2::new(cx, label_y - 12.0);
+    let feet = Vec2::new(cx, label_y - 14.0);
     let spin = if since < 0.48 { (since / 0.12) as usize + 1 } else { 0 };
     let up = hop(t, 0.1, 0.4, 16.0) + hop(since, 0.0, 0.4, 9.0) + got.map_or(0.0, |g| hop(g, 0.1, 0.38, 16.0) + hop(g, 0.5, 0.34, 10.0));
-    let look = Look { sprite: o.sprite.clone(), side_left: d.look.side_left, aura: d.look.aura.filter(|_| o.price.is_none()) };
+    let look = Look { sprite: o.sprite.clone(), side_left: d.look.side_left, aura: d.look.aura };
     hero(list, ctx, &look, feet, feet.y - y - 14.0, 4.0, t, spin, up);
     if let Some(g) = got {
         confetti(list, white, feet - Vec2::new(0.0, 60.0), g);
+    }
+
+    // son aura, et deux fleches pour en changer
+    if d.auras {
+        let u = ramp(t, 0.35, 0.2);
+        let [top, (tp, ts), bottom] = aura_rects(view, &cells);
+        for ((p, s), way) in [(top, -1.0), (bottom, 1.0)] {
+            list.rect(white, p, s, with_alpha(BACK, 0.95 * u));
+            frame_rect(list, white, p, s, with_alpha(GOLD, 0.45 * u));
+            list.probe_panel(p, s, "aura");
+            let c = p + s * 0.5;
+            for k in 0..5 {
+                let k = k as f32;
+                list.rect(white, Vec2::new(c.x - 1.0 - k, c.y + way * (2.0 - k) - 0.5).round(), Vec2::new(2.0 + 2.0 * k, 1.0), with_alpha(GOLD, u));
+            }
+        }
+        let (name, c) = match d.look.aura {
+            Some(k) => (crate::aura::name(lang, k), with_alpha(crate::aura::tone(k, 0.0, 0.0), 1.0)),
+            None => (lang.get("ui.aura_none").to_string(), WHITE),
+        };
+        let lines = wrap(main, &name, ts.x, 1.0);
+        let mut y = (tp.y + (ts.y - LINE * (1 + lines.len()) as f32) * 0.5 + 1.0).round();
+        for (line, c) in std::iter::once((lang.get("ui.aura"), SOFT)).chain(lines.iter().map(|l| (l.as_str(), c))) {
+            text(list, main, line, Vec2::new(tp.x + ts.x * 0.5, y), 1.0, with_alpha(c, u), Align::Center);
+            y += LINE;
+        }
     }
 
     // son nom, et si elle est a soi
@@ -396,16 +449,23 @@ mod tests {
     fn dress_page_keys_and_clicks() {
         let view = Vec2::new(640.0, 360.0);
         let nav = NavIn::default;
-        assert!(matches!(dress_input(&NavIn { left: true, ..nav() }, view, 4, 0), DressAct::Pick(3)));
-        assert!(matches!(dress_input(&NavIn { right: true, ..nav() }, view, 4, 3), DressAct::Pick(0)));
-        assert!(matches!(dress_input(&NavIn { back: true, ..nav() }, view, 4, 0), DressAct::Back));
+        assert!(matches!(dress_input(&NavIn { left: true, ..nav() }, view, 4, 0, true), DressAct::Pick(3)));
+        assert!(matches!(dress_input(&NavIn { right: true, ..nav() }, view, 4, 3, true), DressAct::Pick(0)));
+        assert!(matches!(dress_input(&NavIn { back: true, ..nav() }, view, 4, 0, true), DressAct::Back));
         let (cells, back, go) = dress_rects(view, 7);
-        let click = |(p, s): Rect, pick| dress_input(&NavIn { click: true, mouse: p + s * 0.5, ..nav() }, view, 7, pick);
+        let click = |(p, s): Rect, pick| dress_input(&NavIn { click: true, mouse: p + s * 0.5, ..nav() }, view, 7, pick, true);
         assert!(matches!(click(cells[2], 0), DressAct::Pick(2)));
         // la tenue deja montree : la prendre
         assert!(matches!(click(cells[2], 2), DressAct::Go));
         assert!(matches!(click(back, 0), DressAct::Back) && matches!(click(go, 0), DressAct::Go));
-        assert!(matches!(dress_input(&NavIn { click: true, mouse: Vec2::ZERO, ..nav() }, view, 7, 0), DressAct::None));
+        assert!(matches!(dress_input(&NavIn { click: true, mouse: Vec2::ZERO, ..nav() }, view, 7, 0, true), DressAct::None));
+        // l'aura : haut, bas et les deux fleches ; rien sans aura gagnee, ni a droite avec une seule tenue
+        let down = || NavIn { down: true, ..nav() };
+        assert!(matches!(dress_input(&NavIn { up: true, ..nav() }, view, 4, 0, true), DressAct::Aura(false)));
+        assert!(matches!(dress_input(&down(), view, 1, 0, true), DressAct::Aura(true)) && matches!(dress_input(&down(), view, 1, 0, false), DressAct::None));
+        assert!(matches!(dress_input(&NavIn { right: true, ..nav() }, view, 1, 0, true), DressAct::None));
+        let [up, _, low] = aura_rects(view, &cells);
+        assert!(matches!(click(up, 0), DressAct::Aura(false)) && matches!(click(low, 0), DressAct::Aura(true)));
     }
 
     /// Les tenues tiennent dans l'ecran, sans se toucher, au-dessus des boutons.

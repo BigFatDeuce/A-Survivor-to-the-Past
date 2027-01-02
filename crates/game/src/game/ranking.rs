@@ -94,10 +94,10 @@ impl Game {
         Ok(d)
     }
 
-    /// « Defi du jour » a l'ecran titre : la garde-robe du personnage du jour s'il a plusieurs tenues, sinon la partie.
+    /// « Defi du jour » a l'ecran titre : la garde-robe du personnage du jour s'il a plusieurs tenues ou le joueur des auras, sinon la partie.
     pub(super) fn open_daily(&mut self, ctx: &mut Ctx) -> State {
         match self.daily_ready(ctx) {
-            Ok(d) if self.content.characters.get(&d.character).is_some_and(|c| c.skins.len() > 1) && self.content.maps.contains_key(&d.map) => {
+            Ok(d) if self.content.characters.get(&d.character).is_some_and(|c| c.skins.len() > 1 || crate::aura::owned(&self.profile, &self.stage_ids) > 0) && self.content.maps.contains_key(&d.map) => {
                 self.sfx(ctx, "confirm");
                 let pick = chars::skin(&self.content.characters[&d.character], &self.profile, &d.character, &self.meta);
                 State::DailyDress { t: 0.0, who: d.character, pick, since: 9.0, got: None, ask: None }
@@ -124,15 +124,16 @@ impl Game {
     /// Les tenues du personnage du jour et celles que le joueur possede.
     pub(super) fn dress(&self, who: &str) -> present::Dress {
         let def = &self.content.characters[who];
-        let outfits = def.skins.iter().map(|(sprite, color)| present::Outfit {
-            sprite: sprite.clone(),
-            name: self.lang.get(&format!("skin.{color}")).to_string(),
-            price: chars::skin_price(&self.meta, &self.profile, sprite),
+        let outfits = chars::looks(def).into_iter().map(|(sprite, color)| present::Outfit {
+            name: if color.is_empty() { chars::name(&self.lang, who) } else { self.lang.get(&format!("skin.{color}")).to_string() },
+            price: chars::skin_price(&self.meta, &self.profile, &sprite),
+            sprite,
         });
         present::Dress {
             name: chars::name(&self.lang, who),
             look: present::Look { sprite: def.sprite.clone(), side_left: def.side_faces_left, aura: crate::custom::aura(&self.profile, who) },
             outfits: outfits.collect(),
+            auras: crate::aura::owned(&self.profile, &self.stage_ids) > 0,
             rupees: self.profile.rupees,
         }
     }
@@ -142,7 +143,8 @@ impl Game {
     #[allow(clippy::type_complexity)]
     pub(super) fn update_dress(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, (t, who, mut pick, since, got, ask): (f32, String, usize, f32, Option<f32>, Option<usize>)) -> State {
         let (t, mut since, mut got) = (t + dt, since + dt, got.map(|g| g + dt));
-        let sprite = self.content.characters[&who].skins[pick].0.clone();
+        let looks = chars::looks(&self.content.characters[&who]);
+        let (n, sprite) = (looks.len(), looks[pick].0.clone());
         if let Some(mut ans) = ask {
             let (answer, moved) = fairy_tip::question(ctx, &self.skin_question(&who, pick)).input(nav, &mut ans);
             if moved {
@@ -165,14 +167,19 @@ impl Game {
             }
             return State::DailyDress { t, who, pick, since, got, ask: None };
         }
-        let n = self.content.characters[&who].skins.len();
-        match present::dress_input(nav, ctx.view, n, pick) {
+        match present::dress_input(nav, ctx.view, n, pick, crate::aura::owned(&self.profile, &self.stage_ids) > 0) {
             present::DressAct::None => {}
             present::DressAct::Pick(k) => {
                 self.sfx(ctx, "cursor");
                 (pick, since, got) = (k, 0.0, None);
             }
+            present::DressAct::Aura(next) => {
+                self.sfx(ctx, "cursor");
+                crate::custom::next_aura(&mut self.profile, &self.stage_ids, &who, next);
+            }
             present::DressAct::Back => {
+                // l'aura choisie reste
+                self.profile.save(&ctx.root);
                 self.sfx(ctx, "dialog_close");
                 return State::Title { sel: TITLE_DAILY };
             }

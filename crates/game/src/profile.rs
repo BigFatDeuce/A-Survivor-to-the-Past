@@ -264,6 +264,9 @@ pub struct Profile {
     /// Bestiaire : ennemis vaincus par type.
     #[serde(default)]
     pub bestiary: BTreeMap<String, u64>,
+    /// 1.7.1 : ceux vaincus avant le dernier prestige : le Bestiaire les garde, mais ils ne debloquent plus de personnage.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bestiary_past: BTreeMap<String, u64>,
     /// Armurerie : armes et objets choisis (nombre de parties), evolutions decouvertes.
     #[serde(default)]
     pub armory: BTreeMap<String, u32>,
@@ -503,7 +506,7 @@ pub struct Profile {
 /// deja annonce par une version passee prend un nouveau nom, sinon ceux qui l'ont ouvert ne le verraient pas briller) : leur nom brille en vert (`Game::news_label`) jusqu'a la premiere visite
 /// (`Profile::seen`). Tout nouveau menu ou sous-menu s'ajoute ici.
 pub const NEW_MENUS: [&str; 13] =
-    ["play.modes", "play.quest", "scores.quest", "shop.155", "shop.fairy.155", "shop.jukebox.160", "shop.offerings", "shop.wardrobe", "custom.search", "blessing.wind", "blessing.eternity", "blessing.swift", "blessing.love"];
+    ["play.modes", "play.quest", "scores.quest", "shop.155", "shop.fairy.155", "shop.jukebox.171", "shop.offerings", "shop.wardrobe", "custom.search", "blessing.wind", "blessing.eternity", "blessing.swift", "blessing.love"];
 
 /// Sauvegarde en ligne d'un joueur : identifiant et cle secrete (donnes par le serveur), version
 /// connue, et `dirty` tant qu'un changement (partie, achat...) n'a pas encore ete envoye.
@@ -700,6 +703,49 @@ impl Profile {
         self.jukebox.extend(o.jukebox.iter().cloned());
         self.figurines.extend(o.figurines.iter().cloned());
         (self.char_log, self.char_log_past) = (o.char_log.clone(), o.char_log_past);
+    }
+
+    /// Ennemis de ce type vaincus en tout, prestiges compris.
+    pub fn slain(&self, id: &str) -> u64 {
+        [&self.bestiary, &self.bestiary_past].iter().filter_map(|b| b.get(id)).sum()
+    }
+
+    /// Armes debloquees, fusions decouvertes, armes et objets deja pris : un prestige ne les reprend pas (`o` : le profil d'avant).
+    fn keep_arms(&mut self, o: &Profile) {
+        self.weapons.extend(o.weapons.iter().cloned());
+        self.evolutions.extend(o.evolutions.iter().cloned());
+        for (id, &n) in &o.armory {
+            let e = self.armory.entry(id.clone()).or_default();
+            *e = n.max(*e);
+        }
+    }
+
+    /// Les prestiges d'avant la 1.7.1 les effacaient. Ils demandent tous les stages : chaque boss qui debloque une arme a donc ete
+    /// vaincu. Les fusions reviennent des copies faites avant chaque prestige, et des meilleures parties. Peut se refaire sans risque.
+    pub fn recover_arms(&mut self, content: &sim::defs::Content, root: &Path) {
+        if self.prestige == 0 {
+            return;
+        }
+        let arms = || content.weapons.iter().zip(&content.weapon_ids);
+        self.weapons.extend(arms().filter(|(w, _)| w.unlock.is_some()).map(|(_, id)| id.clone()));
+        // le Bestiaire aussi : chaque copie a les ennemis vaincus depuis le prestige d'avant
+        let mut beasts = BTreeMap::<String, u64>::new();
+        for o in self.past(root) {
+            self.keep_arms(&o);
+            for (id, n) in o.bestiary {
+                *beasts.entry(id).or_default() += n;
+            }
+        }
+        for (id, n) in beasts {
+            let e = self.bestiary_past.entry(id).or_default();
+            *e = n.max(*e);
+        }
+        for b in self.scores.values().chain(self.coop_scores.values()).chain([&self.daily_runs]).flatten().filter_map(|r| r.build.as_ref()) {
+            self.evolutions.extend(arms().filter(|(w, id)| w.evolved && b.weapons.iter().any(|x| x.0 == **id)).map(|(_, id)| id.clone()));
+            for (id, _) in b.weapons.iter().chain(&b.items) {
+                self.armory.entry(id.clone()).or_insert(1);
+            }
+        }
     }
 
     /// Ramene un objet de Cocorico a `max` niveaux : ceux au-dela rendent leur prix (`prices`), une seule fois (`<id>_refund`).
@@ -899,7 +945,7 @@ impl Profile {
 
     /// Prestige : tout recommence de zero (stages, personnages, boutique, reliques, rubis...). Restent le joueur
     /// (nom, portrait, cles et sauvegarde en ligne), le titre offert a la Grande Fee avec son cadre, les meilleures
-    /// parties, les recompenses du defi pas encore reclamees, les auras (1.5.2), `keep_past` et les trophees (1.5.4), et ce
+    /// parties, les recompenses du defi pas encore reclamees, les armes, les fusions et le Bestiaire (1.7.1), les auras (1.5.2), `keep_past` et les trophees (1.5.4), et ce
     /// que la fee a deja explique.
     pub fn ascend(&mut self, level: u32) {
         let old = std::mem::replace(self, Profile::new());
@@ -907,6 +953,11 @@ impl Profile {
         (self.quest, self.quest_over, self.quests, self.quest_bag) = (old.quest.clone(), old.quest_over, old.quests.clone(), old.quest_bag.clone());
         self.prestige = level.min(PRESTIGE_DARK);
         self.keep_past(&old);
+        self.keep_arms(&old);
+        self.bestiary_past = old.bestiary_past;
+        for (id, n) in &old.bestiary {
+            *self.bestiary_past.entry(id.clone()).or_default() += n;
+        }
         self.prestige_runs = old.totals.runs;
         (self.trophies_done, self.trophies_due, self.trophy_best) = (old.trophies_done, old.trophies_due, old.trophy_best);
         (self.title_music, self.shuffle, self.shuffle_off) = (old.title_music, old.shuffle, old.shuffle_off);
@@ -1124,6 +1175,7 @@ impl Profile {
         };
         top(&mut self.shop, &o.shop);
         top(&mut self.bestiary, &o.bestiary);
+        top(&mut self.bestiary_past, &o.bestiary_past);
         top(&mut self.armory, &o.armory);
         top(&mut self.char_runs, &o.char_runs);
         for (id, m) in &o.char_log {
@@ -1978,6 +2030,39 @@ mod tests {
         assert_eq!(p.scores["desert"].iter().map(|r| r.replay.as_deref()).collect::<Vec<_>>(), [None, Some("b")]);
     }
 
+    /// Prestige d'avant la 1.7.1 : toutes les armes reviennent, et les fusions de la copie et des meilleures parties ; sans prestige, rien.
+    #[test]
+    fn old_prestiges_get_their_weapons_back() {
+        let content = crate::content::load_content(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let dir = std::env::temp_dir().join(format!("astp_arms_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut before = Profile::fresh(0, "ZELDA", 0);
+        before.evolutions.insert("silver_bow".into());
+        before.armory.insert("silver_bow".into(), 4);
+        before.bestiary.insert("ganon".into(), 2);
+        before.backup_prestige(&dir);
+        let build = Build { weapons: vec![("longshot".into(), 8), ("bow".into(), 3)], ..Default::default() };
+        let mut p = Profile::fresh(0, "ZELDA", 0);
+        p.scores.insert("desert".into(), vec![ScoreRecord { build: Some(build), ..Default::default() }]);
+        p.recover_arms(&content, &dir);
+        assert!(p.weapons.is_empty() && p.evolutions.is_empty() && p.armory.is_empty());
+        p.prestige = 1;
+        for _ in 0..2 {
+            p.recover_arms(&content, &dir);
+            assert!(content.weapons.iter().zip(&content.weapon_ids).all(|(w, id)| w.unlock.is_none() || p.weapons.contains(id)));
+            assert_eq!(p.evolutions.iter().map(String::as_str).collect::<Vec<_>>(), ["longshot", "silver_bow"]);
+            assert_eq!((p.armory["silver_bow"], p.armory["bow"], p.armory.len()), (4, 1, 3));
+            // le Bestiaire aussi, mais ce qui depend d'un monstre vaincu depuis le prestige reste a refaire
+            assert_eq!((p.slain("ganon"), p.bestiary.is_empty()), (2, true));
+        }
+        // chaque boss qui debloque une arme est dans un stage que le prestige demande
+        for w in content.weapons.iter().filter_map(|w| w.unlock.as_ref()) {
+            let here = |m: &sim::defs::MapDef| m.order > 0 && [&m.boss, &m.final_boss].into_iter().flatten().any(|b| b.enemy == *w);
+            assert!(content.maps.values().any(here), "{w}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn prestige_restarts_all_but_the_player() {
         let mut p = Profile::fresh(2, "ZELDA", crate::players::CARP_AVATAR);
@@ -1993,6 +2078,11 @@ mod tests {
         p.wardrobe.insert("tenue".into());
         p.jukebox.insert("staff_roll".into());
         p.ending = true;
+        p.bestiary.insert("ganon".into(), 2);
+        p.bestiary_past.insert("ganon".into(), 1);
+        p.weapons.insert("hookshot".into());
+        p.evolutions.insert("silver_bow".into());
+        p.armory = [("silver_bow".to_string(), 3), ("boots".to_string(), 7)].into();
         p.title = 8;
         p.scores.insert("desert".into(), vec![ScoreRecord { score: 500, ..Default::default() }]);
         p.player_key = "cle".into();
@@ -2003,6 +2093,9 @@ mod tests {
         p.ascend(1);
         assert_eq!((p.prestige, p.rupees, p.totals.kills, p.totals.wins, p.slot, p.title), (1, 0, 10, 3, 2, 8));
         assert!(p.stages.is_empty() && p.shop.is_empty() && p.chars_bought.is_empty() && p.relics.is_empty() && p.wardrobe.is_empty() && !p.ending);
+        assert_eq!((p.slain("ganon"), p.bestiary.is_empty()), (3, true));
+        // 1.7.1 : les armes, les objets et les fusions deja a lui
+        assert!(p.weapons.contains("hookshot") && p.evolutions.contains("silver_bow") && p.armory["silver_bow"] == 3 && p.armory["boots"] == 7);
         // 1.5.4 : restent aussi les musiques, les figurines, et les trophees ; les personnages dus aux statistiques attendent une partie jouee
         assert!(p.figurines.contains("ganon") && p.jukebox.contains("staff_roll") && p.trophies_done && p.trophy_best["wins"] == 3);
         assert_eq!((p.totals.runs, p.prestige_runs, p.settled()), (4, 4, false));

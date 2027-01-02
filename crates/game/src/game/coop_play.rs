@@ -657,7 +657,16 @@ impl Game {
                 let name = info.map_or("…".to_string(), |i| crate::hud::with_prestige(&i.name, i.prestige));
                 if let Some(i) = info.filter(|i| self.content.characters.contains_key(&i.character)) {
                     let (anim, _) = self.ally_vis(atlas, &i.character, &i.skin).pick(FACE_DOWN, false);
-                    list.frame(atlas.frame(anim, 0.0), Vec2::new(x0 + 14.0, y + 20.0), &Params::default());
+                    let (f, at, aura) = (atlas.frame(anim, 0.0), Vec2::new(x0 + 14.0, y + 20.0), crate::aura::find(&i.aura));
+                    let halo = |list: &mut DrawList, front: bool| {
+                        if let Some(k) = aura {
+                            crate::aura::draw_hero(list, Space::Ui, white, f, at, false, k, ctx.real_time as f32, None, 1.0, front);
+                            list.set(Space::Ui, Blend::Alpha);
+                        }
+                    };
+                    halo(list, false);
+                    list.frame(f, at, &Params::default());
+                    halo(list, true);
                 }
                 let label = if slot == s.host() { format!("{name} ({})", l.get("ui.coop.host")) } else { name };
                 let ty = crate::hud::mid_y(main, y, 22.0, 1.0);

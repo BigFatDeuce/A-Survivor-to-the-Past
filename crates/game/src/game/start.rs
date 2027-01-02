@@ -116,6 +116,8 @@ impl Game {
             last_banked: 0,
             caught: None,
             last_unlocked: None,
+            last_modes: Vec::new(),
+            last_trophies: Vec::new(),
             last_relics: Vec::new(),
             run_relics: Vec::new(),
             last_chars: Vec::new(),
@@ -168,7 +170,7 @@ impl Game {
             last_aura: None,
             curtains_at: None,
             dlc: false,
-            beast_mc: false,
+            beast_book: records::MAIN,
             last_parts: None,
             slots: Vec::new(),
             publishing: None,
@@ -264,6 +266,7 @@ impl Game {
         }
         // essais (demo, charge, depart avance) : directement en partie, sinon ecran titre
         // couleurs choisies (profil, ou --skin pour les essais) : sprite du personnage
+        g.profile.recover_arms(&g.content, &ctx.root);
         crate::trophies::recover(&g.content, &g.meta, &mut g.profile, &ctx.root);
         let mut skins = g.profile.clone();
         if let Some(k) = g.opts.skin {
@@ -501,12 +504,16 @@ impl Game {
                 State::Victory { t: 0.0, sel: 0 }
             }
             Some("dead" | "replay_dead") => {
+                g.last_trophies = vec![("captured", 0), ("elites", 1)];
                 crate::damage::sample(&mut g.world, true);
                 g.last_score = Some((748_250, true));
                 g.last_parts = Some(crate::profile::ScoreParts { kills: 41_200, time: 9_000, bosses: 60_000, combo: 12_360, mult: 2.5, flat: true, rupees: 34_560, fusions: 10_000, mid: 72_000, mid_fight: 18.4, ..Default::default() });
                 State::Dead { t: 3.0, sel: 0 }
             }
             Some("victory" | "replay_victory") => {
+                g.last_unlocked = Some("mc_minish_woods".into());
+                g.last_modes = vec!["ui.minish_name"];
+                g.last_trophies = vec![("minish", 0)];
                 crate::damage::sample(&mut g.world, true);
                 g.world.final_at = Some((570.0, 0));
                 g.world.final_down = Some(572.0);
@@ -523,7 +530,7 @@ impl Game {
                 g.fig_ask = (kind == "buy").then_some(0);
                 let tab = if kind == "beast" || kind == "buy" {
                     g.beast = c.enemy_index(id).map(|k| (k as usize, at));
-                    g.beast_mc = id.starts_with("mc_");
+                    g.beast_book = g.beast.map_or(records::MAIN, |(k, _)| records::book_of(c, k));
                     records::TAB_BESTIARY
                 } else if let Some(k) = c.weapon_index(id) {
                     let tab = if c.weapons[k as usize].evolved { records::TAB_FUSIONS } else { records::TAB_WEAPONS };
@@ -889,8 +896,8 @@ impl Game {
                 g.beast = Some((k, 0.0));
                 State::Records { tab: 0, sel: 0, armed: false }
             }
-            Some(m) if m.starts_with("bestiary_mc") => {
-                g.beast_mc = true;
+            Some(m) if m.starts_with("bestiary_mc") || m.starts_with("bestiary_tree") => {
+                g.beast_book = if m.starts_with("bestiary_mc") { records::MINISH } else { records::TREE };
                 State::Records { tab: 0, sel: m.split(':').nth(1).and_then(|k| k.parse().ok()).unwrap_or(hub::SIDE_ROW), armed: false }
             }
             // records_<onglet>[:<ligne>] : la Collection et le Profil, a cet onglet

@@ -118,6 +118,8 @@ impl Game {
         // pire cas de l'ecran de victoire : toutes les reliques et beaucoup de personnages d'un coup
         self.last_relics = self.meta.relics.iter().map(|r| r.id.clone()).collect();
         self.last_chars = chars::roster(&self.content).into_iter().take(8).collect();
+        self.last_modes = vec!["ui.minish_name", "ui.master_quest"];
+        self.last_trophies = vec![("characters", 0), ("elites", 1), ("master_sword", 2), ("chests", 1), ("quest", 0), ("minish", 1)];
         // boutique : un peu de tout (niveaux, benediction, relique equipee, Sceau actif)
         self.profile.rupees = 98765;
         if let Some(it) = self.meta.shop.first() {
@@ -523,10 +525,8 @@ impl Game {
                 // garde-robe avant le defi : tous les personnages a plusieurs tenues, achetees ou non ; presentation d'un replay : tous
                 let who: Vec<(String, usize)> = self.content.characters.iter().map(|(id, d)| (id.clone(), d.skins.len())).collect();
                 for (k, (id, n)) in who.into_iter().enumerate() {
-                    if n > 1 {
-                        for pick in [0, n - 1] {
-                            screens.push((format!("tenue_{pick}_{id}"), State::DailyDress { t: 9.0, who: id.clone(), pick, since: 9.0, got: None, ask: (pick > 0).then_some(0).filter(|_| k % 8 == 0) }));
-                        }
+                    for pick in std::iter::once(0).chain((n > 1).then(|| n - 1)) {
+                        screens.push((format!("tenue_{pick}_{id}"), State::DailyDress { t: 9.0, who: id.clone(), pick, since: 9.0, got: None, ask: (pick > 0).then_some(0).filter(|_| k % 8 == 0) }));
                     }
                     screens.push((format!("presente_{}_{id}", k % (self.meta.custom.stats.len() + 1)), State::Present { t: 9.0, who: 0 }));
                 }
@@ -542,7 +542,7 @@ impl Game {
                 screens.push(("effet_nom".into(), State::Shop { tab: shop::TAB_OFFERINGS, sel: 1 }));
                 screens.push(("boutique_retour".into(), State::Shop { tab: 0, sel: 99 }));
                 // juke-box au hasard : la premiere ligne, une musique gardee, une retiree, une a vendre, le bas des deux colonnes
-                for sel in [0, 1, 3, 9, 27, 30, 31, 44, hub::TABS_ROW] {
+                for sel in [0, 1, 3, 9, 27, 30, 31, 47, 54, hub::TABS_ROW] {
                     screens.push((format!("hasard_musiques_{}", sel.min(99)), State::Shop { tab: shop::TAB_JUKEBOX, sel }));
                 }
                 for tab in 0..records::TABS.len() {
@@ -550,6 +550,9 @@ impl Game {
                 }
                 for sel in [1, 70, hub::SIDE_ROW] {
                     screens.push((format!("bestiaire_mc_{}", sel.min(99)), State::Records { tab: 0, sel, armed: false }));
+                }
+                for sel in [1, 8, hub::SIDE_ROW] {
+                    screens.push((format!("bestiaire_arbre_{}", sel.min(99)), State::Records { tab: 0, sel, armed: false }));
                 }
                 // code permanent : sa ligne, sa fenetre (les mots les plus longs), sa saisie
                 self.profile.words = "KAKARIKO MOUNTAIN CHAMPION HOOKSHOT UMBRELLA".into();
@@ -649,7 +652,7 @@ impl Game {
                 // page suivante : tous les personnages d'un coup (bien plus qu'une page)
                 let all: Vec<menus::Unlock> = chars::roster(&c).into_iter().map(menus::Unlock::Char).collect();
                 screens.push(("deblocages_pages".into(), State::Unlocks { items: all, t: 20.0, next: menus::AfterUnlock::Victory }));
-                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_bravo_vaati", fairy_tip::Talk::Minish), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_code", fairy_tip::Talk::Words), ("fee_fiere", fairy_tip::Talk::Proud)] {
+                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_prestige", fairy_tip::Talk::Prestige), ("fee_prestige_encore", fairy_tip::Talk::PrestigeAgain), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_bravo_vaati", fairy_tip::Talk::Minish), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_code", fairy_tip::Talk::Words), ("fee_fiere", fairy_tip::Talk::Proud)] {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }
@@ -731,6 +734,15 @@ impl Game {
                 let pick: Vec<Offer> = offers.iter().copied().take(3).collect();
                 screens.push(("coop_partie_choix".into(), State::LevelUp { offers: pick.clone(), sel: 0, t: 1.0 }));
                 screens.push(("coop_partie_choix_expose".into(), State::LevelUp { offers: pick, sel: 0, t: 1.0 }));
+                // bestiaire vide : ou trouver chaque ennemi (en dernier : le profil y perd le sien)
+                for book in [records::MAIN, records::MINISH, records::TREE] {
+                    for sel in 0..records::bestiary_of(&c, &self.profile, book).len() {
+                        screens.push((format!("bestiaire_{}_ou_{sel}", ["past", "mc", "arbre"][book]), State::Records { tab: 0, sel, armed: false }));
+                    }
+                }
+                for sel in 0..self.meta.relics.len() {
+                    screens.push((format!("relique_ou_{sel}"), State::Prep { tab: shop::TAB_RELICS, sel, stats: None }));
+                }
                 // ASTP_UICHECK=<debut> : seulement les ecrans dont le nom commence ainsi (mise au point)
                 let only = std::env::var("ASTP_UICHECK").unwrap_or_default();
                 for (name, st) in screens.into_iter().filter(|(n, _)| n.starts_with(&only)) {
@@ -771,7 +783,15 @@ impl Game {
                     });
                     let n = name.strip_prefix("pause_reliques_").and_then(|n| n.parse().ok()).unwrap_or(0);
                     self.run_relics = crate::meta::longest_relics(&self.meta.relics, n, n < 7);
-                    self.beast_mc = name.starts_with("bestiaire_mc");
+                    if name.contains("_ou_") && name.starts_with("bestiaire_") {
+                        self.profile.bestiary.clear();
+                        self.profile.figurines.clear();
+                    }
+                    if name.starts_with("relique_ou_") {
+                        self.profile.relics.clear();
+                        self.profile.equipped.clear();
+                    }
+                    self.beast_book = if name.starts_with("bestiaire_mc") { records::MINISH } else if name.starts_with("bestiaire_arbre") { records::TREE } else { records::MAIN };
                     // fiche ouverte (« fiche_<onglet>_<element> » ; onglet 0 : bestiaire)
                     self.card = None;
                     self.beast = None;
@@ -831,6 +851,11 @@ impl Game {
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }
                     self.profile.aura_party = name.starts_with("auras_toutes");
+                    // une aura differente a chaque page du defi : tous les noms y passent
+                    if let State::DailyDress { who, pick, .. } = &self.state {
+                        let k = (self.content.characters.keys().position(|c| c == who).unwrap_or(0) * 2 + pick.min(&1)) % (crate::aura::count(&Profile { prestige: 1, ..Default::default() }) - 1);
+                        self.profile.auras.insert(who.clone(), crate::aura::id(k).to_string());
+                    }
                     if let Some(p) = name.strip_prefix("auras_prestige_") {
                         self.profile.prestige = p[..1].parse().unwrap_or(1);
                     }

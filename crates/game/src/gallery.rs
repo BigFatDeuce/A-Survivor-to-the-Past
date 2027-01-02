@@ -11,14 +11,14 @@ use crate::meta::Meta;
 use crate::profile::Profile;
 use crate::records;
 use crate::trophies;
-use crate::visuals::Vis;
+use crate::visuals::{CharVis, Vis};
 use engine::app::Ctx;
 use engine::assets::{AnimId, Atlas};
 use engine::draw::{rgb, with_alpha, Align, Color, Params, WHITE};
 use engine::gfx::{Blend, DrawList, Space};
 use engine::Vec2;
 use sim::defs::Content;
-use sim::horde::FACE_DOWN;
+use sim::horde::{FACE_DOWN, FACE_LEFT, FACE_RIGHT, FACE_UP};
 
 const SOFT: Color = rgb(210, 210, 236);
 const DIMMED: Color = rgb(120, 116, 140);
@@ -290,7 +290,7 @@ fn seen(content: &Content, p: &Profile, e: Exhibit) -> Shown {
             let id = &content.enemy_ids[k];
             if p.figurines.contains(id) {
                 Shown::Full
-            } else if p.bestiary.get(id).copied().unwrap_or(0) > 0 {
+            } else if p.slain(id) > 0 {
                 Shown::Shadow
             } else {
                 Shown::Hidden
@@ -487,7 +487,7 @@ fn on_base(list: &mut DrawList, atlas: &Atlas, a: AnimId, base: Vec2, t: f32, pr
 
 /// Salle, socles, Link (dessines du fond vers l'avant), puis le nom du socle devant lui.
 #[allow(clippy::too_many_arguments)]
-pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta: &Meta, vis: &Vis, p: &Profile, lang: &Lang, link_side_left: bool, t: f32) {
+pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta: &Meta, vis: &Vis, p: &Profile, lang: &Lang, hero: (&CharVis, Option<usize>), t: f32) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let white = &atlas.white;
@@ -542,7 +542,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
     let mut drawn_link = false;
     for (e, pos) in room.plinths() {
         if !drawn_link && pos.y > room.link.y {
-            draw_link(list, atlas, room, o, link_side_left);
+            draw_link(list, atlas, room, o, hero, t);
             drawn_link = true;
         }
         let at = o + pos;
@@ -594,7 +594,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
         on_base(list, atlas, a, at + Vec2::new(0.0, -8.0), ft, Params::default(), SHOW);
     }
     if !drawn_link {
-        draw_link(list, atlas, room, o, link_side_left);
+        draw_link(list, atlas, room, o, hero, t);
     }
     // bandeau du bas : nom du socle et ce que fait A, sinon comment sortir
     let (a, b) = match near {
@@ -610,21 +610,22 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, room: &Room, content: &Content, meta
     text(list, main, &b, Vec2::new(view.x * 0.5, view.y - h + 5.0 + crate::hud::LINE), 1.0, SOFT, Align::Center);
 }
 
-fn draw_link(list: &mut DrawList, atlas: &Atlas, room: &Room, o: Vec2, side_left: bool) {
-    let (name, flip) = match room.face {
-        0 => ("down", false),
-        1 => ("up", false),
-        2 => ("side", !side_left),
-        _ => ("side", side_left),
+/// Le visiteur : le heros du joueur, sa tenue et son aura.
+fn draw_link(list: &mut DrawList, atlas: &Atlas, room: &Room, o: Vec2, (vis, aura): (&CharVis, Option<usize>), t: f32) {
+    let face = [FACE_DOWN, FACE_UP, FACE_LEFT, FACE_RIGHT][room.face.min(3) as usize];
+    let (a, flip) = vis.pick(face, room.moving);
+    let f = atlas.frame(a, room.walk);
+    let at = (o + room.link).round();
+    list.rect(&atlas.white, at + Vec2::new(-5.0, -1.0), Vec2::new(10.0, 2.0), [0.0, 0.0, 0.0, 0.3]);
+    let halo = |list: &mut DrawList, front: bool| {
+        if let Some(k) = aura {
+            crate::aura::draw_hero(list, Space::Ui, &atlas.white, f, at, flip, k, t, None, 1.0, front);
+            list.set(Space::Ui, Blend::Alpha);
+        }
     };
-    let kind = if room.moving { "walk" } else { "idle" };
-    let a = atlas.find("link", &format!("{kind}_{name}")).or_else(|| atlas.find("link", &format!("walk_{name}")));
-    if let Some(a) = a {
-        let f = atlas.frame(a, room.walk);
-        let at = (o + room.link).round();
-        list.rect(&atlas.white, at + Vec2::new(-5.0, -1.0), Vec2::new(10.0, 2.0), [0.0, 0.0, 0.0, 0.3]);
-        list.frame(f, at, &Params::default().flip(flip));
-    }
+    halo(list, false);
+    list.frame(f, at, &Params::default().flip(flip));
+    halo(list, true);
 }
 
 #[cfg(test)]
