@@ -127,6 +127,10 @@ fn run_out(content: &sim::defs::Content, character: &str, map: &str, seed: u64, 
         while let Some(big) = w.pending_chests.pop() {
             w.open_chest(big);
         }
+        // Morshu (Master Quest) : un de ses objets, au hasard
+        if let n @ 1.. = w.morshu_offer.len() {
+            w.morshu_gives(rng.below(n as u32) as usize);
+        }
         w.pending_rewards = 0;
         let fused = w.weapons.iter().filter(|s| content.weapons[s.id as usize].evolved).count();
         while run.fusions.len() < fused {

@@ -27,7 +27,7 @@ Steuere Link durch immer größere Horden, sammle Rubine, um aufzusteigen, wähl
 <td width="50%" valign="top"><img src="media/dlc.png" alt=""><h3>Der „DLC“: sieben Minish-Cap-Stages</h3>Es war ein Scherz, und er ist kostenlos wie der Rest. Gewinne die ersten drei Stages, wähle The Minish Cap im Menü Spielen und reise in die Welt von The Minish Cap: ihre Monster, ihre Bosse, ihre Musik, eigene Ranglisten, und am Ende wartet Vaati.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/quest.png" alt=""><h3>Master Quest: Wie weit kommst du?</h3>Besiege Ganon und Vaati, und der Deku-Baum öffnet die Master Quest. Ein Held, ein Leben und Stages aus beiden Spielen, jede schwerer als die vorige. Deine Waffen bleiben bei dir, der Baum leiht seine Relikte und bietet nach jedem Sieg eine Fusion an, und eine Rangliste zählt die gewonnenen Stages. Alles beginnt im Inneren des Deku-Baums, mit Gohma am Ende.</td>
+<td width="50%" valign="top"><img src="media/quest.png" alt=""><h3>Master Quest: Wie weit kommst du?</h3>Besiege Ganon und Vaati, und der Dekubaum öffnet die Master Quest. Ein Held, ein Leben und Stages aus beiden Spielen, jede schwerer als die vorige. Deine Waffen bleiben bei dir, der Baum leiht seine Relikte und bietet nach jedem Sieg eine Fusion an, und eine Rangliste zählt die gewonnenen Stages. Alles beginnt im Inneren des Dekubaums, mit Gohma am Ende.</td>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 Figuren</h3>Link und Zelda, aber auch Mario, Samus, Vivi, Luffy oder die Helden aus Dragon Quest III und über 300 Sprites der Randomizer-Community. Jede hat ihre Waffe, ihre Stärken und Schwächen, und das Menü Anpassen gibt ihnen andere Werte, eine andere Startwaffe oder eine Aura.</td>
 </tr>
 <tr>
