@@ -68,6 +68,7 @@ impl Game {
                 State::Victory { t, .. } => t > wait,
                 State::Dead { t, .. } => t > 0.8,
                 State::Title { .. } | State::DlcTitle { .. } | State::StageSelect { .. } | State::Scores { .. } => true,
+                State::Glade => self.glade.as_ref().is_some_and(|g| matches!(g.step, crate::glade::Step::Walk)),
                 _ => false,
             };
             if quiet {
@@ -486,6 +487,10 @@ impl Game {
                 if t >= done && !skip && (tap || (self.opts.demo && t > 6.0)) {
                     // un autre record attend (defi du jour et stage battus par la meme partie) : sa scene suit
                     self.world_rec.pop_front();
+                    if let Some(g) = &mut self.glade {
+                        // cet appui ne parle pas a l'arbre
+                        g.held = true;
+                    }
                     self.sfx(ctx, "confirm");
                     ctx.audio.duck_music(1.0, 0.6);
                     self.after_talk.take().unwrap_or(State::Title { sel: 0 })

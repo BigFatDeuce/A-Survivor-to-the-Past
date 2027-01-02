@@ -9,10 +9,11 @@
 import { pack } from "./replays.js";
 import { hex, sha, ownName, saveTitle } from "./daily.js";
 
-/// Premier stage de chaque quete (crates/game/src/quest.rs `FIRST`) ; il n'existe nulle part ailleurs.
-const FIRST = "inside_deku";
+/// Premier stage de chaque quete (crates/game/src/quest.rs `FIRST`) ; il a aussi son
+/// classement a lui (index.js), et se joue en coop.
+export const FIRST = "inside_deku";
 /// Les suivants. Le Boss Rush n'en fait pas partie (`stages`).
-const pool = (env) => (env.STAGES || "").split(",").map((s) => s.trim()).filter((s) => s && s !== "boss_rush");
+const pool = (env) => (env.STAGES || "").split(",").map((s) => s.trim()).filter((s) => s && s !== "boss_rush" && s !== FIRST);
 
 const MAX_WINS = 500;
 /// Duree d'un stage au plus (s), boss final compris : sa vie grandit de partie en partie.

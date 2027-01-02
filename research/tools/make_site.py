@@ -169,7 +169,7 @@ DIFFS = re.findall(r"\(id:\s*\"(\w+)\",\s*enemy_hp:", (ROOT / "data/meta.ron").r
 def sync_worker():
     """Classement en ligne : version du jeu (LATEST, MIN_VERSION), stages (STAGES) et multiplicateur de score
     maximal (MAX_MULT : difficulte la plus payante x tous les Sceaux) dans wrangler.jsonc."""
-    stages = ",".join(stage_ids() + dlc_ids())
+    stages = ",".join(stage_ids() + dlc_ids() + ["inside_deku"])  # 1.7.0 : premier stage de la Master Quest, a part
     cfg = ROOT / "wrangler.jsonc"
     t = cfg.read_text(encoding="utf-8")
     t = re.sub(r'"LATEST":\s*"[^"]*"', f'"LATEST": "{rd.VERSION}"', t)
@@ -192,7 +192,7 @@ def sync_worker():
     seal_ids = ",".join(re.findall(r"\(id:\s*\"(seal_\w+|luck)\"[^)]*\bbonus:", meta))
     # 1.2 : apparition du boss final (la meme sur chaque stage) : le score s'arrete la (worker/index.js)
     final_at = {re.search(r"final_boss:\s*Some\(\(at:\s*([\d.]+)", (ROOT / f"data/maps/{s}.ron").read_text(encoding="utf-8")).group(1)
-                for s in stage_ids() + dlc_ids() if s != "boss_rush"}  # 1.5.0 : Boss Rush : un temps, pas de score
+                for s in stage_ids() + dlc_ids() + ["inside_deku"] if s != "boss_rush"}  # 1.5.0 : Boss Rush : un temps, pas de score
     if len(final_at) != 1:
         sys.exit(f"boss final a des moments differents selon le stage ({sorted(final_at)}) : FINAL_AT par stage a prevoir")
     final_at = f"{float(final_at.pop()):g}"

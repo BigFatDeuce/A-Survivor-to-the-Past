@@ -255,7 +255,7 @@ impl Game {
             return g;
         }
         g.stage_ids = stages::stage_ids(&g.content);
-        g.score_ids = g.stage_ids.iter().cloned().chain(stages::dlc_ids(&g.content)).collect();
+        g.score_ids = g.stage_ids.iter().cloned().chain(stages::dlc_ids(&g.content)).chain([crate::quest::FIRST.to_string()]).collect();
         g.meta.complete_wardrobe(&g.content);
         g.slots = profiles::all_slots(&ctx.root);
         g.run_kills = vec![0; g.content.enemies.len()];
@@ -339,6 +339,11 @@ impl Game {
                     // choix en pleine partie, protege (_expose : plus protege)
                     m if m.starts_with("coop_partie_choix") => State::LevelUp { offers: g.world.roll_offers(), sel: 0, t: 1.0 },
                     m if m.starts_with("coop_partie") => State::Playing,
+                    "coop_modes" => State::Modes { sel: crate::modes::QUEST },
+                    "coop_stages" | "coop_stages_dlc" => {
+                        g.dlc = m.ends_with("_dlc");
+                        State::StageSelect { sel: 4 }
+                    }
                     _ => State::Lobby { sel: 1 },
                 }
             }
@@ -943,9 +948,9 @@ impl Game {
                 g.online.set_tops(1, online::Tops { stages });
                 State::Scores { tab: if m == "world_grid" { scores::WORLD } else { scores::DLC }, sel: crate::worldboard::FIRST + 4, stage: 0, players: 1 }
             }
-            Some(m) if m.starts_with("world_stage") || m == "dlc_stage" => {
+            Some(m) if m.starts_with("world_stage") || m == "dlc_stage" || m == "tree_stage" => {
                 g.world_open = true;
-                let (tab, stage) = if m == "dlc_stage" { (scores::DLC, g.score_ids.len() - 1) } else { (scores::WORLD, 1) };
+                let (tab, stage) = if m == "tree_stage" { (scores::TREE, g.score_ids.len() - 1) } else if m == "dlc_stage" { (scores::DLC, g.score_ids.len() - 2) } else { (scores::WORLD, 1) };
                 // captures : podium d'essai, avec cadres dores et prestiges
                 if m != "world_stage" {
                     let who = [("Zelda123", 0x48, "link"), ("Kokiri_Forever", 0x17, "zspr_whitemage"), ("Ravio", 0x24, "ashe"), ("Tingle", 0x46, "zelda"), ("Malon", 0x02, "link")];
@@ -1037,7 +1042,7 @@ impl Game {
             }
             Some("quests") => {
                 g.sample_quests();
-                State::Scores { tab: scores::QUEST, sel: 2, stage: 0, players: 1 }
+                State::Scores { tab: scores::QUEST, sel: 0, stage: 0, players: 1 }
             }
             Some("story") => State::Scores { tab: scores::STORY, sel: crate::worldboard::FIRST, stage: 0, players: 1 },
             Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },

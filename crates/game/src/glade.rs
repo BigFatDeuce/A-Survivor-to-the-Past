@@ -1,6 +1,6 @@
 //! Clairiere de l'arbre Mojo (Master Quest) : le heros s'y promene entre deux stages, l'arbre lui parle, lui laisse choisir ses
-//! reliques, fusionne une arme, puis ouvre sa bouche : le passage vers le stage suivant. Mort : tout est gris, et un halo rouge
-//! ramene au menu. Ici le lieu, son dessin et ses effets ; ce qu'on y fait est dans `game/quest_run.rs`.
+//! reliques, fusionne une arme, puis ouvre sa bouche : le passage vers le stage suivant. Mort : tout est gris ; dans le
+//! halo rouge, le sol s'ouvre sous le heros, qui retombe au menu. Ici le lieu, son dessin et ses effets ; ce qu'on y fait est dans `game/quest_run.rs`.
 use crate::cave::iris;
 use crate::fairy_tip::Talk;
 use crate::hud::{frame_rect, text, wrap, GOLD, LINE};
@@ -33,7 +33,7 @@ const RED: Color = rgb(255, 50, 44);
 /// Arrivee, entree dans la bouche, depart par le halo rouge : durees (s).
 pub const ARRIVE: f32 = 1.5;
 pub const ENTER: f32 = 1.5;
-pub const LEAVE: f32 = 1.7;
+pub const LEAVE: f32 = 1.9;
 /// Stage gagne : la lumiere emporte le heros.
 pub const TAKEN: f32 = 1.7;
 
@@ -81,6 +81,8 @@ pub struct Glade {
     /// Stage d'ou il revient, deja nomme dans la langue du joueur ; rubis rouges de la victoire.
     pub from: String,
     pub prize: u64,
+    /// Score du premier stage, quand il en revient.
+    pub score: Option<String>,
     /// Attaque ou dash tenus a l'image precedente : un appui parle une seule fois.
     pub held: bool,
 }
@@ -103,7 +105,7 @@ fn blocked(p: Vec2, open: bool) -> bool {
 
 impl Glade {
     pub fn new(dead: bool, open: bool) -> Glade {
-        Glade { hero: START, face: FACE_UP, walk: 0.0, moving: false, step: Step::Arrive(0.0), open: open.then_some(10.0), dead, gate: None, from: String::new(), prize: 0, held: false }
+        Glade { hero: START, face: FACE_UP, walk: 0.0, moving: false, step: Step::Arrive(0.0), open: open.then_some(10.0), dead, gate: None, from: String::new(), prize: 0, score: None, held: false }
     }
 
     /// Le heros marche ; vrai quand il entre dans la bouche ou dans le halo rouge.
@@ -318,12 +320,12 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, g: &Glade, q
         }
     }
     if let Some(t) = g.gate {
-        column(list, vis, at(WAY_OUT), rt, ramp(t, 0.0, 0.8), 1.0, RED);
+        // le halo glisse sous le heros et s'eteint avec lui
+        let (foot, a) = if let Step::Leave(t) = g.step { (WAY_OUT.lerp(g.hero, ramp(t, 0.0, 0.25)), 1.0 - ramp(t, 0.1, 0.5)) } else { (WAY_OUT, 1.0) };
+        column(list, vis, at(foot), rt, ramp(t, 0.0, 0.8) * a, 1.0, RED);
     }
-    match g.step {
-        Step::Arrive(t) => column(list, vis, at(g.hero), rt, 1.0 - ramp(t, 1.0, ARRIVE), 1.0 + 0.5 * (1.0 - ramp(t, 0.0, 0.8)), if g.dead { rgb(190, 190, 215) } else { LIGHT }),
-        Step::Leave(t) => column(list, vis, at(WAY_OUT), rt, ramp(t, 0.0, 0.3), 1.0 + 1.0 * ramp(t, 0.2, 1.0), RED),
-        _ => {}
+    if let Step::Arrive(t) = g.step {
+        column(list, vis, at(g.hero), rt, 1.0 - ramp(t, 1.0, ARRIVE), 1.0 + 0.5 * (1.0 - ramp(t, 0.0, 0.8)), if g.dead { rgb(190, 190, 215) } else { LIGHT });
     }
 
     // ou en est la quete, et ce qu'on peut faire ici (controle des ecrans : la foret n'est pas une image sous le texte)
@@ -332,6 +334,9 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, g: &Glade, q
         let c = Vec2::new((view.x * 0.5).round(), 8.0);
         text(list, main, lang.get("ui.master_quest"), c, 1.0, GOLD, Align::Center);
         text(list, main, &wins_line(lang, q.wins), c + Vec2::new(0.0, LINE), 1.0, WHITE, Align::Center);
+        if let Some(s) = &g.score {
+            text(list, main, s, c + Vec2::new(0.0, 2.0 * LINE), 1.0, WHITE, Align::Center);
+        }
         if g.near_tree() && g.gate.is_none() {
             let p = at(g.hero) - Vec2::new(0.0, 40.0);
             crate::hud::bubble(list, &vis.white, p, 1.0, 1.0);
@@ -343,7 +348,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, g: &Glade, q
     let (u, c) = match g.step {
         Step::Arrive(t) => (ramp(t, 0.1, 0.9), at(g.hero) - Vec2::new(0.0, 10.0)),
         Step::Enter(t) => (1.0 - ramp(t, 0.6, ENTER - 0.1), at(Vec2::new(0.0, -19.0))),
-        Step::Leave(t) => (1.0 - ramp(t, 0.9, LEAVE - 0.1), at(WAY_OUT) - Vec2::new(0.0, 16.0)),
+        Step::Leave(t) => (1.0 - ramp(t, 0.8, LEAVE - 0.15), at(g.hero) - Vec2::new(0.0, 4.0)),
         _ => (1.0, Vec2::ZERO),
     };
     if u < 1.0 {
@@ -352,11 +357,44 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, g: &Glade, q
     }
 }
 
+/// Halo rouge : le sol se fend sous le heros (`foot`), il sursaute puis tombe dedans en tournant.
+fn fall(list: &mut DrawList, ctx: &Ctx, vis: &Vis, foot: Vec2, t: f32, face: u8) {
+    let hole = foot - Vec2::new(0.0, 3.0);
+    // une fente d'abord, puis le trou
+    let (wide, tall) = (ramp(t, 0.0, 0.18), 0.12 + 0.88 * ramp(t, 0.15, 0.42));
+    let shake = if t < 0.45 { (t * 60.0).sin().round() } else { 0.0 };
+    if let Some(a) = ctx.atlas.find("glade_hole", "0") {
+        // cale par le bas : son milieu sous les pieds du heros
+        list.frame(ctx.atlas.frame(a, 0.0), hole + Vec2::new(shake, (16.0 * tall).round()), &Params::default().scale(Vec2::new(wide, tall)).color([0.45, 0.16, 0.18, 1.0]));
+    }
+    list.set(Space::Ui, Blend::Add);
+    let a = ramp(t, 0.2, 0.5) * (1.0 - ramp(t, 1.0, 1.5));
+    // etincelles aspirees par le trou
+    for i in 0..14u32 {
+        let h = crate::fortune::h;
+        let k = (t * 1.1 + h(i)).fract();
+        let q = hole + Vec2::from_angle(h(i + 40) * std::f32::consts::TAU + k * 2.5) * (1.0 - k) * 34.0;
+        list.rect(&vis.white, q.round(), Vec2::splat(if k < 0.5 { 2.0 } else { 1.0 }), with_alpha(RED, 0.9 * k * a));
+    }
+    list.set(Space::Ui, Blend::Alpha);
+    let (anim, flip) = vis.player.pick(face, false);
+    let f = ctx.atlas.frame(anim, 0.0);
+    let hop = (ramp(t, 0.3, 0.6) * std::f32::consts::PI).sin() * 12.0;
+    let u = ramp(t, 0.6, 1.1);
+    if u < 1.0 {
+        // il tourne autour de son milieu, qui glisse vers celui du trou ; l'image se pose par les pieds
+        let (turn, half) = (u * std::f32::consts::TAU, f.h as f32 * 0.5);
+        let mid = (foot - Vec2::new(0.0, half + hop)).lerp(hole, u);
+        let p = mid + Vec2::new(-turn.sin(), turn.cos()) * half * (1.0 - u);
+        list.frame(f, p.round(), &Params::default().scale(Vec2::splat(1.0 - u)).rot(turn).flip(flip).color([1.0 - 0.5 * u, 1.0 - 0.6 * u, 1.0 - 0.6 * u, 1.0]));
+    }
+}
+
 fn hero(list: &mut DrawList, ctx: &Ctx, vis: &Vis, g: &Glade) {
     let foot = g.at(ctx.view, g.hero);
     match g.step {
         Step::Arrive(t) => return beamed(list, ctx, vis, foot, 1.0 - ramp(t, 0.1, 1.1), t, 1.0),
-        Step::Leave(t) => return beamed(list, ctx, vis, foot, ramp(t, 0.1, 1.3), t, 1.0),
+        Step::Leave(t) => return fall(list, ctx, vis, foot, t, g.face),
         _ => {}
     }
     let (anim, flip) = vis.player.pick(g.face, g.moving);

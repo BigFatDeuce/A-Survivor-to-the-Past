@@ -924,7 +924,7 @@ impl Game {
                     self.draw_menu_back(ctx, list);
                     let ids = self.select_ids();
                     let bosses = self.world_bosses(&ctx.atlas, &ids);
-                    stages::draw_select(list, ctx, &self.lang, &self.content, &self.profile, &ids, &bosses, *sel, self.menu_t, self.curtains_at.map_or(0.0, |s| (ctx.real_time - s) as f32));
+                    stages::draw_select(list, ctx, &self.lang, &self.content, &self.profile, &ids, &bosses, *sel, self.menu_t, if self.coop.is_some() { 60.0 } else { self.curtains_at.map_or(0.0, |s| (ctx.real_time - s) as f32) }, self.coop.is_some());
                 }
                 _ => {
                     // options ouvertes depuis le titre : le decor reste visible dessous

@@ -165,8 +165,8 @@ impl Game {
         let (rep, exact) = (p.rep.clone(), !p.loose && p.desync.is_none() && p.rep.difficulty.is_some());
         let w = &self.world;
         let rush = rep.map == stages::RUSH;
-        // Master Quest : pas de score
-        let exact = exact && self.world.mods.quest.is_none();
+        // Master Quest : un score au premier stage seulement
+        let exact = exact && self.world.mods.quest.as_ref().is_none_or(|q| q.game == 1);
         self.last_parts = (exact && !rush).then(|| self.watched_parts(&rep, &self.watched_rules(&rep)));
         self.last_score = self.last_parts.as_ref().map(|p| (p.total(), false));
         self.rush_end = (rush && w.won).then(|| crate::rush::End {
@@ -303,8 +303,9 @@ impl Game {
         let w = &self.world;
         // 1.5.3 : Boss Rush perdu : dans l'historique seulement (son score est un temps de victoire)
         let lost_rush = rush && !won;
-        // Master Quest : elle a son classement a elle
-        if self.quest.is_some() || (!won && w.player.alive) || w.time < crate::profile::MIN_RUN_TIME {
+        // Master Quest : elle a son classement a elle ; son premier stage, le meme pour tous, a aussi le sien
+        let later = self.quest.is_some() && w.mods.quest.as_ref().is_none_or(|q| q.game > 1);
+        if later || (!won && w.player.alive) || w.time < crate::profile::MIN_RUN_TIME {
             self.last_chars = chars::newly_unlocked(&self.content, &before, &self.profile);
             let new = self.reveal_secrets();
             self.last_chars.extend(new);
@@ -381,7 +382,7 @@ impl Game {
             rec.score = rec.parts(Some(seals)).total();
         }
         let score = rec.score;
-        if !rush && rec.team.is_empty() {
+        if !rush && rec.team.is_empty() && self.quest.is_none() {
             self.profile.totals.best_score = self.profile.totals.best_score.max(score);
             let m = self.profile.char_log.entry(self.opts.character.clone()).or_default();
             m.best = m.best.max(score);

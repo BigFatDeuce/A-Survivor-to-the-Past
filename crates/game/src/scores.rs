@@ -37,6 +37,10 @@ pub const HISTORY: usize = 5;
 /// Stages d'A Link to the Past, et (1.6.0) du DLC, dans l'onglet Histoire.
 pub const WORLD: usize = 6;
 pub const DLC: usize = 7;
+/// 1.7.0 : classement a part du premier stage de la Master Quest, le meme pour tous (`quest::FIRST`) ; la premiere ligne de son
+/// onglet y mene.
+pub const TREE: usize = 8;
+pub const TREE_ROW: usize = 0;
 /// Onglet Defi du jour : premiere ligne, l'Historique (et dans l'Historique : retour au defi du jour).
 pub const HISTORY_ROW: usize = 0;
 
@@ -45,6 +49,7 @@ pub fn shown_tab(tab: usize) -> usize {
     match tab {
         HISTORY => DAILY,
         WORLD | DLC => STORY,
+        TREE => QUEST,
         _ => tab,
     }
 }
@@ -84,7 +89,7 @@ const BRONZE: Color = rgb(222, 150, 96);
 pub fn head(tab: usize) -> usize {
     match tab {
         MINE => 3,
-        WORLD | DLC => 2,
+        WORLD | DLC | TREE => 2,
         // 1.4.1 : Hall of Fame : rien a choisir ; Historique : retour au defi du jour
         MEDALS => 0,
         HISTORY => 1,
@@ -102,9 +107,9 @@ pub fn has_mode(tab: usize) -> bool {
     tab == MINE || is_board(tab)
 }
 
-/// Onglet Histoire (`worldboard`) : ses deux logos, puis les cartes et podiums de chaque jeu.
+/// Onglet Histoire (`worldboard`) : ses deux logos, puis les cartes et podiums de chaque jeu ; et le podium de l'arbre Mojo.
 pub fn is_board(tab: usize) -> bool {
-    matches!(tab, STORY | WORLD | DLC)
+    matches!(tab, STORY | WORLD | DLC | TREE)
 }
 
 /// Equipe courte pour une ligne (« Zelda +2 ») ; le detail donne les pseudos de tous.
@@ -740,13 +745,15 @@ fn quest_rows(v: &View) -> (Vec<Row>, Vec<String>) {
     let l = v.lang;
     let wins = |n: u32| crate::glade::wins_line(l, n);
     let detail = |character: &str, time: f64, kills: u64, level: u32, fell: &Option<String>| format!("{}\n{}", quest_detail(v, character, time, kills, level, fell), l.get("ui.build_hint"));
-    let mut out = vec![match v.profile.quests.first() {
+    let tree = Row { label: stage_name(l, crate::quest::FIRST), value: "▶".into(), value_color: Some(GOLD), ..Default::default() };
+    let mine = match v.profile.quests.first() {
         Some(q) => (
             Row { icon: v.char_icon(&q.character), label: l.get("ui.quest_best").to_string(), value: format!("{} - {}", wins(q.wins), crate::glade::long_time(q.time)), value_color: Some(GOLD), ..Default::default() },
             detail(&q.character, q.time, q.kills, q.level, &q.fell),
         ),
         None => (Row { label: l.get("ui.quest_none").to_string(), dim: true, ..Default::default() }, l.get("ui.scores_about_quest").to_string()),
-    }];
+    };
+    let mut out = vec![(tree, l.get("ui.scores_about_tree").to_string()), mine];
     let note = |key: &str| (Row { label: l.get(key).to_string(), dim: true, ..Default::default() }, String::new());
     match v.quests {
         Status::Done(b) if b.runs.is_empty() => out.push(note("ui.no_scores_card")),
@@ -936,7 +943,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
     let of_entry = |e: &Entry, seals: Option<&[String]>| entry_view(v, e, seals);
     match tab {
         MINE => mine_run(v, k).map(|(map, r)| of_record(map, r)),
-        WORLD | DLC => match v.board() {
+        WORLD | DLC | TREE => match v.board() {
             Some(Status::Done(b)) => with_me(&v.profile.name, &b.me, &b.scores, |e| &e.name).get(k.checked_sub(head(tab))?).map(|e| of_entry(e, None)),
             _ => None,
         },
@@ -944,14 +951,14 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
             Status::Done(d) => with_me(&v.profile.name, &d.me, &d.scores, |e| &e.name).get(k.checked_sub(1)?).map(|e| of_entry(e, Some(&d.seals))),
             _ => None,
         },
-        QUEST if k == 0 => v.profile.quests.first().map(|q| {
+        QUEST if k == head(tab) => v.profile.quests.first().map(|q| {
             let name = crate::shop::titled_name(v.profile.badge(), &v.profile.name);
             let w = quest_view(v, name, &q.character, q.wins, q.time, q.kills, q.level, &q.fell, Some(q.build()));
             crate::buildview::BuildView { publish: q.publishable(), ..with_replay(v, w, q.replay.as_ref().map_or("", |r| &r.1), q.replay.as_ref().map(|r| crate::replay::Source::Local(r.0.clone()))) }
         }),
         QUEST => match v.quests {
             Status::Done(b) => with_me(&v.profile.name, &b.me, &b.runs, |e| &e.name)
-                .get(k - 1)
+                .get(k.checked_sub(head(tab) + 1)?)
                 .map(|e| {
                     let w = quest_view(v, crate::shop::titled_name(e.title, &e.name), &e.character, e.wins, e.time, e.kills, e.level, &e.fell, e.build.clone());
                     with_replay(v, w, &e.version, e.replay.clone().map(crate::replay::Source::Online))

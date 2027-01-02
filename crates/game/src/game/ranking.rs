@@ -677,7 +677,7 @@ impl Game {
         let now = ctx.real_time;
         match tab {
             scores::WORLD | scores::DLC if !self.world_open => self.online.fetch_tops(players, now),
-            scores::WORLD | scores::DLC => self.online.fetch(&stage_id, players, now),
+            scores::WORLD | scores::DLC | scores::TREE => self.online.fetch(&stage_id, players, now),
             scores::DAILY => self.online.refresh_daily(now),
             scores::QUEST => {
                 self.saw(ctx, "scores.quest");
@@ -789,6 +789,12 @@ impl Game {
                 sel = scores::HISTORY_ROW;
                 self.sfx(ctx, "confirm");
             }
+            // 1.7.0 : Master Quest : le classement de son premier stage
+            hub::Input::Pick(scores::TREE_ROW) | hub::Input::Right(scores::TREE_ROW) if tab == scores::QUEST => {
+                self.sfx(ctx, "confirm");
+                self.world_top = 0;
+                return State::Scores { tab: scores::TREE, sel: crate::worldboard::FIRST, stage: self.board_stage(scores::TREE, stage), players };
+            }
             hub::Input::Left(k) | hub::Input::Right(k) => {
                 let d = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
                 if scores::has_stage(tab) && k == scores::STAGE_ROW {
@@ -856,10 +862,15 @@ impl Game {
         k.and_then(|k| self.vis.enemies.get(k)).map(|v| vec![(v.pick(sim::horde::FACE_DOWN, 0.0, false).0, Vec2::ZERO)]).unwrap_or_default()
     }
 
-    /// Stages d'un onglet a cartes (Monde, DLC), en rangs dans `score_ids`.
+    /// Stages d'un onglet a cartes (Monde, DLC), en rangs dans `score_ids` ; l'arbre Mojo est le dernier.
     pub(super) fn board_range(&self, tab: usize) -> std::ops::Range<usize> {
         let n = self.stage_ids.len();
-        if tab == scores::DLC { n..self.score_ids.len() } else { 0..n }
+        let last = self.score_ids.len() - 1;
+        match tab {
+            scores::DLC => n..last,
+            scores::TREE => last..last + 1,
+            _ => 0..n,
+        }
     }
 
     /// `stage` s'il est de cet onglet, sinon son premier stage.
@@ -892,7 +903,7 @@ impl Game {
             return State::Scores { tab, sel, stage, players };
         }
         let ids = self.board_range(tab);
-        let open = self.world_open.then(|| self.with_scores_view(ctx, tab, stage, players, |v| scores::world_places(v).0.len()));
+        let open = (self.world_open || tab == scores::TREE).then(|| self.with_scores_view(ctx, tab, stage, players, |v| scores::world_places(v).0.len()));
         let mut top = self.world_top;
         let act = wb::input(nav, ctx.view, (ids.len(), open), scores::shown_tab(tab), &mut sel, &mut top);
         self.world_top = top;
@@ -919,6 +930,10 @@ impl Game {
                 self.world_top = 0;
                 sel = wb::FIRST;
                 self.sfx(ctx, "confirm");
+            }
+            Act::Close if tab == scores::TREE => {
+                self.sfx(ctx, "confirm");
+                return State::Scores { tab: scores::QUEST, sel: scores::TREE_ROW, stage, players };
             }
             Act::Close => {
                 self.world_open = false;

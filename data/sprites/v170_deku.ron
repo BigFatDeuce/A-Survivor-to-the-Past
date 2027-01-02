@@ -63,8 +63,11 @@
                     "closed": (frames: [(0, 408, 32, 32)], fps: 1, pivot: (0, -1), align: Bottom),
                     "open": (frames: [(32, 408, 32, 32)], fps: 1, pivot: (0, -1), align: Bottom),
                 },
+                "glade_hole": {
+                    "0": (frames: [(64, 408, 32, 32)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
                 "nest_room": {
-                    "0": (frames: [(64, 408, 240, 240)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "0": (frames: [(96, 408, 240, 240)], fps: 1, pivot: (0, -1), align: Bottom),
                 },
             },
         ),

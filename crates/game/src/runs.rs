@@ -34,6 +34,16 @@ fn best(p: &Profile) -> impl Iterator<Item = (&str, &ScoreRecord)> {
     lists.flat_map(|(k, l)| l.iter().map(move |r| (k, r))).chain(p.daily_runs.iter().map(|r| (r.daily.as_ref().map_or("", |d| d.1.as_str()), r)))
 }
 
+/// Replays de ses quetes (la meilleure, celle en cours).
+fn of_quests(p: &Profile) -> impl Iterator<Item = &String> {
+    p.quests.iter().filter_map(|q| q.replay.as_ref()).chain(p.quest.iter().filter_map(|q| q.replay.as_ref())).map(|r| &r.0)
+}
+
+/// Replays que montrent ses Classements et son historique.
+pub fn shown(root: &Path, p: &Profile) -> std::collections::BTreeSet<String> {
+    load(root, p).into_iter().filter_map(|h| h.rec.replay).chain(best(p).filter_map(|(_, r)| r.replay.clone())).collect()
+}
+
 /// Date d'une partie d'avant l'historique : celle du fichier de son replay, sinon le jour de son defi (0 : inconnue).
 fn date(root: &Path, r: &ScoreRecord) -> u64 {
     if r.at > 0 {
@@ -100,7 +110,7 @@ pub fn add(root: &Path, p: &Profile, run: Run, text: Option<&str>, dropped: &[St
     let at = run.rec.at.max(runs.first().map_or(0, |h| h.rec.at));
     let key = run.rec.replay.clone();
     runs.insert(0, Run { rec: ScoreRecord { at, ..run.rec }, ..run });
-    let kept: Vec<&String> = best(p).filter_map(|(_, r)| r.replay.as_ref()).collect();
+    let kept: Vec<&String> = best(p).filter_map(|(_, r)| r.replay.as_ref()).chain(of_quests(p)).collect();
     let mut gone: Vec<String> = dropped.iter().filter(|k| !runs.iter().any(|h| h.rec.replay.as_ref() == Some(k))).cloned().collect();
     gone.extend(runs.iter().skip(KEEP).filter_map(|h| h.rec.replay.clone()));
     runs.truncate(KEEP);
@@ -147,7 +157,7 @@ pub fn keep_replay(root: &Path, p: &Profile, key: &str, text: &str) -> bool {
     let mut runs: Option<Vec<Run>> = None;
     while let Err(e) = storage::write(root, &replay::file(key), text) {
         let runs = runs.get_or_insert_with(|| load(root, p));
-        let kept: Vec<&String> = best(p).filter_map(|(_, r)| r.replay.as_ref()).collect();
+        let kept: Vec<&String> = best(p).filter_map(|(_, r)| r.replay.as_ref()).chain(of_quests(p)).collect();
         let old = runs.iter_mut().rev().find(|h| h.rec.replay.as_ref().is_some_and(|r| !kept.contains(&r)));
         let Some(old) = old.filter(|_| cfg!(target_arch = "wasm32")).and_then(|h| h.rec.replay.take()) else {
             log::warn!("replay non garde : {e}");
@@ -178,8 +188,7 @@ pub fn published(root: &Path, p: &Profile, map: &str, rec: &ScoreRecord) {
 
 /// Joueur efface : son historique et ses replays (sauf ceux qu'un autre joueur montre aussi : sauvegarde copiee).
 pub fn delete(root: &Path, p: &Profile, others: &[Option<Profile>]) {
-    let quests = |p: &Profile| -> Vec<String> { p.quests.iter().filter_map(|q| q.replay.clone()).chain(p.quest.iter().filter_map(|q| q.replay.clone())).map(|r| r.0).collect() };
-    let of = |p: &Profile| -> Vec<String> { load(root, p).into_iter().filter_map(|h| h.rec.replay).chain(quests(p)).collect() };
+    let of = |p: &Profile| -> Vec<String> { load(root, p).into_iter().filter_map(|h| h.rec.replay).chain(of_quests(p).cloned()).collect() };
     let kept: Vec<String> = others.iter().flatten().filter(|o| o.slot != p.slot).flat_map(of).collect();
     for k in of(p).into_iter().filter(|k| !kept.contains(k)) {
         storage::remove(root, &replay::file(&k));

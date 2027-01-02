@@ -316,6 +316,8 @@ impl Game {
             scores::DAILY
         } else if self.world.map.dlc > 0 {
             scores::DLC
+        } else if self.world.map_id == crate::quest::FIRST {
+            scores::TREE
         } else {
             scores::WORLD
         };

@@ -1,4 +1,4 @@
-// Interieur de l'arbre Mojo : premier stage de chaque Master Quest, nulle part ailleurs (`quest::FIRST`)
+// Interieur de l'arbre Mojo : premier stage de chaque Master Quest (`quest::FIRST`), et stage de coop
 // Sa force est celle du dernier stage de The Minish Cap, comme tous ceux de la quete. Images : research/tools/gen_deku.py
 (
     name: "Interieur de l'arbre Mojo",

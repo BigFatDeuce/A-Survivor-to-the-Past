@@ -330,7 +330,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
             let t = &p.totals;
             // les deux stages caches comptent une fois leur rideau leve
             let all = p.won("pyramid");
-            let won = if all { p.stages.iter().filter(|(id, r)| r.wins > 0 && !id.starts_with("mc_")).count() } else { crate::stages::journey(p) };
+            let won = if all { p.stages.iter().filter(|(id, r)| r.wins > 0 && !crate::stages::aside(id)).count() } else { crate::stages::journey(p) };
             let stages = content.maps.values().filter(|m| m.order > 0 && (all || m.order as usize <= crate::stages::LAST + 1)).count();
             let stats: [(&str, String); 13] = [
                 ("ui.st.runs", t.runs.to_string()),

@@ -103,13 +103,28 @@ def nest():
     return Image.fromarray(a)
 
 
-def pit(x):
-    """Puits borde de racines, sans l'herbe qui l'entoure, un peu plus sombre (comme le sol)."""
-    a = np.array(Image.open(SRC / TILES).convert("RGBA").crop((x, 64, x + 32, 96)))
+def pit(x, y=64, side=32):
+    """Puits borde de racines (ou trou noir), sans l'herbe qui l'entoure, un peu plus sombre (comme le sol)."""
+    a = np.array(Image.open(SRC / TILES).convert("RGBA").crop((x, y, x + side, y + side)))
     c = a[..., :3].astype(int)
     a[(c[..., 1] > c[..., 0] + 20) & (c[..., 1] > c[..., 2] + 20)] = 0
     a[..., :3] = (c * 0.85).astype(np.uint8)
     return Image.fromarray(a)
+
+
+def double(im):
+    """Deux fois plus grand sans gros carres : la regle Scale2x, memes couleurs."""
+    a = np.pad(np.array(im), ((1, 1), (1, 1), (0, 0)), mode="edge")
+    h, w = a.shape[0] - 2, a.shape[1] - 2
+    out = np.zeros((h * 2, w * 2, 4), np.uint8)
+    same = lambda p, q: (p == q).all()
+    for y in range(h):
+        for x in range(w):
+            e, up, left, right, down = a[y + 1, x + 1], a[y, x + 1], a[y + 1, x], a[y + 1, x + 2], a[y + 2, x + 1]
+            flat = same(up, down) or same(left, right)
+            for j, i, p, q in ((0, 0, up, left), (0, 1, up, right), (1, 0, down, left), (1, 1, down, right)):
+                out[y * 2 + j, x * 2 + i] = p if not flat and same(p, q) else e
+    return Image.fromarray(out)
 
 
 def main():
@@ -174,6 +189,8 @@ def main():
 
     add("nest_hole", "closed", [pit(6)], 1)
     add("nest_hole", "open", [pit(46)], 1)
+    # trou noir dans l'herbe : fin d'une Master Quest
+    add("glade_hole", "0", [double(pit(164, 24, 16))], 1)
     add("nest_room", "0", [nest()], 1)
 
     width, at, x, y, row, cells = 448, [], W * 16, 0, 0, []

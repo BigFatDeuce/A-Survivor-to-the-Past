@@ -84,6 +84,11 @@ impl Game {
             self.fall_quest(ctx);
         }
         let cut = back == Some(true);
+        // il sort du premier stage : son score, et s'il bat ses autres
+        let score = self.last_score.filter(|_| self.world.map_id == quest::FIRST && self.world.mods.quest.is_some()).map(|(n, best)| {
+            let s = format!("{} : {}", stages::stage_name(&self.lang, quest::FIRST), crate::scores::fmt_score(n));
+            if best { format!("{s} - {}", self.lang.get("ui.new_record")) } else { s }
+        });
         self.ready_quest(ctx);
         let Some(q) = &self.profile.quest else {
             self.state = self.home();
@@ -95,6 +100,7 @@ impl Game {
             g.from = q.total.fell.as_ref().map(|s| stages::stage_name(&self.lang, s)).unwrap_or_default();
         }
         g.prize = quest::prize(q.wins);
+        g.score = score;
         self.after_arrive = if q.dead {
             None
         } else if cut {
@@ -355,7 +361,7 @@ impl Game {
         if g.walk(input.move_dir, dt) {
             g.stop();
             let out = dead;
-            self.sfx(ctx, if out { "cave_rise" } else { "cave_fall" });
+            self.sfx(ctx, "cave_fall");
             ctx.audio.stop_music(1.2);
             return if out { Step::Leave(0.0) } else { Step::Enter(0.0) };
         }
@@ -449,7 +455,12 @@ impl Game {
     /// Replays qu'aucune quete de ce joueur ne montre plus : effaces.
     fn drop_quest_replays(&self, root: &std::path::Path, gone: Vec<(String, String)>) {
         let used = |k: &String| self.profile.quests.iter().filter_map(|q| q.replay.as_ref()).chain(self.profile.quest.iter().filter_map(|q| q.replay.as_ref())).any(|r| r.0 == *k);
-        let gone: Vec<String> = gone.into_iter().map(|r| r.0).filter(|k| !used(k)).collect();
+        let mut gone: Vec<String> = gone.into_iter().map(|r| r.0).filter(|k| !used(k)).collect();
+        if !gone.is_empty() {
+            // premier stage : les Classements et l'historique montrent le meme
+            let shown = crate::runs::shown(root, &self.profile);
+            gone.retain(|k| !shown.contains(k));
+        }
         crate::runs::drop_replays(root, self.profile.slot, gone);
     }
 
@@ -495,7 +506,7 @@ impl Game {
     pub(super) fn quest_sample(&mut self, ctx: &Ctx, what: &str) -> State {
         let c = self.content.clone();
         let fresh = what.starts_with("intro") || what == "reliques" || what == "ouverte";
-        let dead = matches!(what, "morte" | "bilan" | "mort_0" | "mort_1" | "adieu");
+        let dead = matches!(what, "chute" | "morte" | "bilan" | "mort_0" | "mort_1" | "adieu");
         let hero = if what == "intro_0" { self.opts.character.clone() } else { "link".into() };
         let mut q = quest::Run::new(&hero, 7);
         q.relics = self.meta.relic_order().iter().step_by(9).take(3).map(|&k| self.meta.relics[k].id.clone()).collect();
@@ -522,6 +533,7 @@ impl Game {
         self.world.set_mods(q.mods(base));
         let mut g = Glade::new(dead, matches!(what, "ouverte" | "suite"));
         (g.from, g.prize) = (stages::stage_name(&self.lang, if dead { "mc_wind_palace" } else { "mc_dark_castle" }), quest::prize(q.wins));
+        g.score = (what == "walk").then(|| format!("{} : 9 876 543 - {}", stages::stage_name(&self.lang, quest::FIRST), self.lang.get("ui.new_record")));
         let talk = |m, page| Step::Talk { talk: Talk::Mojo(m), page, t: 30.0, ask: None };
         let page = what.rsplit('_').next().and_then(|n| n.parse().ok()).unwrap_or(0);
         g.step = match what {
@@ -538,10 +550,14 @@ impl Game {
             "bonus" => Step::Gift { offers: q.gifts(&self.world), sel: 1, t: 9.0 },
             "bilan" => Step::Stats(9.0),
             "quitter" => Step::Quit { sel: 0 },
+            "chute" => Step::Leave(0.0),
             _ => Step::Walk,
         };
-        if what == "morte" {
+        if matches!(what, "morte" | "chute") {
             g.gate = Some(3.0);
+        }
+        if what == "chute" {
+            g.hero = glade::WAY_OUT + Vec2::new(-9.0, 7.0);
         }
         self.glade = Some(g);
         State::Glade

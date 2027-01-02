@@ -603,9 +603,10 @@ impl Game {
                     screens.push((format!("classement_palmares_{sel}"), State::Scores { tab: scores::MEDALS, sel, stage: 0, players: 1 }));
                 }
                 screens.push(("classement_historique".into(), State::Scores { tab: scores::HISTORY, sel: 1, stage: 0, players: 1 }));
-                for (name, sel) in [("classement_quete_0", 0), ("classement_quete_2", 2), ("fenetrequete", 0)] {
+                for (name, sel) in [("classement_quete_0", 0), ("classement_quete_1", 1), ("classement_quete_2", 2), ("fenetrequete", 1)] {
                     screens.push((name.into(), State::Scores { tab: scores::QUEST, sel, stage: 0, players: 1 }));
                 }
+                screens.push(("classement_arbre".into(), State::Scores { tab: scores::TREE, sel: crate::worldboard::FIRST, stage: self.score_ids.len() - 1, players: 1 }));
                 // fenetre d'une partie : toute recente, d'avant la 1.5.1, et du Boss Rush
                 for k in [1, 3] {
                     screens.push((format!("fenetre_{k}"), State::Scores { tab: scores::WORLD, sel: k, stage: 0, players: 1 }));
@@ -720,6 +721,10 @@ impl Game {
                 screens.push(("coop_salon".into(), State::Lobby { sel: 1 }));
                 screens.push(("coop_salon_connexion".into(), State::Lobby { sel: 0 }));
                 screens.push(("coop_salon_invite".into(), State::Lobby { sel: 0 }));
+                // 1.7.0 : l'hote choisit le jeu, puis n'importe quel stage
+                screens.push(("coop_modes".into(), State::Modes { sel: crate::modes::QUEST }));
+                screens.push(("coop_stages".into(), State::StageSelect { sel: stages::LAST + 2 }));
+                screens.push(("coop_stages_dlc".into(), State::StageSelect { sel: 6 }));
                 screens.push(("coop_partie".into(), State::Playing));
                 screens.push(("coop_partie_terre".into(), State::Playing));
                 // choix en pleine partie : protection restante, puis finie
@@ -957,8 +962,9 @@ impl Game {
                     }
                     let players = if name.starts_with("classement_coop") { 4 } else { 1 };
                     self.online.force(&first, players, NetStatus::Done(if players > 1 { coop_board.clone() } else { board.clone() }));
+                    self.online.force(crate::quest::FIRST, 1, NetStatus::Done(board.clone()));
                     self.sample_quests();
-                    self.build_view = (name == "fenetrequete").then(|| self.score_view(ctx, scores::QUEST, 0, 1, 0)).flatten().map(|v| (v, 0));
+                    self.build_view = (name == "fenetrequete").then(|| self.score_view(ctx, scores::QUEST, 0, 1, 1)).flatten().map(|v| (v, 1));
                     self.build_view = self.build_view.take().or_else(|| name.strip_prefix("fenetre_").and_then(|k| {
                         let e = board.scores.get(k.parse().unwrap_or(1usize) - 1)?;
                         let mut v = self.with_scores_view(ctx, scores::WORLD, 0, 1, |v| Some(scores::entry_view(v, e, None)))?;

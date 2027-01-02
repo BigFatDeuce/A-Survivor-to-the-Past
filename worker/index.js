@@ -34,7 +34,7 @@ import { coop } from "./room.js";
 import { save } from "./save.js";
 import { verify, dbSize, dispatchVerify } from "./verify.js";
 import { pack, unpack } from "./replays.js";
-import { quest, forgetQuest, renameQuest } from "./quest.js";
+import { quest, forgetQuest, renameQuest, FIRST } from "./quest.js";
 import { daily, forgetDaily, hex, sha, saveTitle, ownName, KEY_RE } from "./daily.js";
 
 const JSON_HEADERS = {
@@ -401,7 +401,7 @@ const REPLAY_ID_RE = /^[0-9a-f]{16}$/;
 export function replayOf(s) {
   const r = s?.replay;
   if (r === undefined) return typeof s?.version === "string" && VERSION_RE.test(s.version) && cmpVersion(s.version, "1.4.1") >= 0 ? null : "";
-  if (typeof r !== "string" || r.length > (s.map === RUSH ? REPLAY_MAX : REPLAY_RUN)) return null;
+  if (typeof r !== "string" || r.length > (s.map === RUSH || s.map === FIRST ? REPLAY_MAX : REPLAY_RUN)) return null;
   try {
     const v = JSON.parse(r);
     const ok = v && typeof v === "object" && Number.isInteger(v.format) && typeof v.input_z === "string" && Array.isArray(v.acts);
@@ -409,7 +409,10 @@ export function replayOf(s) {
     const chars = playersOf(s) === 1 ? (v?.coop ? null : v?.character) : Array.isArray(heroes) && heroes.length === playersOf(s) ? heroes.map((h) => h?.character).join(",") : null;
     // 1.4.5 : essais du jeu (--god, --give) : le verificateur les rejouerait tels quels et les confirmerait
     const cheat = v?.god || (v?.give !== undefined && !(Array.isArray(v.give) && v.give.length === 0));
-    return ok && !cheat && v.map === s.map && chars === s.character && v.version === s.version ? r : null;
+    // 1.7.0 : premier stage de la Master Quest : seul, toujours la premiere partie d'une quete ; aucune autre partie de quete n'a de score
+    const game = v?.mods?.quest?.game;
+    const own = s.map === FIRST && playersOf(s) === 1 ? game === 1 : game === undefined;
+    return ok && !cheat && own && v.map === s.map && chars === s.character && v.version === s.version ? r : null;
   } catch {
     return null;
   }

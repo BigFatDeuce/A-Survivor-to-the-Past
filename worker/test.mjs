@@ -1564,3 +1564,22 @@ test("1.7.0 : classement de la Master Quest", async () => {
   assert.equal(res.status, 200, await res.text());
   assert.deepEqual((await board()).runs.map((r) => [r.rank, r.name, r.wins]), [[1, "Zed", 5]]);
 });
+
+// 1.7.0 : premier stage de la Master Quest : son classement a lui. Seul : la premiere partie d'une quete ; en coop : une partie ordinaire
+test("1.7.0 : classement de l'arbre Mojo", () => {
+  const map = "inside_deku";
+  const s = { map, version: "1.7.0", name: "Ana", character: "link", players: 1 };
+  const rep = (o) => JSON.stringify({ format: 1, version: "1.7.0", map: s.map, character: "link", input_z: "", acts: [], ...o });
+  const quest = (game) => ({ mods: { quest: { game } } });
+  const ok = (o, more = {}) => replayOf({ ...s, ...more, replay: rep({ map: more.map ?? map, ...o }) }) !== null;
+  assert.ok(ok(quest(1)));
+  assert.ok(!ok(quest(2)), "pas la premiere partie de la quete");
+  assert.ok(!ok({ mods: {} }), "stage lance hors d'une quete");
+  assert.ok(!ok(quest(1), { map: "desert" }) && !ok(quest(4), { map: "desert" }), "une partie de quete n'a pas de score ailleurs");
+  assert.ok(ok({ mods: {} }, { map: "desert" }));
+  const duo = { players: 2, team: ["Ana", "Bob"], character: "link,zelda" };
+  const coop = { coop: { heroes: [{ character: "link" }, { character: "zelda" }] } };
+  assert.ok(ok(coop, duo) && !ok({ ...coop, ...quest(1) }, duo));
+  // jamais tire pour la suite de la quete
+  assert.equal(questCheck({ wins: 1, kills: 9000, level: 90, time: 1300, seed: "1", stages: [map], fell: map }, { STAGES: `desert,swamp,${map}`, FINAL_AT: "570" }), "bad_request");
+});

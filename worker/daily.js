@@ -56,7 +56,7 @@ export function dailySeals(env) {
 }
 
 /// Stages derriere un rideau tant que la Pyramide n'est pas gagnee (crates/game/src/stages.rs).
-const HIDDEN = ["pyramid_wtf", "boss_rush"];
+const HIDDEN = ["pyramid_wtf", "boss_rush", "inside_deku"];
 
 /// Defi d'un jour d'apres son numero : stage, personnage, Sceaux (de 1 a tous, dans l'ordre de `seals`), graine.
 export function pick(day, stages, roster = ROSTER, seals = []) {

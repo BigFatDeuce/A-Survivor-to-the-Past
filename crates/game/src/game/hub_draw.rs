@@ -110,7 +110,7 @@ impl Game {
                 let t = self.menu_t;
                 if tab == scores::STORY {
                     crate::worldboard::draw_story(list, ctx, sel, t);
-                } else if self.world_open {
+                } else if self.world_open || tab == scores::TREE {
                     let (places, note) = self.with_scores_view(ctx, tab, stage, players, scores::world_places);
                     let name = self.score_ids.get(stage).map_or(String::new(), |id| crate::stages::stage_name(lang, id));
                     crate::worldboard::draw_stage(list, ctx, &name, &places, note.as_deref(), sel, self.world_top, &mode, t);

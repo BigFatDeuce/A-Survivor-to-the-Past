@@ -282,7 +282,7 @@ mod tests {
         let runs: u64 = std::env::var("SOAK_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(48);
         let mut chars: Vec<&String> = c.characters.keys().collect();
         chars.sort();
-        let maps: Vec<String> = crate::stages::stage_ids(&c).into_iter().chain(crate::stages::dlc_ids(&c)).collect();
+        let maps: Vec<String> = crate::stages::stage_ids(&c).into_iter().chain(crate::stages::dlc_ids(&c)).chain([crate::quest::FIRST.to_string()]).collect();
         let next = std::sync::atomic::AtomicU64::new(0);
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2));
         let bad = std::sync::Mutex::new(Vec::new());
