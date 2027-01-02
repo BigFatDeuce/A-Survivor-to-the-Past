@@ -1066,7 +1066,8 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
         // objet du decor (Morshu) : tenu par les pieds ; au milieu de sa case, et jamais plus grand qu'elle
         let f = atlas.frame(info.icon, 0.0);
         let size2 = if f.w.max(f.h) > 21 { 1.0 } else { 2.0 };
-        if f.py as f32 > f.h as f32 * 0.8 {
+        // (les deux rubis se centrent eux-memes : `rupee_pair`)
+        if f.py as f32 > f.h as f32 * 0.8 && info.icon != vis.rupees[0] {
             icon_at += Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * size2;
         }
         let twice = Params::default().scale(Vec2::splat(size2)).color([1.0, 1.0, 1.0, a]);
