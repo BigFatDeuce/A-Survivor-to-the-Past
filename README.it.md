@@ -31,7 +31,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personaggi</h3>Link e Zelda, ma anche Mario, Samus, Vivi, Luffy o gli eroi di Dragon Quest III, e più di 300 sprite della comunità del Randomizer. Ognuno ha la sua arma, i suoi pregi e i suoi difetti, e il menu Personalizza gli dà altre statistiche, un'altra arma iniziale o un'aura.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre qualcosa da vincere</h3>Negozio di Calbarico, benedizioni della Grande Fata, scrigni dell'Indovina, una reliquia per stage, 4 difficoltà, i Sigilli di Ganon, aure colorate, 62 trofei e una Galleria dove Link passeggia tra tutto ciò che hai vinto.</td>
+<td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Sempre qualcosa da vincere</h3>Negozio di Calbarico, benedizioni della Grande Fata, scrigni dell'Indovina, una reliquia per stage, 4 difficoltà, i Sigilli di Ganon, aure colorate, 68 trofei e una Galleria dove il tuo eroe passeggia tra tutto ciò che hai vinto.</td>
 <td width="50%" valign="top"><img src="media/combo.png" alt=""><h3>Non spezzare la combo</h3>Sconfiggi nemici in serie per riempire la barra. Da metà in poi valgono 1,25 volte i loro punti, e 1,5 volte quando è piena e in fiamme. Basta un colpo subito per svuotarla.</td>
 </tr>
 <tr>
@@ -43,7 +43,7 @@ Guida Link tra orde sempre più grandi, raccogli rupie per salire di livello, sc
 <td width="50%" valign="top"><img src="media/words.png" alt=""><h3>I tuoi progressi in cinque parole</h3>Il gioco salva online da solo. Cinque parole, date da una fata, ridanno tutto su qualsiasi dispositivo: computer, telefono o browser.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fedele al Super Nintendo</h3>Grafica, musica e suoni di A Link to the Past, filtri SNES, CRT, Scanlines e Game Boy, e un jukebox. Con tastiera, mouse, controller o touch, in 7 lingue.</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fedele al Super Nintendo</h3>Grafica, musica e suoni di A Link to the Past, dieci filtri video (SNES, TV a tubo, Trinitron, arcade, GBA SP, Game Boy...) e un jukebox. Con tastiera, mouse, controller o touch, in 7 lingue.</td>
 <td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule tutto intorno allo schermo</h3>4:3 come sui televisori dell'epoca, 16:9 o 21:9: scegli la forma dell'immagine. Un paesaggio animato di Hyrule riempie i lati vuoti, dal mattino alla notte. Preferisci una foresta, la Spada Suprema, un tunnel, la Triforza o le bande nere? Scegli tu.</td>
 </tr>
 </table>
