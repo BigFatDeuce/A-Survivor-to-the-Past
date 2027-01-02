@@ -39,7 +39,7 @@ const TOUCH: f32 = 16.0;
 
 impl World {
     pub fn add_npc(&mut self, kind: NpcKind, at: Vec2) {
-        let at = crate::props::resolve(&self.map.props, self.prop_seed, at, 12.0, Vec2::ZERO, 1.0);
+        let at = crate::props::clear_spot(&self.map.props, self.prop_seed, at, 12.0);
         let life = match kind {
             NpcKind::Witch => WITCH_LIFE,
             NpcKind::Merchant => MERCHANT_LIFE,

@@ -319,6 +319,23 @@ mod tests {
         assert!(bad.is_empty(), "{bad:#?}");
     }
 
+    /// La porte de sortie (16 px), l'entree de la caverne (22) et les personnages (12) ne se retrouvent jamais coinces dans le decor,
+    /// ni loin de l'endroit voulu.
+    #[test]
+    fn places_to_reach_are_never_blocked() {
+        let c = content();
+        for (id, m) in &c.maps {
+            let mut rng = sim::rng::Rng::new(7);
+            for k in 0..20_000 {
+                let (seed, at) = (k % 50, rng.dir() * rng.range(0.0, 30_000.0));
+                for r in [12.0, 16.0, 22.0] {
+                    let p = sim::props::clear_spot(&m.props, seed, at, r);
+                    assert!(sim::props::is_free(&m.props, seed, p, r) && (p - at).length() < 200.0, "{id} {at} {r} : {p}");
+                }
+            }
+        }
+    }
+
     /// Fin de stage avec une arme forte (l'issue ne depend pas du tirage) : boss final vaincu, porte de
     /// sortie ouverte et franchie, victoire.
     #[test]

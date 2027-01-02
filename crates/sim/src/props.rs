@@ -114,6 +114,14 @@ pub fn resolve(defs: &[PropDef], seed: u32, pos: Vec2, r: f32, toward: Vec2, sid
     p
 }
 
+/// Place libre la plus proche (porte de sortie, caverne, personnages) : entre deux arbres, `resolve` sort de l'un et entre dans l'autre ;
+/// on cherche alors en cercles de plus en plus larges.
+pub fn clear_spot(defs: &[PropDef], seed: u32, pos: Vec2, r: f32) -> Vec2 {
+    let at = resolve(defs, seed, pos, r, Vec2::ZERO, 1.0);
+    let mut around = (0..40 * 16).map(|k| at + Vec2::from_angle(k as f32 * std::f32::consts::TAU / 16.0) * (k / 16) as f32 * 8.0);
+    around.find(|&p| is_free(defs, seed, p, r)).unwrap_or(at)
+}
+
 /// Vrai si le point est libre (hors des elements solides), avec une marge.
 pub fn is_free(defs: &[PropDef], seed: u32, pos: Vec2, r: f32) -> bool {
     resolve(defs, seed, pos, r, Vec2::ZERO, 1.0).distance_squared(pos) < 0.01

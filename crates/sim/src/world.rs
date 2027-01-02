@@ -742,11 +742,11 @@ impl World {
         self.breakables = self.map.props.iter().any(|p| p.breakable);
         // rien ne reste coince dans un arbre du nouveau decor
         for i in (0..self.pickups.len()).filter(|&i| self.pickups.kind[i].is_chest()) {
-            self.pickups.pos[i] = crate::props::resolve(&self.map.props, self.prop_seed, self.pickups.pos[i], 8.0, Vec2::ZERO, 1.0);
+            self.pickups.pos[i] = crate::props::clear_spot(&self.map.props, self.prop_seed, self.pickups.pos[i], 8.0);
         }
         for s in 0..self.hero_count() {
             self.front(s as u8);
-            let p = crate::props::resolve(&self.map.props, self.prop_seed, self.player.pos, self.player.radius, Vec2::ZERO, 1.0);
+            let p = crate::props::clear_spot(&self.map.props, self.prop_seed, self.player.pos, self.player.radius);
             self.player.pos = p;
             self.player.prev = p;
         }
@@ -1312,7 +1312,7 @@ impl World {
 
     /// Ouvre la porte de sortie (hors des obstacles) et arrete les apparitions.
     pub fn open_portal(&mut self, at: Vec2) {
-        let at = crate::props::resolve(&self.map.props, self.prop_seed, at, 16.0, Vec2::ZERO, 1.0);
+        let at = crate::props::clear_spot(&self.map.props, self.prop_seed, at, 16.0);
         self.portal = Some(at);
         self.portal_t = 0.0;
         self.spawning = false;

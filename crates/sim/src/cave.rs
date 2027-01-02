@@ -182,7 +182,7 @@ impl World {
                 self.cave_done = true;
                 if now < close && self.player.alive {
                     let at = self.player.pos + self.rng.dir() * self.rng.range(90.0, 130.0);
-                    let pos = crate::props::resolve(&self.map.props, self.prop_seed, at, 22.0, Vec2::ZERO, 1.0);
+                    let pos = crate::props::clear_spot(&self.map.props, self.prop_seed, at, 22.0);
                     let place = place(self.map.den());
                     self.cave = Some(Cave { pos, step: CaveStep::Open, t: 0.0, hero: place.door, prev: place.door, face: FACE_UP, walk_t: 0.0, moving: false, gift: None, place });
                     self.events.push(Event::CaveOpened { pos });
