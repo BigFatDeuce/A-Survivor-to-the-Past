@@ -291,7 +291,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const def = await db.prepare(`SELECT map, character, seals, seed, difficulty FROM daily_days WHERE day = ?1`).bind(s?.day ?? -1).first();
     const err = check(s, env) || dailyCheck(s, def, now, env);
     if (err) return refuse(err, err === "old_version" ? 409 : 400);
-    const rep = replayOf(s);
+    const rep = replayOf(s, true);
     if (rep === null || (rep && !dailyReplayOk(rep, def))) return refuse("bad_request");
     if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
     const key = s.key || hex(crypto.getRandomValues(new Uint8Array(16)));

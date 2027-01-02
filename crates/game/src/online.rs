@@ -1354,7 +1354,7 @@ mod tests {
             time: 1_266.5,
             kills: 18_000,
             level: 92,
-            stages: vec!["desert".into(), "mc_minish_woods".into()],
+            stages: vec![crate::quest::FIRST.into(), "mc_minish_woods".into()],
             fell: Some("swamp".into()),
             weapons: vec![("sword".into(), 8)],
             ..Default::default()

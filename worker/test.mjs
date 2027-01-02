@@ -1575,6 +1575,9 @@ test("1.7.0 : classement de l'arbre Mojo", () => {
   assert.ok(ok(quest(1)));
   assert.ok(!ok(quest(2)), "pas la premiere partie de la quete");
   assert.ok(!ok({ mods: {} }), "stage lance hors d'une quete");
+  // defi du jour tombe sur l'arbre Mojo : une partie ordinaire, jamais une partie de quete
+  const daily = (o) => replayOf({ ...s, replay: rep(o) }, true) !== null;
+  assert.ok(daily({ mods: {} }) && !daily(quest(1)));
   assert.ok(!ok(quest(1), { map: "desert" }) && !ok(quest(4), { map: "desert" }), "une partie de quete n'a pas de score ailleurs");
   assert.ok(ok({ mods: {} }, { map: "desert" }));
   const duo = { players: 2, team: ["Ana", "Bob"], character: "link,zelda" };

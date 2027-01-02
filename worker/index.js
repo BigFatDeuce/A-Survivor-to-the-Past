@@ -398,7 +398,8 @@ const REPLAY_ID_RE = /^[0-9a-f]{16}$/;
 /// 1.2.1 : replay d'une partie (texte JSON du jeu, commandes compressees), du meme stage, personnage
 /// et version que la partie ; 1.4.1 : coop aussi (personnages de l'equipe, dans l'ordre des heros).
 /// Renvoie le texte garde, "" si absent, null si invalide. 1.4.1 : obligatoire (sans replay, pas de verification).
-export function replayOf(s) {
+/// `daily` : defi du jour (jamais une partie de quete, meme dans l'arbre Mojo).
+export function replayOf(s, daily = false) {
   const r = s?.replay;
   if (r === undefined) return typeof s?.version === "string" && VERSION_RE.test(s.version) && cmpVersion(s.version, "1.4.1") >= 0 ? null : "";
   if (typeof r !== "string" || r.length > (s.map === RUSH || s.map === FIRST ? REPLAY_MAX : REPLAY_RUN)) return null;
@@ -411,7 +412,7 @@ export function replayOf(s) {
     const cheat = v?.god || (v?.give !== undefined && !(Array.isArray(v.give) && v.give.length === 0));
     // 1.7.0 : premier stage de la Master Quest : seul, toujours la premiere partie d'une quete ; aucune autre partie de quete n'a de score
     const game = v?.mods?.quest?.game;
-    const own = s.map === FIRST && playersOf(s) === 1 ? game === 1 : game === undefined;
+    const own = s.map === FIRST && playersOf(s) === 1 && !daily ? game === 1 : game === undefined;
     return ok && !cheat && own && v.map === s.map && chars === s.character && v.version === s.version ? r : null;
   } catch {
     return null;
