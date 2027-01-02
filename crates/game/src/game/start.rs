@@ -264,6 +264,7 @@ impl Game {
         }
         // essais (demo, charge, depart avance) : directement en partie, sinon ecran titre
         // couleurs choisies (profil, ou --skin pour les essais) : sprite du personnage
+        g.profile.recover_arms(&g.content, &ctx.root);
         crate::trophies::recover(&g.content, &g.meta, &mut g.profile, &ctx.root);
         let mut skins = g.profile.clone();
         if let Some(k) = g.opts.skin {

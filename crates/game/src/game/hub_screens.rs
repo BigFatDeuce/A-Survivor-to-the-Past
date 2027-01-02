@@ -812,6 +812,7 @@ impl Game {
         self.profile = Profile::load_slot(root, slot).unwrap_or_else(|| Profile::fresh(slot, profiles::DEFAULT_NAME, 0));
         #[cfg(feature = "test_unlock")]
         unlock_everything(&mut self.profile, &self.content, &self.meta);
+        self.profile.recover_arms(&self.content, root);
         crate::trophies::recover(&self.content, &self.meta, &mut self.profile, root);
         profiles::set_active(root, slot);
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
@@ -963,6 +964,7 @@ impl Game {
                 p
             }
         };
+        self.profile.recover_arms(&self.content, &root);
         crate::trophies::recover(&self.content, &self.meta, &mut self.profile, &root);
         profiles::set_active(&root, self.profile.slot);
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);

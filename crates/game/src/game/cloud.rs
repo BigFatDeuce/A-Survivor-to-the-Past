@@ -16,6 +16,7 @@ impl Game {
         p.slot = self.profile.slot;
         p.claim = self.profile.claim;
         p.keep_keys(&self.profile);
+        p.recover_arms(&self.content, &ctx.root);
         // enregistre d'abord : si l'ecriture echoue, le joueur actuel reste (rien de faux a l'ecran)
         if let Err(e) = p.try_save(&ctx.root) {
             log::warn!("enregistrement du profil impossible : {e}");
@@ -119,6 +120,7 @@ impl Game {
         let theirs = Profile::import_code(&rep.data);
         if let Some(o) = &theirs {
             self.profile.merge_server(o, &rep.data);
+            self.profile.recover_arms(&self.content, &ctx.root);
             chars::apply_skins(&mut self.content, &self.profile, &self.meta);
             self.toast("ui.cloud.merged");
         }
