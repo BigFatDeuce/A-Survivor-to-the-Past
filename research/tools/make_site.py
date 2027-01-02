@@ -451,8 +451,9 @@ def words(code, base, fusions, bosses, beasts, cups):
                                                 won="parts_victory", fast="parts_speed", mult="parts_mult", rupees="rupees_collected", fusions="tab.fusions", clean="parts_clean", score="score").items()}
     # onglet DLC des classements : la premiere phrase du jeu, la suite parle de ses boutons
     b.update(dlc=d["ui.scores_dlc"], dlc_about=re.split(r"(?<=[.。])", d["ui.scores_about_dlc"])[0])
-    # 1.5.0 : page d'archives : le nom que la fee lui donne (fairy.news.4)
-    b["archive"] = re.search(r"\*([^*]*1\.5\.0[^*]*)\*", d["fairy.news.4"]).group(1)
+    # page d'archives : les parties d'avant la 1.5.0
+    b["archive"] = dict(fr="Chroniques d'avant la 1.5.0", en="Chronicles from before 1.5.0", de="Chroniken vor 1.5.0", es="Crónicas de antes de la 1.5.0", it="Cronache prima della 1.5.0",
+                        pt="Crônicas de antes da 1.5.0", ja="1.5.0 いぜんの きろく")[code]
     meta = mm.meta()
     return dict(b=b, maps={m: d[f"map.{m}.name"] for m in stage_ids() + dlc_ids()}, series={k: v for k, v in d.items() if k.startswith("series.")}, diffs=[d[f"difficulty.{i}.name"] for i in DIFFS],
                 w={i: [d[f"weapon.{i}.name"], d[f"weapon.{i}.desc"]] for i in base + [f[0] for f in fusions]},
