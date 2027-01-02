@@ -426,7 +426,7 @@ pub struct Claim {
     pub ok: bool,
     #[serde(default)]
     pub rewards: Vec<Reward>,
-    /// 1.6.2 : jours payes plus tard, des parties y attendent encore leur verification.
+    /// 1.7.0 : jours payes plus tard, des parties y attendent encore leur verification.
     #[serde(default)]
     pub pending: Vec<u32>,
 }

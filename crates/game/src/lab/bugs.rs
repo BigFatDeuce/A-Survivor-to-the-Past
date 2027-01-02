@@ -132,7 +132,7 @@ fn message(e: Box<dyn std::any::Any + Send>) -> String {
 }
 
 pub fn hunt(lab: &Lab) -> Value {
-    let maps: Vec<String> = crate::stages::stage_ids(&lab.full).into_iter().chain(crate::stages::dlc_ids(&lab.full)).collect();
+    let maps: Vec<String> = crate::stages::stage_ids(&lab.full).into_iter().chain(crate::stages::dlc_ids(&lab.full)).chain([crate::quest::FIRST.to_string()]).collect();
     let mut chars: Vec<&String> = lab.full.characters.keys().collect();
     chars.sort();
     let games: u64 = super::run::env("LAB_GAMES", "72").parse().unwrap();

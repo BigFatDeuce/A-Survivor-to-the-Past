@@ -60,7 +60,7 @@ T = {
         title_h="L'écran titre",
         title_txt="Sous l'orage, au bord du lac d'Hyrule, après une introduction que toute touche passe, l'écran titre propose :",
         menu=[
-            ("ui.play", "Choisir un personnage puis un stage, et partir à l'aventure."),
+            ("ui.play", "Choisir un mode (A Link to the Past, The Minish Cap ou Master Quest), un personnage puis un stage, et partir à l'aventure."),
             ("ui.coop", "Jouer en ligne à plusieurs (2 à 4) : créer une salle ou en rejoindre une avec son code."),
             ("ui.player_item", "Le joueur actif (nom et avatar). Ouvre l'écran des joueurs."),
             ("ui.shop", "Dépenser les rubis rouges : améliorations de Cocorico, bénédictions de la Grande Fée, personnages, tenues, musiques."),
@@ -237,7 +237,8 @@ T = {
         unlocked="Disponible dès le début.",
         # 7. Stages
         ch_stages="7. Les stages",
-        dlc=("Le « DLC »", "Une blague devenue vraie : **sept stages gratuits** dans l'univers de *The Minish Cap*, avec ses monstres, ses boss, ses musiques et sa fin. Gagnez les **3 premiers stages**, puis choisissez **Ezlo**, en haut à gauche de l'écran titre. Ses stages ont leur onglet dans les Classements, et ses créatures leur place dans le Bestiaire du jeu."),
+        dlc=("Le « DLC »", "Une blague devenue vraie : **sept stages gratuits** dans l'univers de *The Minish Cap*, avec ses monstres, ses boss, ses musiques et sa fin. Gagnez les **3 premiers stages**, puis choisissez **The Minish Cap** dans le menu Jouer. Ses stages sont dans l'onglet Histoire des Classements, et ses créatures leur place dans le Bestiaire du jeu."),
+        master=('Master Quest', "S'ouvre après avoir battu **Ganon** et **Vaati**. Une seule vie, un seul héros, et des stages tirés des deux jeux, de plus en plus durs. Le premier est toujours **l'intérieur de l'arbre Mojo**. Avant de partir, le vénérable arbre Mojo prête ses **reliques**, à choisir une seule fois ; les six Sceaux sont actifs et toutes les améliorations sont offertes. Vos armes et leurs niveaux vous suivent. Il n'y a pas de fusion en partie : l'arbre en offre une **après chaque victoire**. À 7:00, **Morshu** vient vendre ses objets ; à partir du sixième stage, un mini-boss prend sa place. À l'arbre, Pause permet de sauvegarder et de quitter. Fermer le jeu en plein stage le fait recommencer, une seule fois. Le classement compte les stages gagnés."),
         stages_intro="Les stages s'ouvrent l'un après l'autre : gagnez-en un pour ouvrir le suivant. Chacun a son climat, "
                      "sa musique, son sous-boss et son boss final. Deux stages de plus se cachent derrière des rideaux rouges : à vous de trouver comment les lever.",
         mid_boss="Sous-boss",
@@ -291,7 +292,7 @@ T = {
         boards=[
             ("ui.scores_mine", "Vos dix meilleures parties sur le stage choisi. Validez une partie pour ouvrir sa fenêtre : son équipement, Revoir (le replay) et Publier. Après les stages, l'entrée Défi du jour garde votre meilleure partie de chaque jour, avec sa date. Le choix Tous réunit toutes vos parties finies, gagnées ou non. Dans un replay, un clic sur la barre du temps saute au bon moment."),
             ("ui.score_mode", "Solo, ou coop à 2, 3 ou 4 joueurs : chaque nombre de joueurs a ses propres classements."),
-            ("ui.scores_world", "Tous les stages d'un coup d'œil, avec leurs 3 premiers et votre place. Validez un stage pour ouvrir son top 100 mondial, en solo ou en coop : le podium, puis tous les autres. Validez une partie pour voir son équipement et revoir son replay (le replay d'une coop suit le joueur qui a créé la salle)."),
+            ("ui.scores_story", "Choisissez d'abord A Link to the Past ou The Minish Cap. Tous les stages d'un coup d'œil, avec leurs 3 premiers et votre place. Validez un stage pour ouvrir son top 100 mondial, en solo ou en coop : le podium, puis tous les autres. Validez une partie pour voir son équipement et revoir son replay (le replay d'une coop suit le joueur qui a créé la salle)."),
             ("ui.daily", "S'ouvre une fois le Palais des Ténèbres gagné. Même personnage, même stage, mêmes Sceaux, mêmes reliques et même hasard pour tous, en Difficile ou en Héros selon le jour, "
                          "avec toutes les améliorations de Cocorico et toutes les faveurs de la Grande Fée, même sans les avoir achetées. Toutes les armes à débloquer y sont ouvertes et aucune relique ne s'y gagne. Essais illimités (parties d'au moins 3 minutes) : la "
                          "meilleure du jour compte et part toute seule. Les trois premiers gagnent 1 000 000, 500 000 et "
@@ -391,7 +392,7 @@ T = {
         title_h="The title screen",
         title_txt="Under the storm, by the lake of Hyrule, after an introduction that any button skips, the title screen offers:",
         menu=[
-            ("ui.play", "Choose a character, then a stage, and set off."),
+            ("ui.play", "Choose a mode (A Link to the Past, The Minish Cap or Master Quest), a character, then a stage, and set off."),
             ("ui.coop", "Play online together (2 to 4): create a room or join one with its code."),
             ("ui.player_item", "The active player (name and avatar). Opens the players screen."),
             ("ui.shop", "Spend your red rupees: Kakariko upgrades, Great Fairy blessings, characters, outfits, music."),
@@ -554,7 +555,8 @@ T = {
                     "Win with one: their poster is stamped **Captured** and another takes their place. Each stage won also gives an **aura**, a colored glow to wear around any character. The **Customize** menu gives them that aura, other stats or another starting weapon. **Search** finds a character by name, bonus, starting weapon or favorites, and keeps your 5 favorite searches.",
         unlocked="Available from the start.",
         ch_stages="7. Stages",
-        dlc=("The \"DLC\"", "A joke that came true: **seven free stages** in the world of *The Minish Cap*, with its monsters, bosses, music and ending. Win the **first 3 stages**, then choose **Ezlo** at the top left of the title screen. Its stages have their own tab in the Leaderboards, and its creatures their place in the game's Bestiary."),
+        dlc=("The \"DLC\"", "A joke that came true: **seven free stages** in the world of *The Minish Cap*, with its monsters, bosses, music and ending. Win the **first 3 stages**, then choose **The Minish Cap** in the Play menu. Its stages are in the Story tab of the Leaderboards, and its creatures their place in the game's Bestiary."),
+        master=('Master Quest', 'Opens once you have beaten **Ganon** and **Vaati**. One life, one hero, and stages drawn from both games, harder and harder. The first is always **Inside the Deku Tree**. Before you leave, the Great Deku Tree lends his **relics**, chosen only once; the six Seals are active and every upgrade is free. Your weapons and their levels stay with you. There is no fusion during a run: the Tree offers one **after each win**. At 7:00, **Morshu** comes to sell his goods; from the sixth stage on, a mini-boss takes his place. At the Tree, Pause lets you save and quit. Closing the game during a stage restarts it, once only. The leaderboard counts the stages won.'),
         stages_intro="Stages open one after the other: win one to open the next. Each has its own weather, music, mid-boss "
                      "and final boss. Two more stages hide behind red curtains: it's up to you to find out how to raise them.",
         mid_boss="Mid-boss",
@@ -604,7 +606,7 @@ T = {
         boards=[
             ("ui.scores_mine", "Your ten best runs on the chosen stage. Confirm a run to open its window: its build, Watch (the replay) and Publish. After the stages, the Daily Challenge entry keeps your best run of each day, with its date. The All choice gathers every run you finished, won or not. In a replay, a click on the time bar jumps to that moment."),
             ("ui.score_mode", "Solo, or co-op with 2, 3 or 4 players: each number of players has its own leaderboards."),
-            ("ui.scores_world", "Every stage at a glance, with its top 3 and your place. Confirm a stage to open its world top 100, solo or co-op: the podium, then everyone else. Confirm a run to see its build and watch its replay (a co-op replay follows the player who created the room)."),
+            ("ui.scores_story", "First choose A Link to the Past or The Minish Cap. Every stage at a glance, with its top 3 and your place. Confirm a stage to open its world top 100, solo or co-op: the podium, then everyone else. Confirm a run to see its build and watch its replay (a co-op replay follows the player who created the room)."),
             ("ui.daily", "Opens once you win the Palace of Darkness. Same character, stage, Seals, relics and luck for everyone, on Hard or Hero depending on the day, with every Kakariko "
                          "upgrade and Great Fairy blessing, even if you haven't bought them. Every unlockable weapon is open and no relic can be won there. Unlimited tries (runs of at least 3 minutes): your best of the day counts and is sent "
                          "on its own. The top three win 1,000,000, 500,000 and 250,000 red rupees, every other player 100,000. A new "

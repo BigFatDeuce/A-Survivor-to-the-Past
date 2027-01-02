@@ -256,7 +256,7 @@ mod tests {
         rows.iter().map(|h| h.map.as_str()).collect()
     }
 
-    /// 1.6.2 : deux parties au meme bilan sur deux stages, ou deux fois sur le meme avec un autre replay : toutes gardees, et
+    /// 1.7.0 : deux parties au meme bilan sur deux stages, ou deux fois sur le meme avec un autre replay : toutes gardees, et
     /// publier l'une ne marque qu'elle ; une partie relue dans les meilleures n'est pas comptee deux fois.
     #[test]
     fn twin_runs_stay_apart() {
@@ -279,7 +279,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// 1.6.2 : disque plein : la partie reste, sans replay ; liste non enregistree : rien de l'ancienne n'est efface.
+    /// 1.7.0 : disque plein : la partie reste, sans replay ; liste non enregistree : rien de l'ancienne n'est efface.
     #[test]
     fn a_failed_write_loses_nothing_older() {
         let d = dir("full");
@@ -306,7 +306,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// 1.6.2 : sauvegarde copiee sur un autre joueur : le replay qu'il montre encore reste ; historique illisible : une copie reste.
+    /// 1.7.0 : sauvegarde copiee sur un autre joueur : le replay qu'il montre encore reste ; historique illisible : une copie reste.
     #[test]
     fn shared_replays_and_broken_history_are_kept() {
         let d = dir("shared");

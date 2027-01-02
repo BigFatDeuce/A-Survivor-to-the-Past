@@ -24,26 +24,27 @@ Move Link through ever-growing hordes, pick up rupees to level up, choose one up
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 stages, 16 bosses</h3>From Hyrule Field to the Pyramid of Power, each stage has its weather, its music, its mid-boss and its boss, with their attacks from the original game, up to Agahnim and Ganon. Two of them hide behind red curtains. At 7:00, a mini-boss comes to test you: beat it before it leaves.</td>
-<td width="50%" valign="top"><img src="media/dlc.png" alt=""><h3>The "DLC": seven Minish Cap stages</h3>It started as a joke, and it is free like the rest. Win the first three stages, click Ezlo on the title screen, and leave for the world of The Minish Cap: its monsters, its bosses, its music, its own leaderboards, and Vaati waiting at the end.</td>
+<td width="50%" valign="top"><img src="media/dlc.png" alt=""><h3>The "DLC": seven Minish Cap stages</h3>It started as a joke, and it is free like the rest. Win the first three stages, choose The Minish Cap in the Play menu, and leave for the world of The Minish Cap: its monsters, its bosses, its music, its own leaderboards, and Vaati waiting at the end.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/quest.png" alt=""><h3>Master Quest: how far will you go?</h3>Beat Ganon and Vaati, and the Great Deku Tree opens the Master Quest. One hero, one life, and stages drawn from both games, each harder than the last. Your weapons stay with you, the Tree lends his relics and offers a fusion after each win, and a leaderboard counts the stages won. It all starts inside the Deku Tree, with Gohma at the end.</td>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 characters</h3>Link and Zelda, but also Mario, Samus, Vivi, Luffy or the heroes of Dragon Quest III, and more than 300 sprites from the Randomizer community. Each has its own weapon, strengths and flaws, and the Customize menu gives them other stats, another starting weapon or an aura.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Always something to win</h3>Kakariko shop, Great Fairy blessings, the Fortune Teller's chests, a relic on every stage, 4 difficulties, Ganon's Seals, colored auras, 62 trophies, and a Gallery where Link walks among everything you have won.</td>
-</tr>
-<tr>
 <td width="50%" valign="top"><img src="media/combo.png" alt=""><h3>Keep the combo going</h3>Chain enemies to fill the gauge. From halfway on they are worth 1.25 times their points, and 1.5 times once it is full and in flames. A single hit taken empties it.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>A challenge every day</h3>Same character, same stage, same Seals, same luck and every upgrade for everyone, on Hard or Hero. Red rupees for everyone ranked, up to a million and a medal for the top three. You pick your hero's outfit first, and the Minish Cap stages are in the draw too.</td>
-</tr>
-<tr>
 <td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Verified leaderboards</h3>A world top 100 per stage, solo and co-op. Every run is played again from its recording to confirm it, and you can watch them all, at the speed you like, jumping to any moment, after an introduction of the hero with outfit, weapon, relics and stats. Beating a world record pays 5 million red rupees, the first one of a leaderboard 1 million.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Online co-op, 2 to 4 players</h3>A 4-letter code opens the room, on a computer, a phone or in the browser. Everyone plays their own character, chooses upgrades without stopping the others, and can revive fallen friends.</td>
-</tr>
-<tr>
 <td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Your progress in five words</h3>The game saves online by itself. Five words, given by a fairy, bring everything back on any device: computer, phone or browser.</td>
-<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>True to the Super Nintendo</h3>Graphics, music and sounds of A Link to the Past, SNES, CRT, scanline and Game Boy filters, and a jukebox. Keyboard, mouse, controller or touch screen, in 7 languages.</td>
 </tr>
 <tr>
-<td colspan="2" align="center" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule all around the screen</h3>4:3 like on the televisions of the time, 16:9 or 21:9: choose the shape of the picture. An animated landscape of Hyrule fills the empty sides, from morning to night. Prefer a forest, the Master Sword, a tunnel, the Triforce or black bars? It's up to you.</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>True to the Super Nintendo</h3>Graphics, music and sounds of A Link to the Past, SNES, CRT, scanline and Game Boy filters, and a jukebox. Keyboard, mouse, controller or touch screen, in 7 languages.</td>
+<td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule all around the screen</h3>4:3 like on the televisions of the time, 16:9 or 21:9: choose the shape of the picture. An animated landscape of Hyrule fills the empty sides, from morning to night. Prefer a forest, the Master Sword, a tunnel, the Triforce or black bars? It's up to you.</td>
 </tr>
 </table>
 

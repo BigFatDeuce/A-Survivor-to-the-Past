@@ -24,26 +24,27 @@ Guía a Link entre hordas cada vez más grandes, recoge rupias para subir de niv
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="media/boss.png" alt=""><h3>12 fases, 16 jefes</h3>De la Llanura de Hyrule a la Pirámide del Poder, cada fase tiene su clima, su música, su subjefe y su jefe, con sus ataques del juego original, hasta Agahnim y Ganon. Dos de ellas se esconden tras telones rojos. A las 7:00, un minijefe viene a retarte: véncelo antes de que se vaya.</td>
-<td width="50%" valign="top"><img src="media/dlc.png" alt=""><h3>El «DLC»: siete fases de Minish Cap</h3>Era una broma, y es gratis como lo demás. Gana las tres primeras fases, haz clic en Ezlo en la pantalla de título y viaja al mundo de The Minish Cap: sus monstruos, sus jefes, su música, sus propias clasificaciones y Vaati, que te espera al final.</td>
+<td width="50%" valign="top"><img src="media/dlc.png" alt=""><h3>El «DLC»: siete fases de Minish Cap</h3>Era una broma, y es gratis como lo demás. Gana las tres primeras fases, elige The Minish Cap en el menú Jugar y viaja al mundo de The Minish Cap: sus monstruos, sus jefes, su música, sus propias clasificaciones y Vaati, que te espera al final.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="media/quest.png" alt=""><h3>Master Quest: ¿hasta dónde llegarás?</h3>Vence a Ganon y a Vaati, y el Gran Árbol Deku abre la Master Quest. Un héroe, una vida y fases de los dos juegos, cada una más dura que la anterior. Conservas tus armas, el árbol presta sus reliquias y ofrece una fusión tras cada victoria, y una clasificación cuenta las fases ganadas. Todo empieza dentro del Árbol Deku, con Gohma al final.</td>
 <td width="50%" valign="top"><img src="media/chars.png" alt=""><h3>431 personajes</h3>Link y Zelda, pero también Mario, Samus, Vivi, Luffy o los héroes de Dragon Quest III, y más de 300 sprites de la comunidad del Randomizer. Cada uno tiene su arma, sus virtudes y sus defectos, y el menú Personalizar les da otras estadísticas, otra arma inicial o un aura.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="media/gallery.png" alt=""><h3>Siempre hay algo que ganar</h3>Tienda de Kakariko, bendiciones de la Gran Hada, cofres de la Adivina, una reliquia por fase, 4 dificultades, los Sellos de Ganon, auras de colores, 62 trofeos y una Galería donde Link pasea entre todo lo que has ganado.</td>
-</tr>
-<tr>
 <td width="50%" valign="top"><img src="media/combo.png" alt=""><h3>No rompas el combo</h3>Encadena enemigos para llenar la barra. A partir de la mitad valen 1,25 veces sus puntos, y 1,5 veces cuando está llena y en llamas. Un solo golpe recibido la vacía.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="media/daily.png" alt=""><h3>Un reto cada día</h3>Mismo personaje, misma fase, mismos Sellos, misma suerte y todas las mejoras para todos, en Difícil o Héroe. Rupias rojas para todos los clasificados, hasta un millón y una medalla para los tres primeros. Antes eliges el atuendo del héroe, y las fases de The Minish Cap también entran en el sorteo.</td>
-</tr>
-<tr>
 <td width="50%" valign="top"><img src="media/replay.png" alt=""><h3>Clasificaciones verificadas</h3>Un top 100 mundial por fase, en solitario y en cooperativo. Cada partida se vuelve a jugar desde su grabación para confirmarla, y puedes verlas todas, a la velocidad que quieras, saltando al momento que elijas, tras una presentación del héroe con su atuendo, su arma, sus reliquias y sus estadísticas. Batir un récord mundial da 5 millones de rupias rojas, y 1 millón por el primero de una clasificación.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="media/coop.png" alt=""><h3>Cooperativo en línea, de 2 a 4 jugadores</h3>Un código de 4 letras abre la sala, en ordenador, en móvil o en el navegador. Cada uno juega con su personaje, elige mejoras sin detener a los demás y puede levantar a un aliado caído.</td>
-</tr>
-<tr>
 <td width="50%" valign="top"><img src="media/words.png" alt=""><h3>Tu progreso en cinco palabras</h3>El juego guarda en línea por sí solo. Cinco palabras, que te da un hada, lo devuelven todo en cualquier dispositivo: ordenador, móvil o navegador.</td>
-<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fiel a la Super Nintendo</h3>Gráficos, música y sonidos de A Link to the Past, filtros SNES, CRT, Scanlines y Game Boy, y una gramola. Con teclado, ratón, mando o pantalla táctil, en 7 idiomas.</td>
 </tr>
 <tr>
-<td colspan="2" align="center" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule alrededor de la pantalla</h3>4:3 como en los televisores de la época, 16:9 o 21:9: elige la forma de la imagen. Un paisaje animado de Hyrule llena los lados vacíos, de la mañana a la noche. ¿Prefieres un bosque, la Espada Maestra, un túnel, la Trifuerza o bandas negras? Tú eliges.</td>
+<td width="50%" valign="top"><img src="media/filters.png" alt=""><h3>Fiel a la Super Nintendo</h3>Gráficos, música y sonidos de A Link to the Past, filtros SNES, CRT, Scanlines y Game Boy, y una gramola. Con teclado, ratón, mando o pantalla táctil, en 7 idiomas.</td>
+<td width="50%" valign="top"><img src="media/screen.png" alt=""><h3>Hyrule alrededor de la pantalla</h3>4:3 como en los televisores de la época, 16:9 o 21:9: elige la forma de la imagen. Un paisaje animado de Hyrule llena los lados vacíos, de la mañana a la noche. ¿Prefieres un bosque, la Espada Maestra, un túnel, la Trifuerza o bandas negras? Tú eliges.</td>
 </tr>
 </table>
 

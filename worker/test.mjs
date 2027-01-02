@@ -1349,11 +1349,11 @@ test("code permanent : toujours le meme, redonne la sauvegarde, suit le pseudo, 
   assert.equal(last.status, 429);
 });
 
-// 1.6.2 : audit de la 1.6.1
+// 1.7.0 : audit de la 1.6.1
 const noCache = () => { globalThis.caches = { default: { delete: async () => true, match: async () => undefined, put: async () => {} } }; };
 const claimOf = (env) => async (key, token) => (await worker.fetch(new Request("http://x/api/daily/claim", { method: "POST", body: JSON.stringify({ key, token }) }), env)).json();
 
-test("1.6.2 : memes scores a la meme seconde : la place annoncee est celle du classement", async () => {
+test("1.7.0 : memes scores a la meme seconde : la place annoncee est celle du classement", async () => {
   noCache();
   const DB = fakeD1();
   const env = { DB, STAGES: "desert" };
@@ -1365,7 +1365,7 @@ test("1.6.2 : memes scores a la meme seconde : la place annoncee est celle du cl
   for (const [n, rank] of [["Ana", 1], ["Bob", 2], ["Cid", 3]]) assert.equal(await rankOf(DB, "desert", 1, row.get(n)), rank);
 });
 
-test("1.6.2 : defi du jour, egalite a la meme seconde : podium, palmares et primes concordent", async () => {
+test("1.7.0 : defi du jour, egalite a la meme seconde : podium, palmares et primes concordent", async () => {
   noCache();
   const DB = fakeD1();
   const env = { DB, STAGES: "hyrule_field" };
@@ -1381,7 +1381,7 @@ test("1.6.2 : defi du jour, egalite a la meme seconde : podium, palmares et prim
   assert.deepEqual(paid, [["c", 4, 100000], ["b", 3, 250000], ["a", 2, 500000], ["d", 1, 1000000]]);
 });
 
-test("1.6.2 : defi du jour : une partie envoyee a la derniere seconde et verifiee apres ne fait pas deux premiers prix", async (t) => {
+test("1.7.0 : defi du jour : une partie envoyee a la derniere seconde et verifiee apres ne fait pas deux premiers prix", async (t) => {
   noCache();
   const DB = fakeD1();
   const env = { DB, LATEST: "1.4.5", STAGES: "hyrule_field", VERIFY_KEY: "k", DIFF_MULTS: "0.6,1,1.6,2.5", DIFF_HP: "0.7,1,1.4,2", SEAL_IDS: "", SEAL_BONUSES: "", SEAL_HP: "" };
@@ -1418,7 +1418,7 @@ test("1.6.2 : defi du jour : une partie envoyee a la derniere seconde et verifie
   for (const c of "abcde") assert.deepEqual(await claim(key(c)), { ok: true, rewards: [], pending: [] });
 });
 
-test("1.6.2 : defi du jour : une partie jamais verifiee ne bloque pas le podium plus d'un jour", async (t) => {
+test("1.7.0 : defi du jour : une partie jamais verifiee ne bloque pas le podium plus d'un jour", async (t) => {
   noCache();
   const DB = fakeD1();
   const claim = claimOf({ DB, STAGES: "hyrule_field" });
@@ -1431,7 +1431,7 @@ test("1.6.2 : defi du jour : une partie jamais verifiee ne bloque pas le podium 
   assert.deepEqual((await claim("a".repeat(32))).rewards.map((x) => x.rupees), [1000000]);
 });
 
-test("1.6.2 : defi du jour : reponse perdue : la meme demande redonne la recompense, une autre jamais", async () => {
+test("1.7.0 : defi du jour : reponse perdue : la meme demande redonne la recompense, une autre jamais", async () => {
   noCache();
   const DB = fakeD1();
   const claim = claimOf({ DB, STAGES: "hyrule_field" });
@@ -1449,7 +1449,7 @@ test("1.6.2 : defi du jour : reponse perdue : la meme demande redonne la recompe
   assert.deepEqual([(await claim(k)).rewards, (await claim(k, 1)).error, (await claim(k, "x")).error], [[], "bad_request", "bad_request"]);
 });
 
-test("1.6.2 : au-dela de 450 Mo : 100 replays par classement montre ; ni parties en attente, ni derniers records", async () => {
+test("1.7.0 : au-dela de 450 Mo : 100 replays par classement montre ; ni parties en attente, ni derniers records", async () => {
   const DB = fakeD1();
   const add = (name, score, id, verified = 1, record = 0) => {
     DB.raw.prepare(`INSERT INTO replays (id, data, created) VALUES (?, 'x', 1)`).run(id);
@@ -1468,7 +1468,7 @@ test("1.6.2 : au-dela de 450 Mo : 100 replays par classement montre ; ni parties
   assert.equal(kept.size, 102);
 });
 
-test("1.6.2 : defi du jour : le replay des trois du podium reste, meme avec un pseudo sur deux appareils", async () => {
+test("1.7.0 : defi du jour : le replay des trois du podium reste, meme avec un pseudo sur deux appareils", async () => {
   const DB = fakeD1();
   const add = (kh, name, score, verified = 1) => {
     DB.raw.prepare(`INSERT INTO replays (id, data, created) VALUES (?, 'x', 1)`).run(kh);
@@ -1479,7 +1479,7 @@ test("1.6.2 : defi du jour : le replay des trois du podium reste, meme avec un p
   assert.deepEqual(DB.raw.prepare(`SELECT id FROM replays ORDER BY id`).all().map((x) => x.id), ["a1", "b", "c"]);
 });
 
-test("1.6.2 : empreintes d'adresse effacees au bout de 30 jours partout, sans attendre un nouvel envoi", async () => {
+test("1.7.0 : empreintes d'adresse effacees au bout de 30 jours partout, sans attendre un nouvel envoi", async () => {
   const DB = fakeD1();
   const now = 1e9, old = now - 31 * DAY, recent = now - 29 * DAY;
   for (const [id, at] of [["old", old], ["new", recent]]) {

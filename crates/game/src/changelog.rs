@@ -11,7 +11,8 @@ use engine::gfx::DrawList;
 use engine::Vec2;
 
 /// Versions, de la plus recente a la plus ancienne, avec leur nom de code (1.0.0 n'en avait pas).
-pub const VERSIONS: [(&str, &str); 34] = [
+pub const VERSIONS: [(&str, &str); 35] = [
+    ("1.7.0", "Deku Tree"),
     ("1.6.1", "Lanmola"),
     ("1.6.0", "Vaati"),
     ("1.5.4", "Mothula"),

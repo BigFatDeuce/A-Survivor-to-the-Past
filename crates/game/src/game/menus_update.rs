@@ -83,14 +83,14 @@ impl Game {
             self.sfx(ctx, "fairy");
             self.state = State::Fairy { talk, page: 0, t: 0.0, ask: None };
         }
-        // sauvegarde d'avant la 1.5.0 : Magikarp offert, sans message (1.6.2 ; une fois par profil)
+        // sauvegarde d'avant la 1.5.0 : Magikarp offert, sans message (1.7.0 ; une fois par profil)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.carp_due() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
             self.profile.take_carp();
             let new = self.reveal_secrets();
             self.profile.new_chars.extend(new);
             self.profile.save(&ctx.root);
         }
-        // 1.6.1 : il tenait deja des records du monde : payes et enregistres ici, sans message (1.6.2) ; le serveur les raye ensuite
+        // 1.6.1 : il tenait deja des records du monde : payes et enregistres ici, sans message (1.7.0) ; le serveur les raye ensuite
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.champ_due() && !self.opts.uicheck && !self.opts.demo && (!self.opts.scripted || cloud::testing()) {
             self.ask_champions(ctx);
         }

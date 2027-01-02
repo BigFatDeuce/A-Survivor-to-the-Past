@@ -160,7 +160,7 @@ fn fmt_hours(s: f64) -> String {
 }
 
 /// Ordre du bestiaire : ennemis ordinaires d'abord, puis les boss (dans l'ordre des stages, comme
-/// ils sont declares) ; 1.6.2 : puis ceux de The Minish Cap, dans le meme ordre. Un ennemi qu'aucun stage n'utilise n'y figure
+/// ils sont declares) ; 1.7.0 : puis ceux de The Minish Cap, dans le meme ordre. Un ennemi qu'aucun stage n'utilise n'y figure
 /// que s'il a deja ete vaincu.
 pub fn bestiary_order(content: &Content, p: &Profile) -> Vec<usize> {
     // The Minish Cap : ses stages n'ont pas d'`order` ; la Colere de Vaati suit la forme dont elle vient
@@ -192,7 +192,7 @@ pub fn minish(content: &Content, k: usize) -> bool {
     content.enemy_ids[k].starts_with("mc_")
 }
 
-/// 1.6.2 : un bestiaire par jeu : A Link to the Past, ou The Minish Cap (`mc`).
+/// 1.7.0 : un bestiaire par jeu : A Link to the Past, ou The Minish Cap (`mc`).
 pub fn bestiary_of(content: &Content, p: &Profile, mc: bool) -> Vec<usize> {
     bestiary_order(content, p).into_iter().filter(|&k| minish(content, k) == mc).collect()
 }
@@ -396,7 +396,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
 mod tests {
     use super::*;
 
-    /// 1.6.2 : monstres et boss de The Minish Cap au bestiaire des le debut, apres les autres, boss a la fin ; les trophees ne
+    /// 1.7.0 : monstres et boss de The Minish Cap au bestiaire des le debut, apres les autres, boss a la fin ; les trophees ne
     /// demandent rien de plus, meme apres en avoir vaincu.
     #[test]
     fn the_minish_cap_is_in_the_bestiary() {

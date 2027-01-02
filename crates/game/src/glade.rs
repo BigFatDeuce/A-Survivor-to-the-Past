@@ -520,7 +520,7 @@ pub fn draw_fuse(list: &mut DrawList, ctx: &Ctx, world: &sim::world::World, vis:
 }
 
 pub fn wins_line(lang: &Lang, n: u32) -> String {
-    lang.get(if n > 1 { "glade.wins" } else { "glade.win" }).replace("{n}", &n.to_string())
+    lang.get(["glade.won_0", "glade.win", "glade.wins"][n.min(2) as usize]).replace("{n}", &n.to_string())
 }
 
 // ---------------------------------------------------------------------------------------------

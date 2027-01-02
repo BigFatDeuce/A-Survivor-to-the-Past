@@ -359,7 +359,7 @@ pub struct Profile {
     pub named_at: u64,
     #[serde(default)]
     pub daily_days: BTreeSet<u32>,
-    /// 1.6.2 : numero de la demande de recompenses en cours (worker/daily.js, `token`), garde jusqu'a sa reponse : refaite apres une
+    /// 1.7.0 : numero de la demande de recompenses en cours (worker/daily.js, `token`), garde jusqu'a sa reponse : refaite apres une
     /// coupure, elle redonne les memes rubis, jamais deux fois (0 : aucune ; propre a cet appareil, hors du code d'export).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub claim: u64,
@@ -769,7 +769,7 @@ impl Profile {
         }
         self.skins.remove("link_adult");
         self.new_chars.remove("link_adult");
-        // 1.6.2 : Vaati transfigure change de forme sans mourir : ses victoires sont celles de la Colere de Vaati
+        // 1.7.0 : Vaati transfigure change de forme sans mourir : ses victoires sont celles de la Colere de Vaati
         if let Some(&n) = self.bestiary.get("mc_vaati_wrath").filter(|&&n| n > 0) {
             self.bestiary.entry("mc_vaati_orb".to_string()).or_insert(n);
         }
@@ -1939,7 +1939,7 @@ mod tests {
         assert_eq!(a.difficulty, 1);
     }
 
-    /// 1.6.2 : recompenses du defi du jour : la demande garde son numero jusqu'a la reponse (disque, prestige), sans quitter
+    /// 1.7.0 : recompenses du defi du jour : la demande garde son numero jusqu'a la reponse (disque, prestige), sans quitter
     /// l'appareil ; les jours encore a verifier restent a reclamer.
     #[test]
     fn a_daily_claim_is_paid_once() {
@@ -1967,7 +1967,7 @@ mod tests {
         assert_eq!(p.daily_days.iter().copied().collect::<Vec<_>>(), [99]);
     }
 
-    /// 1.6.2 : un replay qui n'a pas pu etre ecrit n'est plus propose dans les meilleures parties.
+    /// 1.7.0 : un replay qui n'a pas pu etre ecrit n'est plus propose dans les meilleures parties.
     #[test]
     fn a_lost_replay_is_not_offered() {
         let mut p = Profile::fresh(0, "ZELDA", 0);

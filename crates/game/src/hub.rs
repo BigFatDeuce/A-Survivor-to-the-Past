@@ -64,7 +64,7 @@ pub struct Layout {
     /// 1.5.1 : bouton « Stats », a droite du grand bouton, avant les rubis.
     pub stats: Option<(Vec2, Vec2)>,
     pub tabs: Vec<(Vec2, Vec2)>,
-    /// 1.6.2 : les deux boutons sous les onglets (`set_side`).
+    /// 1.7.0 : les deux boutons sous les onglets (`set_side`).
     pub side: Option<[(Vec2, Vec2); 2]>,
     /// Lignes visibles : (indice, position, taille).
     pub rows: Vec<(usize, Vec2, Vec2)>,
@@ -94,7 +94,7 @@ thread_local! {
     static WIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// 1.6.0 : liste en deux colonnes independantes (juke-box : une par jeu) : cases de celle de gauche.
     static SPLIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
-    /// 1.6.2 : deux boutons sous les onglets, un par jeu (bestiaire) : celui qui est allume.
+    /// 1.7.0 : deux boutons sous les onglets, un par jeu (bestiaire) : celui qui est allume.
     static SIDE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
@@ -1322,7 +1322,7 @@ mod tests {
         }
     }
 
-    /// 1.6.2 : deux boutons entre les onglets et la liste : atteints au clavier et au doigt, gauche / droite choisit le jeu, et la
+    /// 1.7.0 : deux boutons entre les onglets et la liste : atteints au clavier et au doigt, gauche / droite choisit le jeu, et la
     /// liste commence plus bas sans toucher le panneau du bas.
     #[test]
     fn two_game_buttons() {

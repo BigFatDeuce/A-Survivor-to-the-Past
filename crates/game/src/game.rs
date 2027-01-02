@@ -620,7 +620,7 @@ pub struct Game {
     curtains_at: Option<f64>,
     /// 1.6.0 : le choix des stages montre ceux du DLC.
     dlc: bool,
-    /// 1.6.2 : le bestiaire montre The Minish Cap (A Link to the Past a chaque ouverture de la Collection).
+    /// 1.7.0 : le bestiaire montre The Minish Cap (A Link to the Past a chaque ouverture de la Collection).
     beast_mc: bool,
     /// Detail du dernier score (bilan de fin de partie).
     last_parts: Option<profiles::ScoreParts>,

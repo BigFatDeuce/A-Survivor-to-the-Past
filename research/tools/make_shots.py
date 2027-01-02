@@ -50,6 +50,7 @@ SHOTS = {
     "mountain": (run("death_mountain", "zelda", 4, 262, "bow,bow,ocarina,ocarina,hookshot,hookshot,slingshot,slingshot,din_fire"), 18.0, 0),
     "boss": (run("pyramid", "link", 4, 560, "master_sword,silver_bow,magic_boomerang,longshot,golden_bees", 2, "--boss-hp", "3"), 22.0, 1),
     "dlc": (run("mc_melari_mine", "link_minish", 6, 560, "master_sword,silver_bow,magic_boomerang,golden_bees", 2, "--boss-hp", "4"), 16.0, 1),
+    "quest": (["--menu", "clairiere_ouverte"], 2.0, 0),
     "chars": (["--menu", "chars_page_2"], 2.0, 0),
     "customize": (["--menu", "custom_0_6"], 2.0, 0),
     "levelup": (["--seed", "5", "--give", "boomerang,bow,hookshot", "--menu", "levelup"], 2.0, 0),
