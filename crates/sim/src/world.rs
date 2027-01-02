@@ -1838,7 +1838,7 @@ impl World {
         self.events.push(Event::ScreenClear { pos: at, count });
     }
 
-    /// Medaillon (Fleche de glace) : gele tous les ennemis (les boss un instant seulement).
+    /// Medaillon (Fleche de glace) : gele tous les ennemis (les boss un instant seulement ; celle de Morshu les gele autant que les autres).
     fn medallion(&mut self, at: Vec2, gift: bool) {
         let lim = Vec2::splat(f32::MAX);
         let pp = self.player.pos;
@@ -1848,7 +1848,7 @@ impl World {
                 continue;
             }
             let boss = self.steadfast(j);
-            let secs = if boss { 1.5 } else if gift { Self::GIFT_TIME } else { 6.0 };
+            let secs = if gift { Self::GIFT_TIME } else if boss { 1.5 } else { 6.0 };
             if self.can_control(j, boss, secs) {
                 self.horde.freeze[j] = self.horde.freeze[j].max(secs);
             }

@@ -42,9 +42,8 @@
     boss: Some((at: 270.0, enemy: "deku_baba_big", hp: Some(5500.0))),
     final_boss: Some((at: 570.0, enemy: "gohma", hp: Some(10500.0))),
     props: [
-        (sprite: "prop_stump", density: 0.05, radius: 9.0, solid: true),
         (sprite: "prop_bush", density: 0.0565, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
-        (sprite: "prop_root", density: 0.012, radius: 18.0, solid: true),
+        (sprite: "prop_root", density: 0.02, radius: 18.0, solid: true),
         (sprite: "prop_web", density: 0.014, radius: 46.0, solid: false),
         (sprite: "prop_deku_flower", density: 0.03, radius: 6.0, solid: false),
     ],

@@ -421,6 +421,7 @@ mod tests {
             let offer = w.morshu_offer.clone();
             assert!(offer.len() == 3 && offer[0] != offer[1] && offer[1] != offer[2] && offer[0] != offer[2]);
             let kind = offer[seed as usize % 3];
+            let boss = w.spawn_enemy(c.enemy_index("gohma").unwrap(), w.player.pos + engine::Vec2::new(150.0, 0.0));
             goods.insert(kind as u8);
             w.morshu_gives(seed as usize % 3);
             assert!(!here(&w) && w.morshu_offer.is_empty());
@@ -432,6 +433,9 @@ mod tests {
                 PickupKind::Magnet => w.player.pull,
                 _ => 0.0,
             };
+            if kind == PickupKind::Medallion {
+                assert!(w.horde.freeze[boss] > 9.9, "boss gele aussi longtemps que les autres");
+            }
             if left(&w) > 0.0 {
                 (0..599).for_each(|_| { w.tick(&input); });
                 assert!(left(&w) > 0.0, "{kind:?}");

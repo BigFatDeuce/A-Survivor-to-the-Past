@@ -706,6 +706,7 @@ impl Game {
                         screens.push((format!("jeu_boss_{rows}_{count}"), State::Playing));
                     }
                 }
+                screens.push(("jeu_morshu".into(), State::Playing));
                 // annonces des mini-boss (ligne, puis stage du mini-boss)
                 for key in ["arrived", "left"] {
                     for (g, ..) in crate::profile::GUESTS {
@@ -807,6 +808,13 @@ impl Game {
                         self.hud.combo.on = true;
                         self.hud.combo.reach(g);
                         self.hud.update(0.6, &w);
+                        solo_world = Some(std::mem::replace(&mut self.world, w));
+                    }
+                    if name == "jeu_morshu" {
+                        let mut w = World::new(self.content.clone(), "link", "hyrule_field", 3);
+                        boss_test(&mut w, 1, 99_999);
+                        self.hud.banner(self.lang.get("ui.morshu.arrived"), npcs::MORSHU, 5.0);
+                        self.hud.update(0.3, &w);
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }
                     if let Some((key, g)) = name.strip_prefix("jeu_invite_").and_then(|r| r.split_once('_')) {
