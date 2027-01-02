@@ -118,6 +118,8 @@ impl Game {
         // pire cas de l'ecran de victoire : toutes les reliques et beaucoup de personnages d'un coup
         self.last_relics = self.meta.relics.iter().map(|r| r.id.clone()).collect();
         self.last_chars = chars::roster(&self.content).into_iter().take(8).collect();
+        self.last_modes = vec!["ui.minish_name", "ui.master_quest"];
+        self.last_trophies = vec![("characters", 0), ("elites", 1), ("master_sword", 2), ("chests", 1), ("quest", 0), ("minish", 1)];
         // boutique : un peu de tout (niveaux, benediction, relique equipee, Sceau actif)
         self.profile.rupees = 98765;
         if let Some(it) = self.meta.shop.first() {
@@ -540,7 +542,7 @@ impl Game {
                 screens.push(("effet_nom".into(), State::Shop { tab: shop::TAB_OFFERINGS, sel: 1 }));
                 screens.push(("boutique_retour".into(), State::Shop { tab: 0, sel: 99 }));
                 // juke-box au hasard : la premiere ligne, une musique gardee, une retiree, une a vendre, le bas des deux colonnes
-                for sel in [0, 1, 3, 9, 27, 30, 31, 44, hub::TABS_ROW] {
+                for sel in [0, 1, 3, 9, 27, 30, 31, 47, 54, hub::TABS_ROW] {
                     screens.push((format!("hasard_musiques_{}", sel.min(99)), State::Shop { tab: shop::TAB_JUKEBOX, sel }));
                 }
                 for tab in 0..records::TABS.len() {
@@ -732,6 +734,15 @@ impl Game {
                 let pick: Vec<Offer> = offers.iter().copied().take(3).collect();
                 screens.push(("coop_partie_choix".into(), State::LevelUp { offers: pick.clone(), sel: 0, t: 1.0 }));
                 screens.push(("coop_partie_choix_expose".into(), State::LevelUp { offers: pick, sel: 0, t: 1.0 }));
+                // bestiaire vide : ou trouver chaque ennemi (en dernier : le profil y perd le sien)
+                for book in [records::MAIN, records::MINISH, records::TREE] {
+                    for sel in 0..records::bestiary_of(&c, &self.profile, book).len() {
+                        screens.push((format!("bestiaire_{}_ou_{sel}", ["past", "mc", "arbre"][book]), State::Records { tab: 0, sel, armed: false }));
+                    }
+                }
+                for sel in 0..self.meta.relics.len() {
+                    screens.push((format!("relique_ou_{sel}"), State::Prep { tab: shop::TAB_RELICS, sel, stats: None }));
+                }
                 // ASTP_UICHECK=<debut> : seulement les ecrans dont le nom commence ainsi (mise au point)
                 let only = std::env::var("ASTP_UICHECK").unwrap_or_default();
                 for (name, st) in screens.into_iter().filter(|(n, _)| n.starts_with(&only)) {
@@ -772,6 +783,14 @@ impl Game {
                     });
                     let n = name.strip_prefix("pause_reliques_").and_then(|n| n.parse().ok()).unwrap_or(0);
                     self.run_relics = crate::meta::longest_relics(&self.meta.relics, n, n < 7);
+                    if name.contains("_ou_") && name.starts_with("bestiaire_") {
+                        self.profile.bestiary.clear();
+                        self.profile.figurines.clear();
+                    }
+                    if name.starts_with("relique_ou_") {
+                        self.profile.relics.clear();
+                        self.profile.equipped.clear();
+                    }
                     self.beast_book = if name.starts_with("bestiaire_mc") { records::MINISH } else if name.starts_with("bestiaire_arbre") { records::TREE } else { records::MAIN };
                     // fiche ouverte (« fiche_<onglet>_<element> » ; onglet 0 : bestiaire)
                     self.card = None;

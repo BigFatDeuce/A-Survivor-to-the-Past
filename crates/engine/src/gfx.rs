@@ -45,16 +45,31 @@ pub enum VideoFilter {
     Gba,
     /// Ecran de la premiere console portable : quatre tons de vert, trame ordonnee.
     GameBoy,
+    /// 1.7.1 : console 16 bits par la prise Peritel : couleurs franches, lignes fines.
+    SnesRgb,
+    /// Tube a grille, presque plat : colonnes de couleur, lignes tres nettes.
+    Trinitron,
+    /// Borne d'arcade : tube tres bombe, fentes, halo.
+    Arcade,
+    /// LCD 32 bits retroeclaire : couleurs vives, grille fine.
+    GbaSp,
+    /// Console portable aux quatre tons de gris.
+    Pocket,
 }
 
 impl VideoFilter {
-    pub const ALL: [VideoFilter; 6] = [
+    pub const ALL: [VideoFilter; 11] = [
         VideoFilter::None,
         VideoFilter::Snes,
+        VideoFilter::SnesRgb,
         VideoFilter::Crt,
+        VideoFilter::Trinitron,
+        VideoFilter::Arcade,
         VideoFilter::Scanlines,
         VideoFilter::Gba,
+        VideoFilter::GbaSp,
         VideoFilter::GameBoy,
+        VideoFilter::Pocket,
     ];
     fn code(self) -> u32 {
         match self {
@@ -64,6 +79,11 @@ impl VideoFilter {
             VideoFilter::Scanlines => 3,
             VideoFilter::Gba => 4,
             VideoFilter::GameBoy => 5,
+            VideoFilter::SnesRgb => 6,
+            VideoFilter::Trinitron => 7,
+            VideoFilter::Arcade => 8,
+            VideoFilter::GbaSp => 9,
+            VideoFilter::Pocket => 10,
         }
     }
 }

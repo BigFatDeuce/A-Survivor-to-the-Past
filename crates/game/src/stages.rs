@@ -759,7 +759,7 @@ pub fn draw_victory(
             text(list, main, lang.get("ui.new_record"), Vec2::new(view.x * 0.5, sy), 1.0, rec, Align::Center);
         }
     }
-    // notes entre le bilan et le menu : une colonne, deux si elles ne tiennent pas, puis coupees
+    // notes entre le bilan et le menu, ou de part et d'autre du menu si elles n'y tiennent pas
     let bottom = victory_y(view, items.len(), 0) - 10.0;
     let note_c = with_alpha(rgb(150, 240, 150), if blink { a } else { a * 0.7 });
     let one: Vec<String> = notes.iter().flat_map(|s| wrap(main, s, view.x - 40.0, 1.0)).collect();
@@ -770,14 +770,22 @@ pub fn draw_victory(
             y += crate::hud::LINE;
         }
     } else {
-        let cw = ((view.x - 48.0) * 0.5).floor();
-        let two: Vec<String> = notes.iter().flat_map(|s| wrap(main, s, cw, 1.0)).collect();
-        let per = two.len().div_ceil(2).min(rows_fit);
-        for (k, line) in two.iter().enumerate().take(per * 2) {
-            let cut = k + 1 == per * 2 && two.len() > per * 2;
-            let s = if cut { "…".to_string() } else { line.clone() };
-            let x = if k < per { 20.0 + cw * 0.5 } else { view.x - 20.0 - cw * 0.5 };
-            text(list, main, &s, Vec2::new(x.round(), y + (k % per) as f32 * crate::hud::LINE), 1.0, note_c, Align::Center);
+        // a cote du menu, chacune entiere : a gauche, puis a droite sous les degats par arme
+        let cw = ((view.x - 200.0) * 0.5 - 12.0).floor();
+        let tops = [y, y.max(victory_y(view, items.len(), 0) - 4.0)];
+        let room = tops.map(|top| ((view.y - 24.0 - top) / crate::hud::LINE).floor().max(1.0) as usize);
+        let mut cols: [Vec<String>; 2] = Default::default();
+        for note in notes {
+            let lines = wrap(main, note, cw, 1.0);
+            let side = usize::from(!cols[1].is_empty() || cols[0].len() + lines.len() > room[0]);
+            cols[side].extend(lines);
+        }
+        for (k, col) in cols.iter().enumerate() {
+            let x = if k == 0 { 12.0 + cw * 0.5 } else { view.x - 12.0 - cw * 0.5 };
+            for (n, line) in col.iter().enumerate().take(room[k]) {
+                let s = if n + 1 == room[k] && col.len() > room[k] { "…" } else { line };
+                text(list, main, s, Vec2::new(x.round(), tops[k] + n as f32 * crate::hud::LINE), 1.0, note_c, Align::Center);
+            }
         }
     }
     if t > VICTORY_LOCK {

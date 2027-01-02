@@ -1,7 +1,7 @@
 //! Recompenses des rencontres : un champion errant vaincu laisse le choix entre trois cartes.
 //! - benediction : un bonus de statistique pour le reste de la partie ;
 //! - amelioration speciale d'une arme possedee (elle suit l'arme quand elle evolue) ;
-//! - relique de rencontre : son bonus s'applique tout de suite et elle rejoint la collection
+//! - relique pas encore trouvee : son bonus s'applique tout de suite et elle rejoint la collection
 //!   si la partie est gagnee.
 use crate::lang::Lang;
 use crate::hud::{tag, C_AREA, C_COOLDOWN, C_COUNT, C_DAMAGE};
@@ -54,7 +54,7 @@ fn roll_boost(world: &World, slot: usize, rng: &mut Rng) -> WeaponBoost {
     }
 }
 
-/// Recompense que `roll` peut proposer ici ? (`--verify` ; la relique depend du profil du joueur, pas rejoue).
+/// Recompense que `roll` peut proposer ici ? (`--verify` ; la relique depend du profil du joueur, pas rejoue). 1.7.1 : toute relique.
 pub fn possible(world: &World, meta: &Meta, taken: &[String], r: Reward) -> bool {
     match r {
         Reward::Blessing(s, v) => BLESSINGS.contains(&(s, v)),
@@ -63,11 +63,11 @@ pub fn possible(world: &World, meta: &Meta, taken: &[String], r: Reward) -> bool
             slot < world.weapons.len()
                 && [WeaponBoost { damage: 0.3, ..d() }, WeaponBoost { area: 0.2, ..d() }, WeaponBoost { cooldown: 0.08, ..d() }, WeaponBoost { amount: 1, ..d() }].contains(&boost)
         }
-        Reward::Relic(k) => meta.relics.get(k).is_some_and(|x| x.encounter && !taken.contains(&x.id)),
+        Reward::Relic(k) => meta.relics.get(k).is_some_and(|x| !taken.contains(&x.id)),
     }
 }
 
-/// Trois cartes : une amelioration d'arme, une relique de rencontre pas encore trouvee, des benedictions.
+/// Trois cartes : une amelioration d'arme, une relique pas encore trouvee (1.7.1 : n'importe laquelle), des benedictions.
 /// `relics` : faux au defi du jour (1.4.2 : aucune relique trouvee sur les champions, tous a egalite).
 pub fn roll(world: &World, meta: &Meta, profile: &Profile, taken: &[String], relics: bool, rng: &mut Rng) -> Vec<Reward> {
     let mut out = Vec::new();
@@ -79,7 +79,7 @@ pub fn roll(world: &World, meta: &Meta, profile: &Profile, taken: &[String], rel
         .relics
         .iter()
         .enumerate()
-        .filter(|(_, r)| relics && r.encounter && !profile.relics.contains(&r.id) && !taken.contains(&r.id))
+        .filter(|(_, r)| relics && !profile.relics.contains(&r.id) && !taken.contains(&r.id))
         .map(|(k, _)| k)
         .collect();
     if !free.is_empty() {

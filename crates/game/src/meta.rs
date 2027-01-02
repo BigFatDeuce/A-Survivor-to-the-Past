@@ -185,10 +185,18 @@ pub struct Track {
     /// 1.5.0 : musique cachee, offerte a ce prestige ; elle n'apparait pas avant. En fin de liste.
     #[serde(default)]
     pub prestige: u32,
+    /// 1.7.1 : jeu d'ou elle vient, quand ce n'est ni A Link to the Past ni The Minish Cap.
+    #[serde(default)]
+    pub from: String,
 }
 
 impl Track {
-    /// 1.6.0 : musique de The Minish Cap (colonne de droite du juke-box).
+    /// Colonne de droite du juke-box : The Minish Cap, puis les autres jeux.
+    pub fn right(&self) -> bool {
+        self.minish() || !self.from.is_empty()
+    }
+
+    /// 1.6.0 : musique de The Minish Cap.
     pub fn minish(&self) -> bool {
         self.id.starts_with("mc_")
     }

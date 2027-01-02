@@ -526,6 +526,10 @@ pub struct Game {
     /// 1.4.0 : personnage recherche capture par cette victoire (scene du tampon avant l'ecran de victoire)
     caught: Option<String>,
     last_unlocked: Option<String>,
+    /// Modes ouverts par la derniere victoire (cles de leur nom).
+    last_modes: Vec<&'static str>,
+    /// Trophees gagnes par la derniere partie : famille, rang.
+    last_trophies: Vec<(&'static str, usize)>,
     /// Reliques gagnees par la derniere victoire (stage et rencontres).
     last_relics: Vec<String>,
     /// Reliques de rencontre choisies pendant la partie (gardees si elle est gagnee).
@@ -1204,6 +1208,7 @@ mod tests {
         (all.carp_given, all.aura_party, all.title, all.prestige) = (true, true, m.titles.len() as u32, profiles::PRESTIGE_MAX);
         let t = &mut all.totals;
         (t.runs, t.wins, t.time, t.banked, t.best_score) = (500, 200, 200_000.0, 1_000_000, 1_000_000);
+        all.quests = vec![crate::quest::Done { seed: 1, wins: 12, ..Default::default() }];
         all.new_chars.clear();
         let closed: Vec<_> = c.characters.values().filter(|d| !chars::unlocked(&c, d, &all)).map(|d| d.id.clone()).collect();
         let missing: Vec<_> = crate::trophies::families(&c, &m, &all).iter().filter(|f| f.goals.iter().any(|&g| f.value < g)).map(|f| f.id).collect();
