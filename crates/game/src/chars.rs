@@ -345,6 +345,11 @@ pub fn skin(def: &CharacterDef, p: &Profile, id: &str, meta: &crate::meta::Meta)
     }
 }
 
+/// Tenues a montrer : ses couleurs (sprite, couleur), ou la seule qu'il ait, sans nom de couleur. Jamais vide.
+pub fn looks(def: &CharacterDef) -> Vec<(String, String)> {
+    if def.skins.is_empty() { vec![(def.sprite.clone(), String::new())] } else { def.skins.clone() }
+}
+
 /// Couleurs disponibles : toutes, sauf les tenues de la garde-robe pas encore achetees.
 #[cfg(test)]
 pub fn owned_skins(def: &CharacterDef, p: &Profile, meta: &crate::meta::Meta) -> Vec<usize> {
@@ -1481,6 +1486,21 @@ mod tests {
     }
 
     /// 1.5.4 : images d'une animation prises sur deux lignes de la planche : le heros sautait d'une ligne, hors de sa case.
+    #[test]
+    fn every_character_has_a_look() {
+        // 1.7.1 : la page du defi du jour s'ouvre aussi pour un personnage sans autre tenue (joueur qui a des auras)
+        let c = content();
+        assert!(c.characters.values().any(|d| d.skins.is_empty()));
+        for (id, d) in &c.characters {
+            let n = super::looks(d).len();
+            assert!(super::skin(d, &Default::default(), id, &Default::default()) < n, "{id}");
+            for view in crate::uicheck::VIEWS {
+                let nav = crate::menus::NavIn { down: true, ..Default::default() };
+                assert!(matches!(crate::present::dress_input(&nav, engine::Vec2::new(view.0, view.1), n, 0, true), crate::present::DressAct::Aura(true)), "{id}");
+            }
+        }
+    }
+
     #[test]
     fn feet_stay_on_the_ground() {
         let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/gen/atlas.ron")).unwrap();

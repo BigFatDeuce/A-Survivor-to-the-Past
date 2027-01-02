@@ -124,10 +124,10 @@ impl Game {
     /// Les tenues du personnage du jour et celles que le joueur possede.
     pub(super) fn dress(&self, who: &str) -> present::Dress {
         let def = &self.content.characters[who];
-        let outfits = def.skins.iter().map(|(sprite, color)| present::Outfit {
-            sprite: sprite.clone(),
-            name: self.lang.get(&format!("skin.{color}")).to_string(),
-            price: chars::skin_price(&self.meta, &self.profile, sprite),
+        let outfits = chars::looks(def).into_iter().map(|(sprite, color)| present::Outfit {
+            name: if color.is_empty() { chars::name(&self.lang, who) } else { self.lang.get(&format!("skin.{color}")).to_string() },
+            price: chars::skin_price(&self.meta, &self.profile, &sprite),
+            sprite,
         });
         present::Dress {
             name: chars::name(&self.lang, who),
@@ -143,7 +143,8 @@ impl Game {
     #[allow(clippy::type_complexity)]
     pub(super) fn update_dress(&mut self, ctx: &mut Ctx, nav: &NavIn, dt: f32, (t, who, mut pick, since, got, ask): (f32, String, usize, f32, Option<f32>, Option<usize>)) -> State {
         let (t, mut since, mut got) = (t + dt, since + dt, got.map(|g| g + dt));
-        let sprite = self.content.characters[&who].skins[pick].0.clone();
+        let looks = chars::looks(&self.content.characters[&who]);
+        let (n, sprite) = (looks.len(), looks[pick].0.clone());
         if let Some(mut ans) = ask {
             let (answer, moved) = fairy_tip::question(ctx, &self.skin_question(&who, pick)).input(nav, &mut ans);
             if moved {
@@ -166,7 +167,6 @@ impl Game {
             }
             return State::DailyDress { t, who, pick, since, got, ask: None };
         }
-        let n = self.content.characters[&who].skins.len();
         match present::dress_input(nav, ctx.view, n, pick, crate::aura::owned(&self.profile, &self.stage_ids) > 0) {
             present::DressAct::None => {}
             present::DressAct::Pick(k) => {
