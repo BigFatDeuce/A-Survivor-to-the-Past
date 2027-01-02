@@ -2,9 +2,9 @@
 // Sa force est celle du dernier stage de The Minish Cap, comme tous ceux de la quete. Images : research/tools/gen_deku.py
 (
     name: "Interieur de l'arbre Mojo",
-    music: "mc_deepwood",
-    boss_music: "anger_of_the_guardians",
-    final_music: "mc_boss",
+    music: "forest_temple",
+    boss_music: "oot_boss_battle",
+    final_music: "oot_boss_battle",
     ground: "deku_wood",
     weather: Clear,
     ambience: None,

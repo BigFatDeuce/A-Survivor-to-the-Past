@@ -62,7 +62,6 @@
         "mc_minish_village": (file: "mc_minish_village.ogg", loop_start: 10.519750, loop_end: Some(51.660000), volume: 0.32),
         "mc_mini_boss": (file: "mc_mini_boss.ogg", loop_start: 25.188906, loop_end: Some(46.522000), volume: 0.30),
         "mc_boss": (file: "mc_boss.ogg", loop_start: 25.708437, loop_end: Some(51.942000), volume: 0.29),
-        "mc_deepwood": (file: "mc_deepwood.ogg", loop_start: 29.382094, loop_end: Some(67.028000), volume: 0.55),
         "mc_cave": (file: "mc_cave.ogg", loop_start: 14.018250, loop_end: Some(40.220000), volume: 0.56),
         "mc_cave_of_flames": (file: "mc_cave_of_flames.ogg", loop_start: 35.439781, loop_end: Some(69.188000), volume: 0.33),
         "mc_castor_wilds": (file: "mc_castor_wilds.ogg", loop_start: 37.871406, loop_end: Some(75.518000), volume: 0.43),
@@ -73,6 +72,9 @@
         // Master Quest (Ocarina of Time) : l'arbre Mojo mort, puis la clairiere au repos
         "deku_tree": (file: "deku_tree.ogg", loop_start: 27.136250, loop_end: Some(53.064000), volume: 0.55),
         "inside_deku_tree": (file: "inside_deku_tree.ogg", loop_start: 60.758281, loop_end: Some(127.956000), volume: 0.64),
+        // Interieur de l'arbre Mojo (Ocarina of Time) : le stage, puis ses deux boss
+        "forest_temple": (file: "forest_temple.ogg", loop_start: 10.462719, loop_end: Some(112.032000), volume: 0.84),
+        "oot_boss_battle": (file: "oot_boss_battle.ogg", loop_start: 57.180906, loop_end: Some(126.276000), volume: 0.60),
         "mc_syrup": (file: "mc_syrup.ogg", loop_start: 3.279063, loop_end: Some(24.612000), volume: 0.54),
         "mc_royal_valley": (file: "mc_royal_valley.ogg", loop_start: 22.421156, loop_end: Some(72.684000), volume: 0.36),
         "mc_wind_ruins": (file: "mc_wind_ruins.ogg", loop_start: 53.181406, loop_end: Some(100.240000), volume: 0.33),
