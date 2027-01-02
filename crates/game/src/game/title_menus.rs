@@ -135,7 +135,7 @@ impl Game {
         prestige::Stake {
             rupees: self.profile.rupees,
             heroes: self.content.characters.values().filter(|d| chars::unlocked(&self.content, d, &self.profile)).count(),
-            stages: self.stage_ids.iter().filter(|s| self.profile.won(s)).count(),
+            stages: stages::tally(&self.content, &self.profile).iter().map(|t| t.0).sum(),
             trophies: crate::trophies::count(&crate::trophies::families(&self.content, &self.meta, &self.profile)).0.iter().sum(),
         }
     }

@@ -523,10 +523,8 @@ impl Game {
                 // garde-robe avant le defi : tous les personnages a plusieurs tenues, achetees ou non ; presentation d'un replay : tous
                 let who: Vec<(String, usize)> = self.content.characters.iter().map(|(id, d)| (id.clone(), d.skins.len())).collect();
                 for (k, (id, n)) in who.into_iter().enumerate() {
-                    if n > 1 {
-                        for pick in [0, n - 1] {
-                            screens.push((format!("tenue_{pick}_{id}"), State::DailyDress { t: 9.0, who: id.clone(), pick, since: 9.0, got: None, ask: (pick > 0).then_some(0).filter(|_| k % 8 == 0) }));
-                        }
+                    for pick in std::iter::once(0).chain((n > 1).then(|| n - 1)) {
+                        screens.push((format!("tenue_{pick}_{id}"), State::DailyDress { t: 9.0, who: id.clone(), pick, since: 9.0, got: None, ask: (pick > 0).then_some(0).filter(|_| k % 8 == 0) }));
                     }
                     screens.push((format!("presente_{}_{id}", k % (self.meta.custom.stats.len() + 1)), State::Present { t: 9.0, who: 0 }));
                 }
@@ -652,7 +650,7 @@ impl Game {
                 // page suivante : tous les personnages d'un coup (bien plus qu'une page)
                 let all: Vec<menus::Unlock> = chars::roster(&c).into_iter().map(menus::Unlock::Char).collect();
                 screens.push(("deblocages_pages".into(), State::Unlocks { items: all, t: 20.0, next: menus::AfterUnlock::Victory }));
-                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_bravo_vaati", fairy_tip::Talk::Minish), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_code", fairy_tip::Talk::Words), ("fee_fiere", fairy_tip::Talk::Proud)] {
+                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_prestige", fairy_tip::Talk::Prestige), ("fee_prestige_encore", fairy_tip::Talk::PrestigeAgain), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_bravo_vaati", fairy_tip::Talk::Minish), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_code", fairy_tip::Talk::Words), ("fee_fiere", fairy_tip::Talk::Proud)] {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }
@@ -834,6 +832,11 @@ impl Game {
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }
                     self.profile.aura_party = name.starts_with("auras_toutes");
+                    // une aura differente a chaque page du defi : tous les noms y passent
+                    if let State::DailyDress { who, pick, .. } = &self.state {
+                        let k = (self.content.characters.keys().position(|c| c == who).unwrap_or(0) * 2 + pick.min(&1)) % (crate::aura::count(&Profile { prestige: 1, ..Default::default() }) - 1);
+                        self.profile.auras.insert(who.clone(), crate::aura::id(k).to_string());
+                    }
                     if let Some(p) = name.strip_prefix("auras_prestige_") {
                         self.profile.prestige = p[..1].parse().unwrap_or(1);
                     }

@@ -341,22 +341,39 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
         }
         TAB_STATS => {
             let t = &p.totals;
-            // les deux stages caches comptent une fois leur rideau leve
-            let all = p.won("pyramid");
-            let won = if all { p.stages.iter().filter(|(id, r)| r.wins > 0 && !crate::stages::aside(id)).count() } else { crate::stages::journey(p) };
-            let stages = content.maps.values().filter(|m| m.order > 0 && (all || m.order as usize <= crate::stages::LAST + 1)).count();
-            let stats: [(&str, String); 13] = [
+            let of = |(a, b): (usize, usize)| format!("{a} / {b}");
+            let [past, minish] = crate::stages::tally(content, p);
+            let ids = crate::stages::stage_ids(content);
+            // la quete en cours compte aussi
+            let quest = p.quests.iter().map(|q| q.wins).chain(p.quest.as_ref().map(|q| q.wins)).max().unwrap_or(0);
+            let beasts = bestiary_order(content, p);
+            let have = |f: &dyn Fn(&str) -> bool| (beasts.iter().filter(|&&k| f(&content.enemy_ids[k])).count(), beasts.len());
+            let heroes = crate::chars::roster(content);
+            let free = heroes.iter().filter(|c| crate::chars::unlocked(content, &content.characters[*c], p)).count();
+            let fusions: Vec<&String> = content.weapons.iter().zip(&content.weapon_ids).filter(|(w, _)| w.evolved).map(|(_, id)| id).collect();
+            let trophies = crate::trophies::count(&crate::trophies::families(content, meta, p));
+            // deux colonnes : chaque paire est cote a cote
+            let stats: [(&str, String); 22] = [
                 ("ui.st.runs", t.runs.to_string()),
                 ("ui.st.wins", t.wins.to_string()),
-                ("ui.st.stages", format!("{won} / {stages}")),
-                ("ui.st.deaths", t.deaths.to_string()),
                 ("ui.st.time", fmt_hours(t.time)),
+                ("ui.st.deaths", t.deaths.to_string()),
+                ("ui.st.past", of(past)),
+                ("ui.st.minish", of(minish)),
+                ("ui.st.quest", quest.to_string()),
+                ("ui.st.best_level", t.best_level.to_string()),
                 ("ui.st.kills", t.kills.to_string()),
                 ("ui.st.elites", t.elites.to_string()),
                 ("ui.st.bosses", t.bosses.to_string()),
                 ("ui.st.chests", t.chests.to_string()),
+                ("ui.tab.bestiary", of(have(&|id| beast_open(p, id)))),
+                ("ui.st.figurines", of(have(&|id| p.figurines.contains(id)))),
+                ("ui.characters", of((free, heroes.len()))),
                 ("ui.st.captured", t.captured.to_string()),
-                ("ui.st.best_level", t.best_level.to_string()),
+                ("ui.tab.fusions", of((fusions.iter().filter(|id| p.evolutions.contains(**id)).count(), fusions.len()))),
+                ("ui.tab.relics", of((meta.relics.iter().filter(|r| p.relics.contains(&r.id)).count(), meta.relics.len()))),
+                ("ui.auras", of((crate::aura::owned(p, &ids) as usize, crate::aura::count(p) - 1))),
+                ("ui.tab.trophies", of((trophies.0.iter().sum(), trophies.1))),
                 ("ui.st.rupees", t.rupees.to_string()),
                 ("ui.st.banked", t.banked.to_string()),
             ];
@@ -447,6 +464,21 @@ mod tests {
         for id in seen {
             assert!(tree.contains(&id.as_str()) || ids(MAIN).contains(&id.as_str()), "{id} dans aucun bestiaire");
         }
+    }
+
+    /// Statistiques : tous les stages y sont, ceux de The Minish Cap compris ; les deux caches, une fois la Pyramide gagnee.
+    #[test]
+    fn every_stage_is_counted() {
+        let c = crate::content::load_content(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let mut p = Profile::default();
+        assert_eq!(crate::stages::tally(&c, &p), [(0, 10), (0, 7)]);
+        for id in crate::stages::stage_ids(&c).iter().chain(&crate::stages::dlc_ids(&c)) {
+            p.stages.entry(id.clone()).or_default().wins = 1;
+        }
+        assert_eq!(crate::stages::tally(&c, &p), [(12, 12), (7, 7)]);
+        // tout ce qui a un rang dans le jeu est compte quelque part, sauf l'arbre Mojo
+        let known = c.maps.values().filter(|m| m.order > 0 || m.dlc > 0).count();
+        assert_eq!(known, 19);
     }
 
     #[test]
