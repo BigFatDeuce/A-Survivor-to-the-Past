@@ -14,6 +14,7 @@ impl Game {
     /// Remplace le joueur actif (import, sauvegarde en ligne) : meme emplacement, enregistre aussitot.
     pub(super) fn adopt_profile(&mut self, ctx: &mut Ctx, mut p: Profile) -> bool {
         p.slot = self.profile.slot;
+        p.claim = self.profile.claim;
         p.keep_keys(&self.profile);
         // enregistre d'abord : si l'ecriture echoue, le joueur actuel reste (rien de faux a l'ecran)
         if let Err(e) = p.try_save(&ctx.root) {

@@ -4,7 +4,7 @@ use engine::assets::{AnimId, Atlas};
 use engine::draw::{rgb, Color, Params, WHITE};
 use engine::gfx::DrawList;
 use engine::Vec2;
-use sim::defs::{CharacterDef, Content, EnemyAnims, MapDef};
+use sim::defs::{CharacterDef, Content, Den, EnemyAnims, MapDef};
 use sim::horde::{FACE_DOWN, FACE_LEFT, FACE_RIGHT, FACE_UP};
 
 pub enum EnemyVis {
@@ -171,6 +171,7 @@ pub struct Vis {
     pub npc_fortune: AnimId,
     pub npc_witch: AnimId,
     pub npc_merchant: AnimId,
+    pub npc_morshu: AnimId,
     /// Coffres de la diseuse, un par mise : ferme, ouvert.
     pub fortune_chest: [[AnimId; 2]; 3],
     pub potions: [AnimId; 4],
@@ -183,8 +184,9 @@ pub struct Vis {
     pub cave_hole: [AnimId; 2],
     pub cave_room: AnimId,
     pub chomp: [AnimId; 2],
-    /// 1.6.0 : crypte des stages du DLC : l'Eyegore endormi et les braseros.
-    pub crypt: Option<[AnimId; 2]>,
+    /// 1.6.0 : celui qui dort dans la salle (Eyegore, larve de Gohma) ; braseros de la crypte.
+    pub asleep: Option<AnimId>,
+    pub brazier: Option<AnimId>,
     /// 1.6.0 : il traine une chaine (celui du stage n'en a pas toujours).
     pub chained: bool,
     /// Roles du stage (`MapDef::roles`), pour les textes.
@@ -318,15 +320,24 @@ impl Vis {
             npc_fortune: atlas.get("npc_fortune", "0"),
             npc_witch: atlas.get(map.role("npc_witch"), "0"),
             npc_merchant: atlas.get("npc_merchant", "0"),
+            npc_morshu: atlas.get("npc_morshu", "0"),
             fortune_chest: ["green", "blue", "gold"].map(|c| ["closed", "open"].map(|a| atlas.get(&format!("fortune_chest_{c}"), a))),
             potions: [atlas.get("icon_red_potion", "0"), atlas.get("icon_green_potion", "0"), atlas.get("icon_blue_potion", "0"), atlas.get("icon_bottle", "0")],
             cursor: atlas.get("cursor_sword", "0"),
             icon_heart: atlas.get("icon_heart", "0"),
             icon_rupees: atlas.get("icon_rupees", "0"),
             hud_heart: [atlas.get("hud_heart", "full"), atlas.get("hud_heart", "half"), atlas.get("hud_heart", "empty")],
-            cave_hole: if map.dlc > 0 { ["closed", "open"].map(|a| atlas.get("mc_trapdoor", a)) } else { [atlas.get("cave_hole", "0"); 2] },
-            cave_room: atlas.get(if map.dlc > 0 { "mc_crypt" } else { "cave_room" }, "0"),
-            crypt: (map.dlc > 0).then(|| [atlas.get("mc_eyegore", "sleep"), atlas.get("mc_brazier", "0")]),
+            cave_hole: match map.den() {
+                Den::Batter => [atlas.get("cave_hole", "0"); 2],
+                d => ["closed", "open"].map(|a| atlas.get(if d == Den::Crypt { "mc_trapdoor" } else { "nest_hole" }, a)),
+            },
+            cave_room: atlas.get(match map.den() {
+                Den::Batter => "cave_room",
+                Den::Crypt => "mc_crypt",
+                Den::Nest => "nest_room",
+            }, "0"),
+            asleep: (map.den() != Den::Batter).then(|| atlas.get(chomp, "sleep")),
+            brazier: (map.den() == Den::Crypt).then(|| atlas.get("mc_brazier", "0")),
             chomp: ["walk_down", "spin"].map(|a| atlas.get(chomp, a)),
             chained: chomp == "chain_chomp",
             roles: map.roles.clone(),

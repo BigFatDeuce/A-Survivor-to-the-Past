@@ -477,6 +477,8 @@ impl Game {
         // personnages tries par profondeur (y)
         self.sort.clear();
         // 1.6.0 : boss et ce qui l'accompagne (mains de Mazaal, petit Gyorg, pinces de Vaati)
+        // boss au dessin clair (DLC, arbre Mojo) : frappes sans arret, ils restent lisibles
+        let pale = w.map.den() != sim::defs::Den::Batter;
         let large = |k: usize| self.content.enemies[k].boss || (w.map.dlc > 0 && self.content.enemies[k].radius >= 14.0);
         for i in 0..h.len() {
             let p = h.prev[i].lerp(h.pos[i], alpha);
@@ -573,7 +575,7 @@ impl Game {
                 // Link : clignote pendant l'invulnerabilite apres un coup
                 let blink = player.hurt_t < self.content.rules.hurt_iframes && ((player.hurt_t * 24.0) as i32) % 2 == 1;
                 // 1.3.0 : arrivee : invisible, puis descend dans un eclat blanc
-                let (fa, lift, glow) = if let State::Arrival { t } = self.state { crate::arrival::player_fx(t) } else { (1.0, 0.0, 0.0) };
+                let (fa, lift, glow) = if let State::Arrival { t } = self.state { crate::arrival::player_fx(t) } else if matches!(self.state, State::QuestTaken { .. }) { (0.0, 0.0, 0.0) } else { (1.0, 0.0, 0.0) };
                 if (!blink || !player.alive) && fa > 0.0 {
                     let mut prm = Params::default().flip(pflip);
                     if glow > 0.0 {
@@ -719,7 +721,7 @@ impl Game {
                     } else if w.landing(i).is_some() {
                         prm.flash([0.8, 0.4, 1.0], 0.45)
                     } else {
-                        prm.flash([1.0, 1.0, 1.0], if w.map.dlc > 0 && large(k) { 0.35 } else { 0.55 })
+                        prm.flash([1.0, 1.0, 1.0], if pale && large(k) { 0.35 } else { 0.55 })
                     };
                 }
             }
@@ -738,8 +740,8 @@ impl Game {
                 prm = prm.flash([crate::spores::COLOR[0], crate::spores::COLOR[1], crate::spores::COLOR[2]], 0.35);
             }
             if hurt < 0.1 {
-                // mini-boss et boss du DLC, frappes sans arret : eclair leger, leur dessin reste lisible
-                let most = if Some(h.kind[i]) == w.guest_kind || (w.map.dlc > 0 && large(k)) { 0.45 } else { 1.0 };
+                // mini-boss et boss au dessin clair, frappes sans arret : eclair leger, leur dessin reste lisible
+                let most = if Some(h.kind[i]) == w.guest_kind || (pale && large(k)) { 0.45 } else { 1.0 };
                 prm = prm.flash([1.0, 1.0, 1.0], most * (1.0 - hurt / 0.1 * 0.5));
             }
             if hurt < 0.15 {

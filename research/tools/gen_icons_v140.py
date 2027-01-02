@@ -71,7 +71,7 @@ for x in range(5, 11):
     m[x, 13] = RED if x % 2 else SHADE  # prime
 m[12, 15] = m[13, 15] = m[13, 14] = (0, 0, 0, 0)  # coin corne
 m[12, 14] = m[11, 15] = m[13, 13] = LINE
-for i in range(9):  # grande croix rouge (choisie par l'auteur, plutot qu'un tampon)
+for i in range(9):  # grande croix rouge (plus lisible qu'un tampon)
     for x, y in ((4 + i, 4 + i), (12 - i, 4 + i)):
         m[x, y] = RED2
         if y + 1 < 16:

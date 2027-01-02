@@ -69,6 +69,12 @@
         "mc_element": (file: "mc_element.ogg", once: true, volume: 0.25),
         "mc_credits": (file: "mc_credits.ogg", loop_start: 0.0, loop_end: Some(202.000000), volume: 0.27),
         "mc_title": (file: "mc_title.ogg", loop_start: 18.970125, loop_end: Some(69.462000), volume: 0.34),
+        // Master Quest (Ocarina of Time) : l'arbre Mojo mort, puis la clairiere au repos
+        "deku_tree": (file: "deku_tree.ogg", loop_start: 27.136250, loop_end: Some(53.064000), volume: 0.55),
+        "inside_deku_tree": (file: "inside_deku_tree.ogg", loop_start: 60.758281, loop_end: Some(127.956000), volume: 0.64),
+        // Interieur de l'arbre Mojo (Ocarina of Time) : le stage, puis ses deux boss
+        "forest_temple": (file: "forest_temple.ogg", loop_start: 10.462719, loop_end: Some(112.032000), volume: 0.84),
+        "oot_boss_battle": (file: "oot_boss_battle.ogg", loop_start: 57.180906, loop_end: Some(126.276000), volume: 0.60),
         "mc_syrup": (file: "mc_syrup.ogg", loop_start: 3.279063, loop_end: Some(24.612000), volume: 0.54),
         "mc_royal_valley": (file: "mc_royal_valley.ogg", loop_start: 22.421156, loop_end: Some(72.684000), volume: 0.36),
         "mc_wind_ruins": (file: "mc_wind_ruins.ogg", loop_start: 53.181406, loop_end: Some(100.240000), volume: 0.33),
@@ -76,7 +82,7 @@
         "mc_vaati_battle": (file: "mc_vaati_battle.ogg", loop_start: 26.960906, loop_end: Some(54.528000), volume: 0.29),
         "mc_vaatis_wrath": (file: "mc_vaatis_wrath.ogg", loop_start: 46.460344, loop_end: Some(84.476000), volume: 0.28),
         "staff_roll": (file: "35_staff_roll.ogg", loop_start: 113.1873, loop_end: Some(230.096)),
-        // galerie (piste fournie) : boucle de presque tout le morceau, l'intro de harpe (3,5 s) jouee une fois
+        // galerie : boucle de presque tout le morceau, l'intro de harpe (3,5 s) jouee une fois
         "great_fairys_fountain": (file: "40_great_fairys_fountain.ogg", loop_start: 3.561219, loop_end: Some(28.176000)),
         "fierce_rainstorm": (file: "01_fierce_rainstorm.ogg", loop_start: 0.500000, loop_end: Some(6.000000), volume: 0.85),
         "howling_wind": (file: "02_howling_wind.ogg", loop_start: 0.500000, loop_end: Some(10.000000)),
@@ -92,7 +98,7 @@
     },
     // Limitation des effets : max_voices (instances simultanees), min_interval (s),
     // volume (0..1), pitch_jitter (variation aleatoire de hauteur, ratio).
-    // Volumes revus a la baisse au J2 (retour : son trop agressif) ; le filtre old-school
+    // Volumes revus a la baisse (son trop agressif) ; le filtre old-school
     // et le compresseur des effets sont dans le moteur (reglage dans les options).
     sfx: {
         "fighter_sword_1":   (max_voices: 3, min_interval: 0.05, volume: 0.42, pitch_jitter: 0.06),

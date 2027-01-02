@@ -9,7 +9,9 @@
 //   POST /api/daily   (JSON)        -> partie d'au moins 3 min ; sans `key`, le serveur en cree une
 //   GET  /api/daily/medals          -> palmares : medailles d'or, d'argent et de bronze par joueur, top 500 (1.2.3)
 //   GET  /api/daily/history[?days=all] -> 1.3.3 : top 3 des defis termines, les 7 derniers (le jeu) ou tous (le site)
-//   POST /api/daily/claim  {key}    -> recompenses des defis termines pas encore reclames
+//   POST /api/daily/claim  {key, token} -> recompenses des defis termines pas encore reclames. `token` (tire par le jeu, garde
+//                                   jusqu'a la reponse) : la meme demande redonne les memes recompenses, une reponse perdue ne
+//                                   fait rien perdre ; `pending` : jours payes plus tard (parties encore a verifier)
 //
 // Base existante : worker/migrations/0111_daily.sql. Aucune donnee personnelle : le pseudo choisi, la
 // partie et l'empreinte SHA-256 de la cle du joueur (cle tiree au hasard par le serveur).
@@ -77,14 +79,15 @@ export function closed(day, now) {
 }
 
 /// Rang d'une partie du jour parmi les pseudos (un pseudo joue sur plusieurs appareils compte une fois) ;
-/// `dup` : le meme pseudo a mieux fait ce jour-la depuis un autre appareil.
+/// `dup` : le meme pseudo a mieux fait ce jour-la depuis un autre appareil. A la meme seconde : `me.id` (rowid) departage,
+/// comme dans le classement du jour, l'historique et le palmares (une seule place par joueur, une seule prime par place).
 function rankOf(db, day, me) {
   return db
     .prepare(
       `SELECT COUNT(DISTINCT CASE WHEN lower(name) != lower(?4) THEN lower(name) END) AS n, SUM(lower(name) = lower(?4)) AS dup
-       FROM daily WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND created < ?3)) AND COALESCE(verified, 1) = 1`
+       FROM daily WHERE day = ?1 AND (score > ?2 OR (score = ?2 AND (created < ?3 OR (created = ?3 AND rowid < ?5)))) AND COALESCE(verified, 1) = 1`
     )
-    .bind(day, me.score, me.created, me.name);
+    .bind(day, me.score, me.created, me.name, me.id);
 }
 
 /// Recompense d'une place (1 = premier) : prix du podium et participation.
@@ -146,7 +149,7 @@ export function confirmDaily(db, w) {
 /// Defi du jour, fixe une fois pour toutes a sa premiere demande (une mise a jour du jeu ne le change pas).
 async function challenge(env, day) {
   const db = env.DB;
-  // jamais les deux stages caches (1.5.0) : ils se gagnent, et le Boss Rush n'a pas de score ; ceux du DLC en sont (1.6.0)
+  // jamais les deux stages caches (1.5.0) : ils se gagnent, et le Boss Rush n'a pas de score ; ceux du DLC en sont (1.6.0), et l'arbre Mojo (1.7.0)
   const stages = (env.STAGES || "").split(",").map((s) => s.trim()).filter((s) => s && !HIDDEN.includes(s));
   const p = pick(day, stages.length ? stages : ["hyrule_field"], ROSTER, dailySeals(env));
   await db
@@ -211,11 +214,11 @@ async function medalsAll(db, today, now) {
   const rows = await db
     .prepare(
       `WITH b AS (
-         SELECT day, name, lower(name) AS lname, score, created,
-                ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC) AS rn
+         SELECT rowid AS id, day, name, lower(name) AS lname, score, created,
+                ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC, rowid ASC) AS rn
          FROM daily WHERE day < ?1 AND COALESCE(verified, 1) = 1
        ), r AS (
-         SELECT day, name, lname, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
+         SELECT day, name, lname, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC, id ASC) AS rk FROM b WHERE rn = 1
        ), n AS (
          -- SQLite : \`name\` vient de la ligne du MAX(day), la derniere journee jouee
          SELECT lname, name, MAX(day) AS day, SUM(rk = 1) AS gold, SUM(rk = 2) AS silver, SUM(rk = 3) AS bronze, COUNT(*) AS played
@@ -247,9 +250,9 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const look = async (body) => {
       const r = await db
         .prepare(
-          `SELECT d.name, d.score, d.created, d.time, d.kills, d.won, d.build, d.replay, d.falls, d.parts, COALESCE(t.title, 0) AS title
+          `SELECT d.rowid AS id, d.name, d.score, d.created, d.time, d.kills, d.won, d.build, d.replay, d.falls, d.parts, COALESCE(t.title, 0) AS title
            FROM daily d LEFT JOIN titles t ON t.name = lower(d.name) WHERE d.day = ?1 AND lower(d.name) = ?2 AND COALESCE(d.verified, 1) = 1
-           ORDER BY d.score DESC, d.created ASC LIMIT 1`
+           ORDER BY d.score DESC, d.created ASC, d.rowid ASC LIMIT 1`
         )
         .bind(today, me)
         .first();
@@ -263,10 +266,10 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const rows = await db
       .prepare(
         `SELECT name, score, time, kills, won, title, build, replay, falls, parts FROM (
-           SELECT d.name, d.score, d.time, d.kills, d.won, d.created, d.build, d.replay, d.falls, d.parts, COALESCE(t.title, 0) AS title,
-                  ROW_NUMBER() OVER (PARTITION BY lower(d.name) ORDER BY d.score DESC, d.created ASC) AS rn
+           SELECT d.rowid AS id, d.name, d.score, d.time, d.kills, d.won, d.created, d.build, d.replay, d.falls, d.parts, COALESCE(t.title, 0) AS title,
+                  ROW_NUMBER() OVER (PARTITION BY lower(d.name) ORDER BY d.score DESC, d.created ASC, d.rowid ASC) AS rn
            FROM daily d LEFT JOIN titles t ON t.name = lower(d.name) WHERE d.day = ?1 AND COALESCE(d.verified, 1) = 1
-         ) WHERE rn = 1 ORDER BY score DESC, created ASC LIMIT 100`
+         ) WHERE rn = 1 ORDER BY score DESC, created ASC, id ASC LIMIT 100`
       )
       .bind(today)
       .all();
@@ -288,7 +291,7 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const def = await db.prepare(`SELECT map, character, seals, seed, difficulty FROM daily_days WHERE day = ?1`).bind(s?.day ?? -1).first();
     const err = check(s, env) || dailyCheck(s, def, now, env);
     if (err) return refuse(err, err === "old_version" ? 409 : 400);
-    const rep = replayOf(s);
+    const rep = replayOf(s, true);
     if (rep === null || (rep && !dailyReplayOk(rep, def))) return refuse("bad_request");
     if (!(await limit(request, env, db, now))) return refuse("rate_limited", 429);
     const key = s.key || hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -316,8 +319,10 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     if (s.title !== undefined) await saveTitle(db, shownName(s), s.title).run();
     const me = await db
       .prepare(
-        `SELECT score, created, name FROM daily WHERE day = ?1 AND key_hash = ?2
-         UNION ALL SELECT score, created, name FROM daily_wait WHERE day = ?1 AND key_hash = ?2 ORDER BY score DESC, created LIMIT 1`
+        // partie en attente : elle prendra la ligne du joueur dans `daily`, ou une nouvelle a la suite
+        `SELECT rowid AS id, score, created, name FROM daily WHERE day = ?1 AND key_hash = ?2
+         UNION ALL SELECT COALESCE((SELECT rowid FROM daily WHERE day = ?1 AND key_hash = ?2), 1e15), score, created, name
+         FROM daily_wait WHERE day = ?1 AND key_hash = ?2 ORDER BY score DESC, created LIMIT 1`
       )
       .bind(s.day, kh)
       .first();
@@ -351,10 +356,10 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     const rows = await db
       .prepare(
         `WITH b AS (
-           SELECT d.*, ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC) AS rn
+           SELECT d.*, d.rowid AS id, ROW_NUMBER() OVER (PARTITION BY day, lower(name) ORDER BY score DESC, created ASC, rowid ASC) AS rn
            FROM daily d WHERE day < ?1 AND day >= ?2 AND COALESCE(verified, 1) = 1
          ), r AS (
-           SELECT *, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC) AS rk FROM b WHERE rn = 1
+           SELECT *, ROW_NUMBER() OVER (PARTITION BY day ORDER BY score DESC, created ASC, id ASC) AS rk FROM b WHERE rn = 1
          )
          SELECT r.day, r.rk, r.name, r.score, r.time, r.kills, r.won, r.build, r.replay, r.falls, r.parts,
                 COALESCE(t.title, 0) AS title, dd.map, dd.character, dd.seals, dd.difficulty
@@ -387,25 +392,44 @@ export async function daily(request, env, url, { json, refuse, ipHash, check, sh
     if (typeof b?.key !== "string" || !KEY_RE.test(b.key)) return refuse("bad_request");
     const kh = await sha(b.key);
     const last = closed(today - 1, now) ? today : today - 1;
-    // marques reclamees d'abord : deux demandes en meme temps ne paient qu'une fois ; un jour dont une partie attend
-    // encore sa verification est paye ensuite, au bon rang (au bout d'un jour, sans elle)
+    // `claimed` : 0 pas encore, 1 paye (jeux d'avant), sinon la demande (`token`) qui l'a paye
+    if (b.token !== undefined && !(Number.isSafeInteger(b.token) && b.token > 1)) return refuse("bad_request");
+    const token = b.token ?? 1;
+    // un jour dont une partie attend encore sa verification est paye ensuite, au bon rang (au bout d'un jour, sans elle) :
+    // celle du joueur (`own`), ou celle d'un autre qui lui prendrait sa place sur le podium (`other`)
     const days = await db
-      .prepare(`UPDATE daily SET claimed = 1 WHERE key_hash = ?1 AND claimed = 0 AND day < ?2 AND COALESCE(verified, 1) = 1
-           AND NOT EXISTS (SELECT 1 FROM daily_wait w WHERE w.key_hash = ?1 AND w.day = daily.day AND w.score > daily.score AND w.created > ?3)
-         RETURNING day, score, created, name`)
-      .bind(kh, last, now - DAY)
+      .prepare(`SELECT rowid AS id, day, score, created, name, claimed,
+             EXISTS (SELECT 1 FROM daily_wait w WHERE w.key_hash = ?1 AND w.day = d.day AND w.score > d.score AND w.created > ?3) AS own,
+             EXISTS (SELECT 1 FROM daily_wait w WHERE w.key_hash != ?1 AND w.day = d.day AND w.score >= d.score AND w.created > ?3) AS other
+           FROM daily d WHERE key_hash = ?1 AND (claimed = 0 OR (?4 > 1 AND claimed = ?4)) AND day < ?2 AND COALESCE(verified, 1) = 1`)
+      .bind(kh, last, now - DAY, token)
       .all();
     const rewards = [];
+    // parties du joueur pas encore verifiees, sans autre partie ce jour-la
+    const alone = await db
+      .prepare(`SELECT DISTINCT day FROM daily_wait w WHERE key_hash = ?1 AND day < ?2 AND created > ?3 AND NOT EXISTS (SELECT 1 FROM daily d WHERE d.key_hash = ?1 AND d.day = w.day)`)
+      .bind(kh, last, now - DAY)
+      .all();
+    const pending = alone.results.map((r) => r.day);
     for (const d of days.results) {
       const better = await rankOf(db, d.day, d).first();
       const rank = (better?.n || 0) + 1;
+      if (d.claimed === 0) {
+        if (d.own || (d.other && !better?.dup && rank <= PRIZES.length)) {
+          pending.push(d.day);
+          continue;
+        }
+        // deux demandes en meme temps ne paient qu'une fois
+        const paid = await db.prepare(`UPDATE daily SET claimed = ?3 WHERE key_hash = ?1 AND day = ?2 AND claimed = 0 RETURNING day`).bind(kh, d.day, token).first();
+        if (!paid) continue;
+      }
       // meme pseudo mieux classe depuis un autre appareil : le podium est deja paye, participation seule
       // 1.3.3 : personnage du jour (animation des recompenses dans le jeu)
       const dd = await db.prepare(`SELECT character FROM daily_days WHERE day = ?1`).bind(d.day).first();
       rewards.push({ day: d.day, rank, rupees: better?.dup ? PARTICIPATION : reward(rank), character: dd?.character || null });
     }
     rewards.sort((a, b) => a.day - b.day);
-    return json({ ok: true, rewards });
+    return json({ ok: true, rewards, pending });
   }
   return refuse("method", 405);
 }

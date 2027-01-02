@@ -354,6 +354,37 @@ pub struct Legends {
     pub coop_me: Option<Medal>,
 }
 
+/// Une quete du classement de la Master Quest (worker/quest.js).
+#[derive(Clone, Debug, Deserialize)]
+pub struct QuestEntry {
+    pub rank: u32,
+    pub name: String,
+    #[serde(default)]
+    pub title: u32,
+    pub character: String,
+    pub wins: u32,
+    pub time: f64,
+    pub kills: u64,
+    pub level: u32,
+    #[serde(default)]
+    pub fell: Option<String>,
+    #[serde(default)]
+    pub build: Option<crate::profile::Build>,
+    #[serde(default)]
+    pub version: String,
+    /// Replay de sa derniere partie.
+    #[serde(default)]
+    pub replay: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct QuestBoard {
+    pub runs: Vec<QuestEntry>,
+    /// Place du joueur hors de la liste.
+    #[serde(default)]
+    pub me: Option<QuestEntry>,
+}
+
 /// Reponse a une partie du defi : place du jour, et la cle de joueur creee au premier envoi.
 #[derive(Clone, Debug, Deserialize)]
 pub struct DailyReply {
@@ -395,6 +426,9 @@ pub struct Claim {
     pub ok: bool,
     #[serde(default)]
     pub rewards: Vec<Reward>,
+    /// 1.7.0 : jours payes plus tard, des parties y attendent encore leur verification.
+    #[serde(default)]
+    pub pending: Vec<u32>,
 }
 
 /// 1.6.1 : records du monde tenus a la sortie de la 1.6.1, encore a payer (worker/index.js `champions`).
@@ -513,6 +547,9 @@ pub struct Online {
     pub history: Slot<History>,
     pub daily_sent: Slot<DailyReply>,
     pub claim: Slot<Claim>,
+    /// Master Quest : classement, et reponse a une quete envoyee.
+    pub quests: Slot<QuestBoard>,
+    pub quest_sent: Slot<SubmitReply>,
     pub champions: Slot<Champions>,
     /// Renommage envoye : le nom qu'il porte, puis la reponse.
     pub renamed: Slot<Renamed>,
@@ -609,6 +646,8 @@ impl Default for Online {
             history: Slot::default(),
             daily_sent: Slot::default(),
             claim: Slot::default(),
+            quests: Slot::default(),
+            quest_sent: Slot::default(),
             champions: Slot::default(),
             renamed: Slot::default(),
             records: Slot::default(),
@@ -645,6 +684,7 @@ impl Online {
         self.daily.reset();
         self.medals.reset();
         self.legends.reset();
+        self.quests.reset();
     }
 
     /// `&me=<pseudo>` (rien sans joueur).
@@ -863,10 +903,44 @@ impl Online {
         });
     }
 
-    /// Recompenses des defis termines (une fois par jour et par cle, le serveur y veille).
-    pub fn claim_daily(&self, key: &str) {
+    pub fn fetch_quests(&self, now: f64) {
+        if self.quests.due(now) {
+            get_json::<QuestBoard>(format!("{}/api/quest?{}", base(), self.me_q()), self.quests.done());
+        }
+    }
+
+    /// Master Quest finie et le `replay` de sa derniere partie, pour le classement (`key` vide : le serveur en cree une).
+    pub fn submit_quest(&self, d: &crate::quest::Done, replay: &str, name: &str, key: &str, title: u32) {
+        if !self.quest_sent.start(true) {
+            return;
+        }
+        let mut body = serde_json::json!({
+            "version": crate::title::VERSION, "name": name, "title": title,
+            // en texte : trop grande pour les nombres du serveur
+            "seed": d.seed.to_string(),
+            "character": d.character, "wins": d.wins, "time": d.time, "kills": d.kills, "level": d.level, "stages": d.stages, "build": d.build(), "replay": replay,
+        });
+        if let Some(f) = &d.fell {
+            body["fell"] = f.as_str().into();
+        }
+        if !key.is_empty() {
+            body["key"] = key.into();
+        }
+        let (slot, quests) = (self.quest_sent.clone(), self.quests.clone());
+        post_json::<SubmitReply>(format!("{}/api/quest", base()), body.to_string(), move |r| {
+            quests.reset();
+            slot.set(match r {
+                Ok(rep) if rep.ok => Status::Done(rep),
+                Ok(rep) => Status::Failed(rep.error.unwrap_or_else(|| "refused".into())),
+                Err(e) => Status::Failed(e),
+            })
+        });
+    }
+
+    /// Recompenses des defis termines (une fois par jour et par cle, le serveur y veille) ; `token` : `Profile::daily_claim`.
+    pub fn claim_daily(&self, key: &str, token: u64) {
         if self.claim.start(true) {
-            let body = serde_json::json!({ "key": key }).to_string();
+            let body = serde_json::json!({ "key": key, "token": token }).to_string();
             post_json::<Claim>(format!("{}/api/daily/claim", base()), body, self.claim.done());
         }
     }
@@ -1266,6 +1340,38 @@ mod tests {
         o.rename(&keys[1], "Profil uni", &[], 0);
         wait_for(&|| !matches!(o.renamed.get(), Status::Busy | Status::Idle));
         assert!(matches!(o.renamed.get(), Status::Done(r) if !r.ok), "{:?}", o.renamed.get());
+    }
+
+    /// Serveur local (ASTP_SERVER) : une quete part, paie le premier record, et attend sa verification.
+    #[test]
+    #[ignore]
+    fn quest_online() {
+        let o = Online::default();
+        let d = crate::quest::Done {
+            character: "link".into(),
+            seed: u64::MAX - 5,
+            wins: 2,
+            time: 1_266.5,
+            kills: 18_000,
+            level: 92,
+            stages: vec![crate::quest::FIRST.into(), "mc_minish_woods".into()],
+            fell: Some("swamp".into()),
+            weapons: vec![("sword".into(), 8)],
+            ..Default::default()
+        };
+        let quest = Some(Box::new(sim::quest::Quest { game: 3, carry: None }));
+        let text = crate::replay::Replay { format: 1, version: crate::title::VERSION.into(), map: "swamp".into(), character: "link".into(), mods: Some(sim::mods::RunMods { quest, ..Default::default() }), ..Default::default() }.to_text();
+        o.submit_quest(&d, &text, "Mojo", "", 0);
+        wait_for(&|| !matches!(o.quest_sent.get(), Status::Busy | Status::Idle));
+        let r = o.quest_sent.take().expect("reponse").expect("acceptee");
+        assert!(r.record && r.prize == FIRST_PRIZE && r.rank == Some(1), "{r:?}");
+        o.submit_quest(&d, &text, "Mojo", &r.key.expect("cle creee"), 0);
+        wait_for(&|| !matches!(o.quest_sent.get(), Status::Busy | Status::Idle));
+        assert!(o.quest_sent.take().expect("reponse").is_ok_and(|r| r.record), "la meme quete renvoyee");
+        o.fetch_quests(0.0);
+        wait_for(&|| !matches!(o.quests.get(), Status::Busy | Status::Idle));
+        let Status::Done(b) = o.quests.get() else { panic!("{:?}", o.quests.get()) };
+        assert!(b.runs.iter().all(|r| r.name != "Mojo"), "cachee jusqu'a sa verification");
     }
 
     fn replay_text(map: &str, character: &str) -> String {

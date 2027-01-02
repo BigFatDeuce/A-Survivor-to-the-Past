@@ -9,6 +9,7 @@ use engine::draw::{with_alpha, Align, Color, Params, WHITE};
 use engine::gfx::{Blend, DrawList, Space};
 use engine::Vec2;
 use sim::cave::{Cave, CaveStep, FADE_IN};
+use sim::defs::Den;
 use std::f32::consts::TAU;
 
 /// Violet du Mad Batter.
@@ -16,14 +17,26 @@ const BATTER: Color = [0.75, 0.42, 1.0, 1.0];
 /// Turquoise de la crypte (stages du DLC).
 const CRYPT: Color = [0.3, 0.95, 0.85, 1.0];
 
+/// Vert mousse du repaire du Like Like (arbre Mojo).
+const NEST: Color = [0.62, 1.0, 0.4, 1.0];
+
 /// Couleur de l'entree : lueur, fleche, annonce.
-pub fn tint(dlc: u32) -> Color {
-    if dlc > 0 { CRYPT } else { BATTER }
+pub fn tint(den: Den) -> Color {
+    match den {
+        Den::Batter => BATTER,
+        Den::Crypt => CRYPT,
+        Den::Nest => NEST,
+    }
 }
 
-/// Texte de la visite : celui de la crypte dans les stages du DLC.
-pub fn line(lang: &Lang, dlc: u32, key: &str) -> String {
-    lang.get(&format!("ui.{}.{key}", if dlc > 0 { "crypt" } else { "cave" })).to_string()
+/// Texte de la visite, selon la salle.
+pub fn line(lang: &Lang, den: Den, key: &str) -> String {
+    let room = match den {
+        Den::Batter => "cave",
+        Den::Crypt => "crypt",
+        Den::Nest => "nest",
+    };
+    lang.get(&format!("ui.{room}.{key}")).to_string()
 }
 /// Bleu acier du Chain Chomp.
 pub const CHOMP: Color = [0.45, 0.65, 1.0, 1.0];
@@ -60,7 +73,7 @@ pub fn draw_hole(list: &mut DrawList, ctx: &Ctx, vis: &Vis, c: &Cave, left: f32)
         return;
     }
     let rt = ctx.real_time as f32;
-    let hue = tint(c.place.crypt as u32);
+    let hue = tint(c.place.den);
     let u = if c.step == CaveStep::Open { ramp(c.t, 0.0, 0.45) } else { 1.0 };
     let pop = u * (1.0 + 0.35 * (u * std::f32::consts::PI).sin());
     list.set(Space::World, Blend::Add);
@@ -74,7 +87,7 @@ pub fn draw_hole(list: &mut DrawList, ctx: &Ctx, vis: &Vis, c: &Cave, left: f32)
     let dim = if left < 5.0 && c.step == CaveStep::Open && (rt * 8.0).fract() < 0.35 { 0.45 } else { 1.0 };
     // la trappe se pose fermee, puis s'ouvre ; elle est calee par le bas
     let open = c.step != CaveStep::Open || c.t > 0.5;
-    let foot = if c.place.crypt { 17.0 * pop } else { 0.0 };
+    let foot = if c.place.den == Den::Batter { 0.0 } else { 17.0 * pop };
     list.frame(ctx.atlas.frame(vis.cave_hole[open as usize], 0.0), c.pos + Vec2::new(shake, foot), &Params::default().scale(Vec2::splat(pop)).color([1.0, 1.0, 1.0, dim]));
     list.set(Space::World, Blend::Add);
     // etincelles violettes aspirees par le trou
@@ -134,22 +147,31 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, c: &Cave, al
     let org = (view * 0.5 - Vec2::new(room.size.x * 0.5, room.mid) * k).round();
     let at = |p: Vec2| (org + p * k).round();
     // le fond de chaque planche, en couleur lineaire : (40, 32, 32), et le noir bleute de la crypte
-    list.rect(&vis.white, Vec2::ZERO, view, if room.crypt { [0.0024, 0.0, 0.0144, 1.0] } else { [0.0212, 0.0144, 0.0144, 1.0] });
-    let corner = if room.crypt { org + Vec2::new(room.size.x * 0.5, room.size.y - 1.0) * k } else { org };
+    list.rect(&vis.white, Vec2::ZERO, view, match room.den {
+        Den::Batter => [0.0212, 0.0144, 0.0144, 1.0],
+        Den::Crypt => [0.0024, 0.0, 0.0144, 1.0],
+        Den::Nest => [0.0075, 0.004, 0.002, 1.0],
+    });
+    let corner = if room.den != Den::Batter { org + Vec2::new(room.size.x * 0.5, room.size.y - 1.0) * k } else { org };
     list.frame(ctx.atlas.frame(vis.cave_room, 0.0), corner, &Params::default().scale(Vec2::splat(k)));
     // la coupe de sang luit ; dans la crypte, deux braseros
     let fires = [Vec2::new(72.0, 47.0), Vec2::new(168.0, 47.0)];
-    if let Some([_, fire]) = vis.crypt {
+    if let Some(fire) = vis.brazier {
         for (j, p) in fires.into_iter().enumerate() {
             list.frame(ctx.atlas.frame(fire, rt + j as f32 * 0.21), at(p), &Params::default().scale(Vec2::splat(k)));
         }
     }
     list.set(Space::Ui, Blend::Add);
     let beat = 0.5 + 0.5 * (rt * 2.4).sin();
-    let (lamps, hue): (&[Vec2], _) = if room.crypt { (&fires, [1.0, 0.5, 0.12]) } else { (&[Vec2::new(80.0, 55.0)], [1.0, 0.18, 0.15]) };
+    let (lamps, hue): (&[Vec2], _) = match room.den {
+        Den::Batter => (&[Vec2::new(80.0, 55.0)], [1.0, 0.18, 0.15]),
+        Den::Crypt => (&fires, [1.0, 0.5, 0.12]),
+        // le socle ou arrive le heros
+        Den::Nest => (&[Vec2::new(120.0, 199.0)], [0.4, 0.85, 1.0]),
+    };
     for p in lamps {
         for (r, a) in [(26.0, 0.05), (16.0, 0.09), (8.0, 0.16)] {
-            let q = at(*p - Vec2::new(0.0, if room.crypt { 9.0 } else { 0.0 }));
+            let q = at(*p - Vec2::new(0.0, if room.den == Den::Crypt { 9.0 } else { 0.0 }));
             disc(list, vis, q, r * k * (0.92 + 0.08 * beat), [hue[0], hue[1], hue[2], a * (0.6 + 0.4 * beat)]);
         }
     }
@@ -157,20 +179,20 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, c: &Cave, al
     let shadow = ctx.atlas.frame(vis.shadow, 0.0);
     let slab = at(room.slab);
 
-    // Chain Chomp : il s'agite au bout de sa chaine, prend peur, tournoie et disparait. L'Eyegore dort, immobile : son oeil
-    // s'ouvre, puis il en fait autant
+    // Chain Chomp : il s'agite au bout de sa chaine, prend peur, tournoie et disparait. L'Eyegore ou le Like Like dort, immobile : il
+    // se reveille, puis en fait autant
     if matches!(c.step, CaveStep::Room | CaveStep::Scare) {
         let scared = c.step == CaveStep::Scare;
         let u = if scared { ramp(t, 0.55, 0.95) } else { 0.0 };
         if u < 1.0 {
-            let hop = if vis.crypt.is_some() && !scared {
+            let hop = if vis.asleep.is_some() && !scared {
                 0.0
-            } else if scared { (ramp(t, 0.0, 0.3) * std::f32::consts::PI).sin() * 14.0 } else { ((rt * 3.1).sin() * (rt * 1.3).sin()).max(0.0) * 4.0 };
-            let sway = if vis.crypt.is_some() && !scared {
+            } else if scared { (ramp(t, 0.0, 0.3) * std::f32::consts::PI).sin() * if room.den == Den::Nest { 4.0 } else { 14.0 } } else { ((rt * 3.1).sin() * (rt * 1.3).sin()).max(0.0) * 4.0 };
+            let sway = if vis.asleep.is_some() && !scared {
                 0.0
             } else if scared { (rt * 60.0).sin() * 1.5 } else { (rt * 1.7).sin() * 3.0 };
             let feet = slab + Vec2::new(sway * k, 0.0).round();
-            let sc = if vis.crypt.is_some() { k } else { (k * 1.5).round() } * (1.0 - u);
+            let sc = if vis.asleep.is_some() { k } else { (k * 1.5).round() } * (1.0 - u);
             list.frame(shadow, feet, &Params::default().scale(Vec2::new(1.5, 1.2) * k * (1.0 - u)).color([1.0, 1.0, 1.0, 0.6]));
             // sa chaine : le bout fixe au sol devant lui, le premier maillon tenu par son corps (il suit ses bonds)
             for (j, (x, y)) in [(12.0, -5.0), (13.5, 4.0), (6.0, 9.5), (-3.0, 10.5), (-12.0, 9.0)].into_iter().enumerate().filter(|_| vis.chained) {
@@ -178,14 +200,20 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, c: &Cave, al
                 let q = slab + Vec2::new(x + sway * hold, y - hop * hold * hold) * k;
                 list.frame(ctx.atlas.frame(vis.chain_link, 0.0), q.round(), &Params::default().scale(Vec2::splat(k)).color([1.0, 1.0, 1.0, 1.0 - u]));
             }
-            let anim = match vis.crypt {
-                Some([asleep, _]) if !scared => asleep,
+            let anim = match vis.asleep {
+                Some(asleep) if !scared => asleep,
                 _ => vis.chomp[(scared && t > 0.25) as usize],
             };
             let pos = feet - Vec2::new(0.0, (hop + 10.0 * u) * k).round();
             list.frame(ctx.atlas.frame(anim, rt), pos, &Params::default().scale(Vec2::splat(sc)).flash([1.0, 1.0, 1.0], u));
             if scared && t < 0.55 {
-                crate::hud::bubble(list, &vis.white, pos - Vec2::new(0.0, if room.crypt { 32.0 * k } else { 16.0 * sc + 12.0 * k }).round(), k, 1.0);
+                // le Like Like, tout en hauteur : a cote de sa tete
+                let up = match room.den {
+                    Den::Batter => Vec2::new(0.0, 16.0 * sc + 12.0 * k),
+                    Den::Crypt => Vec2::new(0.0, 32.0 * k),
+                    Den::Nest => Vec2::new(-25.0, 26.0) * k,
+                };
+                crate::hud::bubble(list, &vis.white, (pos - up).round(), k, 1.0);
             }
         }
         if scared && t > 0.7 {
@@ -274,7 +302,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, c: &Cave, al
         let a = ramp(t, 0.1, 0.4) * (1.0 - ramp(t, 2.8, 3.2));
         let font = ctx.atlas.font("main");
         let lh = font.line_height as f32;
-        let lines = wrap(font, &line(lang, room.crypt as u32, "gift"), view.x - 48.0, 1.0);
+        let lines = wrap(font, &line(lang, room.den, "gift"), view.x - 48.0, 1.0);
         let y0 = (feet.y + 14.0 * k).round();
         let height = lines.len() as f32 * (lh + 3.0) + 6.0 + lh * 2.0;
         list.rect(&vis.white, Vec2::new(0.0, y0 - 8.0), Vec2::new(view.x, height + 14.0), [0.05, 0.02, 0.06, 0.78 * a]);
@@ -481,7 +509,7 @@ mod tests {
             while w.cave.is_none() {
                 step(&mut w, Vec2::ZERO);
             }
-            assert!(w.cave.unwrap().place.crypt, "{m}");
+            assert!(w.cave.unwrap().place.den == Den::Crypt, "{m}");
             w.player.pos = w.cave.unwrap().pos;
             while !w.in_cave() {
                 step(&mut w, Vec2::ZERO);
@@ -503,8 +531,49 @@ mod tests {
             let lang = crate::lang::Lang::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."), l);
             let foe = lang.get("enemy.mc_eyegore").to_string();
             for key in ["opened", "chomp", "gift"] {
-                assert!(line(&lang, 1, key).contains(&foe), "{l} {key}");
-                assert!(!line(&lang, 0, key).contains(&foe), "{l} {key}");
+                assert!(line(&lang, Den::Crypt, key).contains(&foe), "{l} {key}");
+                assert!(!line(&lang, Den::Batter, key).contains(&foe), "{l} {key}");
+            }
+        }
+    }
+
+    /// Arbre Mojo : l'entree mene au repaire du Like Like ; tout droit du socle au monstre, puis le halo donne le meme bonus qu'ailleurs.
+    #[test]
+    fn the_deku_tree_hides_a_nest() {
+        let mut w = world_on(crate::quest::FIRST, 4, true);
+        while w.cave.is_none() {
+            step(&mut w, Vec2::ZERO);
+        }
+        assert_eq!((w.cave.unwrap().place.den, w.content.enemies[w.chomp_kind.unwrap() as usize].sprite.as_str()), (Den::Nest, "like_like"));
+        w.player.pos = w.cave.unwrap().pos;
+        let (n, mut t) = (w.mods.stats.len(), 0.0);
+        while w.cave.is_some() {
+            let dir = w.cave_guide().unwrap();
+            step(&mut w, dir);
+            t += DT;
+            assert!(t < 15.0, "bloque dans le repaire");
+        }
+        assert_eq!((w.mods.stats.len(), w.cave_gift()), (n + 1, world(4, true).cave_gift()));
+        for l in ["fr", "en", "de", "es", "it", "ja", "pt"] {
+            let lang = crate::lang::Lang::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."), l);
+            assert!(["opened", "chomp", "gift"].iter().all(|k| line(&lang, Den::Nest, k).contains(lang.get("enemy.like_like"))), "{l}");
+        }
+    }
+
+    /// Marcher sur le bord de l'entree suffit, sur toutes les cartes ; passer a cote, non.
+    #[test]
+    fn the_edge_of_the_hole_is_enough() {
+        for m in ["desert", "mc_hyrule_field", crate::quest::FIRST] {
+            for (off, falls) in [(Vec2::new(16.0, 0.0), true), (Vec2::new(-11.0, 12.0), true), (Vec2::new(0.0, 24.0), false)] {
+                let mut w = world_on(m, 4, true);
+                while w.cave.is_none() {
+                    step(&mut w, Vec2::ZERO);
+                }
+                let hole = w.cave.unwrap().pos;
+                assert!((w.player.pos - hole).length() > 30.0, "{m} : ouverte sous le heros");
+                w.player.pos = hole + off;
+                (0..60).for_each(|_| step(&mut w, Vec2::ZERO));
+                assert_eq!(w.in_cave(), falls, "{m} {off}");
             }
         }
     }

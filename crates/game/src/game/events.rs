@@ -448,7 +448,12 @@ impl Game {
                     self.juice.debris(pos - Vec2::new(0.0, 20.0), Vec2::ZERO, 30, rgb(190, 230, 255), 160.0, true);
                     self.juice.add_trauma(0.5, 0.6);
                 }
-                Event::BossTurned { pos, .. } => {
+                Event::BossTurned { pos, kind } => {
+                    // sa premiere forme ne mourra pas : vaincue maintenant (bestiaire)
+                    let into = &self.content.enemy_ids[kind as usize];
+                    if let Some(k) = self.content.enemies.iter().position(|e| e.turns.as_ref().is_some_and(|t| t.1 == *into)) {
+                        self.run_kills[k] += 1;
+                    }
                     self.sfx(ctx, "boss_spawn");
                     self.juice.flash([0.5, 0.2, 0.7, 0.6], 0.6);
                     for r in [70.0, 130.0] {
@@ -472,7 +477,7 @@ impl Game {
                     // 1.6.0 : dernier boss du dernier stage du DLC : la meme chose, avec sa scene et son generique
                     let vaati = self.world.map.dlc > 0 && self.content.maps.values().all(|m| m.dlc <= self.world.map.dlc);
                     let seen = if vaati { self.profile.ending_minish } else { self.profile.ending };
-                    if last && (ganon || vaati) && (wtf || !seen) && self.coop.is_none() {
+                    if last && (ganon || vaati) && (wtf || !seen) && self.coop.is_none() && self.quest.is_none() {
                         self.ending_run = !seen;
                         log::info!("fin du jeu : dernier boss vaincu une premiere fois ({:.1} s de jeu reel)", ctx.real_time);
                         self.state = State::GanonDeath { t: 0.0, pos };
@@ -513,6 +518,10 @@ impl Game {
                     self.commit_run(&root, true);
                     self.collect_unlocks();
                     ctx.audio.stop_music(0.3);
+                    if self.quest.is_some() {
+                        self.quest_taken(ctx);
+                        continue;
+                    }
                     // replay : droit a l'ecran de fin
                     if std::mem::take(&mut self.ending_run) && self.watch.is_none() {
                         let minish = self.world.map.dlc > 0;
@@ -682,6 +691,7 @@ impl Game {
                         sim::npc::NpcKind::Fortune => ("ui.fortune.arrived", crate::fortune::PURPLE),
                         // le marchand se presente lui-meme quand on le touche : pas d'annonce
                         sim::npc::NpcKind::Merchant => ("", GOLD),
+                        sim::npc::NpcKind::Morshu => ("ui.morshu.arrived", npcs::MORSHU),
                         sim::npc::NpcKind::Witch => {
                             // potions tirees a l'arrivee : les memes jusqu'a son depart
                             // 1.4.2 : difficulte de la partie (defi du jour : celle du jour ; replay : la sienne), pas celle du profil
@@ -722,7 +732,8 @@ impl Game {
                 Event::Star { pos, slot } => {
                     self.juice.ring(pos - Vec2::new(0.0, 8.0), 4.0, 70.0, 0.5, GOLD);
                     if slot == self.world.local {
-                        ctx.audio.play_jingle(if self.world.map.cast { "star_long" } else { "star" });
+                        // dix secondes (Morshu) : le long jingle, arrete avec l'etoile
+                        ctx.audio.play_jingle(if self.world.map.cast || self.world.player.boost == Some(PickupKind::Star) { "star_long" } else { "star" });
                         if self.world.map.cast {
                             self.hud.rainbow_banner(self.lang.get("ui.pickup_gay_star"), 3.0);
                             for k in 0..6 {
@@ -754,14 +765,14 @@ impl Game {
                 }
                 Event::CaveOpened { pos } => {
                     self.sfx(ctx, "cave_open");
-                    let hue = crate::cave::tint(self.world.map.dlc);
-                    self.hud.banner(&crate::cave::line(&self.lang, self.world.map.dlc, "opened"), hue, 3.0);
+                    let hue = crate::cave::tint(self.world.map.den());
+                    self.hud.banner(&crate::cave::line(&self.lang, self.world.map.den(), "opened"), hue, 3.0);
                     self.juice.ring(pos, 4.0, 60.0, 0.6, hue);
                     self.juice.debris(pos, Vec2::ZERO, 16, DUST, 110.0, false);
                 }
                 Event::CaveClosed { pos } => {
                     self.sfx(ctx, "cave_chomp");
-                    let s = crate::cave::line(&self.lang, self.world.map.dlc, "chomp");
+                    let s = crate::cave::line(&self.lang, self.world.map.den(), "chomp");
                     self.hud.banner(&s, crate::cave::CHOMP, 3.0);
                     self.juice.anim_ex(self.vis.fx_appear, pos - Vec2::new(0.0, 8.0), 0.29, 0.0, 1.0, WHITE, false);
                     self.juice.ring(pos, 4.0, 50.0, 0.5, crate::cave::CHOMP);
@@ -787,7 +798,7 @@ impl Game {
                     }
                     self.land_squash = LAND_SQUASH;
                     // l'onde de choc : quatre anneaux qui se suivent, et le sol qui saute de plus en plus loin
-                    for (k, c) in [WHITE, GOLD, crate::cave::tint(self.world.map.dlc), rgb(240, 220, 160)].into_iter().enumerate() {
+                    for (k, c) in [WHITE, GOLD, crate::cave::tint(self.world.map.den()), rgb(240, 220, 160)].into_iter().enumerate() {
                         self.juice.ring_late(pos, 8.0, radius * (1.0 - 0.12 * k as f32), 0.55, c, k as f32 * 0.07);
                     }
                     self.juice.anim_ex(self.vis.explosion, pos - Vec2::new(0.0, 6.0), 0.4, 0.0, 4.0, WHITE, false);

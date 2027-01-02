@@ -1,5 +1,5 @@
 // Robo (Chrono Trigger, 1.5.2) : le robot : solide et puissant, mais lent. Debloque a 26 boss vaincus.
-// Planche fournie par l'auteur du jeu : gen_visitors_v152.py.
+// Planche : gen_visitors_v152.py.
 (
     name: "Robo",
     sprite: "robo",

@@ -1,8 +1,8 @@
-"""Stormtrooper (Star Wars) : planche fournie (assets/source/Custom - Stormtrooper (Star Wars, frames).png,
+"""Stormtrooper (Star Wars) : planche (assets/source/Custom - Stormtrooper (Star Wars, frames).png,
 cases de 32 px ; rangee 0 : repos sud, sud-est, est, nord-est, nord, nord-ouest, ouest, sud-ouest ; rangees 1-4 :
 course sud, nord, est, ouest, 8 images). Taille gardee telle quelle (~22 px de haut, Link en fait 24).
 
-Nettoyage demande : trous transparents a l'interieur bouches (couleur dominante des voisins), contour complete
+Nettoyage : trous transparents a l'interieur bouches (couleur dominante des voisins), contour complete
 la ou l'armure blanche touchait le vide, tout le noir (contour, combinaison, visiere) en gris tres fonce.
 Usage : python -I research/tools/gen_stormtrooper.py .  ->  Derived - stormtrooper.png + data/sprites/stormtrooper.ron
 """

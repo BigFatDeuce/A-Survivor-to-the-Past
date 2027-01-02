@@ -6,6 +6,7 @@ use crate::storage;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 /// Ancien fichier unique (avant la 0.6), repris dans le premier emplacement.
 const LEGACY: &str = "profile.ron";
@@ -17,14 +18,14 @@ pub const SLOTS: usize = 5;
 pub const KEEP_SCORES: usize = 10;
 /// 1.4.2 : defis du jour gardes dans « Mes parties » (les plus recents).
 pub const KEEP_DAILY: usize = 30;
-/// « Mes parties » : une partie plus courte n'est pas gardee (retour 0.6.1).
+/// « Mes parties » : une partie plus courte n'est pas gardee.
 pub const MIN_RUN_TIME: f32 = 30.0;
 /// Temps de jeu (s) du trophee d'or ; au moins autant pour un joueur dont un prestige l'avait efface.
 pub const LONG_TIME: u64 = 90_000;
 /// Nom par defaut (celui du heros d'A Link to the Past).
 pub const DEFAULT_NAME: &str = "LINK";
 
-fn slot_file(slot: usize) -> String {
+pub(crate) fn slot_file(slot: usize) -> String {
     format!("profile_{}.ron", slot + 1)
 }
 
@@ -358,6 +359,10 @@ pub struct Profile {
     pub named_at: u64,
     #[serde(default)]
     pub daily_days: BTreeSet<u32>,
+    /// 1.7.0 : numero de la demande de recompenses en cours (worker/daily.js, `token`), garde jusqu'a sa reponse : refaite apres une
+    /// coupure, elle redonne les memes rubis, jamais deux fois (0 : aucune ; propre a cet appareil, hors du code d'export).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub claim: u64,
     /// Meilleures parties par stage (du meilleur score au moins bon).
     #[serde(default)]
     pub scores: BTreeMap<String, Vec<ScoreRecord>>,
@@ -408,6 +413,19 @@ pub struct Profile {
     /// 1.6.0 : fin des stages du DLC vue (Vaati vaincu une premiere fois).
     #[serde(default)]
     pub ending_minish: bool,
+    /// Master Quest : mode ouvert pour toujours, quete en cours, derniere quete finie (`Run::seed`, qui grandit avec le temps), et
+    /// les meilleures finies.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quest_open: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<crate::quest::Run>,
+    #[serde(default)]
+    pub quest_over: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quests: Vec<crate::quest::Done>,
+    /// Stages deja tires dans le tour en cours (`quest::Run::seen`), d'une quete a l'autre.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quest_bag: Vec<String>,
     /// 1.1.2 : defi du jour annonce par la fee (5e stage gagne).
     #[serde(default)]
     pub daily_told: bool,
@@ -423,7 +441,7 @@ pub struct Profile {
     /// 1.5.0 : format du profil a sa creation ; 0 : cree avant la 1.5.0.
     #[serde(default)]
     pub born: u32,
-    /// 1.5.0 : la fee a presente la mise a jour et offert Magikarp (joueurs d'avant la 1.5.0, `carp_due`).
+    /// 1.5.0 : Magikarp offert (joueurs d'avant la 1.5.0, `carp_due`).
     #[serde(default)]
     pub carp_given: bool,
     /// 1.5.0 : prestiges (0 a `PRESTIGE_MAX` ; 1.5.3 : puis `PRESTIGE_DARK`) : le jeu entier termine puis recommence de zero (`ascend`).
@@ -484,8 +502,8 @@ pub struct Profile {
 /// Menus, onglets et lignes ajoutes par la version en cours (a remplacer a chaque version : 1.5.5, plus rien d'ancien ne brille ; un menu
 /// deja annonce par une version passee prend un nouveau nom, sinon ceux qui l'ont ouvert ne le verraient pas briller) : leur nom brille en vert (`Game::news_label`) jusqu'a la premiere visite
 /// (`Profile::seen`). Tout nouveau menu ou sous-menu s'ajoute ici.
-pub const NEW_MENUS: [&str; 10] =
-    ["shop.155", "shop.fairy.155", "shop.jukebox.160", "shop.offerings", "shop.wardrobe", "custom.search", "blessing.wind", "blessing.eternity", "blessing.swift", "blessing.love"];
+pub const NEW_MENUS: [&str; 13] =
+    ["play.modes", "play.quest", "scores.quest", "shop.155", "shop.fairy.155", "shop.jukebox.160", "shop.offerings", "shop.wardrobe", "custom.search", "blessing.wind", "blessing.eternity", "blessing.swift", "blessing.love"];
 
 /// Sauvegarde en ligne d'un joueur : identifiant et cle secrete (donnes par le serveur), version
 /// connue, et `dirty` tant qu'un changement (partie, achat...) n'a pas encore ete envoye.
@@ -751,6 +769,10 @@ impl Profile {
         }
         self.skins.remove("link_adult");
         self.new_chars.remove("link_adult");
+        // 1.7.0 : Vaati transfigure change de forme sans mourir : ses victoires sont celles de la Colere de Vaati
+        if let Some(&n) = self.bestiary.get("mc_vaati_wrath").filter(|&&n| n > 0) {
+            self.bestiary.entry("mc_vaati_orb".to_string()).or_insert(n);
+        }
         // 1.1.3 : Baril de poudre, debloque par Arrghus : offert a ceux qui l'ont deja vaincu
         if self.bestiary.get("arrghus").is_some_and(|&n| n > 0) {
             self.weapons.insert("powder_keg".to_string());
@@ -787,7 +809,6 @@ impl Profile {
         Profile { version: VERSION, born: VERSION, past_kept: true, difficulty: d_difficulty(), ..Default::default() }
     }
 
-    /// Joueur d'avant la 1.5.0 qui n'a pas encore vu le message de la fee ni recu Magikarp.
     /// Cadeau des champions du monde : reste-t-il a le demander ? Les cles d'autres appareils d'abord rattachees (`old_keys`).
     pub fn champ_due(&self) -> bool {
         !self.player_key.is_empty() && self.old_keys.is_empty() && self.champ_key != self.champ_mark()
@@ -800,6 +821,37 @@ impl Profile {
         self.rupees += rupees;
         self.champ_key = self.champ_mark();
     }
+
+    /// Demande de recompenses du defi du jour : celle restee sans reponse, sinon une nouvelle (52 bits : exact en JSON).
+    pub fn daily_claim(&mut self) -> u64 {
+        if self.claim == 0 {
+            let t = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+            self.claim = (t ^ self.chance_seed).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 12 | 2;
+        }
+        self.claim
+    }
+    /// Sa reponse : rubis verses et demande close. Les jours encore a verifier (`pending`) restent a reclamer.
+    pub fn daily_paid(&mut self, c: &crate::online::Claim, today: u32) -> u64 {
+        self.claim = 0;
+        for r in &c.rewards {
+            self.daily_days.remove(&r.day);
+        }
+        // jours plus anciens sans reponse : jamais comptes par le serveur (envoi perdu), oublies
+        self.daily_days.retain(|&d| d + 1 >= today || c.pending.contains(&d));
+        let total = c.rewards.iter().map(|r| r.rupees).sum();
+        self.rupees += total;
+        total
+    }
+
+    /// Replay qui n'a pas pu etre ecrit : la partie n'y renvoie plus.
+    pub fn lose_replay(&mut self, key: &str) {
+        let lists = self.scores.values_mut().chain(self.coop_scores.values_mut()).chain([&mut self.daily_runs]);
+        for r in lists.flatten().filter(|r| r.replay.as_deref() == Some(key)) {
+            r.replay = None;
+        }
+    }
+
+    /// Joueur d'avant la 1.5.0 qui n'a pas encore recu Magikarp.
     pub fn carp_due(&self) -> bool {
         self.born == 0 && !self.carp_given && self.totals.runs > 0
     }
@@ -851,6 +903,8 @@ impl Profile {
     /// que la fee a deja explique.
     pub fn ascend(&mut self, level: u32) {
         let old = std::mem::replace(self, Profile::new());
+        self.quest_open = crate::quest::open(&old);
+        (self.quest, self.quest_over, self.quests, self.quest_bag) = (old.quest.clone(), old.quest_over, old.quests.clone(), old.quest_bag.clone());
         self.prestige = level.min(PRESTIGE_DARK);
         self.keep_past(&old);
         self.prestige_runs = old.totals.runs;
@@ -881,6 +935,7 @@ impl Profile {
         self.coop_scores = old.coop_scores;
         self.daily_runs = old.daily_runs;
         self.daily_days = old.daily_days;
+        self.claim = old.claim;
         self.born = old.born;
         self.carp_given = old.carp_given;
         self.gift = old.gift;
@@ -928,11 +983,11 @@ impl Profile {
         self.title_calm = !self.title_calm;
     }
 
+    /// Cadeau sans message : il garde son portrait, celui de Magikarp s'ajoute a son choix.
     pub fn take_carp(&mut self) {
         self.carp_given = true;
         self.chars_bought.insert(crate::carp::ID.to_string());
         self.new_chars.insert(crate::carp::ID.to_string());
-        self.avatar = crate::players::CARP_AVATAR;
     }
 
     /// Portraits que ce joueur peut choisir : tous, celui de Magikarp seulement avec le personnage.
@@ -970,6 +1025,19 @@ impl Profile {
         self.daily_runs.insert(k, rec);
         let out = if self.daily_runs.len() > KEEP_DAILY { self.daily_runs.pop() } else { None };
         (k < KEEP_DAILY, out.and_then(|r| r.replay))
+    }
+
+    /// Master Quest finie : gardee si elle est parmi les meilleures.
+    pub fn add_quest(&mut self, d: crate::quest::Done) {
+        self.quest_over = self.quest_over.max(d.seed);
+        match self.quests.iter_mut().find(|q| q.seed == d.seed) {
+            Some(q) => q.sent |= d.sent,
+            None => {
+                let k = self.quests.iter().position(|q| d.better(q)).unwrap_or(self.quests.len());
+                self.quests.insert(k, d);
+                self.quests.truncate(crate::quest::KEPT);
+            }
+        }
     }
 
     /// Meilleures parties d'un stage : solo (`players` 1) ou coop a `players`.
@@ -1123,6 +1191,15 @@ impl Profile {
         for r in &o.daily_runs {
             self.add_daily(r.clone());
         }
+        // Master Quest : une quete finie sur un appareil ne reprend pas sur l'autre ; sinon la plus avancee
+        o.quests.iter().for_each(|q| self.add_quest(q.clone()));
+        self.quest_open |= o.quest_open;
+        if self.quest_bag.is_empty() || o.quest_over > self.quest_over {
+            self.quest_bag = o.quest_bag.clone();
+        }
+        self.quest_over = self.quest_over.max(o.quest_over);
+        let far = |q: &crate::quest::Run| (q.dead, q.wins, q.ready, q.retried, q.started, q.seed);
+        self.quest = [self.quest.take(), o.quest.clone()].into_iter().flatten().filter(|q| q.dead || q.seed > self.quest_over).max_by_key(far);
         self.title = self.title.max(o.title);
         // effet du pseudo : le dernier choix l'emporte
         if o.title_at > self.title_at {
@@ -1200,8 +1277,12 @@ impl Profile {
         if crate::replay::watching() {
             return;
         }
-        if let Err(e) = self.try_save(root) {
-            log::warn!("enregistrement du profil impossible : {e}");
+        match self.try_save(root) {
+            Ok(()) => UNSAVED.store(0, Ordering::Relaxed),
+            Err(e) => {
+                log::warn!("enregistrement du profil impossible : {e}");
+                let _ = UNSAVED.compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed);
+            }
         }
     }
 
@@ -1231,6 +1312,7 @@ impl Profile {
         p.cloud = None;
         p.words.clear();
         p.cloud_off = false;
+        p.claim = 0;
         format!("ASTP1:{}", b64::encode(p.to_text().as_bytes()))
     }
 
@@ -1247,6 +1329,14 @@ impl Profile {
         }
         Some(p)
     }
+}
+
+/// Dernier enregistrement d'un profil : 0 reussi, 1 echoue, 2 echoue et dit au joueur.
+static UNSAVED: AtomicU8 = AtomicU8::new(0);
+
+/// Le profil n'a pas pu etre enregistre (stockage plein ou bloque) : a dire au joueur, une fois jusqu'au prochain succes.
+pub fn unsaved() -> bool {
+    UNSAVED.compare_exchange(1, 2, Ordering::Relaxed, Ordering::Relaxed).is_ok()
 }
 
 /// Emplacement du joueur actif.
@@ -1847,6 +1937,45 @@ mod tests {
         assert!(a.ending);
         // reglages : ceux de l'appareil qui reunit
         assert_eq!(a.difficulty, 1);
+    }
+
+    /// 1.7.0 : recompenses du defi du jour : la demande garde son numero jusqu'a la reponse (disque, prestige), sans quitter
+    /// l'appareil ; les jours encore a verifier restent a reclamer.
+    #[test]
+    fn a_daily_claim_is_paid_once() {
+        let mut p = Profile::fresh(0, "ZELDA", 0);
+        p.daily_days = [90, 95, 98, 99].into();
+        let token = p.daily_claim();
+        assert!(token > 1 && token < 1 << 53);
+        assert_eq!(p.daily_claim(), token);
+        // coupure, puis jeu relance
+        p = ron::from_str(&p.to_text()).unwrap();
+        assert_eq!(p.daily_claim(), token);
+        assert_eq!(Profile::import_code(&p.export_code()).unwrap().claim, 0);
+        let mut q = p.clone();
+        q.ascend(1);
+        assert_eq!(q.daily_claim(), token);
+        // reponse du serveur (worker/daily.js)
+        let reply = r#"{"ok":true,"rewards":[{"day":90,"rank":2,"rupees":500000,"character":"zelda"}],"pending":[95]}"#;
+        let c: crate::online::Claim = serde_json::from_str(reply).unwrap();
+        assert_eq!((p.daily_paid(&c, 100), p.rupees), (500_000, 500_000));
+        assert_eq!(p.daily_days.iter().copied().collect::<Vec<_>>(), [95, 99]);
+        assert_ne!(p.daily_claim(), token);
+        // serveur de la 1.6.1 : sans `pending`
+        let old: crate::online::Claim = serde_json::from_str(r#"{"ok":true,"rewards":[]}"#).unwrap();
+        assert_eq!(p.daily_paid(&old, 100), 0);
+        assert_eq!(p.daily_days.iter().copied().collect::<Vec<_>>(), [99]);
+    }
+
+    /// 1.7.0 : un replay qui n'a pas pu etre ecrit n'est plus propose dans les meilleures parties.
+    #[test]
+    fn a_lost_replay_is_not_offered() {
+        let mut p = Profile::fresh(0, "ZELDA", 0);
+        for k in ["a", "b"] {
+            p.add_score("desert", ScoreRecord { score: 5, replay: Some(k.into()), ..Default::default() });
+        }
+        p.lose_replay("a");
+        assert_eq!(p.scores["desert"].iter().map(|r| r.replay.as_deref()).collect::<Vec<_>>(), [None, Some("b")]);
     }
 
     #[test]

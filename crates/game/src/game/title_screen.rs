@@ -6,7 +6,7 @@ impl Game {
     pub(super) fn title_items(&self) -> Vec<(TitleItem, String)> {
         let l = &self.lang;
         let mut v = vec![
-            (TitleItem::Play, l.get("ui.play").to_string()),
+            (TitleItem::Play, self.news_label("ui.play")),
             (TitleItem::Daily, match self.online.daily.get() {
                 NetStatus::Done(d) if self.content.characters.contains_key(&d.character) => {
                     l.get("ui.daily_item").replace("{s}", &crate::chars::name(l, &d.character))
@@ -69,7 +69,7 @@ impl Game {
         if on {
             self.star_hue = (self.star_hue + dt * std::f32::consts::TAU * 0.6) % std::f32::consts::TAU;
             // « Gay Star ! » : plus longue, aux couleurs plus vives
-            let (time, gay) = (self.world.star_time(), self.world.map.cast);
+            let (time, gay) = (self.world.player.span(PickupKind::Star, self.world.star_time()), self.world.map.cast);
             let fade_in = ((time - star) / 0.3).clamp(0.0, 1.0);
             ctx.rainbow = (self.star_hue, if gay { 0.9 } else { 0.65 } * fade_in * (star / 1.5).min(1.0));
         } else {
@@ -79,7 +79,7 @@ impl Game {
 
     pub(super) fn title_ambience(&mut self, ctx: &mut Ctx) {
         // galerie : la musique seule, sans l'orage du titre
-        if matches!(self.state, State::Gallery { .. }) {
+        if matches!(self.state, State::Gallery { .. } | State::Glade) {
             ctx.audio.stop_ambience(1.2);
             return;
         }
@@ -238,21 +238,12 @@ impl Game {
 
     /// Entree du menu titre choisie.
     pub(super) fn title_pick(&mut self, ctx: &mut Ctx, item: TitleItem, sel: usize) -> State {
-        if item == TitleItem::Dlc && !self.dlc_open() {
-            self.sfx(ctx, "error");
-            self.title_note = (self.lang.get("ui.dlc_locked").to_string(), 4.0);
-            return State::Title { sel };
-        }
-        self.dlc = item == TitleItem::Dlc;
+        (self.dlc, self.quest_pick) = (false, false);
         match item {
-            TitleItem::Dlc => {
-                self.sfx(ctx, "confirm");
-                ctx.audio.stop_music(0.6);
-                State::DlcTitle { t: 0.0, sel: 0 }
-            }
             TitleItem::Play => {
+                self.saw(ctx, "play.modes");
                 self.sfx(ctx, "confirm");
-                self.char_select()
+                State::Modes { sel: if self.profile.quest.is_some() { crate::modes::QUEST } else { crate::modes::PAST } }
             }
             // salle deja rejointe : retour au salon
             TitleItem::Coop => {
@@ -287,6 +278,7 @@ impl Game {
             TitleItem::Collection => {
                 self.sfx(ctx, "confirm");
                 self.hub_toast.1 = 0.0;
+                self.beast_mc = false;
                 State::Records { tab: 0, sel: hub::TABS_ROW, armed: false }
             }
             TitleItem::Custom => {

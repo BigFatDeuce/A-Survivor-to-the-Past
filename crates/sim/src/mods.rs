@@ -52,6 +52,9 @@ pub struct RunMods {
     pub own_stats: Option<Vec<(Stat, f32)>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_weapon: Option<String>,
+    /// Master Quest : numero de la partie et heros garde (`quest.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<Box<crate::quest::Quest>>,
 }
 
 fn one() -> f32 {
@@ -82,6 +85,7 @@ impl Default for RunMods {
             kin: 0.0,
             own_stats: None,
             own_weapon: None,
+            quest: None,
         }
     }
 }

@@ -21,7 +21,7 @@
 
 # Outils locaux
 /.claude/
-# propositions d'icone (python research/tools/make_icons.py) : l'icone retenue sort de export_icon.py
+# essais d'icone (python research/tools/make_icons.py) ; l'icone du jeu sort de export_icon.py
 /assets/icons/proposals/
 .vscode/
 .idea/
@@ -57,7 +57,7 @@ desktop.ini
 /README.txt
 /LICENSE.txt
 
-# notes de travail internes (journal, decisions) : jamais publiees
+# notes de travail internes : jamais publiees
 /notes/
 
 # outils et rushes des bandes-annonces (jamais publies) : trailertools/

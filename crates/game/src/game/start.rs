@@ -161,11 +161,14 @@ impl Game {
             run_marks: Vec::new(),
             rush_end: None,
             daily_run: None,
+            daily_slot: 0,
+            publish_slot: 0,
             world_rec: Default::default(),
             curtains_up: false,
             last_aura: None,
             curtains_at: None,
             dlc: false,
+            beast_mc: false,
             last_parts: None,
             slots: Vec::new(),
             publishing: None,
@@ -176,6 +179,10 @@ impl Game {
             music_since: 0.0,
             card: None,
             gallery: None,
+            quest: None,
+            glade: None,
+            after_arrive: None,
+            quest_pick: false,
             coop: None,
             coop_ready: false,
             coop_rules: None,
@@ -188,10 +195,11 @@ impl Game {
             rename_name: String::new(),
             rename_old: Vec::new(),
             rename_title: 0,
-            daily_claimed: false,
+            claim_asked: String::new(),
+            claim_at: f64::INFINITY,
             champ_asked: String::new(),
-            // captures (`--menu fairy_champion`, `--uicheck`) : remplace par la reponse du serveur
-            champ_gift: (8, 40_000_000),
+            quest_sending: None,
+            quest_retry: 0.0,
             coop_rerolls: 0,
             others_vis: Vec::new(),
             coop_names: Vec::new(),
@@ -247,7 +255,7 @@ impl Game {
             return g;
         }
         g.stage_ids = stages::stage_ids(&g.content);
-        g.score_ids = g.stage_ids.iter().cloned().chain(stages::dlc_ids(&g.content)).collect();
+        g.score_ids = g.stage_ids.iter().cloned().chain(stages::dlc_ids(&g.content)).chain([crate::quest::FIRST.to_string()]).collect();
         g.meta.complete_wardrobe(&g.content);
         g.slots = profiles::all_slots(&ctx.root);
         g.run_kills = vec![0; g.content.enemies.len()];
@@ -295,7 +303,20 @@ impl Game {
             Some("setup") => State::NameEntry { purpose: NamePurpose::Setup, text: String::new(), sel: 0 },
             // 1.4.2 : curseur sur le portrait de l'ecran titre
             Some("title_avatar") => State::Title { sel: title::TRIFORCE },
-            Some("title_dlc") => State::Title { sel: title::DLC },
+            // robot qui joue une quete entiere (`demo_glade`)
+            Some("quest_auto") => {
+                if g.profile.quest.is_none() {
+                    g.start_quest(ctx, "link");
+                } else {
+                    g.enter_glade(ctx);
+                }
+                std::mem::replace(&mut g.state, State::Playing)
+            }
+            Some(m) if m.starts_with("clairiere_") => {
+                let what = m[10..].to_string();
+                g.quest_sample(ctx, &what)
+            }
+            Some(m @ ("modes" | "modes_minish" | "modes_quest")) => State::Modes { sel: match m { "modes" => crate::modes::PAST, "modes_minish" => crate::modes::MINISH, _ => crate::modes::QUEST } },
             // ecran titre des stages du DLC : son arrivee, ou deja en place
             Some(m @ ("dlc_title" | "dlc_play")) => {
                 g.dlc = true;
@@ -318,6 +339,11 @@ impl Game {
                     // choix en pleine partie, protege (_expose : plus protege)
                     m if m.starts_with("coop_partie_choix") => State::LevelUp { offers: g.world.roll_offers(), sel: 0, t: 1.0 },
                     m if m.starts_with("coop_partie") => State::Playing,
+                    "coop_modes" => State::Modes { sel: crate::modes::QUEST },
+                    "coop_stages" | "coop_stages_dlc" => {
+                        g.dlc = m.ends_with("_dlc");
+                        State::StageSelect { sel: 4 }
+                    }
                     _ => State::Lobby { sel: 1 },
                 }
             }
@@ -497,6 +523,7 @@ impl Game {
                 g.fig_ask = (kind == "buy").then_some(0);
                 let tab = if kind == "beast" || kind == "buy" {
                     g.beast = c.enemy_index(id).map(|k| (k as usize, at));
+                    g.beast_mc = id.starts_with("mc_");
                     records::TAB_BESTIARY
                 } else if let Some(k) = c.weapon_index(id) {
                     let tab = if c.weapons[k as usize].evolved { records::TAB_FUSIONS } else { records::TAB_WEAPONS };
@@ -599,10 +626,8 @@ impl Game {
                     "prestige_again" => fairy_tip::Talk::PrestigeAgain,
                     "helper" => fairy_tip::Talk::Helper,
                     "gift" => fairy_tip::Talk::Gift,
-                    "news" => fairy_tip::Talk::News,
                     "words" => fairy_tip::Talk::Words,
                     "proud" => fairy_tip::Talk::Proud,
-                    "champion" => fairy_tip::Talk::Champion,
                     "shelter" => fairy_tip::Talk::Shelter,
                     "shelter_dark" => fairy_tip::Talk::ShelterDark,
                     _ => fairy_tip::Talk::Shop,
@@ -654,8 +679,7 @@ impl Game {
                 let sel = g.shelter.ids.iter().position(|id| *id == who).unwrap_or(0);
                 if scene { State::ShelterScene { t: 0.0 } } else { State::Shelter { sel } }
             }
-            Some("carp") => State::Carp { t: 0.0, shop: None },
-            Some("carp_shop") => State::Carp { t: 0.0, shop: Some(0) },
+            Some("carp") => State::Carp { t: 0.0, shop: 0 },
             Some("credits") => State::Credits { t: 0.0, scroll: 0.0, wait: 0.0 },
             // plus loin dans le rouleau : credits_4000 (captures)
             Some(m) if m.strip_prefix("credits_").is_some_and(|n| n.parse::<f32>().is_ok()) => State::Credits { t: 8.0, scroll: m[8..].parse().unwrap_or(0.0), wait: 0.0 },
@@ -765,6 +789,16 @@ impl Game {
                 g.world.add_npc(sim::npc::NpcKind::Witch, g.world.player.pos + Vec2::new(40.0, 0.0));
                 State::Witch { sel: 0, t: 0.0 }
             }
+            Some("morshu") => {
+                g.world.morshu_offer = sim::npc::MORSHU_GOODS[1..4].to_vec();
+                g.world.add_npc(sim::npc::NpcKind::Morshu, g.world.player.pos + Vec2::new(40.0, 0.0));
+                State::Morshu { sel: 0, t: 0.0 }
+            }
+            Some("morshu_la") => {
+                g.world.morshu_offer = sim::npc::MORSHU_GOODS[1..4].to_vec();
+                g.world.add_npc(sim::npc::NpcKind::Morshu, g.world.player.pos + Vec2::new(-50.0, -10.0));
+                State::Playing
+            }
             Some("npcs") => {
                 g.world.add_npc(sim::npc::NpcKind::Witch, g.world.player.pos + Vec2::new(-50.0, -10.0));
                 g.world.add_npc(sim::npc::NpcKind::Fortune, g.world.player.pos + Vec2::new(50.0, -10.0));
@@ -855,6 +889,10 @@ impl Game {
                 g.beast = Some((k, 0.0));
                 State::Records { tab: 0, sel: 0, armed: false }
             }
+            Some(m) if m.starts_with("bestiary_mc") => {
+                g.beast_mc = true;
+                State::Records { tab: 0, sel: m.split(':').nth(1).and_then(|k| k.parse().ok()).unwrap_or(hub::SIDE_ROW), armed: false }
+            }
             // records_<onglet>[:<ligne>] : la Collection et le Profil, a cet onglet
             Some(m) if m.starts_with("records_") => State::Records { tab: m["records_".len()..].split(':').next().and_then(|k| k.parse().ok()).unwrap_or(0), sel: m.split(':').nth(1).and_then(|k| k.parse().ok()).unwrap_or(0), armed: false },
             Some("profile") => State::Records { tab: 0, sel: 0, armed: false },
@@ -910,9 +948,9 @@ impl Game {
                 g.online.set_tops(1, online::Tops { stages });
                 State::Scores { tab: if m == "world_grid" { scores::WORLD } else { scores::DLC }, sel: crate::worldboard::FIRST + 4, stage: 0, players: 1 }
             }
-            Some(m) if m.starts_with("world_stage") || m == "dlc_stage" => {
+            Some(m) if m.starts_with("world_stage") || m == "dlc_stage" || m == "tree_stage" => {
                 g.world_open = true;
-                let (tab, stage) = if m == "dlc_stage" { (scores::DLC, g.score_ids.len() - 1) } else { (scores::WORLD, 1) };
+                let (tab, stage) = if m == "tree_stage" { (scores::TREE, g.score_ids.len() - 1) } else if m == "dlc_stage" { (scores::DLC, g.score_ids.len() - 2) } else { (scores::WORLD, 1) };
                 // captures : podium d'essai, avec cadres dores et prestiges
                 if m != "world_stage" {
                     let who = [("Zelda123", 0x48, "link"), ("Kokiri_Forever", 0x17, "zspr_whitemage"), ("Ravio", 0x24, "ashe"), ("Tingle", 0x46, "zelda"), ("Malon", 0x02, "link")];
@@ -980,6 +1018,7 @@ impl Game {
                             fight: 12.35,
                         }),
                         marks: Vec::new(),
+                        rows: Vec::new(),
                         time: 591.0,
                         kills: (10_565, Some(10_498)),
                         build: Some(build),
@@ -1001,6 +1040,11 @@ impl Game {
                 g.online.daily.set(online::Status::Done(serde_json::from_value(daily).expect("defi d'essai")));
                 State::Scores { tab: scores::DAILY, sel: m[11..].trim_start_matches(':').parse().unwrap_or(1), stage: 0, players: 1 }
             }
+            Some("quests") => {
+                g.sample_quests();
+                State::Scores { tab: scores::QUEST, sel: 0, stage: 0, players: 1 }
+            }
+            Some("story") => State::Scores { tab: scores::STORY, sel: crate::worldboard::FIRST, stage: 0, players: 1 },
             Some("medals") => State::Scores { tab: scores::MEDALS, sel: 0, stage: 0, players: 1 },
             // 1.3.3 : historique des podiums du defi du jour (lu sur le serveur, ASTP_SERVER pour un serveur local)
             Some("history") => State::Scores { tab: scores::HISTORY, sel: 1, stage: 0, players: 1 },
@@ -1091,12 +1135,17 @@ impl Game {
                 g.hud.banner(&s, THIEF, 60.0);
                 State::Playing
             }
-            // caverne du Mad Batter, quand le bonus est donne (captures)
-            Some("cave_gift") => {
+            // caverne du Mad Batter, quand le bonus est donne, et avant : le monstre dort, puis prend peur (captures)
+            Some(m @ ("cave_gift" | "cave_room" | "cave_scare")) => {
                 use sim::cave::{place, Cave, CaveStep};
                 let gift = g.world.cave_gift();
-                let place = place(g.world.map.dlc);
-                g.world.cave = Some(Cave { pos: g.world.player.pos, step: CaveStep::Gift, t: 0.0, hero: place.slab, prev: place.slab, face: 0, walk_t: 0.0, moving: false, gift, place });
+                let place = place(g.world.map.den());
+                let (step, hero) = match m {
+                    "cave_gift" => (CaveStep::Gift, place.slab),
+                    "cave_room" => (CaveStep::Room, place.slab + Vec2::new(0.0, 60.0)),
+                    _ => (CaveStep::Scare, place.slab + Vec2::new(0.0, 30.0)),
+                };
+                g.world.cave = Some(Cave { pos: g.world.player.pos, step, t: 0.0, hero, prev: hero, face: 0, walk_t: 0.0, moving: false, gift, place });
                 State::Playing
             }
             // ecran de resurrection (fee, ou allie en coop)

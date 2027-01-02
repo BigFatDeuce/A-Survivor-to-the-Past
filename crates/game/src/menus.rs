@@ -825,7 +825,7 @@ pub fn draw_levelup(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, la
 /// Choix de l'arme qui evolue quand plusieurs partagent le meme objet partenaire : une carte par
 /// arme evoluee, l'arme actuelle en dessous.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, options: &[(usize, u16)], sel: usize, t: f32) {
+pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang: &Lang, sub: Option<&str>, options: &[(usize, u16)], sel: usize, t: f32) {
     let c = &world.content;
     let partner = options
         .first()
@@ -859,11 +859,11 @@ pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis,
             }
         })
         .collect();
-    let sub = lang.get("ui.evo_choose").replace("{a}", &crate::hud::hl(&partner));
+    let sub = sub.map_or_else(|| lang.get("ui.evo_choose").replace("{a}", &crate::hud::hl(&partner)), String::from);
     draw_cards(list, ctx, world, vis, lang, (lang.get("ui.evolution"), &sub, rgb(255, 160, 255)), &infos, sel, t);
 }
 
-/// Cote de la pastille « deja possede » (bord dore compris) ; 1.4.2 : 8 (etait 10, jugee trop grosse).
+/// Cote de la pastille « deja possede » (bord dore compris) ; 1.4.2 : 8 (avant : 10).
 const OWNED_BOX: f32 = 8.0;
 /// Coche de 4 x 3 px (branche courte a gauche) dans l'interieur de 6 x 6, a 1 px des bords gauche, droit et haut.
 const OWNED_TICK: [(f32, f32); 4] = [(0.0, 1.0), (1.0, 2.0), (2.0, 1.0), (3.0, 0.0)];
@@ -1063,11 +1063,17 @@ fn draw_cards_ex(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis, lang:
             list.set(Space::Ui, Blend::Alpha);
             icon_at.y -= (1.5 * (rt * 3.0).sin()).round();
         }
-        let twice = Params::default().scale(Vec2::splat(2.0)).color([1.0, 1.0, 1.0, a]);
+        // objet du decor (Morshu) : tenu par les pieds ; au milieu de sa case, et jamais plus grand qu'elle
+        let f = atlas.frame(info.icon, 0.0);
+        let size2 = if f.w.max(f.h) > 21 { 1.0 } else { 2.0 };
+        if f.py as f32 > f.h as f32 * 0.8 {
+            icon_at += Vec2::new(f.px as f32 - f.w as f32 * 0.5, f.py as f32 - f.h as f32 * 0.5) * size2;
+        }
+        let twice = Params::default().scale(Vec2::splat(size2)).color([1.0, 1.0, 1.0, a]);
         if info.icon == vis.rupees[0] {
             rupee_pair(list, ctx, vis, icon_at, 2.0, a);
         } else {
-            list.frame(atlas.frame(info.icon, 0.0), icon_at, &twice);
+            list.frame(f, icon_at, &twice);
         }
         // 1.4.2 : deja possede (montee de niveau) : coche verte dans le coin haut droit de la case
         if !info.is_new && info.level >= 2 {
@@ -1324,7 +1330,7 @@ pub const CHEST_OPEN: f32 = 0.7;
 pub const CHEST_DONE: f32 = 1.5;
 
 // ---------------------------------------------------------------------------------------------
-// Fusion (coffre avec evolution) : retour 0.6.2, un moment fort. L'arme et son objet partenaire
+// Fusion (coffre avec evolution) : un moment fort. L'arme et son objet partenaire
 // sortent du coffre, tournent l'un autour de l'autre en se rapprochant, se fondent dans un eclair,
 // puis l'arme evoluee apparait avec son nom, la fusion, ce qui change et sa description.
 
@@ -1563,6 +1569,8 @@ pub enum AfterUnlock {
     Title,
     /// « Recommencer » depuis la pause : nouvelle partie ensuite.
     Restart,
+    /// Master Quest : retour dans la clairiere.
+    Glade,
 }
 
 /// Ecart entre deux apparitions : plus la page est pleine, plus elles s'enchainent (une page
@@ -1795,7 +1803,7 @@ pub fn input_quit_ask(nav: &NavIn, view: Vec2, sel: &mut usize) -> (Option<usize
     input_menu(nav, view, 2, sel, |k| quit_ask_y(view, k), 200.0)
 }
 
-pub fn draw_quit_ask(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, item: usize, sel: usize) {
+pub fn draw_quit_ask(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, item: usize, sel: usize, quest: Option<&str>) {
     let view = ctx.view;
     let (white, main) = (&ctx.atlas.white, ctx.atlas.font("main"));
     // seul le titre de la pause : ses lignes passeraient par-dessus la boite (le texte est dessine apres)
@@ -1806,6 +1814,8 @@ pub fn draw_quit_ask(list: &mut DrawList, ctx: &Ctx, vis: &Vis, lang: &Lang, ite
     list.rect(white, p, s, with_alpha(BACK, 1.0));
     frame_rect(list, white, p, s, GOLD);
     let (ask, yes) = if item == 2 { ("ui.quit_ask.restart", "ui.quit_ask.yes_restart") } else { ("ui.quit_ask.title", "ui.quit_ask.yes_title") };
+    // Master Quest : ce que couterait ce depart
+    let ask = quest.unwrap_or(ask);
     for (k, line) in wrap(main, lang.get(ask), s.x - 20.0, 1.0).iter().take(2).enumerate() {
         text(list, main, line, Vec2::new(view.x * 0.5, p.y + 8.0 + k as f32 * crate::hud::LINE), 1.0, WHITE, Align::Center);
     }

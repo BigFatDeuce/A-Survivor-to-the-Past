@@ -1,4 +1,4 @@
-"""Outil de developpement : personnages de Clair Obscur (planches 4 x 4 fournies, pixel art agrandi).
+"""Outil de developpement : personnages de Clair Obscur (planches 4 x 4, pixel art agrandi).
 
 Usage : python research/tools/gen_clair_obscur.py <dossier des planches>
   planche <Nom>.png : rangees bas, haut, gauche, droite ; colonnes repos, pas 1, pas 2, attaque.

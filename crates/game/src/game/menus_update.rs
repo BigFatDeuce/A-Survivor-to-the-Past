@@ -7,6 +7,7 @@ impl Game {
         hub::set_cols(self.hub_cols(ctx.view));
         hub::set_wide(self.hub_wide());
         hub::set_split(self.hub_split(ctx.view));
+        hub::set_side(self.hub_side());
         let view = ctx.view;
         self.hub_toast.1 = (self.hub_toast.1 - dt).max(0.0);
         self.title_note.1 = (self.title_note.1 - dt).max(0.0);
@@ -16,11 +17,16 @@ impl Game {
             let runs = crate::runs::load(&ctx.root, &self.profile);
             crate::charstats::import(&mut self.profile, &runs);
         }
-        let in_gallery = matches!(self.state, State::Gallery { .. }) && self.beast.is_none() && self.card.is_none();
+        let in_gallery = (matches!(self.state, State::Gallery { .. }) && self.beast.is_none() && self.card.is_none())
+            || (matches!(self.state, State::Glade) && self.glade.as_ref().is_some_and(|g| matches!(g.step, crate::glade::Step::Walk)));
         let touch_pause = self.touch.update(&ctx.input, view, ctx.scale as f32, matches!(self.state, State::Playing), in_gallery, !self.world.player.auto_attack);
         let pause = ctx.input.action_pressed(&self.bindings, "pause") || touch_pause;
         self.poll_publish(ctx);
+        self.poll_quest(ctx);
         self.poll_daily(ctx);
+        if matches!(self.state, State::Title { .. }) && profiles::unsaved() {
+            self.title_note = (self.lang.get("ui.save_failed").to_string(), 8.0);
+        }
         self.sync_name(ctx, dt);
         self.tick_preview(ctx);
         self.tick_shuffle(ctx, nav.next_track);
@@ -62,6 +68,7 @@ impl Game {
                 State::Victory { t, .. } => t > wait,
                 State::Dead { t, .. } => t > 0.8,
                 State::Title { .. } | State::DlcTitle { .. } | State::StageSelect { .. } | State::Scores { .. } => true,
+                State::Glade => self.glade.as_ref().is_some_and(|g| matches!(g.step, crate::glade::Step::Walk)),
                 _ => false,
             };
             if quiet {
@@ -76,12 +83,14 @@ impl Game {
             self.sfx(ctx, "fairy");
             self.state = State::Fairy { talk, page: 0, t: 0.0, ask: None };
         }
-        // sauvegarde d'avant la 1.5.0 : la fee raconte la mise a jour, puis son cadeau (une fois par profil)
+        // sauvegarde d'avant la 1.5.0 : Magikarp offert, sans message (1.7.0 ; une fois par profil)
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.carp_due() && !self.opts.uicheck && !self.opts.demo && !self.opts.scripted {
-            self.sfx(ctx, "fairy");
-            self.state = State::Fairy { talk: fairy_tip::Talk::News, page: 0, t: 0.0, ask: None };
+            self.profile.take_carp();
+            let new = self.reveal_secrets();
+            self.profile.new_chars.extend(new);
+            self.profile.save(&ctx.root);
         }
-        // 1.6.1 : il tenait deja des records du monde : payes et enregistres ici, puis la fee l'annonce ; le serveur les raye ensuite
+        // 1.6.1 : il tenait deja des records du monde : payes et enregistres ici, sans message (1.7.0) ; le serveur les raye ensuite
         if matches!(self.state, State::Title { .. }) && self.menu_t > 0.8 && self.profile.champ_due() && !self.opts.uicheck && !self.opts.demo && (!self.opts.scripted || cloud::testing()) {
             self.ask_champions(ctx);
         }
@@ -212,6 +221,15 @@ impl Game {
             }
             State::Title { sel } => self.update_title(ctx, nav, sel),
             State::DlcTitle { t, sel } => self.update_dlc_title(ctx, nav, dt, t, sel),
+            State::Modes { sel } => self.update_modes(ctx, nav, sel),
+            State::Glade => match self.update_glade(ctx, nav, dt, pause) {
+                Some(s) => s,
+                None => return false,
+            },
+            State::QuestTaken { t } => match self.update_quest_taken(ctx, t + dt) {
+                Some(s) => s,
+                None => return false,
+            },
             State::Changelog { mut scroll } => {
                 let before = scroll;
                 let done = crate::changelog::input(nav, view, &self.lang, ctx.atlas.font("main"), &mut scroll);
@@ -356,6 +374,10 @@ impl Game {
                 Some(s) => s,
                 None => return false,
             },
+            State::Morshu { sel, t } => match self.update_morshu(ctx, nav, sel, t + dt) {
+                Some(s) => s,
+                None => return false,
+            },
             State::Merchant { sel, t, warn } => match self.update_merchant(ctx, nav, sel, t + dt, (warn - dt).max(0.0)) {
                 Some(s) => s,
                 None => return false,
@@ -376,7 +398,10 @@ impl Game {
             State::Dying(t) => {
                 let t = t + dt;
                 if t > 1.8 && !self.pending_unlocks.is_empty() {
-                    State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: menus::AfterUnlock::Dead }
+                    State::Unlocks { items: std::mem::take(&mut self.pending_unlocks), t: 0.0, next: if self.quest.is_some() { menus::AfterUnlock::Glade } else { menus::AfterUnlock::Dead } }
+                } else if t > 1.8 && self.quest.is_some() {
+                    self.enter_glade(ctx);
+                    return false;
                 } else if t > 1.8 {
                     State::Dead { t: 0.0, sel: 0 }
                 } else {
@@ -462,6 +487,10 @@ impl Game {
                 if t >= done && !skip && (tap || (self.opts.demo && t > 6.0)) {
                     // un autre record attend (defi du jour et stage battus par la meme partie) : sa scene suit
                     self.world_rec.pop_front();
+                    if let Some(g) = &mut self.glade {
+                        // cet appui ne parle pas a l'arbre
+                        g.held = true;
+                    }
                     self.sfx(ctx, "confirm");
                     ctx.audio.duck_music(1.0, 0.6);
                     self.after_talk.take().unwrap_or(State::Title { sel: 0 })
@@ -488,7 +517,7 @@ impl Game {
                     ctx.audio.stop_jingle(0.3);
                     ctx.audio.duck_music(1.0, 0.6);
                     self.sfx(ctx, "confirm");
-                    shop.map_or(State::Title { sel: 0 }, |sel| State::Shop { tab: shop::TAB_CHARS, sel })
+                    State::Shop { tab: shop::TAB_CHARS, sel: shop }
                 } else {
                     State::Carp { t: t2, shop }
                 }
@@ -508,21 +537,13 @@ impl Game {
                     self.sfx(ctx, "fairy");
                     match talk {
                         fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark => State::Shelter { sel: 0 },
-                        fairy_tip::Talk::Shop | fairy_tip::Talk::Champion => State::Title { sel: TITLE_SHOP },
-                        fairy_tip::Talk::Victory | fairy_tip::Talk::Minish => self.home(),
+                        fairy_tip::Talk::Shop => State::Title { sel: TITLE_SHOP },
+                        fairy_tip::Talk::Victory | fairy_tip::Talk::Minish | fairy_tip::Talk::Mojo(_) => self.home(),
                         fairy_tip::Talk::Daily => State::Title { sel: TITLE_DAILY },
                         fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain => State::Title { sel: title::TRIFORCE },
                         fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::Proud => State::Title { sel: 0 },
                         // lu ou passe : le code l'attend, cache
                         fairy_tip::Talk::Words => State::Words { sel: 0, gift: true, shown: false },
-                        // lu ou passe : Magikarp est a lui (jeu quitte avant : la fee reviendra)
-                        fairy_tip::Talk::News => {
-                            self.profile.take_carp();
-                            let new = self.reveal_secrets();
-                            self.profile.new_chars.extend(new);
-                            self.profile.save(&ctx.root);
-                            State::Carp { t: 0.0, shop: None }
-                        }
                         fairy_tip::Talk::Gift => self.after_talk.take().unwrap_or(State::Title { sel: TITLE_SHOP }),
                         fairy_tip::Talk::Intro | fairy_tip::Talk::Merchant | fairy_tip::Talk::Helper => {
                             self.resume(ctx);

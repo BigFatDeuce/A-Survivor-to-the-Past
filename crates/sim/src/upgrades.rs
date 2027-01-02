@@ -384,7 +384,8 @@ impl World {
         if self.passives.len() < self.passive_slots() {
             for i in 0..c.passives.len() {
                 let id = i as u16;
-                if !self.passives.iter().any(|p| p.id == id) {
+                let waits = c.passives[i].needs.as_ref().and_then(|w| c.weapon_index(w)).is_some_and(|w| self.locked_weapons.contains(&w));
+                if !waits && !self.passives.iter().any(|p| p.id == id) {
                     out.push(Offer::NewPassive(id));
                 }
             }
@@ -505,7 +506,7 @@ impl World {
 
     /// Fait evoluer l'arme de l'emplacement `slot` en `into` (l'objet partenaire est alors utilise).
     /// Rend l'arme d'origine.
-    fn evolve_slot(&mut self, slot: usize, into: u16) -> u16 {
+    pub(crate) fn evolve_slot(&mut self, slot: usize, into: u16) -> u16 {
         let from = self.weapons[slot].id;
         let boost = self.weapons[slot].boost;
         let def = &self.content.weapons[into as usize];
@@ -581,7 +582,7 @@ impl World {
         !ultimate && (self.ultimate_first(k) || self.kept_for_ultimate(k, pid))
     }
 
-    /// Evolution possible : (emplacement, arme evoluee). Retour 0.6.1 : l'arme ET son objet
+    /// Evolution possible : (emplacement, arme evoluee). L'arme ET son objet
     /// partenaire doivent etre tous deux au niveau maximal.
     pub fn evolution_ready(&self) -> Option<(usize, u16)> {
         self.evolutions_ready().first().map(|&(slot, into, _)| (slot, into))
@@ -600,8 +601,13 @@ impl World {
         self.evolutions_ready().into_iter().map(|(slot, into, _)| (slot, into)).collect()
     }
 
-    /// Toutes les evolutions possibles : (emplacement, arme evoluee, objet partenaire).
+    /// Toutes les evolutions possibles : (emplacement, arme evoluee, objet partenaire). Master Quest : aucune en partie, l'arbre
+    /// les fait (`quest.rs`).
     fn evolutions_ready(&self) -> Vec<(usize, u16, u16)> {
+        if self.mods.quest.is_some() { Vec::new() } else { self.fusions() }
+    }
+
+    pub(crate) fn fusions(&self) -> Vec<(usize, u16, u16)> {
         let c = &self.content;
         let mut out = Vec::new();
         for (slot, w) in self.weapons.iter().enumerate() {

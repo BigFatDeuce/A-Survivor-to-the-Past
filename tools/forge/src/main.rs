@@ -89,10 +89,12 @@ fn sprites() {
             for (sname, anims) in &sheet.sprites {
                 let first_item = items.len();
                 for (aname, spec) in anims {
-                    let top = spec.frames.iter().map(|f| f.1 as i32).min().unwrap_or(0);
-                    let bottom = spec.frames.iter().map(|f| (f.1 + f.3) as i32).max().unwrap_or(0);
                     for (i, &(x, y, w, h)) in spec.frames.iter().enumerate() {
                         let fimg = crop(&img, x, y, w, h);
+                        // haut et bas communs a sa rangee : une animation sur deux rangees ne saute pas de l'une a l'autre
+                        let row = || spec.frames.iter().filter(|f| f.1 < y + h && f.1 + f.3 > y);
+                        let top = row().map(|f| f.1 as i32).min().unwrap_or(0);
+                        let bottom = row().map(|f| (f.1 + f.3) as i32).max().unwrap_or(0);
                         let px = if spec.center_x { w as i32 / 2 + spec.pivot.0 } else { spec.pivot.0 };
                         let py = match spec.align {
                             Align::Top => top + spec.pivot.1 - y as i32,
@@ -202,7 +204,7 @@ fn sprites() {
 /// objets, armes, trophees et personnages venus d'autres planches y passe. Seules les couleurs noires qui
 /// font le bord du sprite comptent (une tenue noire n'est pas un contour). Personnages a tenue sombre
 /// (Noob Saibot, Shaco sombre...) : contour plus fonce, toujours plus sombre que la tenue. Decors, effets
-/// et ombres gardent leurs couleurs. Decision sur toutes les images du sprite (aucun clignotement).
+/// et ombres gardent leurs couleurs. Choix fait sur toutes les images du sprite (aucun clignotement).
 fn harmonize_outline(name: &str, items: &mut [Item]) {
     // decors, effets, interface et fond de l'ecran titre
     const SKIP: [&str; 6] = ["prop_", "fx_", "cursor_", "white", "hud_", "title_"];

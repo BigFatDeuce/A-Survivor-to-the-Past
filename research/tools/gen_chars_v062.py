@@ -1,5 +1,5 @@
 """Decoupe les personnages de la 0.6.2 : ecrit data/sprites/v062_chars.ron, les planches derivees et un apercu.
-Usage : python gen_chars_v062.py <racine du projet> <dossier scratchpad>
+Usage : python gen_chars_v062.py <racine du projet> <dossier de travail>
 
 Sheik : planche d'Oldskoolmario completee (dos et profil dessines pour le jeu, meme palette).
 Mario (facon Link's Awakening, AquariusAlexx) : marche avec le bouclier.
@@ -174,7 +174,7 @@ add('ganondorf', {
 im = load('Mobile - Final Fantasy_ Record Keeper - Playable Characters_ Final Fantasy IX - Vivi.png', [])
 d1, d2 = cells(im, at([93, 110], 26, 16, 24))
 u1, u2 = cells(im, at([18, 35], 43, 16, 24))
-# profil : le cycle de marche (5 images, seules les jambes bougent ; retour 0.6.2 : les deux poses
+# profil : le cycle de marche (5 images, seules les jambes bougent : les deux poses
 # de combat prises avant donnaient l'impression qu'il glissait)
 side = cells(im, [(18, 93, 34, 117), (35, 118, 51, 141), (52, 118, 68, 141), (69, 118, 85, 141), (86, 126, 102, 149)])
 add('vivi', {'down': [d1, d2], 'up': [u1, u2], 'side': side}, 7)

@@ -15,9 +15,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub const FORMAT: u32 = 1;
 /// Pas entre deux empreintes.
 pub const SUM_EVERY: u64 = 120;
-/// Taille maximale d'un replay envoye (le serveur refuse au-dela) ; Boss Rush : partie deux a trois fois plus longue.
-pub fn max_bytes(map: &str) -> usize {
-    if map == crate::stages::RUSH { 1_000_000 } else { 400_000 }
+/// Taille maximale d'un replay envoye (le serveur refuse au-dela) ; Boss Rush et Master Quest : parties plus longues.
+pub fn max_bytes(map: &str, quest: bool) -> usize {
+    if quest || map == crate::stages::RUSH { 1_000_000 } else { 400_000 }
 }
 /// Vitesses du lecteur.
 pub const SPEEDS: [f32; 6] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0];
@@ -75,6 +75,8 @@ pub enum Act {
     Fortune,
     /// 1.3.0 : arme achetee au marchand (son id), ou rien.
     Merchant { w: Option<String> },
+    /// 1.7.0 : objet choisi chez Morshu (rang parmi ses trois).
+    Morshu { k: u8 },
     /// Bonus de niveau garde (Fee ou Rubis), change depuis la pause.
     Fallback { o: Offer },
     /// Zone d'apparition des ennemis (taille de l'ecran) changee.

@@ -55,7 +55,7 @@ T_MORE = {
         title_h="Der Titelbildschirm",
         title_txt="Im Gewitter, am Ufer des Hylia-Sees, bietet der Titelbildschirm nach einer Einleitung, die jede Taste überspringt:",
         menu=[
-            ("ui.play", "Wähle eine Figur, dann eine Stage, und zieh los."),
+            ("ui.play", "Wähle einen Modus (A Link to the Past, The Minish Cap oder Master Quest), eine Figur, dann eine Stage, und zieh los."),
             ("ui.coop", "Online zusammen spielen (2 bis 4): erstelle einen Raum oder tritt einem mit seinem Code bei."),
             ("ui.player_item", "Der aktive Spieler (Name und Avatar). Öffnet den Spielerbildschirm."),
             ("ui.shop", "Gib deine roten Rubine aus: Verbesserungen in Kakariko, Segen der Großen Fee, Figuren, Outfits, Musik."),
@@ -224,7 +224,8 @@ T_MORE = {
                     "Gewinnst du mit ihr, wird ihr Plakat mit **Gefasst** gestempelt und eine andere ersetzt sie. Jede gewonnene Stage schenkt außerdem eine **Aura**, einen farbigen Schein, den jede Figur tragen kann. Das Menü **Anpassen** gibt ihr diese Aura, andere Werte oder eine andere Startwaffe. **Suchen** findet eine Figur nach Name, Bonus, Startwaffe oder Favoriten und merkt sich 5 Suchen.",
         unlocked="Von Anfang an verfügbar.",
         ch_stages="7. Stages",
-        dlc=("Der „DLC“", "Aus einem Scherz wurde Ernst: **sieben kostenlose Stages** in der Welt von *The Minish Cap*, mit ihren Monstern, Bossen, ihrer Musik und ihrem Ende. Gewinne die **ersten 3 Stages** und wähle dann **Ezlo** oben links im Titelbildschirm. Die Stages haben einen eigenen Reiter in den Ranglisten, die Kreaturen ihren Platz im Bestiarium des Spiels."),
+        dlc=("Der „DLC“", "Aus einem Scherz wurde Ernst: **sieben kostenlose Stages** in der Welt von *The Minish Cap*, mit ihren Monstern, Bossen, ihrer Musik und ihrem Ende. Gewinne die **ersten 3 Stages** und wähle dann **The Minish Cap** im Menü Spielen. Die Stages stehen im Reiter Story der Ranglisten, die Kreaturen ihren Platz im Bestiarium des Spiels."),
+        master=('Master Quest', 'Öffnet sich, sobald du **Ganon** und **Vaati** besiegt hast. Ein Leben, ein Held und Stages aus beiden Spielen, immer schwerer. Die erste ist immer **Im Inneren des Dekubaums**. Vor dem Aufbruch leiht der Dekubaum seine **Relikte**, nur einmal wählbar; die sechs Siegel sind aktiv, und alle Verbesserungen sind dabei. Deine Waffen und ihre Stufen bleiben dir. Während eines Laufs gibt es keine Fusion: Der Baum bietet **nach jedem Sieg** eine an. Um 7:00 verkauft **Morshu** seine Waren; ab der sechsten Stage nimmt ein Mini-Boss seinen Platz ein. Beim Baum kannst du über Pause speichern und aufhören. Schließt du das Spiel mitten in einer Stage, beginnt sie neu, nur einmal. Die Rangliste zählt die gewonnenen Stages.'),
         stages_intro="Die Stages öffnen sich nacheinander: gewinne eine, um die nächste zu öffnen. Jede hat ihr eigenes "
                      "Wetter, ihre Musik, ihren Zwischenboss und ihren Endboss. Zwei weitere Stages verbergen sich hinter roten Vorhängen: finde heraus, wie sie sich heben.",
         mid_boss="Zwischenboss",
@@ -277,7 +278,7 @@ T_MORE = {
         boards=[
             ("ui.scores_mine", "Deine zehn besten Läufe auf der gewählten Stage. Bestätige einen Lauf, um sein Fenster zu öffnen: Ausrüstung, Ansehen (die Wiederholung) und Veröffentlichen. Nach den Stages behält der Eintrag Tagesaufgabe deinen besten Lauf jedes Tages, mit Datum. Die Auswahl Alle sammelt jeden beendeten Lauf, gewonnen oder nicht. In einer Wiederholung springt ein Klick auf die Zeitleiste zu diesem Moment."),
             ("ui.score_mode", "Solo oder Koop mit 2, 3 oder 4 Spielern: jede Spielerzahl hat ihre eigenen Bestenlisten."),
-            ("ui.scores_world", "Alle Stages auf einen Blick, mit ihren 3 Besten und deinem Platz. Bestätige eine Stage, um ihre weltweiten Top 100 zu öffnen, solo oder im Koop: das Podest, dann alle anderen. Bestätige einen Lauf, um seine Ausrüstung zu sehen und seine Wiederholung anzusehen (ein Koop-Replay folgt dem Spieler, der den Raum erstellt hat)."),
+            ("ui.scores_story", "Wähle zuerst A Link to the Past oder The Minish Cap. Alle Stages auf einen Blick, mit ihren 3 Besten und deinem Platz. Bestätige eine Stage, um ihre weltweiten Top 100 zu öffnen, solo oder im Koop: das Podest, dann alle anderen. Bestätige einen Lauf, um seine Ausrüstung zu sehen und seine Wiederholung anzusehen (ein Koop-Replay folgt dem Spieler, der den Raum erstellt hat)."),
             ("ui.daily", "Öffnet sich, sobald du den Palast der Finsternis gewonnen hast. Gleiche Figur, Stage, Siegel, Relikte und gleiches Glück für alle, je nach Tag auf Schwer oder Held, mit allen Verbesserungen "
                          "aus Kakariko und allen Segen der Großen Fee, auch ohne sie gekauft zu haben. Alle freischaltbaren Waffen sind offen, und kein Relikt lässt sich dort gewinnen. Unbegrenzte Versuche (Läufe ab 3 Minuten): dein bester des Tages zählt und wird "
                          "von selbst gesendet. Die ersten drei gewinnen 1.000.000, 500.000 und 250.000 rote Rubine, alle "
@@ -376,7 +377,7 @@ T_MORE = {
         title_h="La pantalla de título",
         title_txt="Bajo la tormenta, a orillas del lago de Hyrule, tras una introducción que cualquier botón salta, la pantalla de título ofrece:",
         menu=[
-            ("ui.play", "Elige un personaje, luego un nivel, y en marcha."),
+            ("ui.play", "Elige un modo (A Link to the Past, The Minish Cap o Master Quest), un personaje, luego un nivel, y en marcha."),
             ("ui.coop", "Jugar juntos en línea (de 2 a 4): crea una sala o únete a una con su código."),
             ("ui.player_item", "El jugador activo (nombre y avatar). Abre la pantalla de jugadores."),
             ("ui.shop", "Gasta tus rupias rojas: mejoras de Kakariko, bendiciones de la Gran Hada, personajes, trajes, música."),
@@ -542,7 +543,8 @@ T_MORE = {
                     "da x1,5 rupias rojas en el banco. Gana con él: su cartel queda sellado **Capturado** y otro ocupa su lugar. Cada nivel ganado regala además un **aura**, un halo de color que puede llevar cualquier personaje. El menú **Personalizar** le da esa aura, otras estadísticas u otra arma inicial. **Buscar** encuentra un personaje por nombre, bono, arma inicial o favoritos, y guarda 5 búsquedas.",
         unlocked="Disponible desde el principio.",
         ch_stages="7. Niveles",
-        dlc=("El «DLC»", "Una broma hecha realidad: **siete niveles gratuitos** en el mundo de *The Minish Cap*, con sus monstruos, sus jefes, su música y su final. Gana los **3 primeros niveles** y elige **Ezlo**, arriba a la izquierda en la pantalla de título. Sus niveles tienen su propia pestaña en las Clasificaciones, y sus criaturas su sitio en el Bestiario del juego."),
+        dlc=("El «DLC»", "Una broma hecha realidad: **siete niveles gratuitos** en el mundo de *The Minish Cap*, con sus monstruos, sus jefes, su música y su final. Gana los **3 primeros niveles** y elige **The Minish Cap** en el menú Jugar. Sus niveles están en la pestaña Historia de las Clasificaciones, y sus criaturas su sitio en el Bestiario del juego."),
+        master=('Master Quest', 'Se abre al vencer a **Ganon** y a **Vaati**. Una vida, un héroe y niveles de los dos juegos, cada vez más duros. El primero siempre es **Interior del Árbol Deku**. Antes de partir, el Gran Árbol Deku presta sus **reliquias**, que se eligen una sola vez; los seis Sellos están activos y todas las mejoras van incluidas. Conservas tus armas y sus niveles. No hay fusiones durante la partida: el árbol ofrece una **tras cada victoria**. A las 7:00, **Morshu** viene a vender sus objetos; desde el sexto nivel, un minijefe ocupa su lugar. En el árbol, Pausa permite guardar y salir. Cerrar el juego en pleno nivel lo reinicia, una sola vez. La clasificación cuenta los niveles ganados.'),
         stages_intro="Los niveles se abren uno tras otro: gana uno para abrir el siguiente. Cada uno tiene su clima, su "
                      "música, su subjefe y su jefe final. Otros dos niveles se esconden tras telones rojos: te toca descubrir cómo levantarlos.",
         mid_boss="Subjefe",
@@ -595,7 +597,7 @@ T_MORE = {
         boards=[
             ("ui.scores_mine", "Tus diez mejores partidas en el nivel elegido. Confirma una partida para abrir su ventana: su equipo, Ver (la repetición) y Publicar. Tras las fases, la entrada Reto del día guarda tu mejor partida de cada día, con su fecha. La opción Todas reúne todas tus partidas terminadas, ganadas o no. En una repetición, un clic en la barra de tiempo salta a ese momento."),
             ("ui.score_mode", "Solo, o cooperativo con 2, 3 o 4 jugadores: cada número de jugadores tiene sus propias clasificaciones."),
-            ("ui.scores_world", "Todas las fases de un vistazo, con sus 3 primeros y tu puesto. Confirma una fase para abrir su top 100 mundial, en solitario o en cooperativo: el podio y luego todos los demás. Confirma una partida para ver su equipo y su repetición (la repetición de un cooperativo sigue al jugador que creó la sala)."),
+            ("ui.scores_story", "Elige primero A Link to the Past o The Minish Cap. Todas las fases de un vistazo, con sus 3 primeros y tu puesto. Confirma una fase para abrir su top 100 mundial, en solitario o en cooperativo: el podio y luego todos los demás. Confirma una partida para ver su equipo y su repetición (la repetición de un cooperativo sigue al jugador que creó la sala)."),
             ("ui.daily", "Se abre al ganar el Palacio de la Oscuridad. Mismo personaje, nivel, Sellos, reliquias y misma suerte para todos, en Difícil o Héroe según el día, con todas las mejoras "
                          "de Kakariko y todas las bendiciones de la Gran Hada, aunque no las hayas comprado. Todas las armas desbloqueables están abiertas y no se gana ninguna reliquia. Intentos ilimitados (partidas de al menos 3 minutos): cuenta la mejor del día y se "
                          "envía sola. Los tres primeros ganan 1 000 000, 500 000 y 250 000 rupias rojas, los demás "
@@ -695,7 +697,7 @@ T_MORE = {
         title_h="La schermata del titolo",
         title_txt="Sotto la tempesta, sulla riva del lago di Hyrule, dopo un'introduzione che ogni tasto salta, la schermata del titolo propone:",
         menu=[
-            ("ui.play", "Scegli un personaggio, poi uno stage, e parti."),
+            ("ui.play", "Scegli una modalità (A Link to the Past, The Minish Cap o Master Quest), un personaggio, poi uno stage, e parti."),
             ("ui.coop", "Gioca online insieme (da 2 a 4): crea una stanza o entra in una con il suo codice."),
             ("ui.player_item", "Il giocatore attivo (nome e avatar). Apre la schermata dei giocatori."),
             ("ui.shop", "Spendi le rupie rosse: potenziamenti di Calbarico, benedizioni della Grande Fata, personaggi, costumi, musica."),
@@ -861,7 +863,8 @@ T_MORE = {
                     "Vinci con lui: il suo manifesto viene timbrato **Catturato** e un altro prende il suo posto. Ogni stage vinto regala anche un'**aura**, un alone colorato che ogni personaggio può indossare. Il menu **Personalizza** gli dà quest'aura, altre statistiche o un'altra arma iniziale. **Cerca** trova un personaggio per nome, bonus, arma iniziale o preferiti, e conserva 5 ricerche.",
         unlocked="Disponibile fin dall'inizio.",
         ch_stages="7. Stage",
-        dlc=("Il «DLC»", "Uno scherzo diventato realtà: **sette stage gratuiti** nel mondo di *The Minish Cap*, con i suoi mostri, i suoi boss, le sue musiche e il suo finale. Vinci i **primi 3 stage**, poi scegli **Ezlo**, in alto a sinistra nella schermata del titolo. I suoi stage hanno una scheda propria nelle Classifiche, e le sue creature un posto nel Bestiario del gioco."),
+        dlc=("Il «DLC»", "Uno scherzo diventato realtà: **sette stage gratuiti** nel mondo di *The Minish Cap*, con i suoi mostri, i suoi boss, le sue musiche e il suo finale. Vinci i **primi 3 stage**, poi scegli **The Minish Cap** nel menu Gioca. I suoi stage sono nella scheda Storia delle Classifiche, e le sue creature un posto nel Bestiario del gioco."),
+        master=('Master Quest', "Si apre dopo aver battuto **Ganon** e **Vaati**. Una vita, un eroe e stage presi dai due giochi, sempre più duri. Il primo è sempre **Dentro l'Albero Deku**. Prima di partire, il Grande Albero Deku presta le sue **reliquie**, da scegliere una volta sola; i sei Sigilli sono attivi e tutti i potenziamenti sono inclusi. Le tue armi e i loro livelli restano con te. Non ci sono fusioni durante la partita: l'albero ne offre una **dopo ogni vittoria**. Alle 7:00 **Morshu** viene a vendere i suoi oggetti; dal sesto stage in poi un mini-boss prende il suo posto. All'albero, Pausa permette di salvare e uscire. Chiudere il gioco durante uno stage lo fa ricominciare, una volta sola. La classifica conta gli stage vinti."),
         stages_intro="Gli stage si aprono uno dopo l'altro: vincine uno per aprire il successivo. Ognuno ha il suo meteo, la "
                      "sua musica, il suo mini-boss e il suo boss finale. Altri due stage si nascondono dietro sipari rossi: sta a te scoprire come alzarli.",
         mid_boss="Mini-boss",
@@ -914,7 +917,7 @@ T_MORE = {
         boards=[
             ("ui.scores_mine", "Le tue dieci migliori partite nello stage scelto. Conferma una partita per aprire la sua finestra: equipaggiamento, Guarda (il replay) e Pubblica. Dopo i livelli, la voce Sfida del giorno tiene la tua partita migliore di ogni giorno, con la data. La scelta Tutti riunisce ogni partita finita, vinta o no. In un replay, un clic sulla barra del tempo salta a quel momento."),
             ("ui.score_mode", "Solo, o cooperativa a 2, 3 o 4 giocatori: ogni numero di giocatori ha le sue classifiche."),
-            ("ui.scores_world", "Tutti i livelli a colpo d'occhio, con i loro primi 3 e il tuo posto. Conferma un livello per aprire la sua top 100 mondiale, in singolo o in cooperativa: il podio, poi tutti gli altri. Conferma una partita per vederne l'equipaggiamento e il replay (il replay di una cooperativa segue il giocatore che ha creato la stanza)."),
+            ("ui.scores_story", "Scegli prima A Link to the Past o The Minish Cap. Tutti i livelli a colpo d'occhio, con i loro primi 3 e il tuo posto. Conferma un livello per aprire la sua top 100 mondiale, in singolo o in cooperativa: il podio, poi tutti gli altri. Conferma una partita per vederne l'equipaggiamento e il replay (il replay di una cooperativa segue il giocatore che ha creato la stanza)."),
             ("ui.daily", "Si apre dopo aver vinto il Palazzo dell'Oscurità. Stesso personaggio, stage, Sigilli, reliquie e stessa fortuna per tutti, a Difficile o a Eroe secondo il giorno, con tutti i "
                          "potenziamenti di Calbarico e tutte le benedizioni della Grande Fata, anche senza averli comprati. Tutte le armi da sbloccare sono aperte e nessuna reliquia si vince. Tentativi illimitati (partite di almeno 3 minuti): conta la migliore "
                          "del giorno, inviata da sola. I primi tre vincono 1.000.000, 500.000 e 250.000 rupie rosse, gli altri "
@@ -1013,7 +1016,7 @@ T_MORE = {
         title_h="A tela de título",
         title_txt="Sob a tempestade, à beira do lago de Hyrule, depois de uma introdução que qualquer botão pula, a tela de título oferece:",
         menu=[
-            ("ui.play", "Escolha um personagem, depois uma fase, e parta."),
+            ("ui.play", "Escolha um modo (A Link to the Past, The Minish Cap ou Master Quest), um personagem, depois uma fase, e parta."),
             ("ui.coop", "Jogar juntos online (de 2 a 4): crie uma sala ou entre numa com o código dela."),
             ("ui.player_item", "O jogador ativo (nome e avatar). Abre a tela de jogadores."),
             ("ui.shop", "Gaste suas rupias vermelhas: melhorias de Kakariko, bênçãos da Grande Fada, personagens, roupas, músicas."),
@@ -1178,7 +1181,8 @@ T_MORE = {
                     "Vença com ele: seu cartaz é carimbado **Capturado** e outro toma o lugar. Cada fase vencida também dá uma **aura**, um halo colorido que qualquer personagem pode usar. O menu **Personalizar** dá a ele essa aura, outros atributos ou outra arma inicial. **Pesquisar** encontra um personagem por nome, bônus, arma inicial ou favoritos, e guarda 5 pesquisas.",
         unlocked="Disponível desde o início.",
         ch_stages="7. Fases",
-        dlc=("O “DLC”", "Uma piada que virou verdade: **sete fases gratuitas** no mundo de *The Minish Cap*, com seus monstros, chefes, músicas e final. Vença as **3 primeiras fases** e escolha **Ezlo**, no canto superior esquerdo da tela de título. As fases têm uma aba própria nos Rankings, e as criaturas o seu lugar no Bestiário do jogo."),
+        dlc=("O “DLC”", "Uma piada que virou verdade: **sete fases gratuitas** no mundo de *The Minish Cap*, com seus monstros, chefes, músicas e final. Vença as **3 primeiras fases** e escolha **The Minish Cap** no menu Jogar. As fases ficam na aba História dos Rankings, e as criaturas o seu lugar no Bestiário do jogo."),
+        master=('Master Quest', 'Abre ao vencer **Ganon** e **Vaati**. Uma vida, um herói e fases dos dois jogos, cada vez mais difíceis. A primeira é sempre **Dentro da Árvore Deku**. Antes de partir, a Grande Árvore Deku empresta suas **relíquias**, escolhidas uma única vez; os seis Selos ficam ativos e todas as melhorias estão incluídas. Suas armas e seus níveis ficam com você. Não há fusão durante a partida: a árvore oferece uma **após cada vitória**. Às 7:00, **Morshu** vem vender seus itens; a partir da sexta fase, um minichefe toma o lugar dele. Na árvore, a Pausa permite salvar e sair. Fechar o jogo no meio de uma fase a reinicia, uma única vez. A classificação conta as fases vencidas.'),
         stages_intro="As fases se abrem uma após a outra: vença uma para abrir a seguinte. Cada uma tem seu clima, sua "
                      "música, seu subchefe e seu chefe final. Outras duas fases se escondem atrás de cortinas vermelhas: descubra como erguê-las.",
         mid_boss="Subchefe",
@@ -1230,7 +1234,7 @@ T_MORE = {
         boards=[
             ("ui.scores_mine", "Suas dez melhores partidas na fase escolhida. Confirme uma partida para abrir sua janela: equipamento, Assistir (o replay) e Publicar. Depois das fases, a entrada Desafio do dia guarda a sua melhor partida de cada dia, com a data. A opção Todas reúne todas as partidas terminadas, vencidas ou não. Em um replay, um clique na barra de tempo pula para o momento."),
             ("ui.score_mode", "Solo, ou cooperativo com 2, 3 ou 4 jogadores: cada número de jogadores tem suas classificações."),
-            ("ui.scores_world", "Todas as fases num relance, com seus 3 primeiros e a sua posição. Confirme uma fase para abrir o top 100 mundial dela, solo ou em cooperativo: o pódio, depois todos os outros. Confirme uma partida para ver seu equipamento e seu replay (o replay de um cooperativo segue o jogador que criou a sala)."),
+            ("ui.scores_story", "Escolha primeiro A Link to the Past ou The Minish Cap. Todas as fases num relance, com seus 3 primeiros e a sua posição. Confirme uma fase para abrir o top 100 mundial dela, solo ou em cooperativo: o pódio, depois todos os outros. Confirme uma partida para ver seu equipamento e seu replay (o replay de um cooperativo segue o jogador que criou a sala)."),
             ("ui.daily", "Abre ao vencer o Palácio das Trevas. Mesmo personagem, fase, Selos, relíquias e mesma sorte para todos, no Difícil ou no Herói conforme o dia, com todas as melhorias "
                          "de Kakariko e todas as bênçãos da Grande Fada, mesmo sem tê-las comprado. Todas as armas desbloqueáveis ficam abertas e nenhuma relíquia é ganha. Tentativas ilimitadas (partidas de pelo menos 3 minutos): vale a melhor do dia, "
                          "enviada sozinha. Os três primeiros ganham 1.000.000, 500.000 e 250.000 rupias vermelhas, os outros "
@@ -1328,7 +1332,7 @@ T_MORE = {
         title_h="タイトル がめん",
         title_txt="嵐の中、ハイラルの湖のほとりで、イントロ(どのボタンでもとばせます)のあと、タイトル画面には次のメニューがあります:",
         menu=[
-            ("ui.play", "キャラクターを選び、ステージを選んで出発。"),
+            ("ui.play", "モード(A Link to the Past、The Minish Cap、Master Quest)を選び、キャラクターとステージを選んで出発。"),
             ("ui.coop", "オンラインでいっしょに遊ぶ(2〜4人):ルームを作るか、コードで参加します。"),
             ("ui.player_item", "いまのプレイヤー(名前とアバター)。プレイヤー画面を開きます。"),
             ("ui.shop", "赤いルピーを使う:カカリコの強化、大妖精の祝福、キャラクター、衣装、音楽。"),
@@ -1485,7 +1489,8 @@ T_MORE = {
                     "そのキャラで勝つと、はりがみに**つかまえた**のはんこが押され、べつのキャラに入れかわります。ステージに勝つたびに、どのキャラでも身につけられる色つきの光**オーラ**ももらえます。**カスタマイズ**では、オーラ、ほかの能力値、ほかの最初の武器をあたえられます。**けんさく**は、名前、ボーナス、最初の武器、お気に入りでキャラをさがし、5つまでおぼえます。",
         unlocked="さいしょから つかえる。",
         ch_stages="7. ステージ",
-        dlc=("「DLC」", "じょうだんから生まれた**無料の7ステージ**。『ふしぎのぼうし』の世界を舞台に、モンスター、ボス、音楽、エンディングまでそろっています。**最初の3ステージ**をクリアしたら、タイトル画面の左上にいる**エゼロ**を選びましょう。ランキングには専用のタブがあり、モンスターはゲーム内の図鑑にのります。"),
+        dlc=("「DLC」", "じょうだんから生まれた**無料の7ステージ**。『ふしぎのぼうし』の世界を舞台に、モンスター、ボス、音楽、エンディングまでそろっています。**最初の3ステージ**をクリアしたら、「あそぶ」メニューで『ふしぎのぼうし』を選びましょう。ランキングは「ストーリー」のタブにあり、モンスターはゲーム内の図鑑にのります。"),
+        master=('Master Quest', '**ガノン**と**グフー**を倒すと開きます。命はひとつ、勇者はひとり。2つのゲームのステージが続き、どんどん手ごわくなります。最初はいつも**デクの樹の中**。出発の前に、デクの樹サマが**レリック**を貸してくれます(選べるのは一度だけ)。6つの封印がすべて働き、強化はすべて付いています。武器とレベルはそのまま次へ。プレイ中に合体はなく、**勝つたびに**デクの樹がひとつ授けてくれます。7:00には**モーシュ**が品物を売りに来ます。6つめのステージからは、かわりにミニボスが現れます。デクの樹のところでは、ポーズからセーブしてやめられます。ステージの途中でゲームを閉じると、一度だけやりなおしになります。ランキングは勝ったステージの数です。'),
         stages_intro="ステージは1つずつ開きます:クリアすると次が開きます。どのステージにも、それぞれの天気、音楽、中ボス、"
                      "ラスボスがあります。赤いカーテンのうしろに、あと2つのステージがかくれています。開け方は、きみがさがしましょう。",
         mid_boss="中ボス",
@@ -1534,7 +1539,7 @@ T_MORE = {
         boards=[
             ("ui.scores_mine", "選んだステージでの自分のベスト10。プレイを決定すると、そうび・リプレイ・公開のウィンドウが開きます。ステージのあとの「きょうの チャレンジ」には、毎日のベストが日付つきで残ります。「すべて」では、勝ち負けに関係なく、終わったプレイが全部見られます。リプレイでは時間のバーをクリックすると、その場面へ飛びます。"),
             ("ui.score_mode", "ソロ、または2・3・4人のきょうりょく:人数ごとにランキングがあります。"),
-            ("ui.scores_world", "すべての ステージと その 3いまで、じぶんの じゅんいが ひと目で わかります。ステージを決定すると 世界トップ100(ソロときょうりょくプレイ):ひょうしょうだい、そして ほかの みんな。プレイを決定すると、そうびとリプレイが見られます(きょうりょくプレイの リプレイは へやを つくった プレイヤーの してん)。"),
+            ("ui.scores_story", "まず A Link to the Past か The Minish Cap を選びます。すべての ステージと その 3いまで、じぶんの じゅんいが ひと目で わかります。ステージを決定すると 世界トップ100(ソロときょうりょくプレイ):ひょうしょうだい、そして ほかの みんな。プレイを決定すると、そうびとリプレイが見られます(きょうりょくプレイの リプレイは へやを つくった プレイヤーの してん)。"),
             ("ui.daily", "やみの しんでんを クリアすると あそべます。全員が同じキャラクター、ステージ、封印、レリック、同じ運で、むずかしさは日によって むずかしい か ゆうしゃ。"
                          "カカリコの強化と ようせいの祝福は、買っていなくても全員にすべて付きます。解放する武器はすべて使え、レリックは手に入りません。挑戦は何回でも(3分以上のプレイ)。その日のベストが自動で送られます。"
                          "上位3人に赤ルピー1000000、500000、250000、ほかの参加者全員に100000。毎日新しいチャレンジ。"),

@@ -65,11 +65,15 @@ impl Game {
         if self.chaos(1).is_some() {
             m.witch = true;
         }
-        if self.chaos(1).is_some() && self.opts.god {
+        if self.chaos(1).is_some() && self.opts.god && self.quest.is_none() {
             m.stats.extend([(sim::defs::Stat::Might, 4.0), (sim::defs::Stat::Area, 0.6), (sim::defs::Stat::Amount, 2.0)]);
         }
         // 1.5.0 : la fee des debutants
         m.revives += self.helper_fairy() as u32;
+        // Master Quest : deux fees par partie, +5 % de vie et de monstres a chacune, et le heros tel qu'il etait
+        if let (Some(_), Some(q)) = (&self.quest, &self.profile.quest) {
+            m = q.mods(m);
+        }
         self.world.set_mods(m);
         // armes a debloquer (mini-boss) : pas proposees tant que le joueur ne les a pas gagnees
         let p = self.rules();
@@ -81,7 +85,7 @@ impl Game {
 
     /// 1.5.0 : partie seul d'un nouveau joueur sur le premier stage (`stages::helped`).
     pub(super) fn helper_fairy(&self) -> bool {
-        self.coop.is_none() && self.daily.is_none() && stages::helped(&self.stage_ids, &self.profile, &self.world.map_id)
+        self.coop.is_none() && self.plain() && stages::helped(&self.stage_ids, &self.profile, &self.world.map_id)
     }
 
     /// Mini-boss vaincu : debloque les armes qui l'attendaient, pour cette partie et les suivantes.
@@ -281,7 +285,7 @@ impl Game {
         let root = ctx.root.clone();
         let was_open = self.run_open;
         self.commit_run(&root, false);
-        self.daily = None;
+        (self.daily, self.quest, self.glade) = (None, None, None);
         if was_open {
             self.collect_unlocks();
         }
@@ -312,6 +316,8 @@ impl Game {
             scores::DAILY
         } else if self.world.map.dlc > 0 {
             scores::DLC
+        } else if self.world.map_id == crate::quest::FIRST {
+            scores::TREE
         } else {
             scores::WORLD
         };
@@ -448,7 +454,7 @@ impl Game {
         log::info!("partie : graine {:x}, marchand {:x}", self.opts.seed, self.merchant_salt);
         self.fortune_played = [0; 2];
         // Avis de recherche : rubis en plus pour toute la partie (la diseuse multiplie ensuite)
-        self.run_bank_mult = if self.daily.is_none() && self.profile.wanted.contains(&self.opts.character) { chars::WANTED_BANK } else { 1.0 };
+        self.run_bank_mult = if self.plain() && self.profile.wanted.contains(&self.opts.character) { chars::WANTED_BANK } else { 1.0 };
         self.npc_met = None;
         self.drink = None;
         self.pending_unlocks.clear();
@@ -488,7 +494,7 @@ impl Game {
         // 1.3.0 : le marchand d'armes attend pres du depart, une fois le 7e stage gagne (1.4.1) ; replay :
         // seulement si le joueur lui a parle
         let watched_merchant = self.watch.as_ref().map(|w| w.rep.acts.iter().any(|(_, a)| matches!(a, Act::Merchant { .. })));
-        if self.coop.is_none() && self.daily.is_none() && self.world.map.start.is_empty() && !self.opts.demo && self.opts.bench.is_none() && watched_merchant.unwrap_or_else(|| self.merchant_open()) {
+        if self.coop.is_none() && self.plain() && self.world.map.start.is_empty() && !self.opts.demo && self.opts.bench.is_none() && watched_merchant.unwrap_or_else(|| self.merchant_open()) {
             self.world.add_npc(sim::npc::NpcKind::Merchant, self.world.player.pos + npcs::MERCHANT_AT);
         }
         // Sceau du hasard : le joueur voit d'abord ce qu'il a tire (tournages scriptes compris : leur profil n'a pas de sceau)
@@ -700,7 +706,7 @@ impl Game {
             }
             while self.world.pending_rewards > 0 {
                 self.world.pending_rewards -= 1;
-                let o = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.daily.is_none(), &mut self.run_rng);
+                let o = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.plain(), &mut self.run_rng);
                 if let Some(id) = reward::apply(&mut self.world, &self.meta, o[0]) {
                     self.run_relics.push(id);
                     self.hud.relics = self.relic_icons(&ctx.atlas);
@@ -734,7 +740,7 @@ impl Game {
         // champion vaincu : le menu attend la fin du ralenti (pas en coop : le temps n'y ralentit pas)
         if self.world.pending_rewards > 0 && self.reward_fx.is_none_or(|f| self.world.ticks >= f.2) {
             // 1.4.2 : defi du jour : aucune relique proposee (les memes chances pour tous)
-            let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.daily.is_none(), &mut self.run_rng);
+            let offers = reward::roll(&self.world, &self.meta, &self.profile, &self.run_relics, self.plain() && self.world.mods.quest.is_none(), &mut self.run_rng);
             self.state = State::Reward { offers, sel: 0, t: 0.0 };
             ctx.audio.duck_music(0.45, 0.2);
             return true;
@@ -765,6 +771,10 @@ impl Game {
                 }
                 sim::npc::NpcKind::Witch => {
                     self.state = State::Witch { sel: 0, t: 0.0 };
+                    ctx.audio.duck_music(0.45, 0.2);
+                }
+                sim::npc::NpcKind::Morshu => {
+                    self.state = State::Morshu { sel: 0, t: 0.0 };
                     ctx.audio.duck_music(0.45, 0.2);
                 }
                 sim::npc::NpcKind::Merchant => {
@@ -812,6 +822,7 @@ impl Game {
         use std::borrow::Cow;
         match &self.daily {
             Some(d) => Cow::Borrowed(&d.rules),
+            None if self.quest.is_some() => Cow::Borrowed(self.quest.as_ref().unwrap_or(&self.profile)),
             None if self.opts.map == stages::RUSH => Cow::Owned(Profile { difficulty: 1, seals: Default::default(), ..self.profile.clone() }),
             None => Cow::Borrowed(&self.profile),
         }

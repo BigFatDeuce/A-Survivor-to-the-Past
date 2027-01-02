@@ -105,13 +105,13 @@ fn groups(lab: &Lab, list: Vec<(Value, Play)>, seeds: u64) -> Value {
 
 fn stage_list(lab: &Lab) -> Vec<String> {
     let dlc = crate::stages::dlc_ids(&lab.c);
-    crate::stages::stage_ids(&lab.c).into_iter().chain(dlc).filter(|m| lab.wants(m) && ![crate::stages::WTF, crate::stages::RUSH].contains(&m.as_str())).collect()
+    crate::stages::stage_ids(&lab.c).into_iter().chain(dlc).chain([crate::quest::FIRST.to_string()]).filter(|m| lab.wants(m) && ![crate::stages::WTF, crate::stages::RUSH].contains(&m.as_str())).collect()
 }
 
 /// Avancement (0 a 1) d'un joueur qui arrive a ce stage ; ceux du « DLC » commencent au niveau du quatrieme.
 fn far(lab: &Lab, map: &str) -> f32 {
     let m = &lab.c.maps[map];
-    (if m.dlc > 0 { m.dlc + 2 } else { m.order.saturating_sub(1) }) as f32 / 9.0
+    (if map == crate::quest::FIRST { 9 } else if m.dlc > 0 { m.dlc + 2 } else { m.order.saturating_sub(1) }) as f32 / 9.0
 }
 
 /// Chaque stage, par quatre joueurs : debutant et moyen « en route » (achats au prorata du rang du stage, comme quelqu'un

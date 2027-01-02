@@ -1,4 +1,4 @@
-"""1.5.4 : le Croise et ses tenues, dont SwaggerSouls (demande de l'auteur du jeu, d'apres ses images). La marche vient de Solaire of
+"""1.5.4 : le Croise et ses tenues, dont SwaggerSouls. La marche vient de Solaire of
 Astora (Knilip, A Link to the Past Randomizer) ; heaume, croix, cape, bouclier, epee, blouson et cigarette sont redessines ici.
 Ecrit assets/source/Derived - crusader.png et data/sprites/v154_crusader.ron.
     python research/tools/gen_crusader.py        Puis : cargo run -p forge

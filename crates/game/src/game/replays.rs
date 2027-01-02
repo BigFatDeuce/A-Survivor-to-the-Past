@@ -107,7 +107,7 @@ impl Game {
 
     /// Lance un replay ; `scores` : l'ecran des Classements (onglet, stage, joueurs) a retrouver ensuite.
     pub(super) fn start_replay(&mut self, ctx: &mut Ctx, rep: Replay, name: String, scores: (usize, usize, usize, usize)) {
-        if !rep.playable(title::VERSION, self.opts.verify) || !self.content.characters.contains_key(&rep.character) || !self.content.maps.get(&rep.map).is_some_and(|m| m.order > 0 || m.dlc > 0) {
+        if !rep.playable(title::VERSION, self.opts.verify) || !self.content.characters.contains_key(&rep.character) || !self.content.maps.get(&rep.map).is_some_and(|m| m.order > 0 || m.dlc > 0 || rep.map == crate::quest::FIRST) {
             self.sfx(ctx, "error");
             self.hub_toast = (self.lang.get("ui.replay_version").replace("{v}", &rep.version), 4.0);
             return;

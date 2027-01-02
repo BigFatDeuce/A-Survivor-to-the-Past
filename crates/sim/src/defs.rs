@@ -147,6 +147,9 @@ impl Stat {
 pub struct PassiveDef {
     /// Icone (sprite de l'atlas).
     pub icon: String,
+    /// Arme qui doit etre debloquee pour que cet objet soit propose (sa seule fusion).
+    #[serde(default)]
+    pub needs: Option<String>,
     /// Bonus ajoutes a chaque niveau (entree 0 = niveau 1).
     pub levels: Vec<Vec<(Stat, f32)>>,
 }
@@ -593,7 +596,8 @@ pub struct EnemyDef {
     /// Agrandissement a l'affichage (entier pour rester net : 2 = boss geant).
     #[serde(default = "one")]
     pub scale: f32,
-    /// Faux : absent du bestiaire tant qu'il n'a pas ete vaincu (ennemi qu'aucun stage n'utilise).
+    /// Faux : absent du bestiaire tant qu'il n'a pas ete vaincu (ennemi qu'aucun stage n'utilise), et
+    /// jamais exige par les trophees. Ceux de The Minish Cap (`mc_`) y sont quand meme des le debut (records.rs).
     #[serde(default = "yes")]
     pub bestiary: bool,
     /// 1.4.1 : sous une part de sa vie, le boss se separe (tete de Blind, yeux de Kholdstare).
@@ -821,7 +825,28 @@ pub struct MapDef {
     pub roles: std::collections::BTreeMap<String, String>,
 }
 
+/// Ou mene l'entree qui s'ouvre a 3 min 30 (`cave`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Den {
+    /// Caverne du Mad Batter.
+    Batter,
+    /// 1.6.0 : crypte des stages du DLC.
+    Crypt,
+    /// 1.7.0 : repaire du Like Like, sous le plancher de l'arbre Mojo.
+    Nest,
+}
+
 impl MapDef {
+    pub fn den(&self) -> Den {
+        if self.dlc > 0 {
+            Den::Crypt
+        } else if self.role("chain_chomp") == "like_like" {
+            Den::Nest
+        } else {
+            Den::Batter
+        }
+    }
+
     /// Celui qui joue `who` dans ce stage (lui-meme, presque partout).
     pub fn role<'a>(&'a self, who: &'a str) -> &'a str {
         self.roles.get(who).map_or(who, |r| r)

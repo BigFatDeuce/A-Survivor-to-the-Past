@@ -56,6 +56,16 @@ pub fn play_with(content: &sim::defs::Content, character: &str, map: &str, seed:
 
 /// `play_with` ; `smart` : choix d'un joueur qui vise ses fusions (`wish`) au lieu du hasard.
 pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u64, minutes: f32, smart: bool, prep: impl FnOnce(&mut World)) -> Run {
+    run_out(content, character, map, seed, minutes, smart, prep, |_| {})
+}
+
+/// Partie jusqu'au portail (15 min au plus) ; `end` recoit le monde a la fin.
+pub fn play_out(content: &sim::defs::Content, character: &str, map: &str, seed: u64, prep: impl FnOnce(&mut World), end: impl FnOnce(&World)) -> Run {
+    run_out(content, character, map, seed, 15.0, true, prep, end)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_out(content: &sim::defs::Content, character: &str, map: &str, seed: u64, minutes: f32, smart: bool, prep: impl FnOnce(&mut World), end: impl FnOnce(&World)) -> Run {
     let mut w = World::new(content.clone(), character, map, seed);
     prep(&mut w);
     let mut run = Run::default();
@@ -117,6 +127,10 @@ pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u
         while let Some(big) = w.pending_chests.pop() {
             w.open_chest(big);
         }
+        // Morshu (Master Quest) : un de ses objets, au hasard
+        if let n @ 1.. = w.morshu_offer.len() {
+            w.morshu_gives(rng.below(n as u32) as usize);
+        }
         w.pending_rewards = 0;
         let fused = w.weapons.iter().filter(|s| content.weapons[s.id as usize].evolved).count();
         while run.fusions.len() < fused {
@@ -136,6 +150,7 @@ pub fn play_as(content: &sim::defs::Content, character: &str, map: &str, seed: u
             w.player.pos = p;
         }
     }
+    end(&w);
     run.survived = w.time;
     run.level = w.player.level;
     run.kills = w.player.kills;
@@ -271,7 +286,7 @@ mod tests {
         let runs: u64 = std::env::var("SOAK_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(48);
         let mut chars: Vec<&String> = c.characters.keys().collect();
         chars.sort();
-        let maps: Vec<String> = crate::stages::stage_ids(&c).into_iter().chain(crate::stages::dlc_ids(&c)).collect();
+        let maps: Vec<String> = crate::stages::stage_ids(&c).into_iter().chain(crate::stages::dlc_ids(&c)).chain([crate::quest::FIRST.to_string()]).collect();
         let next = std::sync::atomic::AtomicU64::new(0);
         let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2));
         let bad = std::sync::Mutex::new(Vec::new());
@@ -302,6 +317,23 @@ mod tests {
         let bad = bad.into_inner().unwrap();
         println!("{runs} parties, {} en erreur, {} mini-boss vaincus", bad.len(), guests.into_inner());
         assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    /// La porte de sortie (16 px), l'entree de la caverne (22) et les personnages (12) ne se retrouvent jamais coinces dans le decor,
+    /// ni loin de l'endroit voulu.
+    #[test]
+    fn places_to_reach_are_never_blocked() {
+        let c = content();
+        for (id, m) in &c.maps {
+            let mut rng = sim::rng::Rng::new(7);
+            for k in 0..20_000 {
+                let (seed, at) = (k % 50, rng.dir() * rng.range(0.0, 30_000.0));
+                for r in [12.0, 16.0, 22.0] {
+                    let p = sim::props::clear_spot(&m.props, seed, at, r);
+                    assert!(sim::props::is_free(&m.props, seed, p, r) && (p - at).length() < 200.0, "{id} {at} {r} : {p}");
+                }
+            }
+        }
     }
 
     /// Fin de stage avec une arme forte (l'issue ne depend pas du tirage) : boss final vaincu, porte de

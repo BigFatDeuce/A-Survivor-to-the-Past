@@ -3,8 +3,9 @@
 //! et laisse un halo de lumiere : un bonus pour le reste de la partie ; puis le heros est aspire et retombe la ou il
 //! etait, dans un choc qui blesse tout l'ecran. Entree ignoree : elle se referme et le Chain Chomp en sort ; vaincu, il
 //! donne le meme bonus. Ce bonus vient de la graine seule : le meme pour tous au defi du jour. Solo seulement, comme les
-//! autres visites. Dans les stages du DLC, une trappe mene a la crypte ou dort un Eyegore : memes regles, autre salle.
-use crate::defs::Stat;
+//! autres visites. Dans les stages du DLC, une trappe mene a la crypte ou dort un Eyegore ; dans l'arbre Mojo, un puits
+//! mene au repaire d'un Like Like : memes regles, autre salle.
+use crate::defs::{Den, Stat};
 use crate::pickups::PickupKind;
 use crate::horde::{face_from, FACE_UP};
 use crate::rng::Rng;
@@ -75,8 +76,7 @@ pub struct Place {
     pub slab: Vec2,
     /// Sol ou marcher (pieds du heros), en rectangles qui se touchent.
     floor: &'static [(Vec2, Vec2)],
-    /// 1.6.0 : la crypte des stages du DLC.
-    pub crypt: bool,
+    pub den: Den,
 }
 
 /// Caverne du Mad Batter : la salle, puis l'allee dallee entre les colonnes.
@@ -86,7 +86,7 @@ static BATTER: Place = Place {
     door: Vec2::new(80.0, 150.0),
     slab: Vec2::new(80.0, 95.0),
     floor: &[(Vec2::new(62.0, 106.0), Vec2::new(98.0, 150.0)), (Vec2::new(70.0, 88.0), Vec2::new(90.0, 106.0))],
-    crypt: false,
+    den: Den::Batter,
 };
 /// Crypte de l'Eyegore : l'escalier, la salle entre ses quatre statues, puis ses cotes.
 static CRYPT: Place = Place {
@@ -99,12 +99,25 @@ static CRYPT: Place = Place {
         (Vec2::new(56.0, 52.0), Vec2::new(184.0, 126.0)),
         (Vec2::new(40.0, 56.0), Vec2::new(200.0, 98.0)),
     ],
-    crypt: true,
+    den: Den::Crypt,
+};
+/// Repaire du Like Like : le heros arrive sur le socle qui luit ; il dort au milieu des dalles.
+static NEST: Place = Place {
+    size: Vec2::new(240.0, 240.0),
+    mid: 116.0,
+    door: Vec2::new(120.0, 198.0),
+    slab: Vec2::new(120.0, 94.0),
+    floor: &[(Vec2::new(114.0, 184.0), Vec2::new(126.0, 200.0)), (Vec2::new(54.0, 62.0), Vec2::new(186.0, 184.0))],
+    den: Den::Nest,
 };
 
-/// Salle d'un stage (`MapDef::dlc`).
-pub fn place(dlc: u32) -> &'static Place {
-    if dlc > 0 { &CRYPT } else { &BATTER }
+/// Salle d'un stage.
+pub fn place(den: Den) -> &'static Place {
+    match den {
+        Den::Batter => &BATTER,
+        Den::Crypt => &CRYPT,
+        Den::Nest => &NEST,
+    }
 }
 
 /// Le heros fait peur au Chain Chomp a cette distance, et prend le halo a celle-ci.
@@ -112,8 +125,8 @@ const SCARE: f32 = 30.0;
 const TAKE: f32 = 9.0;
 /// Le heros apparait en fondu avant de pouvoir marcher.
 pub const FADE_IN: f32 = 0.5;
-/// Rayon du trou, et etourdissement de l'atterrissage (s ; rayon et degats : rules.ron, cave.land).
-const HOLE: f32 = 9.0;
+/// Rayon du trou (tout son dessin, large de 30 pixels : marcher sur son bord suffit), et etourdissement de l'atterrissage (s ; rayon et degats : rules.ron, cave.land).
+const HOLE: f32 = 18.0;
 pub const LAND_STUN: f32 = 1.5;
 /// Hasard propre a la caverne, tire de la graine de la partie.
 const SALT: u64 = 0xca7e_c40b;
@@ -169,8 +182,8 @@ impl World {
                 self.cave_done = true;
                 if now < close && self.player.alive {
                     let at = self.player.pos + self.rng.dir() * self.rng.range(90.0, 130.0);
-                    let pos = crate::props::resolve(&self.map.props, self.prop_seed, at, 22.0, Vec2::ZERO, 1.0);
-                    let place = place(self.map.dlc);
+                    let pos = crate::props::clear_spot(&self.map.props, self.prop_seed, at, 22.0);
+                    let place = place(self.map.den());
                     self.cave = Some(Cave { pos, step: CaveStep::Open, t: 0.0, hero: place.door, prev: place.door, face: FACE_UP, walk_t: 0.0, moving: false, gift: None, place });
                     self.events.push(Event::CaveOpened { pos });
                 }
@@ -318,8 +331,8 @@ impl World {
 
     /// Marteau ramasse : les ennemis ordinaires a l'ecran perdent la moitie de leur vie et restent etourdis. Rien pour les
     /// boss, les elites, les champions et les visiteurs (voleur, Bob-omb, Chain Chomp, Hyu).
-    pub(crate) fn hammer_blow(&mut self) {
-        let (share, secs) = HAMMER;
+    pub(crate) fn hammer_blow(&mut self, gift: bool) {
+        let (share, secs) = if gift { (HAMMER.0, World::GIFT_TIME) } else { HAMMER };
         let at = self.player.pos;
         self.events.push(Event::HammerBlow { pos: at });
         for i in 0..self.horde.len() {

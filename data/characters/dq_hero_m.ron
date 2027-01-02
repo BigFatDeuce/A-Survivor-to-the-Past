@@ -1,4 +1,4 @@
-// Héros d'Aliahan (Dragon Quest III, 1.5.3). Planche fournie par l'auteur du jeu : gen_visitors_v153.py.
+// Héros d'Aliahan (Dragon Quest III, 1.5.3). Planche : gen_visitors_v153.py.
 (
     name: "Hero of Aliahan",
     sprite: "dq_hero_m",

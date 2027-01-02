@@ -231,12 +231,6 @@
                     "32": (frames: [(472, 2462, 22, 30)], fps: 1, pivot: (0, -1), align: Bottom),
                     "33": (frames: [(192, 2289, 26, 37)], fps: 1, pivot: (0, -1), align: Bottom),
                 },
-                "mc_dlc": {
-                    "hat": (frames: [(416, 1544, 58, 74), (474, 1544, 58, 74), (532, 1544, 58, 74)], fps: 1, pivot: (0, -1), align: Bottom),
-                    "d": (frames: [(590, 1544, 58, 74)], fps: 1, pivot: (0, -1), align: Bottom),
-                    "l": (frames: [(648, 1544, 58, 74)], fps: 1, pivot: (0, -1), align: Bottom),
-                    "c": (frames: [(706, 1544, 58, 74)], fps: 1, pivot: (0, -1), align: Bottom),
-                },
                 "mc_flowers_blue": {
                     "0": (frames: [(536, 2797, 32, 16)], fps: 1, pivot: (0, -1), align: Bottom),
                 },

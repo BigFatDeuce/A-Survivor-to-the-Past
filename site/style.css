@@ -151,7 +151,7 @@ body::after {
 .tabs a[aria-current]::before { content: ""; position: absolute; inset: -2px 0; z-index: -1; border: 12px solid transparent; border-image: url(img/box.png?v=60fbde61) 8 fill / 24px; image-rendering: pixelated; }
 .tools { position: relative; display: flex; align-items: center; gap: 10px; }
 .tool { width: 60px; min-height: 54px; }
-/* volume de la musique : se deroule sous le bouton (app.js?v=ac21afbc) ; le ::before fait un pont, pour que le pointeur passe de l'un a l'autre */
+/* volume de la musique : se deroule sous le bouton (app.js?v=06083423) ; le ::before fait un pont, pour que le pointeur passe de l'un a l'autre */
 .vol {
   position: absolute; z-index: 1; right: 0; top: calc(100% + 30px); display: none; align-items: center; gap: 8px; border: solid transparent; border-width: 15px 15px 18px;
   border-image: url(img/b-night.png?v=58ec359e) 5 5 6 5 fill / 15px 15px 18px; image-rendering: pixelated;
@@ -208,7 +208,7 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
 @keyframes open { from { clip-path: inset(0 38.06% 0 61.94%); } to { clip-path: inset(0); } }
 @keyframes drop { from { transform: translateY(-100vh); } to { transform: none; } }
 @keyframes thud { 0% { transform: translateY(9px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(3px); } 75% { transform: translateY(-3px); } 100% { transform: none; } }
-/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=ac21afbc) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
+/* de temps en temps, la fee du jeu passe et touche l'epee (app.js?v=06083423) : une toile sur la grille du titre, avec 20 points de marge sur les cotes, 10 en haut et en bas */
 .fay { position: absolute; left: -5.2493%; top: -8.1967%; width: 110.4987%; height: auto; image-rendering: pixelated; pointer-events: none; }
 .tagline { max-width: 980px; margin: 22px auto 26px; font: 700 var(--t2)/40px var(--px); color: #fff; text-shadow: var(--edge2); }
 .tagline b { color: var(--gold); }
@@ -322,7 +322,7 @@ main { max-width: 1528px; margin: 0 auto; padding: 44px 24px 40px; min-height: c
   background-position: calc(var(--x) * var(--z) * -1px) calc(var(--y) * var(--z) * -1px); animation-name: foe;
 }
 @keyframes foe { to { background-position-x: calc((var(--x) + var(--w) * 4) * var(--z) * -1px); } }
-.face { width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/faces.webp?v=a158dcd8); background-size: calc(144px * var(--z)) auto; background-position: 0 calc(var(--y) * var(--z) * -36px); }
+.face { width: calc(36px * var(--z)); height: calc(36px * var(--z)); background-image: url(img/faces.webp?v=5fc42287); background-size: calc(144px * var(--z)) auto; background-position: 0 calc(var(--y) * var(--z) * -36px); }
 a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
 @keyframes face { to { background-position-x: calc(-144px * var(--z)); } }
 .nb { white-space: nowrap; }
@@ -493,6 +493,7 @@ a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
 .medals .num { width: 110px; }
 .medals .num .ic { vertical-align: -6px; margin-right: 8px; }
 .halls { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
+.halls .win:first-child { grid-column: 1 / -1; }
 .halls .note { margin-bottom: 12px; font-size: 16px; }
 .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 22px; }
 .day { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; padding: 6px 12px; font: var(--t2)/32px var(--px); text-shadow: var(--thin); }

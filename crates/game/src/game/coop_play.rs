@@ -83,6 +83,8 @@ impl Game {
     /// Preparatifs termines (« Partir ! ») : pret dans le salon.
     pub(super) fn coop_set_ready(&mut self) {
         self.coop_ready = true;
+        // le salon et le retour de la partie ne sont pas ceux du DLC
+        self.dlc = false;
         let info = self.coop_info();
         if let Some(s) = &mut self.coop {
             s.set_info(info);
@@ -241,6 +243,7 @@ impl Game {
     pub(super) fn start_coop(&mut self, ctx: &mut Ctx, start: coop::Start) {
         let Some(slot) = self.coop.as_ref().map(|s| s.slot) else { return };
         self.coop_press = (false, false);
+        self.dlc = false;
         let Some(me) = start.heroes.iter().position(|h| h.slot == slot) else {
             // arrive pendant le lancement : la partie part sans ce joueur
             log::warn!("coop : partie lancee sans ce joueur");

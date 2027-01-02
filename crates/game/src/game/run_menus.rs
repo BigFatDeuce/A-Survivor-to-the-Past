@@ -184,7 +184,7 @@ impl Game {
                     State::Options { sel: 0, from_title: false }
                 }
                 // coop : pas de nouvelle partie seul
-                Some(2) if self.coop_run() => {
+                Some(2) if self.coop_run() || self.quest.is_some() => {
                     self.sfx(ctx, "error");
                     State::Paused { sel }
                 }
@@ -466,6 +466,10 @@ impl Game {
                         menus::AfterUnlock::Victory => State::Victory { t: self.victory_t0(), sel: 0 },
                         menus::AfterUnlock::Dead => State::Dead { t: 0.0, sel: 0 },
                         menus::AfterUnlock::Title => self.home(),
+                        menus::AfterUnlock::Glade => {
+                            self.enter_glade(ctx);
+                            return None;
+                        }
                         menus::AfterUnlock::Restart => {
                             self.restart(ctx);
                             return None;

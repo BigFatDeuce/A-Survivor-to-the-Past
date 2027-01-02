@@ -1,4 +1,4 @@
-// Joseph : planche fournie, contours adoucis par research/tools/gen_leaders.py.
+// Joseph : contours adoucis par research/tools/gen_leaders.py.
 // Achetable seulement apres avoir fini le jeu (Ganon vaincu), sans annonce : visible dans la boutique.
 (
     name: "Joseph",

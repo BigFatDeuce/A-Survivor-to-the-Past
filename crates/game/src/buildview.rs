@@ -32,6 +32,8 @@ pub struct BuildView {
     pub parts: Option<crate::profile::ScoreParts>,
     /// 1.5.1, Boss Rush : instant de la mort de chaque boss, a la place du detail du score.
     pub marks: Vec<f32>,
+    /// Master Quest : lignes du tableau, a la place du detail du score.
+    pub rows: Vec<(String, String, String)>,
     /// Temps de la partie (s) et ennemis vaincus : en tout, et avant le boss final (colonne du detail du tableau).
     pub time: f32,
     pub kills: (u32, Option<u32>),
@@ -212,6 +214,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, content: &sim::defs::Co
     y += 6.0;
     let y0 = (card.0.y + card.1.y + 18.0).max(y);
     let rows = match &v.parts {
+        _ if !v.rows.is_empty() => v.rows.clone(),
         _ if !v.marks.is_empty() => crate::scores::rush_rows(lang, content, &v.marks),
         Some(p) => crate::scores::window_rows(lang, p, v.kills, v.points, v.time),
         None => Vec::new(),

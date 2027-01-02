@@ -1,9 +1,9 @@
-"""Ashe (League of Legends) : planche fournie (assets/source/Custom - Ashe (League of Legends, frames).png,
+"""Ashe (League of Legends) : planche (assets/source/Custom - Ashe (League of Legends, frames).png,
 cases de 44 px ; rangee 0 : repos sud, sud-est, est, nord-est, nord, nord-ouest, ouest, sud-ouest ; rangees 1-3 :
-course sud, est et nord, 8 images ; la course ouest fournie est le miroir exact de l'est, le jeu la retourne :
+course sud, est et nord, 8 images ; la course ouest de la planche est le miroir exact de l'est, le jeu la retourne :
 l'arc passe donc dans la main gauche quand elle court vers la gauche).
 
-- Couleurs du vrai personnage (artwork fourni) : cape et tenue noires, bordures et jambieres dorees, cheveux
+- Couleurs du vrai personnage (artwork officiel) : cape et tenue noires, bordures et jambieres dorees, cheveux
   blancs, arc bleu glace (les reflets violets deviennent bleus). Chaque couleur suit la couleur source la
   plus proche de la table RECOLOR (decalage garde : les nuances restent).
 - Taille : ~30 px de haut (capuche et arc), reduite aux 7/8 comme les autres (~26 px, Shaco 28, Link 24) en
@@ -98,7 +98,7 @@ def main():
         "walk_side": [cell(2, k) for k in range(8)],
     }
     anims = {k: crop(v) for k, v in anims.items()}
-    # la course de dos fournie est plus grande que les autres (rebond, arc leve) : ramenee a la hauteur de
+    # la course de dos de la planche est plus grande que les autres (rebond, arc leve) : ramenee a la hauteur de
     # la course de face, le reste aux 7/8
     anims = {k: reduce(v, len(anims["walk_down"][0]) * 7 // 8, len(v[0])) if k == "walk_up" else reduce(v)
              for k, v in anims.items()}

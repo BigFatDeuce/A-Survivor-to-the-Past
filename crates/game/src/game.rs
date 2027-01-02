@@ -59,6 +59,7 @@ mod jukebox;
 mod menus_update;
 mod npcs;
 mod overlay;
+mod quest_run;
 mod ranking;
 mod replays;
 mod run;
@@ -161,8 +162,14 @@ const RUN_CHECKPOINTS: bool = cfg!(any(target_arch = "wasm32", target_os = "andr
 enum State {
     /// Ecran titre (hors partie).
     Title { sel: usize },
-    /// 1.6.0 : ecran titre de The Minish Cap (bouton « DLC ») ; `t` : temps depuis le bouton (`mctitle`).
+    /// 1.6.0 : ecran titre de The Minish Cap (menu Jouer) ; `t` : temps depuis ce choix (`mctitle`).
     DlcTitle { t: f32, sel: usize },
+    /// « Jouer » : les trois modes (`modes`).
+    Modes { sel: usize },
+    /// Master Quest : la clairiere de l'arbre Mojo (`Game::glade`).
+    Glade,
+    /// Master Quest, stage gagne : la lumiere emporte le heros.
+    QuestTaken { t: f32 },
     /// Ecran « A propos » ; `toast` = confirmation d'ouverture d'un lien.
     About { sel: usize, toast: f32 },
     /// 1.2.1 : Nouveautes de chaque version ; `scroll` : premiere ligne visible.
@@ -188,6 +195,8 @@ enum State {
     Fortune { phase: crate::fortune::Phase, sel: usize, t: f32 },
     /// Sorciere (0.6.3) : potions de `Game::witch_offer` a acheter, ou rien.
     Witch { sel: usize, t: f32 },
+    /// 1.7.0 : Morshu (Master Quest) : un de ses trois objets (`World::morshu_offer`), au choix.
+    Morshu { sel: usize, t: f32 },
     Dying(f32),
     Dead { t: f32, sel: usize },
     /// Ganon vaincu une premiere fois : mort epique (partie figee), `pos` : Ganon (monde).
@@ -198,8 +207,8 @@ enum State {
     /// 1.1.5 : offrande a la Grande Fee pour un cadre dore (`tier` 1 a 5) ; `before` : rubis rouges avant
     /// l'achat, `price` : son prix ; `sel` : ligne de la boutique au retour.
     Offering { tier: u32, t: f32, before: u64, price: u64, sel: usize },
-    /// 1.5.0 : Magikarp debloque (`carp`) ; `shop` : achete, ligne de la boutique au retour (None : offert, retour au titre).
-    Carp { t: f32, shop: Option<usize> },
+    /// 1.5.0 : Magikarp achete (`carp`) ; `shop` : ligne de la boutique au retour.
+    Carp { t: f32, shop: usize },
     /// 1.5.0 : la Triforce du menu demande au joueur s'il veut tout recommencer (prestige).
     /// `sure` : dernier avertissement, apres un premier « oui ».
     PrestigeAsk { sel: usize, t: f32, sure: bool },
@@ -321,6 +330,8 @@ impl State {
             self,
             State::Title { .. }
                 | State::DlcTitle { .. }
+                | State::Modes { .. }
+                | State::Glade
                 | State::PrestigeAsk { .. }
                 | State::Shelter { .. }
                 | State::ShelterScene { .. }
@@ -348,7 +359,7 @@ impl State {
                 | State::Scores { .. }
                 | State::Controls { from_title: true, .. }
                 | State::Options { from_title: true, .. }
-                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Minish | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::News | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark | fairy_tip::Talk::Words | fairy_tip::Talk::Proud | fairy_tip::Talk::Champion, .. }
+                | State::Fairy { talk: fairy_tip::Talk::Shop | fairy_tip::Talk::Victory | fairy_tip::Talk::Minish | fairy_tip::Talk::Daily | fairy_tip::Talk::Keg | fairy_tip::Talk::Roamer | fairy_tip::Talk::Prestige | fairy_tip::Talk::PrestigeAgain | fairy_tip::Talk::Shelter | fairy_tip::Talk::ShelterDark | fairy_tip::Talk::Words | fairy_tip::Talk::Proud, .. }
         )
     }
 }
@@ -597,6 +608,9 @@ pub struct Game {
     rush_end: Option<crate::rush::End>,
     /// Partie du defi du jour qui vient d'etre envoyee (stage, points), et le record du monde a feter.
     daily_run: Option<(String, u64)>,
+    /// Joueur (emplacement) de cette partie, et de celle en cours de publication : la reponse est a lui, meme s'il n'est plus actif.
+    daily_slot: usize,
+    publish_slot: usize,
     world_rec: std::collections::VecDeque<crate::worldrec::Rec>,
     /// La Pyramide vient d'etre gagnee une premiere fois : les deux rideaux se levent.
     curtains_up: bool,
@@ -606,14 +620,16 @@ pub struct Game {
     curtains_at: Option<f64>,
     /// 1.6.0 : le choix des stages montre ceux du DLC.
     dlc: bool,
+    /// 1.7.0 : le bestiaire montre The Minish Cap (A Link to the Past a chaque ouverture de la Collection).
+    beast_mc: bool,
     /// Detail du dernier score (bilan de fin de partie).
     last_parts: Option<profiles::ScoreParts>,
     /// Les 5 emplacements de joueurs (relus a l'ouverture des ecrans Joueurs et Classements).
     slots: Vec<Option<Profile>>,
     /// Partie en cours de publication (stage, partie).
     publishing: Option<(String, ScoreRecord)>,
-    /// Victoire a publier d'office (stage, partie, pseudo), envoyee des que le reseau est libre.
-    auto_publish: Option<(String, ScoreRecord, String)>,
+    /// Victoire a publier d'office (stage, partie, pseudo, replay), envoyee des que le reseau est libre.
+    auto_publish: Option<(String, ScoreRecord, String, Option<String>)>,
     /// Juke-box : derniere musique ecoutee en extrait (musique, debut en temps reel) ; un second appui
     /// sur la meme ligne l'achete. `jukebox_playing` : l'extrait passe encore.
     jukebox_try: Option<(usize, f64)>,
@@ -635,6 +651,13 @@ pub struct Game {
     coop_seals: Vec<String>,
     /// Defi du jour en cours (None : partie normale).
     daily: Option<DailyRun>,
+    /// Master Quest en cours : regles de ses parties (la quete elle-meme est dans le profil).
+    quest: Option<Profile>,
+    glade: Option<crate::glade::Glade>,
+    /// Ce que l'arbre dit a l'arrivee du heros.
+    after_arrive: Option<fairy_tip::Mojo>,
+    /// Le choix du personnage est celui de la Master Quest.
+    quest_pick: bool,
     /// Message de l'ecran titre (recompenses du defi du jour, place du jour) et son temps restant.
     title_note: (String, f32),
     /// 1.3.3 : recompenses du defi du jour au centre de l'ecran titre, et l'instant de leur arrivee.
@@ -647,11 +670,14 @@ pub struct Game {
     rename_name: String,
     rename_old: Vec<String>,
     rename_title: u32,
-    /// Recompenses du defi du jour deja demandees depuis le lancement.
-    daily_claimed: bool,
-    /// 1.6.1 : cadeau des champions du monde : cle demandee depuis le lancement, puis records et total que la fee annonce.
+    /// Recompenses du defi du jour : cle demandee depuis le lancement, et quand redemander (echec, parties encore a verifier).
+    claim_asked: String,
+    claim_at: f64,
+    /// 1.6.1 : cadeau des champions du monde : cle demandee depuis le lancement.
     champ_asked: String,
-    champ_gift: (u64, u64),
+    /// Master Quest envoyee au classement (emplacement du joueur, graine), et l'heure du prochain essai.
+    quest_sending: Option<(usize, u64)>,
+    quest_retry: f64,
     /// Relances utilisees sur l'ecran de niveau en cours (envoyees avec le choix).
     coop_rerolls: u32,
     /// Allies : visuels (par heros) et noms.
@@ -726,7 +752,7 @@ struct WatchBack {
     name: String,
 }
 
-/// Musique de la galerie (fournie pour elle).
+/// Musique de la galerie.
 const GALLERY_MUSIC: &str = "great_fairys_fountain";
 
 /// Position des entrees fixes du menu titre (retour depuis un sous-ecran).
@@ -965,6 +991,7 @@ impl GameTrait for Game {
         hub::set_cols(self.hub_cols(ctx.view));
         hub::set_wide(self.hub_wide());
         hub::set_split(self.hub_split(ctx.view));
+        hub::set_side(self.hub_side());
         #[cfg(feature = "banc")]
         let alpha = self.bench_alpha(alpha);
         let f = self.draw_scene(ctx, alpha, list);
@@ -1194,7 +1221,23 @@ mod tests {
             assert!((0..ids.len()).all(|k| stages::unlocked(&ids, p, k)) && (0..dlc.len()).all(|k| stages::unlocked(&dlc, p, k)));
         }
         assert!(maps.rupees == 0 && maps.shop.is_empty() && maps.blessings.is_empty() && maps.chars_bought.is_empty() && maps.relics.is_empty());
-        for (name, p) in [("tout", &all), ("cartes", &maps)] {
+        // Master Quest : premier stage gagne, l'arbre doit une fusion
+        let mut quest = all.clone();
+        quest.name = "QUETE".into();
+        let mut q = crate::quest::Run::new("link", 7);
+        let arms: Vec<usize> = (0..c.weapons.len()).filter(|&k| !c.weapons[k].evolved && c.weapons[k].evolution.is_some()).take(5).collect();
+        let best = |id: &String| c.passives[c.passive_index(id).unwrap() as usize].max_level();
+        (q.ready, q.owed, q.wins) = (true, true, 1);
+        q.seen = vec!["desert".into()];
+        q.carry = Some(sim::quest::Carry {
+            level: 60,
+            weapons: arms.iter().map(|&k| (c.weapon_ids[k].clone(), c.weapons[k].max_level(), Default::default())).collect(),
+            passives: arms.iter().filter_map(|&k| c.weapons[k].evolution.as_ref()).map(|e| (e.passive.clone(), best(&e.passive))).collect(),
+            ..Default::default()
+        });
+        q.total = crate::quest::Totals { kills: 24_000, time: 960.0, bosses: 6, level: 60, red: 50_000, stages: vec![crate::quest::FIRST.into()], ..Default::default() };
+        quest.quest = Some(q);
+        for (name, p) in [("tout", &all), ("cartes", &maps), ("quete", &quest)] {
             std::fs::write(out.join(format!("{name}.ron")), p.to_text()).unwrap();
         }
     }

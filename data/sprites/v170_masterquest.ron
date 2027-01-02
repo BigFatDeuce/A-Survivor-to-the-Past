@@ -1,0 +1,36 @@
+// Master Quest : clairiere de l'arbre Mojo. Genere par research/tools/gen_masterquest.py. Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - Master Quest.png",
+            sprites: {
+                "deku_tree": {
+                    "0": (frames: [(0, 0, 209, 193)], fps: 1, pivot: (105, 193), center_x: false),
+                    "open": (frames: [(209, 0, 58, 33)], fps: 1, pivot: (29, 38), center_x: false),
+                },
+                "deku_tree_dead": {
+                    "0": (frames: [(0, 193, 209, 193)], fps: 1, pivot: (105, 193), center_x: false),
+                    "open": (frames: [(209, 193, 58, 33)], fps: 1, pivot: (29, 38), center_x: false),
+                },
+                "glade_squirrel": {
+                    "0": (frames: [(267, 193, 16, 12), (283, 193, 16, 14)], fps: 5, pivot: (0, -1), align: Bottom),
+                },
+                "glade_rabbit": {
+                    "0": (frames: [(299, 193, 13, 16), (312, 193, 16, 14), (328, 193, 16, 15)], fps: 7, pivot: (0, -1), align: Bottom),
+                },
+                "glade_bird_blue": {
+                    "0": (frames: [(344, 193, 15, 17), (359, 193, 15, 17)], fps: 3, pivot: (0, -1), align: Bottom),
+                },
+                "glade_bird_green": {
+                    "0": (frames: [(374, 193, 15, 17), (389, 193, 15, 17)], fps: 3, pivot: (0, -1), align: Bottom),
+                },
+                "lttp_logo": {
+                    "0": (frames: [(0, 386, 193, 128)], fps: 1, pivot: (96, 128), center_x: false),
+                },
+                "mq_logo": {
+                    "0": (frames: [(0, 514, 300, 235)], fps: 1, pivot: (150, 235), center_x: false),
+                },
+            },
+        ),
+    ],
+)

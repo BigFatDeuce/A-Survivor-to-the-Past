@@ -1,4 +1,4 @@
-"""Shaco, tenue Monde des Tenebres : planche du skin a partir des images fournies par l'auteur du jeu
+"""Shaco, tenue Monde des Tenebres : planche du skin a partir de ses images
 (assets/source/Custom - Shaco Dark World (League of Legends, frames).png, cases de 44 x 44 px, image en haut
 a gauche de chaque case) :
   rangee 0 : repos face, profil droit, dos, profil gauche (32 x 32) ;

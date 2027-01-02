@@ -7,11 +7,13 @@ use engine::assets::Atlas;
 use engine::draw::{with_alpha, Color, Params};
 use engine::gfx::{Blend, DrawList, Space};
 use engine::Vec2;
+use sim::pickups::PickupKind;
 use sim::world::{Player, World};
 use std::f32::consts::TAU;
 
 pub const ARROWS: Color = [1.0, 0.85, 0.35, 1.0];
 pub const SHIELD: Color = [0.5, 0.82, 1.0, 1.0];
+pub const NET: Color = [0.59, 0.9, 0.59, 1.0];
 /// Rayon de la bulle du bouclier.
 const DOME: f32 = 17.0;
 
@@ -28,15 +30,22 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, vis: &Vis, (p, star): (&Player, 
     // 1.5.2 : etoile : la barre passe par les couleurs de l'arc-en-ciel, comme le heros
     if front && p.star > 0.0 && p.alive {
         list.set(Space::World, Blend::Alpha);
-        bar(list, p.star / star, crate::worldrec::rainbow(rt * 1.3));
+        bar(list, p.star / p.span(PickupKind::Star, star), crate::worldrec::rainbow(rt * 1.3));
     }
-    for (left, col, icon) in [(p.rapid, ARROWS, vis.specials[5]), (p.guard, SHIELD, vis.specials[6]), (p.spores, crate::spores::COLOR, vis.specials[7])] {
+    let all = [
+        (p.rapid, ARROWS, vis.specials[5], PickupKind::Arrows),
+        (p.guard, SHIELD, vis.specials[6], PickupKind::Shield),
+        (p.spores, crate::spores::COLOR, vis.specials[7], PickupKind::Puff),
+        (p.pull, NET, vis.specials[0], PickupKind::Magnet),
+    ];
+    for (left, col, icon, kind) in all {
         if left <= 0.0 || !p.alive {
             continue;
         }
         let shield = col == SHIELD;
+        let time = p.span(kind, World::POWER_TIME);
         // apparait d'un coup en grandissant, clignote avant de finir
-        let born = ((World::POWER_TIME - left) / 0.2).min(1.0);
+        let born = ((time - left) / 0.2).clamp(0.0, 1.0);
         let a = if left < 1.2 && (left * 8.0).fract() < 0.4 { 0.35 } else { 1.0 };
         let mid = feet - Vec2::new(0.0, 9.0);
         list.set(Space::World, Blend::Add);
@@ -78,7 +87,7 @@ pub fn draw(list: &mut DrawList, atlas: &Atlas, vis: &Vis, (p, star): (&Player, 
             }
         }
         if front {
-            bar(list, left / World::POWER_TIME, col);
+            bar(list, left / time, col);
         }
     }
 }
@@ -103,7 +112,6 @@ pub fn draw_hammer(list: &mut DrawList, atlas: &Atlas, vis: &Vis, (at, side, t):
 mod tests {
     use super::*;
     use sim::guest::Phase;
-    use sim::pickups::PickupKind;
     use sim::{Event, PlayerInput, DT};
     use std::path::Path;
 
@@ -561,7 +569,7 @@ mod tests {
     /// 1.5.2 : partout, chevalier d'elite < champion errant < mini-boss, qui a la vie du boss de mi-parcours.
     #[test]
     fn champions_stand_between_knights_and_guests() {
-        for map in world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test").cloned().collect::<Vec<_>>() {
+        for map in world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test" && *m != crate::quest::FIRST).cloned().collect::<Vec<_>>() {
             let mut w = stage(&map, 6);
             w.skip_to(424.0);
             w.boss_uid = None;
@@ -602,7 +610,7 @@ mod tests {
     /// 1.5.2 : un mini-boss vient a 7:00 dans chaque stage, avec une part de la vie du boss de mi-parcours, et s'en va a 8:30.
     #[test]
     fn a_guest_visits_every_stage() {
-        for map in world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test").cloned().collect::<Vec<_>>() {
+        for map in world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test" && *m != crate::quest::FIRST).cloned().collect::<Vec<_>>() {
             let mut w = stage(&map, 4);
             w.skip_to(419.0);
             w.boss_uid = None;
@@ -667,7 +675,7 @@ mod tests {
         (w.player.hp, w.player.max_hp) = (1e6, 1e6);
         assert!(run(&mut w, 260.0, |e| matches!(e, Event::ComboLost { .. })), "jamais touche");
         assert!(w.player.combo_t < 0.1 && w.player.combo_tier == 0 && w.player.combo > 0);
-        for map in w.content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test") {
+        for map in w.content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test" && *m != crate::quest::FIRST) {
             let mut w = stage(map, 5);
             w.skip_to(269.0);
             assert!(run(&mut w, 271.0, |e| matches!(e, Event::BossSpawned { last: false, .. })), "{map}");
@@ -978,7 +986,7 @@ mod tests {
     #[test]
     fn a_guest_rewards() {
         // toutes les cartes, donc les cinq mini-boss, au debut puis juste avant le depart
-        let maps: Vec<String> = world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test").cloned().collect();
+        let maps: Vec<String> = world(1).content.maps.keys().filter(|m| *m != crate::stages::RUSH && *m != "arena_test" && *m != crate::quest::FIRST).cloned().collect();
         let mut met = std::collections::BTreeSet::new();
         for (map, at) in maps.iter().flat_map(|m| [(m, 440.0), (m, 502.0)]) {
             let mut w = stage(map, 11);

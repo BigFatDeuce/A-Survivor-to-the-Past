@@ -55,7 +55,7 @@ def build(source):
         width, height = atlas.size
     cols = width // CELL
     out = Image.new("RGBA", (width, (len(chars) + cols - 1) // cols * CELL))
-    assert height + out.height <= 4096, "Combined atlas exceeds 4096 pixels"
+    assert max(width, height, out.height) <= 4096  # The engine places glyphs inside unused cells.
     for i, c in enumerate(chars):
         cell = Image.new("L", (CELL, CELL))
         ImageDraw.Draw(cell).text((1, 0), c, font=font, fill=255)

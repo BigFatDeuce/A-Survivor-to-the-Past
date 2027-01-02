@@ -393,7 +393,7 @@ pub fn hint(lang: &Lang, def: &CharacterDef, p: &Profile) -> String {
 }
 
 /// Description d'un personnage, tiree de ses statistiques (`auto_desc`). Ni origine ni auteur ici : ils
-/// sont dans CREDITS.md (demande du 27/11/2026).
+/// sont dans CREDITS.md.
 pub fn desc(lang: &Lang, def: &CharacterDef) -> String {
     auto_desc(lang, def)
 }
@@ -2571,6 +2571,31 @@ mod tests {
                 w.tick(&sim::PlayerInput::default());
             }
         }
+    }
+
+    /// 1.7.0 : pas de Sac de bombes tant que le Baril de poudre, sa seule fusion, n'est pas debloque ; il revient avec lui.
+    #[test]
+    fn the_bomb_bag_waits_for_the_powder_keg() {
+        use sim::upgrades::Offer;
+        let c = content();
+        let (keg, bag) = (c.weapon_index("powder_keg").unwrap(), Offer::NewPassive(c.passive_index("bomb_bag").unwrap()));
+        assert_eq!(c.passives.iter().filter(|p| p.needs.is_some()).count(), 1);
+        for (id, p) in c.passive_ids.iter().zip(&c.passives) {
+            // seul un objet dont toutes les fusions attendent un deblocage attend aussi
+            let fusions: Vec<&str> = c.weapons.iter().flat_map(|w| w.recipes()).filter(|e| &e.passive == id).map(|e| e.into.as_str()).collect();
+            let waits = !fusions.is_empty() && fusions.iter().all(|i| c.weapons[c.weapon_index(i).unwrap() as usize].unlock.is_some());
+            assert_eq!(p.needs.is_some(), waits, "{id}");
+            assert!(p.needs.as_ref().is_none_or(|n| c.weapon_index(n).is_some()), "{id}");
+        }
+        let mut found = false;
+        for seed in 0..40 {
+            let mut w = World::new(c.clone(), "link", "hyrule_field", seed);
+            w.locked_weapons = vec![keg];
+            assert!(!w.can_take(bag) && (0..20).all(|_| !w.roll_offers().contains(&bag)));
+            w.locked_weapons.clear();
+            found |= w.can_take(bag) && (0..20).any(|_| w.roll_offers().contains(&bag));
+        }
+        assert!(found);
     }
 
     #[test]

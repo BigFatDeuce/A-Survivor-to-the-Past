@@ -1,5 +1,5 @@
 """Decoupe les personnages de la 0.5 (suite) : ecrit data/sprites/v05_more_chars.ron et un apercu des cadres.
-Usage : python gen_chars.py <racine du projet> <dossier scratchpad>"""
+Usage : python gen_chars.py <racine du projet> <dossier de travail>"""
 import os
 import sys
 from PIL import Image

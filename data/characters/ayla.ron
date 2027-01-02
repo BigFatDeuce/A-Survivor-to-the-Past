@@ -1,5 +1,5 @@
 // Ayla (Chrono Trigger, 1.5.2) : la cheffe prehistorique : rapide et forte, mais sans armure. Debloquee en gagnant le Desert.
-// Planche fournie par l'auteur du jeu : gen_visitors_v152.py.
+// Planche : gen_visitors_v152.py.
 (
     name: "Ayla",
     sprite: "ayla",

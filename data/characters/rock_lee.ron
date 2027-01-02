@@ -1,5 +1,5 @@
 // Rock Lee (Naruto) : le genin du taijutsu, tout en coups de pied.
-// Sprites tires de la planche fournie et ramenes a sa taille dans l'anime par research/tools/gen_naruto.py.
+// Sprites tires de la planche et ramenes a sa taille dans l'anime par research/tools/gen_naruto.py.
 (
     name: "Rock Lee",
     sprite: "rock_lee",

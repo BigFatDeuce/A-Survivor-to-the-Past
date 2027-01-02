@@ -169,7 +169,7 @@ DIFFS = re.findall(r"\(id:\s*\"(\w+)\",\s*enemy_hp:", (ROOT / "data/meta.ron").r
 def sync_worker():
     """Classement en ligne : version du jeu (LATEST, MIN_VERSION), stages (STAGES) et multiplicateur de score
     maximal (MAX_MULT : difficulte la plus payante x tous les Sceaux) dans wrangler.jsonc."""
-    stages = ",".join(stage_ids() + dlc_ids())
+    stages = ",".join(stage_ids() + dlc_ids() + ["inside_deku"])  # 1.7.0 : premier stage de la Master Quest, a part
     cfg = ROOT / "wrangler.jsonc"
     t = cfg.read_text(encoding="utf-8")
     t = re.sub(r'"LATEST":\s*"[^"]*"', f'"LATEST": "{rd.VERSION}"', t)
@@ -192,7 +192,7 @@ def sync_worker():
     seal_ids = ",".join(re.findall(r"\(id:\s*\"(seal_\w+|luck)\"[^)]*\bbonus:", meta))
     # 1.2 : apparition du boss final (la meme sur chaque stage) : le score s'arrete la (worker/index.js)
     final_at = {re.search(r"final_boss:\s*Some\(\(at:\s*([\d.]+)", (ROOT / f"data/maps/{s}.ron").read_text(encoding="utf-8")).group(1)
-                for s in stage_ids() + dlc_ids() if s != "boss_rush"}  # 1.5.0 : Boss Rush : un temps, pas de score
+                for s in stage_ids() + dlc_ids() + ["inside_deku"] if s != "boss_rush"}  # 1.5.0 : Boss Rush : un temps, pas de score
     if len(final_at) != 1:
         sys.exit(f"boss final a des moments differents selon le stage ({sorted(final_at)}) : FINAL_AT par stage a prevoir")
     final_at = f"{float(final_at.pop()):g}"
@@ -438,20 +438,22 @@ def words(code, base, fusions, bosses, beasts, cups):
     b = {k: d[v] for k, v in dict(
         solo="ui.score_solo", coop="ui.score_coop", won="ui.score_won", loading="ui.loading", failed="ui.online_failed", empty="ui.no_scores_world",
         daily="ui.daily", world="ui.scores_world", medals="ui.medals", medals_none="ui.medals_none", legends="ui.legends", legends_none="ui.legends_none",
-        legends_about="ui.legends_about", history="ui.scores_history", seals="ui.daily_seal", weapon="ui.char_weapon", fuse="ui.fusion_with",
+        legends_about="ui.legends_about", knights="ui.coop_legends", knights_about="ui.coop_legends_about", knights_none="ui.coop_legends_none", history="ui.scores_history", seals="ui.daily_seal", weapon="ui.char_weapon", fuse="ui.fusion_with",
         of="ui.fusion_of", ultimate="ui.fusion_ultimate", locked="ui.weapon_locked_hint", none="ui.search_none", every="ui.custom.all",
         Win="ui.unlock_win", Kills="ui.unlock_kills", Bosses="ui.unlock_bosses", Level="ui.unlock_level", Slain="ui.unlock_slain", Shop="ui.unlock_shop",
         Late="ui.unlock_shop_ending", AllOthers="ui.unlock_all_others", hp="ui.beast_hp", harm="ui.beast_damage", mini="ui.miniboss", last="ui.final_boss",
         lv="ui.level", points="ui.guest.down", refund="ui.guest.refund", relics="ui.tab.relics", given="ui.relic_hint_encounter", score_up="ui.score_bonus", rupee_up="ui.rupee_bonus", tier0="ui.tier.0", tier1="ui.tier.1",
         tier2="ui.tier.2", music="ui.music", reroll="stat.rerolls", pass_="stat.skips").items()}
+    b.update({k: whole(b[k]) for k in ("legends_about", "knights_about")})
     b.update({k: own[k] for k in ("zones", "ends", "music_on", "music_off", "all", "gear", "none_yet", "moves", "gains", "guest", "seals_t", "shop_r", "stage_r", "champ_r")})
     # detail d'un score : les lignes du jeu (scores.rs, parts_rows)
     b["sum"] = {k: d["ui." + v] for k, v in dict(before="kills_before", all="kills_all", foes="enemies_defeated", combo="parts_combo", time="time_survived", bosses="parts_bosses", mid="parts_mid",
                                                 won="parts_victory", fast="parts_speed", mult="parts_mult", rupees="rupees_collected", fusions="tab.fusions", clean="parts_clean", score="score").items()}
     # onglet DLC des classements : la premiere phrase du jeu, la suite parle de ses boutons
     b.update(dlc=d["ui.scores_dlc"], dlc_about=re.split(r"(?<=[.。])", d["ui.scores_about_dlc"])[0])
-    # 1.5.0 : page d'archives : le nom que la fee lui donne (fairy.news.4)
-    b["archive"] = re.search(r"\*([^*]*1\.5\.0[^*]*)\*", d["fairy.news.4"]).group(1)
+    # page d'archives : les parties d'avant la 1.5.0
+    b["archive"] = dict(fr="Chroniques d'avant la 1.5.0", en="Chronicles from before 1.5.0", de="Chroniken vor 1.5.0", es="Crónicas de antes de la 1.5.0", it="Cronache prima della 1.5.0",
+                        pt="Crônicas de antes da 1.5.0", ja="1.5.0 いぜんの きろく")[code]
     meta = mm.meta()
     return dict(b=b, maps={m: d[f"map.{m}.name"] for m in stage_ids() + dlc_ids()}, series={k: v for k, v in d.items() if k.startswith("series.")}, diffs=[d[f"difficulty.{i}.name"] for i in DIFFS],
                 w={i: [d[f"weapon.{i}.name"], d[f"weapon.{i}.desc"]] for i in base + [f[0] for f in fusions]},

@@ -1,9 +1,9 @@
-"""Adolf, Joseph et Emperor : planches fournies (assets/source/Custom - <Nom> (frames).png, cases de 40 px ;
-rangee 0 : repos sud, sud-est, est, nord-est, nord, nord-ouest, ouest, sud-ouest (fournis en 28 px, centres) ;
-rangees 1-3 : marche sud, est, nord, 8 images ; la marche ouest fournie etait le miroir de l'est, le jeu la retourne).
+"""Adolf, Joseph et Emperor : planches (assets/source/Custom - <Nom> (frames).png, cases de 40 px ;
+rangee 0 : repos sud, sud-est, est, nord-est, nord, nord-ouest, ouest, sud-ouest (en 28 px, centres) ;
+rangees 1-3 : marche sud, est, nord, 8 images ; la marche ouest de la planche etait le miroir de l'est, le jeu la retourne).
 
 - Contours : le noir pur devient le gris tres fonce des sprites d'A Link to the Past (40, 40, 40).
-- Emperor : couleurs de l'empereur Hirohito en grand uniforme (photo fournie) : cheveux noirs, tunique bleu
+- Emperor : couleurs de l'empereur Hirohito en grand uniforme : cheveux noirs, tunique bleu
   nuit, echarpe rose, lunettes cerclees d'or ; dorures, gants et sabre inchanges.
 - Taille : reduits sans flou (lignes / colonnes les plus redondantes retirees, les details isoles comme les
   yeux proteges) a HEIGHT px de haut au repos.

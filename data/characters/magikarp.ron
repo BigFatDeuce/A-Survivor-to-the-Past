@@ -1,6 +1,6 @@
 // Magikarp (Pokemon Donjon Mystere). Offert par la fee aux joueurs d'avant la 1.5.0 (`carp`), sinon un million de
-// rubis. Il bondit (Plume de Roc) et fretille : lent et faible, mais chanceux et attirant. Planche fournie par
-// l'auteur du jeu, animee par research/tools/gen_magikarp.py. Ne compte pas pour les trophees.
+// rubis. Il bondit (Plume de Roc) et fretille : lent et faible, mais chanceux et attirant.
+// Planche animee par research/tools/gen_magikarp.py. Ne compte pas pour les trophees.
 (
     name: "Magikarp",
     sprite: "magikarp",

@@ -1,5 +1,5 @@
 // Luxo Jr. (Pixar) : la petite lampe de bureau qui bondit. Part avec la lanterne ; eclaire large, bondit
-// vite, mais frappe moins fort. Images fournies par l'auteur du jeu, nord anime et cadres par
+// vite, mais frappe moins fort. Nord anime et cadres par
 // research/tools/gen_luxo.py.
 (
     name: "Luxo Jr.",

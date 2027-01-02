@@ -160,22 +160,41 @@ fn fmt_hours(s: f64) -> String {
 }
 
 /// Ordre du bestiaire : ennemis ordinaires d'abord, puis les boss (dans l'ordre des stages, comme
-/// ils sont declares). Un ennemi qu'aucun stage n'utilise n'y figure que s'il a deja ete vaincu.
+/// ils sont declares) ; 1.7.0 : puis ceux de The Minish Cap, dans le meme ordre. Un ennemi qu'aucun stage n'utilise n'y figure
+/// que s'il a deja ete vaincu.
 pub fn bestiary_order(content: &Content, p: &Profile) -> Vec<usize> {
-    let rank = |k: usize| boss_rank(content, &content.enemy_ids[k]);
+    // The Minish Cap : ses stages n'ont pas d'`order` ; la Colere de Vaati suit la forme dont elle vient
+    let rank = |k: usize| -> u32 {
+        let id = &content.enemy_ids[k];
+        let first = content.enemies.iter().zip(&content.enemy_ids).find(|(e, _)| e.turns.as_ref().is_some_and(|t| t.1 == *id)).map(|(_, i)| i);
+        let at = |b: &Option<sim::defs::SpawnAt>| b.as_ref().is_some_and(|b| b.enemy == *first.unwrap_or(id));
+        let dlc = content.maps.values().filter(|m| m.dlc > 0).find_map(|m| if at(&m.boss) { Some(m.dlc * 4) } else { at(&m.final_boss).then_some(m.dlc * 4 + 2) });
+        dlc.map_or_else(|| boss_rank(content, id), |n| n + first.is_some() as u32)
+    };
     // ennemis ordinaires : du plus faible au plus fort (vie x degats de contact)
     let threat = |k: usize| -> u32 {
         let e = &content.enemies[k];
         (e.hp * e.damage.max(5.0)) as u32
     };
+    let dlc = |k: usize| minish(content, k);
     let mut order: Vec<usize> = (0..content.enemies.len())
-        .filter(|&k| content.enemies[k].bestiary || p.bestiary.get(&content.enemy_ids[k]).copied().unwrap_or(0) > 0)
+        .filter(|&k| content.enemies[k].bestiary || dlc(k) || p.bestiary.get(&content.enemy_ids[k]).copied().unwrap_or(0) > 0)
         .collect();
     // les rencontres (Bob-omb, voleur de rubis) : entre les ennemis ordinaires et les boss
     let r = &content.rules;
     let encounter = |k: usize| content.enemy_ids[k] == r.bomb_enemy || content.enemy_ids[k] == r.thief.enemy;
-    order.sort_by_key(|&k| (content.enemies[k].boss, encounter(k), if content.enemies[k].boss { rank(k) } else { threat(k) }));
+    order.sort_by_cached_key(|&k| (dlc(k), content.enemies[k].boss, encounter(k), if content.enemies[k].boss { rank(k) } else { threat(k) }));
     order
+}
+
+/// Ennemi de The Minish Cap.
+pub fn minish(content: &Content, k: usize) -> bool {
+    content.enemy_ids[k].starts_with("mc_")
+}
+
+/// 1.7.0 : un bestiaire par jeu : A Link to the Past, ou The Minish Cap (`mc`).
+pub fn bestiary_of(content: &Content, p: &Profile, mc: bool) -> Vec<usize> {
+    bestiary_order(content, p).into_iter().filter(|&k| minish(content, k) == mc).collect()
 }
 
 /// Nom et compte des boss dans le bestiaire (le nom de leur fiche a la meme couleur).
@@ -192,16 +211,17 @@ pub fn bestiary_known(content: &Content, p: &Profile) -> Vec<usize> {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets::Atlas, vis: &Vis, p: &Profile, lang: &Lang, tab: usize, armed: Option<usize>, cloud_code: Option<&str>) -> (Vec<Row>, Vec<String>) {
+pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets::Atlas, vis: &Vis, p: &Profile, lang: &Lang, tab: usize, armed: Option<usize>, cloud_code: Option<&str>, mc: bool) -> (Vec<Row>, Vec<String>) {
     let mut rows = Vec::new();
     let mut details = Vec::new();
     match tab {
         TAB_TROPHIES => return crate::trophies::rows(content, meta, atlas, p, lang),
         TAB_GALLERY => return crate::gallery::rows(content, meta, vis, atlas, p, lang),
         TAB_BESTIARY => {
-            let figs = content.enemy_ids.iter().filter(|id| p.figurines.contains(*id)).count();
-            let figs = lang.get("ui.figurines_count").replace("{a}", &figs.to_string()).replace("{b}", &bestiary_order(content, p).len().to_string());
-            for k in bestiary_order(content, p) {
+            let order = bestiary_of(content, p, mc);
+            let figs = order.iter().filter(|&&k| p.figurines.contains(&content.enemy_ids[k])).count();
+            let figs = lang.get("ui.figurines_count").replace("{a}", &figs.to_string()).replace("{b}", &order.len().to_string());
+            for k in order {
                 let id = &content.enemy_ids[k];
                 let n = p.bestiary.get(id).copied().unwrap_or(0);
                 let e = &content.enemies[k];
@@ -310,7 +330,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
             let t = &p.totals;
             // les deux stages caches comptent une fois leur rideau leve
             let all = p.won("pyramid");
-            let won = if all { p.stages.iter().filter(|(id, r)| r.wins > 0 && !id.starts_with("mc_")).count() } else { crate::stages::journey(p) };
+            let won = if all { p.stages.iter().filter(|(id, r)| r.wins > 0 && !crate::stages::aside(id)).count() } else { crate::stages::journey(p) };
             let stages = content.maps.values().filter(|m| m.order > 0 && (all || m.order as usize <= crate::stages::LAST + 1)).count();
             let stats: [(&str, String); 13] = [
                 ("ui.st.runs", t.runs.to_string()),
@@ -375,6 +395,31 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 1.7.0 : monstres et boss de The Minish Cap au bestiaire des le debut, apres les autres, boss a la fin ; les trophees ne
+    /// demandent rien de plus, meme apres en avoir vaincu.
+    #[test]
+    fn the_minish_cap_is_in_the_bestiary() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let (c, m) = (crate::content::load_content(&root), crate::meta::Meta::load(&root));
+        let mut p = Profile::default();
+        let order = bestiary_order(&c, &p);
+        let mc: Vec<&str> = order.iter().map(|&k| c.enemy_ids[k].as_str()).skip_while(|id| !id.starts_with("mc_")).collect();
+        assert_eq!(mc.len(), c.enemy_ids.iter().filter(|id| id.starts_with("mc_")).count());
+        assert!(mc.iter().all(|id| id.starts_with("mc_")));
+        let bosses: Vec<&str> = mc.iter().copied().filter(|id| c.enemies[c.enemy_index(id).unwrap() as usize].boss).collect();
+        assert_eq!(bosses[..4], ["mc_big_moblin", "mc_big_chuchu", "mc_big_puffstool", "mc_big_octorok"]);
+        assert_eq!(bosses[bosses.len() - 3..], ["mc_vaati_reborn", "mc_vaati_orb", "mc_vaati_wrath"]);
+        assert!(mc.ends_with(&bosses));
+        let goals = |p: &Profile| crate::trophies::families(&c, &m, p).iter().map(|f| f.goals).collect::<Vec<_>>();
+        let before = goals(&p);
+        p.bestiary = c.enemy_ids.iter().map(|id| (id.clone(), 1)).collect();
+        assert_eq!(goals(&p), before);
+        // sa premiere forme ne meurt jamais : comptee avec la seconde
+        p.bestiary.remove("mc_vaati_orb");
+        let p = Profile::import_code(&p.export_code()).unwrap();
+        assert_eq!(p.bestiary.get("mc_vaati_orb"), Some(&1));
+    }
 
     #[test]
     fn a_fused_weapon_counts_as_picked_up() {

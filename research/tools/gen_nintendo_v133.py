@@ -3,7 +3,7 @@ Mr. Game & Watch.
 
     python research/tools/gen_nintendo_v133.py <racine du depot> [apercu.png]
 
-Planches sources (assets/source, fournies par l'auteur du jeu) :
+Planches sources (assets/source) :
 - « Custom - Blue Falcon (F-Zero Climax, ripped by Solink).png » : vues tournantes sur fond vert ;
   arriere (nord), avant (sud) et profil (tourne a droite). Pas d'animation : le vaisseau flotte (1 px).
 - « Custom - Kirby Captain Falcon (by SpriterTrooper).png » : marche de profil (tourne a gauche)
@@ -85,7 +85,7 @@ falcon = {
 kb = load("Custom - Kirby Captain Falcon (by SpriterTrooper).png")
 KW = [(193, 80, 19, 19), (223, 80, 19, 19), (251, 79, 17, 18), (278, 79, 18, 19), (303, 80, 18, 19), (331, 80, 19, 19)]
 # vers le haut et le bas aussi, la marche de profil (pas de marche de face ou de dos sur la planche ; un simple
-# flottement faisait des sautillements, retour de l'auteur du jeu)
+# flottement faisait des sautillements)
 KF_WALK = [cut(kb, b, [WHITE, BOX]) for b in KW]
 kirby = {
     "down": KF_WALK,
@@ -93,7 +93,7 @@ kirby = {
     "side": KF_WALK,
     "idle_up": cut(kb, (251, 43, 21, 19), [WHITE, BOX]),
     # a l'arret : la vraie pose « Stance » de la planche (de face, tournee un peu a gauche comme la marche),
-    # pas une image de marche (retour de l'auteur du jeu) ; vers le nord, le dos reste
+    # pas une image de marche ; vers le nord, le dos reste
     "idle": cut(kb, (298, 9, 20, 18), [WHITE, BOX]),
     "idle_dirs": ("down", "side"),
 }
@@ -113,7 +113,7 @@ aw = aw.resize((aw.width // 10, aw.height // 10), Image.NEAREST)
 
 
 def ship(r, c):
-    # modele au nez a deux pointes seulement (rangs 8 a 11, choix de l'auteur du jeu), double (x2, pixels
+    # modele au nez a deux pointes seulement (rangs 8 a 11), double (x2, pixels
     # nets : a 16 px il etait bien plus petit que les autres) et qui flotte comme le Blue Falcon
     f = trim(aw.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16)))
     return bob(f.resize((f.width * 2, f.height * 2), Image.NEAREST))
@@ -132,7 +132,7 @@ def gw_frame(box):
     x, y, w, h = box
     # marge de 2 px : les cases sont mesurees sur le noir, le contour clair depasse
     im = trim(gw.crop((x - 2, y - 2, x + w + 2, y + h + 2)))
-    # 65 % (25 px ; a 80 %, 31 px, il etait bien plus grand que les autres, retour de l'auteur du jeu). Retirer
+    # 65 % (25 px ; a 80 %, 31 px, il etait bien plus grand que les autres). Retirer
     # des rangees cassait la silhouette a ce taux : on moyenne le noir seul (seuil 150, le contour clair
     # d'origine compte comme vide, ce qui garde des encoches entre bras et corps), puis contour clair d'1 px.
     black = im.getchannel("A").point(lambda v: 255 if v else 0)

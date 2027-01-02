@@ -596,7 +596,7 @@
       rows(false);
       return [el('table.rank.medals', null, body), more];
     }
-    const hall = (h, icon, about, list, none) => el('div.win', null, el('h2', null, ic(icon), h), about && el('p.note', null, about), medals(list, none));
+    const hall = (h, icon, about, list, none) => el('div.win', null, el('h2', null, icon, h), about && el('p.note', null, about), medals(list, none));
 
     const VIEWS = {
       async daily() {
@@ -635,7 +635,8 @@
       dlc: (map, players) => VIEWS.world(map, players),
       async hall() {
         const [m, l] = await Promise.all([get('/api/daily/medals', true), get('/api/legends', true)]);
-        return el('div.halls', null, hall(`${say('medals')} - ${say('daily')}`, 'cup', '', m.medals, 'medals_none'), hall(say('legends'), 'crown', say('legends_about'), l.legends, 'legends_none'));
+        return el('div.halls', null, hall(`${say('medals')} - ${say('daily')}`, ic('cup'), '', m.medals, 'medals_none'), hall(say('legends'), ic('crown'), say('legends_about'), l.solo, 'legends_none'),
+          hall(say('knights'), it('mirror_shield'), say('knights_about'), l.coop, 'knights_none'));
       },
       async history() {
         const { days } = await get('/api/daily/history?days=all', true), grid = el('div.days'), more = el('div.more-b');

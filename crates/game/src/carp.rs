@@ -1,5 +1,5 @@
-//! 1.5.0 : Magikarp, « un cadeau d'une valeur inestimable ». Offert par la fee a ceux qui jouaient avant la 1.5.0
-//! (`Profile::carp_due`), ou achete un million de rubis a la boutique. Dans les deux cas : la scene de deblocage
+//! 1.5.0 : Magikarp, « un cadeau d'une valeur inestimable ». Offert sans message a ceux qui jouaient avant la 1.5.0
+//! (`Profile::carp_due`), ou achete un million de rubis a la boutique : la scene de deblocage
 //! d'un personnage, en grand, avec sa presentation parlee (`magikarp.ogg`).
 use crate::hud::{frame_rect, text, wrap, GOLD};
 use crate::lang::Lang;
@@ -31,9 +31,9 @@ pub fn sounds(t0: f32, t1: f32) -> impl Iterator<Item = &'static str> {
     [(0.05, "offering_glow"), (LAND, "offering_splash"), (LAND + 0.05, "offering_reward")].into_iter().filter(move |s| t0 < s.0 && s.0 <= t1).map(|s| s.1)
 }
 
-/// `gift` : offert par la fee (sinon achete) ; `price` : son prix a la boutique ; `stats` : ses bonus et malus.
+/// `price` : son prix a la boutique ; `stats` : ses bonus et malus.
 #[allow(clippy::too_many_arguments)]
-pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, t: f32, gift: bool, price: u64, stats: &str) {
+pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, t: f32, price: u64, stats: &str) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
     let main = atlas.font("main");
@@ -142,7 +142,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, white: &Frame, t: f32, 
         let mut y = bp.y + 8.0;
         text(list, main, &crate::chars::name(lang, ID), Vec2::new(x, y), 1.0, with_alpha(GOLD, a), Align::Left);
         y += crate::hud::LINE;
-        let value = lang.get(if gift { "ui.carp.gift" } else { "ui.carp.bought" }).replace("{n}", &crate::hud::hl(&crate::scores::fmt_score(price)));
+        let value = lang.get("ui.carp.bought").replace("{n}", &crate::hud::hl(&crate::scores::fmt_score(price)));
         text(list, main, &value, Vec2::new(x, y), 1.0, with_alpha(WHITE, a), Align::Left);
         for l in &lines {
             y += crate::hud::LINE;
@@ -179,7 +179,7 @@ mod tests {
         assert!(old.carp_due());
         assert_eq!(old.avatars(), crate::players::CARP_AVATAR);
         old.take_carp();
-        assert!(old.avatar == crate::players::CARP_AVATAR && old.avatars() == crate::players::AVATAR_COUNT);
+        assert!(old.avatar == 0 && old.avatars() == crate::players::AVATAR_COUNT);
         assert!(!old.carp_due() && old.chars_bought.contains(ID) && old.new_chars.contains(ID));
         // un code d'export relu garde la trace du cadeau
         assert!(!Profile::import_code(&old.export_code()).unwrap().carp_due());

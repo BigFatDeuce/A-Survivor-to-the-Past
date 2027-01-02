@@ -549,7 +549,7 @@
             Flail(windup: 0.5, time: 2.0, radius: 42.0, damage: 22.0, spin: -7.0),
         ]),
     ),
-    // ---- 1.6.0 : stages du « DLC » : The Minish Cap (research/tools/gen_minish.py). Absents du bestiaire tant qu'ils n'ont pas ete vaincus.
+    // ---- 1.6.0 : stages du « DLC » : The Minish Cap (research/tools/gen_minish.py). Au bestiaire apres les autres ; `bestiary: false` : aucun trophee ne les exige.
     "mc_octorok": (
         sprite: "mc_octorok", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("shoot")),
         hp: 26.0, speed: 30.0, damage: 10.0, radius: 6.5, mass: 1.2, xp: 3, bestiary: false,
@@ -1132,6 +1132,79 @@
             Burrow(windup: 0.55, time: 1.5, speed: 125.0, still: 0.4),
             Walk(2.0),
             Charge(windup: 0.6, speed: 225.0, time: 0.65),
+        ]),
+    ),
+    // 1.7.0 : interieur de l'arbre Mojo (premier stage de la Master Quest). Images : research/tools/gen_deku.py
+    "gohma_larva": (
+        sprite: "gohma", anims: Dir4(prefix: "walk", side_faces_left: true),
+        hp: 12.0, speed: 38.0, damage: 8.0, radius: 9.0, mass: 0.9, xp: 1, bestiary: false,
+        behavior: Chase, shadow: 1,
+    ),
+    // il dort dans son repaire (roles de inside_deku.ron) ; vie reelle : rules.ron, cave.hp
+    "like_like": (
+        sprite: "like_like", anims: Dir4(prefix: "walk", side_faces_left: true),
+        hp: 30.0, speed: 46.0, damage: 10.0, radius: 13.0, mass: 4.0, xp: 5, bestiary: false,
+        behavior: Charger(range: 110.0, windup: 0.45, speed: 190.0, time: 0.55, rest: 0.6), shadow: 2,
+    ),
+    "mad_scrub": (
+        sprite: "mad_scrub", anims: Side(anim: "walk", faces_left: true, attack: Some("hide")),
+        hp: 22.0, speed: 40.0, damage: 10.0, radius: 6.0, mass: 1.0, xp: 2, bestiary: false,
+        behavior: Charger(range: 80.0, windup: 0.4, speed: 165.0, time: 0.35, rest: 0.6), shadow: 0,
+    ),
+    "deku_flyer": (
+        sprite: "deku_flyer", anims: Dir4(prefix: "fly", side_faces_left: true),
+        hp: 10.0, speed: 56.0, damage: 7.0, radius: 7.0, mass: 0.6, xp: 1, bestiary: false,
+        behavior: Flutter(amp: 0.8, freq: 2.2), flying: true, shadow: 0,
+    ),
+    "deku_scrub": (
+        sprite: "deku_scrub", anims: Side(anim: "walk", faces_left: true, attack: Some("shoot")),
+        hp: 40.0, speed: 18.0, damage: 12.0, radius: 7.0, mass: 1.6, xp: 4, bestiary: false,
+        behavior: Shooter(range: 150.0, keep: 90.0, cooldown: 3.4, windup: 0.5,
+                          shot: (sprite: "shot_deku_nut", speed: 120.0, damage: 13.0, radius: 4.0)),
+        shadow: 1,
+    ),
+    "deku_baba": (
+        sprite: "deku_baba", anims: Side(anim: "walk", faces_left: false, attack: Some("bite")),
+        hp: 34.0, speed: 0.0, damage: 14.0, radius: 8.0, mass: 1.6, xp: 3, bestiary: false,
+        behavior: Hop(rest: 0.9, jump: 0.4, speed: 130.0), shadow: 1,
+    ),
+    "deku_guard": (
+        sprite: "deku_guard", anims: Dir4(prefix: "walk", side_faces_left: false, attack: Some("shoot")),
+        hp: 54.0, speed: 30.0, damage: 16.0, radius: 10.0, mass: 2.0, xp: 5, bestiary: false,
+        behavior: Shooter(range: 130.0, keep: 50.0, cooldown: 2.4, windup: 0.5,
+                          shot: (sprite: "shot_deku_nut", speed: 130.0, damage: 14.0, count: 3, spread: 16.0, radius: 4.0)),
+        shadow: 2,
+    ),
+    "deku_baba_big": (
+        sprite: "deku_baba", anims: Side(anim: "walk", faces_left: false, attack: Some("bite")),
+        hp: 5500.0, speed: 30.0, damage: 20.0, radius: 20.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, shadow: 2, scale: 3.0,
+        behavior: Boss(actions: [
+            Walk(1.2),
+            Charge(windup: 0.55, speed: 230.0, time: 0.45),
+            Charge(windup: 0.4, speed: 230.0, time: 0.45),
+            Throw(windup: 0.6, shot: (sprite: "shot_deku_nut", speed: 105.0, damage: 14.0, count: 11, ring: true, radius: 5.0)),
+            Summon(enemy: "deku_baba", count: 6),
+            // elle replonge dans ses racines et ressort sous le heros
+            Burrow(windup: 0.5, time: 1.2, speed: 150.0, still: 0.5),
+            Rest(1.6),
+        ]),
+    ),
+    "gohma": (
+        sprite: "gohma", anims: Dir4(prefix: "walk", side_faces_left: true, attack: Some("eye")),
+        hp: 10500.0, speed: 46.0, damage: 24.0, radius: 26.0, mass: 10.0, xp: 0, bestiary: false,
+        boss: true, shadow: 2, scale: 3.0,
+        behavior: Boss(actions: [
+            Walk(1.6),
+            Charge(windup: 0.6, speed: 210.0, time: 0.6),
+            // comme dans l'arbre Mojo : elle grimpe, se laisse tomber, pond ses larves, et son oeil reste ouvert
+            Leap(windup: 0.7, time: 0.9, radius: 72.0, damage: 26.0),
+            Leap(windup: 0.4, time: 0.7, radius: 60.0, damage: 22.0),
+            Summon(enemy: "gohma_larva", count: 12),
+            Rest(1.8),
+            Walk(1.0),
+            Breath(windup: 0.7, time: 1.5, shots: 12, sweep: 120.0, shot: (sprite: "shot_deku_nut", speed: 135.0, damage: 15.0, radius: 5.0)),
+            Charge(windup: 0.45, speed: 240.0, time: 0.6),
         ]),
     ),
 }

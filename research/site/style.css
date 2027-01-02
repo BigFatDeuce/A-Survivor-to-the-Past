@@ -493,6 +493,7 @@ a:hover > .face, [aria-current] > .face, header .face { animation-name: face; }
 .medals .num { width: 110px; }
 .medals .num .ic { vertical-align: -6px; margin-right: 8px; }
 .halls { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
+.halls .win:first-child { grid-column: 1 / -1; }
 .halls .note { margin-bottom: 12px; font-size: 16px; }
 .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 22px; }
 .day { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; padding: 6px 12px; font: var(--t2)/32px var(--px); text-shadow: var(--thin); }

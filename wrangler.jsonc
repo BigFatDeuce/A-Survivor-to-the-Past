@@ -19,9 +19,9 @@
     { "binding": "DB", "database_name": "astp-scores", "database_id": "c0bf6b92-8290-451b-8abe-daa81d5be966" }
   ],
   "vars": {
-    "LATEST": "1.6.1",
-    "MIN_VERSION": "1.6.1",
-    "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid,pyramid_wtf,boss_rush,mc_hyrule_field,mc_minish_woods,mc_melari_mine,mc_castor_wilds,mc_royal_valley,mc_wind_ruins,mc_dark_castle",
+    "LATEST": "1.7.0",
+    "MIN_VERSION": "1.7.0",
+    "STAGES": "hyrule_field,desert,death_mountain,hyrule_castle,dark_palace,swamp,lost_woods,thieves_town,ice_lake,pyramid,pyramid_wtf,boss_rush,mc_hyrule_field,mc_minish_woods,mc_melari_mine,mc_castor_wilds,mc_royal_valley,mc_wind_ruins,mc_dark_castle,inside_deku",
     "MAX_MULT": "10.0",
     "FINAL_AT": "570",
     "SEAL_IDS": "seal_might,seal_swarm,seal_fury,seal_haste,seal_famine,seal_negativity,luck",

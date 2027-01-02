@@ -892,12 +892,12 @@ mod tests {
         assert!((nums("MAX_MULT")[0] - max).abs() < 1e-3, "{msg}");
         let content = crate::content::load_content(&root);
         let mut stages: Vec<&str> = var("STAGES").leak().split(',').collect();
-        let mut game: Vec<&str> = content.maps.iter().filter(|(_, m)| m.order > 0 || m.dlc > 0).map(|(id, _)| id.as_str()).collect();
+        let mut game: Vec<&str> = content.maps.iter().filter(|(id, m)| m.order > 0 || m.dlc > 0 || *id == crate::quest::FIRST).map(|(id, _)| id.as_str()).collect();
         stages.sort();
         game.sort();
         assert_eq!(stages, game, "{msg}");
         // score arrete a l'apparition du boss final : le serveur refuse au-dela
-        for (id, m) in content.maps.iter().filter(|(_, m)| (m.order > 0 || m.dlc > 0) && m.rush.is_empty()) {
+        for (id, m) in content.maps.iter().filter(|(id, m)| (m.order > 0 || m.dlc > 0 || *id == crate::quest::FIRST) && m.rush.is_empty()) {
             // le defi du jour ecarte les stages du DLC par le debut de leur nom
             assert_eq!(id.starts_with("mc_"), m.dlc > 0, "{id}");
             assert_eq!(m.final_boss.as_ref().map(|b| b.at), Some(nums("FINAL_AT")[0]), "{id} : {msg}");

@@ -11,28 +11,46 @@ use crate::stages::{fmt_time, stage_name};
 use engine::assets::{AnimId, Atlas};
 use engine::draw::{rgb, Color};
 
-/// 1.6.0 : 5 onglets (les stages du DLC ont le leur) ; l'Historique est une vue du Defi du jour (`HISTORY`, sa premiere ligne y mene).
-pub const TABS: [&str; 5] = ["ui.scores_mine", "ui.scores_world", "ui.scores_dlc", "ui.daily", "ui.medals"];
+/// Cinq onglets. « Histoire » montre deux logos (`STORY`) : chacun ouvre les stages de son jeu (`WORLD`, `DLC`) ; l'Historique est une vue
+/// du Defi du jour (`HISTORY`, sa premiere ligne y mene).
+pub const TABS: [&str; 5] = ["ui.scores_mine", "ui.scores_story", "ui.daily", "ui.master_quest", "ui.medals"];
 /// Explication de chaque onglet (cadre du bas, curseur sur les onglets).
-pub const TAB_ABOUT: [&str; 6] = ["ui.scores_about_mine", "ui.scores_about_world", "ui.scores_about_dlc", "ui.scores_about_daily", "ui.scores_about_hall", "ui.scores_about_history"];
+pub const TAB_ABOUT: [&str; 8] = [
+    "ui.scores_about_mine",
+    "ui.scores_about_story",
+    "ui.scores_about_daily",
+    "ui.scores_about_quest",
+    "ui.scores_about_hall",
+    "ui.scores_about_history",
+    "ui.scores_about_world",
+    "ui.scores_about_dlc",
+];
 pub const MINE: usize = 0;
-pub const WORLD: usize = 1;
-/// 1.6.0 : comme Monde, pour les stages du DLC.
-pub const DLC: usize = 2;
+pub const STORY: usize = 1;
 /// 1.1.1 : defi du jour (premiere ligne : le lancer, puis le top du jour) et palmares des medailles.
-pub const DAILY: usize = 3;
+pub const DAILY: usize = 2;
+/// Master Quest : sa meilleure quete, puis le top 100.
+pub const QUEST: usize = 3;
 pub const MEDALS: usize = 4;
 /// 1.3.3 : podiums des 7 derniers defis du jour (un titre par jour, puis ses 3 premiers).
 pub const HISTORY: usize = 5;
+/// Stages d'A Link to the Past, et (1.6.0) du DLC, dans l'onglet Histoire.
+pub const WORLD: usize = 6;
+pub const DLC: usize = 7;
+/// 1.7.0 : classement a part du premier stage de la Master Quest, le meme pour tous (`quest::FIRST`) ; la premiere ligne de son
+/// onglet y mene.
+pub const TREE: usize = 8;
+pub const TREE_ROW: usize = 0;
 /// Onglet Defi du jour : premiere ligne, l'Historique (et dans l'Historique : retour au defi du jour).
 pub const HISTORY_ROW: usize = 0;
 
-/// Onglet montre : l'Historique est dans celui du Defi du jour.
+/// Onglet montre : l'Historique est dans celui du Defi du jour, les stages dans Histoire.
 pub fn shown_tab(tab: usize) -> usize {
-    if tab == HISTORY {
-        DAILY
-    } else {
-        tab
+    match tab {
+        HISTORY => DAILY,
+        WORLD | DLC => STORY,
+        TREE => QUEST,
+        _ => tab,
     }
 }
 /// Premiere ligne : choix du stage ; onglets Mes parties et Monde, deuxieme ligne : solo ou coop (un
@@ -71,7 +89,7 @@ const BRONZE: Color = rgb(222, 150, 96);
 pub fn head(tab: usize) -> usize {
     match tab {
         MINE => 3,
-        WORLD | DLC => 2,
+        WORLD | DLC | TREE => 2,
         // 1.4.1 : Hall of Fame : rien a choisir ; Historique : retour au defi du jour
         MEDALS => 0,
         HISTORY => 1,
@@ -81,7 +99,7 @@ pub fn head(tab: usize) -> usize {
 
 /// Le choix du stage existe dans cet onglet (pas pour le defi du jour : un stage impose).
 pub fn has_stage(tab: usize) -> bool {
-    tab < DAILY
+    tab == MINE || is_board(tab)
 }
 
 /// Le choix solo / coop existe dans cet onglet.
@@ -89,9 +107,9 @@ pub fn has_mode(tab: usize) -> bool {
     tab == MINE || is_board(tab)
 }
 
-/// Onglets a cartes et podiums (`worldboard`) : Monde, et les stages du DLC.
+/// Onglet Histoire (`worldboard`) : ses deux logos, puis les cartes et podiums de chaque jeu ; et le podium de l'arbre Mojo.
 pub fn is_board(tab: usize) -> bool {
-    tab == WORLD || tab == DLC
+    matches!(tab, STORY | WORLD | DLC | TREE)
 }
 
 /// Equipe courte pour une ligne (« Zelda +2 ») ; le detail donne les pseudos de tous.
@@ -313,6 +331,7 @@ pub struct View<'a> {
     pub players: usize,
     /// Defi du jour et palmares (demandes a l'ouverture de leur onglet).
     pub daily: &'a Status<Daily>,
+    pub quests: &'a Status<crate::online::QuestBoard>,
     pub medals: &'a Status<Medals>,
     /// 1.3.0 : Legendes d'Hyrule, montrees a la place du palmares du defi quand `legends_on`.
     pub legends: &'a Status<Legends>,
@@ -503,6 +522,7 @@ pub fn rows(v: &View, tab: usize) -> (Vec<Row>, Vec<String>) {
     };
     match tab {
         DAILY => return daily_rows(v),
+        QUEST => return quest_rows(v),
         HISTORY => return history_rows(v),
         MEDALS => return hall_rows(v),
         _ => {}
@@ -720,6 +740,83 @@ fn daily_rows(v: &View) -> (Vec<Row>, Vec<String>) {
     (rows, details)
 }
 
+/// Onglet Master Quest : la meilleure quete du joueur (meme pas envoyee), puis le top 100.
+fn quest_rows(v: &View) -> (Vec<Row>, Vec<String>) {
+    let l = v.lang;
+    let wins = |n: u32| crate::glade::wins_line(l, n);
+    let detail = |character: &str, time: f64, kills: u64, level: u32, fell: &Option<String>| format!("{}\n{}", quest_detail(v, character, time, kills, level, fell), l.get("ui.build_hint"));
+    let tree = Row { label: stage_name(l, crate::quest::FIRST), value: "▶".into(), value_color: Some(GOLD), ..Default::default() };
+    let mine = match v.profile.quests.first() {
+        Some(q) => (
+            Row { icon: v.char_icon(&q.character), label: l.get("ui.quest_best").to_string(), value: format!("{} - {}", wins(q.wins), crate::glade::long_time(q.time)), value_color: Some(GOLD), ..Default::default() },
+            detail(&q.character, q.time, q.kills, q.level, &q.fell),
+        ),
+        None => (Row { label: l.get("ui.quest_none").to_string(), dim: true, ..Default::default() }, l.get("ui.scores_about_quest").to_string()),
+    };
+    let mut out = vec![(tree, l.get("ui.scores_about_tree").to_string()), mine];
+    let note = |key: &str| (Row { label: l.get(key).to_string(), dim: true, ..Default::default() }, String::new());
+    match v.quests {
+        Status::Done(b) if b.runs.is_empty() => out.push(note("ui.no_scores_card")),
+        Status::Done(b) => out.extend(with_me(&v.profile.name, &b.me, &b.runs, |e| &e.name).into_iter().map(|e| {
+            let row = Row {
+                icon: v.char_icon(&e.character),
+                label: format!("{}. {}", e.rank, crate::shop::titled_name(e.title, &e.name)),
+                value: format!("{} - {}", wins(e.wins), crate::glade::long_time(e.time)),
+                value_color: rank_color(e.rank as usize),
+                mark: is_me(&v.profile.name, &e.name),
+                ..Default::default()
+            };
+            (row, detail(&e.character, e.time, e.kills, e.level, &e.fell))
+        })),
+        Status::Failed(_) => out.push(note("ui.online_failed")),
+        _ => out.push(note("ui.loading")),
+    }
+    out.into_iter().unzip()
+}
+
+fn quest_detail(v: &View, character: &str, time: f64, kills: u64, level: u32, fell: &Option<String>) -> String {
+    let l = v.lang;
+    let mut s = format!("{} - {} - {} : {} - {}", v.char_name(character), crate::glade::long_time(time), l.get("glade.stat.kills"), fmt_score(kills), l.get("ui.score_level").replace("{n}", &level.to_string()));
+    if let Some(f) = fell {
+        s += &format!(" - {} : {}", l.get("glade.stat.fell"), stage_name(l, f));
+    }
+    s
+}
+
+/// Fenetre d'une quete : son heros, ses chiffres a la place du detail d'un score, son equipement.
+#[allow(clippy::too_many_arguments)]
+fn quest_view(v: &View, name: String, character: &str, wins: u32, time: f64, kills: u64, level: u32, fell: &Option<String>, build: Option<crate::profile::Build>) -> crate::buildview::BuildView {
+    let l = v.lang;
+    let line = |k: &str, n: String| (l.get(k).to_string(), String::new(), n);
+    let pace = if time > 0.0 { kills as f64 / (time / 60.0) } else { 0.0 };
+    let mut rows = vec![
+        line("glade.stat.time", crate::glade::long_time(time)),
+        line("glade.stat.kills", fmt_score(kills)),
+        line("glade.stat.pace", fmt_score(pace as u64)),
+        line("glade.stat.level", fmt_score(level as u64)),
+    ];
+    if let Some(f) = fell {
+        rows.push(line("glade.stat.fell", stage_name(l, f)));
+    }
+    rows.push(line("glade.stat.wins", fmt_score(wins as u64)));
+    crate::buildview::BuildView {
+        name,
+        score: crate::glade::wins_line(l, wins),
+        character: character.to_string(),
+        detail: quest_detail(v, character, time, kills, level, fell),
+        rows,
+        build,
+        ..Default::default()
+    }
+}
+
+/// Fenetre d'une quete avec le replay de sa derniere partie, enregistre par la `version`.
+fn with_replay(v: &View, w: crate::buildview::BuildView, version: &str, replay: Option<crate::replay::Source>) -> crate::buildview::BuildView {
+    let note = version_note(version).filter(|_| replay.is_some());
+    let detail = note.map_or(w.detail.clone(), |k| format!("{}\n{}", w.detail, v.lang.get(k).replace("{v}", version)));
+    crate::buildview::BuildView { detail, replay: replay.filter(|_| note != Some(UNREADABLE)), ..w }
+}
+
 /// 1.3.3 : jour du defi lisible : « Hier », « Il y a 3 jours ».
 fn day_label(l: &Lang, today: u32, day: u32) -> String {
     match today.saturating_sub(day) {
@@ -835,6 +932,7 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
         // recalcule ; seulement s'il redonne le score (parties d'anciennes formules : rien)
         parts: crate::profile::parts_of(r),
         marks: r.marks.clone(),
+        rows: Vec::new(),
         time: r.time,
         kills: (r.kills, r.boss.map(|b| b.0)),
         build: r.build.clone(),
@@ -845,12 +943,26 @@ pub fn build_view(v: &View, tab: usize, k: usize) -> Option<crate::buildview::Bu
     let of_entry = |e: &Entry, seals: Option<&[String]>| entry_view(v, e, seals);
     match tab {
         MINE => mine_run(v, k).map(|(map, r)| of_record(map, r)),
-        WORLD | DLC => match v.board() {
+        WORLD | DLC | TREE => match v.board() {
             Some(Status::Done(b)) => with_me(&v.profile.name, &b.me, &b.scores, |e| &e.name).get(k.checked_sub(head(tab))?).map(|e| of_entry(e, None)),
             _ => None,
         },
         DAILY => match v.daily {
             Status::Done(d) => with_me(&v.profile.name, &d.me, &d.scores, |e| &e.name).get(k.checked_sub(1)?).map(|e| of_entry(e, Some(&d.seals))),
+            _ => None,
+        },
+        QUEST if k == head(tab) => v.profile.quests.first().map(|q| {
+            let name = crate::shop::titled_name(v.profile.badge(), &v.profile.name);
+            let w = quest_view(v, name, &q.character, q.wins, q.time, q.kills, q.level, &q.fell, Some(q.build()));
+            crate::buildview::BuildView { publish: q.publishable(), ..with_replay(v, w, q.replay.as_ref().map_or("", |r| &r.1), q.replay.as_ref().map(|r| crate::replay::Source::Local(r.0.clone()))) }
+        }),
+        QUEST => match v.quests {
+            Status::Done(b) => with_me(&v.profile.name, &b.me, &b.runs, |e| &e.name)
+                .get(k.checked_sub(head(tab) + 1)?)
+                .map(|e| {
+                    let w = quest_view(v, crate::shop::titled_name(e.title, &e.name), &e.character, e.wins, e.time, e.kills, e.level, &e.fell, e.build.clone());
+                    with_replay(v, w, &e.version, e.replay.clone().map(crate::replay::Source::Online))
+                }),
             _ => None,
         },
         HISTORY => history_lines(v).into_iter().nth(k.checked_sub(head(tab))?)?.0.map(|(e, seals)| of_entry(e, Some(seals))),
@@ -875,6 +987,7 @@ pub fn entry_view(v: &View, e: &Entry, seals: Option<&[String]>) -> crate::build
         seals: crate::buildview::seals_text(v.lang, seals.or(e.seals.as_deref())),
         parts: e.parts,
         marks: e.marks.clone(),
+        rows: Vec::new(),
         time: e.time,
         kills: (e.kills, v.counted(e, seals)),
         build: e.build.clone(),

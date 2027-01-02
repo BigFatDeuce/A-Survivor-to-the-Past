@@ -290,7 +290,7 @@ mod tests {
         for id in &c.enemy_ids {
             need(format!("enemy.{id}"));
         }
-        for id in c.maps.iter().filter(|(_, m)| m.order > 0 || m.dlc > 0).map(|(id, _)| id) {
+        for id in c.maps.iter().filter(|(id, m)| m.order > 0 || m.dlc > 0 || *id == crate::quest::FIRST).map(|(id, _)| id) {
             need(format!("map.{id}.name"));
             // 1.5.0 : les deux stages caches n'ont pas de description
             if ![crate::stages::RUSH, crate::stages::WTF].contains(&id.as_str()) {

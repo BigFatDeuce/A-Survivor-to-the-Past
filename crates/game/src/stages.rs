@@ -68,7 +68,12 @@ pub fn curtain(ids: &[String], k: usize) -> bool {
 
 /// Stages du voyage (sans les deux caches) deja gagnes.
 pub fn journey(p: &Profile) -> usize {
-    p.stages.iter().filter(|(id, r)| r.wins > 0 && ![WTF, RUSH].contains(&id.as_str()) && !id.starts_with("mc_")).count()
+    p.stages.iter().filter(|(id, r)| r.wins > 0 && ![WTF, RUSH].contains(&id.as_str()) && !aside(id)).count()
+}
+
+/// Hors du voyage : stages du DLC, et (1.7.0, en coop) celui de l'arbre Mojo.
+pub fn aside(id: &str) -> bool {
+    id.starts_with("mc_") || id == crate::quest::FIRST
 }
 
 /// Un stage est ouvert si c'est le premier ou si le precedent a ete gagne (stages caches : la Pyramide).
@@ -209,6 +214,7 @@ fn stage_color(id: &str) -> Color {
         "mc_royal_valley" => rgb(178, 110, 230),
         "mc_wind_ruins" => rgb(236, 206, 120),
         "mc_dark_castle" => rgb(120, 140, 220),
+        "inside_deku" => rgb(150, 200, 90),
         RUSH => rgb(200, 28, 36),
         _ => GOLD,
     }
@@ -439,7 +445,7 @@ fn first_sentence(s: &str) -> &str {
 }
 
 /// 1.4.1 : choix du stage : une carte par stage, 3 par rangee. Chaque carte a son sol, son decor, sa
-/// couleur et son boss final (`bosses`, dans l'ordre de `ids`) ; en bas, le bandeau du stage choisi.
+/// couleur et son boss final (`bosses`, dans l'ordre de `ids`) ; en bas, le bandeau du stage choisi. `free` (coop) : tous ouverts.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_select(
     list: &mut DrawList,
@@ -452,6 +458,7 @@ pub fn draw_select(
     sel: usize,
     t: f32,
     curtain_t: f32,
+    free: bool,
 ) {
     let view = ctx.view;
     let atlas = &ctx.atlas;
@@ -470,7 +477,7 @@ pub fn draw_select(
     for (k, &(p, s)) in l.items.iter().enumerate().take(ids.len()) {
         let id = &ids[k];
         let Some(map) = content.maps.get(id) else { continue };
-        let open = unlocked(ids, profile, k);
+        let open = free || unlocked(ids, profile, k);
         let won = profile.won(id);
         let on = k == sel;
         if curtain(ids, k) {
@@ -569,7 +576,7 @@ pub fn draw_select(
     frame_rect(list, white, pp + Vec2::splat(1.0), ps - Vec2::splat(2.0), with_alpha(GOLD, 0.5));
     list.probe_panel(pp, ps, "bandeau du stage");
     if let Some(id) = ids.get(sel) {
-        let open = unlocked(ids, profile, sel);
+        let open = free || unlocked(ids, profile, sel);
         let map = content.maps.get(id);
         let boss = |b: Option<&sim::defs::SpawnAt>| b.map(|b| lang.get(&format!("enemy.{}", b.enemy)).to_string());
         let x = pp.x + 8.0;

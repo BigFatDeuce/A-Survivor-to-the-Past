@@ -64,6 +64,8 @@ pub struct Layout {
     /// 1.5.1 : bouton « Stats », a droite du grand bouton, avant les rubis.
     pub stats: Option<(Vec2, Vec2)>,
     pub tabs: Vec<(Vec2, Vec2)>,
+    /// 1.7.0 : les deux boutons sous les onglets (`set_side`).
+    pub side: Option<[(Vec2, Vec2); 2]>,
     /// Lignes visibles : (indice, position, taille).
     pub rows: Vec<(usize, Vec2, Vec2)>,
     pub back: (Vec2, Vec2),
@@ -92,9 +94,11 @@ thread_local! {
     static WIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// 1.6.0 : liste en deux colonnes independantes (juke-box : une par jeu) : cases de celle de gauche.
     static SPLIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    /// 1.7.0 : deux boutons sous les onglets, un par jeu (bestiaire) : celui qui est allume.
+    static SIDE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
-/// Titres des deux colonnes (`set_split`), et leur couleur.
+/// Titres des deux colonnes (`set_split`) et des deux boutons (`set_side`), et leur couleur.
 pub const HEADS: [(&str, Color); 2] = [("A Link to the Past", GOLD), ("The Minish Cap", rgb(150, 235, 130))];
 /// Hauteur de leur bandeau.
 const SPLIT_H: f32 = 20.0;
@@ -103,6 +107,11 @@ const SPLIT_H: f32 = 20.0;
 /// et les titres restent en haut quand la liste defile. Comme `set_cols`.
 pub fn set_split(left: Option<usize>) {
     SPLIT.with(|x| x.set(left));
+}
+
+/// Un bouton par jeu (`HEADS`) entre les onglets et la liste, le curseur y passe (`SIDE_ROW`) ; comme `set_cols`.
+pub fn set_side(on: Option<usize>) {
+    SIDE.with(|x| x.set(on));
 }
 
 /// Les deux colonnes : cases hors colonnes (la case large), a gauche, a droite.
@@ -229,6 +238,10 @@ pub const GO_ROW: usize = usize::MAX - 1;
 pub const LUCK_ROW: usize = usize::MAX - 3;
 /// Valeur de `sel` quand le curseur est sur « Stats » (`Layout::stats`).
 pub const STATS_ROW: usize = usize::MAX - 4;
+/// Valeur de `sel` quand le curseur est sur les deux boutons (`Layout::side`).
+pub const SIDE_ROW: usize = usize::MAX - 5;
+/// Place qu'ils prennent a la liste.
+const SIDE_H: f32 = 26.0;
 /// Onglet donne a `input` et `draw` quand la page Stats est ouverte : aucun des onglets n'est allume.
 pub const NO_TAB: usize = usize::MAX;
 const LUCK_W: f32 = 118.0;
@@ -244,7 +257,7 @@ fn stats_hint(view: Vec2) -> bool {
 const DETAIL_H: f32 = 56.0;
 
 fn fit(view: Vec2) -> usize {
-    let list_top = 40.0 + 28.0;
+    let list_top = 40.0 + 28.0 + if SIDE.with(|x| x.get()).is_some() { SIDE_H } else { 0.0 };
     let list_bottom = view.y - 20.0 - DETAIL_H - 18.0;
     if SPLIT.with(|x| x.get()).is_some() {
         let wide = WIDE.with(|x| x.get()) as u8 as f32;
@@ -272,6 +285,9 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let back_h = 20.0;
     let detail_h = DETAIL_H;
     let list_top = if bare { tab_y + 14.0 } else { tab_y + 28.0 };
+    let half = ((w - GAP) * 0.5).floor();
+    let side = SIDE.with(|x| x.get()).map(|_| [0.0, half + GAP].map(|dx| (Vec2::new(x0 + dx, list_top - 2.0), Vec2::new(half, 20.0))));
+    let list_top = list_top + side.map_or(0.0, |_| SIDE_H);
     let list_bottom = view.y - back_h - detail_h - 18.0;
     let fit = fit(view);
     // onglets (TABS_ROW) ou bouton Retour : la liste ne bouge pas. 1.3.3 : `cols` cases par ligne (Recueil,
@@ -309,7 +325,7 @@ pub fn layout(view: Vec2, ntabs: usize, nrows: usize, sel: usize, go: bool, grid
     let detail = (Vec2::new(x0, list_bottom + 4.0), Vec2::new(w, detail_h));
     let bw = 140.0;
     let back = (Vec2::new(((view.x - bw) * 0.5).round(), view.y - back_h - 8.0), Vec2::new(bw, back_h));
-    Layout { title_y, go, luck, stats, tabs, rows, back, detail, head }
+    Layout { title_y, go, luck, stats, tabs, side, rows, back, detail, head }
 }
 
 /// Cases de la grille, chaque ligne centree. shortcut: une ligne trop longue retrecit ses cases au lieu
@@ -372,6 +388,8 @@ pub enum Input {
     Stats,
     Left(usize),
     Right(usize),
+    /// Un des deux boutons (`set_side`) : 0 a gauche, 1 a droite.
+    Side(usize),
     Back,
 }
 
@@ -416,6 +434,11 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
     if nav.tab_prev || nav.tab_next {
         let d = if nav.tab_next { 1 } else { ntabs - 1 };
         return Input::Tab((tab + d) % ntabs);
+    }
+    // au-dessus de la premiere ligne : les deux boutons, sinon les onglets
+    let roof = if l.side.is_some() { SIDE_ROW } else { TABS_ROW };
+    if let Some(k) = l.side.filter(|_| nav.click).and_then(|b| b.iter().position(|b| inside(nav.mouse, b.0, b.1))) {
+        return Input::Side(k);
     }
     if let Some((p, s)) = l.go {
         if nav.click && inside(nav.mouse, p, s) {
@@ -482,7 +505,8 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
         }
         return Input::None;
     }
-    if *sel == TABS_ROW {
+    if *sel == TABS_ROW || (*sel == SIDE_ROW && l.side.is_some()) {
+        let on_side = *sel == SIDE_ROW;
         if let Some(m) = nav.hover {
             let back = inside(m, l.back.0, l.back.1).then_some(nrows);
             if let Some(k) = l.rows.iter().find(|r| inside(m, r.1, r.2)).map(|r| r.0).or(back) {
@@ -500,6 +524,10 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
                 }
             }
         }
+        if on_side && (nav.left || nav.right || nav.confirm) {
+            let now = SIDE.with(|x| x.get()).unwrap_or(0);
+            return Input::Side(if nav.left { 0 } else if nav.right { 1 } else { 1 - now });
+        }
         if nav.left {
             return Input::Tab((tab + ntabs - 1) % ntabs);
         }
@@ -507,11 +535,11 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
             return Input::Tab((tab + 1) % ntabs);
         }
         if nav.up {
-            *sel = if go { GO_ROW } else { nrows };
+            *sel = if on_side { TABS_ROW } else if go { GO_ROW } else { nrows };
             return Input::Moved;
         }
         if nav.down {
-            *sel = 0;
+            *sel = if on_side || l.side.is_none() { 0 } else { SIDE_ROW };
             return Input::Moved;
         }
         return Input::None;
@@ -572,7 +600,7 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
         let mut s = here as i64;
         if nav.up {
             if s < c as i64 {
-                *sel = if ntabs > 1 { TABS_ROW } else if go { GO_ROW } else { nrows };
+                *sel = if ntabs > 1 { roof } else if go { GO_ROW } else { nrows };
                 return Input::Moved;
             }
             s -= c as i64;
@@ -598,7 +626,7 @@ fn input_rows(nav: &NavIn, view: Vec2, ntabs: usize, tab: usize, nrows: usize, s
     }
     // haut depuis la premiere ligne : les onglets (ou le grand bouton) ; bas depuis Retour : le haut
     if nav.up {
-        *sel = if *sel == 0 && ntabs > 1 { TABS_ROW } else if *sel == 0 && go { GO_ROW } else { (*sel + n - 1) % n };
+        *sel = if *sel == 0 && ntabs > 1 { roof } else if *sel == 0 && go { GO_ROW } else { (*sel + n - 1) % n };
         return Input::Moved;
     }
     if nav.down {
@@ -757,6 +785,21 @@ pub fn draw(
         let shown = if lines.len() > 1 { format!("{}…", lines[0]) } else { name.clone() };
         let ink = if on { GOLD } else if hot { WHITE } else { SOFT };
         text(list, main, &shown, Vec2::new(p.x + s.x * 0.5, mid_y(main, p.y, s.y, 1.0)), 1.0, ink, Align::Center);
+    }
+    for (k, (&(p, s), (name, ink))) in l.side.iter().flatten().zip(&HEADS).enumerate() {
+        let on = SIDE.with(|x| x.get()) == Some(k);
+        let hot = !on && mouse.is_some_and(|m| inside(m, p, s));
+        list.rect(white, p, s, with_alpha(BACK, if on || hot { 0.95 } else { 0.7 }));
+        if on {
+            list.rect(white, p, s, with_alpha(*ink, 0.15));
+        }
+        if on && sel == SIDE_ROW {
+            focus_frame(list, ctx, p, s);
+        } else if on || hot {
+            frame_rect(list, white, p, s, with_alpha(if on { *ink } else { SOFT }, if on { 0.9 } else { 0.7 }));
+        }
+        list.probe_panel(p, s, "jeu");
+        text(list, main, name, Vec2::new((p.x + s.x * 0.5).round(), mid_y(main, p.y, s.y, 1.0)), 1.0, if on { *ink } else if hot { WHITE } else { DIMMED }, Align::Center);
     }
     if let (Some(g), Some((hp, hs))) = (grid, l.head) {
         draw_head(list, ctx, g, hp, hs);
@@ -1279,6 +1322,33 @@ mod tests {
             assert!(matches!(input_rows(&up, view, 5, 0, 3, &mut sel, go, None), Input::Back));
             let mut sel = from;
             assert!(matches!(input_rows(&up, view, 5, 0, 3, &mut sel, go, None), Input::Back), "appui bref depuis {from}");
+        }
+    }
+
+    /// 1.7.0 : deux boutons entre les onglets et la liste : atteints au clavier et au doigt, gauche / droite choisit le jeu, et la
+    /// liste commence plus bas sans toucher le panneau du bas.
+    #[test]
+    fn two_game_buttons() {
+        for view in [Vec2::new(640.0, 360.0), Vec2::new(480.0, 360.0), Vec2::new(360.0, 640.0)] {
+            set_side(Some(0));
+            set_cols(3);
+            let l = layout(view, 5, 40, 0, false, None);
+            let [a, b] = l.side.unwrap();
+            assert!(a.0.x + a.1.x < b.0.x && a.0.y >= l.tabs[0].0.y + l.tabs[0].1.y && a.0.y + a.1.y < l.rows[0].1.y);
+            assert!(l.rows.iter().all(|r| r.1.y + r.2.y <= l.detail.0.y));
+            let mut sel = TABS_ROW;
+            let mut go = |d: NavIn| (input_rows(&d, view, 5, 0, 40, &mut sel, false, None), sel);
+            let (up, down) = (NavIn { up: true, ..NavIn::default() }, NavIn { down: true, ..NavIn::default() });
+            assert_eq!(go(down).1, SIDE_ROW);
+            assert!(matches!(go(NavIn { right: true, ..NavIn::default() }).0, Input::Side(1)));
+            assert!(matches!(go(NavIn { left: true, ..NavIn::default() }).0, Input::Side(0)));
+            assert!(matches!(go(NavIn { confirm: true, ..NavIn::default() }).0, Input::Side(1)));
+            assert!(matches!(go(NavIn { click: true, mouse: b.0 + b.1 * 0.5, ..NavIn::default() }).0, Input::Side(1)));
+            assert_eq!(go(down).1, 0);
+            assert_eq!(go(up).1, SIDE_ROW);
+            assert_eq!(go(up).1, TABS_ROW);
+            set_side(None);
+            set_cols(1);
         }
     }
 

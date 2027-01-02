@@ -1,6 +1,6 @@
-"""Noob Saibot (Mortal Kombat) : planche fournie (assets/source/Custom - Noob Saibot (Mortal Kombat, frames).png,
-cases de 36 px (repos fournis en 28 px, centres) ; rangee 0 : repos sud, sud-est, est, nord-est, nord, nord-ouest, ouest, sud-ouest ; rangees 1-3 :
-course sud, est et nord, 8 images ; la course ouest fournie etait le miroir exact de l'est, le jeu la retourne).
+"""Noob Saibot (Mortal Kombat) : planche (assets/source/Custom - Noob Saibot (Mortal Kombat, frames).png,
+cases de 36 px (repos en 28 px, centres) ; rangee 0 : repos sud, sud-est, est, nord-est, nord, nord-ouest, ouest, sud-ouest ; rangees 1-3 :
+course sud, est et nord, 8 images ; la course ouest de la planche etait le miroir exact de l'est, le jeu la retourne).
 
 - Couleurs du vrai personnage : les accents bleu nuit deviennent gris fonce, la peau (visage, mains) devient
   le masque integral et les gants noirs (gris tres fonce, nuances gardees) ; les yeux (pixels sombres entre deux

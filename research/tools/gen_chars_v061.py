@@ -1,5 +1,5 @@
 """Decoupe les personnages de la 0.6.1 : ecrit data/sprites/v061_chars.ron, les planches derivees et un apercu.
-Usage : python gen_chars_v061.py <racine du projet> <dossier scratchpad>"""
+Usage : python gen_chars_v061.py <racine du projet> <dossier de travail>"""
 import os
 import sys
 from PIL import Image, ImageChops, ImageOps

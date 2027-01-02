@@ -302,8 +302,10 @@ impl Game {
                 self.hud.banner(&boss, GOLD, 5.0);
                 let mut screens: Vec<(String, State)> = vec![
                     ("titre".into(), State::Title { sel: 0 }),
-                    ("titre_dlc".into(), State::Title { sel: title::DLC }),
-                    ("titre_dlc_ferme".into(), State::Title { sel: title::DLC }),
+                    ("modes".into(), State::Modes { sel: crate::modes::PAST }),
+                    ("modes_ferme".into(), State::Modes { sel: crate::modes::QUEST }),
+                    ("quete_quitter".into(), State::QuitAsk { item: 3, sel: 0 }),
+                    ("quete_perdue".into(), State::QuitAsk { item: 3, sel: 1 }),
                     ("dlc_titre".into(), State::DlcTitle { t: crate::mctitle::DONE, sel: 0 }),
                     ("dlc_titre_retour".into(), State::DlcTitle { t: crate::mctitle::DONE, sel: crate::mctitle::BACK }),
                     ("dlc_titre_souche".into(), State::DlcTitle { t: 1.5, sel: 0 }),
@@ -356,6 +358,9 @@ impl Game {
                 self.fortune_played = [1, 0];
                 screens.push(("sorciere".into(), State::Witch { sel: 0, t: 1.0 }));
                 screens.push(("sorciere_rien".into(), State::Witch { sel: 3, t: 1.0 }));
+                for k in 0..3 {
+                    screens.push((format!("morshu_{k}"), State::Morshu { sel: k, t: 1.0 }));
+                }
                 // 1.3.0 : marchand d'armes : toutes les armes passent dans la grille (six par ecran), curseur sur
                 // une arme, sur « partir », et le message « pas assez de rubis » ; puis l'echange
                 let base: Vec<u16> = (0..self.content.weapons.len() as u16).filter(|&i| !self.content.weapons[i as usize].evolved).collect();
@@ -543,6 +548,9 @@ impl Game {
                 for tab in 0..records::TABS.len() {
                     screens.push((format!("profil_{tab}"), State::Records { tab, sel: 1, armed: tab == records::TAB_SAVE }));
                 }
+                for sel in [1, 70, hub::SIDE_ROW] {
+                    screens.push((format!("bestiaire_mc_{}", sel.min(99)), State::Records { tab: 0, sel, armed: false }));
+                }
                 // code permanent : sa ligne, sa fenetre (les mots les plus longs), sa saisie
                 self.profile.words = "KAKARIKO MOUNTAIN CHAMPION HOOKSHOT UMBRELLA".into();
                 screens.push(("mots_ligne".into(), State::Records { tab: records::TAB_SAVE, sel: records::SAVE_WORDS, armed: false }));
@@ -574,6 +582,10 @@ impl Game {
                 screens.push(("nom".into(), State::NameEntry { purpose: NamePurpose::Rename, text: "WWWWWWWWWWWW".into(), sel: players::DONE }));
                 screens.push(("nom_pseudo".into(), State::NameEntry { purpose: NamePurpose::Create(4), text: String::new(), sel: 0 }));
                 screens.push(("nom_creation".into(), State::NameEntry { purpose: NamePurpose::Setup, text: "WWWWWWWWWWWW".into(), sel: 0 }));
+                let glade = ["walk", "ouverte", "suite", "coupee", "reliques", "fusion", "fusion5", "bonus", "fusion_0", "fusion_1", "bonus_1", "morte", "mort_0", "mort_1", "adieu", "bilan", "quitter"];
+                for what in (0..8).map(|k| format!("intro_{k}")).chain(glade.map(String::from)) {
+                    screens.push((format!("clairiere_{what}"), State::Glade));
+                }
                 for wing in 0..gallery::kinds(&c).len() {
                     screens.push((format!("galerie_{wing}"), State::Gallery { wing }));
                 }
@@ -584,10 +596,17 @@ impl Game {
                 for tab in 0..scores::TABS.len() {
                     screens.push((format!("classement_{tab}"), State::Scores { tab, sel: 1, stage: 0, players: 1 }));
                 }
+                for tab in [scores::WORLD, scores::DLC] {
+                    screens.push((format!("classement_stages_{tab}"), State::Scores { tab, sel: 1, stage: 0, players: 1 }));
+                }
                 for sel in [0, 1, 3] {
                     screens.push((format!("classement_palmares_{sel}"), State::Scores { tab: scores::MEDALS, sel, stage: 0, players: 1 }));
                 }
                 screens.push(("classement_historique".into(), State::Scores { tab: scores::HISTORY, sel: 1, stage: 0, players: 1 }));
+                for (name, sel) in [("classement_quete_0", 0), ("classement_quete_1", 1), ("classement_quete_2", 2), ("fenetrequete", 1)] {
+                    screens.push((name.into(), State::Scores { tab: scores::QUEST, sel, stage: 0, players: 1 }));
+                }
+                screens.push(("classement_arbre".into(), State::Scores { tab: scores::TREE, sel: crate::worldboard::FIRST, stage: self.score_ids.len() - 1, players: 1 }));
                 // fenetre d'une partie : toute recente, d'avant la 1.5.1, et du Boss Rush
                 for k in [1, 3] {
                     screens.push((format!("fenetre_{k}"), State::Scores { tab: scores::WORLD, sel: k, stage: 0, players: 1 }));
@@ -630,7 +649,7 @@ impl Game {
                 // page suivante : tous les personnages d'un coup (bien plus qu'une page)
                 let all: Vec<menus::Unlock> = chars::roster(&c).into_iter().map(menus::Unlock::Char).collect();
                 screens.push(("deblocages_pages".into(), State::Unlocks { items: all, t: 20.0, next: menus::AfterUnlock::Victory }));
-                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_bravo_vaati", fairy_tip::Talk::Minish), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_mise_a_jour", fairy_tip::Talk::News), ("fee_code", fairy_tip::Talk::Words), ("fee_fiere", fairy_tip::Talk::Proud), ("fee_championne", fairy_tip::Talk::Champion)] {
+                for (name, talk) in [("fee", fairy_tip::Talk::Shop), ("fee_intro", fairy_tip::Talk::Intro), ("fee_bravo", fairy_tip::Talk::Victory), ("fee_bravo_vaati", fairy_tip::Talk::Minish), ("fee_defi", fairy_tip::Talk::Daily), ("fee_baril", fairy_tip::Talk::Keg), ("fee_marchand", fairy_tip::Talk::Roamer), ("fee_debutant", fairy_tip::Talk::Helper), ("fee_cadeau", fairy_tip::Talk::Gift), ("fee_code", fairy_tip::Talk::Words), ("fee_fiere", fairy_tip::Talk::Proud)] {
                     for page in 0..talk.pages() {
                         screens.push((format!("{name}_{page}"), State::Fairy { talk, page, t: 30.0, ask: None }));
                     }
@@ -664,8 +683,7 @@ impl Game {
                 }
                 screens.push(("prestige_rouge_menu".into(), State::Title { sel: title::TRIFORCE }));
                 screens.push(("prestige_rouge_voix".into(), State::PrestigeAsk { sel: 1, t: 60.0, sure: false }));
-                screens.push(("magikarp_offert".into(), State::Carp { t: 10.1, shop: None }));
-                screens.push(("magikarp_achete".into(), State::Carp { t: 10.1, shop: Some(0) }));
+                screens.push(("magikarp_achete".into(), State::Carp { t: 10.1, shop: 0 }));
                 // 1.5.3 : generique : au clavier, au doigt (en cours, a la fin)
                 for n in ["generique", "generique_doigt", "generique_doigt_fin"] {
                     let scroll = if n.ends_with("fin") { 1e6 } else { 400.0 };
@@ -689,6 +707,7 @@ impl Game {
                         screens.push((format!("jeu_boss_{rows}_{count}"), State::Playing));
                     }
                 }
+                screens.push(("jeu_morshu".into(), State::Playing));
                 // annonces des mini-boss (ligne, puis stage du mini-boss)
                 for key in ["arrived", "left"] {
                     for (g, ..) in crate::profile::GUESTS {
@@ -702,6 +721,10 @@ impl Game {
                 screens.push(("coop_salon".into(), State::Lobby { sel: 1 }));
                 screens.push(("coop_salon_connexion".into(), State::Lobby { sel: 0 }));
                 screens.push(("coop_salon_invite".into(), State::Lobby { sel: 0 }));
+                // 1.7.0 : l'hote choisit le jeu, puis n'importe quel stage
+                screens.push(("coop_modes".into(), State::Modes { sel: crate::modes::QUEST }));
+                screens.push(("coop_stages".into(), State::StageSelect { sel: stages::LAST + 2 }));
+                screens.push(("coop_stages_dlc".into(), State::StageSelect { sel: 6 }));
                 screens.push(("coop_partie".into(), State::Playing));
                 screens.push(("coop_partie_terre".into(), State::Playing));
                 // choix en pleine partie : protection restante, puis finie
@@ -732,6 +755,10 @@ impl Game {
                         _ => UpdateStatus::Idle,
                     });
                     self.state = st;
+                    // ses sept objets, trois par trois
+                    if let Some(k) = name.strip_prefix("morshu_").and_then(|k| k.parse::<usize>().ok()) {
+                        self.world.morshu_offer = sim::npc::MORSHU_GOODS[k * 2..k * 2 + 3].to_vec();
+                    }
                     // ecrans de fin : le tableau des degats
                     crate::damage::sample(&mut self.world, false);
                     // defi du jour (« defi_<graine>_<sceau> ») : ses regles ; les autres ecrans sans defi
@@ -744,6 +771,7 @@ impl Game {
                     });
                     let n = name.strip_prefix("pause_reliques_").and_then(|n| n.parse().ok()).unwrap_or(0);
                     self.run_relics = crate::meta::longest_relics(&self.meta.relics, n, n < 7);
+                    self.beast_mc = name.starts_with("bestiaire_mc");
                     // fiche ouverte (« fiche_<onglet>_<element> » ; onglet 0 : bestiaire)
                     self.card = None;
                     self.beast = None;
@@ -787,6 +815,13 @@ impl Game {
                         self.hud.update(0.6, &w);
                         solo_world = Some(std::mem::replace(&mut self.world, w));
                     }
+                    if name == "jeu_morshu" {
+                        let mut w = World::new(self.content.clone(), "link", "hyrule_field", 3);
+                        boss_test(&mut w, 1, 99_999);
+                        self.hud.banner(self.lang.get("ui.morshu.arrived"), npcs::MORSHU, 5.0);
+                        self.hud.update(0.3, &w);
+                        solo_world = Some(std::mem::replace(&mut self.world, w));
+                    }
                     if let Some((key, g)) = name.strip_prefix("jeu_invite_").and_then(|r| r.split_once('_')) {
                         let mut w = World::new(self.content.clone(), "link", "hyrule_field", 3);
                         boss_test(&mut w, 1, 99_999);
@@ -800,9 +835,24 @@ impl Game {
                         self.profile.prestige = p[..1].parse().unwrap_or(1);
                     }
                     self.profile.stages.entry(self.stage_ids[stages::LAST].clone()).or_default().wins = !name.starts_with("stages_ferme") as u32;
+                    (self.quest, self.glade, self.profile.quest) = (None, None, None);
+                    if let Some(what) = name.strip_prefix("clairiere_") {
+                        let before = self.world.clone();
+                        self.state = self.quest_sample(ctx, what);
+                        solo_world = Some(before);
+                    }
+                    if name == "quete_quitter" || name == "quete_perdue" {
+                        self.quest = Some(Profile::default());
+                        self.profile.quest = Some(crate::quest::Run { retried: name == "quete_perdue", ..Default::default() });
+                    }
+                    // trois modes ouverts avec une quete en cours, ou les deux fermes
+                    if name == "modes" {
+                        self.profile.quest = Some(crate::quest::Run { wins: 11, ..Default::default() });
+                    }
+                    self.profile.quest_open = name == "modes";
                     self.dlc = name.ends_with("_dlc");
                     self.world.map.dlc = if name.ends_with("_vaati") { 7 } else { 0 };
-                    self.title_note = (self.lang.get("ui.dlc_locked").to_string(), if name == "titre_dlc_ferme" { 4.0 } else { 0.0 });
+                    self.title_note = (self.lang.get("ui.dlc_locked").to_string(), if name == "titre_note" { 4.0 } else { 0.0 });
                     self.profile.curtains = true;
                     self.last_aura = (name == "victoire").then_some(8);
                     (self.watch, self.watch_back) = (None, None);
@@ -912,7 +962,10 @@ impl Game {
                     }
                     let players = if name.starts_with("classement_coop") { 4 } else { 1 };
                     self.online.force(&first, players, NetStatus::Done(if players > 1 { coop_board.clone() } else { board.clone() }));
-                    self.build_view = name.strip_prefix("fenetre_").and_then(|k| {
+                    self.online.force(crate::quest::FIRST, 1, NetStatus::Done(board.clone()));
+                    self.sample_quests();
+                    self.build_view = (name == "fenetrequete").then(|| self.score_view(ctx, scores::QUEST, 0, 1, 1)).flatten().map(|v| (v, 1));
+                    self.build_view = self.build_view.take().or_else(|| name.strip_prefix("fenetre_").and_then(|k| {
                         let e = board.scores.get(k.parse().unwrap_or(1usize) - 1)?;
                         let mut v = self.with_scores_view(ctx, scores::WORLD, 0, 1, |v| Some(scores::entry_view(v, e, None)))?;
                         if k == "rush" {
@@ -929,7 +982,7 @@ impl Game {
                             b.weapons.iter_mut().chain(&mut b.items).for_each(|x| x.1 = x.1.min(8));
                         }
                         Some((v, 1))
-                    });
+                    }));
                     let chance = (self.profile.seals.clone(), self.profile.chance_seed);
                     if name.starts_with("marchand") {
                         // page k de toutes les armes non evoluees (la derniere peut etre incomplete)

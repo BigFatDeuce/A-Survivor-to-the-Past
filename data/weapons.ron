@@ -292,19 +292,19 @@
         unlock: Some("hinox"),
         kind: Projectile, icon: "icon_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, bounce: 1, parry: true, boss: 0.68,
         // 1.5.0 : volee serree, chaque graine eclate a l'impact (burst) ; area = rayon de l'eclat ; 1.5.5 : puis rebondit une fois (bounce)
-        base: (damage: 11.7, cooldown: 1.47, amount: 3, area: 9.45, speed: 230.0, duration: 0.7,
+        base: (damage: 11.349, cooldown: 1.47, amount: 3, area: 9.45, speed: 230.0, duration: 0.7,
                pierce: 1, knockback: 50.0, hit_interval: 0.4),
         arc: 16.0, range: 150.0, spin: 12.0,
         levels: [
-            [Amount(1), Damage(6.5)],
+            [Amount(1), Damage(6.305)],
             [Cooldown(-0.12), Area(0.1)],
-            [Amount(1), Damage(8.45), Area(0.2)],
+            [Amount(1), Damage(8.1965), Area(0.2)],
         ],
         evolution: Some((passive: "quiver", into: "hyper_slingshot")),
     ),
     "hyper_slingshot": (
         kind: Projectile, icon: "icon_hyper_slingshot", sprite: "proj_seed", sfx: "slingshot", fan: true, burst: true, bounce: 1, evolved: true, parry: true, boss: 0.85,
-        base: (damage: 32.5, cooldown: 1.37, amount: 7, area: 13.86, speed: 280.0, duration: 0.8,
+        base: (damage: 31.525, cooldown: 1.37, amount: 7, area: 13.86, speed: 280.0, duration: 0.8,
                pierce: 1, knockback: 80.0, hit_interval: 0.35, crit_chance: 0.1, crit_mult: 2.0),
         arc: 20.0, range: 170.0, spin: 14.0,
     ),
@@ -313,19 +313,19 @@
         kind: Jump, icon: "icon_roc_feather", sfx: "roc_feather",
         // duration = duree du saut (invincible) ; range = distance d'un ennemi qui declenche le saut ;
         // area = rayon de l'onde de choc a l'atterrissage
-        base: (damage: 37.0, cooldown: 2.94, area: 48.0, duration: 0.315, knockback: 220.0),
+        base: (damage: 38.85, cooldown: 2.94, area: 48.0, duration: 0.315, knockback: 220.0),
         range: 70.0,
         status: Some(Stun(time: 0.6)),
         levels: [
-            [Area(0.15), Damage(5.0)],
+            [Area(0.15), Damage(5.25)],
             [Cooldown(-0.12)],
-            [Area(0.2), Damage(7.0), Knockback(0.3)],
+            [Area(0.2), Damage(7.35), Knockback(0.3)],
         ],
         evolution: Some((passive: "pegasus_boots", into: "roc_cape")),
     ),
     "roc_cape": (
         kind: Jump, icon: "icon_roc_cape", sfx: "roc_feather", evolved: true, boss: 1.1,
-        base: (damage: 44.0, cooldown: 2.30, area: 82.0, duration: 0.385, knockback: 320.0,
+        base: (damage: 46.2, cooldown: 2.30, area: 82.0, duration: 0.385, knockback: 320.0,
                crit_chance: 0.1, crit_mult: 2.0),
         range: 90.0,
         status: Some(Stun(time: 1.2)),
@@ -353,17 +353,17 @@
         unlock: Some("arrghus"),
         kind: Aura, icon: "icon_gust_jar", sprite: "fx_dust", tint: Some((0.85, 0.95, 1.0)),
         // souffle autour du joueur : peu de degats, repousse fort
-        base: (damage: 7.5, cooldown: 0.46, area: 34.0, knockback: 120.0, hit_interval: 0.4),
+        base: (damage: 7.875, cooldown: 0.46, area: 34.0, knockback: 120.0, hit_interval: 0.4),
         levels: [
             [Knockback(0.2), Area(0.15)],
-            [Damage(2.0)],
-            [Area(0.35), Knockback(0.2), Damage(3.0)],
+            [Damage(2.1)],
+            [Area(0.35), Knockback(0.2), Damage(3.15)],
         ],
         evolution: Some((passive: "magic_cape", into: "vaati_jar")),
     ),
     "vaati_jar": (
         kind: Aura, icon: "icon_vaati_jar", sprite: "fx_dust", tint: Some((0.8, 0.6, 1.0)), evolved: true, boss: 1.6,
-        base: (damage: 15.0, cooldown: 0.40, area: 56.0, knockback: 200.0, hit_interval: 0.3),
+        base: (damage: 15.75, cooldown: 0.40, area: 56.0, knockback: 200.0, hit_interval: 0.3),
         status: Some(Stun(time: 0.3)),
     ),
     "ocarina": (

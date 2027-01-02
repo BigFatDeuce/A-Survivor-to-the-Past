@@ -1,6 +1,6 @@
 // Magus (Chrono Trigger, 1.5.2) : le mage noir, d'apres sa planche d'origine (celui du Randomizer, `zspr_magus`, reste) : magie large et longue, mais lent.
 // Debloque en gagnant le Palais des Tenebres.
-// Planche fournie par l'auteur du jeu : gen_visitors_v152.py.
+// Planche : gen_visitors_v152.py.
 (
     name: "Magus",
     sprite: "magus",

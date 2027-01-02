@@ -279,6 +279,7 @@ SHOTS = [
     ("chars", ["--menu", "chars"], 1.5),
     ("stages", ["--menu", "stages"], 1.5),
     ("shop", ["--menu", "shop"], 1.5),
+    ("master", ["--menu", "clairiere_ouverte"], 2.0),
     ("scores", ["--menu", "scores"], 1.5),
 ]
 
@@ -772,6 +773,10 @@ def build(lang, atlas):
                 bits.append(f'<td>{b.sprite(look[e], max_mm=9, k=0.35)}</td><td><span class="muted">{html.escape(lbl)}</span><br><b>{html.escape(ename(e))}</b></td>')
         tbl = f'<table style="margin:.6mm 0 0"><tr>{"".join(bits)}</tr></table>' if bits else ""
         b.item("", f'{s["order"]}. {sname(s["id"])}', b.get(f"map.{s['id']}.desc"), tbl, "gold")
+
+    b.bar(t["master"][0])
+    b.figure("master")
+    b.para(t["master"][1])
 
     # 8. entre les parties
     b.chapter("meta", t["ch_meta"])

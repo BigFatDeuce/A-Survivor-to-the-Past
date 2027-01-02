@@ -982,6 +982,44 @@ mod tests {
         assert_eq!(w[0].checksum(), w[1].checksum());
     }
 
+    /// 1.7.0 : arbre Mojo a deux, hors d'une quete : ses deux boss, la meme partie dans chaque jeu.
+    #[test]
+    fn coop_deku_tree_stays_in_step() {
+        let c = content();
+        let start = Start { map: crate::quest::FIRST.into(), ..two_start(&c) };
+        let mut w = [build_world(&c, &start, 0), build_world(&c, &start, 1)];
+        let (mut bosses, mut at) = (0, [0.0f32; 2]);
+        for from in [255.0, 560.0] {
+            for x in &mut w {
+                x.skip_to(from);
+                for slot in 0..2 {
+                    x.front(slot);
+                    x.player.god = true;
+                }
+                x.front(x.local);
+            }
+            for t in 0..40 * 60 {
+                let inputs: Vec<_> = (0..2).map(|g| PlayerInput { move_dir: Vec2::from_angle(t as f32 * 0.013 + g as f32 * 2.0), ..Default::default() }).collect();
+                for (k, x) in w.iter_mut().enumerate() {
+                    for slot in 0..2 {
+                        x.front(slot);
+                        (x.pending_levels, x.pending_rewards) = (0, 0);
+                        x.pending_chests.clear();
+                    }
+                    x.front(x.local);
+                    x.tick_all(&inputs);
+                    x.events.clear();
+                    at[k] = at[k].max(x.final_at.map_or(0.0, |f| f.0));
+                }
+                bosses |= (w[0].boss_uid.is_some() as u8) << (from > 500.0) as u8;
+                if t % 300 == 0 {
+                    assert_eq!(w[0].checksum(), w[1].checksum(), "a {from} s, pas {t}");
+                }
+            }
+        }
+        assert!(bosses == 3 && at[0] > 560.0 && at[0] == at[1], "{bosses} {at:?}");
+    }
+
     /// 1.5.2 : chaque mini-boss a deux : l'hote et l'invite voient le meme combat, dans ses deux phases, et chacun retrouve sa potion.
     #[test]
     fn coop_guests_stay_in_step() {

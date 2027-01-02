@@ -3,8 +3,10 @@ use super::*;
 
 impl Game {
     /// Publie une partie (`name` : pseudo ; coop : les pseudos de l'equipe sont dans la partie).
-    pub(super) fn publish(&mut self, ctx: &mut Ctx, map: String, rec: ScoreRecord, name: String) {
-        let text = rec.replay.as_ref().and_then(|k| storage::read(&ctx.root, &replay::file(k)));
+    /// `text` : son replay s'il est encore en memoire, sinon son fichier.
+    pub(super) fn publish(&mut self, ctx: &mut Ctx, map: String, rec: ScoreRecord, name: String, text: Option<String>) {
+        let text = text.or_else(|| rec.replay.as_ref().and_then(|k| storage::read(&ctx.root, &replay::file(k))));
+        self.publish_slot = self.profile.slot;
         self.online.submit(self.submission(map.clone(), &rec, name, text));
         self.publishing = Some((map, rec));
         self.sfx(ctx, "confirm");
@@ -199,11 +201,28 @@ impl Game {
         chars::apply_skins(&mut self.content, &self.profile, &self.meta);
     }
 
+    /// Reponse du serveur a un envoi du joueur de l'emplacement `slot` : lui, ou, s'il a laisse sa place entre-temps, son profil sur
+    /// le disque.
+    fn for_player(&mut self, root: &std::path::Path, slot: usize, f: impl FnOnce(&mut Profile)) {
+        if slot == self.profile.slot {
+            f(&mut self.profile);
+            self.profile.save(root);
+        } else if let Some(mut p) = Profile::load_slot(root, slot) {
+            f(&mut p);
+            p.save(root);
+            self.slots = profiles::all_slots(root);
+        }
+    }
+
     /// Cle du joueur creee par le serveur a son premier envoi (fait sous le nom du profil).
-    pub(super) fn adopt_key(&mut self, root: &std::path::Path, key: String) {
-        self.profile.player_key = key;
-        self.profile.named_online = self.profile.name.clone();
-        self.profile.save(root);
+    fn adopt_key(&mut self, root: &std::path::Path, slot: usize, key: Option<String>) {
+        let Some(key) = key else { return };
+        self.for_player(root, slot, |p| {
+            if p.player_key.is_empty() {
+                p.player_key = key;
+                p.named_online = p.name.clone();
+            }
+        });
     }
 
     /// Profil renomme depuis son dernier envoi, effet du pseudo change, ou cles d'autres appareils a rattacher : ses parties en
@@ -254,19 +273,24 @@ impl Game {
         if matches!(self.state, State::Title { .. }) && matches!(self.online.daily.get(), NetStatus::Idle) {
             self.online.fetch_daily(false);
         }
-        if !self.daily_claimed && !self.profile.player_key.is_empty() && self.profile.daily_days.iter().any(|&d| d < today) {
-            self.daily_claimed = true;
-            self.online.claim_daily(&self.profile.player_key);
+        // une demande par joueur et par lancement, refaite plus tard apres un echec ou tant que des parties sont a verifier
+        let key = self.profile.player_key.clone();
+        let due = (self.claim_asked != key || ctx.real_time >= self.claim_at) && !key.is_empty() && self.profile.daily_days.iter().any(|&d| d < today);
+        if due && !matches!(self.online.claim.get(), NetStatus::Busy) {
+            // reponse d'un autre joueur du meme jeu : oubliee, la meme demande la lui redonnera
+            self.online.claim.take();
+            let token = self.profile.daily_claim();
+            self.profile.save_synced(&ctx.root);
+            self.online.claim_daily(&key, token);
+            (self.claim_asked, self.claim_at) = (key.clone(), f64::INFINITY);
         }
         if let Some(r) = self.online.daily_sent.take() {
             let msg = match r {
                 Ok(rep) => {
-                    if let (Some((map, score)), true) = (self.daily_run.take(), rep.record) {
+                    if let (Some((map, score)), true) = (self.daily_run.take(), rep.record && self.daily_slot == self.profile.slot) {
                         self.world_rec.push_back(self.world_record(&map, score, self.profile.shown_name(), true));
                     }
-                    if let (Some(k), true) = (rep.key, self.profile.player_key.is_empty()) {
-                        self.adopt_key(&ctx.root, k);
-                    }
+                    self.adopt_key(&ctx.root, self.daily_slot, rep.key);
                     self.online.fetch_daily(true);
                     self.lang.get("ui.daily_rank").replace("{n}", &rep.rank.unwrap_or(0).to_string())
                 }
@@ -286,17 +310,17 @@ impl Game {
             self.title_note = (msg.clone(), 8.0);
             self.hub_toast = (msg, 5.0);
         }
-        // shortcut: les rubis vont au joueur actif a l'arrivee de la reponse (une fraction de seconde
-        // apres l'ecran titre) ; a revoir si la demande part un jour en plein changement de joueur
-        if let Some(Ok(c)) = self.online.claim.take().filter(|r| r.as_ref().is_ok_and(|c| c.ok)) {
-            let total: u64 = c.rewards.iter().map(|r| r.rupees).sum();
-            for r in &c.rewards {
-                self.profile.daily_days.remove(&r.day);
+        // les rubis vont au joueur qui les a demandes : s'il a laisse sa place, il les redemandera a son retour
+        let reply = if self.claim_asked == key { self.online.claim.take() } else { None };
+        if reply.as_ref().is_some_and(|r| !r.as_ref().is_ok_and(|c| c.ok)) {
+            self.claim_at = ctx.real_time + 300.0;
+        } else if let Some(Ok(c)) = reply {
+            if !c.pending.is_empty() {
+                // le serveur verifie les parties toutes les 15 min
+                self.claim_at = ctx.real_time + 900.0;
             }
-            // jours plus anciens sans reponse : jamais comptes par le serveur (envoi perdu), oublies
-            self.profile.daily_days.retain(|&d| d + 1 >= today);
+            let total = self.profile.daily_paid(&c, today);
             if total > 0 {
-                self.profile.rupees += total;
                 // podium : jours payes plus que la participation
                 let podium = c.rewards.iter().filter(|r| r.rupees > crate::online::PARTICIPATION).map(|r| r.rank).min();
                 let who = c.rewards.iter().rev().find_map(|r| r.character.clone()).unwrap_or_else(|| self.opts.character.clone());
@@ -307,7 +331,7 @@ impl Game {
         }
     }
 
-    /// Records du monde tenus a la sortie de la 1.6.1 : demandes une fois par cle, payes, puis annonces par la fee.
+    /// Records du monde tenus a la sortie de la 1.6.1 : demandes une fois par cle, puis payes.
     pub(super) fn ask_champions(&mut self, ctx: &mut Ctx) {
         let key = self.profile.player_key.clone();
         if self.champ_asked != key {
@@ -322,16 +346,15 @@ impl Game {
         }
         let Some(Ok(c)) = self.online.champions.take().filter(|r| r.as_ref().is_ok_and(|c| c.ok)) else { return };
         let (n, total) = (c.records.len() as u64, c.records.iter().map(|r| r.amount).sum());
-        self.champ_gift = (n, total);
         self.profile.champ_paid(total);
         if n == 0 {
             self.profile.save(&ctx.root);
             return;
         }
-        self.profile.save_synced(&ctx.root);
-        self.online.champions(&key, true);
-        self.sfx(ctx, "fairy");
-        self.state = State::Fairy { talk: crate::fairy_tip::Talk::Champion, page: 0, t: 0.0, ask: None };
+        // pas enregistres (disque plein) : le serveur ne les raye pas, ils seront redonnes au prochain lancement
+        if self.profile.try_save(&ctx.root).is_ok() {
+            self.online.champions(&key, true);
+        }
     }
 
     /// Ceremonie des recompenses du defi : le personnage `who`, et trois ennemis volants (pas des boss) au hasard a ses trousses.
@@ -401,25 +424,25 @@ impl Game {
     /// Reponse du serveur a une publication.
     pub(super) fn poll_publish(&mut self, ctx: &mut Ctx) {
         if self.publishing.is_none() {
-            if let Some((map, rec, name)) = self.auto_publish.take() {
-                self.publish(ctx, map, rec, name);
+            if let Some((map, rec, name, text)) = self.auto_publish.take() {
+                self.publish(ctx, map, rec, name, text);
             }
             return;
         }
+        let slot = self.publish_slot;
         let (ok, msg) = match self.online.submit_status() {
             NetStatus::Done(rep) => {
                 if let (Some((map, r)), true) = (&self.publishing, rep.record) {
-                    let who = if r.team.is_empty() { self.profile.shown_name() } else { r.team.join(", ") };
-                    self.world_rec.push_back(crate::worldrec::Rec { rupees: rep.prize, ..self.world_record(map, r.score, who, false) });
+                    if slot == self.profile.slot {
+                        let who = if r.team.is_empty() { self.profile.shown_name() } else { r.team.join(", ") };
+                        self.world_rec.push_back(crate::worldrec::Rec { rupees: rep.prize, ..self.world_record(map, r.score, who, false) });
+                    }
                     // 1.6.1 : le record d'un autre est battu : les rubis sont a lui tout de suite, la scene les montre
                     if rep.prize > 0 {
-                        self.profile.rupees += rep.prize;
-                        self.profile.save(&ctx.root);
+                        self.for_player(&ctx.root, slot, |p| p.rupees += rep.prize);
                     }
                 }
-                if let (Some(k), true) = (rep.key.clone(), self.profile.player_key.is_empty()) {
-                    self.adopt_key(&ctx.root, k);
-                }
+                self.adopt_key(&ctx.root, slot, rep.key.clone());
                 let msg = match rep.rank {
                     Some(n) => self.lang.get("ui.published_rank").replace("{n}", &n.to_string()),
                     None => self.lang.get("ui.published_ok").to_string(),
@@ -443,23 +466,95 @@ impl Game {
         };
         if let Some((map, rec)) = self.publishing.take() {
             if ok {
-                let same = |r: &&mut ScoreRecord| r.score == rec.score && r.time == rec.time && r.kills == rec.kills;
-                let found = match rec.daily {
-                    Some(_) => self.profile.daily_runs.iter_mut().find(same),
-                    None => self.profile.score_list_mut(&map, rec.team.len().max(1)).and_then(|l| l.iter_mut().find(same)),
-                };
-                if let Some(r) = found {
-                    r.published = true;
-                }
-                crate::runs::published(&ctx.root, &self.profile, &rec);
+                let root = &ctx.root;
+                self.for_player(root, slot, |p| {
+                    let same = |r: &&mut ScoreRecord| r.score == rec.score && r.time == rec.time && r.kills == rec.kills;
+                    let found = match rec.daily {
+                        Some(_) => p.daily_runs.iter_mut().find(same),
+                        None => p.score_list_mut(&map, rec.team.len().max(1)).and_then(|l| l.iter_mut().find(same)),
+                    };
+                    if let Some(r) = found {
+                        r.published = true;
+                    }
+                    crate::runs::published(root, p, &map, &rec);
+                });
                 self.runs = None;
-                self.profile.save(&ctx.root);
                 self.online.refresh();
             }
         }
         self.online.clear_submit();
         self.sfx(ctx, if ok { "reward" } else { "error" });
         self.hub_toast = (msg, 4.0);
+    }
+
+    /// Master Quest : la meilleure quete du joueur va au classement (`push_quest`), et la reponse du serveur est lue ici. Un envoi manque
+    /// est refait plus tard, ou par le bouton Publier.
+    pub(super) fn poll_quest(&mut self, ctx: &mut Ctx) {
+        if let Some((slot, seed)) = self.quest_sending {
+            let Some(r) = self.online.quest_sent.take() else { return };
+            self.quest_sending = None;
+            let msg = match r {
+                Ok(rep) => {
+                    self.for_player(&ctx.root, slot, |p| {
+                        p.rupees += rep.prize;
+                        p.quests.iter_mut().filter(|q| q.seed == seed).for_each(|q| q.sent = true);
+                    });
+                    self.adopt_key(&ctx.root, slot, rep.key);
+                    if self.opts.demo {
+                        log::info!("quete publiee : rang {:?}, {} rubis", rep.rank, rep.prize);
+                        ctx.quit();
+                    }
+                    if let Some(q) = self.profile.quests.iter().find(|q| rep.record && slot == self.profile.slot && q.seed == seed) {
+                        let value = crate::glade::wins_line(&self.lang, q.wins);
+                        self.world_rec.push_back(crate::worldrec::Rec { value, place: self.lang.get("ui.master_quest").into(), who: self.profile.shown_name(), wtf: false, rupees: rep.prize });
+                    }
+                    self.sfx(ctx, "reward");
+                    self.lang.get("ui.published_rank").replace("{n}", &rep.rank.unwrap_or(0).to_string())
+                }
+                Err(e) => {
+                    log::info!("quete refusee : {e}");
+                    if self.opts.demo {
+                        ctx.quit();
+                    }
+                    // refusee pour de bon : plus d'essai tout seul avant le prochain lancement
+                    let (key, wait) = match e.as_str() {
+                        "bad_name" => ("ui.net.bad_name", f64::INFINITY),
+                        "name_taken" => ("ui.net.name_taken", f64::INFINITY),
+                        "implausible" | "bad_request" => ("ui.net.implausible", f64::INFINITY),
+                        "old_version" => ("ui.net.old_version", f64::INFINITY),
+                        "rate_limited" => ("ui.net.rate_limited", 1800.0),
+                        _ => ("ui.net.offline", 120.0),
+                    };
+                    self.quest_retry = ctx.real_time + wait;
+                    self.lang.get(key).to_string()
+                }
+            };
+            self.hub_toast = (msg, 4.0);
+            return;
+        }
+        let real = !self.opts.uicheck && (!self.opts.demo && !self.opts.scripted || std::env::var_os("ASTP_SERVER").is_some());
+        if real && !self.profile.auto_publish_off && ctx.real_time >= self.quest_retry {
+            self.push_quest(ctx);
+        }
+    }
+
+    fn push_quest(&mut self, ctx: &Ctx) {
+        let p = &self.profile;
+        let Some(q) = p.quests.first().filter(|q| q.publishable() && !p.name.is_empty() && self.quest_sending.is_none()) else { return };
+        let Some(text) = q.replay.as_ref().and_then(|r| storage::read(&ctx.root, &replay::file(&r.0))) else {
+            // jouee sur un autre appareil : c'est lui qui l'envoie
+            self.quest_retry = f64::INFINITY;
+            if matches!(self.state, State::Scores { .. }) {
+                self.hub_toast = (self.lang.get("ui.replay_missing").to_string(), 4.0);
+            }
+            return;
+        };
+        self.quest_sending = Some((p.slot, q.seed));
+        self.quest_retry = ctx.real_time + 120.0;
+        self.online.submit_quest(q, &text, &p.name, &p.player_key, p.badge());
+        if matches!(self.state, State::Scores { .. }) {
+            self.hub_toast = (self.lang.get("ui.publishing").to_string(), 30.0);
+        }
     }
 
     /// Lignes de l'ecran Classements.
@@ -493,6 +588,7 @@ impl Game {
             board: &board,
             players: if scores::has_mode(tab) { players } else { 1 },
             daily: &self.online.daily.get(),
+            quests: &self.online.quests.get(),
             medals: &self.online.medals.get(),
             legends: &self.online.legends.get(),
             cols: self.hub_cols(ctx.view),
@@ -581,8 +677,12 @@ impl Game {
         let now = ctx.real_time;
         match tab {
             scores::WORLD | scores::DLC if !self.world_open => self.online.fetch_tops(players, now),
-            scores::WORLD | scores::DLC => self.online.fetch(&stage_id, players, now),
+            scores::WORLD | scores::DLC | scores::TREE => self.online.fetch(&stage_id, players, now),
             scores::DAILY => self.online.refresh_daily(now),
+            scores::QUEST => {
+                self.saw(ctx, "scores.quest");
+                self.online.fetch_quests(now);
+            }
             scores::MEDALS => {
                 self.online.fetch_medals(now);
                 self.online.fetch_legends(now);
@@ -598,6 +698,10 @@ impl Game {
                     self.replay_wait = None;
                     self.hub_toast.1 = 0.0;
                     self.sfx(ctx, "confirm");
+                }
+                crate::buildview::Action::Publish if tab == scores::QUEST => {
+                    self.quest_retry = ctx.real_time;
+                    self.push_quest(ctx);
                 }
                 crate::buildview::Action::Publish => {
                     // defi du jour ou historique : dans le classement du stage de la partie
@@ -657,7 +761,7 @@ impl Game {
             hub::Input::Back => {
                 self.sfx(ctx, "confirm");
                 // classement ouvert a la fin d'une partie du DLC : retour a son ecran titre
-                return if self.dlc { self.home() } else { State::Title { sel: if tab >= scores::DAILY { TITLE_DAILY } else { TITLE_SCORES } } };
+                return if self.dlc { self.home() } else { State::Title { sel: if matches!(tab, scores::DAILY | scores::HISTORY | scores::MEDALS) { TITLE_DAILY } else { TITLE_SCORES } } };
             }
             hub::Input::Moved => self.sfx(ctx, "cursor"),
             hub::Input::Tab(k) => {
@@ -684,6 +788,12 @@ impl Game {
                 tab = scores::DAILY;
                 sel = scores::HISTORY_ROW;
                 self.sfx(ctx, "confirm");
+            }
+            // 1.7.0 : Master Quest : le classement de son premier stage
+            hub::Input::Pick(scores::TREE_ROW) | hub::Input::Right(scores::TREE_ROW) if tab == scores::QUEST => {
+                self.sfx(ctx, "confirm");
+                self.world_top = 0;
+                return State::Scores { tab: scores::TREE, sel: crate::worldboard::FIRST, stage: self.board_stage(scores::TREE, stage), players };
             }
             hub::Input::Left(k) | hub::Input::Right(k) => {
                 let d = if matches!(input, hub::Input::Left(_)) { -1 } else { 1 };
@@ -719,7 +829,7 @@ impl Game {
                     self.build_view = Some((v, k));
                 }
             }
-            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go | hub::Input::Luck | hub::Input::Stats => {}
+            hub::Input::Pick(_) | hub::Input::None | hub::Input::Go | hub::Input::Luck | hub::Input::Stats | hub::Input::Side(_) => {}
         }
         State::Scores { tab, sel, stage, players }
     }
@@ -752,10 +862,15 @@ impl Game {
         k.and_then(|k| self.vis.enemies.get(k)).map(|v| vec![(v.pick(sim::horde::FACE_DOWN, 0.0, false).0, Vec2::ZERO)]).unwrap_or_default()
     }
 
-    /// Stages d'un onglet a cartes (Monde, DLC), en rangs dans `score_ids`.
+    /// Stages d'un onglet a cartes (Monde, DLC), en rangs dans `score_ids` ; l'arbre Mojo est le dernier.
     pub(super) fn board_range(&self, tab: usize) -> std::ops::Range<usize> {
         let n = self.stage_ids.len();
-        if tab == scores::DLC { n..self.score_ids.len() } else { 0..n }
+        let last = self.score_ids.len() - 1;
+        match tab {
+            scores::DLC => n..last,
+            scores::TREE => last..last + 1,
+            _ => 0..n,
+        }
     }
 
     /// `stage` s'il est de cet onglet, sinon son premier stage.
@@ -767,10 +882,30 @@ impl Game {
     /// 1.4.1 : onglet Monde (1.6.0 : et celui du DLC) : grille des stages, ou classement du stage ouvert (podium, places).
     pub(super) fn update_world(&mut self, ctx: &mut Ctx, nav: &NavIn, tab: usize, mut sel: usize, mut stage: usize, mut players: usize) -> State {
         use crate::worldboard::{self as wb, Act};
+        if tab == scores::STORY {
+            match wb::input_story(nav, ctx.view, tab, &mut sel) {
+                Act::Moved => self.sfx(ctx, "cursor"),
+                Act::Tab(k) => {
+                    self.sfx(ctx, "cursor");
+                    return State::Scores { tab: k, sel: if sel == hub::TABS_ROW || nav.click { hub::TABS_ROW } else { 0 }, stage, players };
+                }
+                Act::Open(k) => {
+                    self.sfx(ctx, "confirm");
+                    (self.world_open, self.world_top) = (false, 0);
+                    return State::Scores { tab: [scores::WORLD, scores::DLC][k], sel: wb::FIRST, stage, players };
+                }
+                Act::Exit => {
+                    self.sfx(ctx, "confirm");
+                    return if self.dlc { self.home() } else { State::Title { sel: TITLE_SCORES } };
+                }
+                _ => {}
+            }
+            return State::Scores { tab, sel, stage, players };
+        }
         let ids = self.board_range(tab);
-        let open = self.world_open.then(|| self.with_scores_view(ctx, tab, stage, players, |v| scores::world_places(v).0.len()));
+        let open = (self.world_open || tab == scores::TREE).then(|| self.with_scores_view(ctx, tab, stage, players, |v| scores::world_places(v).0.len()));
         let mut top = self.world_top;
-        let act = wb::input(nav, ctx.view, (ids.len(), open), tab, &mut sel, &mut top);
+        let act = wb::input(nav, ctx.view, (ids.len(), open), scores::shown_tab(tab), &mut sel, &mut top);
         self.world_top = top;
         let step = |v: usize, d: i32, n: usize| (v as i32 + d).rem_euclid(n as i32) as usize;
         match act {
@@ -796,6 +931,10 @@ impl Game {
                 sel = wb::FIRST;
                 self.sfx(ctx, "confirm");
             }
+            Act::Close if tab == scores::TREE => {
+                self.sfx(ctx, "confirm");
+                return State::Scores { tab: scores::QUEST, sel: scores::TREE_ROW, stage, players };
+            }
             Act::Close => {
                 self.world_open = false;
                 // borne par worldboard::input a la derniere page
@@ -811,9 +950,10 @@ impl Game {
                 }
             }
             Act::Exit => {
+                // des stages d'un jeu aux deux logos
                 self.world_open = false;
                 self.sfx(ctx, "confirm");
-                return if self.dlc { self.home() } else { State::Title { sel: TITLE_SCORES } };
+                return State::Scores { tab: scores::STORY, sel: wb::FIRST + usize::from(tab == scores::DLC), stage, players };
             }
         }
         State::Scores { tab, sel, stage, players }
@@ -836,12 +976,12 @@ impl Game {
                     // coop : publiee sous les pseudos de l'equipe (ceux de la partie)
                     Some(r) if !r.team.is_empty() => {
                         let name = r.team[0].clone();
-                        self.publish(ctx, stage_id.clone(), r, name);
+                        self.publish(ctx, stage_id.clone(), r, name, None);
                     }
                     // solo : sous le nom du profil
                     Some(r) => {
                         let name = self.profile.name.clone();
-                        self.publish(ctx, stage_id.clone(), r, name);
+                        self.publish(ctx, stage_id.clone(), r, name, None);
                     }
                     None => {}
                 }

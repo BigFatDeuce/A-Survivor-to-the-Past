@@ -1,5 +1,5 @@
 // Generique de fin (Ganon vaincu une premiere fois) : (titre traduit, noms, colonnes).
-// Auteurs des sprites repris de CREDITS.md (research : scratchpad make_credits.py). Section credits.owners :
+// Auteurs des sprites repris de CREDITS.md. Section credits.owners :
 // ecrite par research/tools/make_readme.py depuis OWNERS (# = ayant droit), ne pas la modifier ici.
 [
     ("credits.original", [
@@ -37,6 +37,8 @@
         "Mister Mike",
         "The Deku Butler",
         "Random Talking Bush",
+        "Dazz",
+        "Helios",
         "Someone",
         "TJ the Kid",
         "Solink",
@@ -73,6 +75,7 @@
         "Ragnarockerbunny",
         "Blueblur64",
         "Mister Mike",
+        "DJvenom",
         "Oldskoolmario",
         "amh1010",
         "yesilovenachos",

@@ -1,4 +1,4 @@
-// Marchand (Dragon Quest III, 1.5.3). Planche fournie par l'auteur du jeu : gen_visitors_v153.py.
+// Marchand (Dragon Quest III, 1.5.3). Planche : gen_visitors_v153.py.
 (
     name: "Merchant (M)",
     sprite: "dq_merchant_m",

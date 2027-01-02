@@ -339,6 +339,15 @@ impl View<'_> {
         }
     }
 
+    /// Une caracteristique sur une ligne, sans jauge : nom a gauche, total a droite (petit ecran).
+    pub fn line(&self, list: &mut DrawList, ctx: &Ctx, s: Stat, p: Vec2, w: f32) {
+        let main = ctx.atlas.font("main");
+        let value = self.value(s);
+        let c = if self.change(s).1 == 0.0 { SOFT } else { WHITE };
+        let vw = text(list, main, &value, Vec2::new(p.x + w, p.y), 1.0, c, Align::Right);
+        text(list, main, &one_line(main, self.name(s), w - vw - 4.0), p, 1.0, Self::ink(s), Align::Left);
+    }
+
     /// Hauteur du plus petit tableau lisible.
     pub fn least(&self) -> f32 {
         HEAD + 1.0 + STACK + PITCH * self.all().len() as f32

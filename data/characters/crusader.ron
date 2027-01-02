@@ -1,4 +1,4 @@
-// Le Croise (1.5.4, idee de l'auteur du jeu) : heaume, bouclier, epee et cape. Debloque en battant le champion errant, chevalier
+// Le Croise (1.5.4) : heaume, bouclier, epee et cape. Debloque en battant le champion errant, chevalier
 // comme lui. Tenues d'ordres et de rois, et SwaggerSouls (YouTube) avec sa cigarette qui se consume : gen_crusader.py.
 (
     name: "Crusader",

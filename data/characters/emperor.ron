@@ -1,4 +1,4 @@
-// Emperor : planche fournie, contours adoucis et couleurs de l'uniforme d'Hirohito par research/tools/gen_leaders.py.
+// Emperor : contours adoucis et couleurs de l'uniforme d'Hirohito par research/tools/gen_leaders.py.
 // Achetable seulement apres avoir fini le jeu (Ganon vaincu), sans annonce : visible dans la boutique.
 (
     name: "Emperor",

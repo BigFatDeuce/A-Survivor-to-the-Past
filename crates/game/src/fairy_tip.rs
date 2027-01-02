@@ -31,8 +31,6 @@ pub enum Talk {
     Helper,
     /// 1.5.0 : la Grande Fee offre `GIFT` rubis apres le premier combat (sur l'ecran de fin).
     Gift,
-    /// 1.5.0 : joueurs d'avant : ce que change la mise a jour, puis Magikarp en cadeau (`carp`).
-    News,
     /// 1.5.0 : les douze stages gagnes : la Triforce du menu cherche a s'eveiller (`prestige`) ; `Again` : les fois suivantes.
     Prestige,
     PrestigeAgain,
@@ -44,8 +42,27 @@ pub enum Talk {
     ShelterDark,
     /// 1.5.2 : cinquieme stage ouvert, toujours en Normal : la fee, fiere, montre les difficultes et les Sceaux.
     Proud,
-    /// 1.6.1 : records du monde deja tenus a la mise a jour : Zelda les recompense (une fois), puis la Boutique.
-    Champion,
+    /// Master Quest : l'arbre Mojo, dans sa clairiere (`glade`). Il se passe d'un seul appui.
+    Mojo(Mojo),
+}
+
+/// Ce que dit l'arbre Mojo.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mojo {
+    /// Premiere visite : le mode et ses regles, puis les reliques a choisir.
+    Intro,
+    /// La bouche s'ouvre pour la premiere fois.
+    Open,
+    /// Retour d'un stage gagne : une fusion (`Fuse`) ou un bonus (`Gift`).
+    Fuse,
+    Gift,
+    /// Fusion ou bonus donne : stage suivant ; aussi quand on lui reparle ou qu'on reprend la quete.
+    Next,
+    /// Jeu ferme pendant un stage : il recommence, une seule fois.
+    Retry,
+    /// Le heros est mort : avant, puis apres le bilan.
+    Fallen,
+    Bye,
 }
 
 /// 1.5.0 : rubis offerts a la premiere defaite ou victoire d'un nouveau joueur sur le premier stage.
@@ -57,7 +74,7 @@ impl Talk {
         match self {
             Talk::Shop => 5,
             Talk::Intro => 6,
-            Talk::Victory => 4,
+            Talk::Victory => 5,
             Talk::Minish => 2,
             Talk::Daily => 4,
             Talk::Keg => 3,
@@ -65,11 +82,12 @@ impl Talk {
             Talk::Roamer => 2,
             Talk::Helper => 1,
             Talk::Gift => 3,
-            Talk::Champion => 4,
-            Talk::News => 6,
             Talk::Prestige => 5,
             Talk::PrestigeAgain => 2,
             Talk::Words | Talk::Proud | Talk::Shelter | Talk::ShelterDark => 3,
+            Talk::Mojo(Mojo::Intro) => 8,
+            Talk::Mojo(Mojo::Fuse | Mojo::Gift | Mojo::Fallen) => 2,
+            Talk::Mojo(_) => 1,
         }
     }
     fn prefix(self) -> &'static str {
@@ -84,14 +102,20 @@ impl Talk {
             Talk::Roamer => "roamer",
             Talk::Helper => "helper",
             Talk::Gift => "gift",
-            Talk::News => "news",
             Talk::Prestige => "prestige",
             Talk::PrestigeAgain => "prestige_again",
             Talk::Words => "words",
             Talk::Proud => "proud",
-            Talk::Champion => "champion",
             Talk::Shelter => "shelter",
             Talk::ShelterDark => "shelter_dark",
+            Talk::Mojo(Mojo::Intro) => "mojo_intro",
+            Talk::Mojo(Mojo::Open) => "mojo_open",
+            Talk::Mojo(Mojo::Fuse) => "mojo_fuse",
+            Talk::Mojo(Mojo::Gift) => "mojo_gift",
+            Talk::Mojo(Mojo::Next) => "mojo_next",
+            Talk::Mojo(Mojo::Retry) => "mojo_retry",
+            Talk::Mojo(Mojo::Fallen) => "mojo_fallen",
+            Talk::Mojo(Mojo::Bye) => "mojo_bye",
         }
     }
     /// Premiere page ou la fee montre le plus beau cadre et la Triforce entiere, avec le pseudo du joueur.
@@ -126,7 +150,12 @@ pub fn due(p: &crate::profile::Profile) -> bool {
 /// Texte d'une page, `*mot*` remplace par la mise en valeur du jeu.
 fn page_text(lang: &Lang, talk: Talk, fill: &Fill, page: usize) -> String {
     // seul son premier mot change
-    let talk = if talk == Talk::ShelterDark && page > 0 { Talk::Shelter } else { talk };
+    let talk = match talk {
+        Talk::ShelterDark if page > 0 => Talk::Shelter,
+        // les felicitations sont les memes
+        Talk::Mojo(Mojo::Gift) if page == 0 => Talk::Mojo(Mojo::Fuse),
+        t => t,
+    };
     let key = format!("fairy.{}.{}", talk.prefix(), page + 1);
     let touch = format!("{key}_touch");
     let mut s = lang.get(if fill.touch && lang.has(&touch) { &touch } else { &key }).to_string();
@@ -238,7 +267,7 @@ pub fn update(ctx: &Ctx, lang: &Lang, talk: Talk, fill: &Fill, nav: &NavIn, dt: 
             let t2 = t + dt;
             let ready = t2 >= start(page);
             // marchand : rien a passer, Retour mene aussi a ses armes (on peut partir de la) ; une page : rien non plus
-            if nav.back && ready && matches!(talk, Talk::Merchant | Talk::Helper) {
+            if nav.back && ready && matches!(talk, Talk::Merchant | Talk::Helper | Talk::Mojo(_)) {
                 return Step::Done;
             }
             if nav.back && ready {
@@ -273,7 +302,11 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, talk: Talk, fill: &Fill
     let l = layout(ctx, lang, talk, fill, page);
     list.set(Space::Ui, Blend::Alpha);
     let fade = if page == 0 { (t / 0.3).min(1.0) } else { 1.0 };
-    list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.05, 0.5 * fade]);
+    // l'arbre Mojo est lui-meme a l'image : ni fee, ni voile sur lui
+    let mojo = matches!(talk, Talk::Mojo(_));
+    if !mojo {
+        list.rect(white, Vec2::ZERO, view, [0.0, 0.0, 0.05, 0.5 * fade]);
+    }
     // fee : vol en courbe depuis le coin haut droit, puis elle flotte
     let rest = Vec2::new(l.pos.x + 30.0, l.pos.y - 26.0);
     if page >= talk.demo_from() {
@@ -288,7 +321,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, talk: Talk, fill: &Fill
     let bob = Vec2::new((rt * 1.3).sin() * 3.0, (rt * 2.6).sin() * 3.0);
     let at = (from.lerp(rest, e) + arc + bob * k).round();
     list.set(Space::Ui, Blend::Add);
-    for s in 0..if talk == Talk::Merchant { 0 } else { 6 } {
+    for s in 0..if talk == Talk::Merchant || mojo { 0 } else { 6 } {
         let ph = (rt * 0.9 + s as f32 / 6.0).fract();
         let p = at + Vec2::new(((s as f32 * 2.3 + rt).sin() * 10.0).round(), (ph * 18.0).round());
         let a = (1.0 - ph) * 0.9;
@@ -299,7 +332,7 @@ pub fn draw(list: &mut DrawList, ctx: &Ctx, lang: &Lang, talk: Talk, fill: &Fill
     let speaker = if talk == Talk::Merchant { "npc_merchant" } else { "fairy" };
     let at = if talk == Talk::Merchant { rest + Vec2::new(0.0, 10.0) } else { at };
     let k = if talk == Talk::Merchant { (t / 0.3).min(1.0) } else { k };
-    if let Some(anim) = atlas.find(speaker, "0") {
+    if let Some(anim) = atlas.find(speaker, "0").filter(|_| !mojo) {
         let f = atlas.frame(anim, rt);
         // ombre sous la fee qui vole ; le marchand a les pieds sur `at`
         let shade = if talk == Talk::Merchant { at } else { at + Vec2::new(0.0, 20.0) };
