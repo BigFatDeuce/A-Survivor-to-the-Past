@@ -1,0 +1,28 @@
+// Asmongold et son cafard. Genere par research/tools/gen_asmongold.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - asmongold.png",
+            sprites: {
+                "asmongold": {
+                    "idle_down": (frames: [(0, 0, 19, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(20, 0, 19, 30), (40, 0, 19, 30), (60, 0, 19, 30), (80, 0, 19, 30), (100, 0, 19, 30), (120, 0, 19, 30), (140, 0, 19, 30), (160, 0, 19, 30)], fps: 16, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(180, 0, 19, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(200, 0, 19, 30), (220, 0, 19, 30), (240, 0, 19, 30), (260, 0, 19, 30), (280, 0, 19, 30), (300, 0, 19, 30), (320, 0, 19, 30), (340, 0, 19, 30)], fps: 16, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(360, 0, 19, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(380, 0, 19, 30), (400, 0, 19, 30), (420, 0, 19, 30), (440, 0, 19, 30), (460, 0, 19, 30), (480, 0, 19, 30), (500, 0, 19, 30), (520, 0, 19, 30)], fps: 16, pivot: (0, -1), align: Bottom),
+                    "idle_side_flip": (frames: [(540, 0, 19, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "walk_side_flip": (frames: [(560, 0, 19, 30), (580, 0, 19, 30), (600, 0, 19, 30), (620, 0, 19, 30), (640, 0, 19, 30), (660, 0, 19, 30), (680, 0, 19, 30), (700, 0, 19, 30)], fps: 16, pivot: (0, -1), align: Bottom),
+                },
+                "asmongold_dark": {
+                    "idle_down": (frames: [(0, 31, 22, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(0, 31, 22, 21), (23, 31, 22, 21), (46, 31, 22, 21), (69, 31, 22, 21), (92, 31, 22, 21), (115, 31, 22, 21), (138, 31, 22, 21), (161, 31, 22, 21), (184, 31, 22, 21)], fps: 16, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(207, 31, 22, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(207, 31, 22, 21), (230, 31, 22, 21), (253, 31, 22, 21), (276, 31, 22, 21), (299, 31, 22, 21), (322, 31, 22, 21), (345, 31, 22, 21), (368, 31, 22, 21), (391, 31, 22, 21)], fps: 16, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(414, 31, 22, 21)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(414, 31, 22, 21), (437, 31, 22, 21), (460, 31, 22, 21), (483, 31, 22, 21), (506, 31, 22, 21), (529, 31, 22, 21), (552, 31, 22, 21), (575, 31, 22, 21), (598, 31, 22, 21)], fps: 16, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

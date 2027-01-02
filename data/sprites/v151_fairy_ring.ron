@@ -1,0 +1,11 @@
+// Version 1.5.1 : etincelles de la Ronde des fees. Genere par research/tools/gen_fairy_ring.py.
+(
+    sheets: [
+        (
+            source: "Derived - fairy_ring.png",
+            sprites: {
+                "fx_byrna_pink": { "0": (frames: [(0, 0, 16, 16), (17, 0, 16, 16), (34, 0, 16, 16), (51, 0, 16, 16)], fps: 12, pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

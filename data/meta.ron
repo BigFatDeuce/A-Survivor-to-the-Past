@@ -1,0 +1,262 @@
+// Progression entre les parties.
+// Rubis en banque : a la fin d'une partie, rubis ramasses / 4, x1.5 en cas de victoire,
+// x difficulte, x (1 + bonus des Sceaux), x (1 + Avarice).
+// 1.5.0 : Heros et les six Sceaux : score x10 (4, +1 par Sceau), rubis x20 (4, +2 ou +3 par Sceau), sans autre facteur.
+// Couts de la boutique : cost x growth^niveau (arrondi a 10).
+(
+    // difficultes : du plus facile au plus dur (la 2e est le reglage par defaut) ;
+    // score : multiplicateur du score (1.0 : plus fort que celui des rubis, pour que le defi paie au classement)
+    // boss_tempo (1.4.1) : rythme d'attaque des boss (marche entre deux attaques divisee, annonces inchangees)
+    // xp (1.5.0) : experience gagnee ; spawn_ramp : apparitions en plus chaque minute (0.02 = +2 %). Regles avec
+    // `soak_pace` : la montee en niveau reste proche de celle d'un profil neuf en Normal, quel que soit le defi
+    difficulties: [
+        (id: "easy",   enemy_hp: 0.7, enemy_damage: 0.6, spawn_rate: 0.8,  rupees: 0.5, score: 0.5, boss_tempo: 0.9, xp: 1.2),
+        (id: "normal", enemy_hp: 1.0, enemy_damage: 1.0, spawn_rate: 1.0,  rupees: 1.0,  score: 1.0),
+        (id: "hard",   enemy_hp: 1.4, enemy_damage: 1.4, spawn_rate: 1.2,  rupees: 2.0,  score: 2.0, boss_tempo: 1.15, xp: 0.75, spawn_ramp: 0.01),
+        (id: "hero",   enemy_hp: 2.0, enemy_damage: 2.0, spawn_rate: 1.4,  rupees: 4.0,  score: 4.0, boss_tempo: 1.3, xp: 0.6, spawn_ramp: 0.02),
+    ],
+    // Boutique de Kakariko : bonus permanents par niveau (1.5.1 : force, 3 niveaux au lieu de 5 : `Profile::migrate` rembourse)
+    shop: [
+        (id: "heart",    icon: "icon_life_medal",      stat: Some(MaxHp),        per_level: 10.0,  max: 5, cost: 150, growth: 1.6),
+        (id: "might",    icon: "icon_power_bracelet",  stat: Some(Might),        per_level: 0.05,  max: 3, cost: 200, growth: 1.6),
+        (id: "armor",    icon: "icon_blue_mail",       stat: Some(Armor),        per_level: 1.0,   max: 3, cost: 300, growth: 1.8),
+        (id: "speed",    icon: "icon_hover_boots",     stat: Some(MoveSpeed),    per_level: 0.025, max: 2, cost: 200, growth: 1.6),
+        // 1.5.1 : un seul niveau (-5 %), un peu plus cher que les trois d'avant (-3 % pour 1 120)
+        (id: "cooldown", icon: "icon_hourglass",       stat: Some(Cooldown),     per_level: -0.05, max: 1, cost: 1200, growth: 1.0),
+        (id: "area",     icon: "icon_magnifying_lens", stat: Some(Area),         per_level: 0.05,  max: 3, cost: 250, growth: 1.6),
+        (id: "magnet",   icon: "icon_magnet",          stat: Some(Magnet),       per_level: 0.15,  max: 3, cost: 120, growth: 1.5),
+        (id: "regen",    icon: "icon_lon_lon_milk",    stat: Some(Regen),        per_level: 0.1,   max: 3, cost: 300, growth: 1.8),
+        (id: "luck",     icon: "icon_lucky_star",      stat: Some(Luck),         per_level: 0.05,  max: 3, cost: 250, growth: 1.7),
+        (id: "growth",   icon: "icon_tiger_scroll",    stat: Some(Growth),       per_level: 0.05,  max: 3, cost: 300, growth: 1.8),
+        (id: "greed",    icon: "icon_rupee_medal",     stat: None,               per_level: 0.1,   max: 5, cost: 250, growth: 1.7),
+        // 0.6.2 : relances et passes en plus a la montee de niveau
+        (id: "reroll",   icon: "icon_yoshi_doll",      stat: None, perk: Some(Reroll), per_level: 1.0, max: 3, cost: 400, growth: 2.0),
+        (id: "skip",     icon: "icon_gerudo_pass",     stat: None, perk: Some(Skip),   per_level: 1.0, max: 3, cost: 300, growth: 2.0),
+        // 1.4.0 : la Triforce endommagee, l'objet ultime, en vente une fois tout le reste au maximum : un emplacement de relique en plus
+        (id: "damaged_triforce", icon: "icon_triforce_damaged", stat: None, perk: Some(RelicSlot), per_level: 1.0, max: 1, cost: 50000, growth: 1.0),
+    ],
+    // Grande Fee : benedictions achetees une fois
+    blessings: [
+        // 0.6.3 : la sorciere (poudre magique) passe dans chaque partie et vend ses potions ; en tete (0.6.4)
+        (id: "witch",   icon: "icon_witch_hood",   cost: 10000, effect: Witch),
+        // 1.5.0 : remplace la benediction de celerite (recharge -10 %, trop forte) ; ses proprietaires la recoivent (profile.rs)
+        (id: "batter",  icon: "icon_mad_batter",   cost: 4000,  effect: Cave),
+        (id: "fairy",   icon: "icon_fairy_bottle", cost: 800,  effect: Revive),
+        (id: "fairy2",  icon: "icon_bottled_fairy", cost: 2500, effect: Revive, requires: Some("fairy")),
+        (id: "wisdom",  icon: "icon_seeds",        cost: 1200, effect: Stat(Growth, 0.25)),
+        (id: "healing", icon: "icon_secret_medicine", cost: 900,  effect: Heal(0.5)),
+        // 1.0 : bonus permanents de la Grande Fee (puissance, recharge, +1 projectile)
+        (id: "power",   icon: "icon_fairy_sword",  cost: 3000,  effect: Stat(Might, 0.1)),
+        (id: "plenty",  icon: "icon_gold_leaf",    cost: 15000, effect: Stat(Amount, 1.0)),
+        (id: "wind",    icon: "icon_blue_feather", cost: 20000, effect: Stat(Speed, 0.25)),
+        (id: "eternity", icon: "icon_blue_flame",  cost: 25000, effect: Stat(Duration, 0.2)),
+        (id: "swift",   icon: "icon_carrot",       cost: 25000, effect: Stats(((MoveSpeed, 0.05), (DashCooldown, -0.1)))),
+        (id: "love",    icon: "icon_red_flower",   cost: 25000, effect: Stats(((Luck, 0.2), (Magnet, 0.3)))),
+        // les nouvelles s'ajoutent a la fin, juste avant les offrandes (`titles`)
+        // 1.5.2 : harmonie : partenaires de fusion plus souvent proposes ; jeu : trois parties a chaque jeu de la diseuse au lieu d'une
+        (id: "harmony", icon: "icon_linked_rings", cost: 30000, effect: Kin(0.1)),
+        (id: "gambling", icon: "icon_mystery",      cost: 250000, effect: Gamble(2)),
+    ],
+    // Reliques : la premiere victoire d'un stage donne la sienne ; `max_relics` equipees a la fois.
+    // `encounter: true` : relique proposee par les champions errants (rencontres), gardee si la partie est gagnee.
+    // 1.1.0 : cinq emplacements, dont une legendaire et deux rares au plus (meta.rs, TIER_MAX)
+    // 1.5.0 : recharge fortement reduite partout (cumulee, elle rendait toutes les armes trop rapides) ; de la
+    // puissance ou de l'experience la remplace sur les reliques rares et legendaires, qui gardent leur valeur
+    // et toutes repesees avec les nouveaux poids (`meta::relic_power`) : 35 a 40 points les legendaires, 12 les rares, 4 a 9 les communes
+    max_relics: 5,
+    relics: [
+        // 0.7.1 : reliques a acheter dans la boutique (`cost`) : cinq bon marche en tete (par prix), puis le Flacon ;
+        // environ 20 % des reliques, les autres se trouvent toujours dans les stages et les rencontres
+        (id: "apple",          icon: "icon_apple",          cost: 50, stats: [(MaxHp, 10.0)]),
+        (id: "fighter_shield", icon: "icon_blue_shield", cost: 100, stats: [(Armor, 2.0)]),
+        (id: "magic_jar",      icon: "icon_stopwatch",      cost: 100, stats: [(Cooldown, -0.05), (Duration, 0.1)]),
+        // 1.1.1 : chaque icone ne sert qu'a une seule chose (test trophies::tests::icons_are_unique)
+        (id: "rupee_pouch",    icon: "icon_wallet",         cost: 150, stats: [(Magnet, 0.3)]),
+        (id: "green_tunic",    icon: "icon_green_mail",     cost: 150, stats: [(Growth, 0.1)]),
+        (id: "bottle",         icon: "icon_bottle",         cost: 400, stats: [(Regen, 0.5)]),
+        (id: "pendant_courage", icon: "icon_pendant_courage", stage: "hyrule_field", stats: [(Amount, 1.0), (Might, 0.3)]),
+        (id: "pendant_power",   icon: "icon_pendant_power",   stage: "lost_woods",   stats: [(MaxHp, 10.0), (Might, 0.1)]),
+        (id: "pendant_wisdom",  icon: "icon_pendant_wisdom",  stage: "desert",       stats: [(Cooldown, -0.05), (Growth, 0.2)]),
+        (id: "moon_pearl",      icon: "icon_silver_scale",           stage: "ice_lake",     stats: [(MoveSpeed, 0.1), (Armor, 3.5)]),
+        (id: "crystal",         icon: "icon_crystal",         stage: "pyramid",      stats: [(Amount, 1.0), (Might, 0.1), (Duration, 0.4), (Luck, 0.25)]),
+        (id: "magic_mirror",    icon: "icon_magic_mirror",    stage: "death_mountain", stats: [(Area, 0.1), (Duration, 0.2)]),
+        // reliques des rencontres (1.3.1 : Gant de Titan Might 0.06 -> 0.1, Bouclier de feu
+        // 1 -> 2 coeurs et Speed 0.05 -> 0.1 ; Pendentif du Courage Might 0.25 -> 0.3)
+        // 1.4.1 : bonus x1,5 pour les reliques sans puissance ni recharge ; Epee doree : malus 0.05 -> 0.08
+        (id: "big_key",      icon: "icon_big_key",      encounter: true, stats: [(Luck, 0.25), (Might, 0.05)]),
+        (id: "titan_mitt",   icon: "icon_titan_mitt",   encounter: true, stats: [(Amount, 1.0), (Might, 0.2), (Armor, 2.0)]),
+        (id: "red_mail",     icon: "icon_red_mail",     encounter: true, stats: [(Armor, 4.0), (MaxHp, 10.0), (MoveSpeed, -0.1)]),
+        (id: "shovel",       icon: "icon_shovel",       encounter: true, stats: [(Magnet, 0.45), (Growth, 0.1)]),
+        (id: "small_key",    icon: "icon_small_key",    encounter: true, stats: [(DashCooldown, -0.15), (MoveSpeed, 0.05)]),
+        (id: "golden_sword", icon: "icon_golden_sword", encounter: true, stats: [(Might, 0.15), (Cooldown, 0.05)]),
+        (id: "fire_shield",  icon: "icon_fire_shield",  encounter: true, stats: [(Amount, 1.0), (MaxHp, 20.0), (Speed, 0.1)]),
+        // 0.6.2 : une relance / une passe de plus pour toute la partie (choix de la montee de niveau)
+        (id: "lens_of_truth", icon: "icon_lens_of_truth", encounter: true, stats: [(Speed, 0.15)], rerolls: 1),
+        (id: "kinstone",      icon: "icon_kinstone",      encounter: true, stats: [(Might, 0.05)], skips: 1),
+        // 1.0 : les quatre Elements, chacun un style de jeu (rangs calcules par meta::relic_tier) :
+        // Terre et Eau rares (encaisser, durer), Feu et Vent legendaires (frapper fort mais fragile, vitesse)
+        // 1.1.0 : toutes les legendaires donnent +1 projectile, plus des bonus de meme valeur (valeurs mesurees
+        // par balance_stats, research/tools/char_power.py) : aucune nettement plus forte ou plus faible
+        (id: "element_earth", icon: "icon_element_earth", encounter: true, stats: [(Armor, 1.5), (MaxHp, 15.0), (MoveSpeed, -0.05)]),
+        (id: "element_water", icon: "icon_element_water", encounter: true, stats: [(Regen, 0.5), (Duration, 0.2)]),
+        (id: "element_fire",  icon: "icon_element_fire",  encounter: true, stats: [(Amount, 1.0), (Might, 0.25), (Area, 0.2), (MaxHp, -10.0)]),
+        (id: "element_wind",  icon: "icon_element_wind",  encounter: true, stats: [(Amount, 1.0), (MoveSpeed, 0.1), (DashCooldown, -0.2), (Might, 0.1), (Cooldown, -0.05)]),
+        // 1.3.3 : Boule de cristal legendaire (magie : projectile, zone, recharge ; 3 effets, la ligne tient a 480 px),
+        // meme valeur que Feu et Vent ; Joyau d'emeraude rare (attaque, ni armure ni vie), meme valeur que Terre et Eau
+        (id: "crystal_ball",  icon: "icon_crystal_ball",  encounter: true, stats: [(Amount, 1.0), (Area, 0.2), (Might, 0.05), (Cooldown, -0.05)]),
+        (id: "emerald",       icon: "icon_emerald",       encounter: true, stats: [(Cooldown, -0.05), (Might, 0.1), (Speed, 0.3)]),
+    ],
+    // 0.6.3 : de quoi depenser les rubis une fois tout debloque, sans rendre les personnages plus forts.
+    // Garde-robe : tenues achetees une fois (couleurs du personnage, voir `skins`).
+    wardrobe: [
+        (character: "link", sprite: "link_blue", cost: 3000),
+        (character: "link", sprite: "link_red",  cost: 6000),
+        // 0.6.4 : sans icone, la ligne montre la tenue elle-meme (recolorations : gen_wardrobe_v064.py)
+        (character: "link",       sprite: "link_bunny",       cost: 4000),
+        (character: "toon_link",  sprite: "toon_link_red",    cost: 2500),
+        (character: "toon_link",  sprite: "toon_link_blue",   cost: 2500),
+    ],
+    // Juke-box : musiques a acheter, puis a choisir pour l'ecran titre (la premiere est offerte).
+    jukebox: [
+        (id: "seal_of_seven_maidens", cost: 0),
+        (id: "title_link_to_the_past", cost: 300),
+        (id: "beginning_of_the_journey", cost: 300),
+        (id: "majestic_castle", cost: 400),
+        (id: "princess_zelda_s_rescue", cost: 400),
+        (id: "safety_in_the_sanctuary", cost: 400),
+        (id: "hyrule_field_main_theme", cost: 500),
+        (id: "kakariko_village", cost: 500),
+        (id: "guessing_game_house", cost: 500),
+        (id: "fortune_teller", cost: 500),
+        (id: "soldiers_of_kakariko_village", cost: 500),
+        (id: "dank_dungeons", cost: 600),
+        (id: "lost_ancient_ruins", cost: 600),
+        (id: "forest_of_mystery", cost: 600),
+        (id: "anger_of_the_guardians", cost: 800),
+        (id: "the_silly_pink_rabbit", cost: 800),
+        (id: "priest_of_the_dark_order", cost: 800),
+        (id: "dark_golden_land", cost: 1000),
+        (id: "black_mist", cost: 1000),
+        (id: "dungeon_of_shadows", cost: 1000),
+        (id: "meeting_the_maidens", cost: 1000),
+        (id: "the_goddess_appears", cost: 1200),
+        (id: "ganon_s_message", cost: 1500),
+        (id: "the_prince_of_darkness", cost: 1500),
+        (id: "power_of_the_gods", cost: 2000),
+        (id: "epilogue_beautiful_hyrule", cost: 3000),
+        (id: "staff_roll", cost: 3000),
+        // 1.6.0 : The Minish Cap (colonne de droite)
+        (id: "mc_title", cost: 300),
+        (id: "mc_hyrule_field", cost: 500),
+        (id: "mc_minish_village", cost: 500),
+        (id: "mc_syrup", cost: 500),
+        (id: "mc_cave", cost: 600),
+        (id: "mc_cave_of_flames", cost: 600),
+        (id: "mc_castor_wilds", cost: 600),
+        (id: "mc_danger", cost: 800),
+        (id: "mc_mini_boss", cost: 800),
+        (id: "mc_wind_ruins", cost: 1000),
+        (id: "mc_royal_valley", cost: 1000),
+        (id: "mc_dark_hyrule_castle", cost: 1200),
+        (id: "mc_boss", cost: 1500),
+        (id: "mc_vaati_battle", cost: 2000),
+        (id: "mc_vaatis_wrath", cost: 3000),
+        (id: "mc_credits", cost: 3000),
+        // cachees, offertes au troisieme prestige (1.5.0) et au quatrieme (1.5.3) ; toujours en dernier
+        (id: "gerudo_valley", cost: 0, prestige: 3),
+        (id: "calamity_ganon", cost: 0, prestige: 4),
+    ],
+    // Offrandes a la Grande Fee : titre au classement en ligne (pseudo en couleur, puis cadre dore), dans l'ordre.
+    titles: [
+        (id: "fairy_friend", cost: 5000),
+        (id: "knight",       cost: 20000),
+        (id: "hero",         cost: 60000),
+        // 1.1.5 : cadres dores autour du pseudo (scene de l'offrande a la Grande Fee), apres le titre de Heros
+        (id: "frame_1", cost: 1000000),
+        (id: "frame_2", cost: 10000000),
+        // 1.4.2 : 30, 40 et 50 millions (avant : 100 millions, 1 et 10 milliards ; une partie Heros avec tous
+        // les Sceaux et l'Avarice au maximum met environ 200 000 rubis en banque)
+        (id: "frame_3", cost: 30000000),
+        (id: "frame_4", cost: 40000000),
+        (id: "frame_5", cost: 50000000),
+    ],
+    // Figurines du bestiaire : ennemi, boss, Ganon
+    figurines: (150, 1000, 5000),
+    // 0.7.1 : prix de chaque autre couleur d'un personnage (garde-robe) ; la premiere est offerte
+    skin_cost: 500,
+    // 1.5.1 : Personnalisation : prix d'un lot de statistiques ou d'une arme de depart, a donner ensuite a n'importe quel
+    // personnage. Lots au meme bareme que les personnages (research/tools/char_dna.py) : 1,2 point de bonus, 1,2 de malus
+    // (verifie par `custom::tests`). `id` : l'ennemi dont ils portent le nom et le dessin (`icon` : un autre dessin).
+    // 50 lots, ranges par bonus principal ; ensemble, ils couvrent toutes les paires de bonus (78) et tous les couples
+    // bonus et malus (144)
+    custom: (price: 100000, stats: [
+        (id: "lynel",           stats: [(Might, 0.15), (Cooldown, -0.04), (MaxHp, -15.0)]),
+        (id: "ganon",           stats: [(Might, 0.2), (MaxHp, -10.0), (Cooldown, 0.05)]),
+        (id: "soldier_red",     stats: [(Might, 0.2), (Magnet, -0.3), (Speed, -0.1), (Cooldown, 0.09)]),
+        (id: "stalfos_knight",  stats: [(Might, 0.2), (Growth, -0.05), (Area, -0.15)]),
+        (id: "flail_knight",    stats: [(Might, 0.1), (Area, 0.05), (Luck, 0.15), (DashCooldown, -0.1), (Cooldown, 0.1), (MoveSpeed, -0.1)]),
+        (id: "medallion_quake", stats: [(Might, 0.1), (DashCooldown, -0.2), (Regen, 0.2), (Growth, 0.05), (Area, -0.15), (Duration, -0.1)], icon: Some(("icon_medallion_quake", "0"))),
+        (id: "chain_chomp",     stats: [(Might, 0.1), (MoveSpeed, 0.05), (Magnet, 0.2), (Cooldown, -0.01), (Duration, -0.2), (Growth, -0.15)]),
+        (id: "buzz_blob",       stats: [(Area, 0.15), (Growth, 0.05), (Duration, -0.15), (MoveSpeed, -0.1), (MaxHp, -5.0)]),
+        (id: "helmasaur_king",  stats: [(Area, 0.15), (DashCooldown, -0.2), (Might, -0.15), (Luck, -0.3)]),
+        (id: "agahnim",         stats: [(Area, 0.15), (Duration, 0.1), (MaxHp, -10.0), (Armor, -2.0)]),
+        (id: "trinexx",         stats: [(Area, 0.1), (DashCooldown, -0.15), (Armor, 1.0), (Cooldown, -0.02), (Magnet, -0.3), (Might, -0.15)], icon: Some(("trinexx_parts", "stone_s"))),
+        (id: "kodongo",         stats: [(Area, 0.1), (Speed, 0.4), (Regen, 0.3), (Magnet, -0.4), (Growth, -0.15)]),
+        (id: "arrghus",         stats: [(Area, 0.05), (MaxHp, 10.0), (Cooldown, 0.09), (Growth, -0.1)]),
+        (id: "snapdragon",      stats: [(Cooldown, -0.04), (Regen, 0.3), (Duration, 0.15), (Luck, 0.25), (Growth, -0.2), (Speed, -0.2)]),
+        (id: "gibdo",           stats: [(Duration, 0.4), (DashCooldown, -0.15), (Growth, -0.15), (MaxHp, -5.0)]),
+        (id: "kholdstare",      stats: [(Duration, 0.3), (Growth, 0.1), (Speed, -0.3), (Luck, -0.15), (MoveSpeed, -0.15)]),
+        (id: "mothula",         stats: [(Duration, 0.25), (MoveSpeed, 0.1), (Regen, 0.2), (DashCooldown, 0.25), (MaxHp, -10.0)]),
+        (id: "hyu",             stats: [(Duration, 0.25), (Speed, 0.3), (DashCooldown, -0.15), (Area, -0.1), (Cooldown, 0.05), (Luck, -0.15)]),
+        (id: "ropa",            stats: [(Duration, 0.2), (Armor, 2.0), (Might, 0.05), (Magnet, -0.2), (Area, -0.15)]),
+        (id: "octorok",         stats: [(Speed, 0.4), (Cooldown, -0.03), (MaxHp, 5.0), (Luck, 0.1), (Growth, -0.15), (MoveSpeed, -0.1)]),
+        (id: "zazak",           stats: [(Speed, 0.4), (Magnet, 0.3), (Growth, 0.05), (MaxHp, -10.0), (Area, -0.05)]),
+        (id: "archer",          stats: [(Speed, 0.4), (MoveSpeed, 0.1), (Might, 0.05), (MaxHp, -10.0), (Armor, -2.0)]),
+        (id: "crow",            stats: [(MoveSpeed, 0.2), (Speed, 0.3), (DashCooldown, 0.1), (Area, -0.1), (Duration, -0.15)]),
+        (id: "rope",            stats: [(MoveSpeed, 0.2), (Magnet, 0.2), (MaxHp, -10.0), (Duration, -0.1), (Luck, -0.15)]),
+        (id: "cucco",           stats: [(MoveSpeed, 0.2), (Area, 0.05), (Armor, -1.0), (Growth, -0.2)], icon: Some(("fx_cucco", "0"))),
+        (id: "pengator",        stats: [(MoveSpeed, 0.2), (Luck, 0.25), (MaxHp, -10.0), (Magnet, -0.3)]),
+        (id: "keese",           stats: [(MoveSpeed, 0.2), (DashCooldown, -0.2), (Might, -0.2)]),
+        (id: "vulture",         stats: [(MoveSpeed, 0.15), (Growth, 0.1), (DashCooldown, 0.2), (Duration, -0.1), (Cooldown, 0.09)]),
+        (id: "tektite",         stats: [(DashCooldown, -0.3), (Armor, 4.0), (Speed, -0.2), (MaxHp, -5.0), (Might, -0.1)]),
+        (id: "blind",           stats: [(DashCooldown, -0.3), (MaxHp, 5.0), (Luck, 0.25), (Armor, -3.0), (Might, -0.05), (Duration, -0.15)]),
+        (id: "stalfos",         stats: [(DashCooldown, -0.3), (Magnet, 0.3), (Area, 0.05), (Growth, -0.2), (Speed, -0.2)]),
+        (id: "hinox",           stats: [(MaxHp, 15.0), (Might, -0.2)]),
+        (id: "moldorm",         stats: [(MaxHp, 15.0), (Speed, -0.3), (DashCooldown, 0.1), (MoveSpeed, -0.15)]),
+        (id: "moblin",          stats: [(MaxHp, 10.0), (Regen, 0.3), (Armor, 1.0), (MoveSpeed, -0.15), (Might, -0.1)]),
+        (id: "popo",            stats: [(MaxHp, 5.0), (MoveSpeed, 0.1), (Armor, 2.0), (Area, -0.15), (Duration, -0.05), (Speed, -0.1)]),
+        (id: "armos_knight",    stats: [(Armor, 4.0), (Magnet, 0.2), (Regen, 0.3), (Luck, -0.25), (Growth, -0.2)]),
+        (id: "lanmola",         stats: [(Armor, 4.0), (MaxHp, 5.0), (DashCooldown, 0.3), (Growth, -0.1), (Might, -0.05)]),
+        (id: "soldier_green",   stats: [(Armor, 4.0), (Speed, 0.4), (Might, -0.2)]),
+        (id: "eyegore",         stats: [(Armor, 4.0), (MaxHp, 5.0), (MoveSpeed, -0.15), (Might, -0.1)]),
+        (id: "hardhat",         stats: [(Armor, 3.0), (Growth, 0.05), (MaxHp, 5.0), (Cooldown, 0.15)]),
+        (id: "great_fairy",     stats: [(Regen, 0.3), (Might, 0.15), (Duration, 0.05), (Armor, -3.0), (Cooldown, 0.08)], icon: Some(("offering_fairy", "0"))),
+        (id: "zol",             stats: [(Luck, 0.3), (Armor, 4.0), (Cooldown, 0.15)]),
+        (id: "rat",             stats: [(Luck, 0.3), (Magnet, 0.4), (Growth, 0.05), (Cooldown, 0.15)]),
+        (id: "bunny",           stats: [(Luck, 0.2), (Area, 0.15), (Might, -0.1), (Cooldown, 0.08)], icon: Some(("link_bunny", "idle_down"))),
+        (id: "bari",            stats: [(Magnet, 0.4), (Luck, 0.25), (Cooldown, -0.04), (DashCooldown, 0.3), (Area, -0.05), (Armor, -2.0)]),
+        (id: "pikit",           stats: [(Magnet, 0.3), (Duration, 0.15), (MaxHp, 5.0), (Might, -0.1), (MoveSpeed, -0.15)], icon: Some(("pikit", "idle"))),
+        (id: "witch",           stats: [(Growth, 0.25), (Armor, -3.0), (Magnet, -0.3), (MoveSpeed, -0.05)], icon: Some(("npc_witch", "0"))),
+        (id: "zora",            stats: [(Growth, 0.25), (Might, -0.15), (Area, -0.05)]),
+        (id: "vitreous",        stats: [(Growth, 0.2), (Cooldown, -0.03), (Area, -0.15), (MoveSpeed, -0.05)]),
+        (id: "soldier_blue",    stats: [(Might, 0.05), (Area, 0.05), (Cooldown, -0.02), (MaxHp, 5.0), (DashCooldown, 0.3), (Luck, -0.3), (Magnet, -0.4)]),
+    ]),
+    // Sceaux de Ganon : defis optionnels, chacun augmente les rubis mis en banque (bonus) et le score (score)
+    seals: [
+        (id: "seal_might",  icon: "icon_sage_spirit",     enemy_hp: 1.3,     bonus: 0.75, score: 0.25),
+        (id: "seal_swarm",  icon: "icon_sage_forest",     spawn_rate: 1.35,  growth: -0.3, bonus: 0.5, score: 0.25),
+        (id: "seal_fury",   icon: "icon_sage_fire",       enemy_damage: 1.3, bonus: 0.75, score: 0.25),
+        (id: "seal_haste",  icon: "icon_sage_water",      enemy_speed: 1.2,  bonus: 0.5, score: 0.25),
+        (id: "seal_famine", icon: "icon_sage_shadow",     heal: 0.5,         bonus: 0.75, score: 0.25),
+        // 1.5.0 : une arme et un objet de moins (`slots`)
+        (id: "seal_negativity", icon: "icon_sage_light", slots: 1, growth: -0.1, bonus: 0.75, score: 0.25),
+    ],
+    // « Tentez votre chance » (Sceau du hasard avant la 1.5.0) : un avantage et un defaut tires au sort (stats du
+    // personnage), sans effet sur le score ni les rubis ; nouveau tirage apres une partie d'au moins 1 min 30 avec lui.
+    luck: Some((id: "luck", bonus: 0.0, score: 0.0,
+        // 1.5.0 : tous les avantages se valent (8 points de `meta::relic_power`), tous les defauts aussi (6)
+        good: [(Might, 0.13), (Cooldown, -0.08), (Area, 0.12), (MoveSpeed, 0.18), (MaxHp, 10.0),
+               (Armor, 4.0), (Luck, 0.7), (Growth, 0.16), (Magnet, 0.6), (Regen, 0.4), (Duration, 0.3)],
+        bad:  [(Might, -0.1), (Cooldown, 0.08), (Area, -0.1), (MoveSpeed, -0.13), (MaxHp, -10.0), (Armor, -3.0),
+               (Luck, -0.5), (Growth, -0.12), (Magnet, -0.4), (Speed, -0.4), (Duration, -0.25)])),
+)

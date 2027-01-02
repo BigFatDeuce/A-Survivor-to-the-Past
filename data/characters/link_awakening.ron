@@ -1,0 +1,23 @@
+// Link de Link's Awakening (Game Boy) : chanceux, attire les objets de loin, moins de degats.
+// Poudre magique. Debloque au Lac gele.
+(
+    name: "Link (Link's Awakening)",
+    sprite: "link_awakening",
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "magic_powder",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Luck, 0.3), (Magnet, 0.24), (MaxHp, 5.0), (Might, -0.2)],
+    order: 7,
+    unlock: Some(Win("ice_lake")),
+    // deux apparences : Game Boy Color (DX) et Game Boy (Super Mario Bros. Crossover)
+    // 0.6.5 : sprite du Randomizer (Hero of Awakening), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Hero of Awakening), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Hero of Awakening), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Hero of Awakening), couleurs de ses palettes : gen_zspr_chars.py
+    skins: [("link_awakening", "green"), ("link_awakening_blue", "blue"), ("link_awakening_red", "red"), ("link_awakening_bunny", "dark")],
+    credit: "Vonyee",
+)

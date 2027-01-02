@@ -1,0 +1,22 @@
+// Zora des mers (style A Link to the Past) : ecailles epaisses mais lent, part avec la canne de Byrna.
+// Debloque en vainquant Arrghus (Lac gele).
+(
+    name: "Zora des mers",
+    sprite: "sea_zora",
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "fire_rod",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Armor, 4.0), (MaxHp, 5.0), (MoveSpeed, -0.15), (Might, -0.1)],
+    order: 15,
+    unlock: Some(Slain("arrghus")),
+    // 0.6.5 : sprite du Randomizer (Zora), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Zora), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Zora), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Zora), couleurs de ses palettes : gen_zspr_chars.py
+    skins: [("sea_zora", "green"), ("sea_zora_blue", "blue"), ("sea_zora_pink", "pink"), ("sea_zora_bunny", "dark"), ("sea_zora_toni", "ocean")],
+    credit: "Zarby, InTheBeef, Toni",
+)

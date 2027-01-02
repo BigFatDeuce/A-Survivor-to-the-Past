@@ -1,0 +1,55 @@
+// Version 1.5.0 : Chevaliers d'Hyrule et Chevalier de la Gemme de Force. Genere par research/tools/gen_knights_v150.py.
+// Planche de Four Swords Adventures, extraite par Vaati et Someone. Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - knights_v150.png",
+            sprites: {
+                "hyrulean_knight_green": {
+                    "walk_up": (frames: [(0, 0, 80, 76), (80, 0, 80, 76), (160, 0, 80, 76), (80, 0, 80, 76)], fps: 6, pivot: (0, 24), align: Center),
+                    "walk_side": (frames: [(240, 0, 80, 76), (320, 0, 80, 76), (400, 0, 80, 76), (320, 0, 80, 76)], fps: 6, pivot: (0, 24), align: Center),
+                    "walk_down": (frames: [(480, 0, 80, 76), (560, 0, 80, 76), (640, 0, 80, 76), (560, 0, 80, 76)], fps: 6, pivot: (0, 24), align: Center),
+                    "raise_up": (frames: [(720, 0, 80, 76), (800, 0, 80, 76)], fps: 8, pivot: (0, 24), align: Center),
+                    "raise_side": (frames: [(880, 0, 80, 76), (0, 76, 80, 76)], fps: 8, pivot: (0, 24), align: Center),
+                    "raise_down": (frames: [(80, 76, 80, 76)], fps: 8, pivot: (0, 24), align: Center),
+                    "strike_up": (frames: [(160, 76, 80, 76), (240, 76, 80, 76), (320, 76, 80, 76)], fps: 10, mode: Once, pivot: (0, 24), align: Center),
+                    "strike_side": (frames: [(400, 76, 80, 76), (480, 76, 80, 76), (560, 76, 80, 76)], fps: 10, mode: Once, pivot: (0, 24), align: Center),
+                    "strike_down": (frames: [(640, 76, 80, 76), (720, 76, 80, 76), (800, 76, 80, 76)], fps: 10, mode: Once, pivot: (0, 24), align: Center),
+                },
+                "hyrulean_knight_blue": {
+                    "walk_up": (frames: [(880, 76, 80, 76), (0, 152, 80, 76), (80, 152, 80, 76), (0, 152, 80, 76)], fps: 6, pivot: (0, 24), align: Center),
+                    "walk_side": (frames: [(160, 152, 80, 76), (240, 152, 80, 76), (320, 152, 80, 76), (240, 152, 80, 76)], fps: 6, pivot: (0, 24), align: Center),
+                    "walk_down": (frames: [(400, 152, 80, 76), (480, 152, 80, 76), (560, 152, 80, 76), (480, 152, 80, 76)], fps: 6, pivot: (0, 24), align: Center),
+                    "raise_up": (frames: [(640, 152, 80, 76), (720, 152, 80, 76)], fps: 8, pivot: (0, 24), align: Center),
+                    "raise_side": (frames: [(800, 152, 80, 76), (880, 152, 80, 76)], fps: 8, pivot: (0, 24), align: Center),
+                    "raise_down": (frames: [(0, 228, 80, 76)], fps: 8, pivot: (0, 24), align: Center),
+                    "strike_up": (frames: [(80, 228, 80, 76), (160, 228, 80, 76), (240, 228, 80, 76)], fps: 10, mode: Once, pivot: (0, 24), align: Center),
+                    "strike_side": (frames: [(320, 228, 80, 76), (400, 228, 80, 76), (480, 228, 80, 76)], fps: 10, mode: Once, pivot: (0, 24), align: Center),
+                    "strike_down": (frames: [(560, 228, 80, 76), (640, 228, 80, 76), (720, 228, 80, 76)], fps: 10, mode: Once, pivot: (0, 24), align: Center),
+                },
+                "hyrulean_knight_red": {
+                    "walk_up": (frames: [(800, 228, 80, 76), (880, 228, 80, 76), (0, 304, 80, 76), (880, 228, 80, 76)], fps: 6, pivot: (0, 24), align: Center),
+                    "walk_side": (frames: [(80, 304, 80, 76), (160, 304, 80, 76), (240, 304, 80, 76), (160, 304, 80, 76)], fps: 6, pivot: (0, 24), align: Center),
+                    "walk_down": (frames: [(320, 304, 80, 76), (400, 304, 80, 76), (480, 304, 80, 76), (400, 304, 80, 76)], fps: 6, pivot: (0, 24), align: Center),
+                    "raise_up": (frames: [(560, 304, 80, 76), (640, 304, 80, 76)], fps: 8, pivot: (0, 24), align: Center),
+                    "raise_side": (frames: [(720, 304, 80, 76), (800, 304, 80, 76)], fps: 8, pivot: (0, 24), align: Center),
+                    "raise_down": (frames: [(880, 304, 80, 76)], fps: 8, pivot: (0, 24), align: Center),
+                    "strike_up": (frames: [(0, 380, 80, 76), (80, 380, 80, 76), (160, 380, 80, 76)], fps: 10, mode: Once, pivot: (0, 24), align: Center),
+                    "strike_side": (frames: [(240, 380, 80, 76), (320, 380, 80, 76), (400, 380, 80, 76)], fps: 10, mode: Once, pivot: (0, 24), align: Center),
+                    "strike_down": (frames: [(480, 380, 80, 76), (560, 380, 80, 76), (640, 380, 80, 76)], fps: 10, mode: Once, pivot: (0, 24), align: Center),
+                },
+                "force_gem_knight": {
+                    "walk_up": (frames: [(720, 380, 44, 42), (764, 380, 44, 42), (808, 380, 44, 42), (852, 380, 44, 42)], fps: 7, pivot: (0, 15), align: Center),
+                    "walk_side": (frames: [(896, 380, 44, 42), (940, 380, 44, 42), (0, 456, 44, 42), (940, 380, 44, 42)], fps: 7, pivot: (0, 15), align: Center),
+                    "walk_down": (frames: [(44, 456, 44, 42), (88, 456, 44, 42), (132, 456, 44, 42), (176, 456, 44, 42)], fps: 7, pivot: (0, 15), align: Center),
+                    "raise_up": (frames: [(220, 456, 44, 42)], fps: 8, pivot: (0, 15), align: Center),
+                    "raise_side": (frames: [(220, 456, 44, 42)], fps: 8, pivot: (0, 15), align: Center),
+                    "raise_down": (frames: [(220, 456, 44, 42)], fps: 8, pivot: (0, 15), align: Center),
+                    "strike_up": (frames: [(264, 456, 44, 42), (308, 456, 44, 42), (352, 456, 44, 42), (396, 456, 44, 42), (440, 456, 44, 42), (484, 456, 44, 42), (220, 456, 44, 42)], fps: 18, mode: Once, pivot: (0, 15), align: Center),
+                    "strike_side": (frames: [(264, 456, 44, 42), (308, 456, 44, 42), (352, 456, 44, 42), (396, 456, 44, 42), (440, 456, 44, 42), (484, 456, 44, 42), (220, 456, 44, 42)], fps: 18, mode: Once, pivot: (0, 15), align: Center),
+                    "strike_down": (frames: [(264, 456, 44, 42), (308, 456, 44, 42), (352, 456, 44, 42), (396, 456, 44, 42), (440, 456, 44, 42), (484, 456, 44, 42), (220, 456, 44, 42)], fps: 18, mode: Once, pivot: (0, 15), align: Center),
+                },
+            },
+        ),
+    ],
+)

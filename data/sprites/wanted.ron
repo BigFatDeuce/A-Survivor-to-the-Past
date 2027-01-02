@@ -1,0 +1,17 @@
+// Affiche « Wanted » (1.4.0). Generee par research/tools/gen_wanted.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - wanted.png",
+            sprites: {
+                "wanted_poster": { "0": (frames: [(0, 0, 80, 112)], pivot: (0, 0), align: Center) },
+            },
+        ),
+        (
+            source: "Derived - wanted_blank.png",
+            sprites: {
+                "wanted_paper": { "0": (frames: [(0, 0, 80, 112)], pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

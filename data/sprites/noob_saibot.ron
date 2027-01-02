@@ -1,0 +1,18 @@
+// Noob Saibot (Mortal Kombat). Genere par research/tools/gen_noob.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - noob_saibot.png",
+            sprites: {
+                "noob_saibot": {
+                    "idle_down": (frames: [(0, 0, 20, 24)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(21, 0, 18, 28), (40, 0, 18, 28), (59, 0, 18, 28), (78, 0, 18, 28), (97, 0, 18, 28), (116, 0, 18, 28), (135, 0, 18, 28), (154, 0, 18, 28)], fps: 12, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(173, 0, 20, 24)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(194, 0, 18, 28), (213, 0, 18, 28), (232, 0, 18, 28), (251, 0, 18, 28), (270, 0, 18, 28), (289, 0, 18, 28), (308, 0, 18, 28), (327, 0, 18, 28)], fps: 12, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(346, 0, 14, 24)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(361, 0, 21, 24), (383, 0, 21, 24), (405, 0, 21, 24), (427, 0, 21, 24), (449, 0, 21, 24), (471, 0, 21, 24), (493, 0, 21, 24), (515, 0, 21, 24)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

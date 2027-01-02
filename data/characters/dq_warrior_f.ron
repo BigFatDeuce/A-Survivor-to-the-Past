@@ -1,0 +1,18 @@
+// Guerrière (Dragon Quest III, 1.5.3). Planche : gen_visitors_v153.py.
+(
+    name: "Warrior (F)",
+    sprite: "dq_warrior_f",
+    side_faces_left: true,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "sword",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Might, 0.1), (Armor, 3.0), (Cooldown, 0.15)],
+    order: 1823,
+    group: "rpg",
+    unlock: Some(Bosses(12)),
+    skins: [("dq_warrior_f", "dq"), ("dq_warrior_f_swim", "swimsuit")],
+)

@@ -1,0 +1,24 @@
+// Crewmate (Among Us, style A Link to the Past) : chanceux, part avec les bombes. Huit couleurs au choix
+// (gauche / droite dans l'ecran des personnages). Debloque apres 8000 ennemis vaincus.
+(
+    name: "Crewmate",
+    sprite: "crewmate",
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "bombs",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Luck, 0.3), (Magnet, 0.24), (MaxHp, 5.0), (Might, -0.2)],
+    order: 16,
+
+    group: "games",
+    unlock: Some(Kills(8000)),
+    // 0.6.5 : sprite du Randomizer (Crewmate), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Crewmate), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Crewmate), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Crewmate), couleurs de ses palettes : gen_zspr_chars.py
+    skins: [("crewmate", "green"), ("crewmate_blue", "blue"), ("crewmate_red", "red"), ("crewmate_bunny", "dark")],
+    credit: "Fish waffle64",
+)

@@ -1,0 +1,53 @@
+// Interieur de l'arbre Mojo : premier stage de chaque Master Quest (`quest::FIRST`), et stage de coop
+// Dans la quete, sa force est celle du 7e stage d'A Link to the Past (`sim::quest::LADDER`). Images : research/tools/gen_deku.py
+(
+    name: "Interieur de l'arbre Mojo",
+    music: "forest_temple",
+    boss_music: "oot_boss_battle",
+    final_music: "oot_boss_battle",
+    ground: "deku_wood",
+    weather: Clear,
+    ambience: None,
+    max_enemies: 4800,
+    duration: 570.0,
+    power: 1.44,
+    enemy_hp: 1.50,
+    roles: {
+        "chain_chomp": "like_like",
+    },
+    waves: [
+        (enemy: "gohma_larva", from: 0.0, to: 900.0, rate: (0.9, 5.0), cap: 380),
+        (enemy: "keese", from: 20.0, to: 900.0, rate: (0.4, 3.5), cap: 250),
+        (enemy: "deku_baba", from: 60.0, to: 900.0, rate: (0.3, 2.5), cap: 160),
+        (enemy: "deku_scrub", from: 150.0, to: 900.0, rate: (0.2, 1.6), cap: 110),
+        (enemy: "deku_flyer", from: 110.0, to: 900.0, rate: (0.4, 3.5), cap: 250),
+        (enemy: "popo", from: 150.0, to: 900.0, rate: (0.3, 3.0), cap: 200),
+        (enemy: "mad_scrub", from: 190.0, to: 900.0, rate: (0.25, 2.5), cap: 150),
+        (enemy: "ropa", from: 300.0, to: 900.0, rate: (0.2, 2.0), cap: 120),
+    ],
+    bursts: [
+        (at: 30.0, enemy: "gohma_larva", count: 40, pattern: Pack),
+        (at: 80.0, enemy: "keese", count: 70, pattern: Pack),
+        (at: 140.0, enemy: "deku_baba", count: 40, pattern: Ring),
+        (at: 200.0, enemy: "deku_flyer", count: 90, pattern: Pack),
+        (at: 260.0, enemy: "mad_scrub", count: 50, pattern: Ring),
+        (at: 350.0, enemy: "gohma_larva", count: 130, pattern: Ring),
+        (at: 430.0, enemy: "popo", count: 140, pattern: Ring),
+        (at: 500.0, enemy: "deku_flyer", count: 140, pattern: Pack),
+    ],
+    elites: [
+        (at: 100.0, enemy: "deku_guard"),
+        (at: 160.0, enemy: "deku_guard"),
+        (at: 240.0, enemy: "deku_guard"),
+        (at: 360.0, enemy: "deku_guard"),
+        (at: 450.0, enemy: "deku_guard"),
+    ],
+    boss: Some((at: 270.0, enemy: "deku_baba_big", hp: Some(5500.0))),
+    final_boss: Some((at: 570.0, enemy: "gohma", hp: Some(10500.0))),
+    props: [
+        (sprite: "prop_bush", density: 0.0565, radius: 6.0, solid: false, breakable: true, break_fx: "fx_bush_break"),
+        (sprite: "prop_root", density: 0.02, radius: 18.0, solid: true),
+        (sprite: "prop_web", density: 0.014, radius: 46.0, solid: false),
+        (sprite: "prop_deku_flower", density: 0.03, radius: 6.0, solid: false),
+    ],
+)

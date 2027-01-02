@@ -1,0 +1,19 @@
+// Emperor : contours adoucis et couleurs de l'uniforme d'Hirohito par research/tools/gen_leaders.py.
+// Achetable seulement apres avoir fini le jeu (Ganon vaincu), sans annonce : visible dans la boutique.
+(
+    name: "Emperor",
+    sprite: "emperor",
+    side_faces_left: false,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "sword",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Might, 0.1), (Area, 0.1), (MoveSpeed, -0.1), (MaxHp, -10.0)],
+    order: 42,
+    group: "screen",
+    unlock: Some(Shop(100000)),
+    after_ending: true,
+)

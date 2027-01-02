@@ -1,0 +1,24 @@
+// Maskass (style A Link to the Past) : tres chanceux, baguette de glace ; apprend moins vite.
+// 15000 ennemis.
+(
+    name: "Maskass",
+    sprite: "shy_guy",
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "ice_rod",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Luck, 0.3), (MaxHp, 10.0), (Growth, -0.2), (Might, -0.05)],
+    order: 11,
+
+    group: "nintendo",
+    unlock: Some(Kills(15000)),
+    // 0.6.5 : sprite du Randomizer (Shy Guy), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Shy Guy), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Shy Guy), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (Shy Guy), couleurs de ses palettes : gen_zspr_chars.py
+    skins: [("shy_guy", "red"), ("shy_guy_blue", "blue"), ("shy_guy_gray", "gray"), ("shy_guy_bunny", "dark")],
+    credit: "skovacs1",
+)

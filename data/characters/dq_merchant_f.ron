@@ -1,0 +1,18 @@
+// Marchande (Dragon Quest III, 1.5.3). Planche : gen_visitors_v153.py.
+(
+    name: "Merchant (F)",
+    sprite: "dq_merchant_f",
+    side_faces_left: true,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "hookshot",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Luck, 0.3), (Growth, 0.15), (Might, -0.2)],
+    order: 1831,
+    group: "rpg",
+    unlock: Some(Shop(2500)),
+    skins: [("dq_merchant_f", "dq"), ("dq_merchant_f_swim", "swimsuit")],
+)

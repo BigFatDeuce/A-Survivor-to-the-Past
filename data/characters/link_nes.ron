@@ -1,0 +1,22 @@
+// Link facon Zelda 1 (NES) : l'archer d'origine ; tire plus souvent, mais moins de zone et de force.
+// Debloque en atteignant le niveau 25 dans une partie.
+(
+    name: "Link (NES)",
+    sprite: "link_nes",
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "bow",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Cooldown, -0.04), (Speed, 0.4), (MaxHp, 5.0), (Might, -0.15), (Area, -0.05)],
+    order: 5,
+    unlock: Some(Level(25)),
+    // 0.6.5 : sprite du Randomizer (NES Link), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (NES Link), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (NES Link), couleurs de ses palettes : gen_zspr_chars.py
+    // 0.6.5 : sprite du Randomizer (NES Link), couleurs de ses palettes : gen_zspr_chars.py
+    skins: [("link_nes", "yellow"), ("link_nes_blue", "blue"), ("link_nes_red", "red"), ("link_nes_bunny", "dark")],
+    credit: "Mike Trethewey/kan",
+)

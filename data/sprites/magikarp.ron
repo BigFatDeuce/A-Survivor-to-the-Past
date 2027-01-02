@@ -1,0 +1,22 @@
+// Magikarp (Pokemon Donjon Mystere). Genere par research/tools/gen_magikarp.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - magikarp.png",
+            sprites: {
+                "magikarp": {
+                    "idle_down": (frames: [(0, 0, 22, 30), (23, 0, 22, 30)], fps: 3, pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(46, 0, 22, 30), (69, 0, 22, 30), (92, 0, 22, 30), (115, 0, 22, 30)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(138, 0, 22, 30), (161, 0, 22, 30)], fps: 3, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(184, 0, 22, 30), (207, 0, 22, 30), (230, 0, 22, 30), (253, 0, 22, 30)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(276, 0, 27, 30), (304, 0, 27, 30)], fps: 3, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(332, 0, 27, 30), (360, 0, 27, 30), (388, 0, 27, 30), (416, 0, 27, 30)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "idle_side_flip": (frames: [(444, 0, 27, 30), (472, 0, 27, 30)], fps: 3, pivot: (0, -1), align: Bottom),
+                    "walk_side_flip": (frames: [(500, 0, 27, 30), (528, 0, 27, 30), (556, 0, 27, 30), (584, 0, 27, 30)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                // portrait de la scene de deblocage
+                "magikarp_face": { "0": (frames: [(612, 0, 40, 40)], pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

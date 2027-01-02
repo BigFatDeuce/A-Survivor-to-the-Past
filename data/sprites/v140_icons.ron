@@ -1,0 +1,14 @@
+// Version 1.4.0 : Triforce complete (trophee) et Triforce endommagee (Kakariko). Generees par
+// research/tools/gen_icons_v140.py d'apres l'icone du trophee.
+(
+    sheets: [
+        (
+            source: "Derived - icons_v140.png",
+            sprites: {
+                "icon_triforce_full": { "0": (frames: [(0, 0, 17, 16)], pivot: (0, 0), align: Center) },
+                "icon_triforce_damaged": { "0": (frames: [(18, 0, 16, 16)], pivot: (0, 0), align: Center) },
+                "icon_wanted_caught": { "0": (frames: [(35, 0, 16, 16)], pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

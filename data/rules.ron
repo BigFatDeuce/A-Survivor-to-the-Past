@@ -1,0 +1,109 @@
+// Regles globales de progression et d'equilibrage. 1 coeur = 10 points de vie.
+(
+    // experience (rubis) pour passer du niveau 1 au 2, puis increment par niveau
+    // 0.8 : deux fois moins de montees de niveau (premier niveau aussi rapide), compensees par des
+    // ameliorations plus fortes (4 par objet au lieu de 5) et damage_bonus
+    xp_first: 5.0,
+    xp_step: 16.0,
+    xp_step_late: 8.0,
+    // degats de toutes les armes en plus (0.25 = +25 %)
+    damage_bonus: 0.25,
+    // onde de choc de montee de niveau : repousse sans blesser (J2)
+    levelup_wave_radius: 110.0,
+    levelup_wave_force: 420.0,
+    hurt_iframes: 0.8,
+    heart_drop: 0.01,
+    heart_heal: 10.0,
+    max_pickups: 1500,
+    // 1.5.0 : 10 % d'ennemis en moins partout (les debuts etaient trop durs)
+    spawn_rate: 0.9,
+    // 1.5.0 : tireurs ordinaires plus lents a retirer (arcs et lance-pierre detruisent moins de tirs qu'avant)
+    shooter_cooldown: 1.25,
+    // vie des ennemis : +12 % par minute de partie
+    hp_growth: 0.12,
+    // elites : vie x12, degats x1.5, un gros rubis + un coffre
+    elite_hp: 12.0,
+    elite_damage: 1.5,
+    elite_xp: 20,
+    // emplacements : 6 armes, 6 objets passifs (on ne peut pas tout avoir : les choix comptent)
+    max_weapons: 6,
+    max_passives: 6,
+    choices: 3,
+    // coffre sans evolution possible : 1 a 3 ameliorations (1 le plus souvent)
+    chest_upgrades: (1, 3),
+    // quand tout est au maximum
+    fallback_heal: 20.0,
+    fallback_rupees: 250, // 1.4.2 : x10 (avant 25)
+    fusion_rupees: 500, // 1.6.1 : au score seulement, jamais en banque ; plus que la bourse, pour qu'une fusion vaille toujours le coup
+    // 1.6.1 : combo : une jauge monte tant que le joueur abat au moins un ennemi toutes les `every` secondes (une valeur par minute
+    // de partie, la derniere ensuite) et redescend sinon ; un coup recu la vide. A `half` secondes, les ennemis vaincus valent 1,25 fois
+    // leurs points ; pleine (`full`), elle le reste et ils valent 1,5 fois. Jusqu'au boss final
+    combo: (every: [5.0, 4.5, 4.0, 3.5, 3.0, 2.25, 1.5, 1.0], drain: 1.0, half: 15.0, full: 30.0),
+    // Bob-omb : une toutes les 60 a 100 s (pas deux a la fois) ; vaincue, elle vide l'ecran
+    bomb_enemy: "bobomb",
+    bomb_every: (170.0, 240.0),
+    // decor cassable : butin (objet, poids) ; la Chance rend le « rien » plus rare (rubis, coeurs).
+    // 1.5.1 : objets speciaux : 3 % en tout (avant 8,2 %), soit un toutes les 1 min 30 a 2 min ; la Chance multiplie ce taux
+    // (+100 % = deux fois plus d'objets) ; l'etoile est la plus rare
+    // 1.1.5 : total 100, chaque poids est le pourcentage par objet casse (Chance normale)
+    prop_drops: [
+        (Nothing, 49.5),
+        (RupeeGreen, 31.0),
+        (RupeeBlue, 7.0),
+        (RupeeRed, 2.0),
+        (Heart, 7.5),
+        (Magnet, 0.4),
+        (Fairy, 0.4),
+        (Medallion, 0.4),
+        (Star, 0.2),
+        (Hammer, 0.4),
+        (Arrows, 0.4),
+        (Shield, 0.4),
+        (Puff, 0.4),
+    ],
+    // 1.5.1 : rubis du decor : verts seulement, puis les bleus a partir de 3 min et les rouges a partir de 6 min (avant, un vert a la
+    // place : aussi souvent un rubis)
+    prop_rupees: (180.0, 360.0),
+    // Chance : +10 % de chance = +3 points de critique
+    luck_crit: 0.3,
+    // 1.5.1 : maximum de chaque bonus (0.5 = +50 %), toutes sources additionnees et malus compris ; ce qui depasse ne compte pas.
+    // Sans maximum : coeurs, armure, regeneration. `damage_bonus` (le meme pour tous) n'est pas compte dans Might
+    caps: [
+        (Might, 0.6), (Area, 0.4), (Cooldown, -0.25), (Amount, 3.0), (Speed, 0.5), (Duration, 0.5),
+        (Luck, 1.0), (Magnet, 2.0), (Growth, 0.5), (MoveSpeed, 0.35), (DashCooldown, -0.4),
+    ],
+    // 0.6 : tirs ennemis un peu plus lents (lisibles), et zone de contact 10 % plus petite que le sprite
+    shot_speed: 0.78,
+    shot_hitbox: 0.9,
+    // 1.4.1 : boss de fin de stage 20 % plus rapides (trop faciles a eviter), morceaux compris
+    final_boss_speed: 1.2,
+    // 0.6 : voleur de rubis (Boo depuis la 0.6.4), 2 a 3 fois par partie ; vaincu, tous les rubis au sol viennent au joueur.
+    // Il repart au bout de `life` secondes ; pas pendant un boss (il attend la fin).
+    thief: (enemy: "boo", first: 110.0, every: (150.0, 190.0), life: 45.0, hp: 3.0, flee: 130.0, steal: 0.3),
+    // 1.5.0 : caverne du Mad Batter (benediction de la Grande Fee) : ouverte de 3:30 a 3:45. Dedans, un bonus pour le reste
+    // de la partie ; le retour fait un choc (`land` : rayon, degats) ; ignoree, un Chain Chomp en sort (vie : 6 ennemis ordinaires, deux
+    // Bob-ombs) : le meme bonus, un filet, deux coeurs, explosion
+    // 1.5.1 : neuf bonus possibles (jamais de quantite), le meme pour tous au defi du jour ; un coeur = 10
+    cave: (open: 210.0, close: 225.0, land: (340.0, 250.0),
+           gifts: [(Luck, 0.10), (Duration, 0.05), (Speed, 0.10), (Cooldown, -0.05), (Area, 0.05), (Might, 0.05), (Armor, 1.0), (Regen, 0.5), (MaxHp, 10.0)],
+           enemy: "chain_chomp", hp: 6.0, hearts: 2, blast: (110.0, 250.0)),
+    // 1.5.0 : Hyu, a chaque partie : de 8:30 a 9:00 ; vie de 4 ennemis ordinaires. Approche, il laisse un objet ; vaincu
+    // (1.5.2 ; avant : une etoile), un Puffshroom et des rubis rouges : `red` x rang du stage (1 a 10), `rush_red` au Boss Rush
+    hyu: (enemy: "hyu", at: 510.0, leave: 540.0, hp: 4.0, red: 1000, rush_red: 5000),
+    // 1.5.2 : mini-boss de chaque stage (`guest` de sa carte) : arrive a 7:00 (ou a la mort du boss de mi-parcours, avant 8:00),
+    // s'en va a 8:30 ; vaincu avant 8:00, etoile, points (profile.rs, GUESTS) et rubis de la potion. `hp` : part de la vie
+    // du boss de mi-parcours ; `every` : secondes entre deux attaques ; `damage` : 10 = un coeur
+    guests: (at: 420.0, last: 480.0, leave: 510.0, list: {
+        "shadow_link": (who: Link, hp: 1.0, music: "shadow_link_battle", every: 2.2, damage: 12.0),
+        "shadow_zelda": (who: Zelda, hp: 1.0, music: "shadow_link_battle", every: 2.6, damage: 14.0),
+        "kammy": (who: Kammy, hp: 1.0, music: "kammy_koopa", every: 2.4, damage: 14.0),
+        "guardian_stalker": (who: Guardian, hp: 1.0, music: "guardian", every: 3.2, damage: 22.0),
+        // stages du DLC (The Minish Cap)
+        "mc_keaton": (who: Link, hp: 1.0, music: "mc_danger", every: 2.0, damage: 13.0),
+        "mc_darknut_chief": (who: Darknut, hp: 1.0, music: "mc_danger", every: 2.2, damage: 16.0),
+        "mc_keaton_silver": (who: Fox, hp: 1.0, music: "mc_danger", every: 1.8, damage: 15.0),
+        "gay_link": (who: GayLink, hp: 1.0, music: "rainbow_road", every: 1.9, damage: 18.0),
+    }),
+    // Magie de Kammy : vol des sorts ; cercle au sol : rayon, secondes, degats par demi-seconde
+    kammy: (speed: 96.0, life: 2.0, homing: 1.1, fan: 28.0, zone: (24.0, 4.0, 4.0)),
+)

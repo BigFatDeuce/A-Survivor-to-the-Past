@@ -1,0 +1,18 @@
+// Magicienne (Dragon Quest III, 1.5.3). Planche : gen_visitors_v153.py.
+(
+    name: "Mage (F)",
+    sprite: "dq_mage_f",
+    side_faces_left: true,
+    max_hp: 60.0,
+    speed: 86.0,
+    magnet: 34.0,
+    dash: (speed: 330.0, duration: 0.15, cooldown: 1.8),
+    weapon: "ice_rod",
+    weapon_sprite: "sword1",
+    // 1.4.0 : stats tirees de son univers, autant de bonus que de malus (research/tools/char_dna.py)
+    stats: [(Area, 0.1), (Might, 0.1), (MaxHp, -15.0)],
+    order: 1827,
+    group: "rpg",
+    unlock: Some(Kills(12000)),
+    skins: [("dq_mage_f", "dq"), ("dq_mage_f_swim", "swimsuit")],
+)

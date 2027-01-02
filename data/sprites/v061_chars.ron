@@ -1,0 +1,33 @@
+// Version 0.6.1 : personnages ajoutes. Genere par research/tools/gen_chars_v061.py.
+// Credits : Toon Link facon Mario & Luigi (Oldskoolmario), Link d'Oracle of Ages (rip de Mister Mike),
+// Zora des mers (Toni), Crewmate facon A Link to the Past (Spikira). Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - toon_link.png",
+            sprites: {
+                "toon_link": {
+                    "idle_down": (frames: [(0, 0, 18, 25)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(0, 0, 18, 25), (19, 0, 18, 25), (38, 0, 18, 25), (57, 0, 18, 25), (76, 0, 18, 25), (95, 0, 18, 25), (114, 0, 18, 25), (133, 0, 18, 25)], fps: 12, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(152, 0, 20, 25)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(152, 0, 20, 25), (173, 0, 20, 25), (194, 0, 20, 25), (215, 0, 20, 25), (236, 0, 20, 25), (257, 0, 20, 25), (278, 0, 20, 25), (299, 0, 20, 25)], fps: 12, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(320, 0, 18, 25)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(320, 0, 18, 25), (339, 0, 18, 25), (358, 0, 18, 25), (377, 0, 18, 25), (396, 0, 18, 25), (415, 0, 18, 25), (434, 0, 18, 25), (453, 0, 18, 25)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+        (
+            source: "Derived - link_ooa.png",
+            sprites: {
+                "link_ooa": {
+                    "idle_down": (frames: [(0, 0, 14, 16)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(0, 0, 14, 16), (15, 0, 14, 16)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(30, 0, 14, 16)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(30, 0, 14, 16), (45, 0, 14, 16)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(60, 0, 14, 16)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(60, 0, 14, 16), (75, 0, 14, 16)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

@@ -1,0 +1,11 @@
+// Version 1.5.3 : petite fee du Grand Envol. Genere par research/tools/gen_small_fairy.py.
+(
+    sheets: [
+        (
+            source: "Derived - small_fairy.png",
+            sprites: {
+                "fairy_small": { "0": (frames: [(0, 0, 16, 16), (17, 0, 16, 16)], fps: 10, pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

@@ -1,0 +1,34 @@
+// Ecran titre : decor et logo tires de menubg.webp par research/tools/make_title.py
+// (le logo est detoure pour etre place a droite, le decor derriere lui est reconstruit).
+(
+    sheets: [
+        (
+            source: "title/title_bg.png",
+            sprites: {
+                "title_bg": { "0": (frames: [(0, 0, 256, 144)], pivot: (0, 0), center_x: false, align: Top) },
+            },
+        ),
+        (
+            source: "title/title_logo.png",
+            sprites: {
+                "title_logo": { "0": (frames: [(0, 0, 82, 128)], pivot: (0, 0), align: Center) },
+            },
+        ),
+        // Pluie de l'introduction d'ALttP : goutte (pointe en bas a gauche) et eclaboussure au sol.
+        (
+            source: "Effects - Rain and Radius.png",
+            transparent: ["#306030"],
+            sprites: {
+                "fx_rain_drop": { "0": (frames: [(3, 11, 8, 16)], pivot: (0, 0), center_x: false, align: Bottom) },
+                "fx_rain_splash": { "0": (frames: [(21, 2, 8, 8), (12, 2, 8, 8), (3, 2, 8, 8)], fps: 12, mode: Once, pivot: (0, 0), align: Center) },
+            },
+        ),
+        // Curseur de la souris : l'Epee de legende (research/tools/gen_cursor.py) ; pointe = point actif.
+        (
+            source: "Derived - cursor_master_sword.png",
+            sprites: {
+                "cursor_sword": { "0": (frames: [(0, 0, 16, 16)], pivot: (0, 0), center_x: false, align: Top) },
+            },
+        ),
+    ],
+)

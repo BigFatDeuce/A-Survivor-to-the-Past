@@ -1,0 +1,64 @@
+# Compilation
+/target/
+**/target/
+
+# Reglages et fichiers locaux du joueur
+/settings.ron
+/settings.broken.ron
+/profile.ron
+/profile.broken.ron
+/profile.old.ron
+/profile_*.ron
+/profiles.ron
+/profile_code.txt
+/runs_*.json
+/replay_*.json
+*.ron.tmp
+/saves/
+/uicheck.txt
+/screenshots/
+*.log
+
+# Outils locaux
+/.claude/
+# essais d'icone (python research/tools/make_icons.py) ; l'icone du jeu sort de export_icon.py
+/assets/icons/proposals/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+node_modules/
+
+# Planches deposees pour plus tard (non utilisees par le jeu)
+/AdditionalChars/
+/MoreSprites/
+
+# Systeme
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Cache local de wrangler (contient des informations de compte)
+.wrangler/
+
+# Paquets publies
+/dist/
+
+# Version web copiee dans le site au moment du deploiement (make_web.py puis make_site.py)
+/site/play/
+# Livret PDF (dist/manual, joint a chaque release) copie dans le site par make_site.py
+/site/manual/
+# Videos des armes (make_clips.py) et musique du jeu, copiees dans le site par make_site.py
+/site/clips/
+/site/music/
+
+# Restes d'essais de mise a jour lances depuis le dossier du projet
+/A Survivor to the Past.exe
+/README.txt
+/LICENSE.txt
+
+# notes de travail internes : jamais publiees
+/notes/
+
+# outils et rushes des bandes-annonces (jamais publies) : trailertools/
+/trailertools/

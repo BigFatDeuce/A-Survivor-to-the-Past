@@ -1,0 +1,32 @@
+// Version 1.2.3 : Link adulte, Sheik redessinee. Genere par research/tools/gen_chars_v123.py.
+// Credits : Link adulte (Oldskoolmario), Sheik facon Minish Cap (JoshR_691). Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - link_oot.png",
+            sprites: {
+                "link_oot": {
+                    "idle_down": (frames: [(0, 0, 18, 20)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(0, 0, 18, 20), (19, 0, 18, 20)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(38, 0, 18, 20)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(38, 0, 18, 20), (57, 0, 18, 20)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(76, 0, 14, 20)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(76, 0, 14, 20), (91, 0, 14, 20)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+        (
+            source: "Derived - sheik_mc.png",
+            sprites: {
+                "sheik_mc": {
+                    "idle_down": (frames: [(0, 1, 16, 23)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(0, 1, 16, 23), (17, 1, 16, 23), (0, 1, 16, 23), (34, 1, 16, 23)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(51, 0, 14, 24)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(51, 0, 14, 24), (66, 0, 14, 24), (51, 0, 14, 24), (81, 0, 14, 24)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(96, 1, 16, 23)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(96, 1, 16, 23), (113, 1, 16, 23), (96, 1, 16, 23), (130, 1, 16, 23)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

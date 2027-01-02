@@ -1,0 +1,21 @@
+// Version 0.5 (suite) : personnages de AdditionalChars et Shadow Link (MoreSprites). Genere par
+// research/tools/gen_chars.py. Credits : Four Swords Adventures (rip de Vaati), Deku Link (amh1010),
+// Shy Guy (yesilovenachos) et
+// Link's Awakening (Mister Mike).
+(
+    sheets: [
+        (
+            source: "Derived - deku_link.png",
+            sprites: {
+                "deku_link": {
+                    "idle_down": (frames: [(0, 0, 12, 19)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(13, 0, 12, 19), (26, 0, 12, 19), (39, 0, 12, 19), (52, 0, 12, 19)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(65, 0, 20, 19)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(86, 0, 20, 19), (107, 0, 20, 19), (128, 0, 20, 19), (149, 0, 20, 19)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(170, 0, 12, 19)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(183, 0, 12, 19), (196, 0, 12, 19), (209, 0, 12, 19), (222, 0, 12, 19)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

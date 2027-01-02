@@ -1,0 +1,65 @@
+// Shaco (League of Legends). Genere par research/tools/gen_shaco.py, ne pas modifier.
+(
+    sheets: [
+        (
+            source: "Derived - shaco.png",
+            sprites: {
+                "shaco": {
+                    "idle_down": (frames: [(0, 0, 16, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(17, 0, 16, 28), (34, 0, 16, 28), (51, 0, 16, 28), (68, 0, 16, 28)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(170, 1, 16, 27)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(187, 1, 16, 27), (204, 1, 16, 27), (221, 1, 16, 27), (238, 1, 16, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(85, 0, 16, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(102, 0, 16, 28), (119, 0, 16, 28), (136, 0, 16, 28), (153, 0, 16, 28)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side_flip": (frames: [(255, 1, 16, 27)], pivot: (0, -1), align: Bottom),
+                    "walk_side_flip": (frames: [(272, 1, 16, 27), (289, 1, 16, 27), (306, 1, 16, 27), (323, 1, 16, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+        (
+            source: "Derived - shaco_green.png",
+            sprites: {
+                "shaco_green": {
+                    "idle_down": (frames: [(0, 0, 16, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(17, 0, 16, 28), (34, 0, 16, 28), (51, 0, 16, 28), (68, 0, 16, 28)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(170, 1, 16, 27)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(187, 1, 16, 27), (204, 1, 16, 27), (221, 1, 16, 27), (238, 1, 16, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(85, 0, 16, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(102, 0, 16, 28), (119, 0, 16, 28), (136, 0, 16, 28), (153, 0, 16, 28)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side_flip": (frames: [(255, 1, 16, 27)], pivot: (0, -1), align: Bottom),
+                    "walk_side_flip": (frames: [(272, 1, 16, 27), (289, 1, 16, 27), (306, 1, 16, 27), (323, 1, 16, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+        (
+            source: "Derived - shaco_blue.png",
+            sprites: {
+                "shaco_blue": {
+                    "idle_down": (frames: [(0, 0, 16, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(17, 0, 16, 28), (34, 0, 16, 28), (51, 0, 16, 28), (68, 0, 16, 28)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(170, 1, 16, 27)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(187, 1, 16, 27), (204, 1, 16, 27), (221, 1, 16, 27), (238, 1, 16, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(85, 0, 16, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(102, 0, 16, 28), (119, 0, 16, 28), (136, 0, 16, 28), (153, 0, 16, 28)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side_flip": (frames: [(255, 1, 16, 27)], pivot: (0, -1), align: Bottom),
+                    "walk_side_flip": (frames: [(272, 1, 16, 27), (289, 1, 16, 27), (306, 1, 16, 27), (323, 1, 16, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+        (
+            source: "Derived - shaco_yellow.png",
+            sprites: {
+                "shaco_yellow": {
+                    "idle_down": (frames: [(0, 0, 16, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(17, 0, 16, 28), (34, 0, 16, 28), (51, 0, 16, 28), (68, 0, 16, 28)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(170, 1, 16, 27)], pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(187, 1, 16, 27), (204, 1, 16, 27), (221, 1, 16, 27), (238, 1, 16, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(85, 0, 16, 28)], pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(102, 0, 16, 28), (119, 0, 16, 28), (136, 0, 16, 28), (153, 0, 16, 28)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "idle_side_flip": (frames: [(255, 1, 16, 27)], pivot: (0, -1), align: Bottom),
+                    "walk_side_flip": (frames: [(272, 1, 16, 27), (289, 1, 16, 27), (306, 1, 16, 27), (323, 1, 16, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+)

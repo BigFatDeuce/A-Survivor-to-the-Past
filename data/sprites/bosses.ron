@@ -1,0 +1,222 @@
+// Boss des stages : les 12 boss d'A Link to the Past (un par zone), avec leurs tirs.
+(
+    sheets: [
+        (
+            source: "Bosses - Armos Knights.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                "armos_knight": { "idle": (frames: [(208, 40, 32, 32)], pivot: (0, -1), align: Bottom) },
+                "armos_knight_red": { "idle": (frames: [(336, 40, 32, 32)], pivot: (0, -1), align: Bottom) },
+            },
+        ),
+        (
+            source: "Bosses - Mothula.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                // 1.5.2 : cases assez larges pour toutes les etincelles ; battements d'ailes : ouvertes, mi-closes, fermees, mi-closes
+                "mothula": { "fly": (frames: [(12, 26, 64, 32), (97, 30, 60, 32), (180, 28, 30, 32), (97, 30, 60, 32)], fps: 10, pivot: (0, -1), align: Bottom) },
+                "shot_moth_ring": { "0": (frames: [(234, 58, 12, 12), (258, 58, 12, 12)], fps: 8, pivot: (0, 0), align: Center) },
+            },
+        ),
+        (
+            source: "Bosses - Lanmola.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                "lanmola": { "head": (frames: [(8, 232, 16, 16), (32, 232, 16, 16), (56, 232, 16, 16), (80, 232, 16, 16), (104, 232, 16, 16)], fps: 8, pivot: (0, -1), align: Bottom) },
+                // en jeu, monte par game/src/bossvis.rs : tete et corps orientes (16 directions, 0 = haut,
+                // sens horaire), ombre de chaque anneau
+                "lanmola_parts": {
+                    "head0": (frames: [(56, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head1": (frames: [(80, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head2": (frames: [(104, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head3": (frames: [(104, 256, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head4": (frames: [(104, 280, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head5": (frames: [(104, 304, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head6": (frames: [(104, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head7": (frames: [(80, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head8": (frames: [(56, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head9": (frames: [(32, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head10": (frames: [(8, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head11": (frames: [(8, 304, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head12": (frames: [(8, 280, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head13": (frames: [(8, 256, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head14": (frames: [(8, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "head15": (frames: [(32, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body0": (frames: [(184, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body1": (frames: [(208, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body2": (frames: [(232, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body3": (frames: [(232, 256, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body4": (frames: [(232, 280, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body5": (frames: [(232, 304, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body6": (frames: [(232, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body7": (frames: [(208, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body8": (frames: [(184, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body9": (frames: [(160, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body10": (frames: [(136, 328, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body11": (frames: [(136, 304, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body12": (frames: [(136, 280, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body13": (frames: [(136, 256, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body14": (frames: [(136, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "body15": (frames: [(160, 232, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "shadow": (frames: [(249, 190, 12, 6)], pivot: (0, 0), align: Center),
+                },
+                "lanmola_body": { "0": (frames: [(136, 232, 15, 15)], pivot: (0, -1), align: Bottom) },
+                "shot_lanmola_rock": { "0": (frames: [(246, 142, 8, 8), (258, 142, 8, 8), (269, 142, 8, 8), (281, 143, 8, 8)], fps: 10, pivot: (0, 0), align: Center) },
+            },
+        ),
+        (
+            source: "Bosses - Kholdstare.png",
+            transparent: ["#ff00ff", "#f880f8", "#05ff51"],
+            sprites: {
+                "kholdstare": { "idle": (frames: [(152, 200, 80, 64)], pivot: (0, -1), align: Bottom) },
+                // en jeu (bossvis.rs) : oeil nuageux qui regarde le joueur sous la coque de glace translucide
+                "kholdstare_parts": {
+                    "shell": (frames: [(152, 24, 80, 64)], pivot: (0, -1), align: Bottom),
+                    "cloud": (frames: [(152, 408, 32, 32), (192, 408, 32, 32), (232, 408, 32, 32), (272, 408, 32, 32)], fps: 6, pivot: (0, 0), align: Center),
+                    "lens": (frames: [(152, 448, 16, 16), (176, 448, 16, 16), (200, 448, 16, 16), (224, 448, 16, 16), (248, 448, 16, 16), (272, 448, 16, 16), (296, 448, 16, 16), (320, 448, 16, 16)], fps: 8, pivot: (0, 0), align: Center),
+                },
+                // 1.4.1 : coque brisee, Kholdstare se divise : ses petits yeux (« Pulsating Eyeball »)
+                "kholdstare_eye": { "0": (frames: [(8, 488, 32, 32), (48, 488, 32, 32), (88, 488, 32, 32), (128, 488, 32, 32)], fps: 8, mode: PingPong, pivot: (0, -1), align: Bottom) },
+            },
+        ),
+        (
+            source: "Bosses - Agahnim.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                "agahnim": {
+                    "walk_down": (frames: [(633, 25, 30, 31), (914, 26, 28, 28)], fps: 3, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(712, 24, 30, 32), (794, 25, 25, 31)], fps: 3, pivot: (0, -1), align: Bottom),
+                    "walk_up":   (frames: [(874, 25, 28, 30), (995, 26, 26, 27)], fps: 3, pivot: (0, -1), align: Bottom),
+                    "cast_down": (frames: [(592, 25, 32, 31)], pivot: (0, -1), align: Bottom),
+                    "cast_side": (frames: [(672, 24, 30, 32)], pivot: (0, -1), align: Bottom),
+                    "cast_up":   (frames: [(834, 24, 28, 31)], pivot: (0, -1), align: Bottom),
+                },
+                "shot_energy_ball": { "0": (frames: [(880, 544, 16, 16), (904, 544, 16, 16)], fps: 10, pivot: (0, 0), align: Center) },
+            },
+        ),
+        (
+            source: "Bosses - Ganon.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                "ganon": {
+                    "walk_down": (frames: [(16, 520, 48, 41), (74, 521, 48, 40), (130, 520, 48, 41), (74, 521, 48, 40)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(16, 520, 48, 41), (74, 521, 48, 40), (130, 520, 48, 41), (74, 521, 48, 40)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "walk_up":   (frames: [(16, 629, 43, 43), (69, 631, 43, 41), (124, 629, 43, 43), (69, 631, 43, 41)], fps: 5, pivot: (0, -1), align: Bottom),
+                },
+                "shot_fire_bat": { "0": (frames: [(297, 983, 28, 13), (331, 984, 28, 10), (367, 984, 20, 12), (331, 984, 28, 10)], fps: 10, pivot: (0, 0), align: Center) },
+                "shot_flame": { "0": (frames: [(458, 983, 15, 13), (482, 980, 14, 16)], fps: 8, pivot: (0, 0), align: Center) },
+                // 1.4.1 : trident lance qui tournoie et revient (planche « Spinning / Thrown Trident »)
+                "shot_trident": { "0": (frames: [(71, 761, 13, 44), (91, 770, 34, 34), (94, 811, 44, 13), (30, 770, 34, 34)], fps: 16, pivot: (0, 0), align: Center) },
+            },
+        ),
+        (
+            // Palais des tenebres : le Roi Helmasaure, masque intact (1.5.2 : research/tools/gen_helmasaur_v152.py)
+            source: "Derived - helmasaur_king.png",
+            sprites: {
+                "helmasaur_king": { "walk": (frames: [(150, 0, 91, 100), (242, 0, 91, 101)], fps: 3, pivot: (0, -1), align: Bottom) },
+                // en jeu (bossvis.rs) : le corps sans sa queue figee
+                "helmasaur_body": { "0": (frames: [(0, 0, 74, 75), (75, 0, 74, 75)], fps: 3, pivot: (0, -1), align: Bottom) },
+            },
+        ),
+        (
+            source: "Bosses - Helmasaur King.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                // la queue (16 anneaux + bout) ondule (bossvis.rs)
+                "helmasaur_parts": {
+                    "seg": (frames: [(302, 203, 16, 14)], pivot: (0, 0), align: Center),
+                    "end": (frames: [(302, 240, 16, 16)], pivot: (0, 0), align: Center),
+                },
+                "shot_helm_fire": { "0": (frames: [(504, 136, 16, 16), (528, 136, 16, 16)], fps: 10, pivot: (0, 0), align: Center) },
+            },
+        ),
+        (
+            // Village des voleurs : Blind, en marche (la tete bouge a part)
+            source: "Bosses - Blind.png",
+            transparent: ["#11ff11"],
+            sprites: {
+                "blind": {
+                    "walk": (frames: [(311, 25, 50, 39), (370, 25, 52, 39), (433, 25, 54, 39), (370, 25, 52, 39)], fps: 5, pivot: (0, -1), align: Bottom),
+                    // 1.4.1 : la tete envolee (SplitDef), le corps continue sans elle
+                    "split": (frames: [(711, 29, 50, 35), (770, 28, 52, 36), (833, 28, 54, 36), (770, 28, 52, 36)], fps: 5, pivot: (0, -1), align: Bottom),
+                },
+                // 1.4.1 : tete autonome qui vole et tire (« Autonomous Head firing Bullets »)
+                "blind_head": { "0": (frames: [(632, 376, 16, 16), (655, 376, 16, 16), (678, 376, 15, 16), (701, 376, 15, 16), (723, 376, 15, 16), (744, 376, 16, 16), (767, 376, 16, 16), (790, 376, 16, 16), (813, 376, 15, 16), (836, 376, 15, 16), (858, 376, 15, 16), (879, 376, 16, 16)], fps: 10, pivot: (0, -1), align: Bottom) },
+            },
+        ),
+        (
+            // Palais des marais : Arrghus (corps et tentacules) et ses Arrgi
+            source: "Bosses - Arrghus & Arrgi.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                "arrghus": { "float": (frames: [(9, 290, 32, 43), (48, 290, 32, 43), (9, 353, 32, 42), (47, 353, 32, 42)], fps: 5, pivot: (0, -1), align: Bottom) },
+                // les Arrgi qui tournent autour de lui en jeu (bossvis.rs)
+                "arrgi": { "0": (frames: [(208, 24, 16, 16), (233, 25, 14, 14), (257, 26, 13, 12)], fps: 6, mode: PingPong, pivot: (0, 0), align: Center) },
+                "shot_arrgi": { "0": (frames: [(208, 24, 16, 16), (233, 25, 14, 14)], fps: 6, pivot: (0, 0), align: Center) },
+            },
+        ),
+        (
+            // Marais du desespoir : Vitreous, le grand oeil, et ses petits yeux
+            source: "Bosses - Vitreous.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                "vitreous": { "idle": (frames: [(296, 376, 32, 32), (336, 376, 32, 32), (376, 376, 32, 32), (336, 376, 32, 32)], fps: 4, pivot: (0, -1), align: Bottom) },
+                "shot_eye": { "0": (frames: [(296, 432, 16, 16), (376, 432, 16, 16)], fps: 6, pivot: (0, 0), align: Center) },
+            },
+        ),
+        (
+            // Tour d'Hera : Moldorm, les yeux tournes vers sa route
+            source: "Bosses - Moldorm.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                "moldorm": {
+                    "walk_down": (frames: [(9, 365, 32, 35), (50, 365, 32, 35)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(100, 365, 34, 30), (141, 365, 34, 30)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "walk_up":   (frames: [(194, 362, 32, 33), (235, 362, 32, 33)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+                // anneaux et queue qui suivent la tete en jeu (bossvis.rs)
+                "moldorm_parts": {
+                    "big": (frames: [(9, 304, 32, 30), (50, 304, 32, 30)], pivot: (0, -1), align: Bottom),
+                    "mid": (frames: [(9, 271, 26, 26), (39, 271, 26, 26)], pivot: (0, -1), align: Bottom),
+                    "small": (frames: [(10, 248, 16, 16), (32, 248, 16, 16), (54, 248, 16, 16), (77, 248, 16, 16)], pivot: (0, -1), align: Bottom),
+                    "tail": (frames: [(120, 308, 16, 16), (142, 308, 16, 16)], pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+        (
+            // Roc de la tortue : Trinexx, ses trois tetes (pierre, feu, glace)
+            source: "Bosses - Trinexx.png",
+            transparent: ["#ff00ff", "#f880f8"],
+            sprites: {
+                "trinexx": { "idle": (frames: [(575, 27, 82, 209)], pivot: (0, -1), align: Bottom) },
+                // Trinexx en jeu, monte piece par piece par game.rs (draw_trinexx) : carapace, pattes, queue,
+                // tete de pierre (8 directions), tetes de feu et de glace (bouche qui s'ouvre), boules des cous
+                "trinexx_parts": {
+                    "shell": (frames: [(280, 41, 76, 63)], pivot: (0, -1), align: Bottom),
+                    "leg_l": (frames: [(512, 136, 16, 32)], pivot: (0, -1), align: Bottom),
+                    "leg_r": (frames: [(536, 136, 16, 32)], pivot: (0, -1), align: Bottom),
+                    "tail0": (frames: [(488, 292, 37, 28)], pivot: (11, -1), align: Bottom),
+                    "tail1": (frames: [(532, 287, 33, 33)], pivot: (9, -1), align: Bottom),
+                    "tail2": (frames: [(575, 279, 28, 41)], pivot: (6, -1), align: Bottom),
+                    "tail3": (frames: [(612, 270, 16, 50)], pivot: (0, -1), align: Bottom),
+                    "tail4": (frames: [(636, 279, 28, 41)], pivot: (-6, -1), align: Bottom),
+                    "tail5": (frames: [(669, 287, 33, 33)], pivot: (-8, -1), align: Bottom),
+                    "tail6": (frames: [(709, 292, 37, 28)], pivot: (-10, -1), align: Bottom),
+                    "stone_n": (frames: [(320, 136, 32, 32)], pivot: (0, 0), align: Center),
+                    "stone_ne": (frames: [(360, 136, 32, 32)], pivot: (0, 0), align: Center),
+                    "stone_e": (frames: [(360, 176, 32, 32)], pivot: (0, 0), align: Center),
+                    "stone_se": (frames: [(360, 216, 32, 32)], pivot: (0, 0), align: Center),
+                    "stone_s": (frames: [(320, 216, 32, 32)], pivot: (0, 0), align: Center),
+                    "stone_sw": (frames: [(280, 216, 32, 32)], pivot: (0, 0), align: Center),
+                    "stone_w": (frames: [(280, 176, 32, 32)], pivot: (0, 0), align: Center),
+                    "stone_nw": (frames: [(280, 136, 32, 32)], pivot: (0, 0), align: Center),
+                    "fire": (frames: [(769, 280, 22, 24), (793, 280, 22, 25), (817, 280, 22, 26), (841, 280, 22, 27), (865, 280, 22, 28), (889, 280, 22, 30)], fps: 10, pivot: (0, 0), align: Top),
+                    "ice": (frames: [(769, 319, 22, 24), (793, 319, 22, 25), (817, 319, 22, 26), (841, 319, 22, 27), (865, 319, 22, 28), (889, 319, 22, 30)], fps: 10, pivot: (0, 0), align: Top),
+                    "ball": (frames: [(464, 136, 16, 16)], pivot: (0, 0), align: Center),
+                    "ball_fire": (frames: [(464, 176, 16, 16)], pivot: (0, 0), align: Center),
+                    "ball_ice": (frames: [(464, 208, 16, 16)], pivot: (0, 0), align: Center),
+                },
+            },
+        ),
+    ],
+)

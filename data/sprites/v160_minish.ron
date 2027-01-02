@@ -1,0 +1,655 @@
+// The Minish Cap : stages du « DLC ». Genere par research/tools/gen_minish.py. Voir CREDITS.md.
+(
+    sheets: [
+        (
+            source: "Derived - Minish Cap.png",
+            sprites: {
+                "mc_octorok": {
+                    "walk_down": (frames: [(618, 2814, 16, 15), (634, 2814, 16, 15)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "shoot_down": (frames: [(650, 2814, 16, 15), (666, 2814, 16, 15)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(682, 2814, 16, 15), (698, 2814, 16, 15)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "shoot_side": (frames: [(714, 2814, 20, 15), (734, 2814, 20, 15)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(0, 2830, 16, 14), (16, 2830, 16, 14)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "shoot_up": (frames: [(246, 2797, 16, 16), (262, 2797, 16, 16)], fps: 4, pivot: (0, -1), align: Bottom),
+                },
+                "mc_chuchu": {
+                    "idle": (frames: [(876, 2756, 16, 19), (892, 2756, 16, 19), (908, 2756, 16, 19), (924, 2756, 16, 19), (940, 2756, 16, 19), (956, 2756, 16, 19)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "jump": (frames: [(788, 2778, 16, 17), (804, 2778, 16, 17), (820, 2778, 16, 17), (836, 2778, 16, 17)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                "mc_chuchu_red": {
+                    "idle": (frames: [(0, 2778, 16, 19), (16, 2778, 16, 19), (32, 2778, 16, 19), (48, 2778, 16, 19), (64, 2778, 16, 19), (80, 2778, 16, 19)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "jump": (frames: [(852, 2778, 16, 17), (868, 2778, 16, 17), (884, 2778, 16, 17), (900, 2778, 16, 17)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                "mc_moblin": {
+                    "walk_down": (frames: [(0, 2251, 30, 38), (30, 2251, 30, 38), (60, 2251, 30, 38), (90, 2251, 30, 38)], fps: 6, pivot: (0, -15), align: Bottom),
+                    "walk_side": (frames: [(250, 2551, 80, 28), (330, 2551, 80, 28), (410, 2551, 80, 28), (490, 2551, 80, 28)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(574, 2251, 32, 37), (606, 2251, 32, 37), (638, 2251, 32, 37), (670, 2251, 32, 37)], fps: 6, pivot: (0, -6), align: Bottom),
+                    "strike_down": (frames: [(272, 2210, 28, 40), (300, 2210, 28, 40), (328, 2210, 28, 40), (356, 2210, 28, 40)], fps: 10, pivot: (0, -14), align: Bottom),
+                    "strike_side": (frames: [(570, 2551, 80, 28), (650, 2551, 80, 28), (730, 2551, 80, 28), (810, 2551, 80, 28)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "strike_up": (frames: [(0, 2210, 26, 41), (26, 2210, 26, 41), (52, 2210, 26, 41), (78, 2210, 26, 41)], fps: 10, pivot: (0, -2), align: Bottom),
+                },
+                "mc_moblin_blue": {
+                    "walk_down": (frames: [(120, 2251, 30, 38), (150, 2251, 30, 38), (180, 2251, 30, 38), (210, 2251, 30, 38)], fps: 6, pivot: (0, -15), align: Bottom),
+                    "walk_side": (frames: [(0, 2522, 80, 29), (80, 2522, 80, 29), (160, 2522, 80, 29), (240, 2522, 80, 29)], fps: 6, pivot: (0, -2), align: Bottom),
+                    "walk_up": (frames: [(702, 2251, 32, 37), (734, 2251, 32, 37), (766, 2251, 32, 37), (798, 2251, 32, 37)], fps: 6, pivot: (0, -6), align: Bottom),
+                    "strike_down": (frames: [(384, 2210, 28, 40), (412, 2210, 28, 40), (440, 2210, 28, 40), (468, 2210, 28, 40)], fps: 10, pivot: (0, -14), align: Bottom),
+                    "strike_side": (frames: [(320, 2522, 80, 29), (400, 2522, 80, 29), (480, 2522, 80, 29), (560, 2522, 80, 29)], fps: 10, pivot: (0, -2), align: Bottom),
+                    "strike_up": (frames: [(104, 2210, 26, 41), (130, 2210, 26, 41), (156, 2210, 26, 41), (182, 2210, 26, 41)], fps: 10, pivot: (0, -2), align: Bottom),
+                },
+                "mc_spiked": {
+                    "walk_down": (frames: [(88, 2756, 22, 21), (110, 2756, 22, 21), (132, 2756, 22, 21), (154, 2756, 22, 21)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(366, 2756, 20, 20), (386, 2756, 20, 20), (406, 2756, 20, 20)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(96, 2778, 20, 19), (116, 2778, 20, 19), (136, 2778, 20, 19), (156, 2778, 20, 19)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "rest": (frames: [(916, 2778, 18, 17)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_peahat": {
+                    "fly": (frames: [(176, 2778, 20, 19), (196, 2778, 20, 19), (216, 2778, 20, 19), (236, 2778, 20, 19)], fps: 14, pivot: (0, -1), align: Bottom),
+                },
+                "mc_acrobandits": {
+                    "walk": (frames: [(640, 1378, 20, 85), (660, 1378, 20, 85), (680, 1378, 20, 85), (700, 1378, 20, 85)], fps: 5, pivot: (0, -1), align: Bottom),
+                },
+                "mc_beetle": {
+                    "walk": (frames: [(254, 2830, 16, 13), (270, 2830, 16, 13), (286, 2830, 16, 13), (302, 2830, 16, 13)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                "mc_crow": {
+                    "fly": (frames: [(278, 2797, 18, 16), (296, 2797, 18, 16), (314, 2797, 18, 16), (332, 2797, 18, 16)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                "mc_guard_blue": {
+                    "walk_down": (frames: [(92, 2396, 28, 33), (120, 2396, 28, 33), (148, 2396, 28, 33), (176, 2396, 28, 33)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(318, 2289, 26, 36), (344, 2289, 26, 36), (370, 2289, 26, 36), (396, 2289, 26, 36)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(204, 2396, 30, 33), (234, 2396, 30, 33), (264, 2396, 30, 33), (294, 2396, 30, 33)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "raise_down": (frames: [(422, 2289, 30, 36)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "strike_down": (frames: [(830, 2251, 20, 37), (850, 2251, 20, 37), (870, 2251, 20, 37), (890, 2251, 20, 37)], fps: 10, mode: Once, pivot: (0, -12), align: Bottom),
+                    "raise_side": (frames: [(452, 2289, 30, 36)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "strike_side": (frames: [(910, 2251, 20, 37), (930, 2251, 20, 37), (950, 2251, 20, 37), (970, 2251, 20, 37)], fps: 10, mode: Once, pivot: (0, -12), align: Bottom),
+                    "raise_up": (frames: [(640, 2522, 28, 29)], fps: 1, pivot: (0, -2), align: Bottom),
+                    "strike_up": (frames: [(496, 2210, 28, 40), (524, 2210, 28, 40), (552, 2210, 28, 40), (580, 2210, 28, 40)], fps: 10, mode: Once, pivot: (0, -1), align: Bottom),
+                },
+                "mc_guard_gold": {
+                    "walk_down": (frames: [(324, 2396, 28, 33), (352, 2396, 28, 33), (380, 2396, 28, 33), (408, 2396, 28, 33)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(482, 2289, 26, 36), (508, 2289, 26, 36), (534, 2289, 26, 36), (560, 2289, 26, 36)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(436, 2396, 30, 33), (466, 2396, 30, 33), (496, 2396, 30, 33), (526, 2396, 30, 33)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "raise_down": (frames: [(586, 2289, 30, 36)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "strike_down": (frames: [(0, 2289, 20, 37), (20, 2289, 20, 37), (40, 2289, 20, 37), (60, 2289, 20, 37)], fps: 10, mode: Once, pivot: (0, -12), align: Bottom),
+                    "raise_side": (frames: [(616, 2289, 30, 36)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "strike_side": (frames: [(80, 2289, 20, 37), (100, 2289, 20, 37), (120, 2289, 20, 37), (140, 2289, 20, 37)], fps: 10, mode: Once, pivot: (0, -12), align: Bottom),
+                    "raise_up": (frames: [(668, 2522, 28, 29)], fps: 1, pivot: (0, -2), align: Bottom),
+                    "strike_up": (frames: [(608, 2210, 28, 40), (636, 2210, 28, 40), (664, 2210, 28, 40), (692, 2210, 28, 40)], fps: 10, mode: Once, pivot: (0, -1), align: Bottom),
+                },
+                "mc_ghini": {
+                    "idle": (frames: [(236, 2709, 22, 23)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "jump": (frames: [(490, 2634, 28, 25)], fps: 4, pivot: (0, -1), align: Bottom),
+                },
+                "mc_eyegore": {
+                    "walk_down": (frames: [(696, 2396, 32, 32), (728, 2396, 32, 32)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(336, 2361, 28, 34), (364, 2361, 28, 34)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(934, 2289, 32, 35), (966, 2289, 32, 35)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "spin": (frames: [(760, 2396, 32, 32), (792, 2396, 32, 32), (824, 2396, 32, 32), (856, 2396, 32, 32)], fps: 12, pivot: (0, -1), align: Bottom),
+                    "sleep": (frames: [(888, 2396, 32, 32)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_trapdoor": {
+                    "closed": (frames: [(0, 2326, 32, 35)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "open": (frames: [(32, 2326, 32, 35)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_crypt": {
+                    "0": (frames: [(0, 1126, 240, 160)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_brazier": {
+                    "0": (frames: [(350, 2797, 16, 16), (366, 2797, 16, 16), (382, 2797, 16, 16), (398, 2797, 16, 16)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+                "mc_lakitu": {
+                    "walk": (frames: [(392, 2361, 26, 34), (418, 2361, 26, 34), (444, 2361, 26, 34), (470, 2361, 26, 34)], fps: 5, pivot: (0, -1), align: Bottom),
+                },
+                "mc_syrup": {
+                    "0": (frames: [(828, 2077, 24, 44), (852, 2077, 24, 44), (876, 2077, 24, 44), (900, 2077, 24, 44), (924, 2077, 24, 44), (948, 2077, 24, 44), (972, 2077, 24, 44), (996, 2077, 24, 44)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+                "mc_keaton": {
+                    "idle_down": (frames: [(318, 2733, 38, 22), (356, 2733, 38, 22)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(258, 2709, 40, 23), (298, 2709, 40, 23), (338, 2709, 40, 23), (378, 2709, 40, 23)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "attack_down": (frames: [(0, 2462, 38, 30), (38, 2462, 38, 30), (76, 2462, 38, 30), (114, 2462, 38, 30), (152, 2462, 38, 30)], fps: 14, mode: Once, pivot: (0, -8), align: Bottom),
+                    "charge_down": (frames: [(418, 2709, 38, 23), (456, 2709, 38, 23)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(206, 2660, 30, 24), (236, 2660, 30, 24)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(266, 2660, 34, 24), (300, 2660, 34, 24), (334, 2660, 34, 24), (368, 2660, 34, 24)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "attack_side": (frames: [(402, 2660, 42, 24), (444, 2660, 42, 24), (486, 2660, 42, 24), (528, 2660, 42, 24), (570, 2660, 42, 24)], fps: 14, mode: Once, pivot: (0, -1), align: Bottom),
+                    "charge_side": (frames: [(612, 2660, 34, 24), (646, 2660, 34, 24)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(494, 2709, 36, 23), (530, 2709, 36, 23)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(518, 2634, 38, 25), (556, 2634, 38, 25), (594, 2634, 38, 25), (632, 2634, 38, 25)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "attack_up": (frames: [(442, 2430, 36, 31), (478, 2430, 36, 31), (514, 2430, 36, 31), (550, 2430, 36, 31), (586, 2430, 36, 31)], fps: 14, mode: Once, pivot: (0, -1), align: Bottom),
+                    "charge_up": (frames: [(670, 2634, 36, 25), (706, 2634, 36, 25)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "hurt_down": (frames: [(566, 2709, 40, 23), (606, 2709, 40, 23)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "spin": (frames: [(240, 2251, 38, 38), (278, 2251, 38, 38), (316, 2251, 38, 38), (354, 2251, 38, 38)], fps: 16, pivot: (0, -8), align: Bottom),
+                },
+                "mc_keaton_silver": {
+                    "idle_down": (frames: [(394, 2733, 38, 22), (432, 2733, 38, 22)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(646, 2709, 40, 23), (686, 2709, 40, 23), (726, 2709, 40, 23), (766, 2709, 40, 23)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "attack_down": (frames: [(190, 2462, 38, 30), (228, 2462, 38, 30), (266, 2462, 38, 30), (304, 2462, 38, 30), (342, 2462, 38, 30)], fps: 14, mode: Once, pivot: (0, -8), align: Bottom),
+                    "charge_down": (frames: [(806, 2709, 38, 23), (844, 2709, 38, 23)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(680, 2660, 30, 24), (710, 2660, 30, 24)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(740, 2660, 34, 24), (774, 2660, 34, 24), (808, 2660, 34, 24), (842, 2660, 34, 24)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "attack_side": (frames: [(0, 2685, 42, 24), (42, 2685, 42, 24), (84, 2685, 42, 24), (126, 2685, 42, 24), (168, 2685, 42, 24)], fps: 14, mode: Once, pivot: (0, -1), align: Bottom),
+                    "charge_side": (frames: [(210, 2685, 34, 24), (244, 2685, 34, 24)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(882, 2709, 36, 23), (918, 2709, 36, 23)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(742, 2634, 38, 25), (780, 2634, 38, 25), (818, 2634, 38, 25), (856, 2634, 38, 25)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "attack_up": (frames: [(622, 2430, 36, 31), (658, 2430, 36, 31), (694, 2430, 36, 31), (730, 2430, 36, 31), (766, 2430, 36, 31)], fps: 14, mode: Once, pivot: (0, -1), align: Bottom),
+                    "charge_up": (frames: [(894, 2634, 36, 25), (930, 2634, 36, 25)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "hurt_down": (frames: [(0, 2733, 40, 23), (40, 2733, 40, 23)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "spin": (frames: [(392, 2251, 38, 38), (430, 2251, 38, 38), (468, 2251, 38, 38), (506, 2251, 38, 38)], fps: 16, pivot: (0, -8), align: Bottom),
+                },
+                "mc_big_chuchu": {
+                    "idle": (frames: [(0, 2123, 44, 44), (44, 2123, 44, 44), (88, 2123, 44, 44), (132, 2123, 44, 44), (176, 2123, 44, 44), (220, 2123, 44, 44), (264, 2123, 44, 44), (308, 2123, 44, 44)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "split": (frames: [(600, 2123, 46, 43), (646, 2123, 46, 43), (692, 2123, 46, 43), (738, 2123, 46, 43)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "rest": (frames: [(0, 2167, 46, 43), (46, 2167, 46, 43), (92, 2167, 46, 43), (138, 2167, 46, 43), (184, 2167, 46, 43), (230, 2167, 46, 43), (276, 2167, 46, 43), (322, 2167, 46, 43)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "shock": (frames: [(0, 1981, 48, 48), (48, 1981, 48, 48), (96, 1981, 48, 48), (144, 1981, 48, 48)], fps: 14, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_chuchu": {
+                    "0": (frames: [(754, 2814, 14, 15)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_tree": {
+                    "0": (frames: [(704, 1689, 64, 65)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_hay": {
+                    "0": (frames: [(920, 2396, 32, 32)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_rock": {
+                    "0": (frames: [(32, 2830, 18, 14)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_log": {
+                    "0": (frames: [(414, 2797, 16, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_bush": {
+                    "0": (frames: [(768, 2814, 16, 15)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_stub": {
+                    "0": (frames: [(414, 2830, 16, 12)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_title_dark": {
+                    "0": (frames: [(240, 224, 400, 240)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_title_bright": {
+                    "0": (frames: [(0, 544, 400, 240)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_title_sword": {
+                    "0": (frames: [(624, 1126, 192, 98)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_title_logo": {
+                    "0": (frames: [(800, 1286, 168, 88)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_title_play": {
+                    "0": (frames: [(576, 2607, 84, 26)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_title_portal": {
+                    "0": (frames: [(0, 224, 240, 320)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_chest_big": {
+                    "closed": (frames: [(800, 1875, 32, 51)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "open": (frames: [(832, 1875, 32, 51)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "lid": (frames: [(864, 1875, 32, 51), (896, 1875, 32, 51), (928, 1875, 32, 51), (960, 1875, 32, 51), (992, 1875, 32, 51)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_chest_small": {
+                    "closed": (frames: [(934, 2778, 18, 17)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "open": (frames: [(952, 2778, 18, 17)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_element": {
+                    "0": (frames: [(430, 2797, 16, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "1": (frames: [(446, 2797, 16, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "2": (frames: [(462, 2797, 16, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "3": (frames: [(478, 2797, 16, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_glass": {
+                    "0": (frames: [(802, 2430, 36, 31)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "1": (frames: [(496, 2361, 36, 34)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "2": (frames: [(660, 2607, 24, 26)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "3": (frames: [(470, 2733, 38, 22)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "4": (frames: [(532, 2361, 28, 34)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "5": (frames: [(988, 2551, 36, 27)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "6": (frames: [(556, 2396, 32, 33)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "7": (frames: [(560, 2361, 38, 34)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "8": (frames: [(598, 2361, 36, 34)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "9": (frames: [(696, 2522, 32, 29)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "10": (frames: [(380, 2462, 30, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "11": (frames: [(728, 2522, 36, 29)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "12": (frames: [(80, 2733, 32, 23)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "13": (frames: [(410, 2462, 34, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "14": (frames: [(544, 2251, 30, 38)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "15": (frames: [(646, 2289, 40, 36)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "16": (frames: [(684, 2607, 38, 26)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "17": (frames: [(444, 2462, 28, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "18": (frames: [(112, 2733, 32, 23)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "19": (frames: [(144, 2733, 34, 23)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "20": (frames: [(64, 2326, 32, 35)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "21": (frames: [(838, 2430, 32, 31)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "22": (frames: [(494, 2797, 42, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "23": (frames: [(890, 2551, 36, 28)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "24": (frames: [(588, 2396, 36, 33)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "25": (frames: [(926, 2551, 30, 28)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "26": (frames: [(160, 2289, 32, 37)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "27": (frames: [(966, 2634, 36, 25)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "28": (frames: [(764, 2522, 28, 29)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "29": (frames: [(856, 2210, 20, 39)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "30": (frames: [(876, 2210, 30, 39)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "31": (frames: [(792, 2522, 36, 29)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "32": (frames: [(472, 2462, 22, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "33": (frames: [(192, 2289, 26, 37)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_flowers_blue": {
+                    "0": (frames: [(536, 2797, 32, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_flowers_pink": {
+                    "0": (frames: [(426, 2756, 22, 20)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_flowers_white": {
+                    "0": (frames: [(176, 2756, 30, 21)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_dirt": {
+                    "0": (frames: [(970, 2778, 22, 17)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_puffstool": {
+                    "walk": (frames: [(448, 2756, 24, 20), (472, 2756, 24, 20), (496, 2756, 24, 20), (520, 2756, 24, 20), (544, 2756, 24, 20), (568, 2756, 24, 20), (592, 2756, 24, 20), (616, 2756, 24, 20)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "puff": (frames: [(0, 2580, 22, 27), (22, 2580, 22, 27), (44, 2580, 22, 27), (66, 2580, 22, 27), (88, 2580, 22, 27), (110, 2580, 22, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "rest": (frames: [(640, 2756, 22, 20), (662, 2756, 22, 20)], fps: 4, pivot: (0, -1), align: Bottom),
+                },
+                "mc_puffstool_white": {
+                    "walk": (frames: [(684, 2756, 24, 20), (708, 2756, 24, 20), (732, 2756, 24, 20), (756, 2756, 24, 20), (780, 2756, 24, 20), (804, 2756, 24, 20), (828, 2756, 24, 20), (852, 2756, 24, 20)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "puff": (frames: [(132, 2580, 22, 27), (154, 2580, 22, 27), (176, 2580, 22, 27), (198, 2580, 22, 27), (220, 2580, 22, 27), (242, 2580, 22, 27)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_spore": {
+                    "0": (frames: [(568, 2797, 16, 16), (584, 2797, 16, 16), (600, 2797, 16, 16), (616, 2797, 16, 16)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+                "mc_slug": {
+                    "walk_up": (frames: [(264, 2580, 16, 27), (280, 2580, 16, 27), (296, 2580, 16, 27), (312, 2580, 16, 27), (328, 2580, 16, 27), (344, 2580, 16, 27)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(276, 2778, 28, 18), (304, 2778, 28, 18), (332, 2778, 28, 18), (360, 2778, 28, 18)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(206, 2756, 16, 21), (222, 2756, 16, 21), (238, 2756, 16, 21), (254, 2756, 16, 21), (270, 2756, 16, 21), (286, 2756, 16, 21)], fps: 7, pivot: (0, -1), align: Bottom),
+                },
+                "mc_pesto": {
+                    "fly_down": (frames: [(278, 2685, 32, 24), (310, 2685, 32, 24)], fps: 16, pivot: (0, -1), align: Bottom),
+                    "fly_up": (frames: [(508, 2733, 32, 22), (540, 2733, 32, 22)], fps: 16, pivot: (0, -1), align: Bottom),
+                    "fly_side": (frames: [(342, 2685, 26, 24), (368, 2685, 26, 24)], fps: 16, pivot: (0, -1), align: Bottom),
+                },
+                "mc_pesto_blue": {
+                    "fly_down": (frames: [(394, 2685, 32, 24), (426, 2685, 32, 24)], fps: 16, pivot: (0, -1), align: Bottom),
+                    "fly_up": (frames: [(572, 2733, 32, 22), (604, 2733, 32, 22)], fps: 16, pivot: (0, -1), align: Bottom),
+                    "fly_side": (frames: [(458, 2685, 26, 24), (484, 2685, 26, 24)], fps: 16, pivot: (0, -1), align: Bottom),
+                },
+                "mc_deku": {
+                    "walk_down": (frames: [(636, 2733, 12, 22), (648, 2733, 12, 22)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(178, 2733, 14, 23), (192, 2733, 14, 23)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(660, 2733, 14, 22), (674, 2733, 14, 22)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "shoot_down": (frames: [(510, 2685, 16, 24), (526, 2685, 16, 24), (542, 2685, 16, 24)], fps: 6, pivot: (0, -5), align: Bottom),
+                    "shoot_side": (frames: [(558, 2685, 16, 24), (574, 2685, 16, 24), (590, 2685, 16, 24)], fps: 6, pivot: (0, -5), align: Bottom),
+                    "shoot_up": (frames: [(606, 2685, 16, 24), (622, 2685, 16, 24), (638, 2685, 16, 24)], fps: 6, pivot: (0, -5), align: Bottom),
+                },
+                "mc_shot_nut": {
+                    "0": (frames: [(680, 2830, 8, 8), (688, 2830, 8, 8), (696, 2830, 8, 8)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "mc_big_octorok": {
+                    "walk_down": (frames: [(0, 1378, 80, 86), (80, 1378, 80, 86), (160, 1378, 80, 86), (240, 1378, 80, 86)], fps: 6, pivot: (0, -13), align: Bottom),
+                    "shoot_down": (frames: [(0, 1286, 76, 92), (76, 1286, 76, 92), (152, 1286, 76, 92), (228, 1286, 76, 92)], fps: 9, pivot: (0, -19), align: Bottom),
+                    "walk_side": (frames: [(0, 1464, 92, 80), (92, 1464, 92, 80), (184, 1464, 92, 80), (276, 1464, 92, 80)], fps: 6, pivot: (0, -7), align: Bottom),
+                    "shoot_side": (frames: [(0, 1544, 104, 76), (104, 1544, 104, 76), (208, 1544, 104, 76), (312, 1544, 104, 76)], fps: 9, pivot: (0, -5), align: Bottom),
+                    "walk_up": (frames: [(320, 1378, 80, 86), (400, 1378, 80, 86), (480, 1378, 80, 86), (560, 1378, 80, 86)], fps: 6, pivot: (0, -7), align: Bottom),
+                    "shoot_up": (frames: [(304, 1286, 76, 92), (380, 1286, 76, 92), (456, 1286, 76, 92), (532, 1286, 76, 92)], fps: 9, pivot: (0, -7), align: Bottom),
+                },
+                "mc_shot_rock": {
+                    "0": (frames: [(494, 2462, 32, 30), (526, 2462, 32, 30), (558, 2462, 32, 30), (590, 2462, 32, 30)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                "mc_clover": {
+                    "0": (frames: [(816, 1126, 112, 96)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_pompon_pink": {
+                    "0": (frames: [(624, 2396, 36, 33)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_pompon_white": {
+                    "0": (frames: [(660, 2396, 36, 33)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_leaf": {
+                    "0": (frames: [(0, 1689, 88, 67)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_acorn": {
+                    "0": (frames: [(776, 1756, 64, 59)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_tektike": {
+                    "idle": (frames: [(0, 2797, 22, 17), (22, 2797, 22, 17), (44, 2797, 22, 17), (66, 2797, 22, 17), (88, 2797, 22, 17), (110, 2797, 22, 17), (132, 2797, 22, 17), (154, 2797, 22, 17)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "jump": (frames: [(722, 2607, 26, 26), (748, 2607, 26, 26)], fps: 5, pivot: (0, -1), align: Bottom),
+                },
+                "mc_tektike_blue": {
+                    "idle": (frames: [(632, 2797, 22, 16), (654, 2797, 22, 16), (676, 2797, 22, 16), (698, 2797, 22, 16), (720, 2797, 22, 16), (742, 2797, 22, 16), (764, 2797, 22, 16), (786, 2797, 22, 16)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "jump": (frames: [(774, 2607, 26, 26), (800, 2607, 26, 26)], fps: 5, pivot: (0, -1), align: Bottom),
+                },
+                "mc_rollobite": {
+                    "walk_side": (frames: [(50, 2830, 26, 14), (76, 2830, 26, 14)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(388, 2778, 14, 18), (402, 2778, 14, 18)], fps: 4, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(416, 2778, 14, 18), (430, 2778, 14, 18)], fps: 4, pivot: (0, -1), align: Bottom),
+                },
+                "mc_keese": {
+                    "fly": (frames: [(430, 2830, 20, 12), (450, 2830, 20, 12), (470, 2830, 20, 12), (490, 2830, 20, 12)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_wisp": {
+                    "fly": (frames: [(444, 2778, 18, 18), (462, 2778, 18, 18), (480, 2778, 18, 18), (498, 2778, 18, 18)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                "mc_wisp_blue": {
+                    "fly": (frames: [(516, 2778, 18, 18), (534, 2778, 18, 18), (552, 2778, 18, 18), (570, 2778, 18, 18)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                "mc_spark": {
+                    "0": (frames: [(606, 2830, 10, 11), (616, 2830, 10, 11)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+                "mc_bobomb": {
+                    "walk": (frames: [(176, 2797, 14, 17), (190, 2797, 14, 17), (204, 2797, 14, 17), (218, 2797, 14, 17)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "lit": (frames: [(654, 2685, 16, 24), (670, 2685, 16, 24), (686, 2685, 16, 24), (702, 2685, 16, 24)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_gleerok": {
+                    "walk_down": (frames: [(608, 1286, 48, 92), (656, 1286, 48, 92), (704, 1286, 48, 92), (752, 1286, 48, 92)], fps: 5, pivot: (0, -26), align: Bottom),
+                    "shoot_down": (frames: [(528, 1126, 48, 100), (576, 1126, 48, 100)], fps: 6, pivot: (0, -34), align: Bottom),
+                    "walk_side": (frames: [(88, 1689, 98, 67), (186, 1689, 98, 67), (284, 1689, 98, 67), (382, 1689, 98, 67)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "shoot_side": (frames: [(480, 1689, 112, 67), (592, 1689, 112, 67)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(336, 1126, 48, 106), (384, 1126, 48, 106), (432, 1126, 48, 106), (480, 1126, 48, 106)], fps: 5, pivot: (0, -1), align: Bottom),
+                    "shoot_up": (frames: [(240, 1126, 48, 112), (288, 1126, 48, 112)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "rest": (frames: [(838, 2029, 48, 46)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_fire": {
+                    "0": (frames: [(808, 2797, 16, 16), (824, 2797, 16, 16), (840, 2797, 16, 16), (856, 2797, 16, 16)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "mc_boulder": {
+                    "0": (frames: [(256, 2778, 20, 19)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_stones": {
+                    "0": (frames: [(206, 2733, 24, 23)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_well": {
+                    "0": (frames: [(718, 2685, 30, 24)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_slab": {
+                    "0": (frames: [(0, 1756, 64, 63)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_cart": {
+                    "0": (frames: [(192, 1981, 56, 48)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_leever": {
+                    "walk": (frames: [(588, 2778, 16, 18), (604, 2778, 16, 18), (620, 2778, 16, 18), (636, 2778, 16, 18)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_leever_blue": {
+                    "walk": (frames: [(652, 2778, 16, 18), (668, 2778, 16, 18), (684, 2778, 16, 18), (700, 2778, 16, 18)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_like_like": {
+                    "walk": (frames: [(688, 2733, 16, 22), (704, 2733, 16, 22), (720, 2733, 16, 22), (736, 2733, 16, 22), (752, 2733, 16, 22), (768, 2733, 16, 22), (784, 2733, 16, 22)], fps: 7, pivot: (0, -1), align: Bottom),
+                },
+                "mc_rupee_like": {
+                    "walk": (frames: [(0, 2660, 22, 25), (22, 2660, 22, 25), (44, 2660, 22, 25), (66, 2660, 22, 25), (88, 2660, 22, 25)], fps: 7, pivot: (0, -1), align: Bottom),
+                },
+                "mc_moldorm": {
+                    "walk_down": (frames: [(208, 2210, 16, 41), (224, 2210, 16, 41), (240, 2210, 16, 41), (256, 2210, 16, 41)], fps: 9, pivot: (0, -6), align: Bottom),
+                    "walk_side": (frames: [(0, 2814, 58, 16), (58, 2814, 58, 16), (116, 2814, 58, 16), (174, 2814, 58, 16)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(368, 2167, 16, 42), (384, 2167, 16, 42), (400, 2167, 16, 42), (416, 2167, 16, 42)], fps: 9, pivot: (0, -22), align: Bottom),
+                },
+                "mc_stalfos": {
+                    "walk_up": (frames: [(748, 2685, 26, 24), (774, 2685, 26, 24), (800, 2685, 26, 24), (826, 2685, 26, 24), (852, 2685, 26, 24), (878, 2685, 26, 24)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "leap_up": (frames: [(826, 2607, 30, 26)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(360, 2580, 24, 27), (384, 2580, 24, 27), (408, 2580, 24, 27), (432, 2580, 24, 27), (456, 2580, 24, 27), (480, 2580, 24, 27)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "leap_side": (frames: [(622, 2462, 18, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(828, 2522, 32, 29), (860, 2522, 32, 29), (892, 2522, 32, 29), (924, 2522, 32, 29), (956, 2522, 32, 29), (988, 2522, 32, 29)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "leap_down": (frames: [(504, 2580, 32, 27)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_stalfos_red": {
+                    "walk_up": (frames: [(0, 2709, 26, 24), (26, 2709, 26, 24), (52, 2709, 26, 24), (78, 2709, 26, 24), (104, 2709, 26, 24), (130, 2709, 26, 24)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "leap_up": (frames: [(856, 2607, 30, 26)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(536, 2580, 24, 27), (560, 2580, 24, 27), (584, 2580, 24, 27), (608, 2580, 24, 27), (632, 2580, 24, 27), (656, 2580, 24, 27)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "leap_side": (frames: [(640, 2462, 18, 30)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "walk_down": (frames: [(0, 2551, 32, 29), (32, 2551, 32, 29), (64, 2551, 32, 29), (96, 2551, 32, 29), (128, 2551, 32, 29), (160, 2551, 32, 29)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "leap_down": (frames: [(680, 2580, 32, 27)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_floormaster": {
+                    "walk_down": (frames: [(658, 2462, 32, 30), (690, 2462, 32, 30), (722, 2462, 32, 30), (754, 2462, 32, 30)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "grab_down": (frames: [(886, 2607, 28, 26), (914, 2607, 28, 26)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(0, 2430, 30, 32), (30, 2430, 30, 32), (60, 2430, 30, 32), (90, 2430, 30, 32)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "grab_side": (frames: [(712, 2580, 26, 27), (738, 2580, 26, 27)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(786, 2462, 32, 30), (818, 2462, 32, 30), (850, 2462, 32, 30), (882, 2462, 32, 30)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "grab_up": (frames: [(942, 2607, 28, 26), (970, 2607, 28, 26)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+                "mc_moldworm_parts": {
+                    "shut0": (frames: [(102, 2830, 14, 14)], fps: 1, pivot: (0, 1), align: Bottom),
+                    "shut1": (frames: [(116, 2830, 20, 14)], fps: 1, pivot: (0, 0), align: Bottom),
+                    "shut2": (frames: [(318, 2830, 20, 13)], fps: 1, pivot: (0, 0), align: Bottom),
+                    "shut3": (frames: [(784, 2814, 20, 15)], fps: 1, pivot: (0, -2), align: Bottom),
+                    "shut4": (frames: [(804, 2814, 14, 15)], fps: 1, pivot: (0, -2), align: Bottom),
+                    "shut5": (frames: [(818, 2814, 20, 15)], fps: 1, pivot: (0, -2), align: Bottom),
+                    "shut6": (frames: [(338, 2830, 20, 13)], fps: 1, pivot: (0, 0), align: Bottom),
+                    "shut7": (frames: [(136, 2830, 20, 14)], fps: 1, pivot: (0, 0), align: Bottom),
+                    "wide0": (frames: [(232, 2814, 14, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "wide1": (frames: [(246, 2814, 18, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "wide2": (frames: [(264, 2814, 20, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "wide3": (frames: [(284, 2814, 20, 16)], fps: 1, pivot: (0, -3), align: Bottom),
+                    "wide4": (frames: [(232, 2797, 14, 17)], fps: 1, pivot: (0, -4), align: Bottom),
+                    "wide5": (frames: [(304, 2814, 20, 16)], fps: 1, pivot: (0, -3), align: Bottom),
+                    "wide6": (frames: [(324, 2814, 20, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "wide7": (frames: [(344, 2814, 18, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "ring": (frames: [(838, 2814, 16, 15)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "mid": (frames: [(626, 2830, 12, 11)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "tail": (frames: [(704, 2830, 8, 7)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_moldworm": {
+                    "walk": (frames: [(268, 1756, 40, 61)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_clod": {
+                    "0": (frames: [(638, 2830, 16, 10), (654, 2830, 16, 10)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+                "mc_mazaal": {
+                    "walk": (frames: [(572, 1620, 94, 68), (666, 1620, 94, 68), (760, 1620, 94, 68), (854, 1620, 94, 68)], fps: 4, pivot: (0, 3), align: Bottom),
+                },
+                "mc_mazaal_red": {
+                    "walk": (frames: [(320, 1930, 50, 50), (370, 1930, 50, 50)], fps: 3, pivot: (0, 3), align: Bottom),
+                    "strike_down": (frames: [(64, 1756, 34, 63)], fps: 1, pivot: (0, 3), align: Bottom),
+                    "strike_side": (frames: [(98, 1756, 34, 63)], fps: 1, pivot: (0, 3), align: Bottom),
+                    "strike_up": (frames: [(132, 1756, 34, 63)], fps: 1, pivot: (0, 3), align: Bottom),
+                },
+                "mc_mazaal_blue": {
+                    "walk": (frames: [(420, 1930, 50, 50), (470, 1930, 50, 50)], fps: 3, pivot: (0, 3), align: Bottom),
+                    "strike_down": (frames: [(166, 1756, 34, 63)], fps: 1, pivot: (0, 3), align: Bottom),
+                    "strike_side": (frames: [(200, 1756, 34, 63)], fps: 1, pivot: (0, 3), align: Bottom),
+                    "strike_up": (frames: [(234, 1756, 34, 63)], fps: 1, pivot: (0, 3), align: Bottom),
+                },
+                "mc_shot_laser": {
+                    "0": (frames: [(510, 2830, 12, 12), (522, 2830, 12, 12), (534, 2830, 12, 12), (546, 2830, 12, 12)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_laser_blue": {
+                    "0": (frames: [(558, 2830, 12, 12), (570, 2830, 12, 12), (582, 2830, 12, 12), (594, 2830, 12, 12)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_thorns": {
+                    "0": (frames: [(800, 2733, 34, 22)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_vine_rock": {
+                    "0": (frames: [(854, 2814, 16, 15)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_vine_log": {
+                    "0": (frames: [(362, 2814, 34, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_fern": {
+                    "0": (frames: [(396, 2814, 16, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_idol": {
+                    "0": (frames: [(764, 1875, 36, 54)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_ruin": {
+                    "0": (frames: [(886, 2029, 48, 46)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_gustaf": {
+                    "walk": (frames: [(120, 2430, 28, 32), (148, 2430, 28, 32), (176, 2430, 28, 32), (204, 2430, 28, 32)], fps: 6, pivot: (0, 5), align: Bottom),
+                },
+                "mc_ghini_pink": {
+                    "walk": (frames: [(110, 2660, 24, 25), (134, 2660, 24, 25), (158, 2660, 24, 25), (182, 2660, 24, 25)], fps: 7, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_soul": {
+                    "0": (frames: [(716, 2778, 18, 18), (734, 2778, 18, 18), (752, 2778, 18, 18), (770, 2778, 18, 18)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                "mc_vaati": {
+                    "walk_down": (frames: [(764, 2580, 24, 27), (788, 2580, 24, 27), (812, 2580, 24, 27), (836, 2580, 24, 27), (860, 2580, 24, 27), (884, 2580, 24, 27)], fps: 8, pivot: (0, 2), align: Bottom),
+                    "walk_up": (frames: [(0, 2634, 24, 26), (24, 2634, 24, 26), (48, 2634, 24, 26), (72, 2634, 24, 26), (96, 2634, 24, 26), (120, 2634, 24, 26)], fps: 8, pivot: (0, 2), align: Bottom),
+                    "walk_side": (frames: [(144, 2634, 20, 26), (164, 2634, 20, 26)], fps: 5, pivot: (0, 2), align: Bottom),
+                    "cast_down": (frames: [(0, 2607, 24, 27), (24, 2607, 24, 27), (48, 2607, 24, 27), (72, 2607, 24, 27), (96, 2607, 24, 27), (120, 2607, 24, 27), (144, 2607, 24, 27), (168, 2607, 24, 27)], fps: 12, pivot: (0, 2), align: Bottom),
+                    "cast_side": (frames: [(192, 2607, 24, 27), (216, 2607, 24, 27), (240, 2607, 24, 27), (264, 2607, 24, 27), (288, 2607, 24, 27), (312, 2607, 24, 27), (336, 2607, 24, 27), (360, 2607, 24, 27)], fps: 12, pivot: (0, 2), align: Bottom),
+                    "cast_up": (frames: [(384, 2607, 24, 27), (408, 2607, 24, 27), (432, 2607, 24, 27), (456, 2607, 24, 27), (480, 2607, 24, 27), (504, 2607, 24, 27), (528, 2607, 24, 27), (552, 2607, 24, 27)], fps: 12, pivot: (0, 2), align: Bottom),
+                },
+                "mc_shot_magic": {
+                    "0": (frames: [(834, 2733, 22, 22), (856, 2733, 22, 22), (878, 2733, 22, 22), (900, 2733, 22, 22)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_dead_tree": {
+                    "0": (frames: [(764, 1544, 64, 70)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_mausoleum": {
+                    "0": (frames: [(720, 2210, 32, 40)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_tomb": {
+                    "0": (frames: [(192, 2551, 28, 29)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_tomb_big": {
+                    "0": (frames: [(232, 2430, 38, 32)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_candles": {
+                    "0": (frames: [(302, 2756, 32, 21), (334, 2756, 32, 21)], fps: 6, pivot: (0, -1), align: Bottom),
+                },
+                "mc_amber": {
+                    "0": (frames: [(412, 2814, 16, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_piranha": {
+                    "fly_up": (frames: [(184, 2634, 20, 26), (204, 2634, 20, 26), (224, 2634, 20, 26), (244, 2634, 20, 26)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "fly_side": (frames: [(264, 2634, 24, 26), (288, 2634, 24, 26), (312, 2634, 24, 26), (336, 2634, 24, 26)], fps: 9, pivot: (0, -1), align: Bottom),
+                    "fly_down": (frames: [(156, 2709, 20, 24), (176, 2709, 20, 24), (196, 2709, 20, 24), (216, 2709, 20, 24)], fps: 9, pivot: (0, -1), align: Bottom),
+                },
+                "mc_gyorg": {
+                    "walk": (frames: [(0, 784, 236, 171), (236, 784, 236, 171), (472, 784, 236, 171), (708, 784, 236, 171)], fps: 5, pivot: (0, 11), align: Bottom),
+                    "rest": (frames: [(0, 955, 236, 171), (236, 955, 236, 171), (472, 955, 236, 171), (708, 955, 236, 171)], fps: 5, pivot: (0, 11), align: Bottom),
+                },
+                "mc_gyorg_male": {
+                    "walk_down": (frames: [(344, 2029, 62, 47), (406, 2029, 62, 47), (468, 2029, 62, 47), (530, 2029, 62, 47), (592, 2029, 62, 47)], fps: 7, pivot: (0, 7), align: Bottom),
+                    "walk_up": (frames: [(352, 2123, 62, 44), (414, 2123, 62, 44), (476, 2123, 62, 44), (538, 2123, 62, 44)], fps: 6, pivot: (0, 7), align: Bottom),
+                    "walk_side": (frames: [(778, 2077, 50, 45)], fps: 1, pivot: (0, 7), align: Bottom),
+                },
+                "mc_larva": {
+                    "walk": (frames: [(230, 2733, 22, 23), (252, 2733, 22, 23), (274, 2733, 22, 23), (296, 2733, 22, 23)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_bubble": {
+                    "0": (frames: [(156, 2830, 14, 14)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_bubble_red": {
+                    "0": (frames: [(170, 2830, 14, 14), (184, 2830, 14, 14)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "mc_column": {
+                    "0": (frames: [(520, 1930, 32, 49)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_column_low": {
+                    "0": (frames: [(0, 1930, 32, 51)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_ruin_rock": {
+                    "0": (frames: [(870, 2814, 16, 15)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_jar": {
+                    "0": (frames: [(428, 2814, 14, 16)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_wind_idol": {
+                    "0": (frames: [(870, 2430, 24, 31)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_darknut": {
+                    "walk_down": (frames: [(96, 2326, 52, 35), (148, 2326, 52, 35), (200, 2326, 52, 35), (252, 2326, 52, 35), (304, 2326, 52, 35), (356, 2326, 52, 35)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(0, 2077, 42, 46), (42, 2077, 42, 46), (84, 2077, 42, 46), (126, 2077, 42, 46), (168, 2077, 42, 46), (210, 2077, 42, 46)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(248, 1981, 38, 48), (286, 1981, 38, 48), (324, 1981, 38, 48), (362, 1981, 38, 48), (400, 1981, 38, 48), (438, 1981, 38, 48)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "raise_down": (frames: [(270, 2430, 78, 32)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "raise_side": (frames: [(752, 2210, 52, 40)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "raise_up": (frames: [(408, 2326, 66, 35)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "strike_down": (frames: [(552, 1930, 36, 49), (588, 1930, 36, 49)], fps: 10, mode: Once, pivot: (0, -20), align: Bottom),
+                    "strike_side": (frames: [(634, 2361, 92, 34), (726, 2361, 92, 34)], fps: 10, mode: Once, pivot: (0, -1), align: Bottom),
+                    "strike_up": (frames: [(624, 1930, 46, 49), (670, 1930, 46, 49)], fps: 10, mode: Once, pivot: (0, -1), align: Bottom),
+                },
+                "mc_darknut_blue": {
+                    "walk_down": (frames: [(474, 2326, 52, 35), (526, 2326, 52, 35), (578, 2326, 52, 35), (630, 2326, 52, 35), (682, 2326, 52, 35), (734, 2326, 52, 35)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "walk_side": (frames: [(252, 2077, 42, 46), (294, 2077, 42, 46), (336, 2077, 42, 46), (378, 2077, 42, 46), (420, 2077, 42, 46), (462, 2077, 42, 46)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(476, 1981, 38, 48), (514, 1981, 38, 48), (552, 1981, 38, 48), (590, 1981, 38, 48), (628, 1981, 38, 48), (666, 1981, 38, 48)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "raise_down": (frames: [(348, 2430, 78, 32)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "raise_side": (frames: [(804, 2210, 52, 40)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "raise_up": (frames: [(786, 2326, 66, 35)], fps: 10, pivot: (0, -1), align: Bottom),
+                    "strike_down": (frames: [(716, 1930, 36, 49), (752, 1930, 36, 49)], fps: 10, mode: Once, pivot: (0, -20), align: Bottom),
+                    "strike_side": (frames: [(818, 2361, 92, 34), (910, 2361, 92, 34)], fps: 10, mode: Once, pivot: (0, -1), align: Bottom),
+                    "strike_up": (frames: [(788, 1930, 46, 49), (834, 1930, 46, 49)], fps: 10, mode: Once, pivot: (0, -1), align: Bottom),
+                },
+                "mc_darknut_chief": {
+                    "walk_down": (frames: [(0, 2361, 48, 35), (48, 2361, 48, 35), (96, 2361, 48, 35), (144, 2361, 48, 35), (192, 2361, 48, 35), (240, 2361, 48, 35)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "idle_down": (frames: [(288, 2361, 48, 35)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "wait_down": (frames: [(914, 2462, 38, 30), (952, 2462, 38, 30)], fps: 6, pivot: (0, 0), align: Bottom),
+                    "attack_down": (frames: [(432, 2167, 88, 42), (520, 2167, 88, 42), (608, 2167, 88, 42), (696, 2167, 88, 42), (784, 2167, 88, 42), (872, 2167, 88, 42)], fps: 24, mode: Once, pivot: (0, -12), align: Bottom),
+                    "charge_down": (frames: [(686, 2289, 50, 36), (736, 2289, 50, 36), (786, 2289, 50, 36), (836, 2289, 50, 36)], fps: 14, pivot: (0, -1), align: Bottom),
+                    "drill_down": (frames: [(368, 1464, 40, 80), (408, 1464, 40, 80), (448, 1464, 40, 80), (488, 1464, 40, 80), (528, 1464, 40, 80), (568, 1464, 40, 80), (608, 1464, 40, 80)], fps: 18, pivot: (0, -47), align: Bottom),
+                    "walk_side": (frames: [(504, 2077, 40, 46), (544, 2077, 40, 46), (584, 2077, 40, 46), (624, 2077, 40, 46), (664, 2077, 40, 46), (704, 2077, 40, 46)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "idle_side": (frames: [(744, 2077, 34, 46)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "wait_side": (frames: [(218, 2289, 50, 37), (268, 2289, 50, 37)], fps: 6, pivot: (0, -2), align: Bottom),
+                    "attack_side": (frames: [(308, 1756, 78, 60), (386, 1756, 78, 60), (464, 1756, 78, 60), (542, 1756, 78, 60), (620, 1756, 78, 60), (698, 1756, 78, 60)], fps: 24, mode: Once, pivot: (0, -4), align: Bottom),
+                    "charge_side": (frames: [(654, 2029, 36, 47), (690, 2029, 36, 47), (726, 2029, 36, 47), (762, 2029, 36, 47)], fps: 14, pivot: (0, -1), align: Bottom),
+                    "drill_side": (frames: [(0, 2492, 114, 30), (114, 2492, 114, 30), (228, 2492, 114, 30), (342, 2492, 114, 30), (456, 2492, 114, 30), (570, 2492, 114, 30), (684, 2492, 114, 30)], fps: 18, pivot: (0, -1), align: Bottom),
+                    "walk_up": (frames: [(704, 1981, 40, 48), (744, 1981, 40, 48), (784, 1981, 40, 48), (824, 1981, 40, 48), (864, 1981, 40, 48), (904, 1981, 40, 48)], fps: 7, pivot: (0, -1), align: Bottom),
+                    "idle_up": (frames: [(798, 2029, 40, 47)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "wait_up": (frames: [(0, 2396, 46, 34), (46, 2396, 46, 34)], fps: 6, pivot: (0, -1), align: Bottom),
+                    "attack_up": (frames: [(0, 1875, 94, 55), (94, 1875, 94, 55), (188, 1875, 94, 55), (282, 1875, 94, 55), (376, 1875, 94, 55), (470, 1875, 94, 55)], fps: 24, mode: Once, pivot: (0, -7), align: Bottom),
+                    "charge_up": (frames: [(0, 2029, 42, 48), (42, 2029, 42, 48), (84, 2029, 42, 48), (126, 2029, 42, 48)], fps: 14, pivot: (0, -1), align: Bottom),
+                    "drill_up": (frames: [(768, 1689, 34, 65), (802, 1689, 34, 65), (836, 1689, 34, 65), (870, 1689, 34, 65), (904, 1689, 34, 65), (938, 1689, 34, 65), (972, 1689, 34, 65)], fps: 18, pivot: (0, -1), align: Bottom),
+                    "hurt_down": (frames: [(886, 2289, 48, 36)], fps: 1, pivot: (0, -11), align: Bottom),
+                },
+                "mc_pillar": {
+                    "0": (frames: [(426, 2430, 16, 32)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_altar": {
+                    "0": (frames: [(840, 1756, 32, 56)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_vaati_reborn": {
+                    "walk": (frames: [(0, 1819, 44, 56), (44, 1819, 44, 56), (88, 1819, 44, 56), (132, 1819, 44, 56), (176, 1819, 44, 56), (220, 1819, 44, 56), (264, 1819, 44, 56), (308, 1819, 44, 56), (352, 1819, 44, 56), (396, 1819, 44, 56), (440, 1819, 44, 56), (484, 1819, 44, 56)], fps: 8, pivot: (0, 3), align: Bottom),
+                    "cast": (frames: [(564, 1875, 50, 55), (614, 1875, 50, 55), (664, 1875, 50, 55), (714, 1875, 50, 55)], fps: 8, pivot: (0, 3), align: Bottom),
+                    "rest": (frames: [(528, 1819, 48, 56), (576, 1819, 48, 56), (624, 1819, 48, 56), (672, 1819, 48, 56)], fps: 6, pivot: (0, 3), align: Bottom),
+                },
+                "mc_vaati_eye": {
+                    "walk": (frames: [(670, 2830, 10, 10)], fps: 1, pivot: (0, 7), align: Bottom),
+                },
+                "mc_shot_flame": {
+                    "0": (frames: [(886, 2814, 14, 15), (900, 2814, 14, 15), (914, 2814, 14, 15), (928, 2814, 14, 15)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "mc_vaati_orb": {
+                    "walk": (frames: [(168, 2029, 44, 48), (212, 2029, 44, 48), (256, 2029, 44, 48), (300, 2029, 44, 48)], fps: 6, pivot: (0, 7), align: Bottom),
+                    "shock": (frames: [(922, 2733, 24, 22), (946, 2733, 24, 22), (970, 2733, 24, 22), (994, 2733, 24, 22)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_vaati_pearl": {
+                    "walk": (frames: [(442, 2814, 16, 16), (458, 2814, 16, 16), (474, 2814, 16, 16), (490, 2814, 16, 16)], fps: 6, pivot: (0, 9), align: Bottom),
+                    "glow": (frames: [(506, 2814, 16, 16), (522, 2814, 16, 16), (538, 2814, 16, 16), (554, 2814, 16, 16)], fps: 10, pivot: (0, 9), align: Bottom),
+                },
+                "mc_shot_volt": {
+                    "0": (frames: [(0, 2756, 22, 22), (22, 2756, 22, 22), (44, 2756, 22, 22), (66, 2756, 22, 22)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_dark": {
+                    "0": (frames: [(358, 2830, 14, 13), (372, 2830, 14, 13), (386, 2830, 14, 13), (400, 2830, 14, 13)], fps: 10, pivot: (0, -1), align: Bottom),
+                },
+                "mc_vaati_wrath": {
+                    "walk": (frames: [(0, 1620, 54, 69), (54, 1620, 54, 69), (108, 1620, 54, 69), (162, 1620, 54, 69), (216, 1620, 54, 69), (270, 1620, 54, 69)], fps: 6, pivot: (0, 5), align: Bottom),
+                    "cast": (frames: [(324, 1620, 62, 69), (386, 1620, 62, 69), (448, 1620, 62, 69), (510, 1620, 62, 69)], fps: 8, pivot: (0, 5), align: Bottom),
+                    "rest": (frames: [(32, 1930, 48, 51), (80, 1930, 48, 51), (128, 1930, 48, 51), (176, 1930, 48, 51), (224, 1930, 48, 51), (272, 1930, 48, 51)], fps: 6, pivot: (0, 5), align: Bottom),
+                    "shock": (frames: [(570, 2814, 16, 16), (586, 2814, 16, 16), (602, 2814, 16, 16)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_vaati_claw": {
+                    "walk": (frames: [(956, 2551, 32, 28)], fps: 1, pivot: (0, -1), align: Bottom),
+                    "rest": (frames: [(220, 2551, 30, 29)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+                "mc_vaati_arm": {
+                    "small": (frames: [(942, 2814, 16, 15), (958, 2814, 16, 15), (974, 2814, 16, 15), (990, 2814, 16, 15), (1006, 2814, 16, 15)], fps: 8, pivot: (0, -1), align: Bottom),
+                    "big": (frames: [(360, 2634, 26, 26), (386, 2634, 26, 26), (412, 2634, 26, 26), (438, 2634, 26, 26), (464, 2634, 26, 26)], fps: 8, pivot: (0, -1), align: Bottom),
+                },
+                "mc_shot_storm": {
+                    "0": (frames: [(198, 2830, 14, 14), (212, 2830, 14, 14), (226, 2830, 14, 14), (240, 2830, 14, 14)], fps: 12, pivot: (0, -1), align: Bottom),
+                },
+                "mc_title": {
+                    "0": (frames: [(720, 1378, 164, 83)], fps: 1, pivot: (0, -1), align: Bottom),
+                },
+            },
+        ),
+    ],
+    tilesets: [
+        (name: "mc_field", source: "Derived - Minish Cap.png", size: 16, tiles: [(0, 0), (16, 0), (32, 0), (48, 0), (64, 0), (80, 0), (96, 0)]),
+        (name: "mc_woods", source: "Derived - Minish Cap.png", size: 16, tiles: [(112, 0), (128, 0), (144, 0), (160, 0), (176, 0), (192, 0), (208, 0), (224, 0), (240, 0), (256, 0), (272, 0), (288, 0), (304, 0), (320, 0), (336, 0), (352, 0), (368, 0), (384, 0), (400, 0), (416, 0), (432, 0), (448, 0), (464, 0), (480, 0), (496, 0), (512, 0), (528, 0), (544, 0), (560, 0), (576, 0), (592, 0), (608, 0), (624, 0), (640, 0), (656, 0), (672, 0), (688, 0), (704, 0), (720, 0), (736, 0), (752, 0), (768, 0), (784, 0), (800, 0), (816, 0), (832, 0), (848, 0), (864, 0), (880, 0), (896, 0), (912, 0), (928, 0), (944, 0), (960, 0), (976, 0), (992, 0), (1008, 0), (0, 16), (16, 16), (32, 16), (48, 16), (64, 16), (80, 16), (96, 16), (112, 16), (128, 16), (144, 16), (160, 16), (176, 16), (192, 16), (208, 16), (224, 16), (240, 16), (256, 16), (272, 16), (288, 16), (304, 16), (320, 16), (336, 16), (352, 16), (368, 16), (384, 16), (400, 16), (416, 16), (432, 16), (448, 16), (464, 16), (480, 16), (496, 16), (512, 16), (528, 16), (544, 16), (560, 16), (576, 16), (592, 16), (608, 16), (624, 16), (640, 16), (656, 16), (672, 16), (688, 16), (704, 16), (720, 16), (736, 16), (752, 16), (768, 16), (784, 16), (800, 16), (816, 16), (832, 16), (848, 16), (864, 16), (880, 16), (896, 16), (912, 16), (928, 16), (944, 16), (960, 16), (976, 16), (992, 16), (1008, 16), (0, 32), (16, 32), (32, 32), (48, 32), (64, 32), (80, 32), (96, 32), (112, 32), (128, 32), (144, 32), (160, 32), (176, 32), (192, 32), (208, 32), (224, 32), (240, 32), (256, 32), (272, 32), (288, 32), (304, 32), (320, 32), (336, 32), (352, 32)]),
+        (name: "mc_mine", source: "Derived - Minish Cap.png", size: 16, tiles: [(368, 32), (384, 32), (400, 32), (416, 32), (432, 32), (448, 32), (464, 32), (480, 32), (496, 32), (512, 32), (528, 32), (544, 32), (560, 32), (576, 32), (592, 32), (608, 32), (624, 32), (640, 32), (656, 32), (672, 32), (688, 32), (704, 32), (720, 32), (736, 32), (752, 32), (768, 32), (784, 32), (800, 32), (816, 32), (832, 32), (848, 32), (864, 32), (880, 32), (896, 32), (912, 32), (928, 32), (944, 32), (960, 32), (976, 32), (992, 32), (1008, 32), (0, 48), (16, 48), (32, 48), (48, 48), (64, 48), (80, 48), (96, 48), (112, 48), (128, 48), (144, 48), (160, 48), (176, 48), (192, 48), (208, 48), (224, 48), (240, 48), (256, 48), (272, 48), (288, 48), (304, 48), (320, 48), (336, 48), (352, 48), (368, 48), (384, 48), (400, 48), (416, 48), (432, 48), (448, 48), (464, 48), (480, 48), (496, 48), (512, 48), (528, 48), (544, 48), (560, 48), (576, 48), (592, 48), (608, 48), (624, 48), (640, 48), (656, 48), (672, 48), (688, 48), (704, 48), (720, 48), (736, 48), (752, 48), (768, 48), (784, 48), (800, 48), (816, 48), (832, 48), (848, 48), (864, 48), (880, 48), (896, 48), (912, 48), (928, 48), (944, 48), (960, 48), (976, 48), (992, 48), (1008, 48), (0, 64), (16, 64), (32, 64), (48, 64), (64, 64), (80, 64), (96, 64), (112, 64), (128, 64), (144, 64), (160, 64), (176, 64), (192, 64), (208, 64), (224, 64), (240, 64), (256, 64), (272, 64), (288, 64), (304, 64), (320, 64), (336, 64), (352, 64), (368, 64), (384, 64), (400, 64), (416, 64), (432, 64), (448, 64), (464, 64), (480, 64), (496, 64), (512, 64), (528, 64), (544, 64), (560, 64), (576, 64), (592, 64), (608, 64)]),
+        (name: "mc_marsh", source: "Derived - Minish Cap.png", size: 16, tiles: [(624, 64), (640, 64), (656, 64), (672, 64), (688, 64), (704, 64), (720, 64), (736, 64), (752, 64), (768, 64), (784, 64), (800, 64), (816, 64), (832, 64), (848, 64), (864, 64), (880, 64), (896, 64), (912, 64), (928, 64), (944, 64), (960, 64), (976, 64), (992, 64), (1008, 64), (0, 80), (16, 80), (32, 80), (48, 80), (64, 80), (80, 80), (96, 80), (112, 80), (128, 80), (144, 80), (160, 80), (176, 80), (192, 80), (208, 80), (224, 80), (240, 80), (256, 80), (272, 80), (288, 80), (304, 80), (320, 80), (336, 80), (352, 80), (368, 80), (384, 80), (400, 80), (416, 80), (432, 80), (448, 80), (464, 80), (480, 80), (496, 80), (512, 80), (528, 80), (544, 80), (560, 80), (576, 80), (592, 80), (608, 80), (624, 80), (640, 80), (656, 80), (672, 80), (688, 80), (704, 80), (720, 80), (736, 80), (752, 80), (768, 80), (784, 80), (800, 80), (816, 80), (832, 80), (848, 80), (864, 80), (880, 80), (896, 80), (912, 80), (928, 80), (944, 80), (960, 80), (976, 80), (992, 80), (1008, 80), (0, 96), (16, 96), (32, 96), (48, 96), (64, 96), (80, 96), (96, 96), (112, 96), (128, 96), (144, 96), (160, 96), (176, 96), (192, 96), (208, 96), (224, 96), (240, 96), (256, 96), (272, 96), (288, 96), (304, 96), (320, 96), (336, 96), (352, 96), (368, 96), (384, 96), (400, 96), (416, 96), (432, 96), (448, 96), (464, 96), (480, 96), (496, 96), (512, 96), (528, 96), (544, 96), (560, 96), (576, 96), (592, 96), (608, 96), (624, 96), (640, 96), (656, 96), (672, 96), (688, 96), (704, 96), (720, 96), (736, 96), (752, 96), (768, 96), (784, 96), (800, 96), (816, 96), (832, 96), (848, 96), (864, 96)]),
+        (name: "mc_valley", source: "Derived - Minish Cap.png", size: 16, tiles: [(880, 96), (896, 96), (912, 96), (928, 96), (944, 96), (960, 96), (976, 96), (992, 96), (1008, 96), (0, 112), (16, 112), (32, 112), (48, 112), (64, 112), (80, 112), (96, 112), (112, 112), (128, 112), (144, 112), (160, 112), (176, 112), (192, 112), (208, 112), (224, 112), (240, 112), (256, 112), (272, 112), (288, 112), (304, 112), (320, 112), (336, 112), (352, 112), (368, 112), (384, 112), (400, 112), (416, 112), (432, 112), (448, 112), (464, 112), (480, 112), (496, 112), (512, 112), (528, 112), (544, 112), (560, 112), (576, 112), (592, 112), (608, 112), (624, 112), (640, 112), (656, 112), (672, 112), (688, 112), (704, 112), (720, 112), (736, 112), (752, 112), (768, 112), (784, 112), (800, 112), (816, 112), (832, 112), (848, 112), (864, 112), (880, 112), (896, 112), (912, 112), (928, 112), (944, 112), (960, 112), (976, 112), (992, 112), (1008, 112), (0, 128), (16, 128), (32, 128), (48, 128), (64, 128), (80, 128), (96, 128), (112, 128), (128, 128), (144, 128), (160, 128), (176, 128), (192, 128), (208, 128), (224, 128), (240, 128), (256, 128), (272, 128), (288, 128), (304, 128), (320, 128), (336, 128), (352, 128), (368, 128), (384, 128), (400, 128), (416, 128), (432, 128), (448, 128), (464, 128), (480, 128), (496, 128), (512, 128), (528, 128), (544, 128), (560, 128), (576, 128), (592, 128), (608, 128), (624, 128), (640, 128), (656, 128), (672, 128), (688, 128), (704, 128), (720, 128), (736, 128), (752, 128), (768, 128), (784, 128), (800, 128), (816, 128), (832, 128), (848, 128), (864, 128), (880, 128), (896, 128), (912, 128), (928, 128), (944, 128), (960, 128), (976, 128), (992, 128), (1008, 128), (0, 144), (16, 144), (32, 144), (48, 144), (64, 144), (80, 144), (96, 144)]),
+        (name: "mc_ruins", source: "Derived - Minish Cap.png", size: 16, tiles: [(112, 144), (128, 144), (144, 144), (160, 144), (176, 144), (192, 144), (208, 144), (224, 144), (240, 144), (256, 144), (272, 144), (288, 144), (304, 144), (320, 144), (336, 144), (352, 144), (368, 144), (384, 144), (400, 144), (416, 144), (432, 144), (448, 144), (464, 144), (480, 144), (496, 144), (512, 144), (528, 144), (544, 144), (560, 144), (576, 144), (592, 144), (608, 144), (624, 144), (640, 144), (656, 144), (672, 144), (688, 144), (704, 144), (720, 144), (736, 144), (752, 144), (768, 144), (784, 144), (800, 144), (816, 144), (832, 144), (848, 144), (864, 144), (880, 144), (896, 144), (912, 144), (928, 144), (944, 144), (960, 144), (976, 144), (992, 144), (1008, 144), (0, 160), (16, 160), (32, 160), (48, 160), (64, 160), (80, 160), (96, 160), (112, 160), (128, 160), (144, 160), (160, 160), (176, 160), (192, 160), (208, 160), (224, 160), (240, 160), (256, 160), (272, 160), (288, 160), (304, 160), (320, 160), (336, 160), (352, 160), (368, 160), (384, 160), (400, 160), (416, 160), (432, 160), (448, 160), (464, 160), (480, 160), (496, 160), (512, 160), (528, 160), (544, 160), (560, 160), (576, 160), (592, 160), (608, 160), (624, 160), (640, 160), (656, 160), (672, 160), (688, 160), (704, 160), (720, 160), (736, 160), (752, 160), (768, 160), (784, 160), (800, 160), (816, 160), (832, 160), (848, 160), (864, 160), (880, 160), (896, 160), (912, 160), (928, 160), (944, 160), (960, 160), (976, 160), (992, 160), (1008, 160), (0, 176), (16, 176), (32, 176), (48, 176), (64, 176), (80, 176), (96, 176), (112, 176), (128, 176), (144, 176), (160, 176), (176, 176), (192, 176), (208, 176), (224, 176), (240, 176), (256, 176), (272, 176), (288, 176), (304, 176), (320, 176), (336, 176), (352, 176)]),
+        (name: "mc_castle", source: "Derived - Minish Cap.png", size: 16, tiles: [(368, 176), (384, 176), (400, 176), (416, 176), (432, 176), (448, 176), (464, 176), (480, 176), (496, 176), (512, 176), (528, 176), (544, 176), (560, 176), (576, 176), (592, 176), (608, 176), (624, 176), (640, 176), (656, 176), (672, 176), (688, 176), (704, 176), (720, 176), (736, 176), (752, 176), (768, 176), (784, 176), (800, 176), (816, 176), (832, 176), (848, 176), (864, 176), (880, 176), (896, 176), (912, 176), (928, 176), (944, 176), (960, 176), (976, 176), (992, 176), (1008, 176), (0, 192), (16, 192), (32, 192), (48, 192), (64, 192), (80, 192), (96, 192), (112, 192), (128, 192), (144, 192), (160, 192), (176, 192), (192, 192), (208, 192), (224, 192), (240, 192), (256, 192), (272, 192), (288, 192), (304, 192), (320, 192), (336, 192), (352, 192), (368, 192), (384, 192), (400, 192), (416, 192), (432, 192), (448, 192), (464, 192), (480, 192), (496, 192), (512, 192), (528, 192), (544, 192), (560, 192), (576, 192), (592, 192), (608, 192), (624, 192), (640, 192), (656, 192), (672, 192), (688, 192), (704, 192), (720, 192), (736, 192), (752, 192), (768, 192), (784, 192), (800, 192), (816, 192), (832, 192), (848, 192), (864, 192), (880, 192), (896, 192), (912, 192), (928, 192), (944, 192), (960, 192), (976, 192), (992, 192), (1008, 192), (0, 208), (16, 208), (32, 208), (48, 208), (64, 208), (80, 208), (96, 208), (112, 208), (128, 208), (144, 208), (160, 208), (176, 208), (192, 208), (208, 208), (224, 208), (240, 208), (256, 208), (272, 208), (288, 208), (304, 208), (320, 208), (336, 208), (352, 208), (368, 208), (384, 208), (400, 208), (416, 208), (432, 208), (448, 208), (464, 208), (480, 208), (496, 208), (512, 208), (528, 208), (544, 208), (560, 208), (576, 208), (592, 208), (608, 208)]),
+    ],
+)

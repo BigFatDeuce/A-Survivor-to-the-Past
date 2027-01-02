@@ -1,0 +1,778 @@
+"""Dessins du site (cadres, boutons, icones, sablier) : tous originaux, traces ici point par point, facon 16 bits.
+
+`save(dossier)` les ecrit. Le titre a sa propre recette : site_title.py.
+"""
+import math
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+INK = {"k": "#140c20", "w": "#ffffff", "l": "#d0d8e8", "g": "#9098b0", "d": "#4c5470", "y": "#fff0a0", "o": "#f8c030",
+       "b": "#b86818", "n": "#64300c", "r": "#f04850", "R": "#a01c34", "p": "#ffa0a8", "v": "#58d058", "V": "#1c8040",
+       "c": "#80e0f8", "C": "#3088e0", "B": "#1c409c", "u": "#b070f0", "U": "#6030a0", "s": "#ffcc98", "e": "#f8e8c0",
+       "f": "#d8b880", "a": "#ff9030"}
+
+# icones de 16 x 16 points
+ICONS = {
+    "castle": """
+.......kk.......
+.......krrk.....
+.......kRrrrk...
+.......krrk.....
+.......kk.......
+..kk.kkkkkk.kk..
+..klkkllllkklk..
+..klllllgglggk..
+..kkllllggggkk..
+...kllkkkkggk...
+...klkcCCckgk...
+...klkcCCckgk...
+...kllkkkkggk...
+...klllllgggk...
+..kllllllggggk..
+..kkkkkkkkkkkk..""",
+    "sword": """
+............kkk.
+...........kwck.
+..........kwlck.
+.........kwlck..
+........kwlck...
+.......kwlck....
+.kk...kwlck.....
+.kok.kwlck......
+.kyokwlck.......
+..kyoklk........
+...kyok.........
+..kbkyok........
+.kbnkkyok.......
+kobk..kokk......
+kok....kk.......
+.k..............""",
+    "fusion": """
+.......kk.......
+......kyyk......
+...kkkyooykkk...
+...kyyoooooyk...
+....kkoooookk...
+.....kookook....
+....kok..kok....
+....kk....kk....
+..kkkk....kkkk..
+.kprrrk..kcCCCk.
+kprrrrRkkcwCCCBk
+krrrrrRkkCCCCCBk
+krrrrRRkkCCCCBBk
+krrrRRRkkCCCBBBk
+.kRRRRk..kBBBBk.
+..kkkk....kkkk..""",
+    "hero": """
+.....kkkkkk.....
+...kkCCCCCCkk...
+..kCCcCCCCCCCk..
+..kCCCBBBBCCCk..
+.kCCBkkkkkkBCCk.
+.kCBkssssssksBk.
+.kCBskssssksBCk.
+.kCBskssssksBCk.
+.kCBssssssssBCk.
+..kCBsskkssBCk..
+...kCBssssBCk...
+..kkCCBBBBCCkk..
+.kCCCCoyyoCCCCk.
+kCCCCCCooCCCCCCk
+kCBCCCCCCCCCCBCk
+kkkkkkkkkkkkkkkk""",
+    "cup": """
+...kkkkkkkkkk...
+.kkkyyooooobkkk.
+kokkyyooooobkkok
+kokkyyoooobbkkok
+kookyyoooobbkook
+.kkkkyooobbkkkk.
+....kyooobbk....
+.....kyoobk.....
+......kook......
+......kook......
+......kobk......
+.....kyoobk.....
+....kkkkkkkk....
+...knbbbbbbnk...
+...knbbyybbnk...
+...kkkkkkkkkk...""",
+    "scroll": """
+..kkkkkkkkkkkk..
+.kyyyyyyyyyyyyk.
+kbkkkkkkkkkkkkbk
+.kkeeeeeeeeeekk.
+..keeeeeeeeefk..
+..kenneenneefk..
+..keeeeeeeeefk..
+..kennnennnefk..
+..keeeeeeeeefk..
+..kennennnnefk..
+..keeeeeeeeefk..
+..kennnneeRrfk..
+.kkeeeeeeeRRfkk.
+kbkkkkkkkkkkkkbk
+.kyyyyyyyyyyyyk.
+..kkkkkkkkkkkk..""",
+    "chest": """
+......kkkk......
+......kvvk......
+......kvvk......
+....kkkvvkkk....
+....kvvvvVVk....
+.....kvvVVk.....
+.kkkk.kvVk.kkkk.
+kbbbbk.kk.kbbbbk
+kbnnnnkkkknnnnbk
+kkkkkkkkkkkkkkkk
+kooooookkooooook
+kbbbbbkyykbbbbbk
+kbbbbbkookbbbbbk
+kbbbbbbkkbbbbbbk
+knnnnnnnnnnnnnnk
+kkkkkkkkkkkkkkkk""",
+    "note": """
+.....kkkkkkkkkk.
+.....kwwwwwwwwk.
+.....kwccccccwk.
+.....kwkkkkkkwk.
+.....kwk....kwk.
+.....kwk....kwk.
+.....kwk....kwk.
+.....kwk....kwk.
+..kkkkwk.kkkkwk.
+.kwwwwwkkwwwwwk.
+kwccccwkkwcccwk.
+kcccccckkccccck.
+.kccCCkk.kcCCkk.
+..kkkk....kkkk..
+................
+................""",
+    "chat": """
+................
+..kkkkkkkkkkkk..
+.kwwwwwwwwwwwwk.
+kwwwwwwwwwwwwwwk
+kwwwwwwwwwwwwwwk
+kwwkkwwkkwwkkwwk
+kwwkkwwkkwwkkwwk
+kwwwwwwwwwwwwwwk
+kwwwwwwwwwwwwwlk
+.kllllllllllllk.
+..kkkklllkkkkk..
+.....kllk.......
+.....klk........
+.....kk.........
+................
+................""",
+    "code": """
+................
+................
+.........kk.....
+........kok.....
+...kk...kok.kk..
+..kck..kok..kck.
+.kck...kok...kck
+kck....kok....kc
+kck...kok.....kc
+.kck..kok....kck
+..kck.kok...kck.
+...kkkok....kk..
+.....kok........
+.....kk.........
+................
+................""",
+    "book": """
+................
+..kkkkkkkkkkkk..
+.krrrrrrrrrrRRk.
+.krroooooooorRk.
+.krrrrrrrrrrrRk.
+.krrrroyyorrrRk.
+.krrrryooyrrrRk.
+.krrrryooyrrrRk.
+.krrrroyyorrrRk.
+.krrrrrrrrrrrRk.
+.krroooooooorRk.
+.krrrrrrrrrrrRk.
+.kkeeeeeeeeeeek.
+.kRfffffffffffk.
+..kkkkkkkkkkkkk.
+................""",
+    "skull": """
+................
+....kkkkkkkk....
+..kkwwwwwwwwkk..
+.kwwwwwwwwwwwlk.
+.kwwwwwwwwwwwlk.
+.kwkkkwwwkkkwlk.
+.kwkkkwwwkkkwlk.
+.kwkkkwkwkkkwlk.
+.kwwwwkkkwwwwlk.
+..kwwwwwwwwwlk..
+...kwkwkwkwlk...
+...kwkwkwkwlk...
+....kkkkkkkk....
+................
+................
+................""",
+    "crown": """
+................
+.......kk.......
+.kk...kyyk...kk.
+kyok..koyk..kyok
+kookk.kook.kkook
+.kookkkoykkkook.
+.koyokyooykoyok.
+.koyooyoooooyok.
+.kooooooooooook.
+.kooroooCorooobk
+.kooooooooooobk.
+.kbbbbbbbbbbbbk.
+..kkkkkkkkkkkk..
+................
+................
+................""",
+    "windows": """
+................
+.kkkkkkkkkkkkkk.
+kllllllllllllllk
+klkkkkkkkkkkkklk
+klkcccckkcccCklk
+klkcccckkccCCklk
+klkkkkkkkkkkkklk
+klkccCCkkCCCCklk
+klkcCCCkkCCCBklk
+klkkkkkkkkkkkklk
+kggggggggggggggk
+.kkkkkkkkkkkkkk.
+.....kllllk.....
+...kkkllllkkk...
+...kgggggggdk...
+...kkkkkkkkkk...""",
+    "linux": """
+................
+kkkkkkkkkkkkkkkk
+kggrgagvgggggggk
+kkkkkkkkkkkkkkkk
+kddddddddddddddk
+kdvkddddddddddkk
+kddvkdddddddddkk
+kdddvkddddddddkk
+kddvkdddddddddkk
+kdvkdvvvvvddddkk
+kddddddddddddddk
+kddddddddddddddk
+kddddddddddddddk
+kkkkkkkkkkkkkkkk
+................
+................""",
+    "mac": """
+................
+..kkkkkkkkkkkk..
+.kllllllllllllk.
+.klkkkkkkkkkklk.
+.klkUUUUuuuuklk.
+.klkUUUuuuuaklk.
+.klkUUuuuuaaklk.
+.klkUuuuuaaoklk.
+.klkuuuuaaooklk.
+.klkkkkkkkkkklk.
+.kllllllllllllk.
+kkkkkkkkkkkkkkkk
+klllllkkkklllllk
+kgggggggggggggdk
+.kkkkkkkkkkkkkk.
+................""",
+    "handheld": """
+................
+................
+.kkkkkkkkkkkkkk.
+kuuuuuuuuuuuuuuk
+kuwukkkkkkkkuruk
+kwwwkccccvvkruyk
+kuwukcccvvvkuvuk
+kuuukccvvvVkuuuk
+kUUUkcvvvVVkUUUk
+kUdUkkkkkkkkUdUk
+kdddUUUkkUUUdddk
+kUdUUUUUUUUUUdUk
+kUUUUUUUUUUUUUUk
+.kkkkkkkkkkkkkk.
+................
+................""",
+    "phone": """
+...kkkkkkkkkk...
+..kddddkkddddk..
+..kdkkkkkkkkdk..
+..kdkcccccckdk..
+..kdkccccvvkdk..
+..kdkcccvvvkdk..
+..kdkccvvvVkdk..
+..kdkcvvvVVkdk..
+..kdkvvvVVVkdk..
+..kdkvvVVVVkdk..
+..kdkvVVVVVkdk..
+..kdkkkkkkkkdk..
+..kddddddddddk..
+..kdddkggkdddk..
+..kddddddddddk..
+...kkkkkkkkkk...""",
+    "globe": """
+.....kkkkkk.....
+...kkCCCvvCkk...
+..kcCCCvvvvCCk..
+.kcCCCvvvvvCCCk.
+.kcvvCCvvvCCCvk.
+kcvvvvCCvCCCCvvk
+kCvvvvvCCCCvvvvk
+kCCvvvvCCCvvvvVk
+kCCCvvvCCCvvvvVk
+kCCCvvCCCCCvvVBk
+kCCCvvCCCCCCVBBk
+.kCCCvCCCCCCBBk.
+.kCCCCCCvvCBBBk.
+..kBCCCvvVVBBk..
+...kkBBBBBBkk...
+.....kkkkkk.....""",
+    "heart": """
+................
+..kkkk....kkkk..
+.krrrrk..krrrrk.
+krpprrrkkrrrrrRk
+krpprrrrrrrrrrRk
+krprrrrrrrrrrrRk
+krrrrrrrrrrrrRRk
+krrrrrrrrrrrrRRk
+.krrrrrrrrrrRRk.
+..krrrrrrrrRRk..
+...krrrrrrRRk...
+....krrrrRRk....
+.....krrRRk.....
+......kRRk......
+.......kk.......
+................""",
+    "slime": """
+................
+................
+.......kk.......
+......kuuk......
+.....kuwuuk.....
+....kuwuuuuk....
+...kuwuuuuuuk...
+..kuuuuuuuuuUk..
+.kuukkuuuukkuUk.
+.kuukwkuuukwkUk.
+kuuukkkuuukkkuUk
+kuuuuuuuuuuuuuUk
+kUuuuukkkkuuuuUk
+kUUuuuuuuuuuuUUk
+.kUUUUUUUUUUUUk.
+..kkkkkkkkkkkk..""",
+    "star": """
+.......kk.......
+.......kk.......
+......kyok......
+......kyok......
+.....kyyook.....
+kkkkkkyyookkkkkk
+kyyyyyyoooooooak
+.kyyyyoooooooak.
+..kyyoooooooak..
+...kyooooooak...
+...kyoooooaak...
+..kyyooooooaak..
+..kyoookkoooak..
+.kyookk..kkooak.
+.kokk......kkak.
+.kk..........kk.""",
+    "bottle": """
+......kkkk......
+......kssk......
+......kbbk......
+.....kkkkkk.....
+......klgk......
+.....klwwgk.....
+....klwccwgk....
+...klwccccwgk...
+...klkkkkkkgk...
+..klkprrrrrkgk..
+..klkpprrrrkgk..
+..klkprrrrRkgk..
+..klkrrrrRRkgk..
+...klkkkkkkgk...
+....kkggggkk....
+......kkkk......""",
+    "leap": """
+......kkkk......
+......kyok......
+......kyok......
+......kyok......
+......kyok......
+..kkkkkyokkkkk..
+..kyyyyyooooak..
+...kyyoooooak...
+....kyooooak....
+.....kyooak.....
+......kyak......
+..kk...kk...kk..
+.kwwk......kwwk.
+..kwwk.kk.kwwk..
+...kkkkwwkkkk...
+......kkkk......""",
+    "charge": """
+................
+.......kkk......
+.......krrk.....
+.......krrrk....
+kkkkkk.kprrrk...
+kwwwwkkkpprrrk..
+kkkkkkppppprrrk.
+..kkkkprrrrrrrrk
+..kwwkprrrrrrrRk
+..kkkkrrrrrrrRk.
+kkkkkkkkkrrrRk..
+kwwwwk.krrrRk...
+kkkkkk.krrRk....
+.......krRk.....
+.......kkk......
+................""",
+    "teleport": """
+.....kkkkkk.....
+...kkuuuuuukk...
+..kuuwwwwwuuuk..
+.kuwwkkkkkwuuUk.
+.kuwk.....kwuUk.
+kuwk..kkk..kwuUk
+kuwk.kwwwk.kwuUk
+kuwk.kwkwk.kwuUk
+kuuwk.kkwk.kwuUk
+kuuuwkkwwkkwuuUk
+kUuuuwwwkkwuuUUk
+.kUuuuuwwwuuUUk.
+.kUUuuuuuuuUUUk.
+..kUUUUUUUUUUk..
+...kkUUUUUUkk...
+.....kkkkkk.....""",
+    "burrow": """
+................
+.......kk.......
+..k...kvvk...k..
+.ksk.kvwvVk.ksk.
+..k..kvvvVk..k..
+....kkvvVVkk....
+...kbkvvVVkbk...
+..kbbkkkkkkbbk..
+.kbbknnnnnnkbbk.
+kbsbbkkkkkkbbbnk
+ksbbbbbsbbbbbnnk
+kbbnbbbbbbbnbbnk
+kbbbbbnbbbbbnnnk
+.kknnnnnnnnnnkk.
+...kkkkkkkkkk...
+................""",
+    "shock": """
+........kkkkkk..
+.kk....kyyyyk...
+kyok..kyyyok....
+.kyokkyyyok..kk.
+..kkkyyyokkkkyok
+...kyyywyyyokyok
+..kyyywwyyok.kk.
+..kkkkwyyok.....
+.kk.kyyyok......
+kyokkyyok.kkk...
+kyokyyok..kyok..
+.kkkyokk...kyok.
+...kyk.kyok.kk..
+...kk..kyok.....
+........kk......
+................""",
+    "inhale": """
+................
+................
+kk.............k
+kck.........kkck
+kwck..kkk..kcwk.
+.kwckkrrrkkcwk..
+kkkwkrkkkrkwkkk.
+kccwkkRRRkkwcck.
+kwwckkRRRkkcwwk.
+kkkckrkkkrkckkk.
+.kcwkkrrrkkwck..
+kcwk..kkk..kwck.
+kwk.........kwck
+kk...........kkk
+................
+................""",
+    "halves": """
+................
+...kkkk...kkkk..
+..kuuuk...kcCCk.
+.kuwwuuk.kcwCCCk
+.kuwuuk...kcCCCk
+kuuuuuuk.kcCCCCk
+kuuuuuk...kCCCBk
+kuuuuuuk.kCCCCBk
+kuuuuUk...kCCBBk
+kUuuUUUk.kCCCBBk
+.kUUUUk...kCBBk.
+.kUUUUUk.kCBBBk.
+..kUUUk...kBBk..
+...kkkk...kkkk..
+................
+................""",
+}
+
+
+def rgba(c, a=255):
+    return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (a,)
+
+
+def drawn(text, ink=INK):
+    rows = text.split()
+    w = max(map(len, rows))
+    im = Image.new("RGBA", (w, len(rows)), (0, 0, 0, 0))
+    q = im.load()
+    for y, r in enumerate(rows):
+        for x, c in enumerate(r):
+            if c != ".":
+                q[x, y] = rgba(ink[c])
+    return im
+
+
+def outlined(im, dark="#140c20"):
+    """Contour sombre d'un point autour du dessin."""
+    o = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    a, q = im.load(), o.load()
+    w, h = im.size
+    for y in range(h):
+        for x in range(w):
+            if a[x, y][3]:
+                for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+                    if 0 <= x + dx < w and 0 <= y + dy < h:
+                        q[x + dx, y + dy] = rgba(dark)
+    o.alpha_composite(im)
+    return o
+
+
+def shape(f):
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    q = im.load()
+    for y in range(16):
+        for x in range(16):
+            c = f(x, y)
+            if c:
+                q[x, y] = rgba(INK.get(c, c)) if len(c) < 9 else rgba(c[:7], int(c[7:], 16))
+    return im
+
+
+def icons():
+    out = {}
+    for name, text in ICONS.items():
+        im = drawn(text)
+        out[name] = im.crop((0, 0, 16, 16))
+    # formes simples, tracees par le calcul
+    r = lambda x, y, cx=7.5, cy=7.5: math.hypot(x - cx, y - cy)
+    out["play"] = outlined(shape(lambda x, y: ("w" if x == 3 or y < x - 0 and abs(y - 7.5) > (13.5 - x) * 0.62 - 1 and y < 8 else "y" if y < 7 else "o") if 3 <= x <= 13 and abs(y - 7.5) <= (13.5 - x) * 0.62 else None))
+    out["zone"] = shape(lambda x, y: "o" if 6.2 < r(x, y) <= 7.6 else "#ff903066" if r(x, y) <= 6.2 and not r(x, y) <= 2.2 else "w" if r(x, y) <= 1 else "r" if r(x, y) <= 2.2 else None)
+    out["lens"] = outlined(shape(lambda x, y: "c" if r(x, y, 6, 6) <= 2.9 and x + y < 11 else "C" if r(x, y, 6, 6) <= 3.4 else "o" if r(x, y, 6, 6) <= 4.7
+                                 else "b" if abs(x - y) <= 1 and 9 <= x <= 13 and 9 <= y <= 13 else None))
+    out["clock"] = outlined(shape(lambda x, y: None if r(x, y) > 6.6 else "o" if r(x, y) > 5 else "r" if x in (7, 8) and 4 <= y <= 7 or y in (7, 8) and 8 <= x <= 10 else "w"))
+    for name, (hi, mid, lo) in {"gold": ("y", "o", "b"), "silver": ("w", "l", "g"), "bronze": ("s", "a", "n")}.items():
+        out[name] = outlined(shape(lambda x, y: (hi if r(x, y, 6, 8.5) < 2 else mid if r(x, y, 7.5, 10) < 3.4 else lo) if r(x, y, 7.5, 10) < 4.4
+                                   else ("C" if x < 7.5 else "r") if y < 7 and 0 <= (x if x < 7.5 else 15 - x) - 2 - y * 0.6 <= 3 else None))
+    out["lock"] = outlined(shape(lambda x, y: ("k" if x in (7, 8) and 9 <= y <= 11 else "o" if x < 11 else "b") if 3 <= x <= 12 and 7 <= y <= 13
+                                 else "l" if 2.6 < r(x, y, 7.5, 6.5) <= 4.6 and y < 7 else None))
+    off = out["note"].copy()
+    q = off.load()
+    for y in range(16):
+        for x in range(16):
+            if q[x, y][3] and q[x, y][:3] != rgba("#140c20")[:3]:
+                q[x, y] = rgba("#6c7490")
+    slash = outlined(shape(lambda x, y: "r" if abs(x - y) <= 0.6 and 1 <= x <= 14 or x - y == 1 and 2 <= x <= 14 else None))
+    off.alpha_composite(slash)
+    out["mute"] = off
+    return out
+
+
+# ---------------------------------------------------------------- cadres (border-image)
+# facon menu Start d'A Link to the Past : un trait rond de couleur double de blanc, sur fond noir, une couleur par genre de fenetre
+NIGHT, WHITE = "#060610", "#f8f8f8"
+HUES = {"": "#5078e8", "-green": "#40b048", "-gold": "#f0a010", "-red": "#e04030"}
+
+
+def tube(lines, r, w=24, h=None, fill=None):
+    """Cadre aux coins ronds (r points) : une couleur par rang, du bord vers le centre, puis le fond."""
+    h = h or w
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    q = im.load()
+    for y in range(h):
+        for x in range(w):
+            u, v = min(x, w - 1 - x) + 0.5, min(y, h - 1 - y) + 0.5
+            d = r - math.hypot(r - u, r - v) if u < r and v < r else min(u, v)
+            k = math.floor(d + 0.12)
+            c = None if d <= 0 or k < 0 else lines[k] if k < len(lines) else fill
+            if c:
+                q[x, y] = rgba(c)
+    return im
+
+
+def window(hue):
+    """Fenetre, decoupe de 8 points."""
+    return tube([NIGHT, hue, WHITE, hue, NIGHT], 6)
+
+
+def box(fill=None):
+    """La case de l'objet en main : ce qui est choisi. Decoupe de 8 points."""
+    return tube([NIGHT, HUES["-gold"], WHITE, NIGHT], 5, fill=fill)
+
+
+def button(hue, fill, down=False):
+    """Bouton : le meme trait, un fond uni et une ombre d'un point (16 x 16, decoupe 5 5 6 5). `down` : enfonce."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    if not down:
+        im.alpha_composite(tube([NIGHT], 5, 16, 15, NIGHT), (0, 1))
+    im.alpha_composite(tube([NIGHT, hue, WHITE], 5, 16, 15, fill), (0, int(down)))
+    return im
+
+
+def slot(hue, fill):
+    """Case fine, 16 x 16, decoupe 4."""
+    return tube([NIGHT, hue, NIGHT], 4, 16, fill=fill)
+
+
+def bar():
+    """Le trait des fenetres, tout droit, sous la barre du haut (motif de 32 x 6)."""
+    im = Image.new("RGBA", (32, 6), (0, 0, 0, 0))
+    for y, c in enumerate((NIGHT, HUES["-gold"], WHITE, HUES["-gold"], NIGHT)):
+        im.paste(rgba(c), (0, y, 32, y + 1))
+    return im
+
+
+def curtain():
+    """Rideau rouge des deux stages caches, 160 x 90."""
+    im = Image.new("RGBA", (160, 90), (0, 0, 0, 255))
+    q = im.load()
+    reds = ["#30040c", "#5c0a18", "#8c1424", "#b82434", "#e04850"]
+    dots = ((0.2, 0.7), (0.95, 0.45))
+    for y in range(90):
+        for x in range(160):
+            side = -1 if x < 80 else 1
+            fold = math.sin((x + side * (y / 90) ** 2 * 7) * 0.62 + side * 0.6)
+            v = (fold * 0.5 + 0.5) ** 1.3 * 3.3 + 0.35 - 0.9 * max(0, y - 66) / 24 + (0.5 if y < 12 else 0)
+            if abs(x - 79.5) < 1.2:
+                v = 0
+            i = int(v)
+            q[x, y] = rgba(reds[max(0, min(4, i + (v - i > dots[y % 2][x % 2])))])
+    for x in range(160):  # lambrequin et franges d'or
+        drop = 10 + int(5 * abs(math.sin(x * math.pi / 32)))
+        for y in range(drop + 4):
+            f = math.sin(x * 0.8 + y * 0.12)
+            q[x, y] = rgba("#c82c3c" if f > 0.3 else "#98182c" if f > -0.5 else "#6c0c1c") if y < drop else rgba("#ffd23c" if (x + y) % 2 else "#a86414")
+        q[x, 0], q[x, 1], q[x, 2] = rgba("#fff6b8"), rgba("#f0a828"), rgba("#7c4210")
+        q[x, 88], q[x, 89] = rgba("#a86414" if x % 3 else "#ffd23c"), rgba("#5c2c0c")
+    mark = drawn(".kkkkkk. kyyyyyok kyyookyo kyokkyyo kkk.kyyo ..kkyyok ..kyyok. ..kyok.. ..kkkk.. ..kyok.. ..kook.. ..kkkk..")
+    im.alpha_composite(mark.resize((mark.width * 3, mark.height * 3), 0), (80 - mark.width * 3 // 2, 36))
+    return im
+
+
+# ---------------------------------------------------------------- sablier du titre
+def hourglass():
+    """16 images de 48 x 48 : le sable coule, puis le sablier se retourne."""
+    W, H, N = 32, 40, 12
+    half = lambda y: 1.2 + 7.6 * min(1.0, abs(y - 19.5) / 9.0) ** 1.35  # demi-largeur du verre
+
+    def glass(fill):
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        q = im.load()
+        top = 8 + 11 * fill  # surface du sable en haut
+        heap = 31 - 10 * fill  # sommet du tas en bas
+        for y in range(6, 34):
+            hw = half(y)
+            for x in range(W):
+                d = x - 15.5
+                if abs(d) > hw + 1:
+                    continue
+                if abs(d) > hw:
+                    q[x, y] = rgba("#e8f8ff" if d < 0 else "#88b8e0")
+                    continue
+                sand = (y < 19 and y >= top + (hw - abs(d)) * 0.12) or (y > 20 and y >= heap + abs(d) * 0.55)
+                if sand:
+                    q[x, y] = rgba("#fff0a0" if d < -hw * 0.35 else "#f8c030" if d < hw * 0.45 else "#c87818")
+                elif abs(d) < 0.6 and 18 <= y < 31 and 0 < fill < 1:
+                    q[x, y] = rgba("#ffe070")
+                else:
+                    q[x, y] = rgba("#b8e8ff", 150) if d < -hw * 0.5 else rgba("#305890", 130)
+        for y0 in (1, 34):  # plateaux
+            for y in range(y0, y0 + 5):
+                for x in range(4, 28):
+                    if (x in (4, 27)) and y in (y0, y0 + 4):
+                        continue
+                    k = y - y0
+                    q[x, y] = rgba("#2a1408" if k in (0, 4) or x in (4, 27) else ("#fff6b8" if k == 1 else "#ffd23c" if k == 2 else "#b86818") if x < 22 else "#a05810")
+        for x0 in (6, 24):  # colonnettes
+            for y in range(6, 34):
+                q[x0, y], q[x0 + 1, y] = rgba("#ffd23c"), rgba("#7c4210")
+        return outlined(im)
+
+    S = 48  # assez large pour le demi-tour
+    frames = []
+    for i in range(N):
+        big = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        big.paste(glass(i / (N - 1)), ((S - W) // 2, (S - H) // 2))
+        frames.append(big)
+    for turn in (40, 80, 120, 160):
+        frames.append(frames[N - 1].rotate(-turn, Image.NEAREST, center=(S / 2 - 0.5, S / 2 - 0.5)))
+    o = Image.new("RGBA", (S * len(frames), S), (0, 0, 0, 0))
+    for i, f in enumerate(frames):
+        o.paste(f, (i * S, 0))
+    return o
+
+
+def pointer(gem):
+    """Fleche de la souris, 2 x 12 points de cote."""
+    im = drawn("""
+kk..........
+kyk.........
+kyok........
+kyook.......
+kyoook......
+kyooook.....
+kyoooook....
+kyooookkk...
+kyokook.....
+kkkkook.....
+k..kccCk....
+....kCk.....""", {**INK, "c": gem[0], "C": gem[1]})
+    return im.resize((im.width * 2, im.height * 2), 0)
+
+
+# ---------------------------------------------------------------- titre
+def save(dest):
+    """Ecrit ui.png (icones, 16 x 16, sur une ligne), les cadres et le sablier ; rend l'ordre des icones."""
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    ic = icons()
+    sheet = Image.new("RGBA", (16 * len(ic), 16), (0, 0, 0, 0))
+    for i, im in enumerate(ic.values()):
+        sheet.paste(im, (16 * i, 0))
+    sheet.save(dest / "ui.png", optimize=True)
+    for name, hue in HUES.items():
+        window(hue).save(dest / f"window{name}.png", optimize=True)
+    box().save(dest / "cursor.png", optimize=True)
+    box("#181830").save(dest / "box.png", optimize=True)
+    for name, c in {"gold": ("#f0a010", "#a45c00"), "green": ("#50c850", "#147434"), "blue": ("#6890f8", "#2844b0"), "night": ("#5078e8", "#0c0c24"),
+                    "silver": ("#a8b0c8", "#687090"), "bronze": ("#d08048", "#84441c")}.items():
+        button(*c).save(dest / f"b-{name}.png", optimize=True)
+        button(*c, down=True).save(dest / f"b-{name}-on.png", optimize=True)
+    slot("#4858a8", "#0c0c24").save(dest / "slot.png", optimize=True)
+    slot("#f0a010", "#30200c").save(dest / "slot-on.png", optimize=True)
+    bar().save(dest / "bar.png", optimize=True)
+    curtain().save(dest / "curtain.png", optimize=True)
+    hourglass().save(dest / "sand.png", optimize=True)
+    pointer(("#80e0f8", "#3088e0")).save(dest / "pointer.png", optimize=True)
+    pointer(("#ffa0a8", "#f04850")).save(dest / "pointer-on.png", optimize=True)
+    return list(ic)

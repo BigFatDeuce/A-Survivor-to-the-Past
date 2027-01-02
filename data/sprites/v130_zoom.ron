@@ -1,0 +1,11 @@
+// Loupe de l'indicateur de zoom en partie (1.3.0), dessinee pour le jeu dans la palette des icones d'ALttP.
+(
+    sheets: [
+        (
+            source: "Custom - Zoom magnifier (A Link to the Past-Style).png",
+            sprites: {
+                "icon_zoom_hint": { "0": (frames: [(0, 0, 13, 13)], pivot: (0, 0), align: Center) },
+            },
+        ),
+    ],
+)

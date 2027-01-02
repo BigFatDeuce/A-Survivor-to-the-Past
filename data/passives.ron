@@ -1,0 +1,70 @@
+// Objets passifs : bonus de statistiques par niveau (une entree par niveau).
+// 1.5.0 : 3 niveaux au lieu de 4, meme total ; 1.5.5 : Demi-magie -15 % et Sac de bombes -5 % au total,
+// pour rester sous le plafond de recharge avec la boutique et la Grande Fee.
+// Chacun est aussi la cle d'une evolution d'arme (voir weapons.ron).
+// Stats : Might (+0.1 = +10 % degats), Area, Cooldown (-0.08 = -8 %), Amount (+1 projectile),
+//         Duration, Speed (projectiles), MoveSpeed, MaxHp (10 = 1 coeur), Armor (degats recus -n),
+//         Magnet, DashCooldown, Regen (vie par seconde), Luck (+0.1 = +10 % : critiques, butin du
+//         decor), Growth (+0.1 = +10 % d'experience).
+{
+    "pegasus_boots": (
+        icon: "icon_boots",
+        levels: [[(MoveSpeed, 0.1), (DashCooldown, -0.12)], [(MoveSpeed, 0.1), (DashCooldown, -0.12)], [(MoveSpeed, 0.15), (DashCooldown, -0.16)]],
+    ),
+    "heart_container": (
+        icon: "icon_heart_container",
+        levels: [[(MaxHp, 10.0)], [(MaxHp, 20.0), (Regen, 0.15)], [(MaxHp, 20.0), (Regen, 0.15)]],
+    ),
+    "power_glove": (
+        icon: "icon_glove",
+        levels: [[(Might, 0.15)], [(Might, 0.15)], [(Might, 0.2)]],
+    ),
+    "mirror_shield": (
+        icon: "icon_mirror_shield",
+        levels: [[(Armor, 1.0)], [(Armor, 2.0)], [(Armor, 2.0)]],
+    ),
+    "quiver": (
+        icon: "icon_quiver",
+        levels: [[(Amount, 1.0)], [(Speed, 0.15)], [(Amount, 1.0)]],
+    ),
+    "half_magic": (
+        icon: "icon_half_magic",
+        levels: [[(Cooldown, -0.04)], [(Cooldown, -0.04)], [(Cooldown, -0.07)]],
+    ),
+    "lamp": (
+        icon: "icon_lamp",
+        levels: [[(Area, 0.15)], [(Area, 0.15)], [(Area, 0.2)]],
+    ),
+    "bug_net": (
+        icon: "icon_bug_net",
+        levels: [[(Magnet, 0.5), (Duration, 0.05)], [(Magnet, 0.5), (Duration, 0.1)], [(Magnet, 0.75), (Duration, 0.1)]],
+    ),
+    // 0.4
+    "book_of_mudora": (
+        icon: "icon_book",
+        levels: [[(Growth, 0.12)], [(Growth, 0.12)], [(Growth, 0.16)]],
+    ),
+    "mushroom": (
+        icon: "icon_mushroom",
+        levels: [[(Luck, 0.15), (Growth, 0.05)], [(Luck, 0.15), (Growth, 0.1)], [(Luck, 0.2), (Growth, 0.1)]],
+    ),
+    "magic_cape": (
+        icon: "icon_cape",
+        levels: [[(Duration, 0.15)], [(Duration, 0.15)], [(Duration, 0.2)]],
+    ),
+    "flippers": (
+        icon: "icon_flippers",
+        levels: [[(Speed, 0.15), (MoveSpeed, 0.05)], [(Speed, 0.15), (MoveSpeed, 0.05)], [(Speed, 0.2), (MoveSpeed, 0.05)]],
+    ),
+    // 1.0.3 : la cocotte suit le joueur (dessinee par le jeu) ; partenaire de la Flute
+    // 1.1.3 : partenaire du Baril de poudre (fusion des bombes, Arrghus vaincu) ; 1.7.0 : pas propose avant lui
+    "bomb_bag": (
+        icon: "icon_bomb_bag",
+        needs: Some("powder_keg"),
+        levels: [[(Area, 0.1), (Cooldown, -0.01)], [(Area, 0.1), (Cooldown, -0.02)], [(Area, 0.1), (Cooldown, -0.02)]],
+    ),
+    "cucco": (
+        icon: "icon_cucco",
+        levels: [[(Luck, 0.1), (Magnet, 0.3)], [(Luck, 0.1), (Magnet, 0.3)], [(Luck, 0.15), (Magnet, 0.4)]],
+    ),
+}
