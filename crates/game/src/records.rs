@@ -123,6 +123,7 @@ pub fn beast_crop(id: &str, radius: f32, f: &assetkit::meta::Frame) -> Option<(u
         "kholdstare" => Some((18, 9, 2)),
         "helmasaur_king" => Some((13, 50, 2)),
         "guardian_stalker" => Some((59, 30, 2)),
+        "gohma" => Some((15, 2, 1)),
         // stages du DLC
         "mc_darknut_chief" => Some(((f.px - 6).max(0) as u16, 2, 1)),
         "mc_vaati_eye" | "mc_spark" => Some((0, 0, 0)),
@@ -160,7 +161,7 @@ fn fmt_hours(s: f64) -> String {
 }
 
 /// Ordre du bestiaire : ennemis ordinaires d'abord, puis les boss (dans l'ordre des stages, comme
-/// ils sont declares) ; 1.7.0 : puis ceux de The Minish Cap, dans le meme ordre. Un ennemi qu'aucun stage n'utilise n'y figure
+/// ils sont declares) ; 1.7.0 : puis ceux de The Minish Cap, et ceux de l'arbre Mojo, dans le meme ordre. Un ennemi qu'aucun stage n'utilise n'y figure
 /// que s'il a deja ete vaincu.
 pub fn bestiary_order(content: &Content, p: &Profile) -> Vec<usize> {
     // The Minish Cap : ses stages n'ont pas d'`order` ; la Colere de Vaati suit la forme dont elle vient
@@ -176,9 +177,9 @@ pub fn bestiary_order(content: &Content, p: &Profile) -> Vec<usize> {
         let e = &content.enemies[k];
         (e.hp * e.damage.max(5.0)) as u32
     };
-    let dlc = |k: usize| minish(content, k);
+    let dlc = |k: usize| book_of(content, k);
     let mut order: Vec<usize> = (0..content.enemies.len())
-        .filter(|&k| content.enemies[k].bestiary || dlc(k) || p.bestiary.get(&content.enemy_ids[k]).copied().unwrap_or(0) > 0)
+        .filter(|&k| content.enemies[k].bestiary || dlc(k) > MAIN || p.bestiary.get(&content.enemy_ids[k]).copied().unwrap_or(0) > 0)
         .collect();
     // les rencontres (Bob-omb, voleur de rubis) : entre les ennemis ordinaires et les boss
     let r = &content.rules;
@@ -187,14 +188,26 @@ pub fn bestiary_order(content: &Content, p: &Profile) -> Vec<usize> {
     order
 }
 
-/// Ennemi de The Minish Cap.
-pub fn minish(content: &Content, k: usize) -> bool {
-    content.enemy_ids[k].starts_with("mc_")
+/// Les bestiaires, dans l'ordre de leurs boutons (`hub::BOOKS`) : A Link to the Past, The Minish Cap, l'arbre Mojo.
+pub const MAIN: usize = 0;
+pub const MINISH: usize = 1;
+pub const TREE: usize = 2;
+
+/// Monstres et boss propres a l'arbre Mojo ; les autres qu'on y croise sont deja dans A Link to the Past.
+const TREE_BEASTS: [&str; 9] = ["gohma_larva", "like_like", "mad_scrub", "deku_flyer", "deku_scrub", "deku_baba", "deku_guard", "deku_baba_big", "gohma"];
+
+/// Le bestiaire d'un ennemi.
+pub fn book_of(content: &Content, k: usize) -> usize {
+    match content.enemy_ids[k].as_str() {
+        id if id.starts_with("mc_") => MINISH,
+        id if TREE_BEASTS.contains(&id) => TREE,
+        _ => MAIN,
+    }
 }
 
-/// 1.7.0 : un bestiaire par jeu : A Link to the Past, ou The Minish Cap (`mc`).
-pub fn bestiary_of(content: &Content, p: &Profile, mc: bool) -> Vec<usize> {
-    bestiary_order(content, p).into_iter().filter(|&k| minish(content, k) == mc).collect()
+/// Un seul bestiaire.
+pub fn bestiary_of(content: &Content, p: &Profile, book: usize) -> Vec<usize> {
+    bestiary_order(content, p).into_iter().filter(|&k| book_of(content, k) == book).collect()
 }
 
 /// Nom et compte des boss dans le bestiaire (le nom de leur fiche a la meme couleur).
@@ -211,14 +224,14 @@ pub fn bestiary_known(content: &Content, p: &Profile) -> Vec<usize> {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets::Atlas, vis: &Vis, p: &Profile, lang: &Lang, tab: usize, armed: Option<usize>, cloud_code: Option<&str>, mc: bool) -> (Vec<Row>, Vec<String>) {
+pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets::Atlas, vis: &Vis, p: &Profile, lang: &Lang, tab: usize, armed: Option<usize>, cloud_code: Option<&str>, beasts: usize) -> (Vec<Row>, Vec<String>) {
     let mut rows = Vec::new();
     let mut details = Vec::new();
     match tab {
         TAB_TROPHIES => return crate::trophies::rows(content, meta, atlas, p, lang),
         TAB_GALLERY => return crate::gallery::rows(content, meta, vis, atlas, p, lang),
         TAB_BESTIARY => {
-            let order = bestiary_of(content, p, mc);
+            let order = bestiary_of(content, p, beasts);
             let figs = order.iter().filter(|&&k| p.figurines.contains(&content.enemy_ids[k])).count();
             let figs = lang.get("ui.figurines_count").replace("{a}", &figs.to_string()).replace("{b}", &order.len().to_string());
             for k in order {
@@ -404,9 +417,8 @@ mod tests {
         let (c, m) = (crate::content::load_content(&root), crate::meta::Meta::load(&root));
         let mut p = Profile::default();
         let order = bestiary_order(&c, &p);
-        let mc: Vec<&str> = order.iter().map(|&k| c.enemy_ids[k].as_str()).skip_while(|id| !id.starts_with("mc_")).collect();
+        let mc: Vec<&str> = order.iter().map(|&k| c.enemy_ids[k].as_str()).skip_while(|id| !id.starts_with("mc_")).take_while(|id| id.starts_with("mc_")).collect();
         assert_eq!(mc.len(), c.enemy_ids.iter().filter(|id| id.starts_with("mc_")).count());
-        assert!(mc.iter().all(|id| id.starts_with("mc_")));
         let bosses: Vec<&str> = mc.iter().copied().filter(|id| c.enemies[c.enemy_index(id).unwrap() as usize].boss).collect();
         assert_eq!(bosses[..4], ["mc_big_moblin", "mc_big_chuchu", "mc_big_puffstool", "mc_big_octorok"]);
         assert_eq!(bosses[bosses.len() - 3..], ["mc_vaati_reborn", "mc_vaati_orb", "mc_vaati_wrath"]);
@@ -419,6 +431,22 @@ mod tests {
         p.bestiary.remove("mc_vaati_orb");
         let p = Profile::import_code(&p.export_code()).unwrap();
         assert_eq!(p.bestiary.get("mc_vaati_orb"), Some(&1));
+    }
+
+    /// L'arbre Mojo a son bestiaire : tout ce qu'on croise dans son stage est dans un des trois, ses deux boss a la fin.
+    #[test]
+    fn the_deku_tree_has_its_own_bestiary() {
+        let c = crate::content::load_content(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let p = Profile::default();
+        let ids = |book| bestiary_of(&c, &p, book).iter().map(|&k| c.enemy_ids[k].as_str()).collect::<Vec<_>>();
+        let tree = ids(TREE);
+        assert_eq!(tree.len(), TREE_BEASTS.len());
+        assert_eq!(tree[tree.len() - 2..], ["deku_baba_big", "gohma"]);
+        let m = &c.maps[crate::quest::FIRST];
+        let seen = m.waves.iter().map(|w| &w.enemy).chain(m.bursts.iter().map(|b| &b.enemy)).chain(m.elites.iter().map(|e| &e.enemy)).chain(m.roles.values());
+        for id in seen {
+            assert!(tree.contains(&id.as_str()) || ids(MAIN).contains(&id.as_str()), "{id} dans aucun bestiaire");
+        }
     }
 
     #[test]

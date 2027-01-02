@@ -91,7 +91,7 @@ impl Game {
             }
             State::Records { tab, sel, armed } => {
                 let code = self.link_code(ctx);
-                let (r, d) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, lang, tab, armed.then_some(sel), code, self.beast_mc);
+                let (r, d) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, lang, tab, armed.then_some(sel), code, self.beast_book);
                 let (range, title) = records::book(tab);
                 (lang.get(title), &records::TABS[range.clone()], tab - range.start, sel, r, d, None)
             }

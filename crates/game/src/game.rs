@@ -621,7 +621,7 @@ pub struct Game {
     /// 1.6.0 : le choix des stages montre ceux du DLC.
     dlc: bool,
     /// 1.7.0 : le bestiaire montre The Minish Cap (A Link to the Past a chaque ouverture de la Collection).
-    beast_mc: bool,
+    beast_book: usize,
     /// Detail du dernier score (bilan de fin de partie).
     last_parts: Option<profiles::ScoreParts>,
     /// Les 5 emplacements de joueurs (relus a l'ouverture des ecrans Joueurs et Classements).

@@ -278,7 +278,7 @@ impl Game {
             TitleItem::Collection => {
                 self.sfx(ctx, "confirm");
                 self.hub_toast.1 = 0.0;
-                self.beast_mc = false;
+                self.beast_book = records::MAIN;
                 State::Records { tab: 0, sel: hub::TABS_ROW, armed: false }
             }
             TitleItem::Custom => {
