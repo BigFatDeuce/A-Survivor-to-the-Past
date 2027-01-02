@@ -241,9 +241,10 @@ pub fn stages(c: &Content) -> Vec<String> {
     v
 }
 
-/// Ganon et Vaati battus au moins une fois chacun ; un prestige n'y change rien.
+/// Ganon et Vaati battus au moins une fois chacun, ou un prestige : il efface les victoires, et avant la 1.7.0 celle sur Vaati
+/// n'etait pas retenue.
 pub fn open(p: &Profile) -> bool {
-    p.quest_open || ((p.won("pyramid") || p.ending || p.prestige > 0) && (p.won("mc_dark_castle") || p.ending_minish))
+    p.quest_open || p.prestige > 0 || ((p.won("pyramid") || p.ending) && (p.won("mc_dark_castle") || p.ending_minish))
 }
 
 /// Profil des regles : toute la boutique, toutes les benedictions, les six Sceaux, la difficulte la plus dure, les reliques choisies.
@@ -458,6 +459,18 @@ mod tests {
             }
         }
         assert_eq!(goods.len(), MORSHU_GOODS.len());
+    }
+
+    /// Ouverte apres Ganon et Vaati ; un profil d'avant la 1.7.0 deja en prestige, sans aucune victoire gardee, y joue aussi.
+    #[test]
+    fn open_after_both_or_a_prestige() {
+        let mut p = Profile::default();
+        assert!(!open(&p));
+        p.ending = true;
+        assert!(!open(&p));
+        p.ending_minish = true;
+        assert!(open(&p));
+        assert!(open(&Profile { prestige: 1, ..Profile::default() }));
     }
 
     /// Une vraie partie de quete passe la verification ; un heros, des bonus ou des monstres changes a la main, non.
