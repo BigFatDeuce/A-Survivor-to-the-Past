@@ -582,7 +582,7 @@ impl World {
         !ultimate && (self.ultimate_first(k) || self.kept_for_ultimate(k, pid))
     }
 
-    /// Evolution possible : (emplacement, arme evoluee). Retour 0.6.1 : l'arme ET son objet
+    /// Evolution possible : (emplacement, arme evoluee). L'arme ET son objet
     /// partenaire doivent etre tous deux au niveau maximal.
     pub fn evolution_ready(&self) -> Option<(usize, u16)> {
         self.evolutions_ready().first().map(|&(slot, into, _)| (slot, into))

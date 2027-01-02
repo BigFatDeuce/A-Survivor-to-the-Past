@@ -1,6 +1,6 @@
 // Asmongold (Community, 1.5.0) : streamer et vieux guerrier de donjons. Une journee d'experience par jour, un gros marteau,
-// mais il ne court pas apres grand-chose. Dessine par research/tools/gen_asmongold.py ; Monde des Tenebres : un cafard
-// (images fournies par l'auteur du jeu). Le profil gauche a son dessin (`*_side_flip`) : la dent abimee est de l'autre cote.
+// mais il ne court pas apres grand-chose. Dessine par research/tools/gen_asmongold.py ; Monde des Tenebres : un cafard.
+// Le profil gauche a son dessin (`*_side_flip`) : la dent abimee est de l'autre cote.
 (
     name: "Asmongold",
     sprite: "asmongold",

@@ -1,4 +1,4 @@
-"""Icone officielle du jeu (proposition B « Link et la horde », choisie le 24/11/2026).
+"""Icone officielle du jeu : Link et la horde.
 
 Sorties dans assets/icons/ :
   icon_<taille>.png  16 (lisse), 32 (natif), puis multiples entiers sans flou : 64 128 192 256 512

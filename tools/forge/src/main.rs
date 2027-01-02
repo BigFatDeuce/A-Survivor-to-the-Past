@@ -204,7 +204,7 @@ fn sprites() {
 /// objets, armes, trophees et personnages venus d'autres planches y passe. Seules les couleurs noires qui
 /// font le bord du sprite comptent (une tenue noire n'est pas un contour). Personnages a tenue sombre
 /// (Noob Saibot, Shaco sombre...) : contour plus fonce, toujours plus sombre que la tenue. Decors, effets
-/// et ombres gardent leurs couleurs. Decision sur toutes les images du sprite (aucun clignotement).
+/// et ombres gardent leurs couleurs. Choix fait sur toutes les images du sprite (aucun clignotement).
 fn harmonize_outline(name: &str, items: &mut [Item]) {
     // decors, effets, interface et fond de l'ecran titre
     const SKIP: [&str; 6] = ["prop_", "fx_", "cursor_", "white", "hud_", "title_"];

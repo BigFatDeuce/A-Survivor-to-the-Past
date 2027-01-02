@@ -1,4 +1,4 @@
-// Link gothique (1.5.2, idee de l'auteur du jeu) : capuche noire, chaine d'argent, avant-bras tatoues. Riche et chanceux, mais
+// Link gothique (1.5.2) : capuche noire, chaine d'argent, avant-bras tatoues. Riche et chanceux, mais
 // il ne fait pas attention a sa sante. Debloque en battant Ganon une premiere fois. Planche de Link recoloree : gen_gothic_v152.py.
 (
     name: "Gothic Link",

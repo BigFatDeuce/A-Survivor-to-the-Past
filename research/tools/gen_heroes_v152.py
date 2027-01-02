@@ -1,6 +1,6 @@
 """1.5.2 : cinq armees d'Advance Wars 2 (planches d'AzRaezel / Dan) et les Koopa Bros. (Koopa Troopa de Parakoopa, retouches d'A.J. Nitro),
-planche des unites d'Amyd (bazookas),
-planches fournies par l'auteur du jeu. Decoupe les petites marches dans les quatre directions ; les tenues suivent les couleurs
+planche des unites d'Amyd (bazookas).
+Decoupe les petites marches dans les quatre directions ; les tenues suivent les couleurs
 donnees sur les planches (« Alternative colors », « Pallets »). Ecrit assets/source/Derived - heroes_v152.png et
 data/sprites/v152_heroes.ron.
     python research/tools/gen_heroes_v152.py        Puis : cargo run -p forge

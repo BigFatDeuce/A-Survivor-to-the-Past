@@ -1,4 +1,4 @@
-"""Personnages de Naruto : planches fournies (assets/source/Custom - <nom> (Naruto, ...).png).
+"""Personnages de Naruto : planches (assets/source/Custom - <nom> (Naruto, ...).png).
 
 Trois dispositions :
 - "tpl" (planches MOVEMENT / ATTACK / HIT / EXTRA, cases de 40 px tous les 48 px a partir de x 8, y 24) :
@@ -26,7 +26,7 @@ SRC = ROOT / "assets/source"
 OUT = SRC / "Derived - naruto.png"
 RON = ROOT / "data/sprites/naruto.ron"
 PX_PER_CM = 0.152
-# pixels ajoutes apres la conversion (Sasuke paraissait un peu petit a cote de Naruto, demande du 06/12/2026)
+# pixels ajoutes apres la conversion (Sasuke paraissait un peu petit a cote de Naruto)
 BOOST = {"sasuke": 1, "sasuke_black": 1}
 
 # sprite -> (planche, disposition, taille dans l'anime en cm)

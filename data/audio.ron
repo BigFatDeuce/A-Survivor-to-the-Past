@@ -82,7 +82,7 @@
         "mc_vaati_battle": (file: "mc_vaati_battle.ogg", loop_start: 26.960906, loop_end: Some(54.528000), volume: 0.29),
         "mc_vaatis_wrath": (file: "mc_vaatis_wrath.ogg", loop_start: 46.460344, loop_end: Some(84.476000), volume: 0.28),
         "staff_roll": (file: "35_staff_roll.ogg", loop_start: 113.1873, loop_end: Some(230.096)),
-        // galerie (piste fournie) : boucle de presque tout le morceau, l'intro de harpe (3,5 s) jouee une fois
+        // galerie : boucle de presque tout le morceau, l'intro de harpe (3,5 s) jouee une fois
         "great_fairys_fountain": (file: "40_great_fairys_fountain.ogg", loop_start: 3.561219, loop_end: Some(28.176000)),
         "fierce_rainstorm": (file: "01_fierce_rainstorm.ogg", loop_start: 0.500000, loop_end: Some(6.000000), volume: 0.85),
         "howling_wind": (file: "02_howling_wind.ogg", loop_start: 0.500000, loop_end: Some(10.000000)),
@@ -98,7 +98,7 @@
     },
     // Limitation des effets : max_voices (instances simultanees), min_interval (s),
     // volume (0..1), pitch_jitter (variation aleatoire de hauteur, ratio).
-    // Volumes revus a la baisse au J2 (retour : son trop agressif) ; le filtre old-school
+    // Volumes revus a la baisse (son trop agressif) ; le filtre old-school
     // et le compresseur des effets sont dans le moteur (reglage dans les options).
     sfx: {
         "fighter_sword_1":   (max_voices: 3, min_interval: 0.05, volume: 0.42, pitch_jitter: 0.06),

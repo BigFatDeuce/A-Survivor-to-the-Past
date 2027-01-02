@@ -1,4 +1,4 @@
-// Triforce Trophy : personnage secret (planche fournie, contours adoucis par research/tools/gen_trophy.py).
+// Triforce Trophy : personnage secret (contours adoucis par research/tools/gen_trophy.py).
 // Jamais annonce : absent des listes tant que tous les trophees ne sont pas obtenus (UnlockDef::AllTrophies).
 (
     name: "Triforce Trophy",

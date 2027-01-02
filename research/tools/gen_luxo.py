@@ -1,13 +1,13 @@
-"""Luxo Jr. (Pixar) : images fournies par l'auteur du jeu (course vers le sud et l'est, une pose vers le nord).
+"""Luxo Jr. (Pixar) : images (course vers le sud et l'est, une pose vers le nord).
 
-    python research/tools/gen_luxo.py <racine du depot> [dossier des images fournies]
+    python research/tools/gen_luxo.py <racine du depot> [dossier des images]
 
 Avec le dossier (animations/Running/{south,east...,north...}, rotations/), assemble d'abord la planche
 source « Custom - Luxo Jr. (Pixar, frames).png » : rang 0 sud, rang 1 est, rang 2 nord (cases de 32 px).
 Puis, depuis la planche :
 - est : cadre elargi de 2 px (l'abat-jour touchait le bord droit et perdait son contour, refermé ici) ;
   l'ouest est le miroir (le moteur retourne les vues de cote) ;
-- nord : la seule pose fournie, animee comme le sud : la tete et le cou descendent du meme nombre de pixels
+- nord : une seule pose, animee comme le sud : la tete et le cou descendent du meme nombre de pixels
   a chaque image (le cou rentre dans le pied) et le pied prend la forme ecrasee du sud de la meme image.
 Ecrit « Derived - luxo.png » et data/sprites/luxo.ron. Puis : cargo run --release -p forge -- sprites"""
 import os

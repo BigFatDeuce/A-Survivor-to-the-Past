@@ -15,7 +15,7 @@
 //   POST   /api/save/<id>/words      X-Save-Key, {name, words} -> {words}    code permanent (cree s'il n'y en a pas)
 //   POST   /api/save/words           {words}             -> {id, key, rev, data, words}  sauvegarde de ce code permanent
 //
-// `name` : pseudo, range a cote du code permanent (table `codes`) : l'auteur du jeu y retrouve le code qu'un joueur a perdu
+// `name` : pseudo, range a cote du code permanent (table `codes`) : pour retrouver le code qu'un joueur a perdu
 // (research/tools/codes.py). `words` envoye par le jeu : celui qu'il connait deja, redonne quand la sauvegarde en ligne est
 // reactivee. Un jeu d'avant la 1.5.1 n'envoie ni l'un ni l'autre : pas de code permanent.
 //

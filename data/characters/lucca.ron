@@ -1,5 +1,5 @@
 // Lucca (Chrono Trigger, 1.5.2) : l'inventrice : grandes flammes et experience, mais fragile. Debloquee a 22 000 ennemis vaincus.
-// Planche fournie par l'auteur du jeu : gen_visitors_v152.py.
+// Planche : gen_visitors_v152.py.
 (
     name: "Lucca",
     sprite: "lucca",

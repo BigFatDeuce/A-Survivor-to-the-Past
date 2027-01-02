@@ -1,5 +1,5 @@
-"""Triforce Trophy (personnage secret) : planche fournie assets/source/Custom - Triforce Trophy (frames).png,
-cases de 36 px ; rangees sud, est, nord ; colonne 0 : repos (fourni en 28 px, centre), colonnes 1-8 : marche.
+"""Triforce Trophy (personnage secret) : planche assets/source/Custom - Triforce Trophy (frames).png,
+cases de 36 px ; rangees sud, est, nord ; colonne 0 : repos (en 28 px, centre), colonnes 1-8 : marche.
 Le profil regarde a droite (le jeu le retourne pour la gauche). Contours adoucis comme gen_leaders.py ; taille
 d'origine gardee (coupe de 23 px, Link en fait 24). Usage : python -I research/tools/gen_trophy.py .
 ->  Derived - triforce_trophy.png + data/sprites/triforce_trophy.ron

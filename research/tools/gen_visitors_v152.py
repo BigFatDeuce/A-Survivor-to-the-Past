@@ -1,4 +1,4 @@
-"""1.5.2 : Gengar (Spectrum et Fantominus en tenues), Celebi et les Subrosiens, planches fournies par l'auteur du jeu : Pokemon par
+"""1.5.2 : Gengar (Spectrum et Fantominus en tenues), Celebi et les Subrosiens : Pokemon par
 redblueyellow et MufasaKong, Subrosiens de Sonikku. Decoupe les marches telles quelles ; ceux qui volent (Celebi, Spectrum, Fantominus)
 restent au-dessus de leur ombre et montent et descendent au rythme de leurs images. Ecrit assets/source/Derived - visitors_v152.png et
 data/sprites/v152_visitors.ron.
@@ -193,7 +193,7 @@ def skin_green(head):
 
 
 def pepe(cell, top, d):
-    """Garde-robe : le corps de Frog avec la tete de Pepe (planche du joueur), reduite telle quelle."""
+    """Garde-robe : le corps de Frog avec la tete de Pepe , reduite telle quelle."""
     x, w, h, wide = PEPE[d]
     head = Image.open(SRC / "Custom - Pepe heads (for Frog).png").convert("RGBA").crop((x, 0, x + w, h))
     px = head.load()
@@ -208,7 +208,7 @@ def pepe(cell, top, d):
     alpha = head.getchannel("A").point(lambda v: 255 * (v > 100))
     head = ImageEnhance.Contrast(head.convert("RGB").filter(ImageFilter.UnsharpMask(1, 90, 0))).enhance(1.15)
     head.putalpha(alpha)
-    # le vert du profil partout (choix de l'auteur du jeu) : le vert median de la face et du dos y est ramene
+    # le vert du profil partout : le vert median de la face et du dos y est ramene
     if d != "side":
         mid = skin_green(head)[1]
         # sa teinte exacte, et les plis du visage par la clarte seulement, adoucie comme de profil

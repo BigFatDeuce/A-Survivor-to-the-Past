@@ -1,5 +1,5 @@
 // Marle (Chrono Trigger, 1.5.2) : la princesse : elle se soigne et ses fleches filent, mais elle encaisse mal. Debloquee en gagnant le Lac gele.
-// Planche fournie par l'auteur du jeu : gen_visitors_v152.py.
+// Planche : gen_visitors_v152.py.
 (
     name: "Marle",
     sprite: "marle",

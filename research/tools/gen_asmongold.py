@@ -1,5 +1,5 @@
 """1.5.0 : Asmongold (Community), dessine pixel par pixel sur les proportions et le cycle de course de Link
-(8 images, bonds de 1 et 2 pixels), et sa couleur « Dark World » : le cafard (images fournies par l'auteur du jeu).
+(8 images, bonds de 1 et 2 pixels), et sa couleur « Dark World » : le cafard.
 
     python research/tools/gen_asmongold.py <racine du depot>
 

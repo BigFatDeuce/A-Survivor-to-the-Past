@@ -393,7 +393,7 @@ pub fn hint(lang: &Lang, def: &CharacterDef, p: &Profile) -> String {
 }
 
 /// Description d'un personnage, tiree de ses statistiques (`auto_desc`). Ni origine ni auteur ici : ils
-/// sont dans CREDITS.md (demande du 27/11/2026).
+/// sont dans CREDITS.md.
 pub fn desc(lang: &Lang, def: &CharacterDef) -> String {
     auto_desc(lang, def)
 }

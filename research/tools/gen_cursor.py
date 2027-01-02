@@ -4,8 +4,8 @@ Usage : python research/tools/gen_cursor.py [apercu.png]
 Ecrit assets/source/Derived - cursor_master_sword.png (16 x 16), declare dans data/sprites/menu.ron.
 Puis : cargo run -p forge -- sprites
 
-Dessin d'apres le modele fourni (lame blanche et lavande, garde doree, gemme rouge, contour noir),
-redessine a la main : l'image fournie est agrandie et lissee, sans grille de pixels reguliere.
+Dessin (lame blanche et lavande, garde doree, gemme rouge, contour noir),
+fait a la main, pixel par pixel.
 Pointe = pixel (0, 0) = point actif du curseur.
 """
 import sys

@@ -752,7 +752,7 @@ struct WatchBack {
     name: String,
 }
 
-/// Musique de la galerie (fournie pour elle).
+/// Musique de la galerie.
 const GALLERY_MUSIC: &str = "great_fairys_fountain";
 
 /// Position des entrees fixes du menu titre (retour depuis un sous-ecran).

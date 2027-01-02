@@ -1,6 +1,6 @@
 // Noob Saibot (Mortal Kombat) : le ninja des ombres, masque integral et tenue noire. Part avec l'epee ;
 // rapide et frappe fort, mais fragile.
-// Planche fournie (repos 8 directions, course de face et de profil), passee au noir et au gris fonce
+// Planche (repos 8 directions, course de face et de profil), passee au noir et au gris fonce
 // (masque, gants, yeux blancs) par research/tools/gen_noob.py.
 (
     name: "Noob Saibot",

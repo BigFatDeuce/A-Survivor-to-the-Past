@@ -863,7 +863,7 @@ pub fn draw_evo_choice(list: &mut DrawList, ctx: &Ctx, world: &World, vis: &Vis,
     draw_cards(list, ctx, world, vis, lang, (lang.get("ui.evolution"), &sub, rgb(255, 160, 255)), &infos, sel, t);
 }
 
-/// Cote de la pastille « deja possede » (bord dore compris) ; 1.4.2 : 8 (etait 10, jugee trop grosse).
+/// Cote de la pastille « deja possede » (bord dore compris) ; 1.4.2 : 8 (avant : 10).
 const OWNED_BOX: f32 = 8.0;
 /// Coche de 4 x 3 px (branche courte a gauche) dans l'interieur de 6 x 6, a 1 px des bords gauche, droit et haut.
 const OWNED_TICK: [(f32, f32); 4] = [(0.0, 1.0), (1.0, 2.0), (2.0, 1.0), (3.0, 0.0)];
@@ -1330,7 +1330,7 @@ pub const CHEST_OPEN: f32 = 0.7;
 pub const CHEST_DONE: f32 = 1.5;
 
 // ---------------------------------------------------------------------------------------------
-// Fusion (coffre avec evolution) : retour 0.6.2, un moment fort. L'arme et son objet partenaire
+// Fusion (coffre avec evolution) : un moment fort. L'arme et son objet partenaire
 // sortent du coffre, tournent l'un autour de l'autre en se rapprochant, se fondent dans un eclair,
 // puis l'arme evoluee apparait avec son nom, la fusion, ce qui change et sa description.
 

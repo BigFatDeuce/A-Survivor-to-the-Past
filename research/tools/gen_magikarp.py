@@ -1,4 +1,4 @@
-"""1.5.0 : Magikarp (planche Pokemon Donjon Mystere fournie par l'auteur du jeu).
+"""1.5.0 : Magikarp (planche Pokemon Donjon Mystere).
 
     python research/tools/gen_magikarp.py <racine du depot>
 

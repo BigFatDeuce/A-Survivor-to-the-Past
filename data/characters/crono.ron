@@ -1,5 +1,5 @@
 // Crono (Chrono Trigger, 1.5.2) : le heros muet : il frappe fort et vite, mais se protege mal. Debloque en gagnant le Chateau d'Hyrule.
-// Planche fournie par l'auteur du jeu : gen_visitors_v152.py.
+// Planche : gen_visitors_v152.py.
 (
     name: "Crono",
     sprite: "crono",

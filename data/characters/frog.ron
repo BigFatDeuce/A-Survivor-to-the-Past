@@ -1,6 +1,6 @@
 // Frog (Chrono Trigger, 1.5.2) : le chevalier grenouille : protege, esquive souvent, mais petite allonge. Debloque en gagnant les Marais. Tenue : Pepe the Frog
-// (corps de Frog, tete reduite de la planche fournie par l'auteur du jeu).
-// Planche fournie par l'auteur du jeu : gen_visitors_v152.py.
+// (corps de Frog, tete reduite de sa propre planche).
+// Planche : gen_visitors_v152.py.
 (
     name: "Frog",
     sprite: "frog",

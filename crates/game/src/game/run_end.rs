@@ -299,7 +299,7 @@ impl Game {
             self.commit_quest(root, won, banked, replay_text.as_deref());
         }
         // meilleurs scores du stage : ni les parties quittees (le joueur est encore en vie), ni
-        // celles de moins de 30 s (retour 0.6.1) ; coop : score de l'equipe, a part
+        // celles de moins de 30 s ; coop : score de l'equipe, a part
         let w = &self.world;
         // 1.5.3 : Boss Rush perdu : dans l'historique seulement (son score est un temps de victoire)
         let lost_rush = rush && !won;

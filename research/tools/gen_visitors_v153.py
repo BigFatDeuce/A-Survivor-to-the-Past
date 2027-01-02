@@ -1,5 +1,5 @@
 """1.5.3 : Dragon Quest III (neuf vocations, hommes et femmes, tenues de plage ; elfes, nain, pretre, soeur, pirates), Nayru (possedee et
-Veran en tenues), Ralph, Paper Mario, et le Zora des mers de Toni en tenue. Planches fournies par l'auteur du jeu, decoupees telles
+Veran en tenues), Ralph, Paper Mario, et le Zora des mers de Toni en tenue. Planches decoupees telles
 quelles. Tous les profils regardent a gauche, sauf Paper Mario (a droite, seul sens de sa planche : il est plat). Ecrit
 assets/source/Derived - visitors_v153.png et data/sprites/v153_visitors.ron.
     python research/tools/gen_visitors_v153.py        Puis : cargo run -p forge

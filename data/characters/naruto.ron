@@ -1,5 +1,5 @@
 // Naruto Uzumaki (Naruto) : le ninja blond de Konoha, increvable et plein d'energie.
-// Sprites tires de la planche fournie et ramenes a sa taille dans l'anime par research/tools/gen_naruto.py.
+// Sprites tires de la planche et ramenes a sa taille dans l'anime par research/tools/gen_naruto.py.
 (
     name: "Naruto Uzumaki",
     sprite: "naruto",

@@ -102,7 +102,7 @@ impl AudioFilter {
     pub const ALL: [AudioFilter; 5] =
         [AudioFilter::Off, AudioFilter::Soft, AudioFilter::Retro, AudioFilter::Gba, AudioFilter::GameBoy];
     /// Frequence de coupure du passe-bas (Hz), None = desactive.
-    /// Valeurs revues en 0.6.1 (retour : les filtres s'entendaient a peine) : la musique de la
+    /// Valeurs revues en 0.6.1 (les filtres s'entendaient a peine) : la musique de la
     /// SNES n'a presque rien au-dessus de 6 kHz, les coupures sont donc bien plus basses.
     fn cutoff(self) -> Option<f64> {
         match self {

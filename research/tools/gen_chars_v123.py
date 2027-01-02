@@ -1,5 +1,5 @@
 """Personnages de la 1.2.3 : ecrit data/sprites/v123_chars.ron, les planches derivees et un apercu.
-Usage : python gen_chars_v123.py <racine du projet> <dossier scratchpad>
+Usage : python gen_chars_v123.py <racine du projet> <dossier de travail>
 
 Link adulte (Ocarina of Time, Oldskoolmario) : 2 images par direction, profil regarde a gauche.
 Sheik facon Minish Cap (JoshR_691) : remplace l'ancienne Sheik ; 3 images par direction (pas, debout, pas),

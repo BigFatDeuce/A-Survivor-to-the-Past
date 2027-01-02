@@ -2,7 +2,7 @@
 
     python research/tools/gen_wanted.py <racine du depot>
 
-Source : « assets/source/Custom - Wanted poster.png », faite par l'auteur du jeu (864 x 1152, fausse pixel art
+Source : « assets/source/Custom - Wanted poster.png » (864 x 1152, fausse pixel art
 en cases de 9 px). On reprend une couleur par case (96 x 128), on retire le fond clair et les taches grises
 autour, on redessine le W de REWARD (devenu un U a la reduction), la Triforce (celle du jeu) et le personnage
 (formes simples, 4 tons et un contour), puis on assombrit pour qu'elle ne ressorte pas du menu. Ecrit « Derived - wanted.png » et data/sprites/wanted.ron. Puis : cargo run -q -p forge

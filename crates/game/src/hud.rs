@@ -22,7 +22,7 @@ const DASH_BLUE: Color = rgb(120, 200, 255);
 // ---------------------------------------------------------------------------------------------
 // Mise en valeur dans les textes : un nom d'objet, d'arme ou de personnage entoure de balises
 // (caracteres de controle, invisibles et sans largeur) est dessine en couleur, avec un reflet qui
-// le parcourt et quelques etincelles. Retour 0.6.2 : le joueur doit reperer d'un coup d'oeil ce
+// le parcourt et quelques etincelles. Le joueur doit reperer d'un coup d'oeil ce
 // dont parle un message (« Une seule arme peut fusionner avec Carquois »).
 
 /// Objet, arme, boss : or.

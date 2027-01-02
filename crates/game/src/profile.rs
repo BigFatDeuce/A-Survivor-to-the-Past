@@ -18,7 +18,7 @@ pub const SLOTS: usize = 5;
 pub const KEEP_SCORES: usize = 10;
 /// 1.4.2 : defis du jour gardes dans « Mes parties » (les plus recents).
 pub const KEEP_DAILY: usize = 30;
-/// « Mes parties » : une partie plus courte n'est pas gardee (retour 0.6.1).
+/// « Mes parties » : une partie plus courte n'est pas gardee.
 pub const MIN_RUN_TIME: f32 = 30.0;
 /// Temps de jeu (s) du trophee d'or ; au moins autant pour un joueur dont un prestige l'avait efface.
 pub const LONG_TIME: u64 = 90_000;
