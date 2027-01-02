@@ -400,7 +400,7 @@
     const beast = ([id, hp, hearts, way, won], n) => el('li', { 'data-f': id, '--n': n }, el('div.pic', null, foe(id, fit(id))), el('h3.gm', null, T.foes[id]), el('p', null, life(hp), hearts ? harm(hearts) : null), el('p.way', null, T.k[way]),
       el('div.won', null, won.length ? ic('lock') : null, won.map(([, i]) => el('a', { href: '#chars/' + i, title: T.chars[i], 'aria-label': T.chars[i] }, who(i)))));
     return { stop: bosses.stop, open([want], again) {
-      if (again || !herds[0].children.length) herds.forEach((h, k) => h.replaceChildren(...(k ? D.dlc.beasts : D.beasts).map(beast)));
+      if (again || !herds[0].children.length) herds.forEach((h, k) => h.replaceChildren(...[D.beasts, D.dlc.beasts, D.tree.beasts][k].map(beast)));
       bosses.open([want], again);
       point($('#foes'), want);
     } };
@@ -504,10 +504,11 @@
     let view = '', args = [], tick = 0, turn = 0;
     const note = (t) => el('p.win.note', null, t);
     const thumb = (m, cls) => el('img' + (cls || ''), { src: D.curtain.includes(m) ? 'img/curtain.png' : `img/stage/${m}.webp?v=${D.vt}`, alt: '', loading: 'lazy' });
-    const clock = (t) => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+    const clock = (t) => { t = Math.floor(t); const z = (n) => String(n).padStart(2, '0'), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return (h ? h + ':' + z(m) : m) + ':' + z(t % 60); };
     // Boss Rush : pas de score, un temps (une heure moins les points, en centiemes)
     const rush = (s) => { const c = 360000 - s; return `${Math.floor(c / 6000)}:${String(Math.floor(c / 100) % 60).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
-    const points = (map, s) => (map === 'boss_rush' ? rush(s) : num(s));
+    // Master Quest : des stages gagnes
+    const points = (map, s) => (map === 'boss_rush' ? rush(s) : map === 'quest' ? [ic('castle'), ' ', num(s)] : num(s));
     const date = (day) => new Date(day * 864e5).toLocaleDateString(lang, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
 
     // pseudo dans la couleur de son titre ; titres 4 a 8 : cadre dore ; prestige : une Triforce qui se remplit
@@ -554,10 +555,12 @@
       row('score', '', num(e.score));
       return el('dl.sum', null, out.map(([k, about, pts]) => el('div', null, el('dt', null, k), ' ', el('dd', null, about), ' ', el('dd', null, pts))));
     }
+    // les stages d'une quete, dans l'ordre ; le dernier, barre, est celui ou elle s'arrete
+    const road = (e) => el('ol.road', null, [...e.stages, e.fell].filter(Boolean).map((m, k) => el('li' + (k < e.stages.length ? '' : '.fell'), { title: T.maps[m] }, thumb(m), el('span.sr', null, T.maps[m]))));
     function kit(e) {
       const b = e.build, group = (list, of) => (list && list.length ? el('div', null, list.map((x) => { const k = Array.isArray(x) ? x[0] : x; return of[k] ? it(k, Array.isArray(of[k]) ? of[k][0] : of[k]) : null; })) : null);
       return el('div.kit', null, b && [group(b.weapons, T.w), group(b.items, T.i), group(b.relics, T.r)], group(e.seals, T.s),
-        el('span.hero-n', null, heroName(e.character)), el('span', null, [T.diffs[e.difficulty], clock(e.time)].filter(Boolean).join(' - ')), sum(e));
+        el('span.hero-n', null, heroName(e.character)), el('span', null, [T.diffs[e.difficulty], clock(e.time), e.stages && `${say('lv')} ${num(e.level)}`].filter(Boolean).join(' - ')), sum(e), e.stages && road(e));
     }
     // tableau : 10 lignes, puis toutes ; « + » ouvre l'equipement
     function board(list, map, diff, top) {
@@ -568,7 +571,7 @@
           const plus = el('button.plus', { type: 'button', 'aria-expanded': 'false', 'aria-label': more_t, title: more_t }, '+');
           const tr = el(`tr.${e.won ? 'won' : 'lost'}.r${e.rank}`, null,
             el('td', null, e.rank), el('td.mid', null, who(first(e.character))), el('td.wide', null, name(e)),
-            diff && [el('td.hero-n.opt.mid', null, heroName(e.character)), el('td.opt.mid', null, el('small', null, T.diffs[e.difficulty] || ''))], el('td.num.opt.mid', null, el('small', null, num(e.kills)), ' ', ic('skull')),
+            diff && [el('td.hero-n.opt.mid', null, heroName(e.character)), el('td.opt.mid', null, el('small', null, e.stages ? clock(e.time) : T.diffs[e.difficulty] || ''))], el('td.num.opt.mid', null, el('small', null, num(e.kills)), ' ', ic('skull')),
             el('td.num.pts', null, points(map, e.score)), el('td', null, plus));
           let open = null;
           const flip = () => {
@@ -596,6 +599,11 @@
       rows(false);
       return [el('table.rank.medals', null, body), more];
     }
+    // stages a choisir, le record de chacun dans l'image
+    const stages = (ids, root, top, cls = '') => el('div.stages' + cls, null, ids.map((m) => {
+      const e = top(m);
+      return el('a.win', { href: `${root}/${m}` }, el('div.pic', null, thumb(m), e && el('em', null, points(m, e.score))), el('div.cap', null, el('h3', null, T.maps[m]), el('div.top', null, e ? [ic('crown'), name(e)] : '-')));
+    }));
     const hall = (h, icon, about, list, none) => el('div.win', null, el('h2', null, icon, h), about && el('p.note', null, about), medals(list, none));
 
     const VIEWS = {
@@ -614,13 +622,13 @@
       },
       async world(map, players) {
         players = /^[1-4]$/.test(players) ? players : '1';
-        const old = view === 'archive', root = '#scores/' + view, all = view === 'dlc' ? D.dlc.maps : D.maps, file = old && await get('archive.json', true);
+        const old = view === 'archive', root = '#scores/' + view, all = old ? D.maps : [...D.maps, ...D.dlc.maps, ...D.tree.maps], home = view === 'dlc' ? 'world' : view, file = old && await get('archive.json', true);
         if (!all.includes(map)) {
           const tops = old ? { stages: Object.fromEntries(D.maps.map((m) => [m, file.boards[m + '|1']])) } : await get('/api/tops?players=1', true);
-          return [view === 'dlc' ? note(say('dlc_about')) : null, el('div.stages.' + view, null, all.filter((m) => !old || file.boards[m + '|1']).map((m) => {
-            const e = (tops.stages[m] || [])[0];
-            return el('a.win', { href: `${root}/${m}` }, el('div.pic', null, thumb(m), e && el('em', null, points(m, e.score))), el('div.cap', null, el('h3', null, T.maps[m]), el('div.top', null, e ? [ic('crown'), name(e)] : '-')));
-          }))];
+          const top = (m) => (tops.stages[m] || [])[0];
+          if (old) return stages(all.filter((m) => file.boards[m + '|1']), root, top);
+          // les deux histoires, comme dans le jeu
+          return [el('h2.title', null, 'A Link to the Past'), stages(D.maps, '#scores/world', top), el('h2.title', null, T.t.dlc_h), stages(D.dlc.maps, '#scores/world', top, '.dlc')];
         }
         const list = async (top) => (old ? file.boards[`${map}|${players}`] || [] : (await get(`/api/scores?map=${map}&players=${players}${top ? '&top=500' : ''}`, true)).scores);
         const rows = await list(), body = el('div.win');
@@ -628,11 +636,18 @@
         if (rows.length) fill(rows);
         return [el('div.win.banner', null, thumb(map), el('div', null, el('h3', null, T.maps[map]),
           el('div.chips', null, ['1', '2', '3', '4'].map((n) => el('a', { href: `${root}/${map}/${n}`, 'aria-current': n === players && 'true' }, n === '1' ? say('solo') : say('coop', { n }))))),
-        el('a.btn', { href: root }, '\u2190 ' + say(view))),
+        el('a.btn', { href: '#scores/' + home }, '\u2190 ' + say({ world: 'story' }[home] || home))),
         rows.length ? [podium(rows, map), body] : note(say(old ? 'empty' : 'none_yet'))];
       },
-      // 1.6.0 : stages de The Minish Cap
+      // adresse d'avant la 1.7.0 : les stages de The Minish Cap avaient leur onglet
       dlc: (map, players) => VIEWS.world(map, players),
+      // Master Quest : les quetes, et le premier stage, qui a son classement
+      async quest(map, players) {
+        if (D.tree.maps.includes(map)) return VIEWS.world(map, players);
+        const [q, tops] = await Promise.all([get('/api/quest?top=500', true), get('/api/tops?players=1', true)]), runs = q.runs.map((r) => ({ ...r, score: r.wins, won: true }));
+        return [note(say('quest_about')), runs.length ? [podium(runs, 'quest'), el('div.win', null, board(runs, 'quest', true))] : note(say('quest_none')),
+          el('h2.title', null, T.maps[D.tree.maps[0]]), note(say('tree_about')), stages(D.tree.maps, '#scores/quest', (m) => (tops.stages[m] || [])[0], '.one')];
+      },
       async hall() {
         const [m, l] = await Promise.all([get('/api/daily/medals', true), get('/api/legends', true)]);
         return el('div.halls', null, hall(`${say('medals')} - ${say('daily')}`, ic('cup'), '', m.medals, 'medals_none'), hall(say('legends'), ic('crown'), say('legends_about'), l.solo, 'legends_none'),
@@ -659,8 +674,8 @@
       if (!again && next.join('/') === [view, ...args].join('/')) return;
       [view, ...args] = next;
       clearInterval(tick);
-      const mine = ++turn, chip = (v, icon, label) => el('a', { href: '#scores/' + v, 'aria-current': view === v && 'true' }, icon ? ic(icon) : it('minish'), label);
-      const nav = el('div.chips', null, chip('daily', 'star', say('daily')), chip('world', 'globe', say('world')), chip('dlc', '', say('dlc')), chip('hall', 'cup', say('medals')), chip('history', 'scroll', say('history')));
+      const mine = ++turn, chip = (v, icon, label) => el('a', { href: '#scores/' + v, 'aria-current': (view === 'dlc' ? 'world' : view) === v && 'true' }, icon ? ic(icon) : it('mojo'), label);
+      const nav = el('div.chips', null, chip('daily', 'star', say('daily')), chip('world', 'globe', say('story')), chip('quest', '', say('quest')), chip('hall', 'cup', say('medals')), chip('history', 'scroll', say('history')));
       const body = el('div', null, note(say('loading')));
       box.replaceChildren(nav, body, el('p.old', null, el('a', { href: view === 'archive' ? '#scores' : '#scores/archive' }, view === 'archive' ? T.t.nav_scores : say('archive'))));
       let out;
