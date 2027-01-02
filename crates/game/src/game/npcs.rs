@@ -45,14 +45,13 @@ impl Game {
     pub(super) fn update_fortune(&mut self, ctx: &mut Ctx, nav: &NavIn, phase: Phase, mut sel: usize, t: f32, dt: f32) -> Option<State> {
         let view = ctx.view;
         let demo = self.opts.demo && t > 1.2;
-        let ready = t >= menus::LEVELUP_LOCK;
         Some(match phase {
             Phase::Menu => {
-                let (mut pick, moved) = fortune::input_row(nav, view, 3, &mut sel, t);
+                let (mut pick, moved) = fortune::input_row(nav, view, 3, &mut sel);
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
-                if (nav.back && ready) || demo {
+                if nav.back || demo {
                     pick = Some(2);
                 }
                 // replay : la diseuse ne change rien a la partie (banque seulement) : depart aussitot
@@ -94,11 +93,11 @@ impl Game {
             }
             Phase::Stake => {
                 let n = fortune::STAKES.len() + 1;
-                let (mut pick, moved) = fortune::input_row(nav, view, n, &mut sel, t);
+                let (mut pick, moved) = fortune::input_row(nav, view, n, &mut sel);
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
-                if nav.back && ready {
+                if nav.back {
                     pick = Some(n - 1);
                 }
                 match pick {
@@ -126,7 +125,7 @@ impl Game {
                 }
             }
             Phase::Chests { stake } => {
-                let (pick, moved) = fortune::input_chests(nav, view, &mut sel, t);
+                let (pick, moved) = fortune::input_chests(nav, view, &mut sel);
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
