@@ -245,6 +245,12 @@ def ron_list(text, key):
     return re.findall(r'^    "(\w+)": ?\(', text, re.M) if key == "enemies" else []
 
 
+MINISH = {
+    "zspr_cucco": "mc_hyrule_field", "zspr_little_hylian": "mc_minish_woods", "zspr_blacksmithlink": "mc_melari_mine", "zspr_tingle": "mc_castor_wilds",
+    "zspr_hyruleknight": "mc_royal_valley", "zspr_wizzrobe": "mc_wind_ruins", "zspr_ezlo": "mc_dark_castle",
+}
+
+
 def unlocks(ids, names):
     """Un tiers en boutique (prix croissants), le reste par exploits ; un sprite d'ennemi : le vaincre."""
     enemies = ron_list((ROOT / "data" / "enemies.ron").read_text(encoding="utf-8"), "enemies")
@@ -279,6 +285,8 @@ def unlocks(ids, names):
         out[cid] = f'Slain("{pool[j % len(pool)]}")'
     for j, cid in enumerate(per["win"]):
         out[cid] = f'Win("{stages[j % len(stages)]}")'
+    # 1.7.1 : sortis de la boutique, un par stage de The Minish Cap
+    out.update({cid: f'Win("{stage}")' for cid, stage in MINISH.items() if cid in out})
     return out
 
 

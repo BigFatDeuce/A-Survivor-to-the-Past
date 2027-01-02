@@ -116,6 +116,8 @@ impl Game {
             last_banked: 0,
             caught: None,
             last_unlocked: None,
+            last_modes: Vec::new(),
+            last_trophies: Vec::new(),
             last_relics: Vec::new(),
             run_relics: Vec::new(),
             last_chars: Vec::new(),
@@ -502,12 +504,16 @@ impl Game {
                 State::Victory { t: 0.0, sel: 0 }
             }
             Some("dead" | "replay_dead") => {
+                g.last_trophies = vec![("captured", 0), ("elites", 1)];
                 crate::damage::sample(&mut g.world, true);
                 g.last_score = Some((748_250, true));
                 g.last_parts = Some(crate::profile::ScoreParts { kills: 41_200, time: 9_000, bosses: 60_000, combo: 12_360, mult: 2.5, flat: true, rupees: 34_560, fusions: 10_000, mid: 72_000, mid_fight: 18.4, ..Default::default() });
                 State::Dead { t: 3.0, sel: 0 }
             }
             Some("victory" | "replay_victory") => {
+                g.last_unlocked = Some("mc_minish_woods".into());
+                g.last_modes = vec!["ui.minish_name"];
+                g.last_trophies = vec![("minish", 0)];
                 crate::damage::sample(&mut g.world, true);
                 g.world.final_at = Some((570.0, 0));
                 g.world.final_down = Some(572.0);

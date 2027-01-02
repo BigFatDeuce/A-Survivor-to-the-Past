@@ -179,7 +179,7 @@ pub fn bestiary_order(content: &Content, p: &Profile) -> Vec<usize> {
     };
     let dlc = |k: usize| book_of(content, k);
     let mut order: Vec<usize> = (0..content.enemies.len())
-        .filter(|&k| content.enemies[k].bestiary || dlc(k) > MAIN || p.bestiary.get(&content.enemy_ids[k]).copied().unwrap_or(0) > 0)
+        .filter(|&k| content.enemies[k].bestiary || dlc(k) > MAIN || p.slain(&content.enemy_ids[k]) > 0)
         .collect();
     // les rencontres (Bob-omb, voleur de rubis) : entre les ennemis ordinaires et les boss
     let r = &content.rules;
@@ -213,14 +213,65 @@ pub fn bestiary_of(content: &Content, p: &Profile, book: usize) -> Vec<usize> {
 /// Nom et compte des boss dans le bestiaire (le nom de leur fiche a la meme couleur).
 pub const BOSS_PINK: engine::draw::Color = engine::draw::rgb(255, 170, 170);
 
-/// L'ennemi a sa fiche : deja vaincu, ou sa figurine gardee d'avant un prestige.
+/// L'ennemi a sa fiche : deja vaincu (prestiges compris), ou sa figurine gardee.
 pub fn beast_open(p: &Profile, id: &str) -> bool {
-    p.bestiary.get(id).copied().unwrap_or(0) > 0 || p.figurines.contains(id)
+    p.slain(id) > 0 || p.figurines.contains(id)
+}
+
+/// Ou croiser chaque ennemi : ses stages, dans l'ordre (les deux caches une fois ouverts) ; ceux qui sortent d'un autre (mains, yeux,
+/// transformations) sont la ou il est.
+fn haunts<'a>(content: &'a Content, p: &Profile) -> std::collections::BTreeMap<&'a str, Vec<String>> {
+    use crate::stages;
+    let ids = stages::stage_ids(content);
+    let mut all: Vec<String> = ids.iter().enumerate().filter(|&(k, s)| s != stages::RUSH && (k <= stages::LAST || stages::unlocked(&ids, p, k))).map(|(_, s)| s.clone()).collect();
+    all.extend(stages::dlc_ids(content));
+    all.push(crate::quest::FIRST.into());
+    let r = &content.rules;
+    let guests = [&r.bomb_enemy, &r.thief.enemy, &r.encounter.enemy, &r.cave.enemy, &r.hyu.enemy];
+    let mut out = std::collections::BTreeMap::<&str, Vec<String>>::new();
+    for s in all {
+        let Some(m) = content.maps.get(&s) else { continue };
+        let mut here: Vec<&str> = m.waves.iter().map(|w| &w.enemy).chain(m.bursts.iter().map(|b| &b.enemy)).chain([&m.guest]).map(String::as_str).collect();
+        here.extend(m.elites.iter().chain(&m.boss).chain(&m.final_boss).map(|e| e.enemy.as_str()));
+        here.extend(guests.iter().map(|e| m.role(e)));
+        let mut k = 0;
+        while let Some(id) = here.get(k).copied() {
+            k += 1;
+            let Some(e) = content.enemy_index(id).map(|i| &content.enemies[i as usize]) else { continue };
+            let split = e.split.iter().flat_map(|s| std::iter::once(&s.enemy).chain(&s.other));
+            let calls = if let sim::defs::Behavior::Boss { actions } = &e.behavior { &actions[..] } else { &[] };
+            let calls = calls.iter().filter_map(|a| if let sim::defs::BossAction::Summon { enemy, .. } = a { Some(enemy) } else { None });
+            for child in split.chain(calls).chain(e.turns.iter().map(|t| &t.1)).map(String::as_str) {
+                if !here.contains(&child) {
+                    here.push(child);
+                }
+            }
+        }
+        for id in here {
+            let v = out.entry(id).or_default();
+            if !v.contains(&s) {
+                v.push(s.clone());
+            }
+        }
+    }
+    out
+}
+
+/// Ennemi inconnu : ou le trouver.
+fn whereabouts(lang: &Lang, stages: Option<&Vec<String>>) -> String {
+    /// Au-dela, la liste ne dit plus rien.
+    const MOST: usize = 4;
+    let first = lang.get("ui.unknown_enemy");
+    match stages {
+        Some(v) if v.len() > MOST => format!("{first} {}", lang.get("ui.unknown_many")),
+        Some(v) => format!("{first} {}", lang.get("ui.unknown_where").replace("{s}", &v.iter().map(|s| crate::stages::stage_name(lang, s)).collect::<Vec<_>>().join(", "))),
+        None => first.to_string(),
+    }
 }
 
 /// Ennemis deja vaincus, dans l'ordre du bestiaire.
 pub fn bestiary_known(content: &Content, p: &Profile) -> Vec<usize> {
-    bestiary_order(content, p).into_iter().filter(|&k| p.bestiary.get(&content.enemy_ids[k]).copied().unwrap_or(0) > 0).collect()
+    bestiary_order(content, p).into_iter().filter(|&k| p.slain(&content.enemy_ids[k]) > 0).collect()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -234,9 +285,10 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
             let order = bestiary_of(content, p, beasts);
             let figs = order.iter().filter(|&&k| p.figurines.contains(&content.enemy_ids[k])).count();
             let figs = lang.get("ui.figurines_count").replace("{a}", &figs.to_string()).replace("{b}", &order.len().to_string());
+            let haunts = haunts(content, p);
             for k in order {
                 let id = &content.enemy_ids[k];
-                let n = p.bestiary.get(id).copied().unwrap_or(0);
+                let n = p.slain(id);
                 let e = &content.enemies[k];
                 // figurine achetee : nom en or
                 let fig = p.figurines.contains(id);
@@ -261,7 +313,7 @@ pub fn rows(content: &Content, meta: &crate::meta::Meta, atlas: &engine::assets:
                     let s = format!("{kind} {}", lang.get("ui.defeated_n").replace("{n}", &n.to_string()));
                     format!("{}\n{}  {figs}", s.trim(), lang.get(if fig { "ui.figurine_owned" } else { "ui.beast_open" }))
                 } else {
-                    lang.get("ui.unknown_enemy").to_string()
+                    whereabouts(lang, haunts.get(id.as_str()))
                 });
             }
         }
@@ -451,6 +503,20 @@ mod tests {
     }
 
     /// L'arbre Mojo a son bestiaire : tout ce qu'on croise dans son stage est dans un des trois, ses deux boss a la fin.
+    #[test]
+    fn every_unknown_enemy_says_where_it_lives() {
+        let c = crate::content::load_content(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let fresh = Profile::new();
+        let map = haunts(&c, &fresh);
+        let lost: Vec<&str> = bestiary_order(&c, &fresh).into_iter().map(|k| c.enemy_ids[k].as_str()).filter(|id| !map.contains_key(id)).collect();
+        // le seul dont on ne dit rien : son stage est cache
+        assert_eq!(lost, ["gay_link"]);
+        assert_eq!(map["ganon"], ["pyramid"]);
+        assert!(map["mc_vaati_orb"] == ["mc_dark_castle"] && map["gohma"] == [crate::quest::FIRST]);
+        // les stages caches ne se trahissent pas
+        assert!(map.values().flatten().all(|s| s != crate::stages::WTF && s != crate::stages::RUSH));
+    }
+
     #[test]
     fn the_deku_tree_has_its_own_bestiary() {
         let c = crate::content::load_content(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));

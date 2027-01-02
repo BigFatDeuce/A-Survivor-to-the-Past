@@ -35,10 +35,13 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let t = &p.totals;
     let stages = crate::stages::LAST as u64 + 1;
     let won = crate::stages::journey(p) as u64;
-    let seen = |id: &str| p.bestiary.get(id).copied().unwrap_or(0) > 0;
+    let seen = |id: &str| p.slain(id) > 0;
     let bosses: Vec<&String> = content.enemy_ids.iter().zip(&content.enemies).filter(|(_, e)| e.boss && e.bestiary).map(|(id, _)| id).collect();
     // sans les personnages secrets (ils viennent apres tous les trophees) ni Magikarp (un million de rubis pour rire)
-    let open: Vec<&sim::defs::CharacterDef> = content.characters.values().filter(|d| d.unlock != Some(sim::defs::UnlockDef::AllTrophies) && d.id != crate::carp::ID).collect();
+    // ni ceux que donnent les stages de The Minish Cap, facultatif
+    let extra = |d: &sim::defs::CharacterDef| matches!(&d.unlock, Some(sim::defs::UnlockDef::Win(s)) if content.maps.get(s).is_some_and(|m| m.dlc > 0));
+    let open: Vec<&sim::defs::CharacterDef> =
+        content.characters.values().filter(|d| d.unlock != Some(sim::defs::UnlockDef::AllTrophies) && d.id != crate::carp::ID && !extra(d)).collect();
     let chars = open.iter().filter(|d| crate::chars::unlocked(content, d, p)).count() as u64;
     let fusions = content.weapons.iter().filter(|w| w.evolved).count() as u64;
     // sans The Minish Cap, qui reste facultatif : ses monstres comptent, mais aucun trophee ne les exige
@@ -49,6 +52,10 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
     let best_diff = p.stages.values().filter(|r| r.wins > 0).map(|r| r.best_difficulty.max(0) as u64).max().unwrap_or(0);
     let top_diff = meta.difficulties.len().saturating_sub(1) as u64;
     let n = |v: usize| v as u64;
+    // 1.7.1 : The Minish Cap et la Master Quest (sa plus longue quete) ; facultatifs, `OPTIONAL`
+    let minish = crate::stages::dlc_ids(content);
+    let minish_won = minish.iter().filter(|s| p.won(s)).count();
+    let quest = p.quests.iter().map(|q| q.wins).chain(p.quest.as_ref().map(|q| q.wins)).max().unwrap_or(0);
     let mut fams = vec![
         Family::new("wins", "icon_zora_sapphire", [1, 10, 50], n(t.wins as usize)),
         Family::new("stages", "icon_dungeon_map", [1, 5, stages], won),
@@ -72,6 +79,8 @@ pub fn families(content: &Content, meta: &Meta, p: &Profile) -> Vec<Family> {
         Family::new("banked", "icon_gold_bar", [5_000, 50_000, 500_000], t.banked),
         Family::new("chests", "icon_small_chest", [25, 250, 1_000], n(t.chests as usize)),
         Family::new("captured", "icon_wanted_caught", [5, 10, 25], n(t.captured as usize)),
+        Family::new("minish", "icon_regal_ring", [1, 4, n(minish.len())], n(minish_won)),
+        Family::new("quest", "prop_deku_flower", [1, 5, 10], quest as u64),
         Family::new("runs", "icon_compass", [10, 100, 500], n(t.runs as usize)),
         Family { hours: true, ..Family::new("time", "icon_pocket_watch", [3_600, 36_000, crate::profile::LONG_TIME], t.time as u64) },
     ];
@@ -102,11 +111,30 @@ pub fn recover(content: &Content, meta: &Meta, p: &mut Profile, root: &std::path
     }
 }
 
+/// Trophees gagnes entre deux etats du profil : famille et rang, le plus haut seulement.
+pub fn won(content: &Content, meta: &Meta, before: &Profile, after: &Profile) -> Vec<(&'static str, usize)> {
+    let old = families(content, meta, before);
+    let top = |f: &Family, v: u64| (0..3).rev().find(|&r| f.goals[r] > 0 && v >= f.goals[r]);
+    families(content, meta, after).iter().zip(&old).filter_map(|(f, o)| top(f, f.value).filter(|&r| Some(r) > top(f, o.value)).map(|r| (f.id, r))).collect()
+}
+
+/// « Trophees : Pourfendeur (Or), Banquier (Argent) » : `most` au plus, puis combien d'autres.
+pub fn line(lang: &Lang, won: &[(&str, usize)], most: usize) -> Option<String> {
+    let mut v: Vec<String> = won.iter().take(most).map(|(id, r)| format!("{} ({})", crate::hud::hl_new(lang.get(&format!("trophy.{id}"))), lang.get(TIER_KEYS[*r]))).collect();
+    if won.len() > most {
+        v.push(format!("+{}", won.len() - most));
+    }
+    (!v.is_empty()).then(|| lang.get(if won.len() > 1 { "ui.trophies_won" } else { "ui.trophy_won" }).replace("{s}", &v.join(", ")))
+}
+
+/// Familles sans lesquelles les personnages secrets se debloquent quand meme.
+const OPTIONAL: [&str; 3] = ["captured", "minish", "quest"];
+
 /// Tous les trophees obtenus (deblocage des personnages secrets).
 /// 1.4.0 : sans le Chasseur de primes (5 captures au plus par jour, jamais avant 5 jours) : les personnages
 /// secrets deja ouverts ne se referment pas a la mise a jour.
 pub fn all_done(content: &Content, meta: &Meta, p: &Profile) -> bool {
-    let fams: Vec<Family> = families(content, meta, p).into_iter().filter(|f| f.id != "captured").collect();
+    let fams: Vec<Family> = families(content, meta, p).into_iter().filter(|f| !OPTIONAL.contains(&f.id)).collect();
     let (got, total) = count(&fams);
     got.iter().sum::<usize>() == total
 }
@@ -254,6 +282,30 @@ mod tests {
         }
         let last = &two[two.len() - 2..];
         assert_eq!((last[0].0.id, last[1].0.id), ("ganon", "master_sword"));
+    }
+
+    /// 1.7.1 : un trophee gagne s'annonce une fois, au rang le plus haut ; The Minish Cap et la Master Quest restent facultatifs.
+    #[test]
+    fn a_won_trophy_is_announced_once() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let content = crate::content::load_content(&root);
+        let meta = Meta::load(&root);
+        let before = Profile::new();
+        let mut p = before.clone();
+        assert!(won(&content, &meta, &before, &p).is_empty());
+        p.totals.kills = 30_000;
+        assert_eq!(won(&content, &meta, &before, &p), [("kills", 1), ("characters", 0)]);
+        assert!(won(&content, &meta, &p, &p).is_empty());
+        for s in crate::stages::dlc_ids(&content) {
+            p.stages.entry(s).or_default().wins = 1;
+        }
+        assert!(won(&content, &meta, &before, &p).contains(&("minish", 2)));
+        // tout sauf le facultatif : les personnages secrets s'ouvrent
+        for f in families(&content, &meta, &before).iter().filter(|f| !OPTIONAL.contains(&f.id)) {
+            p.trophy_best.insert(f.id.into(), f.goals[2]);
+        }
+        p.stages.clear();
+        assert!(all_done(&content, &meta, &p));
     }
 
     /// 1.5.4 : les trophees restent au prestige ; effaces par un prestige d'avant, ils reviennent de sa copie, une seule fois.

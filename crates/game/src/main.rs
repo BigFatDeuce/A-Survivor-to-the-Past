@@ -17,7 +17,7 @@
 //!   --menu options          ouvre un ecran au depart (title, about, pause, options, title_options, gameover)
 //!   --play                  partie directe, sans ecran titre
 //!   --uicheck               verifie les placements de l'interface (toutes langues et vues) puis quitte
-//!   --video crt --aspect 4:3  filtre video et format pour cette session (none, snes, crt, scanlines, gba, gb)
+//!   --video crt --aspect 4:3  filtre video et format pour cette session (none, snes, rgb, crt, trinitron, arcade, scanlines, gba, sp, gb, pocket)
 //!   --map arena_test  --char link  --seed 42
 //!   --update-source dir     mises a jour lues dans un dossier (latest.json + archive) : essais
 // pas de console derriere la fenetre en version publiee
@@ -377,6 +377,11 @@ fn main() {
                     Some("scanlines") => V::Scanlines,
                     Some("gba") => V::Gba,
                     Some("gb") => V::GameBoy,
+                    Some("rgb") => V::SnesRgb,
+                    Some("trinitron") => V::Trinitron,
+                    Some("arcade") => V::Arcade,
+                    Some("sp") => V::GbaSp,
+                    Some("pocket") => V::Pocket,
                     _ => V::Snes,
                 };
                 opts.video = Some(cfg.video);

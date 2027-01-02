@@ -372,7 +372,8 @@ impl Game {
                         Some(Act::Reward { r }) if !loose || reward::possible(&self.world, &self.meta, &self.run_relics, r) => r,
                         _ => offers[0],
                     };
-                    self.forged("recompense", !reward::possible(&self.world, &self.meta, &self.run_relics, r));
+                    let daily = self.daily.is_some() && matches!(r, Reward::Relic(_));
+                    self.forged("recompense", daily || !reward::possible(&self.world, &self.meta, &self.run_relics, r));
                     let k = offers.iter().position(|&x| x == r).unwrap_or_else(|| {
                         offers[0] = r;
                         0

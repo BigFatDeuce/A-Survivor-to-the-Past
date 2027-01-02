@@ -207,7 +207,7 @@ impl Game {
             let q = &self.shop_query;
             // « Aleatoire » trouve par une recherche n'est plus la case large : il passe a gauche
             let first = !q.is_empty() && crate::menus::hit(&format!("{} ", self.lang.get("ui.jukebox.random")), q);
-            let tracks = self.meta.jukebox.iter().filter(|t| !t.minish() && self.profile.prestige >= t.prestige);
+            let tracks = self.meta.jukebox.iter().filter(|t| !t.right() && self.profile.prestige >= t.prestige);
             first as usize + tracks.filter(|t| q.is_empty() || crate::menus::hit(&format!("{} ", shop::track_title(&t.id)), q)).count()
         })
     }
@@ -260,7 +260,7 @@ impl Game {
             }
         }
         if tab == shop::TAB_JUKEBOX {
-            self.saw(ctx, "shop.jukebox.160");
+            self.saw(ctx, "shop.jukebox.171");
         }
         if tab == shop::TAB_OFFERINGS || wardrobe {
             self.saw(ctx, if wardrobe { "shop.wardrobe" } else { "shop.offerings" });
@@ -1185,8 +1185,8 @@ impl Game {
             .filter(|&k| !hide_owned || !shop::owned_row(&rows[k]))
             .collect();
         if tab == shop::TAB_JUKEBOX {
-            // toutes celles d'A Link to the Past (les cachees aussi), puis celles de The Minish Cap (`hub_split`)
-            map.sort_by_key(|&k| k > 0 && self.meta.jukebox[k - 1].minish());
+            // toutes celles d'A Link to the Past (les cachees aussi), puis celles de The Minish Cap et des autres jeux (`hub_split`)
+            map.sort_by_key(|&k| k > 0 && self.meta.jukebox[k - 1].right());
         }
         let rows = map.iter().map(|&k| std::mem::take(&mut rows[k])).collect();
         let details = map.iter().map(|&k| std::mem::take(&mut details[k])).collect();

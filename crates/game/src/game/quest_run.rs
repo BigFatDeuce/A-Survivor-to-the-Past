@@ -89,6 +89,13 @@ impl Game {
             let s = format!("{} : {}", stages::stage_name(&self.lang, quest::FIRST), crate::scores::fmt_score(n));
             if best { format!("{s} - {}", self.lang.get("ui.new_record")) } else { s }
         });
+        // ce que le stage vient de lui donner
+        let fresh = self.world.mods.quest.is_some();
+        let relics = self.relics_line();
+        let trophies = crate::trophies::line(&self.lang, &self.last_trophies, 3);
+        self.last_relics.clear();
+        self.last_trophies.clear();
+        let news: Vec<String> = [relics, trophies].into_iter().flatten().filter(|_| fresh).collect();
         self.ready_quest(ctx);
         let Some(q) = &self.profile.quest else {
             self.state = self.home();
@@ -101,6 +108,7 @@ impl Game {
         }
         g.prize = quest::prize(q.wins);
         g.score = score;
+        g.news = news;
         self.after_arrive = if q.dead {
             None
         } else if cut {
@@ -264,7 +272,7 @@ impl Game {
                 }
             }
             Step::Fuse { options, mut sel, t } => {
-                let (pick, moved) = glade::fuse_input(nav, ctx.view, options.len(), &mut sel, t);
+                let (pick, moved) = glade::fuse_input(nav, ctx.view, options.len(), &mut sel);
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
@@ -274,7 +282,7 @@ impl Game {
                 }
             }
             Step::Gift { offers, mut sel, t } => {
-                let (pick, moved) = menus::input_levelup(nav, ctx.view, offers.len(), &mut sel, t);
+                let (pick, moved) = menus::input_levelup(nav, ctx.view, offers.len(), &mut sel, menus::LEVELUP_LOCK);
                 if moved {
                     self.sfx(ctx, "cursor");
                 }
@@ -522,7 +530,7 @@ impl Game {
                 ..Default::default()
             });
             q.total = quest::Totals {
-                kills: 148_236, time: 7_642.0, bosses: 41, guests: 2, elites: 63, chests: 88, rupees: 412_905, red: 4_750_000, damage: 98_765_432.0, combo: 0, level: 96,
+                kills: 148_236, time: 7_642.0, bosses: 41, guests: 2, elites: 63, chests: 88, rupees: 412_905, red: 4_750_000, damage: 98_765_432.0, combo: 207_530, level: 96,
                 fusions: vec![String::new(); 6], gifts: 1, stages: all[..7].to_vec(), fell: dead.then(|| all[14].clone()),
             };
         }
@@ -534,6 +542,11 @@ impl Game {
         let mut g = Glade::new(dead, matches!(what, "ouverte" | "suite"));
         (g.from, g.prize) = (stages::stage_name(&self.lang, if dead { "mc_wind_palace" } else { "mc_dark_castle" }), quest::prize(q.wins));
         g.score = (what == "walk").then(|| format!("{} : 9 876 543 - {}", stages::stage_name(&self.lang, quest::FIRST), self.lang.get("ui.new_record")));
+        if what == "walk" {
+            self.last_relics = ["element_fire", "pendant_courage"].map(String::from).to_vec();
+            self.last_trophies = vec![("quest", 1), ("characters", 0), ("master_sword", 2)];
+            g.news = [self.relics_line(), crate::trophies::line(&self.lang, &self.last_trophies, 3)].into_iter().flatten().collect();
+        }
         let talk = |m, page| Step::Talk { talk: Talk::Mojo(m), page, t: 30.0, ask: None };
         let page = what.rsplit('_').next().and_then(|n| n.parse().ok()).unwrap_or(0);
         g.step = match what {
@@ -603,7 +616,8 @@ impl Game {
     pub(super) fn draw_glade(&self, ctx: &Ctx, list: &mut DrawList) {
         let (Some(g), Some(q)) = (&self.glade, &self.profile.quest) else { return };
         let (lang, white) = (&self.lang, &self.vis.white);
-        glade::draw(list, ctx, &self.vis, lang, g, q);
+        let aura = crate::custom::aura(&self.profile, &q.character);
+        glade::draw(list, ctx, &self.vis, lang, g, q, aura);
         match &g.step {
             Step::Talk { talk, page, t, ask } => fairy_tip::draw(list, ctx, lang, *talk, &self.mojo_fill(ctx), white, *page, *t, *ask),
             Step::Relics { sel, warn } => {
@@ -622,7 +636,7 @@ impl Game {
                 let info = |&(s, v): &(sim::defs::Stat, f32)| reward::info(&self.world, &self.vis, &ctx.atlas, lang, &self.meta, Reward::Blessing(s, v));
                 let infos: Vec<_> = offers.iter().map(|o| menus::OfferInfo { desc: lang.get("glade.gift_sub").into(), tag: String::new(), ..info(o) }).collect();
                 let green = rgb(150, 230, 130);
-                menus::draw_cards_themed(list, ctx, &self.world, &self.vis, lang, (lang.get("glade.gift"), lang.get("glade.gift_pick"), green), &infos, *sel, *t, green, &vec![green; infos.len()]);
+                menus::draw_cards_themed(list, ctx, &self.world, &self.vis, lang, (lang.get("glade.gift"), lang.get("glade.gift_pick"), green), &infos, *sel, *t + menus::LEVELUP_LOCK, green, &vec![green; infos.len()]);
             }
             Step::Stats(t) => {
                 let gear: Vec<_> = q.carry.iter().flat_map(|c| &c.weapons).filter_map(|x| self.content.weapon_index(&x.0)).map(|k| self.vis.weapons[k as usize].icon).collect();

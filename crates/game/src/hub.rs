@@ -98,10 +98,10 @@ thread_local! {
     static SIDE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
-/// Titres des deux colonnes (`set_split`), et leur couleur.
-pub const HEADS: [(&str, Color); 2] = [("A Link to the Past", GOLD), ("The Minish Cap", rgb(150, 235, 130))];
+/// Titres des deux colonnes du juke-box (`set_split`), et leur couleur ; a droite, aussi les autres jeux.
+pub const HEADS: [(&str, Color); 2] = [("A Link to the Past", GOLD), ("The Minish Cap & co", rgb(150, 235, 130))];
 /// Boutons du bestiaire (`set_side`).
-pub const BOOKS: [(&str, Color); 3] = [HEADS[0], HEADS[1], ("Deku Tree", rgb(240, 170, 110))];
+pub const BOOKS: [(&str, Color); 3] = [HEADS[0], ("The Minish Cap", HEADS[1].1), ("Deku Tree", rgb(240, 170, 110))];
 /// Hauteur de leur bandeau.
 const SPLIT_H: f32 = 20.0;
 
