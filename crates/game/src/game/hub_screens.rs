@@ -195,9 +195,9 @@ impl Game {
         matches!(self.state, State::Shop { tab: shop::TAB_JUKEBOX | shop::TAB_CHARS, .. }) && self.shop_query.is_empty()
     }
 
-    /// Bestiaire : un bouton par jeu, celui qui est allume.
+    /// Bestiaire : un bouton par liste, celui qui est allume.
     pub(super) fn hub_side(&self) -> Option<usize> {
-        matches!(self.state, State::Records { tab: records::TAB_BESTIARY, .. }).then_some(self.beast_mc as usize)
+        matches!(self.state, State::Records { tab: records::TAB_BESTIARY, .. }).then_some(self.beast_book)
     }
 
     /// Juke-box en deux colonnes : combien de musiques a gauche (A Link to the Past ; The Minish Cap a droite).
@@ -526,7 +526,7 @@ impl Game {
                 self.beast = None;
                 self.sfx(ctx, "confirm");
             } else if nav.left || nav.right || nav.up || nav.down {
-                let all = records::bestiary_of(&self.content, &self.profile, records::minish(&self.content, k));
+                let all = records::bestiary_of(&self.content, &self.profile, records::book_of(&self.content, k));
                 let mut known = all.clone();
                 known.retain(|&e| records::beast_open(&self.profile, &self.content.enemy_ids[e]));
                 if let Some(i) = known.iter().position(|&e| e == k) {
@@ -559,7 +559,7 @@ impl Game {
         // Recueil, Exploits ou Sauvegarde : seulement les onglets de cet ecran
         let (range, _) = records::book(tab);
         let ntabs = range.len();
-        let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), self.link_code(ctx), self.beast_mc);
+        let (rows, _) = records::rows(&self.content, &self.meta, &ctx.atlas, &self.vis, &self.profile, &self.lang, tab, armed.then_some(sel), self.link_code(ctx), self.beast_book);
         let n = rows.len();
         // galerie : son grand bouton en haut, sans « Tentez votre chance »
         hub::set_luck(false);
@@ -590,8 +590,8 @@ impl Game {
             hub::Input::Go => return self.visit_gallery(ctx, hub::GO_ROW),
             hub::Input::Side(k) => {
                 sel = hub::SIDE_ROW;
-                if self.beast_mc != (k == 1) {
-                    self.beast_mc = k == 1;
+                if self.beast_book != k {
+                    self.beast_book = k;
                     // l'autre liste se montre depuis le haut
                     crate::menus::keep_scroll(crate::menus::List::Hub, 0, 1, 0);
                     self.sfx(ctx, "cursor");
@@ -604,7 +604,7 @@ impl Game {
                 self.sfx(ctx, "cursor");
             }
             hub::Input::Pick(k) if tab == 0 => {
-                let e = records::bestiary_of(&self.content, &self.profile, self.beast_mc).get(k).copied();
+                let e = records::bestiary_of(&self.content, &self.profile, self.beast_book).get(k).copied();
                 if let Some(e) = e.filter(|&e| records::beast_open(&self.profile, &self.content.enemy_ids[e])) {
                     self.beast = Some((e, ctx.real_time));
                     self.sfx(ctx, "confirm");
