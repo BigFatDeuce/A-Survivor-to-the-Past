@@ -373,7 +373,7 @@ def trophies(chars, bosses, beasts):
     last = int(re.search(r"pub const LAST: usize = (\d+)", ron("crates/game/src/stages.rs")).group(1))
     dress = len(re.findall(r"\(character:", re.search(r"wardrobe: \[(.*?)\n    \]", meta, re.S).group(1)))
     known = {"stages": last + 1, "n(bosses.len())": sum(not b[5] for b in bosses), "top_diff": len(DIFFS) - 1, "top_diff.div_ceil(2)": len(DIFFS) // 2, "open.len() as u64": chars - 1,  # sans Magikarp
-             "fusions": len(rd.EVOS), "bestiary": len(bosses) + len(beasts), "n(meta.relics.len())": len(mm.meta()["relics"]),
+             "fusions": len(rd.EVOS), "bestiary": len(bosses) + len(beasts), "n(meta.relics.len())": len(mm.meta()["relics"]), "n(minish.len())": len(dlc_ids()),
              "n(meta.wardrobe.iter().filter(|w| !w.auto).count())": dress,
              "crate::profile::LONG_TIME": int(re.search(r"pub const LONG_TIME: u64 = ([\d_]+)", ron("crates/game/src/profile.rs")).group(1).replace("_", ""))}
     goal = lambda g: int(g.replace("_", "")) if g.replace("_", "").isdigit() else known[g]  # noqa: E731
