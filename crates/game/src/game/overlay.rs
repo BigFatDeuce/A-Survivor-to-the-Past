@@ -789,14 +789,14 @@ impl Game {
                     let views: Vec<Option<players::SlotView>> = (0..profiles::SLOTS)
                         .map(|k| {
                             if k == self.profile.slot {
-                                Some(players::SlotView::of(&self.profile))
+                                Some(players::SlotView::of(&self.content, &self.profile))
                             } else {
-                                self.slots.get(k).and_then(|s| s.as_ref()).map(players::SlotView::of)
+                                self.slots.get(k).and_then(|s| s.as_ref()).map(|p| players::SlotView::of(&self.content, p))
                             }
                         })
                         .collect();
                     let toast = if self.hub_toast.1 > 0.0 { self.hub_toast.0.as_str() } else { "" };
-                    players::draw(list, ctx, &self.lang, &views, self.profile.slot, *sel, stages::LAST + 1, toast, self.menu_t);
+                    players::draw(list, ctx, &self.lang, &views, self.profile.slot, *sel, toast, self.menu_t);
                 }
                 State::Gallery { .. } => {
                     if let Some(room) = &self.gallery {

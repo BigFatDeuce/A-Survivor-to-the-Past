@@ -159,6 +159,17 @@ pub fn fit_name(lang: &Lang, fit: &Fit) -> String {
     }
 }
 
+/// Aura gagnee suivante (ou precedente) pour ce personnage seulement, « Aucune » comprise.
+pub fn next_aura(p: &mut Profile, stages: &[String], char: &str, next: bool) {
+    let all: Vec<&str> = std::iter::once("").chain((0..crate::aura::count(p) - 1).filter(|&k| crate::aura::open(k, p, stages)).map(crate::aura::id)).collect();
+    let at = all.iter().position(|a| *a == aura_id(p, char)).unwrap_or(0);
+    let id = all[(at + if next { 1 } else { all.len() - 1 }) % all.len()];
+    p.auras.remove(char);
+    if p.aura != id {
+        p.auras.insert(char.to_string(), id.to_string());
+    }
+}
+
 /// Aura pour tous les personnages.
 pub fn aura_for_all(p: &mut Profile, id: &str) {
     p.aura = id.to_string();
@@ -403,6 +414,22 @@ mod tests {
         assert!(!buy(&content, &meta, &mut p, WEAPON, k));
         p.weapons.insert(content.weapon_ids[weapons(&content)[k]].clone());
         assert!(buy(&content, &meta, &mut p, WEAPON, k));
+    }
+
+    #[test]
+    fn auras_one_after_the_other() {
+        let mut p = Profile { aura: "green".into(), ..Default::default() };
+        let stages = ["a", "b", "c"].map(String::from);
+        for s in ["a", "c"] {
+            p.stages.insert(s.into(), crate::profile::StageRecord { wins: 1, ..Default::default() });
+        }
+        // vert, rouge (le bleu n'est pas gagne), aucune, puis le tour recommence ; les autres gardent la leur
+        let mut go = |next| {
+            next_aura(&mut p, &stages, "link", next);
+            assert_eq!(aura_id(&p, "mario"), "green");
+            aura_id(&p, "link").to_string()
+        };
+        assert_eq!([go(true), go(true), go(true), go(false)], ["red", "", "green", ""]);
     }
 
     #[test]

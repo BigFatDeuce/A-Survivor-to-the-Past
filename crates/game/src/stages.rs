@@ -71,6 +71,16 @@ pub fn journey(p: &Profile) -> usize {
     p.stages.iter().filter(|(id, r)| r.wins > 0 && ![WTF, RUSH].contains(&id.as_str()) && !aside(id)).count()
 }
 
+/// Stages gagnes et total, jeu par jeu (A Link to the Past, The Minish Cap) ; les deux caches comptent une fois leur rideau leve.
+/// Celui de l'arbre Mojo ne se gagne qu'en equipe : il n'y est pas.
+pub fn tally(content: &Content, p: &Profile) -> [(usize, usize); 2] {
+    let mut past = stage_ids(content);
+    if !p.won("pyramid") {
+        past.truncate(LAST + 1);
+    }
+    [past, dlc_ids(content)].map(|ids| (ids.iter().filter(|id| p.won(id)).count(), ids.len()))
+}
+
 /// Hors du voyage : stages du DLC, et (1.7.0, en coop) celui de l'arbre Mojo.
 pub fn aside(id: &str) -> bool {
     id.starts_with("mc_") || id == crate::quest::FIRST
