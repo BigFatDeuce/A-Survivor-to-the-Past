@@ -23,6 +23,8 @@ const WAVE_END: f32 = 899.0;
 pub const STEP: f32 = 0.05;
 /// Partie a partir de laquelle le mini-boss du stage vient ; avant, Morshu passe a sa place (`npc`).
 pub const GUEST_FROM: u32 = 6;
+/// Heure (s) a laquelle Morshu arrive, boss vivant ou non.
+pub const MORSHU_AT: f32 = 420.0;
 
 /// Heros garde d'une partie a l'autre (noms et pas rangs : la sauvegarde survit a une mise a jour).
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -138,9 +140,7 @@ impl World {
         }
         if q.game < GUEST_FROM {
             self.guest_kind = None;
-            let g = &self.content.rules.guests;
-            let (a, b) = (g.at, g.last);
-            self.morshu_at = Some(self.rng.range(a, b));
+            self.morshu_at = Some(MORSHU_AT);
         }
         if let Some(k) = &q.carry {
             self.wear_carry(k);

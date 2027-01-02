@@ -1140,11 +1140,11 @@
         hp: 12.0, speed: 38.0, damage: 8.0, radius: 9.0, mass: 0.9, xp: 1, bestiary: false,
         behavior: Chase, shadow: 1,
     ),
-    // elle dort dans le nid (roles de inside_deku.ron) ; vie reelle : rules.ron, cave.hp
-    "gohma_brood": (
-        sprite: "gohma_brood", anims: Dir4(prefix: "walk", side_faces_left: true),
-        hp: 30.0, speed: 46.0, damage: 10.0, radius: 15.0, mass: 4.0, xp: 5, bestiary: false,
-        behavior: Charger(range: 110.0, windup: 0.45, speed: 190.0, time: 0.55, rest: 0.6), shadow: 2, scale: 2.0,
+    // il dort dans son repaire (roles de inside_deku.ron) ; vie reelle : rules.ron, cave.hp
+    "like_like": (
+        sprite: "like_like", anims: Dir4(prefix: "walk", side_faces_left: true),
+        hp: 30.0, speed: 46.0, damage: 10.0, radius: 13.0, mass: 4.0, xp: 5, bestiary: false,
+        behavior: Charger(range: 110.0, windup: 0.45, speed: 190.0, time: 0.55, rest: 0.6), shadow: 2,
     ),
     "mad_scrub": (
         sprite: "mad_scrub", anims: Side(anim: "walk", faces_left: true, attack: Some("hide")),

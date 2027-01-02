@@ -832,7 +832,7 @@ pub enum Den {
     Batter,
     /// 1.6.0 : crypte des stages du DLC.
     Crypt,
-    /// 1.7.0 : nid des Gohmas, sous le plancher de l'arbre Mojo.
+    /// 1.7.0 : repaire du Like Like, sous le plancher de l'arbre Mojo.
     Nest,
 }
 
@@ -840,7 +840,7 @@ impl MapDef {
     pub fn den(&self) -> Den {
         if self.dlc > 0 {
             Den::Crypt
-        } else if self.role("chain_chomp") == "gohma_brood" {
+        } else if self.role("chain_chomp") == "like_like" {
             Den::Nest
         } else {
             Den::Batter

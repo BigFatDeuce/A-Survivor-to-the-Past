@@ -63,7 +63,7 @@ Cut out and put together by `research/tools/gen_minish.py` and `research/tools/m
 | Octorok | Octorok | Sblaka |
 | Spear Moblin; Miscellaneous Objects | Spear Moblin; trees, stones and grass | Fear |
 | Bob-omb, Spiked Beetle | enemies of the Minish Cap stages | Robbydude |
-| Beetle, Crow, Ghini, Keese, Leever, Like Like, Moldorms, Moldworm, Peahat, Pesto, Puffstool, Rollobite, Rupee Like, Spark, Stalfos, Wisp, Cloud Piranha | enemies of the Minish Cap stages | Sonikku |
+| Beetle, Crow, Ghini, Keese, Leever, Like Like, Moldorms, Moldworm, Peahat, Pesto, Puffstool, Rollobite, Rupee Like, Spark, Stalfos, Wisp, Cloud Piranha | enemies of the Minish Cap stages; the Like Like also sleeps under the stage Inside the Deku Tree (1.7.0) | Sonikku |
 | Big Blue Chuchu, Gyorg Pair, Vaati's Wrath | bosses | Sonikku |
 | Bound Chest | chests of the Minish Cap stages | Sonikku |
 | Lakitu, Witch's Hut | Lakitu; the Witch | the sheets ask that all credit go to Nintendo |
@@ -90,7 +90,7 @@ Cut out and put together by `research/tools/gen_minish.py` and `research/tools/m
 | Castor Wilds, Home of the Wind Tribe | ground and scenery | Moon |
 | Hyrule Castle | ground and scenery | DarkPhantom |
 | Title Screen | title screen of the Minish Cap stages | Yue |
-| Unused Content - Minish Cave | spider webs and Gohma nest of the stage Inside the Deku Tree (1.7.0; four corner webs put together, room recoloured by `research/tools/gen_deku.py`) | not stated |
+| Unused Content - Minish Cave | spider webs and Like Like lair of the stage Inside the Deku Tree (1.7.0; four corner webs put together, room recoloured by `research/tools/gen_deku.py`) | not stated |
 | Title Screen (wide) | title screen of the Minish Cap stages | not stated |
 | Stained Glass | ending of the Minish Cap stages | Bacon, Vaati and Maneko |
 | Credits art | Ezlo of the DLC button, pictures of the stages | captured by Nemu |

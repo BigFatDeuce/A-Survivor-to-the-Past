@@ -1,7 +1,7 @@
 //! PNJ de passage (0.6.3). La diseuse de bonne aventure remplace le grand coffre du boss final ; la
 //! sorciere (achetee a la Grande Fee) passe une fois par partie, entre la 2e et la 5e minute, et
 //! repart au bout de 30 s ; le marchand (1.3.0) attend au depart de chaque partie, 15 s au plus, et echange
-//! l'arme de depart. Morshu (Master Quest) passe a l'heure du mini-boss tant qu'aucun ne vient. Les toucher ouvre leur menu (le jeu se met en pause : le chrono aussi).
+//! l'arme de depart. Morshu (Master Quest) passe a 7:00 pile tant qu'aucun mini-boss ne vient. Les toucher ouvre leur menu (le jeu se met en pause : le chrono aussi).
 use crate::pickups::PickupKind;
 use crate::world::{Event, World, DT};
 use glam::Vec2;
@@ -73,8 +73,8 @@ impl World {
             let at = self.player.pos + self.rng.dir() * self.rng.range(70.0, 100.0);
             self.add_npc(NpcKind::Witch, at);
         }
-        // un peu plus loin que la sorciere : la fleche y mene
-        if self.morshu_at.is_some_and(|t| self.time >= t) && self.player.alive && self.boss_uid.is_none() {
+        // un peu plus loin que la sorciere : la fleche y mene ; toujours a son heure, meme pendant un boss
+        if self.morshu_at.is_some_and(|t| self.time >= t) && self.player.alive {
             self.morshu_at = None;
             if self.time < self.content.rules.guests.leave {
                 let mut left = MORSHU_GOODS.to_vec();

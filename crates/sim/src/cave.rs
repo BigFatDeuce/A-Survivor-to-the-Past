@@ -4,7 +4,7 @@
 //! etait, dans un choc qui blesse tout l'ecran. Entree ignoree : elle se referme et le Chain Chomp en sort ; vaincu, il
 //! donne le meme bonus. Ce bonus vient de la graine seule : le meme pour tous au defi du jour. Solo seulement, comme les
 //! autres visites. Dans les stages du DLC, une trappe mene a la crypte ou dort un Eyegore ; dans l'arbre Mojo, un puits
-//! mene au nid des Gohmas : memes regles, autre salle.
+//! mene au repaire d'un Like Like : memes regles, autre salle.
 use crate::defs::{Den, Stat};
 use crate::pickups::PickupKind;
 use crate::horde::{face_from, FACE_UP};
@@ -101,10 +101,10 @@ static CRYPT: Place = Place {
     ],
     den: Den::Crypt,
 };
-/// Nid des Gohmas : le heros arrive sur le socle qui luit ; la larve dort au milieu des dalles.
+/// Repaire du Like Like : le heros arrive sur le socle qui luit ; il dort au milieu des dalles.
 static NEST: Place = Place {
     size: Vec2::new(240.0, 240.0),
-    mid: 128.0,
+    mid: 116.0,
     door: Vec2::new(120.0, 198.0),
     slab: Vec2::new(120.0, 94.0),
     floor: &[(Vec2::new(114.0, 184.0), Vec2::new(126.0, 200.0)), (Vec2::new(54.0, 62.0), Vec2::new(186.0, 184.0))],
@@ -125,8 +125,8 @@ const SCARE: f32 = 30.0;
 const TAKE: f32 = 9.0;
 /// Le heros apparait en fondu avant de pouvoir marcher.
 pub const FADE_IN: f32 = 0.5;
-/// Rayon du trou, et etourdissement de l'atterrissage (s ; rayon et degats : rules.ron, cave.land).
-const HOLE: f32 = 9.0;
+/// Rayon du trou (tout son dessin, large de 30 pixels : marcher sur son bord suffit), et etourdissement de l'atterrissage (s ; rayon et degats : rules.ron, cave.land).
+const HOLE: f32 = 18.0;
 pub const LAND_STUN: f32 = 1.5;
 /// Hasard propre a la caverne, tire de la graine de la partie.
 const SALT: u64 = 0xca7e_c40b;

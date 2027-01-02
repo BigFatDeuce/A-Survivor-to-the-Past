@@ -1135,12 +1135,17 @@ impl Game {
                 g.hud.banner(&s, THIEF, 60.0);
                 State::Playing
             }
-            // caverne du Mad Batter, quand le bonus est donne (captures)
-            Some("cave_gift") => {
+            // caverne du Mad Batter, quand le bonus est donne, et avant : le monstre dort, puis prend peur (captures)
+            Some(m @ ("cave_gift" | "cave_room" | "cave_scare")) => {
                 use sim::cave::{place, Cave, CaveStep};
                 let gift = g.world.cave_gift();
                 let place = place(g.world.map.den());
-                g.world.cave = Some(Cave { pos: g.world.player.pos, step: CaveStep::Gift, t: 0.0, hero: place.slab, prev: place.slab, face: 0, walk_t: 0.0, moving: false, gift, place });
+                let (step, hero) = match m {
+                    "cave_gift" => (CaveStep::Gift, place.slab),
+                    "cave_room" => (CaveStep::Room, place.slab + Vec2::new(0.0, 60.0)),
+                    _ => (CaveStep::Scare, place.slab + Vec2::new(0.0, 30.0)),
+                };
+                g.world.cave = Some(Cave { pos: g.world.player.pos, step, t: 0.0, hero, prev: hero, face: 0, walk_t: 0.0, moving: false, gift, place });
                 State::Playing
             }
             // ecran de resurrection (fee, ou allie en coop)

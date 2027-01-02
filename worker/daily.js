@@ -56,7 +56,7 @@ export function dailySeals(env) {
 }
 
 /// Stages derriere un rideau tant que la Pyramide n'est pas gagnee (crates/game/src/stages.rs).
-const HIDDEN = ["pyramid_wtf", "boss_rush", "inside_deku"];
+const HIDDEN = ["pyramid_wtf", "boss_rush"];
 
 /// Defi d'un jour d'apres son numero : stage, personnage, Sceaux (de 1 a tous, dans l'ordre de `seals`), graine.
 export function pick(day, stages, roster = ROSTER, seals = []) {
@@ -149,7 +149,7 @@ export function confirmDaily(db, w) {
 /// Defi du jour, fixe une fois pour toutes a sa premiere demande (une mise a jour du jeu ne le change pas).
 async function challenge(env, day) {
   const db = env.DB;
-  // jamais les deux stages caches (1.5.0) : ils se gagnent, et le Boss Rush n'a pas de score ; ceux du DLC en sont (1.6.0)
+  // jamais les deux stages caches (1.5.0) : ils se gagnent, et le Boss Rush n'a pas de score ; ceux du DLC en sont (1.6.0), et l'arbre Mojo (1.7.0)
   const stages = (env.STAGES || "").split(",").map((s) => s.trim()).filter((s) => s && !HIDDEN.includes(s));
   const p = pick(day, stages.length ? stages : ["hyrule_field"], ROSTER, dailySeals(env));
   await db

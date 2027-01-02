@@ -398,7 +398,7 @@ mod tests {
         }
     }
 
-    /// Morshu passe aux cinq premieres parties, une fois, a l'heure du mini-boss, et repart au bout de 30 s ; l'objet choisi agit
+    /// Morshu passe aux cinq premieres parties, une fois, a 7:00 pile (meme si un boss est encore la), et repart au bout de 30 s ; l'objet choisi agit
     /// dix secondes. Ensuite c'est le mini-boss qui vient.
     #[test]
     fn morshu_comes_until_the_guests_do() {
@@ -420,7 +420,11 @@ mod tests {
         let come = |w: &mut World| (0..62 * 60).any(|_| { w.tick(&input); here(w) });
         assert!(!come(&mut start(6, 3)), "a la place du mini-boss");
         let (mut w, mut goods) = (start(5, 1), std::collections::BTreeSet::new());
-        assert!(come(&mut w) && (420.0..481.0).contains(&w.time));
+        assert!(come(&mut w) && (w.time - 420.0).abs() < 0.05);
+        let mut busy = start(2, 4);
+        let boss = busy.spawn_enemy(c.enemy_index("gohma").unwrap(), busy.player.pos + engine::Vec2::new(200.0, 0.0));
+        busy.boss_uid = Some(busy.horde.uid[boss]);
+        assert!(come(&mut busy) && (busy.time - 420.0).abs() < 0.05 && busy.boss_uid.is_some(), "pendant un boss");
         let t = w.time;
         while here(&w) { w.tick(&input); }
         assert!((w.time - t - MORSHU_LIFE).abs() < 0.1);

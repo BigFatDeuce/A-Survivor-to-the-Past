@@ -22,6 +22,7 @@ SCRUB = "Custom - Deku Scrub (A Link to the Past-Style, by Oldskoolmario).png"
 MAD = "Minish Cap - Deku Scrub.png"
 FLYER = "Custom - Deku Link (A Link to the Past-Style, by amh1010).png"
 BABA = "Custom - Deku Baba (Oracle of Ages-Style, by Yue).png"
+LIKE = "Minish Cap - Like Like.png"
 GUARD = "PC - Cadence of Hyrule - Deku Scrub.png"
 W = 12  # cote du motif du sol, en tuiles
 
@@ -92,7 +93,7 @@ def web():
 
 
 def nest():
-    """Nid des Gohmas : la salle inutilisee de The Minish Cap, teintee comme le bois (ses toiles restent), sans son coffre."""
+    """Repaire du Like Like : la salle inutilisee de The Minish Cap, teintee comme le bois (ses toiles restent), sans son coffre."""
     a = np.array(Image.open(SRC / WEB).convert("RGBA").crop((0, 0, 240, 240)))
     a[80:96, 112:128] = a[80:96, 96:112]
     c = a[..., :3].astype(float)
@@ -146,12 +147,13 @@ def main():
     for d in ("down", "side", "up"):
         add("gohma", f"eye_{d}", eye, 6)
 
-    # la larve geante du nid : endormie, son oeil est clos
-    add("gohma_brood", "walk_down", level(g, (14, 87, 158, 229), 64, 52, 26))
-    add("gohma_brood", "walk_up", level(g, (14, 85, 158, 231), 158, 52, 30))
-    add("gohma_brood", "walk_side", level(g, (25, 98, 169, 241), 206, 36, 29))
-    add("gohma_brood", "spin", level(g, (14, 87, 158, 229), 64, 52, 26), 16)
-    add("gohma_brood", "sleep", eye[:1], 1)
+    # le Like Like du repaire : endormi, ses anneaux sont a plat ; deux fois plus grand que ceux des stages
+    g = sheet(LIKE, (255, 255, 255), (64, 176, 136))
+    rings = [double(cut(g, x, 0, 17, 25)) for x in (62, 79, 97, 114, 131, 148, 165)]
+    for d in ("down", "side", "up"):
+        add("like_like", f"walk_{d}", rings, 9)
+    add("like_like", "spin", rings, 18)
+    add("like_like", "sleep", [double(cut(g, 11, 0, 17, 25))], 1)
 
     g = sheet(SCRUB, tuple(int(v) for v in np.array(Image.open(SRC / SCRUB).convert("RGB"))[25, 4]))
     add("deku_scrub", "walk", [cut(g, 5, 60, 18, 28), cut(g, 29, 59, 18, 29)], 5)
